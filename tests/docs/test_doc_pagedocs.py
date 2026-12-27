@@ -38,8 +38,8 @@ PAGES = (
 RUNNABLE = {
     "website/src/pages/docs/data.astro": (
         ("catalog = Catalog.observe(",),
-        ("ledger = Ledger(Path(",),
-        ("ledger = Journal(Path(",),
+        ("ledger = Ledger(path=Path(",),
+        ("ledger = Journal(path=Path(",),
         ("connector = Bucket(",),
         ("video_metadata = video.Metadata(",),
     ),

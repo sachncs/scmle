@@ -24,6 +24,10 @@
     "kind": "staticmethod",
     "signature": "(payload: collections.abc.Mapping[str, typing.Any]) -> bytes"
    },
+   "digest": {
+    "kind": "classmethod",
+    "signature": "(cls, payload: collections.abc.Mapping[str, typing.Any]) -> str"
+   },
    "key": {
     "kind": "member_descriptor"
    },

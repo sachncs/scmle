@@ -713,8 +713,10 @@ class TestLedgerFeatures:
         book = ledger.Ledger.create(
             tmp_path / "ledger.jsonl",
             charter_hash="c" * 64,
-            config=online_fdr.Settings(online_fdr.ELOND, Fraction(1, 10)),
-            alpha_confirm=Fraction(1, 20),
+            config=online_fdr.Settings(
+                rule=online_fdr.ELOND, alpha=Fraction(1, 10)
+            ),
+            alpha=Fraction(1, 20),
             seed=7,
         )
         golden.check(

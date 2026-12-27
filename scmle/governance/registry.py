@@ -15,14 +15,12 @@ import json
 import pathlib
 import shutil
 from typing import Any
-from typing import ClassVar
 from typing import Self
 
 from scmle import durability
 from scmle.artifacts import bundle
 from scmle.contracts import errors
 from scmle.contracts import events
-from scmle.contracts import records
 from scmle.contracts import signing
 from scmle.governance import never_list
 
@@ -44,17 +42,8 @@ class Verdict(enum.StrEnum):
 class Sanction:
     """Approval bound to one exact registered model bundle.
 
-    The signature covers the version-1 layout (`preimage`), so an approval
-    signed before the keys were renamed still verifies.
-
-    Attributes:
-        KEYS: Version-1 keys to the written ones (`content`, `approved`);
-            `downgrade` restores version 1.
+    The signature covers the stored layout (`preimage`).
     """
-
-    KEYS: ClassVar[records.Migration] = records.Migration(
-        renames={"content_id": "content", "approved_at": "approved"}
-    )
 
     model: str
     version: int
@@ -109,18 +98,17 @@ class Sanction:
     def preimage(self) -> dict[str, Any]:
         """Returns the approval fields covered by its signature.
 
-        The fields are in their version-1 layout (`content_id`,
-        `approved_at`), the layout every stored signature was made over.
+        The fields are in their stored layout.
         """
         return {
             "model": self.model,
             "version": self.version,
-            "content_id": self.content,
+            "content": self.content,
             "reviewer": self.reviewer,
             "decision": self.decision.value,
             "reason": self.reason,
             "evidence": list(self.evidence),
-            "approved_at": self.approved,
+            "approved": self.approved,
             "independent": self.independent,
         }
 
@@ -204,10 +192,9 @@ class Sanction:
         """Returns the complete approval record for durable audit evidence.
 
         Returns:
-            The signed fields with the written keys (`content`, `approved`),
-            plus the signature when there is one.
+            The signed fields, plus the signature when there is one.
         """
-        record = self.KEYS.upgrade(self.preimage())
+        record = self.preimage()
         if self.signature is not None:
             record["signature"] = self.signature
         return record
@@ -217,8 +204,7 @@ class Sanction:
         """Rebuilds an approval from its stored record.
 
         Args:
-            record: A record from `encode`, in the written layout or
-                version 1 (`content_id`, `approved_at`).
+            record: A record from `encode`.
 
         Returns:
             The approval; `evidence` becomes a tuple.
@@ -227,7 +213,7 @@ class Sanction:
             KeyError: If a required field is missing.
             ValueError: If a field is invalid.
         """
-        values = cls.KEYS.upgrade(dict(record))
+        values = dict(record)
         values["evidence"] = tuple(values.get("evidence", ()))
         return cls(**values)
 

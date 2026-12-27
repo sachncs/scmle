@@ -14,7 +14,7 @@ from scmle.data.modalities.graph.survey import Survey
 logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Dataset(Survey):
     """Immutable graph dataset with canonical node and edge ordering.
 
@@ -104,7 +104,7 @@ class Dataset(Survey):
         edge_values = tuple(edges)
         if nodes is None:
             node_values = tuple(
-                Node(node_id)
+                Node(identifier=node_id)
                 for node_id in sorted(
                     {
                         endpoint

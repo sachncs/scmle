@@ -19,7 +19,6 @@ from typing import NoReturn
 from scmle.contracts import capabilities
 from scmle.contracts import errors
 from scmle.contracts import qualification
-from scmle.contracts import records
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +37,7 @@ class Modality(enum.StrEnum):
     RASTER = "raster"
 
 
-@dataclasses.dataclass(frozen=True, slots=True, order=True)
+@dataclasses.dataclass(frozen=True, slots=True, order=True, kw_only=True)
 class Bespoke:
     """Stable identity for a caller-defined dataset family.
 
@@ -124,7 +123,7 @@ class Bespoke:
         if not value.startswith(prefix):
             logger.debug("unknown modality value")
             raise errors.InputError(f"unknown modality value: {value}")
-        return cls(value.removeprefix(prefix))
+        return cls(name=value.removeprefix(prefix))
 
 
 ModalityIdentity = Modality | Bespoke
@@ -161,7 +160,7 @@ class Status(enum.StrEnum):
     EXTENSION_ONLY = "extension-only"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Proof:
     """Evidence record for one modality lifecycle stage.
 
@@ -175,13 +174,10 @@ class Proof:
             stage.
         evidence: JSON-native structured output produced by the stage.
         notes: Human-readable boundaries or observations for the stage.
-        migrations: Version steps of the stored record; version 2 writes
-            `evidence_links` as `links`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"evidence_links": "links"}),
-    )
+    current: ClassVar[int] = 2
 
     stage: Phase
     links: tuple[str, ...] = ()
@@ -220,8 +216,8 @@ class Proof:
             raise errors.InputError("evidence must serialize to an object")
         object.__setattr__(self, "evidence", normalized)
         object.__setattr__(self, "notes", tuple(self.notes))
-        qualification.Field("evidence_links").blanks(self.links)
-        qualification.Field("notes").blanks(self.notes)
+        qualification.Field(name="evidence_links").blanks(self.links)
+        qualification.Field(name="notes").blanks(self.notes)
 
     @property
     def evidenced(self) -> bool:
@@ -238,7 +234,7 @@ class Proof:
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Declaration:
     """Declared lifecycle support and evidence boundary for one modality.
 
@@ -250,26 +246,10 @@ class Declaration:
         resources: Minimum runtime and environment assumptions.
         modes: Known failures that must be handled or reported.
         limitations: User-visible boundaries of the declaration.
-        migrations: Version steps of the stored declaration. Version 2
-            writes single-word keys (`evidence`, `extras`, `failures`,
-            `missing`) and its stage records and resources in their
-            version-2 layouts; the fields keep their names.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={
-                "stage_evidence": "evidence",
-                "required_extras": "extras",
-                "failure_modes": "failures",
-                "missing_stages": "missing",
-            },
-            parts={
-                "evidence": Proof.migrations[0],
-                "resources": capabilities.Resources.migrations[0],
-            },
-        ),
-    )
+    current: ClassVar[int] = 2
 
     modality: ModalityIdentity
     status: Status
@@ -315,9 +295,9 @@ class Declaration:
             raise errors.InputError(
                 "stage_evidence must not contain duplicate stages"
             )
-        qualification.Field("required_extras").blanks(self.extras)
-        qualification.Field("failure_modes").blanks(self.modes)
-        qualification.Field("limitations").blanks(self.limitations)
+        qualification.Field(name="required_extras").blanks(self.extras)
+        qualification.Field(name="failure_modes").blanks(self.modes)
+        qualification.Field(name="limitations").blanks(self.limitations)
         if not self.modes:
             logger.debug("failure_modes must declare at least one value")
             raise errors.InputError(

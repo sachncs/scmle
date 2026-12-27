@@ -28,38 +28,18 @@ from scmle.contracts import records
 from scmle.contracts import signing
 from scmle.deploy import contract
 
-LEGACY = "format"  # the version key of a version-1 record
 COMMIT_PATTERN = re.compile(r"[0-9a-f]{40}")
 ENVIRONMENTS = ("staging", "production")
-DIGESTS = {
-    "model_digest": "model",
-    "container_digest": "container",
-    "config_digest": "config",
-}
-"""Version-1 digest keys of a record and their names under `digests`."""
-MIGRATIONS = (
-    records.Nested(
-        {
-            "source_commit": "commit",
-            "model_version": "version",
-            "requested_by": "requester",
-            "approved_at": "approved",
-            "recorded_at": "recorded",
-        },
-        groups={"digests": DIGESTS},
-    ),
-)
-"""The deployment record's version steps, oldest first."""
-VERSION = records.ORIGIN + len(MIGRATIONS)
+DIGESTS = ("model", "container", "config")
+"""The names of a record's digests under `digests`."""
+VERSION = 2
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class Record:
     """A signed account of one release to one environment.
 
-    A record keeps the version it was stored in: its signed content and its
-    digest are those of the stored layout, so a version-1 record read by
-    this build still verifies and keeps its ledger digest.
+    Its signed content and its digest are those of the stored layout.
 
     Attributes:
         commit: The 40-hex commit the image was built from.
@@ -77,11 +57,11 @@ class Record:
         revision: The runtime revision that was deployed.
         recorded: UTC time the record was written.
         signature: HMAC over every other field.
-        schema_version: The layout the record was stored (and signed) in.
-        migrations: The record's version steps, oldest first.
+        schema_version: The layout the record is stored (and signed) in.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = MIGRATIONS
+    current: ClassVar[int] = 2
 
     commit: str
     model: str
@@ -109,7 +89,7 @@ class Record:
         """
         if COMMIT_PATTERN.fullmatch(self.commit) is None:
             raise errors.ConfigError("commit must be 40 hex characters")
-        for name in DIGESTS.values():
+        for name in DIGESTS:
             contract.Field(
                 value=str(self.digests.get(name)), name=f"digests.{name}"
             ).digest()
@@ -139,17 +119,12 @@ class Record:
         """Builds the signed content, in the layout the record is stored in.
 
         Returns:
-            All fields except the signature, with the evidence as a dict; a
-            version-1 record has its version-1 keys and `format` 1.
+            All fields except the signature, with the evidence as a dict.
         """
         record = dataclasses.asdict(self)
         del record["signature"]
         record["evidence"] = dict(self.evidence)
         record["digests"] = dict(self.digests)
-        if self.schema_version == records.ORIGIN:
-            del record[records.KEY]
-            record = records.History(self.migrations).downgrade(record)
-            record[LEGACY] = records.ORIGIN
         return record
 
     def encode(self) -> dict[str, Any]:
@@ -200,10 +175,7 @@ class Record:
 
     @classmethod
     def decode(cls, record: Mapping[str, Any]) -> Self:
-        """Rebuilds a record from `encode`, of this or the first version.
-
-        A version-1 record (`format` 1) is migrated and remembers its
-        version, so its signature is checked against its stored layout.
+        """Rebuilds a record from `encode`.
 
         Args:
             record: A record produced by `encode`.
@@ -212,22 +184,18 @@ class Record:
             The record, with whatever signature the dict carried (not verified).
 
         Raises:
-            ConfigError: If fields are missing, extra or of a newer format.
+            ConfigError: If fields are missing, extra or of another format.
         """
-        values = dict(record)
-        if records.KEY not in values and LEGACY not in values:
+        if records.KEY not in record:
             raise errors.ConfigError("unsupported deployment record format")
-        stored = records.History(
-            name="deployment record", legacy=LEGACY
-        ).detect(values)
-        if stored > VERSION:
-            raise errors.ConfigError("unsupported deployment record format")
-        values = records.History(cls.migrations).upgrade(values, stored)
-        values[records.KEY] = stored
+        try:
+            values = records.Version(VERSION, "deployment").load(record)
+        except errors.InputError as error:
+            raise errors.ConfigError(
+                f"unsupported deployment record format: {error}"
+            ) from error
         names = {f.name for f in dataclasses.fields(cls)}
-        if set(values) != names or set(values["digests"]) != set(
-            DIGESTS.values()
-        ):
+        if set(values) != names or set(values["digests"]) != set(DIGESTS):
             raise errors.ConfigError("unexpected or missing record fields")
         evidence = values["evidence"]
         if not isinstance(evidence, Mapping):

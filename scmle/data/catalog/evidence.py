@@ -1,8 +1,7 @@
 """The schema, missingness, duplicate and label evidence of a catalog.
 
 These parts carry no version of their own: the catalog that holds them is
-versioned, and each part lists the renames of its stored keys in
-`migrations`, which the catalog's own migration applies to it.
+versioned.
 """
 
 from collections.abc import Iterable
@@ -15,12 +14,11 @@ from typing import ClassVar
 from typing import Self
 
 from scmle.contracts import errors
-from scmle.contracts import records
 
 logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Field:
     """One ordered field in an observed dataset schema.
 
@@ -31,9 +29,7 @@ class Field:
 
     __module__ = "scmle.data.catalog"
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"data_type": "kind"}),
-    )
+    current: ClassVar[int] = 2
 
     name: str
     kind: str
@@ -74,10 +70,10 @@ class Field:
         Returns:
             The reconstructed field.
         """
-        return cls(str(record["name"]), str(record["kind"]))
+        return cls(name=str(record["name"]), kind=str(record["kind"]))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Missingness:
     """Observed missing-value state, including fields with missingness.
 
@@ -91,16 +87,7 @@ class Missingness:
 
     __module__ = "scmle.data.catalog"
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "total_values": "total",
-                "missing_values": "missing",
-                "rows_with_missing": "incomplete",
-                "by_field": "fields",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     status: str
     total: int
@@ -211,7 +198,7 @@ class Missingness:
         return result
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Duplication:
     """Observed duplicate-row state and the method used to measure it.
 
@@ -224,11 +211,7 @@ class Duplication:
 
     __module__ = "scmle.data.catalog"
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={"duplicate_rows": "rows", "duplicate_fraction": "fraction"}
-        ),
-    )
+    current: ClassVar[int] = 2
 
     status: str
     rows: int
@@ -290,7 +273,7 @@ class Duplication:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Labeling:
     """Explicit label state without inferring a learning task.
 
@@ -305,15 +288,7 @@ class Labeling:
 
     __module__ = "scmle.data.catalog"
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "observed_count": "observed",
-                "missing_count": "missing",
-                "distinct_count": "distinct",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     status: str
     field: str | None

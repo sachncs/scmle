@@ -96,7 +96,7 @@ class TestPreprocessing:
         plan = Table.plan(monotonic={"a": 1})
         options = data.Preprocessing(scale=True, construct=True, select=True)
         adapter = CATALOG.get("logistic_regression")
-        built = preprocessing.build(plan, data.Preprocessing())
+        built = preprocessing.Layout(plan=plan).build(data.Preprocessing())
         frame = Table.mixed()[0]
         golden.check(
             "preparationfunctions",
@@ -107,35 +107,56 @@ class TestPreprocessing:
                 ],
                 "fitted": list(built.fit(frame).get_feature_names_out()),
                 "overflow": [
-                    preprocessing.overflow(("c",))[0],
-                    type(preprocessing.overflow(("c",))[2]),
+                    preprocessing.Overflow.block(("c",))[0],
+                    type(preprocessing.Overflow.block(("c",))[2]),
                 ],
                 "encode": [
-                    Table.steps(preprocessing.encode(name))
-                    if preprocessing.encode(name) is not None
+                    Table.steps(encoder)
+                    if (
+                        encoder := preprocessing.Cardinality.members.get(
+                            name, preprocessing.Onehot
+                        )().encoder()
+                    )
+                    is not None
                     else None
                     for name in ("onehot", "ordinal", "target", "none")
                 ],
                 "mask": [
-                    preprocessing.mask(None),
+                    preprocessing.Layout.mask(None),
                     Table.steps(
-                        preprocessing.mask(preprocessing.encode("onehot"))
+                        preprocessing.Layout.mask(
+                            preprocessing.Onehot().encoder()
+                        )
                     ),
                 ],
-                "partition": preprocessing.partition(plan, ["a", "c"]),
-                "monotonicity": preprocessing.monotonicity(plan, 1),
+                "partition": preprocessing.Layout(plan=plan).partition(
+                    ["a", "c"]
+                ),
+                "monotonicity": preprocessing.Layout(plan=plan).monotonicity(1),
                 "misalignment": [
-                    preprocessing.misalignment(plan, True, "median"),
-                    preprocessing.misalignment(plan, False, "median"),
-                    preprocessing.misalignment(Table.plan(), True, "iterative"),
+                    preprocessing.Layout(plan=plan).misalignment(
+                        True, "median"
+                    ),
+                    preprocessing.Layout(plan=plan).misalignment(
+                        False, "median"
+                    ),
+                    preprocessing.Layout(plan=Table.plan()).misalignment(
+                        True, "iterative"
+                    ),
                 ],
-                "isolate": preprocessing.isolate(plan, options),
-                "frontend": Table.steps(preprocessing.frontend(plan, options)),
+                "isolate": preprocessing.Cardinality.pick(
+                    options.cardinality
+                ).special(plan),
+                "frontend": Table.steps(
+                    preprocessing.Candidate(plan=plan).frontend(options)
+                ),
                 "default": [
-                    preprocessing.default(plan, adapter),
-                    preprocessing.default(plan, CATALOG.get("random_forest")),
+                    preprocessing.Candidate(plan=plan).default(adapter),
+                    preprocessing.Candidate(plan=plan).default(
+                        CATALOG.get("random_forest")
+                    ),
                 ],
-                "suffix": preprocessing.suffix(
+                "suffix": preprocessing.Overflow.suffix(
                     built.fit(frame), ["a", "b", "c"]
                 ),
             },
@@ -152,12 +173,13 @@ class TestPreprocessing:
             (tasks.Task.REGRESSION, "decision_tree"),
         ):
             values = target if task is tasks.Task.BINARY else frame.b * 2
-            model = preprocessing.instantiate(
-                Table.plan(), CATALOG.get(name), task, 0
+            model = preprocessing.Candidate(plan=Table.plan()).instantiate(
+                CATALOG.get(name), task, 0
             )
             found[f"{task.value}-{name}"] = Table.fit(model, frame, values)
-        weighted = preprocessing.instantiate(
-            Table.plan(weight="w"),
+        weighted = preprocessing.Candidate(
+            plan=Table.plan(weight="w")
+        ).instantiate(
             CATALOG.get("logistic_regression"),
             tasks.Task.BINARY,
             0,
@@ -170,8 +192,7 @@ class TestPreprocessing:
         )
         options = data.Preprocessing(scale=True, skewed=True)
         found["options"] = Table.fit(
-            preprocessing.instantiate(
-                Table.plan(),
+            preprocessing.Candidate(plan=Table.plan()).instantiate(
                 CATALOG.get("logistic_regression"),
                 tasks.Task.BINARY,
                 0,
@@ -181,20 +202,19 @@ class TestPreprocessing:
             frame,
             target,
         )
-        plain = preprocessing.preprocess(
-            Table.plan(), data.Preprocessing(), tasks.Task.BINARY, 0
+        plain = preprocessing.Candidate(plan=Table.plan()).preprocess(
+            data.Preprocessing(), tasks.Task.BINARY, 0
         )
         found["preprocess"] = Table.steps(plain)
         found["wrap"] = type(
-            preprocessing.wrap(
+            preprocessing.Candidate(plan=Table.plan()).wrap(
                 linear_model.LogisticRegression(),
-                Table.plan(),
                 tasks.Task.BINARY,
             )
         )
         found["weigh"] = type(
-            preprocessing.weigh(
-                linear_model.LogisticRegression(), Table.plan(weight="w"), 0
+            preprocessing.Candidate(plan=Table.plan(weight="w")).weigh(
+                linear_model.LogisticRegression(), 0
             )
         )
         golden.check("preparationinstantiate", found)
@@ -252,7 +272,10 @@ class TestPreprocessing:
         }
         for name, (plan, model, task, values) in cases.items():
             built = golden.outcome(
-                preprocessing.instantiate, plan, CATALOG.get(model), task, 0
+                preprocessing.Candidate(plan=plan).instantiate,
+                CATALOG.get(model),
+                task,
+                0,
             )
             features, target = frame, values
             if isinstance(values, pandas.DataFrame):
@@ -300,7 +323,7 @@ class TestWrappers:
             ),
             "monotoneclassifier": golden.outcome(
                 Table.fit,
-                wrappers.MonotoneClassifier(
+                wrappers.Classifier(
                     tree.DecisionTreeClassifier(random_state=0),
                     "monotonic_cst",
                     (1, 0),
@@ -310,7 +333,7 @@ class TestWrappers:
             ),
             "monotoneregressor": golden.outcome(
                 Table.fit,
-                wrappers.MonotoneRegressor(
+                wrappers.Regressor(
                     tree.DecisionTreeRegressor(random_state=0),
                     "monotonic_cst",
                     (1, -1),
@@ -319,7 +342,7 @@ class TestWrappers:
                 frame.b,
             ),
         }
-        reweighter = weighting.weighted(
+        reweighter = weighting.Reweighter.of(
             linear_model.LogisticRegression(), "w", 0
         )
         weighed = numeric.assign(w=numpy.linspace(0.1, 1, 200))
@@ -386,21 +409,21 @@ class TestWrappers:
                     lifted.model_.extra_,
                     lifted.predict(pandas.DataFrame({"x": [7.0]})),
                 ],
-                "augment": forecasting.augment(series, dataset),
-                "ungrouped": forecasting.augment(
-                    series[["t", "v"]],
-                    tasks.Dataset(
+                "augment": forecasting.Series(spec=dataset).augment(series),
+                "ungrouped": forecasting.Series(
+                    spec=tasks.Dataset(
                         uri="m",
                         target="v",
                         value="v",
                         horizon=1,
                         time="t",
                     ),
-                ),
+                ).augment(series[["t", "v"]]),
                 "noseries": golden.outcome(
-                    forecasting.augment,
+                    forecasting.Series(
+                        spec=tasks.Dataset(uri="m", target="v")
+                    ).augment,
                     series,
-                    tasks.Dataset(uri="m", target="v"),
                 ),
                 "naive": [
                     naive.fit(None, None) is naive,
@@ -428,7 +451,7 @@ class TestSampling:
             ("oversampler", resampling.Oversampler()),
             ("undersampler", resampling.Undersampler()),
             ("jittered", resampling.Jittered()),
-            ("copula", synthesis.CopulaOverSampler()),
+            ("copula", synthesis.Generator()),
         ):
             features, labels = sampler.resample(numeric, target, 0)
             found[name] = {
@@ -512,14 +535,11 @@ class TestSampling:
         labelled = labelled.reset_index(drop=True)
         unlabelled = unlabelled.reset_index(drop=True)
         fitted = linear_model.LogisticRegression().fit(labelled, known)
-        rows, labels = pseudo_labeling.assured(fitted, unlabelled, 0.8)
-        model, added = pseudo_labeling.selftrain(
-            fitted,
-            labelled,
-            known,
-            unlabelled,
-            0.8,
+        labeller = pseudo_labeling.Labeller(
+            unlabeled=unlabelled, confidence=0.8
         )
+        rows, labels = labeller.assured(fitted)
+        model, added = labeller.selftrain(fitted, labelled, known)
         folds = [
             (list(range(40)), list(range(40, 80))),
             (list(range(40, 80)), list(range(40))),
@@ -529,12 +549,12 @@ class TestSampling:
             return float((estimator.predict(features) == truth).mean())
 
         outcome = golden.outcome(
-            pseudo_labeling.judge,
+            pseudo_labeling.Outcome.judge,
             linear_model.LogisticRegression(),
             labelled,
             known,
             folds,
-            unlabelled,
+            pseudo_labeling.Labeller(unlabeled=unlabelled),
             accuracy,
         )
         golden.check(

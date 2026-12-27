@@ -43,13 +43,13 @@ class World:
     def store(digest, passed=True):
         results = [
             qualification.Certificate(
-                leakage.DETECTOR_ID,
-                defect,
-                200,
-                200 if passed else 100,
-                1000,
-                0,
-                (0, "t", 0),
+                detector=leakage.DETECTOR_ID,
+                defect=defect,
+                planted=200,
+                detected=200 if passed else 100,
+                clean=1000,
+                alarms=0,
+                seeds=(0, "t", 0),
             )
             for defect in leakage.LEAK_DEFECTS
         ]

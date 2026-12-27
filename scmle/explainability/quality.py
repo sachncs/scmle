@@ -8,7 +8,6 @@ from typing import Any
 from typing import ClassVar
 
 from scmle.contracts import errors
-from scmle.contracts import records
 
 MIN_REPORTS = 2
 
@@ -46,18 +45,10 @@ class Thresholds:
             None when stability is not required.
         minimum: Smallest acceptable fidelity score in [0, 1], or
             None when fidelity is not required.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes the two minimums as `stability` and `fidelity`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "stability_minimum": "stability",
-                "fidelity_minimum": "fidelity",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     stability: float | None = None
     minimum: float | None = None
@@ -108,21 +99,10 @@ class Evaluation:
         thresholds: The declared thresholds the scores were compared with.
         passed: Whether every declared threshold was met.
         findings: Human-readable statements explaining the outcome.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `samples`, `stability`, `fidelity` and the
-            thresholds at their version 2.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {
-                "sample_count": "samples",
-                "stability_score": "stability",
-                "fidelity_score": "fidelity",
-            },
-            parts={"thresholds": Thresholds.migrations[0]},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     method: str
     samples: int
@@ -186,18 +166,10 @@ class Truth:
         overlap: Smallest acceptable fraction of the expected
             features found in the observed top ranking, in [0, 1].
         limitations: Stated limits of the reference.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `expected` and `overlap`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "expected_features": "expected",
-                "minimum_overlap": "overlap",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     method: str
     reference: str
@@ -266,22 +238,10 @@ class Comparison:
         passed: Whether `score` reached `overlap`.
         findings: Human-readable statements explaining the outcome.
         limitations: Stated limits of the reference.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `sample`, `expected`, `observed`, `agreement`
-            (the overlap score) and `overlap` (its minimum).
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "sample_id": "sample",
-                "expected_features": "expected",
-                "observed_features": "observed",
-                "overlap_score": "agreement",
-                "minimum_overlap": "overlap",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     sample: str
     method: str
@@ -350,17 +310,10 @@ class Suite:
         passed: Whether every sample has a reference and every comparison
             passed.
         findings: Human-readable statements explaining the outcome.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `samples`, `references` and the comparisons at
-            their version 2.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {"sample_count": "samples", "reference_count": "references"},
-            parts={"evaluations": Comparison.migrations[0]},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     samples: int
     references: int

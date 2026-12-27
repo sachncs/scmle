@@ -92,9 +92,6 @@
   1,
   2
  ],
- "gather": {
-  "estimator": "linear"
- },
  "interleave": [
   0,
   1,

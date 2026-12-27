@@ -26,7 +26,6 @@ HEX64 = re.compile(r"^[0-9a-f]{64}$")
 PASS_KINDS = ("exact", "prefix", "soundex")
 DEFAULT_WINDOWS = (7.0, 30.0, 90.0)
 DEFAULT_FEATURE_BUDGET = 200
-EPSILONS = {"eps_key": "key", "eps_null": "null", "eps_fk": "link"}
 
 
 def nonnegative(value: Any, name: str) -> float:
@@ -43,7 +42,7 @@ def nonnegative(value: Any, name: str) -> float:
         ValueError: If `value` is not a finite int or float (a bool is
             rejected) or is negative.
     """
-    number = qualification.Field(name).finite(value)
+    number = qualification.Field(name=name).finite(value)
     if number < 0:
         raise errors.InputError(f"{name} must not be negative")
     return number
@@ -58,7 +57,7 @@ class Attribute:
         fuzzy: Three-level string comparison instead of exact agreement.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = ()
+    current: ClassVar[int] = 1
 
     name: str
     fuzzy: bool = True
@@ -68,7 +67,7 @@ class Attribute:
 
         A blank `name` raises `ValueError` (from `qualification.Field.require`).
         """
-        qualification.Field("name").require(self.name)
+        qualification.Field(name="name").require(self.name)
 
     def encode(self) -> dict[str, Any]:
         """Serializes the record.
@@ -91,7 +90,7 @@ class Attribute:
         Returns:
             The rebuilt record.
         """
-        return cls(**qualification.Stored(cls).require(record))
+        return cls(**qualification.Stored(kind=cls).require(record))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -104,7 +103,7 @@ class Pass:
         size: Prefix length for `prefix`.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = ()
+    current: ClassVar[int] = 1
 
     field: str
     kind: str = "exact"
@@ -117,10 +116,10 @@ class Pass:
             ValueError: If `field` is blank, `kind` is not in `PASS_KINDS`,
                 or `size` is not an integer of at least 1.
         """
-        qualification.Field("field").require(self.field)
+        qualification.Field(name="field").require(self.field)
         if self.kind not in PASS_KINDS:
             raise errors.InputError(f"kind must be one of {PASS_KINDS}")
-        qualification.Field("size").count(self.size, minimum=1)
+        qualification.Field(name="size").count(self.size, minimum=1)
 
     def encode(self) -> dict[str, Any]:
         """Serializes the record.
@@ -143,7 +142,7 @@ class Pass:
         Returns:
             The rebuilt record.
         """
-        return cls(**qualification.Stored(cls).require(record))
+        return cls(**qualification.Stored(kind=cls).require(record))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -158,7 +157,7 @@ class Entity:
             development and test.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = ()
+    current: ClassVar[int] = 1
 
     fields: tuple[Attribute, ...]
     passes: tuple[Pass, ...]
@@ -171,14 +170,14 @@ class Entity:
             ValueError: If `fields` or `passes` is not a tuple or is empty,
                 two fields share a name, or `column` is blank.
         """
-        qualification.Field("fields").tupled(self.fields)
-        qualification.Field("passes").tupled(self.passes)
+        qualification.Field(name="fields").tupled(self.fields)
+        qualification.Field(name="passes").tupled(self.passes)
         if not self.fields or not self.passes:
             raise errors.InputError("an entity block needs fields and passes")
         names = [f.name for f in self.fields]
         if len(set(names)) != len(names):
             raise errors.InputError("duplicate entity field")
-        qualification.Field("column").require(self.column)
+        qualification.Field(name="column").require(self.column)
 
     def encode(self) -> dict[str, Any]:
         """Serializes the block.
@@ -206,7 +205,7 @@ class Entity:
         Returns:
             The rebuilt block.
         """
-        record = qualification.Stored(cls).require(record)
+        record = qualification.Stored(kind=cls).require(record)
         return cls(
             tuple(Attribute.decode(f) for f in record["fields"]),
             tuple(Pass.decode(p) for p in record["passes"]),
@@ -223,7 +222,7 @@ class Total:
         total: Its sum in the source system.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = ()
+    current: ClassVar[int] = 1
 
     column: str
     total: float
@@ -234,8 +233,8 @@ class Total:
         A blank `column` or a `total` that is not finite raises `ValueError`
         (from `qualification.Field.require` and `qualification.Field.finite`).
         """
-        qualification.Field("column").require(self.column)
-        qualification.Field("total").finite(self.total)
+        qualification.Field(name="column").require(self.column)
+        qualification.Field(name="total").finite(self.total)
 
     def encode(self) -> dict[str, Any]:
         """Serializes the record.
@@ -258,7 +257,7 @@ class Total:
         Returns:
             The rebuilt record.
         """
-        return cls(**qualification.Stored(cls).require(record))
+        return cls(**qualification.Stored(kind=cls).require(record))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -274,9 +273,7 @@ class Totals:
             by newlines (`scmle.assurance.ingest.declared.sha`).
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"checksum_column": "column"}),
-    )
+    current: ClassVar[int] = 2
 
     view: str
     rows: int | None = None
@@ -294,10 +291,10 @@ class Totals:
                 lower-case hex digits, or none of `rows`, `sums` and
                 `checksum` is declared.
         """
-        qualification.Field("view").require(self.view)
-        qualification.Field("sums").tupled(self.sums)
+        qualification.Field(name="view").require(self.view)
+        qualification.Field(name="sums").tupled(self.sums)
         if self.rows is not None:
-            qualification.Field("rows").count(self.rows)
+            qualification.Field(name="rows").count(self.rows)
         if (self.column is None) != (self.checksum is None):
             raise errors.InputError("checksum and column go together")
         if self.checksum is not None and not HEX64.match(self.checksum):
@@ -335,7 +332,7 @@ class Totals:
         Returns:
             The rebuilt record.
         """
-        record = qualification.Stored(cls).require(record)
+        record = qualification.Stored(kind=cls).require(record)
         return cls(
             record["view"],
             record["rows"],
@@ -354,9 +351,7 @@ class Expectation:
             ingest block's `reconciliation`, counts and checksums are exact.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(renames={}, parts={"tables": Totals.migrations[0]}),
-    )
+    current: ClassVar[int] = 2
 
     tables: tuple[Totals, ...]
 
@@ -367,7 +362,7 @@ class Expectation:
             ValueError: If `tables` is not a tuple or is empty, or two
                 records name the same view.
         """
-        qualification.Field("tables").tupled(self.tables)
+        qualification.Field(name="tables").tupled(self.tables)
         if not self.tables:
             raise errors.InputError(
                 "a reconcile block needs at least one table"
@@ -397,37 +392,8 @@ class Expectation:
         Returns:
             The rebuilt block.
         """
-        record = qualification.Stored(cls).require(record)
+        record = qualification.Stored(kind=cls).require(record)
         return cls(tuple(Totals.decode(t) for t in record["tables"]))
-
-
-def fold(layout: records.Layout) -> records.Layout:
-    """Moves the three `eps_*` keys of a version 1 block into `tolerances`.
-
-    Args:
-        layout: The ingest block; a block that already holds `tolerances`
-            and no `eps_*` key is returned unchanged.
-
-    Returns:
-        The block with its key tolerances nested.
-    """
-    if not EPSILONS.keys() & layout.keys():
-        return layout
-    return records.Nested(groups={"tolerances": EPSILONS}).gather(layout)
-
-
-def unfold(layout: records.Layout) -> records.Layout:
-    """Undoes `fold`.
-
-    Args:
-        layout: The ingest block at version 2.
-
-    Returns:
-        The block with `eps_key`, `eps_null` and `eps_fk` at the top.
-    """
-    if "tolerances" not in layout:
-        return layout
-    return records.Nested(groups={"tolerances": EPSILONS}).scatter(layout)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -441,7 +407,7 @@ class Tolerances:
             (`eps_fk`).
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = ()
+    current: ClassVar[int] = 1
 
     key: float = 0.0
     null: float = 0.0
@@ -480,25 +446,7 @@ class Ingestion:
             (format 8), or None.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "max_queries": "queries",
-                "max_rows_scanned": "scanned",
-                "max_seconds": "seconds",
-                "feature_budget": "features",
-                "delta_rec": "reconciliation",
-            },
-            change=lambda layout: records.Nested(
-                {}, parts={"reconcile": Expectation.migrations[0]}
-            ).upgrade(fold(layout)),
-            revert=lambda layout: unfold(
-                records.Nested(
-                    {}, parts={"reconcile": Expectation.migrations[0]}
-                ).downgrade(layout)
-            ),
-        ),
-    )
+    current: ClassVar[int] = 2
 
     queries: int | None = None
     scanned: int | None = None
@@ -526,15 +474,15 @@ class Ingestion:
         for name in ("queries", "scanned"):
             value = getattr(self, name)
             if value is not None:
-                qualification.Field(name).count(value)
+                qualification.Field(name=name).count(value)
         if self.seconds is not None:
             nonnegative(self.seconds, "seconds")
-        qualification.Field("features").count(self.features, minimum=1)
-        qualification.Field("windows").tupled(self.windows)
+        qualification.Field(name="features").count(self.features, minimum=1)
+        qualification.Field(name="windows").tupled(self.windows)
         if not self.windows or len(set(self.windows)) != len(self.windows):
             raise errors.InputError("windows must be non-empty and distinct")
         for window in self.windows:
-            if qualification.Field("window").finite(window) <= 0:
+            if qualification.Field(name="window").finite(window) <= 0:
                 raise errors.InputError("windows must be positive")
         for name in ("lag", "reconciliation"):
             nonnegative(getattr(self, name), name)
@@ -570,16 +518,18 @@ class Ingestion:
         Returns:
             The rebuilt block.
         """
-        values: dict[str, Any] = qualification.Stored(cls).require(
+        values: dict[str, Any] = qualification.Stored(kind=cls).require(
             {
                 "entity": None,
                 "reconcile": None,
-                **records.History(cls.migrations, cls.__name__).load(record),
+                **records.Version(cls.current, cls.__name__).load(record),
             }
         )
         values["windows"] = tuple(values["windows"])
         values["tolerances"] = Tolerances(
-            **qualification.Stored(Tolerances).require(values["tolerances"])
+            **qualification.Stored(kind=Tolerances).require(
+                values["tolerances"]
+            )
         )
         block = values["entity"]
         values["entity"] = None if block is None else Entity.decode(block)

@@ -435,17 +435,17 @@ def test_the_deserialisation_clause_measures_the_real_package():
     record = supply.Deserialisation().measure()
     # Every joblib.load in scmle/, by grep. d8b7aae6 deleted the eighth,
     # scmle.pipeline.modality_lifecycle.verification.load; a kinds package
-    # now unpickles through bundle.Bundle.load (the archive's unpickle).
+    # now unpickles through bundle.Bundle.load (the archive's unpickle). The
+    # document and image archives share one load, scmle.models.packaging.
     assert {s["key"].split(":")[0] for s in record["sites"]} == {
         "scmle.artifacts.bundle.archive",
         "scmle.models.conformance",
         "scmle.models.deeplearning.estimators",
         "scmle.models.deeplearning.jepa",
-        "scmle.models.documents.archive",
-        "scmle.models.images.archive",
+        "scmle.models.packaging",
         "scmle.pipeline.products",
     }
-    assert len(record["sites"]) == 7
+    assert len(record["sites"]) == 6
     verdicts = {s["key"]: s["verdict"] for s in record["sites"]}
     assert verdicts["scmle.models.conformance:smoke"] == "roundtrip"
     assert {
@@ -683,7 +683,7 @@ def test_a_real_run_on_a_planted_table_is_scanned(tmp_path):
         f.path for f in found if f.kind == "category" and f.path.endswith(held)
     ]
     # The profile withholds `top` levels rarer than `artifacts.FLOOR`
-    # (`profiler.withhold`), so it no longer holds raw names.
+    # (`profiler.Assay.withhold`), so it no longer holds raw names.
     assert not any(
         f.kind == "row" and f.path.endswith("dataset_profile.json")
         for f in found

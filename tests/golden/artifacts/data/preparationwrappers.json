@@ -198,7 +198,7 @@
     1.0
    ]
   ],
-  "steps": "MonotoneClassifier"
+  "steps": "Classifier"
  },
  "monotoneregressor": {
   "predict": [
@@ -211,7 +211,7 @@
    0.947559206748,
    0.704406477867
   ],
-  "steps": "MonotoneRegressor"
+  "steps": "Regressor"
  },
  "regressor": {
   "predict": [

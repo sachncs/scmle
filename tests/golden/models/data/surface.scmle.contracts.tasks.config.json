@@ -1,10 +1,4 @@
 {
- "ADDED": {
-  "kind": "dict"
- },
- "APPENDED": {
-  "kind": "dict"
- },
  "CONFIG_VERSION": {
   "kind": "constant",
   "value": 1

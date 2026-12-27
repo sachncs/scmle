@@ -7,29 +7,17 @@ import logging
 from typing import NoReturn
 
 from scmle.contracts import errors
-from scmle.contracts import records
 from scmle.contracts.capabilities import axes
 from scmle.contracts.capabilities import catalog
 from scmle.contracts.capabilities import declarations
 
 logger = logging.getLogger(__name__)
 
-MIGRATIONS = (
-    records.Nested(
-        renames={},
-        parts={
-            "model_families": declarations.Declaration.migrations[0],
-            "capabilities": declarations.Capability.migrations[0],
-        },
-    ),
-)
-"""Version steps of the serialized registry: version 2 writes each family
+VERSION = 2
+"""Schema version for serialized capability-registry evidence: each family
 declaration and capability with single-word keys (`family`, `extras`,
 `failures`, `links`, `resources.{cpu, memory, disk, gpu, network,
 rows}`)."""
-
-VERSION = records.ORIGIN + len(MIGRATIONS)
-"""Schema version for serialized capability-registry evidence."""
 
 
 class Registry(catalog.Catalog):

@@ -36,21 +36,16 @@ class Health:
             none was lost).
         noise: Validation fold-to-fold spread relative to the gain.
         note: What the verdict means and what could be done.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes the two gains as `gains.{training, validation}`
-            and `noise` as `noise`.
+        current: The one schema version the kind reads and writes.
+        spelling: Field names to the stored keys.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {"noise_share": "noise"},
-            groups={
-                "gains": {
-                    "train_gain": "training",
-                    "validation_gain": "validation",
-                }
-            },
-        ),
+    current: ClassVar[int] = 2
+
+    spelling: ClassVar[records.Spelling] = records.Spelling(
+        groups={
+            "gains": {"train_gain": "training", "validation_gain": "validation"}
+        }
     )
 
     verdict: str
@@ -67,9 +62,7 @@ class Health:
             A mapping of every field of the assessment. `noise` is
             infinity when the validation gain is about zero.
         """
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 def assess(

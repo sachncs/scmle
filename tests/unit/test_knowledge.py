@@ -23,15 +23,15 @@ def run_record(
     model, fp, dataset="d", data_hash="h", task="binary_classification"
 ):
     return experiments.Precedent(
-        f"run_{model}_{dataset}",
-        dataset,
-        data_hash,
-        task,
-        "roc_auc",
-        fp,
-        model,
-        "default",
-        0.9,
+        run=f"run_{model}_{dataset}",
+        dataset=dataset,
+        digest=data_hash,
+        task=task,
+        metric="roc_auc",
+        fingerprint=fp,
+        model=model,
+        strategy="default",
+        score=0.9,
     )
 
 

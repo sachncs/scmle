@@ -3,12 +3,13 @@
   "assumptions": [
     "iid"
   ],
-  "check_ids": [
+  "checks": [
     "assoc.age:X",
     "assoc.age:C"
   ],
-  "claim_id": "claim.age",
   "effect": 0.3,
+  "identifier": "claim.age",
+  "schema_version": 2,
   "statement": "age matters",
   "tier": "confirmed"
 }

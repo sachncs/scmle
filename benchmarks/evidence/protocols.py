@@ -479,17 +479,17 @@ class Lease(Model):
         Link(
             "create",
             f"{LEASES}.acquire",
-            "self.store.put(key, self.lease(run_id, 1), if_absent=True)",
+            "self.store.put(key, self.lease(run_id, 1), exclusive=True)",
         ),
         Link("read", f"{LEASES}.acquire", 'if held["expires"] > self.clock():'),
-        Link("takeover", f"{LEASES}.acquire", "if_version=meta.version"),
+        Link("takeover", f"{LEASES}.acquire", "expected=meta.version"),
         Link("fetch", f"{LEASES}.write", "if stored > fence:"),
         Link("hold", f"{LEASES}.hold", 'or held.get("fence") != fence'),
-        Link("put", f"{LEASES}.write", "self.store.put(key, body, if_version="),
+        Link("put", f"{LEASES}.write", "self.store.put(key, body, expected="),
         Link("release", f"{LEASES}.relinquish", "meta = self.hold(run_id)[1]"),
         Link("drop", f"{LEASES}.relinquish", "json.dumps(released).encode(),"),
         Link("beat", f"{LEASES}.renew", "held, meta = self.hold(run_id)"),
-        Link("renew", f"{LEASES}.renew", "if_version=meta.version"),
+        Link("renew", f"{LEASES}.renew", "expected=meta.version"),
         Link(
             "expiry",
             f"{LEASES}.lease",
@@ -1132,14 +1132,12 @@ class Gate(objectstore.Depot):
         key: str,
         data: bytes,
         *,
-        if_absent: bool = False,
-        if_version: str | None = None,
+        exclusive: bool = False,
+        expected: str | None = None,
     ) -> objectstore.Metadata:
         """Stores an object on the channel's turn."""
         self.enter("put", key)
-        return self.inner.put(
-            key, data, if_absent=if_absent, if_version=if_version
-        )
+        return self.inner.put(key, data, exclusive=exclusive, expected=expected)
 
     def get(self, key: str) -> tuple[bytes, objectstore.Metadata]:
         """Reads an object on the channel's turn."""
@@ -1156,10 +1154,10 @@ class Gate(objectstore.Depot):
         self.enter("list", prefix)
         return self.inner.catalog(prefix)
 
-    def delete(self, key: str, *, if_version: str | None = None) -> None:
+    def delete(self, key: str, *, expected: str | None = None) -> None:
         """Removes an object on the channel's turn."""
         self.enter("delete", key)
-        self.inner.delete(key, if_version=if_version)
+        self.inner.delete(key, expected=expected)
 
 
 # --- The journals ------------------------------------------------------------

@@ -32,7 +32,7 @@ class Taskless(models.Model):
 
     name = "taskless"
     family = "test"
-    capabilities = models.Capabilities(frozenset())
+    capabilities = models.Capabilities(tasks=frozenset())
 
     def build(self, task, seed, params=None):
         """Builds the estimator.

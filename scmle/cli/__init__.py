@@ -29,7 +29,6 @@ from scmle.cli.command import EXIT_INTERNAL
 from scmle.cli.command import EXIT_OK
 from scmle.cli.command import EXIT_USAGE
 from scmle.cli.command import Parser
-from scmle.cli.command import validators
 from scmle.contracts import errors
 from scmle.runtime import logs
 from scmle.runtime import tracing
@@ -48,7 +47,6 @@ __all__ = [
     "main",
     "report",
     "select",
-    "validators",
 ]
 
 LOGGER = logging.getLogger(__name__)
@@ -76,12 +74,10 @@ REGISTRY: tuple[tuple[str, str, str], ...] = (
     ("operate", "rollout", "Operation"),
     ("deploy", "rollout", "Deployment"),
     ("trail", "governance", "Trail"),
-    ("records", "maintenance", "Records"),
     ("cluster", "clustering", "Clustering"),
     ("forget", "erasure", "Forgetting"),
     ("retire", "erasure", "Retirement"),
     ("delete", "erasure", "Deletion"),
-    ("store", "storage", "Storage"),
 )
 
 # Classes this package names that no command is registered under.

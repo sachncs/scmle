@@ -207,13 +207,13 @@ def torn_certificate(
         torn_detected, [(offset + s, False) for s in range(TORN_RUNS)], workers
     )
     result = qualification.Certificate(
-        TORN_ID,
-        TORN_DEFECT,
-        TORN_RUNS,
-        sum(noisy),
-        TORN_RUNS,
-        sum(quiet),
-        randomness.Stream(
+        detector=TORN_ID,
+        defect=TORN_DEFECT,
+        planted=TORN_RUNS,
+        detected=sum(noisy),
+        clean=TORN_RUNS,
+        alarms=sum(quiet),
+        seeds=randomness.Stream(
             seed=offset, component="ingest.certify.torn", index=0
         ).path(),
     )
@@ -300,13 +300,13 @@ def reconcile_certificate(
         counts[kind] = {"planted": RECONCILE_RUNS, "detected": sum(flagged)}
         results.append(
             qualification.Certificate(
-                reconcile.DETECTOR_ID,
-                kind,
-                RECONCILE_RUNS,
-                sum(flagged),
-                RECONCILE_RUNS,
-                sum(clean),
-                randomness.Stream(
+                detector=reconcile.DETECTOR_ID,
+                defect=kind,
+                planted=RECONCILE_RUNS,
+                detected=sum(flagged),
+                clean=RECONCILE_RUNS,
+                alarms=sum(clean),
+                seeds=randomness.Stream(
                     seed=offset, component="ingest.certify.reconcile", index=0
                 ).path(),
             )
@@ -751,8 +751,10 @@ def multiplicity(offset: int) -> dict[str, Any]:
         ledger = scmle.assurance.ledger.ledger.Ledger.create(
             None,
             charter_hash="0" * 64,
-            config=online_fdr.Settings("lord++", fractions.Fraction(1, 20)),
-            alpha_confirm=fractions.Fraction(1, 20),
+            config=online_fdr.Settings(
+                rule="lord++", alpha=fractions.Fraction(1, 20)
+            ),
+            alpha=fractions.Fraction(1, 20),
             seed=seed,
         )
         synthesize.enlist(ledger, found)

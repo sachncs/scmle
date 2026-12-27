@@ -109,34 +109,42 @@ class Structure:
             if edge.source not in declared:
                 issues.append(
                     Issue(
-                        "missing_endpoint",
-                        f"edge source '{edge.source}' is not a declared node",
-                        (edge.source,),
+                        code="missing_endpoint",
+                        message=(
+                            f"edge source '{edge.source}' is not a declared "
+                            "node"
+                        ),
+                        affected=(edge.source,),
                     )
                 )
             if edge.target not in declared:
                 issues.append(
                     Issue(
-                        "missing_endpoint",
-                        f"edge target '{edge.target}' is not a declared node",
-                        (edge.target,),
+                        code="missing_endpoint",
+                        message=(
+                            f"edge target '{edge.target}' is not a declared "
+                            "node"
+                        ),
+                        affected=(edge.target,),
                     )
                 )
             if edge.source == edge.target:
                 issues.append(
                     Issue(
-                        "self_loop",
-                        f"self-loop found on node '{edge.source}'",
-                        (edge.source,),
+                        code="self_loop",
+                        message=f"self-loop found on node '{edge.source}'",
+                        affected=(edge.source,),
                     )
                 )
             if not math.isfinite(edge.weight):
                 issues.append(
                     Issue(
-                        "invalid_weight",
-                        f"edge '{edge.source}->{edge.target}' has a non-finite "
-                        "weight",
-                        (edge.source, edge.target),
+                        code="invalid_weight",
+                        message=(
+                            f"edge '{edge.source}->{edge.target}' has a "
+                            "non-finite weight"
+                        ),
+                        affected=(edge.source, edge.target),
                     )
                 )
             key = self.canonicalize(edge)
@@ -145,13 +153,13 @@ class Structure:
             if count > 1:
                 issues.append(
                     Issue(
-                        "duplicate_edge",
-                        f"edge {key[0]}->{key[1]} ({key[2]}) occurs "
+                        code="duplicate_edge",
+                        message=f"edge {key[0]}->{key[1]} ({key[2]}) occurs "
                         f"{count} times",
-                        key,
+                        affected=key,
                     )
                 )
-        return Validation(tuple(issues))
+        return Validation(issues=tuple(issues))
 
     def ensure(self) -> None:
         """Raises `ValidationError` unless the graph is valid.

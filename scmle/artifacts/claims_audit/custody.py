@@ -9,8 +9,8 @@ from scmle.artifacts.claims_audit import verdict
 from scmle.assurance import coverage_run
 from scmle.assurance.custody import sealed
 from scmle.assurance.ledger import confirm
-import scmle.assurance.ledger.ledger
 from scmle.contracts import errors
+from scmle.contracts import signing
 from scmle.decision import reports
 
 
@@ -264,7 +264,7 @@ def corroborate(
     problems = []
     try:
         claim = json.loads(claim_path.read_text(encoding="utf-8"))
-        found = scmle.assurance.ledger.ledger.digest(claim)
+        found = signing.Signer.digest(claim)
     except (OSError, ValueError, TypeError):
         # handled: returned as failed finding/problem/refusal with error text
         claim, found = None, None

@@ -97,7 +97,7 @@ class Attestation:
             "evidence",
             "scope",
         ):
-            qualification.Field(name).require(getattr(self, name))
+            qualification.Field(name=name).require(getattr(self, name))
         issued = provenance.parse(self.date, "date")
         if provenance.parse(self.expires, "expires") < issued:
             raise errors.InputError("expires must not precede date")
@@ -162,7 +162,7 @@ class Attestation:
             field (including `signature`), has an extra one or fails the
             checks of `__post_init__` raises `ValueError`.
         """
-        qualification.Stored(cls).require(record)
+        qualification.Stored(kind=cls).require(record)
         return cls(**record)
 
 
@@ -182,10 +182,10 @@ class Applied:
     rejected: Mapping[str, str]
     evaluated: str
 
-    KEYS: ClassVar[scmle.contracts.records.Migration] = (
-        scmle.contracts.records.Migration(renames={"evaluated_on": "evaluated"})
+    spelling: ClassVar[scmle.contracts.records.Spelling] = (
+        scmle.contracts.records.Spelling(renames={"evaluated_on": "evaluated"})
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def encode(self) -> dict[str, Any]:
         """Builds the `attestations` section of `causal_claims.json`.
@@ -194,7 +194,7 @@ class Applied:
             A mapping of the evaluation date (`evaluated`), the accepted
             records and the rejection reason per assumption.
         """
-        return self.KEYS.upgrade(
+        return self.spelling.write(
             {
                 "evaluated_on": self.evaluated,
                 "accepted": [r.encode() for r in self.records],

@@ -57,11 +57,9 @@ class FaultyStore(objectstore.Depot):
             if self.skip <= number < self.skip + self.failures:
                 raise self.error()
 
-    def put(self, key, data, *, if_absent=False, if_version=None):
+    def put(self, key, data, *, exclusive=False, expected=None):
         self.strike("put", key)
-        return self.inner.put(
-            key, data, if_absent=if_absent, if_version=if_version
-        )
+        return self.inner.put(key, data, exclusive=exclusive, expected=expected)
 
     def get(self, key):
         self.strike("get", key)
@@ -75,6 +73,6 @@ class FaultyStore(objectstore.Depot):
         self.strike("list_objects", prefix)
         return self.inner.catalog(prefix)
 
-    def delete(self, key, *, if_version=None):
+    def delete(self, key, *, expected=None):
         self.strike("delete", key)
-        self.inner.delete(key, if_version=if_version)
+        self.inner.delete(key, expected=expected)

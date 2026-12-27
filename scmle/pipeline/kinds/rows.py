@@ -164,18 +164,20 @@ class Strata(splitters.splits.Group):
         notes: list[str] = ["test groups drawn stratified by label"]
         if not self.task.classification:
             return splitters.Partition(
-                dev_ids,
-                test_ids,
-                list(
+                development=dev_ids,
+                test=test_ids,
+                folds=list(
                     model_selection.GroupKFold(n_splits=count).split(
                         numpy.arange(len(dev_ids)), groups=dev_groups
                     )
                 ),
-                notes,
+                notes=notes,
             )
         labels = frame[self.data.target].to_numpy()[dev_ids]
         chosen = self.fold(labels, dev_groups, count, notes)
-        return splitters.Partition(dev_ids, test_ids, chosen, notes)
+        return splitters.Partition(
+            development=dev_ids, test=test_ids, folds=chosen, notes=notes
+        )
 
 
 def purge(split: splitters.Split, labels: numpy.ndarray) -> splitters.Split:
@@ -214,7 +216,9 @@ def purge(split: splitters.Split, labels: numpy.ndarray) -> splitters.Split:
                 "purging cohorts empties a validation fold; provide more "
                 "distinct rows or fewer folds"
             )
-        folds.append((splitters.tuplify(fitted), splitters.tuplify(checked)))
+        folds.append(
+            (tuple(int(v) for v in fitted), tuple(int(v) for v in checked))
+        )
     if not len(keep):
         raise errors.BlockedError(
             "purging the cohorts of the test rows leaves no development row"
@@ -222,7 +226,7 @@ def purge(split: splitters.Split, labels: numpy.ndarray) -> splitters.Split:
     return splitters.Split(
         dataclasses.replace(
             manifest,
-            training=splitters.tuplify(train[keep]),
+            training=tuple(int(v) for v in train[keep]),
             folds=tuple(folds),
             notes=(
                 *manifest.notes,
@@ -409,16 +413,8 @@ class Cohorts(splitters.Splitter):
         marked = frame.assign(**{KEY: labels})
         part = Strata(grouped, self.task).partition(marked)
         thin = splitters.Splitter(grouped, self.task).support(marked, part)
-        manifest = splitters.Manifest(
-            strategy=Strata.name,
-            seed=validation.seed,
-            training=splitters.tuplify(part.development),
-            test=splitters.tuplify(part.test),
-            folds=tuple(
-                (splitters.tuplify(fit), splitters.tuplify(held))
-                for fit, held in part.folds
-            ),
-            notes=(*part.notes, *thin),
+        manifest = splitters.Manifest.draw(
+            part.note(*thin), strategy=Strata.name, seed=validation.seed
         )
         target = marked[data.target]
         features = marked.drop(columns=[data.target, KEY])
@@ -646,9 +642,9 @@ class Rows(abc.ABC):
 
         Returns:
             The unfitted column transformer
-            (`preprocessing.build`).
+            (`preprocessing.Layout.build`).
         """
-        return preprocessing.build(plan, options)
+        return preprocessing.Layout(plan=plan).build(options)
 
     def decode(self, labels: tuple[Any, ...] | None) -> tuple[Any, ...] | None:
         """Ordinal ranks decode to the recorded labels; else the classes.

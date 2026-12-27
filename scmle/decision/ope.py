@@ -154,13 +154,13 @@ class Estimate:
     tier: str
     clipped: bool
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={
             "ess_ratio": "ess",
             "clipped_share": "truncation",
         }
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def encode(self) -> dict[str, Any]:
         """Returns the JSON-ready record.
@@ -168,7 +168,7 @@ class Estimate:
         Returns:
             Every field of the estimate as a mapping.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 def weights(
@@ -340,7 +340,7 @@ def evaluate(
         raise errors.InputError(f"estimator must be one of {ESTIMATORS}")
     if not 0.0 < level < 1.0:
         raise errors.InputError("level must be strictly between 0 and 1")
-    qualification.Field("min_propensity").finite(min_propensity)
+    qualification.Field(name="min_propensity").finite(min_propensity)
     ess, reasons = screen(log, min_propensity, ess_floor)
     if reasons:
         return Estimate(

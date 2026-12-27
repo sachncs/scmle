@@ -66,7 +66,7 @@ class Estimator(Protocol):
         """
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Capabilities:
     """What an adapter can do; consumed by the planner.
 

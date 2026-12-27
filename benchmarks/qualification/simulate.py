@@ -142,7 +142,7 @@ def planted_world(
     check_features(features)
     if task not in TASKS:
         raise ValueError(f"task must be one of {TASKS}")
-    sigma = qualification.Field("noise_sd").finite(noise_sd)
+    sigma = qualification.Field(name="noise_sd").finite(noise_sd)
     if sigma <= 0.0:
         raise ValueError("noise_sd must be positive")
     unknown = sorted(set(effects) - set(features.columns))
@@ -150,7 +150,9 @@ def planted_world(
         raise ValueError(f"effects name unknown columns: {unknown}")
     full = dict.fromkeys(features.columns, 0.0)
     for name, value in effects.items():
-        full[name] = qualification.Field(f"effect of '{name}'").finite(value)
+        full[name] = qualification.Field(name=f"effect of '{name}'").finite(
+            value
+        )
     if not any(full.values()):
         raise ValueError("an alternative world needs a nonzero effect")
     rng = randomness.Stream(
@@ -201,7 +203,7 @@ def random_effects(
     names = list(columns)
     if not 1 <= n_signal <= len(names):
         raise ValueError("n_signal must be between 1 and the column count")
-    magnitude = qualification.Field("size").finite(size)
+    magnitude = qualification.Field(name="size").finite(size)
     if magnitude <= 0.0:
         raise ValueError("size must be positive")
     rng = randomness.Stream(
@@ -270,7 +272,7 @@ def check_permutation_scope(
     if groups is not None and len(groups) != rows:
         raise ValueError("groups must have one entry per row")
     if block_size is not None:
-        qualification.Field("block_size").count(block_size, minimum=2)
+        qualification.Field(name="block_size").count(block_size, minimum=2)
 
 
 def null_world(
@@ -367,7 +369,7 @@ def null_worlds(
     Yields:
         One null world per run, each with its own random stream.
     """
-    qualification.Field("runs").count(runs, minimum=1)
+    qualification.Field(name="runs").count(runs, minimum=1)
     check_features(features)
     for run in range(runs):
         yield build_null(features, outcome, seed, run, groups, block_size)
@@ -386,8 +388,8 @@ def size_band(alpha: float, runs: int) -> tuple[float, float]:
     Returns:
         The lower and upper edges of the band.
     """
-    level = qualification.Field("alpha").probability(alpha)
-    qualification.Field("runs").count(runs, minimum=1)
+    level = qualification.Field(name="alpha").probability(alpha)
+    qualification.Field(name="runs").count(runs, minimum=1)
     half = SIZE_BAND_SIGMAS * math.sqrt(level * (1.0 - level) / runs)
     return level - half, level + half
 
@@ -440,11 +442,11 @@ def rejection_rate(
     Raises:
         ValueError: If there are no worlds or a p-value is outside [0, 1].
     """
-    level = qualification.Field("alpha").probability(alpha)
+    level = qualification.Field(name="alpha").probability(alpha)
     rejections = 0
     runs = 0
     for world in worlds:
-        p_value = qualification.Field("p-value").probability(test(world))
+        p_value = qualification.Field(name="p-value").probability(test(world))
         rejections += int(p_value <= level)
         runs += 1
     if runs == 0:
@@ -482,10 +484,10 @@ def power_curve(
     Raises:
         ValueError: If an effect size is not positive.
     """
-    qualification.Field("runs").count(runs, minimum=1)
+    qualification.Field(name="runs").count(runs, minimum=1)
     curve: dict[float, RejectionRate] = {}
     for position, size in enumerate(grid):
-        if qualification.Field("effect size").finite(size) <= 0.0:
+        if qualification.Field(name="effect size").finite(size) <= 0.0:
             raise ValueError("effect sizes must be positive")
         worlds = (
             planted_world(
@@ -613,7 +615,10 @@ def summarize_false_discoveries(
     if not 0.0 < confidence < 1.0:
         raise ValueError("confidence must be within (0, 1)")
     values: Any = numpy.array(
-        [qualification.Field("proportion").probability(p) for p in proportions]
+        [
+            qualification.Field(name="proportion").probability(p)
+            for p in proportions
+        ]
     )
     mean = float(values.mean())
     runs = len(values)

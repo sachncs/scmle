@@ -78,7 +78,7 @@ def test_class_weight_requires_estimator_support(skewed_imbalanced):
     class NoWeights(models.Model):
         name = "no_weights"
         family = "test"
-        capabilities = models.Capabilities(frozenset({tasks.Task.BINARY}))
+        capabilities = models.Capabilities(tasks=frozenset({tasks.Task.BINARY}))
 
         def build(self, task, seed, params=None):
             return dummy.DummyClassifier(strategy="prior")

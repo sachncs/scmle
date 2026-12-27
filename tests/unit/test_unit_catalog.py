@@ -15,7 +15,7 @@ DIGEST = "ab" * 32
 
 
 def test_a_field_strips_whitespace_and_round_trips():
-    field = evidence.Field("  age ", " int64 ")
+    field = evidence.Field(name="  age ", kind=" int64 ")
     assert field.name == "age"
     assert field.kind == "int64"
     assert field.encode() == {"name": "age", "kind": "int64"}
@@ -34,15 +34,17 @@ def test_a_field_strips_whitespace_and_round_trips():
 )
 def test_a_field_with_a_blank_part_is_rejected(name, kind, message):
     with pytest.raises(errors.InputError, match=message):
-        evidence.Field(name, kind)
-
-
-def test_a_field_records_its_legacy_rename():
-    assert evidence.Field.migrations[0].renames == {"data_type": "kind"}
+        evidence.Field(name=name, kind=kind)
 
 
 def test_missingness_sorts_fields_and_reports_its_fraction():
-    record = evidence.Missingness("observed", 8, 2, 1, {"b": 1, "a": 1})
+    record = evidence.Missingness(
+        status="observed",
+        total=8,
+        missing=2,
+        incomplete=1,
+        fields={"b": 1, "a": 1},
+    )
     assert list(record.fields) == ["a", "b"]
     assert record.fraction == 0.25
     assert record.encode() == {
@@ -56,11 +58,18 @@ def test_missingness_sorts_fields_and_reports_its_fraction():
 
 
 def test_missingness_with_no_values_has_a_zero_fraction():
-    assert evidence.Missingness("observed", 0, 0, 0, {}).fraction == 0.0
+    assert (
+        evidence.Missingness(
+            status="observed", total=0, missing=0, incomplete=0, fields={}
+        ).fraction
+        == 0.0
+    )
 
 
 def test_missingness_may_have_all_values_missing():
-    record = evidence.Missingness("observed", 2, 2, 2, {"a": 2})
+    record = evidence.Missingness(
+        status="observed", total=2, missing=2, incomplete=2, fields={"a": 2}
+    )
     assert record.fraction == 1.0
 
 
@@ -83,11 +92,21 @@ def test_missingness_may_have_all_values_missing():
 )
 def test_missingness_rejects_inconsistent_counts(arguments, kind, message):
     with pytest.raises(kind, match=message):
-        evidence.Missingness(*arguments)
+        evidence.Missingness(
+            **dict(
+                zip(
+                    ("status", "total", "missing", "incomplete", "fields"),
+                    arguments,
+                    strict=False,
+                )
+            )
+        )
 
 
 def test_missingness_round_trips_and_checks_its_recorded_fraction():
-    record = evidence.Missingness("observed", 4, 1, 1, {"a": 1})
+    record = evidence.Missingness(
+        status="observed", total=4, missing=1, incomplete=1, fields={"a": 1}
+    )
     assert evidence.Missingness.decode(record.encode()) == record
     loose = {"status": "s", "total": 4, "missing": 1, "incomplete": 1}
     assert evidence.Missingness.decode(loose).fields == {}
@@ -95,17 +114,10 @@ def test_missingness_round_trips_and_checks_its_recorded_fraction():
         evidence.Missingness.decode(loose | {"missing_fraction": 0.5})
 
 
-def test_missingness_records_its_legacy_renames():
-    assert evidence.Missingness.migrations[0].renames == {
-        "total_values": "total",
-        "missing_values": "missing",
-        "rows_with_missing": "incomplete",
-        "by_field": "fields",
-    }
-
-
 def test_duplication_round_trips():
-    record = evidence.Duplication("observed", 2, 0.5, "m")
+    record = evidence.Duplication(
+        status="observed", rows=2, fraction=0.5, method="m"
+    )
     assert record.encode() == {
         "status": "observed",
         "rows": 2,
@@ -113,12 +125,18 @@ def test_duplication_round_trips():
         "method": "m",
     }
     assert evidence.Duplication.decode(record.encode()) == record
-    assert evidence.Duplication("s", 0, 0.0, "m").fraction == 0.0
-    assert evidence.Duplication("s", 1, 1.0, "m").fraction == 1.0
-    assert evidence.Duplication.migrations[0].renames == {
-        "duplicate_rows": "rows",
-        "duplicate_fraction": "fraction",
-    }
+    assert (
+        evidence.Duplication(
+            status="s", rows=0, fraction=0.0, method="m"
+        ).fraction
+        == 0.0
+    )
+    assert (
+        evidence.Duplication(
+            status="s", rows=1, fraction=1.0, method="m"
+        ).fraction
+        == 1.0
+    )
 
 
 @pytest.mark.parametrize(
@@ -136,11 +154,26 @@ def test_duplication_round_trips():
 )
 def test_duplication_rejects_bad_accounting(arguments, kind, message):
     with pytest.raises(kind, match=message):
-        evidence.Duplication(*arguments)
+        evidence.Duplication(
+            **dict(
+                zip(
+                    ("status", "rows", "fraction", "method"),
+                    arguments,
+                    strict=False,
+                )
+            )
+        )
 
 
 def test_labeling_sorts_its_distribution_and_round_trips():
-    record = evidence.Labeling("observed", "y", 3, 1, 2, {"b": 1, "a": 2})
+    record = evidence.Labeling(
+        status="observed",
+        field="y",
+        observed=3,
+        missing=1,
+        distinct=2,
+        distribution={"b": 1, "a": 2},
+    )
     assert list(record.distribution) == ["a", "b"]
     assert record.encode() == {
         "status": "observed",
@@ -154,15 +187,17 @@ def test_labeling_sorts_its_distribution_and_round_trips():
     bare = {"status": "s", "observed": 0, "missing": 0, "distinct": 0}
     assert evidence.Labeling.decode(bare).field is None
     assert evidence.Labeling.decode(bare).distribution == {}
-    assert evidence.Labeling.migrations[0].renames == {
-        "observed_count": "observed",
-        "missing_count": "missing",
-        "distinct_count": "distinct",
-    }
 
 
 def test_labeling_may_have_as_many_distinct_labels_as_observed():
-    record = evidence.Labeling("s", None, 2, 0, 2, {"a": 1, "b": 1})
+    record = evidence.Labeling(
+        status="s",
+        field=None,
+        observed=2,
+        missing=0,
+        distinct=2,
+        distribution={"a": 1, "b": 1},
+    )
     assert record.distinct == 2
 
 
@@ -184,7 +219,22 @@ def test_labeling_may_have_as_many_distinct_labels_as_observed():
 )
 def test_labeling_rejects_inconsistent_counts(arguments, kind, message):
     with pytest.raises(kind, match=message):
-        evidence.Labeling(*arguments)
+        evidence.Labeling(
+            **dict(
+                zip(
+                    (
+                        "status",
+                        "field",
+                        "observed",
+                        "missing",
+                        "distinct",
+                        "distribution",
+                    ),
+                    arguments,
+                    strict=False,
+                )
+            )
+        )
 
 
 def test_sequential_accepts_ordered_containers_but_not_text_or_mappings():
@@ -293,8 +343,8 @@ def test_fallback_describes_bytes_scalars_and_opaque_objects():
 def test_describe_keeps_duplicate_columns_in_order():
     frame = pandas.DataFrame([[1, 2.5]], columns=["x", "x"])
     assert inspection.Frame(frame=frame).describe() == (
-        evidence.Field("x", "int64"),
-        evidence.Field("x", "float64"),
+        evidence.Field(name="x", kind="int64"),
+        evidence.Field(name="x", kind="float64"),
     )
 
 
@@ -314,7 +364,10 @@ def test_dedupe_counts_every_copy_of_a_duplicate_row():
     frame = pandas.DataFrame({"a": [1, 1, 2, 3]})
     record = inspection.Frame(frame=frame).dedupe()
     assert record == evidence.Duplication(
-        "observed", 2, 0.5, "pandas.DataFrame.duplicated(keep=False)"
+        status="observed",
+        rows=2,
+        fraction=0.5,
+        method="pandas.DataFrame.duplicated(keep=False)",
     )
     empty = inspection.Frame(frame=pandas.DataFrame({"a": []})).dedupe()
     assert (empty.rows, empty.fraction) == (0, 0.0)
@@ -337,7 +390,14 @@ def test_summarize_without_a_declared_label_blocks_supervised_use():
     label, limitations, blockers = inspection.Frame(
         frame=pandas.DataFrame()
     ).summarize(None)
-    assert label == evidence.Labeling("not_declared", None, 0, 0, 0, {})
+    assert label == evidence.Labeling(
+        status="not_declared",
+        field=None,
+        observed=0,
+        missing=0,
+        distinct=0,
+        distribution={},
+    )
     assert limitations == ("label_was_not_declared",)
     assert blockers == ("label_contract_not_declared_for_supervised_use",)
 
@@ -364,7 +424,12 @@ def test_summarize_counts_labels_by_canonical_value():
     frame = pandas.DataFrame({"y": ["a", "b", "a", None]})
     label, limitations, blockers = inspection.Frame(frame=frame).summarize("y")
     assert label == evidence.Labeling(
-        "observed", "y", 3, 1, 2, {'"a"': 2, '"b"': 1}
+        status="observed",
+        field="y",
+        observed=3,
+        missing=1,
+        distinct=2,
+        distribution={'"a"': 2, '"b"': 1},
     )
     assert (limitations, blockers) == ((), ())
 
@@ -441,7 +506,7 @@ def test_examine_uses_a_supplied_identity_in_normal_form():
 def test_examine_digests_bytes_without_decoding_them():
     observed = inspection.Observation.examine(b"abc", None, None)
     assert observed.identity == (f"sha256:{hashlib.sha256(b'abc').hexdigest()}")
-    assert observed.schema == (evidence.Field("payload", "bytes"),)
+    assert observed.schema == (evidence.Field(name="payload", kind="bytes"),)
     assert observed.samples == 1
     assert observed.shape == (3,)
     assert observed.missingness.status == "not_observed"
@@ -466,7 +531,7 @@ def test_examine_needs_an_identity_for_opaque_data():
     observed = inspection.Observation.examine(
         numpy.zeros((1, 1, 1)), None, DIGEST
     )
-    assert observed.schema == (evidence.Field("value", "ndarray"),)
+    assert observed.schema == (evidence.Field(name="value", kind="ndarray"),)
     assert observed.shape == (1, 1, 1)
     assert observed.limitations == (
         "schema_and_quality_metrics_were_not_observed",

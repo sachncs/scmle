@@ -33,7 +33,7 @@ class Edict(enum.StrEnum):
     DEFER = "defer"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Decision:
     """One auditable planner decision.
 
@@ -56,7 +56,7 @@ class Decision:
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Plan:
     """Declarative, auditable description of the proposed workflow.
 
@@ -69,19 +69,10 @@ class Plan:
         budget: Wall-clock optimization budget, in seconds.
         decisions: Included / rejected / deferred techniques with reasons.
         warnings: Risks surfaced during planning.
-        migrations: Version steps of the stored plan.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "plan_id": "identifier",
-                "validation_strategy": "validation",
-                "candidate_models": "candidates",
-                "optimization_budget_seconds": "budget",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     identifier: str
     task: str
@@ -112,18 +103,16 @@ class Plan:
     def decode(cls, record: dict[str, Any]) -> Self:
         """Rebuilds a plan from `encode` output.
 
-        A stored plan of an older schema version is migrated first. Every
-        key written by `encode` is required; a missing key raises
+        Every key written by `encode` is required; a missing key raises
         `KeyError`.
 
         Args:
-            record: A mapping as produced by `encode`, at any supported
-                schema version.
+            record: A mapping as produced by `encode`.
 
         Returns:
             The plan.
         """
-        record = records.History(cls.migrations, cls.__name__).load(record)
+        record = records.Version(cls.current, cls.__name__).load(record)
         return cls(
             identifier=record["identifier"],
             task=record["task"],
@@ -132,7 +121,11 @@ class Plan:
             candidates=tuple(record["candidates"]),
             budget=record["budget"],
             decisions=tuple(
-                Decision(d["technique"], Edict(d["action"]), d["reason"])
+                Decision(
+                    technique=d["technique"],
+                    action=Edict(d["action"]),
+                    reason=d["reason"],
+                )
                 for d in record["decisions"]
             ),
             warnings=tuple(record["warnings"]),
@@ -141,7 +134,7 @@ class Plan:
     def encode(self) -> dict[str, Any]:
         """Returns a JSON-serializable mapping."""
         return {
-            "schema_version": records.ORIGIN + len(self.migrations),
+            "schema_version": self.current,
             "identifier": self.identifier,
             "task": self.task,
             "metric": self.metric,
@@ -183,29 +176,10 @@ class Trial:
             the libraries its model needs).
         training: Per-fold scores on the rows each model was fitted on,
             for the fit-health check (a bounded sample of those rows).
-        migrations: Version steps of the stored trial. Version 2 writes
-            single-word keys (`identifier`, `model`, `score`, `deviation`,
-            `folds`, `fit` in seconds, `access`, `evaluation`, `training`);
-            version 3 renames `fit` to `seconds`, the names of the fields. A
-            trial carries no version key, so `decode` reads every layout.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "trial_id": "identifier",
-                "model_name": "model",
-                "score_mean": "score",
-                "score_std": "deviation",
-                "fold_scores": "folds",
-                "fit_seconds": "fit",
-                "observed_access": "access",
-                "evaluation_config": "evaluation",
-                "train_scores": "training",
-            }
-        ),
-        records.Migration(renames={"fit": "seconds"}),
-    )
+    current: ClassVar[int] = 3
 
     identifier: str
     model: str
@@ -237,27 +211,23 @@ class Trial:
             if self.failure
             else ""
         )
-        return records.History(self.migrations).upgrade(record, records.ORIGIN)
+        return record
 
     @classmethod
     def decode(cls, record: Mapping[str, Any]) -> Self:
-        """Rebuilds a trial from `encode` output of any version.
+        """Rebuilds a trial from `encode` output.
 
         Args:
-            record: A stored trial, with the version-1 keys (`trial_id`,
-                `model_name`, ...), the version-2 keys (`identifier`,
-                `model`, ..., `fit`) or the version-3 keys (`seconds` in
-                place of `fit`).
+            record: A stored trial.
 
         Returns:
             The trial; `failure` is parsed back from its JSON text.
 
         Raises:
-            InputError: If the record mixes an old key with its new one.
+            InputError: If the record names a schema version other than the
+                current one.
         """
-        layout = records.History(cls.migrations, cls.__name__).load(record)
-        layout.pop(records.KEY)
-        fields = dict(layout)
+        fields = records.Version(cls.current, cls.__name__).strip(record)
         failure = fields.get("failure") or {}
         fields["failure"] = (
             json.loads(failure) if isinstance(failure, str) else failure
@@ -266,7 +236,7 @@ class Trial:
         return cls(**fields)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Precedent:
     """What is remembered about a past run, for meta-learning.
 

@@ -4,8 +4,8 @@ from collections.abc import Callable
 from collections.abc import Mapping
 from typing import Any
 
-import scmle.assurance.ledger.ledger
 from scmle.contracts import qualification
+from scmle.contracts import signing
 from scmle.governance import deployment_ledger
 from scmle.governance import never_list
 from scmle.governance.loop import memory
@@ -69,7 +69,7 @@ class Desk(memory.Memory):
                 "phase": deployment_ledger.PHASE_OPEN,
                 "id": identity,
                 "question": question,
-                "question_hash": scmle.assurance.ledger.ledger.digest(question),
+                "question_hash": signing.Signer.digest(question),
                 "evidence": list(evidence),
                 "proposed_default": proposed_default or self.policy.fallback,
             },

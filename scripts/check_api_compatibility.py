@@ -50,6 +50,7 @@ from scmle.security import access
 from scmle.security import audit
 from scmle.security import tokens
 from scmle.storage import objectstore
+from scmle.storage import retrier
 from scmle.storage import tenancy
 import scmle.trail.builder
 import scmle.trail.chain
@@ -160,18 +161,18 @@ EXTENSION_SURFACES = {
             "Disk",
             "Metadata",
             "Depot",
-            "Retrier",
             "StoreError",
             "EscapeError",
         ),
     ),
+    "scmle.storage.retrier": (retrier, ("Retrier",)),
     "scmle.storage.tenancy": (
         tenancy,
-        ("Tenancy", "TenantError", "confine", "directory", "qualify"),
+        ("Tenancy", "Tenant", "TenantError"),
     ),
     "scmle.assurance.ledger.confirm.thresholdout": (
         thresholdout,
-        ("Answer", "Session", "Terms", "Thresholdout", "minimum"),
+        ("Answer", "Session", "Terms", "Thresholdout"),
     ),
     "scmle.assurance.detectors.minhash": (
         minhash,
@@ -345,7 +346,7 @@ ROOT_SURFACES = {
         "Period",
     ),
     "scmle.evaluation.metrics": ("register",),
-    # Constants (FAMILIES, ALPHA, PAIRS, TIMED, ENTITY_AWARE and the
+    # Constants (FAMILIES, ALPHA, PAIRS, TIMED and the
     # calibration constants) have no signature, so only callables are
     # pinned here.
     "scmle.models.forecast": (

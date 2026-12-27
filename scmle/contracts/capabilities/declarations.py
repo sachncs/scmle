@@ -7,7 +7,6 @@ from typing import ClassVar
 from typing import TYPE_CHECKING
 
 from scmle.contracts import errors
-from scmle.contracts import records
 from scmle.contracts import tasks
 from scmle.contracts.capabilities import axes
 
@@ -15,19 +14,6 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
 
 logger = logging.getLogger(__name__)
-
-RESOURCES = records.Migration(
-    renames={
-        "cpu_cores": "cpu",
-        "memory_gb": "memory",
-        "disk_gb": "disk",
-        "gpu_required": "gpu",
-        "network_required": "network",
-        "max_rows": "rows",
-    }
-)
-"""Version 2 of stored resources: Kubernetes-like single words; the units
-(cores, gigabytes) are in the field descriptions."""
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -39,10 +25,8 @@ class Declaration:
     modalities and optional dependencies it claims, and why it remains
     blocked before a complete task/evaluation contract exists.
 
-    Version 2 of the stored declaration writes `family`, `extras`,
-    `failures` and `links` for the version-1 keys `model_family`,
-    `required_extras`, `failure_modes` and `evidence_links`; `migrations`
-    moves a stored layout between the versions.
+    Version 2 of the stored declaration writes single-word keys (`family`,
+    `extras`, `failures`, `links`).
 
     Attributes:
         family: Lowercase family name.
@@ -53,20 +37,10 @@ class Declaration:
         modes: Known failure conditions; stored as `failures`.
         links: References to tests or evidence artifacts.
         limitations: User-visible limitations of the declaration.
-        migrations: Version steps of the stored declaration.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={
-                "model_family": "family",
-                "required_extras": "extras",
-                "failure_modes": "failures",
-                "evidence_links": "links",
-            },
-            parts={"resources": RESOURCES},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     family: str
     status: axes.Status
@@ -260,13 +234,10 @@ class Coordinate:
         fairness: Fairness contract that must be available.
         explainability: Explanation contract that must be available.
         inference: Inference surface that must be available.
-        migrations: Version steps of the stored key; version 2 writes
-            `model_family` as `family`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"model_family": "family"}),
-    )
+    current: ClassVar[int] = 2
 
     modality: axes.Modality
     task: tasks.Task
@@ -341,10 +312,10 @@ class Resources:
             stored as `network`.
         rows: Practical row limit, if one is known; stored as `rows`.
         notes: Human-readable constraints that belong in release evidence.
-        migrations: Version steps of the stored resources.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (RESOURCES,)
+    current: ClassVar[int] = 2
 
     cores: int = 1
     memory: float = 1.0
@@ -382,7 +353,7 @@ class Resources:
         """Returns a stable, JSON-compatible representation.
 
         Returns:
-            The resources in their version-2 layout.
+            The resources in their stored layout.
         """
         return {
             "cpu": self.cores,
@@ -407,24 +378,10 @@ class Capability:
         modes: Known conditions that must be handled or reported.
         links: References to tests or evidence artifacts.
         limitations: User-visible limitations of the declaration.
-        migrations: Version steps of the stored capability; version 2
-            writes `extras`, `failures` and `links`, and the key and
-            resources in their version-2 layouts.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={
-                "required_extras": "extras",
-                "failure_modes": "failures",
-                "evidence_links": "links",
-            },
-            parts={
-                "key": Coordinate.migrations[0],
-                "resources": RESOURCES,
-            },
-        ),
-    )
+    current: ClassVar[int] = 2
 
     key: Coordinate
     status: axes.Status

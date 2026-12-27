@@ -45,13 +45,17 @@ def test_ingestion_ledger_commits_atomically_and_retries_idempotently(tmp_path):
     source = incremental.Replay(
         "memory://events", [event("a", 1, 0), event("b", 2, 1)]
     )
-    ledger = incremental.Ledger(tmp_path / "ingestion.json", source.identity)
+    ledger = incremental.Ledger(
+        path=tmp_path / "ingestion.json", identity=source.identity
+    )
 
     batch = ledger.read(source, limit=1)
     committed = ledger.commit(batch)
     retried = ledger.commit(batch)
     next_batch = ledger.read(source)
-    reopened = incremental.Ledger(ledger.path, source.identity).load()
+    reopened = incremental.Ledger(
+        path=ledger.path, identity=source.identity
+    ).load()
 
     assert committed == retried == reopened
     assert committed.checkpoint.sequence == 1
@@ -64,7 +68,9 @@ def test_late_data_policy_is_explicit():
     records = [event("late", 1, 0), event("fresh", 3, 2)]
     source_identity = incremental.Replay("memory://events", records).identity
     checkpoint = incremental.Checkpoint(
-        source_identity, sequence=2, watermark="2026-10-20T10:01:00+00:00"
+        source=source_identity,
+        sequence=2,
+        watermark="2026-10-20T10:01:00+00:00",
     )
 
     dropped = incremental.Replay(
@@ -91,7 +97,7 @@ def test_accepting_only_late_events_never_moves_the_checkpoint_back():
         incremental.Lateness.ACCEPT,
     )
     checkpoint = incremental.Checkpoint(
-        source.identity,
+        source=source.identity,
         sequence=5,
         watermark="2026-10-20T10:01:00+00:00",
     )
@@ -167,14 +173,16 @@ def test_event_stream_source_rejects_wrong_checkpoint_before_polling():
     other = incremental.Replay("memory://other", ()).identity
 
     with pytest.raises(incremental.IncrementalError, match="different source"):
-        source.read(incremental.Checkpoint(other))
+        source.read(incremental.Checkpoint(source=other))
     assert calls == []
 
 
 def test_incremental_state_rejects_cross_source_reads_and_commits(tmp_path):
     first = incremental.Replay("memory://first", [event("a", 1, 0)])
     second = incremental.Replay("memory://second", [event("b", 1, 0)])
-    ledger = incremental.Ledger(tmp_path / "ingestion.json", first.identity)
+    ledger = incremental.Ledger(
+        path=tmp_path / "ingestion.json", identity=first.identity
+    )
 
     with pytest.raises(incremental.IncrementalError, match="does not match"):
         ledger.read(second)
@@ -182,9 +190,11 @@ def test_incremental_state_rejects_cross_source_reads_and_commits(tmp_path):
     with pytest.raises(incremental.IncrementalError, match="does not match"):
         ledger.commit(
             incremental.Batch(
-                second.identity,
-                batch.events,
-                incremental.Checkpoint(second.identity, 1),
+                identity=second.identity,
+                events=batch.events,
+                checkpoint=incremental.Checkpoint(
+                    source=second.identity, sequence=1
+                ),
             )
         )
 
@@ -196,7 +206,9 @@ def test_idempotent_sink_commit_filters_duplicates_and_persists_receipt(
     source = incremental.Replay(
         "memory://events", [event("a", 1, 0), event("b", 2, 1)]
     )
-    ledger = incremental.Ledger(tmp_path / "sink.json", source.identity)
+    ledger = incremental.Ledger(
+        path=tmp_path / "sink.json", identity=source.identity
+    )
     written = []
 
     first = ledger.finalize(
@@ -217,7 +229,9 @@ def test_idempotent_sink_commit_filters_duplicates_and_persists_receipt(
 
 def test_idempotent_sink_keeps_state_unchanged_when_writer_fails(tmp_path):
     source = incremental.Replay("memory://events", [event("a", 1, 0)])
-    ledger = incremental.Ledger(tmp_path / "sink.json", source.identity)
+    ledger = incremental.Ledger(
+        path=tmp_path / "sink.json", identity=source.identity
+    )
 
     def fail(events: tuple[incremental.Event, ...]):
         del events
@@ -235,7 +249,9 @@ def test_event_consumer_commits_before_acknowledging(tmp_path):
     source = incremental.Replay(
         "memory://events", [event("a", 1, 0), event("b", 2, 1)]
     )
-    ledger = incremental.Ledger(tmp_path / "consumer.json", source.identity)
+    ledger = incremental.Ledger(
+        path=tmp_path / "consumer.json", identity=source.identity
+    )
     written = []
     acknowledgements = []
 
@@ -260,7 +276,9 @@ def test_event_consumer_retries_ack_without_replaying_the_sink(tmp_path):
     """An ack outage leaves durable evidence for a later idempotent retry."""
     available = [event("a", 1, 0)]
     source = incremental.Replay("memory://events", lambda: tuple(available))
-    ledger = incremental.Ledger(tmp_path / "consumer.json", source.identity)
+    ledger = incremental.Ledger(
+        path=tmp_path / "consumer.json", identity=source.identity
+    )
     written = []
     attempts = []
 
@@ -294,6 +312,16 @@ def test_event_consumer_retries_ack_without_replaying_the_sink(tmp_path):
 
 def test_event_contract_rejects_naive_timestamps_and_invalid_sequences():
     with pytest.raises(ValueError, match="timezone"):
-        incremental.Event("a", 1, "2026-10-20T10:00:00", {"value": 1})
+        incremental.Event(
+            identifier="a",
+            sequence=1,
+            occurred="2026-10-20T10:00:00",
+            payload={"value": 1},
+        )
     with pytest.raises(ValueError, match="positive"):
-        incremental.Event("a", 0, "2026-10-20T10:00:00+00:00", {"value": 1})
+        incremental.Event(
+            identifier="a",
+            sequence=0,
+            occurred="2026-10-20T10:00:00+00:00",
+            payload={"value": 1},
+        )

@@ -88,12 +88,12 @@ def labelcost(
 ) -> float:
     """Estimates judging and applying pseudo-labels to a trial's pipeline.
 
-    The judgement (`pseudo_labeling.judge`) fits, in each fold, the plain
-    pipeline and one self-trained on the fold's rows plus at most every
-    unlabeled row; the final self-training refits on every development row
-    plus them. A fit's seconds are taken as linear in its rows, as
-    `Assessment.hold` takes the refit on every row; no new margin is added
-    beyond `FIT_MARGIN`, already in each fold fit.
+    The judgement (`pseudo_labeling.Outcome.judge`) fits, in each fold, the
+    plain pipeline and one self-trained on the fold's rows plus at most
+    every unlabeled row; the final self-training refits on every
+    development row plus them. A fit's seconds are taken as linear in its
+    rows, as `Assessment.hold` takes the refit on every row; no new margin
+    is added beyond `FIT_MARGIN`, already in each fold fit.
 
     Args:
         board: The run's board, holding the split.
@@ -294,6 +294,8 @@ def dimensions(
     target = frame[data.target].dropna()
     named = {data.target, *data.targets}
     columns = sum(1 for column in frame.columns if column not in named)
-    task = task or scmle.data.validation.target.Resolver(spec).resolve(target)
+    task = task or scmle.data.validation.target.Resolver.choose(spec).resolve(
+        target
+    )
     classes = int(target.nunique()) if task.classification else 0
     return len(target), columns, classes

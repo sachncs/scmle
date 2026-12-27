@@ -14,7 +14,7 @@ from scmle.data.readers.streaming import transaction
 logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Archive(sidecar.Sidecar):
     """Durable streaming state bound to one source and its raw snapshot.
 

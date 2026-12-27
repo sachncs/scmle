@@ -52,7 +52,7 @@ class Satisfaction:
     small: tuple[str, ...]
     alpha: float
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={
             "max_gap": "gap",
             "point_gap": "estimate",
@@ -60,7 +60,7 @@ class Satisfaction:
             "small_groups": "small",
         }
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def encode(self) -> dict[str, Any]:
         """Returns the JSON-ready record.
@@ -68,7 +68,7 @@ class Satisfaction:
         Returns:
             Every field of the test as a mapping.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 def screen(

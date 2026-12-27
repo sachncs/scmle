@@ -327,7 +327,7 @@ def test_augmentation_normalises_its_provenance():
     }
     assert record.identity == (
         '{"operation":"flip","parameters":{"a":[1,2],"b":1},'
-        '"parent_source":"mem://p","tool":"t"}'
+        '"parent":"mem://p","tool":"t"}'
     )
     with pytest.raises(TypeError):
         record.parameters["c"] = 1
@@ -411,7 +411,7 @@ def test_islands_returns_components_of_two_or_more():
 
 def test_near_duplicate_groups_need_distinct_content():
     data = dataset.Dataset(
-        (
+        samples=(
             make(100, "mem://a"),
             make(101, "mem://b"),
             make(100, "mem://c"),
@@ -422,7 +422,9 @@ def test_near_duplicate_groups_need_distinct_content():
         ("mem://a", "mem://b", "mem://c"),
     )
     assert data.group(limit=1) == ()
-    identical = dataset.Dataset((make(1, "mem://a"), make(1, "mem://b")))
+    identical = dataset.Dataset(
+        samples=(make(1, "mem://a"), make(1, "mem://b"))
+    )
     assert identical.group() == ()
     far = data.group(side=2, distance=64)
     assert far == (("mem://a", "mem://b", "mem://c", "mem://d"),)
@@ -439,29 +441,29 @@ def test_near_duplicate_groups_need_distinct_content():
     ],
 )
 def test_near_duplicate_groups_validate_limits(kwargs, message):
-    data = dataset.Dataset((make(1, "mem://a"),))
+    data = dataset.Dataset(samples=(make(1, "mem://a"),))
     with pytest.raises(errors.InputError, match=message):
         data.group(**kwargs)
 
 
 def test_a_dataset_hash_ignores_order_and_binds_augmentation():
     first, second = make(1, "mem://a"), make(2, "mem://b")
-    forward = dataset.Dataset((first, second))
-    assert dataset.Dataset((second, first)).digest == forward.digest
+    forward = dataset.Dataset(samples=(first, second))
+    assert dataset.Dataset(samples=(second, first)).digest == forward.digest
     augmented = make(
         2,
         "mem://b",
         augmentation=sample.Augmentation(source="mem://a", operation="flip"),
     )
-    assert dataset.Dataset((first, augmented)).digest != forward.digest
+    assert dataset.Dataset(samples=(first, augmented)).digest != forward.digest
     with pytest.raises(errors.KindError, match="only Sample"):
-        dataset.Dataset(("x",))
+        dataset.Dataset(samples=("x",))
     assert forward.size == 2
 
 
 def test_deduplicate_keeps_the_smallest_source_per_content():
     data = dataset.Dataset(
-        (make(1, "mem://c"), make(1, "mem://a"), make(2, "mem://b"))
+        samples=(make(1, "mem://c"), make(1, "mem://a"), make(2, "mem://b"))
     )
     kept = data.deduplicate()
     assert sorted(s.source for s in kept.samples) == ["mem://a", "mem://b"]
@@ -471,7 +473,7 @@ def test_deduplicate_keeps_the_smallest_source_per_content():
 
 
 def test_flatten_builds_one_row_per_sample():
-    data = dataset.Dataset((make(51, "mem://a"), make(102, "mem://b")))
+    data = dataset.Dataset(samples=(make(51, "mem://a"), make(102, "mem://b")))
     features = data.flatten((1, 1), "RGB")
     assert features.shape == (2, 3)
     assert features.dtype == numpy.float32
@@ -489,7 +491,7 @@ def test_split_keeps_groups_whole():
     samples = tuple(
         make(i, f"mem://{i}", group_id=f"g{i % 5}") for i in range(10)
     )
-    split = dataset.Dataset(samples).split(0.2, 0.2, seed=1)
+    split = dataset.Dataset(samples=samples).split(0.2, 0.2, seed=1)
     cohorts = split.cohorts()
     assert [len(cohorts[k]) for k in ("train", "validation", "test")] == [
         3,
@@ -500,7 +502,7 @@ def test_split_keeps_groups_whole():
     with pytest.raises(errors.InputError, match="empty image dataset"):
         dataset.Dataset().split()
     with pytest.raises(errors.InputError, match="must be < 1"):
-        dataset.Dataset(samples).split(0.5, 0.5)
+        dataset.Dataset(samples=samples).split(0.5, 0.5)
 
 
 def test_a_split_lists_its_cohorts():
@@ -518,7 +520,7 @@ def test_a_split_lists_its_cohorts():
 
 def test_profile_measures_pixels_and_shapes():
     data = dataset.Dataset(
-        (
+        samples=(
             sample.Sample.parse(flat(100, 2, 2), "mem://a"),
             sample.Sample.parse(flat(200, 4, 2), "mem://b"),
             sample.Sample.parse(flat(100, 2, 2, "L"), "mem://c"),
@@ -564,7 +566,7 @@ def test_palette_averages_channel_statistics():
     split = sample.Sample.parse(
         encode(numpy.array([[[0, 0, 0], [100, 100, 100]]]))
     )
-    mean, variance = dataset.Dataset((split,)).palette(1, (2, 1))
+    mean, variance = dataset.Dataset(samples=(split,)).palette(1, (2, 1))
     assert mean.tolist() == [50.0, 50.0, 50.0]
     assert variance.tolist() == [2500.0, 2500.0, 2500.0]
 
@@ -581,13 +583,13 @@ def test_augmentation_summary_lists_external_parents():
         "mem://c",
         augmentation=sample.Augmentation(source="mem://z", operation="crop"),
     )
-    assert dataset.Dataset((inside,)).augmentation() == {
+    assert dataset.Dataset(samples=(inside,)).augmentation() == {
         "status": "absent",
         "augmented_sample_count": 0,
         "operations": [],
         "external_parent_sources": [],
     }
-    assert dataset.Dataset((inside, child, orphan)).augmentation() == {
+    assert dataset.Dataset(samples=(inside, child, orphan)).augmentation() == {
         "status": "declared",
         "augmented_sample_count": 2,
         "operations": ["crop", "flip"],
@@ -597,7 +599,7 @@ def test_augmentation_summary_lists_external_parents():
 
 def test_defects_lists_quality_findings_in_order():
     collection = dataset.Dataset(
-        (make(1, "mem://a"), make(1, "mem://b"), make(2, "mem://c"))
+        samples=(make(1, "mem://a"), make(1, "mem://b"), make(2, "mem://c"))
     )
     profile = collection.profile(max_samples=2)
     findings = collection.defects(profile, [("mem://a", "mem://b")], 2)
@@ -634,7 +636,7 @@ def test_curate_assembles_profile_and_findings():
         source="mem://s",
         label="x",
     )
-    data = dataset.Dataset((sensitive, make(1, "mem://t", label="y")))
+    data = dataset.Dataset(samples=(sensitive, make(1, "mem://t", label="y")))
     report = data.curate()
     assert report.modality == "image"
     assert report.samples == 2

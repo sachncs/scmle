@@ -66,7 +66,7 @@ class Fixtures:
                     group_id=f"group-{index}",
                 )
             )
-        return image.Image(modalities.image.Dataset(tuple(samples)))
+        return image.Image(modalities.image.Dataset(samples=tuple(samples)))
 
     @staticmethod
     def sounds():
@@ -88,7 +88,7 @@ class Fixtures:
                     group_id=f"speaker-{index}",
                 )
             )
-        return audio.Audio(modalities.audio.Dataset(tuple(samples)))
+        return audio.Audio(modalities.audio.Dataset(samples=tuple(samples)))
 
     @staticmethod
     def samples():
@@ -118,7 +118,7 @@ class Fixtures:
             )
 
         return video.Footage(
-            modalities.video.Dataset(Fixtures.samples()),
+            modalities.video.Dataset(samples=Fixtures.samples()),
             decoder=decoder,
             frames=4,
         )
@@ -134,7 +134,9 @@ class Fixtures:
             for index in range(COUNT)
         )
         edges = tuple(
-            modalities.graph.Edge(f"node-{index}", f"node-{index + 1}")
+            modalities.graph.Edge(
+                source=f"node-{index}", target=f"node-{index + 1}"
+            )
             for index in range(COUNT - 1)
         )
         return graph.Graph(

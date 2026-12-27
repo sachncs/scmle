@@ -118,7 +118,7 @@ class Core:
         """
         if isinstance(data, (str, pathlib.Path)):
             return tabular.Loader().load(data)
-        return interchange.Table(data).frame()
+        return interchange.Table(data=data).frame()
 
     def validate(
         self,

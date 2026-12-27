@@ -7,8 +7,8 @@ import pandas
 
 from scmle.assurance import coverage_run
 from scmle.assurance.charter import sealing
-import scmle.assurance.ledger.ledger
 from scmle.contracts import records
+from scmle.contracts import signing
 from scmle.contracts import tasks
 from scmle.decision import reports
 from scmle.evaluation import coverage
@@ -56,7 +56,7 @@ class Reporting(relabelling.Relabelling):
         )
         if claim is None:
             return None
-        sha = scmle.assurance.ledger.ledger.digest(claim)
+        sha = signing.Signer.digest(claim)
         board.journal.write(coverage_run.CLAIM_FILE, claim)
         custody = board.find(exploration.Custody)
         if custody is not None:

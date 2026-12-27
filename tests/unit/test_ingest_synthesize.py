@@ -312,8 +312,10 @@ def test_multiplicity_matches_registered_hypotheses_and_mismatch_fails():
     ledger = scmle.assurance.ledger.ledger.Ledger.create(
         None,
         charter_hash="0" * 64,
-        config=online_fdr.Settings("lord++", fractions.Fraction(1, 20)),
-        alpha_confirm=fractions.Fraction(1, 20),
+        config=online_fdr.Settings(
+            rule="lord++", alpha=fractions.Fraction(1, 20)
+        ),
+        alpha=fractions.Fraction(1, 20),
         seed=0,
     )
     registered = synthesize.enlist(ledger, out)

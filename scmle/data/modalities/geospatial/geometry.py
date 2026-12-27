@@ -535,7 +535,7 @@ GEOMETRY_TYPES = frozenset(Geometry.kinds)
 """The GeoJSON geometry type names `Geometry.read` accepts."""
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Placemark:
     """Validated GeoJSON feature with stable serialized identity.
 
@@ -836,7 +836,13 @@ class Placemark:
                     "feature geometry and properties must be objects",
                     {"code": "invalid_feature", "index": index},
                 )
-            features.append(cls(identifier, geometry, properties))
+            features.append(
+                cls(
+                    identifier=identifier,
+                    geometry=geometry,
+                    properties=properties,
+                )
+            )
         logger.debug("parsed %d GeoJSON features", len(features))
         return tuple(features)
 

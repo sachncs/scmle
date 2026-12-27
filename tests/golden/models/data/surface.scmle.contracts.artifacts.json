@@ -111,6 +111,10 @@
    "consumed": {
     "kind": "property"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "decode": {
     "kind": "classmethod",
     "signature": "(cls, record: dict[str, typing.Any]) -> Self"
@@ -136,9 +140,6 @@
    },
    "group": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "numeric": {
     "kind": "member_descriptor"

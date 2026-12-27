@@ -28,9 +28,7 @@ verification of the attester. The signature of the person is not checked; the
 file is as trustworthy as the process that produced it, and the tier says
 `attested`, not `confirmed`.
 
-File format (JSON, schema version 2; version 1 spelled the version key
-`format_version`, `attestor` as `name_or_id` and `seconds` as
-`lead_seconds`, and still loads)::
+File format (JSON, schema version 2, the only version read)::
 
     {
         "schema_version": 2,
@@ -50,7 +48,6 @@ File format (JSON, schema version 2; version 1 spelled the version key
     }
 """
 
-from collections.abc import Callable
 from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
@@ -65,7 +62,6 @@ from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.contracts import records
 
-LEGACY = "format_version"
 WRITER = "attested legitimate predictor"
 OWN_FIELDS = ("column", "seconds")
 
@@ -79,17 +75,10 @@ class Affidavit:
         attestation: The statement, its evidence, dates and scope.
         seconds: How long before the prediction moment the value is
             known (>= 0 for a value known no later than the moment).
-        migrations: The layout's version steps, oldest first; version 1
-            spelled `seconds` as `lead_seconds` and the attestation's
-            `attestor` as `name_or_id`. A record is stored in an attestation
-            file, whose version it follows.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={"lead_seconds": "seconds", "name_or_id": "attestor"}
-        ),
-    )
+    current: ClassVar[int] = 2
 
     column: str
     attestation: provenance.Attestation
@@ -104,7 +93,7 @@ class Affidavit:
         """
         if not self.column or not isinstance(self.column, str):
             raise errors.InputError("column must be a non-empty string")
-        qualification.Field("seconds").finite(self.seconds)
+        qualification.Field(name="seconds").finite(self.seconds)
 
     def field(self) -> provenance.Pedigree:
         """Builds the provenance record the admissibility rules consume.
@@ -147,8 +136,7 @@ class Affidavit:
 
         Args:
             record: A mapping with `column`, `seconds` (a finite number, not
-                a bool or text) and the fields of an attestation, or its
-                version-1 layout (`lead_seconds`, `name_or_id`).
+                a bool or text) and the fields of an attestation.
 
         Returns:
             The record.
@@ -158,7 +146,7 @@ class Affidavit:
                 a finite number, or the attestation fields are unexpected,
                 missing or invalid.
         """
-        layout = records.History(cls.migrations, cls.__name__).load(record)
+        layout = records.Version(cls.current, cls.__name__).load(record)
         del layout[records.KEY]
         body = {k: v for k, v in layout.items() if k not in OWN_FIELDS}
         own = {k: layout[k] for k in OWN_FIELDS if k in layout}
@@ -168,64 +156,11 @@ class Affidavit:
         return cls(
             own["column"],
             provenance.Attestation.decode(body),
-            qualification.Field("seconds").finite(own["seconds"]),
+            qualification.Field(name="seconds").finite(own["seconds"]),
         )
 
 
-def forward(document: records.Layout) -> records.Layout:
-    """Moves every entry of a version-1 attestation file to version 2.
-
-    Args:
-        document: The file without its version key.
-
-    Returns:
-        The file with each entry that is an object in the version-2 layout.
-    """
-    return travel(document, records.History.upgrade)
-
-
-def backward(document: records.Layout) -> records.Layout:
-    """Moves every entry of a version-2 attestation file to version 1.
-
-    Args:
-        document: The file without its version key.
-
-    Returns:
-        The file with each entry that is an object in the version-1 layout.
-    """
-    return travel(document, records.History.downgrade)
-
-
-def travel(
-    document: records.Layout,
-    move: Callable[[records.History, records.Layout, int], records.Layout],
-) -> records.Layout:
-    """Moves every entry of an attestation file.
-
-    Args:
-        document: The file without its version key.
-        move: `records.History.upgrade` or `records.History.downgrade`.
-
-    Returns:
-        A copy with each entry that is an object moved; anything else is left
-        for the reader to reject.
-    """
-    entries = document.get("attestations")
-    if not isinstance(entries, list):
-        return dict(document)
-    return {
-        **document,
-        "attestations": [
-            move(records.History(Affidavit.migrations), dict(e), records.ORIGIN)
-            if isinstance(e, Mapping)
-            else e
-            for e in entries
-        ],
-    }
-
-
-MIGRATIONS = (records.Migration(change=forward, revert=backward),)
-VERSION = records.ORIGIN + len(MIGRATIONS)
+VERSION = 2
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -260,13 +195,11 @@ def load(path: str | Path) -> tuple[Affidavit, ...]:
         raise errors.InputError(
             f"cannot read attestations {path}: {error}"
         ) from error
-    if not isinstance(document, dict) or not (
-        records.KEY in document or LEGACY in document
-    ):
+    if not isinstance(document, dict) or records.KEY not in document:
         raise errors.InputError(
             f"attestations must be an object with schema_version {VERSION}"
         )
-    layout = records.History(MIGRATIONS, "attestations", LEGACY).load(document)
+    layout = records.Version(VERSION, "attestations").load(document)
     entries = layout.get("attestations")
     if not isinstance(entries, list):
         raise errors.InputError(

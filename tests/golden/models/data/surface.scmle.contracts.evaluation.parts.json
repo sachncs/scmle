@@ -14,9 +14,6 @@
     "kind": "method",
     "signature": "(self) -> Self"
    },
-   "former": {
-    "kind": "Migration"
-   },
    "model_config": {
     "kind": "dict"
    }
@@ -45,7 +42,7 @@
     "signature": "(self, value: float) -> None"
    }
   },
-  "signature": "(name: str) -> None"
+  "signature": "(*, name: str) -> None"
  },
  "Declaration": {
   "bases": [
@@ -86,9 +83,6 @@
     "kind": "method",
     "signature": "(self) -> Self"
    },
-   "former": {
-    "kind": "Migration"
-   },
    "model_config": {
     "kind": "dict"
    }
@@ -114,9 +108,6 @@
     "kind": "method",
     "signature": "(self) -> Self"
    },
-   "former": {
-    "kind": "Nested"
-   },
    "model_config": {
     "kind": "dict"
    },
@@ -125,7 +116,7 @@
     "signature": "(threshold: float, name: str, required: bool, requirement: str) -> None"
    },
    "spelling": {
-    "kind": "Nested"
+    "kind": "Spelling"
    }
   },
   "signature": "(*, availability: scmle.contracts.evaluation.support.Explicability, methods: tuple[str, ...] = (), evidence: tuple[str, ...] = (), require_stability: Annotated[bool, Strict(strict=True)] = False, require_fidelity: Annotated[bool, Strict(strict=True)] = False, stability_threshold: Annotated[float, Strict(strict=True), AllowInfNan(allow_inf_nan=False)] | None = None, fidelity_threshold: Annotated[float, Strict(strict=True), AllowInfNan(allow_inf_nan=False)] | None = None) -> None"
@@ -144,9 +135,6 @@
    "check": {
     "kind": "method",
     "signature": "(self) -> Self"
-   },
-   "former": {
-    "kind": "Migration"
    },
    "model_config": {
     "kind": "dict"
@@ -172,9 +160,6 @@
    "check": {
     "kind": "method",
     "signature": "(self) -> Self"
-   },
-   "former": {
-    "kind": "Migration"
    },
    "model_config": {
     "kind": "dict"
@@ -219,9 +204,6 @@
     "kind": "method",
     "signature": "(self) -> Self"
    },
-   "former": {
-    "kind": "Migration"
-   },
    "model_config": {
     "kind": "dict"
    }
@@ -241,9 +223,6 @@
    "check": {
     "kind": "method",
     "signature": "(self) -> Self"
-   },
-   "former": {
-    "kind": "Migration"
    },
    "model_config": {
     "kind": "dict"
@@ -267,9 +246,6 @@
    "check": {
     "kind": "method",
     "signature": "(self) -> Self"
-   },
-   "former": {
-    "kind": "Migration"
    },
    "model_config": {
     "kind": "dict"

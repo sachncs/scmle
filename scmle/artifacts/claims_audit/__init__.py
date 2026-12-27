@@ -57,12 +57,12 @@ from scmle.artifacts.claims_audit.custody import custodial
 from scmle.artifacts.claims_audit.custody import examine
 from scmle.artifacts.claims_audit.custody import openings
 from scmle.artifacts.claims_audit.custody import tampered
+from scmle.artifacts.claims_audit.files import admit
 from scmle.artifacts.claims_audit.files import BASELINE_FILE
 from scmle.artifacts.claims_audit.files import CAUSAL_FILE
 from scmle.artifacts.claims_audit.files import CHARTER_FILE
 from scmle.artifacts.claims_audit.files import CONTROL_FILE
 from scmle.artifacts.claims_audit.files import CUSTODY_FILE
-from scmle.artifacts.claims_audit.files import migrate
 from scmle.artifacts.claims_audit.files import read
 from scmle.artifacts.claims_audit.files import recall
 from scmle.artifacts.claims_audit.files import rehydrate
@@ -176,9 +176,7 @@ def inventory(run_dir: str | Path) -> list[dict[str, Any]]:
             "effect": claim["effect"],
             "withdrawn": claim["identifier"] in withdrawn,
         }
-        for claim in (
-            migrate(qualification.Claim, c) for c in document["claims"]
-        )
+        for claim in (admit(qualification.Claim, c) for c in document["claims"])
     ]
     return listed + enrolled(run_dir, ledger)
 
@@ -258,9 +256,7 @@ def inspect(run_dir: str | Path, claim_id: str) -> dict[str, Any]:
         }
     claims = {
         c["identifier"]: c
-        for c in (
-            migrate(qualification.Claim, row) for row in document["claims"]
-        )
+        for c in (admit(qualification.Claim, row) for row in document["claims"])
     }
     claim = claims.get(claim_id)
     if claim is None:
@@ -287,7 +283,7 @@ def inspect(run_dir: str | Path, claim_id: str) -> dict[str, Any]:
             (
                 check
                 for check in (
-                    migrate(qualification.Check, c) for c in document["checks"]
+                    admit(qualification.Check, c) for c in document["checks"]
                 )
                 if check["identifier"] == f"{claim_id}:C"
             ),

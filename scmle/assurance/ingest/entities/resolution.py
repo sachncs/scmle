@@ -15,7 +15,6 @@ from scmle.assurance.ingest.entities.fitting import LEVELS
 from scmle.assurance.ingest.entities.fitting import Model
 from scmle.assurance.ingest.entities.sampling import Estimate
 from scmle.contracts import qualification
-from scmle.contracts import records
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -34,17 +33,10 @@ class Resolution:
         blocks: Blocks too large to compare.
         estimate: Clerical-sample estimate, or None when unlabelled.
         tier: `attested` with a named reviewer's sample, else `unverified`.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `thresholds.{group, linkage}`, `reduction`
-            and `skipped`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {"reduction_ratio": "reduction", "skipped_blocks": "skipped"},
-            groups={"thresholds": {"t_group": "group", "t_match": "linkage"}},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     groups: list[int]
     links: tuple[Pair, ...]

@@ -109,7 +109,7 @@ class Broken(models.Model):
 
     name = "doc_broken_plugin"
     family = "x"
-    capabilities = models.Capabilities(frozenset({tasks.Task.BINARY}))
+    capabilities = models.Capabilities(tasks=frozenset({tasks.Task.BINARY}))
 
     def build(self, task, seed, params=None):
         class Estimator:
@@ -160,7 +160,11 @@ def test_readers_keep_their_snapshot_while_registrations_change():
     held = dict(table)
     catalog.register(
         scmle.contracts.metrics.Formula(
-            "doc_metric", "", True, frozenset(tasks.STANDARD_TASKS), score
+            name="doc_metric",
+            scoring="",
+            maximize=True,
+            tasks=frozenset(tasks.STANDARD_TASKS),
+            function=score,
         )
     )
     catalog.unregister("roc_auc")

@@ -123,7 +123,7 @@ def test_approval_needs_a_signed_bundle_and_a_valid_independent_review(
         "another bundle": support_release.approval(version=1, content="8" * 64),
         "unsigned approval": support_runtime.sanction(1).__class__(
             **{
-                **support_runtime.sanction(1).KEYS.upgrade(
+                **support_runtime.sanction(1).spelling.write(
                     support_runtime.sanction(1).preimage()
                 ),
                 "decision": "approved",

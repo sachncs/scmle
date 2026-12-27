@@ -219,12 +219,12 @@ def test_the_metrics_sink_stores_valid_samples_and_refuses_bad_ones(tmp_path):
     sink.start()
     try:
         sample = observability.Sample(
-            "latency_p95",
-            observability.Indicator.LATENCY,
-            12.5,
-            "ms",
-            "2026-11-05T00:00:00+00:00",
-            {"model": "churn"},
+            name="latency_p95",
+            kind=observability.Indicator.LATENCY,
+            value=12.5,
+            unit="ms",
+            timestamp="2026-11-05T00:00:00+00:00",
+            labels={"model": "churn"},
         )
         assert mocks.transmit(sink.address, [sample]) == 1
         stored = json.loads(

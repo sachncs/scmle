@@ -80,27 +80,6 @@ def test_the_project_digest_is_of_the_canonical_json():
     assert spec().fingerprint == hashlib.sha256(text.encode()).hexdigest()
 
 
-def test_the_digest_is_anchored_at_the_version_one_layout():
-    made = spec()
-    anchor = made.anchor()
-    assert anchor["run_id"] == "run-1"
-    assert anchor["timeout_seconds"] == 3600.0
-    assert anchor["budget"] is None
-    assert anchor["project_digest"] == made.fingerprint
-    assert (
-        made.digest()
-        == hashlib.sha256(
-            json.dumps(anchor, sort_keys=True).encode()
-        ).hexdigest()
-    )
-    budgeted = spec(budget=job.Budget(5.0, job.Rate(per_cpu_hour=1.0)))
-    assert budgeted.anchor()["budget"] == {
-        "max_cost": 5.0,
-        "rate": {"per_cpu_hour": 1.0, "per_gb_hour": 0.0, "per_gpu_hour": 0.0},
-    }
-    assert budgeted.digest() != made.digest()
-
-
 def test_the_stored_form_uses_the_current_keys():
     stored = spec().encode()
     assert stored["identifier"] == "run-1"

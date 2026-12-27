@@ -28,9 +28,9 @@ LABELS = (
     "lock_release",
 )
 CONTRACT = snapshot.Contract(
-    "orders",
-    "2",
-    {"id": "int", "amount": "float", "region": "string"},
+    name="orders",
+    schema_version="2",
+    columns={"id": "int", "amount": "float", "region": "string"},
     keys=("id",),
 )
 REGIONS = ("north", "south", "east")
@@ -211,12 +211,12 @@ class FailpointStore(objectstore.Depot):
         self.counts = dict.fromkeys(LABELS, 0)
         self.dead = False
 
-    def label_of(self, operation, key, if_absent=False):
+    def label_of(self, operation, key, exclusive=False):
         if operation == "delete":
             return "lock_release" if key == LOCK_KEY else None
         if operation != "put":
             return None
-        if if_absent and key == LOCK_KEY:
+        if exclusive and key == LOCK_KEY:
             return "lock_acquire"
         if key.startswith("output/"):
             return "output_write"
@@ -226,10 +226,10 @@ class FailpointStore(objectstore.Depot):
             return "gate_write"
         return None
 
-    def around(self, operation, key, action, if_absent=False):
+    def around(self, operation, key, action, exclusive=False):
         if self.dead:
             raise Crash
-        label = self.label_of(operation, key, if_absent)
+        label = self.label_of(operation, key, exclusive)
         if label is None:
             return action()
         index = self.counts[label]
@@ -243,14 +243,14 @@ class FailpointStore(objectstore.Depot):
             raise
         return result
 
-    def put(self, key, data, *, if_absent=False, if_version=None):
+    def put(self, key, data, *, exclusive=False, expected=None):
         return self.around(
             "put",
             key,
             lambda: self.inner.put(
-                key, data, if_absent=if_absent, if_version=if_version
+                key, data, exclusive=exclusive, expected=expected
             ),
-            if_absent,
+            exclusive,
         )
 
     def get(self, key):
@@ -262,9 +262,9 @@ class FailpointStore(objectstore.Depot):
     def catalog(self, prefix=""):
         return self.around("list", prefix, lambda: self.inner.catalog(prefix))
 
-    def delete(self, key, *, if_version=None):
+    def delete(self, key, *, expected=None):
         return self.around(
-            "delete", key, lambda: self.inner.delete(key, if_version=if_version)
+            "delete", key, lambda: self.inner.delete(key, expected=expected)
         )
 
 

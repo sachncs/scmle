@@ -17,8 +17,8 @@ What is measured, on worlds with known truth:
   groups or blocks is not.
 
 The p-values here come from a vectorized Spearman test (`RankTester`) that is
-checked against `scmle.assurance.ledger.bivariate.spearman` before use, so the
-speed does not change what is measured.
+checked against `scmle.assurance.ledger.bivariate.Spearman.calculate` before
+use, so the speed does not change what is measured.
 """
 
 from collections.abc import Callable
@@ -37,7 +37,7 @@ from scmle.assurance.ledger import online_fdr
 from scmle.runtime import randomness
 
 ALPHA = 0.05
-FRACTION_ALPHA = online_fdr.rational(ALPHA, "alpha")
+FRACTION_ALPHA = online_fdr.Tester.rational(ALPHA, "alpha")
 EFFECT_RHO = 0.30
 POWER_FLOOR = 0.80
 KS_DRAWS = 5000
@@ -72,7 +72,7 @@ class RankTester:
     """Spearman p-values of many columns against one target, vectorized.
 
     Valid for columns without missing values; ties are ranked by average
-    rank as in `scipy.stats.rankdata`, so it equals `bivariate.spearman` for
+    rank as in `scipy.stats.rankdata`, so it equals `bivariate.Spearman` for
     such columns.
 
     Attributes:
@@ -124,7 +124,7 @@ def rejections(config: online_fdr.Settings, p: numpy.ndarray) -> numpy.ndarray:
         A boolean array, True where the rule rejects that hypothesis.
     """
     rule = config.build()
-    state = rule.initial()
+    state = online_fdr.State()
     out = numpy.zeros(len(p), dtype=bool)
     for index, value in enumerate(p):
         step = rule.step(state, online_fdr.Evidence(p=float(value)))
@@ -179,10 +179,12 @@ def check_tester(seed: int) -> Finding:
     x = rng.normal(size=(120, 6))
     y = rng.normal(size=120) + x[:, 0]
     fast = RankTester(x).pvalues(y)
-    slow = numpy.array([bivariate.spearman(x[:, j], y).p for j in range(6)])
+    slow = numpy.array(
+        [bivariate.Spearman().calculate(x[:, j], y).p for j in range(6)]
+    )
     gap = float(numpy.max(numpy.abs(fast - slow) / numpy.maximum(slow, 1e-300)))
     return Finding(
-        "vectorized Spearman equals bivariate.spearman",
+        "vectorized Spearman equals bivariate.Spearman",
         gap < SPEARMAN_TOLERANCE,
         f"largest relative difference {gap:.2e}",
         {"max_relative_difference": gap},
@@ -395,7 +397,7 @@ def check_fdr(runs: int, seed: int) -> list[Finding]:
     limit = band(ALPHA, runs)
     findings = []
     for rule in online_fdr.RULE_NAMES:
-        config = online_fdr.Settings(rule, FRACTION_ALPHA)
+        config = online_fdr.Settings(rule=rule, alpha=FRACTION_ALPHA)
         for world in worlds:
             mean, ignored, rejected = empirical_fdr(config, world, runs)
             held = rule == online_fdr.ELOND or world.independent
@@ -480,7 +482,9 @@ def check_power(runs: int, seed: int) -> list[Finding]:
         ).spawn()
         x = rng.normal(size=(rows, columns))
         y = beta * x[:, 0] + rng.normal(size=rows)
-        config = online_fdr.Settings(online_fdr.ELOND, FRACTION_ALPHA)
+        config = online_fdr.Settings(
+            rule=online_fdr.ELOND, alpha=FRACTION_ALPHA
+        )
         flags = rejections(config, RankTester(x).pvalues(y))
         hits += int(flags[0])
     # The planted column is tested first: level alpha * gamma_1 = alpha / 2.
@@ -524,7 +528,9 @@ def check_uniformity(seed: int) -> list[Finding]:
         seed=seed, component="ledger_checks.uniform", index=0
     ).spawn()
     draws = [
-        bivariate.spearman(rng.normal(size=60), rng.normal(size=60)).p
+        bivariate.Spearman()
+        .calculate(rng.normal(size=60), rng.normal(size=60))
+        .p
         for ignored in range(KS_DRAWS)
     ]
     result = stats.kstest(draws, "uniform")
@@ -586,7 +592,7 @@ def drift_world(
     """
     x = numpy.cumsum(rng.normal(size=(rows, columns)), axis=0)
     y = numpy.cumsum(rng.normal(size=rows))
-    labels = controls.block(
+    labels = controls.Shuffle.block(
         numpy.arange(rows, dtype=float), max(2, rows // blocks)
     )
     return x, y, labels
@@ -613,7 +619,7 @@ def control_exceed_rate(
     Returns:
         (exceed rate, mean observed discoveries).
     """
-    config = online_fdr.Settings(online_fdr.ELOND, FRACTION_ALPHA)
+    config = online_fdr.Settings(rule=online_fdr.ELOND, alpha=FRACTION_ALPHA)
     exceeded = 0
     observed_total = 0
     for repeat in range(repeats):
@@ -644,7 +650,7 @@ def control_exceed_rate(
         observed = int(rejections(config, tester.pvalues(y)).sum())
         observed_total += observed
         strata = None if scope == "global" else labels
-        result = controls.placebo(
+        result = controls.Control.placebo(
             count,
             pandas.DataFrame(x),
             pandas.Series(y),

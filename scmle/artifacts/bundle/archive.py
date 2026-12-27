@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import io
 import json
+import logging
 import os
 import pathlib
 import tempfile
@@ -27,6 +28,8 @@ from scmle.contracts import errors
 from scmle.contracts import signing
 import scmle.data.reference
 import scmle.evaluation.conformal
+
+logger = logging.getLogger(__name__)
 
 
 @dataclasses.dataclass(frozen=True)

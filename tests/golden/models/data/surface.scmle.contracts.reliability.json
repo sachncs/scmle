@@ -83,6 +83,10 @@
   ],
   "kind": "class",
   "members": {
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "decode": {
     "kind": "classmethod",
     "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
@@ -99,9 +103,6 @@
    },
    "kind": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "observation": {
     "kind": "member_descriptor"
@@ -223,6 +224,10 @@
    "blocking": {
     "kind": "member_descriptor"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "decode": {
     "kind": "classmethod",
     "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
@@ -237,9 +242,6 @@
    },
    "evidence": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "outcome": {
     "kind": "member_descriptor"

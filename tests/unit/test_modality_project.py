@@ -71,7 +71,7 @@ def corpus(size: int) -> scmle.pipeline.kinds.preparers.document.Plaintext:
 class ExtensionTextAdapter(scmle.pipeline.kinds.preparers.document.Plaintext):
     """Test caller-owned adapter for a dataset family outside core enums."""
 
-    modality = modalities.Bespoke("acme/point-cloud")
+    modality = modalities.Bespoke(name="acme/point-cloud")
 
 
 @pytest.fixture(scope="module")
@@ -365,7 +365,7 @@ def test_extension_curation_adapter_accepts_arbitrary_records_without_model_hook
     tmp_path,
 ):
     """Curation-only extensions do not implement unused modelling methods."""
-    extension = modalities.Bespoke("acme/point-cloud")
+    extension = modalities.Bespoke(name="acme/point-cloud")
     records = ({"x": 1, "y": 2}, {"x": 3, "y": 4})
     dataset_hash = hashlib.sha256(b"point-cloud-snapshot-1").hexdigest()
     report = curation.Curation(
@@ -399,7 +399,7 @@ def test_extension_curation_adapter_rejects_detached_report():
 
     Also enforces website/src/pages/docs/extensions.astro:171.
     """
-    extension = modalities.Bespoke("acme/point-cloud")
+    extension = modalities.Bespoke(name="acme/point-cloud")
     report = curation.Curation(
         modality=extension.value,
         dataset_hash="different-snapshot",
@@ -424,7 +424,7 @@ def test_extension_curation_adapter_rejects_non_digest_identity():
     A free-text identity used to pass construction and fail later, inside
     the dataset card, after the curation callback had run.
     """
-    extension = modalities.Bespoke("acme/point-cloud")
+    extension = modalities.Bespoke(name="acme/point-cloud")
     with pytest.raises(ValueError, match="SHA-256 hex digest"):
         dossier.Extension(
             extension=extension,
@@ -440,7 +440,7 @@ def test_extension_curation_adapter_accepts_empty_raw_snapshot(tmp_path):
 
     Also enforces website/src/pages/docs/extensions.astro:158.
     """
-    extension = modalities.Bespoke("acme/empty-stream")
+    extension = modalities.Bespoke(name="acme/empty-stream")
     dataset_hash = hashlib.sha256(b"empty-snapshot").hexdigest()
     adapter = dossier.Extension(
         extension=extension,

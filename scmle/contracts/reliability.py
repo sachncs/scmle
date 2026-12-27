@@ -101,22 +101,10 @@ class Evidence:
         recorded: Timestamp supplied by the execution recorder.
         reviewer: Human or automated reviewer that verified the evidence.
         observation: Concrete observation captured in the evidence record.
-        migrations: Version steps of the stored evidence, which is versioned
-            by the registry that holds it.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={
-                "evidence_type": "kind",
-                "execution_id": "execution",
-                "artifact_uri": "uri",
-                "observed_outcome": "outcome",
-                "recorded_at": "recorded",
-            },
-            groups={"digests": {"artifact_digest": "artifact"}},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     kind: str
     execution: str
@@ -208,21 +196,10 @@ class Plan:
         blocking: Whether an unsafe or unverified result blocks release.
         verification: Current evidence state.
         evidence: Evidence records from actual executions.
-        migrations: Version steps of the stored plan and its evidence, which
-            the registry that holds them versions.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={
-                "expected_safe_outcome": "outcome",
-                "evidence_requirements": "requirements",
-                "release_blocking": "blocking",
-                "verification_status": "verification",
-            },
-            parts={"evidence": Evidence.migrations[0]},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     scenario: Contingency
     outcome: Expectation
@@ -369,7 +346,7 @@ class Plan:
         )
 
 
-VERSION = records.ORIGIN + len(Plan.migrations)
+VERSION = Plan.current
 
 
 @dataclasses.dataclass
@@ -555,9 +532,6 @@ class Registry:
     def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds and validates a complete registry from a mapping.
 
-        A registry stored at an older schema version has its scenarios
-        migrated to the current layout first.
-
         Args:
             record: A mapping with a supported ``schema_version`` and a
                 ``scenarios`` list of scenario mappings.
@@ -572,13 +546,10 @@ class Registry:
                 invalid, or a required scenario is missing.
         """
         version = record.get("schema_version")
-        if (
-            isinstance(version, bool)
-            or not isinstance(version, int)
-            or not records.ORIGIN <= version <= VERSION
-        ):
+        if isinstance(version, bool) or version != VERSION:
             raise errors.InputError(
-                "unsupported fault-injection plan schema version"
+                f"unsupported fault-injection plan schema version {version!r}; "
+                f"this build reads only version {VERSION}"
             )
         scenarios = record.get("scenarios")
         if not isinstance(scenarios, list):
@@ -587,13 +558,7 @@ class Registry:
         for item in scenarios:
             if not isinstance(item, Mapping):
                 raise errors.KindError("each scenario must be a mapping")
-            registry.register(
-                Plan.decode(
-                    records.History(Plan.migrations).upgrade(
-                        dict(item), version
-                    )
-                )
-            )
+            registry.register(Plan.decode(dict(item)))
         registry.insist()
         return registry
 

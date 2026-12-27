@@ -36,7 +36,13 @@ def certified_store(tmp_path, *, stability_too=True, shift_too=True):
     for detector, digest, defects in wanted:
         proofs = [
             qualification.Certificate(
-                detector, defect, 300, 300, 500, 0, (0, "c", 0)
+                detector=detector,
+                defect=defect,
+                planted=300,
+                detected=300,
+                clean=500,
+                alarms=0,
+                seeds=(0, "c", 0),
             )
             for defect in defects
         ]

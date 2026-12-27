@@ -49,7 +49,7 @@ class Snapshot(Contract):
             rejected.
         """
         return qualification.Field(
-            f"dataset_snapshot.{info.field_name}"
+            name=f"dataset_snapshot.{info.field_name}"
         ).require(value)
 
 
@@ -70,7 +70,9 @@ class Lineage(Contract):
         Returns:
             The fingerprint with surrounding whitespace removed.
         """
-        return qualification.Field("feature_graph.fingerprint").require(value)
+        return qualification.Field(name="feature_graph.fingerprint").require(
+            value
+        )
 
 
 class Method(Contract):
@@ -90,7 +92,7 @@ class Method(Contract):
         Returns:
             The name with surrounding whitespace removed.
         """
-        return qualification.Field("method.name").require(value)
+        return qualification.Field(name="method.name").require(value)
 
     @pydantic.field_validator("parameters", mode="before")
     @classmethod
@@ -107,7 +109,9 @@ class Method(Contract):
             ValueError: If the parameters are not JSON-native or not an object.
         """
         try:
-            normalized = qualification.Field("method.parameters").native(value)
+            normalized = qualification.Field(name="method.parameters").native(
+                value
+            )
         except (TypeError, ValueError) as error:
             logger.debug("method.parameters are not JSON-native", exc_info=True)
             raise errors.InputError(str(error)) from error
@@ -124,13 +128,7 @@ class Clearance(Contract, records.Spelled):
         decision: Whether the content is allowed, redacted or denied.
         reason: The auditable reason for the decision.
         redacted: Names of the redacted fields.
-        former: Version-1 stored keys to the field names, for the
-            evidence record's migration.
     """
-
-    former: ClassVar[records.Migration] = records.Migration(
-        renames={"redacted_fields": "redacted"}
-    )
 
     decision: Privacy
     reason: str
@@ -147,7 +145,9 @@ class Clearance(Contract, records.Spelled):
         Returns:
             The reason with surrounding whitespace removed.
         """
-        return qualification.Field("privacy_decision.reason").require(value)
+        return qualification.Field(name="privacy_decision.reason").require(
+            value
+        )
 
     @pydantic.field_validator("redacted")
     @classmethod
@@ -161,9 +161,9 @@ class Clearance(Contract, records.Spelled):
             The names with surrounding whitespace removed.
         """
         return tuple(
-            qualification.Field("privacy_decision.redacted_fields").require(
-                field
-            )
+            qualification.Field(
+                name="privacy_decision.redacted_fields"
+            ).require(field)
             for field in value
         )
 
@@ -189,9 +189,9 @@ class Link(Contract):
         Returns:
             The text with surrounding whitespace removed.
         """
-        return qualification.Field(f"evidence_link.{info.field_name}").require(
-            value
-        )
+        return qualification.Field(
+            name=f"evidence_link.{info.field_name}"
+        ).require(value)
 
     @pydantic.field_validator("uri")
     @classmethod
@@ -229,19 +229,9 @@ class Link(Contract):
         return (
             None
             if value is None
-            else qualification.Field("link.digest").require(value)
+            else qualification.Field(name="link.digest").require(value)
         )
 
-
-RENAMES = {
-    "dataset_snapshot": "snapshot",
-    "feature_graph": "lineage",
-    "software_version": "software",
-    "causal_warning": "caveat",
-    "privacy_decision": "clearance",
-    "evidence_links": "links",
-}
-"""Version-1 evidence keys to their stored single-word keys (the fields)."""
 
 DIGESTS = {
     "digests": {
@@ -278,21 +268,15 @@ class Evidence(Contract, records.Spelled, records.Record):
         caveat: Explicit causal-versus-associational warning.
         clearance: Disclosure and redaction decision.
         links: Supporting artifact or report references.
-        schema_version: Version of the evidence record layout; at least one.
-            Version 2 stores single-word keys and the three hashes under
-            `digests` (`model`, `bundle`, `payload`).
+        schema_version: Version of the evidence record layout: single-word
+            keys and the three hashes under `digests` (`model`, `bundle`,
+            `payload`).
         spelling: Field names to stored keys at the top level.
-        migrations: Version steps of the stored evidence.
+        current: The one schema version the kind reads and writes.
     """
 
-    spelling: ClassVar[records.Migration] = records.Nested({}, groups=DIGESTS)
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames=RENAMES,
-            parts={"clearance": Clearance.former},
-            groups=DIGESTS,
-        ),
-    )
+    spelling: ClassVar[records.Spelling] = records.Spelling(groups=DIGESTS)
+    current: ClassVar[int] = 2
 
     model_fingerprint: str
     bundle_digest: str
@@ -327,7 +311,7 @@ class Evidence(Contract, records.Spelled, records.Record):
         Returns:
             The text with surrounding whitespace removed.
         """
-        return qualification.Field(info.field_name).require(value)
+        return qualification.Field(name=info.field_name).require(value)
 
     @pydantic.field_validator(
         "output", "uncertainty", "stability", mode="before"
@@ -348,7 +332,7 @@ class Evidence(Contract, records.Spelled, records.Record):
                 `TypeError` or `ValueError` of the JSON validation.
         """
         try:
-            return qualification.Field(info.field_name).native(value)
+            return qualification.Field(name=info.field_name).native(value)
         except (TypeError, ValueError) as error:
             logger.debug(
                 "%s is not JSON-native", info.field_name, exc_info=True
@@ -395,7 +379,8 @@ class Evidence(Contract, records.Spelled, records.Record):
                 "limitations must contain at least one item"
             )
         return tuple(
-            qualification.Field("limitations").require(item) for item in value
+            qualification.Field(name="limitations").require(item)
+            for item in value
         )
 
     @pydantic.field_validator("caveat")
@@ -409,7 +394,7 @@ class Evidence(Contract, records.Spelled, records.Record):
         Returns:
             The warning with surrounding whitespace removed.
         """
-        return qualification.Field("causal_warning").require(value)
+        return qualification.Field(name="causal_warning").require(value)
 
     @pydantic.field_validator("links")
     @classmethod
@@ -456,11 +441,10 @@ class Evidence(Contract, records.Spelled, records.Record):
     def canonize(self) -> str:
         """Returns deterministic JSON safe to embed in an HTML document.
 
-        The JSON is the evidence at version 1 (`records.Record.anchor`), so a
-        digest of it does not change when a stored key is renamed.
+        The JSON is the evidence's stored layout.
         """
         payload = json.dumps(
-            self.anchor(),
+            self.model_dump(mode="json"),
             allow_nan=False,
             ensure_ascii=True,
             separators=(",", ":"),

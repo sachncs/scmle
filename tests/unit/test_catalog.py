@@ -181,13 +181,25 @@ def test_adapter_owned_observation_supports_unknown_shapes():
         source="warehouse://events",
         kind="custom_event_stream",
         shape=(12, 4),
-        columns=(catalog.Field("event", "custom"),),
+        columns=(catalog.Field(name="event", kind="custom"),),
         samples=12,
-        missingness=catalog.Missingness("not_observed", 0, 0, 0, {}),
-        duplicates=catalog.Duplication(
-            "not_observed", 0, 0.0, "adapter did not expose row identity"
+        missingness=catalog.Missingness(
+            status="not_observed", total=0, missing=0, incomplete=0, fields={}
         ),
-        label=catalog.Labeling("not_declared", None, 0, 0, 0, {}),
+        duplicates=catalog.Duplication(
+            status="not_observed",
+            rows=0,
+            fraction=0.0,
+            method="adapter did not expose row identity",
+        ),
+        label=catalog.Labeling(
+            status="not_declared",
+            field=None,
+            observed=0,
+            missing=0,
+            distinct=0,
+            distribution={},
+        ),
         content="sha256:" + "b" * 64,
         limitations=("adapter_summary_only",),
         blockers=("adapter_schema_review_required",),
@@ -225,17 +237,29 @@ def test_contract_components_reject_invalid_accounting():
     with pytest.raises(TypeError, match="version"):
         catalog.Source(version=3)
     with pytest.raises(ValueError, match="field name"):
-        catalog.Field(" ", "int64")
+        catalog.Field(name=" ", kind="int64")
     with pytest.raises(ValueError, match="kind"):
-        catalog.Field("x", " ")
+        catalog.Field(name="x", kind=" ")
     with pytest.raises(ValueError, match="status"):
-        catalog.Missingness(" ", 0, 0, 0, {})
+        catalog.Missingness(
+            status=" ", total=0, missing=0, incomplete=0, fields={}
+        )
     with pytest.raises(TypeError, match="total"):
-        catalog.Missingness("observed", True, 0, 0, {})
+        catalog.Missingness(
+            status="observed", total=True, missing=0, incomplete=0, fields={}
+        )
     with pytest.raises(ValueError, match="missing cannot exceed"):
-        catalog.Missingness("observed", 1, 2, 0, {})
+        catalog.Missingness(
+            status="observed", total=1, missing=2, incomplete=0, fields={}
+        )
     with pytest.raises(ValueError, match="fields"):
-        catalog.Missingness("observed", 1, 0, 0, {"x": -1})
+        catalog.Missingness(
+            status="observed",
+            total=1,
+            missing=0,
+            incomplete=0,
+            fields={"x": -1},
+        )
     with pytest.raises(ValueError, match="missing_fraction"):
         catalog.Missingness.decode(
             {
@@ -246,23 +270,67 @@ def test_contract_components_reject_invalid_accounting():
                 "missing_fraction": 0.0,
             }
         )
-    assert catalog.Missingness("observed", 0, 0, 0, {}).fraction == 0
+    assert (
+        catalog.Missingness(
+            status="observed", total=0, missing=0, incomplete=0, fields={}
+        ).fraction
+        == 0
+    )
     with pytest.raises(ValueError, match="duplicate status"):
-        catalog.Duplication(" ", 0, 0.0, "method")
+        catalog.Duplication(status=" ", rows=0, fraction=0.0, method="method")
     with pytest.raises(TypeError, match="rows"):
-        catalog.Duplication("observed", True, 0.0, "method")
+        catalog.Duplication(
+            status="observed", rows=True, fraction=0.0, method="method"
+        )
     with pytest.raises(ValueError, match="fraction"):
-        catalog.Duplication("observed", 0, 1.1, "method")
+        catalog.Duplication(
+            status="observed", rows=0, fraction=1.1, method="method"
+        )
     with pytest.raises(ValueError, match="label status"):
-        catalog.Labeling(" ", None, 0, 0, 0, {})
+        catalog.Labeling(
+            status=" ",
+            field=None,
+            observed=0,
+            missing=0,
+            distinct=0,
+            distribution={},
+        )
     with pytest.raises(ValueError, match="label field"):
-        catalog.Labeling("observed", " ", 0, 0, 0, {})
+        catalog.Labeling(
+            status="observed",
+            field=" ",
+            observed=0,
+            missing=0,
+            distinct=0,
+            distribution={},
+        )
     with pytest.raises(ValueError, match="distinct"):
-        catalog.Labeling("observed", "y", 0, 0, 1, {})
+        catalog.Labeling(
+            status="observed",
+            field="y",
+            observed=0,
+            missing=0,
+            distinct=1,
+            distribution={},
+        )
     with pytest.raises(ValueError, match="distribution"):
-        catalog.Labeling("observed", "y", 1, 0, 1, {"a": -1})
+        catalog.Labeling(
+            status="observed",
+            field="y",
+            observed=1,
+            missing=0,
+            distinct=1,
+            distribution={"a": -1},
+        )
     with pytest.raises(ValueError, match="does not match"):
-        catalog.Labeling("observed", "y", 1, 0, 1, {})
+        catalog.Labeling(
+            status="observed",
+            field="y",
+            observed=1,
+            missing=0,
+            distinct=1,
+            distribution={},
+        )
 
 
 def test_scalar_series_and_nested_value_observers_cover_type_boundaries():
@@ -334,9 +402,24 @@ def test_raw_and_opaque_identity_overrides_are_validated():
             shape=(),
             columns=(),
             samples=1,
-            missingness=catalog.Missingness("not_observed", 0, 0, 0, {}),
-            duplicates=catalog.Duplication("not_observed", 0, 0.0, "none"),
-            label=catalog.Labeling("not_declared", None, 0, 0, 0, {}),
+            missingness=catalog.Missingness(
+                status="not_observed",
+                total=0,
+                missing=0,
+                incomplete=0,
+                fields={},
+            ),
+            duplicates=catalog.Duplication(
+                status="not_observed", rows=0, fraction=0.0, method="none"
+            ),
+            label=catalog.Labeling(
+                status="not_declared",
+                field=None,
+                observed=0,
+                missing=0,
+                distinct=0,
+                distribution={},
+            ),
             content="bad",
             limitations=("adapter_only",),
         )

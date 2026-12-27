@@ -53,7 +53,7 @@ def test_smoke_builds_every_check_with_seed_zero() -> None:
     adapter = types.SimpleNamespace(
         name="recorder",
         capabilities=models.Capabilities(
-            frozenset({tasks.Task.REGRESSION}),
+            tasks=frozenset({tasks.Task.REGRESSION}),
             missing=True,
             sparse=True,
         ),
@@ -69,7 +69,11 @@ def test_searchable_builds_with_seed_zero() -> None:
     recorder = Recorder()
     adapter = types.SimpleNamespace(
         name="recorder",
-        space=search.Space((search.Choice("strategy", ("mean", "median")),)),
+        space=search.Space(
+            parameters=(
+                search.Choice(name="strategy", choices=("mean", "median")),
+            )
+        ),
         build=recorder.build,
     )
     features, target = conformance.toy(tasks.Task.REGRESSION)

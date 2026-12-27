@@ -9,7 +9,9 @@ from sklearn import model_selection
 from scmle.contracts import search
 from scmle.evaluation import nested
 
-SPACE = search.Space((search.Real("C", 1e-3, 100.0, log=True),))
+SPACE = search.Space(
+    parameters=(search.Real(name="C", low=1e-3, high=100.0, log=True),)
+)
 
 
 def noise(rows=300, seed=0):

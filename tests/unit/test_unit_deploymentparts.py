@@ -7,6 +7,7 @@ import json
 import pytest
 
 import scmle.assurance.ledger.ledger
+from scmle.contracts import signing
 from scmle.governance.deployment_ledger import chain
 from scmle.governance.deployment_ledger import grants
 from scmle.governance.deployment_ledger import kinds
@@ -30,7 +31,7 @@ def make(path=None):
 def escalate(book):
     question = {"action": "promote"}
     number = len(book.rows)
-    digest = scmle.assurance.ledger.ledger.digest(question)
+    digest = signing.Signer.digest(question)
     book.commit(
         kinds.ESCALATION,
         {
@@ -148,17 +149,6 @@ def test_an_attestation_round_trips_its_stored_layout():
     assert grants.Attestation.decode(record) == reply
 
 
-def test_a_version_one_attestation_still_verifies():
-    reply = grants.Attestation.create(KEY, **reply_fields(), schema_version=1)
-    record = reply.encode()
-    assert "schema_version" not in record
-    assert record["escalation_id"] == "esc-1"
-    assert record["question_hash"] == "d" * 64
-    again = grants.Attestation.decode(record)
-    assert again.schema_version == 1
-    assert again.verify(KEY) is True
-
-
 @pytest.mark.parametrize(
     ("change", "message"),
     [
@@ -184,7 +174,7 @@ def test_an_attestation_refuses_a_plain_text_decision_and_bad_records():
     record = grants.Attestation.create(KEY, **reply_fields()).encode()
     with pytest.raises(kinds.MisuseError, match="unexpected or missing reply"):
         grants.Attestation.decode({**record, "extra": 1})
-    with pytest.raises(kinds.MisuseError, match="unsupported record version 3"):
+    with pytest.raises(kinds.MisuseError, match="schema version 3; this build"):
         grants.Attestation.decode({**record, "schema_version": 3})
 
 
@@ -199,14 +189,6 @@ def test_an_envelope_signs_and_round_trips():
         kinds.MisuseError, match="unexpected or missing envelope"
     ):
         grants.Envelope.decode({**record, "extra": 1})
-
-
-def test_a_version_one_envelope_uses_the_old_keys():
-    grant = grants.Envelope.create(KEY, **envelope_fields(), schema_version=1)
-    record = grant.encode()
-    assert record["envelope_id"] == "env-1"
-    assert record["name_or_id"] == "A. Person"
-    assert grants.Envelope.decode(record).verify(KEY) is True
 
 
 @pytest.mark.parametrize(
@@ -226,15 +208,6 @@ def test_an_envelope_refuses_a_bad_field(change, message):
         grants.Envelope.create(KEY, **envelope_fields(**change))
 
 
-def test_store_and_load_move_between_layouts():
-    layout = {"schema_version": 2, "identifier": "e", "attestor": "a"}
-    stored = grants.store(layout, grants.GRANT)
-    assert stored == layout
-    old = grants.store({**layout, "schema_version": 1}, grants.GRANT)
-    assert old == {"envelope_id": "e", "name_or_id": "a"}
-    assert grants.load(old, grants.GRANT) == {**layout, "schema_version": 1}
-
-
 # ---- chain -----------------------------------------------------------------
 
 
@@ -246,7 +219,7 @@ def test_create_writes_the_open_row(tmp_path):
     assert row["kind"] == "open"
     assert row["prev"] == scmle.assurance.ledger.ledger.GENESIS
     body = row["body"]
-    assert body["policy_hash"] == scmle.assurance.ledger.ledger.digest({"r": 1})
+    assert body["policy_hash"] == signing.Signer.digest({"r": 1})
     assert body["system_keys"] == [kinds.thumbprint(SYSTEM_KEY)]
     assert json.loads(path.read_text().splitlines()[0]) == row
     with pytest.raises(kinds.MisuseError, match="exists; use load"):
@@ -289,7 +262,7 @@ def test_ingest_refuses_broken_rows():
     with pytest.raises(kinds.MisuseError, match="exactly one 'open'"):
         fresh.commit(kinds.OPEN, {})
     content = {"seq": 1, "kind": kinds.ALARM, "body": [], "prev": fresh.head}
-    listed = {**content, "hash": scmle.assurance.ledger.ledger.digest(content)}
+    listed = {**content, "hash": signing.Signer.digest(content)}
     with pytest.raises(kinds.MisuseError, match="malformed alarm row 1"):
         fresh.ingest(listed)
     assert len(fresh.rows) == 1
@@ -391,7 +364,7 @@ def test_an_escalation_must_match_its_hash_row_and_fields():
         "phase": "open",
         "id": "esc-1",
         "question": {"a": 1},
-        "question_hash": scmle.assurance.ledger.ledger.digest({"a": 1}),
+        "question_hash": signing.Signer.digest({"a": 1}),
         "evidence": [],
         "proposed_default": "keep",
     }

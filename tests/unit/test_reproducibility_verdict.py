@@ -9,7 +9,6 @@ from typing import Any
 import numpy
 
 from scmle.artifacts import reproducibility
-from scmle.contracts import experiments
 from scmle.evaluation import parameter_estimation
 
 
@@ -36,7 +35,7 @@ def facts() -> dict[str, Any]:
     """Return the comparable facts of a small two-trial run."""
     return {
         "config": {"seed": 1},
-        "dataset": {"data_hash": "abc"},
+        "dataset": {"digests": {"data": "abc"}},
         "split": "split-1",
         "trials": [trial("t1"), trial("t2", (0.5, 0.6, 0.7))],
         "selected": ("ridge", "single", '{"alpha": 1.0}'),
@@ -146,7 +145,7 @@ def test_different_selection_is_different_even_with_equal_scores():
 def test_structural_differences_short_circuit():
     other = copy.deepcopy(facts())
     other["config"] = {"seed": 2}
-    other["dataset"] = {"data_hash": "xyz"}
+    other["dataset"] = {"digests": {"data": "xyz"}}
     other["split"] = "split-2"
     other["parameter_estimation"] = "digest"
     other["trials"] = other["trials"][:1]
@@ -183,19 +182,20 @@ def write_json(path: pathlib.Path, record: dict[str, Any]) -> None:
 def write_run(root: pathlib.Path, with_extras: bool = False) -> None:
     """Write the files of a finished run into a directory."""
     write_json(root / "config.json", {"seed": 1})
-    write_json(root / "dataset_manifest.json", {"data_hash": "abc"})
+    write_json(root / "dataset_manifest.json", {"digests": {"data": "abc"}})
     write_json(
         root / "evaluation.json",
         {
-            "split_fingerprint": "split-1",
-            "selected_model": "ridge",
-            "selected_strategy": "single",
-            "selected_params": {"b": 2, "a": 1},
+            "schema_version": 2,
+            "digests": {"split": "split-1"},
+            "selected": {
+                "model": "ridge",
+                "strategy": "single",
+                "params": {"b": 2, "a": 1},
+            },
         },
     )
-    # A trial written before the key renames still loads.
-    old = experiments.Trial.migrations[0].downgrade(trial("t2"))
-    write_json(root / "trials" / "trial_2.json", old)
+    write_json(root / "trials" / "trial_2.json", trial("t2"))
     write_json(root / "trials" / "trial_1.json", trial("t1"))
     if with_extras:
         (root / "environment.lock").write_text("numpy==2.0", encoding="utf-8")
@@ -208,7 +208,7 @@ def test_load_run_reads_sorted_trials_and_defaults(tmp_path):
 
     assert [t["identifier"] for t in loaded["trials"]] == ["t1", "t2"]
     assert loaded["config"] == {"seed": 1}
-    assert loaded["dataset"] == {"data_hash": "abc"}
+    assert loaded["dataset"] == {"digests": {"data": "abc"}}
     assert loaded["split"] == "split-1"
     assert loaded["selected"] == (
         "ridge",

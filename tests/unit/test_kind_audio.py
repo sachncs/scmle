@@ -126,7 +126,7 @@ def test_a_clip_is_described_whole_not_its_first_frames(tmp_path):
     second = write(tmp_path / "second.wav", tail)
 
     old = modalities.audio.Dataset(
-        (
+        samples=(
             modalities.audio.Sample.decode(first.read_bytes(), source="first"),
             modalities.audio.Sample.decode(
                 second.read_bytes(), source="second"
@@ -383,7 +383,7 @@ def test_the_noise_probe_decodes_only_the_frames_it_scores(tmp_path):
         label="b",
     )
     preparer = scmle.pipeline.kinds.preparers.audio.Audio(
-        modalities.audio.Dataset((sample, other))
+        modalities.audio.Dataset(samples=(sample, other))
     )
     batch = preparer.features((sample, other))
     model = linear_model.LogisticRegression()

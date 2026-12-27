@@ -15,7 +15,6 @@ import numpy
 
 from scmle.contracts import capabilities
 from scmle.contracts import errors
-from scmle.contracts import records
 
 ATTRIBUTION_MATRIX_RANK = 2
 
@@ -30,19 +29,10 @@ class Checkpoint:
         trusted: Whether checkpoints may only be loaded from
             trusted local storage.
         replace: Whether saving replaces the file atomically.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `trusted` and `atomic`. `schema_version` is the
-            checkpoint file's version, not this declaration's.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "trusted_local_storage": "trusted",
-                "atomic_replace": "atomic",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     format: str
     schema_version: int
@@ -64,15 +54,12 @@ class Checkpoint:
 
     def encode(self) -> dict[str, object]:
         """Returns a stable JSON-compatible description."""
-        return records.History(self.migrations).upgrade(
-            {
-                "format": self.format,
-                "schema_version": self.schema_version,
-                "trusted_local_storage": self.trusted,
-                "atomic_replace": self.replace,
-            },
-            records.ORIGIN,
-        )
+        return {
+            "format": self.format,
+            "schema_version": self.schema_version,
+            "trusted": self.trusted,
+            "atomic": self.replace,
+        }
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -86,15 +73,10 @@ class Contract:
         methods: Inference methods offered, sorted and de-duplicated.
         output: Description of what the methods return.
         deterministic: Whether repeated inference gives identical output.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `rank` and `dtype`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={"input_rank": "rank", "input_dtype": "dtype"}
-        ),
-    )
+    current: ClassVar[int] = 2
 
     modality: capabilities.Modality
     rank: int
@@ -126,17 +108,14 @@ class Contract:
 
     def encode(self) -> dict[str, object]:
         """Returns a stable JSON-compatible description."""
-        return records.History(self.migrations).upgrade(
-            {
-                "modality": self.modality.value,
-                "input_rank": self.rank,
-                "input_dtype": self.dtype,
-                "methods": list(self.methods),
-                "output": self.output,
-                "deterministic": self.deterministic,
-            },
-            records.ORIGIN,
-        )
+        return {
+            "modality": self.modality.value,
+            "rank": self.rank,
+            "dtype": self.dtype,
+            "methods": list(self.methods),
+            "output": self.output,
+            "deterministic": self.deterministic,
+        }
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -194,13 +173,10 @@ class Contribution:
         method: Name of the attribution method.
         target: What the attribution is taken with respect to.
         features: Number of input features, equal to the column count.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `features` as `features`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"feature_count": "features"}),
-    )
+    current: ClassVar[int] = 2
 
     values: numpy.ndarray
     method: str
@@ -234,16 +210,13 @@ class Contribution:
 
     def encode(self) -> dict[str, object]:
         """Returns JSON-compatible metadata without silently losing values."""
-        return records.History(self.migrations).upgrade(
-            {
-                "method": self.method,
-                "target": self.target,
-                "feature_count": self.features,
-                "row_count": int(self.values.shape[0]),
-                "values": self.values.tolist(),
-            },
-            records.ORIGIN,
-        )
+        return {
+            "method": self.method,
+            "target": self.target,
+            "features": self.features,
+            "row_count": int(self.values.shape[0]),
+            "values": self.values.tolist(),
+        }
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -260,20 +233,10 @@ class Boundary:
         explanation: Explanation contract, or None when the family offers no
             explanations.
         limitations: Caveats of the family, sorted and de-duplicated.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `family`, `extras`, and the checkpoint and
-            inference contracts at their version 2.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {"model_family": "family", "required_extras": "extras"},
-            parts={
-                "checkpoint": Checkpoint.migrations[0],
-                "inference": Contract.migrations[0],
-            },
-        ),
-    )
+    current: ClassVar[int] = 2
 
     family: str
     status: capabilities.Status

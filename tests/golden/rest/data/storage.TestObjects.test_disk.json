@@ -9,7 +9,7 @@
  ],
  "both": {
   "error": "InputError",
-  "message": "use if_absent or if_version, not both"
+  "message": "use exclusive or expected, not both"
  },
  "catalog": [
   {

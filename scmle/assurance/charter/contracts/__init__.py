@@ -20,9 +20,7 @@ from scmle.assurance.charter.contracts.parts import FORMAT_VERSION
 from scmle.assurance.charter.contracts.parts import KNOWN_ENTITY_FUTURE
 from scmle.assurance.charter.contracts.parts import MAX_CONFIRMATION_FRACTION
 from scmle.assurance.charter.contracts.parts import NEW_ENTITY
-from scmle.assurance.charter.contracts.parts import positive
 from scmle.assurance.charter.contracts.parts import Sizes
-from scmle.assurance.charter.contracts.parts import texts
 from scmle.assurance.charter.contracts.parts import Trigger
 from scmle.assurance.charter.contracts.parts import UNITS_OF_PREDICTION
 from scmle.assurance.charter.contracts.specification import Charter
@@ -48,7 +46,5 @@ __all__ = [
     "deserialize",
     "parse",
     "peek",
-    "positive",
     "template",
-    "texts",
 ]

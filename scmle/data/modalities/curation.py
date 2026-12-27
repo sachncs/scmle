@@ -22,7 +22,7 @@ MIN_HOLDOUT_GROUPS = 3
 DIGESTS = {"digests": {"dataset_hash": "dataset"}}
 """The dataset digest, stored under `digests`."""
 
-CURATION = records.Nested(
+CURATION = records.Spelling(
     renames={
         "sample_count": "samples",
         "release_ready": "ready",
@@ -33,12 +33,12 @@ CURATION = records.Nested(
         "findings": {"quality_findings": "quality", "risk_findings": "risk"},
     },
 )
-"""Version 2 of the curation report: single-word keys."""
+"""The curation report's stored single-word keys."""
 
-DATASHEET = records.Nested(
+DATASHEET = records.Spelling(
     renames={"sample_count": "samples", "intended_use": "use"}, groups=DIGESTS
 )
-"""Version 2 of the dataset card: single-word keys."""
+"""The dataset card's stored single-word keys."""
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -53,14 +53,12 @@ class Curation:
         findings: Findings about data quality.
         risk_findings: Findings about risk (leakage, privacy, bias).
         schema_version: Version of the serialised report layout.
-        migrations: Version steps of the stored report; version 2 writes
-            `digests.dataset`, `samples`, `findings.{quality, risk}`, `ready`
-            and `blockers`; the fields keep their names.
+        current: The one schema version the kind reads and writes.
         rule: Rule version every modality curation finding carries.
         owner: Owner every modality curation finding names.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (CURATION,)
+    current: ClassVar[int] = 2
     rule: ClassVar[str] = "multimodal-curation.v1"
     owner: ClassVar[str] = "data-curation"
 
@@ -70,7 +68,7 @@ class Curation:
     profile: Mapping[str, Any]
     findings: tuple[data.Finding, ...] = ()
     risk_findings: tuple[data.Finding, ...] = ()
-    schema_version: int = records.ORIGIN + len(migrations)
+    schema_version: int = current
 
     @property
     def blockers(
@@ -121,9 +119,7 @@ class Curation:
         }
         return {
             records.KEY: self.schema_version,
-            **records.History(steps=self.migrations).upgrade(
-                layout, records.ORIGIN
-            ),
+            **CURATION.write(layout),
         }
 
     @staticmethod
@@ -417,12 +413,10 @@ class Datasheet(cards.Card):
         manifest: Optional manifest that must agree with the card on content
             hash, sample count and modality.
         schema_version: Version of the serialised card layout.
-        migrations: Version steps of the stored card; version 2 writes
-            `digests.dataset`, `samples` and `use`; the fields keep their
-            names. The nested curation report carries its own version.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (DATASHEET,)
+    current: ClassVar[int] = 2
 
     modality: str
     dataset_hash: str
@@ -433,7 +427,7 @@ class Datasheet(cards.Card):
     provenance: Mapping[str, str]
     privacy: Mapping[str, str]
     manifest: data.Passport | None = None
-    schema_version: int = records.ORIGIN + len(migrations)
+    schema_version: int = current
 
     def __post_init__(self) -> None:
         """Rejects a card that is detached from its curation report.
@@ -495,9 +489,9 @@ class Datasheet(cards.Card):
 
         Args:
             modality: Name of the modality.
-            report: A curation report as produced by `Curation.encode`, at
-                either version; must hold the dataset digest (str) and the
-                sample count (int).
+            report: A curation report as produced by `Curation.encode`;
+                must hold the dataset digest (str) and the sample count
+                (int).
             limitations: Known limitations to record on the card.
             manifest: Manifest to attach. When None, one is built from the
                 report and its findings.
@@ -574,9 +568,7 @@ class Datasheet(cards.Card):
         }
         return {
             records.KEY: self.schema_version,
-            **records.History(steps=self.migrations).upgrade(
-                layout, records.ORIGIN
-            ),
+            **DATASHEET.write(layout),
         }
 
 

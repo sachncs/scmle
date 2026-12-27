@@ -13,6 +13,7 @@ from scmle.assurance.charter import sealing
 from scmle.assurance.charter import uncertainty
 from scmle.assurance.charter.contracts import specification
 from scmle.assurance.ledger import budget
+from scmle.contracts import qualification
 from tests.golden.assurance.worlds import Worlds
 
 KEY = "golden-key"
@@ -33,11 +34,9 @@ class TestContracts:
                 "bare": bare.encode(),
                 "bare_digest": bare.digest,
                 "bare_edition": bare.edition,
-                "bare_anchor": bare.anchor(),
                 "full": full.encode(),
                 "full_digest": full.digest,
                 "full_edition": full.edition,
-                "full_anchor": full.anchor(),
                 "roundtrip": contracts.Charter.decode(full.encode()) == full,
                 "parse": contracts.parse(full.encode()).digest,
                 "parse_template": golden.outcome(
@@ -58,13 +57,17 @@ class TestContracts:
                     ),
                 ],
                 "texts": [
-                    contracts.texts(["a", " b "], "n"),
-                    golden.outcome(contracts.texts, ["", 3], "n"),
+                    qualification.Field(name="n").texts(["a", " b "]),
+                    golden.outcome(
+                        qualification.Field(name="n").texts, ["", 3]
+                    ),
                 ],
                 "positive": [
-                    contracts.positive(2, "n"),
-                    golden.outcome(contracts.positive, 0, "n"),
-                    golden.outcome(contracts.positive, True, "n"),
+                    qualification.Field(name="n").positive(2),
+                    golden.outcome(qualification.Field(name="n").positive, 0),
+                    golden.outcome(
+                        qualification.Field(name="n").positive, True
+                    ),
                 ],
                 "parts": [
                     contracts.Event.decode({"event": "e", "strategy": "s"}),
@@ -239,8 +242,6 @@ class TestIngest:
                     ingest.nonnegative(0, "x"),
                     golden.outcome(ingest.nonnegative, -1, "x"),
                 ],
-                "fold": ingest.fold(dict(layout)),
-                "unfold": ingest.unfold(dict(layout)),
                 "tolerances": ingest.Tolerances(),
                 "totals": golden.outcome(
                     ingest.Totals.decode, {"view": "v", "rows": 3}

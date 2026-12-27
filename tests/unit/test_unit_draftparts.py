@@ -71,20 +71,11 @@ def test_the_causal_pattern_matches_whole_words_only():
     assert records.BACKTICKED.findall("`a` and `b c`") == ["a", "b c"]
 
 
-def test_an_offer_reads_both_layouts():
+def test_an_offer_reads_its_stored_layout():
     current = records.Offer.decode(
         {"uri": 3, "columns": ["a", "b"], "key": ["a"], "time": "b"}
     )
     assert current == records.Offer("3", ("a", "b"), ("a",), "b")
-    old = records.Offer.decode(
-        {
-            "uri": "u",
-            "columns": ["a"],
-            "primary_key": ["a"],
-            "target_time_column": "a",
-        }
-    )
-    assert (old.key, old.time) == (("a",), "a")
     bare = records.Offer.decode({"uri": "u", "columns": []})
     assert (bare.key, bare.time) == ((), None)
     with pytest.raises(KeyError):
@@ -111,9 +102,6 @@ def test_a_refused_draft_document_has_no_charter():
     assert document["discarded"] == ["a"]
     assert document["label"].startswith("a drafted charter is a draft")
     assert draft.refusal == {"reason": "why", "x": 1}
-    anchor = draft.anchor()
-    assert anchor["schema_version"] == 1
-    assert "open_items" in anchor and "pending" not in anchor
     assert len(draft.sha) == 64
 
 

@@ -37,7 +37,6 @@ from scmle.assurance.ingest import profile
 import scmle.certificates
 from scmle.contracts import errors
 from scmle.contracts import qualification
-from scmle.contracts import records
 
 DETECTOR_ID = "ingest-reconcile"
 DEFECT_FANOUT = "fanout"
@@ -88,13 +87,10 @@ class Report:
         result: The ordinary reconciliation.
         unreconciled: Names of quantities whose source total was zero or
             null, so no gap ratio exists; they are `unverified`.
-        migrations: The written layout's version steps, oldest first;
-            version 2 spells `not_reconciled` as `unreconciled`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"not_reconciled": "unreconciled"}),
-    )
+    current: ClassVar[int] = 2
 
     result: reconciliation.Reconciliation
     unreconciled: tuple[str, ...]

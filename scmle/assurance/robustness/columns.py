@@ -49,7 +49,7 @@ class Drift:
         """Converts the record to a JSON-ready dictionary.
 
         Returns:
-            The fields by name; version 1 spelled `sparse` as `low_counts`.
+            The fields by name.
         """
         return dataclasses.asdict(self)
 

@@ -81,9 +81,12 @@ class Provenance(workspace.Workspace):
         """
         scenario = reliability.Contingency.DUPLICATE_EVENT
         path = self.root / "duplicate-events.json"
-        ledger = incremental.Ledger(path, "local-source")
+        ledger = incremental.Ledger(path=path, identity="local-source")
         event = incremental.Event(
-            "event-1", 1, "2026-10-20T10:00:00+00:00", {"value": 1}
+            identifier="event-1",
+            sequence=1,
+            occurred="2026-10-20T10:00:00+00:00",
+            payload={"value": 1},
         )
         accepted: list[str] = []
 
@@ -133,11 +136,19 @@ class Provenance(workspace.Workspace):
         """
         scenario = reliability.Contingency.INCOMPLETE_LINEAGE
         graph = lineage.Graph(
-            (lineage.Node("raw", lineage.Kind.RAW_SOURCE, "raw"),)
+            (
+                lineage.Node(
+                    identifier="raw", kind=lineage.Kind.RAW_SOURCE, digest="raw"
+                ),
+            )
         )
         rejected = False
         try:
-            graph.connect(lineage.Edge("raw", "curation", "produced"))
+            graph.connect(
+                lineage.Edge(
+                    source="raw", target="curation", relationship="produced"
+                )
+            )
         except errors.InputError:
             # handled: expected lineage rejection recorded in lineage_gap
             # evidence

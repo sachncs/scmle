@@ -95,8 +95,6 @@ class TestRetry:
             "delay": [policy.delay(n) for n in range(1, 6)],
             "stored": stored,
             "read": retry.Retries.decode(stored),
-            "readold": retry.Retries.decode(policy.anchor()),
-            "anchor": policy.anchor(),
             "invalid": [
                 golden.attempt(retry.Retries, attempts=0),
                 golden.attempt(retry.Retries, factor=0.5),

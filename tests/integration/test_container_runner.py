@@ -58,7 +58,12 @@ def spec(run_id, **changes):
         },
         "identity": "arn:train",
         "resources": base.Resources(cpu=1, memory_mb=2048),
-        "retries": retry.Retries(2, 0.1, 1.0, 0.1),
+        "retries": retry.Retries(
+            attempts=2,
+            base_delay_seconds=0.1,
+            factor=1.0,
+            max_delay_seconds=0.1,
+        ),
         "timeout": 600.0,
     }
     values.update(changes)

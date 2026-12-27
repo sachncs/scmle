@@ -14,10 +14,10 @@ MODEL = {
     "c_01": 5.0,
     "c_10": 1.0,
     "c_11": 0.0,
-    "t_lo": 0.05,
-    "t_hi": 0.5,
+    "low": 0.05,
+    "high": 0.5,
     "sources": ["human"] * 4,
-    "range_source": "human",
+    "basis": "human",
 }
 
 
@@ -110,7 +110,7 @@ class TestFrame:
                 {
                     "uri": "warehouse://crm/accounts",
                     "columns": list(frame.columns),
-                    "primary_key": ["customer_id"],
+                    "key": ["customer_id"],
                 }
             ),
             encoding="utf-8",

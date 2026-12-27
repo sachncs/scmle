@@ -143,10 +143,10 @@ class Transcript:
     segments: tuple[Segment, ...] = ()
     confidence: float | None = None
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={"provider_version": "version"}
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def __post_init__(self) -> None:
         """Validates provenance, ordering, and optional confidence.
@@ -199,7 +199,7 @@ class Transcript:
             A dict of the fields, with segments as nested dicts and the
             provider version as `version`.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)

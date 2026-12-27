@@ -56,10 +56,10 @@ class Augmentation:
     parameters: Mapping[str, Any] = dataclasses.field(default_factory=dict)
     tool: str = ""
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={"parent_source": "parent"}
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def __post_init__(self) -> None:
         """Validates and normalizes transformation provenance.
@@ -102,12 +102,10 @@ class Augmentation:
     def identity(self) -> str:
         """A deterministic identity string for the transformation record.
 
-        It is the compact, key-sorted JSON of `encode` at version 1
-        (`parent_source`), so renaming the stored key keeps every dataset
-        hash that includes it.
+        It is the compact, key-sorted JSON of `encode`.
         """
         return json.dumps(
-            self.KEYS.downgrade(self.encode()),
+            self.encode(),
             sort_keys=True,
             separators=(",", ":"),
         )
@@ -118,7 +116,7 @@ class Augmentation:
         Returns:
             A dict with `parent`, `operation`, `parameters` and `tool`.
         """
-        return self.KEYS.upgrade(
+        return self.spelling.write(
             {
                 "parent_source": self.source,
                 "operation": self.operation,
@@ -172,7 +170,7 @@ class Sample(Pixels):
     metadata: tuple[str, ...] = ()
     augmentation: Augmentation | None = None
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         {
             "byte_size": "size",
             "group_id": "group",
@@ -181,7 +179,7 @@ class Sample(Pixels):
         },
         groups={"digests": {"file_hash": "file", "content_hash": "content"}},
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def __post_init__(self) -> None:
         """Validates immutable identity and geometry metadata.
@@ -557,7 +555,7 @@ class Sample(Pixels):
             keys, the hashes under `digests.{file, content}`; the tag tuples
             become lists and the augmentation becomes its own dict or None.
         """
-        return self.KEYS.upgrade(
+        return self.spelling.write(
             {
                 "source": self.source,
                 "file_hash": self.file_hash,

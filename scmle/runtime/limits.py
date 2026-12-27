@@ -258,7 +258,7 @@ class Psutil(Table):
         return table
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Supervisor:
     """Runs one call in a separate process under hard limits.
 

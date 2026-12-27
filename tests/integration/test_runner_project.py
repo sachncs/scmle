@@ -65,7 +65,12 @@ def spec_of(seconds, run_id="churn-1"):
             "options": {**OPTIONS, "budget": seconds},
         },
         identity="arn:train",
-        retries=retry.Retries(3, 0.1, 1.0, 1.0),
+        retries=retry.Retries(
+            attempts=3,
+            base_delay_seconds=0.1,
+            factor=1.0,
+            max_delay_seconds=1.0,
+        ),
     )
 
 

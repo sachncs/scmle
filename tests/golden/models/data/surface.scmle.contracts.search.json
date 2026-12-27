@@ -17,7 +17,7 @@
     "signature": "(self, rng: random.Random) -> Any"
    }
   },
-  "signature": "(name: str, choices: tuple[typing.Any, ...]) -> None"
+  "signature": "(*, name: str, choices: tuple[typing.Any, ...]) -> None"
  },
  "Integer": {
   "bases": [
@@ -45,7 +45,7 @@
     "signature": "(self, rng: random.Random) -> int"
    }
   },
-  "signature": "(name: str, low: int, high: int, log: bool = False) -> None"
+  "signature": "(*, name: str, low: int, high: int, log: bool = False) -> None"
  },
  "Parameter": {
   "bases": [
@@ -64,7 +64,7 @@
     "signature": "(self, rng: random.Random) -> Any"
    }
   },
-  "signature": "(name: str) -> None"
+  "signature": "(*, name: str) -> None"
  },
  "Real": {
   "bases": [
@@ -92,7 +92,7 @@
     "signature": "(self, rng: random.Random) -> float"
    }
   },
-  "signature": "(name: str, low: float, high: float, log: bool = False) -> None"
+  "signature": "(*, name: str, low: float, high: float, log: bool = False) -> None"
  },
  "Space": {
   "bases": [
@@ -115,6 +115,6 @@
     "signature": "(self, rng: random.Random) -> dict[str, typing.Any]"
    }
   },
-  "signature": "(parameters: tuple[scmle.contracts.search.Parameter, ...]) -> None"
+  "signature": "(*, parameters: tuple[scmle.contracts.search.Parameter, ...]) -> None"
  }
 }

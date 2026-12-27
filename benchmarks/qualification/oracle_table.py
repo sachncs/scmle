@@ -91,9 +91,11 @@ def spearman(given: Mapping[str, Any]) -> Any:
         given: Case inputs `x` and `y`, two equal-length numeric lists.
 
     Returns:
-        `pvalue` and `statistic` from `bivariate.spearman`.
+        `pvalue` and `statistic` from `bivariate.Spearman`.
     """
-    out = bivariate.spearman(numpy.array(given["x"]), numpy.array(given["y"]))
+    out = bivariate.Spearman().calculate(
+        numpy.array(given["x"]), numpy.array(given["y"])
+    )
     return {"pvalue": out.p, "statistic": out.statistic}
 
 
@@ -104,7 +106,7 @@ def kruskal(given: Mapping[str, Any]) -> Any:
         given: Case input `groups`, a list of samples.
 
     Returns:
-        `pvalue` and `statistic` from `bivariate.kruskal` on the pooled
+        `pvalue` and `statistic` from `bivariate.Kruskal` on the pooled
         sample with group labels.
     """
     groups = given["groups"]
@@ -112,7 +114,7 @@ def kruskal(given: Mapping[str, Any]) -> Any:
     labels = numpy.concatenate(
         [numpy.full(len(g), i) for i, g in enumerate(groups)]
     )
-    out = bivariate.kruskal(x, labels)
+    out = bivariate.Kruskal().calculate(x, labels)
     return {"pvalue": out.p, "statistic": out.statistic}
 
 
@@ -124,10 +126,12 @@ def fdr(given: Mapping[str, Any]) -> Any:
 
     Returns:
         The adjusted p-values, as a list under `adjusted`, from
-        `multiplicity.adjust` at level 1/20.
+        `multiplicity.Adjustment.compute` at level 1/20.
     """
     rule = budget.Correction(given["method"])
-    out = multiplicity.adjust(given["pvalues"], rule, Fraction(1, 20))
+    out = multiplicity.Adjustment.compute(
+        given["pvalues"], rule, Fraction(1, 20)
+    )
     return {"adjusted": list(out.adjusted)}
 
 
@@ -140,7 +144,7 @@ def harmonic(given: Mapping[str, Any]) -> Any:
     Returns:
         The harmonic number under `value`.
     """
-    return {"value": budget.harmonic(given["n"])}
+    return {"value": budget.Correction.harmonic(given["n"])}
 
 
 WIRED: Mapping[str, Wired] = {
@@ -150,11 +154,17 @@ WIRED: Mapping[str, Wired] = {
     "clopper_pearson": Wired(
         "scmle.evaluation.coverage.clopper_pearson", clopper
     ),
-    "spearmanr": Wired("scmle.assurance.ledger.bivariate.spearman", spearman),
-    "kruskal": Wired("scmle.assurance.ledger.bivariate.kruskal", kruskal),
-    "fdr_control": Wired("scmle.assurance.ledger.multiplicity.adjust", fdr),
+    "spearmanr": Wired(
+        "scmle.assurance.ledger.bivariate.Spearman.calculate", spearman
+    ),
+    "kruskal": Wired(
+        "scmle.assurance.ledger.bivariate.Kruskal.calculate", kruskal
+    ),
+    "fdr_control": Wired(
+        "scmle.assurance.ledger.multiplicity.Adjustment.compute", fdr
+    ),
     "harmonic_number": Wired(
-        "scmle.assurance.ledger.budget.harmonic", harmonic
+        "scmle.assurance.ledger.budget.Correction.harmonic", harmonic
     ),
 }
 

@@ -55,7 +55,7 @@
     "kind": "Space"
    }
   },
-  "signature": "(*, name: str | None = None, architecture: str | None = None, search_space: scmle.contracts.search.Space | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, capability_family: str | None = None, contract: scmle.models.deeplearning.contracts.Boundary | None = None, auto_candidate: bool | None = None) -> None"
+  "signature": "(*, name: str | None = None, architecture: str | None = None, space: scmle.contracts.search.Space | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, capability_family: str | None = None, contract: scmle.models.deeplearning.contracts.Boundary | None = None, auto_candidate: bool | None = None) -> None"
  },
  "Keras": {
   "bases": [
@@ -78,7 +78,7 @@
     "kind": "Space"
    }
   },
-  "signature": "(*, name: str | None = None, architecture: str | None = None, search_space: scmle.contracts.search.Space | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, capability_family: str | None = None, contract: scmle.models.deeplearning.contracts.Boundary | None = None, auto_candidate: bool | None = None) -> None"
+  "signature": "(*, name: str | None = None, architecture: str | None = None, space: scmle.contracts.search.Space | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, capability_family: str | None = None, contract: scmle.models.deeplearning.contracts.Boundary | None = None, auto_candidate: bool | None = None) -> None"
  },
  "MIN_JEPA_ROWS": {
   "kind": "constant",
@@ -115,7 +115,7 @@
     "kind": "tuple"
    }
   },
-  "signature": "(*, name: str | None = None, architecture: str | None = None, search_space: scmle.contracts.search.Space | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, capability_family: str | None = None, contract: scmle.models.deeplearning.contracts.Boundary | None = None, auto_candidate: bool | None = None) -> None"
+  "signature": "(*, name: str | None = None, architecture: str | None = None, space: scmle.contracts.search.Space | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, capability_family: str | None = None, contract: scmle.models.deeplearning.contracts.Boundary | None = None, auto_candidate: bool | None = None) -> None"
  },
  "RESIDUAL_MLP": {
   "kind": "Network"

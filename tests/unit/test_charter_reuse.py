@@ -22,7 +22,9 @@ class TestEdition:
 
     def test_reuse_limits_need_the_newest_format(self):
         charter = make_charter(
-            budget=budget.Alpha.create(0.05, 0.1, reuse=budget.Reuse(3, 2))
+            budget=budget.Alpha.create(
+                0.05, 0.1, reuse=budget.Reuse(queries=3, budget=2)
+            )
         )
         assert charter.edition == sealing.REUSE_FORMAT == 12
         assert contracts.FORMAT_VERSION == sealing.REUSE_FORMAT
@@ -35,7 +37,9 @@ class TestEdition:
 
     def test_the_wrapper_round_trips_at_format_twelve(self, tmp_path):
         charter = make_charter(
-            budget=budget.Alpha.create(0.05, 0.1, reuse=budget.Reuse(3, 2))
+            budget=budget.Alpha.create(
+                0.05, 0.1, reuse=budget.Reuse(queries=3, budget=2)
+            )
         )
         path = sealing.inscribe(tmp_path / "c.json", charter, b"k")
         assert json.loads(path.read_text("utf-8"))["format"] == 12
@@ -45,7 +49,9 @@ class TestEdition:
 
     def test_an_older_wrapper_carrying_limits_is_refused(self, tmp_path):
         charter = make_charter(
-            budget=budget.Alpha.create(0.05, 0.1, reuse=budget.Reuse(3, 2))
+            budget=budget.Alpha.create(
+                0.05, 0.1, reuse=budget.Reuse(queries=3, budget=2)
+            )
         )
         record = sealing.envelope(charter, b"k")
         record["format"] = sealing.REUSE_FORMAT - 1

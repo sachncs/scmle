@@ -14,6 +14,7 @@ from scmle.contracts import errors
 from scmle.data.store import processing
 from scmle.runtime import retry
 from scmle.storage import objectstore
+from scmle.storage import retrier
 
 POLICY = retry.Retries(attempts=4, base_delay_seconds=0.5, factor=2.0)
 KEYS = failpoints.input_keys()
@@ -43,7 +44,7 @@ def after_two(tmp_path_factory):
     """The checkpoint a run that committed two objects leaves."""
     store = objectstore.Disk(tmp_path_factory.mktemp("two") / "root")
     failpoints.seed(store)
-    failpoints.processor(store).run(max_objects=2)
+    failpoints.processor(store).run(limit=2)
     return store.get(failpoints.STATE_KEY)[0]
 
 
@@ -131,7 +132,7 @@ def test_failures_past_the_budget_stop_at_that_object_and_resume_cleanly(
 def test_a_listing_that_keeps_failing_raises_and_changes_nothing(
     store, after_two
 ):
-    failpoints.processor(store).run(max_objects=2)
+    failpoints.processor(store).run(limit=2)
     before = failpoints.files_of(store)
     faulty, run = flaky_processor(store, POLICY.attempts, "listing")
     with pytest.raises(retry.RetryError) as raised:
@@ -225,7 +226,7 @@ def test_a_retrying_store_absorbs_failures_in_every_call_within_budget(
 ):
     waits = []
     faulty = faulty_store.FaultyStore(store, failures, **GUARDED[target])
-    guarded = objectstore.Retrier(faulty, POLICY, sleep=waits.append)
+    guarded = retrier.Retrier(faulty, POLICY, sleep=waits.append)
     result = failpoints.processor(guarded).run()
     assert result.failed is None
     assert waits == POLICY.delays()[:failures]
@@ -241,7 +242,7 @@ def test_a_lock_that_cannot_be_taken_within_budget_stops_before_any_work(
     faulty = faulty_store.FaultyStore(
         store, POLICY.attempts, **GUARDED["lock_acquire"]
     )
-    guarded = objectstore.Retrier(faulty, POLICY, sleep=waits.append)
+    guarded = retrier.Retrier(faulty, POLICY, sleep=waits.append)
     with pytest.raises(retry.RetryError) as raised:
         failpoints.processor(guarded).run()
     assert raised.value.attempts == POLICY.attempts
@@ -258,7 +259,7 @@ def test_a_lock_release_that_fails_past_budget_leaves_finished_work_intact(
     faulty = faulty_store.FaultyStore(
         store, POLICY.attempts, **GUARDED["lock_release"]
     )
-    guarded = objectstore.Retrier(faulty, POLICY, sleep=lambda seconds: None)
+    guarded = retrier.Retrier(faulty, POLICY, sleep=lambda seconds: None)
     with pytest.raises(retry.RetryError):
         failpoints.processor(guarded).run()
     assert failpoints.files_of(store) == reference.files
@@ -266,7 +267,7 @@ def test_a_lock_release_that_fails_past_budget_leaves_finished_work_intact(
     assert store.exists(failpoints.LOCK_KEY)
     with pytest.raises(processing.LockError):
         failpoints.processor(store).run()
-    failpoints.processor(store).lock()
+    failpoints.processor(store).release()
     again = failpoints.processor(store).run()
     assert again.processed == () and again.skipped == tuple(KEYS)
 
@@ -277,7 +278,7 @@ def test_the_retrying_store_makes_exactly_the_budgeted_attempts(
 ):
     waits = []
     faulty = faulty_store.FaultyStore(store, failures, operations=("get",))
-    guarded = objectstore.Retrier(faulty, POLICY, sleep=waits.append)
+    guarded = retrier.Retrier(faulty, POLICY, sleep=waits.append)
     if failures < POLICY.attempts:
         assert guarded.get("input/o0.csv")[0] == failpoints.object_bytes(0)
         assert faulty.matching == failures + 1

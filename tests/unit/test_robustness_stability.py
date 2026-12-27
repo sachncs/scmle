@@ -42,7 +42,7 @@ def test_rank_effect_matches_scipy_spearman_and_the_ledger_statistic():
         stats.spearmanr(x, y).statistic
     )
     assert stability.rankcorr(x, y) == pytest.approx(
-        bivariate.spearman(x, y).effect
+        bivariate.Spearman().calculate(x, y).effect
     )
 
 

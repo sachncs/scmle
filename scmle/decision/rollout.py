@@ -98,14 +98,14 @@ class Decision:
     tier: str
     assumptions: tuple[str, ...] = ASSUMPTIONS
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={
             "log_e": "evalues",
             "lower_bound": "lower",
             "challenger_units": "challenger",
         }
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def encode(self) -> dict[str, Any]:
         """Returns the JSON-ready record.
@@ -113,7 +113,7 @@ class Decision:
         Returns:
             Every field of the decision as a mapping.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 def feed(

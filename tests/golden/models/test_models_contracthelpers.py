@@ -65,11 +65,11 @@ class TestFields:
     def blanks(fields):
         """Checks each named text collection for a blank value, in order."""
         for name, values in fields:
-            qualification.Field(name).blanks(values)
+            qualification.Field(name=name).blanks(values)
 
     def test_text(self, golden):
         found = {}
-        exact = evaluation.parts.Canonical("field").exact
+        exact = evaluation.parts.Canonical(name="field").exact
         found["scmle.contracts.evaluation.parts.sanitize"] = [
             golden.attempt(exact, value)
             for value in ("text", "  padded  ", "", "   ")
@@ -77,14 +77,14 @@ class TestFields:
         # The four copies of the trimmed-text check are one method now.
         for module in ("evidence", "explanations", "lineage", "observability"):
             found[f"scmle.contracts.{module}.require"] = [
-                golden.attempt(qualification.Field("field").require, value)
+                golden.attempt(qualification.Field(name="field").require, value)
                 for value in ("text", "  padded  ", "", "   ")
             ]
         golden.check("contracts.fields.text", found)
 
     def test_collections(self, golden):
-        vet = evaluation.parts.Canonical("names").distinct
-        confine = evaluation.parts.Canonical("share").fraction
+        vet = evaluation.parts.Canonical(name="names").distinct
+        confine = evaluation.parts.Canonical(name="share").fraction
         golden.check(
             "contracts.fields.collections",
             {
@@ -105,16 +105,18 @@ class TestFields:
                     )
                 ],
                 "tupled": [
-                    golden.attempt(qualification.Field("items").tupled, value)
+                    golden.attempt(
+                        qualification.Field(name="items").tupled, value
+                    )
                     for value in ((), (1,), [1], "x")
                 ],
             },
         )
 
     def test_numbers(self, golden):
-        finite = qualification.Field("x").finite
-        probability = qualification.Field("p").probability
-        count = qualification.Field("n").count
+        finite = qualification.Field(name="x").finite
+        probability = qualification.Field(name="p").probability
+        count = qualification.Field(name="n").count
         values = (1, 2.5, 0, -3, True, "1", None, float("nan"), float("inf"))
         golden.check(
             "contracts.fields.numbers",
@@ -132,7 +134,7 @@ class TestFields:
         )
 
     def test_json(self, golden):
-        sanitise = qualification.Field("value").native
+        sanitise = qualification.Field(name="value").native
         normalise = golden.locate(
             "scmle.contracts.data.findings", "normalise", "Observation"
         )
@@ -153,7 +155,7 @@ class TestFields:
                     )
                 ],
                 "sanitise_named": golden.attempt(
-                    qualification.Field("spec").native, {"k": {2}}
+                    qualification.Field(name="spec").native, {"k": {2}}
                 ),
                 "normalise": [
                     golden.attempt(normalise, value)
@@ -164,8 +166,8 @@ class TestFields:
         )
 
     def test_instants(self, golden):
-        validate = qualification.Field("at").instant
-        parse = qualification.Field("at").moment
+        validate = qualification.Field(name="at").instant
+        parse = qualification.Field(name="at").moment
         values = (
             "2026-10-20T12:00:00+00:00",
             "2026-10-20T12:00:00",
@@ -262,7 +264,7 @@ class TestModalities:
                     golden.attempt(serialise, value)
                     for value in (
                         *modalities.Modality,
-                        modalities.Bespoke("sonar"),
+                        modalities.Bespoke(name="sonar"),
                         "tabular",
                     )
                 ],
@@ -345,9 +347,7 @@ class TestPerformance:
 
     def test_rise(self, golden):
         rise = golden.locate("scmle.contracts.performance", "rise", "Drift")
-        weigh = golden.locate(
-            "scmle.contracts.performance", "weigh", "Drift"
-        )
+        weigh = golden.locate("scmle.contracts.performance", "weigh", "Drift")
         fit = performance.Operation.FIT
         golden.check(
             "contracts.performance.rise",
@@ -384,7 +384,7 @@ class TestQualification:
     """Stored-record field check of `scmle.contracts.qualification`."""
 
     def test_require(self, golden):
-        require = qualification.Stored(qualification.Check).require
+        require = qualification.Stored(kind=qualification.Check).require
         check = Records.stored("contracts/qualification_check.json")
         extra = {**check, "surplus": 1}
         short = {k: v for k, v in check.items() if k != "statistic"}
@@ -401,127 +401,58 @@ class TestQualification:
 
 
 class TestRecords:
-    """Version steps of `scmle.contracts.records`."""
+    """The one-version layer of `scmle.contracts.records`."""
 
-    STEP = records.Migration(renames={"old": "new"})
-
-    def test_anchor(self, golden):
-        anchor = golden.locate("scmle.contracts.records", "anchor", "Record")
-        layout = json.loads(
-            (FIXTURES / "v1" / "evaluation_policy.json").read_text("utf-8")
-        )
-        criteria = evaluation.Criteria.model_validate(layout)
-        golden.check(
-            "contracts.records.anchor",
-            {
-                "anchor": anchor(criteria),
-                "same": anchor(criteria) == layout,
-                "current": criteria.model_dump(mode="json"),
-            },
-        )
-
-    @staticmethod
-    def detected(layout, legacy=None):
-        """The version `History.detect` reads, and what it leaves behind."""
-        copy = dict(layout)
-        found = records.History(name="Kind", legacy=legacy).detect(copy)
-        return {"version": found, "rest": copy}
+    SPELLING = records.Spelling(
+        {"name": "label"},
+        groups={"group": {"left": "l", "right": "r"}},
+        parts={"child": records.Spelling({"old": "new"})},
+    )
 
     def test_versions(self, golden):
-        steps = (self.STEP, records.Migration(renames={"new": "newest"}))
-        history = records.History(steps, "Kind")
+        version = records.Version(2, "Kind")
         golden.check(
             "contracts.records.versions",
             {
-                "detect": [
-                    golden.attempt(self.detected, layout, legacy)
-                    for layout, legacy in (
-                        ({"a": 1}, None),
-                        ({"schema_version": 2, "a": 1}, None),
-                        ({"version": 3, "a": 1}, "version"),
-                        ({"version": 3, "a": 1}, None),
-                        ({"schema_version": "2"}, None),
-                        ({"schema_version": True}, None),
-                        ({"schema_version": 0}, None),
-                    )
-                ],
                 "load": [
-                    golden.attempt(history.load, raw)
+                    golden.attempt(version.load, raw)
                     for raw in (
-                        {"old": 1, "keep": 2},
-                        {"schema_version": 2, "new": 1},
-                        {"schema_version": 3, "newest": 1},
-                        {"schema_version": 4, "newest": 1},
-                        {"old": 1, "new": 2},
+                        {"a": 1},
+                        {"schema_version": 2, "a": 1},
+                        {"schema_version": 1, "a": 1},
+                        {"schema_version": 3, "a": 1},
+                        {"schema_version": "2"},
+                        {"schema_version": True},
                     )
                 ],
-                "load_legacy": golden.attempt(
-                    records.History(steps, "Kind", "v").load,
-                    {"v": 2, "new": 1},
+                "strip": golden.attempt(
+                    version.strip, {"schema_version": 2, "a": 1}
                 ),
-                "upgrade": [
-                    golden.attempt(history.upgrade, {"old": 1}, version)
-                    for version in (1, 2, 3)
-                ],
-                "downgrade": [
-                    golden.attempt(history.downgrade, {"newest": 1}, version)
-                    for version in (1, 2, 3)
-                ],
+                "stamp": version.stamp({"a": 1}),
             },
         )
 
-    def test_nesting(self, golden):
-        folds = {"group": {"left": "l", "right": "r"}}
-        grouped = records.Nested(groups=folds)
-        step = records.Nested(
-            {"name": "label"},
-            parts={"child": self.STEP},
-            groups=folds,
-        )
-        older = {
+    def test_spelling(self, golden):
+        fields = {
             "name": "n",
             "left": 1,
             "right": 2,
             "child": {"old": 3},
-            "children": [{"old": 4}],
         }
-        newer = step.upgrade(dict(older))
-        listed = records.Nested({}, parts={"children": self.STEP})
+        stored = self.SPELLING.write(dict(fields))
         golden.check(
-            "contracts.records.nesting",
+            "contracts.records.spelling",
             {
-                "renames": dict(step.renames),
-                "upgrade": newer,
-                "downgrade": step.downgrade(dict(newer)),
-                "list": listed.upgrade({"children": [{"old": 1}, "x"]}),
-                "shift": [
-                    records.Nested.shift(
-                        value, lambda layout: {**layout, "moved": True}
-                    )
-                    for value in ({"a": 1}, [{"a": 1}, 2], (3,), "x", None)
-                ],
-                "gather": [
-                    golden.attempt(grouped.gather, layout)
-                    for layout in (
-                        {"left": 1, "right": 2, "other": 3},
-                        {"left": 1},
-                        {"group": {}, "left": 1},
-                    )
-                ],
-                "scatter": [
-                    golden.attempt(grouped.scatter, layout)
-                    for layout in (
-                        {"group": {"l": 1, "r": 2}, "other": 3},
-                        {"other": 3},
-                        {"group": {"l": 1, "z": 9}},
-                    )
-                ],
-                "migration_errors": [
+                "write": stored,
+                "read": self.SPELLING.read(dict(stored)),
+                "empty": self.SPELLING.write({"name": "n"}),
+                "errors": [
                     golden.attempt(
-                        records.Migration, renames={"a": "x", "b": "x"}
+                        records.Spelling, renames={"a": "x", "b": "x"}
                     ),
-                    golden.attempt(records.Migration, change=dict),
-                    golden.attempt(self.STEP.upgrade, {"old": 1, "new": 2}),
+                    golden.attempt(
+                        self.SPELLING.write, {"name": 1, "label": 2}
+                    ),
                 ],
             },
         )
@@ -835,7 +766,7 @@ class TestSections:
         excepted = sections.Vocabulary(
             words=vocabulary, exceptions={"split_rows": "rows"}
         )
-        step = words.origin()
+        step = sections.Vocabulary.step(vocabulary)
         older = {"old_name": 1, "split_rows": 2, "kept": 3}
         dataset = {"uri": "x.csv", "target": "y"}
         spelled = {
@@ -856,8 +787,8 @@ class TestSections:
                 "keys": words.keys(),
                 "keys_exceptions": excepted.keys(),
                 "spell_renames": dict(step.renames),
-                "spell_upgrade": step.upgrade(dict(older)),
-                "spell_downgrade": step.downgrade(step.upgrade(dict(older))),
+                "spell_write": step.write(dict(older)),
+                "spell_read": step.read(step.write(dict(older))),
                 "spell_fields": dict(excepted.spell().renames),
                 "normalize": spelled,
                 "vocabularies": {

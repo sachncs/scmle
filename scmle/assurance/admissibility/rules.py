@@ -36,11 +36,8 @@ from scmle.assurance.admissibility import provenance
 from scmle.assurance.detectors import certificates
 from scmle.contracts import errors
 from scmle.contracts import qualification
-from scmle.contracts import records
 
-# Version 2: each decision spells `suspicion_kept` as `suspected`
-# (`Decision.migrations`). Version 3: `dag_hash` is `digests.dag` and
-# `adjustment_set` is `adjustment` (`Admissibility.migrations`).
+# The one stored version of the admissibility report.
 FORMAT_VERSION = 3
 KINDS = ("predictive", "causal")
 
@@ -70,14 +67,10 @@ class Decision:
         tier: Evidence tier of the field's as-of rule.
         reasons: Plain-language reasons, in the order they applied.
         suspected: A leakage suspicion remains on record.
-        migrations: The layout's version steps, oldest first; version 1
-            spelled `suspected` as `suspicion_kept`. A decision is stored in
-            an `Admissibility` table, whose version it follows.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"suspicion_kept": "suspected"}),
-    )
+    current: ClassVar[int] = 2
 
     name: str
     admission: Admission
@@ -104,14 +97,13 @@ class Decision:
         """Rebuilds a decision, rejecting unknown or missing fields.
 
         Args:
-            record: A mapping in the form `encode` returns, or its version-1
-                layout (`suspicion_kept`).
+            record: A mapping in the form `encode` returns.
 
         Returns:
             The decision. Unexpected or missing fields and unknown enum
             values are rejected with a `ValueError`.
         """
-        layout = qualification.Stored(cls).require(record)
+        layout = qualification.Stored(kind=cls).require(record)
         return cls(
             layout["name"],
             Admission(layout["admission"]),
@@ -245,7 +237,7 @@ def forecastable(
     Raises:
         ValueError: If `declared_lag_seconds` is negative or not finite.
     """
-    lag = qualification.Field("declared_lag_seconds").finite(
+    lag = qualification.Field(name="declared_lag_seconds").finite(
         declared_lag_seconds
     )
     if lag < 0.0:
@@ -381,19 +373,10 @@ class Admissibility:
             `digests.dag`.
         adjustment: The back-door set found, for a causal estimand;
             written as `adjustment`.
-        migrations: The written layout's version steps, oldest first, one
-            per format version: version 2 changed the decisions, version 3
-            moved `dag_hash` to `digests.dag` and `adjustment` to
-            `adjustment`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested({}, parts={"decisions": Decision.migrations[0]}),
-        records.Nested(
-            {"adjustment_set": "adjustment"},
-            groups={"digests": {"dag_hash": "dag"}},
-        ),
-    )
+    current: ClassVar[int] = 3
 
     kind: str
     mode: Mode

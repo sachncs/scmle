@@ -108,7 +108,9 @@ def image_adapter() -> scmle.pipeline.kinds.preparers.image.Image:
         )
         for index in range(12)
     )
-    return scmle.pipeline.kinds.preparers.image.Image(image.Dataset(samples))
+    return scmle.pipeline.kinds.preparers.image.Image(
+        image.Dataset(samples=samples)
+    )
 
 
 def wav_bytes(amplitude: int) -> bytes:
@@ -134,7 +136,9 @@ def audio_adapter() -> scmle.pipeline.kinds.preparers.audio.Audio:
         )
         for index in range(12)
     )
-    return scmle.pipeline.kinds.preparers.audio.Audio(audio.Dataset(samples))
+    return scmle.pipeline.kinds.preparers.audio.Audio(
+        audio.Dataset(samples=samples)
+    )
 
 
 def video_adapter() -> scmle.pipeline.kinds.preparers.video.Footage:
@@ -156,7 +160,9 @@ def video_adapter() -> scmle.pipeline.kinds.preparers.video.Footage:
         )
         for index in range(12)
     )
-    return scmle.pipeline.kinds.preparers.video.Footage(video.Dataset(samples))
+    return scmle.pipeline.kinds.preparers.video.Footage(
+        video.Dataset(samples=samples)
+    )
 
 
 def decoded_video_adapter() -> scmle.pipeline.kinds.preparers.video.Footage:
@@ -185,7 +191,7 @@ def decoded_video_adapter() -> scmle.pipeline.kinds.preparers.video.Footage:
         )
 
     return scmle.pipeline.kinds.preparers.video.Footage(
-        video.Dataset(samples), decoder=decoder, frames=4
+        video.Dataset(samples=samples), decoder=decoder, frames=4
     )
 
 
@@ -200,7 +206,8 @@ def graph_adapter() -> scmle.pipeline.kinds.preparers.graph.Graph:
         for index in range(12)
     )
     edges = tuple(
-        graph.Edge(f"node-{index}", f"node-{index + 1}") for index in range(11)
+        graph.Edge(source=f"node-{index}", target=f"node-{index + 1}")
+        for index in range(11)
     )
     dataset = graph.Dataset(
         nodes=nodes,
@@ -408,7 +415,7 @@ def test_image_adapter_curation_hash_matches_declared_identity():
     """Image curation remains attached to source-and-content identity."""
     fixture = image_adapter()
     adapter = scmle.pipeline.kinds.preparers.image.Image(
-        image.Dataset(tuple(reversed(fixture.samples)))
+        image.Dataset(samples=tuple(reversed(fixture.samples)))
     )
 
     assert adapter.curate().dataset_hash == adapter.digest
@@ -479,10 +486,15 @@ def test_graph_subgraph_context_is_bounded_and_deterministic():
 
     Also enforces website/src/pages/docs/capabilities.astro:22.
     """
-    nodes = tuple(graph.Node(f"node-{index}") for index in range(5))
-    edges = tuple(graph.Edge("center", f"node-{index}") for index in range(5))
+    nodes = tuple(graph.Node(identifier=f"node-{index}") for index in range(5))
+    edges = tuple(
+        graph.Edge(source="center", target=f"node-{index}")
+        for index in range(5)
+    )
     adapter = scmle.pipeline.kinds.preparers.graph.Graph(
-        graph.Dataset(nodes=(*nodes, graph.Node("center")), edges=edges)
+        graph.Dataset(
+            nodes=(*nodes, graph.Node(identifier="center")), edges=edges
+        )
     )
 
     evidence = adapter.neighbourhood("center", max_nodes=3, max_edges=1)
@@ -538,16 +550,16 @@ def test_geospatial_curation_records_boundary_leakage_warning():
         geospatial.Dataset(
             features=(
                 geospatial.Placemark(
-                    "line",
-                    {
+                    identifier="line",
+                    geometry={
                         "type": "LineString",
                         "coordinates": [[0, 0], [2.2, 0]],
                     },
                     label="alpha",
                 ),
                 geospatial.Placemark(
-                    "point",
-                    {"type": "Point", "coordinates": [0, 0]},
+                    identifier="point",
+                    geometry={"type": "Point", "coordinates": [0, 0]},
                     label="beta",
                 ),
             ),
@@ -626,7 +638,7 @@ def test_video_adapter_uses_explicit_temporal_cutoff_for_its_split():
         for index in range(4)
     )
     adapter = scmle.pipeline.kinds.preparers.video.Footage(
-        video.Dataset(samples),
+        video.Dataset(samples=samples),
         cutoff="2026-01-02T00:00:00Z",
     )
 

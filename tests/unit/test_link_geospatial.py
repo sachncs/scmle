@@ -13,8 +13,8 @@ SEEDS = range(10)
 def clustered():
     return tuple(
         geospatial.Placemark(
-            f"feature-{cluster}-{member}",
-            {
+            identifier=f"feature-{cluster}-{member}",
+            geometry={
                 "type": "Point",
                 "coordinates": [cluster * SPACING + 0.5 + member, 1.0],
             },

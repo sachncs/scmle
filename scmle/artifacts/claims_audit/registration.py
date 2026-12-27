@@ -13,6 +13,7 @@ from scmle.assurance.framing import baseline
 from scmle.assurance.ledger import confirm
 import scmle.assurance.ledger.ledger
 from scmle.contracts import records
+from scmle.contracts import signing
 
 
 def orphaned(
@@ -106,14 +107,14 @@ def reconfirm(
     problems = []
     claim = files.read(run_dir / coverage_run.CLAIM_FILE)
     try:
-        claim_hash = scmle.assurance.ledger.ledger.digest(claim or {})
+        claim_hash = signing.Signer.digest(claim or {})
         choice = document["primary"]
         body = coverage_confirm.prefreeze(claim_hash, choice)
         if document.get("coverage_claim_sha256") != claim_hash:
             problems.append("the document names another coverage claim")
         # `orphaned` returned None: it is registered.
         registration = cast("dict[str, Any]", registered)
-        if scmle.assurance.ledger.ledger.digest(body) != registration["sha256"]:
+        if signing.Signer.digest(body) != registration["sha256"]:
             problems.append("the registration hash differs from the ledger's")
         redone = coverage_confirm.decide(
             int(document["covered"]), int(document["rows"]), choice
@@ -150,9 +151,7 @@ def misnamed(
     stored = files.read(run_dir / files.BASELINE_FILE)
     if stored is None:
         return []
-    report = records.History(baseline.Outcome.migrations, "Outcome").load(
-        stored
-    )
+    report = records.Version(baseline.Outcome.current, "Outcome").load(stored)
     named = report.get("digests", {}).get("registration")
     return [
         f"{claim_id}: report names another registration"
@@ -192,7 +191,7 @@ def check(
         found = files.read(run_dir / file_name)
         if found is None:
             problems.append(f"{file_name}: missing")
-        elif scmle.assurance.ledger.ledger.digest(found) != expected:
+        elif signing.Signer.digest(found) != expected:
             problems.append(f"{file_name}: differs from the sealed hash")
     if document.get("attachments") != attachments:
         problems.append("attachment hashes differ from the claims file")
@@ -232,9 +231,7 @@ def witness(
         return verdict.Finding(
             name, verdict.FAIL, f"{files.CONTROL_FILE} is not JSON"
         )
-    if scmle.assurance.ledger.ledger.digest(body) == ledger.control.get(
-        "sha256"
-    ):
+    if signing.Signer.digest(body) == ledger.control.get("sha256"):
         return verdict.Finding(name, verdict.PASS, "hash equal")
     return verdict.Finding(
         name, verdict.FAIL, "the file differs from the ledger's control row"

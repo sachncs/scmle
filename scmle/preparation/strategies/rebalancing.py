@@ -109,9 +109,9 @@ class Weighting(Rebalancing):
             The unfitted candidate estimator, preprocessing included.
         """
         weighted = {**(params or {}), "class_weight": "balanced"}
-        pipeline: models.Estimator = preprocessing.instantiate(
-            plan, adapter, task, seed, weighted, featurise=featurise
-        )
+        pipeline: models.Estimator = preprocessing.Candidate(
+            plan=plan
+        ).instantiate(adapter, task, seed, weighted, featurise=featurise)
         return pipeline
 
 
@@ -147,8 +147,8 @@ class Resampling(Rebalancing):
         Returns:
             The unfitted candidate estimator, preprocessing included.
         """
-        inner = preprocessing.instantiate(
-            plan, adapter, task, seed, params, featurise=featurise
+        inner = preprocessing.Candidate(plan=plan).instantiate(
+            adapter, task, seed, params, featurise=featurise
         )
         return resampling.Resampled(inner, self.resampler(), seed)
 
@@ -225,13 +225,13 @@ class Recalibration(Strategy):
         Returns:
             The unfitted candidate estimator, preprocessing included.
         """
-        inner = preprocessing.instantiate(
-            plan, adapter, task, seed, params, featurise=featurise
+        inner = preprocessing.Candidate(plan=plan).instantiate(
+            adapter, task, seed, params, featurise=featurise
         )
         calibrated: models.Estimator = inner_cv.Calibrated(
             inner,
             method="sigmoid",
-            cv=inner_cv.tailor(
+            cv=inner_cv.Splitter.tailor(
                 plan, classification=True, folds=CALIBRATION_FOLDS, seed=seed
             ),
         )
@@ -259,7 +259,7 @@ class Copula(Resampling):
 
     name = "copula_augment"
     description = "EXPERIMENTAL Gaussian-copula synthetic minority rows"
-    resampler = synthesis.CopulaOverSampler
+    resampler = synthesis.Generator
 
 
 class Smote(Rebalancing):
@@ -326,7 +326,7 @@ class Smote(Rebalancing):
         sampler = getattr(over_sampling, self.sampler)(random_state=seed)
         options = data.Preprocessing(scale=adapter.capabilities.scaling)
         return resampling.Preprocessed(
-            preprocessing.frontend(plan, options, featurise),
+            preprocessing.Candidate(plan=plan).frontend(options, featurise),
             sampler,
             cast("base.BaseEstimator", adapter.build(task, seed, params)),
         )

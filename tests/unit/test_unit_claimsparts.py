@@ -18,9 +18,9 @@ from scmle.artifacts.claims_audit import seal
 from scmle.artifacts.claims_audit import verdict
 from scmle.assurance import coverage_run
 from scmle.assurance.ledger import confirm
-import scmle.assurance.ledger.ledger
 from scmle.contracts import errors
 from scmle.contracts import qualification
+from scmle.contracts import signing
 from scmle.decision import reports
 
 
@@ -163,8 +163,8 @@ def test_tampered_names_each_unregistered_missing_or_changed_file(tmp_path):
     write(tmp_path / second, {"b": 1})
     (tmp_path / fourth).write_text("[1]", encoding="utf-8")
     registered = {
-        second: scmle.assurance.ledger.ledger.digest({"b": 2}),
-        third: scmle.assurance.ledger.ledger.digest({"c": 1}),
+        second: signing.Signer.digest({"b": 2}),
+        third: signing.Signer.digest({"c": 1}),
     }
     assert custody.tampered(tmp_path, registered) == [
         f"{first}: not registered",
@@ -256,9 +256,7 @@ def test_witness_compares_the_control_file_with_the_ledger(tmp_path):
     body = {"control": 1}
     write(tmp_path / files.CONTROL_FILE, body)
     assert registration.witness(tmp_path, ledger()).status == verdict.SKIPPED
-    matching = ledger(
-        control={"sha256": scmle.assurance.ledger.ledger.digest(body)}
-    )
+    matching = ledger(control={"sha256": signing.Signer.digest(body)})
     assert registration.witness(tmp_path, matching) == verdict.Finding(
         name, verdict.PASS, "hash equal"
     )
@@ -277,16 +275,12 @@ def test_check_registered_lists_every_disagreement(tmp_path):
         claims={"h1": {"sha256": "x", "kind": "plain"}},
         confirmation={
             "claims": {"h1": {"sha256": "x"}},
-            "attachments": {
-                "attached.json": scmle.assurance.ledger.ledger.digest(attached)
-            },
+            "attachments": {"attached.json": signing.Signer.digest(attached)},
         },
     )
     document = {
         "registered_claims": {"h1": {"sha256": "x"}},
-        "attachments": {
-            "attached.json": scmle.assurance.ledger.ledger.digest(attached)
-        },
+        "attachments": {"attached.json": signing.Signer.digest(attached)},
     }
     assert registration.check(tmp_path, document, sealed) == (
         verdict.Finding(
@@ -520,7 +514,7 @@ def test_tally_checks_the_withdrawal_accounting():
     record = {
         "withdrawn": ["h1"],
         "family": family,
-        "family_sha256": scmle.assurance.ledger.ledger.digest(
+        "family_sha256": signing.Signer.digest(
             {"survivors_sha256": "s", "family": family}
         ),
         "survivors_sha256": "s",

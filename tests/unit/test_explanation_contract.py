@@ -12,15 +12,17 @@ from scmle.contracts import explanations
 def substantiate(**overrides: object) -> explanations.Evidence:
     """Builds a valid evidence record for contract tests."""
     record: dict[str, object] = {
-        "model_fingerprint": "model-123",
-        "bundle_digest": "sha256:bundle-123",
-        "input_fingerprint": "input-123",
-        "dataset_snapshot": {
+        "digests": {
+            "model": "model-123",
+            "bundle": "sha256:bundle-123",
+            "payload": "input-123",
+        },
+        "snapshot": {
             "identifier": "customer-risk",
             "version": "2026-10-20",
             "digest": "sha256:data-123",
         },
-        "feature_graph": {"version": 1, "fingerprint": "graph-123"},
+        "lineage": {"version": 1, "fingerprint": "graph-123"},
         "method": {
             "name": "permutation_importance",
             "parameters": {"repeats": 5, "seed": 7},
@@ -29,16 +31,16 @@ def substantiate(**overrides: object) -> explanations.Evidence:
         "timestamp": datetime.datetime(
             2026, 10, 20, 10, 30, tzinfo=datetime.UTC
         ),
-        "software_version": "0.1.0b1",
+        "software": "0.1.0b1",
         "uncertainty": {"method": "bootstrap", "confidence": 0.95},
         "stability": {"method": "seed_repeat", "score": 0.98},
         "limitations": ("Associational attribution only.",),
-        "causal_warning": "This explanation does not identify causal effects.",
-        "privacy_decision": {
+        "caveat": "This explanation does not identify causal effects.",
+        "clearance": {
             "decision": "allowed",
             "reason": "No direct identifiers are present.",
         },
-        "evidence_links": (
+        "links": (
             {"relation": "evaluation", "uri": "artifact://run/evaluation.json"},
         ),
     }
@@ -103,13 +105,13 @@ def test_timestamp_is_normalized_to_utc():
 @pytest.mark.parametrize(
     ("field", "value"),
     [
-        ("model_fingerprint", ""),
-        ("bundle_digest", "   "),
-        ("input_fingerprint", ""),
-        ("software_version", ""),
-        ("causal_warning", ""),
+        ("digests", {"model": "", "bundle": "b", "payload": "p"}),
+        ("digests", {"model": "m", "bundle": "   ", "payload": "p"}),
+        ("digests", {"model": "m", "bundle": "b", "payload": ""}),
+        ("software", ""),
+        ("caveat", ""),
         ("limitations", ()),
-        ("evidence_links", ()),
+        ("links", ()),
         ("uncertainty", {}),
         ("stability", {}),
     ],
@@ -131,7 +133,7 @@ def test_naive_timestamp_is_rejected():
 )
 def test_unsafe_evidence_links_are_rejected(uri: str):
     with pytest.raises(pydantic.ValidationError, match="scheme"):
-        substantiate(evidence_links=({"relation": "source", "uri": uri},))
+        substantiate(links=({"relation": "source", "uri": uri},))
 
 
 def test_non_json_output_is_rejected():

@@ -91,7 +91,7 @@ class TestAudio:
         )
         copy = Clips.sample([1, 2000, -1000, 0], "mem://copy", label="b")
         conflict = Clips.sample([1, 2000, -1000, 0], "mem://conflict", label="a")
-        collection = dataset.Dataset(clips)
+        collection = dataset.Dataset(samples=clips)
         features = collection.prepare(max_frames=2)
         split = collection.split(0.25, 0.25, seed=3)
         observed = {
@@ -110,11 +110,11 @@ class TestAudio:
             "badprepare": [golden.capture(collection.prepare, max_frames=0), golden.capture(collection.prepare, start_frame=-1)],
             "split": [split, split.cohorts()],
             "badsplit": golden.capture(collection.split, 1.0, 0.0),
-            "empty": golden.capture(dataset.Dataset, ()),
-            "duplicate": golden.capture(dataset.Dataset, (clips[0], clips[0])),
+            "empty": golden.capture(dataset.Dataset, samples=()),
+            "duplicate": golden.capture(dataset.Dataset, samples=(clips[0], clips[0])),
             "profiles": collection.profiles(),
             "curate": collection.curate().encode(),
-            "conflict": dataset.Dataset((copy, conflict, clips[2])).curate().encode(),
+            "conflict": dataset.Dataset(samples=(copy, conflict, clips[2])).curate().encode(),
             "decodebad": golden.capture(sample.Sample.decode, b"nonsense", "mem://bad"),
             "evidence": evidence.Split(train=clips[:2], validation=(), test=()).cohorts(),
         }
@@ -123,8 +123,8 @@ class TestAudio:
     def testsurvey(self, golden):
         first = Clips.sample([0, 1, 2, 3], "mem://a")
         second = Clips.sample([0, 1, 2, 3], "mem://b", label="x")
-        single = dataset.Dataset((first,))
-        pair = dataset.Dataset((first, second))
+        single = dataset.Dataset(samples=(first,))
+        pair = dataset.Dataset(samples=(first, second))
         observed = {
             "confidence": [single.confidence([Clips.transcript(confidence=0.5)]),
                            single.confidence([Clips.transcript(), Clips.transcript()]),
@@ -182,7 +182,7 @@ class TestCuration:
 
     def testcuration(self, golden):
         clips = tuple(Clips.sample([index, 1, 2], f"mem://c{index}", label="ab"[index % 2]) for index in range(6))
-        report = dataset.Dataset(clips).curate()
+        report = dataset.Dataset(samples=clips).curate()
         record = report.encode()
         sheet = curation.Datasheet.draft("audio", record, ["small synthetic set"])
         finding = curation.Curation.flaw("f1", data.Severity.WARNING if hasattr(data.Severity, "WARNING") else list(data.Severity)[0],

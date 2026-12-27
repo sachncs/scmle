@@ -16,7 +16,7 @@ class Card:
     """Field checks, stored-layout readers and disclosures of a card.
 
     `curation.Datasheet` runs the checks at construction; the readers
-    take a stored curation report or card at either version.
+    take a stored curation report or card.
     """
 
     __slots__ = ()
@@ -25,9 +25,7 @@ class Card:
     def identify(report: Mapping[str, Any]) -> tuple[object, object]:
         """Reads the dataset digest and sample count of a report or card.
 
-        Both stored layouts are read: version 2 (`digests.dataset`,
-        `samples`) and version 1 (`dataset_hash`, `sample_count`), the
-        stored-record migration of `Curation.migrations`.
+        The stored layout holds them as `digests.dataset` and `samples`.
 
         Args:
             report: A curation report or dataset card, as stored.
@@ -36,29 +34,25 @@ class Card:
             The dataset digest and the sample count, each None when absent.
         """
         digests = report.get("digests")
-        if isinstance(digests, Mapping) and "dataset" in digests:
-            digest = digests["dataset"]
-        else:
-            digest = report.get("dataset_hash")
-        return digest, report.get("samples", report.get("sample_count"))
+        digest = (
+            digests.get("dataset") if isinstance(digests, Mapping) else None
+        )
+        return digest, report.get("samples")
 
     @staticmethod
     def findings(report: Mapping[str, Any]) -> tuple[Any, ...]:
         """Reads the quality then risk findings of a stored report.
 
         Args:
-            report: A curation report, as stored at version 1 or 2.
+            report: A curation report, as stored.
 
         Returns:
             The stored quality findings followed by the risk findings.
         """
         grouped = report.get("findings")
-        if isinstance(grouped, Mapping):
-            return (*grouped.get("quality", ()), *grouped.get("risk", ()))
-        return (
-            *report.get("quality_findings", ()),
-            *report.get("risk_findings", ()),
-        )
+        if not isinstance(grouped, Mapping):
+            return ()
+        return (*grouped.get("quality", ()), *grouped.get("risk", ()))
 
     @staticmethod
     def proofread(

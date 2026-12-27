@@ -13,18 +13,20 @@ def build_graph() -> lineage.Graph:
     result = lineage.Graph(
         (
             lineage.Node(
-                "source",
-                lineage.Kind.RAW_SOURCE,
-                "sha256:source",
+                identifier="source",
+                kind=lineage.Kind.RAW_SOURCE,
+                digest="sha256:source",
             ),
             lineage.Node(
-                "bundle",
-                lineage.Kind.BUNDLE,
-                "sha256:bundle",
+                identifier="bundle",
+                kind=lineage.Kind.BUNDLE,
+                digest="sha256:bundle",
             ),
         )
     )
-    result.connect(lineage.Edge("source", "bundle", "packages"))
+    result.connect(
+        lineage.Edge(source="source", target="bundle", relationship="packages")
+    )
     return result
 
 
@@ -119,7 +121,13 @@ def test_linker_rejects_missing_bundle(tmp_path):
     """An inference graph without a bundle cannot claim serving evidence."""
     path = tmp_path / "graph.json"
     graph = lineage.Graph(
-        (lineage.Node("source", lineage.Kind.RAW_SOURCE, "sha256:source"),)
+        (
+            lineage.Node(
+                identifier="source",
+                kind=lineage.Kind.RAW_SOURCE,
+                digest="sha256:source",
+            ),
+        )
     )
     write_graph(path, graph)
 

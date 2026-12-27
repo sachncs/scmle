@@ -10,12 +10,11 @@ from typing import ClassVar
 from typing import Self
 
 from scmle.contracts import errors
-from scmle.contracts import records
 from scmle.deploy.contract import references
 
 logger = logging.getLogger(__name__)
 
-SPEC_FORMAT = 2  # 1: multi-word keys; 2: the vocabulary of phase 5
+SPEC_FORMAT = 2  # the single-word keys of phase 5; the only format read
 SECRET_WORDS = ("SECRET", "PASSWORD", "TOKEN", "CREDENTIAL", "PRIVATE", "KEY")
 PORT_LIMIT = 65536  # exclusive upper bound of a TCP port number
 PRODUCTION = "production"
@@ -23,7 +22,7 @@ TRUSTED_VARIABLE = "SCMLE_TRUSTED"
 ENVIRONMENT_VARIABLE = "SCMLE_ENV"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Quota:
     """An amount of CPU and memory, as Kubernetes `requests` and `limits`.
 
@@ -38,7 +37,7 @@ class Quota:
     memory: int
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Resources:
     """Compute limits and the isolation the container runs with.
 
@@ -124,7 +123,7 @@ class Resources:
         return cls(**values)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Probes:
     """Liveness and readiness probes and their timing.
 
@@ -196,35 +195,7 @@ class Probes:
         return cls(**record)
 
 
-BUNDLE = records.Migration(renames={"model_version": "version"})
-"""Version 1 to 2 of a spec's bundle reference."""
-RESOURCES = records.Nested(
-    {
-        "scratch_mb": "scratch",
-        "read_only_root": "immutable",
-        "run_as_non_root": "rootless",
-        "max_concurrent_requests": "concurrency",
-    },
-    groups={
-        "requests": {"cpu_request": "cpu", "memory_request_mb": "memory"},
-        "limits": {"cpu_limit": "cpu", "memory_limit_mb": "memory"},
-    },
-)
-"""Version 1 to 2 of a spec's resources (the Kubernetes shape)."""
-PROBES = records.Migration(
-    renames={
-        "liveness_path": "liveness",
-        "readiness_path": "readiness",
-        "period_seconds": "period",
-        "timeout_seconds": "timeout",
-        "failure_threshold": "threshold",
-        "startup_grace_seconds": "grace",
-    }
-)
-"""Version 1 to 2 of a spec's probes."""
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Deployment:
     """Everything a provider needs to run one version of one service.
 
@@ -238,18 +209,12 @@ class Deployment:
         config: Plain (non-secret) environment variables, sorted by name.
         secrets: References to the secrets the service may read.
         port: Port the service listens on.
-        migrations: The spec's format steps, oldest first; the format is
-            stored under `format`.
+        current: The one schema version the kind reads and writes.
     """
 
     __module__ = "scmle.deploy.contract"  # the path pinned signatures name
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {},
-            parts={"bundle": BUNDLE, "resources": RESOURCES, "health": PROBES},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     version: str
     environment: references.Environment
@@ -391,20 +356,16 @@ class Deployment:
             The spec.
 
         Raises:
-            ConfigError: If the record's format is newer than `SPEC_FORMAT`;
-                format 1 is migrated. A format that is not a positive integer
-                raises `InputError`.
+            ConfigError: If the record's format is not `SPEC_FORMAT`.
         """
         values = dict(record)
-        stored = records.History(
-            name="deployment spec", legacy="format"
-        ).detect(values)
-        if stored > SPEC_FORMAT:
-            logger.debug("unsupported deployment spec format %d", stored)
+        stored = values.pop("format", None)
+        if isinstance(stored, bool) or stored != SPEC_FORMAT:
+            logger.debug("unsupported deployment spec format %r", stored)
             raise errors.ConfigError(
-                f"unsupported deployment spec format {stored}"
+                f"unsupported deployment spec format {stored!r}; this build "
+                f"reads only format {SPEC_FORMAT}"
             )
-        values = records.History(cls.migrations).upgrade(values, stored)
         return cls(
             version=values["version"],
             environment=references.Environment(values["environment"]),
@@ -422,16 +383,9 @@ class Deployment:
     def digest(self) -> str:
         """Computes the digest of the canonical spec.
 
-        The digest names the spec across versions, so it is anchored at
-        format 1: it is taken over `encode()` moved back to format 1, and a
-        spec keeps the digest it had before the keys were renamed.
-
         Returns:
             `sha256:` followed by the hex SHA-256 of the canonical JSON of
-            the spec at format 1.
+            `encode()`.
         """
         layout = self.encode()
-        del layout["format"]
-        layout = records.History(self.migrations).downgrade(layout)
-        layout["format"] = records.ORIGIN
         return "sha256:" + hashlib.sha256(self.canonize(layout)).hexdigest()

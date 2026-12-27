@@ -5,10 +5,6 @@
   ],
   "kind": "class",
   "members": {
-   "measure": {
-    "kind": "method",
-    "signature": "(self, report: scmle.data.modalities.document.report.Curation) -> float"
-   },
    "observe": {
     "kind": "method",
     "signature": "(self, observed: scmle.data.modalities.document.dataset.Dataset) -> scmle.models.documents.records.Drift"

@@ -178,7 +178,7 @@ class Frame:
             One field per column, in column order, with the dtype as a string.
         """
         return tuple(
-            evidence.Field(str(name), str(kind))
+            evidence.Field(name=str(name), kind=str(kind))
             for name, kind in zip(
                 self.frame.columns, self.frame.dtypes.astype(str), strict=True
             )
@@ -259,19 +259,40 @@ class Frame:
         frame = self.frame
         if label is None:
             return (
-                evidence.Labeling("not_declared", None, 0, 0, 0, {}),
+                evidence.Labeling(
+                    status="not_declared",
+                    field=None,
+                    observed=0,
+                    missing=0,
+                    distinct=0,
+                    distribution={},
+                ),
                 ("label_was_not_declared",),
                 ("label_contract_not_declared_for_supervised_use",),
             )
         if label not in frame.columns:
             return (
-                evidence.Labeling("not_observed", label, 0, 0, 0, {}),
+                evidence.Labeling(
+                    status="not_observed",
+                    field=label,
+                    observed=0,
+                    missing=0,
+                    distinct=0,
+                    distribution={},
+                ),
                 ("declared_label_could_not_be_observed",),
                 ("declared_label_field_is_not_available",),
             )
         if list(frame.columns).count(label) != 1:
             return (
-                evidence.Labeling("not_observed", label, 0, 0, 0, {}),
+                evidence.Labeling(
+                    status="not_observed",
+                    field=label,
+                    observed=0,
+                    missing=0,
+                    distinct=0,
+                    distribution={},
+                ),
                 ("declared_label_field_is_ambiguous",),
                 ("declared_label_field_is_ambiguous",),
             )
@@ -293,7 +314,12 @@ class Frame:
         )
         return (
             evidence.Labeling(
-                status, label, count, missing, distinct, distribution
+                status=status,
+                field=label,
+                observed=count,
+                missing=missing,
+                distinct=distinct,
+                distribution=distribution,
             ),
             (),
             ("label_is_constant",) if status == "constant" else (),
@@ -449,11 +475,20 @@ class Observation:
         return cls(
             kind=kind,
             shape=shape,
-            schema=(evidence.Field("payload", "bytes"),),
+            schema=(evidence.Field(name="payload", kind="bytes"),),
             samples=1,
-            missingness=evidence.Missingness("not_observed", 0, 0, 0, {}),
+            missingness=evidence.Missingness(
+                status="not_observed",
+                total=0,
+                missing=0,
+                incomplete=0,
+                fields={},
+            ),
             duplicates=evidence.Duplication(
-                "not_observed", 0, 0.0, "raw bytes have no row identity"
+                status="not_observed",
+                rows=0,
+                fraction=0.0,
+                method="raw bytes have no row identity",
             ),
             label=labeling,
             identity=content,
@@ -506,11 +541,20 @@ class Observation:
         return cls(
             kind=kind,
             shape=shape,
-            schema=(evidence.Field("value", type(data).__name__),),
+            schema=(evidence.Field(name="value", kind=type(data).__name__),),
             samples=1,
-            missingness=evidence.Missingness("not_observed", 0, 0, 0, {}),
+            missingness=evidence.Missingness(
+                status="not_observed",
+                total=0,
+                missing=0,
+                incomplete=0,
+                fields={},
+            ),
             duplicates=evidence.Duplication(
-                "not_observed", 0, 0.0, "opaque object has no row identity"
+                status="not_observed",
+                rows=0,
+                fraction=0.0,
+                method="opaque object has no row identity",
             ),
             label=labeling,
             identity=content,

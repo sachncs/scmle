@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 ARROW_STREAM = "__arrow_c_stream__"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Table:
     """An object that may be an in-memory table of a supported library.
 

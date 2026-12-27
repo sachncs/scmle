@@ -140,7 +140,7 @@ def test_a_failing_fault_handler_is_a_reliability_error(tmp_path):
             raise OSError("boom")
 
     with pytest.raises(errors.ReliabilityError, match="scenario failed"):
-        Broken(tmp_path).execute(reliability.Contingency.TIMEOUT)
+        Broken(root=tmp_path).execute(reliability.Contingency.TIMEOUT)
 
 
 def test_evidence_other_than_the_plan_is_a_reliability_error(tmp_path):
@@ -151,7 +151,7 @@ def test_evidence_other_than_the_plan_is_a_reliability_error(tmp_path):
             return super().expire()[:2]
 
     with pytest.raises(errors.ReliabilityError, match="returned evidence"):
-        Short(tmp_path).execute(reliability.Contingency.TIMEOUT)
+        Short(root=tmp_path).execute(reliability.Contingency.TIMEOUT)
 
 
 def defect(original):
@@ -185,5 +185,5 @@ def test_a_drill_counts_only_the_rejection_it_expects(
 ):
     monkeypatch.setattr(owner, method, defect(getattr(owner, method)))
     with pytest.raises(ValueError, match="defect") as caught:
-        getattr(executor.Executor(tmp_path), drill)()
+        getattr(executor.Executor(root=tmp_path), drill)()
     assert not isinstance(caught.value, errors.ScmleError)

@@ -113,7 +113,9 @@ class Search(products.Kept):
             [experiments.Trial.decode(t) for t in record["trials"]],
             [
                 experiments.Decision(
-                    d["technique"], experiments.Edict(d["action"]), d["reason"]
+                    technique=d["technique"],
+                    action=experiments.Edict(d["action"]),
+                    reason=d["reason"],
                 )
                 for d in record["outcomes"]
             ],

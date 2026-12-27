@@ -19,7 +19,6 @@ from typing import Self
 
 from scmle.contracts import errors
 from scmle.contracts import qualification
-from scmle.contracts import records
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +39,7 @@ class Kind(enum.StrEnum):
     INFERENCE = "inference"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Node:
     """One immutable content identity in an evidence graph.
 
@@ -49,13 +48,10 @@ class Node:
         kind: Evidence object category.
         digest: Content digest of the object.
         attributes: Extra string metadata.
-        migrations: Version steps of the stored node, which is versioned by
-            the graph that holds it.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"node_id": "identifier"}),
-    )
+    current: ClassVar[int] = 2
 
     identifier: str
     kind: Kind
@@ -70,8 +66,8 @@ class Node:
             ValueError: If the id or digest is blank, the kind is not a valid
                 node kind, or an attribute name is empty.
         """
-        qualification.Field("identifier").require(self.identifier)
-        qualification.Field("digest").require(self.digest)
+        qualification.Field(name="identifier").require(self.identifier)
+        qualification.Field(name="digest").require(self.digest)
         kind: Any = self.kind  # may be a raw value at runtime
         if not isinstance(kind, Kind):
             object.__setattr__(self, "kind", Kind(kind))
@@ -111,7 +107,7 @@ class Node:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Edge:
     """A directed lifecycle relationship between two evidence nodes.
 
@@ -119,15 +115,10 @@ class Edge:
         source: Id of the node the edge leaves.
         target: Id of the node the edge enters.
         relationship: What the edge means.
-        migrations: Version steps of the stored edge, which is versioned by
-            the graph that holds it.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={"source_id": "source", "target_id": "target"}
-        ),
-    )
+    current: ClassVar[int] = 2
 
     source: str
     target: str
@@ -140,9 +131,9 @@ class Edge:
             ValueError: If an endpoint or the relationship is blank, or the edge
                 connects a node to itself.
         """
-        qualification.Field("source").require(self.source)
-        qualification.Field("target").require(self.target)
-        qualification.Field("relationship").require(self.relationship)
+        qualification.Field(name="source").require(self.source)
+        qualification.Field(name="target").require(self.target)
+        qualification.Field(name="relationship").require(self.relationship)
         if self.source == self.target:
             logger.debug("evidence edges must not be self-loops")
             raise errors.InputError("evidence edges must not be self-loops")
@@ -180,7 +171,7 @@ class Graph:
     immediately, so a partial graph cannot be mistaken for valid lineage.
     """
 
-    schema_version = 1 + len(Node.migrations)
+    schema_version = Node.current
 
     def __init__(self, nodes: Iterable[Node] = ()) -> None:
         """Creates a graph and registers initial nodes.
@@ -372,30 +363,10 @@ class Graph:
             "topological_order": list(self.linearise()),
         }
 
-    def anchor(self) -> records.Layout:
-        """Returns the graph content in its version-1 layout.
-
-        The graph digest names content across runs, so it is computed on
-        this layout: renaming a stored key never changes it.
-        """
-        record = self.encode()
-        return {
-            **record,
-            "schema_version": records.ORIGIN,
-            "nodes": [
-                records.History(Node.migrations).downgrade(node)
-                for node in record["nodes"]
-            ],
-            "edges": [
-                records.History(Edge.migrations).downgrade(edge)
-                for edge in record["edges"]
-            ],
-        }
-
     def canonize(self) -> str:
-        """Returns the canonical version-1 content, for hashing and signing."""
+        """Returns the canonical stored content, for hashing and signing."""
         return json.dumps(
-            self.anchor(),
+            self.encode(),
             ensure_ascii=False,
             separators=(",", ":"),
             sort_keys=True,
@@ -413,9 +384,6 @@ class Graph:
         edge with an unknown endpoint or that closes a cycle also raises
         `ValueError`.
 
-        A version-1 graph (`node_id`, `source_id`, `target_id`) is migrated
-        to the current layout first.
-
         Args:
             record: A mapping with the schema version, nodes, edges and, if
                 present, the topological order.
@@ -428,21 +396,15 @@ class Graph:
                 recorded topological order differs from the graph's.
         """
         version = record.get("schema_version")
-        if (
-            isinstance(version, bool)
-            or not isinstance(version, int)
-            or not records.ORIGIN <= version <= cls.schema_version
-        ):
+        if isinstance(version, bool) or version != cls.schema_version:
             logger.debug("unsupported evidence graph schema version")
-            raise errors.InputError("unsupported evidence graph schema version")
-        nodes = records.History(Node.migrations)
-        edges = records.History(Edge.migrations)
-        graph = cls(
-            Node.decode(nodes.upgrade(dict(item), version))
-            for item in record.get("nodes", ())
-        )
+            raise errors.InputError(
+                f"unsupported evidence graph schema version {version!r}; "
+                f"this build reads only version {cls.schema_version}"
+            )
+        graph = cls(Node.decode(dict(item)) for item in record.get("nodes", ()))
         for item in record.get("edges", ()):
-            graph.connect(Edge.decode(edges.upgrade(dict(item), version)))
+            graph.connect(Edge.decode(dict(item)))
         graph.validate()
         expected = tuple(record.get("topological_order", ()))
         if expected and expected != graph.order():

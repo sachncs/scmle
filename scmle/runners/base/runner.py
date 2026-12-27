@@ -161,7 +161,7 @@ class Runner(abc.ABC):
         roles.check(spec.identity, self.identity)
         body = json.dumps(spec.encode(), indent=2, sort_keys=True).encode()
         try:
-            self.store.put(self.spec_key(spec.identifier), body, if_absent=True)
+            self.store.put(self.spec_key(spec.identifier), body, exclusive=True)
         except objectstore.ExistsError:
             stored = self.store.get(self.spec_key(spec.identifier))[0]
             if stored != body:

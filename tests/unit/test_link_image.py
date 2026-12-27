@@ -59,6 +59,6 @@ def test_exif_gps_and_author_fields_are_found():
     output = io.BytesIO()
     canvas.save(output, format="JPEG", exif=exif)
     sample = image.Sample.parse(output.getvalue(), "private.jpg", label="red")
-    report = image.Dataset((sample,)).curate()
+    report = image.Dataset(samples=(sample,)).curate()
     assert report.profile["sensitive_metadata"] == ["artist", "gps_info"]
     assert FINDING in {f.identifier for f in report.blockers}

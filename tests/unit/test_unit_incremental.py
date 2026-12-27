@@ -33,7 +33,9 @@ def identity():
 
 
 def ledger(tmp_path, source_identity=None):
-    return store.Ledger(tmp_path / "state.json", source_identity or identity())
+    return store.Ledger(
+        path=tmp_path / "state.json", identity=source_identity or identity()
+    )
 
 
 def test_a_source_canonicalises_its_uri_and_policy():
@@ -54,7 +56,7 @@ def test_rebind_defaults_and_rejects_foreign_checkpoints():
         "",
     )
     with pytest.raises(timeline.IncrementalError) as raised:
-        source.rebind(timeline.Checkpoint("src_other", 1))
+        source.rebind(timeline.Checkpoint(source="src_other", sequence=1))
     assert raised.value.code == "checkpoint_mismatch"
 
 
@@ -74,7 +76,9 @@ def test_select_events_orders_bounds_and_advances():
 
 def test_select_events_keeps_the_checkpoint_when_nothing_is_new():
     source = replay(event("a", 1))
-    checkpoint = timeline.Checkpoint(identity(), 1, "2026-01-01T00:30:00+00:00")
+    checkpoint = timeline.Checkpoint(
+        source=identity(), sequence=1, watermark="2026-01-01T00:30:00+00:00"
+    )
     batch = source.read(checkpoint, ("a",))
     assert batch.events == ()
     assert batch.checkpoint == checkpoint
@@ -105,7 +109,7 @@ def test_select_events_validates_inputs():
 )
 def test_late_events_follow_the_policy(policy, selected, late):
     source = replay(event("a", 2), event("b", 3), policy=policy)
-    checkpoint = timeline.Checkpoint(identity(), 2)
+    checkpoint = timeline.Checkpoint(source=identity(), sequence=2)
     batch = source.read(checkpoint)
     assert batch.identities == selected
     assert batch.late == late
@@ -115,16 +119,18 @@ def test_late_events_follow_the_policy(policy, selected, late):
 def test_a_late_event_is_rejected_by_default():
     source = replay(event("a", 2))
     with pytest.raises(timeline.IncrementalError) as raised:
-        source.read(timeline.Checkpoint(identity(), 2))
+        source.read(timeline.Checkpoint(source=identity(), sequence=2))
     assert raised.value.code == "late_event"
     assert raised.value.details["checkpoint_sequence"] == 2
-    accepted = replay(event("a", 3)).read(timeline.Checkpoint(identity(), 2))
+    accepted = replay(event("a", 3)).read(
+        timeline.Checkpoint(source=identity(), sequence=2)
+    )
     assert accepted.identities == ("a",)
 
 
 def test_an_accepted_late_event_never_moves_the_checkpoint_back():
     source = replay(event("a", 1), policy=timeline.Lateness.ACCEPT)
-    batch = source.read(timeline.Checkpoint(identity(), 5))
+    batch = source.read(timeline.Checkpoint(source=identity(), sequence=5))
     assert batch.checkpoint.sequence == 5
 
 
@@ -195,7 +201,7 @@ def test_publish_writes_sorted_json_and_cleans_up(tmp_path):
 
 def test_partition_separates_unseen_and_duplicate_events():
     accepted, duplicates = evidence.Settlement(
-        timeline.Checkpoint(identity()), ("c",)
+        checkpoint=timeline.Checkpoint(source=identity()), seen=("c",)
     ).partition([event("b", 2), event("a", 1), event("b", 3), event("c", 4)])
     assert [e.identifier for e in accepted] == ["a", "b"]
     assert [e.sequence for e in accepted] == [1, 2]
@@ -204,7 +210,7 @@ def test_partition_separates_unseen_and_duplicate_events():
 
 def test_a_ledger_loads_an_empty_state(tmp_path):
     state = ledger(tmp_path).load()
-    assert state.checkpoint == timeline.Checkpoint(identity())
+    assert state.checkpoint == timeline.Checkpoint(source=identity())
     assert state.seen == ()
 
 
@@ -217,12 +223,18 @@ def test_a_ledger_commits_and_refuses_regressions(tmp_path):
     assert book.load() == state
     assert book.commit(batch) == state
     behind = timeline.Batch(
-        identity(), (event("z", 1),), timeline.Checkpoint(identity(), 1)
+        identity=identity(),
+        events=(event("z", 1),),
+        checkpoint=timeline.Checkpoint(source=identity(), sequence=1),
     )
     with pytest.raises(timeline.IncrementalError) as raised:
         book.commit(behind)
     assert raised.value.code == "checkpoint_regression"
-    foreign = timeline.Batch("src_x", (), timeline.Checkpoint("src_x"))
+    foreign = timeline.Batch(
+        identity="src_x",
+        events=(),
+        checkpoint=timeline.Checkpoint(source="src_x"),
+    )
     with pytest.raises(timeline.IncrementalError) as raised:
         book.commit(foreign)
     assert raised.value.code == "batch_source_mismatch"
@@ -231,10 +243,14 @@ def test_a_ledger_commits_and_refuses_regressions(tmp_path):
 def test_a_ledger_rejects_foreign_state_and_sources(tmp_path):
     book = ledger(tmp_path)
     with pytest.raises(timeline.IncrementalError) as raised:
-        book.write(evidence.Settlement(timeline.Checkpoint("src_other")))
+        book.write(
+            evidence.Settlement(
+                checkpoint=timeline.Checkpoint(source="src_other")
+            )
+        )
     assert raised.value.code == "state_source_mismatch"
     ledger(tmp_path, "src_other").write(
-        evidence.Settlement(timeline.Checkpoint("src_other"))
+        evidence.Settlement(checkpoint=timeline.Checkpoint(source="src_other"))
     )
     with pytest.raises(timeline.IncrementalError) as raised:
         book.load()
@@ -304,7 +320,10 @@ def test_finalize_validates_its_inputs(tmp_path):
     with pytest.raises(errors.KindError, match="writer"):
         book.finalize([], None)
     foreign = evidence.Acknowledgement(
-        "src_x", "g", ("a",), timeline.Checkpoint("src_x")
+        source="src_x",
+        consumer="g",
+        events=("a",),
+        checkpoint=timeline.Checkpoint(source="src_x"),
     )
     with pytest.raises(timeline.IncrementalError) as raised:
         book.finalize([], print, foreign)
@@ -314,7 +333,10 @@ def test_finalize_validates_its_inputs(tmp_path):
 def test_finalize_stages_an_acknowledgement_at_the_new_checkpoint(tmp_path):
     book = ledger(tmp_path)
     ack = evidence.Acknowledgement(
-        identity(), "g", ("a",), timeline.Checkpoint(identity())
+        source=identity(),
+        consumer="g",
+        events=("a",),
+        checkpoint=timeline.Checkpoint(source=identity()),
     )
     book.finalize([event("a", 4)], lambda events: None, ack)
     staged = book.reclaim()
@@ -324,7 +346,10 @@ def test_finalize_stages_an_acknowledgement_at_the_new_checkpoint(tmp_path):
     assert book.reclaim() is None
     book.retract()
     empty = evidence.Acknowledgement(
-        identity(), "g", (), timeline.Checkpoint(identity())
+        source=identity(),
+        consumer="g",
+        events=(),
+        checkpoint=timeline.Checkpoint(source=identity()),
     )
     book.finalize([], lambda events: None, empty)
     assert book.reclaim() is None
@@ -337,7 +362,10 @@ def test_reclaim_rejects_bad_staged_files(tmp_path):
         book.reclaim()
     assert raised.value.code == "invalid_pending_acknowledgement"
     other = evidence.Acknowledgement(
-        "src_x", "g", ("a",), timeline.Checkpoint("src_x")
+        source="src_x",
+        consumer="g",
+        events=("a",),
+        checkpoint=timeline.Checkpoint(source="src_x"),
     )
     store.Ledger.publish(book.pending, other.encode())
     with pytest.raises(timeline.IncrementalError) as raised:
@@ -416,7 +444,10 @@ def test_handoff_refuses_another_groups_acknowledgement(tmp_path):
     book = ledger(tmp_path)
     book.earmark(
         evidence.Acknowledgement(
-            identity(), "other", ("a",), timeline.Checkpoint(identity())
+            source=identity(),
+            consumer="other",
+            events=("a",),
+            checkpoint=timeline.Checkpoint(source=identity()),
         )
     )
     ingestor = consumer.Ingestor(replay(), book, "g", print, print)

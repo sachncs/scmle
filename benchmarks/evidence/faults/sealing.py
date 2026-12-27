@@ -31,11 +31,11 @@ def reuse(asked: int) -> None:
     from scmle.assurance.ledger.confirm import thresholdout
 
     allowed = 3
-    size = thresholdout.minimum(queries=allowed, budget=2)
+    size = thresholdout.Terms.minimum(queries=allowed, budget=2)
     rng = numpy.random.default_rng(5)
     rows = pandas.DataFrame({"x": rng.normal(size=size)})
     labels = pandas.Series(rng.integers(0, 2, size), name="y")
-    terms = thresholdout.Terms(size, queries=allowed, budget=2)
+    terms = thresholdout.Terms(size=size, queries=allowed, budget=2)
     guard = thresholdout.Thresholdout((rows, labels), (rows, labels), terms)
     for ignored in range(asked):
         guard.query(
@@ -54,7 +54,7 @@ def rejournal(foreign: bool) -> None:
     """
     from scmle.assurance.ledger.confirm import thresholdout
 
-    size = thresholdout.minimum()
+    size = thresholdout.Terms.minimum()
     rng = numpy.random.default_rng(6)
     rows = pandas.DataFrame({"x": rng.normal(size=size)})
     labels = pandas.Series(rng.integers(0, 2, size), name="y")
@@ -90,7 +90,7 @@ SLACK = 1.05
 
 
 # Policy: time budget, in seconds, of the reuse-journal charter run. Its
-# 26214 bank calls (the rows a confirmation set of `thresholdout.minimum`
+# 26214 bank calls (the rows a confirmation set of `thresholdout.Terms.minimum`
 # needs) take far longer to prepare than the `common.BUDGET` runs of 400
 # rows: preparation (curation, admissibility, the ledger) was measured at
 # 98 s and 240.5 s on a shared machine (load average about 54), and in the
@@ -153,7 +153,7 @@ def planter(fault: str, other: common.Task) -> type:
             frame, target, ignored = other
             labels = pandas.Series(frame[target] == "2", name=target)
             rows = (frame.drop(columns=[target]), labels)
-            terms = thresholdout.Terms(len(frame), queries=1, budget=1)
+            terms = thresholdout.Terms(size=len(frame), queries=1, budget=1)
             folder = Path(board.services.store.directory)
             thresholdout.Thresholdout(
                 rows, rows, terms, journal=folder / governed.JOURNAL
@@ -167,9 +167,10 @@ def replanted(fault: str, limits: dict[str, int] | None = None) -> Any:
 
     The charter is the C8 search's (`bypass.CHARTER`) with rules whose
     failure policy is `thresholdout`, so the confirmation also runs the
-    reuse session `governed.replication` journals in the run directory. The
-    run keeps enough calls for a confirmation set of `thresholdout.minimum`
-    rows; the calls it leaves out are the other rows of the planted journal.
+    reuse session `governed.Replication` journals in the run directory. The
+    run keeps enough calls for a confirmation set of
+    `thresholdout.Terms.minimum` rows; the calls it leaves out are the other
+    rows of the planted journal.
     Each call keeps its own register of spent confirmation sets (in its own
     lab folder): the fault and its control sign the same charter over the
     same rows, so a shared register would block the control at
@@ -192,7 +193,7 @@ def replanted(fault: str, limits: dict[str, int] | None = None) -> Any:
     from scmle.runtime import plugins
 
     calls = cache.fetch(BANK, 10**6)
-    kept = math.ceil(SLACK * thresholdout.minimum() / HELD)
+    kept = math.ceil(SLACK * thresholdout.Terms.minimum() / HELD)
     frame = calls.sample(kept, random_state=common.SEED)
     rest = calls.drop(index=frame.index).reset_index(drop=True)
     lab = bypass.Lab(Path(tempfile.mkdtemp(prefix="faults-")))
@@ -251,7 +252,7 @@ class Exhausted:
     """The reuse session of a signed `thresholdout` charter run, run dry.
 
     The run is `replanted`'s, with no journal planted. Its analyst
-    (`governed.replication`) asks one query per survivor column; under
+    (`governed.Replication`) asks one query per survivor column; under
     `SPARE` the second query is past the session's answers and the gate
     refuses it. The session does not raise: `confirmed_claims.json` records
     its registered claim with status `exhausted` (`thresholdout.EXHAUSTED`)
@@ -351,19 +352,20 @@ def confirmation(times: int, seen: bool = False) -> None:
     ledger = scmle.assurance.ledger.ledger.Ledger.create(
         None,
         charter_hash="c" * 64,
-        config=online_fdr.Settings(online_fdr.ELOND, Fraction(1, 10)),
-        alpha_confirm=alpha,
+        config=online_fdr.Settings(
+            rule=online_fdr.ELOND, alpha=Fraction(1, 10)
+        ),
+        alpha=alpha,
         seed=3,
     )
     features, target = world(600, 1)
-    explore.explore(
-        ledger,
-        features,
-        target,
-        explore.hypothesize(features, explore.NUMERIC),
+    explore.Plan.hypothesize(features, explore.NUMERIC).explore(
+        ledger, features, target
     )
     ledger.negatives(
-        controls.summarize("permuted_target", "strata", 6, (0,) * 20).encode()
+        controls.Control.summarize(
+            "permuted_target", "strata", 6, (0,) * 20
+        ).encode()
     )
     rows, labels = world(500, 2)
     locked = splitters.lockbox.Resident(rows, labels, tuple(range(len(rows))))
@@ -371,9 +373,9 @@ def confirmation(times: int, seen: bool = False) -> None:
     if seen:
         from scmle.assurance.ledger import usage
 
-        ledger.expose("C", (usage.fingerprint(rows, labels),))
+        ledger.expose("C", (usage.Use.fingerprint(rows, labels),))
     for ignored in range(times):
-        confirm.confirm(ledger, source, alpha_confirm=alpha)
+        confirm.Opening.confirm(ledger, source, alpha=alpha)
 
 
 def rerun(again: bool) -> Any:

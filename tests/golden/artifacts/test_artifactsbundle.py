@@ -393,19 +393,17 @@ class TestResults:
             "test_set_opened": True,
             "elapsed_seconds": 3.5,
         }
-        current = results.evaluation(old)
+        current = results.Evaluation.write(old)
         golden.check(
             "artifactsresults",
             {
                 "evaluation": current,
-                "orient": results.orient({"direction": False, "run": "r"}),
-                "disorient": results.disorient(dict(current)),
-                "again": results.evaluation(current),
+                "again": results.Evaluation.read(current),
                 "newer": golden.outcome(
-                    results.evaluation, {"schema_version": 99}
+                    results.Evaluation.read, {"schema_version": 99}
                 ),
                 "bad": golden.outcome(
-                    results.evaluation, {"schema_version": "x"}
+                    results.Evaluation.read, {"schema_version": "x"}
                 ),
             },
         )
@@ -428,7 +426,7 @@ class TestReproducibility:
     def facts(self, **changes):
         base = {
             "config": {"seed": 1},
-            "dataset": {"data_hash": "abc"},
+            "dataset": {"digests": {"data": "abc"}},
             "split": "split-1",
             "trials": [self.trial("t1"), self.trial("t2", (0.5, 0.6, 0.7))],
             "selected": ("ridge", "single", '{"alpha": 1.0}'),
@@ -454,7 +452,9 @@ class TestReproducibility:
         run = tmp_path / "run"
         (run / "trials").mkdir(parents=True)
         (run / "config.json").write_text(json.dumps({"seed": 1}))
-        (run / "dataset.json").write_text(json.dumps({"data_hash": "abc"}))
+        (run / "dataset.json").write_text(
+            json.dumps({"digests": {"data": "abc"}})
+        )
         for item in self.facts()["trials"]:
             (run / "trials" / f"{item['identifier']}.json").write_text(
                 json.dumps(item)
@@ -490,8 +490,8 @@ class TestReproducibility:
                 "compare": reproducibility.compare(
                     self.facts(), self.facts(config={"seed": 2})
                 ),
-                "migrate": reproducibility.migrate(
-                    {"trial_id": "t", "cv_scores": [1.0], "status": "ok"}
+                "admit": reproducibility.admit(
+                    {"identifier": "t", "folds": [1.0], "status": "ok"}
                 ),
                 "identify": reproducibility.identify(self.trial()),
                 "reread": golden.outcome(reproducibility.reread, run),

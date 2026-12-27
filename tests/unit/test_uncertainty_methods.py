@@ -216,7 +216,13 @@ def test_same_rows_mase_differs_from_the_standard_one() -> None:
     guess = numpy.array([[11.0], [9.0]])
     naive = numpy.array([[12.0], [8.0]])
     assert forecast.mase(truth, guess, naive) == pytest.approx(0.5)
-    metric = forecast.Metric("x", "", False, frozenset(), kind="mase_insample")
+    metric = forecast.Metric(
+        name="x",
+        scoring="",
+        maximize=False,
+        tasks=frozenset(),
+        kind="mase_insample",
+    )
     with pytest.raises(ValueError):
         metric.scorer()
 

@@ -69,7 +69,7 @@ def analyst(guard, train):
 
 
 def test_the_reuse_error_rate_stays_within_the_bound():
-    terms = thresholdout.Terms(ROWS, queries=QUERIES, budget=BUDGET)
+    terms = thresholdout.Terms(size=ROWS, queries=QUERIES, budget=BUDGET)
     errors = 0
     answered = 0
     spent = 0

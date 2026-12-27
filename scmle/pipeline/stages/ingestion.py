@@ -110,7 +110,7 @@ class Ingest(interface.Stage):
             kind = kinds.pick(data)
             frame, stream = kind.read(spec)
         if data.horizon:
-            frame = forecasting.augment(frame, data)
+            frame = forecasting.Series(spec=data).augment(frame)
         seconds = board.services.clock.monotonic() - started
         manifest = tabular.Snapshot(frame=frame, uri=data.uri).manifest(
             data.target, data.modality
@@ -153,8 +153,9 @@ class Ingest(interface.Stage):
         graph = board.services.spec.derivation
         if not graph.nodes:
             return frame
-        feature_graph.validate(graph, set(frame.columns), data)
-        ordered = feature_graph.segregate(graph)[0]
+        derivation = feature_graph.Graph(nodes=tuple(graph.nodes))
+        derivation.validate(set(frame.columns), data)
+        ordered = derivation.segregate()[0]
         frame = feature_graph.Temporal(ordered, data.group, data.time).apply(
             frame
         )

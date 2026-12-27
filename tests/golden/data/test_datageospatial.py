@@ -26,7 +26,7 @@ class Places:
     @staticmethod
     def mark(identifier, x, y, **keywords):
         """A point placemark."""
-        return geometry.Placemark(identifier, {"type": "Point", "coordinates": [x, y]}, **keywords)
+        return geometry.Placemark(identifier=identifier, geometry={"type": "Point", "coordinates": [x, y]}, **keywords)
 
     @staticmethod
     def grid(count=36, crs="EPSG:3857", seed=0, categorical=False):
@@ -59,7 +59,7 @@ class TestGeometry:
 
     def testgeometry(self, golden):
         aware = datetime.datetime(2020, 1, 1, 1, tzinfo=datetime.timezone(datetime.timedelta(hours=1)))
-        line = geometry.Placemark("l", LINE, properties={"k": 1}, label=2.5, time="2026-01-01T00:00:00Z")
+        line = geometry.Placemark(identifier="l", geometry=LINE, properties={"k": 1}, label=2.5, time="2026-01-01T00:00:00Z")
         observed = {
             "verify": [golden.capture(geometry.Placemark.verify, "f", value) for value in ("a" * 64, "A" * 64, "a" * 63)],
             "identify": [geometry.Placemark.identify(value) for value in (" ", "s3://x", "S3://Bucket/k")],
@@ -73,12 +73,12 @@ class TestGeometry:
             "substitute": geometry.Geometry.read(POLYGON).substitute(1, 9.0),
             "placemark": line,
             "kind": line.kind,
-            "bounds": [line.bounds, geometry.Placemark("p", POLYGON).bounds],
+            "bounds": [line.bounds, geometry.Placemark(identifier="p", geometry=POLYGON).bounds],
             "centroid": line.centroid,
             "substituted": line.substituted(0, 0.0),
             "placemarks": golden.capture(geometry.Placemark.parse, Places.document()),
             "badplacemarks": golden.capture(geometry.Placemark.parse, {"type": "Feature"}),
-            "badmark": [golden.capture(geometry.Placemark, "", LINE), golden.capture(geometry.Placemark, "x", {"type": "Point", "coordinates": [1]})],
+            "badmark": [golden.capture(geometry.Placemark, identifier="", geometry=LINE), golden.capture(geometry.Placemark, identifier="x", geometry={"type": "Point", "coordinates": [1]})],
         }
         golden.check("geometry", observed)
 
@@ -151,7 +151,7 @@ class TestSpatial:
         data = Places.grid()
         other = dataset.Dataset(features=(Places.mark("p0", data.features[0].bounds[0], data.features[0].bounds[1]),
                                           Places.mark("q", 999, 999)), crs="EPSG:3857")
-        line = geometry.Placemark("l", LINE)
+        line = geometry.Placemark(identifier="l", geometry=LINE)
         wide = dataset.Dataset(features=(line, Places.mark("p", 1, 0)), crs="X")
         values = [feature.label for feature in data.features]
         observed = {

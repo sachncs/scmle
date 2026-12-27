@@ -29,19 +29,10 @@ class Acknowledgement:
         consumer: Consumer group the acknowledgement is for.
         batch: Identity of the acknowledged batch.
         checkpoint: Checkpoint reached once the batch is committed.
-        migrations: The record's version steps, oldest first.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={
-                "source_identity": "source",
-                "consumer_group": "consumer",
-                "batch_id": "batch",
-            },
-            parts={"checkpoint": progress.Checkpoint.migrations[0]},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     source: str
     consumer: str
@@ -89,8 +80,6 @@ class Acknowledgement:
     def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a pending acknowledgement from durable JSON.
 
-        A version-1 record is migrated first.
-
         Args:
             record: Mapping in the form produced by `encode`.
 
@@ -106,7 +95,7 @@ class Acknowledgement:
             raise errors.InputError(
                 "unsupported streaming acknowledgement schema"
             )
-        layout = records.History(cls.migrations, "Acknowledgement").load(record)
+        layout = records.Version(cls.current, "Acknowledgement").load(record)
         return cls(
             source=str(layout["source"]),
             consumer=str(layout["consumer"]),
@@ -120,22 +109,17 @@ class Voucher:
     """A transport-neutral receipt bound to one streaming batch.
 
     A voucher carries no version of its own: the `Commitment` that holds it
-    is versioned and applies `migrations` to it.
+    is versioned.
 
     Attributes:
         source: Identity of the source.
         batch: Identity of the committed batch.
         checkpoint: Checkpoint reached by the commit.
         receipt: Opaque, non-empty receipt text issued by the sink.
-        migrations: The voucher's layout steps, applied by its holder.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={"source_identity": "source", "batch_id": "batch"},
-            parts={"checkpoint": progress.Checkpoint.migrations[0]},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     source: str
     batch: str
@@ -228,19 +212,10 @@ class Commitment:
         receipt: Receipt issued by the sink for the batch.
         acknowledgement: Acknowledgement bound to the batch; it carries its
             own schema version.
-        migrations: The record's version steps, oldest first.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={
-                "source_identity": "source",
-                "batch_id": "batch",
-                "sink_receipt": "receipt",
-            },
-            parts={"receipt": Voucher.migrations[0]},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     source: str
     batch: str
@@ -294,8 +269,7 @@ class Commitment:
     def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds transaction evidence from durable JSON.
 
-        A version-1 record is migrated first; its acknowledgement carries
-        its own version and migrates itself.
+        Its acknowledgement carries its own version and checks it.
 
         Args:
             record: Mapping in the form produced by `encode`.
@@ -310,7 +284,7 @@ class Commitment:
         if not isinstance(record.get("schema_version"), int):
             logger.debug("unsupported streaming transaction schema")
             raise errors.InputError("unsupported streaming transaction schema")
-        layout = records.History(cls.migrations, "Commitment").load(record)
+        layout = records.Version(cls.current, "Commitment").load(record)
         return cls(
             source=str(layout["source"]),
             batch=str(layout["batch"]),
@@ -329,20 +303,10 @@ class Settlement:
         commitments: Evidence for committed batches, sorted by batch
             identity; may cover only some committed batches. Each carries
             its own schema version.
-        migrations: The record's version steps, oldest first. Version 2
-            added the commitments (a version-1 state has none).
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(),
-        records.Nested(
-            renames={
-                "committed_batch_ids": "committed",
-                "transaction_evidence": "commitments",
-            },
-            parts={"checkpoint": progress.Checkpoint.migrations[0]},
-        ),
-    )
+    current: ClassVar[int] = 3
 
     checkpoint: progress.Checkpoint
     committed: tuple[str, ...] = ()
@@ -388,8 +352,7 @@ class Settlement:
         """Rebuilds state from durable JSON.
 
         Args:
-            record: Mapping in the form produced by `encode`. A state stored
-                at an older schema version is migrated first.
+            record: Mapping in the form produced by `encode`.
 
         Returns:
             The state described by `record`.
@@ -401,7 +364,7 @@ class Settlement:
         if not isinstance(record.get("schema_version"), int):
             logger.debug("unsupported streaming state schema")
             raise errors.InputError("unsupported streaming state schema")
-        layout = records.History(cls.migrations, "Settlement").load(record)
+        layout = records.Version(cls.current, "Settlement").load(record)
         return cls(
             checkpoint=progress.Checkpoint.decode(layout["checkpoint"]),
             committed=tuple(str(value) for value in layout["committed"]),

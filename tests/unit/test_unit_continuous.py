@@ -61,55 +61,6 @@ def test_load_dataset_reads_a_preserved_copy_and_checks_it(tmp_path):
         records.load(tmp_path, version)
 
 
-def test_a_new_history_is_empty(tmp_path):
-    history = records.History(tmp_path / "h.jsonl")
-    assert history.rows() == []
-    assert history.select("training") == []
-
-
-def test_history_rows_chain_from_a_zero_hash(tmp_path):
-    history = records.History(tmp_path / "h.jsonl")
-    first = history.record("training", 12.34567, model="m", when=object)
-    second = history.record("review", 13.0)
-    assert first["seq"] == 0
-    assert first["at"] == 12.346
-    assert first["prev"] == "0" * 64
-    assert first["facts"]["model"] == "m"
-    assert first["facts"]["when"] == str(object)
-    content = {k: first[k] for k in ("seq", "at", "kind", "facts", "prev")}
-    assert (
-        first["hash"]
-        == hashlib.sha256(
-            json.dumps(content, sort_keys=True).encode()
-        ).hexdigest()
-    )
-    assert second["seq"] == 1
-    assert second["prev"] == first["hash"]
-    assert history.rows() == [first, second]
-    assert history.select("review") == [second]
-
-
-@pytest.mark.parametrize(
-    "edit",
-    [
-        lambda rows: rows[1].update(seq=5),
-        lambda rows: rows[1].update(prev="1" * 64),
-        lambda rows: rows[0].update(at=99.0),
-    ],
-)
-def test_an_edited_history_is_broken(tmp_path, edit):
-    history = records.History(tmp_path / "h.jsonl")
-    history.record("a", 1.0)
-    history.record("b", 2.0)
-    rows = history.rows()
-    edit(rows)
-    history.path.write_text("".join(json.dumps(r) + "\n" for r in rows))
-    with pytest.raises(
-        errors.InputError, match="training history broken at row"
-    ):
-        history.rows()
-
-
 # ---- promotion -------------------------------------------------------------
 
 

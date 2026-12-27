@@ -15,7 +15,6 @@ import abc
 from collections.abc import Callable
 from collections.abc import Mapping
 import dataclasses
-import functools
 import hmac
 import json
 from pathlib import Path
@@ -29,7 +28,6 @@ from scmle.contracts import records
 from scmle.contracts import signing
 from scmle.data.modalities import curation
 from scmle.data.modalities import document
-from scmle.evaluation import envelope
 from scmle.governance import attestation
 
 SCHEMA = 2
@@ -37,15 +35,6 @@ SCHEMA = 2
 
 SHA256 = 64
 """Characters of a hexadecimal SHA-256 digest (256 bits, 4 bits each)."""
-
-
-DATASET = {"digests": {"dataset_hash": "dataset"}}
-MIGRATION = records.Migration(
-    renames={"sample_count": "samples", "dataset_card": "card"},
-    change=functools.partial(envelope.fold, groups=DATASET),
-    revert=functools.partial(envelope.unfold, groups=DATASET),
-)
-VERSIONS = (records.ORIGIN, SCHEMA)
 
 
 def unseal(signature: object) -> str:
@@ -77,11 +66,8 @@ class Curation:
 
     ``digest`` is the SHA-256 digest of the canonical unsigned
     evidence. It is deliberately independent of the signing key so that
-    consumers can compare curation content across attestations, and it is
-    anchored at schema version 1: it is computed over the evidence as
-    version 1 laid it out, whatever version the record is stored at. The
-    signature covers the layout of the version the record is stored at, so
-    a version-1 record still verifies after it is loaded.
+    consumers can compare curation content across attestations. The digest
+    and the signature both cover the stored layout of the unsigned evidence.
 
     Attributes:
         modality: Modality value of the dataset.
@@ -91,8 +77,8 @@ class Curation:
         card: Dataset card evidence as a JSON-native mapping.
         path: Where the evidence file is written.
         signature: SHA-256 signature of the unsigned evidence.
-        version: Version of the layout the record is stored and
-            signed in.
+        version: Version of the layout the record is stored and signed in;
+            only `SCHEMA` is accepted.
     """
 
     modality: str
@@ -133,7 +119,7 @@ class Curation:
             or samples < 0
         ):
             raise errors.InputError("samples must be a non-negative integer")
-        if self.version not in VERSIONS:
+        if self.version != SCHEMA:
             raise errors.InputError(
                 "unsupported modality curation schema version"
             )
@@ -166,11 +152,8 @@ class Curation:
         object.__setattr__(self, "curation", roundtrip)
         object.__setattr__(self, "card", normalized_card)
 
-    def layout(self, version: int) -> records.Layout:
-        """Builds the unsigned evidence laid out as at a schema version.
-
-        Args:
-            version: 1 or the current version.
+    def preimage(self) -> dict[str, object]:
+        """Builds the exact curation content covered by the signature.
 
         Returns:
             JSON-native mapping of the version, record type, identity,
@@ -184,22 +167,12 @@ class Curation:
             "curation": dict(self.curation),
             "card": dict(self.card),
         }
-        if version == records.ORIGIN:
-            content = MIGRATION.downgrade(content)
-        return {records.KEY: version, **content}
-
-    def preimage(self) -> dict[str, object]:
-        """Builds the exact curation content covered by the signature.
-
-        Returns:
-            The unsigned evidence laid out as at `version`.
-        """
-        return self.layout(self.version)
+        return {records.KEY: self.version, **content}
 
     @property
     def digest(self) -> str:
-        """The deterministic digest of the unsigned evidence at version 1."""
-        return attestation.checksum(self.layout(records.ORIGIN))
+        """The deterministic digest of the unsigned evidence."""
+        return attestation.checksum(self.preimage())
 
     def verify(self, signing_key: str | bytes) -> bool:
         """Checks the persisted curation signature.
@@ -219,17 +192,11 @@ class Curation:
         """Converts the result to JSON-native curation evidence.
 
         Returns:
-            The unsigned content, laid out as at `version`, plus the
-            content digest (`digest`; `content_digest` at version 1), path
+            The unsigned content plus the content digest (`digest`), path
             and a `signature` entry holding the algorithm and value.
         """
         record = self.preimage()
-        name = (
-            "content_digest"
-            if self.version == records.ORIGIN
-            else "digest"
-        )
-        record[name] = self.digest
+        record["digest"] = self.digest
         record["path"] = self.path
         record["signature"] = {
             "algorithm": signing.SIGNATURE_ALGORITHM,
@@ -240,10 +207,6 @@ class Curation:
     @classmethod
     def decode(cls, record: Mapping[str, object]) -> Self:
         """Restores a curation result without trusting its signature claim.
-
-        A version-1 record is migrated to the current field names but keeps
-        its stored version, so its signature is checked over the layout it
-        was signed in.
 
         Args:
             record: Mapping produced by `encode`.
@@ -257,18 +220,13 @@ class Curation:
                 not match.
         """
         version = record.get(records.KEY)
-        if (
-            isinstance(version, bool)
-            or not isinstance(version, int)
-            or version not in VERSIONS
-        ):
+        if isinstance(version, bool) or version != SCHEMA:
             raise errors.InputError(
-                "unsupported modality curation schema version"
+                f"unsupported modality curation schema version {version!r}; "
+                f"this build reads only version {SCHEMA}"
             )
         layout = dict(record)
         del layout[records.KEY]
-        if version == records.ORIGIN:
-            layout = MIGRATION.upgrade(layout)
         if layout.get("record_type") != "modality_curation":
             raise errors.InputError("invalid modality curation record type")
         modality = layout.get("modality")
@@ -296,7 +254,7 @@ class Curation:
             signature=unseal(layout.get("signature")),
             version=version,
         )
-        digest = layout.get("digest", layout.get("content_digest"))
+        digest = layout.get("digest")
         if digest is not None:
             result.attest(digest)
         return result
@@ -305,8 +263,7 @@ class Curation:
         """Checks a persisted content digest against the evidence.
 
         Args:
-            digest: The persisted `digest` entry (`content_digest` before
-                the key was renamed).
+            digest: The persisted `digest` entry.
 
         Raises:
             ValueError: If it is not a SHA-256 digest or differs from the

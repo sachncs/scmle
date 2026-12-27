@@ -146,7 +146,7 @@ def check_rate(rate: float, name: str = "rate") -> float:
     Raises:
         ValueError: If it is outside (0, 1].
     """
-    value = qualification.Field(name).finite(rate)
+    value = qualification.Field(name=name).finite(rate)
     if not 0.0 < value <= 1.0:
         raise ValueError(f"{name} must be within (0, 1]")
     return value
@@ -347,7 +347,7 @@ def flip_labels(
                 raise ValueError(f"class {label!r} is not in the target")
             if (
                 not 0.0
-                <= qualification.Field("class rate").finite(share)
+                <= qualification.Field(name="class rate").finite(share)
                 <= 1.0
             ):
                 raise ValueError("class rates must be within [0, 1]")
@@ -440,7 +440,7 @@ def missing_strength(mechanism: str, strength: float) -> float:
     """
     if mechanism not in MECHANISMS:
         raise ValueError(f"mechanism must be one of {MECHANISMS}")
-    scale = qualification.Field("strength").finite(strength)
+    scale = qualification.Field(name="strength").finite(strength)
     if mechanism != "mcar" and scale == 0.0:
         raise ValueError("strength must be nonzero for MAR and MNAR")
     return scale
@@ -693,7 +693,7 @@ def inject_duplicates(
     sources = rng.choice(rows, count, replace=False)
     copies = frame.iloc[sources].reset_index(drop=True)
     if near:
-        jitter = qualification.Field("scale").finite(scale)
+        jitter = qualification.Field(name="scale").finite(scale)
         if jitter <= 0.0:
             raise ValueError("scale must be positive")
         floats = [
@@ -772,7 +772,7 @@ def inject_outliers(
     names = check_columns(frame, columns)
     require_numeric(frame, names)
     check_rate(rate)
-    distance = qualification.Field("magnitude").finite(magnitude)
+    distance = qualification.Field(name="magnitude").finite(magnitude)
     if distance <= 0.0:
         raise ValueError("magnitude must be positive")
     rng = stream(seed, "outlier", index)
@@ -838,7 +838,7 @@ def noisy_leak(
         ValueError: On a bad noise level, too few classes or a target
             without spread.
     """
-    level = qualification.Field("noise").finite(noise)
+    level = qualification.Field(name="noise").finite(noise)
     if is_classification(series):
         if not 0.0 < level < 1.0:
             raise ValueError("noise must be within (0, 1) for classes")
@@ -989,7 +989,7 @@ def shift_covariates(
     names = check_columns(frame, columns)
     require_numeric(frame, names)
     check_rate(fraction, "fraction")
-    shift = qualification.Field("delta").finite(delta)
+    shift = qualification.Field(name="delta").finite(delta)
     if shift == 0.0:
         raise ValueError("delta must be nonzero")
     rng = stream(seed, "covariate_shift", index)

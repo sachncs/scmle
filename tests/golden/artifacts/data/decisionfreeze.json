@@ -40,7 +40,7 @@
   ]
  },
  "freeze": {
-  "cost_model_hash": "b3dc95d6268c324946e73da307ac5e9eb6e9283431d12ea7095811489fb094b4",
+  "cost_model_hash": "fd7c56c3d31ba32c8fc6c0343ec3b535cf5321632343ddaf249fec65bd241275",
   "f11": {
    "certificate": {
     "reason": "f11_certificates.json gates A1, A1c passed on the current code",

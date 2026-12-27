@@ -336,7 +336,7 @@ class Mixture:
         if stride < 1 or terms < 1:
             raise errors.InputError("stride and terms must be positive")
         if horizon is not None:
-            qualification.Field("horizon").count(horizon, minimum=1)
+            qualification.Field(name="horizon").count(horizon, minimum=1)
         self.null = numpy.asarray(null_mean, dtype=float)
         self.direction = direction
         self.alpha = alpha

@@ -29,7 +29,7 @@ def finding(name="income", status="stable", effects=(0.3, 0.35, 0.28)):
 
 def stability(findings):
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "status": "evaluated",
         "reason": "survivors re-run over the declared specification grid",
         "estimator": "Spearman",
@@ -46,7 +46,7 @@ def stability(findings):
 
 def shift(status="unverifiable"):
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "status": status,
         "reason": "no reference sample",
         "agreement": None,

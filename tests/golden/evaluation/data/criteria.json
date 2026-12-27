@@ -22,28 +22,6 @@
    false
   ]
  ],
- "flag": [
-  {
-   "direction": true
-  },
-  {
-   "direction": false
-  },
-  {
-   "direction": true
-  }
- ],
- "orient": [
-  {
-   "direction": "higher"
-  },
-  {
-   "direction": "lower"
-  },
-  {
-   "direction": "higher"
-  }
- ],
  "results": [
   {
    "achieved": 0.81,

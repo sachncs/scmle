@@ -50,7 +50,7 @@ def test_the_trace_is_bounded_to_its_innermost_part():
 
 
 def test_a_child_process_failure_reaches_the_parent_with_its_frames():
-    supervisor = limits.Supervisor(30.0, None)
+    supervisor = limits.Supervisor(ceiling=30.0, memory=None)
     with pytest.raises(limits.TrialError) as caught:
         supervisor.run(explode, "row 7")
     error = caught.value

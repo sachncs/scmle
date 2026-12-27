@@ -115,7 +115,7 @@ class ClassStyleUplift(adapters.Uplift):
     """A subclass declaring its data as class attributes (the old style)."""
 
     name = "class_style_uplift"
-    capabilities = models.Capabilities(adapters.UPLIFT)
+    capabilities = models.Capabilities(tasks=adapters.UPLIFT)
     learner = estimators.Pool
 
 

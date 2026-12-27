@@ -71,10 +71,10 @@ def reread(directory: str | pathlib.Path) -> dict[str, Any]:
     """
     root = pathlib.Path(directory)
     trials = [
-        migrate(json.loads(path.read_text(encoding="utf-8")))
+        admit(json.loads(path.read_text(encoding="utf-8")))
         for path in sorted((root / "trials").glob("trial_*.json"))
     ]
-    evaluation = results.evaluation(
+    evaluation = results.Evaluation.read(
         json.loads((root / "evaluation.json").read_text(encoding="utf-8"))
     )
     parameter_path = root / "parameter_estimation.json"
@@ -104,19 +104,17 @@ def reread(directory: str | pathlib.Path) -> dict[str, Any]:
     }
 
 
-def migrate(trial: records.Layout) -> records.Layout:
-    """Moves a stored trial of either layout to the current keys.
+def admit(trial: records.Layout) -> records.Layout:
+    """Checks a stored trial's version and drops its version key.
 
     Args:
         trial: A `trials/trial_*.json` record.
 
     Returns:
-        The record with the current keys (`identifier`, `model`, `score`,
-        `deviation`, `folds`, ...); a trial carries no version key.
+        The record with its keys (`identifier`, `model`, `score`,
+        `deviation`, `folds`, ...) and no version key.
     """
-    layout = records.History(experiments.Trial.migrations, "Trial").load(trial)
-    layout.pop(records.KEY)
-    return layout
+    return records.Version(experiments.Trial.current, "Trial").strip(trial)
 
 
 def identify(trial: dict[str, Any]) -> tuple[Any, ...]:
@@ -157,8 +155,8 @@ def compare(
     if first["config"] != second["config"]:
         reasons.append("configurations differ")
     datasets = [
-        records.History(
-            provenance.Manifest.migrations, provenance.Manifest.__name__
+        records.Version(
+            provenance.Manifest.current, provenance.Manifest.__name__
         ).load(record["dataset"])["digests"]["data"]
         for record in (first, second)
     ]

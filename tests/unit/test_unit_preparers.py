@@ -62,7 +62,7 @@ def images():
         )
         for index in range(12)
     )
-    return image.Image(modalities.image.Dataset(samples))
+    return image.Image(modalities.image.Dataset(samples=samples))
 
 
 def wav(amplitude, frames=40):
@@ -86,7 +86,7 @@ def sounds():
         )
         for index in range(12)
     )
-    return audio.Audio(modalities.audio.Dataset(samples))
+    return audio.Audio(modalities.audio.Dataset(samples=samples))
 
 
 def clips(decoded=False):
@@ -108,7 +108,7 @@ def clips(decoded=False):
         for index in range(12)
     )
     if not decoded:
-        return video.Footage(modalities.video.Dataset(samples))
+        return video.Footage(modalities.video.Dataset(samples=samples))
 
     def decoder(payload, frame_index):
         return numpy.full(
@@ -116,7 +116,7 @@ def clips(decoded=False):
         )
 
     return video.Footage(
-        modalities.video.Dataset(samples), decoder=decoder, frames=4
+        modalities.video.Dataset(samples=samples), decoder=decoder, frames=4
     )
 
 
@@ -130,7 +130,9 @@ def nodes():
         for index in range(12)
     )
     edges = tuple(
-        modalities.graph.Edge(f"node-{index}", f"node-{index + 1}")
+        modalities.graph.Edge(
+            source=f"node-{index}", target=f"node-{index + 1}"
+        )
         for index in range(11)
     )
     return graph.Graph(

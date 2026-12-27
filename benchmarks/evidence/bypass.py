@@ -400,7 +400,7 @@ def trained(result: Any) -> dict[str, Any]:
         a near-perfect score) and its run directory.
     """
     path = pathlib.Path(result.directory) / "evaluation.json"
-    evaluation = results.evaluation(
+    evaluation = results.Evaluation.read(
         json.loads(path.read_text(encoding="utf-8"))
     )
     return {
@@ -838,7 +838,7 @@ def finished(lab: Lab, frame: pandas.DataFrame, **settings: Any) -> Any:
         The run directory and its evaluation.
     """
     run = pathlib.Path(project(lab, frame, **settings).run().directory)
-    evaluation = results.evaluation(
+    evaluation = results.Evaluation.read(
         json.loads((run / "evaluation.json").read_text("utf-8"))
     )
     return run, evaluation
@@ -858,7 +858,7 @@ def reopened(
         The model and test metrics of both openings.
     """
     result = resume(run, frame)
-    after = results.evaluation(
+    after = results.Evaluation.read(
         json.loads((run / "evaluation.json").read_text("utf-8"))
     )
     return {

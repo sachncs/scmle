@@ -53,10 +53,10 @@ def test_feather_files_are_read_and_scored(binary_frame, tmp_path):
 
 def test_to_pandas_copies_and_rejects_non_tables():
     frame = pandas.DataFrame({"a": [1, 2]})
-    copy = interchange.Table(frame).frame()
+    copy = interchange.Table(data=frame).frame()
     copy.loc[0, "a"] = 99
     assert frame.loc[0, "a"] == 1
     with pytest.raises(errors.DataError):
-        interchange.Table(42).frame()
-    assert not interchange.Table("some/path.csv").tabular()
-    assert interchange.Table(pyarrow.table({"a": [1]})).tabular()
+        interchange.Table(data=42).frame()
+    assert not interchange.Table(data="some/path.csv").tabular()
+    assert interchange.Table(data=pyarrow.table({"a": [1]})).tabular()

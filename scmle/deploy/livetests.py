@@ -66,12 +66,8 @@ Fetch = Callable[[str, str, Mapping[str, str], bytes | None], Response]
 """``fetch(method, path, headers, body) -> Response``."""
 
 
-DIGESTS = {
-    "evidence_digest": "evidence",
-    "container_digest": "container",
-    "model_digest": "model",
-}
-"""Version-1 digest keys of a check and their names under `digests`."""
+DIGESTS = ("evidence", "container", "model")
+"""The digests a check binds, under `digests`."""
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -86,14 +82,10 @@ class Check:
             `container` (the image checked) and `model` (the model checked).
         environment: Environment the check ran against.
         commit: Source commit of the build checked.
-        migrations: The record's version steps, oldest first.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {"source_commit": "commit"}, groups={"digests": DIGESTS}
-        ),
-    )
+    current: ClassVar[int] = 2
 
     name: str
     passed: bool
@@ -112,31 +104,27 @@ class Check:
         record = dataclasses.asdict(self)
         record["problems"] = list(self.problems)
         record["digests"] = dict(self.digests)
-        record[records.KEY] = records.ORIGIN + len(self.migrations)
+        record[records.KEY] = self.current
         return record
 
     @classmethod
     def decode(cls, record: Mapping[str, Any]) -> "Check":
-        """Rebuilds a result from `encode`, of this or the first version.
+        """Rebuilds a result from `encode`.
 
         Args:
-            record: A record produced by `encode`; one without a
-                `schema_version` is version 1 and is migrated.
+            record: A record produced by `encode`.
 
         Returns:
             The result.
 
         Raises:
             ConfigError: If the record's fields are not exactly the result's.
-            InputError: If the version is not a positive integer or is newer
-                than this build.
+            InputError: If the version is not the current one.
         """
-        values = records.History(cls.migrations, "check").load(record)
+        values = records.Version(cls.current, "check").load(record)
         del values[records.KEY]
         names = {f.name for f in dataclasses.fields(cls)}
-        if set(values) != names or set(values["digests"]) != set(
-            DIGESTS.values()
-        ):
+        if set(values) != names or set(values["digests"]) != set(DIGESTS):
             raise errors.ConfigError("unexpected or missing check fields")
         values["problems"] = tuple(values["problems"])
         values["digests"] = dict(values["digests"])

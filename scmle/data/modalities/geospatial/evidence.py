@@ -31,10 +31,10 @@ class Match:
     left: str
     right: str
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={"left_feature_id": "left", "right_feature_id": "right"}
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def __post_init__(self) -> None:
         """Validates both feature identities before recording a match.
@@ -54,7 +54,7 @@ class Match:
             A mapping with the left and right feature IDs under `left` and
             `right`.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -92,7 +92,7 @@ class Join:
     match_limit: int
     matches: tuple[Match, ...]
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={
             "predicate_name": "predicate",
             "comparison_count": "comparisons",
@@ -117,7 +117,7 @@ class Join:
             },
         },
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def __post_init__(self) -> None:
         """Rejects incomplete or internally inconsistent join evidence.
@@ -186,7 +186,7 @@ class Join:
             A mapping of every report field in single-word keys, with
             matches as a list of mappings.
         """
-        return self.KEYS.upgrade(
+        return self.spelling.write(
             {
                 "left_dataset_hash": self.left_dataset_hash,
                 "right_dataset_hash": self.right_dataset_hash,
@@ -226,7 +226,7 @@ class Provenance:
     transformer: str
     features: int
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={
             "transformer_name": "transformer",
             "feature_count": "features",
@@ -239,7 +239,7 @@ class Provenance:
             "crs": {"source_crs": "source", "target_crs": "target"},
         },
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def __post_init__(self) -> None:
         """Validates reprojection identity and scope.
@@ -272,7 +272,7 @@ class Provenance:
         Returns:
             A mapping of every report field in single-word keys.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -299,7 +299,7 @@ class Leakage:
     truncated: tuple[str, ...]
     spread: int
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={
             "block_size": "block",
             "feature_count": "features",
@@ -309,7 +309,7 @@ class Leakage:
             "max_blocks_per_feature": "spread",
         }
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def __post_init__(self) -> None:
         """Validates bounded and internally consistent leakage evidence.
@@ -360,7 +360,7 @@ class Leakage:
             A mapping of the status and every report field in single-word
             keys, with block counts as a list of ID and count mappings.
         """
-        return self.KEYS.upgrade(
+        return self.spelling.write(
             {
                 "status": self.status,
                 "block_size": self.block,
@@ -394,11 +394,11 @@ class Profile:
     bounds: tuple[float, float, float, float]
     content_hash: str
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={"feature_count": "features", "geometry_types": "geometries"},
         groups={"digests": {"content_hash": "content"}},
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def encode(self) -> dict[str, Any]:
         """Returns JSON-compatible geospatial profile data.
@@ -406,7 +406,7 @@ class Profile:
         Returns:
             A mapping of every profile field in single-word keys.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -502,7 +502,7 @@ class Autocorrelation:
     p_value: float | None
     seed: int
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={
             "feature_count": "features",
             "neighbor_count": "neighbors",
@@ -510,7 +510,7 @@ class Autocorrelation:
             "permutation_count": "permutations",
         }
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def __post_init__(self) -> None:
         """Validates a finite and reproducible spatial statistic.
@@ -542,7 +542,7 @@ class Autocorrelation:
         Returns:
             A mapping of every field in single-word keys.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)

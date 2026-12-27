@@ -1,16 +1,4 @@
 {
- "adopt": [
-  "legacy/one",
-  "legacy/two"
- ],
- "adopt_again": [],
- "adopt_conflict": {
-  "error": "ConflictError",
-  "message": "another object already sits at 'tenants/acme/legacy/one'"
- },
- "adopt_same": [
-  "legacy/two"
- ],
  "attributes": [
   "acme",
   "tenants/acme/",
@@ -65,8 +53,8 @@
   "version": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
  },
  "inner": [
-  "tenants/acme/legacy/one",
-  "tenants/acme/legacy/two",
+  "legacy/one",
+  "legacy/two",
   "tenants/other/mine"
  ],
  "place": "tenants/acme/a/b",

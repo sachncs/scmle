@@ -121,11 +121,11 @@ def blackout() -> recovery.Outcome:
         stamp = "2026-11-05T10:00:00+00:00"
         samples = [
             observability.Sample(
-                f"probe_{n}",
-                observability.Indicator.THROUGHPUT,
-                float(n),
-                "count",
-                stamp,
+                name=f"probe_{n}",
+                kind=observability.Indicator.THROUGHPUT,
+                value=float(n),
+                unit="count",
+                timestamp=stamp,
             )
             for n in range(harness.SPOOLED_SAMPLES)
         ]

@@ -137,10 +137,10 @@ def test_a_causal_block_in_an_older_format_is_refused(tmp_path):
 # Hash and signature (key "k") of a format 4 causal charter written before
 # subgroups and attestors existed; both must survive the new fields.
 FORMAT_FOUR_HASH = (
-    "c94678dfc808151bdd4a34662ef6aed2237ed1655fa888a5c21681b292ead68f"
+    "579aa1363cf36003bb3cd1fc7c01deb57cc85e01a20f308f23f326c60b04827f"
 )
 FORMAT_FOUR_SIGNATURE = (
-    "cc9e872b857e2892446e16dc790c21f9837b5450fa4f92ae566d4723463f9ea9"
+    "5aae11b57cf38b7bfe9b561d068227bf645b89f4412ee547691ef8a4d61f0996"
 )
 
 

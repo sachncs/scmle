@@ -2,8 +2,8 @@
 
 The hypothesis ledger (`scmle.assurance.ledger.ledger`) closes at its
 confirmation, so a production loop cannot append to it. This ledger has its
-own chain, with the same row layout and hash (`ledger.digest`), and the same
-limits: it shows that nothing was edited, removed from the middle or
+own chain, with the same row layout and hash (`signing.Signer.digest`), and
+the same limits: it shows that nothing was edited, removed from the middle or
 reordered, not that the newest rows were never removed (compare `head` with a
 copy kept elsewhere), and not that nobody rewrote file and copies together.
 

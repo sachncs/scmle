@@ -11,6 +11,7 @@ from scmle.assurance.charter.contracts import parts
 from scmle.assurance.charter.contracts import specification
 from scmle.assurance.ledger import budget
 from scmle.contracts import errors
+from scmle.contracts import qualification
 from scmle.contracts import records
 
 
@@ -71,9 +72,9 @@ def test_the_part_constants_hold_their_values():
 
 
 def test_texts_strips_each_value_and_refuses_a_blank():
-    assert parts.texts([" a ", 3], "names") == ("a", "3")
+    assert qualification.Field(name="names").texts([" a ", 3]) == ("a", "3")
     with pytest.raises(errors.InputError, match="names must not be empty"):
-        parts.texts(["a", "  "], "names")
+        qualification.Field(name="names").texts(["a", "  "])
 
 
 def test_an_event_round_trips_and_refuses_blanks():
@@ -100,20 +101,6 @@ def test_an_estimand_serialises_without_an_absent_causal_block():
         "summary": "ROC AUC",
     }
     assert parts.Estimand.decode(record) == estimand
-
-
-def test_an_estimand_reads_its_old_key_names():
-    old = {
-        "kind": "predictive",
-        "population": "p",
-        "target": "t",
-        "prediction_moment": "m",
-        "intercurrent_events": [{"event": "e", "strategy": "s"}],
-        "summary_measure": "auc",
-    }
-    estimand = parts.Estimand.decode(old)
-    assert (estimand.moment, estimand.summary) == ("m", "auc")
-    assert estimand.intercurrent == (parts.Event("e", "s"),)
 
 
 @pytest.mark.parametrize(
@@ -149,18 +136,6 @@ def test_a_trigger_round_trips_with_its_action_value():
     assert parts.Trigger("c", "t", parts.Edict.REWEIGHT).certificate == ""
 
 
-def test_a_trigger_reads_its_old_key_names():
-    trigger = parts.Trigger.decode(
-        {
-            "check_id": "c",
-            "trigger": "t",
-            "action": "reweight",
-            "certificate_id": "x",
-        }
-    )
-    assert (trigger.check, trigger.certificate) == ("c", "x")
-
-
 def test_an_invalid_trigger_is_refused():
     with pytest.raises(errors.InputError, match="check must not be empty"):
         parts.Trigger(" ", "t", parts.Edict.REWEIGHT)
@@ -181,9 +156,9 @@ def test_an_invalid_trigger_is_refused():
 
 def test_set_sizes_accept_the_half_and_refuse_beyond():
     assert parts.Sizes(0.5).encode() == {"confirmation": 0.5, "embargo": 0}
-    assert parts.Sizes.decode(
-        {"confirmation_fraction": 0.1, "embargo_rows": 3}
-    ) == (parts.Sizes(0.1, 3))
+    assert parts.Sizes.decode({"confirmation": 0.1, "embargo": 3}) == (
+        parts.Sizes(0.1, 3)
+    )
     for bad in (0.0, 0.5000001, -0.1):
         with pytest.raises(
             errors.InputError, match=r"confirmation must be in \(0, 0.5\]"
@@ -216,14 +191,14 @@ def test_a_choice_round_trips_and_validates_its_options():
 
 
 def test_positive_accepts_only_finite_numbers_above_zero():
-    assert parts.positive(2, "x") == 2.0
-    assert parts.positive(1e-300, "x") == 1e-300
+    assert qualification.Field(name="x").positive(2) == 2.0
+    assert qualification.Field(name="x").positive(1e-300) == 1e-300
     with pytest.raises(errors.InputError, match="x must be greater than 0"):
-        parts.positive(0, "x")
+        qualification.Field(name="x").positive(0)
     with pytest.raises(errors.InputError, match="x must be greater than 0"):
-        parts.positive(-1.5, "x")
+        qualification.Field(name="x").positive(-1.5)
     with pytest.raises(errors.InputError, match="x must be a finite number"):
-        parts.positive(True, "x")
+        qualification.Field(name="x").positive(True)
 
 
 # ---- specification ----------------------------------------------------------
@@ -250,24 +225,6 @@ def test_a_charter_round_trips_through_json():
         "multiverse",
         "seed",
     }
-
-
-def test_the_hash_covers_the_version_one_layout():
-    charter = make_charter()
-    anchor = charter.anchor()
-    assert records.KEY not in anchor
-    assert "gating_checks" in anchor and "gates" not in anchor
-    assert anchor["decision_map"][0]["check_id"] == "leakage.skill"
-    assert len(charter.digest) == 64
-    assert charter.digest != make_charter(seed=8).digest
-
-
-def test_a_version_one_record_loads_and_keeps_its_hash():
-    charter = make_charter()
-    old = charter.anchor()
-    rebuilt = specification.Charter.decode(old)
-    assert rebuilt == charter
-    assert rebuilt.digest == charter.digest
 
 
 @pytest.mark.parametrize(

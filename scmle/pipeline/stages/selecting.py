@@ -130,7 +130,9 @@ class Choice(products.Kept):
             None,
             [
                 experiments.Decision(
-                    d["technique"], experiments.Edict(d["action"]), d["reason"]
+                    technique=d["technique"],
+                    action=experiments.Edict(d["action"]),
+                    reason=d["reason"],
                 )
                 for d in record["outcomes"]
             ],

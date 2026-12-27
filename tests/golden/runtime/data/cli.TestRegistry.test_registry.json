@@ -19,12 +19,10 @@
   "package": "Packaging",
   "plan": "Plan",
   "predict": "Prediction",
-  "records": "Records",
   "resume": "Resumption",
   "retire": "Retirement",
   "run": "Run",
   "serve": "Serve",
-  "store": "Storage",
   "trail": "Trail"
  },
  "exits": [
@@ -56,12 +54,10 @@
   "package": "package a saved model bundle as a ready-to-run service folder",
   "plan": "analyze the data and print the proposed plan",
   "predict": "predict with a saved model bundle (trusted bundles only)",
-  "records": "upgrade stored records to the current schema version",
   "resume": "continue a cancelled, failed or crashed run, reusing its trials",
   "retire": "retire a model bundle or a registered version",
   "run": "execute the full workflow",
   "serve": "serve a saved model bundle over HTTP (trusted bundles only); SIGHUP reloads it, SIGTERM drains and stops",
-  "store": "maintain a local object store (adopt objects into a tenant)",
   "trail": "build, verify or show the business trail of a deployed model"
  },
  "missing": {
@@ -88,12 +84,10 @@
   "operate",
   "deploy",
   "trail",
-  "records",
   "cluster",
   "forget",
   "retire",
-  "delete",
-  "store"
+  "delete"
  ],
  "registry": [
   [
@@ -192,11 +186,6 @@
    "Trail"
   ],
   [
-   "records",
-   "maintenance",
-   "Records"
-  ],
-  [
    "cluster",
    "clustering",
    "Clustering"
@@ -215,11 +204,6 @@
    "delete",
    "erasure",
    "Deletion"
-  ],
-  [
-   "store",
-   "storage",
-   "Storage"
   ]
  ]
 }

@@ -1,10 +1,4 @@
 {
- "anchor": {
-  "base_delay_seconds": 0.25,
-  "factor": 3.0,
-  "max_attempts": 5,
-  "max_delay_seconds": 2.0
- },
  "default": {
   "attempts": 3,
   "delays": {
@@ -49,12 +43,6 @@
   }
  ],
  "read": {
-  "attempts": 5,
-  "base_delay_seconds": 0.25,
-  "factor": 3.0,
-  "max_delay_seconds": 2.0
- },
- "readold": {
   "attempts": 5,
   "base_delay_seconds": 0.25,
   "factor": 3.0,

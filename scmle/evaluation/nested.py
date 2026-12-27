@@ -22,7 +22,6 @@ from sklearn import base
 from sklearn import model_selection
 
 from scmle.contracts import models
-from scmle.contracts import records
 from scmle.contracts import search
 
 INNER_FOLDS = 3
@@ -42,16 +41,10 @@ class Scores:
         optimism: Mean inner score minus mean outer score.
         folds: Number of outer folds.
         configurations: Configurations compared in each fold.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `outer` as `outer` and `inner` as
-            `inner`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={"outer_scores": "outer", "inner_scores": "inner"}
-        ),
-    )
+    current: ClassVar[int] = 2
 
     outer: tuple[float, ...]
     inner: tuple[float, ...]
@@ -66,9 +59,7 @@ class Scores:
         Returns:
             A mapping of every field of the result.
         """
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        return dataclasses.asdict(self)
 
 
 def average(

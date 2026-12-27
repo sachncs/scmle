@@ -79,8 +79,9 @@ from scmle.data.readers.incremental import Event, Ingestor, Ledger, Stream
 
 # Stand-ins for the broker SDK and the downstream sink.
 topic = [
-    Event(f"order-{index}", index, f"2026-10-20T10:0{index}:00+00:00",
-          {"amount": 10 * index})
+    Event(identifier=f"order-{index}", sequence=index,
+          occurred=f"2026-10-20T10:0{index}:00+00:00",
+          payload={"amount": 10 * index})
     for index in range(1, 4)
 ]
 
@@ -99,7 +100,7 @@ def broker_acknowledge(acknowledgement):
 
 
 source = Stream("kafka://cluster/orders", poll)
-ledger = Ledger(Path("state/orders.json"), source.identity)
+ledger = Ledger(path=Path("state/orders.json"), identity=source.identity)
 consumer = Ingestor(
     source,
     ledger,
@@ -138,7 +139,7 @@ def acknowledge_external_delivery(acknowledgement):
 
 
 source = Feed.locate(Path("events.csv"))
-ledger = Journal(Path("state/events.json"), source)
+ledger = Journal(path=Path("state/events.json"), source=source)
 consumer = Consumer(
     ledger,
     group="events-worker",
@@ -329,10 +330,10 @@ documents = document.Dataset(samples=(
 curation = documents.curate()
 assert curation.dataset_hash == documents.digest
 
-audio_features = audio.Dataset((sound,)).prepare(max_frames=100_000)
+audio_features = audio.Dataset(samples=(sound,)).prepare(max_frames=100_000)
 assert audio_features.truncated == (False,)
-audio_split = audio.Dataset((sound,)).split(test_fraction=0)
-video_split = video.Dataset((clip,)).cutover(
+audio_split = audio.Dataset(samples=(sound,)).split(test_fraction=0)
+video_split = video.Dataset(samples=(clip,)).cutover(
     "2026-01-01T00:00:00Z"
 )
 assert not video_split.lookahead

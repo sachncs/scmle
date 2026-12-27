@@ -11,7 +11,6 @@ from urllib.parse import urlsplit
 from urllib.parse import urlunsplit
 
 from scmle.contracts import errors
-from scmle.contracts import records
 from scmle.data.catalog import canon
 
 logger = logging.getLogger(__name__)
@@ -56,7 +55,7 @@ class Digest:
         return f"sha256:{normalized.lower()}"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Source:
     """Identity and governance context for a caller-owned data source.
 
@@ -70,15 +69,7 @@ class Source:
 
     __module__ = "scmle.data.catalog"
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "acquisition_method": "acquisition",
-                "privacy_classification": "privacy",
-            }
-        ),
-        records.Migration(renames={"source_identity": "identity"}),
-    )
+    current: ClassVar[int] = 3
 
     uri: str | pathlib.Path = "memory://"
     version: str = ""
@@ -115,7 +106,7 @@ class Source:
         Returns:
             `source` itself, or a `Source` for the URI or path.
         """
-        return source if isinstance(source, cls) else cls(source)
+        return source if isinstance(source, cls) else cls(uri=source)
 
     def normalize(self) -> str:
         """Normalizes the URI without resolving caller-owned remote data.
@@ -166,18 +157,16 @@ class Source:
         """The deterministic identity of the declared source.
 
         This is the ``sha256:`` digest of the URI, version, owner,
-        acquisition method, and privacy classification. The digest names
-        the source across runs, so it hashes the version-1 keys
-        (``acquisition_method``, ``privacy_classification``): renaming the
-        fields never changes the identity of a registered source.
+        acquisition method, and privacy classification, under their stored
+        keys.
         """
         return canon.Canon(
             value={
                 "uri": self.uri,
                 "version": self.version,
                 "owner": self.owner,
-                "acquisition_method": self.acquisition,
-                "privacy_classification": self.privacy,
+                "acquisition": self.acquisition,
+                "privacy": self.privacy,
             }
         ).fingerprint()
 

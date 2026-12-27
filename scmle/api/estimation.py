@@ -20,11 +20,9 @@ from scmle.artifacts import bundle
 from scmle.artifacts import results
 from scmle.contracts import errors
 from scmle.contracts import lineage
-from scmle.contracts import records
 from scmle.data.readers import connectors
 from scmle.data.readers import tabular
 from scmle.evaluation import parameter_estimation
-from scmle.evaluation.envelope import rename
 from scmle.inference import evidence
 import scmle.pipeline.orchestrator
 
@@ -145,8 +143,9 @@ def unwrap(
             "parameter estimation declaration digest mismatch",
             {"run_dir": str(artifact_path)},
         )
-    if envelope.get("schema_version") not in range(
-        records.ORIGIN, PARAMETER_ESTIMATION_DECLARATION_SCHEMA + 1
+    if (
+        envelope.get("schema_version")
+        != PARAMETER_ESTIMATION_DECLARATION_SCHEMA
     ):
         raise errors.ArtifactError(
             "unsupported parameter estimation declaration schema",
@@ -166,11 +165,9 @@ def rebuild(
 ) -> tuple[parameter_estimation.Estimand, parameter_estimation.Config]:
     """Reconstructs the estimand and policy of an enabled declaration.
 
-    The stored policy is plain JSON: the prior, the assumption lists and the
-    variance bounds are restored to the types the configuration takes. A
-    version-2 declaration holds the estimand and the policy in their
-    single-word keys; both are moved back to version 1 through their
-    migrations first, so declarations of either version rebuild.
+    The stored policy is plain JSON in single-word keys: the prior, the
+    assumption lists and the variance bounds are restored to the types the
+    configuration takes.
 
     Args:
         envelope: The verified declaration, with `schema_version`,
@@ -185,20 +182,15 @@ def rebuild(
         ValueError: If the estimand or the policy is invalid.
     """
     estimand_record = dict(envelope["estimand"])
-    policy_values = dict(envelope["policy"])
-    if envelope.get("schema_version") != records.ORIGIN:
-        estimand_record = records.History(
-            parameter_estimation.Estimand.migrations
-        ).downgrade(estimand_record)
-        policy_values = records.History(
-            parameter_estimation.Config.migrations
-        ).downgrade(policy_values)
+    policy_values = parameter_estimation.Config.spelling.read(
+        dict(envelope["policy"])
+    )
     estimand = parameter_estimation.Estimand(
         name=estimand_record["name"],
         outcome=estimand_record["outcome"],
         population=estimand_record["population"],
         likelihood=estimand_record["likelihood"],
-        features=tuple(estimand_record["feature_names"]),
+        features=tuple(estimand_record["features"]),
         assumptions=tuple(estimand_record["assumptions"]),
         description=estimand_record.get("description", ""),
     )
@@ -217,13 +209,9 @@ def rebuild(
     ):
         if field in policy_values:
             policy_values[field] = tuple(policy_values[field])
-    if "reml_variance_bounds" in policy_values:
-        policy_values["reml_variance_bounds"] = tuple(
-            policy_values["reml_variance_bounds"]
-        )
-    return estimand, parameter_estimation.Config(
-        **rename(parameter_estimation.Config, policy_values)
-    )
+    if "bounds" in policy_values:
+        policy_values["bounds"] = tuple(policy_values["bounds"])
+    return estimand, parameter_estimation.Config(**policy_values)
 
 
 def restore(
@@ -316,8 +304,8 @@ def load(
     """Reads a parameter-estimation declaration file.
 
     The file is a JSON object with `estimand` and `policy` in the layout a
-    run stores (single-word keys, `schema_version` 2, the default) or in the
-    version-1 layout with `schema_version` 1. A run's own
+    run stores (single-word keys, `schema_version` 2, the default). A run's
+    own
     `parameter_estimation_declaration.json` is accepted as it is.
 
     Args:
@@ -349,9 +337,7 @@ def load(
     version = envelope.get(
         "schema_version", PARAMETER_ESTIMATION_DECLARATION_SCHEMA
     )
-    if version not in range(
-        records.ORIGIN, PARAMETER_ESTIMATION_DECLARATION_SCHEMA + 1
-    ):
+    if version != PARAMETER_ESTIMATION_DECLARATION_SCHEMA:
         raise errors.ConfigError(
             "unsupported parameter estimation declaration schema", source
         )
@@ -446,18 +432,18 @@ def bind(
     updated = lineage.Graph(nodes)
     updated.add(
         lineage.Node(
-            "evaluation",
-            lineage.Kind.EVALUATION,
-            bundle.shasum(run_directory / "evaluation.json"),
-            {"artifact": "evaluation.json"},
+            identifier="evaluation",
+            kind=lineage.Kind.EVALUATION,
+            digest=bundle.shasum(run_directory / "evaluation.json"),
+            attributes={"artifact": "evaluation.json"},
         )
     )
     updated.add(
         lineage.Node(
-            "parameter-estimation",
-            lineage.Kind.PARAMETER_ESTIMATION,
-            estimation.digest(),
-            {
+            identifier="parameter-estimation",
+            kind=lineage.Kind.PARAMETER_ESTIMATION,
+            digest=estimation.digest(),
+            attributes={
                 "artifact": artifact.name,
                 "estimator": estimation.policy.estimator,
                 "estimand": estimation.estimand.name,
@@ -467,10 +453,18 @@ def bind(
     for edge in graph.edges:
         updated.connect(edge)
     updated.connect(
-        lineage.Edge("snapshot", "parameter-estimation", "estimates")
+        lineage.Edge(
+            source="snapshot",
+            target="parameter-estimation",
+            relationship="estimates",
+        )
     )
     updated.connect(
-        lineage.Edge("evaluation", "parameter-estimation", "records")
+        lineage.Edge(
+            source="evaluation",
+            target="parameter-estimation",
+            relationship="records",
+        )
     )
     record = updated.encode()
     record["graph_digest"] = updated.digest()

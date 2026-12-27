@@ -1,7 +1,7 @@
 """Characterisation of the public contract classes of `scmle.contracts`.
 
-The stored records in `tests/fixtures/records` are loaded, written back,
-anchored and digested; the registries, search spaces, metrics, errors and
+The stored records in `tests/fixtures/records` are loaded, written back
+and digested; the registries, search spaces, metrics, errors and
 performance budgets are driven through their public methods on fixed
 inputs. Whatever comes out (or the error raised) is recorded.
 """
@@ -113,12 +113,11 @@ class TestFixtures:
     def test_validated(self, golden):
         found = {}
         for name, kind in sorted(VALIDATED.items()):
-            layout = Records.stored(f"v1/{name}.json")
+            layout = Records.stored(f"contracts/{name}.json")
             record = kind.model_validate(layout)
             found[name] = {
                 "current": record.model_dump(mode="json"),
-                "anchor": record.anchor(),
-                "same": record.anchor() == layout,
+                "same": record.model_dump(mode="json") == layout,
                 **Records.surface(record),
             }
         golden.check("contracts.fixtures.validated", found)
@@ -233,12 +232,12 @@ class TestSearch:
 
     def test_space(self, golden):
         space = search.Space(
-            (
-                search.Real("rate", 0.01, 1.0, log=True),
-                search.Real("share", 0.0, 1.0),
-                search.Integer("depth", 1, 12),
-                search.Integer("leaves", 8, 256, log=True),
-                search.Choice("kind", ("a", "b", None)),
+            parameters=(
+                search.Real(name="rate", low=0.01, high=1.0, log=True),
+                search.Real(name="share", low=0.0, high=1.0),
+                search.Integer(name="depth", low=1, high=12),
+                search.Integer(name="leaves", low=8, high=256, log=True),
+                search.Choice(name="kind", choices=("a", "b", None)),
             )
         )
         rng = random.Random(7)
@@ -248,13 +247,18 @@ class TestSearch:
                 "names": space.names(),
                 "samples": [space.sample(rng) for draw in range(4)],
                 "invalid": [
-                    golden.attempt(search.Real, "x", 2.0, 1.0),
-                    golden.attempt(search.Real, "x", 0.0, 1.0, log=True),
-                    golden.attempt(search.Integer, "x", 3, 1),
-                    golden.attempt(search.Choice, "x", ()),
+                    golden.attempt(search.Real, name="x", low=2.0, high=1.0),
+                    golden.attempt(
+                        search.Real, name="x", low=0.0, high=1.0, log=True
+                    ),
+                    golden.attempt(search.Integer, name="x", low=3, high=1),
+                    golden.attempt(search.Choice, name="x", choices=()),
                     golden.attempt(
                         search.Space,
-                        (search.Integer("x", 1, 2), search.Integer("x", 1, 2)),
+                        parameters=(
+                            search.Integer(name="x", low=1, high=2),
+                            search.Integer(name="x", low=1, high=2),
+                        ),
                     ),
                 ],
             },
@@ -276,10 +280,39 @@ class TestMetrics:
         binary = frozenset({tasks.Task.BINARY})
         found = {}
         for name, metric in (
-            ("plain", metrics.Metric("accuracy", "accuracy", True, binary)),
-            ("loss", metrics.Metric("log_loss", "neg_log_loss", False, binary)),
-            ("binary", metrics.Binary("f1", "f1", True, binary)),
-            ("formula", metrics.Formula("accuracy", "accuracy", True, binary)),
+            (
+                "plain",
+                metrics.Metric(
+                    name="accuracy",
+                    scoring="accuracy",
+                    maximize=True,
+                    tasks=binary,
+                ),
+            ),
+            (
+                "loss",
+                metrics.Metric(
+                    name="log_loss",
+                    scoring="neg_log_loss",
+                    maximize=False,
+                    tasks=binary,
+                ),
+            ),
+            (
+                "binary",
+                metrics.Binary(
+                    name="f1", scoring="f1", maximize=True, tasks=binary
+                ),
+            ),
+            (
+                "formula",
+                metrics.Formula(
+                    name="accuracy",
+                    scoring="accuracy",
+                    maximize=True,
+                    tasks=binary,
+                ),
+            ),
         ):
             found[name] = {
                 "score": golden.attempt(metric.score, fitted, features, target),
@@ -380,10 +413,13 @@ class TestPerformance:
 
     def test_evaluate(self, golden):
         baseline = performance.Baseline(
-            (self.run("a", (1.0, 0.1), 10.0), self.run("b", (1.2, 0.1), 12.0))
+            runs=(
+                self.run("a", (1.0, 0.1), 10.0),
+                self.run("b", (1.2, 0.1), 12.0),
+            )
         )
         budget = budgets.Budget(
-            {
+            seconds={
                 performance.Operation.FIT: 1.5,
                 performance.Operation.INFERENCE: 0.05,
             },
@@ -459,7 +495,10 @@ class TestLineage:
                 "validate": golden.attempt(graph.validate),
                 "kinds": [kind.value for kind in lineage.Kind],
                 "dangling": golden.attempt(
-                    graph.connect, lineage.Edge("absent", order[0], "uses")
+                    graph.connect,
+                    lineage.Edge(
+                        source="absent", target=order[0], relationship="uses"
+                    ),
                 ),
             },
         )
@@ -522,7 +561,7 @@ class TestEvaluation:
 
     def test_registry(self, golden):
         policy = evaluation.Criteria.model_validate(
-            Records.stored("v1/evaluation_policy.json")
+            Records.stored("contracts/evaluation_policy.json")
         )
         registry = evaluation.Registry((policy,))
         golden.check(

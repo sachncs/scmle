@@ -93,8 +93,6 @@ class TestJob:
             {
                 "stored": stored,
                 "read": job.Job.read(stored).encode(),
-                "readanchor": job.Job.read(made.anchor()).encode(),
-                "anchor": made.anchor(),
                 "digest": made.digest(),
                 "fingerprint": made.fingerprint,
                 "resources": job.Resources(),

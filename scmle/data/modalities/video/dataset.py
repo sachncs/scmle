@@ -13,7 +13,7 @@ from scmle.data.modalities.video.survey import Survey
 logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Dataset(Survey, Frames, Splits):
     """Immutable video collection with deterministic source identity.
 

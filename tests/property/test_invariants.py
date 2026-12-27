@@ -117,7 +117,9 @@ def test_profiling_yields_a_consistent_plan_or_a_clear_refusal(frame):
     spec = spec_for()
     manifest = tabular.Snapshot(frame=frame).manifest("y")
     try:
-        task = scmle.data.validation.target.Resolver(spec).resolve(frame["y"])
+        task = scmle.data.validation.target.Resolver.choose(spec).resolve(
+            frame["y"]
+        )
         profile = profiler.Profiler(spec).profile(frame, manifest, task)
     except errors.ScmleError:
         return
@@ -137,7 +139,9 @@ def test_pipelines_fit_and_predict_on_arbitrary_clean_frames(frame, seed):
     spec = spec_for()
     manifest = tabular.Snapshot(frame=frame).manifest("y")
     try:
-        task = scmle.data.validation.target.Resolver(spec).resolve(frame["y"])
+        task = scmle.data.validation.target.Resolver.choose(spec).resolve(
+            frame["y"]
+        )
         plan = profiler.Profiler(spec).profile(frame, manifest, task).plan
     except errors.ScmleError:
         return
@@ -147,7 +151,9 @@ def test_pipelines_fit_and_predict_on_arbitrary_clean_frames(frame, seed):
         "random_forest",
         "hist_gradient_boosting",
     ):
-        pipe = preprocessing.instantiate(plan, REGISTRY.get(name), task, seed)
+        pipe = preprocessing.Candidate(plan=plan).instantiate(
+            REGISTRY.get(name), task, seed
+        )
         pipe.fit(features, frame["y"])
         proba = pipe.predict_proba(features)
         assert proba.shape == (len(frame), 2) and numpy.isfinite(proba).all()
@@ -308,9 +314,9 @@ def test_psi_is_non_negative_and_symmetric(left, right):
     size = min(len(left), len(right))
     a = numpy.array(left[:size]) / sum(left[:size])
     b = numpy.array(right[:size]) / sum(right[:size])
-    forward = reference.divergence(a, b)
-    backward = reference.divergence(b, a)
+    forward = reference.Reference.divergence(a, b)
+    backward = reference.Reference.divergence(b, a)
     assert forward >= 0.0 and forward == pytest.approx(
         backward, rel=1e-6, abs=1e-9
     )
-    assert reference.divergence(a, a) == pytest.approx(0.0, abs=1e-12)
+    assert reference.Reference.divergence(a, a) == pytest.approx(0.0, abs=1e-12)

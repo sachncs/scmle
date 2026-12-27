@@ -31,7 +31,12 @@
    }
   },
   "constants": {
-   "SIGNATURE_ALGORITHM": "hmac-sha256"
+   "SIGNATURE_ALGORITHM": "hmac-sha256",
+   "SUBJECTS": [
+    "manifest",
+    "provenance",
+    "sbom"
+   ]
   },
   "functions": {
    "checksum": "(record: collections.abc.Mapping[str, typing.Any]) -> str",
@@ -242,10 +247,7 @@
   "constants": {
    "VERSION": 2
   },
-  "functions": {
-   "load": "(record: collections.abc.Mapping[str, typing.Any], migrations: tuple[scmle.contracts.records.Migration, ...]) -> dict[str, typing.Any]",
-   "store": "(layout: dict[str, typing.Any], migrations: tuple[scmle.contracts.records.Migration, ...]) -> dict[str, typing.Any]"
-  }
+  "functions": {}
  },
  "scmle.governance.deployment_ledger.kinds": {
   "all": null,
@@ -949,6 +951,7 @@
      "scope"
     ],
     "methods": {
+     "admit": "staticmethod (record: collections.abc.Mapping[str, typing.Any]) -> dict[str, typing.Any]",
      "alpha": "property",
      "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> 'Preregistration'",
      "encode": "method (self) -> dict[str, typing.Any]",
@@ -967,6 +970,10 @@
   },
   "constants": {
    "ESCALATING_ROLLBACKS": 2,
+   "GROUPS": [
+    "promotion",
+    "rollback"
+   ],
    "HALTED": "halted",
    "HALT_HORIZON": "drift_monitor_horizon_reached",
    "HALT_LEDGER": "ledger_verification_failed",
@@ -985,8 +992,7 @@
   },
   "functions": {
    "amend": "(ledger: scmle.governance.deployment_ledger.Ledger) -> collections.abc.Mapping[str, typing.Any]",
-   "jsonify": "(value: Any) -> Any",
-   "upgrade": "(record: collections.abc.Mapping[str, typing.Any]) -> dict[str, typing.Any]"
+   "jsonify": "(value: Any) -> Any"
   }
  },
  "scmle.governance.loop.warrant": {

@@ -344,13 +344,10 @@ class Calibrator(Margins):
         conditional: For classification, the scores of the rows whose true
             class is `classes[k]`, one tuple per class (empty when the
             calibrator predates class-conditional sets).
-        migrations: The stored layout's version steps, oldest first; version
-            2 renamed `class_scores` to `conditional`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"class_scores": "conditional"}),
-    )
+    current: ClassVar[int] = 2
 
     kind: str
     scores: tuple[float, ...]
@@ -563,7 +560,7 @@ class Calibrator(Margins):
             with tuples as lists.
         """
         return {
-            records.KEY: records.ORIGIN + len(self.migrations),
+            records.KEY: self.current,
             "kind": self.kind,
             "scores": list(self.scores),
             "classes": list(self.classes),
@@ -572,35 +569,21 @@ class Calibrator(Margins):
 
     @classmethod
     def decode(cls, record: dict[str, Any]) -> Self:
-        """Rebuilds a calibrator from `encode` output of any version.
-
-        A record without `schema_version` is version 1 and is migrated.
+        """Rebuilds a calibrator from `encode` output.
 
         Args:
             record: A mapping with `kind`, `scores`, `classes` and
-                optionally `conditional` (`class_scores` at version 1).
+                optionally `conditional`.
 
         Returns:
             The rebuilt calibrator.
 
         Raises:
-            InputError: If the stored version is not an integer, is below 1
-                or is newer than this build.
+            InputError: If the stored version is not the current one.
         """
-        layout = dict(record)
-        stored = layout.pop(records.KEY, records.ORIGIN)
-        latest = records.ORIGIN + len(cls.migrations)
-        if (
-            isinstance(stored, bool)
-            or not isinstance(stored, int)
-            or not records.ORIGIN <= stored <= latest
-        ):
-            raise scmle.contracts.errors.InputError(
-                f"conformal calibrator schema version {stored!r} is not "
-                f"between {records.ORIGIN} and {latest}"
-            )
-        for step in cls.migrations[stored - records.ORIGIN :]:
-            layout = step.upgrade(layout)
+        layout = records.Version(cls.current, "conformal calibrator").strip(
+            record
+        )
         return cls(
             layout["kind"],
             tuple(layout["scores"]),

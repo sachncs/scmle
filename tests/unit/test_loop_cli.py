@@ -2,6 +2,7 @@ import json
 
 import numpy
 import pandas
+import pytest
 
 from scmle import cli
 from scmle.governance import deployment_ledger
@@ -155,4 +156,5 @@ def test_a_policy_file_needs_only_the_reference_risk():
     policy = loop.Preregistration.decode({"reference": 0.1})
     assert policy.critical == ()
     assert policy.reference == 0.1
-    assert loop.Preregistration.decode({"reference_risk": 0.1}) == policy
+    with pytest.raises(TypeError, match="reference_risk"):
+        loop.Preregistration.decode({"reference_risk": 0.1})

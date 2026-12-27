@@ -17,7 +17,7 @@ def test_local_executor_passes_every_declared_scenario(tmp_path):
     Also enforces website/src/pages/docs/operations.astro:194.
     """
     root = tmp_path / "local-faults"
-    executor = local_faults.Executor(root)
+    executor = local_faults.Executor(root=root)
     registry = reliability.Registry.prerelease()
     harness = scmle.governance.reliability.Harness(
         registry,
@@ -44,7 +44,7 @@ def test_local_executor_passes_every_declared_scenario(tmp_path):
 @pytest.mark.parametrize("scenario", tuple(reliability.Contingency))
 def test_local_executor_returns_declared_evidence_only(tmp_path, scenario):
     """A scenario cannot pass by omitting or inventing evidence types."""
-    executor = local_faults.Executor(tmp_path / scenario.value)
+    executor = local_faults.Executor(root=tmp_path / scenario.value)
     artifacts = executor.execute(scenario)
     plan = next(
         plan for plan in reliability.Plan.drills() if plan.scenario is scenario
@@ -55,7 +55,7 @@ def test_local_executor_returns_declared_evidence_only(tmp_path, scenario):
 
 def test_local_executor_rejects_unknown_scenario(tmp_path):
     """The executor validates the typed scenario boundary."""
-    executor = local_faults.Executor(tmp_path)
+    executor = local_faults.Executor(root=tmp_path)
 
     with pytest.raises(TypeError, match="Contingency"):
         executor.execute("process_death")  # type: ignore[arg-type]
@@ -63,7 +63,7 @@ def test_local_executor_rejects_unknown_scenario(tmp_path):
 
 def test_local_resource_injectors_do_not_fill_or_allocate_the_host(tmp_path):
     """Disk and memory exercises remain bounded controlled failures."""
-    executor = local_faults.Executor(tmp_path)
+    executor = local_faults.Executor(root=tmp_path)
 
     executor.execute(reliability.Contingency.DISK_FULL)
     executor.execute(reliability.Contingency.MEMORY_EXHAUSTION)

@@ -17,20 +17,13 @@ from scmle.data.readers import connectors
 
 logger = logging.getLogger(__name__)
 
-# Version-1 snapshot hash keys and the names they have under ``digests``.
-DIGESTS = {
-    "schema_hash": "schema",
-    "data_hash": "data",
-    "raw_source_hash": "raw",
-}
 
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Observation:
     """Immutable identity and source schema for one observed snapshot.
 
     A snapshot carries no version of its own: the `Sources` registry that
-    holds it is versioned and applies `migrations` to it.
+    holds it is versioned.
 
     Attributes:
         source: Identity of the logical source.
@@ -44,22 +37,10 @@ class Observation:
         layout: Mapping from column name to source type name.
         captured: Capture time as supplied by the caller.
         watermark: Source watermark, or an empty string if none.
-        migrations: The snapshot's layout steps, applied by `Sources`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={
-                "source_id": "source",
-                "source_uri": "uri",
-                "snapshot_id": "snapshot",
-                "row_count": "rows",
-                "schema": "layout",
-                "captured_at": "captured",
-            },
-            groups={"digests": DIGESTS},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     source: str
     uri: str
@@ -191,7 +172,7 @@ class Observation:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Compatibility:
     """Decision describing how one source schema changed from another.
 
@@ -212,7 +193,7 @@ class Compatibility:
     removed: tuple[str, ...]
     changed: tuple[str, ...]
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         {},
         groups={
             "snapshots": {
@@ -221,7 +202,7 @@ class Compatibility:
             }
         },
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     @property
     def compatible(self) -> bool:
@@ -257,15 +238,21 @@ class Compatibility:
             names of added, removed and type-changed columns.
         """
         if previous is None:
-            return cls(None, current.snapshot, (), (), ())
+            return cls(
+                previous=None,
+                current=current.snapshot,
+                added=(),
+                removed=(),
+                changed=(),
+            )
         before = set(previous.layout)
         after = set(current.layout)
         decision = cls(
-            previous.snapshot,
-            current.snapshot,
-            tuple(sorted(after - before)),
-            tuple(sorted(before - after)),
-            tuple(
+            previous=previous.snapshot,
+            current=current.snapshot,
+            added=tuple(sorted(after - before)),
+            removed=tuple(sorted(before - after)),
+            changed=tuple(
                 sorted(
                     name
                     for name in before & after
@@ -284,7 +271,7 @@ class Compatibility:
             ``snapshots.{previous, current}``, ``status``, ``compatible`` and
             the added, removed and changed column names as lists.
         """
-        return self.KEYS.upgrade(
+        return self.spelling.write(
             {
                 "previous_snapshot_id": self.previous,
                 "current_snapshot_id": self.current,
@@ -304,19 +291,10 @@ class Sources:
     Attributes:
         snapshots: Mapping from source id to that source's snapshots, in
             registration order.
-        migrations: The registry's version steps, oldest first; version 2
-            renamed the keys of every snapshot.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            parts={
-                "sources": records.Nested(
-                    parts={"snapshots": Observation.migrations[0]}
-                )
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     snapshots: dict[str, tuple[Observation, ...]] = dataclasses.field(
         default_factory=dict
@@ -391,7 +369,7 @@ class Sources:
             registration order.
         """
         return {
-            "schema_version": records.ORIGIN + len(self.migrations),
+            "schema_version": self.current,
             "sources": [
                 {
                     "source_id": source,
@@ -419,8 +397,7 @@ class Sources:
         """Rebuilds a source registry from serialized evidence.
 
         Snapshots are re-registered, so conflicting duplicate snapshot ids
-        are rejected as by `register`. A registry stored at an older schema
-        version is migrated first.
+        are rejected as by `register`.
 
         Args:
             record: Mapping as produced by `encode`.
@@ -440,7 +417,7 @@ class Sources:
             raise errors.InputError(
                 "unsupported source registry schema version"
             )
-        layout = records.History(cls.migrations, "Sources").load(record)
+        layout = records.Version(cls.current, "Sources").load(record)
         sources = layout.get("sources")
         if not isinstance(sources, list):
             logger.debug("the source registry sources are not a list")
@@ -485,7 +462,7 @@ class Sources:
         return cls.decode(record)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Registry:
     """Durable, atomic file store for source history across runs.
 

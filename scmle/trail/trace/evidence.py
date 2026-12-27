@@ -109,7 +109,7 @@ class Evidence(reader.Reader):
     def selection(self) -> None:
         """Derives the selected model, its claims and the bundle identity."""
         name = "selection"
-        evaluation = results.evaluation(
+        evaluation = results.Evaluation.read(
             self.json("run/evaluation.json", name) or {}
         )
         manifest = self.need("run/model/model_manifest.json", name)

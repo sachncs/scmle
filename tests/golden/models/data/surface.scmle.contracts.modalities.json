@@ -23,7 +23,7 @@
     "kind": "property"
    }
   },
-  "signature": "(name: str) -> None"
+  "signature": "(*, name: str) -> None"
  },
  "Declaration": {
   "bases": [
@@ -43,6 +43,10 @@
    "complete": {
     "kind": "property"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "encode": {
     "kind": "method",
     "signature": "(self) -> dict[str, object]"
@@ -55,9 +59,6 @@
    },
    "limitations": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "modality": {
     "kind": "member_descriptor"
@@ -75,7 +76,7 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(modality: scmle.contracts.modalities.Modality | scmle.contracts.modalities.Bespoke, status: scmle.contracts.modalities.Status, evidence: tuple[scmle.contracts.modalities.Proof, ...], extras: tuple[str, ...] = (), resources: scmle.contracts.capabilities.declarations.Resources = <factory>, modes: tuple[str, ...] = (), limitations: tuple[str, ...] = ()) -> None"
+  "signature": "(*, modality: scmle.contracts.modalities.Modality | scmle.contracts.modalities.Bespoke, status: scmle.contracts.modalities.Status, evidence: tuple[scmle.contracts.modalities.Proof, ...], extras: tuple[str, ...] = (), resources: scmle.contracts.capabilities.declarations.Resources = <factory>, modes: tuple[str, ...] = (), limitations: tuple[str, ...] = ()) -> None"
  },
  "Modality": {
   "bases": [
@@ -201,6 +202,10 @@
   ],
   "kind": "class",
   "members": {
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "encode": {
     "kind": "method",
     "signature": "(self) -> dict[str, object]"
@@ -214,9 +219,6 @@
    "links": {
     "kind": "member_descriptor"
    },
-   "migrations": {
-    "kind": "tuple"
-   },
    "notes": {
     "kind": "member_descriptor"
    },
@@ -224,7 +226,7 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(stage: scmle.contracts.modalities.Phase, links: tuple[str, ...] = (), evidence: collections.abc.Mapping[str, object] = <factory>, notes: tuple[str, ...] = ()) -> None"
+  "signature": "(*, stage: scmle.contracts.modalities.Phase, links: tuple[str, ...] = (), evidence: collections.abc.Mapping[str, object] = <factory>, notes: tuple[str, ...] = ()) -> None"
  },
  "REQUIRED_LIFECYCLE_STAGES": {
   "kind": "tuple",

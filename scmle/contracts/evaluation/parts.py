@@ -3,9 +3,7 @@
 Each part is nested in a `policy.Criteria` record and versioned with it, so
 it carries no version of its own. A part whose stored keys are single words
 while its fields keep their longer names is `records.Spelled`: its
-`spelling` maps the field names to the stored keys. `former` maps the
-version-1 keys of a part to the current ones, for `policy.Criteria`'s
-migration.
+`spelling` maps the field names to the stored keys.
 """
 
 import dataclasses
@@ -32,7 +30,7 @@ Count = Annotated[int, pydantic.Strict()]
 """An integer that is not a bool."""
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Canonical(qualification.Field):
     """Checks one named policy field whose text must already be canonical.
 
@@ -119,8 +117,8 @@ class Declaration(records.Schema):
                 evidence is invalid or repeats, or a custom metric has no
                 evidence.
         """
-        Canonical("metric.name").exact(self.name)
-        Canonical("metric.evidence").distinct(self.evidence)
+        Canonical(name="metric.name").exact(self.name)
+        Canonical(name="metric.evidence").distinct(self.evidence)
         if self.custom and not self.evidence:
             logger.debug("custom metrics require evidence")
             raise errors.InputError("custom metrics require evidence")
@@ -144,20 +142,12 @@ class Hurdle(records.Schema):
         Raises:
             InputError: If the metric name is blank or padded with whitespace.
         """
-        Canonical("metric_gate.metric").exact(self.metric)
+        Canonical(name="metric_gate.metric").exact(self.metric)
         return self
 
 
 class Uncertainty(records.Spelled):
     """Task-specific uncertainty promise and statistical requirements."""
-
-    former: ClassVar[records.Migration] = records.Migration(
-        renames={
-            "confidence_level": "confidence",
-            "coverage_target": "coverage",
-            "minimum_rows": "rows",
-        }
-    )
 
     method: support.Method
     required: pydantic.StrictBool = False
@@ -186,9 +176,13 @@ class Uncertainty(records.Spelled):
                 "uncertainty cannot be required when method is none"
             )
         if self.confidence is not None:
-            Canonical("uncertainty.confidence_level").fraction(self.confidence)
+            Canonical(name="uncertainty.confidence_level").fraction(
+                self.confidence
+            )
         if self.coverage is not None:
-            Canonical("uncertainty.coverage_target").fraction(self.coverage)
+            Canonical(name="uncertainty.coverage_target").fraction(
+                self.coverage
+            )
         if self.rows is not None and self.rows < 1:
             logger.debug("uncertainty.minimum_rows must be at least 1")
             raise errors.InputError(
@@ -220,10 +214,6 @@ class Uncertainty(records.Spelled):
 
 class Calibration(records.Spelled):
     """Task-specific calibration method and release error threshold."""
-
-    former: ClassVar[records.Migration] = records.Migration(
-        renames={"maximum_error": "error"}
-    )
 
     method: support.Procedure
     required: pydantic.StrictBool = False
@@ -263,10 +253,6 @@ class Calibration(records.Spelled):
 class Fairness(records.Spelled):
     """Sensitive-group evaluation or mitigation declaration."""
 
-    former: ClassVar[records.Migration] = records.Migration(
-        renames={"sensitive_columns": "sensitive"}
-    )
-
     method: support.Technique
     sensitive: tuple[str, ...] = ()
     metrics: tuple[str, ...] = ()
@@ -283,8 +269,8 @@ class Fairness(records.Spelled):
                 a method of none comes with columns or metrics, or any other
                 method comes without sensitive columns or metrics.
         """
-        Canonical("fairness.sensitive_columns").distinct(self.sensitive)
-        Canonical("fairness.metrics").distinct(self.metrics)
+        Canonical(name="fairness.sensitive_columns").distinct(self.sensitive)
+        Canonical(name="fairness.metrics").distinct(self.metrics)
         if self.method is support.Technique.NONE:
             if self.sensitive or self.metrics:
                 logger.debug(
@@ -305,10 +291,6 @@ class Fairness(records.Spelled):
 class Equity(records.Spelled):
     """Explicit release threshold for one fairness diagnostic metric."""
 
-    former: ClassVar[records.Migration] = records.Migration(
-        renames={"required_evidence": "evidence"}
-    )
-
     metric: str
     maximum: Finite | None = None
     minimum: Finite | None = None
@@ -326,7 +308,7 @@ class Equity(records.Spelled):
                 given, the maximum is negative, or there is no required
                 evidence.
         """
-        Canonical("fairness_gate.metric").exact(self.metric)
+        Canonical(name="fairness_gate.metric").exact(self.metric)
         if (self.maximum is None) == (self.minimum is None):
             logger.debug("fairness gate needs exactly one bound")
             raise errors.InputError("fairness gate needs exactly one bound")
@@ -335,7 +317,9 @@ class Equity(records.Spelled):
             raise errors.InputError(
                 "fairness_gate.maximum must not be negative"
             )
-        Canonical("fairness_gate.required_evidence").distinct(self.evidence)
+        Canonical(name="fairness_gate.required_evidence").distinct(
+            self.evidence
+        )
         if not self.evidence:
             logger.debug("fairness gates require evidence")
             raise errors.InputError("fairness gates require evidence")
@@ -344,13 +328,6 @@ class Equity(records.Spelled):
 
 class Subgroups(records.Spelled):
     """Power warning and release-blocking thresholds for subgroup reports."""
-
-    former: ClassVar[records.Migration] = records.Migration(
-        renames={
-            "warning_threshold": "warning",
-            "blocking_threshold": "blocking",
-        }
-    )
 
     warning: Count
     blocking: Count | None = None
@@ -399,14 +376,7 @@ GROUPS = {
 class Explanations(records.Spelled):
     """Availability and evidence requirements for model explanations."""
 
-    spelling: ClassVar[records.Migration] = records.Nested({}, groups=GROUPS)
-    former: ClassVar[records.Migration] = records.Nested(
-        renames={
-            "required_methods": "methods",
-            "required_evidence": "evidence",
-        },
-        groups=GROUPS,
-    )
+    spelling: ClassVar[records.Spelling] = records.Spelling(groups=GROUPS)
 
     availability: support.Explicability
     methods: tuple[str, ...] = ()
@@ -454,8 +424,8 @@ class Explanations(records.Spelled):
                 threshold, requirements come with availability none, or an
                 availability level other than none has no required methods.
         """
-        Canonical("explanation.required_methods").distinct(self.methods)
-        Canonical("explanation.required_evidence").distinct(self.evidence)
+        Canonical(name="explanation.required_methods").distinct(self.methods)
+        Canonical(name="explanation.required_evidence").distinct(self.evidence)
         if self.stability_threshold is not None:
             self.qualify(
                 self.stability_threshold,
@@ -510,13 +480,7 @@ class Requirement(records.Spelled):
             presence gate (a report without error, such as an interval) is
             not decisive; a gate on a test that passes or fails is, and a
             report that omits its verdict then fails it (ERR-5).
-        former: Version-1 stored keys to the field names, for the
-            policy's migration.
     """
-
-    former: ClassVar[records.Migration] = records.Migration(
-        renames={"required_evidence": "evidence"}
-    )
 
     name: str
     action: support.Remedy
@@ -534,8 +498,10 @@ class Requirement(records.Spelled):
             InputError: If the name is blank, the evidence is invalid or
                 repeats, or there is no required evidence.
         """
-        Canonical("diagnostic_gate.name").exact(self.name)
-        Canonical("diagnostic_gate.required_evidence").distinct(self.evidence)
+        Canonical(name="diagnostic_gate.name").exact(self.name)
+        Canonical(name="diagnostic_gate.required_evidence").distinct(
+            self.evidence
+        )
         if not self.evidence:
             logger.debug("diagnostic gates require evidence")
             raise errors.InputError("diagnostic gates require evidence")
@@ -544,15 +510,6 @@ class Requirement(records.Spelled):
 
 class Gates(records.Spelled):
     """Evidence-backed thresholds required before a model is released."""
-
-    former: ClassVar[records.Migration] = records.Migration(
-        renames={
-            "metric_gates": "metrics",
-            "diagnostic_gates": "diagnostics",
-            "fairness_gates": "fairness",
-            "required_evidence": "evidence",
-        }
-    )
 
     metrics: tuple[Hurdle, ...]
     diagnostics: tuple[Requirement, ...]
@@ -578,7 +535,7 @@ class Gates(records.Spelled):
         if not self.diagnostics:
             logger.debug("release policy requires diagnostic_gates")
             raise errors.InputError("release policy requires diagnostic_gates")
-        Canonical("release.required_evidence").distinct(self.evidence)
+        Canonical(name="release.required_evidence").distinct(self.evidence)
         if not self.evidence:
             logger.debug("release policy requires evidence")
             raise errors.InputError("release policy requires evidence")

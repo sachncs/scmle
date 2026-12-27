@@ -242,7 +242,7 @@ class TestNested:
             (numpy.arange(0, 80), numpy.arange(80, 120)),
             (numpy.arange(40, 120), numpy.arange(0, 40)),
         ]
-        space = search.Space((search.Real("C", 0.01, 10.0, log=True),))
+        space = search.Space(parameters=(search.Real(name="C", low=0.01, high=10.0, log=True),))
 
         def build(overrides):
             return linear_model.LogisticRegression(**overrides)

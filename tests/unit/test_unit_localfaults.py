@@ -17,7 +17,7 @@ from scmle.rehearsal.local_faults import workspace
 
 @pytest.fixture
 def runner(tmp_path):
-    return executor.Executor(tmp_path / "faults")
+    return executor.Executor(root=tmp_path / "faults")
 
 
 def facts(artifacts):
@@ -33,13 +33,13 @@ def facts(artifacts):
 
 
 def test_a_workspace_creates_and_resolves_its_root(tmp_path):
-    made = workspace.Workspace(tmp_path / "a" / ".." / "b")
+    made = workspace.Workspace(root=tmp_path / "a" / ".." / "b")
     assert made.root == (tmp_path / "b").resolve()
     assert made.root.is_dir()
 
 
 def test_an_artifact_is_compact_sorted_json_marked_safe(tmp_path):
-    made = workspace.Workspace(tmp_path)
+    made = workspace.Workspace(root=tmp_path)
     item = made.artifact(
         reliability.Contingency.TIMEOUT, "kind", "seen", {"b": 1, "a": "é"}
     )
@@ -53,14 +53,14 @@ def test_an_artifact_is_compact_sorted_json_marked_safe(tmp_path):
 
 
 def test_write_json_writes_compact_sorted_json(tmp_path):
-    made = workspace.Workspace(tmp_path)
+    made = workspace.Workspace(root=tmp_path)
     made.write(tmp_path / "x.json", {"b": [1], "a": None})
     assert (tmp_path / "x.json").read_bytes() == b'{"a":null,"b":[1]}'
 
 
 def test_halt_terminates_a_sleeping_child(tmp_path):
     # Enforces website/src/pages/docs/operations.astro:194.
-    terminated, code = workspace.Workspace(tmp_path).halt()
+    terminated, code = workspace.Workspace(root=tmp_path).halt()
     assert terminated is True
     assert code != 0
 
@@ -303,7 +303,7 @@ def test_a_handler_failure_is_reported_as_a_reliability_error(tmp_path):
     with pytest.raises(
         errors.ReliabilityError, match="local fault scenario failed: timeout"
     ):
-        Broken(tmp_path).execute(reliability.Contingency.TIMEOUT)
+        Broken(root=tmp_path).execute(reliability.Contingency.TIMEOUT)
 
 
 def test_evidence_other_than_the_plan_is_refused(tmp_path):
@@ -316,7 +316,7 @@ def test_evidence_other_than_the_plan_is_refused(tmp_path):
     with pytest.raises(
         errors.ReliabilityError, match="scenario timeout returned evidence"
     ):
-        Short(tmp_path).execute(reliability.Contingency.TIMEOUT)
+        Short(root=tmp_path).execute(reliability.Contingency.TIMEOUT)
 
 
 def test_repeated_evidence_is_refused(tmp_path):
@@ -328,4 +328,4 @@ def test_repeated_evidence_is_refused(tmp_path):
             return (*found, found[0])
 
     with pytest.raises(errors.ReliabilityError, match="expected"):
-        Twice(tmp_path).execute(reliability.Contingency.TIMEOUT)
+        Twice(root=tmp_path).execute(reliability.Contingency.TIMEOUT)

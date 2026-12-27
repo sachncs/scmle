@@ -124,6 +124,19 @@ class Signer:
             sort_keys=True,
         ).encode("utf-8")
 
+    @classmethod
+    def digest(cls, payload: Mapping[str, Any]) -> str:
+        """Returns the SHA-256 hash of a payload's canonical JSON form.
+
+        Args:
+            payload: The JSON-ready payload (a record body, a claim, a
+                question).
+
+        Returns:
+            The hex SHA-256 digest of `canonicalise(payload)`.
+        """
+        return hashlib.sha256(cls.canonicalise(payload)).hexdigest()
+
     def mac(self, payload: Mapping[str, Any]) -> str:
         """Returns an HMAC signature for a canonical contract payload.
 

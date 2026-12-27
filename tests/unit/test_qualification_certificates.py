@@ -395,7 +395,7 @@ def test_an_exact_policy_decides_by_the_clopper_pearson_bounds():
         certificates.Standard(0.8, 0.05, 0.95, "normal")
 
 
-def test_an_exact_policy_round_trips_and_an_old_policy_reads_as_wilson(
+def test_an_exact_policy_round_trips_and_an_old_policy_is_refused(
     tmp_path,
 ):
     store = certificates.Store(
@@ -416,5 +416,6 @@ def test_an_exact_policy_round_trips_and_an_old_policy_reads_as_wilson(
     old = POLICY.encode()
     del old["method"]
     old["schema_version"] = 2
-    assert certificates.Standard.decode(old) == POLICY
+    with pytest.raises(ValueError, match="schema version 2; this build"):
+        certificates.Standard.decode(old)
     assert POLICY.method == "wilson"

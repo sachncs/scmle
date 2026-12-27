@@ -212,22 +212,19 @@ class Selectivity:
         p_value: Fisher exact p-value for the direction observed.
         tolerance: Smallest absolute difference that counts.
         alpha: Level of the Fisher test.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes the two rates as `missing.control` (`b = 0`)
-            and `missing.treated` (`b = 1`). It follows the version of the
-            document that holds it.
+        current: The one schema version the kind reads and writes.
+        spelling: Field names to the stored keys.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {},
-            groups={
-                "missing": {
-                    "missing_rate_b0": "control",
-                    "missing_rate_b1": "treated",
-                }
-            },
-        ),
+    current: ClassVar[int] = 2
+
+    spelling: ClassVar[records.Spelling] = records.Spelling(
+        groups={
+            "missing": {
+                "missing_rate_b0": "control",
+                "missing_rate_b1": "treated",
+            }
+        }
     )
 
     flagged: bool
@@ -244,9 +241,7 @@ class Selectivity:
         Returns:
             A mapping of every field of the finding to its value.
         """
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 def screen(observed: ArrayLike, b: ArrayLike) -> Selectivity:
@@ -414,7 +409,7 @@ def register(
         ValueError: If `alpha` is not a finite number strictly between 0 and
             1.
     """
-    level = qualification.Field("alpha").probability(alpha)
+    level = qualification.Field(name="alpha").probability(alpha)
     if not 0.0 < level < 1.0:
         raise errors.InputError("alpha must be strictly between 0 and 1")
     return Registration(
@@ -452,19 +447,10 @@ class Outcome:
         checks: One check per endpoint, on `C`.
         claim: The claim, tier `confirmed` only if issued and every input
             may support that tier.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `registration_hash` as
-            `digests.registration` and the selective-label finding at its
-            version 2.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {},
-            parts={"selective_labels": Selectivity.migrations[0]},
-            groups={"digests": {"registration_hash": "registration"}},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     issued: bool
     status: str
@@ -485,7 +471,7 @@ class Outcome:
             statement of the guarantee.
         """
         return {
-            records.KEY: records.ORIGIN + len(self.migrations),
+            records.KEY: self.current,
             "status": self.status,
             "issued": self.issued,
             "reasons": list(self.reasons),

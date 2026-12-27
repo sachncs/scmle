@@ -124,9 +124,9 @@ def choice(skipped=(), refits=None):
         None,
         [
             experiments.Decision(
-                "logistic_regression/default",
-                experiments.Edict.INCLUDE,
-                "fastest",
+                technique="logistic_regression/default",
+                action=experiments.Edict.INCLUDE,
+                reason="fastest",
             )
         ],
         list(skipped),

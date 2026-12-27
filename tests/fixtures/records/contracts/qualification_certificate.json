@@ -1,11 +1,12 @@
 {
-  "clean_rows": 1000,
-  "defect_type": "label_flip",
+  "alarms": 20,
+  "clean": 1000,
+  "defect": "label_flip",
   "detected": 45,
-  "detector_id": "label_noise",
-  "false_alarms": 20,
+  "detector": "label_noise",
   "planted": 50,
-  "seed_path": [
+  "schema_version": 2,
+  "seeds": [
     7,
     "certificate.label_noise",
     0

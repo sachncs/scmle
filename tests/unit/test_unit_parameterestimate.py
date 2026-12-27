@@ -186,7 +186,7 @@ def test_a_report_round_trips(fitted):
     json.dumps(record)
     assert report.Estimation.decode(record) == fitted
     assert record["rows"] == {"received": 120, "used": 120, "dropped": 0}
-    assert report.NESTED["digests"] == {"raw_input_fingerprint": "frame"}
+    assert set(record["digests"]) == {"frame"}
 
 
 @pytest.mark.parametrize(

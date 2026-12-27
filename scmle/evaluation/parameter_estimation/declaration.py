@@ -181,13 +181,10 @@ class Estimand:
         features: Names matching the columns supplied to the estimator.
         assumptions: Explicit identification and sampling assumptions.
         description: Optional plain-language interpretation.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `features` as `features`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"feature_names": "features"}),
-    )
+    current: ClassVar[int] = 2
 
     __module__ = "scmle.evaluation.parameter_estimation"
 
@@ -224,9 +221,7 @@ class Estimand:
 
     def encode(self) -> dict[str, Any]:
         """Returns JSON-compatible scientific metadata."""
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        return dataclasses.asdict(self)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -309,12 +304,14 @@ class Estimate:
         interval: Lower and upper end of the confidence (or credible)
             interval.
         p_value: Two-sided p-value in ``[0, 1]``.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `standard_error` as `se`.
+        current: The one schema version the kind reads and writes.
+        spelling: Field names to the stored keys.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"standard_error": "se"}),
+    current: ClassVar[int] = 2
+
+    spelling: ClassVar[records.Spelling] = records.Spelling(
+        renames={"standard_error": "se"}
     )
 
     __module__ = "scmle.evaluation.parameter_estimation"
@@ -353,6 +350,4 @@ class Estimate:
 
     def encode(self) -> dict[str, Any]:
         """Returns JSON-compatible coefficient evidence."""
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        return self.spelling.write(dataclasses.asdict(self))

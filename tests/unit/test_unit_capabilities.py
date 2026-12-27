@@ -65,7 +65,6 @@ ENOUGH = declarations.Environment(
 
 
 def test_resources_are_stored_in_single_words():
-    assert declarations.RESOURCES.renames["cpu_cores"] == "cpu"
     made = declarations.Resources(rows=10, notes=("b", "a", "b"))
     assert made.notes == ("a", "b")
     assert made.encode() == {
@@ -413,11 +412,6 @@ def test_audit_uses_the_bound_environment_and_checks_types():
 
 
 # ---- registry --------------------------------------------------------------
-
-
-def test_the_schema_version_counts_the_migrations():
-    assert registry.VERSION == 2
-    assert len(registry.MIGRATIONS) == 1
 
 
 def test_a_seeded_registry_holds_the_default_families():

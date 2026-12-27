@@ -15,8 +15,6 @@ import joblib
 import numpy
 import pandas
 
-from scmle.contracts import records
-
 BYTES_PER_MB = 1024 * 1024
 LATENCY_ROWS = 30
 
@@ -31,20 +29,10 @@ class Usage:
         timed: Number of single-row predictions timed.
         machine: Architecture, operating system and Python version the
             numbers belong to.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `size` (megabytes), `latency` (95th percentile,
-            milliseconds) and `timed`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "model_mb": "size",
-                "p95_latency_ms": "latency",
-                "rows_timed": "timed",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     size: float
     latency: float
@@ -57,9 +45,7 @@ class Usage:
         Returns:
             A mapping of every field of the measurement.
         """
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        return dataclasses.asdict(self)
 
 
 @dataclasses.dataclass(frozen=True)

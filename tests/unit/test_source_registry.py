@@ -104,7 +104,7 @@ def test_registry_rejects_conflicting_repeated_snapshot():
 def test_durable_registry_store_compares_snapshots_across_process_runs(
     tmp_path,
 ):
-    store = registry.Registry(tmp_path / "sources.json")
+    store = registry.Registry(path=tmp_path / "sources.json")
     first = make_snapshot()
     additive = make_snapshot(
         "snapshot-2",
@@ -116,7 +116,7 @@ def test_durable_registry_store_compares_snapshots_across_process_runs(
     assert store.register(first).status == "initial"
     assert store.register(additive).status == "additive"
 
-    restored = registry.Registry(store.path).load()
+    restored = registry.Registry(path=store.path).load()
     assert [item.snapshot for item in restored.snapshots[first.source]] == [
         "snapshot-1",
         "snapshot-2",
@@ -127,7 +127,7 @@ def test_durable_registry_store_compares_snapshots_across_process_runs(
 def test_durable_registry_store_does_not_replace_on_conflicting_snapshot(
     tmp_path,
 ):
-    store = registry.Registry(tmp_path / "sources.json")
+    store = registry.Registry(path=tmp_path / "sources.json")
     first = make_snapshot()
     store.register(first)
     original = store.path.read_text(encoding="utf-8")

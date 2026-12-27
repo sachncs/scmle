@@ -11,7 +11,7 @@ asks for nothing more of custody.
 
 The claim is fixed first. `claim` states, before the rows are
 released, the levels, the methods, the tolerance and the rule; its hash
-(its `ledger.digest`) is registered by the run (the
+(its `signing.Signer.digest`) is registered by the run (the
 custody log of a charter run, the event log always) and the report carries it,
 so a report for a different claim is detectable (`claims verify`).
 

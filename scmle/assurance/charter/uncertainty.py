@@ -41,15 +41,7 @@ class Uncertainty:
             alone.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "cv_plus_max_bytes": "limit",
-                "slice_columns": "slices",
-                "coverage_on_confirmation": "confirmatory",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     limit: int | None = None
     slices: tuple[str, ...] = ()
@@ -65,14 +57,14 @@ class Uncertainty:
         """
         if not isinstance(self.confirmatory, bool):
             raise errors.InputError("confirmatory must be a bool")
-        qualification.Field("slices").tupled(self.slices)
+        qualification.Field(name="slices").tupled(self.slices)
         columns: Iterable[object] = self.slices
         if len(set(self.slices)) != len(self.slices) or any(
             not isinstance(c, str) or not c.strip() for c in columns
         ):
             raise errors.InputError("slices are distinct, non-blank names")
         if self.limit is not None:
-            qualification.Field("limit").count(self.limit, minimum=1)
+            qualification.Field(name="limit").count(self.limit, minimum=1)
 
     def encode(self) -> dict[str, Any]:
         """Serializes the block.
@@ -96,9 +88,7 @@ class Uncertainty:
     def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the block from a dict.
 
-        Every field is optional and takes its default when absent. A record
-        without `schema_version` is read as version 1; its steps only rename
-        keys, so a current layout passes unchanged.
+        Every field is optional and takes its default when absent.
 
         Args:
             record: Field names to values, as produced by `encode`.
@@ -110,7 +100,7 @@ class Uncertainty:
             ValueError: If `record` has a key that is not a field, or a
                 value fails the validation of the constructor.
         """
-        record = records.History(cls.migrations, cls.__name__).load(record)
+        record = records.Version(cls.current, cls.__name__).load(record)
         del record[records.KEY]
         unknown = set(record) - {"limit", "slices", "confirmatory"}
         if unknown:

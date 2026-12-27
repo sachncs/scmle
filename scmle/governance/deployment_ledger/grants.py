@@ -12,72 +12,7 @@ from scmle.contracts import records
 from scmle.contracts import signing
 from scmle.governance.deployment_ledger import kinds
 
-REPLY = (
-    records.Nested(
-        {"escalation_id": "escalation", "name_or_id": "attestor"},
-        groups={"digests": {"question_hash": "question"}},
-    ),
-)
-"""A reply's version steps, oldest first."""
-GRANT = (
-    records.Migration(
-        renames={"envelope_id": "identifier", "name_or_id": "attestor"}
-    ),
-)
-"""An envelope's version steps, oldest first."""
-VERSION = records.ORIGIN + len(REPLY)  # replies and envelopes move together
-
-
-def store(
-    layout: records.Layout, migrations: tuple[records.Migration, ...]
-) -> records.Layout:
-    """Returns a record's signed content in the layout it is stored in.
-
-    Args:
-        layout: The record's fields at the current version, with its
-            `schema_version` (the version it was stored in).
-        migrations: The kind's version steps.
-
-    Returns:
-        The content at the stored version; a version-1 record carries no
-        version key, as it was written.
-    """
-    stored = layout[records.KEY]
-    content = {k: v for k, v in layout.items() if k != records.KEY}
-    content = records.History(migrations).downgrade(content, stored)
-    return (
-        content
-        if stored == records.ORIGIN
-        else {records.KEY: stored, **content}
-    )
-
-
-def load(
-    record: Mapping[str, Any], migrations: tuple[records.Migration, ...]
-) -> records.Layout:
-    """Moves a stored record to the current version, keeping its version.
-
-    Args:
-        record: The stored record; one without `schema_version` is version 1.
-        migrations: The kind's version steps.
-
-    Returns:
-        The fields at the current version, with `schema_version` the stored
-        version.
-
-    Raises:
-        MisuseError: If the version is unknown.
-    """
-    values = dict(record)
-    try:
-        stored = records.History(name="ledger record").detect(values)
-    except errors.InputError as error:
-        raise kinds.MisuseError(str(error)) from error
-    if stored > records.ORIGIN + len(migrations):
-        raise kinds.MisuseError(f"unsupported record version {stored}")
-    values = records.History(migrations).upgrade(values, stored)
-    values[records.KEY] = stored
-    return values
+VERSION = 2  # replies and envelopes share one version
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -91,8 +26,7 @@ class Attestation:
     must keep the key where the system cannot read it; the ledger
     refuses the fingerprints of keys the system declared as its own.
 
-    A reply keeps the version it was stored in, and its signature covers
-    the content in that layout, so a version-1 reply still verifies.
+    The signature covers the content in its stored layout.
 
     Attributes:
         escalation: The escalation answered.
@@ -107,11 +41,11 @@ class Attestation:
         expires: Last day the reply is valid.
         key_id: Fingerprint of the signing key.
         signature: HMAC-SHA256 of the other fields.
-        schema_version: The layout the reply was stored (and signed) in.
-        migrations: The reply's version steps, oldest first.
+        schema_version: The layout the reply is stored (and signed) in.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = REPLY
+    current: ClassVar[int] = 2
 
     escalation: str
     digests: Mapping[str, str]
@@ -134,6 +68,7 @@ class Attestation:
             MisuseError: If a required text field is blank, the
                 decision is not a `Reply`, a date is not
                 ``YYYY-MM-DD``, or the expiry is before the date.
+            InputError: If `schema_version` is not the current version.
         """
         for name in (
             "escalation",
@@ -153,6 +88,7 @@ class Attestation:
         issued = kinds.parse(self.date, "date")
         if kinds.parse(self.expires, "expires") < issued:
             raise kinds.MisuseError("expires is before the date")
+        records.Version(VERSION, "ledger").check(self.schema_version)
 
     def preimage(self) -> dict[str, Any]:
         """The signed content.
@@ -165,7 +101,7 @@ class Attestation:
         record["decision"] = self.decision.value
         record["digests"] = dict(self.digests)
         del record["signature"]
-        return store(record, REPLY)
+        return record
 
     def encode(self) -> dict[str, Any]:
         """The full record.
@@ -199,8 +135,7 @@ class Attestation:
         """Rebuilds a reply from `encode`.
 
         Args:
-            record: A mapping as produced by `encode`; one without a
-                `schema_version` is version 1 and is migrated.
+            record: A mapping as produced by `encode`.
 
         Returns:
             The reply.
@@ -211,7 +146,10 @@ class Attestation:
                 `decision` that is not a `Reply` value fails with
                 `ValueError`.
         """
-        values = load(record, REPLY)
+        try:
+            values = records.Version(VERSION, "ledger").load(record)
+        except errors.InputError as error:
+            raise kinds.MisuseError(str(error)) from error
         names = {f.name for f in dataclasses.fields(cls)}
         if set(values) != names:
             raise kinds.MisuseError("unexpected or missing reply fields")
@@ -262,10 +200,10 @@ class Envelope:
         key_id: Fingerprint of the signing key.
         signature: HMAC-SHA256 of the other fields.
         schema_version: The layout the envelope was stored (and signed) in.
-        migrations: The envelope's version steps, oldest first.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = GRANT
+    current: ClassVar[int] = 2
 
     identifier: str
     limits: Mapping[str, int]
@@ -287,6 +225,7 @@ class Envelope:
                 is permitted, an action cannot be put in an envelope, a limit is
                 not a positive integer, a date is not ``YYYY-MM-DD``, or the
                 expiry is before the date.
+            InputError: If `schema_version` is not the current version.
         """
         for name in (
             "identifier",
@@ -318,6 +257,7 @@ class Envelope:
         issued = kinds.parse(self.date, "date")
         if kinds.parse(self.expires, "expires") < issued:
             raise kinds.MisuseError("expires is before the date")
+        records.Version(VERSION, "ledger").check(self.schema_version)
 
     def preimage(self) -> dict[str, Any]:
         """The signed content.
@@ -328,7 +268,7 @@ class Envelope:
         record = dataclasses.asdict(self)
         record["limits"] = dict(self.limits)
         del record["signature"]
-        return store(record, GRANT)
+        return record
 
     def encode(self) -> dict[str, Any]:
         """The full record.
@@ -359,8 +299,7 @@ class Envelope:
         """Rebuilds an envelope from `encode`.
 
         Args:
-            record: A mapping as produced by `encode`; one without a
-                `schema_version` is version 1 and is migrated.
+            record: A mapping as produced by `encode`.
 
         Returns:
             The envelope.
@@ -369,7 +308,10 @@ class Envelope:
             MisuseError: If the version is unknown, or the fields differ from
                 the envelope's fields or fail the checks of construction.
         """
-        values = load(record, GRANT)
+        try:
+            values = records.Version(VERSION, "ledger").load(record)
+        except errors.InputError as error:
+            raise kinds.MisuseError(str(error)) from error
         names = {f.name for f in dataclasses.fields(cls)}
         if set(values) != names:
             raise kinds.MisuseError("unexpected or missing envelope fields")

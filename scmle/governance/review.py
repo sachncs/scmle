@@ -19,11 +19,6 @@ from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.contracts import signing
 
-CLAIM = records.Migration(
-    renames={"criterion_id": "criterion", "evidence_uri": "uri"}
-)
-"""Version 1 to 2 of a recomputed claim (versioned by its review)."""
-
 
 class Verdict(enum.StrEnum):
     """Disposition recorded by an independent release reviewer."""
@@ -127,8 +122,8 @@ class Recomputation:
         of `__post_init__` applies.
 
         Args:
-            record: A mapping with the claim's fields at the current version
-                (`Signoff.decode` migrates older claims).
+            record: A mapping with the claim's fields at the current
+                version.
 
         Returns:
             The claim.
@@ -210,8 +205,7 @@ def enforce(artifact_digests: Mapping[Any, Any]) -> None:
 class Signoff:
     """Signed proof that an independent reviewer checked a release.
 
-    A review keeps the version it was stored in, and its signature covers
-    the content in that layout, so a version-1 review still verifies.
+    Its signature covers the content in its stored layout.
 
     Attributes:
         release: The release reviewed.
@@ -226,29 +220,11 @@ class Signoff:
         observed: When the review was made.
         decision: The reviewer's verdict.
         signature: The HMAC over `preimage`, or None if unsigned.
-        schema_version: The layout the review was stored (and signed) in.
-        migrations: The review's version steps, oldest first.
+        schema_version: The layout the review is stored (and signed) in.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {
-                "release_id": "release",
-                "source_commit": "commit",
-                "reviewer_id": "reviewer",
-                "implementer_ids": "implementers",
-                "observed_at": "observed",
-            },
-            parts={"claims": CLAIM},
-            groups={
-                "digests": {
-                    "clean_clone_digest": "clone",
-                    "environment_digest": "environment",
-                    "artifact_digests": "artifacts",
-                }
-            },
-        ),
-    )
+    current: ClassVar[int] = 2
 
     release: str
     commit: str
@@ -260,7 +236,7 @@ class Signoff:
     observed: str
     decision: Verdict
     signature: str | None = None
-    schema_version: int = records.ORIGIN + len(migrations)
+    schema_version: int = current
 
     def __post_init__(self) -> None:
         """Rejects reviews that cannot establish independence or replay.
@@ -321,9 +297,6 @@ class Signoff:
             "observed": self.observed,
             "decision": self.decision.value,
         }
-        record = records.History(self.migrations).downgrade(
-            record, self.schema_version
-        )
         return {records.KEY: self.schema_version, **record}
 
     def encode(self) -> dict[str, Any]:
@@ -337,9 +310,8 @@ class Signoff:
     def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a review from a persisted JSON-native record.
 
-        A version-1 review is migrated and remembers its version. A missing
-        key (other than `claims` and `signature`) raises `KeyError`, and the
-        validation of `__post_init__` applies.
+        A missing key (other than `claims` and `signature`) raises
+        `KeyError`, and the validation of `__post_init__` applies.
 
         Args:
             record: A mapping with the review's fields.
@@ -348,13 +320,11 @@ class Signoff:
             The review.
 
         Raises:
-            ValueError: If the version is unknown.
+            ValueError: If the version is not the current one.
         """
-        values = {"claims": [], **record}
-        stored = records.History(name="review").detect(values)
-        if stored > records.ORIGIN + len(cls.migrations):
-            raise errors.InputError(f"unsupported review version {stored}")
-        values = records.History(cls.migrations).upgrade(values, stored)
+        values = records.Version(cls.current, "review").load(
+            {"claims": [], **record}
+        )
         digests = values["digests"]
         return cls(
             release=str(values["release"]),
@@ -375,7 +345,7 @@ class Signoff:
             signature=str(values["signature"])
             if values.get("signature") is not None
             else None,
-            schema_version=stored,
+            schema_version=values[records.KEY],
         )
 
     def canonize(self) -> str:

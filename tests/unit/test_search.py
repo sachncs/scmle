@@ -20,10 +20,10 @@ adapter records keep only their metadata, `tests/golden/models`)."""
 
 def test_parameters_sample_inside_their_domains():
     rng = random.Random(0)
-    floats = search.Real("x", 0.1, 10.0, log=True)
-    ints = search.Integer("n", 2, 9)
-    logs = search.Integer("m", 1, 100, log=True)
-    choices = search.Choice("c", ("a", "b"))
+    floats = search.Real(name="x", low=0.1, high=10.0, log=True)
+    ints = search.Integer(name="n", low=2, high=9)
+    logs = search.Integer(name="m", low=1, high=100, log=True)
+    choices = search.Choice(name="c", choices=("a", "b"))
     rounds = range(200)
     assert all(0.1 <= floats.sample(rng) <= 10.0 for index in rounds)
     assert all(2 <= ints.sample(rng) <= 9 for index in rounds)
@@ -34,23 +34,28 @@ def test_parameters_sample_inside_their_domains():
 def test_log_sampling_covers_orders_of_magnitude():
     rng = random.Random(1)
     draws = [
-        search.Real("x", 1e-3, 1e3, log=True).sample(rng)
+        search.Real(name="x", low=1e-3, high=1e3, log=True).sample(rng)
         for index in range(400)
     ]
     assert sum(d < 1 for d in draws) > 100 and sum(d > 1 for d in draws) > 100
 
 
 def test_space_sampling_is_deterministic_per_seed():
-    space = search.Space((search.Real("x", 0, 1), search.Integer("n", 1, 5)))
+    space = search.Space(
+        parameters=(
+            search.Real(name="x", low=0, high=1),
+            search.Integer(name="n", low=1, high=5),
+        )
+    )
     assert space.sample(random.Random(3)) == space.sample(random.Random(3))
     assert space.names() == ("x", "n")
 
 
 def test_parameters_are_immutable_and_comparable():
-    param = search.Integer("n", 1, 3)
+    param = search.Integer(name="n", low=1, high=3)
     with pytest.raises(AttributeError):
         param.low = 2
-    assert param == search.Integer("n", 1, 3)
+    assert param == search.Integer(name="n", low=1, high=3)
 
 
 def test_adapters_apply_sampled_params():
@@ -83,8 +88,10 @@ def test_conformance_rejects_ignored_search_parameter():
     class Ignoring(models.Model):
         name = "ignoring"
         family = "x"
-        capabilities = models.Capabilities(frozenset({tasks.Task.BINARY}))
-        space = search.Space((search.Real("alpha", 0.1, 1.0),))
+        capabilities = models.Capabilities(tasks=frozenset({tasks.Task.BINARY}))
+        space = search.Space(
+            parameters=(search.Real(name="alpha", low=0.1, high=1.0),)
+        )
 
         def build(self, task, seed, params=None):
             return dummy.DummyClassifier(strategy="prior")

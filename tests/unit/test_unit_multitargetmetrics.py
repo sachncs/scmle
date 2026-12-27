@@ -75,12 +75,18 @@ class Stub:
 
 def joint(kind, better):
     return multitarget.Joint(
-        "name", "scorer", better, frozenset({tasks.Task.BINARY}), kind
+        name="name",
+        scoring="scorer",
+        maximize=better,
+        tasks=frozenset({tasks.Task.BINARY}),
+        kind=kind,
     )
 
 
 def test_a_joint_metric_defaults_to_macro_f1_and_is_unweighted():
-    metric = multitarget.Joint("n", "s", True, frozenset())
+    metric = multitarget.Joint(
+        name="n", scoring="s", maximize=True, tasks=frozenset()
+    )
     assert metric.kind == "f1_macro_labels"
     assert metric.weightable() is False
 

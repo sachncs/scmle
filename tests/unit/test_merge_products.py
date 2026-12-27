@@ -27,7 +27,9 @@ def search():
         [trial()],
         [
             experiments.Decision(
-                "logistic", experiments.Edict.INCLUDE, "fits the budget"
+                technique="logistic",
+                action=experiments.Edict.INCLUDE,
+                reason="fits the budget",
             )
         ],
         1,

@@ -29,7 +29,7 @@
     "target": "bundle"
    }
   ],
-  "graph_digest": "de45a17a6ba6fe73840dc886cf39355c1e8aa303a662f347c7e6a8378757e19d",
+  "graph_digest": "44a1c89670bfcb3f1d49673607b3074ec8581839d95c3639a52e42fcc77a46da",
   "nodes": [
    {
     "attributes": {},
@@ -39,25 +39,25 @@
    },
    {
     "attributes": {
-     "bundle_digest": "sha256:bundle",
-     "event_id": "event-1",
-     "input_fingerprint": "sha256:in",
-     "output_fingerprint": "sha256:out",
+     "bundle": "sha256:bundle",
+     "event": "event-1",
+     "payload": "sha256:in",
+     "prediction": "sha256:out",
      "timestamp": "2026-10-20T10:00:00+00:00"
     },
-    "digest": "1819c9124cb0bf8bc1b378e48b343fa4211932c117e8faad7007956fa9266c56",
+    "digest": "8da079454d1c2d9eb70c0226d721e6ecb0588eb7f2cab2ac2223c019dc0ab9fd",
     "identifier": "inference:event-1",
     "kind": "inference"
    },
    {
     "attributes": {
-     "bundle_digest": "sha256:bundle",
-     "event_id": "event-2",
-     "input_fingerprint": "sha256:in",
-     "output_fingerprint": "sha256:out",
+     "bundle": "sha256:bundle",
+     "event": "event-2",
+     "payload": "sha256:in",
+     "prediction": "sha256:out",
      "timestamp": "2026-10-20T10:00:00+00:00"
     },
-    "digest": "f6e3b55bca3663f1421111918c6ab243623cfedd42573627c32c5413f0d94706",
+    "digest": "65237b3b1dc534ff660e102f83b1abe8e593bdb4014757d44a916758190834e2",
     "identifier": "inference:event-2",
     "kind": "inference"
    },
@@ -82,7 +82,7 @@
  "first": {
   "digests": {
    "bundle": "sha256:bundle",
-   "graph": "6c079f8149068116d9adb945d2f46813b95e56036722b73f5bb76b6b131013e4",
+   "graph": "95b2a5ea475ebc211841b8c19cf575d3af56919229d10c7875478a08c9f1fa1f",
    "payload": "sha256:in",
    "prediction": "sha256:out"
   },
@@ -120,25 +120,25 @@
    },
    {
     "attributes": {
-     "bundle_digest": "sha256:bundle",
-     "event_id": "event-1",
-     "input_fingerprint": "sha256:in",
-     "output_fingerprint": "sha256:out",
+     "bundle": "sha256:bundle",
+     "event": "event-1",
+     "payload": "sha256:in",
+     "prediction": "sha256:out",
      "timestamp": "2026-10-20T10:00:00+00:00"
     },
-    "digest": "1819c9124cb0bf8bc1b378e48b343fa4211932c117e8faad7007956fa9266c56",
+    "digest": "8da079454d1c2d9eb70c0226d721e6ecb0588eb7f2cab2ac2223c019dc0ab9fd",
     "identifier": "inference:event-1",
     "kind": "inference"
    },
    {
     "attributes": {
-     "bundle_digest": "sha256:bundle",
-     "event_id": "event-2",
-     "input_fingerprint": "sha256:in",
-     "output_fingerprint": "sha256:out",
+     "bundle": "sha256:bundle",
+     "event": "event-2",
+     "payload": "sha256:in",
+     "prediction": "sha256:out",
      "timestamp": "2026-10-20T10:00:00+00:00"
     },
-    "digest": "f6e3b55bca3663f1421111918c6ab243623cfedd42573627c32c5413f0d94706",
+    "digest": "65237b3b1dc534ff660e102f83b1abe8e593bdb4014757d44a916758190834e2",
     "identifier": "inference:event-2",
     "kind": "inference"
    },
@@ -167,20 +167,20 @@
  },
  "node": {
   "attributes": {
-   "bundle_digest": "sha256:bundle",
-   "event_id": "event-1",
-   "input_fingerprint": "sha256:in",
-   "output_fingerprint": "sha256:out",
+   "bundle": "sha256:bundle",
+   "event": "event-1",
+   "payload": "sha256:in",
+   "prediction": "sha256:out",
    "timestamp": "2026-10-20T10:00:00+00:00"
   },
-  "digest": "1819c9124cb0bf8bc1b378e48b343fa4211932c117e8faad7007956fa9266c56",
+  "digest": "8da079454d1c2d9eb70c0226d721e6ecb0588eb7f2cab2ac2223c019dc0ab9fd",
   "identifier": "inference:event-1",
   "kind": "inference"
  },
  "other": {
   "digests": {
    "bundle": "sha256:bundle",
-   "graph": "de45a17a6ba6fe73840dc886cf39355c1e8aa303a662f347c7e6a8378757e19d",
+   "graph": "44a1c89670bfcb3f1d49673607b3074ec8581839d95c3639a52e42fcc77a46da",
    "payload": "sha256:in",
    "prediction": "sha256:out"
   },

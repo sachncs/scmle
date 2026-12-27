@@ -14,6 +14,10 @@
   ],
   "kind": "class",
   "members": {
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "encode": {
     "kind": "method",
     "signature": "(self) -> dict[str, object]"
@@ -29,9 +33,6 @@
    },
    "links": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "modes": {
     "kind": "member_descriptor"
@@ -61,6 +62,10 @@
   ],
   "kind": "class",
   "members": {
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "encode": {
     "kind": "method",
     "signature": "(self) -> dict[str, str]"
@@ -79,9 +84,6 @@
    },
    "inference": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "modality": {
     "kind": "member_descriptor"
@@ -115,6 +117,10 @@
     "kind": "method",
     "signature": "(self, modality: scmle.contracts.capabilities.axes.Modality) -> bool"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "encode": {
     "kind": "method",
     "signature": "(self) -> dict[str, object]"
@@ -130,9 +136,6 @@
    },
    "links": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "modalities": {
     "kind": "member_descriptor"
@@ -187,9 +190,6 @@
  "FAMILIES": {
   "kind": "tuple"
  },
- "RESOURCES": {
-  "kind": "Migration"
- },
  "Reason": {
   "bases": [
    "builtins.object"
@@ -239,6 +239,10 @@
    "cores": {
     "kind": "member_descriptor"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "disk": {
     "kind": "member_descriptor"
    },
@@ -248,9 +252,6 @@
    },
    "memory": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "network": {
     "kind": "member_descriptor"

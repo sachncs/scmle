@@ -42,16 +42,10 @@ class Offer:
         columns: Column names the source has.
         key: Declared key columns, if any.
         time: Column holding when the outcome is known, if any.
-        migrations: The stored layout's version steps, oldest first; version
-            1 spelled `key` and `time` as `primary_key` and
-            `target_time_column`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={"primary_key": "key", "target_time_column": "time"}
-        ),
-    )
+    current: ClassVar[int] = 2
 
     uri: str
     columns: tuple[str, ...]
@@ -60,17 +54,16 @@ class Offer:
 
     @classmethod
     def decode(cls, record: Mapping[str, Any]) -> "Offer":
-        """Builds the description from a JSON object of any stored version.
+        """Builds the description from a stored JSON object.
 
         Args:
             record: A mapping with `uri` and `columns`, and optionally `key`
-                and `time` (version 1: `primary_key` and
-                `target_time_column`; no `schema_version` key means 1).
+                and `time`.
 
         Returns:
             The description. A missing `uri` or `columns` raises `KeyError`.
         """
-        layout = records.History(cls.migrations, cls.__name__).load(record)
+        layout = records.Version(cls.current, cls.__name__).load(record)
         return cls(
             uri=str(layout["uri"]),
             columns=tuple(layout["columns"]),
@@ -133,14 +126,10 @@ class Draft:
         refusal: Why the draft was refused, if it was.
         llm: Model id, prompt, raw samples, hash and ambiguity, if used.
         discarded: What was dropped and why (the LLM path, for example).
-        migrations: The written layout's version steps, oldest first;
-            version 2 spells `open_items` as `pending`. The digest
-            (`sha`) is computed on the version-1 layout.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"open_items": "pending"}),
-    )
+    current: ClassVar[int] = 2
 
     status: str
     charter: contracts.Charter | None
@@ -164,7 +153,7 @@ class Draft:
             that the draft is unverified.
         """
         return {
-            records.KEY: records.ORIGIN + len(self.migrations),
+            records.KEY: self.current,
             "status": self.status,
             "charter": None if self.charter is None else self.charter.encode(),
             "charter_hash": (
@@ -183,28 +172,7 @@ class Draft:
 
     @property
     def sha(self) -> str:
-        """The SHA-256 hex digest of the draft document, anchored at version 1.
-
-        The document enters in its version-1 layout (`anchor`) and the
-        charter in its own (`Charter.anchor`), so renaming a draft,
-        charter or cost-model key leaves the digest of a registered draft
-        unchanged.
-        """
-        document = self.anchor()
-        if self.charter is not None:
-            document["charter"] = self.charter.anchor()
-        return hashlib.sha256(signing.Signer.canonicalise(document)).hexdigest()
-
-    def anchor(self) -> records.Layout:
-        """Builds the document in its version-1 layout.
-
-        Returns:
-            The `framing_draft.json` document as version 1 wrote it
-            (`pending`), with `schema_version` 1.
-        """
-        current = self.encode()
-        del current[records.KEY]
-        return {
-            records.KEY: records.ORIGIN,
-            **records.History(self.migrations).downgrade(current),
-        }
+        """The SHA-256 hex digest of the stored draft document."""
+        return hashlib.sha256(
+            signing.Signer.canonicalise(self.encode())
+        ).hexdigest()

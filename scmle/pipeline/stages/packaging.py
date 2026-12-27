@@ -128,8 +128,8 @@ class Packaging(tracing.Tracing):
         (`cost.halt`); building, saving and certifying the bundle always
         complete. Each step is timed, and a stage ending past the run's end
         is noted (`pacing.Watch`). The stages build the evaluation record
-        in its version-1 layout; it is moved to the current layout
-        (`results.evaluation`) before the result is made.
+        under the long names of its parts; it is spelled in its stored
+        layout (`results.Evaluation.write`) before the result is made.
 
         Args:
             board: The run's board; read only (`Package.apply` sets it).
@@ -181,7 +181,7 @@ class Packaging(tracing.Tracing):
         watch.run("certify", self.certify, board, bundle, evaluation)
         watch.run("release", self.release, board, store, evaluation)
         return self.publish(
-            board, bundle, results.evaluation(evaluation), watch
+            board, bundle, results.Evaluation.write(evaluation), watch
         )
 
     def publish(

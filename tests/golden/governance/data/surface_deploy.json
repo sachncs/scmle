@@ -175,7 +175,7 @@
      "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
      "encode": "method (self) -> dict[str, typing.Any]"
     },
-    "signature": "(model: str, version: str, digest: str, signed: bool) -> None"
+    "signature": "(*, model: str, version: str, digest: str, signed: bool) -> None"
    },
    "Deployment": {
     "bases": [
@@ -200,7 +200,7 @@
      "harden": "method (self) -> None",
      "nonsecret": "method (self) -> None"
     },
-    "signature": "(version: str, environment: scmle.deploy.contract.references.Environment, image: scmle.deploy.contract.Image, bundle: scmle.deploy.contract.Bundle, resources: scmle.deploy.contract.Resources, health: scmle.deploy.contract.Probes = <factory>, config: collections.abc.Mapping[str, str] = <factory>, secrets: tuple[scmle.deploy.contract.Secret, ...] = (), port: int = 8000) -> None"
+    "signature": "(*, version: str, environment: scmle.deploy.contract.references.Environment, image: scmle.deploy.contract.Image, bundle: scmle.deploy.contract.Bundle, resources: scmle.deploy.contract.Resources, health: scmle.deploy.contract.Probes = <factory>, config: collections.abc.Mapping[str, str] = <factory>, secrets: tuple[scmle.deploy.contract.Secret, ...] = (), port: int = 8000) -> None"
    },
    "Image": {
     "bases": [
@@ -216,7 +216,7 @@
      "encode": "method (self) -> dict[str, typing.Any]",
      "reference": "property"
     },
-    "signature": "(repository: str, digest: str, architectures: tuple[scmle.deploy.contract.Architecture, ...] = (<Architecture.AMD64: 'amd64'>, <Architecture.ARM64: 'arm64'>)) -> None"
+    "signature": "(*, repository: str, digest: str, architectures: tuple[scmle.deploy.contract.Architecture, ...] = (<Architecture.AMD64: 'amd64'>, <Architecture.ARM64: 'arm64'>)) -> None"
    },
    "Probes": {
     "bases": [
@@ -234,7 +234,7 @@
      "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
      "encode": "method (self) -> dict[str, typing.Any]"
     },
-    "signature": "(liveness: str = '/livez', readiness: str = '/readyz', period: float = 10.0, timeout: float = 2.0, threshold: int = 3, grace: float = 60.0) -> None"
+    "signature": "(*, liveness: str = '/livez', readiness: str = '/readyz', period: float = 10.0, timeout: float = 2.0, threshold: int = 3, grace: float = 60.0) -> None"
    },
    "Quota": {
     "bases": [
@@ -245,7 +245,7 @@
      "memory"
     ],
     "methods": {},
-    "signature": "(cpu: float, memory: int) -> None"
+    "signature": "(*, cpu: float, memory: int) -> None"
    },
    "Resources": {
     "bases": [
@@ -263,7 +263,7 @@
      "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
      "encode": "method (self) -> dict[str, typing.Any]"
     },
-    "signature": "(requests: scmle.deploy.contract.Quota, limits: scmle.deploy.contract.Quota, scratch: int = 64, immutable: bool = True, rootless: bool = True, concurrency: int = 8) -> None"
+    "signature": "(*, requests: scmle.deploy.contract.Quota, limits: scmle.deploy.contract.Quota, scratch: int = 64, immutable: bool = True, rootless: bool = True, concurrency: int = 8) -> None"
    },
    "Runtime": {
     "bases": [
@@ -303,7 +303,7 @@
      "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
      "encode": "method (self) -> dict[str, typing.Any]"
     },
-    "signature": "(name: str, source: scmle.deploy.contract.references.Source, locator: str, required: bool = True) -> None"
+    "signature": "(*, name: str, source: scmle.deploy.contract.references.Source, locator: str, required: bool = True) -> None"
    }
   },
   "constants": {
@@ -606,6 +606,11 @@
      "value": 403
     }
    ],
+   "DIGESTS": [
+    "evidence",
+    "container",
+    "model"
+   ],
    "LOOPBACK": [
     "localhost",
     "127.0.0.1",
@@ -893,11 +898,15 @@
    }
   },
   "constants": {
+   "DIGESTS": [
+    "model",
+    "container",
+    "config"
+   ],
    "ENVIRONMENTS": [
     "staging",
     "production"
    ],
-   "LEGACY": "format",
    "VERSION": 2
   },
   "functions": {

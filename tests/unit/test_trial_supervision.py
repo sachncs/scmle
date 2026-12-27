@@ -35,7 +35,7 @@ def explode(value):
 
 
 def test_a_trial_within_limits_returns_its_value():
-    supervisor = limits.Supervisor(30.0, 4.0)
+    supervisor = limits.Supervisor(ceiling=30.0, memory=4.0)
     assert supervisor.run(double, 21) == 42
 
 
@@ -43,21 +43,21 @@ def test_a_runaway_trial_is_killed_at_the_ceiling():
     # Enforces docs/WHEN_THINGS_GO_WRONG.md:223.
     # Enforces website/src/learn/when-things-go-wrong.html:112.
     started = time.monotonic()
-    supervisor = limits.Supervisor(1.0, None)
+    supervisor = limits.Supervisor(ceiling=1.0, memory=None)
     with pytest.raises(limits.TrialError, match="hard time ceiling"):
         supervisor.run(spin, 60)
     assert time.monotonic() - started < 15
 
 
 def test_a_memory_hog_is_killed_at_the_limit():
-    supervisor = limits.Supervisor(60.0, 0.4)
+    supervisor = limits.Supervisor(ceiling=60.0, memory=0.4)
     with pytest.raises(limits.TrialError, match="memory limit"):
         supervisor.run(hog, 800)
 
 
 def test_an_exception_in_the_trial_is_reported_not_lost():
     with pytest.raises(limits.TrialError, match="ValueError: boom"):
-        limits.Supervisor(30.0, None).run(explode, 1)
+        limits.Supervisor(ceiling=30.0, memory=None).run(explode, 1)
 
 
 def test_no_trial_gets_more_than_the_trial_window():
@@ -71,7 +71,7 @@ def test_no_trial_gets_more_than_the_trial_window():
 def test_a_trial_is_killed_within_the_slack_of_its_ceiling():
     started = time.monotonic()
     with pytest.raises(limits.TrialError, match="hard time ceiling"):
-        limits.Supervisor(1.0, None).run(spin, 30)
+        limits.Supervisor(ceiling=1.0, memory=None).run(spin, 30)
     elapsed = time.monotonic() - started
     assert elapsed <= 1.0 + budget.START_SECONDS + limits.SLACK_SECONDS
 
@@ -123,7 +123,7 @@ def large_products(value):
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="Accelerate is macOS only")
 def test_trial_processes_run_with_single_threaded_accelerate_and_survive():
-    supervisor = limits.Supervisor(120.0, None)
+    supervisor = limits.Supervisor(ceiling=120.0, memory=None)
 
     assert supervisor.run(read_thread_setting, 1) == "1"
     assert isinstance(supervisor.run(large_products, 1), float)
@@ -132,6 +132,6 @@ def test_trial_processes_run_with_single_threaded_accelerate_and_survive():
 def test_the_environment_is_restored_after_starting_a_trial():
     before = os.environ.get(launcher.ACCELERATE_THREADS)
 
-    limits.Supervisor(30.0, None).run(double, 2)
+    limits.Supervisor(ceiling=30.0, memory=None).run(double, 2)
 
     assert os.environ.get(launcher.ACCELERATE_THREADS) == before

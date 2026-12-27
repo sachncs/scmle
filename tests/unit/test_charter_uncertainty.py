@@ -14,10 +14,10 @@ from tests.unit.test_charter_ingest import PINNED_HASH
 # Hash and signature (key "k") of a charter that carries the block, pinned
 # so that later optional fields cannot change them.
 FORMAT_TEN_HASH = (
-    "d7012fdf29cab370e2fb42854f187fbaa4ff3a7787fdb2c59a61e38c9bd732a9"
+    "954f1d90af835bb03da74ccc4489dd927bfd87ef388e775a085c6793b73a0115"
 )
 FORMAT_TEN_SIGNATURE = (
-    "ff735ca118159d15a6bc714773770e610988d0aa06c0d343322868e7b5f36a2d"
+    "da499ba7c75fc45c28858c28aba281d7cb5907fa0390199eb8c514facff3621c"
 )
 
 

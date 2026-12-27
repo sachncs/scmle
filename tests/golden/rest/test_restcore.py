@@ -309,7 +309,13 @@ class TestCertificates:
         ):
             results = [
                 qualification.Certificate(
-                    detector, defect, 200, 200, 1000, 0, (0, "t", 0)
+                    detector=detector,
+                    defect=defect,
+                    planted=200,
+                    detected=200,
+                    clean=1000,
+                    alarms=0,
+                    seeds=(0, "t", 0),
                 )
                 for defect in defects
             ]

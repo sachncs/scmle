@@ -30,6 +30,10 @@
     "kind": "method",
     "signature": "(self) -> Self"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "enforce": {
     "kind": "method",
     "signature": "(self) -> None"
@@ -37,9 +41,6 @@
    "gatekeep": {
     "kind": "method",
     "signature": "(self) -> None"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "model_config": {
     "kind": "dict"

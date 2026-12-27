@@ -13,34 +13,6 @@
    "statement": "recorded before the moment"
   }
  ],
- "backward": {
-  "fields": [
-   {
-    "as_of": {
-     "kind": "lag",
-     "lead_seconds": 3600.0
-    },
-    "as_of_source": "attested",
-    "attestation": {
-     "date": "2026-01-01",
-     "evidence": "ticket DATA-1",
-     "expires": "2026-12-31",
-     "name_or_id": "A. Owner",
-     "role": "data owner",
-     "scope": "charter-hash-1",
-     "statement": "recorded before the moment"
-    },
-    "available_at_serving": "yes",
-    "definition_history": [],
-    "log_check": null,
-    "name": "Z",
-    "origin": "derived",
-    "overwritten": "on_update",
-    "writer": "etl",
-    "written_at": "batch_time"
-   }
-  ]
- },
  "covering_get": {
   "__type__": "Pedigree",
   "attestation": null,
@@ -58,30 +30,6 @@
   "reconstruction": null,
   "stamp": "Stamp.UNKNOWN",
   "writer": "undeclared"
- },
- "demote": {
-  "attestation": {
-   "date": "2026-01-01",
-   "evidence": "ticket DATA-1",
-   "expires": "2026-12-31",
-   "name_or_id": "A. Owner",
-   "role": "data owner",
-   "scope": "charter-hash-1",
-   "statement": "recorded before the moment"
-  },
-  "availability": "yes",
-  "definitions": [],
-  "lead": {
-   "kind": "lag",
-   "lead_seconds": 3600.0
-  },
-  "name": "Z",
-  "origin": "derived",
-  "overwritten": "on_update",
-  "provenance": "attested",
-  "reconstruction": null,
-  "stamp": "batch_time",
-  "writer": "etl"
  },
  "dictionary": {
   "fields": [
@@ -186,35 +134,7 @@
   ],
   "schema_version": 2
  },
- "digest": "a41ac4a8e9c5c10663be4397e63104be6d5815bcae00dff44e80a02ac915053e",
- "forward": {
-  "fields": [
-   {
-    "attestation": {
-     "attestor": "A. Owner",
-     "date": "2026-01-01",
-     "evidence": "ticket DATA-1",
-     "expires": "2026-12-31",
-     "role": "data owner",
-     "scope": "charter-hash-1",
-     "statement": "recorded before the moment"
-    },
-    "availability": "yes",
-    "definitions": [],
-    "lead": {
-     "kind": "lag",
-     "seconds": 3600.0
-    },
-    "name": "Z",
-    "origin": "derived",
-    "overwritten": "on_update",
-    "provenance": "attested",
-    "reconstruction": null,
-    "stamp": "batch_time",
-    "writer": "etl"
-   }
-  ]
- },
+ "digest": "40f48272f193ded71aef8ce18a256e46734fadcbd6464a1e2ccd107660b4550e",
  "from_dict": [
   {
    "__type__": "Pedigree",
@@ -335,30 +255,6 @@
  "parse_bad": {
   "message": "d must be an ISO date (YYYY-MM-DD)",
   "raises": "InputError"
- },
- "promote": {
-  "attestation": {
-   "attestor": "A. Owner",
-   "date": "2026-01-01",
-   "evidence": "ticket DATA-1",
-   "expires": "2026-12-31",
-   "role": "data owner",
-   "scope": "charter-hash-1",
-   "statement": "recorded before the moment"
-  },
-  "availability": "yes",
-  "definitions": [],
-  "lead": {
-   "kind": "lag",
-   "seconds": 3600.0
-  },
-  "name": "Z",
-  "origin": "derived",
-  "overwritten": "on_update",
-  "provenance": "attested",
-  "reconstruction": null,
-  "stamp": "batch_time",
-  "writer": "etl"
  },
  "reconstruction": [
   0.02,

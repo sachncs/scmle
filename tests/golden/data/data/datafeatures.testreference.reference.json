@@ -242,18 +242,6 @@
   "error": "KeyError",
   "message": "'missing'"
  },
- "respell": {
-  "features": {
-   "x": {
-    "kind": "deciles",
-    "moved": true
-   }
-  },
-  "output": {
-   "kind": "deciles",
-   "moved": true
-  }
- },
  "store": [
   "a",
   "__other__"

@@ -119,7 +119,7 @@ class Verdict:
     reasons: tuple[str, ...] = ()
     checked: bool = False
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         {},
         groups={
             "missing": {
@@ -128,7 +128,7 @@ class Verdict:
             },
         },
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
@@ -137,7 +137,7 @@ class Verdict:
             A mapping of the strategy, eligibility, the missing pieces, the
             reasons and whether a DAG checked the adjustment set.
         """
-        return self.KEYS.upgrade(
+        return self.spelling.write(
             {
                 "strategy": self.strategy,
                 "eligible": self.eligible,
@@ -186,10 +186,10 @@ class Plan:
                 return item
         raise KeyError(name)
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={"order_chartered": "chartered"}
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready plan.
@@ -213,7 +213,7 @@ class Plan:
             record["estimate"] = None
             record["action"] = "refuse_claim"
             record["note"] = ASSOCIATIONAL
-        return self.KEYS.upgrade(record)
+        return self.spelling.write(record)
 
 
 def judge(
@@ -352,7 +352,7 @@ def refusal(plan: Plan, spec: causal.Question) -> Mapping[str, Any]:
         associational.
     """
     missing = {
-        v.strategy: Verdict.KEYS.upgrade(
+        v.strategy: Verdict.spelling.write(
             {
                 "missing_assumptions": list(v.assumptions),
                 "missing_design": list(v.design),

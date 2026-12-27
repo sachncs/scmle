@@ -36,6 +36,6 @@
     "signature": "(self) -> dict[collections.abc.Hashable, numpy.ndarray]"
    }
   },
-  "signature": "(frame: pandas.DataFrame, time: str, value: str, entity: str | None = None) -> None"
+  "signature": "(*, frame: pandas.DataFrame, time: str, value: str, entity: str | None = None) -> None"
  }
 }

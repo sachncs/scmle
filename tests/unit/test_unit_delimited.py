@@ -219,25 +219,29 @@ def test_settle_returns_the_exact_form():
 
 
 def test_tablelike_detects_in_memory_tables():
-    assert interchange.Table(pandas.DataFrame()).tabular()
-    assert interchange.Table(pyarrow.table({"a": [1]})).tabular()
+    assert interchange.Table(data=pandas.DataFrame()).tabular()
+    assert interchange.Table(data=pyarrow.table({"a": [1]})).tabular()
 
     class Collectable:
         def collect(self):
             return pandas.DataFrame({"a": [1]})
 
-    assert interchange.Table(Collectable()).tabular()
-    assert not interchange.Table("data.csv").tabular()
-    assert not interchange.Table([1, 2]).tabular()
+    assert interchange.Table(data=Collectable()).tabular()
+    assert not interchange.Table(data="data.csv").tabular()
+    assert not interchange.Table(data=[1, 2]).tabular()
     assert interchange.ARROW_STREAM == "__arrow_c_stream__"
 
 
 def test_to_pandas_converts_each_supported_form():
     frame = pandas.DataFrame({"a": [1, 2]})
-    copied = interchange.Table(frame).frame()
+    copied = interchange.Table(data=frame).frame()
     assert copied.equals(frame)
     assert copied is not frame
-    assert interchange.Table(pyarrow.table({"a": [1, 2]})).frame().equals(frame)
+    assert (
+        interchange.Table(data=pyarrow.table({"a": [1, 2]}))
+        .frame()
+        .equals(frame)
+    )
 
     class Streamed:
         def __arrow_c_stream__(self, requested_schema=None):
@@ -245,25 +249,25 @@ def test_to_pandas_converts_each_supported_form():
                 requested_schema
             )
 
-    assert interchange.Table(Streamed()).frame().equals(frame)
+    assert interchange.Table(data=Streamed()).frame().equals(frame)
 
     class Convertible:
         def to_pandas(self):
             return frame
 
-    assert interchange.Table(Convertible()).frame() is frame
+    assert interchange.Table(data=Convertible()).frame() is frame
 
     class Lazy:
         def collect(self):
             return pyarrow.table({"a": [1, 2]})
 
-    assert interchange.Table(Lazy()).frame().equals(frame)
+    assert interchange.Table(data=Lazy()).frame().equals(frame)
 
 
 def test_to_pandas_refuses_paths_and_other_objects(tmp_path):
     with pytest.raises(errors.DataError, match="dataset loader"):
-        interchange.Table("data.csv").frame()
+        interchange.Table(data="data.csv").frame()
     with pytest.raises(errors.DataError, match="dataset loader"):
-        interchange.Table(tmp_path).frame()
+        interchange.Table(data=tmp_path).frame()
     with pytest.raises(errors.DataError, match="unsupported table type list"):
-        interchange.Table([1]).frame()
+        interchange.Table(data=[1]).frame()

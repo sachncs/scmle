@@ -150,15 +150,14 @@ class Propensity:
         note: Plain-language reading of the result.
         balance_p_value: Permutation p-value of the balance test, or None
             when the test did not run.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `treated` as `treated` and
-            `balance_p_value` (the balance test's p-value) as `balance`.
+        current: The one schema version the kind reads and writes.
+        spelling: Field names to the stored keys.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={"treated_share": "treated", "balance_p_value": "balance"}
-        ),
+    current: ClassVar[int] = 2
+
+    spelling: ClassVar[records.Spelling] = records.Spelling(
+        renames={"balance_p_value": "balance"}
     )
 
     treated: float
@@ -173,9 +172,7 @@ class Propensity:
         Returns:
             A mapping of the fields.
         """
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 def randomised(

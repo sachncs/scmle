@@ -156,7 +156,7 @@ class TestConformance:
 
         hollow = Hollow.__new__(Hollow)
         vars(hollow).update(vars(source))
-        hollow.capabilities = type(source.capabilities)(frozenset())
+        hollow.capabilities = type(source.capabilities)(tasks=frozenset())
         found["no_tasks"] = {"comply": golden.attempt(comply, hollow)}
         golden.check("models.conformance.checks", found)
 
@@ -346,7 +346,7 @@ class TestArchives:
             "scmle.models.documents.archive",
             "scmle.models.images.archive",
         ):
-            digest = golden.locate(module, "digest", "Archive")
+            digest = golden.locate(module, "checksum", "Archive")
             found[module] = [
                 digest(path),
                 digest(empty),
@@ -508,7 +508,6 @@ class TestTrees:
     def test_helpers(self, golden):
         module = "scmle.models.sklearn.trees"
         indicators = golden.locate(module, "indicators", "Symmetric")
-        stock = golden.locate(module, "stock", "Symmetric")
         from scmle.models.sklearn import trees
 
         features, target = Samples.frame(rows=60)
@@ -518,7 +517,7 @@ class TestTrees:
         forest.fit(features, labels)
         extra = trees.Extra(n_estimators=3, max_depth=2, random_state=0)
         extra.fit(features, labels)
-        plain = stock(grown)
+        plain = grown.plain()
         golden.check(
             "models.trees.helpers",
             {
@@ -544,7 +543,9 @@ class TestTrees:
                     "members": [type(m).__name__ for m in extra.estimators_],
                     "proba": extra.predict_proba(features.iloc[:3]),
                 },
-                "stock": [type(plain).__name__, type(stock(5)).__name__],
+                # A non-symmetric estimator is not converted (the ONNX
+                # exporter passes it through), so it keeps its own type.
+                "stock": [type(plain).__name__, int.__name__],
                 "stock_proba": plain.predict_proba(features.iloc[:3]),
                 "refused": golden.attempt(
                     trees.Forest(oob_score=True).fit, features, labels

@@ -94,7 +94,7 @@ def test_tabulate_refuses_a_feature_named_like_a_reserved_column():
 
 def test_a_modality_without_a_kind_is_refused_by_name():
     """A caller's extension has no registered kind, so it cannot train."""
-    extension = modalities.Bespoke("acme/point-cloud")
+    extension = modalities.Bespoke(name="acme/point-cloud")
     with pytest.raises(capabilities.UnsupportedError) as caught:
         prepared.resolve(extension.value)
     assert caught.value.details["modality"] == "extension:acme/point-cloud"

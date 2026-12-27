@@ -309,7 +309,7 @@ def resolve(
     """
     import scmle.data.validation.target
 
-    resolver = scmle.data.validation.target.Resolver(
+    resolver = scmle.data.validation.target.Resolver.choose(
         common.spec(task, **fields)
     )
     return resolver.resolve(target)
@@ -642,12 +642,15 @@ def exported(fault: str, part: str = "simulated") -> Any:
         categorical=tuple(c for c in features.columns if c not in numeric),
     )
     training, held = features.iloc[HELD_OUT:], features.iloc[:HELD_OUT]
-    fitted = preprocessing.instantiate(
-        plan,
-        scmle.models.registry.Catalog.stock().get("logistic_regression"),
-        tasks.Task.BINARY,
-        common.SEED,
-    ).fit(training, frame[target].iloc[HELD_OUT:].astype(str))
+    fitted = (
+        preprocessing.Candidate(plan=plan)
+        .instantiate(
+            scmle.models.registry.Catalog.stock().get("logistic_regression"),
+            tasks.Task.BINARY,
+            common.SEED,
+        )
+        .fit(training, frame[target].iloc[HELD_OUT:].astype(str))
+    )
     bundle = scmle.artifacts.bundle.Bundle.create(
         fitted,
         plan,

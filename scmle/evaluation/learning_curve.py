@@ -53,14 +53,14 @@ class Curve:
             units (negative when a lower-is-better metric improved).
         total_gain: Change in score from the first point to the last, in the
             same units.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes the two gains as `gains.{last, total}`.
+        current: The one schema version the kind reads and writes.
+        spelling: Field names to the stored keys.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {}, groups={"gains": {"last_gain": "last", "total_gain": "total"}}
-        ),
+    current: ClassVar[int] = 2
+
+    spelling: ClassVar[records.Spelling] = records.Spelling(
+        groups={"gains": {"last_gain": "last", "total_gain": "total"}}
     )
 
     sizes: tuple[int, ...]
@@ -78,7 +78,7 @@ class Curve:
         record = dataclasses.asdict(self)
         record["sizes"] = list(self.sizes)
         record["scores"] = list(self.scores)
-        return records.History(self.migrations).upgrade(record, records.ORIGIN)
+        return self.spelling.write(record)
 
 
 class Padded(base.ClassifierMixin, base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information

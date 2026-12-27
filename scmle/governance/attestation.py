@@ -59,20 +59,15 @@ def mandatory(record: Mapping[str, Any], path: str) -> str:
     return value
 
 
-SUBJECTS = {
-    "model_manifest_sha256": "manifest",
-    "provenance_sha256": "provenance",
-    "sbom_sha256": "sbom",
-}
-"""Version-1 subject keys and their names under `digests`."""
+SUBJECTS = ("manifest", "provenance", "sbom")
+"""The names of the attested digests under `digests`."""
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class Attestation:
     """Immutable digest binding for one packaged release candidate.
 
-    An attestation keeps the version it was stored in: its signed content is
-    that of the stored layout, so a version-1 attestation still verifies.
+    Its signed content is that of the stored layout.
 
     Attributes:
         run: The run that packaged the candidate.
@@ -80,27 +75,18 @@ class Attestation:
             the `sbom`.
         signed: Whether the provenance says the bundle is signed.
         signature: The HMAC over `preimage`, or None if unsigned.
-        schema_version: The layout the attestation was stored (and signed)
+        schema_version: The layout the attestation is stored (and signed)
             in.
-        migrations: The attestation's version steps, oldest first.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {
-                "run_id": "run",
-                "subjects": "digests",
-                "signature_present": "signed",
-            },
-            parts={"digests": records.Migration(renames=SUBJECTS)},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     run: str
     digests: Mapping[str, str]
     signed: bool
     signature: str | None = None
-    schema_version: int = records.ORIGIN + len(migrations)
+    schema_version: int = current
 
     def __post_init__(self) -> None:
         """Rejects incomplete identity or signature claims.
@@ -108,12 +94,12 @@ class Attestation:
         Raises:
             TypeError: If `signed` is not a bool.
             ValueError: If the run or a digest is not non-blank text, a digest
-                is missing, or the signature, when given, is not non-blank
-                text.
+                is missing, the signature, when given, is not non-blank
+                text, or `schema_version` is not the current version.
         """
+        records.Version(self.current, "attestation").check(self.schema_version)
         values = {"run": self.run} | {
-            f"digests.{name}": self.digests.get(name)
-            for name in SUBJECTS.values()
+            f"digests.{name}": self.digests.get(name) for name in SUBJECTS
         }
         for name, value in values.items():
             if not isinstance(value, str) or not value.strip():
@@ -187,7 +173,6 @@ class Attestation:
         """Parses a persisted release attestation without verifying it.
 
         The signature is carried over as stored; `verify` checks it. A
-        version-1 attestation is migrated and remembers its version. A
         `signed` flag that is not a bool raises `TypeError` from the
         constructor, and a missing one reads as False.
 
@@ -202,15 +187,7 @@ class Attestation:
                 are not objects, the signature algorithm is unsupported or its
                 value is blank, or a required field is missing.
         """
-        values = dict(record)
-        stored = records.History(name="attestation").detect(values)
-        if stored == records.ORIGIN and not isinstance(
-            values.get("subjects"), Mapping
-        ):
-            raise errors.InputError("attestation.subjects must be an object")
-        if stored > records.ORIGIN + len(cls.migrations):
-            raise errors.InputError(f"unsupported attestation version {stored}")
-        values = records.History(cls.migrations).upgrade(values, stored)
+        values = records.Version(cls.current, "attestation").load(record)
         digests = values.get("digests")
         if not isinstance(digests, Mapping):
             raise errors.InputError("attestation.digests must be an object")
@@ -233,12 +210,10 @@ class Attestation:
             signature_value = value
         return cls(
             run=mandatory(values, "run"),
-            digests={
-                name: mandatory(digests, name) for name in SUBJECTS.values()
-            },
+            digests={name: mandatory(digests, name) for name in SUBJECTS},
             signed=values.get("signed", False),
             signature=signature_value,
-            schema_version=stored,
+            schema_version=values[records.KEY],
         )
 
     def preimage(self) -> dict[str, Any]:
@@ -249,12 +224,9 @@ class Attestation:
         """
         record: records.Layout = {
             "run": self.run,
-            "digests": {name: self.digests[name] for name in SUBJECTS.values()},
+            "digests": {name: self.digests[name] for name in SUBJECTS},
             "signed": self.signed,
         }
-        record = records.History(self.migrations).downgrade(
-            record, self.schema_version
-        )
         return {records.KEY: self.schema_version, **record}
 
     def encode(self) -> dict[str, Any]:
@@ -274,9 +246,6 @@ class Attestation:
         signing_key: str | bytes | None = None,
     ) -> bool:
         """Verifies that the attestation still matches its source records.
-
-        The records are attested again in this attestation's stored layout,
-        so a version-1 attestation is checked against version-1 content.
 
         Args:
             provenance: The provenance record of the run.

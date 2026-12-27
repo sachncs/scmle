@@ -41,7 +41,6 @@ import numpy
 import pandas
 from scipy import stats
 
-from scmle.contracts import records
 import scmle.contracts.errors
 from scmle.runtime import randomness
 
@@ -136,19 +135,10 @@ class Missingness:
         alpha: Family level.
         skipped: Reasons something was not run ("skipped, over budget").
         tier: Always `unverified`: no provenance is supplied.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `checked`, `received` and `rejected`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "rows_checked": "checked",
-                "input_rows": "received",
-                "mcar_rejected": "rejected",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     checked: int
     received: int
@@ -165,9 +155,7 @@ class Missingness:
         Returns:
             A mapping of every field to its value.
         """
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        return dataclasses.asdict(self)
 
 
 def numerics(frame: pandas.DataFrame) -> list[Any]:

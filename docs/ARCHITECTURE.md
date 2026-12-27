@@ -190,8 +190,8 @@ decision boundary, not merely rename a function call.
 | To add | Subclass | Register |
 | --- | --- | --- |
 | a file format | `tabular.Reader` | `Loader(readers=...)` |
-| a column family | `Family` | `columns.KINDS` |
-| a feature operation | `Operation` | `feature_graph.OPS` |
+| a column family | `Family` | `columns.Family.kinds` |
+| a feature operation | `Operation` | set `name`; `Operation.registry` |
 | a synthetic-data generator | `Synthesizer` | `Generator.generator` |
 | a validation protocol | `Partitioner` | `splitting.STRATEGIES` |
 | a model family | `Model` | `plugins.REGISTRY.enrol(plugins.Kind.ESTIMATORS, ...)`, `Catalog.register` or the `scmle.models` entry point |

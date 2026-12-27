@@ -21,6 +21,26 @@ class Orientation(enum.StrEnum):
     MAXIMIZE = "maximize"
     MINIMIZE = "minimize"
 
+    @property
+    def operator(self) -> str:
+        """The comparison a passing value makes with its threshold."""
+        return ">=" if self is Orientation.MAXIMIZE else "<="
+
+    def passes(self, observed: float, threshold: float) -> bool:
+        """Whether an observed value meets a threshold in this direction.
+
+        Args:
+            observed: The measured metric value.
+            threshold: The gate's threshold.
+
+        Returns:
+            True when `observed` is at least `threshold` for `MAXIMIZE`, or
+            at most `threshold` for `MINIMIZE`.
+        """
+        if self is Orientation.MAXIMIZE:
+            return observed >= threshold
+        return observed <= threshold
+
 
 class Method(enum.StrEnum):
     """Uncertainty contract promised by an evaluation policy."""

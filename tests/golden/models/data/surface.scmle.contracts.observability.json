@@ -99,7 +99,7 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(request: str, run: str, model_fingerprint: str, outcome: str, latency: float, timestamp: str, fingerprint: str | None = None, category: str | None = None, fields: tuple[str, ...] = ()) -> None"
+  "signature": "(*, request: str, run: str, model_fingerprint: str, outcome: str, latency: float, timestamp: str, fingerprint: str | None = None, category: str | None = None, fields: tuple[str, ...] = ()) -> None"
  },
  "Requirements": {
   "bases": [
@@ -137,7 +137,7 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(retention: int, signals: tuple[scmle.contracts.observability.Indicator, ...], fields: tuple[str, ...], thresholds: collections.abc.Mapping[str, float]) -> None"
+  "signature": "(*, retention: int, signals: tuple[scmle.contracts.observability.Indicator, ...], fields: tuple[str, ...], thresholds: collections.abc.Mapping[str, float]) -> None"
  },
  "Sample": {
   "bases": [
@@ -180,6 +180,6 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(name: str, kind: scmle.contracts.observability.Indicator, value: float, unit: str, timestamp: str, labels: collections.abc.Mapping[str, str] = <factory>) -> None"
+  "signature": "(*, name: str, kind: scmle.contracts.observability.Indicator, value: float, unit: str, timestamp: str, labels: collections.abc.Mapping[str, str] = <factory>) -> None"
  }
 }

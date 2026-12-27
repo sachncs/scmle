@@ -48,17 +48,17 @@
   "directory": "<tmp>",
   "findings": [
    {
-    "detail": "21 rows, head efca1e0e2e04",
+    "detail": "21 rows, head 1ad613a06ba9",
     "name": "ledger chain verifies and decisions replay",
     "status": "pass"
    },
    {
-    "detail": "head efca1e0e2e04",
+    "detail": "head 1ad613a06ba9",
     "name": "claims file names the ledger head",
     "status": "pass"
    },
    {
-    "detail": "b0cda620c501 (signature verified)",
+    "detail": "0502914195f5 (signature verified)",
     "name": "charter verifies and matches the ledger",
     "status": "pass"
    },

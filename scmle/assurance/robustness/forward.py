@@ -36,7 +36,6 @@ import pandas
 from scmle.assurance.ledger import confirm
 from scmle.assurance.robustness import stability
 from scmle.contracts import qualification
-from scmle.contracts import records
 from scmle.runtime import randomness
 
 ACTOR = "f6-forward"
@@ -61,16 +60,10 @@ class Finding:
         effect_f: Its effect on `F`, or None when not defined.
         label: `holds`, `unstable_over_time` or `inconclusive`.
         check: The `Check` record on `F`, or None when not defined.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `effects.{observed, forward}`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {},
-            groups={"effects": {"effect_x": "observed", "effect_f": "forward"}},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     name: str
     effect_x: float

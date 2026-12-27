@@ -400,7 +400,9 @@ def test_l210_l224_module_io_matrix_invariants(run, tmp_path):
     )  # ingestion: input immutable
     spec = project.spec
     manifest = tabular.Snapshot(frame=frame).manifest("y")
-    task = scmle.data.validation.target.Resolver(spec).resolve(frame["y"])
+    task = scmle.data.validation.target.Resolver.choose(spec).resolve(
+        frame["y"]
+    )
     profiler.Profiler(spec).profile(frame, manifest, task)
     pandas.testing.assert_frame_equal(
         frame, before
@@ -433,7 +435,7 @@ def test_l226_plugins_are_conformance_tested():
     class Bad(models.Model):
         name = "bad"
         family = "x"
-        capabilities = models.Capabilities(frozenset({tasks.Task.BINARY}))
+        capabilities = models.Capabilities(tasks=frozenset({tasks.Task.BINARY}))
 
         def build(self, task, seed, params=None):
             class Broken:
@@ -588,9 +590,9 @@ def test_l293_l307_fingerprint_dimensions(run):
     stats = result.profile.statistics["a"]
     assert {"outlier_rate", "std"} <= set(stats)  # scale, outliers
     assert result.profile.overview["shape"]["effective_samples"] > 0
-    assert columns.entropy(pandas.Series(list("aabb"))) == pytest.approx(
-        1.0
-    )  # entropy
+    assert columns.Categorical.entropy(
+        pandas.Series(list("aabb"))
+    ) == pytest.approx(1.0)  # entropy
 
 
 def test_l309_statistics_preserve_uncertainty_about_leakage():
@@ -860,8 +862,10 @@ def test_l439_deployment_scenario_splits(frame):
     with_group = support.make_project(
         frame.assign(g=numpy.arange(len(frame)) % 40), "y", group="g"
     ).spec
-    assert splitters.scheme(with_time, tasks.Task.BINARY) == "temporal"
-    assert splitters.scheme(with_group, tasks.Task.BINARY) == "group"
+    assert (
+        splitters.Splitter(with_time, tasks.Task.BINARY).strategy == "temporal"
+    )
+    assert splitters.Splitter(with_group, tasks.Task.BINARY).strategy == "group"
 
 
 # --------------------------------------------------------------- section 12-13
@@ -1135,7 +1139,7 @@ def test_l739_l747_first_sprint_outcomes(run):
     ).profile(frame, manifest, tasks.Task.BINARY)
     assert set(profile.plan.features) == {"a", "b", "c"}  # profiling
     assert {"stratified", "random", "group", "temporal"} <= set(
-        splitters.STRATEGIES
+        splitters.Partitioner.strategies
     )  # 4 split manager
     result = run[1]
     assert (

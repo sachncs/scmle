@@ -182,10 +182,6 @@ def node(name, *inputs):
 
 def test_profile_constants_are_the_documented_values():
     assert profiles.CARDINALITY == 20
-    assert profiles.BLUEPRINT.renames == {
-        "extra_inputs": "extras",
-        "high_cardinality": "cardinal",
-    }
 
 
 def test_a_blueprint_names_its_features_and_sources():
@@ -349,11 +345,6 @@ def test_a_datasheet_refuses_an_unhelpful_card(changes, message):
     card = profiles.Datasheet.distill(curation())
     with pytest.raises(errors.InputError, match=message):
         dataclasses.replace(card, **changes)
-
-
-def test_a_datasheet_accepts_a_zero_count_and_version_one():
-    card = profiles.Datasheet.distill(curation())
-    assert dataclasses.replace(card, composition={"rows": 0}, schema_version=1)
 
 
 def test_preprocessing_defaults_are_conservative():

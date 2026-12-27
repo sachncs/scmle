@@ -13,7 +13,7 @@ from scmle.data.modalities.graph.elements import Edge
 logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Degrees:
     """Summary statistics for graph nodes and their degrees.
 
@@ -35,7 +35,7 @@ class Degrees:
     degree_max: int
     degree_mean: float
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         {
             "node_count": "nodes",
             "isolated_node_count": "isolated",
@@ -50,7 +50,7 @@ class Degrees:
             }
         },
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def encode(self) -> dict[str, Any]:
         """Returns a JSON-compatible node profile.
@@ -59,10 +59,10 @@ class Degrees:
             A dict of the profile fields in single-word keys, with the
             degree extremes and mean under `degree.{low, high, mean}`.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Connectivity:
     """Summary statistics for graph edges and weights.
 
@@ -83,7 +83,7 @@ class Connectivity:
     weight_max: float | None
     weight_mean: float | None
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         {
             "edge_count": "edges",
             "duplicate_edge_count": "duplicates",
@@ -97,7 +97,7 @@ class Connectivity:
             }
         },
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def encode(self) -> dict[str, Any]:
         """Returns a JSON-compatible edge profile.
@@ -106,10 +106,10 @@ class Connectivity:
             A dict of the profile fields in single-word keys, with the
             weight extremes and mean under `weight.{low, high, mean}`.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Profile:
     """Combined graph, node, and edge profile.
 
@@ -127,11 +127,11 @@ class Profile:
     node: Degrees
     edge: Connectivity
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         {"component_count": "components"},
         groups={"digests": {"graph_identity": "graph"}},
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def encode(self) -> dict[str, Any]:
         """Returns a JSON-compatible graph profile.
@@ -140,7 +140,7 @@ class Profile:
             A dict with the identity under `digests.graph`, direction,
             component count and the node and edge profiles as nested dicts.
         """
-        return self.KEYS.upgrade(
+        return self.spelling.write(
             {
                 "graph_identity": self.identity,
                 "directed": self.directed,
@@ -151,7 +151,7 @@ class Profile:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Partition:
     """Leakage-safe node partitions and within-partition edge partitions.
 
@@ -181,7 +181,7 @@ class Partition:
         return (self.train_nodes, self.validation_nodes, self.test_nodes)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Features:
     """Bounded numeric features for a graph baseline.
 

@@ -36,6 +36,7 @@ from collections.abc import Mapping
 import dataclasses
 import hashlib
 import json
+import logging
 import os
 import pathlib
 import shutil
@@ -47,6 +48,8 @@ from typing import Any
 from benchmarks import acceptance
 from benchmarks import evidence
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PACKAGE = ROOT / "scmle"

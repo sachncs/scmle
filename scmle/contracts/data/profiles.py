@@ -9,7 +9,6 @@ from typing import Self
 
 from scmle.contracts import errors
 from scmle.contracts import events
-from scmle.contracts import records
 from scmle.contracts.data import findings
 from scmle.contracts.data import provenance
 
@@ -17,16 +16,6 @@ logger = logging.getLogger(__name__)
 
 CARDINALITY = 20
 """Distinct levels from which a categorical feature counts as cardinal."""
-
-BLUEPRINT = records.Migration(
-    renames={"extra_inputs": "extras", "high_cardinality": "cardinal"}
-)
-"""Version 2 of a stored feature plan: the two multi-word keys it writes."""
-
-FINDINGS = {
-    "findings": {"quality_findings": "quality", "risk_findings": "risk"}
-}
-"""Quality and risk findings, stored together under `findings`."""
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -61,12 +50,10 @@ class Blueprint:
         embedder: Sentence-embedding model for `embedding`.
         informative: Features whose gaps are associated with the target;
             `None` when missingness was not assessed.
-        migrations: Version steps of the stored plan; version 2 writes
-            `extra_inputs` as `extras` and `high_cardinality` as
-            `cardinal`. The other fields are not written.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (BLUEPRINT,)
+    current: ClassVar[int] = 2
 
     numeric: tuple[str, ...]
     categorical: tuple[str, ...]
@@ -165,23 +152,10 @@ class Portrait:
         leakage: The leakage screen (`screen.Screen.encode`): its level,
             family size, suspects and the suspects that may block a run. Empty
             when the screen did not apply.
-        migrations: Version steps of the stored profile; version 2 writes
-            the findings as `findings.{quality, risk}`, the feature plan as
-            `plan` (in its version-2 layout), the dataset statistics as
-            `statistics` and the quality evidence as `evidence`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={
-                "feature_plan": "plan",
-                "dataset": "statistics",
-                "quality_evidence": "evidence",
-            },
-            parts={"plan": BLUEPRINT},
-            groups=FINDINGS,
-        ),
-    )
+    current: ClassVar[int] = 2
 
     manifest: provenance.Manifest
     statistics: Mapping[str, Any]
@@ -250,26 +224,10 @@ class Curation:
     Version 2 of the stored report writes single-word keys:
     `rows.{source, profiled}`, `read` (seconds), `notes`,
     `findings.{quality, risk}`, `features`, `dropped`, `ready` and
-    `blockers`; the fields keep their names. `migrations` moves a stored
-    report between the versions.
+    `blockers`; the fields keep their names.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={
-                "read_seconds": "read",
-                "cleaning_notes": "notes",
-                "feature_columns": "features",
-                "dropped_columns": "dropped",
-                "release_ready": "ready",
-                "unresolved_blocking_findings": "blockers",
-            },
-            groups={
-                "rows": {"source_rows": "source", "profiled_rows": "profiled"},
-                **FINDINGS,
-            },
-        ),
-    )
+    current: ClassVar[int] = 2
 
     manifest: provenance.Manifest
     source: int
@@ -281,7 +239,7 @@ class Curation:
     risks: tuple[findings.Finding, ...]
     features: Mapping[str, tuple[str, ...]]
     dropped: Mapping[str, str]
-    schema_version: int = records.ORIGIN + len(migrations)
+    schema_version: int = current
 
     @property
     def blockers(self) -> tuple[findings.Finding, ...]:
@@ -342,24 +300,10 @@ class Datasheet:
 
     Version 2 of the stored card writes single-word keys: `dataset`,
     `snapshot`, `use`, `excluded`, `features`, `findings.{quality, risk}`,
-    `review` and `generated`; the fields keep their names. `migrations`
-    moves a stored card between the versions.
+    `review` and `generated`; the fields keep their names.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={
-                "dataset_id": "dataset",
-                "snapshot_id": "snapshot",
-                "intended_use": "use",
-                "out_of_scope": "excluded",
-                "feature_summary": "features",
-                "review_status": "review",
-                "generated_at": "generated",
-            },
-            groups=FINDINGS,
-        ),
-    )
+    current: ClassVar[int] = 2
 
     dataset: str
     snapshot: str
@@ -378,7 +322,7 @@ class Datasheet:
     privacy: provenance.Confidentiality
     owner: str
     status: str = "machine_generated_unreviewed"
-    schema_version: int = records.ORIGIN + len(migrations)
+    schema_version: int = current
     generated: str = dataclasses.field(default_factory=events.Event.stamp)
 
     def __post_init__(self) -> None:

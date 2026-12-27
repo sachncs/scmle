@@ -75,18 +75,6 @@
    "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5"
   }
  ],
- "lift": {
-  "checkpoint": {
-   "sequence": 1,
-   "source": "s"
-  }
- },
- "lower": {
-  "checkpoint": {
-   "sequence": 1,
-   "source_identity": "s"
-  }
- },
  "next": {
   "class": "Batch",
   "fields": {
@@ -144,12 +132,6 @@
  "reclaim": null,
  "same": true,
  "settlement": true,
- "shift": {
-  "checkpoint": {
-   "a": 1,
-   "b": 2
-  }
- },
  "stored": {
   "checkpoint": {
    "sequence": 1,

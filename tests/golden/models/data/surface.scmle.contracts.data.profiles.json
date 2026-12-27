@@ -1,7 +1,4 @@
 {
- "BLUEPRINT": {
-  "kind": "Migration"
- },
  "Blueprint": {
   "bases": [
    "builtins.object"
@@ -41,6 +38,10 @@
    "categorical": {
     "kind": "member_descriptor"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "derived": {
     "kind": "member_descriptor"
    },
@@ -77,9 +78,6 @@
    },
    "levels": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "monotonic": {
     "kind": "member_descriptor"
@@ -147,6 +145,10 @@
    "blockers": {
     "kind": "property"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "dropped": {
     "kind": "member_descriptor"
    },
@@ -159,9 +161,6 @@
    },
    "manifest": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "notes": {
     "kind": "member_descriptor"
@@ -223,6 +222,10 @@
    "composition": {
     "kind": "member_descriptor"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "dataset": {
     "kind": "member_descriptor"
    },
@@ -245,9 +248,6 @@
    },
    "lineage": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "modality": {
     "kind": "member_descriptor"
@@ -291,9 +291,6 @@
   },
   "signature": "(*, dataset: str, snapshot: str, modality: str, task: str, target: str, use: str, excluded: tuple[str, ...], composition: collections.abc.Mapping[str, int], summary: collections.abc.Mapping[str, tuple[str, ...]], limitations: tuple[str, ...], quality: tuple[scmle.contracts.data.findings.Finding, ...], risks: tuple[scmle.contracts.data.findings.Finding, ...], source: scmle.contracts.data.provenance.Origin, lineage: scmle.contracts.data.provenance.Ancestry, privacy: scmle.contracts.data.provenance.Confidentiality, owner: str, status: str = 'machine_generated_unreviewed', schema_version: int = 2, generated: str = <factory>) -> None"
  },
- "FINDINGS": {
-  "kind": "dict"
- },
  "Portrait": {
   "bases": [
    "builtins.object"
@@ -318,6 +315,10 @@
    "blockers": {
     "kind": "property"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "encode": {
     "kind": "method",
     "signature": "(self) -> dict[str, typing.Any]"
@@ -330,9 +331,6 @@
    },
    "manifest": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "missingness": {
     "kind": "member_descriptor"

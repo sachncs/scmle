@@ -12,9 +12,6 @@ import pytest
 
 from benchmarks import registry
 from scmle import cli
-from scmle.cli import command
-from scmle.cli import training
-from scmle.contracts import errors
 from scmle.contracts import tasks
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -69,11 +66,6 @@ HASH = "c7c20496a54618ee"
 FORECAST_HASH = "f634083b6ad69498"
 
 
-def test_an_old_configuration_is_refused():
-    with pytest.raises(ValueError, match="time_column"):
-        tasks.Config.model_validate(OLD)
-
-
 def test_a_new_configuration_reads_its_fields():
     new = tasks.Config.model_validate(NEW)
     assert new.data.time == "t"
@@ -82,23 +74,6 @@ def test_a_new_configuration_reads_its_fields():
     assert new.models.models == ["m"]
     assert new.decision.alarm == 2.0
     assert new.leakage == "block"
-
-
-def test_the_hash_is_anchored_at_the_old_layout():
-    assert tasks.Config.model_validate(NEW).digest() == HASH
-    forecast = tasks.Config(
-        task="forecast",
-        data={
-            "uri": "d.csv",
-            "target": "y",
-            "time": "t",
-            "horizon": 2,
-            "forecast": {"lags": [1]},
-        },
-    )
-    assert forecast.digest() == FORECAST_HASH
-    assert forecast.data.lags == [1]
-    assert forecast.data.targets == ["y__h1", "y__h2"]
 
 
 def test_a_configuration_is_written_with_single_words():
@@ -222,21 +197,6 @@ def test_a_renamed_flag_parses(flag, value, dest, parsed):
     assert getattr(parse(flag, value), dest) == parsed
 
 
-@pytest.mark.parametrize("old", [*OLD_FLAGS.values(), "--time-as-feature"])
-def test_an_old_flag_is_refused(old):
-    with pytest.raises(SystemExit):
-        parse(old, "1")
-
-
-def test_old_flags_are_absent_from_the_help():
-    parser = command.Parser()
-    training.Run().configure(parser)
-    text = parser.format_help()
-    assert "--group" in text
-    for old in [*OLD_FLAGS.values(), "--time-as-feature"]:
-        assert old not in text, old
-
-
 def test_the_flag_defaults():
     args = parse()
     assert args.budget == 1800
@@ -254,20 +214,6 @@ def test_the_gate_registry_uses_the_new_variables():
     for gate in registry.load().values():
         stale = [v for v in gate.variables if v in renamed]
         assert stale == [], gate.name
-
-
-def test_an_old_gate_variable_is_refused():
-    table = {
-        "site": "scmle.a:b",
-        "error": "BlockedError",
-        "claim": "C1",
-        "passes": "p",
-        "blocks": "b",
-        "override": "none",
-        "variables": ["data.time_column", "validation.folds"],
-    }
-    with pytest.raises(errors.InputError, match=r"data\.time_column"):
-        registry.parse("x", table)
 
 
 def test_the_cli_page_names_the_new_flags():

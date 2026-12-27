@@ -240,7 +240,13 @@ def passing_store(detector_id, defect):
     from scmle.contracts import qualification
 
     cert = qualification.Certificate(
-        detector_id, defect, 300, 300, 500, 0, (0, "c", 0)
+        detector=detector_id,
+        defect=defect,
+        planted=300,
+        detected=300,
+        clean=500,
+        alarms=0,
+        seeds=(0, "c", 0),
     )
     policy = certificates.Standard(0.8, 0.05, 0.95)
     return certificates.Store(

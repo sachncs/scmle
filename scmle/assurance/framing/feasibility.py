@@ -22,7 +22,6 @@ from scipy import stats
 from scmle.assurance.charter import feasibility
 from scmle.assurance.framing import baseline
 from scmle.contracts import errors
-from scmle.contracts import records
 
 INCONCLUSIVE = "inconclusive"
 CONFIDENCE = 0.95
@@ -76,22 +75,10 @@ class Verdict:
         required: Rows needed at the point estimate.
         effective: Confirmation rows divided by the design effect.
         reason: Why the verdict was reached.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `deviation`, `interval`, `deff`, `required`
-            and `effective`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "s_d": "deviation",
-                "s_d_interval": "interval",
-                "design_effect": "deff",
-                "n_required": "required",
-                "n_effective": "effective",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     verdict: str
     scope: str
@@ -112,7 +99,7 @@ class Verdict:
         """
         record = dataclasses.asdict(self)
         record["interval"] = list(self.interval)
-        return records.History(self.migrations).upgrade(record, records.ORIGIN)
+        return record
 
 
 def judge(

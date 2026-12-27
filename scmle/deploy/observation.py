@@ -61,11 +61,11 @@ class Observation:
         traffic: Revisions and their shares; the shares sum to 100.
         observed: UTC time of the read.
         revisions: Image digest of every revision the response named.
-        KEYS: Version-1 keys to the written ones (`digests.image`,
-            `observed`); `downgrade` restores version 1.
+        spelling: Field names to the stored keys; `read` gives the field
+            names back.
     """
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         {"observed_at": "observed"},
         groups={"digests": {"image_digest": "image"}},
     )
@@ -128,7 +128,7 @@ class Observation:
             A dict of all fields, with traffic as a list of dicts and revisions
             as a list of pairs.
         """
-        return self.KEYS.upgrade(
+        return self.spelling.write(
             {
                 "provider": self.provider,
                 "service": self.service,

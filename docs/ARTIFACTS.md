@@ -8,8 +8,11 @@ Sibling file `runs/experiments.sqlite` tracks run and trial rows.
 Start with `report.html`, then `diagnostics/decision_log.json`.
 
 The keys inside these records were renamed in stage B (for example
-`data_hash` is now `digests.data`). scmle reads folders written before that
-itself; a script of your own that reads the JSON directly should use
+`data_hash` is now `digests.data`). Each record is read only at the schema
+version this build writes; a folder written by an earlier build is refused
+with an error naming both versions, and its hashes and signatures (charter
+hash, custody seal, approvals) are computed over the current layout. A
+script of your own that reads the JSON directly should use
 [`RECORD_KEYS.md`](RECORD_KEYS.md), or its machine-readable map
 [`record_keys.json`](record_keys.json).
 

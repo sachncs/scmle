@@ -11,7 +11,7 @@ from scmle.data.modalities.document.elements import Profile
 
 logger = logging.getLogger(__name__)
 
-CURATION = records.Nested(
+CURATION = records.Spelling(
     renames={
         "sample_count": "samples",
         "document_count": "documents",
@@ -79,16 +79,10 @@ class Curation:
         traceability: Share of samples with both a source URI
             and a source digest.
         citations: Number of citations over the traceable samples.
-        migrations: Version steps of the stored report; version 2 writes
-            single-word keys (`digests.dataset`, `samples`, `documents`,
-            `duplicates`, `counts.{languages, formats, labels, sensitive}`,
-            `findings.{quality, risk}`, `characters`, `tokens`,
-            `layout.{coverage, providers, elements}`, `tables`,
-            `ocr.{low, high}`, `traceability`, `citations`, `ready` and
-            `blockers`); the fields keep their names.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (CURATION,)
+    current: ClassVar[int] = 2
 
     dataset_hash: str
     samples: int
@@ -139,6 +133,18 @@ class Curation:
         """Whether no unresolved blocking finding remains."""
         return not self.blockers
 
+    @property
+    def length(self) -> float:
+        """The mean bounded character count of the profiled documents.
+
+        It is 0.0 when the report has no profiles.
+        """
+        if not self.profiles:
+            return 0.0
+        return sum(profile.character_count for profile in self.profiles) / len(
+            self.profiles
+        )
+
     def encode(self) -> dict[str, Any]:
         """Returns JSON-native evidence for a dataset card or run artifact.
 
@@ -182,8 +188,6 @@ class Curation:
             ],
         }
         return {
-            records.KEY: records.ORIGIN + len(self.migrations),
-            **records.History(steps=self.migrations).upgrade(
-                layout, records.ORIGIN
-            ),
+            records.KEY: self.current,
+            **CURATION.write(layout),
         }

@@ -15,8 +15,7 @@ def sanction(record: Mapping[str, Any]) -> registry.Sanction:
     """Rebuilds a stored approval, requiring every signed field.
 
     Args:
-        record: The approval in its version-1 layout (`content_id`,
-            `approved_at`); the written layout is moved down first.
+        record: The approval as `Sanction.encode` stored it.
 
     Returns:
         The approval.
@@ -28,12 +27,12 @@ def sanction(record: Mapping[str, Any]) -> registry.Sanction:
     return registry.Sanction(
         model=record["model"],
         version=record["version"],
-        content=record["content_id"],
+        content=record["content"],
         reviewer=record["reviewer"],
         decision=record["decision"],
         reason=record["reason"],
         evidence=tuple(record["evidence"]),
-        approved=record["approved_at"],
+        approved=record["approved"],
         independent=record["independent"],
         signature=record.get("signature"),
     )
@@ -148,7 +147,6 @@ class Release(reader.Reader):
         key = self.keys.get("reviewer")
         record = dict(rows[-1]["approval_record"])
         try:
-            record = registry.Sanction.KEYS.downgrade(record)
             held = sanction(record)
         except (KeyError, ValueError, TypeError) as error:
             # handled: recorded as trace problem

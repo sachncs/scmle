@@ -94,16 +94,6 @@ permissions) belongs to wherever you host it and is not claimed here.
   Only the store's own processes may write its root; the namespaces do not
   defend against a writer on the same file system.
 
-## Adopting a store written before namespacing
-
-Objects of a store written before tenants were namespaced sit at its root,
-outside every namespace, and no tenant sees them. Move them into the tenant
-the store served with `scmle store adopt --root <store> --tenant <tenant>`
-(`Tenancy.adopt`). Each object is copied with `if_absent` and its original
-removed only if unchanged, so an interrupted run is finished by running the
-command again; a different object already at a destination stops it with a
-`ConflictError` and changes nothing more.
-
 ## Configuration
 
 | Variable | Meaning |

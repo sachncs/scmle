@@ -18,24 +18,9 @@
   true,
   false
  ],
- "load": {
-  "attestor": "a",
-  "identifier": "e",
-  "schema_version": 1
- },
  "old": {
-  "date": "2026-11-01",
-  "decision": "approve",
-  "escalation_id": "esc-1",
-  "evidence": "ticket-1",
-  "expires": "2026-12-01",
-  "key_id": "e1ed38adcd812863",
-  "name_or_id": "A. Person",
-  "question_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-  "role": "owner",
-  "scope": "v1:s",
-  "signature": "fef245d7d7a6c4687fb0db521dfc7622aec86686fe76232dab69a402a23810d6",
-  "statement": "reviewed"
+  "message": "ledger record has schema version 1; this build reads only version 2 (rewrite it with the build that wrote it)",
+  "raises": "InputError"
  },
  "refusals": [
   {
@@ -79,16 +64,5 @@
  "replyverify": [
   true,
   false
- ],
- "store": [
-  {
-   "attestor": "a",
-   "identifier": "e",
-   "schema_version": 2
-  },
-  {
-   "envelope_id": "e",
-   "name_or_id": "a"
-  }
  ]
 }

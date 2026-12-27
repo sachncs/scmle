@@ -50,13 +50,17 @@ class Tracing(bracketing.Bracketing):
 
         graph.add(
             lineage.Node(
-                "split",
-                lineage.Kind.SPLIT,
-                split.manifest.fingerprint,
-                {"artifact": "validation_manifest.json"},
+                identifier="split",
+                kind=lineage.Kind.SPLIT,
+                digest=split.manifest.fingerprint,
+                attributes={"artifact": "validation_manifest.json"},
             )
         )
-        graph.connect(lineage.Edge(split_parent, "split", "partitions"))
+        graph.connect(
+            lineage.Edge(
+                source=split_parent, target="split", relationship="partitions"
+            )
+        )
 
         pipeline_path = store.path("model/pipeline.joblib")
         model_manifest_path = store.path(
@@ -64,37 +68,61 @@ class Tracing(bracketing.Bracketing):
         )
         graph.add(
             lineage.Node(
-                "model",
-                lineage.Kind.MODEL,
-                scmle.artifacts.bundle.shasum(pipeline_path),
-                {"model_family": selected.model},
+                identifier="model",
+                kind=lineage.Kind.MODEL,
+                digest=scmle.artifacts.bundle.shasum(pipeline_path),
+                attributes={"model_family": selected.model},
             )
         )
-        graph.connect(lineage.Edge("split", "model", "trains"))
+        graph.connect(
+            lineage.Edge(source="split", target="model", relationship="trains")
+        )
         graph.add(
             lineage.Node(
-                "evaluation",
-                lineage.Kind.EVALUATION,
-                scmle.artifacts.bundle.shasum(store.path("evaluation.json")),
-                {"artifact": "evaluation.json"},
+                identifier="evaluation",
+                kind=lineage.Kind.EVALUATION,
+                digest=scmle.artifacts.bundle.shasum(
+                    store.path("evaluation.json")
+                ),
+                attributes={"artifact": "evaluation.json"},
             )
         )
-        graph.connect(lineage.Edge("model", "evaluation", "evaluates"))
+        graph.connect(
+            lineage.Edge(
+                source="model", target="evaluation", relationship="evaluates"
+            )
+        )
 
         explained = self.annotate(store, graph)
 
         graph.add(
             lineage.Node(
-                "bundle",
-                lineage.Kind.BUNDLE,
-                scmle.artifacts.bundle.shasum(model_manifest_path),
-                {"artifact": "model/" + scmle.artifacts.bundle.MANIFEST_FILE},
+                identifier="bundle",
+                kind=lineage.Kind.BUNDLE,
+                digest=scmle.artifacts.bundle.shasum(model_manifest_path),
+                attributes={
+                    "artifact": "model/" + scmle.artifacts.bundle.MANIFEST_FILE
+                },
             )
         )
-        graph.connect(lineage.Edge("model", "bundle", "packages"))
-        graph.connect(lineage.Edge("evaluation", "bundle", "gates"))
+        graph.connect(
+            lineage.Edge(
+                source="model", target="bundle", relationship="packages"
+            )
+        )
+        graph.connect(
+            lineage.Edge(
+                source="evaluation", target="bundle", relationship="gates"
+            )
+        )
         if explained:
-            graph.connect(lineage.Edge("explanations", "bundle", "includes"))
+            graph.connect(
+                lineage.Edge(
+                    source="explanations",
+                    target="bundle",
+                    relationship="includes",
+                )
+            )
         graph.validate()
         return graph
 
@@ -121,44 +149,60 @@ class Tracing(bracketing.Bracketing):
         )
         graph.add(
             lineage.Node(
-                "raw-source",
-                lineage.Kind.RAW_SOURCE,
-                raw_digest,
-                {"uri": manifest.uri},
+                identifier="raw-source",
+                kind=lineage.Kind.RAW_SOURCE,
+                digest=raw_digest,
+                attributes={"uri": manifest.uri},
             )
         )
         graph.add(
             lineage.Node(
-                "snapshot",
-                lineage.Kind.SNAPSHOT,
-                manifest.snapshot or manifest.digests["data"],
-                {"dataset_id": manifest.identifier},
+                identifier="snapshot",
+                kind=lineage.Kind.SNAPSHOT,
+                digest=manifest.snapshot or manifest.digests["data"],
+                attributes={"dataset_id": manifest.identifier},
             )
         )
-        graph.connect(lineage.Edge("raw-source", "snapshot", "materializes"))
+        graph.connect(
+            lineage.Edge(
+                source="raw-source",
+                target="snapshot",
+                relationship="materializes",
+            )
+        )
         graph.add(
             lineage.Node(
-                "curation",
-                lineage.Kind.CURATION,
-                scmle.artifacts.bundle.shasum(
+                identifier="curation",
+                kind=lineage.Kind.CURATION,
+                digest=scmle.artifacts.bundle.shasum(
                     store.path("curation_report.json")
                 ),
-                {"artifact": "curation_report.json"},
+                attributes={"artifact": "curation_report.json"},
             )
         )
-        graph.connect(lineage.Edge("snapshot", "curation", "curated"))
+        graph.connect(
+            lineage.Edge(
+                source="snapshot", target="curation", relationship="curated"
+            )
+        )
 
         if board.services.spec.derivation.nodes:
             graph.add(
                 lineage.Node(
-                    "feature-graph",
-                    lineage.Kind.FEATURE_GRAPH,
-                    board.services.spec.derivation.fingerprint(),
-                    {"version": str(board.services.spec.derivation.version)},
+                    identifier="feature-graph",
+                    kind=lineage.Kind.FEATURE_GRAPH,
+                    digest=board.services.spec.derivation.fingerprint(),
+                    attributes={
+                        "version": str(board.services.spec.derivation.version)
+                    },
                 )
             )
             graph.connect(
-                lineage.Edge("curation", "feature-graph", "transforms")
+                lineage.Edge(
+                    source="curation",
+                    target="feature-graph",
+                    relationship="transforms",
+                )
             )
             return "feature-graph"
         return "curation"
@@ -187,15 +231,25 @@ class Tracing(bracketing.Bracketing):
             ).hexdigest()
             graph.add(
                 lineage.Node(
-                    "explanations",
-                    lineage.Kind.EXPLANATION,
-                    explanation_identity,
-                    {"artifact_count": str(len(explanation_paths))},
+                    identifier="explanations",
+                    kind=lineage.Kind.EXPLANATION,
+                    digest=explanation_identity,
+                    attributes={"artifact_count": str(len(explanation_paths))},
                 )
             )
-            graph.connect(lineage.Edge("model", "explanations", "explains"))
             graph.connect(
-                lineage.Edge("evaluation", "explanations", "contextualizes")
+                lineage.Edge(
+                    source="model",
+                    target="explanations",
+                    relationship="explains",
+                )
+            )
+            graph.connect(
+                lineage.Edge(
+                    source="evaluation",
+                    target="explanations",
+                    relationship="contextualizes",
+                )
             )
         return bool(explanation_paths)
 

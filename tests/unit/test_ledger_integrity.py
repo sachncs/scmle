@@ -23,6 +23,7 @@ from scmle.assurance.ledger import governed
 from scmle.assurance.ledger.confirm import thresholdout
 import scmle.assurance.ledger.ledger
 from scmle.contracts import errors
+from scmle.contracts import signing
 from tests.unit.test_charter_contracts import make_charter
 from tests.unit.test_ledger_governed import build
 from tests.unit.test_ledger_governed import locate
@@ -42,7 +43,7 @@ class Runs:
     def scout(cls, folder, registry, charter=None, seed=0, data=None):
         """Scouts the rows drawn with `seed` from dataset `data` (default `seed`)."""
         features, target = build(seed=seed)
-        return governed.scout(
+        return governed.Explored.scout(
             charter=charter or make_charter(),
             features=features,
             target=target,
@@ -176,11 +177,11 @@ class TestAnchor:
             tmp_path / "two" / scmle.assurance.ledger.ledger.FILE_NAME,
             charter_hash=first.charter.digest,
             config=rule,
-            alpha_confirm=first.charter.budget.confirmation.alpha,
+            alpha=first.charter.budget.confirmation.alpha,
             seed=first.charter.seed,
             carried={
                 "previous": first.ledger.head,
-                "state": rule.build().initial().encode(),
+                "state": scmle.assurance.ledger.online_fdr.State().encode(),
             },
         )
         with (
@@ -357,7 +358,7 @@ class TestIdentity:
                 match="data identity",
             ),
         ):
-            governed.scout(
+            governed.Explored.scout(
                 charter=make_charter(),
                 features=features,
                 target=target,
@@ -416,7 +417,7 @@ class TestFreeze:
                 if index == 0
                 else rows[index - 1]["hash"]
             )
-            current["hash"] = scmle.assurance.ledger.ledger.digest(
+            current["hash"] = signing.Signer.digest(
                 {k: current[k] for k in ("seq", "kind", "body", "prev")}
             )
         Runs.write(path, rows)
@@ -474,7 +475,7 @@ class TestExposure:
             caplog.at_level(logging.WARNING),
             pytest.raises(errors.LeakageError, match="already seen"),
         ):
-            governed.finalise(explored, source=source)
+            explored.finalise(source=source)
         ledger = explored.ledger
         assert ledger.confirmation is None
         assert ledger.refusals[-1]["split"] == "C"
@@ -488,17 +489,15 @@ class TestExposure:
         source = locate(cfeatures, ctarget)
         explored = Runs.scout(None, None)
         ids = sorted(source.ids)
-        explored.ledger.expose(
-            "C", (scmle.assurance.ledger.ledger.digest({"ids": ids}),)
-        )
+        explored.ledger.expose("C", (signing.Signer.digest({"ids": ids}),))
         with pytest.raises(errors.LeakageError, match="already seen"):
-            governed.finalise(explored, source=source)
+            explored.finalise(source=source)
         assert not source.opened
 
     def test_unseen_rows_give_the_evidence(self):
         cfeatures, ctarget = build(rows=400, seed=9)
         explored = Runs.scout(None, None)
-        run = governed.finalise(explored, source=locate(cfeatures, ctarget))
+        run = explored.finalise(source=locate(cfeatures, ctarget))
         assert run.confirmation.outcome == confirm.CONFIRMED
         assert explored.ledger.refusals == []
 
@@ -521,7 +520,7 @@ class TestSecondOpening:
         source = locate(cfeatures, ctarget)
         run = tmp_path / "one"
         explored = Runs.scout(run, tmp_path)
-        first = governed.finalise(explored, source=source)
+        first = explored.finalise(source=source)
         ledger = explored.ledger
         sealed = ledger.sealed
         assert sealed == first.confirmation.ledger_head == ledger.head
@@ -529,7 +528,7 @@ class TestSecondOpening:
             caplog.at_level(logging.WARNING),
             pytest.raises(errors.LeakageError, match="already used"),
         ):
-            confirm.confirm(ledger, source, alpha_confirm=Fraction(1, 20))
+            confirm.Opening.confirm(ledger, source, alpha=Fraction(1, 20))
         assert ledger.rows[-1]["kind"] == "refusal"
         assert ledger.refusals == [
             {
@@ -569,7 +568,9 @@ class TestReuse:
         plain = budget.Alpha.create(0.05, 0.1)
         assert "reuse" not in plain.encode()
         assert budget.Alpha.decode(plain.encode()) == plain
-        limited = budget.Alpha.create(0.05, 0.1, reuse=budget.Reuse(3, 2))
+        limited = budget.Alpha.create(
+            0.05, 0.1, reuse=budget.Reuse(queries=3, budget=2)
+        )
         assert limited.encode()["reuse"] == {"queries": 3, "budget": 2}
         assert budget.Alpha.decode(limited.encode()) == limited
         charter = make_charter(budget=limited)
@@ -581,7 +582,7 @@ class TestReuse:
     )
     def test_invalid_limits_are_refused(self, queries, spent):
         with pytest.raises(ValueError):
-            budget.Reuse(queries, spent)
+            budget.Reuse(queries=queries, budget=spent)
 
     def test_a_charter_run_past_its_answers_is_blocked_by_the_gate(
         self, tmp_path
@@ -591,7 +592,7 @@ class TestReuse:
             budget=budget.Alpha.create(0.05, 0.1, reuse=limits)
         )
         features, target = build()
-        explored = governed.scout(
+        explored = governed.Explored.scout(
             charter=charter,
             features=features,
             target=target,
@@ -601,12 +602,11 @@ class TestReuse:
             registry=tmp_path,
             identity=Runs.identity(),
         )
-        session = governed.replication(explored, features, target)
+        session = governed.Replication.session(explored, features, target)
         assert (session.queries, session.budget) == (1, 1)
-        holdout = thresholdout.minimum(queries=1, budget=1)
+        holdout = thresholdout.Terms.minimum(queries=1, budget=1)
         cfeatures, ctarget = build(rows=max(400, holdout + holdout % 2), seed=9)
-        run = governed.finalise(
-            explored,
+        run = explored.finalise(
             source=locate(cfeatures, ctarget),
             policy=confirm.THRESHOLDOUT,
             reuse=session,

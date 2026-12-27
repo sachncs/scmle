@@ -28,20 +28,14 @@ class Budget:
             observable through DB-API, so the unit is rows.
         seconds: Wall time allowed (see `Meter` for repeatability).
         max_features: Cap on synthesized features.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `queries`, `scanned`, `seconds` and
-            `features`, the charter's ingest spelling.
+        current: The one schema version the kind reads and writes.
+        spelling: Field names to the stored keys.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "max_queries": "queries",
-                "max_rows_scanned": "scanned",
-                "max_seconds": "seconds",
-                "max_features": "features",
-            }
-        ),
+    current: ClassVar[int] = 2
+
+    spelling: ClassVar[records.Spelling] = records.Spelling(
+        renames={"max_features": "features"}
     )
 
     queries: int | None = None
@@ -72,9 +66,7 @@ class Budget:
         Returns:
             A JSON-ready mapping of limit name to value.
         """
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

@@ -228,7 +228,7 @@ def test_transactional_sink_binds_receipt_ack_and_checkpoint_durably(
     path = tmp_path / "events.csv"
     write_stream_csv(path)
     source = streaming.Csv(path)
-    ledger = streaming.Journal(tmp_path / "state.json", source)
+    ledger = streaming.Journal(path=tmp_path / "state.json", source=source)
     batch = ledger.read(rows=2, column="event_time")
     acknowledgement = streaming.Acknowledgement(
         source=batch.identity,
@@ -245,7 +245,7 @@ def test_transactional_sink_binds_receipt_ack_and_checkpoint_durably(
     sink = RecordingSink(sink_receipt)
 
     first = ledger.commit(batch, sink, acknowledgement)
-    reopened = streaming.Journal(ledger.path, source)
+    reopened = streaming.Journal(path=ledger.path, source=source)
     retry_sink = RecordingSink(sink_receipt)
     second = reopened.commit(batch, retry_sink, acknowledgement)
     durable = json.loads(ledger.path.read_text(encoding="utf-8"))
@@ -278,7 +278,7 @@ def test_transactional_sink_rejects_receipts_not_bound_to_the_batch(
     path = tmp_path / "events.csv"
     write_stream_csv(path)
     source = streaming.Csv(path)
-    ledger = streaming.Journal(tmp_path / "state.json", source)
+    ledger = streaming.Journal(path=tmp_path / "state.json", source=source)
     batch = ledger.read(rows=2)
     acknowledgement = streaming.Acknowledgement(
         source=batch.identity,
@@ -327,7 +327,7 @@ def test_writer_commit_preserves_previous_transaction_evidence(tmp_path):
     path = tmp_path / "events.csv"
     write_stream_csv(path)
     source = streaming.Csv(path)
-    ledger = streaming.Journal(tmp_path / "state.json", source)
+    ledger = streaming.Journal(path=tmp_path / "state.json", source=source)
     first_batch = ledger.read(rows=2)
     acknowledgement = streaming.Acknowledgement(
         source=first_batch.identity,
@@ -350,7 +350,7 @@ def test_writer_commit_preserves_previous_transaction_evidence(tmp_path):
     second_batch = ledger.read(rows=2)
     ledger.finalize(second_batch, lambda frame, batch_id: None)
 
-    reopened = streaming.Journal(ledger.path, source)
+    reopened = streaming.Journal(path=ledger.path, source=source)
     retry_sink = RecordingSink(sink_receipt)
     duplicate = reopened.commit(
         first_batch,
@@ -366,7 +366,7 @@ def test_stream_ledger_commits_idempotently_and_persists_checkpoint(tmp_path):
     path = tmp_path / "events.csv"
     write_stream_csv(path)
     source = streaming.Csv(path)
-    ledger = streaming.Journal(tmp_path / "state.json", source)
+    ledger = streaming.Journal(path=tmp_path / "state.json", source=source)
     batch = ledger.read(rows=2, column="event_time")
     written = []
 
@@ -376,7 +376,7 @@ def test_stream_ledger_commits_idempotently_and_persists_checkpoint(tmp_path):
     second = ledger.finalize(
         batch, lambda frame, key: written.append((frame.copy(), key))
     )
-    reopened = streaming.Journal(ledger.path, source)
+    reopened = streaming.Journal(path=ledger.path, source=source)
 
     assert first.accepted and not first.duplicate
     assert second.duplicate and not second.accepted
@@ -407,7 +407,7 @@ def test_stream_consumer_retries_ack_after_restart_without_replaying_writer(
         acknowledgements.append(acknowledgement)
 
     first_consumer = streaming.Consumer(
-        streaming.Journal(ledger_path, source),
+        streaming.Journal(path=ledger_path, source=source),
         "events-consumer",
         writer,
         flaky_ack,
@@ -419,7 +419,7 @@ def test_stream_consumer_retries_ack_after_restart_without_replaying_writer(
     assert first_consumer.ledger.pending.exists()
 
     restarted = streaming.Consumer(
-        streaming.Journal(ledger_path, source),
+        streaming.Journal(path=ledger_path, source=source),
         "events-consumer",
         writer,
         flaky_ack,
@@ -440,7 +440,7 @@ def test_stream_ledger_refuses_a_changed_source_snapshot(tmp_path):
     path = tmp_path / "events.csv"
     write_stream_csv(path)
     source = streaming.Csv(path)
-    ledger = streaming.Journal(tmp_path / "state.json", source)
+    ledger = streaming.Journal(path=tmp_path / "state.json", source=source)
     batch = ledger.read(rows=2)
     ledger.finalize(batch, lambda frame, key: None)
 

@@ -5,7 +5,7 @@ How data is read, checked and processed before training and inference
 
 ## Object stores
 
-`Depot` is bytes under keys: `put` (atomic replace; `if_absent=True`
+`Depot` is bytes under keys: `put` (atomic replace; `exclusive=True`
 creates only), `get`, `head`, `list_objects`, `delete`, `exists`.
 Metadata always carries a SHA-256 that this code computes from the bytes.
 The directory backend computes it again on every read, so a changed file
@@ -23,7 +23,7 @@ they reach a backend (no `..`, empty segment or leading slash).
 `Retrier` retries `TransientError` (throttling, timeouts, 5xx)
 under a `Retries`.
 
-`scmle.storage.conformance.certify(store)` is the one conformance
+`scmle.storage.conformance.Conformance.certify(store)` is the one conformance
 suite, to be run against any backend you write: round trip, binary and empty and large objects, overwrite, missing
 keys, `head` against `get`, conditional create, a race of eight conditional
 creates (exactly one wins), sorted prefix listing, pagination, idempotent
@@ -39,7 +39,7 @@ schema version, observed schema digest and whether it matches, row count,
 age against the contract's `max_age_seconds` (`fresh`, `stale`, `unknown`)
 and the ids of the snapshots it derives from. `identifier` hashes URI,
 content and schema, so the same bytes give the same id. `Log.trace(id)`
-walks the lineage. `adapt(store)` plugs a store into the ingestion
+walks the lineage. `Fetcher(store)` plugs a store into the ingestion
 `Bucket`.
 
 ## Quality gates
@@ -73,7 +73,7 @@ run process that object again and rewrite the same bytes under the same key;
 the final outputs and checkpoint equal those of an uninterrupted run (tested).
 Exactly-once is not claimed: after such a crash the transform runs again on
 that object, so a transform with side effects beyond its output must be
-idempotent. A crashed run leaves its lock; `lock` (breaking it) is a person's
+idempotent. A crashed run leaves its lock; `release` (breaking it) is a person's
 decision. The set of seen row keys lives in one JSON object, which is fine for
 millions of keys and not beyond.
 

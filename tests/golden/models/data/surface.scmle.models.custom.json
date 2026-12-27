@@ -49,7 +49,7 @@
  },
  "register": {
   "kind": "function",
-  "signature": "(name: str, classifier: type[sklearn.base.BaseEstimator] | None = None, regressor: type[sklearn.base.BaseEstimator] | None = None, *, search_space: scmle.contracts.search.Space | None = None, family: str = 'custom', needs_scaling: bool = False, handles_missing: bool = False, sparse_input: bool = False, cost: int = 3, replace: bool = False) -> scmle.contracts.models.Model"
+  "signature": "(name: str, classifier: type[sklearn.base.BaseEstimator] | None = None, regressor: type[sklearn.base.BaseEstimator] | None = None, *, space: scmle.contracts.search.Space | None = None, family: str = 'custom', needs_scaling: bool = False, handles_missing: bool = False, sparse_input: bool = False, cost: int = 3, replace: bool = False) -> scmle.contracts.models.Model"
  },
  "unregister": {
   "kind": "function",

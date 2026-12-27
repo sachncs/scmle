@@ -92,9 +92,9 @@ class Stream:
                 number is rejected with a `ValueError` by
                 `qualification.Field.finite`.
         """
-        low = qualification.Field("low").finite(self.low)
-        high = qualification.Field("high").finite(self.high)
-        null = qualification.Field("null").finite(self.null)
+        low = qualification.Field(name="low").finite(self.low)
+        high = qualification.Field(name="high").finite(self.high)
+        null = qualification.Field(name="null").finite(self.null)
         if not low < high:
             raise errors.InputError("low must be below high")
         if not low < null < high:
@@ -158,7 +158,7 @@ def bets(null_unit: float, size: int = GRID_SIZE) -> NDArray[numpy.float64]:
     """
     if not 0.0 < null_unit < 1.0:
         raise errors.InputError("null_unit must be strictly between 0 and 1")
-    qualification.Field("size").count(size, minimum=1)
+    qualification.Field(name="size").count(size, minimum=1)
     grid: NDArray[numpy.float64] = (GRID_TOP / null_unit) * 0.5 ** numpy.arange(
         size, dtype=float
     )
@@ -339,7 +339,7 @@ def fractional(level: float) -> float:
             that is not a finite number is rejected with a `ValueError` by
             `qualification.Field.finite`.
     """
-    value = qualification.Field("level").finite(level)
+    value = qualification.Field(name="level").finite(level)
     if not 0.0 < value < 1.0:
         raise errors.InputError("level must be strictly between 0 and 1")
     return value
@@ -374,7 +374,7 @@ def transform(
             `outcome` or lies outside `[0, 1]` (a non-finite `center` is not
             checked).
     """
-    q = qualification.Field("assignment_prob").finite(assignment_prob)
+    q = qualification.Field(name="assignment_prob").finite(assignment_prob)
     if not 0.0 < q < 1.0:
         raise errors.InputError(
             "assignment_prob must be strictly between 0 and 1"
@@ -533,7 +533,7 @@ def clamped(
             finite number is rejected with a `ValueError` by
             `qualification.Field.finite`.
     """
-    b = qualification.Field("bound").finite(bound)
+    b = qualification.Field(name="bound").finite(bound)
     if b <= 0:
         raise errors.InputError("bound must be positive")
     return Stream(-b, b, null, direction)

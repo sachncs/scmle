@@ -14,8 +14,8 @@ from scmle.contracts import tasks
 
 def test_event_log_writes_jsonl(tmp_path):
     log = events.Log(tmp_path / "events.jsonl")
-    log.emit(events.Event("r1", "state.CREATED", "start"))
-    log.emit(events.Event("r1", "state.VALIDATING"))
+    log.emit(events.Event(run_id="r1", kind="state.CREATED", reason="start"))
+    log.emit(events.Event(run_id="r1", kind="state.VALIDATING"))
     lines = (tmp_path / "events.jsonl").read_text().splitlines()
     assert [json.loads(line)["kind"] for line in lines] == list(log.kinds())
     assert json.loads(lines[0])["reason"] == "start"
@@ -41,10 +41,16 @@ def test_feature_plan_helpers():
 
 def test_plan_summary_and_dict():
     decision = experiments.Decision(
-        "dummy", experiments.Edict.INCLUDE, "baseline"
+        technique="dummy", action=experiments.Edict.INCLUDE, reason="baseline"
     )
     plan = experiments.Plan(
-        "p1", "regression", "rmse", "random", ("dummy",), 60, (decision,)
+        identifier="p1",
+        task="regression",
+        metric="rmse",
+        validation="random",
+        candidates=("dummy",),
+        budget=60,
+        decisions=(decision,),
     )
     assert "[include] dummy: baseline" in plan.summary()
     assert plan.encode()["decisions"][0]["action"] == "include"
@@ -62,7 +68,7 @@ def test_adapter_rejection_reasons():
         name = "probe"
         family = "x"
         capabilities = models.Capabilities(
-            frozenset({tasks.Task.BINARY}), scale=10
+            tasks=frozenset({tasks.Task.BINARY}), scale=10
         )
         requires = ("definitely_not_installed_pkg",)
 

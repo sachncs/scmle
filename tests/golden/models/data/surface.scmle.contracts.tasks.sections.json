@@ -14,7 +14,7 @@
     "kind": "dict"
    },
    "spelling": {
-    "kind": "Nested"
+    "kind": "Spelling"
    },
    "vocabulary": {
     "kind": "dict"
@@ -77,7 +77,7 @@
     "signature": "(cls, value: str | None) -> str | None"
    },
    "spelling": {
-    "kind": "Nested"
+    "kind": "Spelling"
    },
    "vocabulary": {
     "kind": "dict"
@@ -103,7 +103,7 @@
     "kind": "dict"
    },
    "spelling": {
-    "kind": "Nested"
+    "kind": "Spelling"
    },
    "vocabulary": {
     "kind": "dict"
@@ -126,7 +126,7 @@
     "kind": "dict"
    },
    "spelling": {
-    "kind": "Nested"
+    "kind": "Spelling"
    },
    "vocabulary": {
     "kind": "dict"
@@ -154,7 +154,7 @@
     "kind": "dict"
    },
    "spelling": {
-    "kind": "Nested"
+    "kind": "Spelling"
    },
    "vocabulary": {
     "kind": "dict"
@@ -180,7 +180,7 @@
     "kind": "dict"
    },
    "spelling": {
-    "kind": "Nested"
+    "kind": "Spelling"
    },
    "vocabulary": {
     "kind": "dict"
@@ -195,7 +195,7 @@
   "fields": [],
   "kind": "class",
   "members": {
-   "migrate": {
+   "admit": {
     "kind": "classmethod",
     "signature": "(cls, raw: Any) -> Any"
    },
@@ -240,7 +240,7 @@
     "kind": "dict"
    },
    "spelling": {
-    "kind": "Nested"
+    "kind": "Spelling"
    },
    "vocabulary": {
     "kind": "dict"
@@ -277,7 +277,7 @@
     "kind": "dict"
    },
    "spelling": {
-    "kind": "Nested"
+    "kind": "Spelling"
    },
    "vocabulary": {
     "kind": "dict"
@@ -300,7 +300,7 @@
     "kind": "dict"
    },
    "spelling": {
-    "kind": "Nested"
+    "kind": "Spelling"
    },
    "vocabulary": {
     "kind": "dict"
@@ -328,7 +328,7 @@
     "kind": "dict"
    },
    "spelling": {
-    "kind": "Nested"
+    "kind": "Spelling"
    },
    "vocabulary": {
     "kind": "dict"
@@ -353,17 +353,13 @@
     "kind": "method",
     "signature": "(self) -> dict[str, str]"
    },
-   "origin": {
-    "kind": "method",
-    "signature": "(self) -> scmle.contracts.records.Migration"
-   },
    "spell": {
     "kind": "method",
-    "signature": "(self) -> scmle.contracts.records.Migration"
+    "signature": "(self) -> scmle.contracts.records.Spelling"
    },
    "step": {
     "kind": "staticmethod",
-    "signature": "(keys: collections.abc.Mapping[str, str]) -> scmle.contracts.records.Migration"
+    "signature": "(keys: collections.abc.Mapping[str, str]) -> scmle.contracts.records.Spelling"
    },
    "words": {
     "kind": "member_descriptor"

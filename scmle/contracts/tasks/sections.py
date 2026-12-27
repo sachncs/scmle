@@ -2,10 +2,9 @@
 
 Each section is a `records.Spelled` part. A field takes the last word of its
 stored key; a dotted key (`rolling.horizon`) nests the field under a shared
-object, and `spelling` is the step to that stored layout. A section's
-`vocabulary` maps each version-1 field name to its stored key: the stored
-layout is the file format, and `Config.anchor` hashes the version-1 layout,
-so renaming a key never changes the hash a run is known by.
+object, and `spelling` maps the fields to that stored layout. A section's
+`vocabulary` maps each field's long name to its stored key; the stored
+layout is the file format, and `Config.digest` hashes it.
 """
 
 from collections.abc import Mapping
@@ -29,10 +28,10 @@ class Vocabulary:
     """The renamed fields of one section.
 
     Attributes:
-        words: Version-1 field name to stored key; a dotted key nests the
-            field under the object named before the dot.
-        exceptions: Version-1 field name to a field that is not the last
-            word of its stored key.
+        words: A field's long name to its stored key; a dotted key nests
+            the field under the object named before the dot.
+        exceptions: A long name to a field that is not the last word of its
+            stored key.
     """
 
     words: Mapping[str, str]
@@ -51,32 +50,24 @@ class Vocabulary:
             for old, key in self.words.items()
         }
 
-    def spell(self) -> records.Migration:
-        """Builds the step from a section's field layout to its stored layout.
+    def spell(self) -> records.Spelling:
+        """Builds the spelling from a section's fields to its stored layout.
 
         Returns:
-            The step to the stored layout; the fields stored under their own
-            name are left alone.
+            The spelling of the stored layout; the fields stored under their
+            own name are left alone.
         """
         return self.step(self.keys())
 
-    def origin(self) -> records.Migration:
-        """Builds the step from the version-1 layout to the stored layout.
-
-        Returns:
-            The step `Config.anchor` undoes to reach the hashed layout.
-        """
-        return self.step(dict(self.words))
-
     @staticmethod
-    def step(keys: Mapping[str, str]) -> records.Migration:
-        """Builds the step that moves each name to its stored key.
+    def step(keys: Mapping[str, str]) -> records.Spelling:
+        """Builds the spelling that moves each name to its stored key.
 
         Args:
             keys: Name to stored key; a dotted key nests the name.
 
         Returns:
-            The step; a name equal to its key is left alone.
+            The spelling; a name equal to its key is left alone.
         """
         moved = {name: key for name, key in keys.items() if name != key}
         flat = {name: key for name, key in moved.items() if "." not in key}
@@ -85,22 +76,22 @@ class Vocabulary:
             if "." in key:
                 group, leaf = key.split(".")
                 groups.setdefault(group, {})[name] = leaf
-        return records.Nested(flat, groups=groups)
+        return records.Spelling(flat, groups=groups)
 
 
 class Section(records.Spelled):
     """A configuration section stored with single-word keys.
 
     Attributes:
-        vocabulary: Version-1 field name to stored key, for each field
-            renamed; the hash is taken on the version-1 layout.
+        vocabulary: A field's long name to its stored key, for each field
+            stored under another key.
     """
 
     vocabulary: ClassVar[dict[str, str]] = {}
 
     @pydantic.model_validator(mode="before")
     @classmethod
-    def migrate(cls, raw: Any) -> Any:
+    def admit(cls, raw: Any) -> Any:
         """Reads the stored layout or the field names (see `normalize`).
 
         Args:
@@ -124,7 +115,7 @@ class Section(records.Spelled):
         value meant, so a field wins over its nested stored key.
 
         Args:
-            raw: The section, a mapping in either layout, or None.
+            raw: The section, a mapping as stored or as dumped, or None.
 
         Returns:
             The section's fields as a dict keyed by field name.
@@ -134,12 +125,7 @@ class Section(records.Spelled):
             if isinstance(raw, pydantic.BaseModel)
             else dict(raw or {})
         )
-        groups = (
-            cls.spelling.groups
-            if isinstance(cls.spelling, records.Nested)
-            else {}
-        )
-        for group, leaves in groups.items():
+        for group, leaves in cls.spelling.groups.items():
             nested = layout.get(group)
             if not isinstance(nested, Mapping):
                 continue
@@ -150,7 +136,7 @@ class Section(records.Spelled):
                 if not rest:
                     layout.pop(group)
         if set(layout) - set(cls.model_fields):
-            layout = cls.spelling.downgrade(layout)
+            layout = cls.spelling.read(layout)
         return layout
 
 
@@ -314,7 +300,7 @@ class Dataset(Section):
         "logged_action_column": "action",
         "ingest_plan": "ingest",
     }
-    spelling: ClassVar[records.Migration] = Vocabulary(words=vocabulary).spell()
+    spelling: ClassVar[records.Spelling] = Vocabulary(words=vocabulary).spell()
 
     uri: str
     target: str
@@ -411,7 +397,7 @@ class Validation(Section):
         "horizon_rows": "rolling.horizon",
         "window_rows": "rolling.window",
     }
-    spelling: ClassVar[records.Migration] = Vocabulary(words=vocabulary).spell()
+    spelling: ClassVar[records.Spelling] = Vocabulary(words=vocabulary).spell()
 
     strategy: Literal[
         "auto",
@@ -444,7 +430,7 @@ class Resources(Section):
         "cpu_limit": "limits.cpu",
         "cluster_address": "cluster",
     }
-    spelling: ClassVar[records.Migration] = Vocabulary(words=vocabulary).spell()
+    spelling: ClassVar[records.Spelling] = Vocabulary(words=vocabulary).spell()
 
     budget: int = pydantic.Field(default=1800, gt=0)
     memory: float = pydantic.Field(default=8.0, gt=0)
@@ -464,7 +450,7 @@ class Search(Section):
         "configs_per_model": "configurations",
         "prune_fraction": "discard",
     }
-    spelling: ClassVar[records.Migration] = Vocabulary(words=vocabulary).spell()
+    spelling: ClassVar[records.Spelling] = Vocabulary(words=vocabulary).spell()
 
     leaders: int = pydantic.Field(default=2, ge=0)
     configurations: int = pydantic.Field(default=6, ge=1)
@@ -478,7 +464,7 @@ class Strategies(Section):
     """Which data strategies to evaluate (imbalance and feature variants)."""
 
     vocabulary: ClassVar[dict[str, str]] = {"top_models": "leaders"}
-    spelling: ClassVar[records.Migration] = Vocabulary(words=vocabulary).spell()
+    spelling: ClassVar[records.Spelling] = Vocabulary(words=vocabulary).spell()
 
     names: list[str] = pydantic.Field(
         default_factory=lambda: [
@@ -568,7 +554,7 @@ class Selection(Section):
         "sensitivity_repeats": "repeats",
         "pareto_tolerance": "slack",
     }
-    spelling: ClassVar[records.Migration] = Vocabulary(words=vocabulary).spell()
+    spelling: ClassVar[records.Spelling] = Vocabulary(words=vocabulary).spell()
 
     maximize: str | None = None
     size: float | None = pydantic.Field(default=None, gt=0)
@@ -608,7 +594,7 @@ class Candidates(Section):
         "exclude_families": "exclude.families",
         "experimental_models": "experimental",
     }
-    spelling: ClassVar[records.Migration] = Vocabulary(words=vocabulary).spell()
+    spelling: ClassVar[records.Spelling] = Vocabulary(words=vocabulary).spell()
 
     models: list[str] = pydantic.Field(default_factory=list)
     families: list[str] = pydantic.Field(default_factory=list)
@@ -623,7 +609,7 @@ class Threshold(Section):
         "false_positive_cost": "costs.fp",
         "false_negative_cost": "costs.fn",
     }
-    spelling: ClassVar[records.Migration] = Vocabulary(
+    spelling: ClassVar[records.Spelling] = Vocabulary(
         words=vocabulary,
         exceptions={
             "false_positive_cost": "alarm",
@@ -665,7 +651,7 @@ class Parity(Section):
         "min_reduction": "reduction",
         "max_accuracy_cost": "cost",
     }
-    spelling: ClassVar[records.Migration] = Vocabulary(words=vocabulary).spell()
+    spelling: ClassVar[records.Spelling] = Vocabulary(words=vocabulary).spell()
 
     mitigation: Literal["none", "group_thresholds", "reweighing"] = "none"
     criterion: Literal["demographic_parity", "equal_opportunity"] = (
@@ -689,7 +675,7 @@ class Problem(Section):
     """
 
     vocabulary: ClassVar[dict[str, str]] = {"success_criteria": "criteria"}
-    spelling: ClassVar[records.Migration] = Vocabulary(words=vocabulary).spell()
+    spelling: ClassVar[records.Spelling] = Vocabulary(words=vocabulary).spell()
 
     decision: str = ""
     population: str = ""

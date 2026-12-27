@@ -22,6 +22,7 @@ concept drift, and a pass is a failure to detect, not evidence of none.
 from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
+import logging
 from typing import Any
 
 import numpy
@@ -30,6 +31,8 @@ from scipy import stats
 
 from scmle.assurance.robustness import columns
 from scmle.assurance.robustness import shift
+
+logger = logging.getLogger(__name__)
 
 MAX_PERIODS = 10
 

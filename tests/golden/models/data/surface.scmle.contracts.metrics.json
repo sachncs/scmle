@@ -24,7 +24,7 @@
     "signature": "(self, positive: Any = None) -> Any"
    }
   },
-  "signature": "(name: str, scoring: str, maximize: bool, tasks: frozenset[scmle.contracts.tasks.kinds.Task], function: collections.abc.Callable[..., float] = <function f1_score at <address>>, methods: tuple[str, ...] = ('predict',)) -> None"
+  "signature": "(*, name: str, scoring: str, maximize: bool, tasks: frozenset[scmle.contracts.tasks.kinds.Task], function: collections.abc.Callable[..., float] = <function f1_score at <address>>, methods: tuple[str, ...] = ('predict',)) -> None"
  },
  "Formula": {
   "bases": [
@@ -55,7 +55,7 @@
     "signature": "(self) -> bool"
    }
   },
-  "signature": "(name: str, scoring: str, maximize: bool, tasks: frozenset[scmle.contracts.tasks.kinds.Task], function: collections.abc.Callable[..., float] = <function accuracy_score at <address>>, method: str = 'predict') -> None"
+  "signature": "(*, name: str, scoring: str, maximize: bool, tasks: frozenset[scmle.contracts.tasks.kinds.Task], function: collections.abc.Callable[..., float] = <function accuracy_score at <address>>, method: str = 'predict') -> None"
  },
  "Metric": {
   "bases": [
@@ -98,6 +98,6 @@
     "signature": "(self) -> bool"
    }
   },
-  "signature": "(name: str, scoring: str, maximize: bool, tasks: frozenset[scmle.contracts.tasks.kinds.Task]) -> None"
+  "signature": "(*, name: str, scoring: str, maximize: bool, tasks: frozenset[scmle.contracts.tasks.kinds.Task]) -> None"
  }
 }

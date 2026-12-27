@@ -22,7 +22,6 @@ from scipy import stats
 
 from scmle.assurance.robustness import shift
 from scmle.contracts import errors
-from scmle.contracts import records
 
 ALPHA = 0.05
 MISSING_LEVEL = "<missing>"
@@ -41,13 +40,10 @@ class Cell:
         interval: Exact interval for the sample share.
         deployment: Share in the deployment population, or None.
         status: `pass`, `fail` or `unverifiable`.
-        migrations: The written layout's version steps, oldest first;
-            version 2 spells `deployment_share` as `deployment`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"deployment_share": "deployment"}),
-    )
+    current: ClassVar[int] = 2
 
     column: str
     level: str
@@ -68,7 +64,7 @@ class Cell:
         record = dataclasses.asdict(self)
         record["status"] = self.status.value
         record["interval"] = list(self.interval)
-        return records.History(self.migrations).upgrade(record, records.ORIGIN)
+        return record
 
 
 def shares(column: pandas.Series) -> dict[str, float]:

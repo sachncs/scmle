@@ -62,9 +62,15 @@ def weighted_error(truth, guess, sample_weight=None):
 
 def test_metrics_report_whether_their_function_takes_weights():
     every = frozenset(tasks.STANDARD_TASKS)
-    plain = scmle.contracts.metrics.Formula("a", "", False, every, plain_error)
+    plain = scmle.contracts.metrics.Formula(
+        name="a", scoring="", maximize=False, tasks=every, function=plain_error
+    )
     weighted = scmle.contracts.metrics.Formula(
-        "b", "", False, every, weighted_error
+        name="b",
+        scoring="",
+        maximize=False,
+        tasks=every,
+        function=weighted_error,
     )
 
     assert not plain.weightable()

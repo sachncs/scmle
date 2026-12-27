@@ -90,6 +90,13 @@
    "MINIMIZE": {
     "kind": "member",
     "value": "minimize"
+   },
+   "operator": {
+    "kind": "property"
+   },
+   "passes": {
+    "kind": "method",
+    "signature": "(self, observed: float, threshold: float) -> bool"
    }
   }
  },

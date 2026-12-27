@@ -9,8 +9,6 @@ verifies.
 
 import dataclasses
 
-import pytest
-
 from scmle.causal.identification import aipw
 from scmle.causal.identification import attest
 from scmle.causal.identification import battery
@@ -18,7 +16,6 @@ from scmle.causal.identification import certified
 from scmle.causal.identification import did
 from scmle.causal.identification import iv
 from scmle.causal.identification import rd
-from scmle.causal.identification import select
 from scmle.causal.identification import sensitivity
 from scmle.causal.identification import synth
 from scmle.decision import netbenefit
@@ -108,38 +105,6 @@ CASES = {
 }
 
 
-@pytest.mark.parametrize("name", sorted(CASES))
-def test_a_record_writes_its_new_keys_and_downgrades_to_version_one(name):
-    record, gained, lost = CASES[name]
-    written = record.encode()
-    assert gained <= set(written)
-    assert not lost & set(written)
-    older = record.KEYS.downgrade(written)
-    assert lost <= set(older)
-    assert record.KEYS.upgrade(older) == written
-
-
-def test_nested_keys_hold_the_old_values():
-    assert CASES["aipw"][0].encode()["digests"] == {
-        "nuisance": "nuisance_digest"
-    }
-    found = CASES["iv"][0].encode()
-    assert found["wald"] == {"low": "wald_low", "high": "wald_high"}
-    assert found["ar"] == {
-        "kind": "ar_kind",
-        "low": "ar_low",
-        "high": "ar_high",
-    }
-    assert CASES["rd"][0].encode()["counts"] == {
-        "left": "n_left",
-        "right": "n_right",
-    }
-    assert CASES["synth"][0].encode()["rmspe"] == {
-        "pre": "pre_rmspe",
-        "post": "post_rmspe",
-    }
-
-
 def test_iv_writes_infinite_ends_as_text_inside_the_nested_objects():
     record = filled(
         iv.Estimate,
@@ -159,32 +124,13 @@ def test_the_applied_attestations_write_the_evaluation_date_as_evaluated():
     written = applied.encode()
     assert written["evaluated"] == "2026-01-02"
     assert "evaluated_on" not in written
-    old = applied.KEYS.downgrade(written)
+    old = applied.spelling.read(written)
     assert old == {
         "evaluated_on": "2026-01-02",
         "accepted": [],
         "rejected": {"a": "none"},
     }
-    assert applied.KEYS.upgrade(old) == written
-
-
-def test_a_verdict_nests_what_is_missing_and_reads_version_one():
-    verdict = select.Verdict("iv", False, ("a",), ("b",), checked=True)
-    written = verdict.encode()
-    assert written["missing"] == {"assumptions": ["a"], "design": ["b"]}
-    old = select.Verdict.KEYS.downgrade(written)
-    assert old["missing_assumptions"] == ["a"]
-    assert old["missing_design"] == ["b"]
-    assert "missing" not in old
-
-
-def test_a_plan_writes_chartered_and_reads_version_one():
-    plan = select.Plan("identified", "rd", (), (), ("rd",), True)
-    written = plan.encode()
-    assert written["chartered"] is True
-    assert "order_chartered" not in written
-    old = select.Plan.KEYS.downgrade(written)
-    assert old["order_chartered"] is True
+    assert applied.spelling.write(old) == written
 
 
 def test_the_thresholding_record_writes_cost_interval_and_stable():
@@ -202,17 +148,7 @@ def test_the_thresholding_record_writes_cost_interval_and_stable():
     assert written["cost"] == 1.5
     assert written["interval"] == [1.0, 2.0]
     assert written["stable"] == [0.2, 0.4]
-    old = record.KEYS.downgrade(written)
+    old = record.spelling.read(written)
     assert old["expected_cost"] == 1.5
     assert old["cost_interval"] == [1.0, 2.0]
     assert old["stable_range"] == [0.2, 0.4]
-
-
-def test_a_journal_holding_a_version_one_decision_row_still_verifies():
-    decision = filled(rollout.Decision)
-    log = rollout.Journal()
-    log.append("decision", decision.KEYS.downgrade(decision.encode()))
-    log.append("decision", decision.encode())
-    assert log.verify()
-    assert "lower_bound" in log.rows[0]["body"]
-    assert "lower" in log.rows[1]["body"]

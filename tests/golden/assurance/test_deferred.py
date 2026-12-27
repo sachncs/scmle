@@ -52,8 +52,10 @@ class World:
         return ledger.Ledger.create(
             path,
             charter_hash="c" * 64,
-            config=online_fdr.Settings(online_fdr.ELOND, Fraction(1, 10)),
-            alpha_confirm=Fraction(1, 20),
+            config=online_fdr.Settings(
+                rule=online_fdr.ELOND, alpha=Fraction(1, 10)
+            ),
+            alpha=Fraction(1, 20),
             seed=7,
         )
 
@@ -76,34 +78,31 @@ class TestBudget:
             {
                 "alpha": alpha.encode(),
                 "parse": [
-                    budget.parse("1/20", "a"),
-                    golden.outcome(budget.parse, "x", "a"),
+                    budget.Amount(name="a").parse("1/20"),
+                    golden.outcome(budget.Amount(name="a").parse, "x"),
                 ],
                 "exact": [
-                    budget.exact(0.25, "a"),
-                    golden.outcome(budget.exact, -1, "a"),
+                    budget.Amount(name="a").exact(0.25),
+                    golden.outcome(budget.Amount(name="a").exact, -1),
                 ],
-                "remaining": budget.remaining(alpha),
-                "spend": golden.outcome(budget.spend, alpha, Fraction(1, 100)),
-                "apportion": golden.outcome(
-                    budget.apportion, alpha, {"a": 1, "b": 3}
-                ),
-                "harmonic": [budget.harmonic(n) for n in (1, 2, 10)],
+                "remaining": alpha.remaining,
+                "spend": golden.outcome(alpha.spend, Fraction(1, 100)),
+                "apportion": golden.outcome(alpha.apportion, {"a": 1, "b": 3}),
+                "harmonic": [budget.Correction.harmonic(n) for n in (1, 2, 10)],
                 "allot": {
-                    c.value: budget.allot(alpha, 4, c)
-                    for c in budget.Correction
+                    c.value: alpha.allot(4, c) for c in budget.Correction
                 },
-                "gammas": [budget.gammas(i, None) for i in (1, 2, 3)]
-                + [budget.gammas(2, 5)],
+                "gammas": [budget.Decision.gammas(i, None) for i in (1, 2, 3)]
+                + [budget.Decision.gammas(2, 5)],
                 "adjust": {
-                    c.value: multiplicity.adjust(
+                    c.value: multiplicity.Adjustment.compute(
                         [0.001, 0.02, 0.04, 0.3], c, Fraction(1, 20)
                     )
                     for c in budget.Correction
                 },
-                "harmonics": multiplicity.harmonics(4),
-                "monotone": multiplicity.monotone([0.3, 0.1, 0.2]),
-                "ratchet": multiplicity.ratchet([0.3, 0.1, 0.2]),
+                "harmonics": multiplicity.Yekutieli().factor(4),
+                "monotone": multiplicity.Hochberg.monotone([0.3, 0.1, 0.2]),
+                "ratchet": multiplicity.Holm.ratchet([0.3, 0.1, 0.2]),
             },
         )
 
@@ -114,7 +113,7 @@ class TestLedger:
         book = World.book(tmp_path / "ledger.jsonl")
         handles = [book.register(World.spec(c)) for c in features.columns]
         results = [book.test(h, features, target) for h in handles]
-        plan = explore.hypothesize(features, "continuous")
+        plan = explore.Plan.hypothesize(features, "continuous")
         other = World.book()
         golden.check(
             "deferred_ledger",
@@ -126,40 +125,43 @@ class TestLedger:
                 .splitlines(),
                 "verify": golden.outcome(book.verify),
                 "plan": plan,
-                "explore": explore.explore(other, features, target, plan),
+                "explore": plan.explore(other, features, target),
                 "classify": [
-                    explore.classify(target, False),
-                    explore.classify((target > 0).astype(int), True),
+                    explore.Target(
+                        values=target, classification=False
+                    ).classify(),
+                    explore.Target(
+                        values=(target > 0).astype(int), classification=True
+                    ).classify(),
                 ],
-                "spearman": bivariate.spearman(
+                "spearman": bivariate.Spearman().calculate(
                     features["signal"].to_numpy(), target.to_numpy()
                 ),
-                "kruskal": bivariate.kruskal(
+                "kruskal": bivariate.Kruskal().calculate(
                     target.to_numpy(), (features["other"] > 0).to_numpy()
                 ),
-                "calculate": bivariate.calculate(
-                    "spearman",
-                    features["noise"].to_numpy(),
-                    target.to_numpy(),
-                    "greater",
+                "calculate": bivariate.Statistic.named("spearman").calculate(
+                    features["noise"].to_numpy(), target.to_numpy(), "greater"
                 ),
-                "calibrate": [online_fdr.calibrate(p) for p in (0.01, 0.5)],
+                "calibrate": [
+                    online_fdr.Calibrator().calibrate(p) for p in (0.01, 0.5)
+                ],
                 "summarize": [
-                    controls.summarize(
+                    controls.Control.summarize(
                         "permuted_target",
                         "ledger",
                         3,
                         tuple(i % 4 for i in range(20)),
                     ),
                     golden.outcome(
-                        controls.summarize,
+                        controls.Control.summarize,
                         "permuted_target",
                         "ledger",
                         3,
                         (0, 1, 0, 2),
                     ),
                 ],
-                "control": controls.control(
+                "control": controls.Control.resample(
                     lambda f, t: int(
                         abs(numpy.corrcoef(f["signal"], t)[0, 1]) > 0.3
                     ),

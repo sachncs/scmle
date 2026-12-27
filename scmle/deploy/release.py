@@ -61,8 +61,7 @@ def revive(record: Mapping[str, Any]) -> registry.Sanction:
     """Rebuilds a promotion approval from its JSON record.
 
     Args:
-        record: The approval's fields, in the written layout (`content`,
-            `approved`) or version 1 (`content_id`, `approved_at`);
+        record: The approval's fields as `Sanction.encode` stored them;
             `evidence` defaults to empty.
 
     Returns:
@@ -81,15 +80,12 @@ def rebuild(record: Mapping[str, Any]) -> observation.Observation:
     """Rebuilds an observation from `Observation.encode`.
 
     Args:
-        record: A record produced by `Observation.encode`, in the written
-            layout (`digests.image`, `observed`) or version 1
-            (`image_digest`, `observed_at`).
+        record: A record produced by `Observation.encode`.
 
     Returns:
         The observation.
     """
-    if "digests" in record or "observed" in record:
-        record = observation.Observation.KEYS.downgrade(dict(record))
+    record = observation.Observation.spelling.read(dict(record))
     return observation.Observation(
         provider=record["provider"],
         service=record["service"],

@@ -43,7 +43,7 @@ def die(number):
 @pytest.mark.parametrize("number", [signal.SIGKILL, signal.SIGSEGV])
 def test_a_signalled_trial_names_its_exit_code(number):
     with pytest.raises(limits.TrialError) as raised:
-        limits.Supervisor(30.0, None).run(die, number)
+        limits.Supervisor(ceiling=30.0, memory=None).run(die, number)
     assert str(raised.value) == f"trial process died (exit code {-number})"
 
 
@@ -85,7 +85,7 @@ def test_a_first_chunk_with_another_ending_is_not_starved(outcomes):
 
 
 def test_the_markers_are_the_messages_the_runtime_writes():
-    supervisor = limits.Supervisor(2.6, None)
+    supervisor = limits.Supervisor(ceiling=2.6, memory=None)
     message = supervisor.violation(types.SimpleNamespace(pid=None), 3.0)
     assert limits.CEILING in message
 

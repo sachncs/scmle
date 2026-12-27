@@ -11,7 +11,7 @@ from scmle.contracts import reliability
 import scmle.governance.reliability
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Workspace:
     """An isolated evidence workspace and the artifacts written into it."""
 

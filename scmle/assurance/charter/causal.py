@@ -110,7 +110,7 @@ class Control:
         variable: The column.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = ()
+    current: ClassVar[int] = 1
 
     kind: str
     variable: str
@@ -126,7 +126,7 @@ class Control:
             raise errors.InputError(
                 f"kind must be one of {NEGATIVE_CONTROL_KINDS}"
             )
-        qualification.Field("variable").require(self.variable)
+        qualification.Field(name="variable").require(self.variable)
 
     def encode(self) -> dict[str, Any]:
         """Serializes the record.
@@ -149,7 +149,7 @@ class Control:
         Returns:
             The rebuilt control.
         """
-        qualification.Stored(cls).require(record)
+        qualification.Stored(kind=cls).require(record)
         return cls(**record)
 
 
@@ -166,7 +166,7 @@ class Subgroup:
         values: The levels, as text, fixed before any data is read.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = ()
+    current: ClassVar[int] = 1
 
     column: str
     values: tuple[str, ...]
@@ -178,12 +178,12 @@ class Subgroup:
             ValueError: If `column` or any value is blank, `values` is not
                 a tuple, is empty, or contains a duplicate.
         """
-        qualification.Field("column").require(self.column)
-        qualification.Field("values").tupled(self.values)
+        qualification.Field(name="column").require(self.column)
+        qualification.Field(name="values").tupled(self.values)
         if not self.values:
             raise errors.InputError("a subgroup needs at least one value")
         for value in self.values:
-            qualification.Field("value").require(value)
+            qualification.Field(name="value").require(value)
         if len(set(self.values)) != len(self.values):
             raise errors.InputError("duplicate subgroup value")
 
@@ -208,7 +208,7 @@ class Subgroup:
         Returns:
             The rebuilt subgroup.
         """
-        qualification.Stored(cls).require(record)
+        qualification.Stored(kind=cls).require(record)
         return cls(record["column"], tuple(record["values"]))
 
 
@@ -222,7 +222,7 @@ class Attestor:
         assumptions: The assumptions of the causal block they may attest.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = ()
+    current: ClassVar[int] = 1
 
     name: str
     role: str
@@ -236,9 +236,9 @@ class Attestor:
                 a tuple, is empty, holds a word `vet` rejects,
                 or contains a duplicate.
         """
-        qualification.Field("name").require(self.name)
-        qualification.Field("role").require(self.role)
-        qualification.Field("assumptions").tupled(self.assumptions)
+        qualification.Field(name="name").require(self.name)
+        qualification.Field(name="role").require(self.role)
+        qualification.Field(name="assumptions").tupled(self.assumptions)
         if not self.assumptions:
             raise errors.InputError("an attestor needs at least one assumption")
         for item in self.assumptions:
@@ -272,7 +272,7 @@ class Attestor:
         Returns:
             The rebuilt attestor.
         """
-        qualification.Stored(cls).require(record)
+        qualification.Stored(kind=cls).require(record)
         return cls(record["name"], record["role"], tuple(record["assumptions"]))
 
 
@@ -290,9 +290,7 @@ class Confounding:
             the biggest pre-period change that the claim must survive.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"m_max": "multiple"}),
-    )
+    current: ClassVar[int] = 2
 
     benchmark: str = "strongest_observed"
     strength: float = 1.0
@@ -309,12 +307,12 @@ class Confounding:
         """
         if self.benchmark not in BENCHMARKS:
             raise errors.InputError(f"benchmark must be one of {BENCHMARKS}")
-        value = qualification.Field("strength").finite(self.strength)
+        value = qualification.Field(name="strength").finite(self.strength)
         if value <= 0:
             raise errors.InputError("strength must be positive")
         if self.benchmark == "fixed" and value >= 1:
             raise errors.InputError("a fixed strength is a partial R2 below 1")
-        if qualification.Field("multiple").finite(self.multiple) < 0:
+        if qualification.Field(name="multiple").finite(self.multiple) < 0:
             raise errors.InputError("multiple must not be negative")
 
     def encode(self) -> dict[str, Any]:
@@ -338,7 +336,7 @@ class Confounding:
         Returns:
             The rebuilt record.
         """
-        return cls(**qualification.Stored(cls).require(record))
+        return cls(**qualification.Stored(kind=cls).require(record))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -379,12 +377,7 @@ class Question:
             `scmle.causal.identification.attest`); required with attestors.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={"negative_controls": "controls", "min_share": "retained"},
-            parts={"sensitivity": Confounding.migrations[0]},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     treatment: str
     outcome: str
@@ -420,8 +413,8 @@ class Question:
                 is not finite; `trim` is not finite or outside [0, 0.5);
                 or `retained` is not finite or outside (0, 1].
         """
-        qualification.Field("treatment").require(self.treatment)
-        qualification.Field("outcome").require(self.outcome)
+        qualification.Field(name="treatment").require(self.treatment)
+        qualification.Field(name="outcome").require(self.outcome)
         if self.estimand not in CAUSAL_ESTIMANDS:
             raise errors.InputError(
                 f"estimand must be one of {CAUSAL_ESTIMANDS}"
@@ -434,7 +427,7 @@ class Question:
             "subgroups",
             "attestors",
         ):
-            qualification.Field(name).tupled(getattr(self, name))
+            qualification.Field(name=name).tupled(getattr(self, name))
         for item in self.assumptions:
             vet(item)
         self.check()
@@ -447,11 +440,11 @@ class Question:
                 "a subgroup cannot be defined by the treatment"
             )
         if self.cutoff is not None:
-            qualification.Field("cutoff").finite(self.cutoff)
-        trim = qualification.Field("trim").finite(self.trim)
+            qualification.Field(name="cutoff").finite(self.cutoff)
+        trim = qualification.Field(name="trim").finite(self.trim)
         if not 0.0 <= trim < MAX_TRIM_EXCLUSIVE:
             raise errors.InputError("trim must be within [0, 0.5)")
-        share = qualification.Field("retained").finite(self.retained)
+        share = qualification.Field(name="retained").finite(self.retained)
         if not 0.0 < share <= 1.0:
             raise errors.InputError("retained must be within (0, 1]")
 
@@ -481,7 +474,7 @@ class Question:
         if self.attestors and not self.attestations:
             raise errors.InputError("attestors need an attestations file")
         if self.attestations is not None:
-            qualification.Field("attestations").require(self.attestations)
+            qualification.Field(name="attestations").require(self.attestations)
             if not self.attestors:
                 raise errors.InputError("an attestations file needs attestors")
         for attestor in self.attestors:
@@ -537,10 +530,10 @@ class Question:
             for f in dataclasses.fields(cls)
             if f.default is not dataclasses.MISSING
         }
-        record = qualification.Stored(cls).require(
+        record = qualification.Stored(kind=cls).require(
             {
                 **defaults,
-                **records.History(cls.migrations, cls.__name__).load(record),
+                **records.Version(cls.current, cls.__name__).load(record),
             }
         )
         sensitivity = record["sensitivity"]

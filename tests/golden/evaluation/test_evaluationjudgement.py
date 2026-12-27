@@ -212,16 +212,6 @@ class TestCriteria:
                 "unknown": golden.attempt(
                     criteria.check, {"rmse": 1.0}, achieved
                 ),
-                "orient": [
-                    criteria.orient({"direction": True}),
-                    criteria.orient({"direction": False}),
-                    criteria.orient({"direction": "higher"}),
-                ],
-                "flag": [
-                    criteria.flag({"direction": "higher"}),
-                    criteria.flag({"direction": "lower"}),
-                    criteria.flag({"direction": True}),
-                ],
             },
         )
 

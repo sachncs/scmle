@@ -119,6 +119,10 @@
    "criterion": {
     "kind": "member_descriptor"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "decision": {
     "kind": "member_descriptor"
    },
@@ -136,9 +140,6 @@
    "limitations": {
     "kind": "member_descriptor"
    },
-   "migrations": {
-    "kind": "tuple"
-   },
    "observed": {
     "kind": "member_descriptor"
    },
@@ -152,7 +153,7 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(criterion: str, claim: str, scope: collections.abc.Mapping[str, str], inputs: collections.abc.Mapping[str, str], command: str, artifact: collections.abc.Mapping[str, str], result: scmle.contracts.evidence.Outcome, reviewer: str, observed: str, limitations: tuple[str, ...], decision: scmle.contracts.evidence.Disposition) -> None"
+  "signature": "(*, criterion: str, claim: str, scope: collections.abc.Mapping[str, str], inputs: collections.abc.Mapping[str, str], command: str, artifact: collections.abc.Mapping[str, str], result: scmle.contracts.evidence.Outcome, reviewer: str, observed: str, limitations: tuple[str, ...], decision: scmle.contracts.evidence.Disposition) -> None"
  },
  "VERSION": {
   "kind": "constant",

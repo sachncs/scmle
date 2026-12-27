@@ -1,6 +1,5 @@
 """Pins the drafter: slots, data checks, assembly, refusal wording and artifacts."""
 
-import hashlib
 import json
 import pathlib
 
@@ -11,7 +10,6 @@ import pytest
 from scmle.assurance.framing import draft
 from scmle.assurance.framing import provenance
 from scmle.assurance.framing import refusal
-from scmle.contracts import signing
 from tests.unit.test_framing_draft import MODEL
 from tests.unit.test_framing_draft import replay
 from tests.unit.test_framing_draft import request
@@ -61,17 +59,9 @@ def test_the_causal_pattern_matches_whole_phrases_in_any_case():
 def test_a_source_description_reads_a_record_with_defaults():
     plain = draft.Offer.decode({"uri": 5, "columns": ["a", "b"]})
     assert plain == draft.Offer("5", ("a", "b"), (), None)
-    full = draft.Offer.decode(
-        {
-            "uri": "u",
-            "columns": ["a", "b"],
-            "primary_key": ["a"],
-            "target_time_column": "b",
-        }
-    )
-    assert full.key == ("a",) and full.time == "b"
     current = {"schema_version": 2, "uri": "u", "columns": ["a", "b"]}
-    assert draft.Offer.decode({**current, "key": ["a"], "time": "b"}) == full
+    full = draft.Offer.decode({**current, "key": ["a"], "time": "b"})
+    assert full.key == ("a",) and full.time == "b"
     with pytest.raises(KeyError):
         draft.Offer.decode({"columns": ["a"]})
     with pytest.raises(KeyError):
@@ -791,23 +781,6 @@ def test_a_refused_draft_has_no_charter_in_its_document():
     document = result.encode()
     assert document["charter"] is None and document["charter_hash"] is None
     assert document["status"] == "refused"
-
-
-def test_the_draft_hash_is_the_sha256_of_the_canonical_document():
-    frame = table()
-    result = draft.frame(request(frame), frame)
-    current = result.encode()
-    document = {
-        **{k: v for k, v in current.items() if k != "pending"},
-        "schema_version": 1,
-        "open_items": current["pending"],
-        "charter": result.charter.anchor(),
-    }
-    assert result.anchor() == {**document, "charter": current["charter"]}
-    assert (
-        result.sha
-        == hashlib.sha256(signing.Signer.canonicalise(document)).hexdigest()
-    )
 
 
 def test_the_artifacts_hold_the_documents_and_the_directory_is_created(

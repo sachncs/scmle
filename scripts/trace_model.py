@@ -147,28 +147,6 @@ def dotted(document: Any, path: str) -> Any:
     return document
 
 
-def field(document: Any, *paths: str) -> Any:
-    """Reads a record key under its current name or an older one.
-
-    Stage B renamed stored record keys (docs/RECORD_KEYS.md), so a trail
-    written by an older scmle holds the old names. The first path that
-    exists wins; when none does, the last one raises as `dotted` does.
-
-    Args:
-        document: The mapping or list to start from.
-        *paths: Dotted paths, the current name first.
-
-    Returns:
-        The value at the first path present.
-    """
-    for path in paths[:-1]:
-        try:
-            return dotted(document, path)
-        except (KeyError, IndexError, ValueError, TypeError):
-            continue
-    return dotted(document, paths[-1])
-
-
 class Walk:
     """Collects the checks of one walk and prints them as it goes.
 
@@ -310,11 +288,10 @@ class Walk:
         self.say(
             f"  target {charter['estimand']['target']}, unit "
             f"{charter['unit']}, moment "
-            f"{field(charter, 'estimand.moment', 'estimand.prediction_moment')}"
+            f"{dotted(charter, 'estimand.moment')}"
         )
         self.check(
-            digest(charter)
-            == field(wrapper, "digests.charter", "charter_hash"),
+            digest(charter) == wrapper["charter_hash"],
             "charter hash matches",
         )
         self.signed(charter, wrapper["signature"], "analyst", "the charter")
@@ -336,14 +313,14 @@ class Walk:
         draft = load(self.base / "framing/framing_draft.json")
         costs = load(self.base / "framing/decision_cost_model.json")
         self.check(
-            field(draft, "digests.charter", "charter_hash") == charter_hash,
+            draft["charter_hash"] == charter_hash,
             "the framing draft is for this charter",
         )
         self.check(
-            field(charter, "costs", "cost_model") == costs,
+            dotted(charter, "costs") == costs,
             "the cost model is the chartered one",
         )
-        pending = field(draft, "pending", "open_items")
+        pending = dotted(draft, "pending")
         self.say(f"  open items left to a person: {pending}")
         cut = (costs["c_10"] - costs["c_00"]) / (
             costs["c_10"] - costs["c_00"] + costs["c_01"] - costs["c_11"]
@@ -395,7 +372,7 @@ class Walk:
         """Runs every step."""
         trail = self.files_and_chain()
         wrapper = self.question()
-        chartered = field(trail, "digests.charter", "charter_hash")
+        chartered = trail["charter_hash"]
         costs, cut = self.framing(chartered, wrapper["charter"])
         inputs = load(self.directory / "inputs.json")
         self.say("4. KPIs, acceptance and the approved expectation")
@@ -404,7 +381,7 @@ class Walk:
         for kpi in inputs["stakeholder"]["kpis"]:
             self.say(f"  KPI '{kpi['kpi']}' -> {kpi['metric']}")
         self.check(
-            field(inputs, "digests.charter", "charter_hash") == chartered,
+            inputs["charter_hash"] == chartered,
             "inputs name this charter",
         )
         for role in ("stakeholder", "reviewer"):
@@ -415,9 +392,7 @@ class Walk:
                 "role": role,
                 "model": inputs["model"],
                 "version": inputs["version"],
-                "charter_hash": field(
-                    inputs, "digests.charter", "charter_hash"
-                ),
+                "charter_hash": inputs["charter_hash"],
                 "body": section,
             }
             self.signed(payload, inputs[role].get("signature"), role, role)
@@ -464,8 +439,8 @@ class Walk:
         self.say("6. Selection, registry and the signed approval")
         evaluation = load(self.base / "run/evaluation.json")
         content_id = file_digest(self.base / "run/model/model_manifest.json")
-        model = field(evaluation, "selected.model", "selected_model")
-        metrics = field(evaluation, "metrics", "test_metrics")
+        model = dotted(evaluation, "selected.model")
+        metrics = dotted(evaluation, "metrics")
         self.say(f"  selected {model}, test {metrics['roc_auc']:.4f} ROC AUC")
         index = load(self.base / "registry/registry.json")
         entry = index["models"][inputs["model"]]["versions"][
@@ -476,7 +451,7 @@ class Walk:
             "the registered bundle is the bundle the run wrote",
         )
         self.check(
-            field(entry, "run", "run_id") == field(evaluation, "run", "run_id"),
+            entry["run_id"] == evaluation["run"],
             "registry names this run",
         )
         promoted = [
@@ -495,7 +470,7 @@ class Walk:
             "the approval is an independent approval",
         )
         self.check(
-            field(approval, "content", "content_id") == content_id,
+            dotted(approval, "content") == content_id,
             "the approval is bound to this bundle",
         )
         self.check(
@@ -524,8 +499,7 @@ class Walk:
         self.check(intact, f"{len(rows)} ledger rows chain")
         header = rows[0]["body"]
         self.check(
-            field(header, "digests.charter", "charter_hash")
-            == field(trail, "digests.charter", "charter_hash"),
+            header["charter_hash"] == trail["charter_hash"],
             "the ledger belongs to this charter",
         )
         content_id = file_digest(self.base / "run/model/model_manifest.json")

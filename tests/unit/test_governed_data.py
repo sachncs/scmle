@@ -14,9 +14,9 @@ from scmle.runtime import retry
 from scmle.storage import objectstore
 
 CONTRACT = snapshot.Contract(
-    "orders",
-    "2",
-    {"id": "int", "amount": "float", "region": "string"},
+    name="orders",
+    schema_version="2",
+    columns={"id": "int", "amount": "float", "region": "string"},
     max_age_seconds=7200,
     keys=("id",),
 )
@@ -30,7 +30,7 @@ def store(tmp_path):
 
 def pick(store, key="o.csv", hours=0.0):
     """A reader whose clock is `hours` after the object was modified."""
-    modified = snapshot.parse(store.head(key).modified)
+    modified = snapshot.Reader.parse(store.head(key).modified)
     now = modified + datetime.timedelta(hours=hours)
     return snapshot.Reader(store, clock=lambda: now)
 
@@ -40,7 +40,7 @@ def test_every_read_records_identity_schema_freshness_and_lineage(store):
     frame, record = pick(store, "in/orders.csv").read("in/orders.csv", CONTRACT)
     assert len(frame) == 3
     assert record.uri == store.uri("in/orders.csv")
-    assert record.sha256 == objectstore.checksum(CSV.encode())
+    assert record.sha256 == objectstore.Depot.checksum(CSV.encode())
     assert record.size == len(CSV) and record.rows == 3
     assert record.schema_version == "2" and record.conforms
     assert record.schema_digest == CONTRACT.digest
@@ -72,7 +72,9 @@ def test_staleness_and_schema_drift_are_recorded_not_hidden(store):
     ignored, drifted = pick(store, "d.csv").read("d.csv", CONTRACT)
     assert not drifted.conforms
     assert drifted.schema_digest != CONTRACT.digest
-    open_ended = snapshot.Contract("x", "1", {"id": "int"})
+    open_ended = snapshot.Contract(
+        name="x", schema_version="1", columns={"id": "int"}
+    )
     ignored, free = pick(store, "d.csv").read("d.csv", open_ended)
     assert free.freshness == snapshot.UNKNOWN
 
@@ -323,7 +325,7 @@ def test_a_crash_between_output_and_checkpoint_recovers_without_duplicates(
         if key == "input/b.csv":
             raise Crash
 
-    crashing = processor(store, before_commit=crash_on_b)
+    crashing = processor(store, hook=crash_on_b)
     with pytest.raises(Crash):
         crashing.run()
     # A killed process cannot release its lock.
@@ -333,7 +335,7 @@ def test_a_crash_between_output_and_checkpoint_recovers_without_duplicates(
     assert list(state.processed) == ["input/a.csv"]
     with pytest.raises(processing.LockError):
         processor(store).run()
-    processor(store).lock()
+    processor(store).release()
     resumed = processor(store).run()
     assert resumed.processed == ("input/b.csv",)
     final = processing.Checkpoint.decode(store.get("state/checkpoint.json")[0])
@@ -361,7 +363,7 @@ def test_transient_failures_are_retried_with_backoff(store):
         store,
         CONTRACT,
         flaky,
-        policy=retry.Retries(4, 1.0, 2.0),
+        policy=retry.Retries(attempts=4, base_delay_seconds=1.0, factor=2.0),
         sleep=waits.append,
     ).run()
     assert run.failed is None and run.processed == (
@@ -401,7 +403,7 @@ def test_exhausted_or_permanent_failures_stop_at_the_object_and_keep_progress(
         other,
         CONTRACT,
         always_busy,
-        policy=retry.Retries(2, 0.0),
+        policy=retry.Retries(attempts=2, base_delay_seconds=0.0),
         sleep=lambda s: None,
     ).run()
     assert run.failed == "input/a.csv" and "RetryError" in run.error
@@ -480,9 +482,9 @@ def test_a_second_run_cannot_share_the_checkpoint(store):
     assert store.exists("state/lock")
 
 
-def test_max_objects_bounds_a_run_and_the_next_continues(store):
+def test_a_limit_bounds_a_run_and_the_next_continues(store):
     seed(store)
-    first = processor(store).run(max_objects=1)
+    first = processor(store).run(limit=1)
     assert first.processed == ("input/a.csv",)
     second = processor(store).run()
     assert second.processed == ("input/b.csv",) and second.skipped == (
@@ -491,14 +493,16 @@ def test_max_objects_bounds_a_run_and_the_next_continues(store):
 
 
 def test_processing_needs_key_columns():
-    contract = snapshot.Contract("x", "1", {"id": "int"})
+    contract = snapshot.Contract(
+        name="x", schema_version="1", columns={"id": "int"}
+    )
     with pytest.raises(errors.ConfigError):
         processing.Processor(objectstore.Disk("/tmp/unused"), contract, upper)
 
 
 def test_the_frame_dtype_kinds_are_reader_independent():
     frame = pandas.DataFrame({"a": [1], "b": [1.5], "c": ["x"], "d": [True]})
-    assert snapshot.dtypes(frame) == {
+    assert snapshot.Contract.dtypes(frame) == {
         "a": "int",
         "b": "float",
         "c": "string",
@@ -508,7 +512,7 @@ def test_the_frame_dtype_kinds_are_reader_independent():
 
 def test_a_connector_reader_reads_the_object_a_store_uri_names(store):
     store.put("data/a.csv", b"x,y\n1,2\n")
-    read = snapshot.adapt(store)
+    read = snapshot.Fetcher(store)
 
     assert read(store.uri("data/a.csv")) == b"x,y\n1,2\n"
     with pytest.raises(objectstore.AbsentError):

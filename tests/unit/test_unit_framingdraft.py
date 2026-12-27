@@ -4,7 +4,6 @@ import json
 
 import numpy
 import pandas
-import pytest
 
 from scmle.assurance.framing import costs
 from scmle.assurance.framing import provenance
@@ -64,26 +63,6 @@ def test_causal_words_and_backticks_are_found():
     assert records.BACKTICKED.findall("use `a` and `b c`") == ["a", "b c"]
 
 
-def test_an_offer_reads_current_and_old_layouts():
-    current = records.Offer.decode(
-        {"uri": "u", "columns": ["a"], "key": ["a"], "time": "t"}
-    )
-    assert current == records.Offer("u", ("a",), ("a",), "t")
-    old = records.Offer.decode(
-        {
-            "uri": 5,
-            "columns": ["a"],
-            "primary_key": ["a"],
-            "target_time_column": "t",
-        }
-    )
-    assert old == records.Offer("5", ("a",), ("a",), "t")
-    bare = records.Offer.decode({"uri": "u", "columns": []})
-    assert (bare.key, bare.time) == ((), None)
-    with pytest.raises(KeyError):
-        records.Offer.decode({"columns": []})
-
-
 def test_a_probe_serializes_every_field():
     probe = records.Probe("n", ok=True, blocking=False, detail="d")
     assert probe.encode() == {
@@ -104,10 +83,6 @@ def test_a_refused_draft_document_and_digest():
     assert document["pending"] == []
     assert document["discarded"] == ["gone"]
     assert document["label"].startswith("a drafted charter is a draft")
-    anchor = draft.anchor()
-    assert anchor["schema_version"] == 1
-    assert "open_items" in anchor
-    assert "pending" not in anchor
     assert len(draft.sha) == 64
     assert draft.sha == framer.refused("why", {"x": 1}, discarded=("gone",)).sha
     assert draft.sha != framer.refused("other", {"x": 1}).sha

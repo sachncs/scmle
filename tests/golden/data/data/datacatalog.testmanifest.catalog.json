@@ -3,7 +3,7 @@
   "error": "InputError",
   "message": "kind must not be empty"
  },
- "canonize": "{\"blockers\":[\"source_acquisition_method_not_declared\",\"privacy_and_retention_not_assessed\",\"missingness_policy_not_declared\",\"duplicate_policy_not_declared\",\"custom\"],\"columns\":[{\"kind\":\"float64\",\"name\":\"x\"},{\"kind\":\"str\",\"name\":\"kind\"},{\"kind\":\"int64\",\"name\":\"y\"}],\"digests\":{\"content\":\"sha256:a9dda0c56781f906acd2404f138fa968d8be2a6336a4b3bb0c5259d45f7cd06f\"},\"duplicates\":{\"fraction\":0.4,\"method\":\"pandas.DataFrame.duplicated(keep=False)\",\"rows\":2,\"status\":\"observed\"},\"kind\":\"pandas_dataframe\",\"label\":{\"distinct\":2,\"distribution\":{\"0\":2,\"1\":3},\"field\":\"y\",\"missing\":0,\"observed\":5,\"status\":\"observed\"},\"limitations\":[\"curation_only_no_model_fit_or_performance_claim\",\"missing_values_are_reported_not_repaired\",\"duplicate_rows_are_reported_not_removed\",\"extra\"],\"missingness\":{\"fields\":{\"kind\":1,\"x\":1,\"y\":0},\"incomplete\":2,\"missing\":2,\"missing_fraction\":0.13333333333333333,\"status\":\"observed\",\"total\":15},\"samples\":5,\"schema_version\":3,\"shape\":[5,3],\"source\":{\"acquisition\":\"\",\"identity\":\"sha256:4d3738f9479dae5f4ca4a0a494716ff2208751810661f4386f8ba3c46bde1938\",\"owner\":\"team\",\"privacy\":\"\",\"uri\":\"s3://bucket/frame.csv\",\"version\":\"\"}}",
+ "canonize": "{\"blockers\":[\"source_acquisition_method_not_declared\",\"privacy_and_retention_not_assessed\",\"missingness_policy_not_declared\",\"duplicate_policy_not_declared\",\"custom\"],\"columns\":[{\"kind\":\"float64\",\"name\":\"x\"},{\"kind\":\"str\",\"name\":\"kind\"},{\"kind\":\"int64\",\"name\":\"y\"}],\"digests\":{\"content\":\"sha256:a9dda0c56781f906acd2404f138fa968d8be2a6336a4b3bb0c5259d45f7cd06f\"},\"duplicates\":{\"fraction\":0.4,\"method\":\"pandas.DataFrame.duplicated(keep=False)\",\"rows\":2,\"status\":\"observed\"},\"kind\":\"pandas_dataframe\",\"label\":{\"distinct\":2,\"distribution\":{\"0\":2,\"1\":3},\"field\":\"y\",\"missing\":0,\"observed\":5,\"status\":\"observed\"},\"limitations\":[\"curation_only_no_model_fit_or_performance_claim\",\"missing_values_are_reported_not_repaired\",\"duplicate_rows_are_reported_not_removed\",\"extra\"],\"missingness\":{\"fields\":{\"kind\":1,\"x\":1,\"y\":0},\"incomplete\":2,\"missing\":2,\"missing_fraction\":0.13333333333333333,\"status\":\"observed\",\"total\":15},\"samples\":5,\"schema_version\":3,\"shape\":[5,3],\"source\":{\"acquisition\":\"\",\"identity\":\"sha256:c626fb9c6e95817b88f3e90d689afa165f61168c02ab1bc2bca4fc57a613875d\",\"owner\":\"team\",\"privacy\":\"\",\"uri\":\"s3://bucket/frame.csv\",\"version\":\"\"}}",
  "contents": {
   "blockers": [
    "source_acquisition_method_not_declared",
@@ -73,7 +73,7 @@
   ],
   "source": {
    "acquisition": "",
-   "identity": "sha256:4d3738f9479dae5f4ca4a0a494716ff2208751810661f4386f8ba3c46bde1938",
+   "identity": "sha256:c626fb9c6e95817b88f3e90d689afa165f61168c02ab1bc2bca4fc57a613875d",
    "owner": "team",
    "privacy": "",
    "uri": "s3://bucket/frame.csv",
@@ -102,7 +102,7 @@
     "name": "y"
    }
   ],
-  "digest": "sha256:6f06424e07b6628416ff0a65494649071dd0dfb6c0d4c64251ab75172844752e",
+  "digest": "sha256:b90635ee723a64dcf752fb4cbdd9f45a7480272a5f8b59d14eb3db2a84362401",
   "digests": {
    "content": "sha256:a9dda0c56781f906acd2404f138fa968d8be2a6336a4b3bb0c5259d45f7cd06f"
   },
@@ -150,14 +150,14 @@
   ],
   "source": {
    "acquisition": "",
-   "identity": "sha256:4d3738f9479dae5f4ca4a0a494716ff2208751810661f4386f8ba3c46bde1938",
+   "identity": "sha256:c626fb9c6e95817b88f3e90d689afa165f61168c02ab1bc2bca4fc57a613875d",
    "owner": "team",
    "privacy": "",
    "uri": "s3://bucket/frame.csv",
    "version": ""
   }
  },
- "digest": "sha256:6f06424e07b6628416ff0a65494649071dd0dfb6c0d4c64251ab75172844752e",
+ "digest": "sha256:b90635ee723a64dcf752fb4cbdd9f45a7480272a5f8b59d14eb3db2a84362401",
  "fromdict": true,
  "gleaned": {
   "blockers": [
@@ -169,7 +169,7 @@
     "name": "a"
    }
   ],
-  "digest": "sha256:ce398bc2a85e97a2dccce1c9758b01a6d968aa878f89f20578026da5ca7a7a3a",
+  "digest": "sha256:bb482ad742231f7680190ace6d0c0b1a42b599b8b7d3938768351ee6688661ef",
   "digests": {
    "content": "sha256:abababababababababababababababababababababababababababababababab"
   },
@@ -213,7 +213,7 @@
   ],
   "source": {
    "acquisition": "",
-   "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+   "identity": "sha256:8abcb9b94aec6fdcf4a487dceaceab2537dd74e392338528d9a4d4c9518c2408",
    "owner": "",
    "privacy": "",
    "uri": "memory:",
@@ -235,7 +235,7 @@
      "name": "payload"
     }
    ],
-   "digest": "sha256:cf9ba913ace3790993cbd647559579b72bb49434ec57665dead58ce6e5a389f6",
+   "digest": "sha256:11f3e86d8caf81aeca7f488149f2ef7d90e282d12603932133c11609a6e314b0",
    "digests": {
     "content": "sha256:808b59664b6adb9274e3bbd0766e7aec9659786c22fdb825c49ca7fda1c6236e"
    },
@@ -274,7 +274,7 @@
    ],
    "source": {
     "acquisition": "",
-    "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+    "identity": "sha256:8abcb9b94aec6fdcf4a487dceaceab2537dd74e392338528d9a4d4c9518c2408",
     "owner": "",
     "privacy": "",
     "uri": "memory:",
@@ -298,7 +298,7 @@
      "name": "value"
     }
    ],
-   "digest": "sha256:be72628a61d5ce7554ba814d64a18c0a60992f6a05f5fa85d3aa4f2087854817",
+   "digest": "sha256:57515350796db42fce3de8aade1ffa65948209a90639ec2cad81eb8672bd3edd",
    "digests": {
     "content": "sha256:55dff63fb1107e383245fa9ad92ad8692dd026e9e17d1a37d65e37a4f8ada46f"
    },
@@ -339,7 +339,7 @@
    ],
    "source": {
     "acquisition": "",
-    "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+    "identity": "sha256:8abcb9b94aec6fdcf4a487dceaceab2537dd74e392338528d9a4d4c9518c2408",
     "owner": "",
     "privacy": "",
     "uri": "memory:",
@@ -369,7 +369,7 @@
      "name": "y"
     }
    ],
-   "digest": "sha256:5d561e54452f61056d8e42f8785c512f5edb511f6bf88edb042e8237ea852153",
+   "digest": "sha256:709352ca600d7201db5b9fdfa659bf4a9503e8f49d920956283a69c10614dbfd",
    "digests": {
     "content": "sha256:a9dda0c56781f906acd2404f138fa968d8be2a6336a4b3bb0c5259d45f7cd06f"
    },
@@ -414,7 +414,7 @@
    ],
    "source": {
     "acquisition": "",
-    "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+    "identity": "sha256:8abcb9b94aec6fdcf4a487dceaceab2537dd74e392338528d9a4d4c9518c2408",
     "owner": "",
     "privacy": "",
     "uri": "memory:",
@@ -438,7 +438,7 @@
      "name": "b"
     }
    ],
-   "digest": "sha256:520f7a6aa3f9b661132d58d60966d5ca7dcd570dae9b84556ad90f016917902b",
+   "digest": "sha256:de484a3f13200ad8957c8d3af5011a4c6c9f44f32cb4638596626b0940c3f357",
    "digests": {
     "content": "sha256:da91ba0364523a8fdf6629647b90886addad69184e0c8aca987e0ff109725998"
    },
@@ -480,7 +480,7 @@
    ],
    "source": {
     "acquisition": "",
-    "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+    "identity": "sha256:8abcb9b94aec6fdcf4a487dceaceab2537dd74e392338528d9a4d4c9518c2408",
     "owner": "",
     "privacy": "",
     "uri": "memory:",
@@ -512,7 +512,7 @@
      "name": "3"
     }
    ],
-   "digest": "sha256:980da422fb5a35b1c8b596cfd9a664a475acdc48eb1881f4c687494b1ef863bb",
+   "digest": "sha256:0003c4b052756505befe4454fd5addb1d24ba1422927efeb922655d1657b9cc1",
    "digests": {
     "content": "sha256:907d4b7262d71ee429797e6b5a5480d01970d7fd960fc2adcc4b27d8832f1658"
    },
@@ -556,7 +556,7 @@
    ],
    "source": {
     "acquisition": "",
-    "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+    "identity": "sha256:8abcb9b94aec6fdcf4a487dceaceab2537dd74e392338528d9a4d4c9518c2408",
     "owner": "",
     "privacy": "",
     "uri": "memory:",
@@ -586,7 +586,7 @@
      "name": "b"
     }
    ],
-   "digest": "sha256:fbfb3cd20750faa668eee5361a2ab81458482c528a23985231cfaf97d2318862",
+   "digest": "sha256:a59213573ec6181e92f8545401a143fffc2cfa64eac30262ccfca261a8539798",
    "digests": {
     "content": "sha256:08ca71ef2e1345eaddbd67627b2a338452c8a61cbdcd455edcdcdfaab3c357f0"
    },
@@ -630,7 +630,7 @@
    ],
    "source": {
     "acquisition": "",
-    "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+    "identity": "sha256:8abcb9b94aec6fdcf4a487dceaceab2537dd74e392338528d9a4d4c9518c2408",
     "owner": "",
     "privacy": "",
     "uri": "memory:",
@@ -650,7 +650,7 @@
      "name": "value"
     }
    ],
-   "digest": "sha256:b6e8ee06adf82867a30d35ed8ff60d7cd3e1c6889466dd2b326b1af366ffe30b",
+   "digest": "sha256:1c967e6d928e9e094896d0c511e9da58633bb4427895737179f01a182d617fdb",
    "digests": {
     "content": "sha256:37056c9b4dc22a2ab4bda9c9f8272f69cec42435f2a6cad0c637078584e15b72"
    },
@@ -688,7 +688,7 @@
    "shape": [],
    "source": {
     "acquisition": "",
-    "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+    "identity": "sha256:8abcb9b94aec6fdcf4a487dceaceab2537dd74e392338528d9a4d4c9518c2408",
     "owner": "",
     "privacy": "",
     "uri": "memory:",
@@ -710,7 +710,7 @@
      "name": "s"
     }
    ],
-   "digest": "sha256:3799d64b02cae2c2c68bf20dd3bc2169ed5fbce3c7fbdcdddfdd98299e1ede68",
+   "digest": "sha256:ee480a3e2950ae13cbc6bde9efe07bd96dc5501077596994bf492df402c683d1",
    "digests": {
     "content": "sha256:ab32940af404515f251105bae5535893f60c98100ae2ff8d1fb22376635555f7"
    },
@@ -753,7 +753,7 @@
    ],
    "source": {
     "acquisition": "",
-    "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+    "identity": "sha256:8abcb9b94aec6fdcf4a487dceaceab2537dd74e392338528d9a4d4c9518c2408",
     "owner": "",
     "privacy": "",
     "uri": "memory:",
@@ -773,7 +773,7 @@
      "name": "value"
     }
    ],
-   "digest": "sha256:48f8f52b3e24fa512dd6a44bf67b1492521795239e3724c8e477a9088805a105",
+   "digest": "sha256:3f04495f34c564b3a01394a54e1b74abcbc03c0f399442db37daef6f4c35638a",
    "digests": {
     "content": "sha256:934492198f585bd4e55ae7c65e5d263e4788b9232432c45ea96e5d7d6591e4a3"
    },
@@ -811,7 +811,7 @@
    "shape": [],
    "source": {
     "acquisition": "",
-    "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+    "identity": "sha256:8abcb9b94aec6fdcf4a487dceaceab2537dd74e392338528d9a4d4c9518c2408",
     "owner": "",
     "privacy": "",
     "uri": "memory:",
@@ -832,7 +832,7 @@
      "name": "value"
     }
    ],
-   "digest": "sha256:5f0012649365aabd8c9ed5eac2b7ab4307ef47b728b06b1ec1419e3e238cbcfb",
+   "digest": "sha256:674dd431da1185dc51db9fe0062b888165af115289a3894a72d413fa84671a02",
    "digests": {
     "content": "sha256:cea0311be9ce59a812a6d9e8fd352957a7ca826ce03c68dd3e6b0ba926d5eed6"
    },
@@ -874,7 +874,7 @@
    ],
    "source": {
     "acquisition": "",
-    "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+    "identity": "sha256:8abcb9b94aec6fdcf4a487dceaceab2537dd74e392338528d9a4d4c9518c2408",
     "owner": "",
     "privacy": "",
     "uri": "memory:",
@@ -894,7 +894,7 @@
      "name": "value"
     }
    ],
-   "digest": "sha256:5ca25ba27eb178c4c68fe0b9eb395d966cdcf1e5b3729b18e3b91964a811d4e9",
+   "digest": "sha256:eaac378e0abf6a11200dcc65600d0f27765a3a42617f51121800102fb9623d94",
    "digests": {
     "content": "sha256:e39d7b89b7b7a64a412326f911d14cc1a281e043425eaf48c2d500bc00824878"
    },
@@ -934,7 +934,7 @@
    ],
    "source": {
     "acquisition": "",
-    "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+    "identity": "sha256:8abcb9b94aec6fdcf4a487dceaceab2537dd74e392338528d9a4d4c9518c2408",
     "owner": "",
     "privacy": "",
     "uri": "memory:",
@@ -1016,14 +1016,14 @@
    ],
    "source": {
     "acquisition": "",
-    "identity": "sha256:4d3738f9479dae5f4ca4a0a494716ff2208751810661f4386f8ba3c46bde1938",
+    "identity": "sha256:c626fb9c6e95817b88f3e90d689afa165f61168c02ab1bc2bca4fc57a613875d",
     "owner": "team",
     "privacy": "",
     "uri": "s3://bucket/frame.csv",
     "version": ""
    }
   },
-  "sha256:6f06424e07b6628416ff0a65494649071dd0dfb6c0d4c64251ab75172844752e"
+  "sha256:b90635ee723a64dcf752fb4cbdd9f45a7480272a5f8b59d14eb3db2a84362401"
  ],
  "missing": {
   "error": "InputError",

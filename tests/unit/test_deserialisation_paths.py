@@ -88,8 +88,10 @@ def bundle(folder: pathlib.Path, key: str | None) -> None:
     target = pandas.Series((features.num > 0).astype(int))
     plan = data.Blueprint(numeric=("num",), categorical=("cat",))
     adapter = scmle.models.registry.Catalog.stock().get("logistic_regression")
-    pipe = preprocessing.instantiate(plan, adapter, tasks.Task.BINARY, 0).fit(
-        features, target
+    pipe = (
+        preprocessing.Candidate(plan=plan)
+        .instantiate(adapter, tasks.Task.BINARY, 0)
+        .fit(features, target)
     )
     made = model.Bundle.create(
         pipe, plan, features, "y", "binary_classification", "roc_auc", "lr"
@@ -150,9 +152,9 @@ def packaged(module):
         payload = tmp_path / "model.joblib"
         payload.write_bytes(tripwire())
         manifest = {
-            "schema_version": 1,
+            "schema_version": module.archive.MANIFEST,
             "model_path": "model.joblib",
-            "artifact_digest": module.digest(payload),
+            "artifact_digest": module.Classifier.checksum(payload),
         }
         if key is not None:
             manifest = envelope.Manifest(content=manifest).sign(key)
@@ -225,8 +227,7 @@ ATTACKS = {
     "scmle.models.deeplearning.jepa:Embedder.restore": Attack(
         checkpointed(jepa.Embedder)
     ),
-    "scmle.models.documents.archive:Archive.load": Attack(packaged(documents)),
-    "scmle.models.images.archive:Archive.load": Attack(packaged(images)),
+    "scmle.models.packaging:Archive.load": Attack(packaged(documents)),
     "scmle.pipeline.products:Kept.load": Attack(kept, None),
 }
 # Sites that read no input: one attack each, and no positive control.
@@ -268,6 +269,14 @@ def test_attack_reaches_the_sink(site, tmp_path):
         load()
     assert TRIPPED, f"{site} refused correctly signed bytes before its sink"
     TRIPPED.clear()
+
+
+@pytest.mark.parametrize("key", [None, WRONG], ids=["unsigned", "wrong-key"])
+def test_the_image_archive_shares_the_package_refusal(key, tmp_path):
+    """The image model loads through the same `packaging.Archive.load`."""
+    with pytest.raises(ATTACKS["scmle.models.packaging:Archive.load"].refusal):
+        packaged(images)(tmp_path, key)()
+    assert not TRIPPED
 
 
 def test_kept_refuses_a_signed_product_the_record_does_not_name(tmp_path):

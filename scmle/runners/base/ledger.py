@@ -10,7 +10,7 @@ from scmle.runners import checkpoint
 from scmle.runners.base import job
 from scmle.storage import objectstore
 
-MANIFEST_FORMAT = 2  # 1: multi-word keys; 2: the vocabulary of phase 5
+MANIFEST_FORMAT = 2  # the one format this build reads and writes
 
 
 @dataclasses.dataclass(slots=True)
@@ -63,27 +63,10 @@ class Manifest:
             run at the end.
         started: UTC time the run was registered.
         ended: UTC time the run ended; empty while running.
-        migrations: The manifest's format steps, oldest first; the format
-            is stored under `format` (its attempts keep their keys).
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {
-                "run_id": "identifier",
-                "total_cost": "cost",
-                "started_at": "started",
-                "ended_at": "ended",
-            },
-            groups={
-                "digests": {
-                    "spec_digest": "spec",
-                    "project_digest": "project",
-                    "result_sha256": "result",
-                }
-            },
-        ),
-    )
+    current: ClassVar[int] = 2
 
     identifier: str
     runner: str
@@ -113,19 +96,18 @@ class Manifest:
         """Rebuilds a manifest from its stored form.
 
         Args:
-            record: A dict produced by `encode`; format 1 is migrated.
+            record: A dict produced by `encode`.
 
         Returns:
             The manifest.
 
         Raises:
-            InputError: If the format is not a positive integer or is newer
-                than this build.
+            InputError: If the format is not `MANIFEST_FORMAT`.
         """
-        fields = records.History(cls.migrations, "run manifest", "format").load(
-            record
+        fields = dict(record)
+        records.Version(MANIFEST_FORMAT, "run manifest").check(
+            fields.pop("format", None)
         )
-        del fields[records.KEY]
         fields["attempts"] = [Attempt(**a) for a in fields["attempts"]]
         return cls(**fields)
 

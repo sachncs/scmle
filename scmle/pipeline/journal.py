@@ -97,12 +97,12 @@ class Journal:
             if self.log is not None and self.store is not None:
                 self.log.emit(
                     events.Event(
-                        self.store.run,
-                        kind,
-                        reason,
-                        self.spec.digest(),
-                        artifacts,
-                        data or {},
+                        run_id=self.store.run,
+                        kind=kind,
+                        reason=reason,
+                        config_hash=self.spec.digest(),
+                        artifacts=artifacts,
+                        data=data or {},
                     )
                 )
 
@@ -152,7 +152,9 @@ class Journal:
         """
         with self.lock:
             self.outcomes.append(
-                experiments.Decision(technique, action, reason)
+                experiments.Decision(
+                    technique=technique, action=action, reason=reason
+                )
             )
 
     def transcribe(self, outcome: experiments.Trial) -> None:

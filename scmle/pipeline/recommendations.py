@@ -7,10 +7,13 @@ They are advice, never automatic actions.
 
 import abc
 import dataclasses
+import logging
 from typing import Any
 
 from scmle.contracts import data
 from scmle.contracts import tasks
+
+logger = logging.getLogger(__name__)
 
 SMALL_DATA_ROWS = 500
 MISSING_SHARE = 0.30

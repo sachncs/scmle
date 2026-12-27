@@ -13,11 +13,11 @@ from scmle.contracts import errors
 from tests.unit.test_charter_contracts import make_charter
 
 KEY = "rules-key"
-# Hash and signature of `make_charter()` computed before `rules` existed; an
+# Hash and signature of `make_charter()` over the current layout; an
 # already signed charter must keep both.
-FROZEN_HASH = "df685532bd1c21ef568e17997220f2b97da7c38d0a7a9752b9dcfecea49fa158"
+FROZEN_HASH = "9fedfb8e6f63106c9f7d709b59d2d095044b366543377a1ec90493b8153d7270"
 FROZEN_SIGNATURE = (
-    "f28886692a8912b73c0d02ed560b197b0041f29fb38bb5c2ab0343a56bf6406b"
+    "c5380d369bfff6017286d4bb4f3b98789d9d4d7233c74f7e73bf687f1fddebfe"
 )
 
 

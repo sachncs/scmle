@@ -115,14 +115,6 @@ def test_unsigned_dict_is_exactly_the_schema_two_record():
     }
 
 
-def test_a_version_one_record_keeps_its_stored_layout():
-    assert build_record(schema_version=1).preimage() == {
-        "schema_version": 1,
-        "run_id": "r",
-        "subjects": {
-            "model_manifest_sha256": "m",
-            "provenance_sha256": "p",
-            "sbom_sha256": "s",
-        },
-        "signature_present": True,
-    }
+def test_a_version_one_record_is_refused():
+    with pytest.raises(ValueError, match="schema version 1; this build"):
+        build_record(schema_version=1)

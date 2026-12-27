@@ -53,7 +53,7 @@
   ],
   "version": "1.2.0"
  },
- "digest": "sha256:002ff71e0ff0f27b9053875327409cc5805b065cda61931d369b2d37ba84bd0d",
+ "digest": "sha256:5aced3828566ff3fdc78d0169ecf5794a256921b2892ecd28a8b927ac3638752",
  "probes": {
   "grace": 60.0,
   "liveness": "/livez",

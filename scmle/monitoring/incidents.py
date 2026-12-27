@@ -128,27 +128,10 @@ class Incident:
         resolver: Who resolved it.
         resolution: How it was resolved.
         digests: `evidence`, the digest of the resolution evidence, or None.
-        migrations: The snapshot's version steps, oldest first.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {
-                "incident_id": "identifier",
-                "target_name": "target",
-                "opened_at": "opened",
-                "observed_at": "observed",
-                "alert_route": "route",
-                "run_id": "run",
-                "rollback_target": "rollback",
-                "acknowledged_at": "acknowledged",
-                "acknowledged_by": "acknowledger",
-                "resolved_at": "resolved",
-                "resolved_by": "resolver",
-            },
-            groups={"digests": {"evidence_digest": "evidence"}},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     identifier: str
     target: str
@@ -225,15 +208,14 @@ class Incident:
         record = dataclasses.asdict(self)
         record["status"] = self.status.value
         record["digests"] = dict(self.digests)
-        return {records.KEY: records.ORIGIN + len(self.migrations), **record}
+        return {records.KEY: self.current, **record}
 
     @classmethod
     def decode(cls, record: Mapping[str, Any]) -> "Incident":
         """Rebuilds an incident from a journal snapshot.
 
         Journal rows are verified as stored (`Incidents.read`) before
-        they are rebuilt; a snapshot without `schema_version` is version 1
-        and is migrated.
+        they are rebuilt.
 
         Args:
             record: A dict produced by `encode`.
@@ -245,7 +227,7 @@ class Incident:
             ValueError: If the version is not a positive integer or is newer
                 than this build.
         """
-        values = records.History(cls.migrations, "incident").load(record)
+        values = records.Version(cls.current, "incident").load(record)
         digests = values.get("digests")
         return cls(
             identifier=str(values["identifier"]),

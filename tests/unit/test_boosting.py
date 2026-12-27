@@ -44,7 +44,7 @@ class ClassStyleBooster(boosters.Booster):
     requires = ("not_installed_pkg",)
     classifier = "Classifier"
     regressor = "Regressor"
-    capabilities = models.Capabilities(tasks.STANDARD_TASKS)
+    capabilities = models.Capabilities(tasks=tasks.STANDARD_TASKS)
 
 
 def test_class_style_subclass_keeps_class_level_data():

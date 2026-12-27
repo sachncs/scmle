@@ -10,6 +10,10 @@
   ],
   "kind": "class",
   "members": {
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "decode": {
     "kind": "classmethod",
     "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
@@ -17,9 +21,6 @@
    "encode": {
     "kind": "method",
     "signature": "(self) -> dict[str, str]"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "relationship": {
     "kind": "member_descriptor"
@@ -31,7 +32,7 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(source: str, target: str, relationship: str) -> None"
+  "signature": "(*, source: str, target: str, relationship: str) -> None"
  },
  "Graph": {
   "bases": [
@@ -42,10 +43,6 @@
    "add": {
     "kind": "method",
     "signature": "(self, node: scmle.contracts.lineage.Node) -> None"
-   },
-   "anchor": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    },
    "canonize": {
     "kind": "method",
@@ -161,6 +158,10 @@
    "attributes": {
     "kind": "member_descriptor"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "decode": {
     "kind": "classmethod",
     "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
@@ -177,11 +178,8 @@
    },
    "kind": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    }
   },
-  "signature": "(identifier: str, kind: scmle.contracts.lineage.Kind, digest: str, attributes: collections.abc.Mapping[str, str] = <factory>) -> None"
+  "signature": "(*, identifier: str, kind: scmle.contracts.lineage.Kind, digest: str, attributes: collections.abc.Mapping[str, str] = <factory>) -> None"
  }
 }

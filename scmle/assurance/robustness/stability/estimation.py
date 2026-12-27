@@ -15,7 +15,6 @@ from scmle.assurance.charter import contracts
 from scmle.assurance.robustness import multiverse
 from scmle.contracts import errors
 from scmle.contracts import qualification
-from scmle.contracts import records
 from scmle.runtime import randomness
 
 DETECTOR_ID = "f6-stability"
@@ -55,14 +54,10 @@ class Thresholds:
             headline effect.
         exclusion: Smallest share of specifications whose perturbation interval
             excludes zero.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `agreement` and `exclusion`, the
-            charter's spelling.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"s_min": "agreement", "q_min": "exclusion"}),
-    )
+    current: ClassVar[int] = 2
 
     agreement: float = 0.8
     band: float = 0.5
@@ -79,10 +74,10 @@ class Thresholds:
             ("s_min", self.agreement),
             ("q_min", self.exclusion),
         ):
-            share = qualification.Field(name).finite(value)
+            share = qualification.Field(name=name).finite(value)
             if not 0.0 < share <= 1.0:
                 raise errors.InputError(f"{name} must be within (0, 1]")
-        if qualification.Field("band").finite(self.band) <= 0.0:
+        if qualification.Field(name="band").finite(self.band) <= 0.0:
             raise errors.InputError("band must be positive")
 
     def encode(self) -> dict[str, float]:
@@ -91,9 +86,7 @@ class Thresholds:
         Returns:
             The thresholds `agreement`, `band` and `exclusion` by name.
         """
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        return dataclasses.asdict(self)
 
 
 DEFAULT_RULE = Thresholds()

@@ -2,33 +2,18 @@
 
 from collections.abc import Mapping
 import dataclasses
-import functools
 from typing import Any
-from typing import ClassVar
 
 import numpy
 
 from scmle.contracts import errors
-from scmle.contracts import records
 from scmle.evaluation.envelope import Counts
 from scmle.evaluation.envelope import Envelope
-from scmle.evaluation.envelope import fold
 from scmle.evaluation.envelope import lowercase
-from scmle.evaluation.envelope import rename
-from scmle.evaluation.envelope import unfold
 from scmle.evaluation.parameter_estimation.config import Config
 from scmle.evaluation.parameter_estimation.declaration import Estimand
 from scmle.evaluation.parameter_estimation.declaration import Estimate
 from scmle.evaluation.parameter_estimation.declaration import Prior
-
-NESTED = {
-    "rows": {
-        "rows_input": "received",
-        "rows_used": "used",
-        "rows_dropped": "dropped",
-    },
-    "digests": {"raw_input_fingerprint": "frame"},
-}
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -52,21 +37,6 @@ class Estimation(Envelope):
 
     __module__ = "scmle.evaluation.parameter_estimation"
     label = "estimation"
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            change=functools.partial(fold, groups=NESTED),
-            revert=functools.partial(unfold, groups=NESTED),
-        ),
-        records.Nested(
-            {},
-            parts={
-                "estimand": Estimand.migrations[0],
-                "policy": Config.migrations[0],
-                "parameters": Estimate.migrations[0],
-            },
-        ),
-    )
-
     estimand: Estimand
     policy: Config
     parameters: tuple[Estimate, ...]
@@ -163,26 +133,22 @@ class Estimation(Envelope):
             or a component that fails its own validation propagates the
             error of the lookup or of that component's constructor.
         """
-        # The parts were written in single words at version 3. They are read
-        # at version 2, where the assumption groups are flat, and the keys
-        # whose fields took single words are renamed back to the fields.
-        record = records.History(cls.migrations[1:]).downgrade(dict(record))
         estimand_record = record["estimand"]
         policy_record = record["policy"]
         parameters = tuple(
             Estimate(
                 item["name"],
                 float(item["estimate"]),
-                float(item["standard_error"]),
+                float(item["se"]),
                 (float(item["interval"][0]), float(item["interval"][1])),
                 float(item["p_value"]),
             )
             for item in record["parameters"]
         )
-        estimand_values = rename(Estimand, estimand_record)
+        estimand_values = dict(estimand_record)
         estimand_values["features"] = tuple(estimand_values["features"])
         estimand_values["assumptions"] = tuple(estimand_record["assumptions"])
-        policy_values = rename(Config, policy_record)
+        policy_values = Config.spelling.read(dict(policy_record))
         for policy_field in (
             "causal_assumptions",
             "continuous_treatment_assumptions",

@@ -5,14 +5,11 @@ A report is written as an envelope of a schema version, the report's
 parameter, sequential and longitudinal estimations all persist this way;
 each names its kind in `label`, which the read errors carry.
 
-The digest names the report's content across runs, so it is anchored at
-schema version 1: it is computed over the report as version 1 laid it out,
-and a report stored at any version keeps the digest it was written with.
-Version 2 nested the row, subject and contrast fields and the input digest
-(`rows.{received, used, dropped}`, `digests.frame`); version 3 writes the
-estimand, the policy and the per-period, per-regime and per-parameter
-records in single-word keys (each record's own `migrations`). Each kind's
-`migrations` move a report between the layouts, one version at a time.
+The digest names the report's content across runs: it is computed over the
+stored report. Version 3 is the only layout read: the row, subject and
+contrast fields and the input digest nested (`rows.{received, used,
+dropped}`, `digests.frame`), and the estimand, the policy and the
+per-period, per-regime and per-parameter records in single-word keys.
 """
 
 import abc
@@ -24,99 +21,12 @@ import os
 from pathlib import Path
 import tempfile
 from typing import Any
-from typing import ClassVar
 from typing import Self
 
 from scmle import durability
 from scmle.contracts import errors
-from scmle.contracts import records
 
 VERSION = 3
-
-Groups = Mapping[str, Mapping[str, str]]
-
-
-def fold(layout: records.Layout, groups: Groups) -> records.Layout:
-    """Moves flat keys into nested objects.
-
-    Args:
-        layout: The stored record.
-        groups: Object key to a mapping of flat key to nested key.
-
-    Returns:
-        The record with each group's flat keys moved into its object; a
-        flat key that is absent is left out of the object.
-
-    Raises:
-        InputError: If an object key is already present.
-    """
-    moved = dict(layout)
-    for group, leaves in groups.items():
-        if group in moved:
-            raise errors.InputError(
-                f"folding would overwrite the stored key {group!r}"
-            )
-        moved[group] = {
-            leaf: moved.pop(key) for key, leaf in leaves.items() if key in moved
-        }
-    return moved
-
-
-def unfold(layout: records.Layout, groups: Groups) -> records.Layout:
-    """Moves nested objects back to flat keys; the inverse of `fold`.
-
-    Args:
-        layout: The stored record.
-        groups: Object key to a mapping of flat key to nested key.
-
-    Returns:
-        The record with each group's object replaced by its flat keys.
-
-    Raises:
-        InputError: If an object is not a mapping, holds an unknown key, or
-            a flat key is already present.
-    """
-    moved = dict(layout)
-    for group, leaves in groups.items():
-        nested = moved.pop(group, {})
-        if not isinstance(nested, Mapping):
-            raise errors.InputError(f"{group!r} must be an object")
-        known = {leaf: key for key, leaf in leaves.items()}
-        unknown = set(nested) - set(known)
-        if unknown:
-            raise errors.InputError(
-                f"{group!r} holds unknown keys: {sorted(unknown)}"
-            )
-        for leaf, value in nested.items():
-            if known[leaf] in moved:
-                raise errors.InputError(
-                    f"unfolding would overwrite the stored key {known[leaf]!r}"
-                )
-            moved[known[leaf]] = value
-    return moved
-
-
-def rename(kind: Any, part: Mapping[str, Any]) -> records.Layout:
-    """Renames the version-1 keys of a stored part to its kind's fields.
-
-    Only the keys whose new spelling is a field are renamed: a field that
-    kept its old name (such as `standard_error`, written as `se`) keeps it.
-
-    Args:
-        kind: The part's dataclass; its first migration step renames the
-            keys.
-        part: The part with its version-1 keys.
-
-    Returns:
-        The part keyed by field name.
-    """
-    fields = {field.name for field in dataclasses.fields(kind)}
-    renames = {
-        old: new
-        for old, new in kind.migrations[0].renames.items()
-        if new in fields
-    }
-    return {renames.get(key, key): value for key, value in part.items()}
 
 
 def canon(record: Mapping[str, Any]) -> str:
@@ -208,18 +118,15 @@ def require(temporary: Path | None) -> Path:
 class Envelope(abc.ABC):
     """A report that writes and reads itself as a digest-bound envelope.
 
-    Subclasses are frozen dataclasses that define `label`, `migrations`,
-    `encode` and `decode`.
+    Subclasses are frozen dataclasses that define `label`, `encode` and
+    `decode`.
 
     Attributes:
         label: The kind of report, named in the read errors.
-        migrations: The report's version steps, oldest first; one step per
-            version after 1, so the current version is `VERSION`.
     """
 
     __slots__ = ()
     label = ""
-    migrations: ClassVar[tuple[records.Migration, ...]] = ()
 
     @abc.abstractmethod
     def encode(self) -> Mapping[str, Any]:
@@ -249,12 +156,10 @@ class Envelope(abc.ABC):
         """Returns the digest of the canonical report content.
 
         Returns:
-            The hexadecimal SHA-256 digest of the report, laid out as at
-            schema version 1, serialized as sorted-key compact JSON.
+            The hexadecimal SHA-256 digest of the stored report, serialized
+            as sorted-key compact JSON.
         """
-        return canon(
-            records.History(self.migrations).downgrade(dict(self.encode()))
-        )
+        return canon(self.encode())
 
     def write(self, path: str | Path) -> str:
         """Atomically writes a digest-bound report.
@@ -310,9 +215,7 @@ class Envelope(abc.ABC):
     def read(cls, path: str | Path) -> Self:
         """Reads and verifies an atomic report envelope.
 
-        The stored digest is checked before the report is migrated: a
-        version-1 report is hashed as stored, and a later one is hashed in
-        its version-1 layout, which the migrations restore exactly. An
+        The stored digest is checked before the report is rebuilt. An
         unreadable or malformed file raises the underlying OS or JSON error;
         a missing key raises `KeyError`, and invalid fields raise the
         validation errors of the result classes.
@@ -324,31 +227,27 @@ class Envelope(abc.ABC):
             The result rebuilt from the stored report.
 
         Raises:
-            ValueError: If the schema version is not 1 to 3, the report is
-                not a mapping, the stored digest does not match the report,
+            ValueError: If the schema version is not 3, the report is not a
+                mapping, the stored digest does not match the report,
                 or the rebuilt result serializes to a different digest.
         """
         envelope = json.loads(Path(path).read_text(encoding="utf-8"))
         version = envelope.get("schema_version")
-        if (
-            isinstance(version, bool)
-            or not isinstance(version, int)
-            or not records.ORIGIN <= version <= VERSION
-        ):
-            raise errors.InputError(f"unsupported {cls.label} report schema")
+        if isinstance(version, bool) or version != VERSION:
+            raise errors.InputError(
+                f"unsupported {cls.label} report schema {version!r}; this "
+                f"build reads only version {VERSION}"
+            )
         record = envelope.get("report")
         if not isinstance(record, Mapping):
             raise errors.InputError(
                 f"{cls.label} report must contain a mapping"
             )
         stored = dict(record)
-        older = cls.migrations[: version - records.ORIGIN]
-        digest = canon(records.History(older).downgrade(stored))
+        digest = canon(stored)
         if envelope.get("digest") != digest:
             raise errors.InputError(f"{cls.label} report digest mismatch")
-        result = cls.decode(
-            records.History(cls.migrations).upgrade(stored, version)
-        )
+        result = cls.decode(stored)
         if result.digest() != digest:
             raise errors.InputError(
                 f"{cls.label} report canonicalization mismatch"

@@ -110,7 +110,7 @@
       "outcomes observed independently of the baseline decision",
       "the action rule was frozen on X before C was opened",
       "cluster-robust standard error, asymptotic in the clusters",
-      "cost model 266e3c5c1338 fixed before C"
+      "cost model 6169b770dff0 fixed before C"
      ],
      "checks": [
       "baseline:not_computed"
@@ -122,7 +122,7 @@
      "tier": "unverified"
     },
     "digests": {
-     "registration": "300431b94ab1544c21eaf71b23f993a588e8f3f62f43703f0ef016e9c9918046"
+     "registration": "0bf54127f898c339d17bfcfac0c95165f02d2aab57338c414a414a1491ede586"
     },
     "endpoints": [],
     "guarantee": "Pr(claim | no true gain at some t in the range) <= alpha under independent C, read once, a rule frozen on X and outcomes observed independently of the baseline; the cluster-robust error is asymptotic in the clusters",
@@ -196,7 +196,7 @@
    "tier": "unverified"
   },
   "digests": {
-   "registration": "300431b94ab1544c21eaf71b23f993a588e8f3f62f43703f0ef016e9c9918046"
+   "registration": "0bf54127f898c339d17bfcfac0c95165f02d2aab57338c414a414a1491ede586"
   },
   "endpoints": [],
   "issued": false,
@@ -223,7 +223,7 @@
    "__type__": "Commitment",
    "identifier": "baseline_vs_current_process",
    "kind": "baseline",
-   "sha256": "300431b94ab1544c21eaf71b23f993a588e8f3f62f43703f0ef016e9c9918046",
+   "sha256": "0bf54127f898c339d17bfcfac0c95165f02d2aab57338c414a414a1491ede586",
    "statement": "net benefit of the frozen rule exceeds net benefit of the current process over thresholds [0.1000, 0.4000]"
   }
  ],
@@ -287,7 +287,7 @@
      "tier": "unverified"
     },
     "digests": {
-     "registration": "300431b94ab1544c21eaf71b23f993a588e8f3f62f43703f0ef016e9c9918046"
+     "registration": "0bf54127f898c339d17bfcfac0c95165f02d2aab57338c414a414a1491ede586"
     },
     "endpoints": [],
     "issued": false,

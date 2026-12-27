@@ -23,7 +23,6 @@ from scmle.assurance.ledger import online_fdr
 import scmle.assurance.ledger.online_fdr
 from scmle.contracts import errors
 from scmle.contracts import qualification
-from scmle.contracts import records
 
 DEFAULT_S_MIN = 0.8
 DEFAULT_BAND = 0.5
@@ -54,18 +53,7 @@ class Procedure:
             zero (`q_min`).
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "ledger_rule": "ledger",
-                "confirmation_rule": "confirmation",
-                "failure_policy": "failure",
-                "stability_filter": "stability",
-                "s_min": "agreement",
-                "q_min": "exclusion",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     ledger: str = scmle.assurance.ledger.online_fdr.ELOND
     confirmation: str = budget.Correction.BY.value
@@ -99,10 +87,10 @@ class Procedure:
         if not isinstance(self.stability, bool):
             raise errors.InputError("stability must be a boolean")
         for name in ("agreement", "exclusion"):
-            share = qualification.Field(name).finite(getattr(self, name))
+            share = qualification.Field(name=name).finite(getattr(self, name))
             if not 0.0 < share <= 1.0:
                 raise errors.InputError(f"{name} must be within (0, 1]")
-        if qualification.Field("band").finite(self.band) <= 0.0:
+        if qualification.Field(name="band").finite(self.band) <= 0.0:
             raise errors.InputError("band must be positive")
 
     def encode(self) -> dict[str, Any]:
@@ -126,4 +114,4 @@ class Procedure:
         Returns:
             The rebuilt rules.
         """
-        return cls(**qualification.Stored(cls).require(record))
+        return cls(**qualification.Stored(kind=cls).require(record))

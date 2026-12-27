@@ -1,7 +1,4 @@
 {
- "MIGRATIONS": {
-  "kind": "tuple"
- },
  "Registry": {
   "bases": [
    "scmle.contracts.capabilities.catalog.Catalog"

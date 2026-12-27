@@ -8,8 +8,8 @@ every function in the package that raises `BlockedError` or `LeakageError`;
 a site that raises and is not registered, or a registered site that no
 longer raises, fails CI, so no gate exists that the scorecard cannot see.
 
-A variable names a configuration field by its stored key; a version-1 key
-renamed to a single word (`tasks.Config.renamed`) is refused.
+A variable names a configuration field by its stored key; a field's long
+name that is stored as a single word (`tasks.Config.renamed`) is refused.
 
     python -m benchmarks.registry        # compare the registry with the code
 """
@@ -17,12 +17,15 @@ renamed to a single word (`tasks.Config.renamed`) is refused.
 import ast
 import dataclasses
 import json
+import logging
 import pathlib
 import sys
 import tomllib
 
 from scmle.contracts import errors
 from scmle.contracts import tasks
+
+logger = logging.getLogger(__name__)
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 PATH = ROOT / "gates.toml"
@@ -103,7 +106,7 @@ def parse(name: str, table: dict[str, object]) -> Gate:
     retired = sorted(str(v) for v in variables if v in RENAMED)
     if retired:
         raise errors.InputError(
-            f"{name}: variables {retired} are version-1 names; write "
+            f"{name}: variables {retired} are long field names; write "
             f"{[RENAMED[v] for v in retired]}"
         )
     return Gate(

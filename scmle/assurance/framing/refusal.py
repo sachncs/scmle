@@ -34,7 +34,6 @@ import pandas
 from scipy import stats
 
 from scmle.contracts import errors
-from scmle.contracts import records
 from scmle.contracts import signing
 
 CRITICAL_SLOTS = ("target", "prediction_moment", "unit", "population")
@@ -341,13 +340,10 @@ class Calibration:
         epsilon: Tolerated error rate among accepted drafts.
         calibration: Problems in the calibration split.
         curve: (tau, coverage, error rate, CP upper bound) per candidate.
-        migrations: The written layout's version steps, oldest first;
-            version 2 spells `n_calibration` as `calibration`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"n_calibration": "calibration"}),
-    )
+    current: ClassVar[int] = 2
 
     tau: float | None
     epsilon: float

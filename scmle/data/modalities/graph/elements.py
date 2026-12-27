@@ -44,7 +44,7 @@ class ValidationError(GraphError):
         super().__init__("; ".join(issue.message for issue in report.issues))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Node:
     """Immutable node with an optional numeric feature vector and label.
 
@@ -90,10 +90,10 @@ class Node:
         Returns:
             The node unchanged, or a new node with that identifier.
         """
-        return value if isinstance(value, Node) else cls(value)
+        return value if isinstance(value, Node) else cls(identifier=value)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Edge:
     """Immutable weighted edge between two node identifiers.
 
@@ -179,7 +179,7 @@ class Edge:
         return parsed.astimezone(UTC)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Chronology:
     """Time-ordered graph edges separated at an explicit UTC cutoff.
 
@@ -221,7 +221,7 @@ class Chronology:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Issue:
     """One deterministic graph validation finding.
 
@@ -248,7 +248,7 @@ class Issue:
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Validation:
     """Complete graph validation result.
 
@@ -258,10 +258,10 @@ class Validation:
 
     issues: tuple[Issue, ...]
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={"is_valid": "valid", "error_codes": "codes"}
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     @property
     def valid(self) -> bool:
@@ -280,7 +280,7 @@ class Validation:
             A dict with `valid`, `codes` and `issues` (each issue as a
             dict).
         """
-        return self.KEYS.upgrade(
+        return self.spelling.write(
             {
                 "is_valid": self.valid,
                 "error_codes": list(self.codes),

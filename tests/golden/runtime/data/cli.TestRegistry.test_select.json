@@ -1,10 +1,10 @@
 {
  "-- run": null,
- "--debug records upgrade": "records",
+ "--debug records upgrade": null,
  "--he run": null,
  "--help serve": null,
  "--log INFO plan": "plan",
- "--log-json --trace store": "store",
+ "--log-json --trace store": null,
  "--log-level DEBUG serve": "serve",
  "--log-level=DEBUG trail": "trail",
  "-h": null,

@@ -63,11 +63,11 @@ def malformed_jsonl(tmp_path: Path) -> Path:
 def shifted_graph() -> Dataset:
     """Returns a feature-shifted graph fixture."""
     return Dataset.connect(
-        [Edge("a", "b"), Edge("b", "c")],
+        [Edge(source="a", target="b"), Edge(source="b", target="c")],
         nodes=[
-            Node("a", (10.0, 20.0)),
-            Node("b", (11.0, 21.0)),
-            Node("c", (12.0, 22.0)),
+            Node(identifier="a", features=(10.0, 20.0)),
+            Node(identifier="b", features=(11.0, 21.0)),
+            Node(identifier="c", features=(12.0, 22.0)),
         ],
         feature_names=("x", "y"),
     )
@@ -78,8 +78,8 @@ def test_reads_csv_and_jsonl_edges(valid_csv: Path, valid_jsonl: Path) -> None:
     csv_edges = Edgelist().read(valid_csv)
     jsonl_edges = Edgelist().read(valid_jsonl)
 
-    assert csv_edges[0] == Edge("a", "b", 1.5)
-    assert jsonl_edges[1] == Edge("b", "c")
+    assert csv_edges[0] == Edge(source="a", target="b", weight=1.5)
+    assert jsonl_edges[1] == Edge(source="b", target="c")
     assert isinstance(csv_edges, tuple)
 
 
@@ -105,16 +105,19 @@ def test_invalid_weight_fails_closed() -> None:
     with pytest.raises(ParseError, match="invalid weight"):
         Edgelist().link([{"source": "a", "target": "b", "weight": numpy.nan}])
     with pytest.raises(ValueError, match="finite"):
-        Edge("a", "b", float("inf"))
+        Edge(source="a", target="b", weight=float("inf"))
 
 
 def test_duplicate_self_loop_and_missing_node_validation() -> None:
     """Validation reports every requested structural error class."""
     duplicate = Dataset.connect(
-        [Edge("a", "b"), Edge("a", "b")], nodes=["a", "b"]
+        [Edge(source="a", target="b"), Edge(source="a", target="b")],
+        nodes=["a", "b"],
     )
-    self_loop = Dataset.connect([Edge("a", "a")])
-    missing_node = Dataset.connect([Edge("a", "missing")], nodes=["a"])
+    self_loop = Dataset.connect([Edge(source="a", target="a")])
+    missing_node = Dataset.connect(
+        [Edge(source="a", target="missing")], nodes=["a"]
+    )
 
     assert "duplicate_edge" in duplicate.validate().codes
     assert "self_loop" in self_loop.validate().codes
@@ -126,21 +129,21 @@ def test_duplicate_self_loop_and_missing_node_validation() -> None:
 def test_undirected_duplicate_detection_and_identity_are_canonical() -> None:
     """Undirected reversals are duplicates and ordering does not affect identity."""
     first = Dataset.connect(
-        [Edge("a", "b"), Edge("b", "a")],
+        [Edge(source="a", target="b"), Edge(source="b", target="a")],
         nodes=["b", "a"],
         directed=False,
     )
     second = Dataset.connect(
-        [Edge("b", "a"), Edge("a", "b")],
+        [Edge(source="b", target="a"), Edge(source="a", target="b")],
         nodes=["a", "b"],
         directed=False,
     )
 
     assert first.identity == second.identity
     assert first.validate().codes == ("duplicate_edge",)
-    assert Dataset(first.nodes, first.edges, directed=False).identity == (
-        first.identity
-    )
+    assert Dataset(
+        nodes=first.nodes, edges=first.edges, directed=False
+    ).identity == (first.identity)
 
 
 def test_components_and_profiles_are_deterministic(
@@ -174,8 +177,8 @@ def test_graph_curation_records_structure_and_feature_policy(
 def test_graph_curation_reports_mixed_label_state():
     """Graph curation exposes mixed node labels before graph modelling."""
     graph = Dataset.connect(
-        [Edge("a", "b")],
-        nodes=[Node("a", label="source"), Node("b")],
+        [Edge(source="a", target="b")],
+        nodes=[Node(identifier="a", label="source"), Node(identifier="b")],
     )
 
     report = graph.curate()
@@ -221,11 +224,11 @@ def test_temporal_graphs_fail_closed_on_mixed_or_invalid_time_state() -> None:
     mixed_graph = Dataset.connect(
         [
             Edge(
-                "a",
-                "b",
+                source="a",
+                target="b",
                 time=datetime(2026, 1, 1, tzinfo=UTC),
             ),
-            Edge("b", "c"),
+            Edge(source="b", target="c"),
         ],
         nodes=["a", "b", "c"],
     )
@@ -250,13 +253,13 @@ def test_temporal_edge_identity_preserves_parallel_events() -> None:
     graph = Dataset.connect(
         [
             Edge(
-                "a",
-                "b",
+                source="a",
+                target="b",
                 time=datetime(2026, 1, 1, tzinfo=UTC),
             ),
             Edge(
-                "a",
-                "b",
+                source="a",
+                target="b",
                 time=datetime(2026, 1, 2, tzinfo=UTC),
             ),
         ],
@@ -299,9 +302,9 @@ def test_feature_preparation_is_bounded_and_shift_fixture_is_observable(
     unshifted = Dataset.connect(
         shifted_graph.edges,
         nodes=[
-            Node("a", (0.0, 0.0)),
-            Node("b", (1.0, 1.0)),
-            Node("c", (2.0, 2.0)),
+            Node(identifier="a", features=(0.0, 0.0)),
+            Node(identifier="b", features=(1.0, 1.0)),
+            Node(identifier="c", features=(2.0, 2.0)),
         ],
         feature_names=("x", "y"),
     )
@@ -316,8 +319,8 @@ def test_feature_preparation_is_bounded_and_shift_fixture_is_observable(
 
 def test_immutable_contracts_reject_mutation() -> None:
     """Node and edge contracts are frozen value objects."""
-    node = Node("a")
-    edge = Edge("a", "b")
+    node = Node(identifier="a")
+    edge = Edge(source="a", target="b")
 
     with pytest.raises(dataclasses.FrozenInstanceError):
         node.identifier = "b"  # type: ignore[misc]

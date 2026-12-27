@@ -76,11 +76,6 @@
   "uri": "s3://bucket/data.csv",
   "watermark": ""
  },
- "flatten": {
-  "data_hash": "d",
-  "raw_source_hash": "r",
-  "schema_hash": "s"
- },
  "fromdict": true,
  "json": "{\"schema_version\":2,\"sources\":[{\"snapshots\":[{\"captured\":\"2026-01-01T00:00:00+00:00\",\"digests\":{\"data\":\"5549aa771e375fec\",\"raw\":\"\",\"schema\":\"68a2ef70db424b23\"},\"layout\":{\"a\":\"int64\",\"b\":\"object\"},\"rows\":2,\"snapshot\":\"snap_27ba88df102b053b99e57e9f485d6196d20030768b98ec7c1eb5c084c1d3a4c9\",\"source\":\"src_44b69d420f410f378be0ca4b84283d037ad6e0c0439541394b0517994e0ddfb7\",\"uri\":\"s3://bucket/data.csv\",\"watermark\":\"\"}],\"source_id\":\"src_44b69d420f410f378be0ca4b84283d037ad6e0c0439541394b0517994e0ddfb7\"}]}",
  "latest": {
@@ -104,29 +99,6 @@
   }
  },
  "latestnone": null,
- "lift": {
-  "snapshots": {
-   "x": [
-    {
-     "captured": "2026-01-01T00:00:00+00:00",
-     "digests": {
-      "data": "5549aa771e375fec",
-      "raw": "",
-      "schema": "68a2ef70db424b23"
-     },
-     "layout": {
-      "a": "int64",
-      "b": "object"
-     },
-     "rows": 2,
-     "snapshot": "snap_27ba88df102b053b99e57e9f485d6196d20030768b98ec7c1eb5c084c1d3a4c9",
-     "source": "src_44b69d420f410f378be0ca4b84283d037ad6e0c0439541394b0517994e0ddfb7",
-     "uri": "s3://bucket/data.csv",
-     "watermark": ""
-    }
-   ]
-  }
- },
  "load": {
   "schema_version": 2,
   "sources": [
@@ -175,49 +147,10 @@
   "error": "JSONDecodeError",
   "message": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
  },
- "lower": {
-  "snapshots": {
-   "x": [
-    {
-     "captured": "2026-01-01T00:00:00+00:00",
-     "digests": {
-      "data": "5549aa771e375fec",
-      "raw": "",
-      "schema": "68a2ef70db424b23"
-     },
-     "layout": {
-      "a": "int64",
-      "b": "object"
-     },
-     "rows": 2,
-     "snapshot": "snap_27ba88df102b053b99e57e9f485d6196d20030768b98ec7c1eb5c084c1d3a4c9",
-     "source": "src_44b69d420f410f378be0ca4b84283d037ad6e0c0439541394b0517994e0ddfb7",
-     "uri": "s3://bucket/data.csv",
-     "watermark": ""
-    }
-   ]
-  }
- },
- "nest": {
-  "digests": {
-   "data": "d",
-   "raw": "r",
-   "schema": "s"
-  }
- },
  "parse": true,
  "parsebad": {
   "error": "KindError",
   "message": "serialized registry must contain an object"
- },
- "shift": {
-  "snapshots": {
-   "x": [
-    {
-     "k": 1
-    }
-   ]
-  }
  },
  "sources": {
   "schema_version": 2,

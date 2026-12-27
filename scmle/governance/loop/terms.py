@@ -44,11 +44,8 @@ NUMERIC_ORIENTATION = {
     "promotion.delta": 1,
     "coverage": 1,
 }
-GROUPS = {
-    "promotion": {"alpha_promo": "alpha", "delta_promo": "delta"},
-    "rollback": {"alpha_rb": "alpha", "delta_rb": "delta"},
-}
-"""Version-1 keys moved into the `promotion` and `rollback` objects."""
+GROUPS = ("promotion", "rollback")
+"""The policy fields stored as objects."""
 DEFAULTS: dict[str, Mapping[str, Any]] = {
     "promotion": {"alpha": "1/20", "delta": 0.0},
     "rollback": {"alpha": 0.05, "delta": 0.01},
@@ -65,32 +62,8 @@ class RefusalError(errors.ArtifactError):
     """A reply was not recorded, and why."""
 
 
-MIGRATIONS = (
-    records.Nested(
-        {
-            "reference_risk": "reference",
-            "alpha_alarm": "alarm",
-            "r_star": "target",
-            "c_max": "escalation",
-            "alarm_gates_retrain": "retrain",
-            "outcome_window": "maturity",
-            "bypass_rate": "bypass",
-            "loss_bound": "loss",
-            "safe_default": "fallback",
-            "reply_timeout": "timeout",
-            "min_matured": "matured",
-            "challenger_budget": "budget",
-            "coverage_target": "coverage",
-            "novelty_bound": "novelty",
-            "high_impact_actions": "critical",
-            "tighten_step": "step",
-            "initial_tau": "tau",
-        },
-        groups=GROUPS,
-    ),
-)
-"""The loop policy's version steps, oldest first."""
-VERSION = records.ORIGIN + len(MIGRATIONS)
+VERSION = 2
+"""The loop policy's one stored version."""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -149,10 +122,10 @@ class Preregistration:
             across the monitors, so no family-wise drift claim is made
             either way.
         scope: Model version hash and stream id that attestations name.
-        migrations: The policy's version steps, oldest first.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = MIGRATIONS
+    current: ClassVar[int] = 2
 
     reference: float
     tolerance: float = 0.05
@@ -240,7 +213,7 @@ class Preregistration:
             ("horizon", self.horizon),
         ):
             if value is not None:
-                qualification.Field(name).count(value, minimum=1)
+                qualification.Field(name=name).count(value, minimum=1)
 
     @property
     def alpha(self) -> float:
@@ -269,19 +242,18 @@ class Preregistration:
 
     @classmethod
     def decode(cls, record: Mapping[str, Any]) -> "Preregistration":
-        """Rebuilds a policy from `encode`, of this or the first version.
+        """Rebuilds a policy from `encode`.
 
         Args:
-            record: A mapping as produced by `encode`; one without a
-                `schema_version` is version 1 and is migrated.
+            record: A mapping as produced by `encode`.
 
         Returns:
             The policy with the same field values.
 
         Raises:
-            ValueError: If the version is unknown.
+            ValueError: If the version is not the current one.
         """
-        values = upgrade(record)
+        values = cls.admit(record)
         del values[records.KEY]
         for group, defaults in DEFAULTS.items():
             if group in values:
@@ -289,29 +261,25 @@ class Preregistration:
         values["critical"] = tuple(values.get("critical", ()))
         return cls(**values)
 
+    @staticmethod
+    def admit(record: Mapping[str, Any]) -> records.Layout:
+        """Checks the version of a stored policy, or of an amendment of one.
 
-def upgrade(record: Mapping[str, Any]) -> records.Layout:
-    """Moves a stored policy, or an amendment of one, to the current version.
+        Args:
+            record: The stored policy or amendment.
 
-    A layout without `schema_version` is version 1; its keys are renamed and
-    its promotion and rollback keys nested (only those present, so a
-    version-1 amendment migrates too; an absent group comes out empty).
+        Returns:
+            The same content with `schema_version`; an empty `promotion` or
+            `rollback` object is dropped.
 
-    Args:
-        record: The stored policy or amendment.
-
-    Returns:
-        The same content at the current version, with `schema_version`.
-
-    Raises:
-        ValueError: If the version is not a positive integer or is newer
-            than this build.
-    """
-    values = records.History(MIGRATIONS, "policy").load(record)
-    for group in GROUPS:
-        if not values.get(group, True):
-            del values[group]
-    return values
+        Raises:
+            ValueError: If the version is not the current one.
+        """
+        values = records.Version(VERSION, "policy").load(record)
+        for group in GROUPS:
+            if not values.get(group, True):
+                del values[group]
+        return values
 
 
 @dataclasses.dataclass(frozen=True)
@@ -448,7 +416,7 @@ def amend(ledger: deployment_ledger.Ledger) -> Mapping[str, Any]:
             applied a list of pairs as if it were one, so malformed rows
             changed the policy without a word (ERR-23).
     """
-    effective = upgrade(ledger.header["policy"])
+    effective = Preregistration.admit(ledger.header["policy"])
     for row in ledger.rows:
         if row["kind"] != deployment_ledger.OBSERVE_SUMMARY:
             continue
@@ -458,7 +426,7 @@ def amend(ledger: deployment_ledger.Ledger) -> Mapping[str, Any]:
                 f"ledger row {row['seq']} has a policy amendment that is not "
                 f"a mapping: {type(change).__name__}"
             )
-        for key, value in upgrade(change).items():
+        for key, value in Preregistration.admit(change).items():
             effective[key] = (
                 {**effective[key], **value} if key in GROUPS else value
             )

@@ -11,9 +11,6 @@
   ],
   "kind": "class",
   "members": {
-   "former": {
-    "kind": "Migration"
-   },
    "model_config": {
     "kind": "dict"
    },
@@ -78,6 +75,10 @@
     "kind": "classmethod",
     "signature": "(cls, value: str) -> str"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "identify": {
     "kind": "classmethod",
     "signature": "(cls, value: str, info: Any) -> str"
@@ -89,9 +90,6 @@
    "linked": {
     "kind": "classmethod",
     "signature": "(cls, value: tuple[scmle.contracts.explanations.Link, ...]) -> tuple[scmle.contracts.explanations.Link, ...]"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "model_config": {
     "kind": "dict"
@@ -109,7 +107,7 @@
     "signature": "(cls, value: dict[str, object], info: Any) -> dict[str, object]"
    },
    "spelling": {
-    "kind": "Nested"
+    "kind": "Spelling"
    }
   },
   "signature": "(*, schema_version: Annotated[int, Ge(ge=1)] = 1, model_fingerprint: str, bundle_digest: str, input_fingerprint: str, snapshot: scmle.contracts.explanations.Snapshot, lineage: scmle.contracts.explanations.Lineage, method: scmle.contracts.explanations.Method, output: Any, timestamp: datetime.datetime, software: str, uncertainty: dict[str, typing.Any], stability: dict[str, typing.Any], limitations: tuple[str, ...], caveat: str, clearance: scmle.contracts.explanations.Clearance, links: tuple[scmle.contracts.explanations.Link, ...]) -> None"
@@ -186,9 +184,6 @@
    }
   },
   "signature": "(*, name: str, parameters: dict[str, typing.Any]) -> None"
- },
- "RENAMES": {
-  "kind": "dict"
  },
  "Snapshot": {
   "bases": [

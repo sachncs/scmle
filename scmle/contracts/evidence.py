@@ -14,7 +14,6 @@ from typing import Self
 
 from scmle.contracts import errors
 from scmle.contracts import qualification
-from scmle.contracts import records
 from scmle.contracts import signing
 
 logger = logging.getLogger(__name__)
@@ -36,7 +35,7 @@ class Disposition(enum.StrEnum):
     BLOCKED = "blocked"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Record:
     """One independently reviewable release claim.
 
@@ -52,20 +51,10 @@ class Record:
         observed: Time the result was observed, in UTC ISO-8601 form.
         limitations: Known uncertainty or excluded scope.
         decision: Whether the criterion is accepted, required, or blocked.
-        migrations: Version steps of the stored record, which is versioned
-            by the index that holds it.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "criterion_id": "criterion",
-                "raw_inputs": "inputs",
-                "command_or_test": "command",
-                "observed_at": "observed",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     criterion: str
     claim: str
@@ -95,7 +84,7 @@ class Record:
             ("reviewer", self.reviewer),
             ("observed", self.observed),
         ):
-            qualification.Field(name).require(value)
+            qualification.Field(name=name).require(value)
         if not self.scope:
             logger.debug("scope must not be empty")
             raise errors.InputError("scope must not be empty")
@@ -165,7 +154,7 @@ class Record:
         )
 
 
-VERSION = records.ORIGIN + len(Record.migrations)
+VERSION = Record.current
 
 
 class Index:
@@ -174,9 +163,7 @@ class Index:
     Attributes:
         records: The evidence records by criterion.
         signature: The index signature, or None while unsigned.
-        version: The layout the signature covers: the current one for a new
-            index, the stored one for a loaded index, so an index signed in
-            an older layout still verifies after its records migrate.
+        version: The layout the signature covers, the current one.
     """
 
     def __init__(
@@ -198,7 +185,7 @@ class Index:
         self.signature = signature
         self.version = VERSION
         if signature is not None:
-            qualification.Field("signature").require(signature)
+            qualification.Field(name="signature").require(signature)
         for record in records:
             self.register(record)
 
@@ -244,19 +231,10 @@ class Index:
         return bool(self.records) and not self.pending()
 
     def preimage(self) -> dict[str, Any]:
-        """Returns the versioned content covered by the index signature.
-
-        The records are laid out at the index's `version`, so the signature
-        of a stored index is checked against the bytes it was made over.
-        """
+        """Returns the versioned content covered by the index signature."""
         return {
             "schema_version": self.version,
-            "records": [
-                records.History(Record.migrations).downgrade(
-                    record.encode(), self.version
-                )
-                for record in self.ordered()
-            ],
+            "records": [record.encode() for record in self.ordered()],
         }
 
     def sign(self, signing_key: str | bytes) -> str:
@@ -299,10 +277,6 @@ class Index:
     def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds and validates a versioned evidence index.
 
-        An index stored at an older schema version keeps that version, so
-        its signature verifies against the layout it was made over, while
-        its records are migrated to the current layout.
-
         Args:
             record: A mapping with a supported schema version, a list of
                 records and an optional signature object.
@@ -316,13 +290,12 @@ class Index:
                 unsupported algorithm.
         """
         version = record.get("schema_version")
-        if (
-            isinstance(version, bool)
-            or not isinstance(version, int)
-            or not records.ORIGIN <= version <= VERSION
-        ):
+        if isinstance(version, bool) or version != VERSION:
             logger.debug("evidence index schema version unsupported")
-            raise errors.InputError("unsupported evidence index schema version")
+            raise errors.InputError(
+                f"unsupported evidence index schema version {version!r}; "
+                f"this build reads only version {VERSION}"
+            )
         stored = record.get("records")
         if not isinstance(stored, list):
             logger.debug("evidence index records are not a list")
@@ -340,16 +313,11 @@ class Index:
                 raise errors.InputError(
                     "unsupported evidence index signature algorithm"
                 )
-            signature = qualification.Field("signature").require(
+            signature = qualification.Field(name="signature").require(
                 str(sealed.get("value", ""))
             )
-        history = records.History(Record.migrations)
-        index = cls(
-            Record.decode(history.upgrade(dict(item), version))
-            for item in stored
-        )
+        index = cls(Record.decode(dict(item)) for item in stored)
         index.signature = signature
-        index.version = version
         return index
 
     def canonize(self) -> str:

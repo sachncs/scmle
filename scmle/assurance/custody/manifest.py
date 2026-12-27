@@ -45,7 +45,7 @@ def ids(value: Any, name: str) -> tuple[int, ...]:
             `qualification.Field.tupled` raises first when `value` is not
             a tuple.
     """
-    qualification.Field(name).tupled(value)
+    qualification.Field(name=name).tupled(value)
     if not all(isinstance(i, int) and not isinstance(i, bool) for i in value):
         raise errors.InputError(f"{name} must hold integers")
     members: tuple[int, ...] = value
@@ -83,23 +83,15 @@ class Sets:
     final: tuple[int, ...]
 
 
-SETS = {
-    "exploration_ids": "exploration",
-    "confirmation_ids": "confirmation",
-    "embargo_ids": "embargo",
-    "final_test_ids": "final",
-}
+SETS = ("exploration", "confirmation", "embargo", "final")
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class Manifest:
     """Immutable record of the three-way split.
 
-    The manifest is stored at schema version 2; a version 1 record (flat
-    `charter_hash`, `data_hash` and `*_ids` keys) loads through
-    `migrations`. Its seal (`sha256`) is computed on the version 1 layout
-    (`anchor`), so a manifest sealed before the rename keeps its hash, and
-    the custody log and the sealed view that bind that hash still match.
+    The manifest is stored at schema version 2, the one version it loads.
+    Its seal (`sha256`) is computed on the stored layout (`body`).
 
     Attributes:
         strategy: Strategy of the underlying development/final split.
@@ -118,15 +110,7 @@ class Manifest:
             existed; their hash is unchanged.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={"embargo_rows": "embargo", "row_roots": "roots"},
-            groups={
-                "digests": {"charter_hash": "charter", "data_hash": "data"},
-                "sets": SETS,
-            },
-        ),
-    )
+    current: ClassVar[int] = 2
 
     strategy: str
     seed: int
@@ -149,16 +133,17 @@ class Manifest:
                 `qualification.Field.tupled` and `ids` raise on a malformed
                 field.
         """
-        qualification.Field("strategy").require(self.strategy)
-        qualification.Field("digests.charter").require(self.digests.charter)
-        qualification.Field("digests.data").require(self.digests.data)
-        qualification.Field("seed").count(self.seed)
-        qualification.Field("embargo").count(self.embargo)
+        qualification.Field(name="strategy").require(self.strategy)
+        qualification.Field(name="digests.charter").require(
+            self.digests.charter
+        )
+        qualification.Field(name="digests.data").require(self.digests.data)
+        qualification.Field(name="seed").count(self.seed)
+        qualification.Field(name="embargo").count(self.embargo)
         if self.scope not in SCOPES:
             raise errors.InputError(f"scope must be one of {SCOPES}")
         groups = {
-            name: ids(getattr(self.sets, name), f"sets.{name}")
-            for name in SETS.values()
+            name: ids(getattr(self.sets, name), f"sets.{name}") for name in SETS
         }
         seen: set[int] = set()
         for name, members in groups.items():
@@ -167,10 +152,10 @@ class Manifest:
             if seen & set(members):
                 raise errors.InputError(f"sets.{name} overlap another set")
             seen |= set(members)
-        qualification.Field("folds").tupled(self.folds)
-        qualification.Field("isolation").tupled(self.isolation)
-        qualification.Field("notes").tupled(self.notes)
-        qualification.Field("roots").tupled(self.roots)
+        qualification.Field(name="folds").tupled(self.folds)
+        qualification.Field(name="isolation").tupled(self.isolation)
+        qualification.Field(name="notes").tupled(self.notes)
+        qualification.Field(name="roots").tupled(self.roots)
 
     def body(self) -> dict[str, Any]:
         """Builds the content at the current schema version, without hash.
@@ -180,7 +165,7 @@ class Manifest:
             `schema_version`. `roots` is present only when it is not empty.
         """
         body: dict[str, Any] = {
-            records.KEY: records.ORIGIN + len(self.migrations),
+            records.KEY: self.current,
             "manifest_version": MANIFEST_VERSION,
             "strategy": self.strategy,
             "seed": self.seed,
@@ -189,9 +174,7 @@ class Manifest:
                 "charter": self.digests.charter,
                 "data": self.digests.data,
             },
-            "sets": {
-                name: list(getattr(self.sets, name)) for name in SETS.values()
-            },
+            "sets": {name: list(getattr(self.sets, name)) for name in SETS},
             "folds": [
                 {"fit": list(fit), "val": list(val)} for fit, val in self.folds
             ],
@@ -203,21 +186,11 @@ class Manifest:
             body["roots"] = [list(pair) for pair in self.roots]
         return body
 
-    def anchor(self) -> records.Layout:
-        """Builds the hashed content in its version 1 layout.
-
-        Returns:
-            The `body` as version 1 stored it, without `schema_version`.
-        """
-        current = self.body()
-        del current[records.KEY]
-        return records.History(self.migrations).downgrade(current)
-
     @property
     def sha256(self) -> str:
-        """SHA-256 of the canonical JSON of the version 1 manifest."""
+        """SHA-256 of the canonical JSON of the manifest's `body`."""
         return hashlib.sha256(
-            signing.Signer.canonicalise(self.anchor())
+            signing.Signer.canonicalise(self.body())
         ).hexdigest()
 
     def encode(self) -> dict[str, Any]:
@@ -264,17 +237,15 @@ class Manifest:
     def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the manifest and verifies its hash.
 
-        A version 1 record is verified on its stored bytes before it is
-        migrated; every record is verified again, after it is rebuilt,
-        against the hash of its version 1 layout. Unknown or missing fields
+        The record is verified, after it is rebuilt, against the hash of
+        its stored layout. Unknown or missing fields
         raise ValueError from `qualification.Stored.require`, as does any
         invalid value from the constructor; only `notes` and `roots` may be
         absent.
         The version is checked before the fields.
 
         Args:
-            record: A parsed manifest record as written by `encode`, at any
-                schema version.
+            record: A parsed manifest record as written by `encode`.
 
         Returns:
             The manifest.
@@ -287,20 +258,12 @@ class Manifest:
         claimed = values.pop(HASH_FIELD, None)
         if values.get("manifest_version") != MANIFEST_VERSION:
             raise errors.ArtifactError("unsupported split manifest version")
-        if (
-            records.KEY not in values
-            and claimed
-            != hashlib.sha256(signing.Signer.canonicalise(values)).hexdigest()
-        ):
-            raise errors.ArtifactError(
-                "split manifest hash mismatch: the manifest was edited"
-            )
         del values["manifest_version"]
-        values = qualification.Stored(cls).require(
+        values = qualification.Stored(kind=cls).require(
             {
                 "notes": (),
                 "roots": (),
-                **records.History(cls.migrations, cls.__name__).load(values),
+                **records.Version(cls.current, cls.__name__).load(values),
             }
         )
         sets = values["sets"]
@@ -312,7 +275,7 @@ class Manifest:
                 charter=values["digests"]["charter"],
                 data=values["digests"]["data"],
             ),
-            sets=Sets(**{name: tuple(sets[name]) for name in SETS.values()}),
+            sets=Sets(**{name: tuple(sets[name]) for name in SETS}),
             folds=tuple(
                 (tuple(f["fit"]), tuple(f["val"])) for f in values["folds"]
             ),
@@ -345,8 +308,8 @@ def restore(
     version = record.get("manifest_version")
     if version == MANIFEST_VERSION:
         return Manifest.decode(record)
-    if version is None and ("training" in record or "train_ids" in record):
-        ids = splitters.Manifest.KEYS.downgrade(dict(record))
+    if version is None and "training" in record:
+        ids = splitters.Manifest.spelling.read(dict(record))
         v1 = splitters.Manifest(
             strategy=record["strategy"],
             seed=record["seed"],

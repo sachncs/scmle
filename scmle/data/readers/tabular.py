@@ -152,7 +152,10 @@ class Csv(Reader):
         """
         try:
             yield from stream.Chunks(
-                path, rows, self.delimiter, self.encoding
+                path=path,
+                rows=rows,
+                delimiter=self.delimiter,
+                encoding=self.encoding,
             ).frames()
         except errors.InputError as error:
             logger.debug(

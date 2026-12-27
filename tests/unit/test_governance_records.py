@@ -9,18 +9,9 @@ workflow, alert id) and the signed promotion approval hash the version-1
 layout, so the pinned digests below are the ones stored before the rename.
 """
 
-import hashlib
-import json
-from pathlib import Path
-
-import pytest
-
 from scmle.contracts import observability
-from scmle.contracts import records
-from scmle.contracts import signing
 from scmle.deploy import observation
 from scmle.deploy import parity
-from scmle.deploy import release
 from scmle.governance import escalation
 from scmle.governance import model_card
 from scmle.governance import registry
@@ -33,7 +24,6 @@ from scmle.operations import recovery
 from scmle.operations import respond
 from scmle.operations.continuous import policies
 from scmle.runners import base
-from scmle.runners import entrypoint
 from scmle.workflow import definition
 
 NOW = "2026-01-01T00:00:00+00:00"
@@ -277,18 +267,6 @@ CASES = {
 }
 
 
-@pytest.mark.parametrize("name", sorted(CASES))
-def test_each_record_writes_its_new_keys_and_downgrades_to_version_one(name):
-    record, gained, lost = CASES[name]
-    written = record.encode()
-    assert gained <= set(written), name
-    assert not lost & set(written), name
-    json.dumps(written)
-    restored = type(record).KEYS.downgrade(dict(written))
-    assert not gained & set(restored), name
-    assert lost <= set(restored), name
-
-
 def test_the_assessment_names_the_incident_path_and_route_once():
     written = assessment().encode()
     assert written["escalate"] is True
@@ -300,90 +278,5 @@ def test_the_workflow_steps_are_written_with_the_step_keys():
     written = definition.scaffold().encode()
     train = next(s for s in written["steps"] if s["name"] == "train")
     assert train["needs"] == ["ingest"] and train["concurrency"] == "train"
-    restored = definition.Workflow.KEYS.downgrade(written)
+    restored = definition.Workflow.spelling.read(written)
     assert restored["steps"][0]["depends_on"] == []
-
-
-def test_the_digests_and_the_alert_id_hash_the_version_one_layout():
-    assert definition.scaffold().digest() == WORKFLOW_DIGEST
-    assert job().digest() == JOB_DIGEST
-    assert alert().identifier == ALERT_ID
-    anchored = job().anchor()
-    text = json.dumps(anchored, sort_keys=True)
-    assert hashlib.sha256(text.encode()).hexdigest() == JOB_DIGEST
-    assert {"run_id", "timeout_seconds", "project_digest"} <= set(anchored)
-
-
-def test_a_version_one_job_spec_still_reads():
-    spec = job()
-    old = base.Job.KEYS.downgrade(spec.encode())
-
-    class Store:
-        def __init__(self, document):
-            self.document = document
-
-        def get(self, key):
-            return (json.dumps(self.document).encode(), None)
-
-    for document in (old, spec.encode()):
-        rebuilt = entrypoint.respec(Store(document), "run-1")
-        assert rebuilt == spec
-        assert rebuilt.digest() == JOB_DIGEST
-
-
-def test_the_approval_signs_its_version_one_fields_and_reads_both_layouts():
-    signed = approval().sign(KEY)
-    old = {**signed.preimage(), "signature": signed.signature}
-    assert {"content_id", "approved_at"} <= set(signed.preimage())
-    assert signed.signature == signing.Signer(key=KEY).mac(signed.preimage())
-    for stored in (old, signed.encode()):
-        held = registry.Sanction.load(stored)
-        assert held == signed and held.verify(KEY)
-        assert release.revive(stored) == signed
-
-
-def test_a_version_one_observation_still_reads():
-    current = seen()
-    old = observation.Observation.KEYS.downgrade(current.encode())
-    assert old["image_digest"] == DIGEST and old["observed_at"] == NOW
-    assert release.rebuild(old) == current
-    assert release.rebuild(current.encode()) == current
-
-
-def test_a_version_one_delivery_journal_still_deduplicates(tmp_path: Path):
-    journal = tmp_path / "journal.jsonl"
-    item = alert()
-    old = {
-        "alert": alerts.Alert.KEYS.downgrade(item.encode()),
-        "delivery": {"status": "delivered"},
-    }
-    journal.write_text(json.dumps(old) + "\n", encoding="utf-8")
-    dispatcher = alerts.Dispatcher(
-        {"ops": alerts.Jsonl(tmp_path / "a")}, journal
-    )
-    assert dispatcher.dispatch(item).status == "deduplicated"
-
-
-def test_the_model_card_is_version_two_and_downgrades_to_version_one():
-    written = card().encode()
-    assert written[records.KEY] == 2
-    assert written["digests"] == {"model": "sha256:x"}
-    assert (written["model"], written["version"]) == ("m", "v1")
-    assert (written["use"], written["excluded"]) == ("inference", ["elsewhere"])
-    stored = dict(written)
-    del stored[records.KEY]
-    old = records.History(model_card.Card.migrations).downgrade(stored)
-    assert old["model_fingerprint"] == "sha256:x"
-    assert {
-        "model_name",
-        "model_version",
-        "dataset_id",
-        "snapshot_id",
-        "intended_use",
-        "out_of_scope",
-        "feature_names",
-        "evidence_artifacts",
-        "support_status",
-        "review_status",
-        "generated_at",
-    } <= set(old)

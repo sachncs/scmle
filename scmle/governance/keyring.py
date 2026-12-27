@@ -26,17 +26,6 @@ from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.contracts import signing
 
-CREDENTIAL = records.Migration(
-    renames={
-        "created_at": "created",
-        "expires_at": "expires",
-        "state_changed_at": "changed",
-        "replacement_key_id": "successor",
-    }
-)
-"""Version 1 to 2 of a key record in the registry."""
-WRAPPER = records.Migration(renames={"signed_at": "issued"})
-"""Version 1 to 2 of a signature envelope."""
 VERSION = 2  # of the registry and of a signature envelope
 
 
@@ -231,8 +220,8 @@ class Credential:
 
         Args:
             record: A mapping with the key's fields at the registry's current
-                version (`Keyring.decode` migrates older ones); the state
-                defaults to active and unknown entries are ignored.
+                version; the state defaults to active and unknown entries are
+                ignored.
 
         Returns:
             The key record.
@@ -265,18 +254,17 @@ class Credential:
 class Wrapper:
     """A signature plus the metadata needed to evaluate its lifecycle.
 
-    The HMAC covers the signed payload, not this envelope, so a version-1
-    envelope is migrated without touching what it proves.
+    The HMAC covers the signed payload, not this envelope.
 
     Attributes:
         key_id: Identifier of the key that signed.
         issued: When the signature was made.
         value: The signature.
         algorithm: The signature algorithm.
-        migrations: The envelope's version steps, oldest first.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (WRAPPER,)
+    current: ClassVar[int] = 2
 
     key_id: str
     issued: str
@@ -314,16 +302,15 @@ class Wrapper:
 
         Args:
             record: A mapping with the key id, signing time, value and
-                algorithm; one without a `schema_version` is version 1 and
-                is migrated.
+                algorithm.
 
         Returns:
             The signature envelope.
 
         Raises:
-            ValueError: If the version is unknown.
+            ValueError: If the version is not the current one.
         """
-        values = records.History(cls.migrations, "signature").load(record)
+        values = records.Version(cls.current, "signature").load(record)
         return cls(
             key_id=str(values["key_id"]),
             issued=str(values["issued"]),
@@ -493,13 +480,10 @@ class Keyring(Roster):
     """Metadata registry that enforces signing and verification policy.
 
     Attributes:
-        migrations: The registry file's version steps, oldest first; each
-            key record moves with the file.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested({}, parts={"keys": CREDENTIAL}),
-    )
+    current: ClassVar[int] = 2
 
     def sign(
         self,
@@ -592,8 +576,7 @@ class Keyring(Roster):
         """Rebuilds and validates a registry from JSON-native metadata.
 
         Args:
-            record: A mapping with `schema_version` 1 or 2 and a list of
-                `keys`; version-1 keys are migrated.
+            record: A mapping with `schema_version` 2 and a list of `keys`.
 
         Returns:
             The registry.
@@ -604,17 +587,15 @@ class Keyring(Roster):
                 `KeyError`) or a key id appears twice.
         """
         stored = record.get(records.KEY)
-        if not isinstance(stored, int) or stored not in range(
-            records.ORIGIN, VERSION + 1
-        ):
+        if isinstance(stored, bool) or stored != VERSION:
             raise errors.InputError(
-                "unsupported signing-key registry schema version"
+                f"unsupported signing-key registry schema version {stored!r}; "
+                f"this build reads only version {VERSION}"
             )
         keys = record.get("keys")
         if not isinstance(keys, list):
             raise errors.InputError("signing-key registry keys must be a list")
-        layout = records.History(cls.migrations).upgrade({"keys": keys}, stored)
-        return cls(Credential.decode(item) for item in layout["keys"])
+        return cls(Credential.decode(item) for item in keys)
 
     @classmethod
     def parse(cls, value: str) -> Self:

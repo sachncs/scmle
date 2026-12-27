@@ -108,12 +108,11 @@ class Step:
         parameters: JSON-ready parameters for the handler.
         approvers: For an approval step, the identities that may decide.
         expiry: For an approval step, how long it waits.
-        KEYS: Version-1 keys to the written ones (`needs`, `timeout` and
-            `expiry` in seconds, `budget`, `concurrency`); `downgrade`
-            restores version 1.
+        spelling: Field names to the stored keys; `read` gives the field
+            names back.
     """
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={
             "depends_on": "needs",
             "timeout_seconds": "timeout",
@@ -128,7 +127,12 @@ class Step:
     needs: tuple[str, ...] = ()
     timeout: float = 3600.0
     retries: retry.Retries = dataclasses.field(
-        default_factory=lambda: retry.Retries(3, 5.0, 2.0, 300.0)
+        default_factory=lambda: retry.Retries(
+            attempts=3,
+            base_delay_seconds=5.0,
+            factor=2.0,
+            max_delay_seconds=300.0,
+        )
     )
     budget: float | None = None
     concurrency: str | None = None
@@ -165,25 +169,16 @@ class Step:
             A dict of all fields with the written keys, the kind as its
             value and the retry policy as a dict.
         """
-        return self.KEYS.upgrade(self.layout(self.retries.encode()))
-
-    def anchor(self) -> records.Layout:
-        """Builds the step in its version-1 layout, the one digests name.
-
-        Returns:
-            The step as version 1 wrote it, with the retry policy's field
-            names.
-        """
-        return self.layout(self.retries.anchor())
+        return self.spelling.write(self.layout(self.retries.encode()))
 
     def layout(self, retries: Mapping[str, Any]) -> records.Layout:
-        """Builds the version-1 layout around a written retry policy.
+        """Builds the step's fields under their long names.
 
         Args:
             retries: The retry policy as it is to be written.
 
         Returns:
-            The step's fields with their version-1 keys.
+            The step's fields before `spelling` writes them.
         """
         return {
             "name": self.name,
@@ -240,19 +235,18 @@ class Workflow:
         limits: Concurrency group name to the steps allowed at once (a
             group not listed allows one).
         parallel: Steps the local executor runs at once.
-        KEYS: Version-1 keys to the written ones (`concurrency`, `budget`,
-            `limits`, `parallel`, and each step's own); `downgrade`
-            restores version 1.
+        spelling: Field names to the stored keys; `read` gives the field
+            names back.
     """
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         {
             "max_concurrent_runs": "concurrency",
             "cost_budget": "budget",
             "group_limits": "limits",
             "max_parallel": "parallel",
         },
-        parts={"steps": Step.KEYS},
+        parts={"steps": Step.spelling},
     )
 
     name: str
@@ -384,26 +378,18 @@ class Workflow:
             A dict of all fields with the written keys, the steps and
             schedule as dicts.
         """
-        written = self.KEYS.upgrade(self.anchor())
+        written = self.spelling.write(self.layout([]))
         written["steps"] = [step.encode() for step in self.steps]
         return written
 
-    def anchor(self) -> records.Layout:
-        """Builds the definition in its version-1 layout, named by `digest`.
-
-        Returns:
-            The definition as version 1 wrote it, every step included.
-        """
-        return self.layout([step.anchor() for step in self.steps])
-
     def layout(self, steps: Sequence[Mapping[str, Any]]) -> records.Layout:
-        """Builds the version-1 layout around the given steps.
+        """Builds the definition's fields under their long names.
 
         Args:
             steps: The steps as they are to be written.
 
         Returns:
-            The definition's fields with their version-1 keys.
+            The definition's fields before `spelling` writes them.
         """
         return {
             "name": self.name,
@@ -424,15 +410,12 @@ class Workflow:
         }
 
     def digest(self) -> str:
-        """Digests the definition, anchored at version 1.
-
-        Renaming a written key leaves the digest of a recorded run
-        unchanged.
+        """Digests the definition.
 
         Returns:
-            The hex SHA-256 of the key-sorted JSON of `anchor()`.
+            The hex SHA-256 of the key-sorted JSON of `encode()`.
         """
-        text = json.dumps(self.anchor(), sort_keys=True)
+        text = json.dumps(self.encode(), sort_keys=True)
         return hashlib.sha256(text.encode()).hexdigest()
 
 

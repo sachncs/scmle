@@ -28,7 +28,7 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(technique: str, action: scmle.contracts.experiments.Edict, reason: str) -> None"
+  "signature": "(*, technique: str, action: scmle.contracts.experiments.Edict, reason: str) -> None"
  },
  "Edict": {
   "bases": [
@@ -72,6 +72,10 @@
    "candidates": {
     "kind": "member_descriptor"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "decisions": {
     "kind": "member_descriptor"
    },
@@ -89,9 +93,6 @@
    "metric": {
     "kind": "member_descriptor"
    },
-   "migrations": {
-    "kind": "tuple"
-   },
    "summary": {
     "kind": "method",
     "signature": "(self) -> str"
@@ -106,7 +107,7 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(identifier: str, task: str, metric: str, validation: str, candidates: tuple[str, ...], budget: int, decisions: tuple[scmle.contracts.experiments.Decision, ...] = (), warnings: tuple[str, ...] = ()) -> None"
+  "signature": "(*, identifier: str, task: str, metric: str, validation: str, candidates: tuple[str, ...], budget: int, decisions: tuple[scmle.contracts.experiments.Decision, ...] = (), warnings: tuple[str, ...] = ()) -> None"
  },
  "Precedent": {
   "bases": [
@@ -153,7 +154,7 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(run: str, dataset: str, digest: str, task: str, metric: str, fingerprint: dict[str, float], model: str, strategy: str, score: float) -> None"
+  "signature": "(*, run: str, dataset: str, digest: str, task: str, metric: str, fingerprint: dict[str, float], model: str, strategy: str, score: float) -> None"
  },
  "Termination": {
   "bases": [
@@ -206,6 +207,10 @@
    "access": {
     "kind": "member_descriptor"
    },
+   "current": {
+    "kind": "constant",
+    "value": 3
+   },
    "decode": {
     "kind": "classmethod",
     "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
@@ -234,9 +239,6 @@
    },
    "metric": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "model": {
     "kind": "member_descriptor"

@@ -381,7 +381,7 @@ class Estimate:
     population: str
     nuisance_digest: str
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         {
             "n_input": "received",
         },
@@ -391,7 +391,7 @@ class Estimate:
             },
         },
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
@@ -399,7 +399,7 @@ class Estimate:
         Returns:
             A mapping of every field.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 def scores(

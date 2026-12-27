@@ -33,10 +33,10 @@
  "journal": [
   {
    "body": {
-    "charter_hash": "8a4f436848ae30ae54c832f564c1a54804319db0b79931165f48d940a3e31e88",
+    "charter_hash": "750f963fe96a3560b49d7717609d84cc1d851229e3e8fa05c1de8725b7ac78cb",
     "plan_hash": "43aceaf4ba7699563409ff85bb3839f0e67ce839ea8b3bad4e13d1a85f53e466"
    },
-   "hash": "a220a387cc658494af862972e44af6fb63588da28d9c7e0aa1f4b55139c43333",
+   "hash": "2f9a7dcf308c37bea2ef56b45bd5288654603e1242f61c97fb7286fc8e6851bb",
    "kind": "registered",
    "previous": "0000000000000000000000000000000000000000000000000000000000000000",
    "seq": 0
@@ -116,7 +116,7 @@
   "ran": false
  },
  "report": {
-  "cost_model_hash": "b3dc95d6268c324946e73da307ac5e9eb6e9283431d12ea7095811489fb094b4",
+  "cost_model_hash": "fd7c56c3d31ba32c8fc6c0343ec3b535cf5321632343ddaf249fec65bd241275",
   "fairness": [
    {
     "alpha": 0.05,

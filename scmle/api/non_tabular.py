@@ -56,11 +56,11 @@ class Scope:
         family: The model family fitted on the representation.
         status: Always `experimental`.
         limitations: Non-empty statements of what the path does not claim.
-        KEYS: Version-1 keys to the written ones (`decoder`, `family`);
-            `downgrade` restores version 1.
+        spelling: Field names to the stored keys; `read` gives the field
+            names back.
     """
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={"decoder_policy": "decoder", "model_family": "family"}
     )
 
@@ -109,7 +109,7 @@ class Scope:
             A dict of all fields under their written keys, with the
             limitations as a list.
         """
-        return self.KEYS.upgrade(
+        return self.spelling.write(
             {
                 "modality": self.modality,
                 "representation": self.representation,

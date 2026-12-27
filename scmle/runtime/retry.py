@@ -219,7 +219,7 @@ class System(Transience):
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Retries:
     """How often and how patiently an operation is retried.
 
@@ -228,13 +228,11 @@ class Retries:
         base_delay_seconds: Wait after the first failure.
         factor: Growth of the wait per failure (at least 1).
         max_delay_seconds: Ceiling of one wait.
-        KEYS: Version-1 keys to the written ones (`attempts`,
-            `delays.base`, `delays.cap`, in seconds); `downgrade` restores
-            version 1.
+        spelling: Field names to the stored keys; `read` gives the field
+            names back.
     """
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
-        {"max_attempts": "attempts"},
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         groups={
             "delays": {
                 "base_delay_seconds": "base",
@@ -292,41 +290,22 @@ class Retries:
             The policy under its written keys: `attempts`, `factor` and the
             waits under `delays`.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
     @classmethod
     def decode(cls, stored: Mapping[str, Any]) -> "Retries":
-        """Reads a stored policy in either layout.
+        """Reads a stored policy.
 
         Args:
-            stored: A policy from `encode`, or one with the version-1 field
-                names.
+            stored: A policy from `encode`.
 
         Returns:
             The policy.
 
         Raises:
-            InputError: If the record mixes an old key with its new one.
+            InputError: If a delay is stored both flat and under `delays`.
         """
-        fields = {field.name for field in dataclasses.fields(cls)}
-        layout = dict(stored)
-        if set(layout) - fields:
-            layout = cls.KEYS.downgrade(layout)
-        if "max_attempts" in layout:
-            layout["attempts"] = layout.pop("max_attempts")
-        return cls(**layout)
-
-    def anchor(self) -> dict[str, float | int]:
-        """Returns the policy under its version-1 field names.
-
-        Returns:
-            The fields as version 1 named them (`max_attempts`,
-            `base_delay_seconds`, `factor`, `max_delay_seconds`), the
-            layout that digests of recorded definitions name.
-        """
-        layout: dict[str, float | int] = dataclasses.asdict(self)
-        layout["max_attempts"] = layout.pop("attempts")
-        return layout
+        return cls(**cls.spelling.read(dict(stored)))
 
     def call(
         self,

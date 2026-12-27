@@ -30,7 +30,7 @@ MEASURED = 2.12
 
 @dataclasses.dataclass(frozen=True)
 class Report:
-    """The part of a screen report `profiler.sieve` reads."""
+    """The part of a screen report `profiler.Profiler.sieve` reads."""
 
     rationale: str
 
@@ -150,8 +150,8 @@ def test_sieve_runs_the_screen_at_its_allotment(monkeypatch):
 
     monkeypatch.setattr(screen, "vet", vet)
     names = [c for c in frame.columns if c != "y"]
-    found = profiler.sieve(
-        profiler.Profiler(config(30)), frame, names, tasks.Task.BINARY, rows
+    found = profiler.Profiler(config(30)).sieve(
+        frame, names, tasks.Task.BINARY, rows
     )
     limit = seen["time_budget_seconds"] * screen.SCREEN_SHARE
     assert limit == pytest.approx(
@@ -170,8 +170,7 @@ def test_a_squeezed_screen_declines_within_its_reading():
     assert 0 < room < least(columns, 2)
     frame = table(rows, columns)
     names = [c for c in frame.columns if c != "y"]
-    found = profiler.sieve(
-        profiler.Profiler(config(seconds)),
+    found = profiler.Profiler(config(seconds)).sieve(
         frame,
         names,
         tasks.Task.BINARY,

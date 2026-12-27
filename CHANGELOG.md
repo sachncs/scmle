@@ -12,6 +12,24 @@ marked `Breaking:` and listed first in their group.
 
 ### Breaking changes
 
+* **Stored records are read only at their current version.** Every
+  stored-format migration and old-layout reader is removed: the record
+  migrations (`records.Migration`, `records.History`, `records.Nested`, each
+  kind's `migrations`, `former`, `KEYS` and `LEGACY` layouts), the version-1
+  downgrade and upgrade in `encode`, `decode` and digests, the dossier,
+  deploy record and specification, attestation and provenance legacy keys,
+  the images configuration migrations, `scmle records upgrade`,
+  `scmle store adopt` (`Tenancy.adopt`) and the tracking database's
+  `Sqlite.migrate`. A record at another schema version is refused with an
+  error naming both versions; rewrite it with the build that wrote it, or
+  run again. Hashes once anchored at version 1 are computed over the current
+  layout, so they change once: the configuration hash (`Config.digest`),
+  the charter hash and signature, the custody manifest seal, the survivor
+  fingerprint (`Test`), the curation digest, the serving schema digest, the
+  approval and deployment signatures, the workflow, job and alert
+  identities and the source identity. The shipped record fixtures were
+  regenerated at the current version.
+
 * **One lifecycle budget per data identity.** The exploration ledger's anchor
   is keyed by the data identity (custody content hash of the registered data,
   target and task), not the charter, so a reseed, a new charter, a new run

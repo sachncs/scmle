@@ -36,7 +36,7 @@ def test_spearman_p_values_match_scipy_in_every_direction():
         x = rng.normal(size=int(rng.integers(5, 60)))
         y = 0.3 * x + rng.normal(size=len(x))
         for direction in bivariate.DIRECTIONS:
-            found = bivariate.spearman(x, y, direction).p
+            found = bivariate.Spearman().calculate(x, y, direction).p
             expected = stats.spearmanr(x, y, alternative=direction).pvalue
             assert abs(found - float(expected)) <= AGREEMENT, direction
 
@@ -54,7 +54,9 @@ def test_spearman_has_the_nominal_size_with_continuous_and_tied_data():
             rejected = 0
             for ignored in range(RUNS):
                 x, y = draw()
-                rejected += bivariate.spearman(x, y, direction).p <= ALPHA
+                rejected += (
+                    bivariate.Spearman().calculate(x, y, direction).p <= ALPHA
+                )
             support_statistics.assert_rate_at_most(
                 rejected / RUNS, ALPHA, RUNS, f"spearman {name} {direction}"
             )
@@ -66,7 +68,7 @@ def test_kruskal_matches_scipy_and_has_the_nominal_size():
     for ignored in range(RUNS):
         x = rng.normal(size=60)
         labels = rng.integers(0, 3, size=60)
-        found = bivariate.kruskal(x, labels).p
+        found = bivariate.Kruskal().calculate(x, labels).p
         expected = stats.kruskal(*[x[labels == k] for k in range(3)]).pvalue
         assert abs(found - float(expected)) <= AGREEMENT
         rejected += found <= ALPHA
@@ -78,9 +80,9 @@ def test_kruskal_matches_scipy_and_has_the_nominal_size():
 def test_t_tail_probabilities_match_scipy():
     for statistic in (-3.1, -0.4, 0.0, 1.7, 4.2):
         for freedom in (3, 12, 80):
-            two = bivariate.tail_probability(statistic, freedom, "two-sided")
-            up = bivariate.tail_probability(statistic, freedom, "greater")
-            down = bivariate.tail_probability(statistic, freedom, "less")
+            two = bivariate.Spearman.tail(statistic, freedom, "two-sided")
+            up = bivariate.Spearman.tail(statistic, freedom, "greater")
+            down = bivariate.Spearman.tail(statistic, freedom, "less")
             assert abs(two - 2 * stats.t.sf(abs(statistic), freedom)) <= 1e-12
             assert abs(up - stats.t.sf(statistic, freedom)) <= 1e-12
             assert abs(down - stats.t.cdf(statistic, freedom)) <= 1e-12

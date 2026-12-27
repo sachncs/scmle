@@ -18,7 +18,7 @@ def test_release_blocking_must_be_a_bool() -> None:
 def test_an_unknown_schema_version_is_refused() -> None:
     with pytest.raises(
         errors.InputError,
-        match=r"^unsupported fault-injection plan schema version$",
+        match=r"^unsupported fault-injection plan schema version 3; this build reads only version 2$",
     ):
         reliability.Registry.decode({"schema_version": reliability.VERSION + 1})
 

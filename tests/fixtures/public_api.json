@@ -132,10 +132,6 @@
       "Thresholdout": {
         "kind": "class",
         "signature_sha256": "1df15bdda85bdfcc38720ed8f58552dbf55773e6aa760ba6f717f817a1db0643"
-      },
-      "minimum": {
-        "kind": "callable",
-        "signature_sha256": "5a5215b70aa6e57c1c45354aee6a4e6ad9c656e6e98e04765d21ac465d08a508"
       }
     },
     "scmle.data.catalog": {
@@ -169,17 +165,17 @@
       },
       "Processing": {
         "kind": "class",
-        "signature_sha256": "8505b086462d8e7f54b5c12d3e50bf0b0d97893a31bcc04e8919a3dc6202609c"
+        "signature_sha256": "d57b9cb118fa33418f225cc075c822b0f737e39e8e4118c31860b61f5454bece"
       },
       "Processor": {
         "kind": "class",
-        "signature_sha256": "adcb6f32d5451e465767d85b183d90db45645634064ecf4116da074ccc4d9fd8"
+        "signature_sha256": "0a736a64089cd466d07a13ffa3f7e0d10f3ceccead593dc69ea2c0f1e189db1f"
       }
     },
     "scmle.data.store.quality": {
       "Assessment": {
         "kind": "class",
-        "signature_sha256": "42ee7786e6b97929661dac5ebd15915e131264be839600d5736679b1250af66c"
+        "signature_sha256": "bb474038db282181ad9ab51b2098789f9da126b42da917d081d330c1b5954408"
       },
       "Check": {
         "kind": "class",
@@ -217,7 +213,7 @@
       },
       "Record": {
         "kind": "class",
-        "signature_sha256": "932f682c753143ff6bd9bd0d97cecb987efd5042400d8a936e8dce342f9544fe"
+        "signature_sha256": "04cfbf30c787da4a228d05ea48b4343b402852071cf5a3d2e2870bc59199010e"
       }
     },
     "scmle.deploy.contract": {
@@ -1105,15 +1101,17 @@
       },
       "Metadata": {
         "kind": "class",
-        "signature_sha256": "43590b0fa2c37d37e2ad952ca6d26d4634ccf5c514489ca72fcec4f24982b2ce"
-      },
-      "Retrier": {
-        "kind": "class",
-        "signature_sha256": "f9bd251eace518112e75a42dc50bbbe822d0a2101e065e14ec0b19f1c53cf11d"
+        "signature_sha256": "38b60f292457aadd135ec5ed0a8f9d82da2e099ffc29cbe81c8d485155fcac39"
       },
       "StoreError": {
         "kind": "class",
         "signature_sha256": "ac48ce8e419a9558b2d5a642ab88618a1e3c2e24d2e203a5aabe0c868a664234"
+      }
+    },
+    "scmle.storage.retrier": {
+      "Retrier": {
+        "kind": "class",
+        "signature_sha256": "f9bd251eace518112e75a42dc50bbbe822d0a2101e065e14ec0b19f1c53cf11d"
       }
     },
     "scmle.storage.tenancy": {
@@ -1121,21 +1119,13 @@
         "kind": "class",
         "signature_sha256": "bfc5537f92e1b9c86603cbe6a229dcc1eb866cc5f2e4ca875f5100843a009f1b"
       },
+      "Tenant": {
+        "kind": "class",
+        "signature_sha256": "797657e221430ce34d9cdf3e9b3904bd49c9849e2993a26c1db2ac9dbcc43d63"
+      },
       "TenantError": {
         "kind": "class",
         "signature_sha256": "ac48ce8e419a9558b2d5a642ab88618a1e3c2e24d2e203a5aabe0c868a664234"
-      },
-      "confine": {
-        "kind": "callable",
-        "signature_sha256": "58d621dfe187a53be2dcd759669e82db83a83a4ccc218fa734a69c7a32e0a384"
-      },
-      "directory": {
-        "kind": "callable",
-        "signature_sha256": "115ea5a549feb6d7edfc7ff7a3483adc534d74c34271a9213e2b2c69e44982b0"
-      },
-      "qualify": {
-        "kind": "callable",
-        "signature_sha256": "da5e96069ff678140a2459b9f9ff03be24f9e62293ca3b2606132a717b74485a"
       }
     },
     "scmle.trail.builder": {

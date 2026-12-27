@@ -42,7 +42,7 @@ class Canceller(Counting):
 class CountedAdapter(models.Model):
     name = "counted"
     family = "test"
-    capabilities = models.Capabilities(BINARY, cost=2)
+    capabilities = models.Capabilities(tasks=BINARY, cost=2)
 
     def build(self, task, seed, params=None):
         return Counting()

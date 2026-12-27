@@ -14,7 +14,7 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Parameter(abc.ABC):
     """One tunable hyperparameter.
 
@@ -36,7 +36,7 @@ class Parameter(abc.ABC):
         """
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Real(Parameter):
     """A float in `[low, high]`, optionally log-uniform.
 
@@ -66,7 +66,7 @@ class Real(Parameter):
         return rng.uniform(self.low, self.high)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Integer(Parameter):
     """An integer in `[low, high]` (inclusive), optionally log-uniform.
 
@@ -98,7 +98,7 @@ class Integer(Parameter):
         return rng.randint(self.low, self.high)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Choice(Parameter):
     """One of a fixed set of values.
 
@@ -120,7 +120,7 @@ class Choice(Parameter):
         return rng.choice(self.choices)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Space:
     """A set of parameters tuned together.
 

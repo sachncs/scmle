@@ -14,7 +14,13 @@ URI = "kafka://broker/topic"
 def make_event(
     identifier="a", sequence=1, occurred="2026-01-01T00:00:00Z", **kw
 ):
-    return incremental.Event(identifier, sequence, occurred, {"v": 1}, **kw)
+    return incremental.Event(
+        identifier=identifier,
+        sequence=sequence,
+        occurred=occurred,
+        payload={"v": 1},
+        **kw,
+    )
 
 
 def make_source(events=(), policy=incremental.Lateness.REJECT):
@@ -74,9 +80,19 @@ def test_event_validation_messages_and_types():
     with pytest.raises(ValueError, match=r"^ingested must be ISO-8601$"):
         make_event(ingested="nope")
     with pytest.raises(TypeError, match=r"^payload must be a mapping$"):
-        incremental.Event("a", 1, "2026-01-01T00:00:00Z", [1])
+        incremental.Event(
+            identifier="a",
+            sequence=1,
+            occurred="2026-01-01T00:00:00Z",
+            payload=[1],
+        )
     original = {"k": 1}
-    event = incremental.Event("a", 1, "2026-01-01T00:00:00Z", original)
+    event = incremental.Event(
+        identifier="a",
+        sequence=1,
+        occurred="2026-01-01T00:00:00Z",
+        payload=original,
+    )
     assert event.payload == original
     assert event.payload is not original
 
@@ -107,20 +123,22 @@ def test_event_dict_round_trip_includes_ingested_only_when_set():
 
 def test_checkpoint_validation_and_round_trip():
     with pytest.raises(ValueError, match=r"^source must not be empty$"):
-        incremental.Checkpoint("  ")
+        incremental.Checkpoint(source="  ")
     with pytest.raises(TypeError, match=r"^sequence must be an integer$"):
-        incremental.Checkpoint("s", True)
+        incremental.Checkpoint(source="s", sequence=True)
     with pytest.raises(TypeError, match=r"^sequence must be an integer$"):
-        incremental.Checkpoint("s", "1")
+        incremental.Checkpoint(source="s", sequence="1")
     with pytest.raises(
         ValueError, match=r"^sequence must be a non-negative integer$"
     ):
-        incremental.Checkpoint("s", -1)
+        incremental.Checkpoint(source="s", sequence=-1)
     with pytest.raises(ValueError, match=r"^watermark must be ISO-8601$"):
-        incremental.Checkpoint("s", 0, "later")
-    assert incremental.Checkpoint("s", 0).sequence == 0
+        incremental.Checkpoint(source="s", sequence=0, watermark="later")
+    assert incremental.Checkpoint(source="s", sequence=0).sequence == 0
 
-    point = incremental.Checkpoint("s", 4, "2026-01-01T00:00:00+00:00")
+    point = incremental.Checkpoint(
+        source="s", sequence=4, watermark="2026-01-01T00:00:00+00:00"
+    )
     assert point.encode() == {
         "source": "s",
         "sequence": 4,
@@ -128,33 +146,53 @@ def test_checkpoint_validation_and_round_trip():
     }
     assert incremental.Checkpoint.decode(point.encode()) == point
     loose = incremental.Checkpoint.decode({"source": 12, "sequence": "5"})
-    assert loose == incremental.Checkpoint("12", 5, "")
+    assert loose == incremental.Checkpoint(
+        source="12", sequence=5, watermark=""
+    )
     with pytest.raises(ValueError, match=r"different source"):
         point.bind("other")
     assert point.bind("s") is point
 
 
 def test_batch_validation_messages():
-    point = incremental.Checkpoint("s")
+    point = incremental.Checkpoint(source="s")
     with pytest.raises(ValueError, match=r"^batch and checkpoint source"):
-        incremental.Batch("other", (), point)
+        incremental.Batch(identity="other", events=(), checkpoint=point)
     with pytest.raises(TypeError, match=r"^events must contain Event values$"):
-        incremental.Batch("s", ("x",), point)
+        incremental.Batch(identity="s", events=("x",), checkpoint=point)
     with pytest.raises(
         ValueError, match=r"^duplicate_event_ids must be sorted"
     ):
-        incremental.Batch("s", (), point, ("b", "a"))
+        incremental.Batch(
+            identity="s", events=(), checkpoint=point, duplicates=("b", "a")
+        )
     with pytest.raises(ValueError, match=r"^late_event_ids must be sorted"):
-        incremental.Batch("s", (), point, (), ("b", "a"))
+        incremental.Batch(
+            identity="s",
+            events=(),
+            checkpoint=point,
+            duplicates=(),
+            late=("b", "a"),
+        )
     with pytest.raises(ValueError, match=r"^late_event_ids must be sorted"):
-        incremental.Batch("s", (), point, (), ("a", "a"))
-    batch = incremental.Batch("s", (make_event("z"),), point)
+        incremental.Batch(
+            identity="s",
+            events=(),
+            checkpoint=point,
+            duplicates=(),
+            late=("a", "a"),
+        )
+    batch = incremental.Batch(
+        identity="s", events=(make_event("z"),), checkpoint=point
+    )
     assert batch.identities == ("z",)
 
 
 def test_receipt_encode_and_validation():
-    point = incremental.Checkpoint("s", 2)
-    receipt = incremental.Ack("s", ("a",), ("b",), point)
+    point = incremental.Checkpoint(source="s", sequence=2)
+    receipt = incremental.Ack(
+        identity="s", accepted=("a",), duplicates=("b",), checkpoint=point
+    )
     assert receipt.encode() == {
         "schema_version": 3,
         "source": "s",
@@ -165,24 +203,39 @@ def test_receipt_encode_and_validation():
     with pytest.raises(
         ValueError, match=r"^source_identity must not be empty$"
     ):
-        incremental.Ack(" ", (), (), incremental.Checkpoint(" x"))
+        incremental.Ack(
+            identity=" ",
+            accepted=(),
+            duplicates=(),
+            checkpoint=incremental.Checkpoint(source=" x"),
+        )
     with pytest.raises(ValueError, match=r"^receipt and checkpoint source"):
-        incremental.Ack("t", (), (), point)
+        incremental.Ack(
+            identity="t", accepted=(), duplicates=(), checkpoint=point
+        )
     with pytest.raises(
         ValueError, match=r"^accepted_event_ids must be sorted and unique$"
     ):
-        incremental.Ack("s", ("b", "a"), (), point)
+        incremental.Ack(
+            identity="s", accepted=("b", "a"), duplicates=(), checkpoint=point
+        )
     with pytest.raises(
         ValueError, match=r"^duplicate_event_ids must be sorted and unique$"
     ):
-        incremental.Ack("s", (), ("b", "a"), point)
+        incremental.Ack(
+            identity="s", accepted=(), duplicates=("b", "a"), checkpoint=point
+        )
     with pytest.raises(ValueError, match=r"^accepted and duplicate event IDs"):
-        incremental.Ack("s", ("a",), ("a",), point)
+        incremental.Ack(
+            identity="s", accepted=("a",), duplicates=("a",), checkpoint=point
+        )
 
 
 def test_acknowledgement_validation_and_round_trip():
-    point = incremental.Checkpoint("s", 1)
-    ack = incremental.Acknowledgement("s", "g", ("a", "b"), point)
+    point = incremental.Checkpoint(source="s", sequence=1)
+    ack = incremental.Acknowledgement(
+        source="s", consumer="g", events=("a", "b"), checkpoint=point
+    )
     assert ack.encode() == {
         "schema_version": 2,
         "source": "s",
@@ -199,19 +252,37 @@ def test_acknowledgement_validation_and_round_trip():
         ):
             incremental.Acknowledgement.decode(record)
     with pytest.raises(ValueError, match=r"^source must not be empty$"):
-        incremental.Acknowledgement(" ", "g", (), incremental.Checkpoint("x"))
+        incremental.Acknowledgement(
+            source=" ",
+            consumer="g",
+            events=(),
+            checkpoint=incremental.Checkpoint(source="x"),
+        )
     with pytest.raises(ValueError, match=r"^consumer must not be empty$"):
-        incremental.Acknowledgement("s", " ", (), point)
+        incremental.Acknowledgement(
+            source="s", consumer=" ", events=(), checkpoint=point
+        )
     with pytest.raises(ValueError, match=r"^events must be sorted and unique$"):
-        incremental.Acknowledgement("s", "g", ("b", "a"), point)
+        incremental.Acknowledgement(
+            source="s", consumer="g", events=("b", "a"), checkpoint=point
+        )
     with pytest.raises(ValueError, match=r"^acknowledgement and checkpoint"):
-        incremental.Acknowledgement("s", "g", (), incremental.Checkpoint("t"))
+        incremental.Acknowledgement(
+            source="s",
+            consumer="g",
+            events=(),
+            checkpoint=incremental.Checkpoint(source="t"),
+        )
 
 
 def test_consumption_validation_and_dict():
-    point = incremental.Checkpoint("s", 1)
-    receipt = incremental.Ack("s", ("a",), (), point)
-    done = incremental.Consumption("s", "g", receipt, ("a",))
+    point = incremental.Checkpoint(source="s", sequence=1)
+    receipt = incremental.Ack(
+        identity="s", accepted=("a",), duplicates=(), checkpoint=point
+    )
+    done = incremental.Consumption(
+        identity="s", group="g", receipt=receipt, acknowledged=("a",)
+    )
     assert done.encode() == {
         "schema_version": 3,
         "source": "s",
@@ -220,13 +291,19 @@ def test_consumption_validation_and_dict():
         "acknowledged": ["a"],
     }
     with pytest.raises(ValueError, match=r"^result and receipt source"):
-        incremental.Consumption("t", "g", receipt, ())
+        incremental.Consumption(
+            identity="t", group="g", receipt=receipt, acknowledged=()
+        )
     with pytest.raises(ValueError, match=r"^consumer_group must not be empty$"):
-        incremental.Consumption("s", "  ", receipt, ())
+        incremental.Consumption(
+            identity="s", group="  ", receipt=receipt, acknowledged=()
+        )
     with pytest.raises(
         ValueError, match=r"^acknowledged_event_ids must be sorted and unique$"
     ):
-        incremental.Consumption("s", "g", receipt, ("b", "a"))
+        incremental.Consumption(
+            identity="s", group="g", receipt=receipt, acknowledged=("b", "a")
+        )
 
 
 def test_event_source_accepts_a_policy_string_and_rejects_unknown():
@@ -243,7 +320,7 @@ def test_event_source_accepts_a_policy_string_and_rejects_unknown():
 
 def test_checkpoint_mismatch_reports_the_checkpoint():
     source = make_source()
-    foreign = incremental.Checkpoint("other", 3)
+    foreign = incremental.Checkpoint(source="other", sequence=3)
     with pytest.raises(incremental.IncrementalError) as caught:
         source.rebind(foreign)
     assert caught.value.code == "checkpoint_mismatch"
@@ -251,7 +328,7 @@ def test_checkpoint_mismatch_reports_the_checkpoint():
     assert caught.value.uri == source.uri
     assert str(caught.value) == "checkpoint belongs to a different source"
     fresh = source.rebind(None)
-    assert fresh == incremental.Checkpoint(source.identity)
+    assert fresh == incremental.Checkpoint(source=source.identity)
 
 
 def test_select_events_orders_deduplicates_and_limits():
@@ -280,7 +357,9 @@ def test_select_events_orders_deduplicates_and_limits():
 
 def test_select_events_late_policies():
     point = incremental.Checkpoint(
-        make_source().identity, 5, "2026-02-01T00:00:00+00:00"
+        source=make_source().identity,
+        sequence=5,
+        watermark="2026-02-01T00:00:00+00:00",
     )
     old = make_event("old", 3, "2026-01-01T00:00:00Z")
     new = make_event("new", 6, "2026-03-01T00:00:00Z")
@@ -309,7 +388,9 @@ def test_select_events_late_policies():
 
 def test_select_events_keeps_the_checkpoint_when_nothing_is_selected():
     point = incremental.Checkpoint(
-        make_source().identity, 5, "2026-02-01T00:00:00Z"
+        source=make_source().identity,
+        sequence=5,
+        watermark="2026-02-01T00:00:00Z",
     )
     batch = make_source().select([], point)
     assert batch.events == ()
@@ -356,9 +437,9 @@ def test_stream_source_validation_and_polling():
     assert caught.value.uri == stream.uri
 
     with pytest.raises(ValueError, match=r"^limit must be positive$"):
-        stream.poll(incremental.Checkpoint("s"), 0)
+        stream.poll(incremental.Checkpoint(source="s"), 0)
     with pytest.raises(incremental.IncrementalError) as exceeded:
-        stream.poll(incremental.Checkpoint("s"), 1)
+        stream.poll(incremental.Checkpoint(source="s"), 1)
     assert exceeded.value.code == "batch_limit_exceeded"
     assert exceeded.value.details["limit"] == 1
     assert exceeded.value.details["received"] == 2
@@ -367,12 +448,12 @@ def test_stream_source_validation_and_polling():
     assert batch.identities == ("a", "b")
     assert seen[-1][0] == "kafka://broker/topic"
     assert seen[-1][2] == 5
-    assert seen[-1][1] == incremental.Checkpoint(stream.identity)
+    assert seen[-1][1] == incremental.Checkpoint(source=stream.identity)
 
 
 def test_committed_state_round_trip_and_validation():
-    point = incremental.Checkpoint("s", 2)
-    state = incremental.Settlement(point, ("a", "b"))
+    point = incremental.Checkpoint(source="s", sequence=2)
+    state = incremental.Settlement(checkpoint=point, seen=("a", "b"))
     assert state.encode() == {
         "schema_version": 2,
         "checkpoint": point.encode(),
@@ -387,12 +468,14 @@ def test_committed_state_round_trip_and_validation():
         ):
             incremental.Settlement.decode(record)
     with pytest.raises(ValueError, match=r"^seen must be sorted"):
-        incremental.Settlement(point, ("b", "a"))
+        incremental.Settlement(checkpoint=point, seen=("b", "a"))
 
 
 def make_ledger(tmp_path, source=None):
     source = source or make_source()
-    ledger = incremental.Ledger(tmp_path / "state.json", source.identity)
+    ledger = incremental.Ledger(
+        path=tmp_path / "state.json", identity=source.identity
+    )
     return source, ledger
 
 
@@ -401,11 +484,13 @@ def test_ledger_paths_and_load_defaults(tmp_path):
     assert ledger.lockfile.name == "state.json.lock"
     assert ledger.pending.name == "state.json.ack"
     assert ledger.load() == incremental.Settlement(
-        incremental.Checkpoint(source.identity)
+        checkpoint=incremental.Checkpoint(source=source.identity)
     )
     ledger.path.write_text(
         json.dumps(
-            incremental.Settlement(incremental.Checkpoint("other")).encode()
+            incremental.Settlement(
+                checkpoint=incremental.Checkpoint(source="other")
+            ).encode()
         ),
         encoding="utf-8",
     )
@@ -423,17 +508,28 @@ def test_ledger_source_and_batch_mismatches(tmp_path):
         ledger.read(other)
     assert caught.value.code == "source_mismatch"
     assert caught.value.details["source_identity"] == other.identity
-    foreign = incremental.Batch("other", (), incremental.Checkpoint("other"))
+    foreign = incremental.Batch(
+        identity="other",
+        events=(),
+        checkpoint=incremental.Checkpoint(source="other"),
+    )
     with pytest.raises(incremental.IncrementalError) as batch_error:
         ledger.commit(foreign)
     assert batch_error.value.code == "batch_source_mismatch"
     assert batch_error.value.details["batch_source_identity"] == "other"
     with pytest.raises(incremental.IncrementalError) as state_error:
-        ledger.write(incremental.Settlement(incremental.Checkpoint("other")))
+        ledger.write(
+            incremental.Settlement(
+                checkpoint=incremental.Checkpoint(source="other")
+            )
+        )
     assert state_error.value.code == "state_source_mismatch"
     assert not ledger.path.exists()
     ack = incremental.Acknowledgement(
-        "other", "g", (), incremental.Checkpoint("other")
+        source="other",
+        consumer="g",
+        events=(),
+        checkpoint=incremental.Checkpoint(source="other"),
     )
     with pytest.raises(incremental.IncrementalError) as ack_error:
         ledger.earmark(ack)
@@ -447,7 +543,8 @@ def test_ledger_source_and_batch_mismatches(tmp_path):
 def test_write_atomically_persists_sorted_json_and_cleans_up(tmp_path):
     source, ledger = make_ledger(tmp_path / "nested")
     state = incremental.Settlement(
-        incremental.Checkpoint(source.identity, 1), ("a",)
+        checkpoint=incremental.Checkpoint(source=source.identity, sequence=1),
+        seen=("a",),
     )
     ledger.write(state)
     text = ledger.path.read_text(encoding="utf-8")
@@ -459,9 +556,11 @@ def test_commit_is_idempotent_and_rejects_regression(tmp_path):
     source, ledger = make_ledger(tmp_path)
     ident = source.identity
     first = incremental.Batch(
-        ident,
-        (make_event("a", 4),),
-        incremental.Checkpoint(ident, 4, "2026-01-01T00:00:00+00:00"),
+        identity=ident,
+        events=(make_event("a", 4),),
+        checkpoint=incremental.Checkpoint(
+            source=ident, sequence=4, watermark="2026-01-01T00:00:00+00:00"
+        ),
     )
     state = ledger.commit(first)
     assert state.seen == ("a",)
@@ -471,9 +570,11 @@ def test_commit_is_idempotent_and_rejects_regression(tmp_path):
     assert ledger.path.stat().st_mtime_ns == before
 
     behind = incremental.Batch(
-        ident,
-        (make_event("b", 2),),
-        incremental.Checkpoint(ident, 2, "2026-01-01T00:00:00+00:00"),
+        identity=ident,
+        events=(make_event("b", 2),),
+        checkpoint=incremental.Checkpoint(
+            source=ident, sequence=2, watermark="2026-01-01T00:00:00+00:00"
+        ),
     )
     with pytest.raises(incremental.IncrementalError) as caught:
         ledger.commit(behind)
@@ -482,9 +583,11 @@ def test_commit_is_idempotent_and_rejects_regression(tmp_path):
     assert caught.value.details["candidate"]["sequence"] == 2
 
     same_point = incremental.Batch(
-        ident,
-        (make_event("c", 3),),
-        incremental.Checkpoint(ident, 4, "2026-01-01T00:00:00+00:00"),
+        identity=ident,
+        events=(make_event("c", 3),),
+        checkpoint=incremental.Checkpoint(
+            source=ident, sequence=4, watermark="2026-01-01T00:00:00+00:00"
+        ),
     )
     assert ledger.commit(same_point).seen == ("a", "c")
 
@@ -542,8 +645,10 @@ def test_commit_with_writer_stages_the_acknowledgement_at_the_checkpoint(
 ):
     source, ledger = make_ledger(tmp_path)
     ident = source.identity
-    stale = incremental.Checkpoint(ident, 0)
-    ack = incremental.Acknowledgement(ident, "g", ("a",), stale)
+    stale = incremental.Checkpoint(source=ident, sequence=0)
+    ack = incremental.Acknowledgement(
+        source=ident, consumer="g", events=("a",), checkpoint=stale
+    )
     ledger.finalize([make_event("a", 3)], lambda events: None, ack)
 
     staged = ledger.reclaim()
@@ -555,7 +660,9 @@ def test_commit_with_writer_stages_the_acknowledgement_at_the_checkpoint(
     assert ledger.reclaim() is None
     ledger.retract()
 
-    empty = incremental.Acknowledgement(ident, "g", (), stale)
+    empty = incremental.Acknowledgement(
+        source=ident, consumer="g", events=(), checkpoint=stale
+    )
     ledger.finalize([make_event("b", 4)], lambda events: None, empty)
     assert ledger.reclaim() is None
 
@@ -570,7 +677,10 @@ def test_pending_acknowledgement_loading_errors(tmp_path):
     assert bad.value.uri == source.identity
 
     foreign = incremental.Acknowledgement(
-        "other", "g", (), incremental.Checkpoint("other")
+        source="other",
+        consumer="g",
+        events=(),
+        checkpoint=incremental.Checkpoint(source="other"),
     )
     ledger.pending.write_text(json.dumps(foreign.encode()), encoding="utf-8")
     with pytest.raises(incremental.IncrementalError) as mismatch:
@@ -599,7 +709,7 @@ def test_consumer_validation(tmp_path):
     source, ledger = make_ledger(tmp_path, source)
     with pytest.raises(ValueError, match=r"^consumer_group must not be empty$"):
         incremental.Ingestor(source, ledger, " ", print, print)
-    other = incremental.Ledger(tmp_path / "o.json", "other")
+    other = incremental.Ledger(path=tmp_path / "o.json", identity="other")
     with pytest.raises(incremental.IncrementalError) as caught:
         incremental.Ingestor(source, other, "g", print, print)
     assert caught.value.code == "source_mismatch"
@@ -660,10 +770,12 @@ def test_a_failed_acknowledgement_is_kept_and_retried(tmp_path):
 def test_a_pending_acknowledgement_of_another_group_is_refused(tmp_path):
     consumer, ledger = make_consumer(tmp_path, [make_event("a", 1)])[:2]
     ack = incremental.Acknowledgement(
-        consumer.source.identity,
-        "elsewhere",
-        ("a",),
-        incremental.Checkpoint(consumer.source.identity, 1),
+        source=consumer.source.identity,
+        consumer="elsewhere",
+        events=("a",),
+        checkpoint=incremental.Checkpoint(
+            source=consumer.source.identity, sequence=1
+        ),
     )
     ledger.earmark(ack)
     with pytest.raises(incremental.IncrementalError) as caught:

@@ -2,32 +2,17 @@
 
 from collections.abc import Mapping
 import dataclasses
-import functools
 from typing import Any
-from typing import ClassVar
 
 import numpy
 
 from scmle.contracts import errors
-from scmle.contracts import records
 from scmle.evaluation.envelope import Counts
 from scmle.evaluation.envelope import Envelope
-from scmle.evaluation.envelope import fold
 from scmle.evaluation.envelope import lowercase
-from scmle.evaluation.envelope import rename
-from scmle.evaluation.envelope import unfold
 from scmle.evaluation.longitudinal.declaration import Config
 from scmle.evaluation.longitudinal.declaration import Estimand
 from scmle.evaluation.longitudinal.declaration import Period
-
-NESTED = {
-    "rows": {
-        "rows_input": "received",
-        "rows_used": "used",
-        "rows_dropped": "dropped",
-    },
-    "digests": {"raw_input_fingerprint": "frame"},
-}
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -52,20 +37,6 @@ class Estimation(Envelope):
 
     __module__ = "scmle.evaluation.longitudinal"
     label = "longitudinal"
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            change=functools.partial(fold, groups=NESTED),
-            revert=functools.partial(unfold, groups=NESTED),
-        ),
-        records.Nested(
-            {},
-            parts={
-                "estimand": Estimand.migrations[0],
-                "policy": Config.migrations[0],
-                "periods": Period.migrations[0],
-            },
-        ),
-    )
 
     estimand: Estimand
     policy: Config
@@ -157,13 +128,12 @@ class Estimation(Envelope):
             The result built from the record; field validation runs on
             construction. A missing key raises `KeyError`.
         """
-        # The parts were written in single words at version 3. They are read
-        # at version 2, where the nested groups are flat, and the keys whose
-        # fields took single words are renamed back to the fields.
-        record = records.History(cls.migrations[1:]).downgrade(dict(record))
-        estimand_values = rename(Estimand, record["estimand"])
+        estimand_values = dict(record["estimand"])
         estimand_values["covariates"] = tuple(estimand_values["covariates"])
         estimand_values["assumptions"] = tuple(estimand_values["assumptions"])
+        stored = [
+            Period.spelling.read(dict(item)) for item in record["periods"]
+        ]
         periods = tuple(
             Period(
                 period=str(item["period"]),
@@ -174,11 +144,11 @@ class Estimation(Envelope):
                     float(item["interval"][1]),
                 ),
                 rows=int(item["rows"]),
-                treated=int(item["treated_rows"]),
-                control=int(item["control_rows"]),
+                treated=int(item["treated"]),
+                control=int(item["control"]),
                 propensity_min=float(item["propensity_min"]),
                 propensity_max=float(item["propensity_max"]),
-                clipped=float(item["fraction_clipped"]),
+                clipped=float(item["clipped"]),
                 effective_sample_size_treated=float(
                     item["effective_sample_size_treated"]
                 ),
@@ -188,9 +158,9 @@ class Estimation(Envelope):
                 converged=bool(item["converged"]),
                 iterations=int(item["iterations"]),
             )
-            for item in record["periods"]
+            for item in stored
         )
-        policy = Config(**rename(Config, record["policy"]))
+        policy = Config(**Config.spelling.read(dict(record["policy"])))
         return cls(
             Estimand(**estimand_values),
             policy,

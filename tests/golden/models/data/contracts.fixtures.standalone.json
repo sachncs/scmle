@@ -1,89 +1,5 @@
 {
  "dataset_manifest": {
-  "anchor": {
-   "column_count": 3,
-   "data_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-   "dataset_id": "ds_1",
-   "findings": [
-    {
-     "affected_scope": {
-      "columns": [
-       "income"
-      ]
-     },
-     "blocking": false,
-     "confidence": 0.9,
-     "disposition": "open",
-     "evidence": {
-      "rate": 0.1
-     },
-     "id": "quality.missingness",
-     "owner": "data-team",
-     "remediation": "impute",
-     "reviewer": null,
-     "rule_version": "missingness.v2",
-     "severity": "warning",
-     "timestamp": "2026-10-20T09:00:00+00:00"
-    }
-   ],
-   "lineage": {
-    "adjudication_status": "complete",
-    "annotator_version": "2.0",
-    "label_generator_version": "4.1",
-    "label_source": "labels.py",
-    "object_hashes": {
-     "part": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-    },
-    "parent_datasets": [
-     "raw"
-    ],
-    "partition_ids": [
-     "p=1"
-    ],
-    "schema_evolution": "additive",
-    "source_snapshot": "raw-1",
-    "transformations": [
-     "clean"
-    ]
-   },
-   "modality": "tabular",
-   "privacy": {
-    "access_policy": "approved",
-    "classification": "confidential",
-    "consent_basis": "contract",
-    "contains_pii": true,
-    "deletion_policy": "on-request",
-    "redaction_required": true,
-    "retention_period": "90d",
-    "sensitive_fields": [
-     "email"
-    ]
-   },
-   "row_count": 100,
-   "schema_hash": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
-   "schema_version": 1,
-   "snapshot_id": "snap_1",
-   "source": {
-    "access_policy": "restricted",
-    "acquisition_method": "export",
-    "captured_at": "2026-10-20T09:00:00+00:00",
-    "extraction_query": "select *",
-    "license": "internal",
-    "object_prefix": "s3://b/p",
-    "owner": "ml",
-    "sampling_frame": "customers",
-    "semantic_definitions": {
-     "y": "churn"
-    },
-    "timezone": "UTC",
-    "units": {
-     "amount": "EUR"
-    }
-   },
-   "target": "y",
-   "task": "binary_classification",
-   "uri": "file:///data.csv"
-  },
   "current": {
    "columns": 3,
    "digests": {
@@ -172,12 +88,12 @@
   },
   "newer": {
    "error": "InputError",
-   "message": "Manifest record has schema version 99, newer than this build's 2"
+   "message": "Manifest record has schema version 99; this build reads only version 2 (rewrite it with the build that wrote it)"
   },
   "reloaded": true
  },
  "evidence_index": {
-  "canonize": "{\"records\":[{\"artifact\":{\"digest\":\"sha256:a\",\"path\":\"a.json\"},\"claim\":\"accuracy above floor\",\"command_or_test\":\"uv run pytest tests\",\"criterion_id\":\"accuracy\",\"decision\":\"accepted\",\"limitations\":[\"synthetic data\"],\"observed_at\":\"2026-10-20T12:00:00+00:00\",\"raw_inputs\":{\"run\":\"sha256:run\"},\"result\":\"pass\",\"reviewer\":\"ci\",\"scope\":{\"modality\":\"tabular\"}}],\"schema_version\":1}",
+  "canonize": "{\"records\":[{\"artifact\":{\"digest\":\"sha256:a\",\"path\":\"a.json\"},\"claim\":\"accuracy above floor\",\"command\":\"uv run pytest tests\",\"criterion\":\"accuracy\",\"decision\":\"accepted\",\"inputs\":{\"run\":\"sha256:run\"},\"limitations\":[\"synthetic data\"],\"observed\":\"2026-10-20T12:00:00+00:00\",\"result\":\"pass\",\"reviewer\":\"ci\",\"scope\":{\"modality\":\"tabular\"}}],\"schema_version\":2}",
   "current": {
    "records": [
     {
@@ -186,16 +102,16 @@
       "path": "a.json"
      },
      "claim": "accuracy above floor",
-     "command_or_test": "uv run pytest tests",
-     "criterion_id": "accuracy",
+     "command": "uv run pytest tests",
+     "criterion": "accuracy",
      "decision": "accepted",
+     "inputs": {
+      "run": "sha256:run"
+     },
      "limitations": [
       "synthetic data"
      ],
-     "observed_at": "2026-10-20T12:00:00+00:00",
-     "raw_inputs": {
-      "run": "sha256:run"
-     },
+     "observed": "2026-10-20T12:00:00+00:00",
      "result": "pass",
      "reviewer": "ci",
      "scope": {
@@ -203,15 +119,15 @@
      }
     }
    ],
-   "schema_version": 1,
+   "schema_version": 2,
    "signature": {
     "algorithm": "hmac-sha256",
-    "value": "6de11302ce923605fb43a0010855f003e7a01350daa3d0dead09e0bebfd3712c"
+    "value": "3ee2136cc4f1f8f1b4ff3e926f6f3d9a33b975caedb5716fb5f51a964bed2a56"
    }
   },
   "newer": {
    "error": "InputError",
-   "message": "unsupported evidence index schema version"
+   "message": "unsupported evidence index schema version 99; this build reads only version 2"
   },
   "ordered": [
    {
@@ -268,7 +184,7 @@
   },
   "newer": {
    "error": "InputError",
-   "message": "Plan record has schema version 99, newer than this build's 2"
+   "message": "Plan record has schema version 99; this build reads only version 2 (rewrite it with the build that wrote it)"
   },
   "reloaded": true,
   "summary": "Plan plan-1: binary_classification, metric=roc_auc, validation=stratified, budget=60s\nCandidates: dummy, logistic_regression\n  [include] dummy: baseline\n  WARNING: small data"
@@ -278,29 +194,34 @@
    "categorical": [
     "region"
    ],
-   "classes": [
-    0,
-    1
-   ],
-   "dtypes": {
-    "amount": "float64",
-    "region": "object"
-   },
-   "extra_inputs": [
-    "when"
-   ],
-   "graph_fingerprint": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-   "group_column": "customer",
-   "known_categories": {
+   "categories": {
     "region": [
      "east",
      "west"
     ]
    },
+   "classes": [
+    0,
+    1
+   ],
+   "derived": [
+    "amount__lag"
+   ],
+   "digests": {
+    "graph": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+   },
+   "dtypes": {
+    "amount": "float64",
+    "region": "object"
+   },
+   "extras": [
+    "when"
+   ],
+   "group": "customer",
    "numeric": [
     "amount"
    ],
-   "optional_inputs": [
+   "optional": [
     "segment"
    ],
    "series": [
@@ -309,13 +230,10 @@
      "name": "lag"
     }
    ],
-   "series_columns": [
-    "amount__lag"
-   ],
    "target": "y",
    "targets": [],
    "task": "binary_classification",
-   "time_column": "when"
+   "time": "when"
   },
   "current": {
    "categorical": [
@@ -365,42 +283,12 @@
   },
   "newer": {
    "error": "InputError",
-   "message": "Interface record has schema version 99, newer than this build's 2"
+   "message": "Interface record has schema version 99; this build reads only version 2 (rewrite it with the build that wrote it)"
   },
   "reloaded": true
  },
  "lineage_graph": {
-  "anchor": {
-   "edges": [
-    {
-     "relationship": "trained_on",
-     "source_id": "source",
-     "target_id": "model"
-    }
-   ],
-   "nodes": [
-    {
-     "attributes": {},
-     "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-     "kind": "model",
-     "node_id": "model"
-    },
-    {
-     "attributes": {
-      "uri": "file:///d"
-     },
-     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-     "kind": "raw_source",
-     "node_id": "source"
-    }
-   ],
-   "schema_version": 1,
-   "topological_order": [
-    "source",
-    "model"
-   ]
-  },
-  "canonize": "{\"edges\":[{\"relationship\":\"trained_on\",\"source_id\":\"source\",\"target_id\":\"model\"}],\"nodes\":[{\"attributes\":{},\"digest\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"kind\":\"model\",\"node_id\":\"model\"},{\"attributes\":{\"uri\":\"file:///d\"},\"digest\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"raw_source\",\"node_id\":\"source\"}],\"schema_version\":1,\"topological_order\":[\"source\",\"model\"]}",
+  "canonize": "{\"edges\":[{\"relationship\":\"trained_on\",\"source\":\"source\",\"target\":\"model\"}],\"nodes\":[{\"attributes\":{},\"digest\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"identifier\":\"model\",\"kind\":\"model\"},{\"attributes\":{\"uri\":\"file:///d\"},\"digest\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"identifier\":\"source\",\"kind\":\"raw_source\"}],\"schema_version\":2,\"topological_order\":[\"source\",\"model\"]}",
   "current": {
    "edges": [
     {
@@ -431,95 +319,15 @@
     "model"
    ]
   },
-  "digest": "9620113d9371e144df8c80018a0682e2cf2d92752a68516016ac3c0cda02337d",
+  "digest": "953a8e94071bc4576c1020e06d0aea6ec5e24ce62390660c9153ec5c69f4abcc",
   "newer": {
    "error": "InputError",
-   "message": "unsupported evidence graph schema version"
+   "message": "unsupported evidence graph schema version 99; this build reads only version 2"
   },
-  "pinned": "9620113d9371e144df8c80018a0682e2cf2d92752a68516016ac3c0cda02337d",
+  "pinned": "953a8e94071bc4576c1020e06d0aea6ec5e24ce62390660c9153ec5c69f4abcc",
   "reloaded": true
  },
  "passport": {
-  "anchor": {
-   "content_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-   "dataset_id": "img-1",
-   "findings": [
-    {
-     "affected_scope": {
-      "columns": [
-       "income"
-      ]
-     },
-     "blocking": false,
-     "confidence": 0.9,
-     "disposition": "open",
-     "evidence": {
-      "rate": 0.1
-     },
-     "id": "quality.missingness",
-     "owner": "data-team",
-     "remediation": "impute",
-     "reviewer": null,
-     "rule_version": "missingness.v2",
-     "severity": "warning",
-     "timestamp": "2026-10-20T09:00:00+00:00"
-    }
-   ],
-   "lineage": {
-    "adjudication_status": "complete",
-    "annotator_version": "2.0",
-    "label_generator_version": "4.1",
-    "label_source": "labels.py",
-    "object_hashes": {
-     "part": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-    },
-    "parent_datasets": [
-     "raw"
-    ],
-    "partition_ids": [
-     "p=1"
-    ],
-    "schema_evolution": "additive",
-    "source_snapshot": "raw-1",
-    "transformations": [
-     "clean"
-    ]
-   },
-   "modality": "image",
-   "privacy": {
-    "access_policy": "approved",
-    "classification": "confidential",
-    "consent_basis": "contract",
-    "contains_pii": true,
-    "deletion_policy": "on-request",
-    "redaction_required": true,
-    "retention_period": "90d",
-    "sensitive_fields": [
-     "email"
-    ]
-   },
-   "sample_count": 3,
-   "schema_version": 1,
-   "snapshot_id": "snap-1",
-   "source": {
-    "access_policy": "restricted",
-    "acquisition_method": "export",
-    "captured_at": "2026-10-20T09:00:00+00:00",
-    "extraction_query": "select *",
-    "license": "internal",
-    "object_prefix": "s3://b/p",
-    "owner": "ml",
-    "sampling_frame": "customers",
-    "semantic_definitions": {
-     "y": "churn"
-    },
-    "timezone": "UTC",
-    "units": {
-     "amount": "EUR"
-    }
-   },
-   "task": "binary_classification"
-  },
   "current": {
    "digests": {
     "content": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -604,7 +412,7 @@
   },
   "newer": {
    "error": "InputError",
-   "message": "Passport record has schema version 99, newer than this build's 2"
+   "message": "Passport record has schema version 99; this build reads only version 2 (rewrite it with the build that wrote it)"
   },
   "reloaded": true
  },
@@ -626,7 +434,7 @@
   },
   "newer": {
    "error": "InputError",
-   "message": "Run record has schema version 99, newer than this build's 2"
+   "message": "Run record has schema version 99; this build reads only version 2 (rewrite it with the build that wrote it)"
   },
   "reloaded": true
  },
@@ -647,7 +455,7 @@
   },
   "newer": {
    "error": "InputError",
-   "message": "Certificate record has schema version 99, newer than this build's 2"
+   "message": "Certificate record has schema version 99; this build reads only version 2 (rewrite it with the build that wrote it)"
   },
   "reloaded": true
  },
@@ -672,7 +480,7 @@
   },
   "newer": {
    "error": "InputError",
-   "message": "Check record has schema version 99, newer than this build's 2"
+   "message": "Check record has schema version 99; this build reads only version 2 (rewrite it with the build that wrote it)"
   },
   "reloaded": true
  },
@@ -694,7 +502,7 @@
   },
   "newer": {
    "error": "InputError",
-   "message": "Claim record has schema version 99, newer than this build's 2"
+   "message": "Claim record has schema version 99; this build reads only version 2 (rewrite it with the build that wrote it)"
   },
   "reloaded": true
  },
@@ -938,7 +746,7 @@
   },
   "newer": {
    "error": "InputError",
-   "message": "unsupported fault-injection plan schema version"
+   "message": "unsupported fault-injection plan schema version 99; this build reads only version 2"
   },
   "reloaded": true
  }

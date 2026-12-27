@@ -17,7 +17,7 @@ def govern(folder, seed=0):
     features, target = build(seed=seed)
     cfeatures, ctarget = build(rows=400, seed=9)
     source = locate(cfeatures, ctarget)
-    explored = governed.scout(
+    explored = governed.Explored.scout(
         charter=make_charter(),
         features=features,
         target=target,
@@ -25,7 +25,7 @@ def govern(folder, seed=0):
         run_dir=folder,
     )
     registry = None if folder is None else folder.parent
-    return governed.finalise(explored, source=source, registry=registry), source
+    return explored.finalise(source=source, registry=registry), source
 
 
 def test_the_same_charter_on_the_same_data_is_refused_a_second_time(
@@ -36,7 +36,7 @@ def test_the_same_charter_on_the_same_data_is_refused_a_second_time(
     features, target = build()
     cfeatures, ctarget = build(rows=400, seed=9)
     source = locate(cfeatures, ctarget)
-    explored = governed.scout(
+    explored = governed.Explored.scout(
         charter=make_charter(),
         features=features,
         target=target,
@@ -44,7 +44,7 @@ def test_the_same_charter_on_the_same_data_is_refused_a_second_time(
         run_dir=tmp_path / "two",
     )
     with pytest.raises(errors.LeakageError, match="already confirmed"):
-        governed.finalise(explored, source=source, registry=tmp_path)
+        explored.finalise(source=source, registry=tmp_path)
     assert not source.opened
     assert [e["event"] for e in source.log.entries][-1] == "denied"
     assert not (tmp_path / "two" / confirm.CLAIMS_FILE).exists()
@@ -75,15 +75,15 @@ def test_the_same_run_may_record_its_own_use_again(tmp_path):
 
 
 def test_the_key_depends_on_charter_data_and_rows():
-    base = usage.key("c", "d", (1, 2))
-    assert base == usage.key("c", "d", (1, 2))
+    base = usage.Use(charter="c", data="d", rows=(1, 2)).key()
+    assert base == usage.Use(charter="c", data="d", rows=(1, 2)).key()
     assert (
         len(
             {
                 base,
-                usage.key("x", "d", (1, 2)),
-                usage.key("c", "x", (1, 2)),
-                usage.key("c", "d", (1, 3)),
+                usage.Use(charter="x", data="d", rows=(1, 2)).key(),
+                usage.Use(charter="c", data="x", rows=(1, 2)).key(),
+                usage.Use(charter="c", data="d", rows=(1, 3)).key(),
             }
         )
         == 4
@@ -98,7 +98,7 @@ def test_an_in_memory_run_records_nothing():
 def test_without_a_registry_nothing_is_recorded(tmp_path):
     features, target = build()
     cfeatures, ctarget = build(rows=400, seed=9)
-    governed.govern(
+    governed.Governance.govern(
         charter=make_charter(),
         features=features,
         target=target,

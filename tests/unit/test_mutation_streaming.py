@@ -26,7 +26,7 @@ def source(path) -> streaming.Csv:
 
 def first(tmp_path):
     feed = source(tmp_path / "events.csv")
-    ledger = streaming.Journal(tmp_path / "state.json", feed)
+    ledger = streaming.Journal(path=tmp_path / "state.json", source=feed)
     return feed, ledger, ledger.read(rows=2)
 
 
@@ -108,7 +108,7 @@ def test_state_of_another_source_names_that_source(tmp_path) -> None:
     ledger.finalize(batch, lambda frame, key: None)
     other = source(tmp_path / "other.csv")
     with pytest.raises(streaming.StreamingError) as raised:
-        streaming.Journal(ledger.path, other).load()
+        streaming.Journal(path=ledger.path, source=other).load()
     assert raised.value.details["state_source_identity"] == (feed.identify())
 
 

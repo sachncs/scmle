@@ -16,8 +16,8 @@ import pandas
 import pytest
 
 from benchmarks.qualification import streams
-import scmle.assurance.ledger.ledger
 from scmle.contracts import experiments
+from scmle.contracts import signing
 import scmle.contracts.reliability
 from scmle.governance import attestation
 from scmle.governance import deployment_ledger
@@ -152,19 +152,14 @@ class TestDeploymentLedger:
         book = Book()
         reply = book.reply()
         grant = book.grant()
-        old = book.reply(schema_version=1)
-        layout = {"schema_version": 2, "identifier": "e", "attestor": "a"}
-        stored = grants.store({**layout, "schema_version": 1}, grants.GRANT)
         golden.check(
             "governance_ledger_grants",
             {
                 "reply": reply.encode(),
                 "replyverify": [reply.verify(KEY), reply.verify("x")],
-                "old": old.encode(),
+                "old": golden.attempt(book.reply, schema_version=1),
                 "grant": grant.encode(),
                 "grantverify": [grant.verify(KEY), grant.verify(SYSTEM_KEY)],
-                "store": [grants.store(layout, grants.GRANT), stored],
-                "load": grants.load(stored, grants.GRANT),
                 "refusals": [
                     golden.attempt(book.reply, role=" "),
                     golden.attempt(book.reply, digests={}),
@@ -180,7 +175,7 @@ class TestDeploymentLedger:
         path = tmp_path / kinds.FILE_NAME
         book = helper.open(path)
         question = {"action": "promote"}
-        digest = scmle.assurance.ledger.ledger.digest(question)
+        digest = signing.Signer.digest(question)
         book.commit(
             kinds.ESCALATION,
             {
@@ -303,7 +298,7 @@ class TestNeverList:
         question = never_list.interrogate(action, detail, "v1:s")
         first = golden.attempt(guard.require, action, detail, "v1:s")
         waiting = guard.outstanding(question)
-        digest = scmle.assurance.ledger.ledger.digest(question)
+        digest = signing.Signer.digest(question)
         reply = helper.reply(escalation=waiting, digests={"question": digest})
         accepted = guard.accepts(reply, "v1:s")
         book.commit(kinds.ATTESTATION, reply.encode())
@@ -517,7 +512,7 @@ class TestTerms:
                 "alpha": policy.alpha,
                 "scale": policy.scale,
                 "roundtrip": terms.Preregistration.decode(record) == policy,
-                "upgrade": terms.upgrade(record),
+                "admit": terms.Preregistration.admit(record),
                 "jsonify": terms.jsonify(
                     {"a": numpy.float64(0.5), "b": (1, 2), "c": numpy.arange(3)}
                 ),

@@ -53,7 +53,7 @@ def assign(
         ValueError: If `assignment_prob` is not strictly between 0 and 1 or
             is not a finite number, or if `salt` is blank.
     """
-    q = qualification.Field("assignment_prob").finite(assignment_prob)
+    q = qualification.Field(name="assignment_prob").finite(assignment_prob)
     if not 0.0 < q < 1.0:
         raise errors.InputError(
             "assignment_prob must be strictly between 0 and 1"
@@ -125,7 +125,7 @@ def mismatch(challenger: int, total: int, assignment_prob: float) -> float:
             that is not an integer of at least 1 is rejected by
             `qualification.Field.count` with a `ValueError`.
     """
-    qualification.Field("total").count(total, minimum=1)
+    qualification.Field(name="total").count(total, minimum=1)
     if not 0 <= challenger <= total:
         raise errors.InputError("challenger count must lie in [0, total]")
     return float(stats.binomtest(challenger, total, assignment_prob).pvalue)
@@ -216,7 +216,7 @@ def simulate(
         number of units at the crossing over the runs that crossed (None
         if none crossed), `n_max` and `runs`.
     """
-    qualification.Field("runs").count(runs, minimum=1)
+    qualification.Field(name="runs").count(runs, minimum=1)
     chosen = float(plan.promotion) if level is None else level
     rng = randomness.Stream(
         seed=seed, component="decision.design.esn", index=0

@@ -40,7 +40,9 @@ def store(tmp_path):
 
 
 def fast():
-    return retry.Retries(3, 2.0, 2.0, 60.0)
+    return retry.Retries(
+        attempts=3, base_delay_seconds=2.0, factor=2.0, max_delay_seconds=60.0
+    )
 
 
 def pipeline(**changes):
@@ -758,7 +760,7 @@ def test_a_crash_before_the_run_record_keeps_every_attempt_spend(tmp_path):
         "1",
         (
             definition.Step(
-                "a", definition.Kind.INGEST, retries=retry.Retries(1)
+                "a", definition.Kind.INGEST, retries=retry.Retries(attempts=1)
             ),
         ),
         budget=10.0,

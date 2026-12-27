@@ -61,12 +61,11 @@ class Comparison:
         decision: `adopt`, `keep` or `inconclusive`.
         dropped: Resamples that could not be scored (a resample missing a
             class) and are not in the interval.
-        KEYS: Version-1 keys to the written ones (`scores.control`,
-            `scores.treatment`, `rows.control`, `rows.treatment`);
-            `downgrade` restores version 1.
+        spelling: Field names to the stored keys; `read` gives the field
+            names back.
     """
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         {},
         groups={
             "scores": {
@@ -94,7 +93,7 @@ class Comparison:
             A dict of all fields, the arm scores under `scores` and the arm
             sizes under `rows`.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 def tally(

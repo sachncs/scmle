@@ -216,11 +216,13 @@ def test_each_view_timing_maps_to_its_engine_table():
     }
     assert found == {
         ("transaction", "created"): schema.Table(
-            "o", "created", "recorded", 0.5
+            name="o", event="created", known="recorded", delay=0.5
         ),
-        ("event_delay", "created"): schema.Table("o", "created", None, 2.0),
+        ("event_delay", "created"): schema.Table(
+            name="o", event="created", known=None, delay=2.0
+        ),
         ("non_versioned", "created"): None,
-        ("non_versioned", None): schema.Table("o"),
+        ("non_versioned", None): schema.Table(name="o"),
     }
     unread = asof_view.Timing("transaction", "recorded")
     view = asof_view.View(rows, "customer_id", unread, "created", "o")
@@ -230,10 +232,10 @@ def test_each_view_timing_maps_to_its_engine_table():
         "the engine has no time rule like its view's"
     )
     nested = dataclasses.replace(feature, kind="nested", nest=0, inner="sum")
-    assert ingest_stage.reason(nested, [schema.Table("o")]) == (
+    assert ingest_stage.reason(nested, [schema.Table(name="o")]) == (
         "the engine has no depth-2 nest"
     )
-    assert ingest_stage.reason(feature, [schema.Table("o")]) is None
+    assert ingest_stage.reason(feature, [schema.Table(name="o")]) is None
 
 
 def test_a_feature_the_engine_disagrees_with_stops_the_run(

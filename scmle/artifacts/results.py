@@ -1,10 +1,11 @@
-"""Typed run result and the `evaluation.json` record's versions."""
+"""Typed run result and the `evaluation.json` record's layout."""
 
 from collections.abc import Mapping
 import dataclasses
 import json
 import pathlib
 from typing import Any
+from typing import ClassVar
 
 import numpy
 import pandas
@@ -25,63 +26,22 @@ LEADERBOARD_DETAILS = (
 )
 HIGHER = "higher"
 LOWER = "lower"
-GROUPS = records.Nested(
-    {},
-    groups={
-        "selected": {
-            "selected_model": "model",
-            "selected_trial_id": "trial",
-            "selected_params": "params",
-            "selected_strategy": "strategy",
-            "selected_cv_score": "score",
-            "selected_cv_std": "deviation",
-        },
-        "rows": {"n_dev": "development", "n_test": "test"},
-        "digests": {"split_fingerprint": "split"},
-        "release": {
-            "release_attestation": "attestation",
-            "release_policy": "policy",
-            "release_evaluation": "evaluation",
-            "release_evidence": "evidence",
-        },
-    },
-)
-"""Gathers the version-1 keys that share a prefix into objects (rule 2)."""
 
 
-def orient(layout: records.Layout) -> records.Layout:
-    """Gathers the grouped keys and turns the metric direction into a word.
+class Evaluation:
+    """The stored layout of `evaluation.json`.
 
-    Args:
-        layout: An evaluation record after the version-2 renames.
+    The run builds its evaluation under the long names of its parts;
+    `write` spells it with one word per key, `selected.*`, `rows.*`,
+    `digests.split` and `release.*`, and the metric direction as `higher`
+    or `lower`. `read` checks a stored record's version.
 
-    Returns:
-        The record with its `GROUPS` objects, and a boolean `direction` given
-        as `higher` or `lower`.
+    Attributes:
+        spelling: The long names to the stored keys.
+        current: The one schema version the record is read and written at.
     """
-    layout = GROUPS.upgrade(layout)
-    if isinstance(layout.get("direction"), bool):
-        layout["direction"] = HIGHER if layout["direction"] else LOWER
-    return layout
 
-
-def disorient(layout: records.Layout) -> records.Layout:
-    """Undoes `orient`: the metric direction as a flag, the groups spread.
-
-    Args:
-        layout: An evaluation record at version 2.
-
-    Returns:
-        The record, with `direction` True for `higher` and False for `lower`
-        and the `GROUPS` objects spread back to top-level keys.
-    """
-    if layout.get("direction") in {HIGHER, LOWER}:
-        layout["direction"] = layout["direction"] == HIGHER
-    return GROUPS.downgrade(layout)
-
-
-MIGRATIONS = (
-    records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={
             "run_id": "run",
             "metric_greater_is_better": "direction",
@@ -114,31 +74,57 @@ MIGRATIONS = (
             "explanation_evidence": "explanations",
             "artifact_verification": "verification",
         },
-        change=orient,
-        revert=disorient,
-    ),
-)
-"""The version steps of `evaluation.json`, oldest first: version 2 writes one
-word per key, `selected.*`, `rows.*`, `digests.split`, `release.*`, and the
-metric direction as `higher` or `lower`."""
+        groups={
+            "selected": {
+                "selected_model": "model",
+                "selected_trial_id": "trial",
+                "selected_params": "params",
+                "selected_strategy": "strategy",
+                "selected_cv_score": "score",
+                "selected_cv_std": "deviation",
+            },
+            "rows": {"n_dev": "development", "n_test": "test"},
+            "digests": {"split_fingerprint": "split"},
+            "release": {
+                "release_attestation": "attestation",
+                "release_policy": "policy",
+                "release_evaluation": "evaluation",
+                "release_evidence": "evidence",
+            },
+        },
+    )
+    current: ClassVar[int] = 2
 
+    @classmethod
+    def write(cls, layout: Mapping[str, Any]) -> records.Layout:
+        """Spells a run's evaluation in its stored layout.
 
-def evaluation(raw: Mapping[str, Any]) -> records.Layout:
-    """Reads an `evaluation.json` record of any version at version 2.
+        Args:
+            layout: The evaluation under the long names of its parts.
 
-    Version 1 carried no version key; it is detected as version 1.
+        Returns:
+            The stored record, with `schema_version` set and a boolean
+            `direction` given as `higher` or `lower`.
+        """
+        stored = cls.spelling.write(dict(layout))
+        if isinstance(stored.get("direction"), bool):
+            stored["direction"] = HIGHER if stored["direction"] else LOWER
+        return records.Version(cls.current, "evaluation").load(stored)
 
-    Args:
-        raw: The stored record, or a record built at version 1.
+    @classmethod
+    def read(cls, raw: Mapping[str, Any]) -> records.Layout:
+        """Reads a stored `evaluation.json` record.
 
-    Returns:
-        The record at the current version, with `schema_version` set.
+        Args:
+            raw: The stored record.
 
-    Raises:
-        InputError: If the stored version is not a positive integer or is
-            newer than this build.
-    """
-    return records.History(MIGRATIONS, "evaluation").load(raw)
+        Returns:
+            The record, with `schema_version` set.
+
+        Raises:
+            InputError: If the stored version is not the current one.
+        """
+        return records.Version(cls.current, "evaluation").load(raw)
 
 
 @dataclasses.dataclass(slots=True)

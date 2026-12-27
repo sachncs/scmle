@@ -305,7 +305,7 @@ def crossval(
         for name, estimator in estimators.items():
             model = pipeline.Pipeline(
                 [
-                    ("prep", preprocessing.build(plan, options)),
+                    ("prep", preprocessing.Layout(plan=plan).build(options)),
                     ("model", estimator),
                 ]
             )
@@ -474,7 +474,7 @@ def aim(target: pandas.Series, task: tasks.Task) -> records.Layout:
     if task.classification:
         counts = target.value_counts()
         target_block |= {
-            "entropy_bits": columns.entropy(target),
+            "entropy_bits": columns.Categorical.entropy(target),
             "min_class_count": int(counts.min()),
             "imbalance_ratio": float(counts.iloc[0] / counts.iloc[-1]),
         }
@@ -482,7 +482,7 @@ def aim(target: pandas.Series, task: tasks.Task) -> records.Layout:
         values = target.astype(float)
         target_block |= {
             "skew": float(numpy.nan_to_num(values.agg("skew"))),
-            "outlier_rate": columns.rate(values),
+            "outlier_rate": columns.Quantitative.rate(values),
         }
     return target_block
 

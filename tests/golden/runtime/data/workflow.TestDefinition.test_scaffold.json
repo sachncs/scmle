@@ -6,138 +6,6 @@
   "monitor",
   "train"
  ],
- "anchor": {
-  "cost_budget": null,
-  "group_limits": {},
-  "max_concurrent_runs": 1,
-  "max_parallel": 4,
-  "name": "scmle-pipeline",
-  "schedule": null,
-  "steps": [
-   {
-    "approvers": [],
-    "concurrency_group": null,
-    "cost_budget": null,
-    "depends_on": [],
-    "effect": "automatic",
-    "expires_seconds": 86400.0,
-    "kind": "ingest",
-    "name": "ingest",
-    "parameters": {},
-    "retries": {
-     "base_delay_seconds": 5.0,
-     "factor": 2.0,
-     "max_attempts": 3,
-     "max_delay_seconds": 300.0
-    },
-    "timeout_seconds": 3600.0
-   },
-   {
-    "approvers": [],
-    "concurrency_group": "train",
-    "cost_budget": null,
-    "depends_on": [
-     "ingest"
-    ],
-    "effect": "automatic",
-    "expires_seconds": 86400.0,
-    "kind": "train",
-    "name": "train",
-    "parameters": {},
-    "retries": {
-     "base_delay_seconds": 5.0,
-     "factor": 2.0,
-     "max_attempts": 3,
-     "max_delay_seconds": 300.0
-    },
-    "timeout_seconds": 3600.0
-   },
-   {
-    "approvers": [],
-    "concurrency_group": null,
-    "cost_budget": null,
-    "depends_on": [
-     "train"
-    ],
-    "effect": "automatic",
-    "expires_seconds": 86400.0,
-    "kind": "evaluate",
-    "name": "evaluate",
-    "parameters": {},
-    "retries": {
-     "base_delay_seconds": 5.0,
-     "factor": 2.0,
-     "max_attempts": 3,
-     "max_delay_seconds": 300.0
-    },
-    "timeout_seconds": 3600.0
-   },
-   {
-    "approvers": [],
-    "concurrency_group": null,
-    "cost_budget": null,
-    "depends_on": [
-     "evaluate"
-    ],
-    "effect": "automatic",
-    "expires_seconds": 86400.0,
-    "kind": "monitor",
-    "name": "monitor",
-    "parameters": {},
-    "retries": {
-     "base_delay_seconds": 5.0,
-     "factor": 2.0,
-     "max_attempts": 3,
-     "max_delay_seconds": 300.0
-    },
-    "timeout_seconds": 3600.0
-   },
-   {
-    "approvers": [
-     "ml-owner"
-    ],
-    "concurrency_group": null,
-    "cost_budget": null,
-    "depends_on": [
-     "evaluate"
-    ],
-    "effect": "automatic",
-    "expires_seconds": 86400.0,
-    "kind": "approval",
-    "name": "approve",
-    "parameters": {},
-    "retries": {
-     "base_delay_seconds": 5.0,
-     "factor": 2.0,
-     "max_attempts": 3,
-     "max_delay_seconds": 300.0
-    },
-    "timeout_seconds": 3600.0
-   },
-   {
-    "approvers": [],
-    "concurrency_group": null,
-    "cost_budget": null,
-    "depends_on": [
-     "approve",
-     "monitor"
-    ],
-    "effect": "approved",
-    "expires_seconds": 86400.0,
-    "kind": "batch_predict",
-    "name": "batch_predict",
-    "parameters": {},
-    "retries": {
-     "base_delay_seconds": 5.0,
-     "factor": 2.0,
-     "max_attempts": 3,
-     "max_delay_seconds": 300.0
-    },
-    "timeout_seconds": 3600.0
-   }
-  ],
-  "version": "1"
- },
  "backfill": [
   "run_all",
   "latest_only",
@@ -287,7 +155,7 @@
   ],
   "version": "1"
  },
- "digest": "5d9f8fa8a008d0718bce869589c548ed551578730bc44eb57da3ba881bf3d7c0",
+ "digest": "ecc5f5754cdd37b4e3efbb620f0ef4af0d30216f6b31dacd3aa2b51cf39b9f33",
  "gated": {
   "approve": false,
   "batch_predict": true,
@@ -488,7 +356,7 @@
   ],
   "version": "2"
  },
- "scheduleddigest": "85caa8dbe9f303a43163f14b3c8744e3c0c808656bc4ff1a12b961df8c46efc5",
+ "scheduleddigest": "70aaf23a66d00d1d17252ac6202805e93d0d39cb724a6415d7a5d7dc54c97c51",
  "step": {
   "approvers": [],
   "budget": null,
@@ -510,26 +378,6 @@
    "factor": 2.0
   },
   "timeout": 3600.0
- },
- "stepanchor": {
-  "approvers": [],
-  "concurrency_group": "train",
-  "cost_budget": null,
-  "depends_on": [
-   "ingest"
-  ],
-  "effect": "automatic",
-  "expires_seconds": 86400.0,
-  "kind": "train",
-  "name": "train",
-  "parameters": {},
-  "retries": {
-   "base_delay_seconds": 5.0,
-   "factor": 2.0,
-   "max_attempts": 3,
-   "max_delay_seconds": 300.0
-  },
-  "timeout_seconds": 3600.0
  },
  "vet": [
   "ok-name_1",

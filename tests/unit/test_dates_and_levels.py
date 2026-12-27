@@ -33,9 +33,11 @@ def days(rows, seed=0):
 )
 def test_iso_date_strings_are_dates(values):
     series = pandas.Series(values, dtype=object)
-    assert columns.categorize(series).name == "datetime"
-    assert columns.categorize(series.astype("string")).name == "datetime"
-    assert columns.categorize(series.astype("category")).name == "datetime"
+    assert columns.Family.categorize(series).name == "datetime"
+    assert columns.Family.categorize(series.astype("string")).name == "datetime"
+    assert (
+        columns.Family.categorize(series.astype("category")).name == "datetime"
+    )
 
 
 @pytest.mark.parametrize(
@@ -59,15 +61,15 @@ def test_iso_date_strings_are_dates(values):
 )
 def test_other_text_is_not_read_as_dates(values):
     series = pandas.Series(values, dtype=object)
-    assert columns.categorize(series).name != "datetime"
+    assert columns.Family.categorize(series).name != "datetime"
 
 
 def test_numbers_and_empty_columns_are_not_dates():
-    assert columns.categorize(pandas.Series([20120904, 20130308])).name == (
-        "numeric"
-    )
+    assert columns.Family.categorize(
+        pandas.Series([20120904, 20130308])
+    ).name == ("numeric")
     empty = pandas.Series([None, None], dtype=object)
-    assert columns.categorize(empty).name != "datetime"
+    assert columns.Family.categorize(empty).name != "datetime"
 
 
 def test_temporal_parses_only_the_date_text_columns():
@@ -78,7 +80,7 @@ def test_temporal_parses_only_the_date_text_columns():
             "x": [1.0, 2.0],
         }
     )
-    parsed = columns.temporal(frame)
+    parsed = columns.Datetime.temporal(frame)
     assert pandas.api.types.is_datetime64_any_dtype(parsed["when"])
     assert parsed["code"].tolist() == ["04/09/2012", "13/03/2013"]
     # The input is not changed.
@@ -125,8 +127,8 @@ def test_a_date_text_column_becomes_calendar_features():
 def test_the_calendar_features_fit_from_the_raw_text():
     frame = campaign()
     plan = portray(frame).plan
-    model = preprocessing.instantiate(
-        plan, adapters.HIST_GRADIENT_BOOSTING, tasks.Task.BINARY, 0
+    model = preprocessing.Candidate(plan=plan).instantiate(
+        adapters.HIST_GRADIENT_BOOSTING, tasks.Task.BINARY, 0
     )
     features = frame.drop(columns="y")
     model.fit(features, frame.y)
@@ -177,8 +179,8 @@ PLAN = data.Blueprint(numeric=("x",), categorical=("code",), cardinal=("code",))
 
 def test_levels_past_the_native_limit_are_target_encoded_after_the_rest():
     frame, target = wide()
-    model = preprocessing.instantiate(
-        PLAN, adapters.HIST_GRADIENT_BOOSTING, tasks.Task.BINARY, 0
+    model = preprocessing.Candidate(plan=PLAN).instantiate(
+        adapters.HIST_GRADIENT_BOOSTING, tasks.Task.BINARY, 0
     )
     model.fit(frame, target)
     prep = model.named_steps["prep"]
@@ -201,7 +203,7 @@ def test_the_overflow_encoding_is_cross_fitted():
     rows = 2000
     codes = pandas.DataFrame({"code": [f"c{i}" for i in range(rows)]})
     target = pandas.Series(numpy.random.default_rng(0).integers(0, 2, rows))
-    name, encoder, chooser = preprocessing.overflow(("code",))
+    name, encoder, chooser = preprocessing.Overflow.block(("code",))
     assert (name, chooser(codes)) == ("overflow", ["code"])
     encoded = encoder.fit_transform(codes, target)
     assert abs(numpy.corrcoef(encoded[:, 0], target)[0, 1]) < 0.1
@@ -209,8 +211,8 @@ def test_the_overflow_encoding_is_cross_fitted():
 
 def test_columns_within_the_native_limit_add_no_overflow():
     frame, target = wide(levels=40)
-    model = preprocessing.instantiate(
-        PLAN, adapters.HIST_GRADIENT_BOOSTING, tasks.Task.BINARY, 0
+    model = preprocessing.Candidate(plan=PLAN).instantiate(
+        adapters.HIST_GRADIENT_BOOSTING, tasks.Task.BINARY, 0
     )
     model.fit(frame, target)
     names = list(model.named_steps["prep"].get_feature_names_out())
@@ -222,8 +224,8 @@ def test_the_overflow_encoding_recovers_the_tail_signal():
     # are predictable only through their overflow encoding.
     frame, target = wide(levels=1000, rows=20000)
     test, labels = wide(levels=1000, rows=4000, seed=1)
-    model = preprocessing.instantiate(
-        PLAN, adapters.HIST_GRADIENT_BOOSTING, tasks.Task.BINARY, 0
+    model = preprocessing.Candidate(plan=PLAN).instantiate(
+        adapters.HIST_GRADIENT_BOOSTING, tasks.Task.BINARY, 0
     )
     model.fit(frame, target)
     assert model.score(test, labels) > 0.9
@@ -234,8 +236,8 @@ def test_multiclass_overflow_keeps_the_layout():
     target = pandas.Series(
         numpy.random.default_rng(0).integers(0, 3, len(frame))
     )
-    model = preprocessing.instantiate(
-        PLAN, adapters.HIST_GRADIENT_BOOSTING, tasks.Task.MULTICLASS, 0
+    model = preprocessing.Candidate(plan=PLAN).instantiate(
+        adapters.HIST_GRADIENT_BOOSTING, tasks.Task.MULTICLASS, 0
     )
     model.fit(frame, target)
     names = list(model.named_steps["prep"].get_feature_names_out())

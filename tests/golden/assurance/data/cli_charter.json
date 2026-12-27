@@ -60,16 +60,16 @@
    ],
    "unit": "customer-month"
   },
-  "charter_hash": "df685532bd1c21ef568e17997220f2b97da7c38d0a7a9752b9dcfecea49fa158",
+  "charter_hash": "9fedfb8e6f63106c9f7d709b59d2d095044b366543377a1ec90493b8153d7270",
   "format": 2,
-  "signature": "84b122969eac183f26747ba923f4a3ee76d8626ec1304b3b700450c1af82b4f9"
+  "signature": "c9600c64f042c1debf41253ae1f96045225d0a29b39cf5d9f3a13759f00fa4e7"
  },
  "steps": {
   "check": {
    "code": {
     "value": 0
    },
-   "err": "<timestamp> INFO scmle.cli.intake [run= request=]: charter df685532bd1c21ef568e17997220f2b97da7c38d0a7a9752b9dcfecea49fa158 unsigned or unchecked\n<timestamp> INFO scmle.cli.intake [run= request=]: feasibility: feasible (500 rows >= 333 needed for power 0.8)\n",
+   "err": "<timestamp> INFO scmle.cli.intake [run= request=]: charter 9fedfb8e6f63106c9f7d709b59d2d095044b366543377a1ec90493b8153d7270 unsigned or unchecked\n<timestamp> INFO scmle.cli.intake [run= request=]: feasibility: feasible (500 rows >= 333 needed for power 0.8)\n",
    "out": ""
   },
   "check_template": {

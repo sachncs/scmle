@@ -273,7 +273,10 @@ def test_require_keys_names_the_document_and_the_missing_keys():
         ValueError, match=r"^thing has an unsupported schema_version$"
     ):
         report.require({"schema_version": 0, "a": 1}, ("a",), "thing")
-    report.require({"schema_version": 1, "a": 1}, ("a",), "thing")
+    with pytest.raises(
+        ValueError, match=r"^thing has an unsupported schema_version$"
+    ):
+        report.require({"schema_version": 1, "a": 1}, ("a",), "thing")
     report.require({"schema_version": 2, "a": 1}, ("a",), "thing")
 
 

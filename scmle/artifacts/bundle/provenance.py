@@ -4,7 +4,6 @@ from collections.abc import Mapping
 import dataclasses
 import platform
 from typing import Any
-from typing import ClassVar
 
 import pandas
 import sklearn
@@ -12,7 +11,6 @@ import sklearn
 import scmle
 from scmle.artifacts.bundle import environment
 from scmle.artifacts.bundle import layout
-from scmle.contracts import records
 
 
 def truncate(version: str) -> list[str]:
@@ -83,8 +81,7 @@ class Manifest:
         calibration: Description of the probability calibration applied at
             inference, empty if none.
         tree: Whether the scmle source tree that built it matched `commit`:
-            `clean`, `dirty` or `unknown` (see `environment.state`); a
-            manifest written before the field existed reads as `unknown`.
+            `clean`, `dirty` or `unknown` (see `environment.state`).
         environment: Every distribution installed when the bundle was built
             (filled by `Bundle.create`, empty otherwise), by name, so the
             environment can be rebuilt.
@@ -97,19 +94,7 @@ class Manifest:
             scmle ran from an installed wheel, whose version names the code.
         threads: Thread count per math library loaded when it was built.
         blas: BLAS implementation in use when it was built.
-        KEYS: Version-1 keys to the written ones (`model`, `version`,
-            `scmle`, `params`, `threshold`); `downgrade` restores version 1.
     """
-
-    KEYS: ClassVar[records.Migration] = records.Migration(
-        renames={
-            "model_name": "model",
-            "model_version": "version",
-            "scmle_version": "scmle",
-            "model_params": "params",
-            "decision_threshold": "threshold",
-        }
-    )
 
     model: str
     version: str
@@ -161,30 +146,22 @@ class Manifest:
         """Returns a JSON-serializable mapping.
 
         Returns:
-            A dict of all fields under their written keys.
+            A dict of all fields.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return dataclasses.asdict(self)
 
     @classmethod
     def read(cls, stored: Mapping[str, Any]) -> "Manifest":
-        """Reads a stored manifest in either layout.
+        """Reads a stored manifest.
 
         Args:
-            stored: A `model_manifest.json` record, with the written keys or
-                with the version-1 keys.
+            stored: A `model_manifest.json` record.
 
         Returns:
-            The manifest.
-
-        Raises:
-            InputError: If the record mixes an old key with its new one.
+            The manifest; a record without `tree` reads as `unknown`, never
+            the running source state.
         """
-        fields = {field.name for field in dataclasses.fields(cls)}
-        layout = dict(stored)
-        if set(layout) - fields:
-            layout = cls.KEYS.upgrade(layout)
-        layout.setdefault("tree", environment.UNKNOWN)
-        return cls(**layout)
+        return cls(**{"tree": environment.UNKNOWN, **stored})
 
     def incompatibilities(self) -> list[str]:
         """Lists dependency mismatches with the running environment.

@@ -405,7 +405,7 @@ def test_a_deployment_row_of_the_wrong_kind_is_a_broken_chain(tmp_path):
     from scmle.assurance.ledger import ledger
 
     content = {"seq": 0, "kind": "open", "body": [1], "prev": ledger.GENESIS}
-    row = dict(content, hash=ledger.digest(content))
+    row = dict(content, hash=signing.Signer.digest(content))
     path = tmp_path / records.RETAINED / "deployment/deployment_ledger.jsonl"
     path.parent.mkdir(parents=True)
     write_rows(path, [row])

@@ -61,25 +61,21 @@ class Duplicates:
             with numeric columns within the cut, that are neither exact
             nor numeric near duplicates.
         similarity: Jaccard threshold of the text comparison.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `exact.{extra, rate, interval}`, `near` and
-            `conflicts`; version 3 adds `text.{near, threshold}`.
+        current: The one schema version the kind reads and writes.
+        spelling: Field names to the stored keys.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {"near_extra": "near", "label_conflicts": "conflicts"},
-            groups={
-                "exact": {
-                    "exact_extra": "extra",
-                    "exact_rate": "rate",
-                    "exact_interval": "interval",
-                }
+    current: ClassVar[int] = 3
+
+    spelling: ClassVar[records.Spelling] = records.Spelling(
+        groups={
+            "exact": {
+                "exact_extra": "extra",
+                "exact_rate": "rate",
+                "exact_interval": "interval",
             },
-        ),
-        records.Nested(
-            {}, groups={"text": {"similar": "near", "similarity": "threshold"}}
-        ),
+            "text": {"similar": "near", "similarity": "threshold"},
+        }
     )
 
     rows: int
@@ -99,9 +95,7 @@ class Duplicates:
         Returns:
             A mapping of every field to its value.
         """
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 def verbatim(frame: pandas.DataFrame, columns: Sequence[str]) -> numpy.ndarray:
@@ -114,7 +108,9 @@ def verbatim(frame: pandas.DataFrame, columns: Sequence[str]) -> numpy.ndarray:
     Returns:
         A boolean per row, True for a row that repeats an earlier row.
     """
-    ids = scmle.data.splitting.duplicates.group(frame, list(columns))
+    ids = scmle.data.splitting.duplicates.Record(columns=list(columns)).group(
+        frame
+    )
     flags = numpy.zeros(len(frame), dtype=bool)
     seen: set[int] = set()
     for position, group in enumerate(ids):
@@ -330,7 +326,7 @@ def assess(
     exact = verbatim(frame, names)
     near = approximate(frame, names, cut) & ~exact
     similar = resemble(frame, names, cut, similarity) & ~exact & ~near
-    ids = scmle.data.splitting.duplicates.group(frame, names)
+    ids = scmle.data.splitting.duplicates.Record(columns=names).group(frame)
     members = ids[ids != scmle.data.splitting.duplicates.NOT_DUPLICATED]
     conflicts = 0
     if target is not None:

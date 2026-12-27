@@ -85,11 +85,11 @@ class Slo:
         owner: Who answers for the objective.
         runbook: Where the response procedure is described.
         route: Where alerts are sent.
-        KEYS: Version-1 keys to the written ones (`metric`, `window` in
-            days, `samples`, `route`); `downgrade` restores version 1.
+        spelling: Field names to the stored keys; `read` gives the field
+            names back.
     """
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={
             "metric_name": "metric",
             "window_days": "window",
@@ -139,7 +139,7 @@ class Slo:
         Returns:
             A dict of all fields, with the kind as its value.
         """
-        return self.KEYS.upgrade(
+        return self.spelling.write(
             {
                 "name": self.name,
                 "metric_name": self.metric,
@@ -168,12 +168,11 @@ class Assessment:
         remaining: Share of the allowed maximum not yet used, in
             [0, 1], or None without a decision.
         reason: One sentence explaining the status.
-        KEYS: Version-1 keys to the written ones (`observed`, `samples`,
-            `windowed`, `maximum`, `remaining`, `escalate`); `downgrade`
-            restores version 1.
+        spelling: Field names to the stored keys; `read` gives the field
+            names back.
     """
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={
             "observed_at": "observed",
             "sample_count": "samples",
@@ -243,7 +242,7 @@ class Assessment:
             budget, whether an incident is required, and the owner, runbook,
             alert route and reason.
         """
-        return self.KEYS.upgrade(
+        return self.spelling.write(
             {
                 "target": self.target.encode(),
                 "observed_at": self.observed,

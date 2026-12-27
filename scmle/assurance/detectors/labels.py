@@ -42,7 +42,6 @@ from sklearn import model_selection
 
 from scmle.assurance.detectors import certificates
 from scmle.contracts import errors
-from scmle.contracts import records
 from scmle.runtime import randomness
 
 MIN_ROWS = 50
@@ -96,21 +95,10 @@ class Noise:
             capped sample (0.0 when no sampling happened).
         rate: Noise-rate estimate for the suspects.
         thresholds: Confident-learning class thresholds.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `candidates`, `checked`, `received` and
-            `bound`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "confident_learning": "candidates",
-                "rows_checked": "checked",
-                "input_rows": "received",
-                "sampling_bound": "bound",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     candidates: tuple[int, ...]
     margin: tuple[int, ...]
@@ -128,9 +116,7 @@ class Noise:
         Returns:
             A mapping of every field to its value.
         """
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        return dataclasses.asdict(self)
 
 
 def encode(

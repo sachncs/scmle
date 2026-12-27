@@ -1,6 +1,7 @@
 """Public API: `Project(...).plan()`, `.run()`, `result.predict()`."""
 
 import dataclasses
+import logging
 import pathlib
 from typing import Any
 from typing import Literal
@@ -32,6 +33,8 @@ import scmle.pipeline.orchestrator
 import scmle.pipeline.recommendations
 from scmle.pipeline.stages import planning
 from scmle.pipeline.stages import profiling
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "Curator",
@@ -420,8 +423,8 @@ class Project(Definition):
                 given.
         """
         frame = (
-            interchange.Table(self.data).frame()
-            if interchange.Table(self.data).tabular()
+            interchange.Table(data=self.data).frame()
+            if interchange.Table(data=self.data).tabular()
             else None
         )
         self.spec = configure(self, frame)

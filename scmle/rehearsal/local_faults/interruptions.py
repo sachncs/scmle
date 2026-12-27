@@ -81,7 +81,7 @@ class Interruptions(workspace.Workspace):
             stale-checkpoint rejection and run state.
         """
         scenario = reliability.Contingency.STALE_CHECKPOINT
-        checkpoint = incremental.Checkpoint("source-old", sequence=4)
+        checkpoint = incremental.Checkpoint(source="source-old", sequence=4)
         rejected = False
         try:
             checkpoint.bind("source-current")

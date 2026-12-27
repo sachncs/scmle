@@ -1353,8 +1353,12 @@ def plan_for(
         delta=delta_min,
         tolerance=tolerance,
         limit=n_max,
-        promotion=scmle.assurance.ledger.budget.exact(ALPHA_PROMOTE, "a"),
-        rollback=scmle.assurance.ledger.budget.exact(ALPHA_ROLLBACK, "a"),
+        promotion=scmle.assurance.ledger.budget.Amount(name="a").exact(
+            ALPHA_PROMOTE
+        ),
+        rollback=scmle.assurance.ledger.budget.Amount(name="a").exact(
+            ALPHA_ROLLBACK
+        ),
         guardrails=guardrails,
     )
 
@@ -1707,8 +1711,8 @@ def gate_b5(runs: int, base: int = 0) -> dict[str, Any]:
     rng = rng_for(base, "b5", 0)
     violations = 0
     for ignored in range(runs):
-        alpha = scmle.assurance.ledger.budget.exact(
-            float(rng.integers(1, 100)) / 1000, "a"
+        alpha = scmle.assurance.ledger.budget.Amount(name="a").exact(
+            float(rng.integers(1, 100)) / 1000
         )
         horizon = (
             None
@@ -1716,23 +1720,21 @@ def gate_b5(runs: int, base: int = 0) -> dict[str, Any]:
             else int(rng.integers(1, 30))
         )
         budget = scmle.assurance.ledger.budget.Decision(
-            alpha, scmle.assurance.ledger.budget.exact(0.01, "b"), horizon
+            promotion=alpha,
+            rollback=scmle.assurance.ledger.budget.Amount(name="b").exact(0.01),
+            horizon=horizon,
         )
         total = Fraction(0)
         for index in range(int(rng.integers(0, 40))):
             try:
-                budget, level = scmle.assurance.ledger.budget.enroll(
-                    budget, f"e{index}"
-                )
+                budget, level = budget.enroll(f"e{index}")
             except scmle.assurance.ledger.budget.ExhaustedError:
                 break
             total += level
         if budget.spent != total or total > alpha:
             violations += 1
         try:
-            scmle.assurance.ledger.budget.enroll(
-                budget, "overspend", alpha - budget.spent + 1
-            )
+            budget.enroll("overspend", alpha - budget.spent + 1)
             violations += 1
         except scmle.assurance.ledger.budget.ExhaustedError:
             pass
@@ -1826,9 +1828,11 @@ def hook_bundle(seed: int) -> bundle.Bundle:
     plan = scmle.contracts.data.Blueprint(numeric=("a", "b"), categorical=())
     models = scmle.models.registry.Catalog.stock()
     features = frame.drop(columns="y")
-    fitted = preprocessing.instantiate(
-        plan, models.get("logistic_regression"), tasks.Task.BINARY, 0
-    ).fit(features, frame.y)
+    fitted = (
+        preprocessing.Candidate(plan=plan)
+        .instantiate(models.get("logistic_regression"), tasks.Task.BINARY, 0)
+        .fit(features, frame.y)
+    )
     return bundle.Bundle.create(
         fitted,
         plan,
@@ -2397,7 +2401,7 @@ def sources() -> dict[str, list[Any]]:
             gate_b4,
         ],
         "B5": [
-            scmle.assurance.ledger.budget.enroll,
+            scmle.assurance.ledger.budget.Decision.enroll,
             scmle.assurance.ledger.budget.Decision,
             gate_b5,
         ],

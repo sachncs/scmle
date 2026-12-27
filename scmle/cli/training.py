@@ -251,7 +251,7 @@ class Builder(command.Command):
             default="random",
         )
         parser.add_argument("--output-dir", default="runs")
-        command.validators(parser)
+        self.validators(parser)
         constrain(parser)
         govern(parser)
 

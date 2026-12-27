@@ -17,7 +17,7 @@ from scmle.data.modalities.image.survey import Survey
 logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Dataset(Survey):
     """Immutable collection of validated image samples.
 
@@ -86,7 +86,7 @@ class Dataset(Survey):
                 ),
             )
         )
-        return type(self)(ordered)
+        return type(self)(samples=ordered)
 
     def flatten(
         self,

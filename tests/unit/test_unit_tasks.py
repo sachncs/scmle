@@ -140,12 +140,12 @@ def test_a_fingerprint_hashes_the_version_and_the_nodes():
 
 
 def test_spell_splits_flat_and_dotted_keys():
-    step = sections.Vocabulary(
-        words={"a_b": "a", "c_d": "group.c", "e": "group.e"}
-    ).origin()
-    stored = step.upgrade({"a_b": 1, "c_d": 2, "e": 3})
+    spelling = sections.Vocabulary.step(
+        {"a_b": "a", "c_d": "group.c", "e": "group.e"}
+    )
+    stored = spelling.write({"a_b": 1, "c_d": 2, "e": 3})
     assert stored == {"a": 1, "group": {"c": 2, "e": 3}}
-    assert step.downgrade(stored) == {"a_b": 1, "c_d": 2, "e": 3}
+    assert spelling.read(stored) == {"a_b": 1, "c_d": 2, "e": 3}
 
 
 def test_a_section_reads_either_spelling():
@@ -169,13 +169,8 @@ def test_a_field_name_wins_over_its_stored_key():
     assert only.memory == 4.0
 
 
-def test_an_old_field_name_is_refused():
-    with pytest.raises(ValueError, match="time_budget_seconds"):
-        sections.Resources.model_validate({"time_budget_seconds": 99})
-
-
 def test_a_section_passes_a_non_mapping_through():
-    assert sections.Section.migrate(5) == 5
+    assert sections.Section.admit(5) == 5
 
 
 def test_section_defaults_are_the_documented_values():
@@ -301,11 +296,6 @@ def test_canonize_is_sorted_compact_json():
 
 def test_the_config_hash_is_taken_on_the_field_name_layout():
     made = make(data={"group": "g"}, validation={"strategy": "group"})
-    layout = made.anchor()
-    assert layout["data"]["group_column"] == "g"
-    assert layout["feature_graph"] == {"version": 1, "nodes": []}
-    text = json.dumps(layout, sort_keys=True, separators=(",", ":"))
-    assert made.digest() == hashlib.sha256(text.encode()).hexdigest()[:16]
     stored = config.Config.model_validate(made.model_dump(mode="json"))
     assert stored.digest() == made.digest()
     assert make().digest() != made.digest()

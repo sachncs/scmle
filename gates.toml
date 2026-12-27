@@ -88,7 +88,7 @@ override = "none"
 variables = ["reconcile", "reconciliation"]
 
 [confirm.single_use]
-site = "scmle.assurance.ledger.confirm.opening:confirm"
+site = "scmle.assurance.ledger.confirm.opening:Opening.confirm"
 error = "LeakageError"
 claim = "C2, C3"
 passes = "The ledger has no confirmation recorded yet, and no other run in the registry spent this charter's confirmation set on this data."
@@ -367,7 +367,7 @@ override = "none"
 variables = ["task"]
 
 [task.auto]
-site = "scmle.data.validation.target:Resolver.infer"
+site = "scmle.data.validation.target:Auto.decide"
 error = "BlockedError"
 claim = "C1"
 passes = "The target has at least MIN_CLASSES values and is neither an identifier-like text column nor an ambiguous small-cardinality integer."
@@ -376,7 +376,7 @@ override = "Set task explicitly instead of 'auto', as the error message says."
 variables = ["task", "MIN_CLASSES", "BINARY_CLASSES", "TEXT_TARGET_MIN_CLASSES", "TEXT_TARGET_MAX_RATIO", "AMBIGUOUS_MAX_VALUES", "AMBIGUOUS_MAX_RATIO"]
 
 [task.classification]
-site = "scmle.data.validation.target:Resolver.resolve_classification"
+site = "scmle.data.validation.target:Classification.decide"
 error = "BlockedError"
 claim = "C1"
 passes = "The target has at least two classes and the class count matches a binary or multiclass request."
@@ -385,7 +385,7 @@ override = "none"
 variables = ["task", "MIN_CLASSES", "BINARY_CLASSES"]
 
 [task.ordinal]
-site = "scmle.data.validation.target:Resolver.resolve_ordinal"
+site = "scmle.data.validation.target:Ordinal.decide"
 error = "BlockedError"
 claim = "C5"
 passes = "The labels in the data are exactly those listed in data.ordinal_order."
@@ -394,7 +394,7 @@ override = "none"
 variables = ["data.order"]
 
 [task.ranking]
-site = "scmle.data.validation.target:Resolver.resolve_ranking"
+site = "scmle.data.validation.target:Ranking.decide"
 error = "BlockedError"
 claim = "C5"
 passes = "Every relevance grade parses as a non-negative whole number."
@@ -403,7 +403,7 @@ override = "none"
 variables = []
 
 [task.regression]
-site = "scmle.data.validation.target:Resolver.resolve_regression"
+site = "scmle.data.validation.target:Regression.decide"
 error = "BlockedError"
 claim = "C1"
 passes = "The target is numeric."
@@ -412,7 +412,7 @@ override = "none"
 variables = ["task"]
 
 [task.survival]
-site = "scmle.data.validation.target:Resolver.resolve_survival"
+site = "scmle.data.validation.target:Survival.decide"
 error = "BlockedError"
 claim = "C5"
 passes = "The duration target is numeric and every value is greater than zero."
@@ -421,7 +421,7 @@ override = "none"
 variables = []
 
 [task.uplift]
-site = "scmle.data.validation.target:Resolver.resolve_uplift"
+site = "scmle.data.validation.target:Uplift.decide"
 error = "BlockedError"
 claim = "C5"
 passes = "The outcome is numeric."
@@ -430,7 +430,7 @@ override = "none"
 variables = []
 
 [target.events]
-site = "scmle.data.validation.target:check"
+site = "scmle.data.validation.target:Labels.events"
 error = "BlockedError"
 claim = "C5"
 passes = "The event column exists, holds 0 or 1 in every row and records at least MIN_EVENTS events."
@@ -439,7 +439,7 @@ override = "none"
 variables = ["data.event", "MIN_EVENTS"]
 
 [target.columns]
-site = "scmle.data.validation.target:check_targets"
+site = "scmle.data.validation.target:Labels.targets"
 error = "BlockedError"
 claim = "C5"
 passes = "Every target column exists, has no missing values and holds 0/1 (multilabel) or numeric values (other tasks)."
@@ -448,7 +448,7 @@ override = "none"
 variables = ["data.targets"]
 
 [target.treatment]
-site = "scmle.data.validation.target:check_treatment"
+site = "scmle.data.validation.target:Labels.treatment"
 error = "BlockedError"
 claim = "C5"
 passes = "The treatment column exists, holds 0 or 1 in every row and each arm has at least MIN_ARM_ROWS rows."

@@ -1,118 +1,129 @@
 {
  "anchor": {
-  "charter_path": null,
-  "confirmation_failure_policy": "unconfirmed",
-  "confirmation_rule": "by",
+  "attestations": null,
+  "charter": null,
+  "confirmation": "by",
   "data": {
-   "baseline_column": null,
-   "baseline_subject": "frozen_rule",
-   "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
-   "event_column": null,
-   "excluded_columns": [],
-   "feature_delays": {},
-   "forecast_calendar": [],
-   "forecast_lags": [],
-   "forecast_windows": [],
-   "framing_draft": null,
-   "group_column": null,
+   "action": null,
+   "baseline": null,
+   "comparator": "frozen_rule",
+   "confidence": 0.9,
+   "cutoff": null,
+   "delays": {},
+   "draft": null,
+   "embedder": "sentence-transformers/all-MiniLM-L6-v2",
+   "encoding": "tfidf",
+   "event": null,
+   "excluded": [],
+   "forecast": {
+    "calendar": [],
+    "lags": [],
+    "windows": []
+   },
+   "group": null,
    "horizon": null,
-   "id_columns": [],
-   "ingest_plan": null,
-   "logged_action_column": null,
-   "memory_budget_gb": null,
+   "identifiers": [],
+   "ingest": null,
+   "memory": null,
    "modality": "tabular",
-   "monotonic_constraints": {},
-   "ordinal_order": [],
-   "propensity_column": null,
-   "pseudo_label_confidence": 0.9,
-   "query_column": null,
-   "reference_uri": null,
-   "seasonal_period": null,
-   "sensitive_columns": [],
+   "monotonic": {},
+   "order": [],
+   "period": null,
+   "propensity": null,
+   "query": null,
+   "reference": null,
+   "sensitive": [],
    "target": "y",
    "targets": [],
-   "text_encoding": "tfidf",
-   "time_as_feature": false,
-   "time_column": null,
+   "temporal": false,
+   "time": null,
    "training": "sample",
-   "treatment_column": null,
-   "unavailable_at_prediction": [],
+   "treatment": null,
+   "unavailable": [],
    "unlabeled": "block",
    "uri": "x.csv",
-   "value_column": null,
-   "weight_column": null
+   "value": null,
+   "weight": null
   },
   "decision": {
-   "false_negative_cost": 1.0,
-   "false_positive_cost": 1.0,
-   "threshold_objective": "none"
+   "costs": {
+    "fn": 1.0,
+    "fp": 1.0
+   },
+   "objective": "none"
+  },
+  "derivation": {
+   "nodes": [],
+   "version": 1
   },
   "ensemble": {
    "size": 3
   },
+  "failure": "unconfirmed",
   "fairness": {
    "column": null,
+   "cost": 0.03,
    "criterion": "demographic_parity",
-   "max_accuracy_cost": 0.03,
-   "min_reduction": 0.5,
    "mitigation": "none",
-   "trigger_gap": 0.05
+   "reduction": 0.5,
+   "trigger": 0.05
   },
-  "feature_graph": {
-   "nodes": [],
-   "version": 1
-  },
-  "leakage_attestations": null,
-  "leakage_policy": "warn",
-  "ledger_rule": "e-lond",
+  "leakage": "warn",
+  "ledger": "e-lond",
   "metric": null,
+  "mode": "full",
   "models": {
-   "exclude_families": [],
-   "exclude_models": [],
-   "experimental_models": []
+   "exclude": {
+    "families": [],
+    "models": []
+   },
+   "experimental": []
   },
   "problem": {
+   "criteria": {},
    "decision": "",
-   "population": "",
-   "success_criteria": {}
+   "population": ""
   },
   "resources": {
-   "cluster_address": null,
-   "cpu_limit": null,
+   "budget": 1800,
+   "cluster": null,
    "enforcement": "hard",
    "executor": "process",
    "gpu": "auto",
-   "memory_limit_gb": 8.0,
-   "time_budget_seconds": 1800,
+   "limits": {
+    "cpu": null,
+    "memory": 8.0
+   },
    "workers": 1
   },
   "search": {
-   "configs_per_model": 6,
+   "configurations": 6,
+   "discard": 0.5,
    "eta": 3,
+   "leaders": 2,
    "optimizer": "random",
-   "prune_fraction": 0.5,
-   "pruning": "halving",
-   "top_models": 2
+   "pruning": "halving"
   },
   "selection": {
-   "bayesian_confidence": 0.95,
-   "bias_variance_replicates": 0,
-   "latency_safety_factor": 1.0,
-   "max_candidates_checked": 10,
-   "max_model_mb": null,
-   "max_p95_latency_ms": null,
+   "credibility": 0.95,
+   "depth": 10,
+   "headroom": 1.0,
+   "latency": null,
    "maximize": null,
-   "nested_cv": false,
+   "nested": false,
    "pareto": false,
-   "pareto_tolerance": 0.0,
+   "repeats": 0,
+   "replicates": 0,
    "rope": 0.0,
-   "sensitivity_repeats": 0,
-   "tie_breaker": "simpler_model",
-   "tie_tolerance": 0.0,
+   "size": null,
+   "slack": 0.0,
+   "tiebreaker": "simpler_model",
+   "tolerance": 0.0,
    "uncertainty": "none",
    "weighted": true
   },
   "strategies": {
+   "leaders": 2,
    "names": [
     "class_weight",
     "random_oversample",
@@ -130,18 +141,20 @@
     "target_transform",
     "target_encoding",
     "rare_target_weighting"
-   ],
-   "top_models": 2
+   ]
   },
   "task": "auto",
   "validation": {
-   "embargo_rows": 0,
+   "embargo": 0,
+   "entities": "known",
    "folds": 5,
-   "horizon_rows": null,
+   "rolling": {
+    "horizon": null,
+    "window": null
+   },
    "seed": 42,
    "strategy": "auto",
-   "test_fraction": 0.2,
-   "window_rows": null
+   "test": 0.2
   },
   "version": 1
  },
@@ -315,7 +328,7 @@
   },
   "version": 1
  },
- "digest": "35bd475bf0b6ea03",
+ "digest": "2548c3b547a5a08a",
  "effective": {
   "leaders": 2,
   "names": [

@@ -130,11 +130,11 @@ class Parity:
             difference; infinite when the output count was wrong.
         tolerance: The probability tolerance applied.
         mismatches: Description of each difference found.
-        KEYS: Version-1 keys to the written ones (`error`); `downgrade`
-            restores version 1.
+        spelling: Field names to the stored keys; `read` gives the field
+            names back.
     """
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={"max_probability_error": "error"}
     )
 
@@ -151,7 +151,7 @@ class Parity:
             A dictionary with one entry per attribute; the mismatches are a
             list.
         """
-        return self.KEYS.upgrade(
+        return self.spelling.write(
             {
                 "passed": self.passed,
                 "records": self.records,

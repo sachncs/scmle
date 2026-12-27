@@ -37,7 +37,7 @@
  "duplicates": 0,
  "link": [
   {
-   "class": "Link",
+   "class": "Gather",
    "fields": {
     "cardinality": "one_to_many",
     "key": "customer_id",
@@ -47,7 +47,7 @@
    }
   },
   {
-   "class": "Link",
+   "class": "Lookup",
    "fields": {
     "cardinality": "many_to_one",
     "key": "customer_id",
@@ -78,7 +78,7 @@
   "fields": {
    "links": [
     {
-     "class": "Link",
+     "class": "Gather",
      "fields": {
       "cardinality": "one_to_many",
       "key": "customer_id",
@@ -88,7 +88,7 @@
      }
     },
     {
-     "class": "Link",
+     "class": "Lookup",
      "fields": {
       "cardinality": "many_to_one",
       "key": "customer_id",

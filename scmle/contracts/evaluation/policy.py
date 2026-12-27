@@ -21,34 +21,14 @@ logger = logging.getLogger(__name__)
 class Criteria(records.Spelled, records.Record):
     """Complete task-aware evaluation and release declaration.
 
-    Version 2 stores single-word keys (`primary_metric` as `metric`,
-    `small_groups` as `small`, and the renamed keys of each part); the
-    fields take the stored names. A version-1 policy loads through
-    `migrations`.
+    Version 2 stores single-word keys (`metric`, `small`, and the keys of
+    each part); the fields take the stored names.
 
     Attributes:
-        migrations: Version steps of the stored policy and its parts.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={"primary_metric": "metric", "small_groups": "small"},
-            parts={
-                "uncertainty": parts.Uncertainty.former,
-                "calibration": parts.Calibration.former,
-                "fairness": parts.Fairness.former,
-                "small": parts.Subgroups.former,
-                "explanations": parts.Explanations.former,
-                "release": records.Nested(
-                    renames=dict(parts.Gates.former.renames),
-                    parts={
-                        "diagnostics": parts.Requirement.former,
-                        "fairness": parts.Equity.former,
-                    },
-                ),
-            },
-        ),
-    )
+    current: ClassVar[int] = 2
 
     task: tasks.Task
     metric: str
@@ -76,7 +56,7 @@ class Criteria(records.Spelled, records.Record):
                 metric has the wrong direction, or a release gate is
                 inconsistent with the declarations.
         """
-        parts.Canonical("policy.primary_metric").exact(self.metric)
+        parts.Canonical(name="policy.primary_metric").exact(self.metric)
         if not self.metrics:
             logger.debug("evaluation policy requires metrics")
             raise errors.InputError("evaluation policy requires metrics")
@@ -281,14 +261,11 @@ class Criteria(records.Spelled, records.Record):
     def canonize(self) -> str:
         """Returns stable JSON suitable for hashing and evidence storage.
 
-        The JSON is the policy at version 1 (`records.Record.anchor`), so a
-        digest of it does not change when a stored key is renamed.
-
         Returns:
-            The version-1 policy as sorted, compact JSON.
+            The policy's stored layout as sorted, compact JSON.
         """
         return json.dumps(
-            self.anchor(),
+            self.model_dump(mode="json"),
             allow_nan=False,
             ensure_ascii=True,
             separators=(",", ":"),
@@ -379,7 +356,7 @@ class Registry:
             The schema version and the policies in task order.
         """
         return {
-            "schema_version": Criteria.latest(),
+            "schema_version": Criteria.current,
             "policies": [
                 policy.model_dump(mode="json") for policy in self.tabulate()
             ],

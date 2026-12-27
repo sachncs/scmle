@@ -75,30 +75,10 @@ class Card:
     """Reviewable context for one packaged model.
 
     Attributes:
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `model`, `version`, `digests.model`, `dataset`,
-            `snapshot`, `use`, `excluded`, `features`, `artifacts`,
-            `support`, `review` and `generated`, the `Datasheet` spelling.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {
-                "model_name": "model",
-                "model_version": "version",
-                "dataset_id": "dataset",
-                "snapshot_id": "snapshot",
-                "intended_use": "use",
-                "out_of_scope": "excluded",
-                "feature_names": "features",
-                "evidence_artifacts": "artifacts",
-                "support_status": "support",
-                "review_status": "review",
-                "generated_at": "generated",
-            },
-            groups={"digests": {"model_fingerprint": "model"}},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     model: str
     version: str
@@ -116,7 +96,7 @@ class Card:
     artifacts: tuple[str, ...]
     support: str
     status: str = "machine_generated_unreviewed"
-    schema_version: int = records.ORIGIN + 1
+    schema_version: int = current
     generated: str = dataclasses.field(
         default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat()
     )
@@ -222,26 +202,23 @@ class Card:
             The card in the current written layout, with `schema_version`
             set to the current version.
         """
-        layout = {
-            "model_name": self.model,
-            "model_version": self.version,
-            "model_fingerprint": self.fingerprint,
+        return {
+            records.KEY: self.current,
+            "model": self.model,
+            "version": self.version,
+            "digests": {"model": self.fingerprint},
             "task": self.task,
             "metric": self.metric,
-            "dataset_id": self.dataset,
-            "snapshot_id": self.snapshot,
-            "intended_use": self.use,
-            "out_of_scope": list(self.excluded),
+            "dataset": self.dataset,
+            "snapshot": self.snapshot,
+            "use": self.use,
+            "excluded": list(self.excluded),
             "limitations": list(self.limitations),
-            "feature_names": list(self.features),
+            "features": list(self.features),
             "evaluation": dict(self.evaluation),
             "resources": dict(self.resources),
-            "evidence_artifacts": list(self.artifacts),
-            "support_status": self.support,
-            "review_status": self.status,
-            "generated_at": self.generated,
-        }
-        return {
-            records.KEY: records.ORIGIN + len(self.migrations),
-            **records.History(self.migrations).upgrade(layout, records.ORIGIN),
+            "artifacts": list(self.artifacts),
+            "support": self.support,
+            "review": self.status,
+            "generated": self.generated,
         }

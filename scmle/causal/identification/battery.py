@@ -176,14 +176,14 @@ class Replication:
     alpha: float
     passed: bool
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={
             "pooled_sign": "sign",
             "same_sign": "agreeing",
             "p_heterogeneity": "heterogeneity",
         }
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
@@ -194,7 +194,7 @@ class Replication:
         """
         record = dataclasses.asdict(self)
         record["strata"] = {k: list(v) for k, v in self.strata.items()}
-        return self.KEYS.upgrade(record)
+        return self.spelling.write(record)
 
 
 def replicate(

@@ -21,133 +21,7 @@ from scmle.data.catalog import inspection
 
 logger = logging.getLogger(__name__)
 
-PARTS = {
-    "source": identity.Source.migrations[:1],
-    "missingness": evidence.Missingness.migrations,
-    "duplicates": evidence.Duplication.migrations,
-    "label": evidence.Labeling.migrations,
-}
-
-
-@dataclasses.dataclass(frozen=True, kw_only=True)
-class Parts(records.Migration):
-    """The version-1 to version-2 step of a catalog, nested parts included.
-
-    After the top-level renames, `lift` moves ``content_identity`` under
-    ``digests`` and moves every nested part by its own steps; `lower` undoes
-    it before the renames are undone.
-
-    Attributes:
-        parts: Key of a nested part to the part's own version steps.
-    """
-
-    parts: Mapping[str, tuple[records.Migration, ...]] = dataclasses.field(
-        default_factory=dict
-    )
-
-    def upgrade(self, layout: records.Layout) -> records.Layout:
-        """Returns a stored catalog moved one version up, parts included.
-
-        Args:
-            layout: The catalog at version 1.
-
-        Returns:
-            The catalog at version 2.
-        """
-        return self.lift(super().upgrade(layout))
-
-    def downgrade(self, layout: records.Layout) -> records.Layout:
-        """Returns a stored catalog moved one version down, parts included.
-
-        Args:
-            layout: The catalog at version 2.
-
-        Returns:
-            The catalog at version 1.
-        """
-        return super().downgrade(self.lower(dict(layout)))
-
-    def lift(self, layout: records.Layout) -> records.Layout:
-        """Moves a renamed version-1 catalog's nested parts to version 2.
-
-        Args:
-            layout: The catalog after its top-level keys were renamed.
-
-        Returns:
-            The catalog with ``content_identity`` nested as
-            ``digests.content`` and every part's keys renamed.
-        """
-        moved = {
-            key: value for key, value in layout.items() if key in self.parts
-        }
-        lifted = {
-            key: records.History(self.parts[key]).upgrade(
-                dict(value), records.ORIGIN
-            )
-            for key, value in moved.items()
-        }
-        rest = {
-            key: value
-            for key, value in layout.items()
-            if key not in self.parts and key != "content_identity"
-        }
-        if "columns" in rest:
-            rest["columns"] = [
-                records.History(evidence.Field.migrations).upgrade(
-                    dict(field), records.ORIGIN
-                )
-                for field in rest["columns"]
-            ]
-        if "content_identity" in layout:
-            rest["digests"] = {"content": layout["content_identity"]}
-        return {**rest, **lifted}
-
-    def lower(self, layout: records.Layout) -> records.Layout:
-        """Undoes `lift`.
-
-        Args:
-            layout: A version-2 catalog.
-
-        Returns:
-            The catalog with its parts and content digest in version-1 form.
-        """
-        moved = {
-            key: value for key, value in layout.items() if key in self.parts
-        }
-        lowered = {
-            key: records.History(self.parts[key]).downgrade(dict(value))
-            for key, value in moved.items()
-        }
-        rest = {
-            key: value
-            for key, value in layout.items()
-            if key not in self.parts and key != "digests"
-        }
-        if "columns" in rest:
-            rest["columns"] = [
-                records.History(evidence.Field.migrations).downgrade(
-                    dict(field)
-                )
-                for field in rest["columns"]
-            ]
-        if "digests" in layout:
-            rest["content_identity"] = layout["digests"]["content"]
-        return {**rest, **lowered}
-
-
-MIGRATIONS = (
-    Parts(
-        renames={
-            "data_kind": "kind",
-            "schema": "columns",
-            "sample_count": "samples",
-            "release_blockers": "blockers",
-        },
-        parts=PARTS,
-    ),
-    records.Nested({}, parts={"source": identity.Source.migrations[1]}),
-)
-CATALOG_SCHEMA_VERSION = records.ORIGIN + len(MIGRATIONS)
+CATALOG_SCHEMA_VERSION = 3
 
 
 class Contents:
@@ -341,7 +215,7 @@ class Catalog(Contents):
 
     __module__ = "scmle.data.catalog"
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = MIGRATIONS
+    current: ClassVar[int] = 3
 
     source: identity.Source
     kind: str
@@ -387,9 +261,8 @@ class Catalog(Contents):
             path: A file written by ``Catalog.write``.
 
         Returns:
-            The catalog content without its digest, and that digest. The
-            digest is stored as ``digest``, or as ``catalog_digest`` by
-            version 2 and older.
+            The catalog content without its digest, and that digest, stored
+            as ``digest``.
 
         Raises:
             InputError: If the file cannot be read or parsed, is not a JSON
@@ -407,15 +280,12 @@ class Catalog(Contents):
         if not isinstance(record, dict):
             logger.debug("catalog evidence is not a JSON object")
             raise errors.InputError("catalog evidence must be a JSON object")
-        key = "digest" if "digest" in record else "catalog_digest"
-        expected = record.get(key)
+        expected = record.get("digest")
         if not isinstance(expected, str):
             logger.debug("catalog evidence has no string digest")
-            raise errors.InputError(
-                "catalog evidence is missing catalog_digest"
-            )
+            raise errors.InputError("catalog evidence is missing its digest")
         payload = dict(record)
-        del payload[key]
+        del payload["digest"]
         return payload, expected
 
     @classmethod
@@ -553,8 +423,7 @@ class Catalog(Contents):
     def read(cls, path: str | pathlib.Path) -> Self:
         """Reads a catalog and fail closed if its digest or schema is invalid.
 
-        The digest is checked on the content as stored, before an older
-        layout is migrated, so an older catalog verifies as it was written.
+        The digest is checked on the content as stored.
 
         Args:
             path: A file written by ``write``.
@@ -595,9 +464,6 @@ class Catalog(Contents):
     def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a catalog from content without trusting its digest.
 
-        A record stored at an older schema version (none means 1) is
-        migrated first.
-
         Args:
             record: A mapping of catalog content as produced by ``encode``.
                 Any stored digest is not checked here. A missing
@@ -608,10 +474,9 @@ class Catalog(Contents):
             The reconstructed catalog.
 
         Raises:
-            ValueError: If ``schema_version`` is not an integer or is newer
-                than this build.
+            ValueError: If ``schema_version`` is not the current one.
         """
-        layout = records.History(cls.migrations, "Catalog").load(record)
+        layout = records.Version(cls.current, "Catalog").load(record)
         return cls(
             source=identity.Source.decode(layout["source"]),
             kind=str(layout["kind"]),

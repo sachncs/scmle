@@ -43,10 +43,10 @@
   "log": [],
   "out": [
    "usage: scmle [-h] [--log-level {DEBUG,INFO,WARNING,ERROR}] [--log-json] [--trace] [--debug]",
-   "             {plan,run,resume,estimate,backtest,catalog,predict,batch,serve,export-onnx,package,ingest,charter,claims,frame,loop,operate,deploy,trail,records,cluster,forget,retire,delete,store} ...",
+   "             {plan,run,resume,estimate,backtest,catalog,predict,batch,serve,export-onnx,package,ingest,charter,claims,frame,loop,operate,deploy,trail,cluster,forget,retire,delete} ...",
    "",
    "positional arguments:",
-   "  {plan,run,resume,estimate,backtest,catalog,predict,batch,serve,export-onnx,package,ingest,charter,claims,frame,loop,operate,deploy,trail,records,cluster,forget,retire,delete,store}",
+   "  {plan,run,resume,estimate,backtest,catalog,predict,batch,serve,export-onnx,package,ingest,charter,claims,frame,loop,operate,deploy,trail,cluster,forget,retire,delete}",
    "    plan                analyze the data and print the proposed plan",
    "    run                 execute the full workflow",
    "    resume              continue a cancelled, failed or crashed run, reusing its trials",
@@ -70,13 +70,11 @@
    "    operate             run the unattended controller on an inbox; grant or revoke authority",
    "    deploy              live checks of a service, the promotion gate, deployment records",
    "    trail               build, verify or show the business trail of a deployed model",
-   "    records             upgrade stored records to the current schema version",
    "    cluster             find groups in unlabeled rows and save a bundle that predicts cluster",
    "                        labels",
    "    forget              forget a dataset or a data subject everywhere it was used",
    "    retire              retire a model bundle or a registered version",
    "    delete              delete runs or a project folder, keeping custody records",
-   "    store               maintain a local object store (adopt objects into a tenant)",
    "",
    "options:",
    "  -h, --help            show this help message and exit",
@@ -92,7 +90,7 @@
   "code": "exit 64",
   "err": [
    "usage: scmle [-h] [--log-level {DEBUG,INFO,WARNING,ERROR}] [--log-json] [--trace] [--debug]",
-   "             {plan,run,resume,estimate,backtest,catalog,predict,batch,serve,export-onnx,package,ingest,charter,claims,frame,loop,operate,deploy,trail,records,cluster,forget,retire,delete,store} ...",
+   "             {plan,run,resume,estimate,backtest,catalog,predict,batch,serve,export-onnx,package,ingest,charter,claims,frame,loop,operate,deploy,trail,cluster,forget,retire,delete} ...",
    "scmle: error: the following arguments are required: command"
   ],
   "log": [],
@@ -102,8 +100,8 @@
   "code": "exit 64",
   "err": [
    "usage: scmle [-h] [--log-level {DEBUG,INFO,WARNING,ERROR}] [--log-json] [--trace] [--debug]",
-   "             {plan,run,resume,estimate,backtest,catalog,predict,batch,serve,export-onnx,package,ingest,charter,claims,frame,loop,operate,deploy,trail,records,cluster,forget,retire,delete,store} ...",
-   "scmle: error: argument command: invalid choice: 'no-such-command' (choose from 'plan', 'run', 'resume', 'estimate', 'backtest', 'catalog', 'predict', 'batch', 'serve', 'export-onnx', 'package', 'ingest', 'charter', 'claims', 'frame', 'loop', 'operate', 'deploy', 'trail', 'records', 'cluster', 'forget', 'retire', 'delete', 'store')"
+   "             {plan,run,resume,estimate,backtest,catalog,predict,batch,serve,export-onnx,package,ingest,charter,claims,frame,loop,operate,deploy,trail,cluster,forget,retire,delete} ...",
+   "scmle: error: argument command: invalid choice: 'no-such-command' (choose from 'plan', 'run', 'resume', 'estimate', 'backtest', 'catalog', 'predict', 'batch', 'serve', 'export-onnx', 'package', 'ingest', 'charter', 'claims', 'frame', 'loop', 'operate', 'deploy', 'trail', 'cluster', 'forget', 'retire', 'delete')"
   ],
   "log": [],
   "out": []

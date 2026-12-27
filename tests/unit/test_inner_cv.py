@@ -33,7 +33,7 @@ def grouped_frame(groups=12, per_group=15, seed=0):
 
 def test_groups_never_straddle_inner_folds():
     frame, target = grouped_frame()
-    splitter = inner_cv.Splitter(3, group_column="unit")
+    splitter = inner_cv.Splitter(3, group="unit")
     seen = set()
     for train, validation in splitter.split(frame, target):
         assert not set(frame.unit.iloc[train]) & set(
@@ -46,7 +46,7 @@ def test_groups_never_straddle_inner_folds():
 def test_time_folds_are_contiguous_periods():
     frame, target = grouped_frame()
     shuffled = frame.sample(frac=1, random_state=1).reset_index(drop=True)
-    splitter = inner_cv.Splitter(3, time_column="day")
+    splitter = inner_cv.Splitter(3, time="day")
     spans = []
     for split in splitter.split(shuffled, target):
         days = shuffled.day.iloc[split[1]]
@@ -77,7 +77,7 @@ def test_calibration_strategy_uses_the_structured_splitter():
         0,
     )
     assert isinstance(candidate.cv, inner_cv.Splitter)
-    assert candidate.cv.group_column == "unit"
+    assert candidate.cv.group == "unit"
     frame, target = grouped_frame()
     candidate.fit(frame, target)
     assert candidate.predict_proba(frame).shape == (len(frame), 2)
@@ -88,8 +88,7 @@ def test_stack_members_are_full_pipelines_cross_fitted_by_group():
     params = {"members": [{"model": "decision_tree"}, {"model": "extra_trees"}]}
     from scmle.preparation import preprocessing
 
-    stack = preprocessing.instantiate(
-        plan(group="unit"),
+    stack = preprocessing.Candidate(plan=plan(group="unit")).instantiate(
         registry.get("stacking"),
         tasks.Task.BINARY,
         0,

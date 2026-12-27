@@ -2,42 +2,45 @@
   "categorical": [
     "region"
   ],
-  "classes": [
-    0,
-    1
-  ],
-  "dtypes": {
-    "amount": "float64",
-    "region": "object"
-  },
-  "extra_inputs": [
-    "when"
-  ],
-  "graph_fingerprint": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-  "group_column": "customer",
-  "known_categories": {
+  "categories": {
     "region": [
       "east",
       "west"
     ]
   },
+  "classes": [
+    0,
+    1
+  ],
+  "derived": [
+    "amount__lag"
+  ],
+  "digests": {
+    "graph": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+  },
+  "dtypes": {
+    "amount": "float64",
+    "region": "object"
+  },
+  "extras": [
+    "when"
+  ],
+  "group": "customer",
   "numeric": [
     "amount"
   ],
-  "optional_inputs": [
+  "optional": [
     "segment"
   ],
+  "schema_version": 2,
   "series": [
     {
       "column": "amount",
       "name": "lag"
     }
   ],
-  "series_columns": [
-    "amount__lag"
-  ],
   "target": "y",
   "targets": [],
   "task": "binary_classification",
-  "time_column": "when"
+  "time": "when"
 }

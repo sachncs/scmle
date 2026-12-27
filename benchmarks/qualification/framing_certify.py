@@ -637,8 +637,8 @@ def fuzz_rows(count: int = 1000) -> dict[str, Any]:
         kind = rng.integers(0, 6)
         match kind:
             case 0:
-                # Without `schema_version` a record is read as version 1 by
-                # design, so only the other keys are deleted.
+                # Without `schema_version` a record is read at the current
+                # version by design, so only the other keys are deleted.
                 keys = sorted(set(record) - {records.KEY})
                 del record[str(rng.choice(keys))]
             case 1:

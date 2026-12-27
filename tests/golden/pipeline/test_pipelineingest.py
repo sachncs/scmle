@@ -313,8 +313,8 @@ class TestIngest:
                 "timing": found,
                 "reason": [
                     ingest_stage.reason(feature, [None]),
-                    ingest_stage.reason(nested, [schema.Table("o")]),
-                    ingest_stage.reason(feature, [schema.Table("o")]),
+                    ingest_stage.reason(nested, [schema.Table(name="o")]),
+                    ingest_stage.reason(feature, [schema.Table(name="o")]),
                 ],
             }
         )

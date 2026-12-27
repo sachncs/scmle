@@ -65,8 +65,8 @@ class Booster(models.Model):
         fixed: dict[str, Any] | None = None,
         fitting: tuple[str, ...] | None = None,
         rounds: int | None = None,
-        search_space: search.Space | None = None,
-        monotonic_param: str | None = None,
+        space: search.Space | None = None,
+        param: str | None = None,
     ) -> None:
         """Sets the declared data on this instance.
 
@@ -86,8 +86,8 @@ class Booster(models.Model):
             fitting: Search-space entries passed to `fit`.
             rounds: Early-stopping patience; left out keeps the
                 default, which a subclass can replace at class level.
-            search_space: Tunable hyperparameters.
-            monotonic_param: Name of the estimator parameter that takes one
+            space: Tunable hyperparameters.
+            param: Name of the estimator parameter that takes one
                 monotonic sign per input column.
         """
         given: dict[str, Any] = {
@@ -103,8 +103,8 @@ class Booster(models.Model):
             "fixed": fixed,
             "fitting": fitting,
             "rounds": rounds,
-            "space": search_space,
-            "param": monotonic_param,
+            "space": space,
+            "param": param,
         }
         for attribute, value in given.items():
             if value is not None:
@@ -182,10 +182,10 @@ LIGHTGBM = Lightgbm(
     requires=("lightgbm",),
     classifier="LGBMClassifier",
     regressor="LGBMRegressor",
-    monotonic_param="monotone_constraints",
+    param="monotone_constraints",
     fitting=("categorical_feature",),
     capabilities=models.Capabilities(
-        tasks.STANDARD_TASKS,
+        tasks=tasks.STANDARD_TASKS,
         sparse=True,
         missing=True,
         categorical=True,
@@ -194,15 +194,15 @@ LIGHTGBM = Lightgbm(
         factor=2.0,
     ),
     fixed={"verbose": -1, "subsample_freq": 1, "n_jobs": 1},
-    search_space=search.Space(
-        (
-            search.Integer("n_estimators", 50, 400),
-            search.Real("learning_rate", 0.01, 0.3, log=True),
-            search.Integer("num_leaves", 8, 64),
-            search.Integer("min_child_samples", 5, 60),
-            search.Real("subsample", 0.6, 1.0),
-            search.Real("colsample_bytree", 0.5, 1.0),
-            search.Real("reg_lambda", 1e-3, 10.0, log=True),
+    space=search.Space(
+        parameters=(
+            search.Integer(name="n_estimators", low=50, high=400),
+            search.Real(name="learning_rate", low=0.01, high=0.3, log=True),
+            search.Integer(name="num_leaves", low=8, high=64),
+            search.Integer(name="min_child_samples", low=5, high=60),
+            search.Real(name="subsample", low=0.6, high=1.0),
+            search.Real(name="colsample_bytree", low=0.5, high=1.0),
+            search.Real(name="reg_lambda", low=1e-3, high=10.0, log=True),
         )
     ),
 )
@@ -215,9 +215,9 @@ XGBOOST = Booster(
     relabel=True,
     classifier="XGBClassifier",
     regressor="XGBRegressor",
-    monotonic_param="monotone_constraints",
+    param="monotone_constraints",
     capabilities=models.Capabilities(
-        tasks.STANDARD_TASKS,
+        tasks=tasks.STANDARD_TASKS,
         sparse=True,
         missing=True,
         categorical=False,
@@ -226,15 +226,15 @@ XGBOOST = Booster(
         factor=2.5,
     ),
     fixed={"verbosity": 0, "n_jobs": 1},
-    search_space=search.Space(
-        (
-            search.Integer("n_estimators", 50, 400),
-            search.Real("learning_rate", 0.01, 0.3, log=True),
-            search.Integer("max_depth", 2, 10),
-            search.Integer("min_child_weight", 1, 10),
-            search.Real("subsample", 0.6, 1.0),
-            search.Real("colsample_bytree", 0.5, 1.0),
-            search.Real("reg_lambda", 1e-3, 10.0, log=True),
+    space=search.Space(
+        parameters=(
+            search.Integer(name="n_estimators", low=50, high=400),
+            search.Real(name="learning_rate", low=0.01, high=0.3, log=True),
+            search.Integer(name="max_depth", low=2, high=10),
+            search.Integer(name="min_child_weight", low=1, high=10),
+            search.Real(name="subsample", low=0.6, high=1.0),
+            search.Real(name="colsample_bytree", low=0.5, high=1.0),
+            search.Real(name="reg_lambda", low=1e-3, high=10.0, log=True),
         )
     ),
 )
@@ -248,7 +248,7 @@ CATBOOST = Booster(
     classifier="CatBoostClassifier",
     regressor="CatBoostRegressor",
     capabilities=models.Capabilities(
-        tasks.STANDARD_TASKS,
+        tasks=tasks.STANDARD_TASKS,
         sparse=True,
         missing=True,
         categorical=False,
@@ -262,12 +262,12 @@ CATBOOST = Booster(
         "allow_writing_files": False,
         "thread_count": 1,
     },
-    search_space=search.Space(
-        (
-            search.Integer("iterations", 100, 500),
-            search.Integer("depth", 3, 8),
-            search.Real("learning_rate", 0.02, 0.3, log=True),
-            search.Real("l2_leaf_reg", 1.0, 10.0, log=True),
+    space=search.Space(
+        parameters=(
+            search.Integer(name="iterations", low=100, high=500),
+            search.Integer(name="depth", low=3, high=8),
+            search.Real(name="learning_rate", low=0.02, high=0.3, log=True),
+            search.Real(name="l2_leaf_reg", low=1.0, high=10.0, log=True),
         )
     ),
 )

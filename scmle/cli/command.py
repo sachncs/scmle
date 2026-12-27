@@ -2,9 +2,12 @@
 
 import abc
 import argparse
+import logging
 import sys
 from typing import ClassVar
 from typing import NoReturn
+
+logger = logging.getLogger(__name__)
 
 # Exit codes (ERR-21): each outcome has its own, so a script can tell a
 # refused run from a failed one, a wrong command line and a defect. Usage and
@@ -62,44 +65,44 @@ class Command(abc.ABC):
             Process exit code.
         """
 
+    @staticmethod
+    def validators(parser: argparse.ArgumentParser) -> None:
+        """Adds the validation strategy, fold, test-split and window options.
 
-def validators(parser: argparse.ArgumentParser) -> None:
-    """Adds the validation strategy, fold, test-split and window options.
-
-    Args:
-        parser: The argument parser of the command.
-    """
-    parser.add_argument(
-        "--validation",
-        choices=[
-            "auto",
-            "stratified",
-            "stratified_events",
-            "multilabel_stratified",
-            "treatment_stratified",
-            "random",
-            "group",
-            "temporal",
-            "rolling",
-            "grouped_temporal",
-            "spatial_block",
-        ],
-        default="auto",
-    )
-    parser.add_argument("--folds", type=int, default=5)
-    parser.add_argument(
-        "--test",
-        type=float,
-        default=0.2,
-        help="share of rows locked away for the final test",
-    )
-    parser.add_argument(
-        "--rolling-horizon",
-        type=int,
-        help="rolling validation: rows in each validation window",
-    )
-    parser.add_argument(
-        "--rolling-window",
-        type=int,
-        help="rolling validation: rows in each training window",
-    )
+        Args:
+            parser: The argument parser of the command.
+        """
+        parser.add_argument(
+            "--validation",
+            choices=[
+                "auto",
+                "stratified",
+                "stratified_events",
+                "multilabel_stratified",
+                "treatment_stratified",
+                "random",
+                "group",
+                "temporal",
+                "rolling",
+                "grouped_temporal",
+                "spatial_block",
+            ],
+            default="auto",
+        )
+        parser.add_argument("--folds", type=int, default=5)
+        parser.add_argument(
+            "--test",
+            type=float,
+            default=0.2,
+            help="share of rows locked away for the final test",
+        )
+        parser.add_argument(
+            "--rolling-horizon",
+            type=int,
+            help="rolling validation: rows in each validation window",
+        )
+        parser.add_argument(
+            "--rolling-window",
+            type=int,
+            help="rolling validation: rows in each training window",
+        )

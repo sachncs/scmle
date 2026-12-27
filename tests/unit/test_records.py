@@ -1,4 +1,8 @@
-"""Properties of the versioned record layer (`scmle.contracts.records`)."""
+"""Properties of the versioned record layer (`scmle.contracts.records`).
+
+A record kind reads exactly one schema version, the one it writes; a stored
+record at any other version is refused with an error naming both versions.
+"""
 
 from typing import ClassVar
 
@@ -15,47 +19,26 @@ NUMBER = strategies.integers(-(10**9), 10**9)
 
 
 class Point(records.Record):
-    """A kind at version 1: no migrations."""
+    """A kind at version 1."""
 
     label: str
     count: int
 
 
-def rename(old, new):
-    """A version step that only renames one key."""
-    return records.Migration(renames={old: new})
-
-
-def double(layout):
-    """Doubles the count."""
-    return {**layout, "total": layout["total"] * 2}
-
-
-def halve(layout):
-    """Undoes `double`."""
-    return {**layout, "total": layout["total"] // 2}
-
-
 class Tally(records.Record):
-    """A kind at version 3: a rename, then a rename with a change."""
+    """A kind at version 3."""
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        rename("label", "name"),
-        records.Migration(
-            renames={"count": "total"}, change=double, revert=halve
-        ),
-    )
+    current: ClassVar[int] = 3
 
     name: str
     total: int
 
 
-class Legacy(records.Record):
-    """A kind whose old files spell the version key `format`."""
-
-    legacy: ClassVar[str | None] = "format"
-
-    label: str
+SPELLING = records.Spelling(
+    renames={"label_text": "label"},
+    groups={"digests": {"data_hash": "data", "schema_hash": "schema"}},
+    parts={"inner": records.Spelling(renames={"row_count": "rows"})},
+)
 
 
 @hypothesis.given(label=TEXT, count=NUMBER)
@@ -68,42 +51,30 @@ def test_a_record_survives_a_json_round_trip(label, count):
 
 
 @hypothesis.given(label=TEXT, count=NUMBER)
-def test_a_record_without_a_version_key_is_version_one(label, count):
-    assert Point.model_validate({"label": label, "count": count}) == Point(
-        label=label, count=count
-    )
-
-
-@hypothesis.given(label=TEXT, count=NUMBER)
-def test_an_old_record_migrates_to_the_current_version(label, count):
-    loaded = Tally.model_validate({"label": label, "count": count})
-    assert loaded.schema_version == Tally.latest() == 3
-    assert (loaded.name, loaded.total) == (label, count * 2)
-    middle = {"schema_version": 2, "name": label, "count": count}
-    assert Tally.model_validate(middle) == loaded
-
-
-@hypothesis.given(label=TEXT, count=NUMBER)
-def test_every_step_is_undone_by_its_downgrade(label, count):
-    layout = {"label": label, "count": count}
-    for step in Tally.migrations:
-        moved = step.upgrade(layout)
-        assert step.downgrade(moved) == layout
-        layout = moved
+def test_a_record_without_a_version_key_is_read_at_the_current_one(
+    label, count
+):
+    loaded = Tally.model_validate({"name": label, "total": count})
+    assert loaded.schema_version == Tally.current == 3
 
 
 def test_a_record_built_in_code_is_at_the_current_version():
-    assert Tally(name="a", total=2).schema_version == Tally.latest()
+    assert Tally(name="a", total=2).schema_version == Tally.current
 
 
-def test_a_record_newer_than_the_build_is_refused():
-    with pytest.raises(ValueError, match=r"Tally record has schema version 4"):
-        Tally.model_validate({"schema_version": 4, "name": "a", "total": 1})
-    with pytest.raises(ValueError, match="newer than this build's 1"):
-        Point(label="a", count=1, schema_version=2)
+@pytest.mark.parametrize("version", [1, 2, 4])
+def test_a_record_at_another_version_is_refused(version):
+    with pytest.raises(
+        ValueError,
+        match=rf"Tally record has schema version {version}; this build "
+        r"reads only version 3",
+    ):
+        Tally.model_validate(
+            {"schema_version": version, "name": "a", "total": 1}
+        )
 
 
-@pytest.mark.parametrize("version", [0, -1, True, "1", 1.0])
+@pytest.mark.parametrize("version", [True, "1", 1.0, None])
 def test_a_malformed_version_is_refused(version):
     with pytest.raises(ValueError, match="schema version must be"):
         Point.model_validate(
@@ -122,28 +93,40 @@ def test_a_record_is_frozen():
         record.count = 2
 
 
-def test_the_legacy_spelling_is_read_only_when_declared():
-    assert (
-        Legacy.model_validate({"format": 1, "label": "a"}).schema_version == 1
-    )
-    with pytest.raises(ValueError, match="newer than this build"):
-        Legacy.model_validate({"format": 2, "label": "a"})
-    with pytest.raises(pydantic.ValidationError, match="extra_forbidden"):
-        Point.model_validate({"format": 1, "label": "a", "count": 1})
+def test_a_version_checks_stamps_and_strips():
+    version = records.Version(2, "kind")
+    assert version.load({"a": 1}) == {"a": 1, "schema_version": 2}
+    assert version.strip({"schema_version": 2, "a": 1}) == {"a": 1}
+    assert list(version.stamp({"a": 1})) == ["schema_version", "a"]
+    with pytest.raises(errors.InputError, match="kind record has schema"):
+        version.load({"schema_version": 1, "a": 1})
 
 
-def test_a_rename_that_would_overwrite_a_key_is_refused():
+@hypothesis.given(label=TEXT, count=NUMBER)
+def test_a_spelling_writes_and_reads_back(label, count):
+    fields = {
+        "label_text": label,
+        "data_hash": "d",
+        "schema_hash": "s",
+        "inner": {"row_count": count},
+    }
+    stored = SPELLING.write(dict(fields))
+    assert stored == {
+        "label": label,
+        "inner": {"rows": count},
+        "digests": {"data": "d", "schema": "s"},
+    }
+    assert SPELLING.read(stored) == fields
+
+
+def test_a_spelling_that_would_overwrite_a_key_is_refused():
     with pytest.raises(errors.InputError, match="overwrite"):
-        rename("label", "name").upgrade({"label": "a", "name": "b"})
+        SPELLING.write({"label_text": "a", "label": "b"})
 
 
-def test_a_step_that_cannot_be_undone_is_refused():
+def test_a_spelling_whose_renames_collide_is_refused():
     with pytest.raises(errors.InputError, match="injective"):
-        records.Migration(renames={"a": "c", "b": "c"})
-    with pytest.raises(errors.InputError, match="revert"):
-        records.Migration(change=double)
-    with pytest.raises(errors.InputError, match="revert"):
-        records.Migration(revert=halve)
+        records.Spelling(renames={"a": "c", "b": "c"})
 
 
 def test_a_part_carries_no_version():

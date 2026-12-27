@@ -27,13 +27,10 @@ from typing import Self
 from scmle.assurance.detectors import certificates
 from scmle.contracts import errors
 from scmle.contracts import qualification
-from scmle.contracts import records
 
 DETECTOR_ID = "f4-reconciliation"
 DEFECT_TYPE = "unexplained_gap"
-# Version 2: each explanation spells `attested_by` as `attestor`
-# (`Explanation.migrations`). Version 3: each result spells `residual_gap`
-# as `residual` (`Verdict.migrations`).
+# The one stored version of the reconciliation report.
 FORMAT_VERSION = 3
 
 
@@ -62,14 +59,10 @@ class Explanation:
         detail: What it is, concretely (the rule, the cut-off, the job).
         amount: Signed part of `extract - source` it accounts for.
         attestor: Who vouches for it, or None.
-        migrations: The layout's version steps, oldest first; version 1
-            spelled `attestor` as `attested_by`. An explanation is stored in
-            a reconciliation document, whose version it follows.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"attested_by": "attestor"}),
-    )
+    current: ClassVar[int] = 2
 
     mechanism: Mechanism
     detail: str
@@ -86,10 +79,10 @@ class Explanation:
         """
         if not isinstance(self.mechanism, Mechanism):
             raise errors.InputError("mechanism must be a Mechanism")
-        qualification.Field("detail").require(self.detail)
-        qualification.Field("amount").finite(self.amount)
+        qualification.Field(name="detail").require(self.detail)
+        qualification.Field(name="amount").finite(self.amount)
         if self.attestor is not None:
-            qualification.Field("attestor").require(self.attestor)
+            qualification.Field(name="attestor").require(self.attestor)
 
     def encode(self) -> dict[str, Any]:
         """Converts the explanation to a JSON-ready record.
@@ -110,14 +103,13 @@ class Explanation:
         """Rebuilds the record, rejecting unknown or missing fields.
 
         Args:
-            record: A mapping in the form `encode` returns, or its version-1
-                layout (`attested_by`).
+            record: A mapping in the form `encode` returns.
 
         Returns:
             The explanation. Unexpected or missing fields, an unknown
             mechanism and invalid values are rejected with a `ValueError`.
         """
-        layout = qualification.Stored(cls).require(record)
+        layout = qualification.Stored(kind=cls).require(record)
         return cls(
             Mechanism(layout["mechanism"]),
             layout["detail"],
@@ -152,14 +144,14 @@ class Item:
                 `source` is not finite, `source` is zero, or
                 `explanations` is not a tuple.
         """
-        qualification.Field("name").require(self.name)
-        qualification.Field("source_name").require(self.origin)
-        qualification.Field("extract").finite(self.extract)
-        if qualification.Field("source").finite(self.source) == 0.0:
+        qualification.Field(name="name").require(self.name)
+        qualification.Field(name="source_name").require(self.origin)
+        qualification.Field(name="extract").finite(self.extract)
+        if qualification.Field(name="source").finite(self.source) == 0.0:
             raise errors.InputError(
                 "source must be non-zero to form a gap ratio"
             )
-        qualification.Field("explanations").tupled(self.explanations)
+        qualification.Field(name="explanations").tupled(self.explanations)
 
     @property
     def gap(self) -> float:
@@ -180,15 +172,10 @@ class Verdict:
         tier: `attested` when the source is named and, for an explained gap,
             every explanation is attested; otherwise `unverified`.
         check: Ledger record.
-        migrations: The written layout's version steps, oldest first, one
-            per reconciliation format version: version 2 changed the
-            explanations, version 3 spells `residual_gap` as `residual`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested({}, parts={"explanations": Explanation.migrations[0]}),
-        records.Migration(renames={"residual_gap": "residual"}),
-    )
+    current: ClassVar[int] = 3
 
     item: Item
     gap: float
@@ -240,7 +227,7 @@ def settle(
         The verdict and its ledger record. A `tolerance` outside [0, 1] is
         rejected with a `ValueError`.
     """
-    level = qualification.Field("tolerance").probability(tolerance)
+    level = qualification.Field(name="tolerance").probability(tolerance)
     gap = item.gap
     accounted = sum(e.amount for e in item.explanations)
     residual = abs((item.extract - item.source) - accounted) / abs(item.source)

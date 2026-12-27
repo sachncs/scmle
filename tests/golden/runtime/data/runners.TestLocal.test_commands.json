@@ -59,7 +59,7 @@
  "containerenvironment": {
   "SCMLE_ATTEMPT": "1",
   "SCMLE_RUN_ID": "run-1",
-  "SCMLE_SPEC_DIGEST": "3a0f8d06571833516321e60d1b84ef15fa41d3a808aab24a31c0cc8fef7a3540",
+  "SCMLE_SPEC_DIGEST": "1b2b28e1e7ef001b44f24e09a1a150c23e532696c08413cdb39594eabee7a98b",
   "SCMLE_STORE_URI": "file:///store",
   "SCMLE_TENANT": "",
   "SCMLE_WORKLOAD": "scmle.runners.project:project"
@@ -68,7 +68,7 @@
  "environment": {
   "SCMLE_ATTEMPT": "2",
   "SCMLE_RUN_ID": "run-1",
-  "SCMLE_SPEC_DIGEST": "3a0f8d06571833516321e60d1b84ef15fa41d3a808aab24a31c0cc8fef7a3540",
+  "SCMLE_SPEC_DIGEST": "1b2b28e1e7ef001b44f24e09a1a150c23e532696c08413cdb39594eabee7a98b",
   "SCMLE_STORE_URI": "file://<store>",
   "SCMLE_TENANT": "",
   "SCMLE_WORKLOAD": "scmle.runners.project:project"

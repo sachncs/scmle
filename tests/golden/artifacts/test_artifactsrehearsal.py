@@ -51,7 +51,7 @@ class TestLocalFaults:
         ]
 
     def test_scenarios(self, golden, tmp_path):
-        runner = executor.Executor(tmp_path / "faults")
+        runner = executor.Executor(root=tmp_path / "faults")
         found = {
             scenario.value: golden.outcome(
                 lambda chosen=scenario: self.facts(runner.execute(chosen))
@@ -62,7 +62,7 @@ class TestLocalFaults:
         golden.check("rehearsallocalfaults", found, masked=CLOCK)
 
     def test_parts(self, golden, tmp_path):
-        space = workspace.Workspace(tmp_path / "w")
+        space = workspace.Workspace(root=tmp_path / "w")
         made = space.artifact(
             reliability.Contingency.TIMEOUT,
             "kind",

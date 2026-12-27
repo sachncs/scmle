@@ -9,8 +9,6 @@ digests are computed on the version-1 anchor.
 """
 
 import datetime
-import hashlib
-import json
 import pathlib
 
 import pytest
@@ -114,12 +112,13 @@ def observation(operation, elapsed=1.0):
 
 def run(identifier, elapsed=1.0):
     return performance.Run(
-        identifier, (observation(performance.Operation.INGEST, elapsed),)
+        identifier=identifier,
+        observations=(observation(performance.Operation.INGEST, elapsed),),
     )
 
 
 def baseline():
-    return performance.Baseline((run("r1"), run("r2")))
+    return performance.Baseline(runs=(run("r1"), run("r2")))
 
 
 def records_by_kind():
@@ -177,7 +176,9 @@ def records_by_kind():
         fields=("email",),
         thresholds={"latency": 1.0},
     )
-    budget = budgets.Budget({performance.Operation.INGEST: 2.0}, memory=1.0)
+    budget = budgets.Budget(
+        seconds={performance.Operation.INGEST: 2.0}, memory=1.0
+    )
     return {
         "declaration": (
             declaration,
@@ -263,18 +264,6 @@ def multiword(layout):
     return found
 
 
-@pytest.mark.parametrize("kind", KINDS)
-def test_a_record_writes_the_new_keys_and_moves_to_version_one(kind):
-    record, old, new = records_by_kind()[kind]
-    written = record.encode()
-    assert new <= set(written)
-    assert not old & set(written)
-    stored = {k: v for k, v in written.items() if k != records.KEY}
-    first = records.History(type(record).migrations).downgrade(stored)
-    assert old <= set(first)
-    assert records.History(type(record).migrations).upgrade(first, 1) == stored
-
-
 @pytest.mark.parametrize(
     "kind", ["coordinate", "resources", "proof", "requirements", "budget"]
 )
@@ -291,11 +280,6 @@ def test_the_versioned_records_moved_to_version_two():
     assert data.Datasheet.distill(curation()).encode()["schema_version"] == 2
     families = registry.encode()["model_families"]
     assert {"family", "extras", "failures", "links"} <= set(families[0])
-    first = records.History(capabilities.registry.MIGRATIONS).downgrade(
-        {k: v for k, v in registry.encode().items() if k != records.KEY}
-    )
-    assert first["model_families"][0]["model_family"] == families[0]["family"]
-    assert "cpu_cores" in first["model_families"][0]["resources"]
 
 
 def test_the_grouped_keys_hold_the_right_values():
@@ -342,21 +326,13 @@ def test_a_trial_writes_the_new_keys_and_reads_both_versions():
     } <= set(written)
     assert multiword(written) == set()
     assert experiments.Trial.decode(written) == trial()
-    first = records.History(experiments.Trial.migrations).downgrade(written)
-    assert first["trial_id"] == "trial_001"
-    assert first["score_mean"] == 0.7
-    assert experiments.Trial.decode(first) == trial()
-
-
-def test_a_trial_mixing_old_and_new_keys_is_refused():
-    written = trial().encode()
-    with pytest.raises(ValueError, match="overwrite"):
-        experiments.Trial.decode({**written, "trial_id": "trial_002"})
 
 
 def policy():
     return evaluation.Criteria.model_validate_json(
-        (FIXTURES / "records" / "v1" / "evaluation_policy.json").read_text()
+        (
+            FIXTURES / "records" / "contracts" / "evaluation_policy.json"
+        ).read_text()
     )
 
 
@@ -384,17 +360,6 @@ def test_a_policy_keeps_its_field_names_in_code():
     assert loaded.release.metrics
 
 
-def test_a_policy_digest_is_anchored_at_version_one():
-    loaded = policy()
-    stored = json.loads(
-        (FIXTURES / "records" / "v1" / "evaluation_policy.json").read_text()
-    )
-    assert loaded.anchor() == stored
-    pinned = json.loads((FIXTURES / "record_digests.json").read_text())
-    digest = hashlib.sha256(loaded.canonize().encode()).hexdigest()
-    assert digest == pinned["evaluation_policy"]["sha256"]
-
-
 def evidence():
     return explanations.Evidence(
         model_fingerprint="model",
@@ -417,34 +382,3 @@ def evidence():
         ),
         links=(explanations.Link(relation="r", uri="artifact://x"),),
     )
-
-
-def test_explanation_evidence_writes_the_new_keys_and_reads_version_one():
-    written = evidence().model_dump(mode="json")
-    assert written["schema_version"] == 2
-    assert written["digests"] == {
-        "model": "model",
-        "bundle": "bundle",
-        "payload": "payload",
-    }
-    assert written["clearance"]["redacted"] == ["email"]
-    assert {"snapshot", "lineage", "software", "caveat", "links"} <= set(
-        written
-    )
-    assert multiword(written) == set()
-    assert explanations.Evidence.model_validate(written) == evidence()
-    first = evidence().anchor()
-    assert first["schema_version"] == 1
-    assert first["privacy_decision"]["redacted_fields"] == ["email"]
-    assert explanations.Evidence.model_validate(first) == evidence()
-
-
-def test_explanation_evidence_digest_is_anchored_at_version_one():
-    stored = (
-        FIXTURES / "records" / "v1" / "explanation_evidence.json"
-    ).read_text()
-    loaded = explanations.Evidence.model_validate_json(stored)
-    pinned = json.loads((FIXTURES / "record_digests.json").read_text())
-    digest = hashlib.sha256(loaded.canonize().encode()).hexdigest()
-    assert digest == pinned["explanation_evidence"]["sha256"]
-    assert "model_fingerprint" in loaded.canonize()

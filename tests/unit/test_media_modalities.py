@@ -67,14 +67,14 @@ def test_audio_dataset_rejects_duplicate_sources():
     duplicate = audio.Sample.decode(wav_bytes(), source="one.wav")
 
     with pytest.raises(audio.ValidationError, match="duplicate sources"):
-        audio.Dataset((first, duplicate))
+        audio.Dataset(samples=(first, duplicate))
 
 
 def test_audio_curation_reports_metadata_and_label_composition():
     """Audio data understanding is explicit before a model is selected."""
     sample = audio.Sample.decode(wav_bytes(), source="one.wav")
 
-    report = audio.Dataset((sample,)).curate()
+    report = audio.Dataset(samples=(sample,)).curate()
 
     assert report.modality == "audio"
     assert report.samples == 1
@@ -89,7 +89,7 @@ def test_audio_curation_hash_matches_source_order_identity():
         audio.Sample.decode(wav_bytes(), source="z-last.wav"),
         audio.Sample.decode(wav_bytes(), source="a-first.wav"),
     )
-    dataset = audio.Dataset(samples)
+    dataset = audio.Dataset(samples=samples)
 
     assert dataset.curate().dataset_hash == dataset.digest
 
@@ -116,7 +116,7 @@ def test_audio_transcript_provenance_is_bounded_and_curated():
         wav_bytes(), source="spoken.wav", transcript=transcript
     )
 
-    report = audio.Dataset((sample,)).curate()
+    report = audio.Dataset(samples=(sample,)).curate()
 
     assert sample.profile().transcript_present
     assert sample.profile().transcript_segment_count == 2
@@ -141,7 +141,7 @@ def test_audio_transcript_confidence_and_timing_fail_closed():
         ),
     )
     report = audio.Dataset(
-        (
+        samples=(
             audio.Sample.decode(
                 wav_bytes(), source="uncertain.wav", transcript=uncertain
             ),
@@ -173,7 +173,7 @@ def test_audio_curation_blocks_conflicting_duplicate_labels():
     Also enforces website/src/pages/docs/api.astro:167.
     """
     dataset = audio.Dataset(
-        (
+        samples=(
             audio.Sample.decode(
                 wav_bytes(), source="first.wav", label="speech"
             ),
@@ -196,7 +196,7 @@ def test_audio_feature_preparation_is_bounded_and_explainable():
     """Signal features expose the observed prefix and deterministic names."""
     sample = audio.Sample.decode(wav_bytes(frame_count=8), source="one.wav")
 
-    prepared = audio.Dataset((sample,)).prepare(max_frames=3)
+    prepared = audio.Dataset(samples=(sample,)).prepare(max_frames=3)
 
     assert prepared.shape == (1, 13)
     assert prepared.observed == (3,)
@@ -214,7 +214,9 @@ def test_audio_feature_preparation_supports_a_bounded_window():
     """A decoded WAV window remains tied to its source frame boundary."""
     sample = audio.Sample.decode(wav_bytes(frame_count=8), source="one.wav")
 
-    prepared = audio.Dataset((sample,)).prepare(max_frames=3, start_frame=4)
+    prepared = audio.Dataset(samples=(sample,)).prepare(
+        max_frames=3, start_frame=4
+    )
 
     assert prepared.observed == (3,)
     assert prepared.materialize()[0, 7] == 3.0
@@ -227,7 +229,7 @@ def test_audio_feature_preparation_requires_a_wav_decoder():
     )
 
     with pytest.raises(audio.DecoderError, match="WAV decoder"):
-        audio.Dataset((sample,)).prepare()
+        audio.Dataset(samples=(sample,)).prepare()
 
 
 def test_audio_split_keeps_explicit_speaker_groups_together():
@@ -244,7 +246,7 @@ def test_audio_split_keeps_explicit_speaker_groups_together():
         )
         for index in range(6)
     )
-    dataset = audio.Dataset(samples)
+    dataset = audio.Dataset(samples=samples)
 
     first = dataset.split(validation_fraction=0.25, test_fraction=0.25, seed=3)
     second = dataset.split(validation_fraction=0.25, test_fraction=0.25, seed=3)
@@ -292,7 +294,7 @@ def test_video_curation_records_explicit_audio_video_synchronization():
         b"synchronized-video", metadata, source="synced.mp4"
     )
 
-    report = video.Dataset((sample,)).curate()
+    report = video.Dataset(samples=(sample,)).curate()
 
     assert metadata.synchrony == "within_tolerance"
     assert sample.profile().synchrony == "within_tolerance"
@@ -308,7 +310,7 @@ def test_video_curation_hash_matches_source_order_identity():
         format="mp4", width=2, height=2, frames=1, rate=1.0, codec="h264"
     )
     dataset = video.Dataset(
-        (
+        samples=(
             video.Sample.decode(b"z-video", metadata, "z-last.mp4"),
             video.Sample.decode(b"a-video", metadata, "a-first.mp4"),
         )
@@ -342,7 +344,7 @@ def test_video_temporal_split_normalizes_time_and_records_coverage():
             )
         )
     )
-    dataset = video.Dataset(samples)
+    dataset = video.Dataset(samples=samples)
 
     split = dataset.cutover("2026-01-02T00:00:00+00:00")
     report = dataset.curate()
@@ -366,7 +368,7 @@ def test_video_temporal_state_fails_closed_when_incomplete():
         format="mp4", width=2, height=2, frames=1, rate=1.0, codec="h264"
     )
     dataset = video.Dataset(
-        (
+        samples=(
             video.Sample.decode(
                 b"timed-video",
                 metadata,
@@ -420,10 +422,10 @@ def test_video_curation_blocks_measured_sync_drift_and_surfaces_unknown_sync():
     )
 
     drift_report = video.Dataset(
-        (video.Sample.decode(b"drift", drifted, "drift.mp4"),)
+        samples=(video.Sample.decode(b"drift", drifted, "drift.mp4"),)
     ).curate()
     unknown_report = video.Dataset(
-        (video.Sample.decode(b"unknown", unknown, "unknown.mp4"),)
+        samples=(video.Sample.decode(b"unknown", unknown, "unknown.mp4"),)
     ).curate()
 
     assert drift_report.release is False
@@ -460,7 +462,7 @@ def test_video_curation_surfaces_encoding_and_dimension_drift():
         format="webm", width=4, height=4, frames=2, rate=1.0, codec="vp9"
     )
     dataset = video.Dataset(
-        (
+        samples=(
             video.Sample.decode(b"one", first_metadata, "one.mp4"),
             video.Sample.decode(b"two", second_metadata, "two.webm"),
         )
@@ -485,7 +487,7 @@ def test_video_curation_blocks_conflicting_duplicate_labels():
         format="mp4", width=2, height=2, frames=1, rate=1.0, codec="h264"
     )
     dataset = video.Dataset(
-        (
+        samples=(
             video.Sample.decode(
                 b"same-video", metadata, "first.mp4", label="event"
             ),
@@ -521,7 +523,7 @@ def test_video_metadata_features_are_numeric_and_decoder_free():
     )
     sample = video.Sample.decode(b"video-bytes", metadata, source="sample.mp4")
 
-    prepared = video.Dataset((sample,)).numerize()
+    prepared = video.Dataset(samples=(sample,)).numerize()
 
     assert prepared.shape == (1, 10)
     assert prepared.names[:5] == (
@@ -552,7 +554,7 @@ def test_video_metadata_features_preserve_sample_order():
         "two.mp4",
     )
 
-    prepared = video.Dataset((first, second)).numerize()
+    prepared = video.Dataset(samples=(first, second)).numerize()
 
     assert prepared.sources[0].endswith("/one.mp4")
     assert prepared.sources[1].endswith("/two.mp4")
@@ -572,7 +574,7 @@ def test_video_frame_features_use_a_bounded_explicit_decoder():
         calls.append(frame_index)
         return numpy.full((2, 2, 3), frame_index, dtype=numpy.uint8)
 
-    prepared = video.Dataset((sample,)).summarize(
+    prepared = video.Dataset(samples=(sample,)).summarize(
         decoder, max_frames=3, max_frame_pixels=32
     )
 
@@ -596,7 +598,7 @@ def test_video_frame_features_reject_oversized_decoded_frames():
     sample = video.Sample.decode(b"video-bytes", metadata, source="sample.mp4")
 
     with pytest.raises(video.VideoError, match="pixel limit"):
-        video.Dataset((sample,)).summarize(
+        video.Dataset(samples=(sample,)).summarize(
             lambda payload, frame_index: numpy.zeros((8, 8), dtype=numpy.uint8),
             max_frame_pixels=16,
         )
@@ -621,7 +623,7 @@ def test_video_split_keeps_explicit_subject_groups_together():
         )
         for index in range(6)
     )
-    dataset = video.Dataset(samples)
+    dataset = video.Dataset(samples=samples)
 
     first = dataset.split(validation_fraction=0.25, test_fraction=0.25, seed=3)
     second = dataset.split(validation_fraction=0.25, test_fraction=0.25, seed=3)
@@ -679,10 +681,10 @@ def test_geospatial_identity_binds_crs_and_ignores_feature_order():
     Also enforces website/src/pages/docs/data.astro:279.
     """
     first_feature = geospatial.Placemark(
-        "first", {"type": "Point", "coordinates": [0, 0]}
+        identifier="first", geometry={"type": "Point", "coordinates": [0, 0]}
     )
     second_feature = geospatial.Placemark(
-        "second", {"type": "Point", "coordinates": [1, 1]}
+        identifier="second", geometry={"type": "Point", "coordinates": [1, 1]}
     )
     first = geospatial.Dataset(
         features=(first_feature, second_feature), crs=" EPSG:4326 "
@@ -707,14 +709,22 @@ def test_geospatial_identity_binds_labels_and_properties():
     geometry = {"type": "Point", "coordinates": [0, 0]}
     baseline = geospatial.Dataset(
         features=(
-            geospatial.Placemark("feature", geometry, {"kind": "park"}, "open"),
+            geospatial.Placemark(
+                identifier="feature",
+                geometry=geometry,
+                properties={"kind": "park"},
+                label="open",
+            ),
         ),
         crs="EPSG:4326",
     )
     changed_label = geospatial.Dataset(
         features=(
             geospatial.Placemark(
-                "feature", geometry, {"kind": "park"}, "closed"
+                identifier="feature",
+                geometry=geometry,
+                properties={"kind": "park"},
+                label="closed",
             ),
         ),
         crs="EPSG:4326",
@@ -722,7 +732,10 @@ def test_geospatial_identity_binds_labels_and_properties():
     changed_property = geospatial.Dataset(
         features=(
             geospatial.Placemark(
-                "feature", geometry, {"kind": "school"}, "open"
+                identifier="feature",
+                geometry=geometry,
+                properties={"kind": "school"},
+                label="open",
             ),
         ),
         crs="EPSG:4326",
@@ -743,10 +756,12 @@ def test_geospatial_spatial_join_records_bounded_same_crs_evidence():
     left = geospatial.Dataset(
         features=(
             geospatial.Placemark(
-                "left-a", {"type": "Point", "coordinates": [0, 0]}
+                identifier="left-a",
+                geometry={"type": "Point", "coordinates": [0, 0]},
             ),
             geospatial.Placemark(
-                "left-b", {"type": "Point", "coordinates": [10, 0]}
+                identifier="left-b",
+                geometry={"type": "Point", "coordinates": [10, 0]},
             ),
         ),
         crs="EPSG:3857",
@@ -754,10 +769,12 @@ def test_geospatial_spatial_join_records_bounded_same_crs_evidence():
     right = geospatial.Dataset(
         features=(
             geospatial.Placemark(
-                "right-a", {"type": "Point", "coordinates": [1, 0]}
+                identifier="right-a",
+                geometry={"type": "Point", "coordinates": [1, 0]},
             ),
             geospatial.Placemark(
-                "right-b", {"type": "Point", "coordinates": [20, 0]}
+                identifier="right-b",
+                geometry={"type": "Point", "coordinates": [20, 0]},
             ),
         ),
         crs="EPSG:3857",
@@ -787,7 +804,7 @@ def test_geospatial_spatial_join_rejects_crs_mismatch_and_unbounded_work():
     Also enforces website/src/pages/docs/data.astro:355.
     """
     feature = geospatial.Placemark(
-        "feature", {"type": "Point", "coordinates": [0, 0]}
+        identifier="feature", geometry={"type": "Point", "coordinates": [0, 0]}
     )
     left = geospatial.Dataset(features=(feature,), crs="EPSG:4326")
     right = geospatial.Dataset(features=(feature,), crs="EPSG:3857")
@@ -803,8 +820,8 @@ def test_geospatial_spatial_join_rejects_crs_mismatch_and_unbounded_work():
             geospatial.Dataset(
                 features=tuple(
                     geospatial.Placemark(
-                        f"right-{index}",
-                        {"type": "Point", "coordinates": [index, 0]},
+                        identifier=f"right-{index}",
+                        geometry={"type": "Point", "coordinates": [index, 0]},
                     )
                     for index in range(3)
                 ),
@@ -819,7 +836,7 @@ def test_geospatial_spatial_join_rejects_crs_mismatch_and_unbounded_work():
 def test_geospatial_spatial_join_rejects_invalid_predicate_output():
     """Join evidence cannot encode an ambiguous predicate result."""
     feature = geospatial.Placemark(
-        "feature", {"type": "Point", "coordinates": [0, 0]}
+        identifier="feature", geometry={"type": "Point", "coordinates": [0, 0]}
     )
     dataset = geospatial.Dataset(features=(feature,), crs="EPSG:4326")
 
@@ -841,9 +858,9 @@ def test_geospatial_reprojection_records_source_and_target_identity():
     dataset = geospatial.Dataset(
         features=(
             geospatial.Placemark(
-                "feature",
-                {"type": "Point", "coordinates": [1, 2]},
-                {"kind": "park"},
+                identifier="feature",
+                geometry={"type": "Point", "coordinates": [1, 2]},
+                properties={"kind": "park"},
                 label="open",
                 time=observation_time,
             ),
@@ -857,17 +874,17 @@ def test_geospatial_reprojection_records_source_and_target_identity():
         assert source_crs == "EPSG:4326"
         assert target_crs == "EPSG:3857"
         return geospatial.Placemark(
-            feature.identifier,
-            {
+            identifier=feature.identifier,
+            geometry={
                 "type": "Point",
                 "coordinates": [
                     feature.centroid[0] * 2,
                     feature.centroid[1] * 2,
                 ],
             },
-            dict(feature.properties),
-            feature.label,
-            feature.time,
+            properties=dict(feature.properties),
+            label=feature.label,
+            time=feature.time,
         )
 
     result = dataset.reproject("EPSG:3857", transform, "scale/v1")
@@ -887,8 +904,8 @@ def test_geospatial_reprojection_rejects_metadata_changes():
     Also enforces website/src/pages/docs/data.astro:355.
     """
     feature = geospatial.Placemark(
-        "feature",
-        {"type": "Point", "coordinates": [0, 0]},
+        identifier="feature",
+        geometry={"type": "Point", "coordinates": [0, 0]},
         label="open",
     )
     dataset = geospatial.Dataset(features=(feature,), crs="EPSG:4326")
@@ -897,9 +914,9 @@ def test_geospatial_reprojection_rejects_metadata_changes():
         value: geospatial.Placemark, source_crs: str, target_crs: str
     ) -> geospatial.Placemark:
         return geospatial.Placemark(
-            value.identifier,
-            value.geometry,
-            dict(value.properties),
+            identifier=value.identifier,
+            geometry=value.geometry,
+            properties=dict(value.properties),
             label="closed",
         )
 
@@ -918,7 +935,8 @@ def test_geospatial_rejects_invalid_geometry():
     """
     with pytest.raises(geospatial.GeometryError):
         geospatial.Placemark(
-            "broken", {"type": "Point", "coordinates": [float("nan"), 1]}
+            identifier="broken",
+            geometry={"type": "Point", "coordinates": [float("nan"), 1]},
         )
 
 
@@ -948,11 +966,14 @@ def test_geospatial_curation_reports_mixed_label_state():
     dataset = geospatial.Dataset(
         features=(
             geospatial.Placemark(
-                "a",
-                {"type": "Point", "coordinates": [0, 0]},
+                identifier="a",
+                geometry={"type": "Point", "coordinates": [0, 0]},
                 label="park",
             ),
-            geospatial.Placemark("b", {"type": "Point", "coordinates": [1, 1]}),
+            geospatial.Placemark(
+                identifier="b",
+                geometry={"type": "Point", "coordinates": [1, 1]},
+            ),
         ),
         crs="EPSG:4326",
     )
@@ -973,8 +994,8 @@ def test_geospatial_curation_records_deterministic_spatial_autocorrelation():
     dataset = geospatial.Dataset(
         features=tuple(
             geospatial.Placemark(
-                f"feature-{index}",
-                {"type": "Point", "coordinates": [float(index), 0]},
+                identifier=f"feature-{index}",
+                geometry={"type": "Point", "coordinates": [float(index), 0]},
                 label=float(index // 2),
             )
             for index in range(5)
@@ -1001,8 +1022,8 @@ def test_spatial_autocorrelation_rejects_non_numeric_and_constant_values():
     """Spatial dependence requires an estimable numeric variable."""
     features = tuple(
         geospatial.Placemark(
-            f"feature-{index}",
-            {"type": "Point", "coordinates": [float(index), 0]},
+            identifier=f"feature-{index}",
+            geometry={"type": "Point", "coordinates": [float(index), 0]},
             label="same",
         )
         for index in range(3)
@@ -1025,8 +1046,8 @@ def test_geospatial_spatial_split_keeps_blocks_together():
     """
     features = tuple(
         geospatial.Placemark(
-            f"feature-{index}",
-            {"type": "Point", "coordinates": [float(index * 10), 0]},
+            identifier=f"feature-{index}",
+            geometry={"type": "Point", "coordinates": [float(index * 10), 0]},
             label="class",
         )
         for index in range(6)
@@ -1058,11 +1079,15 @@ def test_geospatial_boundary_leakage_reports_conservative_envelope_crossings():
     dataset = geospatial.Dataset(
         features=(
             geospatial.Placemark(
-                "point", {"type": "Point", "coordinates": [0, 0]}
+                identifier="point",
+                geometry={"type": "Point", "coordinates": [0, 0]},
             ),
             geospatial.Placemark(
-                "line",
-                {"type": "LineString", "coordinates": [[0, 0], [2.2, 0]]},
+                identifier="line",
+                geometry={
+                    "type": "LineString",
+                    "coordinates": [[0, 0], [2.2, 0]],
+                },
             ),
         ),
         crs="EPSG:3857",
@@ -1081,8 +1106,8 @@ def test_geospatial_temporal_split_normalizes_time_and_curates_coverage():
     """Observation times support UTC-safe future evaluation evidence."""
     features = tuple(
         geospatial.Placemark(
-            f"feature-{index}",
-            {"type": "Point", "coordinates": [float(index), 0]},
+            identifier=f"feature-{index}",
+            geometry={"type": "Point", "coordinates": [float(index), 0]},
             time=timestamp,
         )
         for index, timestamp in enumerate(
@@ -1111,12 +1136,13 @@ def test_geospatial_temporal_state_fails_closed_when_incomplete():
     mixed = geospatial.Dataset(
         features=(
             geospatial.Placemark(
-                "timed",
-                {"type": "Point", "coordinates": [0, 0]},
+                identifier="timed",
+                geometry={"type": "Point", "coordinates": [0, 0]},
                 time=datetime(2026, 1, 1, tzinfo=UTC),
             ),
             geospatial.Placemark(
-                "untimed", {"type": "Point", "coordinates": [1, 1]}
+                identifier="untimed",
+                geometry={"type": "Point", "coordinates": [1, 1]},
             ),
         ),
         crs="EPSG:3857",
@@ -1145,11 +1171,15 @@ def test_geospatial_feature_preparation_preserves_crs_units():
     dataset = geospatial.Dataset(
         features=(
             geospatial.Placemark(
-                "point", {"type": "Point", "coordinates": [2, 1]}
+                identifier="point",
+                geometry={"type": "Point", "coordinates": [2, 1]},
             ),
             geospatial.Placemark(
-                "line",
-                {"type": "LineString", "coordinates": [[-3, 4], [5, -2]]},
+                identifier="line",
+                geometry={
+                    "type": "LineString",
+                    "coordinates": [[-3, 4], [5, -2]],
+                },
             ),
         ),
         crs="EPSG:4326",
@@ -1166,8 +1196,8 @@ def test_geospatial_feature_preparation_preserves_crs_units():
 def test_geospatial_raw_axis_mask_preserves_nested_geometry_structure():
     """Raw-coordinate masking preserves geometry type and untouched axes."""
     feature = geospatial.Placemark(
-        "collection",
-        {
+        identifier="collection",
+        geometry={
             "type": "GeometryCollection",
             "geometries": [
                 {"type": "Point", "coordinates": [2, 1]},
@@ -1191,7 +1221,7 @@ def test_geospatial_raw_axis_mask_preserves_nested_geometry_structure():
 def test_geospatial_raw_axis_mask_rejects_invalid_axis():
     """Only x and y axes may be perturbed by the raw evidence policy."""
     feature = geospatial.Placemark(
-        "point", {"type": "Point", "coordinates": [2, 1]}
+        identifier="point", geometry={"type": "Point", "coordinates": [2, 1]}
     )
 
     with pytest.raises(ValueError, match="axis"):
@@ -1207,7 +1237,8 @@ def test_geospatial_feature_preparation_rejects_missing_crs():
     dataset = geospatial.Dataset(
         features=(
             geospatial.Placemark(
-                "point", {"type": "Point", "coordinates": [0, 0]}
+                identifier="point",
+                geometry={"type": "Point", "coordinates": [0, 0]},
             ),
         )
     )

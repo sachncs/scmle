@@ -33,12 +33,10 @@ from scmle.assurance.detectors.intervals import interval
 from scmle.assurance.detectors.intervals import METHODS
 from scmle.contracts import errors
 from scmle.contracts import qualification
-from scmle.contracts import records
 
 # The hashing names live in `hashing` and the interval names in `intervals`;
 # both stay importable from here.
 __all__ = [
-    "DIGESTS",
     "INTERVAL_TOLERANCE",
     "METHODS",
     "PAIR_LENGTH",
@@ -59,14 +57,11 @@ __all__ = [
     "demote",
     "digest",
     "fingerprint",
-    "flatten",
     "interval",
-    "nest",
     "require",
 ]
 
 SCHEMA_VERSION = 1
-DIGESTS = {"code_hash": "code", "corpus_hash": "corpus"}
 INTERVAL_TOLERANCE = 1e-9
 PAIR_LENGTH = 2
 
@@ -94,42 +89,12 @@ class Freshness(enum.StrEnum):
     MISSING = "missing"
 
 
-def stamp(layout: records.Layout) -> records.Layout:
-    """Gives a version-2 policy the interval method it was judged by.
-
-    Args:
-        layout: The policy at version 2.
-
-    Returns:
-        The policy at version 3, with method `wilson`.
-    """
-    return {**layout, "method": "wilson"}
-
-
-def unstamp(layout: records.Layout) -> records.Layout:
-    """Removes the interval method from a policy, back to version 2.
-
-    Args:
-        layout: The policy at version 3.
-
-    Returns:
-        The policy at version 2.
-
-    Raises:
-        InputError: If the policy uses exact intervals, which version 2
-            cannot hold.
-    """
-    if layout.get("method", "wilson") != "wilson":
-        raise errors.InputError("an exact policy has no version-2 layout")
-    return {k: v for k, v in layout.items() if k != "method"}
-
-
 @dataclasses.dataclass(frozen=True, slots=True)
 class Standard:
     """Pre-registered floors a detector must clear to be certified.
 
     A policy carries its own schema version, like the `Certificate` counts
-    it judges; a stored policy without one is version 1.
+    it judges.
 
     Attributes:
         recall: Minimum allowed lower bound of recall (the recall floor).
@@ -137,17 +102,11 @@ class Standard:
             clean copy (the false-alarm ceiling).
         confidence: Level of both two-sided intervals, in (0, 1); each
             bound is one-sided at `(1 - confidence) / 2`.
-        method: How the intervals are computed, one of `METHODS`; a stored
-            policy from before version 3 is `wilson`.
-        migrations: The policy's version steps, oldest first.
+        method: How the intervals are computed, one of `METHODS`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={"recall_floor": "recall", "false_alarm_ceiling": "alarms"}
-        ),
-        records.Migration(change=stamp, revert=unstamp),
-    )
+    current: ClassVar[int] = 3
 
     recall: float
     alarms: float
@@ -162,9 +121,11 @@ class Standard:
                 `confidence` is not strictly between 0 and 1, or the method
                 is unknown.
         """
-        qualification.Field("recall").probability(self.recall)
-        qualification.Field("alarms").probability(self.alarms)
-        confidence = qualification.Field("confidence").finite(self.confidence)
+        qualification.Field(name="recall").probability(self.recall)
+        qualification.Field(name="alarms").probability(self.alarms)
+        confidence = qualification.Field(name="confidence").finite(
+            self.confidence
+        )
         if not 0.0 < confidence < 1.0:
             raise errors.InputError("confidence must be within (0, 1)")
         if self.method not in METHODS:
@@ -177,7 +138,7 @@ class Standard:
             A mapping of the schema version and every field to its value.
         """
         return {
-            "schema_version": records.ORIGIN + len(self.migrations),
+            "schema_version": self.current,
             **dataclasses.asdict(self),
         }
 
@@ -187,38 +148,30 @@ class Standard:
 
         Args:
             record: A mapping holding exactly the fields of the policy, at
-                any supported schema version.
+                its current schema version.
 
         Returns:
             The policy. A record with unexpected or missing fields, or
             invalid values, raises `ValueError`.
         """
-        return cls(**qualification.Stored(cls).require(record))
+        return cls(**qualification.Stored(kind=cls).require(record))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class Outcome:
     """Measured result for one defect type, with its verdict.
 
-    An outcome carries its own schema version; a stored outcome without
-    one is version 1.
+    An outcome carries its own schema version.
 
     Attributes:
         certificate: Counts of planted defects found and clean rows flagged.
         recall: Interval for recall, by the policy's method.
         alarms: Interval for the false-alarm rate, by the policy's method.
         passed: Whether both bounds meet the policy.
-        migrations: The outcome's version steps, oldest first.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "recall_interval": "recall",
-                "false_alarm_interval": "alarms",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     certificate: qualification.Certificate
     recall: tuple[float, float]
@@ -267,7 +220,7 @@ class Outcome:
             the verdict.
         """
         return {
-            "schema_version": records.ORIGIN + len(self.migrations),
+            "schema_version": self.current,
             "certificate": self.certificate.encode(),
             "recall": list(self.recall),
             "alarms": list(self.alarms),
@@ -280,7 +233,7 @@ class Outcome:
 
         Args:
             record: A mapping holding exactly the fields of the outcome, at
-                any supported schema version.
+                its current schema version.
             policy: The policy the verdict is recomputed under.
 
         Returns:
@@ -290,7 +243,7 @@ class Outcome:
             CertificateError: If a stored interval or verdict disagrees with
                 the value recomputed from the counts.
         """
-        record = qualification.Stored(cls).require(record)
+        record = qualification.Stored(kind=cls).require(record)
         certificate = qualification.Certificate.decode(record["certificate"])
         expected = cls.measure(certificate, policy)
         for name in ("recall", "alarms"):
@@ -301,8 +254,8 @@ class Outcome:
             ):
                 raise errors.InputError(f"{name} must hold (low, high)")
             stored = (
-                qualification.Field(name).finite(limits[0]),
-                qualification.Field(name).finite(limits[1]),
+                qualification.Field(name=name).finite(limits[0]),
+                qualification.Field(name=name).finite(limits[1]),
             )
             recomputed = getattr(expected, name)
             if any(
@@ -319,49 +272,13 @@ class Outcome:
         return expected
 
 
-def nest(layout: records.Layout) -> records.Layout:
-    """Moves a renamed version-1 certificate's hashes under ``digests``.
-
-    Args:
-        layout: The certificate after its other keys were renamed.
-
-    Returns:
-        The certificate with ``fingerprint`` and ``checksum`` nested as
-        ``digests.code`` and ``digests.corpus``. The policy and outcomes
-        carry their own versions and are not touched.
-    """
-    rest = {k: v for k, v in layout.items() if k not in DIGESTS}
-    rest["digests"] = {
-        new: layout[old] for old, new in DIGESTS.items() if old in layout
-    }
-    return rest
-
-
-def flatten(layout: records.Layout) -> records.Layout:
-    """Undoes `nest`.
-
-    Args:
-        layout: A version-2 certificate.
-
-    Returns:
-        The certificate with its digests as version-1 keys.
-    """
-    rest = {k: v for k, v in layout.items() if k != "digests"}
-    digests = layout.get("digests", {})
-    rest.update(
-        {old: digests[new] for old, new in DIGESTS.items() if new in digests}
-    )
-    return rest
-
-
 @dataclasses.dataclass(frozen=True, slots=True)
 class Certification:
     """Certificate for one detector version on one corpus and seed set.
 
     A certificate carries its own schema version, as do its policy and
-    outcomes; a stored certificate without one is version 1. Nothing is
-    re-hashed on loading, so a migrated certificate keeps the code hash it
-    was issued for.
+    outcomes. Nothing is re-hashed on loading, so a certificate keeps the
+    code hash it was issued for.
 
     Attributes:
         detector: Detector that was measured.
@@ -373,14 +290,10 @@ class Certification:
         outcomes: One outcome per defect type.
         created: Caller-supplied ISO timestamp, or None. Never read from
             the clock, so the file is reproducible.
-        migrations: The certificate's version steps, oldest first.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={"detector_id": "detector"}, change=nest, revert=flatten
-        ),
-    )
+    current: ClassVar[int] = 2
 
     detector: str
     digests: Mapping[str, str]
@@ -399,18 +312,18 @@ class Certification:
                 defect types repeat, or an outcome belongs to a different
                 detector.
         """
-        qualification.Field("detector").require(self.detector)
+        qualification.Field(name="detector").require(self.detector)
         if set(self.digests) != {"code", "corpus"}:
             raise errors.InputError("digests must hold code and corpus")
         require(self.digests["code"], "code digest")
         require(self.digests["corpus"], "corpus digest")
         object.__setattr__(self, "digests", dict(self.digests))
-        qualification.Field("seeds").tupled(self.seeds)
+        qualification.Field(name="seeds").tupled(self.seeds)
         if not self.seeds:
             raise errors.InputError("seeds must not be empty")
         for seed in self.seeds:
-            qualification.Field("seeds").count(seed)
-        qualification.Field("outcomes").tupled(self.outcomes)
+            qualification.Field(name="seeds").count(seed)
+        qualification.Field(name="outcomes").tupled(self.outcomes)
         if not self.outcomes:
             raise errors.InputError("outcomes must not be empty")
         kinds = [o.certificate.defect for o in self.outcomes]
@@ -445,7 +358,7 @@ class Certification:
             outcomes as records and the seeds as a list.
         """
         return {
-            "schema_version": records.ORIGIN + len(self.migrations),
+            "schema_version": self.current,
             "detector": self.detector,
             "digests": dict(self.digests),
             "seeds": list(self.seeds),
@@ -460,14 +373,14 @@ class Certification:
 
         Args:
             record: A mapping holding exactly the fields of the certificate,
-                at any supported schema version.
+                at its current schema version.
 
         Returns:
             The certificate. A record that is invalid, or whose stored
             verdict disagrees with its counts, raises `ValueError` or
             `CertificateError`.
         """
-        record = qualification.Stored(cls).require(record)
+        record = qualification.Stored(kind=cls).require(record)
         policy = Standard.decode(record["policy"])
         digests = record["digests"]
         if not isinstance(digests, Mapping):
@@ -566,8 +479,7 @@ class Audit:
 class Store:
     """The set of certificates written as `detector_certificates.json`.
 
-    The document's own layout is unchanged since version 1; each
-    certificate in it carries its own schema version.
+    Each certificate in the document carries its own schema version.
     """
 
     def __init__(self, items: Iterable[Certification] = ()) -> None:
@@ -699,7 +611,7 @@ class Store:
     def decode(cls, document: Mapping[str, Any]) -> Self:
         """Rebuilds a store, verifying every stored verdict.
 
-        Each certificate migrates itself from the version it was stored at.
+        Each certificate checks the version it was stored at.
 
         Args:
             document: A mapping with `schema_version` and `certificates`.

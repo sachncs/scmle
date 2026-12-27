@@ -217,17 +217,8 @@ class TestAttestations:
                 "field": items[0].field(),
                 "to_dict": items[0].encode(),
                 "from_dict": attestations.Affidavit.decode(items[0].encode()),
-                "forward": attestations.forward(
-                    {"attestations": legacy["attestations"]}
-                ),
-                "backward": attestations.backward(
-                    {"attestations": document["attestations"]}
-                ),
-                "travel_other": attestations.travel(
-                    {"attestations": "x"}, lambda *a: a
-                ),
                 "load": attestations.load(path),
-                "load_legacy": attestations.load(old),
+                "load_legacy": golden.outcome(attestations.load, old),
                 "load_duplicate": golden.outcome(attestations.load, duplicate),
                 "load_missing": golden.outcome(
                     attestations.load, tmp_path / "absent.json"
@@ -369,7 +360,6 @@ class TestProvenance:
         table = provenance.Dictionary.covering(
             ["T", "Z", "M", "C", "X"], records
         )
-        layout = records[1].encode()
         golden.check(
             "admissibility_provenance",
             {
@@ -396,11 +386,7 @@ class TestProvenance:
                 "from_dict": [
                     provenance.Pedigree.decode(r.encode()) for r in records
                 ],
-                "promote": provenance.promote(dict(layout)),
-                "demote": provenance.demote(dict(layout)),
                 "undeclared": provenance.undeclared("X"),
-                "forward": provenance.forward({"fields": [dict(layout)]}),
-                "backward": provenance.backward({"fields": [dict(layout)]}),
                 "table": table,
                 "covering_get": table.get("X"),
                 "get_missing": golden.outcome(table.get, "nope"),

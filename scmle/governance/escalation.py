@@ -146,11 +146,11 @@ class Threshold:
         weighted: Whether Kish effective sizes were used (approximate).
         steps: The sequence in the order visited, including thresholds
             skipped for a too small sample and the first one not rejected.
-        KEYS: Version-1 keys to the written ones (`target`, the loop
-            policy's spelling); `downgrade` restores version 1.
+        spelling: Field names to the stored keys; `read` gives the field
+            names back.
     """
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={"r_star": "target"}
     )
 
@@ -174,7 +174,7 @@ class Threshold:
             The result's fields, with an infinite threshold and a NaN risk
             written as None and each step as a dict.
         """
-        return self.KEYS.upgrade(
+        return self.spelling.write(
             {
                 "tau": None if self.saturated else self.tau,
                 "coverage": self.coverage,

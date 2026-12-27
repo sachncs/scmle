@@ -14,6 +14,7 @@ import pytest
 from scmle.assurance.ledger import online_fdr
 from scmle.assurance.ledger.ledger import records
 from scmle.contracts import errors
+from scmle.contracts import signing
 from scmle.pipeline.stages import modes
 
 ALPHA = Fraction(1, 20)
@@ -110,7 +111,7 @@ class TestRefusals:
         with pytest.raises(records.LedgerError, match="broken"):
             Accounts.open(tmp_path)
         content = {k: row[k] for k in ("seq", "kind", "body", "prev")}
-        row["hash"] = records.digest(content)
+        row["hash"] = signing.Signer.digest(content)
         lines[-1] = json.dumps(row, sort_keys=True)
         account.path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         with pytest.raises(records.LedgerError, match="replays a decision"):

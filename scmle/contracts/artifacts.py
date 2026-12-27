@@ -137,22 +137,10 @@ class Interface:
             sensitive column behind group-specific thresholds).
         salt: Hex key of the tokens in `categories`; empty when every
             level is stored by name.
-        migrations: Version steps of the stored schema.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={
-                "known_categories": "categories",
-                "extra_inputs": "extras",
-                "series_columns": "derived",
-                "group_column": "group",
-                "time_column": "time",
-                "optional_inputs": "optional",
-            },
-            groups={"digests": {"graph_fingerprint": "graph"}},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     target: str
     task: str
@@ -214,41 +202,34 @@ class Interface:
         if not self.salt:
             # A schema without tokens keeps the layout it always had.
             del record["salt"]
-        record[records.KEY] = records.ORIGIN + len(self.migrations)
+        record[records.KEY] = self.current
         return record
 
     def anchor(self) -> records.Layout:
-        """Returns the schema in its version-1 layout, for identity digests.
+        """Returns the schema's stored layout, for identity digests.
 
         A digest that names the schema across runs (the serving schema
-        digest) is computed on this layout, so renaming a stored key never
-        changes it.
+        digest) is computed on this layout.
 
         Returns:
-            The version-1 layout of the schema.
+            The stored layout of the schema, without its version key.
         """
         record = self.encode()
         del record[records.KEY]
-        layout = records.History(self.migrations).downgrade(record)
-        # Version 1 always wrote the fingerprint, empty without a graph.
-        layout.setdefault("graph_fingerprint", "")
-        return layout
+        return record
 
     @classmethod
     def decode(cls, record: dict[str, Any]) -> Self:
         """Rebuilds a schema from `encode` output.
 
-        A schema stored at an older schema version is migrated first.
-
         Args:
-            record: A mapping as produced by `encode`, at any supported
-                schema version; the later fields default to empty when
-                absent.
+            record: A mapping as produced by `encode`; the later fields
+                default to empty when absent.
 
         Returns:
             The schema.
         """
-        record = records.History(cls.migrations, cls.__name__).load(record)
+        record = records.Version(cls.current, cls.__name__).load(record)
         classes = record["classes"]
         digests = {
             str(key): str(value)

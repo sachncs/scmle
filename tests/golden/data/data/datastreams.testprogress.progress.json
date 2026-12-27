@@ -29,35 +29,7 @@
   "source": "src_1111111111111111111111111111111111111111111111111111111111111111",
   "watermark": "2026-10-20T10:00:00+00:00"
  },
- "flatten": {
-  "offset": 1,
-  "snapshot_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
- },
  "fromdict": true,
- "nest": {
-  "digests": {
-   "snapshot": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-  },
-  "offset": 1
- },
- "shift": {
-  "checkpoint": {
-   "x": 1,
-   "y": 2
-  }
- },
- "transactionlift": {
-  "checkpoint": {
-   "digests": {
-    "snapshot": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-   }
-  }
- },
- "transactionlower": {
-  "checkpoint": {
-   "snapshot_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-  }
- },
  "validate": [
   "2026-10-20T10:00:00+00:00",
   {

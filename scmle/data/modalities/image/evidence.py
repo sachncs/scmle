@@ -53,7 +53,7 @@ class Profile:
     mean_pixel: tuple[float, ...]
     pixel_std: tuple[float, ...]
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         {
             "dataset_count": "samples",
             "profiled_count": "profiled",
@@ -75,7 +75,7 @@ class Profile:
             "pixel": {"mean_pixel": "mean", "pixel_std": "std"},
         },
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def encode(self) -> dict[str, Any]:
         """Returns JSON-compatible profile data.
@@ -84,7 +84,7 @@ class Profile:
             A dict of every field of the profile in single-word keys, with
             extremes and means under `width`, `height` and `pixel`.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)

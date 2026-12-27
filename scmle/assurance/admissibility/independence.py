@@ -446,7 +446,7 @@ def falsify(
         ValueError: If `alpha` is not a finite number in (0, 1) or an
             observed node is not a column of `frame`.
     """
-    level_in = qualification.Field("alpha").finite(alpha)
+    level_in = qualification.Field(name="alpha").finite(alpha)
     if not 0.0 < level_in < 1.0:
         raise errors.InputError("alpha must be within (0, 1)")
     missing = [n for n in graph.observed if n not in frame.columns]

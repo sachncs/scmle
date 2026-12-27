@@ -5,12 +5,12 @@ from scmle.optimization import optimizers
 from tests.golden import extras
 
 SPACE = search.Space(
-    (
-        search.Real("alpha", 0.001, 10.0, log=True),
-        search.Real("ratio", 0.0, 1.0),
-        search.Integer("depth", 2, 32, log=True),
-        search.Integer("leaves", 1, 10),
-        search.Choice("kind", ("a", "b", "c", "d", "e")),
+    parameters=(
+        search.Real(name="alpha", low=0.001, high=10.0, log=True),
+        search.Real(name="ratio", low=0.0, high=1.0),
+        search.Integer(name="depth", low=2, high=32, log=True),
+        search.Integer(name="leaves", low=1, high=10),
+        search.Choice(name="kind", choices=("a", "b", "c", "d", "e")),
     )
 )
 
@@ -74,7 +74,9 @@ class TestOptimizers:
         )
 
     def test_exhausted(self, golden):
-        small = search.Space((search.Choice("kind", ("x", "y")),))
+        small = search.Space(
+            parameters=(search.Choice(name="kind", choices=("x", "y")),)
+        )
         optimizer = optimizers.Grid(small, 1)
         golden.check([optimizer.ask() for count in range(5)])
 
@@ -86,16 +88,16 @@ class TestOptimizers:
                 "values": values,
                 "asked": trial.asked,
                 "unknown": golden.attempt(
-                    optimizers.Parzen.suggest, Unknown("u"), trial
+                    optimizers.Parzen.suggest, Unknown(name="u"), trial
                 ),
                 "draw": optimizers.Parzen.suggest(
-                    search.Real("r", 1.0, 3.0), Trial()
+                    search.Real(name="r", low=1.0, high=3.0), Trial()
                 ),
                 "count": optimizers.Parzen.suggest(
-                    search.Integer("i", 4, 9), Trial()
+                    search.Integer(name="i", low=4, high=9), Trial()
                 ),
                 "choose": optimizers.Parzen.suggest(
-                    search.Choice("c", ("p", "q")), Trial()
+                    search.Choice(name="c", choices=("p", "q")), Trial()
                 ),
             }
         )

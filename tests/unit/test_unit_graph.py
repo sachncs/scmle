@@ -17,7 +17,7 @@ from scmle.data.modalities.graph import structure
 
 
 def edge(source, target, **kwargs):
-    return elements.Edge(source, target, **kwargs)
+    return elements.Edge(source=source, target=target, **kwargs)
 
 
 def at(day):
@@ -29,17 +29,17 @@ def chain(*pairs, **kwargs):
 
 
 def test_a_node_stores_float_features():
-    node = elements.Node("a", (1, 2.5), label="x")
+    node = elements.Node(identifier="a", features=(1, 2.5), label="x")
     assert node.features == (1.0, 2.5)
     assert all(type(value) is float for value in node.features)
     with pytest.raises(errors.InputError, match="non-empty string"):
-        elements.Node(" ")
+        elements.Node(identifier=" ")
     with pytest.raises(errors.InputError, match="non-empty string"):
-        elements.Node(1)
+        elements.Node(identifier=1)
     with pytest.raises(errors.KindError, match="numeric"):
-        elements.Node("a", ("1",))
+        elements.Node(identifier="a", features=("1",))
     with pytest.raises(errors.InputError, match="finite"):
-        elements.Node("a", (float("nan"),))
+        elements.Node(identifier="a", features=(float("nan"),))
 
 
 def test_an_edge_normalises_weight_and_time():
@@ -78,16 +78,22 @@ def test_a_chronology_detects_lookahead():
         edge("a", "b", time=at(1)),
         edge("b", "c", time=at(3)),
     )
-    fine = elements.Chronology(at(2), (early,), (late,))
+    fine = elements.Chronology(cutoff=at(2), past=(early,), edges=(late,))
     assert not fine.lookahead
-    assert elements.Chronology(at(2), (early, late), ()).lookahead
-    assert not elements.Chronology(at(3), (late,), ()).lookahead
+    assert elements.Chronology(
+        cutoff=at(2), past=(early, late), edges=()
+    ).lookahead
+    assert not elements.Chronology(
+        cutoff=at(3), past=(late,), edges=()
+    ).lookahead
     with pytest.raises(errors.InputError, match="cutoff"):
-        elements.Chronology(datetime.fromisoformat("2020-01-01"), (), ())
+        elements.Chronology(
+            cutoff=datetime.fromisoformat("2020-01-01"), past=(), edges=()
+        )
     with pytest.raises(errors.InputError, match="train_edges"):
-        elements.Chronology(at(1), (edge("a", "b"),), ())
+        elements.Chronology(cutoff=at(1), past=(edge("a", "b"),), edges=())
     with pytest.raises(errors.InputError, match="future_edges"):
-        elements.Chronology(at(1), (), (edge("a", "b"),))
+        elements.Chronology(cutoff=at(1), past=(), edges=(edge("a", "b"),))
 
 
 def test_normalize_parses_event_times():
@@ -104,10 +110,10 @@ def test_normalize_parses_event_times():
 
 def test_a_validation_report_summarises_issues():
     report = elements.Validation(
-        (
-            elements.Issue("b", "one", ("x",)),
-            elements.Issue("a", "two"),
-            elements.Issue("b", "three"),
+        issues=(
+            elements.Issue(code="b", message="one", affected=("x",)),
+            elements.Issue(code="a", message="two"),
+            elements.Issue(code="b", message="three"),
         )
     )
     assert not report.valid
@@ -124,30 +130,37 @@ def test_a_validation_report_summarises_issues():
     error = elements.ValidationError(report)
     assert str(error) == "one; two; three"
     assert error.report is report
-    assert elements.Validation(()).valid
+    assert elements.Validation(issues=()).valid
 
 
 def test_graph_identity_ignores_order_and_direction_when_undirected():
-    nodes = [elements.Node("a"), elements.Node("b")]
+    nodes = [elements.Node(identifier="a"), elements.Node(identifier="b")]
     graph = dataset.Dataset
-    forward = graph(nodes, (edge("a", "b"),), directed=False).identity
-    backward = graph(nodes[::-1], (edge("b", "a"),), directed=False).identity
+    forward = graph(
+        nodes=nodes, edges=(edge("a", "b"),), directed=False
+    ).identity
+    backward = graph(
+        nodes=nodes[::-1], edges=(edge("b", "a"),), directed=False
+    ).identity
     assert forward == backward
     assert len(forward) == 64
-    directed = graph(nodes, (edge("a", "b"),)).identity
-    assert directed != graph(nodes, (edge("b", "a"),)).identity
-    assert graph(nodes, features=("y", "x")).identity == (
-        graph(nodes, features=("x", "y")).identity
+    directed = graph(nodes=nodes, edges=(edge("a", "b"),)).identity
+    assert directed != graph(nodes=nodes, edges=(edge("b", "a"),)).identity
+    assert graph(nodes=nodes, features=("y", "x")).identity == (
+        graph(nodes=nodes, features=("x", "y")).identity
     )
-    timed = graph(nodes, (edge("a", "b", time=at(1)),)).identity
+    timed = graph(nodes=nodes, edges=(edge("a", "b", time=at(1)),)).identity
     assert timed != directed
-    weighted = graph(nodes, (edge("a", "b", weight=2),)).identity
+    weighted = graph(nodes=nodes, edges=(edge("a", "b", weight=2),)).identity
     assert weighted != directed
 
 
 def test_a_dataset_sorts_and_checks_shapes():
     graph = dataset.Dataset(
-        nodes=(elements.Node("b", (1.0,)), elements.Node("a", (2.0,))),
+        nodes=(
+            elements.Node(identifier="b", features=(1.0,)),
+            elements.Node(identifier="a", features=(2.0,)),
+        ),
         edges=(edge("b", "a"), edge("a", "b")),
         features=("f",),
     )
@@ -157,14 +170,20 @@ def test_a_dataset_sorts_and_checks_shapes():
         ("b", "a"),
     ]
     with pytest.raises(errors.InputError, match="unique"):
-        dataset.Dataset(nodes=(elements.Node("a"), elements.Node("a")))
+        dataset.Dataset(
+            nodes=(elements.Node(identifier="a"), elements.Node(identifier="a"))
+        )
     with pytest.raises(errors.InputError, match="equal length"):
         dataset.Dataset(
-            nodes=(elements.Node("a", (1.0,)), elements.Node("b", (1.0, 2.0)))
+            nodes=(
+                elements.Node(identifier="a", features=(1.0,)),
+                elements.Node(identifier="b", features=(1.0, 2.0)),
+            )
         )
     with pytest.raises(errors.InputError, match="feature dimension"):
         dataset.Dataset(
-            nodes=(elements.Node("a", (1.0,)),), features=("x", "y")
+            nodes=(elements.Node(identifier="a", features=(1.0,)),),
+            features=("x", "y"),
         )
     with pytest.raises(errors.InputError, match="empty names"):
         dataset.Dataset(features=(" ",))
@@ -174,7 +193,7 @@ def test_connect_derives_nodes_from_endpoints():
     graph = chain(("b", "c"), ("a", "b"))
     assert graph.identifiers == ("a", "b", "c")
     given = dataset.Dataset.connect(
-        [edge("a", "b")], nodes=["a", elements.Node("b", label=1)]
+        [edge("a", "b")], nodes=["a", elements.Node(identifier="b", label=1)]
     )
     assert given.nodes[1].label == 1
     assert dataset.Dataset.connect([], directed=False).directed is False
@@ -325,7 +344,11 @@ def test_from_edge_file_validates_the_graph(tmp_path):
 def test_census_counts_degrees_and_isolated_nodes():
     graph = dataset.Dataset.connect(
         [edge("a", "b"), edge("a", "a")],
-        nodes=[elements.Node("a", (1.0, 2.0), label=1), "b", "c"],
+        nodes=[
+            elements.Node(identifier="a", features=(1.0, 2.0), label=1),
+            "b",
+            "c",
+        ],
     )
     degrees = graph.census()
     assert degrees == evidence.Degrees(
@@ -354,7 +377,14 @@ def test_profile_edges_counts_duplicates_loops_and_weights():
         ]
     )
     profile = graph.inspect()
-    assert profile == evidence.Connectivity(3, 1, 1, 1.0, 5.0, 3.0)
+    assert profile == evidence.Connectivity(
+        edges=3,
+        duplicates=1,
+        loops=1,
+        weight_min=1.0,
+        weight_max=5.0,
+        weight_mean=3.0,
+    )
     assert graph.tally() == {
         ("a", "b", "default", ""): 2,
         ("b", "b", "default", ""): 1,
@@ -401,7 +431,7 @@ def test_timeline_reports_temporal_completeness():
 def test_curate_reports_findings_in_order():
     graph = dataset.Dataset.connect(
         [edge("a", "b", time=at(1)), edge("a", "b")],
-        nodes=[elements.Node("a", label=1), "b", "c"],
+        nodes=[elements.Node(identifier="a", label=1), "b", "c"],
     )
     report = graph.curate()
     assert report.modality == "graph"
@@ -427,7 +457,10 @@ def test_curate_flags_duplicate_edges_and_stays_quiet_when_clean():
     names = [f.identifier for f in duplicated.curate().findings]
     assert names[0] == "quality.graph-duplicate-edges"
     clean = dataset.Dataset(
-        nodes=(elements.Node("a", (1.0,)), elements.Node("b", (2.0,))),
+        nodes=(
+            elements.Node(identifier="a", features=(1.0,)),
+            elements.Node(identifier="b", features=(2.0,)),
+        ),
         edges=(edge("a", "b"),),
         features=("f",),
     )
@@ -522,7 +555,10 @@ def test_featurize_standardizes_columns():
 
 def test_prepare_features_appends_degrees_and_truncates():
     graph = dataset.Dataset(
-        nodes=(elements.Node("a", (1.0,)), elements.Node("b", (2.0,))),
+        nodes=(
+            elements.Node(identifier="a", features=(1.0,)),
+            elements.Node(identifier="b", features=(2.0,)),
+        ),
         edges=(edge("a", "b", weight=4),),
     )
     prepared = graph.prepare()

@@ -66,7 +66,13 @@ class World:
     def certification(passed=True, defects=("d1", "d2")):
         results = [
             qualification.Certificate(
-                "det", d, 200, 200 if passed else 100, 1000, 0, (0, "t", 0)
+                detector="det",
+                defect=d,
+                planted=200,
+                detected=200 if passed else 100,
+                clean=1000,
+                alarms=0,
+                seeds=(0, "t", 0),
             )
             for d in defects
         ]
@@ -97,12 +103,6 @@ class TestCertificates:
                 "key": good.key,
                 "certified": [good.certified, bad.certified],
                 "roundtrip": certificates.Certification.decode(layout) == good,
-                "stamp": certificates.stamp(dict(layout)),
-                "unstamp": certificates.unstamp(dict(layout)),
-                "nest": certificates.nest(dict(layout)),
-                "flatten": certificates.flatten(
-                    certificates.nest(dict(layout))
-                ),
                 "outcome_measure": [
                     certificates.Outcome.measure(
                         o.certificate, certificates.Standard(0.95, 0.01, 0.9)

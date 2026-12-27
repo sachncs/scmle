@@ -148,7 +148,9 @@ def test_enter_records_a_decision():
     board = Board()
     board.enter("smote", experiments.Edict.REJECT, "no gain")
     assert board.outcomes == [
-        experiments.Decision("smote", experiments.Edict.REJECT, "no gain")
+        experiments.Decision(
+            technique="smote", action=experiments.Edict.REJECT, reason="no gain"
+        )
     ]
 
 
@@ -228,9 +230,9 @@ def test_memory_rejects_a_model_over_the_limit():
     assert kept == [small]
     assert decisions == [
         experiments.Decision(
-            "large",
-            experiments.Edict.REJECT,
-            "estimated training memory 8.50 GB exceeds the 8 GB limit",
+            technique="large",
+            action=experiments.Edict.REJECT,
+            reason="estimated training memory 8.50 GB exceeds the 8 GB limit",
         )
     ]
 
@@ -264,7 +266,9 @@ def test_budget_keeps_fast_models_and_the_named_exceptions():
         "and try strategies on at most 1 model(s)"
     )
     assert decisions[1] == experiments.Decision(
-        "edge", experiments.Edict.REJECT, "time budget < 300s: fast models only"
+        technique="edge",
+        action=experiments.Edict.REJECT,
+        reason="time budget < 300s: fast models only",
     )
     assert len(decisions) == 2
 
@@ -299,9 +303,9 @@ def test_streaming_rules_depend_on_the_training_mode():
     ) == [online, only, dummy]
     assert decisions == [
         experiments.Decision(
-            "batch",
-            experiments.Edict.REJECT,
-            "cannot learn incrementally, so it cannot train on a stream "
+            technique="batch",
+            action=experiments.Edict.REJECT,
+            reason="cannot learn incrementally, so it cannot train on a stream "
             "larger than memory",
         )
     ]
@@ -316,9 +320,9 @@ def test_persistence_rejects_models_that_cannot_be_saved():
     ]
     assert decisions == [
         experiments.Decision(
-            "lost",
-            experiments.Edict.REJECT,
-            "model cannot be serialized into a bundle",
+            technique="lost",
+            action=experiments.Edict.REJECT,
+            reason="model cannot be serialized into a bundle",
         )
     ]
 
@@ -342,15 +346,15 @@ def test_cardinality_searches_native_models_first():
     )
     assert kept == [base, native, plain]
     assert decisions[0] == experiments.Decision(
-        "native_categorical_boosting",
-        experiments.Edict.INCLUDE,
-        "2 high-cardinality categorical feature(s) (city, zip); "
+        technique="native_categorical_boosting",
+        action=experiments.Edict.INCLUDE,
+        reason="2 high-cardinality categorical feature(s) (city, zip); "
         "searched first: native",
     )
     assert decisions[1] == experiments.Decision(
-        "regularized_target_encoding",
-        experiments.Edict.INCLUDE,
-        "evaluated as the 'target_encoding' strategy on the original "
+        technique="regularized_target_encoding",
+        action=experiments.Edict.INCLUDE,
+        reason="evaluated as the 'target_encoding' strategy on the original "
         "validation folds",
     )
 
@@ -364,9 +368,9 @@ def test_cardinality_defers_without_a_native_model():
     )
     assert kept == [picky]
     assert decisions[0] == experiments.Decision(
-        "native_categorical_boosting",
-        experiments.Edict.DEFER,
-        "no compatible model handles categoricals natively",
+        technique="native_categorical_boosting",
+        action=experiments.Edict.DEFER,
+        reason="no compatible model handles categoricals natively",
     )
 
 
@@ -383,12 +387,14 @@ def test_exclusion_drops_named_models_and_families():
     ) == [kept_one]
     assert decisions == [
         experiments.Decision(
-            "gone",
-            experiments.Edict.REJECT,
-            "excluded by models.exclude_models",
+            technique="gone",
+            action=experiments.Edict.REJECT,
+            reason="excluded by models.exclude_models",
         ),
         experiments.Decision(
-            "forest", experiments.Edict.REJECT, "family 'tree' is excluded"
+            technique="forest",
+            action=experiments.Edict.REJECT,
+            reason="family 'tree' is excluded",
         ),
     ]
 

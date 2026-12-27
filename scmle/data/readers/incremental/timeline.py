@@ -67,7 +67,7 @@ class Lateness(enum.StrEnum):
     REJECT = "reject"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Event:
     """One immutable event from an incremental source.
 
@@ -81,18 +81,10 @@ class Event:
             construction.
         ingested: Time the system recorded the event, as a timezone-aware
             ISO-8601 string; empty when the source does not report it.
-        migrations: The event record's version steps, oldest first.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "event_id": "identifier",
-                "event_time": "occurred",
-                "ingest_time": "ingested",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     identifier: str
     sequence: int
@@ -171,7 +163,7 @@ class Event:
             `ingested` is included only when it is non-empty.
         """
         record: dict[str, Any] = {
-            "schema_version": records.ORIGIN + len(self.migrations),
+            "schema_version": self.current,
             "identifier": self.identifier,
             "sequence": self.sequence,
             "occurred": self.occurred,
@@ -185,16 +177,13 @@ class Event:
     def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds an event from a persisted record.
 
-        A record without a schema version is a version-1 record and is
-        migrated first.
-
         Args:
             record: Mapping in the form produced by `encode`.
 
         Returns:
             The event described by `record`.
         """
-        layout = records.History(cls.migrations, "Event").load(record)
+        layout = records.Version(cls.current, "Event").load(record)
         return cls(
             identifier=str(layout["identifier"]),
             sequence=int(layout["sequence"]),
@@ -204,12 +193,12 @@ class Event:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Checkpoint:
     """Committed position and watermark for one incremental source.
 
     A checkpoint carries no version of its own: the record that holds it is
-    versioned and applies `migrations` to it.
+    versioned.
 
     Attributes:
         source: Identity of the source.
@@ -217,12 +206,10 @@ class Checkpoint:
             committed.
         watermark: Greatest committed event time as an ISO-8601 string;
             empty when none.
-        migrations: The checkpoint's layout steps, applied by its holder.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"source_identity": "source"}),
-    )
+    current: ClassVar[int] = 2
 
     source: str
     sequence: int = 0
@@ -299,9 +286,9 @@ class Checkpoint:
             events' times.
         """
         return Checkpoint(
-            self.source,
-            max(self.sequence, *(event.sequence for event in events)),
-            self.horizon(events),
+            source=self.source,
+            sequence=max(self.sequence, *(event.sequence for event in events)),
+            watermark=self.horizon(events),
         )
 
     def encode(self) -> dict[str, Any]:
@@ -470,7 +457,7 @@ class Reject(Policy):
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Batch:
     """Events selected for processing and the checkpoint they can advance.
 

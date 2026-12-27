@@ -52,9 +52,13 @@ def run(frame: pandas.DataFrame, share: float | None) -> screen.Screen:
     names = [c for c in frame.columns if c != TARGET]
     limit = None
     if share is not None:
-        demand = workload.measure(
-            frame, TARGET, "classification", cfg, names, None, None
-        )
+        demand = workload.Workload(
+            frame=frame,
+            target=TARGET,
+            task="classification",
+            cfg=cfg,
+            names=names,
+        ).measure()
         assert demand is not None
         limit = demand.seconds * share
     return screen.screen(

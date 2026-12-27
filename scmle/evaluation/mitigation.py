@@ -37,22 +37,20 @@ class Mitigation:
         accuracy_after: Accuracy with group thresholds.
         applied: Whether the thresholds are kept.
         reason: Why they were kept or dropped.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `gap.{before, after}` and
-            `accuracy.{before, after}`.
+        current: The one schema version the kind reads and writes.
+        spelling: Field names to the stored keys.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {},
-            groups={
-                "gap": {"gap_before": "before", "gap_after": "after"},
-                "accuracy": {
-                    "accuracy_before": "before",
-                    "accuracy_after": "after",
-                },
+    current: ClassVar[int] = 2
+
+    spelling: ClassVar[records.Spelling] = records.Spelling(
+        groups={
+            "gap": {"gap_before": "before", "gap_after": "after"},
+            "accuracy": {
+                "accuracy_before": "before",
+                "accuracy_after": "after",
             },
-        ),
+        }
     )
 
     column: str
@@ -71,9 +69,7 @@ class Mitigation:
         Returns:
             A mapping of every field of the mitigation.
         """
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 def rates(

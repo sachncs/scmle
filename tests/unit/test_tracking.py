@@ -47,8 +47,8 @@ def test_run_lifecycle_and_lineage(store):
 
 def test_event_listener_mirrors_state(store):
     store.commence("run_1", "abc", "d", "2026-10-15T00:00:00+00:00")
-    store.listen("run_1", events.Event("run_1", "state.TRAINING"))
-    store.listen("run_1", events.Event("run_1", "trial.ok"))
+    store.listen("run_1", events.Event(run_id="run_1", kind="state.TRAINING"))
+    store.listen("run_1", events.Event(run_id="run_1", kind="trial.ok"))
     assert store.runs()[0]["state"] == "TRAINING"
 
 
@@ -88,7 +88,7 @@ def test_null_store_is_a_safe_noop():
     null.commence("r", "h", "d", "t")
     null.revise("r", state="X")
     null.transcribe("r", make_trial())
-    null.listen("r", events.Event("r", "state.X"))
+    null.listen("r", events.Event(run_id="r", kind="state.X"))
     assert null.runs() == [] and null.trials("r") == []
     assert isinstance(null, stores.Store)
 

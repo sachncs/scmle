@@ -18,16 +18,16 @@ class Graphs:
     @staticmethod
     def timed():
         """A directed, timed, labelled graph with node features."""
-        nodes = [elements.Node(name, (float(index), float(index % 3)), label="ab"[index % 2]) for index, name in enumerate("abcdefghij")]
+        nodes = [elements.Node(identifier=name, features=(float(index), float(index % 3)), label="ab"[index % 2]) for index, name in enumerate("abcdefghij")]
         pairs = [("a", "b", 1), ("b", "c", 2), ("c", "d", 3), ("d", "a", 4), ("e", "f", 5), ("f", "g", 6),
                  ("g", "h", 7), ("h", "e", 8), ("a", "e", 9), ("i", "j", 10), ("a", "b", 11)]
-        edges = [elements.Edge(s, t, weight=float(day) / 2, relation="r" if day % 2 else "q", time=Graphs.at(day)) for s, t, day in pairs]
+        edges = [elements.Edge(source=s, target=t, weight=float(day) / 2, relation="r" if day % 2 else "q", time=Graphs.at(day)) for s, t, day in pairs]
         return dataset.Dataset.connect(edges, nodes=nodes, feature_names=("f1", "f2"))
 
     @staticmethod
     def plain():
         """An undirected graph with an isolated node."""
-        edges = [elements.Edge("a", "b"), elements.Edge("b", "c"), elements.Edge("d", "e")]
+        edges = [elements.Edge(source="a", target="b"), elements.Edge(source="b", target="c"), elements.Edge(source="d", target="e")]
         return dataset.Dataset.connect(edges, nodes=["a", "b", "c", "d", "e", "z"], directed=False)
 
 
@@ -44,12 +44,12 @@ class TestElements:
         (tmp_path / "bad.jsonl").write_text("{\n")
         records = [{"source": "a", "target": "b"}, {"source": "b", "target": "a", "weight": 3, "relation": "back"}]
         observed = {
-            "node": [elements.Node("a", (1, 2.5), label="x")] + [golden.capture(elements.Node, *args) for args in
+            "node": [elements.Node(identifier="a", features=(1, 2.5), label="x")] + [golden.capture(elements.Node, **dict(zip(("identifier", "features"), args, strict=False))) for args in
                      ((" ",), (1,), ("a", ("1",)), ("a", (float("nan"),)))],
-            "edge": [elements.Edge("a", "b", weight=2, time=shifted)] + [golden.capture(lambda k: elements.Edge(**{"source": "a", "target": "b", **k}), keywords)
+            "edge": [elements.Edge(source="a", target="b", weight=2, time=shifted)] + [golden.capture(lambda k: elements.Edge(**{"source": "a", "target": "b", **k}), keywords)
                      for keywords in ({"source": ""}, {"weight": -1}, {"weight": float("inf")}, {"relation": " "}, {"time": "2020-01-01"})],
             "normalize": [golden.capture(elements.Edge.normalize, value) for value in ("2020-01-01T05:00:00+05:00", shifted, "2020-01-01", "bad", 5)],
-            "issue": elements.Issue("code", "message", ("a",)).encode() if hasattr(elements, "Issue") else None,
+            "issue": elements.Issue(code="code", message="message", affected=("a",)).encode() if hasattr(elements, "Issue") else None,
             "lines": golden.capture(files.Edgelist.lines, tmp_path / "edges.jsonl"),
             "linesbad": golden.capture(files.Edgelist.lines, tmp_path / "bad.jsonl"),
             "edgelist": [golden.capture(files.Edgelist(time="when").read, tmp_path / "edges.jsonl"),
@@ -69,7 +69,7 @@ class TestGraph:
     def testsurvey(self, golden):
         timed, plain = Graphs.timed(), Graphs.plain()
         observed = {}
-        loop = dataset.Dataset.connect([elements.Edge("a", "b"), elements.Edge("c", "c")], directed=False)
+        loop = dataset.Dataset.connect([elements.Edge(source="a", target="b"), elements.Edge(source="c", target="c")], directed=False)
         for name, graph in (("timed", timed), ("plain", plain), ("loop", loop)):
             observed[name] = {
                 "dataset": graph,
@@ -89,7 +89,7 @@ class TestGraph:
                 "timeline": graph.timeline(),
                 "findings": golden.capture(graph.findings, graph.profile(), graph.timeline(), {"str:a": 2, "unlabeled": 1}),
             }
-        observed["badgraph"] = [golden.capture(dataset.Dataset.connect, [elements.Edge("a", "b")], nodes=["a"]),
+        observed["badgraph"] = [golden.capture(dataset.Dataset.connect, [elements.Edge(source="a", target="b")], nodes=["a"]),
                                 golden.capture(dataset.Dataset.connect, [], nodes=[])]
         golden.check("survey", observed)
 

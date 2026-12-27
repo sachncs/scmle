@@ -275,20 +275,20 @@ def test_signals_become_metric_samples_for_export():
 def samples():
     return [
         observability.Sample(
-            "latency_p95_seconds",
-            observability.Indicator.LATENCY,
-            0.35,
-            "s",
-            STAMP,
-            {"model_version": "v1"},
+            name="latency_p95_seconds",
+            kind=observability.Indicator.LATENCY,
+            value=0.35,
+            unit="s",
+            timestamp=STAMP,
+            labels={"model_version": "v1"},
         ),
         observability.Sample(
-            "server_error_rate",
-            observability.Indicator.ERROR,
-            0.02,
-            "ratio",
-            STAMP,
-            {"model_version": "v1"},
+            name="server_error_rate",
+            kind=observability.Indicator.ERROR,
+            value=0.02,
+            unit="ratio",
+            timestamp=STAMP,
+            labels={"model_version": "v1"},
         ),
     ]
 

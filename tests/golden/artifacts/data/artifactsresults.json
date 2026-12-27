@@ -18,17 +18,6 @@
   "message": "evaluation schema version must be an integer",
   "raised": "InputError"
  },
- "disorient": {
-  "direction": true,
-  "elapsed": 3.5,
-  "metrics": {
-   "auc": 0.9
-  },
-  "opened": true,
-  "policy": "best",
-  "run": "r1",
-  "schema_version": 2
- },
  "evaluation": {
   "digests": {},
   "direction": "higher",
@@ -45,15 +34,7 @@
   "selected": {}
  },
  "newer": {
-  "message": "evaluation record has schema version 99, newer than this build's 2",
+  "message": "evaluation record has schema version 99; this build reads only version 2 (rewrite it with the build that wrote it)",
   "raised": "InputError"
- },
- "orient": {
-  "digests": {},
-  "direction": "lower",
-  "release": {},
-  "rows": {},
-  "run": "r",
-  "selected": {}
  }
 }

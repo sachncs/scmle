@@ -45,8 +45,8 @@ class Stream:
             InputError: If the seed or index is not a non-negative integer
                 or the component name is blank.
         """
-        qualification.Field("run_seed").count(self.seed)
-        qualification.Field("index").count(self.index)
+        qualification.Field(name="run_seed").count(self.seed)
+        qualification.Field(name="index").count(self.index)
         name = self.component.strip()
         if not name:
             raise errors.InputError("component must not be empty")

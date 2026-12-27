@@ -44,7 +44,7 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(run_id: str, kind: str, reason: str = '', config_hash: str = '', artifacts: tuple[str, ...] = (), data: dict[str, typing.Any] = <factory>, timestamp: str = <factory>) -> None"
+  "signature": "(*, run_id: str, kind: str, reason: str = '', config_hash: str = '', artifacts: tuple[str, ...] = (), data: dict[str, typing.Any] = <factory>, timestamp: str = <factory>) -> None"
  },
  "Log": {
   "bases": [

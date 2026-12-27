@@ -25,9 +25,21 @@ def graph() -> lineage.Graph:
             node("bundle", lineage.Kind.BUNDLE),
         )
     )
-    result.connect(lineage.Edge("source", "snapshot", "materializes"))
-    result.connect(lineage.Edge("snapshot", "curation", "curated"))
-    result.connect(lineage.Edge("curation", "bundle", "packages"))
+    result.connect(
+        lineage.Edge(
+            source="source", target="snapshot", relationship="materializes"
+        )
+    )
+    result.connect(
+        lineage.Edge(
+            source="snapshot", target="curation", relationship="curated"
+        )
+    )
+    result.connect(
+        lineage.Edge(
+            source="curation", target="bundle", relationship="packages"
+        )
+    )
     return result
 
 
@@ -43,9 +55,15 @@ def test_graph_is_deterministic_and_content_addressed():
         )
     )
     for edge in (
-        lineage.Edge("curation", "bundle", "packages"),
-        lineage.Edge("source", "snapshot", "materializes"),
-        lineage.Edge("snapshot", "curation", "curated"),
+        lineage.Edge(
+            source="curation", target="bundle", relationship="packages"
+        ),
+        lineage.Edge(
+            source="source", target="snapshot", relationship="materializes"
+        ),
+        lineage.Edge(
+            source="snapshot", target="curation", relationship="curated"
+        ),
     ):
         second.connect(edge)
 
@@ -75,14 +93,22 @@ def test_graph_rejects_conflicts_dangling_edges_and_cycles():
     with pytest.raises(ValueError, match="conflicting evidence node"):
         result.add(node("source", lineage.Kind.SNAPSHOT))
     with pytest.raises(ValueError, match="unknown node"):
-        result.connect(lineage.Edge("bundle", "missing", "points"))
+        result.connect(
+            lineage.Edge(
+                source="bundle", target="missing", relationship="points"
+            )
+        )
     with pytest.raises(ValueError, match="acyclic"):
-        result.connect(lineage.Edge("bundle", "source", "loops"))
+        result.connect(
+            lineage.Edge(source="bundle", target="source", relationship="loops")
+        )
 
 
 def test_graph_rejects_invalid_node_and_edge_metadata():
     """Empty identities and self-loops fail at the contract boundary."""
     with pytest.raises(ValueError, match="digest"):
-        lineage.Node("source", lineage.Kind.RAW_SOURCE, "")
+        lineage.Node(
+            identifier="source", kind=lineage.Kind.RAW_SOURCE, digest=""
+        )
     with pytest.raises(ValueError, match="self-loops"):
-        lineage.Edge("source", "source", "invalid")
+        lineage.Edge(source="source", target="source", relationship="invalid")

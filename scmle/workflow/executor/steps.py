@@ -16,7 +16,9 @@ from scmle.workflow.executor import status
 # Retries for writing a step's success record after the handler succeeded:
 # store writes only, never the handler (ERR-7). Policy: three attempts over
 # about three seconds ride out a throttled or briefly unreachable store.
-WRITES = retry.Retries(3, 1.0, 2.0, 4.0)
+WRITES = retry.Retries(
+    attempts=3, base_delay_seconds=1.0, factor=2.0, max_delay_seconds=4.0
+)
 
 
 def ledger(saved: Mapping[str, Any] | None) -> list[float]:

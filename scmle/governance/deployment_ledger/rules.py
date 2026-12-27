@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from scmle.assurance.ledger import ledger
+from scmle.contracts import signing
 from scmle.governance.deployment_ledger import grants
 from scmle.governance.deployment_ledger import kinds
 from scmle.monitoring import spending
@@ -73,7 +74,7 @@ class Oversight:
         """
         if body["ledger_version"] != kinds.LEDGER_VERSION:
             raise kinds.MisuseError("unsupported ledger version")
-        if body["policy_hash"] != ledger.digest(body["policy"]):
+        if body["policy_hash"] != signing.Signer.digest(body["policy"]):
             raise kinds.MisuseError("policy does not match its hash")
         self.header = dict(body)
         self.keys = frozenset(body["system_keys"])
@@ -151,7 +152,7 @@ class Oversight:
         number = len(self.rows)
         if body["phase"] == kinds.PHASE_OPEN:
             question = body["question"]
-            if body["question_hash"] != ledger.digest(question):
+            if body["question_hash"] != signing.Signer.digest(question):
                 raise kinds.MisuseError(
                     "escalation question does not match its hash"
                 )

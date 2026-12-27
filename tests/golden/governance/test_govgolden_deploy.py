@@ -57,14 +57,23 @@ class Spec:
         values = {
             "version": "1.2.0",
             "environment": "staging",
-            "image": contract.Image("registry.example/scmle-svc", IMAGE),
-            "bundle": contract.Bundle("churn", "v3", BUNDLE, True),
+            "image": contract.Image(
+                repository="registry.example/scmle-svc", digest=IMAGE
+            ),
+            "bundle": contract.Bundle(
+                model="churn", version="v3", digest=BUNDLE, signed=True
+            ),
             "resources": contract.Resources(
-                contract.Quota(0.5, 256), contract.Quota(1.0, 512)
+                requests=contract.Quota(cpu=0.5, memory=256),
+                limits=contract.Quota(cpu=1.0, memory=512),
             ),
             "config": {"PORT": "8000", "SCMLE_ENV": "staging"},
             "secrets": (
-                contract.Secret("SCMLE_SIGNING_KEY", "env", "SIGNING_KEY_SRC"),
+                contract.Secret(
+                    name="SCMLE_SIGNING_KEY",
+                    source="env",
+                    locator="SIGNING_KEY_SRC",
+                ),
             ),
         }
         values.update(changes)
@@ -280,7 +289,9 @@ class TestContract:
             "secret_config": {"config": {"API_TOKEN": "x"}},
             "production_unsigned": {
                 "environment": "production",
-                "bundle": contract.Bundle("churn", "v3", BUNDLE, False),
+                "bundle": contract.Bundle(
+                    model="churn", version="v3", digest=BUNDLE, signed=False
+                ),
             },
         }
         golden.check(

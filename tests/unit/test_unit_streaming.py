@@ -31,7 +31,7 @@ def csv(tmp_path, rows=5, name="t.csv"):
 
 
 def book(tmp_path, source):
-    return journal.Journal(tmp_path / "state.json", source)
+    return journal.Journal(path=tmp_path / "state.json", source=source)
 
 
 class Sink(transaction.Sink):
@@ -390,7 +390,7 @@ def test_an_archive_fails_closed_on_bad_state(tmp_path):
 
 def test_confine_checks_identity_then_snapshot(tmp_path):
     source = csv(tmp_path, 1)
-    keeper = archive.Archive(tmp_path / "state.json", source)
+    keeper = archive.Archive(path=tmp_path / "state.json", source=source)
     keeper.confine(
         source.identify(),
         source.digest(),

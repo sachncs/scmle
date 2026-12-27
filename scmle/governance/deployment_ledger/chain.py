@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 from typing import Self
 
-from scmle.assurance.ledger import ledger
+from scmle.contracts import signing
 from scmle.governance.deployment_ledger import kinds
 from scmle.governance.deployment_ledger import rules
 
@@ -59,7 +59,7 @@ class Ledger(rules.Automation):
             "ledger_version": kinds.LEDGER_VERSION,
             "charter_hash": charter_hash,
             "policy": dict(policy),
-            "policy_hash": ledger.digest(policy),
+            "policy_hash": signing.Signer.digest(policy),
             "alpha_promo": alpha_promo,
             "system_keys": sorted(system_keys),
         }
@@ -132,7 +132,7 @@ class Ledger(rules.Automation):
             "body": dict(body),
             "prev": self.head,
         }
-        row = {**content, "hash": ledger.digest(content)}
+        row = {**content, "hash": signing.Signer.digest(content)}
         self.ingest(row)
         if self.path is not None:
             self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -164,7 +164,7 @@ class Ledger(rules.Automation):
         if (
             row["seq"] != len(self.rows)
             or row["prev"] != self.head
-            or row["hash"] != ledger.digest(content)
+            or row["hash"] != signing.Signer.digest(content)
         ):
             raise kinds.MisuseError(
                 f"ledger chain broken at row {len(self.rows)}"

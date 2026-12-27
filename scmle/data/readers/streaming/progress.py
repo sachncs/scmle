@@ -12,7 +12,6 @@ from typing import Self
 import pandas
 
 from scmle.contracts import errors
-from scmle.contracts import records
 from scmle.data.readers.streaming import failure
 
 logger = logging.getLogger(__name__)
@@ -25,7 +24,7 @@ class Checkpoint:
     """A durable row position bound to a source and exact raw snapshot.
 
     A checkpoint carries no version of its own: the record that holds it is
-    versioned and applies `migrations` to it.
+    versioned.
 
     Attributes:
         source: Identity of the source the position belongs to.
@@ -36,15 +35,10 @@ class Checkpoint:
         watermark: Greatest timestamp seen so far as an ISO-8601 UTC
             string; empty when none has been seen.
         column: Column the watermark is taken from, or None.
-        migrations: The checkpoint's layout steps, applied by its holder.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={"source_identity": "source", "watermark_column": "column"},
-            groups={"digests": {"snapshot_sha256": "snapshot"}},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     source: str
     digests: Mapping[str, str]

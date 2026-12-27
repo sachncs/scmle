@@ -74,9 +74,11 @@ class Logistic(Multitarget):
     name = "multilabel_logistic"
     family = "linear"
     capabilities = models.Capabilities(
-        frozenset({tasks.Task.MULTILABEL}), scaling=True, cost=2
+        tasks=frozenset({tasks.Task.MULTILABEL}), scaling=True, cost=2
     )
-    space = search.Space((search.Real("C", 1e-3, 100.0, log=True),))
+    space = search.Space(
+        parameters=(search.Real(name="C", low=1e-3, high=100.0, log=True),)
+    )
 
     def build(
         self,
@@ -107,8 +109,10 @@ class Ridge(Multitarget):
 
     name = "multioutput_ridge"
     family = "linear"
-    capabilities = models.Capabilities(QUANTITIES, scaling=True, cost=1)
-    space = search.Space((search.Real("alpha", 1e-3, 100.0, log=True),))
+    capabilities = models.Capabilities(tasks=QUANTITIES, scaling=True, cost=1)
+    space = search.Space(
+        parameters=(search.Real(name="alpha", low=1e-3, high=100.0, log=True),)
+    )
 
     def build(
         self,
@@ -136,13 +140,15 @@ class Boosting(Multitarget):
 
     name = "multi_hist_gradient_boosting"
     family = "boosting"
-    capabilities = models.Capabilities(MULTI, missing=True, cost=3, factor=3.0)
+    capabilities = models.Capabilities(
+        tasks=MULTI, missing=True, cost=3, factor=3.0
+    )
     classifier = ensemble.HistGradientBoostingClassifier
     regressor = ensemble.HistGradientBoostingRegressor
     space = search.Space(
-        (
-            search.Real("learning_rate", 0.02, 0.3, log=True),
-            search.Integer("max_leaf_nodes", 8, 64),
+        parameters=(
+            search.Real(name="learning_rate", low=0.02, high=0.3, log=True),
+            search.Integer(name="max_leaf_nodes", low=8, high=64),
         )
     )
 
@@ -152,7 +158,7 @@ class Forest(models.Model):
 
     name = "multi_random_forest"
     family = "tree"
-    capabilities = models.Capabilities(MULTI, cost=3, factor=6.0)
+    capabilities = models.Capabilities(tasks=MULTI, cost=3, factor=6.0)
 
     def build(
         self,

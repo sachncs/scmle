@@ -8,7 +8,7 @@
     "column": "orders__count__7d",
     "digests": {
      "__type__": "Digests",
-     "code": "effd6395d98eaa4900a9cedb930074268f6e629a63ff11b34f30980590388b35"
+     "code": "7cd39ced6b2f22e4143479683eacb7e67553caedc0c8dd96323518d8be0ac8ee"
     },
     "direction": "two-sided",
     "family": "synthesized",
@@ -26,7 +26,7 @@
     "column": "orders__time_since_last__7d",
     "digests": {
      "__type__": "Digests",
-     "code": "effd6395d98eaa4900a9cedb930074268f6e629a63ff11b34f30980590388b35"
+     "code": "7cd39ced6b2f22e4143479683eacb7e67553caedc0c8dd96323518d8be0ac8ee"
     },
     "direction": "two-sided",
     "family": "synthesized",
@@ -44,7 +44,7 @@
     "column": "orders__sum__amount__7d",
     "digests": {
      "__type__": "Digests",
-     "code": "effd6395d98eaa4900a9cedb930074268f6e629a63ff11b34f30980590388b35"
+     "code": "7cd39ced6b2f22e4143479683eacb7e67553caedc0c8dd96323518d8be0ac8ee"
     },
     "direction": "two-sided",
     "family": "synthesized",
@@ -62,7 +62,7 @@
     "column": "orders__mean__amount__7d",
     "digests": {
      "__type__": "Digests",
-     "code": "effd6395d98eaa4900a9cedb930074268f6e629a63ff11b34f30980590388b35"
+     "code": "7cd39ced6b2f22e4143479683eacb7e67553caedc0c8dd96323518d8be0ac8ee"
     },
     "direction": "two-sided",
     "family": "synthesized",

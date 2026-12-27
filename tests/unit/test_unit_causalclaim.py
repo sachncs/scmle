@@ -9,12 +9,12 @@ import pytest
 import scmle.assurance.admissibility.dag
 from scmle.assurance.charter import causal
 from scmle.assurance.ledger import budget
-from scmle.assurance.ledger import ledger
 from scmle.causal import claim
 from scmle.causal.identification import attest
 from scmle.causal.identification import run
 from scmle.causal.identification import select
 from scmle.contracts import errors
+from scmle.contracts import signing
 from tests.unit.test_identification_run import observational
 
 BUDGET = budget.Alpha.create(0.05, 0.1)
@@ -98,9 +98,9 @@ def test_a_registration_hashes_the_frozen_claim():
         "ATE of t on y differs from zero, by backdoor_aipw, under the "
         "attested assumptions"
     )
-    assert found.sha256 == ledger.digest(body)
+    assert found.sha256 == signing.Signer.digest(body)
     bare = claim.registration(spec, plan, None, BUDGET, 120)
-    assert bare.sha256 == ledger.digest({**body, "dag": None})
+    assert bare.sha256 == signing.Signer.digest({**body, "dag": None})
     assert claim.registration(spec, plan, None, BUDGET, 121).sha256 != (
         bare.sha256
     )

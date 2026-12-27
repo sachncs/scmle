@@ -205,7 +205,9 @@ def stamp(hours):
 
 def test_mm11_a_timed_graph_holds_out_the_latest_nodes():
     edges = [
-        graph.Edge(f"n{index}", f"n{index + 1}", time=stamp(index))
+        graph.Edge(
+            source=f"n{index}", target=f"n{index + 1}", time=stamp(index)
+        )
         for index in range(20)
     ]
     timed = graph.Dataset.connect(edges)
@@ -219,9 +221,9 @@ def test_mm11_a_timed_graph_holds_out_the_latest_nodes():
 
 def test_mm11_a_partly_timed_graph_is_refused_for_the_node_split():
     edges = [
-        graph.Edge("a", "b", time=stamp(1)),
-        graph.Edge("b", "c"),
-        graph.Edge("c", "d", time=stamp(2)),
+        graph.Edge(source="a", target="b", time=stamp(1)),
+        graph.Edge(source="b", target="c"),
+        graph.Edge(source="c", target="d", time=stamp(2)),
     ]
     with pytest.raises(graph.TemporalError, match="partly timed"):
         graph.Dataset.connect(edges).induct(0.5, 0.25, 0.25)

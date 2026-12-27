@@ -516,12 +516,12 @@ class TestSpool:
 
     def test_spool(self, golden, tmp_path):
         sample = observability.Sample(
-            "latency_p95_seconds",
-            observability.Indicator.LATENCY,
-            0.35,
-            "s",
-            STAMP,
-            {"model_version": "v1"},
+            name="latency_p95_seconds",
+            kind=observability.Indicator.LATENCY,
+            value=0.35,
+            unit="s",
+            timestamp=STAMP,
+            labels={"model_version": "v1"},
         )
         sent = []
         state = {"up": False}

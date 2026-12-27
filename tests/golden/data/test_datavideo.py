@@ -36,7 +36,7 @@ class Clips:
     @staticmethod
     def collection():
         """Twelve labelled, grouped and timed clips."""
-        return dataset.Dataset(tuple(
+        return dataset.Dataset(samples=tuple(
             Clips.clip(f"mem://v{index}", f"payload-{index}".encode(), Clips.meta(frames=5 + index),
                        label="ab"[index % 2], group_id=f"g{index % 4}",
                        observation_time=f"2020-01-{1 + index:02d}T00:00:00Z")
@@ -85,13 +85,13 @@ class TestVideo:
             "lookahead": data.cutover("2020-01-07T00:00:00Z").lookahead,
             "profiles": data.profiles(),
             "curate": data.curate().encode(),
-            "conflict": dataset.Dataset((first, second, Clips.clip("mem://c"))).curate().encode(),
-            "empty": golden.capture(dataset.Dataset, ()),
-            "duplicate": golden.capture(dataset.Dataset, (first, first)),
-            "synchronization": dataset.Dataset((Clips.clip("mem://s", metadata=Clips.meta(tracks=1, audio_duration_seconds=2.0, offset=0.5, tolerance=0.1)),
+            "conflict": dataset.Dataset(samples=(first, second, Clips.clip("mem://c"))).curate().encode(),
+            "empty": golden.capture(dataset.Dataset, samples=()),
+            "duplicate": golden.capture(dataset.Dataset, samples=(first, first)),
+            "synchronization": dataset.Dataset(samples=(Clips.clip("mem://s", metadata=Clips.meta(tracks=1, audio_duration_seconds=2.0, offset=0.5, tolerance=0.1)),
                                                 Clips.clip("mem://t", metadata=Clips.meta(tracks=1)))).synchronization(),
             "drift": [data.drift(["mp4"], ["h264"], [(4, 2)]), data.drift(["mp4", "mkv"], ["h264", "vp9"], [(4, 2), (8, 8)])],
-            "timeline": [data.timeline(), dataset.Dataset((first,)).timeline()],
+            "timeline": [data.timeline(), dataset.Dataset(samples=(first,)).timeline()],
             "risks": [survey.Survey.risks("h", {"unlabeled": 2}, ()), survey.Survey.risks("h", {"str:a": 1, "unlabeled": 1}, ())],
         }
         golden.check("dataset", observed)

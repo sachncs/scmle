@@ -66,7 +66,7 @@ DECISION_FILES = (THRESHOLD_FILE, NET_BENEFIT_FILE, POLICY_FILE, DESIGN_FILE)
 REPORT_VERSION = 2
 """Layout of `decision_report.json`. Version 2 writes the single-word keys of
 the net benefit (`everyone`, `useful`) and satisfaction (`gap`, `estimate`,
-`upper`, `small`) records it holds; their `KEYS.downgrade` gives version 1."""
+`upper`, `small`) records it holds."""
 REGISTRATION_EVENT = "decision_files"
 
 

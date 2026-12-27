@@ -73,7 +73,7 @@ def rebuild(spec: Registration) -> models.Model:
         "regressor": spec.regressor,
         "space": spec.space,
         "capabilities": models.Capabilities(
-            supported,
+            tasks=supported,
             probabilities=probabilities,
             scaling=spec.scaling,
             missing=spec.missing,
@@ -93,7 +93,7 @@ def register(
     classifier: type[base.BaseEstimator] | None = None,
     regressor: type[base.BaseEstimator] | None = None,
     *,
-    search_space: search.Space | None = None,
+    space: search.Space | None = None,
     family: str = "custom",
     needs_scaling: bool = False,
     handles_missing: bool = False,
@@ -107,7 +107,7 @@ def register(
         name: Public model name.
         classifier: Classifier class (unfitted, default-constructible).
         regressor: Regressor class.
-        search_space: Hyperparameters to tune.
+        space: Hyperparameters to tune.
         family: Coarse family for reports.
         needs_scaling: Whether inputs should be standardized for it.
         handles_missing: Whether it accepts missing values itself.
@@ -140,7 +140,7 @@ def register(
             name,
             classifier,
             regressor,
-            search_space,
+            space,
             family,
             needs_scaling,
             handles_missing,

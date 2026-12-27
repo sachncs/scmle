@@ -18,8 +18,6 @@ from typing import Any
 
 import pandas
 
-from scmle.contracts import experiments
-
 STATUSES = ("ok", "failed", "pruned", "skipped")
 
 
@@ -80,9 +78,7 @@ def summarize_run(run_dir: pathlib.Path) -> dict[str, Any]:
     )
     events = read_events(run_dir)
     elapsed = seconds_between(events[0]["timestamp"], events[-1]["timestamp"])
-    board = pandas.read_parquet(run_dir / "leaderboard.parquet").rename(
-        columns=experiments.Trial.migrations[0].renames
-    )
+    board = pandas.read_parquet(run_dir / "leaderboard.parquet")
     counts = collections.Counter(board["status"])
     finished = board[board["status"] == "ok"]
     selected = board[board["selected"]]

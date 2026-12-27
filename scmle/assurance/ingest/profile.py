@@ -26,7 +26,6 @@ import pandas
 
 from scmle.assurance.ingest import budget
 from scmle.contracts import errors
-from scmle.contracts import records
 from scmle.data.readers import connectors
 
 ORDER_BY = re.compile(r"\border\s+by\b", re.IGNORECASE)
@@ -218,13 +217,10 @@ class Aggregates:
         distinct: Count of distinct non-null values.
         minimum: Smallest value, as text, or None.
         maximum: Largest value, as text, or None.
-        migrations: The written layout's version steps, oldest first;
-            version 2 spells `non_null` as `present`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"non_null": "present"}),
-    )
+    current: ClassVar[int] = 2
 
     name: str
     kind: str
@@ -239,9 +235,7 @@ class Aggregates:
         Returns:
             A JSON-ready mapping of the fields.
         """
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        return dataclasses.asdict(self)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

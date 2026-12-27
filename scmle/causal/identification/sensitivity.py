@@ -370,12 +370,12 @@ class Sensitivity:
     holds: bool
     covariate: str | None
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={
             "rv_alpha": "rvalpha",
         }
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
@@ -383,7 +383,7 @@ class Sensitivity:
         Returns:
             A mapping of every field.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 def assess(

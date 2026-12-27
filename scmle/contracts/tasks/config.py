@@ -1,9 +1,8 @@
 """The project configuration and the rules that span its sections.
 
 A configuration is stored with single-word keys (see `sections`) and read in
-that layout or by field name. Its hash is taken on the old, version-1
-layout, so renaming a key or a field never changes the hash a run is known
-by.
+that layout or by field name. Its hash is taken on the stored layout,
+without the fields that only say where the machine keeps state.
 """
 
 import hashlib
@@ -31,16 +30,6 @@ FAST_SEARCH_CONFIGS = 3
 MIN_ORDINAL_LEVELS = 3
 MIN_TARGETS = 2
 
-# Fields added after version 1, per section, with the value the version-1
-# layout meant by their absence. A configuration at that value anchors
-# without the field, so its hash is the one it had before the field existed.
-ADDED: dict[str, dict[str, Any]] = {
-    "data": {"cutoff": None},
-    "validation": {"entities": "known"},
-}
-# Top-level fields added after version 1, with the value the version-1
-# layout meant by their absence (every version-1 run kept the full ledger).
-APPENDED: dict[str, Any] = {"mode": "full"}
 # Top-level fields that say where the machine keeps state, not what the
 # project is; they never enter the hashed layout, so a run is known by the
 # same hash on every machine.
@@ -326,39 +315,18 @@ class Config(sections.Section):
         )
 
     def anchor(self) -> records.Layout:
-        """Returns the configuration in its version-1 layout (old field names).
+        """Returns the layout `digest` is taken on.
 
         Returns:
-            The JSON dump with every section moved back to its old field
-            names, each field of `ADDED` and `APPENDED` left out at its
-            implied value and the fields of `LOCAL` left out, the layout
-            `digest` is taken on.
+            The stored JSON dump without the fields of `LOCAL`.
         """
-        stored = self.model_dump(mode="json")
-        layout = (
-            sections.Vocabulary(words=self.vocabulary)
-            .origin()
-            .downgrade(stored)
-        )
-        for name, kind in self.parts().items():
-            layout[name] = (
-                sections.Vocabulary(words=kind.vocabulary)
-                .origin()
-                .downgrade(layout[name])
-            )
-        for name, fields in ADDED.items():
-            for field, implied in fields.items():
-                if layout[name].get(field) == implied:
-                    del layout[name][field]
-        for field, implied in APPENDED.items():
-            if layout.get(field) == implied:
-                del layout[field]
+        layout = self.model_dump(mode="json")
         for field in LOCAL:
             layout.pop(field, None)
         return layout
 
     def digest(self) -> str:
-        """Returns a short deterministic hash of the version-1 layout."""
+        """Returns a short deterministic hash of the stored layout."""
         text = json.dumps(self.anchor(), sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(text.encode()).hexdigest()[:16]
 

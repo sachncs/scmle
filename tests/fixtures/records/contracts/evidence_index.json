@@ -6,16 +6,16 @@
         "path": "a.json"
       },
       "claim": "accuracy above floor",
-      "command_or_test": "uv run pytest tests",
-      "criterion_id": "accuracy",
+      "command": "uv run pytest tests",
+      "criterion": "accuracy",
       "decision": "accepted",
+      "inputs": {
+        "run": "sha256:run"
+      },
       "limitations": [
         "synthetic data"
       ],
-      "observed_at": "2026-10-20T12:00:00+00:00",
-      "raw_inputs": {
-        "run": "sha256:run"
-      },
+      "observed": "2026-10-20T12:00:00+00:00",
       "result": "pass",
       "reviewer": "ci",
       "scope": {
@@ -23,9 +23,9 @@
       }
     }
   ],
-  "schema_version": 1,
+  "schema_version": 2,
   "signature": {
     "algorithm": "hmac-sha256",
-    "value": "6de11302ce923605fb43a0010855f003e7a01350daa3d0dead09e0bebfd3712c"
+    "value": "3ee2136cc4f1f8f1b4ff3e926f6f3d9a33b975caedb5716fb5f51a964bed2a56"
   }
 }

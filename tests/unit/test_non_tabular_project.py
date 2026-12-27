@@ -74,7 +74,9 @@ def metadata_video_adapter() -> scmle.pipeline.kinds.preparers.video.Footage:
         )
         for index in range(12)
     )
-    return scmle.pipeline.kinds.preparers.video.Footage(video.Dataset(samples))
+    return scmle.pipeline.kinds.preparers.video.Footage(
+        video.Dataset(samples=samples)
+    )
 
 
 def image_adapter() -> scmle.pipeline.kinds.preparers.image.Image:
@@ -85,7 +87,9 @@ def image_adapter() -> scmle.pipeline.kinds.preparers.image.Image:
     sample = image.Sample.parse(
         output.getvalue(), source="image.png", label="alpha", group_id="one"
     )
-    return scmle.pipeline.kinds.preparers.image.Image(image.Dataset((sample,)))
+    return scmle.pipeline.kinds.preparers.image.Image(
+        image.Dataset(samples=(sample,))
+    )
 
 
 def audio_adapter() -> scmle.pipeline.kinds.preparers.audio.Audio:
@@ -101,13 +105,17 @@ def audio_adapter() -> scmle.pipeline.kinds.preparers.audio.Audio:
     sample = audio.Sample.decode(
         output.getvalue(), source="audio.wav", label="alpha", group_id="one"
     )
-    return scmle.pipeline.kinds.preparers.audio.Audio(audio.Dataset((sample,)))
+    return scmle.pipeline.kinds.preparers.audio.Audio(
+        audio.Dataset(samples=(sample,))
+    )
 
 
 def graph_adapter() -> scmle.pipeline.kinds.preparers.graph.Graph:
     """Build one declared node-feature representation."""
     dataset = graph.Dataset(
-        nodes=(graph.Node("node-1", (1.0, 2.0), "alpha"),),
+        nodes=(
+            graph.Node(identifier="node-1", features=(1.0, 2.0), label="alpha"),
+        ),
         edges=(),
         features=("x", "y"),
     )

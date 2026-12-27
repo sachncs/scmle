@@ -299,9 +299,9 @@ def make_ledger(path=None):
         path,
         charter_hash=charter.digest,
         config=online_fdr.Settings(
-            online_fdr.ELOND, charter.budget.exploration.initial
+            rule=online_fdr.ELOND, alpha=charter.budget.exploration.initial
         ),
-        alpha_confirm=charter.budget.confirmation.alpha,
+        alpha=charter.budget.confirmation.alpha,
         seed=0,
     )
 

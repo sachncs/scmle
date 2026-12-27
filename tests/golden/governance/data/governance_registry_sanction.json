@@ -10,7 +10,7 @@
   "model": "churn",
   "reason": "evidence reviewed",
   "reviewer": "reviewer-1",
-  "signature": "b1e16e736197a48822e13f5b250676f78aa8141750911e9bc577e6eccec8183c",
+  "signature": "d1c7ae92197226889c4a9c4714052ba885a0437a367f112a1d4ab4c999ce984b",
   "version": 1
  },
  "load": true,
@@ -19,8 +19,8 @@
   "raises": "InputError"
  },
  "preimage": {
-  "approved_at": "2026-11-05T10:00:00+00:00",
-  "content_id": "9999999999999999999999999999999999999999999999999999999999999999",
+  "approved": "2026-11-05T10:00:00+00:00",
+  "content": "9999999999999999999999999999999999999999999999999999999999999999",
   "decision": "approved",
   "evidence": [
    "ticket-17"

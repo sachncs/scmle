@@ -103,31 +103,31 @@ class Config:
             ("skill_ceiling", self.skill),
             ("association_ceiling", self.ceiling),
         ):
-            value = qualification.Field(name).finite(ceiling)
+            value = qualification.Field(name=name).finite(ceiling)
             if not 0.0 < value <= 1.0:
                 raise errors.InputError(f"{name} must be within (0, 1]")
         for name in ("alpha", "confidence"):
-            value = qualification.Field(name).finite(getattr(self, name))
+            value = qualification.Field(name=name).finite(getattr(self, name))
             if not 0.0 < value < 1.0:
                 raise errors.InputError(f"{name} must be within (0, 1)")
-        qualification.Field("permutations").count(
+        qualification.Field(name="permutations").count(
             self.permutations, minimum=budget.MIN_PERMUTATIONS
         )
         if self.permutations + 1 < 1.0 / self.alpha:
             raise errors.InputError(
                 "permutations too few to reach alpha: need B + 1 >= 1 / alpha"
             )
-        qualification.Field("folds").count(self.folds, minimum=2)
-        qualification.Field("bootstrap").count(self.bootstrap, minimum=2)
-        qualification.Field("min_rows").count(self.minimum, minimum=1)
-        qualification.Field("max_leaf_nodes").count(
+        qualification.Field(name="folds").count(self.folds, minimum=2)
+        qualification.Field(name="bootstrap").count(self.bootstrap, minimum=2)
+        qualification.Field(name="min_rows").count(self.minimum, minimum=1)
+        qualification.Field(name="max_leaf_nodes").count(
             self.max_leaf_nodes, minimum=2
         )
-        qualification.Field("min_samples_leaf").count(
+        qualification.Field(name="min_samples_leaf").count(
             self.min_samples_leaf, minimum=1
         )
-        qualification.Field("n_strata").count(self.strata, minimum=2)
-        qualification.Field("run_seed").count(self.seed)
+        qualification.Field(name="n_strata").count(self.strata, minimum=2)
+        qualification.Field(name="run_seed").count(self.seed)
 
 
 CERTIFIED = Config(skill=0.95, ceiling=0.9)

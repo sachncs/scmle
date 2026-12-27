@@ -40,7 +40,12 @@ class Clock:
 
 
 def quick(attempts=3):
-    return retry.Retries(attempts, 2.0, 3.0, 100.0)
+    return retry.Retries(
+        attempts=attempts,
+        base_delay_seconds=2.0,
+        factor=3.0,
+        max_delay_seconds=100.0,
+    )
 
 
 def task(name, *needs, **changes):
@@ -371,7 +376,15 @@ def test_a_heartbeat_ends_when_the_lease_is_lost(store, clock, caplog):
 
 
 def test_the_write_retries_are_three_attempts():
-    assert retry.Retries(3, 1.0, 2.0, 4.0) == steps.WRITES
+    assert (
+        retry.Retries(
+            attempts=3,
+            base_delay_seconds=1.0,
+            factor=2.0,
+            max_delay_seconds=4.0,
+        )
+        == steps.WRITES
+    )
 
 
 def test_an_idempotency_key_hashes_run_step_parameters_and_upstream(

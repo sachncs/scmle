@@ -15,13 +15,9 @@ from scmle.data.readers.incremental import timeline
 logger = logging.getLogger(__name__)
 
 VERSION = 2
-# Version 2 of a record holding a checkpoint renamed the checkpoint's keys.
-RELOCATION = records.Nested(
-    parts={"checkpoint": timeline.Checkpoint.migrations[0]}
-)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Ack:
     """Result of an idempotent sink commit attempt.
 
@@ -32,21 +28,10 @@ class Ack:
         duplicates: Sorted, unique identities of events skipped
             because they were already committed.
         checkpoint: The checkpoint after the attempt.
-        migrations: The receipt's version steps, oldest first: version 2
-            renames the checkpoint's keys, version 3 writes `source`,
-            `accepted` and `duplicates`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        RELOCATION,
-        records.Migration(
-            renames={
-                "source_identity": "source",
-                "accepted_event_ids": "accepted",
-                "duplicate_event_ids": "duplicates",
-            }
-        ),
-    )
+    current: ClassVar[int] = 3
 
     identity: str
     accepted: tuple[str, ...]
@@ -90,19 +75,15 @@ class Ack:
             in the version-3 layout.
         """
         return {
-            records.KEY: records.ORIGIN + len(self.migrations),
-            **self.migrations[-1].upgrade(
-                {
-                    "source_identity": self.identity,
-                    "accepted_event_ids": list(self.accepted),
-                    "duplicate_event_ids": list(self.duplicates),
-                    "checkpoint": self.checkpoint.encode(),
-                }
-            ),
+            records.KEY: self.current,
+            "source": self.identity,
+            "accepted": list(self.accepted),
+            "duplicates": list(self.duplicates),
+            "checkpoint": self.checkpoint.encode(),
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Acknowledgement:
     """Broker acknowledgement prepared after a durable sink commit.
 
@@ -117,19 +98,10 @@ class Acknowledgement:
         consumer: Consumer group the acknowledgement is for.
         events: Sorted, unique identities of the events to acknowledge.
         checkpoint: The committed checkpoint the acknowledgement refers to.
-        migrations: The record's version steps, oldest first.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={
-                "source_identity": "source",
-                "consumer_group": "consumer",
-                "event_ids": "events",
-            },
-            parts=RELOCATION.parts,
-        ),
-    )
+    current: ClassVar[int] = 2
 
     source: str
     consumer: str
@@ -179,8 +151,6 @@ class Acknowledgement:
     def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a staged acknowledgement from durable JSON.
 
-        A version-1 record is migrated first.
-
         Args:
             record: Mapping in the form produced by `encode`.
 
@@ -196,7 +166,7 @@ class Acknowledgement:
             raise errors.InputError(
                 "unsupported acknowledgement schema version"
             )
-        layout = records.History(cls.migrations, "EventAcknowledgement").load(
+        layout = records.Version(cls.current, "EventAcknowledgement").load(
             record
         )
         return cls(
@@ -207,7 +177,7 @@ class Acknowledgement:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Consumption:
     """Evidence from one durable consume-and-acknowledge cycle.
 
@@ -217,21 +187,10 @@ class Consumption:
         receipt: Receipt of the sink commit.
         acknowledged: Sorted, unique identities of the events
             whose acknowledgement was delivered in this cycle.
-        migrations: The evidence's version steps, oldest first: version 2
-            changed only the nested receipt (versioned on its own), version
-            3 writes `source`, `consumer` and `acknowledged`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(),
-        records.Migration(
-            renames={
-                "source_identity": "source",
-                "consumer_group": "consumer",
-                "acknowledged_event_ids": "acknowledged",
-            }
-        ),
-    )
+    current: ClassVar[int] = 3
 
     identity: str
     group: str
@@ -268,33 +227,25 @@ class Consumption:
             in the version-3 layout.
         """
         return {
-            records.KEY: records.ORIGIN + len(self.migrations),
-            **self.migrations[-1].upgrade(
-                {
-                    "source_identity": self.identity,
-                    "consumer_group": self.group,
-                    "receipt": self.receipt.encode(),
-                    "acknowledged_event_ids": list(self.acknowledged),
-                }
-            ),
+            records.KEY: self.current,
+            "source": self.identity,
+            "consumer": self.group,
+            "receipt": self.receipt.encode(),
+            "acknowledged": list(self.acknowledged),
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Settlement:
     """Durable event IDs and checkpoint after an atomic ingestion commit.
 
     Attributes:
         checkpoint: Position and watermark after the last commit.
         seen: Sorted, unique identities of all committed events.
-        migrations: The record's version steps, oldest first.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={"seen_event_ids": "seen"}, parts=RELOCATION.parts
-        ),
-    )
+    current: ClassVar[int] = 2
 
     checkpoint: timeline.Checkpoint
     seen: tuple[str, ...] = ()
@@ -359,8 +310,6 @@ class Settlement:
     def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds committed state from durable JSON.
 
-        A version-1 record is migrated first.
-
         Args:
             record: Mapping in the form produced by `encode`.
 
@@ -376,7 +325,7 @@ class Settlement:
             raise errors.InputError(
                 "unsupported incremental state schema version"
             )
-        layout = records.History(cls.migrations, "Settlement").load(record)
+        layout = records.Version(cls.current, "Settlement").load(record)
         return cls(
             checkpoint=timeline.Checkpoint.decode(layout["checkpoint"]),
             seen=tuple(str(item) for item in layout["seen"]),

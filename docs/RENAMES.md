@@ -5849,3 +5849,38 @@ with their last caller; read the module for the replacement.
 - `scmle.runtime.randomness.vet`
 - `scmle.runtime.resource_observation.observe_windows_memory_gb`
 - `scmle.unsupervised.clustering.build`
+
+## Owner rules (Wave B, unblocked refactors)
+
+Refactors held back in super-rounds 1 and 2 because a certificate or a
+names-only golden recorded the old code, finished under the lead's
+decisions. The new name is on its class (`Class.method`), or the full path
+when it moved to another module.
+
+- `scmle.data.splitting.duplicates.group(frame, columns)` -> `Record(columns=columns).group(frame)`
+- `scmle.assurance.ledger.bivariate.prune(x, y)` -> `Pair.complete(x, y)`
+- `scmle.assurance.ledger.bivariate.untestable(n, note)` -> `Outcome.untestable(n, note)`
+- `scmle.assurance.ledger.bivariate.tail_probability` -> `Spearman.tail`
+- `scmle.assurance.ledger.bivariate.spearman(x, y, direction)` -> `Spearman().calculate(x, y, direction)`
+- `scmle.assurance.ledger.bivariate.kruskal(x, labels, direction)` -> `Kruskal().calculate(x, labels, direction)`
+- `scmle.assurance.ledger.bivariate.STATISTICS` -> `Statistic.members`
+- `scmle.assurance.ledger.bivariate.Statistic(name)` -> `Statistic.named(name)` (`Statistic.function` removed; `Outcome` is keyword-only)
+- `scmle.data.validation.columns.floating` -> `Quantitative.floating`
+- `scmle.data.validation.columns.stringify` -> `Text.stringify`
+- `scmle.data.validation.columns.objectify` -> `Categorical.objectify`
+- `scmle.assurance.admissibility.screen.workload.measure(frame, target, task, cfg, names, groups, block_size)` -> `Workload(frame=..., ..., block=...).measure()`
+- `scmle.pipeline.profiler.cap` -> `Profiler.cap`
+- `scmle.pipeline.profiler.sieve(inspector, ...)` -> `Profiler.sieve(...)`
+- `scmle.pipeline.profiler.extend` -> `Profiler.extend`
+- `scmle.pipeline.profiler.summarize` -> `Assay.summarize`
+- `scmle.pipeline.profiler.withhold` -> `Assay.withhold`
+- `scmle.preparation.wrappers.MonotoneEstimator` -> `Monotone` (`Monotone.wrap` picks the subclass)
+- `scmle.preparation.wrappers.MonotoneClassifier` -> `Classifier`
+- `scmle.preparation.wrappers.MonotoneRegressor` -> `Regressor`
+- `scmle.data.relational.schema.Link(..., cardinality=...)` -> `Link.declare(..., cardinality=...)`, which builds `Lookup` (`many_to_one`) or `Gather` (`one_to_many`)
+- `scmle.models.documents.archive.Archive.save/load`, `scmle.models.images.archive.Archive.save/load` -> `scmle.models.packaging.Archive.save/load` (the image load now accepts only layout version 2)
+- `scmle.models.documents.archive.digest`, `scmle.models.images.archive.digest` -> `scmle.models.packaging.Archive.checksum`
+- `scmle.models.documents.monitor.Monitor.measure(report)` -> `scmle.data.modalities.document.Curation.length`
+- `scmle.assurance.charter.contracts.parts.texts(values, name)` -> `scmle.contracts.qualification.Field(name=name).texts(values)`
+- `scmle.assurance.charter.contracts.parts.positive(value, name)` -> `scmle.contracts.qualification.Field(name=name).positive(value)`
+- `scmle.cli.command.validators` -> `Command.validators`

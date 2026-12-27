@@ -34,7 +34,7 @@ from scipy import stats
 
 from scmle.assurance import coverage_run
 from scmle.assurance.ledger import confirm
-from scmle.assurance.ledger import ledger
+from scmle.contracts import signing
 from scmle.contracts import tasks
 from scmle.evaluation import conformal
 from scmle.evaluation import coverage
@@ -111,11 +111,13 @@ def registration(
     """
     floor = float(choice["level"]) - float(choice["tolerance"])
     return confirm.Commitment(
-        CLAIM_ID,
-        KIND,
-        f"the {choice['method']} interval or set at level {choice['level']:g} "
-        f"covers at least {floor:g} of the rows of C",
-        ledger.digest(prefreeze(claim_sha256, choice)),
+        identifier=CLAIM_ID,
+        kind=KIND,
+        statement=(
+            f"the {choice['method']} interval or set at level "
+            f"{choice['level']:g} covers at least {floor:g} of the rows of C"
+        ),
+        sha256=signing.Signer.digest(prefreeze(claim_sha256, choice)),
     )
 
 
@@ -337,7 +339,10 @@ def rig(
     ) -> confirm.Output:
         document = assess(bundle, features, target, claim_sha256, choice, task)
         return confirm.Output(
-            {CLAIM_ID: str(document["status"])}, {DOCUMENT: document}
+            statuses={CLAIM_ID: str(document["status"])},
+            documents={DOCUMENT: document},
         )
 
-    return confirm.Docket((registration(claim_sha256, choice),), evaluate)
+    return confirm.Docket(
+        registered=(registration(claim_sha256, choice),), run=evaluate
+    )

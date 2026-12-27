@@ -26,11 +26,11 @@ class Evaluation:
             sorted.
         breaches: Metrics over their alert threshold, each with the
             metric name, observed value, threshold and unit, sorted by name.
-        KEYS: Version-1 keys to the written ones (`observed`, `missing`,
-            `expired`, `future`, `breaches`); `downgrade` restores version 1.
+        spelling: Field names to the stored keys; `read` gives the field
+            names back.
     """
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={
             "observed_at": "observed",
             "missing_signals": "missing",
@@ -53,7 +53,7 @@ class Evaluation:
         Returns:
             A dict of all fields, with tuples as lists.
         """
-        return self.KEYS.upgrade(
+        return self.spelling.write(
             {
                 "passed": self.passed,
                 "observed_at": self.observed,

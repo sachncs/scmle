@@ -1,86 +1,4 @@
 {
- "anchor": {
-  "charter_hash": "8888888888888888888888888888888888888888888888888888888888888888",
-  "confirmation_ids": [
-   8,
-   9,
-   10
-  ],
-  "data_hash": "9999999999999999999999999999999999999999999999999999999999999999",
-  "embargo_ids": [
-   11
-  ],
-  "embargo_rows": 0,
-  "exploration_ids": [
-   0,
-   1,
-   2,
-   3,
-   4,
-   5,
-   6,
-   7
-  ],
-  "final_test_ids": [
-   12,
-   13,
-   14,
-   15,
-   16,
-   17,
-   18,
-   19
-  ],
-  "folds": [
-   {
-    "fit": [
-     0,
-     1,
-     2,
-     3
-    ],
-    "val": [
-     4,
-     5,
-     6,
-     7
-    ]
-   },
-   {
-    "fit": [
-     4,
-     5,
-     6,
-     7
-    ],
-    "val": [
-     0,
-     1,
-     2,
-     3
-    ]
-   }
-  ],
-  "isolation": [
-   [
-    "C",
-    "vault process"
-   ]
-  ],
-  "manifest_version": 2,
-  "notes": [
-   "note"
-  ],
-  "row_roots": [
-   [
-    "confirmation",
-    "fb2d8c991cb06f46fc7493e696ca1654568fba978bb76582d9d661c4afd89f5a"
-   ]
-  ],
-  "scope": "confirmatory",
-  "seed": 1,
-  "strategy": "stratified"
- },
  "body": {
   "digests": {
    "charter": "8888888888888888888888888888888888888888888888888888888888888888",
@@ -305,7 +223,7 @@
    19
   ]
  },
- "sha256": "e6c05c1ce055f0f0ef7b38de658e0c39df5c09d53ce7654fae02edc2cab55749",
+ "sha256": "8a1281898da6c9db038b6eabfd4e6df6c522019cd0f9e98568890102dd83bc24",
  "to_dict": {
   "digests": {
    "charter": "8888888888888888888888888888888888888888888888888888888888888888",
@@ -391,7 +309,7 @@
     19
    ]
   },
-  "sha256": "e6c05c1ce055f0f0ef7b38de658e0c39df5c09d53ce7654fae02edc2cab55749",
+  "sha256": "8a1281898da6c9db038b6eabfd4e6df6c522019cd0f9e98568890102dd83bc24",
   "strategy": "stratified"
  },
  "verify": {

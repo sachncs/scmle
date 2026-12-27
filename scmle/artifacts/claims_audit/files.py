@@ -16,20 +16,20 @@ BASELINE_FILE = "baseline_report.json"
 CAUSAL_FILE = "causal_claims.json"
 
 
-def migrate(kind: Any, row: Any) -> records.Layout:
-    """Moves a stored claim or check row to its kind's current layout.
+def admit(kind: Any, row: Any) -> records.Layout:
+    """Checks the version of a stored claim or check row.
 
-    Only the keys move; the row is not validated, so a malformed row is
-    reported by the check that reads it rather than here.
+    The row is not validated, so a malformed row is reported by the check
+    that reads it rather than here.
 
     Args:
         kind: `qualification.Claim` or `qualification.Check`.
-        row: The stored row, at any supported schema version.
+        row: The stored row.
 
     Returns:
-        The row at the current version.
+        The row, stamped with its kind's current version.
     """
-    return records.History(kind.migrations, kind.__name__).load(row)
+    return records.Version(kind.current, kind.__name__).load(row)
 
 
 def recall(run_dir: str | Path) -> dict[str, Any]:
@@ -39,9 +39,8 @@ def recall(run_dir: str | Path) -> dict[str, Any]:
         run_dir: The run directory.
 
     Returns:
-        The parsed claims document at the current version (`alpha`,
-        `digests.survivors`, `heads.ledger`, `second`), whichever version
-        the run wrote.
+        The parsed claims document (`alpha`, `digests.survivors`,
+        `heads.ledger`, `second`).
 
     Raises:
         ArtifactError: If the file is missing or unreadable, is not a JSON
@@ -55,8 +54,8 @@ def recall(run_dir: str | Path) -> dict[str, Any]:
     if not isinstance(document, dict) or "claims" not in document:
         raise errors.ArtifactError(f"{path} is not a claims document")
     try:
-        return records.History(
-            confirm.Confirmation.migrations, "Confirmation"
+        return records.Version(
+            confirm.Confirmation.current, "Confirmation"
         ).load(document)
     except errors.InputError as error:
         raise errors.ArtifactError(f"{path}: {error}") from error

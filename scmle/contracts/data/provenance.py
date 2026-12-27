@@ -33,23 +33,10 @@ class Origin:
         prefix: Object-store prefix or partition selector.
         license: License or usage grant covering the source.
         access: Policy governing access to the source.
-        migrations: Version steps of the stored part, which is versioned by
-            the manifest that holds it.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "acquisition_method": "acquisition",
-                "captured_at": "captured",
-                "sampling_frame": "sampling",
-                "semantic_definitions": "definitions",
-                "extraction_query": "query",
-                "object_prefix": "prefix",
-                "access_policy": "access",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     owner: str = ""
     acquisition: str = ""
@@ -123,25 +110,10 @@ class Ancestry:
         partitions: Ids of the partitions.
         digests: Hash of each object, by object.
         evolution: Schema evolution of the snapshot.
-        migrations: Version steps of the stored part, which is versioned by
-            the manifest that holds it.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "source_snapshot": "snapshot",
-                "parent_datasets": "parents",
-                "label_source": "labelling",
-                "label_generator_version": "generator",
-                "annotator_version": "annotator",
-                "adjudication_status": "adjudication",
-                "partition_ids": "partitions",
-                "object_hashes": "digests",
-                "schema_evolution": "evolution",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     snapshot: str = ""
     parents: tuple[str, ...] = ()
@@ -211,23 +183,10 @@ class Confidentiality:
         deletion: Deletion policy.
         access: Access policy.
         redaction: Whether redaction is required.
-        migrations: Version steps of the stored part, which is versioned by
-            the manifest that holds it.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "contains_pii": "identifying",
-                "sensitive_fields": "sensitive",
-                "consent_basis": "consent",
-                "retention_period": "retention",
-                "deletion_policy": "deletion",
-                "access_policy": "access",
-                "redaction_required": "redaction",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     classification: str = "unclassified"
     identifying: bool = False
@@ -278,13 +237,7 @@ class Confidentiality:
         )
 
 
-PARTS = {
-    "source": Origin.migrations[0],
-    "lineage": Ancestry.migrations[0],
-    "privacy": Confidentiality.migrations[0],
-    "findings": findings.Finding.migrations[0],
-}
-VERSION = records.ORIGIN + 1
+VERSION = 2
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -307,21 +260,10 @@ class Manifest:
         lineage: Source, transformation, and label lineage metadata.
         privacy: Privacy, consent, retention, and access metadata.
         findings: Structured findings attached to this snapshot.
-        migrations: Version steps of the stored manifest and its parts.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={
-                "dataset_id": "identifier",
-                "row_count": "rows",
-                "column_count": "columns",
-                "snapshot_id": "snapshot",
-            },
-            parts=PARTS,
-            groups={"digests": {"schema_hash": "schema", "data_hash": "data"}},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     identifier: str
     digests: Mapping[str, str]
@@ -410,35 +352,17 @@ class Manifest:
             "findings": [finding.encode() for finding in self.findings],
         }
 
-    def anchor(self) -> records.Layout:
-        """Returns the manifest in its version-1 layout, for identity digests.
-
-        A digest that names the manifest across runs is computed on this
-        layout, so renaming a stored key never changes it.
-
-        Returns:
-            The version-1 layout of the manifest.
-        """
-        record = self.encode()
-        del record[records.KEY]
-        record = records.History(self.migrations).downgrade(record)
-        return {**record, records.KEY: records.ORIGIN}
-
     @classmethod
     def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a manifest from its serialized representation.
 
-        A manifest stored at an older schema version is migrated first,
-        parts included.
-
         Args:
-            record: A mapping as produced by `encode`, at any supported
-                schema version.
+            record: A mapping as produced by `encode`.
 
         Returns:
             The manifest.
         """
-        record = records.History(cls.migrations, cls.__name__).load(record)
+        record = records.Version(cls.current, cls.__name__).load(record)
         return cls(
             identifier=str(record["identifier"]),
             digests={
@@ -484,20 +408,10 @@ class Passport:
         lineage: Source, transformation, and label lineage metadata.
         privacy: Privacy, consent, retention, and access metadata.
         findings: Structured findings attached to this snapshot.
-        migrations: Version steps of the stored passport and its parts.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={
-                "dataset_id": "identifier",
-                "snapshot_id": "snapshot",
-                "sample_count": "samples",
-            },
-            parts=PARTS,
-            groups={"digests": {"content_hash": "content"}},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     identifier: str
     snapshot: str
@@ -578,35 +492,17 @@ class Passport:
             "findings": [finding.encode() for finding in self.findings],
         }
 
-    def anchor(self) -> records.Layout:
-        """Returns the manifest in its version-1 layout, for identity digests.
-
-        A digest that names the manifest across runs is computed on this
-        layout, so renaming a stored key never changes it.
-
-        Returns:
-            The version-1 layout of the manifest.
-        """
-        record = self.encode()
-        del record[records.KEY]
-        record = records.History(self.migrations).downgrade(record)
-        return {**record, records.KEY: records.ORIGIN}
-
     @classmethod
     def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a modality manifest from serialized evidence.
 
-        A passport stored at an older schema version is migrated first,
-        parts included.
-
         Args:
-            record: A mapping as produced by `encode`, at any supported
-                schema version.
+            record: A mapping as produced by `encode`.
 
         Returns:
             The manifest.
         """
-        record = records.History(cls.migrations, cls.__name__).load(record)
+        record = records.Version(cls.current, cls.__name__).load(record)
         return cls(
             identifier=str(record["identifier"]),
             snapshot=str(record["snapshot"]),

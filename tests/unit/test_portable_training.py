@@ -36,7 +36,12 @@ def spec_for(run_id="run-1", **changes):
         "project": {"data": "data/t.csv", "target": "y"},
         "identity": TRAIN,
         "resources": base.Resources(cpu=1.0, memory_mb=1024),
-        "retries": retry.Retries(3, 10.0, 2.0, 60.0),
+        "retries": retry.Retries(
+            attempts=3,
+            base_delay_seconds=10.0,
+            factor=2.0,
+            max_delay_seconds=60.0,
+        ),
     }
     values.update(changes)
     return base.Job(**values)

@@ -57,22 +57,6 @@ ASSUMPTIONS = {
 }
 
 
-def gather(layout: records.Layout) -> records.Layout:
-    """Collects the assumption lists the estimator declares.
-
-    Args:
-        layout: The policy with the flat assumption lists.
-
-    Returns:
-        The policy with `assumptions.{causal, continuous, hierarchical}`;
-        `assumptions` is left out when the estimator declares none.
-    """
-    layout = records.Nested(groups=ASSUMPTIONS).gather(layout)
-    if not layout["assumptions"]:
-        del layout["assumptions"]
-    return layout
-
-
 @dataclasses.dataclass(frozen=True, slots=True)
 class Config(Rules):
     """Numerical and uncertainty policy for an estimation run.
@@ -115,33 +99,13 @@ class Config(Rules):
             components in the REML search.
         slope: Index of the feature carrying a random slope
             in ``hierarchical_linear``, or None for a random intercept only.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `confidence`, `cluster`, `replicates`,
-            `iterations`, `reference`, `treatment`, `clip`, `cap`, `folds`,
-            `hierarchy`, `bounds`, `slope` and
-            `assumptions.{causal, continuous, hierarchical}`.
+        current: The one schema version the kind reads and writes.
+        spelling: The assumption lists, stored under `assumptions` (left
+            out when the estimator declares none).
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "confidence_level": "confidence",
-                "cluster_name": "cluster",
-                "bootstrap_replicates": "replicates",
-                "max_iterations": "iterations",
-                "reference_tolerance": "reference",
-                "treatment_position": "treatment",
-                "propensity_clip": "clip",
-                "continuous_weight_cap": "cap",
-                "cross_fitting_folds": "folds",
-                "hierarchical_method": "hierarchy",
-                "reml_variance_bounds": "bounds",
-                "random_slope_position": "slope",
-            },
-            change=gather,
-            revert=records.Nested(groups=ASSUMPTIONS).scatter,
-        ),
-    )
+    current: ClassVar[int] = 2
+    spelling: ClassVar[records.Spelling] = records.Spelling(groups=ASSUMPTIONS)
 
     __module__ = "scmle.evaluation.parameter_estimation"
 
@@ -370,4 +334,7 @@ class Config(Rules):
             values.pop("slope")
         if self.prior is not None:
             values["prior"] = self.prior.encode()
-        return records.History(self.migrations).upgrade(values, records.ORIGIN)
+        layout = self.spelling.write(values)
+        if not layout["assumptions"]:
+            del layout["assumptions"]
+        return layout

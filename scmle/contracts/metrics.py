@@ -16,7 +16,7 @@ from scmle.contracts import tasks
 logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Metric:
     """A scoring rule.
 
@@ -97,7 +97,7 @@ class Metric:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Binary(Metric):
     """A binary metric defined relative to a positive class.
 
@@ -133,7 +133,7 @@ class Binary(Metric):
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Formula(Metric):
     """A metric defined by a user function of the true and predicted values.
 

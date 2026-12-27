@@ -29,7 +29,7 @@
     "outcomes observed independently of the baseline decision",
     "the action rule was frozen on X before C was opened",
     "cluster-robust standard error, asymptotic in the clusters",
-    "cost model 266e3c5c1338 fixed before C"
+    "cost model 6169b770dff0 fixed before C"
    ],
    "checks": [
     "baseline:not_computed"
@@ -45,7 +45,7 @@
   "reasons": [
    "15 clusters is below the measured minimum of 20 for a calibrated test"
   ],
-  "registration_hash": "a438c0564e624a011e7193e585b0f98d424f82810f820f7e78e9449d04885d92",
+  "registration_hash": "6c8cabb8594cb36a2db75885ffb9a59c28266a19ba252beb2eb4fcf4924b93d3",
   "selectivity": {
    "__type__": "Selectivity",
    "alpha": 0.01,
@@ -72,7 +72,7 @@
     "outcomes observed independently of the baseline decision",
     "the action rule was frozen on X before C was opened",
     "cluster-robust standard error, asymptotic in the clusters",
-    "cost model 266e3c5c1338 fixed before C"
+    "cost model 6169b770dff0 fixed before C"
    ],
    "checks": [
     "baseline:not_computed"
@@ -88,7 +88,7 @@
   "reasons": [
    "15 clusters is below the measured minimum of 20 for a calibrated test"
   ],
-  "registration_hash": "a438c0564e624a011e7193e585b0f98d424f82810f820f7e78e9449d04885d92",
+  "registration_hash": "6c8cabb8594cb36a2db75885ffb9a59c28266a19ba252beb2eb4fcf4924b93d3",
   "selectivity": {
    "__type__": "Selectivity",
    "alpha": 0.01,
@@ -162,12 +162,12 @@
  "registration": {
   "__type__": "Registration",
   "alpha": 0.05,
-  "cost_model_hash": "266e3c5c133818a13112d6cfac933f9846b778360ee0c490eec265dbe7b4ea85",
+  "cost_model_hash": "6169b770dff081904fcf83c851c2ffa79a001a107f0feacad232a1cc25cfd50a",
   "rule_hash": "3034a8c43d78fec0557ebfa9dbc305cdc7ee23abcf858374f43768700292d43a",
   "t_hi": 0.4,
   "t_lo": 0.1
  },
- "registration_digest": "a438c0564e624a011e7193e585b0f98d424f82810f820f7e78e9449d04885d92",
+ "registration_digest": "6c8cabb8594cb36a2db75885ffb9a59c28266a19ba252beb2eb4fcf4924b93d3",
  "screen": {
   "__type__": "Selectivity",
   "alpha": 0.01,

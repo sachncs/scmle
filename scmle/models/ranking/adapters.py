@@ -22,7 +22,7 @@ class Pointwise(models.Model):
     name = "pointwise_ranker"
     family = "boosting"
     capabilities = models.Capabilities(
-        RANKING, missing=True, cost=3, factor=3.0
+        tasks=RANKING, missing=True, cost=3, factor=3.0
     )
 
     def build(
@@ -48,9 +48,9 @@ class Pointwise(models.Model):
         )
 
     space = search.Space(
-        (
-            search.Real("learning_rate", 0.02, 0.3, log=True),
-            search.Integer("max_leaf_nodes", 8, 64),
+        parameters=(
+            search.Real(name="learning_rate", low=0.02, high=0.3, log=True),
+            search.Integer(name="max_leaf_nodes", low=8, high=64),
         )
     )
 
@@ -65,12 +65,12 @@ class Ranker(models.Model):
     learner: type[estimators.Library] = estimators.Library
     family = "boosting"
     capabilities = models.Capabilities(
-        RANKING, missing=True, cost=3, factor=3.0
+        tasks=RANKING, missing=True, cost=3, factor=3.0
     )
     space = search.Space(
-        (
-            search.Real("learning_rate", 0.02, 0.3, log=True),
-            search.Integer("max_leaves", 8, 64),
+        parameters=(
+            search.Real(name="learning_rate", low=0.02, high=0.3, log=True),
+            search.Integer(name="max_leaves", low=8, high=64),
         )
     )
 
@@ -139,8 +139,12 @@ class Linear(models.Model):
 
     name = "pairwise_linear_ranker"
     family = "linear"
-    capabilities = models.Capabilities(RANKING, scaling=True, cost=2)
-    space = search.Space((search.Real("penalty", 1e-3, 100.0, log=True),))
+    capabilities = models.Capabilities(tasks=RANKING, scaling=True, cost=2)
+    space = search.Space(
+        parameters=(
+            search.Real(name="penalty", low=1e-3, high=100.0, log=True),
+        )
+    )
 
     def build(
         self,

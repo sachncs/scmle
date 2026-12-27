@@ -32,7 +32,9 @@ server; the generated service writes JSON when `SCMLE_LOG_JSON` is set).
 | `scmle claims list\|show\|verify RUN_DIR` | List the claims of a charter run, show one with its hypothesis and checks, or verify the run's ledger and claims (see below). `verify` exits 1 when any step fails. |
 | `scmle frame REQUEST --source S --data X --output DIR` | Draft an unsigned charter, a cost-model record and the questions only a person can answer, from a plain request. Exit 2 when refused. See [ARTIFACTS](ARTIFACTS.md). |
 | `scmle trail build\|verify\|show` | Join the charter, framing, cost model, claim ledger, registry, release state and deployment ledger of one model into a hash-chained, signed trail; verify a trail folder against its own records; print it. `build` and `verify` exit 1 on any finding. See [TRAIL](TRAIL.md). |
-| `scmle records upgrade FOLDER [--dry-run]` | Rewrite the stored records of a folder at the current schema version, keeping a `.bak` of each file; exit 1, with every file restored, if a seal, signature or chain fails to verify (see below). `estimate`, `cluster`, `forget`, `retire`, `delete` and `store` are described at the end of this page. |
+
+`estimate`, `cluster`, `forget`, `retire` and `delete` are described at the
+end of this page.
 
 `plan` and `run` take the same options; `scmle run --help` lists them all.
 The common ones:
@@ -60,7 +62,7 @@ a usage error (exit 64).
 
 The examples on this page run as written, top to bottom, in an empty folder.
 They use a small table with a binary target `churn` and a demonstration
-signing key: `charter sign`, `claims verify`, `records upgrade` and the
+signing key: `charter sign`, `claims verify` and the
 commands that load or write a bundle read it from `SCMLE_SIGNING_KEY`. Save
 this as `make_data.py`:
 
@@ -281,24 +283,10 @@ verification. See [`SECURITY.md`](SECURITY.md).
 
 ## Stored records
 
-```bash
-scmle records upgrade charter_runs/run_* --dry-run
-scmle records upgrade charter_runs/run_*
-```
-
-Records written by an older scmle load without change (each record kind
-migrates on read; see [`RECORD_KEYS.md`](RECORD_KEYS.md)). `records upgrade`
-rewrites them on disk at the current schema version: the charter, the split
-and dataset manifests, the feasibility, error budget and cost model records
-and the claims file, in the folder and its sub-folders. It first verifies
-the stored bytes (each record loads and its seal holds, the charter's hash
-and signature verify with `--key-file FILE` or `SCMLE_SIGNING_KEY`, and a charter
-run passes `claims verify`); if that fails it writes nothing and exits 1.
-It then keeps each old file as `NAME.bak`, writes the new one and verifies
-again; if that fails, every file is restored from its `.bak` and it exits 1.
-`--dry-run` lists the files that would change and writes nothing.
-Hash-chained logs, `negative_control.json` (its digest is in the ledger) and
-the files of a sealed trail are left as stored.
+Each record kind reads only its current schema version: a record written
+at another version is refused with an error that names both versions (see
+[`RECORD_KEYS.md`](RECORD_KEYS.md)). Rewrite such a record with the build
+that wrote it.
 
 ## Serving lifecycle and tracing
 
@@ -473,23 +461,6 @@ interruption resumes from the journal. The key is read from `--key-file` or
 `SCMLE_SIGNING_KEY`; without one nothing is changed. `forget verify` exits 1
 when a receipt's signature does not verify. See
 [`ARTIFACTS.md`](ARTIFACTS.md) for the files.
-
-## Adopting a store into a tenant
-
-```bash
-mkdir -p store
-scmle store adopt --root store/ --tenant acme
-```
-
-Moves every object of a local store that lies outside the tenant
-namespaces into `tenants/<tenant>/`: the migration of a store written
-before tenants were namespaced (see
-[`TENANT_ISOLATION.md`](TENANT_ISOLATION.md)). Each object is copied with
-`if_absent` and its original removed only if unchanged, so running the
-command again after an interruption finishes the move; it prints each key
-it moved, and nothing once the store is adopted. It exits 1 when a
-different object already sits at a destination or the tenant name is
-invalid.
 
 ## Spent confirmation sets
 

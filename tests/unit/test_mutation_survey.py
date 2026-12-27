@@ -38,7 +38,7 @@ def text():
 def test_confidence_remediation_is_exact():
     first = clip("mem://a", transcript=text())
 
-    (finding,) = dataset.Dataset((first,)).confidence([text()])
+    (finding,) = dataset.Dataset(samples=(first,)).confidence([text()])
 
     assert finding.remediation == (
         "Obtain confidence from the transcript provider or record why "
@@ -47,7 +47,7 @@ def test_confidence_remediation_is_exact():
 
 
 def test_drift_remediations_are_exact():
-    single = dataset.Dataset((clip("mem://a"),))
+    single = dataset.Dataset(samples=(clip("mem://a"),))
 
     formats, shapes = single.drift(["a", "b"], [8, 16], [1])
 
@@ -72,7 +72,7 @@ def test_curate_reports_confidence_and_shape_drift_with_sources():
         clip("mem://a", rate=8, label="x", transcript=text()),
         clip("mem://b", rate=16, label="x"),
     )
-    data = dataset.Dataset(samples)
+    data = dataset.Dataset(samples=samples)
 
     report = data.curate()
 

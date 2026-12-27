@@ -121,7 +121,6 @@ def test_a_server_without_a_bundle_is_not_loaded():
 
 def test_digests_name_the_manifest_and_the_schema(scorer, bundle):
     assert scorer.digest == provenance.identify(bundle.info.encode())
-    assert scorer.layout == serving.Inquiry.digest(bundle.schema.anchor())
     assert scorer.layout.startswith("sha256:")
 
 

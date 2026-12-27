@@ -64,7 +64,12 @@ def test_a_job_imports_the_supervisors_scmle_over_a_decoy(
         name="count",
         project={"steps": 2},
         identity="arn:train",
-        retries=retry.Retries(1, 0.01, 1.0, 0.01),
+        retries=retry.Retries(
+            attempts=1,
+            base_delay_seconds=0.01,
+            factor=1.0,
+            max_delay_seconds=0.01,
+        ),
         timeout=60.0,
     )
     manifest = runner.run(spec)

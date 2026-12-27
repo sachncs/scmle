@@ -26,7 +26,7 @@ class ExplodingEstimator(dummy.DummyClassifier):
 class ExplodingAdapter(models.Model):
     name = "exploding"
     family = "test"
-    capabilities = models.Capabilities(BINARY, cost=1)
+    capabilities = models.Capabilities(tasks=BINARY, cost=1)
 
     def build(self, task, seed, params=None):
         return ExplodingEstimator()

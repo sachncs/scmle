@@ -19,7 +19,7 @@
       },
       "trigger_key": "failed",
       "workflow": "scmle-pipeline",
-      "workflow_digest": "ee4ff3734eb719e5dee981c2b5863de84b75fda5ab4d1fd8ff3bf0922c424971",
+      "workflow_digest": "baf1749e9cd14812cbe76b0627c12cc7f9cfa5e4402ec5cdb7dc9591cbc987cb",
       "workflow_version": "1"
     },
     "workflows/scmle-pipeline/runs/scmle-pipeline-2d35836363cb727b/steps/approve.json": {
@@ -133,7 +133,7 @@
       },
       "trigger_key": "waiting",
       "workflow": "scmle-pipeline",
-      "workflow_digest": "ee4ff3734eb719e5dee981c2b5863de84b75fda5ab4d1fd8ff3bf0922c424971",
+      "workflow_digest": "baf1749e9cd14812cbe76b0627c12cc7f9cfa5e4402ec5cdb7dc9591cbc987cb",
       "workflow_version": "1"
     },
     "workflows/scmle-pipeline/runs/scmle-pipeline-2d9565edcfde18a9/steps/approve.json": {

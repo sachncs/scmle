@@ -33,8 +33,8 @@ def bound(
         ValueError: On a count that is not an integer in range or a
             confidence outside (0, 1).
     """
-    qualification.Field("n").count(n, minimum=1)
-    qualification.Field("successes").count(successes)
+    qualification.Field(name="n").count(n, minimum=1)
+    qualification.Field(name="successes").count(successes)
     if successes > n:
         raise errors.InputError("successes must be between 0 and n")
     if not 0.0 < confidence < 1.0:
@@ -67,7 +67,7 @@ def interval(
         ValueError: On invalid counts, confidence or method.
     """
     if method == "exact":
-        qualification.Field("n").count(n, minimum=1)
+        qualification.Field(name="n").count(n, minimum=1)
         return coverage.clopper_pearson(successes, n, confidence)
     if method != "wilson":
         raise errors.InputError(f"method must be one of {METHODS}")

@@ -62,7 +62,13 @@ def undeclared():
 
 def graph():
     made = lineage.Graph()
-    made.add(lineage.Node("raw-source", lineage.Kind.RAW_SOURCE, "0" * 64))
+    made.add(
+        lineage.Node(
+            identifier="raw-source",
+            kind=lineage.Kind.RAW_SOURCE,
+            digest="0" * 64,
+        )
+    )
     return made
 
 

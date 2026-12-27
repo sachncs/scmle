@@ -300,7 +300,9 @@ def supervise(payload: Payload) -> experiments.Trial:
         The trial result, `FAILED` with a `TrialError` message if a limit
         was exceeded.
     """
-    supervisor = limits.Supervisor(payload.ceiling, payload.memory)
+    supervisor = limits.Supervisor(
+        ceiling=payload.ceiling, memory=payload.memory
+    )
     try:
         trial: experiments.Trial = supervisor.run(evaluate, payload)
     except limits.TrialError as error:

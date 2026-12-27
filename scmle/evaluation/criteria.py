@@ -11,39 +11,10 @@ from typing import Any
 from typing import ClassVar
 
 from scmle.contracts import errors
-from scmle.contracts import records
 from scmle.evaluation import metrics
 
 HIGHER = "higher"
 LOWER = "lower"
-
-
-def orient(layout: records.Layout) -> records.Layout:
-    """Writes the stored direction flag as the direction's name.
-
-    Args:
-        layout: The record with `direction` as a bool.
-
-    Returns:
-        The record with `direction` as `higher` or `lower`.
-    """
-    if isinstance(layout.get("direction"), bool):
-        layout["direction"] = HIGHER if layout["direction"] else LOWER
-    return layout
-
-
-def flag(layout: records.Layout) -> records.Layout:
-    """Undoes `orient`: writes the direction's name as a bool.
-
-    Args:
-        layout: The record with `direction` as `higher` or `lower`.
-
-    Returns:
-        The record with `direction` true for `higher`.
-    """
-    if isinstance(layout.get("direction"), str):
-        layout["direction"] = layout["direction"] == HIGHER
-    return layout
 
 
 @dataclasses.dataclass(frozen=True)
@@ -56,18 +27,10 @@ class Criterion:
         achieved: The locked-test score (NaN when it could not be computed).
         direction: The metric's direction.
         met: Whether the score satisfies the threshold.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `direction` as `direction`, `higher` or
-            `lower`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={"higher_is_better": "direction"},
-            change=orient,
-            revert=flag,
-        ),
-    )
+    current: ClassVar[int] = 2
 
     metric: str
     required: float
@@ -82,9 +45,9 @@ class Criterion:
             A mapping of every field of the result, with the metric's
             direction as `higher` or `lower`.
         """
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        record = dataclasses.asdict(self)
+        record["direction"] = HIGHER if self.direction else LOWER
+        return record
 
 
 def check(

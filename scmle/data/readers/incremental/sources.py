@@ -64,7 +64,7 @@ class Source(abc.ABC):
             IncrementalError: With code "checkpoint_mismatch" if the
                 checkpoint belongs to another source.
         """
-        current = checkpoint or timeline.Checkpoint(self.identity)
+        current = checkpoint or timeline.Checkpoint(source=self.identity)
         try:
             current.bind(self.identity)
         except ValueError as error:
@@ -135,9 +135,9 @@ class Source(abc.ABC):
             (event.sequence for event in selected), default=current.sequence
         )
         position = timeline.Checkpoint(
-            self.identity,
-            max(sequence, current.sequence),
-            current.horizon(selected),
+            source=self.identity,
+            sequence=max(sequence, current.sequence),
+            watermark=current.horizon(selected),
         )
         logger.debug(
             "selected %d of %d events, %d duplicate and %d late",
@@ -147,11 +147,11 @@ class Source(abc.ABC):
             len(late),
         )
         return timeline.Batch(
-            self.identity,
-            selected,
-            position,
-            tuple(sorted(duplicates)),
-            tuple(sorted(late)),
+            identity=self.identity,
+            events=selected,
+            checkpoint=position,
+            duplicates=tuple(sorted(duplicates)),
+            late=tuple(sorted(late)),
             more=len(eligible) > len(selected),
         )
 

@@ -166,24 +166,22 @@ class Store(objectstore.Depot):
         key: str,
         data: bytes,
         *,
-        if_absent: bool = False,
-        if_version: str | None = None,
+        exclusive: bool = False,
+        expected: str | None = None,
     ) -> objectstore.Metadata:
         """Stores `data` if the role may write `key` (see `Depot.put`).
 
         Args:
             key: The object key.
             data: The content to store.
-            if_absent: Create the object only if none exists.
-            if_version: Replace only if the current version is this one.
+            exclusive: Create the object only if none exists.
+            expected: Replace only if the current version is this one.
 
         Returns:
             The metadata of the stored object.
         """
         self.permit(key)
-        return self.inner.put(
-            key, data, if_absent=if_absent, if_version=if_version
-        )
+        return self.inner.put(key, data, exclusive=exclusive, expected=expected)
 
     def get(self, key: str) -> tuple[bytes, objectstore.Metadata]:
         """Reads an object if the role may read it (see `Depot.get`).
@@ -224,12 +222,12 @@ class Store(objectstore.Depot):
         self.read(prefix)
         return self.inner.catalog(prefix)
 
-    def delete(self, key: str, *, if_version: str | None = None) -> None:
+    def delete(self, key: str, *, expected: str | None = None) -> None:
         """Deletes an object if the role may write the key (see `Depot`).
 
         Args:
             key: The object key.
-            if_version: Remove only if the current version is this one.
+            expected: Remove only if the current version is this one.
         """
         self.permit(key)
-        self.inner.delete(key, if_version=if_version)
+        self.inner.delete(key, expected=expected)

@@ -45,13 +45,13 @@ def framing(folder):
         folder: The certificate folder.
     """
     result = qualification.Certificate(
-        baseline.DETECTOR_ID,
-        baseline.DEFECT_TYPE,
-        TRIALS,
-        TRIALS,
-        5 * TRIALS,
-        0,
-        (0, "t", 0),
+        detector=baseline.DETECTOR_ID,
+        defect=baseline.DEFECT_TYPE,
+        planted=TRIALS,
+        detected=TRIALS,
+        clean=5 * TRIALS,
+        alarms=0,
+        seeds=(0, "t", 0),
     )
     item = certificates.certify(
         baseline.DETECTOR_ID,

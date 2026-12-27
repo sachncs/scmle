@@ -26,7 +26,9 @@ def point(x, y):
 
 
 def mark(identifier, x, y, **kwargs):
-    return geometry.Placemark(identifier, point(x, y), **kwargs)
+    return geometry.Placemark(
+        identifier=identifier, geometry=point(x, y), **kwargs
+    )
 
 
 def grid(crs="EPSG:3857", labels=None):
@@ -197,7 +199,7 @@ def test_a_placemark_bounds_a_polygon():
         "type": "Polygon",
         "coordinates": [[[0, 0], [4, 0], [4, 2], [0, 2], [0, 0]]],
     }
-    feature = geometry.Placemark("p", square)
+    feature = geometry.Placemark(identifier="p", geometry=square)
     assert feature.bounds == (0.0, 0.0, 4.0, 2.0)
     assert feature.centroid == (2.0, 1.0)
     moved = feature.substituted(0, 7)
@@ -207,11 +209,15 @@ def test_a_placemark_bounds_a_polygon():
 
 def test_a_placemark_with_elevation_bounds_only_x_and_y():
     feature = geometry.Placemark(
-        "p", {"type": "LineString", "coordinates": [[0, 0, 100], [1, 1, 100]]}
+        identifier="p",
+        geometry={
+            "type": "LineString",
+            "coordinates": [[0, 0, 100], [1, 1, 100]],
+        },
     )
     assert feature.bounds == (0.0, 0.0, 1.0, 1.0)
     point = geometry.Placemark(
-        "q", {"type": "Point", "coordinates": [3, 4, 9, 7]}
+        identifier="q", geometry={"type": "Point", "coordinates": [3, 4, 9, 7]}
     )
     assert point.bounds == (3.0, 4.0, 3.0, 4.0)
 
@@ -224,14 +230,19 @@ def test_a_collection_of_mixed_dimensions_bounds_only_x_and_y():
             {"type": "LineString", "coordinates": [[0, 1, 50], [2, 3, -50]]},
         ],
     }
-    assert geometry.Placemark("c", collection).bounds == (0.0, -2.0, 5.0, 3.0)
+    assert geometry.Placemark(identifier="c", geometry=collection).bounds == (
+        0.0,
+        -2.0,
+        5.0,
+        3.0,
+    )
 
 
 def test_a_placemark_rejects_bad_metadata():
     with pytest.raises(errors.InputError, match="feature_id"):
         mark(" ", 0, 0)
     with pytest.raises(geometry.GeometryError, match="must be an object"):
-        geometry.Placemark("a", [0, 0])
+        geometry.Placemark(identifier="a", geometry=[0, 0])
     with pytest.raises(geometry.GeometryError, match="property names"):
         mark("a", 0, 0, properties={1: 2})
     with pytest.raises(geometry.GeometryError, match="JSON-native"):
@@ -513,8 +524,8 @@ def test_curate_measures_autocorrelation_for_numeric_labels():
 
 def test_findings_flag_mixed_geometry_and_temporal_state():
     line = geometry.Placemark(
-        "l",
-        {"type": "LineString", "coordinates": [[0, 0], [1, 1]]},
+        identifier="l",
+        geometry={"type": "LineString", "coordinates": [[0, 0], [1, 1]]},
         time="2020-01-01T00:00:00Z",
     )
     data = dataset.Dataset(features=(mark("a", 0, 0), line), crs="X")
@@ -585,7 +596,8 @@ def test_permutation_p_value_counts_exceedances():
 
 def test_prepare_features_lists_bounds_and_centroids():
     line = geometry.Placemark(
-        "l", {"type": "LineString", "coordinates": [[0, 0], [2, 4]]}
+        identifier="l",
+        geometry={"type": "LineString", "coordinates": [[0, 0], [2, 4]]},
     )
     prepared = dataset.Dataset(features=(line,), crs="X").prepare()
     assert prepared.values == ((0.0, 0.0, 2.0, 4.0, 2.0, 4.0, 1.0, 2.0, 4.0),)
@@ -598,7 +610,8 @@ def test_prepare_features_lists_bounds_and_centroids():
 def test_envelop_and_straddle_count_blocks():
     # Enforces website/src/pages/docs/api.astro:453.
     line = geometry.Placemark(
-        "l", {"type": "LineString", "coordinates": [[0, 0], [2.5, 0.5]]}
+        identifier="l",
+        geometry={"type": "LineString", "coordinates": [[0, 0], [2.5, 0.5]]},
     )
     data = dataset.Dataset(features=(line, mark("p", 1, 0)), crs="X")
     assert data.envelop(1.0) == {"l": (0, 0, 2, 0), "p": (1, 0, 1, 0)}

@@ -1,28 +1,22 @@
 """`evaluation.json` and five write-only kinds write single-word keys (phase 5).
 
-`evaluation.json` moves to version 2 (`schema_version` 2); its reader,
-`results.evaluation`, takes a version-1 file (no version key) or a version-2
-one to the version-2 layout, and the step downgrades back. The six F6 kinds
-(the non-tabular `Scope`, the bundle `Manifest`, the claims-audit
-`Verification`, the inference `Link` and the retry policy `Retries`; the
-modality lifecycle's `Package` was deleted with it) route `encode` through
-their `KEYS` migration; the ones that are read back accept either layout,
-and the hashed one (`Link`) keeps its version-1 anchor.
+`evaluation.json` is at version 2 (`schema_version` 2): the run builds it
+under the long names of its parts and `results.Evaluation.write` spells it
+in single words; `results.Evaluation.read` refuses any other version. The
+F6 kinds (the non-tabular `Scope`, the bundle `Manifest`, the claims-audit
+`Verification`, the inference `Link` and the retry policy `Retries`) write
+single-word keys.
 """
-
-import json
 
 import pytest
 
 from scmle.api import non_tabular
-from scmle.artifacts import reproducibility
 from scmle.artifacts import results
 from scmle.artifacts.bundle import provenance
 from scmle.artifacts.claims_audit import verdict
 from scmle.contracts import records
 from scmle.inference import evidence
 from scmle.runtime import retry
-from scmle.trail import reports
 
 NOW = "2026-01-01T00:00:00+00:00"
 DIGEST = "a" * 64
@@ -30,7 +24,7 @@ LINK_DIGEST = "7ce5adbe5f79c2e07aff5c1a7cae04c461a734612d856fd38032530e7e147302"
 
 
 def original() -> dict:
-    """An `evaluation.json` as version 1 wrote it (no version key)."""
+    """An evaluation under the long names the run builds it with."""
     return {
         "run_id": "run-1",
         "task": "binary",
@@ -151,64 +145,30 @@ def current() -> dict:
     }
 
 
-def test_evaluation_reads_version_one_as_version_two():
-    assert results.evaluation(original()) == current()
-
-
 def test_evaluation_reads_version_two_unchanged():
-    assert results.evaluation(current()) == current()
+    assert results.Evaluation.read(current()) == current()
+
+
+def test_evaluation_writes_the_long_names_in_single_words():
+    assert results.Evaluation.write(original()) == current()
 
 
 def test_evaluation_direction_is_lower_for_a_loss():
     record = original() | {"metric_greater_is_better": False}
-    assert results.evaluation(record)["direction"] == "lower"
+    assert results.Evaluation.write(record)["direction"] == "lower"
 
 
-def test_evaluation_downgrades_to_version_one():
-    layout = current()
-    del layout[records.KEY]
-    assert records.History(results.MIGRATIONS).downgrade(layout) == original()
-
-
-def test_evaluation_refuses_a_newer_version():
-    with pytest.raises(ValueError, match="newer"):
-        results.evaluation(current() | {"schema_version": 3})
+@pytest.mark.parametrize("version", [1, 3])
+def test_evaluation_refuses_another_version(version):
+    with pytest.raises(ValueError, match="reads only version 2"):
+        results.Evaluation.read(current() | {"schema_version": version})
 
 
 def test_evaluation_keys_are_single_words():
-    stored = results.evaluation(original())
+    stored = results.Evaluation.write(original())
     groups = ("selected", "rows", "digests", "release")
     keys = [*stored, *(key for name in groups for key in stored[name])]
     assert [k for k in keys if "_" in k] == [records.KEY]
-
-
-@pytest.mark.parametrize("layout", [original, current])
-def test_reread_reads_either_version(tmp_path, layout):
-    (tmp_path / "trials").mkdir()
-    for name, body in {
-        "config.json": {},
-        "dataset_manifest.json": {},
-        "evaluation.json": layout(),
-    }.items():
-        (tmp_path / name).write_text(json.dumps(body), encoding="utf-8")
-    read = reproducibility.reread(tmp_path)
-    assert read["split"] == "sha256:split"
-    assert read["selected"] == ("logistic", "default", '{"C": 1.0}')
-
-
-@pytest.mark.parametrize("layout", [original, current])
-def test_experiment_report_reads_either_version(tmp_path, layout):
-    base = tmp_path / "trail" / "retained" / "run"
-    (base / "trials").mkdir(parents=True)
-    (base / "evaluation.json").write_text(
-        json.dumps(layout()), encoding="utf-8"
-    )
-    body = reports.experiments(tmp_path / "trail")
-    assert body["selected_trial"] == "trial_0001"
-    assert body["selected_model"] == "logistic"
-    assert body["selection_policy"] == "best mean"
-    assert body["cv_interval"] == [0.7, 0.9]
-    assert body["test_metrics"] == {"roc_auc": 0.81}
 
 
 def test_scope_writes_single_word_keys():
@@ -223,7 +183,7 @@ def test_scope_writes_single_word_keys():
     assert written["family"] == scope.family
     assert "decoder_policy" not in written
     assert "model_family" not in written
-    assert non_tabular.Scope.KEYS.downgrade(written) == {
+    assert non_tabular.Scope.spelling.read(written) == {
         "modality": "image",
         "representation": "pixels",
         "decoder_policy": "caller decodes",
@@ -260,16 +220,6 @@ def test_manifest_writes_single_word_keys():
         assert old not in written
 
 
-def test_manifest_reads_either_layout():
-    info = manifest()
-    written = info.encode()
-    assert provenance.Manifest.read(written) == info
-    assert (
-        provenance.Manifest.read(provenance.Manifest.KEYS.downgrade(written))
-        == info
-    )
-
-
 def test_verification_writes_directory():
     written = verdict.Verification("runs/r1", ()).encode()
     assert written["directory"] == "runs/r1"
@@ -300,38 +250,12 @@ def test_link_writes_digests():
     }
 
 
-def test_link_node_digest_is_anchored_at_version_one():
-    node = link().node()
-    assert node.digest == LINK_DIGEST
-    assert set(node.attributes) == {
-        "event_id",
-        "input_fingerprint",
-        "output_fingerprint",
-        "bundle_digest",
-        "timestamp",
-    }
-
-
 def test_retries_writes_single_word_keys():
-    written = retry.Retries(4, 0.25, 3.0, 9.0).encode()
+    written = retry.Retries(
+        attempts=4, base_delay_seconds=0.25, factor=3.0, max_delay_seconds=9.0
+    ).encode()
     assert written == {
         "attempts": 4,
         "delays": {"base": 0.25, "cap": 9.0},
         "factor": 3.0,
     }
-
-
-def test_retries_reads_either_layout():
-    policy = retry.Retries(4, 0.25, 3.0, 9.0)
-    assert retry.Retries.decode(policy.encode()) == policy
-    assert (
-        retry.Retries.decode(
-            {
-                "max_attempts": 4,
-                "base_delay_seconds": 0.25,
-                "factor": 3.0,
-                "max_delay_seconds": 9.0,
-            }
-        )
-        == policy
-    )

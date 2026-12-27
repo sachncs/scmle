@@ -103,7 +103,7 @@ Named as the vocabulary headed them, since the modules are gone.
 The bounded modality lifecycle wrote them: its signed recovery checkpoint,
 its report (with the evaluation stage record) and its package identity.
 The lifecycle was deleted (plan item 1.J) and a modality run now writes an
-engine run and a `kinds.package` record, so no migration of these is kept.
+engine run and a `kinds.package` record.
 """
 MOVED = {
     "models/modality_lifecycle/curators.py Curation": (
@@ -116,7 +116,7 @@ MOVED = {
 """Vocabulary kinds whose class still writes the record from another module.
 
 The modality lifecycle was deleted and its signed curation record moved to
-`kinds.dossier`, which still reads both of its old layouts; the map files
+`kinds.dossier`; the map files
 the vocabulary's rows under that module, merged into one kind.
 """
 
@@ -129,43 +129,30 @@ certificates, governance, deployment and monitoring records, run manifests
 and evaluation members). Each name became one word or a nested object:
 `data_hash` is now `digests.data`, `row_count` is now `rows`, `run_id` is
 `identifier` on the record that is the run and `run` on a record that
-refers to a run. Every renamed record kind has a higher `schema_version`,
-except the few that carry none (a trial checkpoint): scmle tells their two
-layouts apart by the keys. The
-write-only records (detector certificates, framing and ingest reports,
+refers to a run. Every renamed record kind has a higher `schema_version`.
+The write-only records (detector certificates, framing and ingest reports,
 robustness and causal reports, decision reports, capability, modality,
 observability and performance contracts, release policies and explanation
 evidence, modality curation and data-store reports, evaluation and model
 reports, model cards, deployment, monitoring, operations and workflow
 records) were renamed in a second pass and are listed here too.
 
-**scmle reads old files itself.** Each record kind has a migration, so a
-folder written by an older scmle loads without any change. Hashes and
-signatures that were anchored at version 1 (the charter hash, the custody
-seal, the ledger chains, HMAC-signed records) are checked on the stored
-bytes before the migration, so old seals keep verifying. The one
-exception is the bounded modality lifecycle's checkpoint, report and
-package (`modality_lifecycle.json`, `model/manifest.json`), which scmle no
-longer reads: a modality run now trains on the shared engine and writes a
-`modality_package.json` record, so retrain to serve such a model.
+**scmle reads only the current layout.** Each record kind reads one
+schema version, the one this build writes; a file written at another
+version is refused with an error that names both versions, and the
+migrations that once read older layouts are gone. Hashes and signatures
+(the charter hash, the custody seal, the ledger chains, HMAC-signed
+records) are computed over the current layout, so a file sealed by an
+older build does not verify here: rewrite it with the build that wrote it,
+or run again. The bounded modality lifecycle's checkpoint, report and
+package (`modality_lifecycle.json`, `model/manifest.json`) are not read
+either: a modality run trains on the shared engine and writes a
+`modality_package.json` record.
 
 **Update your own scripts** if they read these files directly
 (with `json.load`, `jq`, a dashboard query or a notebook). For each key you
 read, look up its record below and read the new key; a dotted name such as
-`digests.charter` is a nested object (`record["digests"]["charter"]`). To
-read both old and new files, try the new key first and fall back to the old
-one, as `scripts/trace_model.py` does in its `field` helper.
-
-**To rewrite a folder at the current version**, run `scmle records upgrade
-FOLDER` (add `--dry-run` to list what would change, `--key-file` for the
-signing key; default `SCMLE_SIGNING_KEY`). It rewrites the charter, the
-split and dataset manifests, the feasibility, error budget and cost model
-records and the claims file through their migrations, keeps each old file
-as `NAME.bak`, and verifies the seals, signatures and chains on the stored
-bytes before and after; if the check after the rewrite fails, every file is
-restored from its `.bak` and the command exits 1. Hash-chained logs, the
-negative control (its digest is in the ledger) and sealed trails are left
-as stored; they still load through their migrations.
+`digests.charter` is a nested object (`record["digests"]["charter"]`).
 
 Records are listed by class. The files most scripts read hold these:
 `analysis_charter.json` holds an `AnalysisCharter` (with its `Question`,
@@ -174,9 +161,8 @@ Records are listed by class. The files most scripts read hold these:
 `Manifest`, `feasibility.json` a `Feasibility`, `decision_cost_model.json`
 a `Tariff`, an `--attestations` file `Affidavit` rows (with
 `Attestation` fields), a loop `policy.json` a `Preregistration`,
-`config.json` a `Config` (with its `sections.py` parts; old files still
-load and keep their `config_hash`), and `evaluation.json` the
-`Evaluation` record (`schema_version` 2).
+`config.json` a `Config` (with its `sections.py` parts), and
+`evaluation.json` the `Evaluation` record (`schema_version` 2).
 [`ARTIFACTS.md`](ARTIFACTS.md) lists every file a run writes.
 
 The same map is machine-readable in

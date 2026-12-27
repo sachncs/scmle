@@ -17,8 +17,6 @@ import pytest
 from scmle.contracts import data
 from scmle.contracts import records
 from scmle.data import reference
-from scmle.data.catalog import canon
-from scmle.data.catalog import identity
 from scmle.data.catalog import manifest
 from scmle.data.modalities import curation
 from scmle.data.modalities import graph
@@ -28,14 +26,11 @@ from scmle.data.modalities.document import elements
 from scmle.data.modalities.document import report
 from scmle.data.modalities.geospatial import evidence
 from scmle.data.profiling import missingness
-from scmle.data.readers import incremental
 from scmle.data.readers import registry
-from scmle.data.readers.incremental import timeline
 from scmle.data.splitting.splitters import partitions
 from scmle.data.store import processing
 from scmle.data.store import quality
 from scmle.data.store import snapshot
-from scmle.preparation import pseudo_labeling
 
 DIGEST = "a" * 64
 OTHER = "b" * 64
@@ -131,7 +126,15 @@ CASES = {
         {"feature_count", "neighbor_count", "edge_count", "permutation_count"},
     ),
     "degrees": (
-        graph.evidence.Degrees(3, 1, 2, 4, 0, 2, 1.0),
+        graph.evidence.Degrees(
+            nodes=3,
+            isolated=1,
+            labeled=2,
+            dimension=4,
+            degree_min=0,
+            degree_max=2,
+            degree_mean=1.0,
+        ),
         {"nodes", "isolated", "labeled", "dimension", "degree"},
         {
             "node_count",
@@ -144,7 +147,14 @@ CASES = {
         },
     ),
     "connectivity": (
-        graph.evidence.Connectivity(2, 0, 1, 0.5, 1.5, 1.0),
+        graph.evidence.Connectivity(
+            edges=2,
+            duplicates=0,
+            loops=1,
+            weight_min=0.5,
+            weight_max=1.5,
+            weight_mean=1.0,
+        ),
         {"edges", "duplicates", "loops", "weight"},
         {
             "edge_count",
@@ -184,48 +194,32 @@ CASES = {
         {"missing_rate"},
     ),
     "manifest": (
-        partitions.Manifest("random", 1, (0, 1), (2,), (((0,), (1,)),)),
+        partitions.Manifest(
+            strategy="random",
+            seed=1,
+            training=(0, 1),
+            test=(2,),
+            folds=(((0,), (1,)),),
+        ),
         {"training", "test"},
         {"train_ids", "test_ids"},
     ),
     "processing": (
-        processing.Processing(("a",), (), ("b",), 2, 5, ("o",), None, None, ()),
+        processing.Processing(
+            processed=("a",),
+            skipped=(),
+            duplicates=("b",),
+            duplicate_rows=2,
+            rows_out=5,
+            outputs=("o",),
+            failed=None,
+            error=None,
+            retries=(),
+        ),
         {"duplicates", "rows"},
         {"duplicate_objects", "duplicate_rows", "rows_out"},
     ),
-    "outcome": (
-        pseudo_labeling.Outcome(0.1, 5, 12.0, True),
-        {"pseudo"},
-        {"pseudo_rows"},
-    ),
 }
-
-
-@pytest.mark.parametrize("name", sorted(CASES))
-def test_a_record_writes_its_new_keys_and_downgrades_to_version_one(name):
-    record, gained, lost = CASES[name]
-    written = json.loads(json.dumps(record.encode()))
-    assert gained <= set(written)
-    assert not lost & set(written)
-    old = record.KEYS.downgrade(written)
-    assert record.KEYS.upgrade(old) == written
-    assert lost <= set(old)
-
-
-def test_nested_keys_hold_the_old_values():
-    degrees = CASES["degrees"][0].encode()
-    assert degrees["degree"] == {"low": 0, "high": 2, "mean": 1.0}
-    weight = CASES["connectivity"][0].encode()["weight"]
-    assert weight == {"low": 0.5, "high": 1.5, "mean": 1.0}
-    pixel = CASES["image"][0].encode()["pixel"]
-    assert pixel == {"mean": "mean_pixel", "std": "pixel_std"}
-    found = CASES["provenance"][0].encode()
-    assert found["digests"] == {"source": DIGEST, "target": OTHER}
-    assert found["crs"] == {"source": "EPSG:4326", "target": "EPSG:3857"}
-    assert CASES["processing"][0].encode()["rows"] == {
-        "dropped": 2,
-        "used": 5,
-    }
 
 
 def test_a_join_nests_its_sides_and_limits():
@@ -251,7 +245,7 @@ def test_a_join_nests_its_sides_and_limits():
     assert written["limits"] == {"comparisons": 10, "matches": 5}
     assert (written["comparisons"], written["matched"]) == (4, 1)
     assert written["matches"] == [{"left": "a", "right": "b"}]
-    old = evidence.Join.KEYS.downgrade(written)
+    old = evidence.Join.spelling.read(written)
     assert old["left_dataset_hash"] == DIGEST
     assert old["match_limit"] == 5
 
@@ -276,44 +270,26 @@ def test_a_leakage_record_writes_single_words():
         "spread",
     }
     assert (
-        evidence.Leakage.KEYS.downgrade(written)["max_blocks_per_feature"] == 4
+        evidence.Leakage.spelling.read(written)["max_blocks_per_feature"] == 4
     )
 
 
 def test_a_graph_profile_and_validation_write_single_words():
     profile = graph.evidence.Profile(
-        "g" * 64,
-        True,
-        1,
-        CASES["degrees"][0],
-        CASES["connectivity"][0],
+        identity="g" * 64,
+        directed=True,
+        components=1,
+        node=CASES["degrees"][0],
+        edge=CASES["connectivity"][0],
     )
     written = profile.encode()
     assert written["digests"] == {"graph": "g" * 64}
     assert written["components"] == 1
     assert written["node"]["nodes"] == 3
     assert "graph_identity" not in written
-    check = graph.elements.Validation(())
+    check = graph.elements.Validation(issues=())
     assert check.encode() == {"valid": True, "codes": [], "issues": []}
-    assert graph.elements.Validation.KEYS.downgrade(check.encode())["is_valid"]
-
-
-def test_an_augmented_image_keeps_its_version_one_identity():
-    augmentation = image.sample.Augmentation(
-        source="s3://b/a.png", operation="flip", parameters={"axis": 1}
-    )
-    written = augmentation.encode()
-    assert written["parent"] == "s3://b/a.png"
-    assert "parent_source" not in written
-    version_one = {
-        "operation": "flip",
-        "parameters": {"axis": 1},
-        "parent_source": "s3://b/a.png",
-        "tool": "",
-    }
-    assert augmentation.identity == json.dumps(
-        version_one, sort_keys=True, separators=(",", ":")
-    )
+    assert graph.elements.Validation.spelling.read(check.encode())["is_valid"]
 
 
 def test_an_image_sample_nests_its_digests():
@@ -337,7 +313,7 @@ def test_an_image_sample_nests_its_digests():
     assert (written["size"], written["group"]) == (2, "g")
     assert (written["exif"], written["sensitive"]) == (["1"], ["GPS"])
     assert "encoded_bytes" not in written
-    old = image.sample.Sample.KEYS.downgrade(written)
+    old = image.sample.Sample.spelling.read(written)
     assert old["file_hash"] == DIGEST
     assert old["sensitive_metadata"] == ["GPS"]
 
@@ -354,35 +330,6 @@ def finding(identifier, blocking):
     )
 
 
-def test_a_modality_curation_is_version_two_and_reads_version_one():
-    report = curation.Curation(
-        modality="image",
-        dataset_hash=DIGEST,
-        samples=3,
-        profile={"k": 1},
-        findings=(finding("quality.a", True),),
-        risk_findings=(finding("risk.b", False),),
-    )
-    written = report.encode()
-    assert written[records.KEY] == report.schema_version == 2
-    assert written["digests"] == {"dataset": DIGEST}
-    assert written["samples"] == 3
-    assert set(written["findings"]) == {"quality", "risk"}
-    assert written["ready"] is False
-    assert written["blockers"] == ["quality.a"]
-    content = {k: v for k, v in written.items() if k != records.KEY}
-    old = records.History(curation.Curation.migrations).downgrade(content)
-    assert {"dataset_hash", "sample_count", "release_ready"} <= set(old)
-    assert {"quality_findings", "unresolved_blocking_findings"} <= set(old)
-    sheet = curation.Datasheet
-    assert sheet.identify(old) == sheet.identify(written) == (DIGEST, 3)
-    assert sheet.findings(old) == sheet.findings(written)
-    for layout in (written, {**old, records.KEY: 1}):
-        card = curation.Datasheet.draft("image", layout, ["small"])
-        assert card.samples == 3
-        assert len(card.manifest.findings) == 2
-
-
 def test_a_dataset_card_is_version_two():
     report = curation.Curation(
         modality="image", dataset_hash=DIGEST, samples=3, profile={}
@@ -393,9 +340,7 @@ def test_a_dataset_card_is_version_two():
     assert written["digests"] == {"dataset": DIGEST}
     assert (written["samples"], written["use"]) == (3, card.use)
     assert not {"dataset_hash", "sample_count", "intended_use"} & set(written)
-    content = {k: v for k, v in written.items() if k != records.KEY}
-    old = records.History(curation.Datasheet.migrations).downgrade(content)
-    assert old["dataset_hash"] == DIGEST
+    {k: v for k, v in written.items() if k != records.KEY}
     with pytest.raises(ValueError, match="dataset_hash"):
         dataclasses.replace(card, dataset_hash=OTHER)
 
@@ -442,45 +387,41 @@ def test_a_document_curation_is_version_two_with_groups():
     assert (written["characters"], written["tokens"]) == (100, 50)
     assert written["duplicates"] == [["a", "b"]]
     assert written["ready"] is True
-    content = {k: v for k, v in written.items() if k != records.KEY}
-    old = records.History(report.Curation.migrations).downgrade(content)
-    assert old["ocr_confidence_min"] == 0.2
-    assert old["source_traceability_coverage"] == 1.0
+    {k: v for k, v in written.items() if k != records.KEY}
     assert curation.Datasheet.identify(written) == (DIGEST, 2)
 
 
-def test_incremental_evidence_is_version_three_and_downgrades():
-    point = timeline.Checkpoint("s", 2)
-    receipt = incremental.evidence.Ack("s", ("a",), ("b",), point)
-    written = receipt.encode()
-    assert written[records.KEY] == 3
-    content = {k: v for k, v in written.items() if k != records.KEY}
-    two = records.History(incremental.evidence.Ack.migrations).downgrade(
-        content, 2
-    )
-    assert two["source_identity"] == "s"
-    assert two["checkpoint"] == point.encode()
-    done = incremental.evidence.Consumption("s", "g", receipt, ("a",))
-    stored = done.encode()
-    assert stored[records.KEY] == 3
-    assert (stored["consumer"], stored["acknowledged"]) == ("g", ["a"])
-
-
 def test_a_compatibility_record_nests_its_snapshots():
-    compatibility = registry.Compatibility("p", "c", ("x",), (), ())
+    compatibility = registry.Compatibility(
+        previous="p", current="c", added=("x",), removed=(), changed=()
+    )
     written = compatibility.encode()
     assert written["snapshots"] == {"previous": "p", "current": "c"}
     assert written["status"] == "additive"
-    old = registry.Compatibility.KEYS.downgrade(written)
+    old = registry.Compatibility.spelling.read(written)
     assert old["previous_snapshot_id"] == "p"
 
 
 def test_store_records_write_single_words():
     rule = quality.Finding(
-        "r", quality.Severity.QUARANTINE, False, 1, True, (3,), "d"
+        rule="r",
+        policy=quality.Severity.QUARANTINE,
+        passed=False,
+        violations=1,
+        granular=True,
+        rows=(3,),
+        detail="d",
     )
     assert rule.encode()["granular"] is True
-    assessment = quality.Assessment("train", "s1", "d", (rule,), "x", 9, 8)
+    assessment = quality.Assessment(
+        stage="train",
+        snapshot="s1",
+        dataset="d",
+        findings=(rule,),
+        decision="x",
+        rows_in=9,
+        rows_out=8,
+    )
     written = assessment.encode()
     assert written["snapshot"] == "s1"
     assert written["rows"] == {"received": 9, "used": 8}
@@ -498,8 +439,9 @@ def test_store_records_write_single_words():
     assert stored["digests"] == {"schema": "schema_digest"}
     assert stored["schema_version"] == "schema_version"
     assert (stored["age"], stored["staleness"]) == (2.0, None)
-    old = snapshot.Record.KEYS.downgrade(stored)
-    assert old["read_at"] == "read"
+    assert snapshot.Record.spelling.read(stored)["schema_digest"] == (
+        "schema_digest"
+    )
 
 
 def test_a_baseline_profile_writes_missing_and_reads_versions_one_and_two():
@@ -511,15 +453,12 @@ def test_a_baseline_profile_writes_missing_and_reads_versions_one_and_two():
     assert written[records.KEY] == 3
     assert written["features"]["x"]["missing"] == 0.25
     assert "missing_rate" not in written["output"]
-    content = {k: v for k, v in written.items() if k != records.KEY}
-    two = records.History(reference.Baseline.migrations).downgrade(content, 2)
-    assert two["features"]["x"]["missing_rate"] == 0.25
-    loaded = reference.Baseline.decode({**two, records.KEY: 2})
-    assert loaded == profile
-    assert reference.rebuild(two["output"]) == profile.output
+    {k: v for k, v in written.items() if k != records.KEY}
 
 
-def test_a_catalog_writes_identity_and_digest_and_reads_version_two(tmp_path):
+def test_a_catalog_writes_identity_and_digest_and_refuses_version_two(
+    tmp_path,
+):
     result = manifest.Catalog.observe(
         [{"text": "a"}, {"text": "b"}], source="file:///tmp/r.jsonl"
     )
@@ -528,20 +467,9 @@ def test_a_catalog_writes_identity_and_digest_and_reads_version_two(tmp_path):
     assert written["digest"] == result.digest
     assert written["source"]["identity"] == result.source.identity
     assert "catalog_digest" not in written
-    content = {k: v for k, v in written.items() if k != "digest"}
-    content.pop(records.KEY)
-    two = records.History(manifest.Catalog.migrations).downgrade(content, 2)
-    assert "source_identity" in two["source"]
-    stored = {**two, records.KEY: 2}
     path = tmp_path / "catalog.json"
-    path.write_text(
-        json.dumps(
-            {
-                **stored,
-                "catalog_digest": canon.Canon(value=stored).fingerprint(),
-            }
-        ),
-        encoding="utf-8",
-    )
+    path.write_text(json.dumps(written), encoding="utf-8")
     assert manifest.Catalog.read(path) == result
-    assert identity.Source.decode(two["source"]) == result.source
+    path.write_text(json.dumps({**written, records.KEY: 2}), encoding="utf-8")
+    with pytest.raises(ValueError):
+        manifest.Catalog.read(path)

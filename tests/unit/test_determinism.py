@@ -117,8 +117,16 @@ def test_stamps_and_readings_are_left_out_of_a_digest(key):
 
 def graph(stamp):
     found = lineage.Graph()
-    found.add(lineage.Node("model", lineage.Kind.MODEL, "m" * 64))
-    found.add(lineage.Node("evaluation", lineage.Kind.EVALUATION, stamp))
+    found.add(
+        lineage.Node(
+            identifier="model", kind=lineage.Kind.MODEL, digest="m" * 64
+        )
+    )
+    found.add(
+        lineage.Node(
+            identifier="evaluation", kind=lineage.Kind.EVALUATION, digest=stamp
+        )
+    )
     return found
 
 
@@ -133,9 +141,17 @@ def package(stamp, auc=0.9, model="m"):
     found = graph(stamp * 64)
     if model != "m":
         found = lineage.Graph()
-        found.add(lineage.Node("model", lineage.Kind.MODEL, model * 64))
         found.add(
-            lineage.Node("evaluation", lineage.Kind.EVALUATION, stamp * 64)
+            lineage.Node(
+                identifier="model", kind=lineage.Kind.MODEL, digest=model * 64
+            )
+        )
+        found.add(
+            lineage.Node(
+                identifier="evaluation",
+                kind=lineage.Kind.EVALUATION,
+                digest=stamp * 64,
+            )
         )
     return packaging.Package(None, None, found, evaluation)
 

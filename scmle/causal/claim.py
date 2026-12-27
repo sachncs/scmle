@@ -46,11 +46,11 @@ import scmle.assurance.admissibility.dag
 from scmle.assurance.charter import causal
 from scmle.assurance.ledger import budget
 from scmle.assurance.ledger import confirm
-from scmle.assurance.ledger import ledger
 from scmle.causal.identification import attest
 from scmle.causal.identification import run
 from scmle.causal.identification import select
 from scmle.contracts import errors
+from scmle.contracts import signing
 
 KIND = "causal_primary"
 CLAIM_ID = "causal_primary_theta_zero"
@@ -115,11 +115,13 @@ def registration(
         "exploration_rows": exploration_rows,
     }
     return confirm.Commitment(
-        CLAIM_ID,
-        KIND,
-        f"{spec.estimand} of {spec.treatment} on {spec.outcome} differs from "
-        f"zero, by {plan.primary}, under the attested assumptions",
-        ledger.digest(body),
+        identifier=CLAIM_ID,
+        kind=KIND,
+        statement=(
+            f"{spec.estimand} of {spec.treatment} on {spec.outcome} differs "
+            f"from zero, by {plan.primary}, under the attested assumptions"
+        ),
+        sha256=signing.Signer.digest(body),
     )
 
 
@@ -252,7 +254,8 @@ def rig(
         )
         documents = {k: jsonable(v) for k, v in outcome.documents.items()}
         return confirm.Output(
-            {CLAIM_ID: str(documents[CLAIM_FILE]["status"])}, documents
+            statuses={CLAIM_ID: str(documents[CLAIM_FILE]["status"])},
+            documents=documents,
         )
 
-    return confirm.Docket((claim,), evaluate)
+    return confirm.Docket(registered=(claim,), run=evaluate)

@@ -189,7 +189,7 @@ class Citation:
     locator: str
     page: int | None = None
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={
             "document_id": "document",
             "source_uri": "uri",
@@ -197,7 +197,7 @@ class Citation:
         },
         groups={"digests": {"source_digest": "source"}},
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def __post_init__(self) -> None:
         """Validates the source identity and character locator.
@@ -231,7 +231,7 @@ class Citation:
             A dict of the citation fields: `document`, `uri`,
             `digests.source`, `start`, `end`, `locator` and `page`.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -316,11 +316,11 @@ class Layout:
     confidence: float | None = None
     source_digest: str | None = None
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={"provider_version": "version", "ocr_confidence": "confidence"},
         groups={"digests": {"source_digest": "source"}},
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def __post_init__(self) -> None:
         """Validates the extraction identity and optional OCR confidence.
@@ -370,7 +370,7 @@ class Layout:
             provider version as `version`, the OCR confidence as
             `confidence` and the source digest under `digests.source`.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)

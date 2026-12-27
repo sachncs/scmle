@@ -8,13 +8,6 @@ from scmle.contracts import errors
 CHECKSUM = "a" * 64
 
 
-def test_fold_nests_the_version_one_tolerances() -> None:
-    assert ingest.fold({"eps_key": 0.1, "eps_fk": 0.2, "lag": 1.0}) == {
-        "lag": 1.0,
-        "tolerances": {"key": 0.1, "link": 0.2},
-    }
-
-
 def test_a_blank_attribute_name_is_refused_by_name() -> None:
     with pytest.raises(errors.InputError, match=r"^name must not be empty$"):
         ingest.Attribute(" ")

@@ -18,6 +18,7 @@ import scmle.assurance.ledger.ledger
 from scmle.causal.identification import attest
 import scmle.causal.identification.run
 from scmle.contracts import errors
+from scmle.contracts import signing
 from tests.unit.test_charter_contracts import make_charter
 
 KEY = "identification-key"
@@ -117,9 +118,7 @@ def test_an_identified_charter_estimates_on_the_single_opening_of_c(tmp_path):
     sealed = ledger.confirmation["attachments"]
     assert set(sealed) == set(scmle.causal.identification.run.DOCUMENTS)
     for name, expected in sealed.items():
-        assert (
-            scmle.assurance.ledger.ledger.digest(read(result, name)) == expected
-        )
+        assert signing.Signer.digest(read(result, name)) == expected
     assert ledger.confirmation["claims"] == {
         "causal_primary_theta_zero": {
             "kind": "causal_primary",

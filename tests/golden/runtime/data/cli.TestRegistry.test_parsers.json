@@ -3661,73 +3661,6 @@
      ],
      "prog": "scmle predict"
     },
-    "records": {
-     "actions": [
-      {
-       "choices": {
-        "upgrade": {
-         "actions": [
-          {
-           "choices": null,
-           "const": null,
-           "default": null,
-           "dest": "folder",
-           "help": null,
-           "kind": "_StoreAction",
-           "metavar": null,
-           "nargs": null,
-           "options": [],
-           "required": true,
-           "type": null
-          },
-          {
-           "choices": null,
-           "const": true,
-           "default": false,
-           "dest": "dry_run",
-           "help": "list the files that would change and write nothing",
-           "kind": "_StoreTrueAction",
-           "metavar": null,
-           "nargs": 0,
-           "options": [
-            "--dry-run"
-           ],
-           "required": false,
-           "type": null
-          },
-          {
-           "choices": null,
-           "const": null,
-           "default": null,
-           "dest": "key_file",
-           "help": "file holding the signing key; default: SCMLE_SIGNING_KEY",
-           "kind": "_StoreAction",
-           "metavar": null,
-           "nargs": null,
-           "options": [
-            "--key-file"
-           ],
-           "required": false,
-           "type": null
-          }
-         ],
-         "prog": "scmle records upgrade"
-        }
-       },
-       "const": null,
-       "default": null,
-       "dest": "records_action",
-       "help": null,
-       "kind": "_SubParsersAction",
-       "metavar": null,
-       "nargs": "A...",
-       "options": [],
-       "required": true,
-       "type": null
-      }
-     ],
-     "prog": "scmle records"
-    },
     "resume": {
      "actions": [
       {
@@ -4820,60 +4753,6 @@
       }
      ],
      "prog": "scmle serve"
-    },
-    "store": {
-     "actions": [
-      {
-       "choices": {
-        "adopt": {
-         "actions": [
-          {
-           "choices": null,
-           "const": null,
-           "default": null,
-           "dest": "root",
-           "help": "store directory",
-           "kind": "_StoreAction",
-           "metavar": null,
-           "nargs": null,
-           "options": [
-            "--root"
-           ],
-           "required": true,
-           "type": null
-          },
-          {
-           "choices": null,
-           "const": null,
-           "default": null,
-           "dest": "tenant",
-           "help": "tenant the store served",
-           "kind": "_StoreAction",
-           "metavar": null,
-           "nargs": null,
-           "options": [
-            "--tenant"
-           ],
-           "required": true,
-           "type": null
-          }
-         ],
-         "prog": "scmle store adopt"
-        }
-       },
-       "const": null,
-       "default": null,
-       "dest": "store_action",
-       "help": null,
-       "kind": "_SubParsersAction",
-       "metavar": null,
-       "nargs": "A...",
-       "options": [],
-       "required": true,
-       "type": null
-      }
-     ],
-     "prog": "scmle store"
     },
     "trail": {
      "actions": [

@@ -13,7 +13,6 @@ from typing import Self
 
 from scmle.contracts import errors
 from scmle.contracts import qualification
-from scmle.contracts import records
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +32,7 @@ class Indicator(enum.StrEnum):
     COVERAGE = "coverage"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Sample:
     """One numeric signal with bounded labels and an explicit timestamp."""
 
@@ -52,9 +51,9 @@ class Sample:
                 not a `Indicator` value, the value is not finite, or a label
                 key or value is blank.
         """
-        qualification.Field("metric.name").require(self.name)
-        qualification.Field("metric.unit").require(self.unit)
-        qualification.Field("metric.timestamp").instant(self.timestamp)
+        qualification.Field(name="metric.name").require(self.name)
+        qualification.Field(name="metric.unit").require(self.unit)
+        qualification.Field(name="metric.timestamp").instant(self.timestamp)
         kind: Any = self.kind  # may be a raw value at runtime
         if not isinstance(kind, Indicator):
             object.__setattr__(self, "kind", Indicator(kind))
@@ -101,7 +100,7 @@ class Sample:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Inference:
     """Redacted metadata for one prediction request.
 
@@ -111,26 +110,10 @@ class Inference:
     and the serving wire keeps `request_id`.
 
     Attributes:
-        migrations: Version steps of the stored event.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={
-                "request_id": "request",
-                "run_id": "run",
-                "latency_ms": "latency",
-                "error_category": "error",
-                "redacted_fields": "redacted",
-            },
-            groups={
-                "digests": {
-                    "model_fingerprint": "model",
-                    "input_fingerprint": "payload",
-                }
-            },
-        ),
-    )
+    current: ClassVar[int] = 2
 
     request: str
     run: str
@@ -159,8 +142,8 @@ class Inference:
             ("model_fingerprint", self.model_fingerprint),
             ("outcome", self.outcome),
         ):
-            qualification.Field(f"event.{name}").require(value)
-        qualification.Field("event.timestamp").instant(self.timestamp)
+            qualification.Field(name=f"event.{name}").require(value)
+        qualification.Field(name="event.timestamp").instant(self.timestamp)
         if not math.isfinite(self.latency) or self.latency < 0:
             logger.debug("event.latency_ms must be finite and non-negative")
             raise errors.InputError(
@@ -197,7 +180,7 @@ class Inference:
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Requirements:
     """Retention, redaction, and alert requirements for emitted signals.
 
@@ -205,19 +188,10 @@ class Requirements:
     `redacted` and `thresholds`; the fields keep their names.
 
     Attributes:
-        migrations: Version steps of the stored policy.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "retention_days": "retention",
-                "required_signals": "signals",
-                "redacted_fields": "redacted",
-                "alert_thresholds": "thresholds",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     retention: int
     signals: tuple[Indicator, ...]

@@ -69,12 +69,11 @@ class Delivery:
             that used every attempt; never a credential.
         idempotency: The key sent on every attempt; empty if no sender
             was configured.
-        KEYS: Version-1 keys to the written ones (`code`, `idempotency`);
-            `downgrade` restores version 1. The HTTP header keeps its name,
-            `Idempotency-Key`.
+        spelling: Field names to the stored keys; `read` gives the field
+            names back.
     """
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={"http_status": "code", "idempotency_key": "idempotency"}
     )
 
@@ -91,7 +90,7 @@ class Delivery:
         Returns:
             The delivery's fields as a dict, with the written keys.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 def sign(secret: str | bytes, timestamp: str, body: bytes) -> str:

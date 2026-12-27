@@ -105,7 +105,7 @@ class Estimate:
             return self.ar_low < value < self.ar_high
         return False
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         {
             "first_stage": "stage",
             "f_stat": "fstat",
@@ -122,7 +122,7 @@ class Estimate:
             },
         },
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
@@ -135,7 +135,7 @@ class Estimate:
         for key, value in record.items():
             if isinstance(value, float) and not math.isfinite(value):
                 record[key] = str(value)
-        return self.KEYS.upgrade(record)
+        return self.spelling.write(record)
 
 
 def residualise(

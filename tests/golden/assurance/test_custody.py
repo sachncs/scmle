@@ -212,7 +212,6 @@ class TestManifest:
                     golden.outcome(manifest.ids, [1], "x"),
                 ],
                 "body": record.body(),
-                "anchor": record.anchor(),
                 "sha256": record.sha256,
                 "to_dict": record.encode(),
                 "rowids": record.rowids(),

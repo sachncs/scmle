@@ -10,7 +10,6 @@ import numpy
 
 from scmle.evaluation import parameter_estimation
 from scmle.evaluation.parameter_estimation import Config
-from scmle.evaluation.parameter_estimation import config
 from scmle.evaluation.parameter_estimation import crossfitting
 from scmle.evaluation.parameter_estimation import Estimand
 from scmle.evaluation.parameter_estimation import Estimation
@@ -369,7 +368,6 @@ class TestHelpers:
                     golden.attempt(inputs.validate, [1, 2], 3),
                 ],
                 "clustering": inputs.clustering(numpy.array([1, 1, 2])),
-                "gather": config.gather({"estimator": "linear"}),
                 "names": sorted(
                     n
                     for n in dir(parameter_estimation)

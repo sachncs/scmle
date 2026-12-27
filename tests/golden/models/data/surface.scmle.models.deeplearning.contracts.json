@@ -26,6 +26,10 @@
    "checkpoint": {
     "kind": "member_descriptor"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "encode": {
     "kind": "method",
     "signature": "(self) -> dict[str, object]"
@@ -44,9 +48,6 @@
    },
    "limitations": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "modalities": {
     "kind": "member_descriptor"
@@ -73,15 +74,16 @@
   ],
   "kind": "class",
   "members": {
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "encode": {
     "kind": "method",
     "signature": "(self) -> dict[str, object]"
    },
    "format": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "replace": {
     "kind": "member_descriptor"
@@ -109,6 +111,10 @@
   ],
   "kind": "class",
   "members": {
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "deterministic": {
     "kind": "member_descriptor"
    },
@@ -121,9 +127,6 @@
    },
    "methods": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "modality": {
     "kind": "member_descriptor"
@@ -149,6 +152,10 @@
   ],
   "kind": "class",
   "members": {
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "encode": {
     "kind": "method",
     "signature": "(self) -> dict[str, object]"
@@ -158,9 +165,6 @@
    },
    "method": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "target": {
     "kind": "member_descriptor"

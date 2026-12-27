@@ -71,33 +71,33 @@ def invalid(message, build, **values):
 
 
 def test_sanitize_refuses_blank_or_padded_text():
-    assert parts.Canonical("f").exact("a b") == "a b"
+    assert parts.Canonical(name="f").exact("a b") == "a b"
     with pytest.raises(errors.InputError, match="f must not be empty"):
-        parts.Canonical("f").exact("  ")
+        parts.Canonical(name="f").exact("  ")
     with pytest.raises(errors.InputError, match="surrounding whitespace"):
-        parts.Canonical("f").exact(" a")
+        parts.Canonical(name="f").exact(" a")
 
 
 def test_vet_refuses_duplicates_and_blank_entries():
-    assert parts.Canonical("f").distinct(("a", "b")) == ("a", "b")
-    assert parts.Canonical("f").distinct(()) == ()
+    assert parts.Canonical(name="f").distinct(("a", "b")) == ("a", "b")
+    assert parts.Canonical(name="f").distinct(()) == ()
     with pytest.raises(
         errors.InputError, match="f must not contain duplicates"
     ):
-        parts.Canonical("f").distinct(("a", "a"))
+        parts.Canonical(name="f").distinct(("a", "a"))
     with pytest.raises(errors.InputError, match="must not be empty"):
-        parts.Canonical("f").distinct(("",))
+        parts.Canonical(name="f").distinct(("",))
 
 
 @pytest.mark.parametrize("value", [0.0, 1.0, -0.1, 1.5])
 def test_confine_needs_an_open_unit_interval(value):
     with pytest.raises(errors.InputError, match="f must be between 0 and 1"):
-        parts.Canonical("f").fraction(value)
+        parts.Canonical(name="f").fraction(value)
 
 
 def test_confine_accepts_the_inside():
-    assert parts.Canonical("f").fraction(0.5) is None
-    assert parts.Canonical("f").fraction(1e-9) is None
+    assert parts.Canonical(name="f").fraction(0.5) is None
+    assert parts.Canonical(name="f").fraction(1e-9) is None
 
 
 def test_qualify_needs_a_unit_threshold_and_its_flag():
@@ -717,11 +717,11 @@ def test_a_declared_fairness_policy_with_gates_is_accepted():
     assert made.fairness.method is support.Technique.GROUP_REPORT
 
 
-def test_canonize_is_the_version_one_layout():
+def test_canonize_is_the_stored_layout():
     text = criteria().canonize()
     layout = json.loads(text)
-    assert layout["primary_metric"] == "roc_auc"
-    assert layout["small_groups"]["warning_threshold"] == 30
+    assert layout["metric"] == "roc_auc"
+    assert layout["small"]["warning"] == 30
     assert " " not in text
     assert text == criteria().canonize()
 
@@ -780,7 +780,7 @@ def test_a_registry_fails_closed_for_undeclared_tasks():
 def test_a_registry_dumps_deterministically():
     registry = policy.Registry([criteria()])
     record = registry.encode()
-    assert record["schema_version"] == policy.Criteria.latest()
+    assert record["schema_version"] == policy.Criteria.current
     assert len(record["policies"]) == 1
     text = registry.canonize()
     assert json.loads(text) == record

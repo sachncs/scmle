@@ -986,13 +986,15 @@ def flatten(rules: Sequence[str], found: Mapping[str, Any]) -> Values:
 
 
 def adjusting(rules: Sequence[str]) -> Callable[[Case], Values]:
-    """The product's `multiplicity.adjust` under each rule."""
+    """The product's `multiplicity.Adjustment.compute` under each rule."""
 
     def run(case: Case) -> Values:
         found = {}
         for rule in rules:
             correction = budget.Correction(rule)
-            done = multiplicity.adjust(case.data["p"], correction, ALPHA)
+            done = multiplicity.Adjustment.compute(
+                case.data["p"], correction, ALPHA
+            )
             found[rule] = (done.adjusted, done.rejected)
         return flatten(rules, found)
 
@@ -1928,14 +1930,14 @@ def terms(case: Case) -> Values:
         for k in ("tolerance", "confidence", "queries", "budget", "step")
     }
     return {
-        "transcripts": thresholdout.transcripts(
+        "transcripts": thresholdout.Terms.transcripts(
             p["queries"], p["budget"], p["step"]
         ),
-        "floor": thresholdout.floor(p["confidence"], p["step"]),
+        "floor": thresholdout.Terms.floor(p["confidence"], p["step"]),
         "sampling": found.sampling,
         "threshold": found.threshold,
         "noise": found.noise,
-        "minimum": float(thresholdout.minimum(**rest)),
+        "minimum": float(thresholdout.Terms.minimum(**rest)),
     }
 
 
@@ -2034,8 +2036,8 @@ def sessions() -> list[Case]:
         )
         for name, extra in variants
         for size in (
-            thresholdout.minimum(**extra),
-            3 * thresholdout.minimum(**extra),
+            thresholdout.Terms.minimum(**extra),
+            3 * thresholdout.Terms.minimum(**extra),
         )
     ]
 

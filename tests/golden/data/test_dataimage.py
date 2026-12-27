@@ -89,15 +89,15 @@ class TestImage:
             "augmentation": [augmented.encode(), augmented.identity, golden.capture(lambda: sample.Augmentation(source="", operation="flip"))],
             "sample": golden.capture(samples[0].encode),
             "parse": golden.capture(sample.Sample.parse, b"\x89PNG", source="mem://p"),
-            "summary": dataset.Dataset(samples).augmentation(),
-            "palette": golden.capture(lambda: dataset.Dataset(samples).palette(len(samples), (8, 8))),
+            "summary": dataset.Dataset(samples=samples).augmentation(),
+            "palette": golden.capture(lambda: dataset.Dataset(samples=samples).palette(len(samples), (8, 8))),
             "imprint": golden.capture(sample.Sample.imprint, None, 4, 3),
-            "defects": golden.capture(dataset.Dataset(samples).defects, profile, (("mem://img0", "mem://img1"),), 2),
+            "defects": golden.capture(dataset.Dataset(samples=samples).defects, profile, (("mem://img0", "mem://img1"),), 2),
             "hazards": [survey.Survey.hazards((), [], {"str:a": 2}), survey.Survey.hazards(({"identity": "x", "labels": ["a", "b"]},), ["mem://img0"], {"str:a": 1, "unlabeled": 1})],
-            "dataset": golden.capture(lambda: dataset.Dataset(samples).digest),
-            "split": golden.capture(lambda: dataset.Dataset(samples).split(0.3, 0.3, seed=0)),
-            "curate": golden.capture(lambda: dataset.Dataset(samples).curate().encode()),
-            "empty": golden.capture(dataset.Dataset, ()),
+            "dataset": golden.capture(lambda: dataset.Dataset(samples=samples).digest),
+            "split": golden.capture(lambda: dataset.Dataset(samples=samples).split(0.3, 0.3, seed=0)),
+            "curate": golden.capture(lambda: dataset.Dataset(samples=samples).curate().encode()),
+            "empty": golden.capture(dataset.Dataset, samples=()),
         }
         golden.check("sample", observed)
 
@@ -112,7 +112,7 @@ class TestImage:
             "pillow": golden.capture(lambda: type(image.pillow.require("golden test")).__name__),
             "examine": golden.capture(sample.Sample.examine, b"not an image", None, "mem://x"),
             "parse": golden.capture(sample.Sample.parse, b"\x89PNG", source="mem://p"),
-            "palette": golden.capture(lambda: dataset.Dataset(samples).palette(len(samples), (8, 8))),
-            "curate": golden.capture(lambda: dataset.Dataset(samples).curate().encode()),
+            "palette": golden.capture(lambda: dataset.Dataset(samples=samples).palette(len(samples), (8, 8))),
+            "curate": golden.capture(lambda: dataset.Dataset(samples=samples).curate().encode()),
         }
         golden.check("pillow", observed)

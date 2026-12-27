@@ -85,9 +85,9 @@ class Leases(records.Records):
         self.hold(run_id)
         try:
             if version is None:
-                self.store.put(key, body, if_absent=True)
+                self.store.put(key, body, exclusive=True)
             else:
-                self.store.put(key, body, if_version=version)
+                self.store.put(key, body, expected=version)
         except (objectstore.ExistsError, *CHANGED) as error:
             raise failures.EvictionError(
                 f"{key} changed while writing"
@@ -136,7 +136,7 @@ class Leases(records.Records):
             self.tokens()[run_id] = uuid.uuid4().hex
         for ignored in range(LEASE_ATTEMPTS):
             try:
-                self.store.put(key, self.lease(run_id, 1), if_absent=True)
+                self.store.put(key, self.lease(run_id, 1), exclusive=True)
             except objectstore.ExistsError:
                 # handled: existing lease is expected; falls through to read and
                 # check it
@@ -156,7 +156,7 @@ class Leases(records.Records):
             fence = int(held.get("fence", 0)) + 1
             try:
                 self.store.put(
-                    key, self.lease(run_id, fence), if_version=meta.version
+                    key, self.lease(run_id, fence), expected=meta.version
                 )
             except (
                 objectstore.ConflictError,
@@ -235,7 +235,7 @@ class Leases(records.Records):
             self.store.put(
                 self.base(run_id) + "lock",
                 self.lease(run_id, self.fences[run_id], float(held["expires"])),
-                if_version=meta.version,
+                expected=meta.version,
             )
         except CHANGED as error:
             raise failures.EvictionError(
@@ -263,7 +263,7 @@ class Leases(records.Records):
             self.store.put(
                 self.base(run_id) + "lock",
                 json.dumps(released).encode(),
-                if_version=meta.version,
+                expected=meta.version,
             )
         except (failures.EvictionError, *CHANGED):
             LOGGER.warning(

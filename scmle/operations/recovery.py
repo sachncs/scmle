@@ -382,11 +382,11 @@ class Measurement:
         lost: Acknowledged units found missing after recovery; None if
             not measured.
         method: How both were measured.
-        KEYS: Version-1 keys to the written ones (`rto` in seconds, `rpo`);
-            `downgrade` restores version 1.
+        spelling: Field names to the stored keys; `read` gives the field
+            names back.
     """
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={"rto_seconds": "rto", "rpo_lost": "rpo"}
     )
 
@@ -440,7 +440,7 @@ class Measurement:
             ValueError: If the time-scale variable is set to something that
                 is not a positive number.
         """
-        return self.KEYS.upgrade(
+        return self.spelling.write(
             {
                 "component": self.component,
                 "rto_seconds": None if self.rto is None else round(self.rto, 3),
@@ -469,11 +469,11 @@ class Outcome:
         detail: Facts worth keeping.
         problems: Why it failed.
         seconds: Wall time of the scenario.
-        KEYS: Version-1 keys to the written ones (`fault`); `downgrade`
-            restores version 1.
+        spelling: Field names to the stored keys; `read` gives the field
+            names back.
     """
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={"fault_id": "fault"}
     )
 
@@ -506,7 +506,7 @@ class Outcome:
             places), checks, measurements as dicts, detail and problems as a
             dict.
         """
-        return self.KEYS.upgrade(
+        return self.spelling.write(
             {
                 "fault_id": self.fault,
                 "status": self.status,

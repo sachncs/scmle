@@ -85,7 +85,8 @@ from scmle.serving.modality import Decoder, Service
 
 class DocumentDecoder(Decoder):
     def decode(self, payload):
-        return tuple(Sample(item["document_id"], item["content"])
+        return tuple(Sample(identifier=item["document_id"],
+                            content=item["content"])
                      for item in payload["samples"])
 
     def schema(self):

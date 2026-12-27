@@ -181,16 +181,16 @@ def test_profile_copies_metadata():
 
 def test_a_dataset_rejects_empty_and_duplicate_sources():
     with pytest.raises(sample.VideoError, match="at least one"):
-        dataset.Dataset(())
+        dataset.Dataset(samples=())
     one = clip("mem://a")
     with pytest.raises(sample.VideoError, match="duplicate"):
-        dataset.Dataset((one, one))
+        dataset.Dataset(samples=(one, one))
 
 
 def test_a_dataset_hash_binds_time_and_order():
     first = clip("mem://a", observation_time=at(1))
     second = clip("mem://b")
-    data = dataset.Dataset((first, second))
+    data = dataset.Dataset(samples=(first, second))
     expected = hashlib.sha256(
         (
             f"mem://a\0{first.file_hash}\0{at(1).isoformat()}\n"
@@ -198,12 +198,12 @@ def test_a_dataset_hash_binds_time_and_order():
         ).encode()
     ).hexdigest()
     assert data.digest == expected
-    assert dataset.Dataset((second, first)).digest != expected
+    assert dataset.Dataset(samples=(second, first)).digest != expected
 
 
 def test_numerize_lists_metadata_features():
     # Enforces website/src/pages/docs/data.astro:360.
-    data = dataset.Dataset((clip("mem://a", b"x" * 20),))
+    data = dataset.Dataset(samples=(clip("mem://a", b"x" * 20),))
     features = data.numerize()
     assert features.values == (
         (2.0, 4.0, 2.0, 8.0, 2.0, 10.0, 5.0, 0.0, 20.0, 2.0),
@@ -211,7 +211,7 @@ def test_numerize_lists_metadata_features():
     assert features.names[-1] == "bytes_per_frame"
     assert features.shape == (1, 10)
     infinite = dataset.Dataset(
-        (clip("mem://b", metadata=meta(rate=float("inf"))),)
+        samples=(clip("mem://b", metadata=meta(rate=float("inf"))),)
     )
     with pytest.raises(sample.VideoError, match="finite"):
         infinite.numerize()
@@ -234,7 +234,7 @@ def test_stride_needs_a_positive_limit():
 
 def test_summarize_records_frame_statistics_and_indices():
     # Enforces website/src/pages/docs/api.astro:399.
-    data = dataset.Dataset((clip("mem://a", metadata=meta(frames=3)),))
+    data = dataset.Dataset(samples=(clip("mem://a", metadata=meta(frames=3)),))
     calls = []
 
     def decoder(raw, index):
@@ -259,7 +259,7 @@ def test_summarize_records_frame_statistics_and_indices():
 
 
 def test_summarize_validates_its_arguments():
-    data = dataset.Dataset((clip("mem://a"),))
+    data = dataset.Dataset(samples=(clip("mem://a"),))
     with pytest.raises(errors.KindError, match="callable"):
         data.summarize(None)
     with pytest.raises(errors.InputError, match="frame bounds"):
@@ -348,7 +348,7 @@ def test_a_chronology_validates_and_detects_lookahead():
 
 def test_split_keeps_groups_whole():
     clips = tuple(clip(f"mem://{i}", group_id=f"g{i % 5}") for i in range(10))
-    data = dataset.Dataset(clips)
+    data = dataset.Dataset(samples=clips)
     split = data.split(0.2, 0.2, seed=2)
     cohorts = split.cohorts()
     assert [len(cohorts[k]) for k in ("train", "validation", "test")] == [
@@ -364,7 +364,7 @@ def test_split_keeps_groups_whole():
 
 def test_cutover_puts_the_cutoff_in_training():
     data = dataset.Dataset(
-        (
+        samples=(
             clip("mem://a", observation_time=at(1)),
             clip("mem://b", observation_time=at(2)),
         )
@@ -373,7 +373,7 @@ def test_cutover_puts_the_cutoff_in_training():
     assert [s.source for s in chronology.train] == ["mem://a"]
     assert [s.source for s in chronology.future] == ["mem://b"]
     mixed = dataset.Dataset(
-        (clip("mem://a", observation_time=at(1)), clip("mem://c"))
+        samples=(clip("mem://a", observation_time=at(1)), clip("mem://c"))
     )
     with pytest.raises(sample.TemporalError, match="every video"):
         mixed.cutover(at(1))
@@ -391,7 +391,7 @@ def test_synchronization_findings_are_ordered():
     )
     unknown = clip("mem://b", metadata=meta(tracks=1))
     findings = dataset.Dataset(
-        (drifted, unknown, clip("mem://c"))
+        samples=(drifted, unknown, clip("mem://c"))
     ).synchronization()
     assert [f.identifier for f in findings] == [
         "quality.video-audio-sync-out-of-tolerance",
@@ -400,11 +400,11 @@ def test_synchronization_findings_are_ordered():
     assert findings[0].blocking
     assert findings[0].scope == {"sources": ["mem://a"]}
     assert findings[1].evidence == {"count": 1}
-    assert dataset.Dataset((clip("mem://c"),)).synchronization() == []
+    assert dataset.Dataset(samples=(clip("mem://c"),)).synchronization() == []
 
 
 def test_drift_flags_encoding_and_dimensions():
-    data = dataset.Dataset((clip("mem://a"),))
+    data = dataset.Dataset(samples=(clip("mem://a"),))
     assert data.drift(["mp4"], ["h264"], [(4, 2)]) == []
     codec = data.drift(["mp4"], ["a", "b"], [(4, 2)])
     assert [f.identifier for f in codec] == ["quality.video-encoding-drift"]
@@ -417,17 +417,17 @@ def test_timeline_reports_temporal_completeness():
     # Enforces website/src/pages/docs/data.astro:361.
     first = clip("mem://a", observation_time=at(2))
     second = clip("mem://b", observation_time=at(1))
-    assert dataset.Dataset((first, second)).timeline() == {
+    assert dataset.Dataset(samples=(first, second)).timeline() == {
         "status": "complete",
         "observation_time_min": at(1).isoformat(),
         "observation_time_max": at(2).isoformat(),
     }
-    assert dataset.Dataset((first, clip("mem://c"))).timeline() == {
+    assert dataset.Dataset(samples=(first, clip("mem://c"))).timeline() == {
         "status": "mixed",
         "timed_video_count": 1,
         "untimed_video_count": 1,
     }
-    assert dataset.Dataset((clip("mem://c"),)).timeline() == {
+    assert dataset.Dataset(samples=(clip("mem://c"),)).timeline() == {
         "status": "absent"
     }
 
@@ -449,7 +449,7 @@ def test_risks_flag_mixed_and_conflicting_labels():
 
 def test_curate_summarises_the_collection():
     data = dataset.Dataset(
-        (
+        samples=(
             clip("mem://a", b"same", label="x", observation_time=at(1)),
             clip(
                 "mem://b",

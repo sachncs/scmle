@@ -10,10 +10,10 @@ from scmle.optimization import optimizers
 from scmle.pipeline import tuning
 
 SPACE = search.Space(
-    (
-        search.Real("rate", 0.01, 1.0, log=True),
-        search.Integer("depth", 2, 10),
-        search.Choice("kind", ("a", "b")),
+    parameters=(
+        search.Real(name="rate", low=0.01, high=1.0, log=True),
+        search.Integer(name="depth", low=2, high=10),
+        search.Choice(name="kind", choices=("a", "b")),
     )
 )
 

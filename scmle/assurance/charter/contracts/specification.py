@@ -23,36 +23,6 @@ from scmle.contracts import qualification
 from scmle.contracts import records
 from scmle.contracts import signing
 
-# The charter's version steps: version 1 spelled the keys before the
-# record-key vocabulary; its parts are moved by their own steps.
-STEPS = (
-    records.Nested(
-        renames={
-            "deployment_population": "population",
-            "gating_checks": "gates",
-            "decision_map": "triggers",
-            "min_effect": "effect",
-            "k_max": "quota",
-            "error_budget": "budget",
-            "cost_model": "costs",
-            "unit_of_prediction": "purpose",
-        },
-        parts={
-            "estimand": parts.Estimand.migrations[0],
-            "triggers": parts.Trigger.migrations[0],
-            "sets": parts.Sizes.migrations[0],
-            "budget": (scmle.assurance.ledger.budget.Alpha.migrations[0]),
-            "costs": scmle.assurance.framing.costs.Tariff.migrations[0],
-            "rules": scmle.assurance.charter.rules.Procedure.migrations[0],
-            "decision": scmle.assurance.charter.decision.Layer.migrations[0],
-            "ingest": (scmle.assurance.charter.ingest.Ingestion.migrations[0]),
-            "uncertainty": (
-                scmle.assurance.charter.uncertainty.Uncertainty.migrations[0]
-            ),
-        },
-    ),
-)
-
 # The optional blocks a stored charter may leave out, with their readers.
 BLOCKS: dict[str, Callable[[Any], Any]] = {
     "costs": scmle.assurance.framing.costs.Tariff.decode,
@@ -67,10 +37,9 @@ BLOCKS: dict[str, Callable[[Any], Any]] = {
 class Charter:
     """The signed specification of an analysis, fixed before any exploration.
 
-    The charter is stored at schema version 2; a version 1 record (the keys
-    before the record-key vocabulary) loads through `migrations`. The
-    charter hash and the signature are computed on the version 1 layout
-    (`anchor`), so the rename leaves the identity of every charter as it was.
+    The charter is stored at schema version 2, the only version read. The
+    charter hash and the signature are computed on the stored layout
+    (`encode`).
 
     Attributes:
         question: The question being answered.
@@ -117,7 +86,7 @@ class Charter:
             charter did.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = STEPS
+    current: ClassVar[int] = 2
 
     question: str
     estimand: parts.Estimand
@@ -152,17 +121,17 @@ class Charter:
                 `costs`; or `purpose` is set and not in
                 `UNITS_OF_PREDICTION`.
         """
-        qualification.Field("question").require(self.question)
-        qualification.Field("unit").require(self.unit)
-        qualification.Field("population").require(self.population)
+        qualification.Field(name="question").require(self.question)
+        qualification.Field(name="unit").require(self.unit)
+        qualification.Field(name="population").require(self.population)
         for name in ("gates", "triggers", "multiverse"):
-            qualification.Field(name).tupled(getattr(self, name))
-        parts.positive(self.effect, "effect")
-        qualification.Field("quota").count(self.quota, minimum=1)
-        power = qualification.Field("power").finite(self.power)
+            qualification.Field(name=name).tupled(getattr(self, name))
+        qualification.Field(name="effect").positive(self.effect)
+        qualification.Field(name="quota").count(self.quota, minimum=1)
+        power = qualification.Field(name="power").finite(self.power)
         if not 0 < power < 1:
             raise errors.InputError("power must be strictly between 0 and 1")
-        qualification.Field("seed").count(self.seed)
+        qualification.Field(name="seed").count(self.seed)
         names = [c.name for c in self.multiverse]
         if len(set(names)) != len(names):
             raise errors.InputError("duplicate name in multiverse")
@@ -219,23 +188,10 @@ class Charter:
 
     @property
     def digest(self) -> str:
-        """SHA-256 of the canonical JSON of the version 1 charter (64 hex)."""
+        """SHA-256 of the canonical JSON of the stored charter (64 hex)."""
         return hashlib.sha256(
-            signing.Signer.canonicalise(self.anchor())
+            signing.Signer.canonicalise(self.encode())
         ).hexdigest()
-
-    def anchor(self) -> records.Layout:
-        """Serializes the charter in its version 1 layout.
-
-        The charter hash and the signature cover this layout, so they stay
-        what they were before the keys were renamed.
-
-        Returns:
-            The JSON-ready version 1 record, without `schema_version`.
-        """
-        current = self.encode()
-        del current[records.KEY]
-        return records.History(self.migrations).downgrade(current)
 
     def encode(self) -> dict[str, Any]:
         """Serializes the charter at its current schema version.
@@ -275,7 +231,7 @@ class Charter:
             record["ingest"] = self.ingest.encode()
         if self.uncertainty is not None:
             record["uncertainty"] = self.uncertainty.encode()
-        return {records.KEY: records.ORIGIN + len(self.migrations), **record}
+        return {records.KEY: self.current, **record}
 
     @property
     def edition(self) -> int:
@@ -316,9 +272,9 @@ class Charter:
 
     @classmethod
     def decode(cls, record: Mapping[str, Any]) -> Self:
-        """Rebuilds the charter from a dict of any schema version.
+        """Rebuilds the charter from a dict at the current schema version.
 
-        The record is first moved to the current version (`records.History.load`).
+        The record's version is checked first (`records.Version.load`).
         The optional fields `costs`, `rules`, `decision`, `purpose`, `ingest`
         and `uncertainty` may be absent and then default to None. Other
         missing fields, and keys that are not fields, are rejected with the
@@ -330,10 +286,10 @@ class Charter:
         Returns:
             The rebuilt charter.
         """
-        record = qualification.Stored(cls).require(
+        record = qualification.Stored(kind=cls).require(
             {
                 **dict.fromkeys((*BLOCKS, "purpose")),
-                **records.History(cls.migrations, cls.__name__).load(record),
+                **records.Version(cls.current, cls.__name__).load(record),
             }
         )
         blocks = {
@@ -387,7 +343,7 @@ def template() -> dict[str, Any]:
         A dict in the shape of `Charter.encode`.
     """
     return {
-        records.KEY: records.ORIGIN + len(Charter.migrations),
+        records.KEY: Charter.current,
         "question": "",
         "estimand": {
             "kind": "predictive",

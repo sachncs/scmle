@@ -72,13 +72,13 @@ class Decision:
         escalation: The pending escalation carrying the question.
         challenger: Name of the challenger a trigger started.
         retrain: Copied from the loop policy, for the record.
-        KEYS: Version-1 keys to the written ones (`withheld`, `escalation`,
-            `retrain`); `downgrade` restores version 1.
+        spelling: Field names to the stored keys; `read` gives the field
+            names back.
     """
 
     __module__ = "scmle.operations.continuous"
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={
             "held_back": "withheld",
             "escalation_id": "escalation",
@@ -99,7 +99,7 @@ class Decision:
         Returns:
             The decision's fields as a dict, with the written keys.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 def decide(

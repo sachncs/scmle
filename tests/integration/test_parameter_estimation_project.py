@@ -11,7 +11,6 @@ import support
 import scmle.api.project
 from scmle.artifacts import bundle
 from scmle.contracts import errors
-from scmle.contracts import records
 import scmle.evaluation.parameter_estimation
 from scmle.evaluation.parameter_estimation import Config
 from scmle.evaluation.parameter_estimation import Estimand
@@ -276,13 +275,10 @@ def test_project_run_rejects_valid_digest_for_tampered_report(
         envelope["report"]["diagnostics"]["data_identity"]["source_uri"] = (
             "tampered"
         )
-        anchored = records.History(Estimation.migrations).downgrade(
-            envelope["report"]
-        )
         envelope["digest"] = hashlib.sha256(
-            json.dumps(anchored, sort_keys=True, separators=(",", ":")).encode(
-                "utf-8"
-            )
+            json.dumps(
+                envelope["report"], sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")
         ).hexdigest()
         path.write_text(json.dumps(envelope), encoding="utf-8")
         return original_read(path)

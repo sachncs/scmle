@@ -109,10 +109,10 @@ def test_the_core_leaves_a_new_family_semantics_to_its_adapter():
     }
     with pytest.raises(TypeError):
         prepared.Preparer()
-    family = modalities.Bespoke("acme/point-cloud")
+    family = modalities.Bespoke(name="acme/point-cloud")
     assert family.value == "extension:acme/point-cloud"
     with pytest.raises(errors.InputError, match="conflicts with a built-in"):
-        modalities.Bespoke("image")
+        modalities.Bespoke(name="image")
 
 
 def test_status_limits_renames_and_new_refusals_are_where_the_page_says():

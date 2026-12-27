@@ -276,7 +276,7 @@ if __name__ == "__main__":
         )
         for index in range(80)
     )
-    reference = Document(document.Dataset(samples))
+    reference = Document(document.Dataset(samples=samples))
     predictor = Modality(
         reference, "serving-key", experimental_opt_in=True, directory="package"
     ).run()

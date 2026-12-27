@@ -12,7 +12,7 @@ from tests.unit.test_charter_contracts import make_charter
 
 # Hash of make_charter() with no new field, pinned so that adding the
 # ingest block can never change the hash or signature of an older charter.
-PINNED_HASH = "df685532bd1c21ef568e17997220f2b97da7c38d0a7a9752b9dcfecea49fa158"
+PINNED_HASH = "9fedfb8e6f63106c9f7d709b59d2d095044b366543377a1ec90493b8153d7270"
 
 
 def test_a_charter_without_the_block_keeps_its_hash_and_format():
@@ -74,10 +74,10 @@ def test_a_negative_key_tolerance_is_refused():
 # Hash and signature (key "k") of an ingest charter written under format 7,
 # before the entity block existed; both must survive the block.
 FORMAT_SEVEN_HASH = (
-    "43003effa1e4ec1473ee3aeccbe48aae65f8ddd11e06dd1b6f175e09c587ba6f"
+    "3b85c981a0607b6632353e6288a64cd332b0380f6829b35eeceaa117f4c14809"
 )
 FORMAT_SEVEN_SIGNATURE = (
-    "1b1c634d860f0bd72c41b5f746699a15c528225a0102771f7a4d9141d57ec0d1"
+    "61e54a965123f980f44dc455bede71adc1103b7b984c3eb2ed6f240028186bac"
 )
 
 

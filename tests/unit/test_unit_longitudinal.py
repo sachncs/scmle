@@ -674,7 +674,7 @@ def test_a_report_round_trips_through_its_dictionary(fitted):
     record = fitted.encode()
     assert record["rows"] == {"received": 180, "used": 180, "dropped": 0}
     assert report.Estimation.decode(record) == fitted
-    assert report.NESTED["digests"] == {"raw_input_fingerprint": "frame"}
+    assert set(record["digests"]) == {"frame"}
 
 
 @pytest.mark.parametrize(

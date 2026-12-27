@@ -9,10 +9,8 @@ from typing import Literal
 import numpy
 import pytest
 
-from scmle.contracts import records
 from scmle.evaluation import parameter_estimation
 from scmle.evaluation.envelope import Counts
-from scmle.evaluation.envelope import rename
 from scmle.evaluation.parameter_estimation import Config
 from scmle.evaluation.parameter_estimation import Estimand
 from scmle.evaluation.parameter_estimation import Estimate
@@ -22,10 +20,8 @@ from scmle.evaluation.parameter_estimation import Prior
 
 
 def fields(policy: Config) -> dict[str, Any]:
-    """The policy's field values, from its written layout."""
-    return rename(
-        Config, records.History(Config.migrations).downgrade(policy.encode())
-    )
+    """The policy's field values, read back from its written layout."""
+    return Config.spelling.read(policy.encode())
 
 
 def linear_estimand() -> Estimand:

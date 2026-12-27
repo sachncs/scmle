@@ -7,6 +7,7 @@ planted defects. Every record carries an evidence `Tier`, and only a record
 tied to the confirmation set may be `confirmed`.
 """
 
+from collections.abc import Iterable
 from collections.abc import Mapping
 import dataclasses
 import datetime
@@ -56,7 +57,7 @@ class Subset(enum.StrEnum):
     ALL = "all"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Field:
     """Checks the value of one named contract field.
 
@@ -143,7 +144,7 @@ class Field:
             return value
         if isinstance(value, (list, tuple)):
             return [
-                Field(f"{self.name}[{index}]").native(item)
+                Field(name=f"{self.name}[{index}]").native(item)
                 for index, item in enumerate(value)
             ]
         if isinstance(value, Mapping):
@@ -155,7 +156,7 @@ class Field:
                             f"{self.name} has a non-string key: {key!r}"
                         )
                     )
-                normalized[key] = Field(f"{self.name}.{key}").native(item)
+                normalized[key] = Field(name=f"{self.name}.{key}").native(item)
             return normalized
         logger.debug("field %s is not JSON-native", self.name)
         raise errors.KindError(
@@ -233,6 +234,38 @@ class Field:
             self.fail(errors.InputError(f"{self.name} must be a finite number"))
         return number
 
+    def positive(self, value: Any) -> float:
+        """Returns `value` as a float, requiring it finite and above zero.
+
+        Args:
+            value: The candidate number.
+
+        Returns:
+            `value` as a float.
+
+        Raises:
+            InputError: If `value` is not a finite int or float (a bool is
+                rejected) or is not greater than 0.
+        """
+        number = self.finite(value)
+        if number <= 0:
+            self.fail(errors.InputError(f"{self.name} must be greater than 0"))
+        return number
+
+    def texts(self, values: Iterable[Any]) -> tuple[str, ...]:
+        """Converts values to text and requires each to be non-blank.
+
+        Args:
+            values: The items; each is converted with `str`.
+
+        Returns:
+            The stripped strings, in the order of `values`.
+
+        Raises:
+            InputError: If a value is blank (from `require`).
+        """
+        return tuple(self.require(str(v)) for v in values)
+
     def probability(self, value: Any) -> float:
         """Returns `value` as a float in [0, 1].
 
@@ -284,38 +317,36 @@ class Field:
             self.fail(errors.InputError(f"{self.name} must be a tuple"))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Stored:
     """The stored layout of one dataclass record kind.
 
     Attributes:
         kind: The dataclass whose fields a stored record must hold; its
-            `migrations`, if it has any, lift a record stored at an older
-            schema version.
+            `current` version, if it has one, is the only stored
+            `schema_version` it accepts.
     """
 
     kind: type
 
     def require(self, record: Mapping[str, Any]) -> records.Layout:
-        """Migrates `record` and requires it to hold the kind's fields.
+        """Checks `record`'s version and requires it to hold the kind's fields.
 
         Args:
-            record: The mapping to check, at any supported schema version.
+            record: The mapping to check.
 
         Returns:
-            The record (at the current version, without its version key, when
-            the kind has migrations).
+            The record (without its version key, when the kind is versioned).
 
         Raises:
             InputError: If the record has a field the kind lacks or lacks one
                 it has, or its schema version is unsupported.
         """
-        steps = getattr(self.kind, "migrations", None)
-        if steps is None:
+        current = getattr(self.kind, "current", None)
+        if current is None:
             layout = dict(record)
         else:
-            layout = records.History(steps, self.kind.__name__).load(record)
-            del layout[records.KEY]
+            layout = records.Version(current, self.kind.__name__).strip(record)
         names = {field.name for field in dataclasses.fields(self.kind)}
         unexpected = sorted(set(layout) - names)
         missing = sorted(names - set(layout))
@@ -334,7 +365,7 @@ class Stored:
         return layout
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Check:
     """One statistical test or estimator and its decision.
 
@@ -350,19 +381,10 @@ class Check:
         subset: Data set the check read.
         seeds: (run seed, component name, index) of its random stream.
         tier: Evidence tier. `confirmed` requires the confirmation set.
-        migrations: Version steps of the stored check.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "check_id": "identifier",
-                "null_hypothesis": "null",
-                "set_id": "subset",
-                "seed_path": "seeds",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     identifier: str
     null: str
@@ -388,27 +410,27 @@ class Check:
                 decision, set or tier has the wrong type, or the confirmed
                 tier is not on the confirmation set.
         """
-        Field("identifier").require(self.identifier)
-        Field("null").require(self.null)
-        Field("statistic").finite(self.statistic)
-        Field("effect").finite(self.effect)
-        Field("n").count(self.n)
+        Field(name="identifier").require(self.identifier)
+        Field(name="null").require(self.null)
+        Field(name="statistic").finite(self.statistic)
+        Field(name="effect").finite(self.effect)
+        Field(name="n").count(self.n)
         if self.p_value is not None:
-            Field("p_value").probability(self.p_value)
+            Field(name="p_value").probability(self.p_value)
         if self.interval is not None:
-            Field("interval").tupled(self.interval)
+            Field(name="interval").tupled(self.interval)
             if len(self.interval) != INTERVAL_LENGTH:
                 logger.debug("interval must hold (low, high)")
                 raise errors.InputError("interval must hold (low, high)")
-            low = Field("interval").finite(self.interval[0])
-            high = Field("interval").finite(self.interval[1])
+            low = Field(name="interval").finite(self.interval[0])
+            high = Field(name="interval").finite(self.interval[1])
             if low > high:
                 logger.debug("interval must satisfy low <= high")
                 raise errors.InputError("interval must satisfy low <= high")
         if self.p_value is None and self.interval is None:
             logger.debug("a check needs a p_value or interval")
             raise errors.InputError("a check needs a p_value or interval")
-        Field("seeds").tupled(self.seeds)
+        Field(name="seeds").tupled(self.seeds)
         for decision, kind in (
             (self.decision, Decision),
             (self.subset, Subset),
@@ -432,7 +454,7 @@ class Check:
             sequences as lists.
         """
         return {
-            "schema_version": records.ORIGIN + len(self.migrations),
+            "schema_version": self.current,
             "identifier": self.identifier,
             "null": self.null,
             "statistic": self.statistic,
@@ -457,7 +479,7 @@ class Check:
         Returns:
             The check.
         """
-        record = Stored(cls).require(record)
+        record = Stored(kind=cls).require(record)
         interval = record["interval"]
         return cls(
             identifier=record["identifier"],
@@ -474,7 +496,7 @@ class Check:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Claim:
     """A finding that survived exploration and was tested on `C`.
 
@@ -486,14 +508,10 @@ class Claim:
         effect: Confirmed effect size.
         tier: Evidence tier. `confirmed` needs an adjusted p-value.
         assumptions: Assumptions the guarantee depends on.
-        migrations: Version steps of the stored claim.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={"claim_id": "identifier", "check_ids": "checks"}
-        ),
-    )
+    current: ClassVar[int] = 2
 
     identifier: str
     statement: str
@@ -513,18 +531,18 @@ class Claim:
                 is not a finite number, the tier has the wrong type, or a
                 confirmed claim has no adjusted p-value.
         """
-        Field("identifier").require(self.identifier)
-        Field("statement").require(self.statement)
-        Field("checks").tupled(self.checks)
-        Field("assumptions").tupled(self.assumptions)
+        Field(name="identifier").require(self.identifier)
+        Field(name="statement").require(self.statement)
+        Field(name="checks").tupled(self.checks)
+        Field(name="assumptions").tupled(self.assumptions)
         if not self.checks:
             logger.debug("checks must not be empty")
             raise errors.InputError("checks must not be empty")
         for check in self.checks:
-            Field("checks").require(check)
+            Field(name="checks").require(check)
         if self.adjusted_p_value is not None:
-            Field("adjusted_p_value").probability(self.adjusted_p_value)
-        Field("effect").finite(self.effect)
+            Field(name="adjusted_p_value").probability(self.adjusted_p_value)
+        Field(name="effect").finite(self.effect)
         if not isinstance(self.tier, Tier):
             logger.debug("expected a Tier")
             raise errors.InputError("expected a Tier")
@@ -540,7 +558,7 @@ class Claim:
             as its value.
         """
         return {
-            "schema_version": records.ORIGIN + len(self.migrations),
+            "schema_version": self.current,
             "identifier": self.identifier,
             "statement": self.statement,
             "checks": list(self.checks),
@@ -561,7 +579,7 @@ class Claim:
         Returns:
             The claim.
         """
-        record = Stored(cls).require(record)
+        record = Stored(kind=cls).require(record)
         return cls(
             identifier=record["identifier"],
             statement=record["statement"],
@@ -573,7 +591,7 @@ class Claim:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Certificate:
     """Measured operating characteristics of a detector.
 
@@ -589,20 +607,10 @@ class Certificate:
         clean: Rows in the clean copy.
         alarms: Clean rows the detector flagged (false alarms).
         seeds: (run seed, component name, index) of the injection.
-        migrations: Version steps of the stored certificate.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "detector_id": "detector",
-                "defect_type": "defect",
-                "clean_rows": "clean",
-                "false_alarms": "alarms",
-                "seed_path": "seeds",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     detector: str
     defect: str
@@ -622,19 +630,19 @@ class Certificate:
                 planted count, the alarms exceed the clean rows, or the
                 seed path is not a tuple.
         """
-        Field("detector").require(self.detector)
-        Field("defect").require(self.defect)
-        Field("planted").count(self.planted, minimum=1)
-        Field("detected").count(self.detected)
+        Field(name="detector").require(self.detector)
+        Field(name="defect").require(self.defect)
+        Field(name="planted").count(self.planted, minimum=1)
+        Field(name="detected").count(self.detected)
         if self.detected > self.planted:
             logger.debug("detected must be between 0 and planted")
             raise errors.InputError("detected must be between 0 and planted")
-        Field("clean").count(self.clean, minimum=1)
-        Field("alarms").count(self.alarms)
+        Field(name="clean").count(self.clean, minimum=1)
+        Field(name="alarms").count(self.alarms)
         if self.alarms > self.clean:
             logger.debug("alarms must be between 0 and clean")
             raise errors.InputError("alarms must be between 0 and clean")
-        Field("seeds").tupled(self.seeds)
+        Field(name="seeds").tupled(self.seeds)
 
     @property
     def recall(self) -> float:
@@ -676,7 +684,7 @@ class Certificate:
             The certificate's fields as a dict, with the seed path as a list.
         """
         return {
-            "schema_version": records.ORIGIN + len(self.migrations),
+            "schema_version": self.current,
             "detector": self.detector,
             "defect": self.defect,
             "planted": self.planted,
@@ -697,7 +705,7 @@ class Certificate:
         Returns:
             The certificate.
         """
-        record = Stored(cls).require(record)
+        record = Stored(kind=cls).require(record)
         return cls(
             detector=record["detector"],
             defect=record["defect"],

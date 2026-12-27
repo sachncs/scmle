@@ -65,30 +65,23 @@ class Estimand:
             the target regime.
         comparator_treatment: Treatment value (0 or 1) held in every period
             by the comparator regime; differs from `target_treatment`.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `subject`, `time`, `treatment`,
-            `covariates.{baseline, varying}` and
-            `regimes.{target, comparator}`.
+        current: The one schema version the kind reads and writes.
+        spelling: Field names to the stored keys.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {
-                "subject_identity": "subject",
-                "time_column": "time",
-                "treatment_column": "treatment",
+    current: ClassVar[int] = 2
+
+    spelling: ClassVar[records.Spelling] = records.Spelling(
+        groups={
+            "covariates": {
+                "baseline_covariates": "baseline",
+                "time_varying_covariates": "varying",
             },
-            groups={
-                "covariates": {
-                    "baseline_covariates": "baseline",
-                    "time_varying_covariates": "varying",
-                },
-                "regimes": {
-                    "target_treatment": "target",
-                    "comparator_treatment": "comparator",
-                },
+            "regimes": {
+                "target_treatment": "target",
+                "comparator_treatment": "comparator",
             },
-        ),
+        }
     )
 
     __module__ = "scmle.evaluation.sequential"
@@ -158,9 +151,7 @@ class Estimand:
         Returns:
             The estimand fields keyed by field name.
         """
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -197,28 +188,20 @@ class Config:
             (`weighting.trim`, `estimator.select`) and then fits on the
             rest, so the contrast is that of a population defined by the
             covariate history, as the estimation's limitations state.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `confidence`, `clip`, `weight`, `iterations`,
-            `reference` and `minimums.{subjects, arm, ess}`.
+        current: The one schema version the kind reads and writes.
+        spelling: Field names to the stored keys.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {
-                "confidence_level": "confidence",
-                "propensity_clip": "clip",
-                "maximum_weight": "weight",
-                "max_iterations": "iterations",
-                "reference_tolerance": "reference",
-            },
-            groups={
-                "minimums": {
-                    "minimum_subjects": "subjects",
-                    "minimum_arm_rows": "arm",
-                    "minimum_effective_sample_size": "ess",
-                }
-            },
-        ),
+    current: ClassVar[int] = 2
+
+    spelling: ClassVar[records.Spelling] = records.Spelling(
+        groups={
+            "minimums": {
+                "minimum_subjects": "subjects",
+                "minimum_arm_rows": "arm",
+                "minimum_effective_sample_size": "ess",
+            }
+        }
     )
 
     __module__ = "scmle.evaluation.sequential"
@@ -315,4 +298,4 @@ class Config:
         fields = dataclasses.asdict(self)
         if self.trimming == TRIMMING[0]:
             del fields["trimming"]
-        return records.History(self.migrations).upgrade(fields, records.ORIGIN)
+        return self.spelling.write(fields)

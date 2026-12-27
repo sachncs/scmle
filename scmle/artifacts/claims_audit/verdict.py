@@ -43,11 +43,11 @@ class Verification:
     Attributes:
         directory: The directory verified.
         findings: Every step, in order.
-        KEYS: Version-1 keys to the written ones (`directory`); `downgrade`
-            restores version 1.
+        spelling: Field names to the stored keys; `read` gives the field
+            names back.
     """
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={"run_dir": "directory"}
     )
 
@@ -71,7 +71,7 @@ class Verification:
             A dict with the directory (`directory`), `ok`, the pass count and
             the findings.
         """
-        return self.KEYS.upgrade(
+        return self.spelling.write(
             {
                 "run_dir": self.directory,
                 "ok": self.ok,

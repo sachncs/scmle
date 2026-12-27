@@ -61,7 +61,9 @@ def digest(label: str, threshold: float) -> str:
         The hexadecimal SHA-256 digest of the label and the `repr` of the
         threshold as a float, joined by `|`.
     """
-    payload = f"{label}|{qualification.Field('threshold').finite(threshold)!r}"
+    payload = (
+        f"{label}|{qualification.Field(name='threshold').finite(threshold)!r}"
+    )
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
@@ -211,13 +213,13 @@ class Benefit:
     claim: str
     useful: tuple[float, float] | None
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={
             "treat_all": "everyone",
             "useful_range": "useful",
         }
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def encode(self) -> dict[str, Any]:
         """Returns the JSON-ready record.
@@ -225,7 +227,7 @@ class Benefit:
         Returns:
             Every field of the report as a mapping.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 def stretch(
@@ -357,7 +359,7 @@ def lowerband(
         raise errors.InputError("t_range must satisfy 0 < t_lo <= t_hi < 1")
     if not 0.0 < alpha < 1.0:
         raise errors.InputError("alpha must be strictly between 0 and 1")
-    qualification.Field("replicates").count(replicates, minimum=20)
+    qualification.Field(name="replicates").count(replicates, minimum=20)
     grid = numpy.linspace(low, high, 1 if low == high else points)
     weights = grid / (1.0 - grid)
     stats = columns(outcomes, actions, base)

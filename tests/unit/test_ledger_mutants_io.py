@@ -23,6 +23,7 @@ from scmle.assurance.ledger import online_fdr
 import scmle.assurance.ledger.ledger
 from scmle.contracts import errors
 from scmle.contracts import qualification
+from scmle.contracts import signing
 from scmle.data.splitting.splitters import lockbox
 from scmle.runtime import randomness
 from tests.unit.test_charter_contracts import make_charter
@@ -38,8 +39,8 @@ def fresh(path=None, alpha=TEN_PERCENT, rule=online_fdr.ELOND):
     return scmle.assurance.ledger.ledger.Ledger.create(
         path,
         charter_hash="c" * 64,
-        config=online_fdr.Settings(rule, alpha),
-        alpha_confirm=Fraction(1, 20),
+        config=online_fdr.Settings(rule=rule, alpha=alpha),
+        alpha=Fraction(1, 20),
         seed=7,
     )
 
@@ -117,7 +118,7 @@ def rechained(rows):
     for index, row in enumerate(rows):
         row["seq"] = index
         row["prev"] = previous
-        row["hash"] = scmle.assurance.ledger.ledger.digest(
+        row["hash"] = signing.Signer.digest(
             {k: row[k] for k in ("seq", "kind", "body", "prev")}
         )
         previous = row["hash"]
@@ -136,7 +137,9 @@ def explored_file(tmp_path, p_value=1e-6):
     path = tmp_path / scmle.assurance.ledger.ledger.FILE_NAME
     ledger = fresh(path)
     handle = ledger.register(spec("n"))
-    ledger.record(handle, bivariate.Outcome(p_value, 0.1, 0.1, 100))
+    ledger.record(
+        handle, bivariate.Outcome(p=p_value, statistic=0.1, effect=0.1, n=100)
+    )
     return path
 
 
@@ -144,7 +147,7 @@ def test_a_wrong_sequence_number_alone_breaks_the_chain(tmp_path):
     path = explored_file(tmp_path)
     rows = [json.loads(line) for line in path.read_text().splitlines()]
     rows[1]["seq"] = 5
-    rows[1]["hash"] = scmle.assurance.ledger.ledger.digest(
+    rows[1]["hash"] = signing.Signer.digest(
         {k: rows[1][k] for k in ("seq", "kind", "body", "prev")}
     )
     write_rows(path, rows)
@@ -159,7 +162,7 @@ def stored_e_with_error(tmp_path, p_value, relative_error):
     path = explored_file(tmp_path, p_value)
     rows = [json.loads(line) for line in path.read_text().splitlines()]
     result = next(r for r in rows if r["kind"] == "result")
-    expected = online_fdr.calibrate(p_value)
+    expected = online_fdr.Calibrator().calibrate(p_value)
     shifted = expected + relative_error * max(1.0, expected)
     result["body"]["evidence"]["e"] = shifted
     result["body"]["e_value"] = shifted
@@ -195,7 +198,9 @@ def test_a_hypothesis_without_a_column_reads_the_first_one():
         name="first", family="f", statistic="spearman", null="x"
     )
     result = ledger.test(ledger.register(plain), features, target)
-    expected = bivariate.spearman(features["s"].to_numpy(), target.to_numpy())
+    expected = bivariate.Spearman().calculate(
+        features["s"].to_numpy(), target.to_numpy()
+    )
     assert result.check.p_value == expected.p
 
 
@@ -208,12 +213,16 @@ def test_the_direction_and_seed_path_reach_the_check():
     down = ledger.test(
         ledger.register(spec("n", "down", bivariate.LESS)), features, target
     )
-    both = bivariate.spearman(features["n"].to_numpy(), target.to_numpy())
+    both = bivariate.Spearman().calculate(
+        features["n"].to_numpy(), target.to_numpy()
+    )
     assert (
         up.check.p_value
-        == bivariate.spearman(
+        == bivariate.Spearman()
+        .calculate(
             features["n"].to_numpy(), target.to_numpy(), bivariate.GREATER
-        ).p
+        )
+        .p
     )
     assert up.check.p_value + down.check.p_value == pytest.approx(1.0)
     assert up.check.p_value != both.p
@@ -243,14 +252,11 @@ def locate(features, target):
 def explored_ledger(alpha=TEN_PERCENT, control_observed=5):
     features, target = signal_data(600, 1)
     ledger = fresh(None, alpha)
-    explore.explore(
-        ledger,
-        features,
-        target,
-        explore.hypothesize(features, explore.NUMERIC),
+    explore.Plan.hypothesize(features, explore.NUMERIC).explore(
+        ledger, features, target
     )
     ledger.negatives(
-        controls.summarize(
+        controls.Control.summarize(
             "permuted_target", "strata", control_observed, (0,) * 20
         ).encode()
     )
@@ -260,8 +266,8 @@ def explored_ledger(alpha=TEN_PERCENT, control_observed=5):
 def test_the_claims_file_is_indented_sorted_json_in_a_new_folder(tmp_path):
     ledger = explored_ledger()
     features, target = signal_data(400, 2)
-    result = confirm.confirm(
-        ledger, locate(features, target), alpha_confirm=Fraction(1, 20)
+    result = confirm.Opening.confirm(
+        ledger, locate(features, target), alpha=Fraction(1, 20)
     )
     path = tmp_path / "new" / "folder" / confirm.CLAIMS_FILE
     result.write(path)
@@ -271,7 +277,7 @@ def test_the_claims_file_is_indented_sorted_json_in_a_new_folder(tmp_path):
 
 
 def test_assumptions_are_stated_in_full():
-    texts = confirm.assumptions(budget.Correction.BY, 3)
+    texts = confirm.Verification.assumptions(budget.Correction.BY, 3)
     assert texts == (
         (
             "FDR <= alpha * m0 / m under arbitrary dependence (rule by, "
@@ -291,29 +297,29 @@ def test_assumptions_are_stated_in_full():
 
 
 def test_policy_messages_are_exact():
-    confirm.enforce(confirm.THRESHOLDOUT)
+    confirm.Policy(name=confirm.THRESHOLDOUT).enforce()
     with raises(
         errors.ConfigError,
         "the 'thresholdout' failure policy needs a reuse session "
         "(thresholdout.Session) to answer on C",
     ):
-        confirm.match(confirm.THRESHOLDOUT, None)
+        confirm.Policy(name=confirm.THRESHOLDOUT).match(None)
     with raises(
         errors.ConfigError,
         "a reuse session needs the 'thresholdout' failure policy",
     ):
-        confirm.match(confirm.UNCONFIRMED, object())
+        confirm.Policy(name=confirm.UNCONFIRMED).match(object())
     with raises(
         errors.ConfigError,
         "failure policy must be one of ('unconfirmed', 'thresholdout')",
     ):
-        confirm.enforce("retry")
-    confirm.enforce(confirm.UNCONFIRMED)
+        confirm.Policy(name="retry").enforce()
+    confirm.Policy(name=confirm.UNCONFIRMED).enforce()
 
 
 def test_unconfirmed_claims_keep_the_exploration_effect_and_say_why():
     ledger = explored_ledger(control_observed=0)
-    result = confirm.confirm(ledger, None, alpha_confirm=Fraction(1, 20))
+    result = confirm.Opening.confirm(ledger, None, alpha=Fraction(1, 20))
     assert result.outcome == confirm.FLOOR_NOT_EXCEEDED
     claim = result.claims[0]
     expected = ledger.results[claim.identifier].check.effect
@@ -328,7 +334,7 @@ def test_reasons_and_event_names_are_exact():
     ledger = explored_ledger()
     features, target = signal_data(400, 2)
     source = locate(features, target)
-    result = confirm.confirm(ledger, source, alpha_confirm=Fraction(1, 20))
+    result = confirm.Opening.confirm(ledger, source, alpha=Fraction(1, 20))
     assert result.reason == "1 of 1 survivors confirmed on C by by at 0.05"
     frozen = source.log.entries[1]
     assert (frozen["set"], frozen["event"], frozen["actor"]) == (
@@ -349,7 +355,7 @@ def test_reasons_and_event_names_are_exact():
     )
     # A repeat is denied on set C with a reason.
     with pytest.raises(errors.LeakageError):
-        confirm.confirm(ledger, source, alpha_confirm=Fraction(1, 20))
+        confirm.Opening.confirm(ledger, source, alpha=Fraction(1, 20))
     denied = source.log.entries[-1]
     assert (denied["set"], denied["event"]) == ("C", "denied")
     assert denied["detail"] == {"reason": "confirmation was already performed"}
@@ -361,8 +367,8 @@ def test_non_rejected_survivors_pass_and_stay_unverified():
     features["s"] = numpy.random.default_rng(9).normal(
         size=400
     )  # no effect on C
-    result = confirm.confirm(
-        ledger, locate(features, target), alpha_confirm=Fraction(1, 20)
+    result = confirm.Opening.confirm(
+        ledger, locate(features, target), alpha=Fraction(1, 20)
     )
     check = result.checks[0]
     assert check.decision is qualification.Decision.PASS
@@ -373,26 +379,25 @@ def test_non_rejected_survivors_pass_and_stay_unverified():
 def test_no_survivors_reason_and_crash_reasons():
     features, target = signal_data(300, 3)
     quiet = fresh(None, Fraction(1, 100))
-    explore.explore(
+    explore.Plan.hypothesize(features, explore.NUMERIC).explore(
         quiet,
         features.assign(s=numpy.random.default_rng(0).normal(size=300)),
         target,
-        explore.hypothesize(features, explore.NUMERIC),
     )
-    result = confirm.confirm(
+    result = confirm.Opening.confirm(
         quiet,
         locate(*signal_data(300, 4)),
-        alpha_confirm=Fraction(1, 20),
-        require_control=False,
+        alpha=Fraction(1, 20),
+        controlled=False,
     )
     assert result.reason == (
         "no hypothesis survived exploration; C was not opened"
     )
     ledger = explored_ledger()
-    result = confirm.confirm(
+    result = confirm.Opening.confirm(
         ledger,
         locate(*signal_data(300, 4)),
-        alpha_confirm=Fraction(1, 20),
+        alpha=Fraction(1, 20),
         encode=lambda y: 1 / 0,
     )
     assert result.reason.startswith(
@@ -410,8 +415,8 @@ def test_no_survivors_reason_and_crash_reasons():
         def open(self, token, actor="x", claims_hash=None, ledger_hash=None):
             raise OSError("gone")
 
-    result = confirm.confirm(
-        explored_ledger(), Dies(), alpha_confirm=Fraction(1, 20)
+    result = confirm.Opening.confirm(
+        explored_ledger(), Dies(), alpha=Fraction(1, 20)
     )
     assert result.reason.startswith(
         "the confirmation failed while opening C (OSError: gone)"
@@ -425,14 +430,14 @@ def test_a_custody_log_without_entries_gives_no_head():
 
     ledger = explored_ledger()
     features, target = signal_data(400, 2)
-    result = confirm.confirm(
+    result = confirm.Opening.confirm(
         ledger,
         locate(features, target),
-        alpha_confirm=Fraction(1, 20),
-        custody_log=Appender(),
+        alpha=Fraction(1, 20),
+        log=Appender(),
     )
     assert result.head is None
-    assert confirm.tip(object()) is None
+    assert confirm.Custody(log=object()).tip() is None
 
 
 def test_hypotheses_without_a_column_or_with_a_direction_run_on_c():
@@ -445,14 +450,18 @@ def test_hypotheses_without_a_column_or_with_a_direction_run_on_c():
     for s in (plain, up):
         ledger.test(ledger.register(s), features, target)
     ledger.negatives(
-        controls.summarize("permuted_target", "strata", 5, (0,) * 20).encode()
+        controls.Control.summarize(
+            "permuted_target", "strata", 5, (0,) * 20
+        ).encode()
     )
     cfeatures, ctarget = signal_data(400, 2)
-    result = confirm.confirm(
-        ledger, locate(cfeatures, ctarget), alpha_confirm=Fraction(1, 20)
+    result = confirm.Opening.confirm(
+        ledger, locate(cfeatures, ctarget), alpha=Fraction(1, 20)
     )
-    expected = bivariate.spearman(cfeatures["s"].to_numpy(), ctarget.to_numpy())
-    expected_up = bivariate.spearman(
+    expected = bivariate.Spearman().calculate(
+        cfeatures["s"].to_numpy(), ctarget.to_numpy()
+    )
+    expected_up = bivariate.Spearman().calculate(
         cfeatures["s"].to_numpy(), ctarget.to_numpy(), bivariate.GREATER
     )
     assert [c.p_value for c in result.checks] == [expected.p, expected_up.p]
@@ -461,10 +470,16 @@ def test_hypotheses_without_a_column_or_with_a_direction_run_on_c():
 
 def test_class_codes_sort_by_text_like_in_exploration():
     labels = pandas.Series([2, 10] * 5, dtype=object)
-    codes = confirm.encode(labels)
+    codes = confirm.Verification.encode(labels)
     assert list(codes[:2]) == [1.0, 0.0]  # "10" sorts before "2"
-    assert list(explore.vectorize(labels, True)[:2]) == [1.0, 0.0]
-    assert list(explore.vectorize(labels, True, classes=(2, 10))[:2]) == [
+    assert list(
+        explore.Target(values=labels, classification=True).vectorize()[:2]
+    ) == [1.0, 0.0]
+    assert list(
+        explore.Target(values=labels, classification=True).vectorize(
+            classes=(2, 10)
+        )[:2]
+    ) == [
         0.0,
         1.0,
     ]
@@ -484,7 +499,7 @@ def test_the_plan_keeps_going_after_a_skipped_column_and_names_the_null():
             "y": [3.0, 1.0, 2.0, 0.0],
         }
     )
-    plan = explore.hypothesize(frame, explore.NUMERIC, ("entity",))
+    plan = explore.Plan.hypothesize(frame, explore.NUMERIC, ("entity",))
     assert [s.column for s in plan.specs] == ["x", "y"]
     assert dict(plan.skipped) == {
         "entity": "structure column, not a candidate",
@@ -497,7 +512,9 @@ def test_the_plan_keeps_going_after_a_skipped_column_and_names_the_null():
         == "x is not monotonically associated with the target"
     )
     assert plan.specs[0].family == "bivariate" and plan.task == "numeric"
-    kruskal_plan = explore.hypothesize(frame, explore.MULTICLASS, ("entity",))
+    kruskal_plan = explore.Plan.hypothesize(
+        frame, explore.MULTICLASS, ("entity",)
+    )
     assert kruskal_plan.specs[0].statistic == "kruskal"
     assert (
         kruskal_plan.specs[0].null
@@ -506,11 +523,24 @@ def test_the_plan_keeps_going_after_a_skipped_column_and_names_the_null():
 
 
 def test_target_kinds():
-    assert explore.classify(pandas.Series([0, 1, 1]), True) == explore.BINARY
     assert (
-        explore.classify(pandas.Series([0, 1, 2]), True) == explore.MULTICLASS
+        explore.Target(
+            values=pandas.Series([0, 1, 1]), classification=True
+        ).classify()
+        == explore.BINARY
     )
-    assert explore.classify(pandas.Series([0, 1, 2]), False) == explore.NUMERIC
+    assert (
+        explore.Target(
+            values=pandas.Series([0, 1, 2]), classification=True
+        ).classify()
+        == explore.MULTICLASS
+    )
+    assert (
+        explore.Target(
+            values=pandas.Series([0, 1, 2]), classification=False
+        ).classify()
+        == explore.NUMERIC
+    )
 
 
 def build(rows=500, seed=0):
@@ -524,7 +554,7 @@ def build(rows=500, seed=0):
 def test_a_governed_run_reports_exact_counts_and_artifacts(tmp_path):
     features, target = build()
     cfeatures, ctarget = build(400, 9)
-    run = governed.govern(
+    run = governed.Governance.govern(
         charter=make_charter(),
         features=features,
         target=target,
@@ -533,7 +563,7 @@ def test_a_governed_run_reports_exact_counts_and_artifacts(tmp_path):
         run_dir=tmp_path,
         exclude=("f5",),
         rule=online_fdr.LORD_PLUS_PLUS,
-        confirmation_rule=budget.Correction.BH,
+        correction=budget.Correction.BH,
     )
     summary = run.summary()
     assert summary["rule"] == "lord++" and run.confirmation.rule == "bh"
@@ -551,14 +581,14 @@ def test_a_governed_run_reports_exact_counts_and_artifacts(tmp_path):
 
 def test_strata_labels_edge_cases():
     frame = pandas.DataFrame({"t": [5.0, 1.0, 3.0, 2.0, 6.0, 4.0]})
-    two = governed.stratify(frame, None, "t", blocks=2)
+    two = governed.Governance.stratify(frame, None, "t", blocks=2)
     assert sorted(set(two)) == [0, 1]
     assert list(numpy.bincount(two)) == [3, 3]
-    one = governed.stratify(frame, None, "t", blocks=1)
+    one = governed.Governance.stratify(frame, None, "t", blocks=1)
     assert set(one) == {0}
-    assert governed.stratify(frame, None, "absent") is None
+    assert governed.Governance.stratify(frame, None, "absent") is None
     messy = pandas.DataFrame({"t": ["2020", "oops", "2022", "2021"]})
-    labels = governed.stratify(messy, None, "t", blocks=2)
+    labels = governed.Governance.stratify(messy, None, "t", blocks=2)
     assert len(labels) == 4
 
 
@@ -572,14 +602,13 @@ def two_signal_ledger():
     )
     target = pandas.Series(features["a"] + features["b"] + rng.normal(size=600))
     ledger = fresh(None, Fraction(1, 10))
-    explore.explore(
-        ledger,
-        features,
-        target,
-        explore.hypothesize(features, explore.NUMERIC),
+    explore.Plan.hypothesize(features, explore.NUMERIC).explore(
+        ledger, features, target
     )
     ledger.negatives(
-        controls.summarize("permuted_target", "strata", 5, (0,) * 20).encode()
+        controls.Control.summarize(
+            "permuted_target", "strata", 5, (0,) * 20
+        ).encode()
     )
     return ledger
 
@@ -587,27 +616,24 @@ def two_signal_ledger():
 def test_unconfirmed_outcomes_carry_empty_checks_the_level_and_reasons():
     for kwargs, outcome, reason in (
         (
-            {"require_control": True},
+            {"controlled": True},
             confirm.NO_CONFIRMATION_SET,
             "no confirmation set exists for this run",
         ),
     ):
         ledger = two_signal_ledger()
-        result = confirm.confirm(
-            ledger, None, alpha_confirm=Fraction(1, 20), **kwargs
+        result = confirm.Opening.confirm(
+            ledger, None, alpha=Fraction(1, 20), **kwargs
         )
         assert result.outcome == outcome and result.reason == reason
         assert result.checks == () and result.confirm == Fraction(1, 20)
         assert result.head is None
     bare = fresh(None, Fraction(1, 10))
     features, target = signal_data()
-    explore.explore(
-        bare,
-        features,
-        target,
-        explore.hypothesize(features, explore.NUMERIC),
+    explore.Plan.hypothesize(features, explore.NUMERIC).explore(
+        bare, features, target
     )
-    result = confirm.confirm(bare, None, alpha_confirm=Fraction(1, 20))
+    result = confirm.Opening.confirm(bare, None, alpha=Fraction(1, 20))
     assert result.outcome == confirm.NO_CONTROL
     assert (
         result.reason
@@ -615,7 +641,7 @@ def test_unconfirmed_outcomes_carry_empty_checks_the_level_and_reasons():
     )
     assert result.checks == () and result.confirm == Fraction(1, 20)
     failed = explored_ledger(control_observed=0)
-    result = confirm.confirm(failed, None, alpha_confirm=Fraction(1, 20))
+    result = confirm.Opening.confirm(failed, None, alpha=Fraction(1, 20))
     assert result.checks == () and result.confirm == Fraction(1, 20)
     assert result.head is None
 
@@ -624,8 +650,8 @@ def test_a_crash_records_the_custody_head_and_the_level():
     ledger = two_signal_ledger()
     features, target = signal_data(300, 4)
     source = locate(features, target)
-    result = confirm.confirm(
-        ledger, source, alpha_confirm=Fraction(1, 20), encode=lambda y: 1 / 0
+    result = confirm.Opening.confirm(
+        ledger, source, alpha=Fraction(1, 20), encode=lambda y: 1 / 0
     )
     assert result.head == source.log.entries[-1]["hash"]
     assert result.checks == () and result.confirm == Fraction(1, 20)
@@ -642,8 +668,8 @@ def test_a_crash_records_the_custody_head_and_the_level():
             raise OSError("gone")
 
     dying = Dies()
-    result = confirm.confirm(
-        two_signal_ledger(), dying, alpha_confirm=Fraction(1, 20)
+    result = confirm.Opening.confirm(
+        two_signal_ledger(), dying, alpha=Fraction(1, 20)
     )
     assert result.head == dying.log.entries[-1]["hash"]
     assert result.checks == () and result.confirm == Fraction(1, 20)
@@ -658,8 +684,8 @@ def test_every_check_on_c_has_its_own_seed_index():
     ctarget = pandas.Series(
         cfeatures["a"] + cfeatures["b"] + rng.normal(size=400)
     )
-    result = confirm.confirm(
-        ledger, locate(cfeatures, ctarget), alpha_confirm=Fraction(1, 20)
+    result = confirm.Opening.confirm(
+        ledger, locate(cfeatures, ctarget), alpha=Fraction(1, 20)
     )
     assert [c.seeds for c in result.checks] == [
         randomness.Stream(seed=7, component="confirm.spearman", index=0).path(),
@@ -671,7 +697,7 @@ def test_a_known_id_with_another_specification_is_not_registered():
     ledger = fresh()
     ledger.register(spec("s"))
     impostor = scmle.assurance.ledger.ledger.Hypothesis(
-        "h000001", spec("n", "other")
+        identifier="h000001", spec=spec("n", "other")
     )
     with raises(
         scmle.assurance.ledger.ledger.LedgerError,
@@ -696,7 +722,7 @@ def test_notes_reach_the_stored_reason_and_survive_a_reload(tmp_path):
 def test_an_in_memory_governed_ledger_records_the_charter():
     features, target = build()
     charter = make_charter()
-    run = governed.govern(
+    run = governed.Governance.govern(
         charter=charter,
         features=features,
         target=target,
@@ -721,7 +747,7 @@ def test_a_governed_multiclass_run_uses_kruskal_for_every_hypothesis():
             features["a"], [-9, -0.5, 0.5, 9], labels=["lo", "mid", "hi"]
         )
     ).astype(str)
-    run = governed.govern(
+    run = governed.Governance.govern(
         charter=make_charter(),
         features=features,
         target=target,
@@ -736,4 +762,4 @@ def test_a_governed_multiclass_run_uses_kruskal_for_every_hypothesis():
 def test_missing_values_in_y_are_dropped_too():
     x = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
     y = [2.0, None, 5.0, 3.0, 8.0, 9.0]
-    assert bivariate.spearman(x, y).n == 5
+    assert bivariate.Spearman().calculate(x, y).n == 5

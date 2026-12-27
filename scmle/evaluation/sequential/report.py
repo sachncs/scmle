@@ -2,7 +2,6 @@
 
 from collections.abc import Mapping
 import dataclasses
-import functools
 import math
 from typing import Any
 from typing import ClassVar
@@ -13,34 +12,12 @@ from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.evaluation.envelope import Counts
 from scmle.evaluation.envelope import Envelope
-from scmle.evaluation.envelope import fold
 from scmle.evaluation.envelope import lowercase
-from scmle.evaluation.envelope import rename
-from scmle.evaluation.envelope import unfold
 from scmle.evaluation.sequential.declaration import Config
 from scmle.evaluation.sequential.declaration import COVARIANCE_DIMENSION
 from scmle.evaluation.sequential.declaration import Estimand
 from scmle.evaluation.sequential.declaration import MIN_PERIODS
 from scmle.evaluation.sequential.declaration import REGIME_COUNT
-
-NESTED = {
-    "contrast": {
-        "contrast_estimate": "estimate",
-        "contrast_standard_error": "se",
-        "contrast_interval": "interval",
-    },
-    "rows": {
-        "rows_input": "received",
-        "rows_used": "used",
-        "rows_dropped": "dropped",
-    },
-    "subjects": {
-        "subjects_input": "received",
-        "subjects_used": "used",
-        "subjects_dropped": "dropped",
-    },
-    "digests": {"raw_input_fingerprint": "frame"},
-}
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -62,33 +39,23 @@ class Diagnostics:
         weight: Largest cumulative weight after the cap.
         ess: Kish effective sample size of the capped
             cumulative weights.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `treated`, `control`,
-            `denominator.{low, high}`, `numerator.{low, high}`,
-            `truncated`, `untruncated`, `weight` and `ess`.
+        current: The one schema version the kind reads and writes.
+        spelling: Field names to the stored keys.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {
-                "treated_rows": "treated",
-                "control_rows": "control",
-                "fraction_weight_truncated": "truncated",
-                "maximum_untruncated_weight": "untruncated",
-                "maximum_weight": "weight",
-                "effective_sample_size": "ess",
+    current: ClassVar[int] = 2
+
+    spelling: ClassVar[records.Spelling] = records.Spelling(
+        groups={
+            "denominator": {
+                "denominator_propensity_min": "low",
+                "denominator_propensity_max": "high",
             },
-            groups={
-                "denominator": {
-                    "denominator_propensity_min": "low",
-                    "denominator_propensity_max": "high",
-                },
-                "numerator": {
-                    "numerator_propensity_min": "low",
-                    "numerator_propensity_max": "high",
-                },
+            "numerator": {
+                "numerator_propensity_min": "low",
+                "numerator_propensity_max": "high",
             },
-        ),
+        }
     )
 
     __module__ = "scmle.evaluation.sequential"
@@ -167,9 +134,7 @@ class Diagnostics:
         Returns:
             The diagnostic fields keyed by field name.
         """
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -186,18 +151,14 @@ class Estimate:
         rows: Number of subjects whose full history follows the regime.
         weights: Sum of the capped cumulative weights of those subjects.
         ess: Kish effective sample size of those weights.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `se`, `weights` and `ess`.
+        current: The one schema version the kind reads and writes.
+        spelling: Field names to the stored keys.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "standard_error": "se",
-                "weight_sum": "weights",
-                "effective_sample_size": "ess",
-            }
-        ),
+    current: ClassVar[int] = 2
+
+    spelling: ClassVar[records.Spelling] = records.Spelling(
+        renames={"standard_error": "se"}
     )
 
     __module__ = "scmle.evaluation.sequential"
@@ -249,9 +210,7 @@ class Estimate:
         Returns:
             The regime fields keyed by field name.
         """
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -338,21 +297,6 @@ class Estimation(Envelope):
 
     __module__ = "scmle.evaluation.sequential"
     label = "sequential"
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            change=functools.partial(fold, groups=NESTED),
-            revert=functools.partial(unfold, groups=NESTED),
-        ),
-        records.Nested(
-            {},
-            parts={
-                "estimand": Estimand.migrations[0],
-                "policy": Config.migrations[0],
-                "periods": Diagnostics.migrations[0],
-                "regimes": Estimate.migrations[0],
-            },
-        ),
-    )
 
     estimand: Estimand
     policy: Config
@@ -463,11 +407,7 @@ class Estimation(Envelope):
             The result built from the record; field validation runs on
             construction.
         """
-        # The parts were written in single words at version 3. They are read
-        # at version 2, where the nested groups are flat, and the keys whose
-        # fields took single words are renamed back to the fields.
-        record = records.History(cls.migrations[1:]).downgrade(dict(record))
-        estimand_values = rename(Estimand, record["estimand"])
+        estimand_values = Estimand.spelling.read(dict(record["estimand"]))
         estimand_values["baseline_covariates"] = tuple(
             estimand_values["baseline_covariates"]
         )
@@ -475,9 +415,9 @@ class Estimation(Envelope):
             estimand_values["time_varying_covariates"]
         )
         estimand_values["assumptions"] = tuple(estimand_values["assumptions"])
-        policy = Config(**rename(Config, record["policy"]))
+        policy = Config(**Config.spelling.read(dict(record["policy"])))
         periods = tuple(
-            Diagnostics(**rename(Diagnostics, item))
+            Diagnostics(**Diagnostics.spelling.read(dict(item)))
             for item in record["periods"]
         )
         regimes = tuple(
@@ -485,14 +425,14 @@ class Estimation(Envelope):
                 regime=str(item["regime"]),
                 treatment=int(item["treatment"]),
                 estimate=float(item["estimate"]),
-                standard_error=float(item["standard_error"]),
+                standard_error=float(item["se"]),
                 interval=(
                     float(item["interval"][0]),
                     float(item["interval"][1]),
                 ),
                 rows=int(item["rows"]),
-                weights=float(item["weight_sum"]),
-                ess=float(item["effective_sample_size"]),
+                weights=float(item["weights"]),
+                ess=float(item["ess"]),
             )
             for item in record["regimes"]
         )

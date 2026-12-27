@@ -1,43 +1,9 @@
 {
- "anchor": {
-  "budget": {
-   "max_cost": 5.0,
-   "rate": {
-    "per_cpu_hour": 1.0,
-    "per_gb_hour": 0.0,
-    "per_gpu_hour": 0.0
-   }
-  },
-  "environment": {
-   "MODE": "fast"
-  },
-  "identity": "trainer",
-  "name": "train",
-  "project": {
-   "a": 2,
-   "b": 1
-  },
-  "project_digest": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772",
-  "resources": {
-   "cpu": 1.0,
-   "gpu": 0,
-   "gpu_reason": "",
-   "memory_mb": 2048
-  },
-  "retries": {
-   "base_delay_seconds": 2.0,
-   "factor": 2.0,
-   "max_attempts": 3,
-   "max_delay_seconds": 30.0
-  },
-  "run_id": "run-1",
-  "timeout_seconds": 3600.0
- },
  "cost": [
   16.0,
   0.0
  ],
- "digest": "c30a04c34ba8887d771ff2ee691123942101c4a9adb01e5ee085072ee420bead",
+ "digest": "bc783f942816a92e9a74cf38e5d93e8930e04323e0910fac22be23489ff83b86",
  "exits": {
   "FAILED": 1,
   "INTERRUPTED": 143,
@@ -112,44 +78,6 @@
   "succeeded": "succeeded"
  },
  "read": {
-  "budget": {
-   "max_cost": 5.0,
-   "rate": {
-    "per_cpu_hour": 1.0,
-    "per_gb_hour": 0.0,
-    "per_gpu_hour": 0.0
-   }
-  },
-  "digests": {
-   "project": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772"
-  },
-  "environment": {
-   "MODE": "fast"
-  },
-  "identifier": "run-1",
-  "identity": "trainer",
-  "name": "train",
-  "project": {
-   "a": 2,
-   "b": 1
-  },
-  "resources": {
-   "cpu": 1.0,
-   "gpu": 0,
-   "gpu_reason": "",
-   "memory_mb": 2048
-  },
-  "retries": {
-   "attempts": 3,
-   "delays": {
-    "base": 2.0,
-    "cap": 30.0
-   },
-   "factor": 2.0
-  },
-  "timeout": 3600.0
- },
- "readanchor": {
   "budget": {
    "max_cost": 5.0,
    "rate": {

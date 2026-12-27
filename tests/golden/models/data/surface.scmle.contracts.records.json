@@ -1,124 +1,7 @@
 {
- "History": {
-  "bases": [
-   "builtins.object"
-  ],
-  "fields": [
-   "steps",
-   "name",
-   "legacy"
-  ],
-  "kind": "class",
-  "members": {
-   "detect": {
-    "kind": "method",
-    "signature": "(self, layout: dict[str, typing.Any]) -> int"
-   },
-   "downgrade": {
-    "kind": "method",
-    "signature": "(self, layout: dict[str, typing.Any], version: int = 1) -> dict[str, typing.Any]"
-   },
-   "latest": {
-    "kind": "method",
-    "signature": "(self) -> int"
-   },
-   "legacy": {
-    "kind": "member_descriptor"
-   },
-   "load": {
-    "kind": "method",
-    "signature": "(self, raw: collections.abc.Mapping[str, typing.Any]) -> dict[str, typing.Any]"
-   },
-   "name": {
-    "kind": "member_descriptor"
-   },
-   "steps": {
-    "kind": "member_descriptor"
-   },
-   "upgrade": {
-    "kind": "method",
-    "signature": "(self, layout: dict[str, typing.Any], version: int) -> dict[str, typing.Any]"
-   }
-  },
-  "signature": "(steps: tuple[scmle.contracts.records.Migration, ...] = (), name: str = 'record', legacy: str | None = None) -> None"
- },
  "KEY": {
   "kind": "constant",
   "value": "schema_version"
- },
- "Migration": {
-  "bases": [
-   "builtins.object"
-  ],
-  "fields": [
-   "renames",
-   "change",
-   "revert"
-  ],
-  "kind": "class",
-  "members": {
-   "change": {
-    "kind": "constant",
-    "value": null
-   },
-   "downgrade": {
-    "kind": "method",
-    "signature": "(self, layout: dict[str, typing.Any]) -> dict[str, typing.Any]"
-   },
-   "rename": {
-    "kind": "method",
-    "signature": "(self, layout: dict[str, typing.Any], *, inverse: bool) -> dict[str, typing.Any]"
-   },
-   "revert": {
-    "kind": "constant",
-    "value": null
-   },
-   "upgrade": {
-    "kind": "method",
-    "signature": "(self, layout: dict[str, typing.Any]) -> dict[str, typing.Any]"
-   }
-  },
-  "signature": "(renames: collections.abc.Mapping[str, str] = <factory>, change: collections.abc.Callable[[dict[str, Any]], dict[str, Any]] | None = None, revert: collections.abc.Callable[[dict[str, Any]], dict[str, Any]] | None = None) -> None"
- },
- "Nested": {
-  "bases": [
-   "scmle.contracts.records.Migration"
-  ],
-  "fields": [
-   "renames",
-   "change",
-   "revert",
-   "parts",
-   "groups"
-  ],
-  "kind": "class",
-  "members": {
-   "downgrade": {
-    "kind": "method",
-    "signature": "(self, layout: dict[str, typing.Any]) -> dict[str, typing.Any]"
-   },
-   "gather": {
-    "kind": "method",
-    "signature": "(self, layout: dict[str, typing.Any]) -> dict[str, typing.Any]"
-   },
-   "scatter": {
-    "kind": "method",
-    "signature": "(self, layout: dict[str, typing.Any]) -> dict[str, typing.Any]"
-   },
-   "shift": {
-    "kind": "staticmethod",
-    "signature": "(value: Any, move: collections.abc.Callable[[dict[str, typing.Any]], dict[str, typing.Any]]) -> Any"
-   },
-   "upgrade": {
-    "kind": "method",
-    "signature": "(self, layout: dict[str, typing.Any]) -> dict[str, typing.Any]"
-   }
-  },
-  "signature": "(renames: collections.abc.Mapping[str, str] = <factory>, change: collections.abc.Callable[[dict[str, Any]], dict[str, Any]] | None = None, revert: collections.abc.Callable[[dict[str, Any]], dict[str, Any]] | None = None, parts: collections.abc.Mapping[str, scmle.contracts.records.Migration] = <factory>, groups: collections.abc.Mapping[str, collections.abc.Mapping[str, str]] = <factory>) -> None"
- },
- "ORIGIN": {
-  "kind": "constant",
-  "value": 1
  },
  "Record": {
   "bases": [
@@ -129,24 +12,13 @@
   ],
   "kind": "class",
   "members": {
-   "anchor": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
-   },
-   "latest": {
-    "kind": "classmethod",
-    "signature": "(cls) -> int"
-   },
-   "legacy": {
-    "kind": "constant",
-    "value": null
-   },
-   "migrate": {
+   "admit": {
     "kind": "classmethod",
     "signature": "(cls, raw: Any) -> Any"
    },
-   "migrations": {
-    "kind": "tuple"
+   "current": {
+    "kind": "constant",
+    "value": 1
    },
    "model_config": {
     "kind": "dict"
@@ -174,7 +46,7 @@
   "fields": [],
   "kind": "class",
   "members": {
-   "migrate": {
+   "admit": {
     "kind": "classmethod",
     "signature": "(cls, raw: Any) -> Any"
    },
@@ -186,9 +58,74 @@
     "signature": "(self, handler: pydantic_core.core_schema.SerializerFunctionWrapHandler) -> Any"
    },
    "spelling": {
-    "kind": "Migration"
+    "kind": "Spelling"
    }
   },
   "signature": "() -> None"
+ },
+ "Spelling": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "renames",
+   "groups",
+   "parts"
+  ],
+  "kind": "class",
+  "members": {
+   "read": {
+    "kind": "method",
+    "signature": "(self, layout: dict[str, typing.Any]) -> dict[str, typing.Any]"
+   },
+   "rename": {
+    "kind": "staticmethod",
+    "signature": "(layout: dict[str, typing.Any], renames: collections.abc.Mapping[str, str]) -> dict[str, typing.Any]"
+   },
+   "shift": {
+    "kind": "staticmethod",
+    "signature": "(value: Any, move: collections.abc.Callable[[dict[str, typing.Any]], dict[str, typing.Any]]) -> Any"
+   },
+   "write": {
+    "kind": "method",
+    "signature": "(self, layout: dict[str, typing.Any]) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(renames: collections.abc.Mapping[str, str] = <factory>, groups: collections.abc.Mapping[str, collections.abc.Mapping[str, str]] = <factory>, parts: collections.abc.Mapping[str, 'Spelling'] = <factory>) -> None"
+ },
+ "Version": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "current",
+   "name"
+  ],
+  "kind": "class",
+  "members": {
+   "check": {
+    "kind": "method",
+    "signature": "(self, value: Any) -> None"
+   },
+   "current": {
+    "kind": "member_descriptor"
+   },
+   "load": {
+    "kind": "method",
+    "signature": "(self, raw: collections.abc.Mapping[str, typing.Any]) -> dict[str, typing.Any]"
+   },
+   "name": {
+    "kind": "member_descriptor"
+   },
+   "stamp": {
+    "kind": "method",
+    "signature": "(self, layout: collections.abc.Mapping[str, typing.Any]) -> dict[str, typing.Any]"
+   },
+   "strip": {
+    "kind": "method",
+    "signature": "(self, raw: collections.abc.Mapping[str, typing.Any]) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(current: int = 1, name: str = 'record') -> None"
  }
 }

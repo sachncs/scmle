@@ -54,7 +54,7 @@ ROWS = math.ceil(math.log(1 - CONFIDENCE) / math.log(1 - RATE))
 """Held-out rows needed: with none of `ROWS` rows diverging, a divergence
 rate of `RATE` or more has probability (1 - RATE)**ROWS <= 1 - CONFIDENCE
 (exact one-sided binomial bound); 299 rows for 1% at 95%."""
-CASTS = (columns.floating, columns.objectify)
+CASTS = (columns.Quantitative.floating, columns.Categorical.objectify)
 """Functions `feed` applies before the graph runs; any other function
 transformer is refused, never replaced by an identity."""
 SENTINEL = "\x00infrequent"
@@ -95,7 +95,7 @@ MODEL_WRAPPERS = (
     wrappers.Flattener,
     wrappers.Forwarder,
     wrappers.Curried,
-    wrappers.MonotoneEstimator,
+    wrappers.Monotone,
 )
 CODES_KEY = "label_codes"
 MANIFEST = ".manifest.json"
@@ -551,7 +551,9 @@ def export(bundle: Any, path: str | pathlib.Path) -> pathlib.Path:
         encoded = encoded or hasattr(model_step, "encoder_")
         model_step = model_step.estimator_
     # The converter looks estimators up by exact type.
-    fitted.steps[-1] = (fitted.steps[-1][0], trees.stock(model_step))
+    if isinstance(model_step, trees.Symmetric):
+        model_step = model_step.plain()
+    fitted.steps[-1] = (fitted.steps[-1][0], model_step)
     options = (
         {id(fitted.steps[-1][1]): {"zipmap": False}}
         if bundle.classes is not None
@@ -619,8 +621,8 @@ def feed(bundle: Any, frame: pandas.DataFrame) -> dict[str, numpy.ndarray]:
     Returns:
         One column array of shape (rows, 1) per input, keyed by column name:
         float32 for numeric columns (values that are not numbers and
-        infinite values become NaN, as `columns.floating` does in the
-        pipeline) and strings for categorical ones, with rare levels
+        infinite values become NaN, as `columns.Quantitative.floating` does
+        in the pipeline) and strings for categorical ones, with rare levels
         replaced by their tokens (as the pipeline's `anonymity.Mask` does),
         missing categories by the missing token, and levels a one-hot
         encoder groups as infrequent, or has not seen, by `SENTINEL`.
@@ -639,7 +641,9 @@ def feed(bundle: Any, frame: pandas.DataFrame) -> dict[str, numpy.ndarray]:
             prepared[column] = covered[key]
     schema = bundle.schema
     inputs = {
-        c: columns.scrub(prepared[c]).to_numpy(numpy.float32).reshape(-1, 1)
+        c: columns.Quantitative.scrub(prepared[c])
+        .to_numpy(numpy.float32)
+        .reshape(-1, 1)
         for c in schema.numeric
     }
     inputs |= {

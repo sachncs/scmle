@@ -411,8 +411,8 @@ def test_the_neighbour_search_is_not_a_quadratic_python_loop():
     points = generator.uniform(0, 1000, size=(20_000, 2))
     features = tuple(
         geometry.Placemark(
-            str(index),
-            {"type": "Point", "coordinates": [float(x), float(y)]},
+            identifier=str(index),
+            geometry={"type": "Point", "coordinates": [float(x), float(y)]},
         )
         for index, (x, y) in enumerate(points)
     )
@@ -426,7 +426,8 @@ def test_the_neighbour_search_is_not_a_quadratic_python_loop():
 def test_neighbours_break_distance_ties_by_feature_index():
     marks = tuple(
         geometry.Placemark(
-            str(index), {"type": "Point", "coordinates": [float(x), 0.0]}
+            identifier=str(index),
+            geometry={"type": "Point", "coordinates": [float(x), 0.0]},
         )
         for index, x in enumerate([0.0, 1.0, -1.0, 2.0, -2.0])
     )
@@ -438,8 +439,8 @@ def test_equal_numeric_labels_report_an_unestimable_autocorrelation():
     """MM-9: a constant label is reported, not raised from curation."""
     marks = tuple(
         geometry.Placemark(
-            str(index),
-            {"type": "Point", "coordinates": [float(index), 0.0]},
+            identifier=str(index),
+            geometry={"type": "Point", "coordinates": [float(index), 0.0]},
             label=1.0,
         )
         for index in range(6)
@@ -454,8 +455,8 @@ def test_the_lifecycle_preparer_derives_its_block_side_by_default():
     points, values = field(200)
     marks = tuple(
         geometry.Placemark(
-            str(index),
-            {"type": "Point", "coordinates": [float(x), float(y)]},
+            identifier=str(index),
+            geometry={"type": "Point", "coordinates": [float(x), float(y)]},
             label="high" if value > 0.9 else "low",
         )
         for index, ((x, y), value) in enumerate(

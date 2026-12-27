@@ -1,5 +1,6 @@
 {
-  "candidate_models": [
+  "budget": 60,
+  "candidates": [
     "dummy",
     "logistic_regression"
   ],
@@ -10,11 +11,11 @@
       "technique": "dummy"
     }
   ],
+  "identifier": "plan-1",
   "metric": "roc_auc",
-  "optimization_budget_seconds": 60,
-  "plan_id": "plan-1",
+  "schema_version": 2,
   "task": "binary_classification",
-  "validation_strategy": "stratified",
+  "validation": "stratified",
   "warnings": [
     "small data"
   ]

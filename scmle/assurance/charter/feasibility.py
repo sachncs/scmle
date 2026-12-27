@@ -323,15 +323,7 @@ class Feasibility:
         reason: Why the verdict was reached.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "n_confirmation": "confirmation",
-                "n_required": "required",
-                "power_at_min_effect": "power",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     verdict: Verdict
     scope: str
@@ -354,7 +346,7 @@ class Feasibility:
         for key, value in record.items():
             if isinstance(value, float) and not math.isfinite(value):
                 record[key] = None
-        return {records.KEY: records.ORIGIN + len(self.migrations), **record}
+        return {records.KEY: self.current, **record}
 
     @classmethod
     def decode(cls, record: Mapping[str, Any]) -> "Feasibility":
@@ -367,7 +359,7 @@ class Feasibility:
         Returns:
             The report, with a None `mde` or `power` read back as NaN.
         """
-        values = records.History(cls.migrations, cls.__name__).load(record)
+        values = records.Version(cls.current, cls.__name__).load(record)
         del values[records.KEY]
         values["verdict"] = Verdict(values["verdict"])
         for key in ("mde", "power"):

@@ -13,7 +13,7 @@ from tests.unit.test_reliability_contracts import make_evidence
 from tests.unit.test_source_registry import make_manifest
 from tests.unit.test_source_registry import make_snapshot
 
-VERSION_MESSAGE = r"^unsupported fault-injection plan schema version$"
+VERSION_MESSAGE = r"^unsupported fault-injection plan schema version "
 
 
 @pytest.mark.parametrize("version", [True, "1", 1.0])
@@ -54,27 +54,6 @@ def test_blank_evidence_text_is_refused_by_name(name) -> None:
         dataclasses.replace(make_evidence("crash"), **{name: " "})
 
 
-def test_flatten_lifts_the_digests_and_drops_their_object() -> None:
-    assert registry.Observation.migrations[0].scatter(
-        {"rows": 1, "digests": {"schema": "s", "data": "d", "raw": "r"}}
-    ) == {
-        "rows": 1,
-        "schema_hash": "s",
-        "data_hash": "d",
-        "raw_source_hash": "r",
-    }
-    assert registry.Observation.migrations[0].scatter({"rows": 1}) == {
-        "rows": 1
-    }
-
-
-def test_shift_leaves_entries_that_are_not_sources_with_snapshot_lists() -> (
-    None
-):
-    layout = {"sources": ["text", {"source_id": "a"}]}
-    assert registry.Sources.migrations[0].upgrade(layout) == layout
-
-
 def test_a_missing_watermark_reads_as_empty() -> None:
     record = make_snapshot().encode()
     del record["watermark"]
@@ -112,6 +91,6 @@ def test_a_registry_whose_sources_are_not_a_list_is_refused() -> None:
 
 
 def test_saving_something_that_is_not_sources_is_refused(tmp_path) -> None:
-    store = registry.Registry(tmp_path / "registry.json")
+    store = registry.Registry(path=tmp_path / "registry.json")
     with pytest.raises(errors.KindError, match=r"^registry must be Sources$"):
         store.save({})

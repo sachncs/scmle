@@ -13,7 +13,9 @@ BUNDLE = "sha256:" + "b" * 64
 
 def resources(cpu, cpus, memory, memories, **changes):
     return contract.Resources(
-        contract.Quota(cpu, memory), contract.Quota(cpus, memories), **changes
+        requests=contract.Quota(cpu=cpu, memory=memory),
+        limits=contract.Quota(cpu=cpus, memory=memories),
+        **changes,
     )
 
 
@@ -21,12 +23,20 @@ def make_spec(**changes):
     values = {
         "version": "1.2.0",
         "environment": "staging",
-        "image": contract.Image("registry.example/scmle-svc", IMAGE),
-        "bundle": contract.Bundle("churn", "v3", BUNDLE, True),
+        "image": contract.Image(
+            repository="registry.example/scmle-svc", digest=IMAGE
+        ),
+        "bundle": contract.Bundle(
+            model="churn", version="v3", digest=BUNDLE, signed=True
+        ),
         "resources": resources(0.5, 1.0, 256, 512),
         "config": {"PORT": "8000", "SCMLE_ENV": "staging"},
         "secrets": (
-            contract.Secret("SCMLE_SIGNING_KEY", "env", "SIGNING_KEY_SRC"),
+            contract.Secret(
+                name="SCMLE_SIGNING_KEY",
+                source="env",
+                locator="SIGNING_KEY_SRC",
+            ),
         ),
     }
     values.update(changes)
@@ -79,7 +89,7 @@ def test_the_digest_changes_with_any_field():
     spec = make_spec()
     other = make_spec(
         resources=dataclasses.replace(
-            spec.resources, limits=contract.Quota(1.0, 1024)
+            spec.resources, limits=contract.Quota(cpu=1.0, memory=1024)
         )
     )
     assert other.digest() != spec.digest()
@@ -96,25 +106,35 @@ def test_config_order_does_not_change_the_digest():
 )
 def test_an_image_must_be_pinned_by_a_real_digest(digest):
     with pytest.raises(errors.ConfigError, match="digest"):
-        contract.Image("registry.example/x", digest)
+        contract.Image(repository="registry.example/x", digest=digest)
 
 
 def test_architectures_must_be_known_and_unique():
     with pytest.raises(ValueError):
-        contract.Image("registry.example/x", IMAGE, ("sparc",))
+        contract.Image(
+            repository="registry.example/x",
+            digest=IMAGE,
+            architectures=("sparc",),
+        )
     with pytest.raises(errors.ConfigError, match="unique"):
-        contract.Image("registry.example/x", IMAGE, ("amd64", "amd64"))
+        contract.Image(
+            repository="registry.example/x",
+            digest=IMAGE,
+            architectures=("amd64", "amd64"),
+        )
 
 
 def test_secrets_are_references_not_values():
     with pytest.raises(errors.ConfigError, match="plain reference"):
-        contract.Secret("TOKEN", "store", "abc=def")
+        contract.Secret(name="TOKEN", source="store", locator="abc=def")
     with pytest.raises(errors.ConfigError, match="plain reference"):
-        contract.Secret("TOKEN", "store", "-----BEGIN PRIVATE KEY-----")
+        contract.Secret(
+            name="TOKEN", source="store", locator="-----BEGIN PRIVATE KEY-----"
+        )
     with pytest.raises(errors.ConfigError, match="absolute"):
-        contract.Secret("TOKEN", "file", "relative/path")
+        contract.Secret(name="TOKEN", source="file", locator="relative/path")
     with pytest.raises(errors.ConfigError, match="variable name"):
-        contract.Secret("TOKEN", "env", "lower")
+        contract.Secret(name="TOKEN", source="env", locator="lower")
 
 
 def test_a_secret_looking_config_key_is_refused():
@@ -128,7 +148,11 @@ def test_a_name_cannot_be_both_config_and_secret():
     with pytest.raises(errors.ConfigError, match="both"):
         make_spec(
             config={"OTHER": "2"},
-            secrets=(contract.Secret("OTHER", "env", "OTHER_SRC"),),
+            secrets=(
+                contract.Secret(
+                    name="OTHER", source="env", locator="OTHER_SRC"
+                ),
+            ),
         )
 
 
@@ -140,7 +164,9 @@ def test_production_refuses_trusted_loading_and_unsigned_bundles():
     with pytest.raises(errors.ConfigError, match="signed"):
         make_spec(
             environment="production",
-            bundle=contract.Bundle("churn", "v3", BUNDLE, False),
+            bundle=contract.Bundle(
+                model="churn", version="v3", digest=BUNDLE, signed=False
+            ),
         )
     assert make_spec(environment="staging", config={"SCMLE_TRUSTED": "1"})
 
@@ -160,9 +186,9 @@ def test_resources_need_limits_above_requests_and_isolation():
 
 def test_health_needs_distinct_endpoints_and_sane_timing():
     with pytest.raises(errors.ConfigError, match="different"):
-        contract.Probes("/z", "/z")
+        contract.Probes(liveness="/z", readiness="/z")
     with pytest.raises(errors.ConfigError, match="start with"):
-        contract.Probes("livez", "/readyz")
+        contract.Probes(liveness="livez", readiness="/readyz")
     with pytest.raises(errors.ConfigError, match="period"):
         contract.Probes(period=1.0, timeout=2.0)
 

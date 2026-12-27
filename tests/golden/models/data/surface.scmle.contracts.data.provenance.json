@@ -23,6 +23,10 @@
    "annotator": {
     "kind": "member_descriptor"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "decode": {
     "kind": "classmethod",
     "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
@@ -42,9 +46,6 @@
    },
    "labelling": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "parents": {
     "kind": "member_descriptor"
@@ -86,6 +87,10 @@
    "consent": {
     "kind": "member_descriptor"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "decode": {
     "kind": "classmethod",
     "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
@@ -99,9 +104,6 @@
    },
    "identifying": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "redaction": {
     "kind": "member_descriptor"
@@ -141,12 +143,12 @@
   ],
   "kind": "class",
   "members": {
-   "anchor": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
-   },
    "columns": {
     "kind": "member_descriptor"
+   },
+   "current": {
+    "kind": "constant",
+    "value": 2
    },
    "decode": {
     "kind": "classmethod",
@@ -167,9 +169,6 @@
    },
    "lineage": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "modality": {
     "kind": "member_descriptor"
@@ -229,6 +228,10 @@
    "captured": {
     "kind": "member_descriptor"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "decode": {
     "kind": "classmethod",
     "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
@@ -242,9 +245,6 @@
    },
    "license": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "owner": {
     "kind": "member_descriptor"
@@ -267,9 +267,6 @@
   },
   "signature": "(*, owner: str = '', acquisition: str = '', captured: str = '', timezone: str = '', sampling: str = '', units: collections.abc.Mapping[str, str] = <factory>, definitions: collections.abc.Mapping[str, str] = <factory>, query: str = '', prefix: str = '', license: str = '', access: str = '') -> None"
  },
- "PARTS": {
-  "kind": "dict"
- },
  "Passport": {
   "bases": [
    "builtins.object"
@@ -289,9 +286,9 @@
   ],
   "kind": "class",
   "members": {
-   "anchor": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
+   "current": {
+    "kind": "constant",
+    "value": 2
    },
    "decode": {
     "kind": "classmethod",
@@ -312,9 +309,6 @@
    },
    "lineage": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "modality": {
     "kind": "member_descriptor"

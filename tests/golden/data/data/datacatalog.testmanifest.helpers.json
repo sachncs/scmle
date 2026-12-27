@@ -1,7 +1,7 @@
 {
  "adopt": {
   "acquisition": "",
-  "identity": "sha256:2afe663bd08631419ab48fe0803c0133ecb9c3f35896dc322569506d75514547",
+  "identity": "sha256:6df628cd8bd2144a0bc090eb1833555a11a870be0a59926d73c169bfff49d022",
   "owner": "",
   "privacy": "",
   "uri": "s3://bucket/a",
@@ -42,30 +42,6 @@
    "message": "digests must hold the content digest"
   }
  ],
- "lift": {
-  "columns": [
-   {
-    "kind": "int",
-    "name": "a"
-   }
-  ],
-  "source": {
-   "acquisition": "m",
-   "uri": "s3://b/k"
-  }
- },
- "lower": {
-  "columns": [
-   {
-    "data_type": "int",
-    "name": "a"
-   }
-  ],
-  "source": {
-   "acquisition_method": "m",
-   "uri": "s3://b/k"
-  }
- },
  "version": 3,
  "withhold": [
   [

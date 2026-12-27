@@ -148,7 +148,7 @@ class Audio(prepared.Preparer):
         Returns:
             Batch with one row per sample, identified by its source.
         """
-        extracted = audio.Dataset(tuple(samples)).prepare()
+        extracted = audio.Dataset(samples=tuple(samples)).prepare()
         return prepared.Batch(
             tuple(extracted.sources), extracted.names, extracted.materialize()
         )
@@ -412,7 +412,7 @@ def timeline(
     full_score = float(full_decision.reshape(-1)[0])
     windows: list[Span] = []
     for start_frame in range(0, sample.metadata.frame_count, window_frames):
-        extracted = audio.Dataset((sample,)).prepare(
+        extracted = audio.Dataset(samples=(sample,)).prepare(
             max_frames=window_frames,
             start_frame=start_frame,
         )

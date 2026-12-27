@@ -36,7 +36,6 @@ from numpy.typing import NDArray
 
 from scmle.contracts import errors
 from scmle.contracts import qualification
-from scmle.contracts import records
 from scmle.contracts import signing
 
 ENTRY_NAMES = ("c_00", "c_01", "c_10", "c_11")
@@ -67,16 +66,10 @@ class Tariff:
         high: Highest plausible threshold, in (0, 1).
         sources: Source of each cost, in the order c_00, c_01, c_10, c_11.
         basis: Source of the range `[low, high]`.
-        migrations: The stored layout's version steps, oldest first; version
-            1 spelled `low`, `high` and `basis` as `t_lo`, `t_hi` and
-            `range_source`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={"t_lo": "low", "t_hi": "high", "range_source": "basis"}
-        ),
-    )
+    current: ClassVar[int] = 2
 
     c_00: float
     c_01: float
@@ -98,14 +91,14 @@ class Tariff:
                 `basis` have the wrong type or length.
         """
         for name in ENTRY_NAMES:
-            qualification.Field(name).finite(getattr(self, name))
+            qualification.Field(name=name).finite(getattr(self, name))
         if self.alarm <= 0 or self.miss <= 0:
             raise DominatedError(
                 "one action dominates (c_FP and c_FN must both be positive): "
                 f"c_FP={self.alarm}, c_FN={self.miss}"
             )
-        low = qualification.Field("low").finite(self.low)
-        high = qualification.Field("high").finite(self.high)
+        low = qualification.Field(name="low").finite(self.low)
+        high = qualification.Field(name="high").finite(self.high)
         if not 0.0 < low <= high < 1.0:
             raise errors.InputError(
                 "the range must satisfy 0 < low <= high < 1"
@@ -115,7 +108,7 @@ class Tariff:
                 f"the implied threshold {self.threshold:.4f} lies outside "
                 f"the range [{low}, {high}]"
             )
-        qualification.Field("sources").tupled(self.sources)
+        qualification.Field(name="sources").tupled(self.sources)
         if len(self.sources) != len(ENTRY_NAMES) or not all(
             isinstance(s, Basis) for s in self.sources
         ):
@@ -152,13 +145,10 @@ class Tariff:
 
     @property
     def digest(self) -> str:
-        """SHA-256 of the canonical JSON of the model's version-1 layout.
-
-        The hash is anchored at version 1 (`t_lo`, `t_hi`, `range_source`),
-        so a model registered before its keys were renamed keeps its hash.
-        """
-        anchored = records.History(self.migrations).downgrade(self.encode())
-        return hashlib.sha256(signing.Signer.canonicalise(anchored)).hexdigest()
+        """SHA-256 of the canonical JSON of the model's stored layout."""
+        return hashlib.sha256(
+            signing.Signer.canonicalise(self.encode())
+        ).hexdigest()
 
     def encode(self) -> dict[str, Any]:
         """Returns the model as a JSON-ready record.
@@ -188,15 +178,12 @@ class Tariff:
         raises `ValueError` or `DominatedError`.
 
         Args:
-            record: A mapping holding exactly the fields of the model, or its
-                version-1 layout (`t_lo`, `t_hi`, `range_source`). A record
-                without `schema_version` is read as version 1; every step
-                only renames keys, so a current layout passes unchanged.
+            record: A mapping holding exactly the fields of the model.
 
         Returns:
             The model.
         """
-        layout = qualification.Stored(cls).require(record)
+        layout = qualification.Stored(kind=cls).require(record)
         sources = tuple(Basis(v) for v in layout["sources"])
         if len(sources) != len(ENTRY_NAMES):
             raise errors.InputError("sources must hold one entry per cost")
@@ -224,7 +211,7 @@ def odds(t: float) -> float:
     Raises:
         ValueError: If `t` is not a finite number strictly between 0 and 1.
     """
-    threshold = qualification.Field("t").finite(t)
+    threshold = qualification.Field(name="t").finite(t)
     if not 0.0 < threshold < 1.0:
         raise errors.InputError("t must be strictly between 0 and 1")
     return threshold / (1.0 - threshold)

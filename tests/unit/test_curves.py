@@ -209,8 +209,8 @@ def test_a_decision_function_metric_charts_a_curve():
     # reads decision scores; the curve must not hide them behind padding.
     features, target = uneven(classes=4, largest=60, decay=1.0)
     formula = scmle.contracts.metrics.Formula(
-        "hinge",
-        "",
+        name="hinge",
+        scoring="",
         maximize=False,
         tasks=frozenset(),
         function=hinge,

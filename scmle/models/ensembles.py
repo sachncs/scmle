@@ -271,7 +271,7 @@ class Stacking(models.Model):
     name = "stacking"
     family = "ensemble"
     capabilities = models.Capabilities(
-        tasks.STANDARD_TASKS,
+        tasks=tasks.STANDARD_TASKS,
         scaling=True,
         standalone=False,
         cost=5,
@@ -334,8 +334,7 @@ class Stacking(models.Model):
         estimators = [
             (
                 f"m{index}_{member['model']}",
-                preprocessing.instantiate(
-                    plan,
+                preprocessing.Candidate(plan=plan).instantiate(
                     self.registry.get(member["model"]),
                     task,
                     seed,
@@ -344,7 +343,9 @@ class Stacking(models.Model):
             )
             for index, member in enumerate(members)
         ]
-        inner = inner_cv.tailor(plan, task.classification, STACK_FOLDS, seed)
+        inner = inner_cv.Splitter.tailor(
+            plan, task.classification, STACK_FOLDS, seed
+        )
         meta = self.stacker(task, len(estimators))
         stack: models.Estimator
         if task.classification:

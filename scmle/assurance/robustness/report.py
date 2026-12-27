@@ -7,6 +7,7 @@ and the choice-to-result attribution are inside each finding.
 """
 
 from collections.abc import Mapping
+import logging
 from typing import Any
 
 from scmle.assurance.robustness import qualify
@@ -14,10 +15,11 @@ from scmle.assurance.robustness import shift
 from scmle.assurance.robustness import stability
 from scmle.contracts import errors
 
-# Version 2: the nested records spell their keys in single words (the
-# stability rule, the permutation curve, coverage cells, forward findings and
-# drift rows; see each record's `encode`). Version 1 documents still pass
-# `conform` and `validate`, whose keys did not change.
+logger = logging.getLogger(__name__)
+
+# The nested records spell their keys in single words (the stability rule,
+# the permutation curve, coverage cells, forward findings and drift rows;
+# see each record's `encode`).
 SCHEMA_VERSION = 2
 STABILITY_KEYS = (
     "schema_version",
@@ -173,13 +175,13 @@ def require(document: dict[str, Any], keys: tuple[str, ...], name: str) -> None:
         name: What the document is, for the error message.
 
     Raises:
-        ValueError: When a key is missing or `schema_version` is not a
-            supported one (1 up to `SCHEMA_VERSION`).
+        ValueError: When a key is missing or `schema_version` is not
+            `SCHEMA_VERSION`.
     """
     missing = [k for k in keys if k not in document]
     if missing:
         raise errors.InputError(f"{name} is missing {missing}")
-    if document["schema_version"] not in range(1, SCHEMA_VERSION + 1):
+    if document["schema_version"] != SCHEMA_VERSION:
         raise errors.InputError(f"{name} has an unsupported schema_version")
 
 

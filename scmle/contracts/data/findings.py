@@ -13,7 +13,6 @@ from typing import Self
 from scmle.contracts import errors
 from scmle.contracts import events
 from scmle.contracts import qualification
-from scmle.contracts import records
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +67,7 @@ class Observation:
             TypeError: If a key or value is not JSON-native, or the record
                 does not serialize to an object.
         """
-        normalized = qualification.Field(name).native(evidence)
+        normalized = qualification.Field(name=name).native(evidence)
         if not isinstance(normalized, dict):
             logger.debug("%s does not serialize to an object", name)
             raise errors.KindError(f"{name} must serialize to an object")
@@ -112,19 +111,10 @@ class Finding:
         disposition: Current review decision.
         blocking: Whether the finding blocks training or release.
         timestamp: UTC timestamp when the finding was observed.
-        migrations: Version steps of the stored finding, which is versioned
-            by the manifest that holds it.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "id": "identifier",
-                "rule_version": "rule",
-                "affected_scope": "scope",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     identifier: str
     rule: str

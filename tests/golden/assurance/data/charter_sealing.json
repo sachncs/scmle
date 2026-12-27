@@ -69,7 +69,7 @@
    ],
    "unit": "customer-month"
   },
-  "charter_hash": "df685532bd1c21ef568e17997220f2b97da7c38d0a7a9752b9dcfecea49fa158",
+  "charter_hash": "9fedfb8e6f63106c9f7d709b59d2d095044b366543377a1ec90493b8153d7270",
   "format": 2,
   "signature": null
  },
@@ -309,9 +309,9 @@
    },
    "unit": "customer-month"
   },
-  "charter_hash": "12af93a31d2295171c753f612653cba0809f83643965638ebb4c47ac6ddd7fca",
+  "charter_hash": "501791f4b8fc35207a31040e96bca375c189796c9d32d5d1ad9cf062348fb0c1",
   "format": 11,
-  "signature": "1e122396e5527b163a7e21c5ba3737079920a677db1922a7f93113650b6e6e83"
+  "signature": "13ba959844db53632fa09d0584e1797230388eaa561b7de39683445dab5fbc09"
  },
  "inscribe": [
   "<tmp>/signed.json",
@@ -642,7 +642,7 @@
    "uncertainty": null,
    "unit": "customer-month"
   },
-  "digest": "df685532bd1c21ef568e17997220f2b97da7c38d0a7a9752b9dcfecea49fa158",
+  "digest": "9fedfb8e6f63106c9f7d709b59d2d095044b366543377a1ec90493b8153d7270",
   "signed": false
  },
  "read_signed": {
@@ -914,7 +914,7 @@
    },
    "unit": "customer-month"
   },
-  "digest": "12af93a31d2295171c753f612653cba0809f83643965638ebb4c47ac6ddd7fca",
+  "digest": "501791f4b8fc35207a31040e96bca375c189796c9d32d5d1ad9cf062348fb0c1",
   "signed": true
  },
  "read_tampered": {
@@ -1177,8 +1177,8 @@
    },
    "unit": "customer-month"
   },
-  "charter_hash": "12af93a31d2295171c753f612653cba0809f83643965638ebb4c47ac6ddd7fca",
+  "charter_hash": "501791f4b8fc35207a31040e96bca375c189796c9d32d5d1ad9cf062348fb0c1",
   "format": 11,
-  "signature": "1e122396e5527b163a7e21c5ba3737079920a677db1922a7f93113650b6e6e83"
+  "signature": "13ba959844db53632fa09d0584e1797230388eaa561b7de39683445dab5fbc09"
  }
 }

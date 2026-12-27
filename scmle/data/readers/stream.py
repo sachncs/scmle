@@ -43,7 +43,7 @@ OPENERS: dict[str, Callable[[pathlib.Path], Any]] = {
 }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Chunks:
     """A delimited file read a bounded number of records at a time.
 

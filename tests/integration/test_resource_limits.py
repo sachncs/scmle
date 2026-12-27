@@ -84,7 +84,9 @@ class SleepyEstimator(dummy.DummyClassifier):
 class SleepyAdapter(models.Model):
     name = "sleepy"
     family = "test"
-    capabilities = models.Capabilities(frozenset({tasks.Task.BINARY}), cost=2)
+    capabilities = models.Capabilities(
+        tasks=frozenset({tasks.Task.BINARY}), cost=2
+    )
 
     def build(self, task, seed, params=None):
         return SleepyEstimator()

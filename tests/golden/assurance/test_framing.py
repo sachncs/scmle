@@ -238,7 +238,6 @@ class TestDraft:
             {
                 "deterministic": result.encode(),
                 "deterministic_sha": result.sha,
-                "anchor": result.anchor(),
                 "refused": refused.encode(),
                 "llm": llm.encode(),
                 "piloted": piloted.encode(),

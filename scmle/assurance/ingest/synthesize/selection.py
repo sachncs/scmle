@@ -26,7 +26,6 @@ from scmle.assurance.ingest.synthesize.grammar import WINDOWS_DAYS
 import scmle.assurance.ledger.ledger
 from scmle.contracts import errors
 from scmle.contracts import qualification
-from scmle.contracts import records
 
 FAMILY = "synthesized"
 
@@ -48,13 +47,10 @@ class Selection:
             reason it was dropped.
         family: Number of kept features. Fixed here, before any
             feature meets the target.
-        migrations: The written layout's version steps, oldest first;
-            version 2 spells `declared_family_size` as `family`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"declared_family_size": "family"}),
-    )
+    current: ClassVar[int] = 2
 
     frame: pandas.DataFrame
     manifest: tuple[dict[str, Any], ...]

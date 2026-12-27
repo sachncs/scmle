@@ -67,7 +67,12 @@ class Flows:
         steps = tuple(
             dataclasses.replace(
                 step,
-                retries=retry.Retries(2, 2.0, 2.0, 60.0),
+                retries=retry.Retries(
+                    attempts=2,
+                    base_delay_seconds=2.0,
+                    factor=2.0,
+                    max_delay_seconds=60.0,
+                ),
                 expiry=7200.0,
                 timeout=600.0,
             )
@@ -133,7 +138,6 @@ class TestDefinition:
         golden.check(
             {
                 "dict": flow.encode(),
-                "anchor": flow.anchor(),
                 "digest": flow.digest(),
                 "scheduled": scheduled.encode(),
                 "scheduleddigest": scheduled.digest(),
@@ -143,7 +147,6 @@ class TestDefinition:
                 "gated": {s.name: flow.gated(s.name) for s in flow.steps},
                 "quota": [flow.quota("train"), flow.quota("none")],
                 "step": flow.step("train").encode(),
-                "stepanchor": flow.step("train").anchor(),
                 "missing": golden.attempt(flow.step, "nope"),
                 "kinds": [k.value for k in definition.Kind],
                 "backfill": [b.value for b in definition.Backfill],

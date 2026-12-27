@@ -193,12 +193,12 @@ class Dag:
                 is empty.
         """
         for name, values in (("nodes", self.nodes), ("latent", self.latent)):
-            qualification.Field(name).tupled(values)
+            qualification.Field(name=name).tupled(values)
             for item in values:
-                qualification.Field(name).require(item)
+                qualification.Field(name=name).require(item)
             if list(values) != sorted(set(values)):
                 raise errors.InputError(f"{name} must be sorted and unique")
-        qualification.Field("edges").tupled(self.edges)
+        qualification.Field(name="edges").tupled(self.edges)
         if list(self.edges) != sorted(set(self.edges)):
             raise errors.InputError("edges must be sorted and unique")
         names = set(self.nodes)
@@ -212,8 +212,8 @@ class Dag:
         kids = successors(self.edges)
         if any(node in reach([node], kids) for node in self.nodes):
             raise errors.InputError("the graph has a cycle")
-        qualification.Field("source").require(self.source)
-        qualification.Field("prompt").require(self.prompt)
+        qualification.Field(name="source").require(self.source)
+        qualification.Field(name="prompt").require(self.prompt)
 
     @classmethod
     def build(

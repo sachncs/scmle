@@ -150,7 +150,7 @@ def test_a_failed_trial_carries_the_child_failure() -> None:
     with pytest.raises(
         limits.TrialError, match=r"^ValueError: boom$"
     ) as raised:
-        limits.Supervisor(30.0, None).run(explode, 1)
+        limits.Supervisor(ceiling=30.0, memory=None).run(explode, 1)
     assert raised.value.details["failure"]["message"] == "boom"
 
 

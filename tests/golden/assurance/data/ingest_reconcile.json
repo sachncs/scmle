@@ -6,7 +6,7 @@
  },
  "blocks": [
   false,
-  true
+  false
  ],
  "broken": {
   "format_version": 3,

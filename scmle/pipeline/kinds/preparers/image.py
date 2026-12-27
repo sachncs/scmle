@@ -88,7 +88,7 @@ class Image(prepared.Preparer):
             Batch with one row per image and 768 columns, one per pixel of a
             16 x 16 RGB image, named "pixel[row,column,channel]".
         """
-        dataset = image.Dataset(tuple(samples))
+        dataset = image.Dataset(samples=tuple(samples))
         values = dataset.flatten()
         width, height = (16, 16)
         channels = 3

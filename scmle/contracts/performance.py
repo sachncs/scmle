@@ -29,7 +29,7 @@ class Operation(enum.StrEnum):
     INFERENCE = "inference"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Observation:
     """One measured operation with the machine context for its result.
 
@@ -43,20 +43,10 @@ class Observation:
         observed: Time of the measurement, as an offset-aware ISO-8601
             timestamp.
         software: Software environment of the measurement.
-        migrations: Version steps of the stored observation, which is
-            versioned by the run that holds it.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "elapsed_seconds": "elapsed",
-                "peak_memory_gb": "memory",
-                "sample_count": "samples",
-                "observed_at": "observed",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     operation: Operation
     elapsed: float
@@ -99,7 +89,7 @@ class Observation:
         if not isinstance(software, str) or not software.strip():
             logger.debug("software must not be empty")
             raise errors.InputError("software must not be empty")
-        qualification.Field("observed").moment(self.observed)
+        qualification.Field(name="observed").moment(self.observed)
 
     def encode(self) -> dict[str, Any]:
         """Returns JSON-native performance evidence."""
@@ -138,22 +128,17 @@ class Observation:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Run:
     """One complete performance measurement run.
 
     Attributes:
         identifier: The run's own id.
         observations: One observation per measured operation.
-        migrations: Version steps of the stored run and its observations.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={"run_id": "identifier"},
-            parts={"observations": Observation.migrations[0]},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     identifier: str
     observations: tuple[Observation, ...]
@@ -216,7 +201,7 @@ class Run:
     def encode(self) -> dict[str, Any]:
         """Returns JSON-native run evidence."""
         return {
-            "schema_version": records.ORIGIN + len(self.migrations),
+            "schema_version": self.current,
             "identifier": self.identifier,
             "observations": [
                 observation.encode() for observation in self.observations
@@ -227,16 +212,13 @@ class Run:
     def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a measured run from JSON-native evidence.
 
-        A run stored at an older schema version is migrated first.
-
         Args:
-            record: A mapping as produced by `encode`, at any supported
-                schema version.
+            record: A mapping as produced by `encode`.
 
         Returns:
             The run.
         """
-        record = records.History(cls.migrations, cls.__name__).load(record)
+        record = records.Version(cls.current, cls.__name__).load(record)
         return cls(
             identifier=str(record["identifier"]),
             observations=tuple(
@@ -246,7 +228,7 @@ class Run:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Comparison:
     """Decision and measurements from a baseline comparison.
 
@@ -254,18 +236,10 @@ class Comparison:
     reference runs), `run` and `regressions`; the fields keep their names.
 
     Attributes:
-        migrations: Version steps of the stored comparison.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "baseline_run_count": "baselines",
-                "current_run_id": "run",
-                "relative_regressions": "regressions",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     passed: bool
     baselines: int
@@ -284,7 +258,7 @@ class Comparison:
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Drift:
     """Relative regressions of a run from the median of reference runs.
 
@@ -420,7 +394,7 @@ class Drift:
         return cls.rise(statistics.median(recorded), current), []
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Baseline:
     """Repeated-run performance baseline with a relative regression gate.
 
@@ -428,18 +402,10 @@ class Baseline:
     layout) and `regression`; the fields keep their names.
 
     Attributes:
-        migrations: Version steps of the stored baseline.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={
-                "reference_runs": "runs",
-                "max_relative_regression": "regression",
-            },
-            parts={"runs": Run.migrations[0]},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     runs: tuple[Run, ...]
     regression: float = 0.10
@@ -576,7 +542,7 @@ class Baseline:
                 violations=tally,
             )
 
-        drift = Drift(self.runs, self.regression)
+        drift = Drift(runs=self.runs, regression=self.regression)
         regressions: dict[str, dict[str, float | None]] = {}
         violations: list[str] = []
         for operation in sorted(expected, key=lambda item: item.value):

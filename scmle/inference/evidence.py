@@ -28,14 +28,11 @@ class Link:
         bundle_digest: Digest of the model bundle that served the event.
         timestamp: ISO 8601 time of the event, including a timezone.
         graph_digest: Digest of the evidence graph after the event was added.
-        KEYS: Version-1 keys to the written ones (`event`, `digests.payload`,
-            `digests.prediction`, `digests.bundle`, `digests.graph`);
-            `downgrade` restores version 1. The node digest is anchored at
-            version 1: it hashes the version-1 keys, so renaming a written
-            key never breaks a stored chain.
+        spelling: Field names to the stored keys; `read` gives the field
+            names back.
     """
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         {"event_id": "event"},
         groups={
             "digests": {
@@ -82,22 +79,21 @@ class Link:
         Returns:
             The event and timestamp, and the four digests under `digests`.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
     def node(self) -> lineage.Node:
         """Builds the inference node of the event.
 
         Returns:
             A node `inference:<event_id>` whose attributes are the identity
-            fields (without the graph digest) under their version-1 keys and
-            whose digest is the SHA-256 of their canonical JSON; the keys stay
-            the version-1 ones so the digest of a stored event never changes.
+            fields (without the graph digest) under their stored names and
+            whose digest is the SHA-256 of their canonical JSON.
         """
         payload = {
-            "event_id": self.event,
-            "input_fingerprint": self.input_fingerprint,
-            "output_fingerprint": self.output_fingerprint,
-            "bundle_digest": self.bundle_digest,
+            "event": self.event,
+            "payload": self.input_fingerprint,
+            "prediction": self.output_fingerprint,
+            "bundle": self.bundle_digest,
             "timestamp": self.timestamp,
         }
         digest = hashlib.sha256(
@@ -176,7 +172,11 @@ class Linker:
             )
         node = candidate.node()
         graph.add(node)
-        graph.connect(lineage.Edge("bundle", node.identifier, "serves"))
+        graph.connect(
+            lineage.Edge(
+                source="bundle", target=node.identifier, relationship="serves"
+            )
+        )
         graph_record = graph.encode()
         graph_record["graph_digest"] = graph.digest()
         self.write(path, graph_record)

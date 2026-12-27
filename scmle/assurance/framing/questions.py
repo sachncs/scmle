@@ -19,7 +19,6 @@ import numpy
 from numpy.typing import ArrayLike
 
 from scmle.assurance.framing import baseline
-from scmle.contracts import records
 
 GRID_POINTS = 41
 BISECTION_WIDTH = 1e-12
@@ -55,13 +54,10 @@ class Question:
         high: Highest plausible value.
         tipping: Value at which the verdict changes.
         verdicts: The verdict at each end of the range.
-        migrations: The written layout's version steps, oldest first;
-            version 2 spells `tipping_value` as `tipping`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"tipping_value": "tipping"}),
-    )
+    current: ClassVar[int] = 2
 
     slot: str
     form: str
@@ -79,7 +75,7 @@ class Question:
         """
         record = dataclasses.asdict(self)
         record["verdicts"] = list(self.verdicts)
-        return records.History(self.migrations).upgrade(record, records.ORIGIN)
+        return record
 
 
 def tipover(unknown: Unknown) -> Question | None:

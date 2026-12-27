@@ -201,7 +201,7 @@ class Estimate:
     balance: dict[str, dict[str, float]]
     sensitivity: dict[str, dict[str, float]]
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         {
             "bias_corrected": "corrected",
             "density_p": "density",
@@ -213,7 +213,7 @@ class Estimate:
             },
         },
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
@@ -221,7 +221,7 @@ class Estimate:
         Returns:
             A mapping of every field.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 def discontinuity(

@@ -1,9 +1,9 @@
 """The parts of a charter: estimand, decision rows, set sizes, choices."""
 
-from collections.abc import Iterable
 from collections.abc import Mapping
 import dataclasses
 import enum
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Self
@@ -12,6 +12,8 @@ import scmle.assurance.charter.causal
 from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.contracts import records
+
+logger = logging.getLogger(__name__)
 
 FORMAT_VERSION = 12
 ESTIMAND_KINDS = ("predictive", "causal")
@@ -35,21 +37,6 @@ class Edict(enum.StrEnum):
     REFUSE_CLAIM = "refuse_claim"
 
 
-def texts(values: Iterable[Any], name: str) -> tuple[str, ...]:
-    """Converts values to text and requires each to be non-blank.
-
-    A blank value raises `ValueError` (from `qualification.Field.require`).
-
-    Args:
-        values: The items; each is converted with `str`.
-        name: Field name used in the error message.
-
-    Returns:
-        The stripped strings, in the order of `values`.
-    """
-    return tuple(qualification.Field(name).require(str(v)) for v in values)
-
-
 @dataclasses.dataclass(frozen=True, slots=True)
 class Event:
     """An event after the start that affects the target, and its strategy.
@@ -59,7 +46,7 @@ class Event:
         strategy: How it is handled (censor, exclude, treat as outcome, ...).
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = ()
+    current: ClassVar[int] = 1
 
     event: str
     strategy: str
@@ -70,8 +57,8 @@ class Event:
         A blank `event` or `strategy` raises `ValueError` (from
         `qualification.Field.require`).
         """
-        qualification.Field("event").require(self.event)
-        qualification.Field("strategy").require(self.strategy)
+        qualification.Field(name="event").require(self.event)
+        qualification.Field(name="strategy").require(self.strategy)
 
     def encode(self) -> dict[str, Any]:
         """Serializes the record.
@@ -94,7 +81,7 @@ class Event:
         Returns:
             The rebuilt event.
         """
-        return cls(**qualification.Stored(cls).require(record))
+        return cls(**qualification.Stored(kind=cls).require(record))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -115,18 +102,7 @@ class Estimand:
             and hash as they did.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={
-                "prediction_moment": "moment",
-                "intercurrent_events": "intercurrent",
-                "summary_measure": "summary",
-            },
-            parts={
-                "causal": scmle.assurance.charter.causal.Question.migrations[0]
-            },
-        ),
-    )
+    current: ClassVar[int] = 2
 
     kind: str
     population: str
@@ -147,11 +123,11 @@ class Estimand:
         """
         if self.kind not in ESTIMAND_KINDS:
             raise errors.InputError(f"kind must be one of {ESTIMAND_KINDS}")
-        qualification.Field("population").require(self.population)
-        qualification.Field("target").require(self.target)
-        qualification.Field("moment").require(self.moment)
-        qualification.Field("summary").require(self.summary)
-        qualification.Field("intercurrent").tupled(self.intercurrent)
+        qualification.Field(name="population").require(self.population)
+        qualification.Field(name="target").require(self.target)
+        qualification.Field(name="moment").require(self.moment)
+        qualification.Field(name="summary").require(self.summary)
+        qualification.Field(name="intercurrent").tupled(self.intercurrent)
         if not self.intercurrent:
             raise errors.InputError(
                 "intercurrent must not be empty: state a strategy "
@@ -193,10 +169,10 @@ class Estimand:
         Returns:
             The rebuilt estimand.
         """
-        record = qualification.Stored(cls).require(
+        record = qualification.Stored(kind=cls).require(
             {
                 "causal": None,
-                **records.History(cls.migrations, cls.__name__).load(record),
+                **records.Version(cls.current, cls.__name__).load(record),
             }
         )
         block = record["causal"]
@@ -227,11 +203,7 @@ class Trigger:
             (required for every gating check; see the charter lint).
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={"check_id": "check", "certificate_id": "certificate"}
-        ),
-    )
+    current: ClassVar[int] = 2
 
     check: str
     trigger: str
@@ -245,8 +217,8 @@ class Trigger:
             ValueError: If `check` or `trigger` is blank, or `action` is
                 not an `Edict`.
         """
-        qualification.Field("check").require(self.check)
-        qualification.Field("trigger").require(self.trigger)
+        qualification.Field(name="check").require(self.check)
+        qualification.Field(name="trigger").require(self.trigger)
         if not isinstance(self.action, Edict):
             raise errors.InputError("action must be an Edict")
 
@@ -278,7 +250,7 @@ class Trigger:
         Returns:
             The rebuilt row.
         """
-        record = qualification.Stored(cls).require(record)
+        record = qualification.Stored(kind=cls).require(record)
         return cls(
             check=record["check"],
             trigger=record["trigger"],
@@ -298,14 +270,7 @@ class Sizes:
             dependence cannot cross the boundary.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "confirmation_fraction": "confirmation",
-                "embargo_rows": "embargo",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     confirmation: float
     embargo: int = 0
@@ -318,13 +283,15 @@ class Sizes:
                 `MAX_CONFIRMATION_FRACTION`], or `embargo` is not a
                 non-negative integer.
         """
-        fraction = qualification.Field("confirmation").finite(self.confirmation)
+        fraction = qualification.Field(name="confirmation").finite(
+            self.confirmation
+        )
         if not 0 < fraction <= MAX_CONFIRMATION_FRACTION:
             raise errors.InputError(
                 "confirmation must be in (0, "
                 f"{MAX_CONFIRMATION_FRACTION}] so exploration keeps a majority"
             )
-        qualification.Field("embargo").count(self.embargo)
+        qualification.Field(name="embargo").count(self.embargo)
 
     def encode(self) -> dict[str, Any]:
         """Serializes the record.
@@ -347,7 +314,7 @@ class Sizes:
         Returns:
             The rebuilt sizes.
         """
-        return cls(**qualification.Stored(cls).require(record))
+        return cls(**qualification.Stored(kind=cls).require(record))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -360,7 +327,7 @@ class Choice:
         default: The option used in the primary analysis.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = ()
+    current: ClassVar[int] = 1
 
     name: str
     options: tuple[str, ...]
@@ -374,8 +341,8 @@ class Choice:
                 empty or has a repeat, or `default` is not one of the
                 options.
         """
-        qualification.Field("name").require(self.name)
-        qualification.Field("options").tupled(self.options)
+        qualification.Field(name="name").require(self.name)
+        qualification.Field(name="options").tupled(self.options)
         if not self.options or len(set(self.options)) != len(self.options):
             raise errors.InputError("options must be non-empty and distinct")
         if self.default not in self.options:
@@ -406,29 +373,9 @@ class Choice:
         Returns:
             The rebuilt choice.
         """
-        record = qualification.Stored(cls).require(record)
+        record = qualification.Stored(kind=cls).require(record)
         return cls(
             name=record["name"],
             options=tuple(record["options"]),
             default=record["default"],
         )
-
-
-def positive(value: Any, name: str) -> float:
-    """Checks that a number is finite and strictly greater than zero.
-
-    Args:
-        value: The candidate number.
-        name: Name used in the error message.
-
-    Returns:
-        `value` as a float.
-
-    Raises:
-        ValueError: If `value` is not a finite int or float (a bool is
-            rejected) or is not greater than 0.
-    """
-    number = qualification.Field(name).finite(value)
-    if number <= 0:
-        raise errors.InputError(f"{name} must be greater than 0")
-    return number

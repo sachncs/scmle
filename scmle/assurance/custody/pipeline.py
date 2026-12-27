@@ -238,7 +238,7 @@ class Development:
             else None
         )
         columns = splitters.Splitter(spec, task).select(frame)
-        copies = duplicates.group(frame, columns)[ids]
+        copies = duplicates.Record(columns=columns).group(frame)[ids]
         return cls(ids, folds, labels, groups, times, copies)
 
 

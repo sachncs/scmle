@@ -68,7 +68,7 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(tasks: frozenset[scmle.contracts.tasks.kinds.Task], sparse: bool = False, probabilities: bool = True, categorical: bool = False, missing: bool = False, early_stopping: bool = False, scaling: bool = False, serializable: bool = True, incremental: bool = False, streaming: bool = False, gpu: bool = False, standalone: bool = True, scale: int | None = None, cost: int = 1, factor: float = 1.0) -> None"
+  "signature": "(*, tasks: frozenset[scmle.contracts.tasks.kinds.Task], sparse: bool = False, probabilities: bool = True, categorical: bool = False, missing: bool = False, early_stopping: bool = False, scaling: bool = False, serializable: bool = True, incremental: bool = False, streaming: bool = False, gpu: bool = False, standalone: bool = True, scale: int | None = None, cost: int = 1, factor: float = 1.0) -> None"
  },
  "Estimator": {
   "bases": [

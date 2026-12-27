@@ -194,11 +194,11 @@ class Job:
         retries: Attempts and backoff.
         budget: Cost ceiling for the whole run, if any.
         environment: Non-secret environment for the job.
-        KEYS: Version-1 keys to the written ones (`identifier`, `timeout`
-            in seconds, `digests.project`); `downgrade` restores version 1.
+        spelling: Field names to the stored keys; `read` gives the field
+            names back.
     """
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         {"run_id": "identifier", "timeout_seconds": "timeout"},
         groups={"digests": {"project_digest": "project"}},
     )
@@ -253,25 +253,16 @@ class Job:
             A dict of all fields, plus the project digest under
             `digests.project`, with nested objects as dicts.
         """
-        return self.KEYS.upgrade(self.layout(self.retries.encode()))
-
-    def anchor(self) -> records.Layout:
-        """Builds the spec in its version-1 layout, the one `digest` names.
-
-        Returns:
-            The spec as version 1 wrote it (`run_id`, `project_digest`,
-            `timeout_seconds`, the retry policy's field names).
-        """
-        return self.layout(self.retries.anchor())
+        return self.spelling.write(self.layout(self.retries.encode()))
 
     def layout(self, retries: Mapping[str, Any]) -> records.Layout:
-        """Builds the version-1 layout around a written retry policy.
+        """Builds the spec's fields under their long names.
 
         Args:
             retries: The retry policy as it is to be written.
 
         Returns:
-            The spec's fields with their version-1 keys.
+            The spec's fields before `spelling` writes them.
         """
         return {
             "run_id": self.identifier,
@@ -296,9 +287,8 @@ class Job:
         """Rebuilds a spec from its stored form.
 
         Args:
-            record: The spec as `encode` wrote it, in the current layout
-                (`identifier`, `timeout`, `digests.project`) or in version 1
-                (`run_id`, `timeout_seconds`, `project_digest`).
+            record: The spec as `encode` wrote it (`identifier`, `timeout`,
+                `digests.project`).
 
         Returns:
             The spec.
@@ -307,7 +297,7 @@ class Job:
             ConfigError: If a field is missing or has the wrong shape.
         """
         try:
-            fields = cls.KEYS.downgrade(dict(record))
+            fields = cls.spelling.read(dict(record))
             budget = fields["budget"]
             return cls(
                 identifier=fields["run_id"],
@@ -326,14 +316,12 @@ class Job:
             raise errors.ConfigError(f"malformed job spec: {error}") from error
 
     def digest(self) -> str:
-        """Digests the whole spec, anchored at version 1.
-
-        Renaming a written key leaves the digest of a started run unchanged.
+        """Digests the whole spec.
 
         Returns:
-            The hex SHA-256 of the key-sorted JSON of `anchor()`.
+            The hex SHA-256 of the key-sorted JSON of `encode()`.
         """
-        text = json.dumps(self.anchor(), sort_keys=True)
+        text = json.dumps(self.encode(), sort_keys=True)
         return hashlib.sha256(text.encode()).hexdigest()
 
 

@@ -35,7 +35,7 @@ FEATURES = (
 )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Dataset(Survey):
     """Immutable audio collection with deterministic identity and splitting.
 

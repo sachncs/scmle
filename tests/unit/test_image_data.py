@@ -110,13 +110,13 @@ def test_dataset_deduplication_is_content_based_and_order_independent(tmp_path):
     unique_path.write_bytes(png_bytes((200, 5, 6)))
 
     left = image.Dataset(
-        tuple(
+        samples=tuple(
             image.Sample.load(path)
             for path in [first_path, second_path, unique_path]
         )
     ).deduplicate()
     right = image.Dataset(
-        tuple(
+        samples=tuple(
             image.Sample.load(path)
             for path in [unique_path, second_path, first_path]
         )
@@ -130,7 +130,7 @@ def test_dataset_deduplication_is_content_based_and_order_independent(tmp_path):
 @PILLOW_SKIP
 def test_profile_is_bounded_and_detects_shift():
     dataset = image.Dataset(
-        (
+        samples=(
             image.Sample.parse(png_bytes((0, 0, 0)), "dark.png"),
             image.Sample.parse(png_bytes((255, 255, 255)), "light.png"),
         )
@@ -142,7 +142,7 @@ def test_profile_is_bounded_and_detects_shift():
     assert profile.truncated is True
     assert profile.mean_pixel == (0.0, 0.0, 0.0)
     shifted = image.Dataset(
-        (image.Sample.parse(png_bytes((255, 255, 255)), "shifted.png"),)
+        samples=(image.Sample.parse(png_bytes((255, 255, 255)), "shifted.png"),)
     ).profile(profile_size=(2, 2))
     assert all(
         before < after
@@ -157,7 +157,7 @@ def test_curation_reports_duplicate_and_sampling_findings():
     """Image curation makes duplicate and bounded-profile risk visible."""
     payload = png_bytes((0, 0, 0))
     dataset = image.Dataset(
-        (
+        samples=(
             image.Sample.parse(payload, "first.png"),
             image.Sample.parse(payload, "second.png"),
         )
@@ -188,7 +188,7 @@ def test_near_duplicate_and_augmentation_provenance_are_explicit():
             tool="fixture-transform/1",
         ),
     )
-    dataset = image.Dataset((original, augmented))
+    dataset = image.Dataset(samples=(original, augmented))
 
     report = dataset.curate()
 
@@ -211,9 +211,9 @@ def test_near_duplicate_and_augmentation_provenance_are_explicit():
 def test_augmentation_provenance_changes_dataset_identity():
     """Transformation lineage is part of the image dataset identity."""
     payload = patterned_png()
-    plain = image.Dataset((image.Sample.parse(payload, "source.png"),))
+    plain = image.Dataset(samples=(image.Sample.parse(payload, "source.png"),))
     transformed = image.Dataset(
-        (
+        samples=(
             image.Sample.parse(
                 payload,
                 "source.png",
@@ -231,7 +231,7 @@ def test_augmentation_provenance_changes_dataset_identity():
 def test_curation_reports_mixed_label_state():
     """Image curation makes an unlabeled training boundary visible."""
     report = image.Dataset(
-        (
+        samples=(
             image.Sample.parse(
                 png_bytes((0, 0, 0)), "labelled.png", label="dark"
             ),
@@ -256,7 +256,7 @@ def test_curation_blocks_conflicting_duplicate_labels():
     """
     payload = png_bytes((10, 20, 30))
     report = image.Dataset(
-        (
+        samples=(
             image.Sample.parse(payload, "first.png", label="object"),
             image.Sample.parse(payload, "second.png", label="background"),
         )
@@ -286,7 +286,7 @@ def test_curation_blocks_sensitive_exif_metadata():
     canvas.save(output, format="JPEG", exif=exif)
 
     sample = image.Sample.parse(output.getvalue(), "private.jpg")
-    report = image.Dataset((sample,)).curate()
+    report = image.Dataset(samples=(sample,)).curate()
 
     assert report.profile["sensitive_metadata"] == ["artist", "gps_info"]
     assert report.release is False
@@ -310,7 +310,7 @@ def test_split_keeps_explicit_capture_groups_together():
         )
         for index in range(6)
     )
-    dataset = image.Dataset(samples)
+    dataset = image.Dataset(samples=samples)
 
     first = dataset.split(validation_fraction=0.25, test_fraction=0.25, seed=3)
     second = dataset.split(validation_fraction=0.25, test_fraction=0.25, seed=3)
@@ -329,7 +329,7 @@ def test_split_keeps_explicit_capture_groups_together():
 @PILLOW_SKIP
 def test_features_are_flattened_with_stable_shape_and_normalization():
     dataset = image.Dataset(
-        (image.Sample.parse(png_bytes((255, 0, 128)), "sample.png"),)
+        samples=(image.Sample.parse(png_bytes((255, 0, 128)), "sample.png"),)
     )
 
     features = dataset.flatten((2, 2), "RGB")

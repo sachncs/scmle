@@ -73,8 +73,8 @@ def breakeven(c_fp: float, c_fn: float) -> float:
             finite number is rejected by `qualification.Field.finite` with a
             `ValueError`.
     """
-    fp = qualification.Field("c_fp").finite(c_fp)
-    fn = qualification.Field("c_fn").finite(c_fn)
+    fp = qualification.Field(name="c_fp").finite(c_fp)
+    fn = qualification.Field(name="c_fn").finite(c_fn)
     if fp <= 0 or fn <= 0:
         raise errors.InputError("c_fp and c_fn must both be positive")
     return fp / (fp + fn)
@@ -151,7 +151,7 @@ def hosmer(
     risk, labels = pair(p, y)
     if not 0.0 < level < 1.0:
         raise errors.InputError("level must be strictly between 0 and 1")
-    qualification.Field("bins").count(bins, minimum=2)
+    qualification.Field(name="bins").count(bins, minimum=2)
     if len(risk) < 5 * bins:
         raise errors.InputError("too few rows for the calibration check")
     order = numpy.argsort(risk, kind="stable")
@@ -342,14 +342,14 @@ class Thresholding:
     stable: tuple[float, float] | None
     warrant: scmle.certificates.Warrant | None = None
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={
             "expected_cost": "cost",
             "cost_interval": "interval",
             "stable_range": "stable",
         }
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def encode(self) -> dict[str, Any]:
         """Returns the JSON-ready record.
@@ -359,7 +359,7 @@ class Thresholding:
             cost, cost interval, stable range and the certificate warrant,
             with tuples as lists.
         """
-        return self.KEYS.upgrade(
+        return self.spelling.write(
             {
                 "threshold": self.rule.threshold,
                 "path": self.rule.path,

@@ -1,13 +1,10 @@
 """Behaviour of the deployment spec, its references and runtime conformance."""
 
 import dataclasses
-import hashlib
-import json
 
 import pytest
 
 from scmle.contracts import errors
-from scmle.contracts import records
 from scmle.deploy.contract import deployment
 from scmle.deploy.contract import references
 from scmle.deploy.contract import runtime
@@ -21,15 +18,22 @@ def spec(**changes):
     values = {
         "version": "1.0",
         "environment": "staging",
-        "image": references.Image("repo/serve", IMAGE),
-        "bundle": references.Bundle("churn", "3", BUNDLE, True),
+        "image": references.Image(repository="repo/serve", digest=IMAGE),
+        "bundle": references.Bundle(
+            model="churn", version="3", digest=BUNDLE, signed=True
+        ),
         "resources": deployment.Resources(
-            deployment.Quota(0.5, 256), deployment.Quota(1.0, 512)
+            requests=deployment.Quota(cpu=0.5, memory=256),
+            limits=deployment.Quota(cpu=1.0, memory=512),
         ),
         "config": {"LOG_LEVEL": "info"},
         "secrets": (
-            references.Secret("API_TOKEN", "env", "API_TOKEN_SOURCE"),
-            references.Secret("EXTRA", "file", "/run/x", required=False),
+            references.Secret(
+                name="API_TOKEN", source="env", locator="API_TOKEN_SOURCE"
+            ),
+            references.Secret(
+                name="EXTRA", source="file", locator="/run/x", required=False
+            ),
         ),
     }
     values.update(changes)
@@ -99,7 +103,9 @@ def test_require_positive_returns_small_positive_values():
 
 
 def test_an_image_reference_converts_and_sorts_architectures():
-    image = references.Image("repo", IMAGE, ("arm64", "amd64"))
+    image = references.Image(
+        repository="repo", digest=IMAGE, architectures=("arm64", "amd64")
+    )
     assert image.architectures == (
         references.Architecture.ARM64,
         references.Architecture.AMD64,
@@ -116,16 +122,22 @@ def test_an_image_reference_converts_and_sorts_architectures():
 @pytest.mark.parametrize("architectures", [(), ("amd64", "amd64")])
 def test_an_image_needs_unique_architectures(architectures):
     with pytest.raises(errors.ConfigError, match="non-empty and unique"):
-        references.Image("repo", IMAGE, architectures)
+        references.Image(
+            repository="repo", digest=IMAGE, architectures=architectures
+        )
 
 
 def test_an_image_with_an_unknown_architecture_is_a_value_error():
     with pytest.raises(ValueError):
-        references.Image("repo", IMAGE, ("s390x",))
+        references.Image(
+            repository="repo", digest=IMAGE, architectures=("s390x",)
+        )
 
 
 def test_a_bundle_reference_validates_and_round_trips():
-    bundle = references.Bundle("churn", "1.2+b", BUNDLE, False)
+    bundle = references.Bundle(
+        model="churn", version="1.2+b", digest=BUNDLE, signed=False
+    )
     assert bundle.encode() == {
         "model": "churn",
         "version": "1.2+b",
@@ -136,11 +148,15 @@ def test_a_bundle_reference_validates_and_round_trips():
     with pytest.raises(
         errors.ConfigError, match=r"bundle\.version is not valid"
     ):
-        references.Bundle("churn", "-1", BUNDLE, True)
+        references.Bundle(
+            model="churn", version="-1", digest=BUNDLE, signed=True
+        )
     with pytest.raises(errors.ConfigError, match=r"bundle\.signed must be"):
-        references.Bundle("churn", "1", BUNDLE, 1)
+        references.Bundle(model="churn", version="1", digest=BUNDLE, signed=1)
     with pytest.raises(errors.ConfigError, match=r"bundle\.digest"):
-        references.Bundle("churn", "1", "sha256:x", True)
+        references.Bundle(
+            model="churn", version="1", digest="sha256:x", signed=True
+        )
 
 
 @pytest.mark.parametrize(
@@ -160,16 +176,18 @@ def test_a_secret_reference_refuses_inline_or_unsuitable_locators(
     source, locator, message
 ):
     with pytest.raises(errors.ConfigError, match=message):
-        references.Secret("TOKEN", source, locator)
+        references.Secret(name="TOKEN", source=source, locator=locator)
 
 
 def test_a_secret_name_must_be_an_upper_case_variable():
     with pytest.raises(errors.ConfigError, match="upper-case variable"):
-        references.Secret("token", "env", "TOKEN")
+        references.Secret(name="token", source="env", locator="TOKEN")
 
 
 def test_a_secret_reference_round_trips_and_defaults_to_required():
-    made = references.Secret("TOKEN", "store", "vault/path-1")
+    made = references.Secret(
+        name="TOKEN", source="store", locator="vault/path-1"
+    )
     assert made.source is references.Source.STORE
     assert made.encode() == {
         "name": "TOKEN",
@@ -204,13 +222,19 @@ def test_deployment_constants_are_the_documented_values():
 def test_resources_limits_must_dominate_requests(requests, limits, message):
     with pytest.raises(errors.ConfigError, match=message):
         deployment.Resources(
-            deployment.Quota(*requests), deployment.Quota(*limits)
+            requests=deployment.Quota(
+                **dict(zip(("cpu", "memory"), requests, strict=False))
+            ),
+            limits=deployment.Quota(
+                **dict(zip(("cpu", "memory"), limits, strict=False))
+            ),
         )
 
 
 def test_resources_equal_to_requests_are_allowed_and_round_trip():
     made = deployment.Resources(
-        deployment.Quota(1.0, 512), deployment.Quota(1.0, 512)
+        requests=deployment.Quota(cpu=1.0, memory=512),
+        limits=deployment.Quota(cpu=1.0, memory=512),
     )
     assert made.encode() == {
         "requests": {"cpu": 1.0, "memory": 512},
@@ -232,7 +256,9 @@ def test_resources_need_isolation(changes):
         errors.ConfigError, match="runs non-root on a read-only"
     ):
         deployment.Resources(
-            deployment.Quota(1.0, 1), deployment.Quota(1.0, 1), **changes
+            requests=deployment.Quota(cpu=1.0, memory=1),
+            limits=deployment.Quota(cpu=1.0, memory=1),
+            **changes,
         )
 
 
@@ -299,8 +325,8 @@ def test_a_deployment_sorts_its_config_and_round_trips():
         (
             {
                 "secrets": (
-                    references.Secret("A", "env", "B"),
-                    references.Secret("A", "env", "C"),
+                    references.Secret(name="A", source="env", locator="B"),
+                    references.Secret(name="A", source="env", locator="C"),
                 )
             },
             "secret names must be unique",
@@ -314,7 +340,9 @@ def test_a_deployment_sorts_its_config_and_round_trips():
         (
             {
                 "config": {"LEVEL": "1"},
-                "secrets": (references.Secret("LEVEL", "env", "B"),),
+                "secrets": (
+                    references.Secret(name="LEVEL", source="env", locator="B"),
+                ),
             },
             "names are both config and secret: LEVEL",
         ),
@@ -331,7 +359,9 @@ def test_ports_at_the_edges_are_accepted():
 
 
 def test_production_needs_a_signed_untrusted_bundle():
-    unsigned = references.Bundle("churn", "3", BUNDLE, False)
+    unsigned = references.Bundle(
+        model="churn", version="3", digest=BUNDLE, signed=False
+    )
     with pytest.raises(errors.ConfigError, match="requires a signed bundle"):
         spec(environment="production", bundle=unsigned)
     with pytest.raises(errors.ConfigError, match="requires a signed bundle"):
@@ -352,69 +382,6 @@ def test_a_newer_spec_format_is_refused():
         errors.ConfigError, match="unsupported deployment spec format 3"
     ):
         deployment.Deployment.decode(record)
-
-
-def test_the_digest_is_anchored_at_format_one():
-    made = spec()
-    digest = made.digest()
-    assert digest.startswith("sha256:")
-    assert len(digest) == 71
-    assert spec().digest() == digest
-    assert spec(port=8001).digest() != digest
-    old = deployment.Deployment.decode(
-        json.loads(
-            json.dumps(
-                {
-                    "format": 1,
-                    "version": "1.0",
-                    "environment": "staging",
-                    "image": made.image.encode(),
-                    "bundle": {
-                        "model": "churn",
-                        "model_version": "3",
-                        "digest": BUNDLE,
-                        "signed": True,
-                    },
-                    "resources": {
-                        "cpu_request": 0.5,
-                        "memory_request_mb": 256,
-                        "cpu_limit": 1.0,
-                        "memory_limit_mb": 512,
-                        "scratch_mb": 64,
-                        "read_only_root": True,
-                        "run_as_non_root": True,
-                        "max_concurrent_requests": 8,
-                    },
-                    "health": {
-                        "liveness_path": "/livez",
-                        "readiness_path": "/readyz",
-                        "period_seconds": 10.0,
-                        "timeout_seconds": 2.0,
-                        "failure_threshold": 3,
-                        "startup_grace_seconds": 60.0,
-                    },
-                    "config": {"LOG_LEVEL": "info"},
-                    "secrets": [s.encode() for s in made.secrets],
-                    "port": 8000,
-                }
-            )
-        )
-    )
-    assert old == made
-    assert old.digest() == digest
-
-
-def test_the_digest_hashes_the_canonical_format_one_layout():
-    made = spec()
-    layout = made.encode()
-    del layout["format"]
-
-    layout = records.History(made.migrations).downgrade(layout)
-    layout["format"] = records.ORIGIN
-    expected = hashlib.sha256(
-        deployment.Deployment.canonize(layout)
-    ).hexdigest()
-    assert made.digest() == "sha256:" + expected
 
 
 # ---- runtime ---------------------------------------------------------------

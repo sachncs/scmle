@@ -163,7 +163,7 @@ class Footage(prepared.Preparer):
             Batch with one row per video, identified by its source; decoded
             frame statistics if a decoder is set, otherwise container metadata.
         """
-        dataset = video.Dataset(tuple(samples))
+        dataset = video.Dataset(samples=tuple(samples))
         extracted = (
             dataset.summarize(
                 self.decoder,
@@ -422,7 +422,7 @@ def frames(
                 return numpy.zeros_like(frame)
             return frame
 
-        extracted = video.Dataset((sample,)).summarize(
+        extracted = video.Dataset(samples=(sample,)).summarize(
             blackout,
             max_frames=preparer.frames,
             max_frame_pixels=preparer.pixels,

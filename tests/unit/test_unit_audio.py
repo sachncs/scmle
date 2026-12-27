@@ -313,25 +313,25 @@ def test_a_split_lists_its_cohorts():
 
 def test_a_dataset_rejects_empty_and_duplicate_sources():
     with pytest.raises(ValidationError, match="at least one sample"):
-        dataset.Dataset(())
+        dataset.Dataset(samples=())
     one = clip([0], "mem://a")
     with pytest.raises(ValidationError, match="duplicate sources"):
-        dataset.Dataset((one, one))
+        dataset.Dataset(samples=(one, one))
 
 
 def test_a_dataset_hash_depends_on_order_and_content():
     first = clip([0], "mem://a")
     second = clip([1], "mem://b")
-    forward = dataset.Dataset((first, second))
+    forward = dataset.Dataset(samples=(first, second))
     expected = hashlib.sha256(
         f"mem://a\0{first.file_hash}\nmem://b\0{second.file_hash}".encode()
     ).hexdigest()
     assert forward.digest == expected
-    assert dataset.Dataset((second, first)).digest != expected
+    assert dataset.Dataset(samples=(second, first)).digest != expected
 
 
 def test_prepare_features_appends_metadata_and_truncation():
-    data = dataset.Dataset((clip([0, 16384, 0, 0], "mem://a"),))
+    data = dataset.Dataset(samples=(clip([0, 16384, 0, 0], "mem://a"),))
     features = data.prepare(max_frames=2)
     assert features.shape == (1, 13)
     assert features.names[0] == "mean_amplitude"
@@ -358,12 +358,12 @@ def test_prepare_features_needs_wav():
         ),
     )
     with pytest.raises(DecoderError, match="mem://o"):
-        dataset.Dataset((other,)).prepare()
+        dataset.Dataset(samples=(other,)).prepare()
 
 
 def test_split_keeps_groups_whole_and_is_seeded():
     clips = tuple(clip([i], f"mem://{i}", group=f"g{i % 5}") for i in range(10))
-    data = dataset.Dataset(clips)
+    data = dataset.Dataset(samples=clips)
     split = data.split(0.2, 0.2, seed=3)
     cohorts = split.cohorts()
     assert len(cohorts["validation"]) == 1
@@ -378,7 +378,10 @@ def test_split_keeps_groups_whole_and_is_seeded():
 
 def test_curate_profiles_a_clean_dataset():
     data = dataset.Dataset(
-        (clip([0, 0], "mem://a", label="x"), clip([0, 0, 0, 0], "mem://b"))
+        samples=(
+            clip([0, 0], "mem://a", label="x"),
+            clip([0, 0, 0, 0], "mem://b"),
+        )
     )
     report = data.curate()
     assert report.modality == "audio"
@@ -399,7 +402,10 @@ def test_curate_profiles_a_clean_dataset():
 
 def test_curate_blocks_conflicting_labels_on_identical_audio():
     data = dataset.Dataset(
-        (clip([0], "mem://a", label="x"), clip([0], "mem://b", label="y"))
+        samples=(
+            clip([0], "mem://a", label="x"),
+            clip([0], "mem://b", label="y"),
+        )
     )
     findings = data.curate().risk_findings
     assert [f.identifier for f in findings] == [
@@ -410,7 +416,7 @@ def test_curate_blocks_conflicting_labels_on_identical_audio():
 
 def test_confidence_warns_only_without_any_confidence():
     first = clip([0], "mem://a", transcript=text())
-    single = dataset.Dataset((first,))
+    single = dataset.Dataset(samples=(first,))
     assert single.confidence([text(confidence=0.5)]) == []
     scored = text(
         segments=(
@@ -429,7 +435,7 @@ def test_confidence_warns_only_without_any_confidence():
 
 
 def test_drift_flags_formats_rates_and_channels():
-    single = dataset.Dataset((clip([0], "mem://a"),))
+    single = dataset.Dataset(samples=(clip([0], "mem://a"),))
     assert single.drift(["wav"], [8], [1]) == []
     names = [f.identifier for f in single.drift(["a", "b"], [8], [1, 2])]
     assert names == ["quality.audio-format-drift", "quality.audio-shape-drift"]

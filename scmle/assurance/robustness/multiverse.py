@@ -149,7 +149,7 @@ def universe(
         ValueError: On repeated choice names, or when `max_specs` is not
             an integer of at least 1.
     """
-    qualification.Field("max_specs").count(max_specs, minimum=1)
+    qualification.Field(name="max_specs").count(max_specs, minimum=1)
     ordered = sorted(choices, key=lambda c: c.name)
     if len({c.name for c in ordered}) != len(ordered):
         raise errors.InputError("choice names must be distinct")

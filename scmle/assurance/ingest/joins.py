@@ -78,21 +78,16 @@ class Link:
         score: Ranking aid, never a probability.
         decision: `accepted`, `candidate`, `overlap`, `declared_violated`.
         why: One sentence on the decision.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `columns.{child, parent}`, `distinct` and
-            `named`.
+        current: The one schema version the kind reads and writes.
+        spelling: Field names to the stored keys.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {"child_distinct": "distinct", "name_support": "named"},
-            groups={
-                "columns": {
-                    "child_columns": "child",
-                    "parent_columns": "parent",
-                }
-            },
-        ),
+    current: ClassVar[int] = 2
+
+    spelling: ClassVar[records.Spelling] = records.Spelling(
+        groups={
+            "columns": {"child_columns": "child", "parent_columns": "parent"}
+        }
     )
 
     child: str
@@ -125,7 +120,7 @@ class Link:
             "parent_columns": list(self.parent_columns),
             "joinable": self.joinable,
         }
-        return records.History(self.migrations).upgrade(layout, records.ORIGIN)
+        return self.spelling.write(layout)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

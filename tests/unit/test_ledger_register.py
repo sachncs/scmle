@@ -92,14 +92,14 @@ def test_the_default_store_is_under_the_scmle_state_directory(
 ):
     monkeypatch.delenv(usage.STORE)
     monkeypatch.setenv(usage.STATE, str(tmp_path / "scmle"))
-    assert usage.store() == tmp_path / "scmle" / usage.NAME
+    assert usage.Register.store() == tmp_path / "scmle" / usage.NAME
     monkeypatch.delenv(usage.STATE)
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg"))
-    assert usage.store() == tmp_path / "xdg" / "scmle" / usage.NAME
+    assert usage.Register.store() == tmp_path / "xdg" / "scmle" / usage.NAME
     monkeypatch.delenv("XDG_STATE_HOME")
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     expected = tmp_path / "home" / ".local" / "state" / "scmle" / usage.NAME
-    assert usage.store() == expected
+    assert usage.Register.store() == expected
 
 
 def test_an_explicit_store_overrides_the_environment(tmp_path, isolated):
@@ -180,7 +180,7 @@ def test_a_charter_rerun_into_another_registry_is_refused(tmp_path):
     cfeatures, ctarget = build(rows=400, seed=9)
     for name in ("one", "two"):
         source = locate(cfeatures, ctarget)
-        explored = governed.scout(
+        explored = governed.Explored.scout(
             charter=make_charter(),
             features=features,
             target=target,
@@ -188,12 +188,8 @@ def test_a_charter_rerun_into_another_registry_is_refused(tmp_path):
             run_dir=tmp_path / name / name,
         )
         if name == "one":
-            governed.finalise(
-                explored, source=source, registry=tmp_path / name
-            )
+            explored.finalise(source=source, registry=tmp_path / name)
             continue
         with pytest.raises(errors.LeakageError, match="already confirmed"):
-            governed.finalise(
-                explored, source=source, registry=tmp_path / name
-            )
+            explored.finalise(source=source, registry=tmp_path / name)
         assert not source.opened

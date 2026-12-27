@@ -28,7 +28,7 @@
      "same": 60
     }
    },
-   "transformer": "Pipeline(steps=[('cast',\n                 FunctionTransformer(feature_names_out='one-to-one',\n                                     func=<function objectify>)),\n                ('impute',\n                 SimpleImputer(fill_value='__missing__', strategy='constant')),\n                ('encode',\n                 OneHotEncoder(handle_unknown='infrequent_if_exist',\n                               max_categories=50, min_frequency=0.005,\n                               sparse_output=False))])"
+   "transformer": "Pipeline(steps=[('cast',\n                 FunctionTransformer(feature_names_out='one-to-one',\n                                     func=<function Categorical.objectify>)),\n                ('impute',\n                 SimpleImputer(fill_value='__missing__', strategy='constant')),\n                ('encode',\n                 OneHotEncoder(handle_unknown='infrequent_if_exist',\n                               max_categories=50, min_frequency=0.005,\n                               sparse_output=False))])"
   },
   "count": {
    "align": [
@@ -312,7 +312,7 @@
     "skew": -0.334458027535,
     "std": 1.46098024519
    },
-   "transformer": "Pipeline(steps=[('cast',\n                 FunctionTransformer(feature_names_out='one-to-one',\n                                     func=<function floating>)),\n                ('impute',\n                 SimpleImputer(keep_empty_features=True, strategy='median'))])"
+   "transformer": "Pipeline(steps=[('cast',\n                 FunctionTransformer(feature_names_out='one-to-one',\n                                     func=<function Quantitative.floating>)),\n                ('impute',\n                 SimpleImputer(keep_empty_features=True, strategy='median'))])"
   },
   "flag": {
    "align": [
@@ -590,7 +590,7 @@
     "missing_rate": 0.0,
     "n_unique": 2
    },
-   "transformer": "Pipeline(steps=[('cast',\n                 FunctionTransformer(feature_names_out='one-to-one',\n                                     func=<function floating>)),\n                ('impute',\n                 SimpleImputer(keep_empty_features=True, strategy='median'))])"
+   "transformer": "Pipeline(steps=[('cast',\n                 FunctionTransformer(feature_names_out='one-to-one',\n                                     func=<function Quantitative.floating>)),\n                ('impute',\n                 SimpleImputer(keep_empty_features=True, strategy='median'))])"
   },
   "ident": {
    "align": [
@@ -876,7 +876,7 @@
      "id4": 1
     }
    },
-   "transformer": "Pipeline(steps=[('cast',\n                 FunctionTransformer(feature_names_out='one-to-one',\n                                     func=<function objectify>)),\n                ('impute',\n                 SimpleImputer(fill_value='__missing__', strategy='constant')),\n                ('encode',\n                 OneHotEncoder(handle_unknown='infrequent_if_exist',\n                               max_categories=50, min_frequency=0.005,\n                               sparse_output=False))])"
+   "transformer": "Pipeline(steps=[('cast',\n                 FunctionTransformer(feature_names_out='one-to-one',\n                                     func=<function Categorical.objectify>)),\n                ('impute',\n                 SimpleImputer(fill_value='__missing__', strategy='constant')),\n                ('encode',\n                 OneHotEncoder(handle_unknown='infrequent_if_exist',\n                               max_categories=50, min_frequency=0.005,\n                               sparse_output=False))])"
   },
   "level": {
    "align": [
@@ -1160,7 +1160,7 @@
      "red": 22
     }
    },
-   "transformer": "Pipeline(steps=[('cast',\n                 FunctionTransformer(feature_names_out='one-to-one',\n                                     func=<function objectify>)),\n                ('impute',\n                 SimpleImputer(fill_value='__missing__', strategy='constant')),\n                ('encode',\n                 OneHotEncoder(handle_unknown='infrequent_if_exist',\n                               max_categories=50, min_frequency=0.005,\n                               sparse_output=False))])"
+   "transformer": "Pipeline(steps=[('cast',\n                 FunctionTransformer(feature_names_out='one-to-one',\n                                     func=<function Categorical.objectify>)),\n                ('impute',\n                 SimpleImputer(fill_value='__missing__', strategy='constant')),\n                ('encode',\n                 OneHotEncoder(handle_unknown='infrequent_if_exist',\n                               max_categories=50, min_frequency=0.005,\n                               sparse_output=False))])"
   },
   "number": {
    "align": [
@@ -1384,7 +1384,7 @@
     "skew": 0.250636406227,
     "std": 0.854911883574
    },
-   "transformer": "Pipeline(steps=[('cast',\n                 FunctionTransformer(feature_names_out='one-to-one',\n                                     func=<function floating>)),\n                ('impute',\n                 SimpleImputer(keep_empty_features=True, strategy='median'))])"
+   "transformer": "Pipeline(steps=[('cast',\n                 FunctionTransformer(feature_names_out='one-to-one',\n                                     func=<function Quantitative.floating>)),\n                ('impute',\n                 SimpleImputer(keep_empty_features=True, strategy='median'))])"
   },
   "when": {
    "align": [
@@ -1941,7 +1941,7 @@
     "missing_rate": 0.0,
     "n_unique": 60
    },
-   "transformer": "Pipeline(steps=[('text',\n                 FunctionTransformer(feature_names_out='one-to-one',\n                                     func=<function stringify>)),\n                ('tfidf', Vectorizer())])"
+   "transformer": "Pipeline(steps=[('text',\n                 FunctionTransformer(feature_names_out='one-to-one',\n                                     func=<function Text.stringify>)),\n                ('tfidf', Vectorizer())])"
   }
  },
  "floating": {

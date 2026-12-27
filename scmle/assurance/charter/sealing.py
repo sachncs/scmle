@@ -5,14 +5,14 @@ available, an HMAC-SHA256 signature over the canonical payload. The signature
 proves possession of the key, not the signer's identity. An unsigned charter
 is allowed: it is hash-only and reported as unsigned.
 
-The hash and the signature cover the charter's schema version 1 layout
-(`Charter.anchor`), so a charter signed before its keys were renamed
-still verifies, and a charter written now verifies under its old identity.
+The hash and the signature cover the charter's stored layout
+(`Charter.encode`).
 """
 
 import dataclasses
 import hmac
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +20,8 @@ from scmle.assurance.charter import contracts
 from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.contracts import signing
+
+logger = logging.getLogger(__name__)
 
 SIGNATURE_FIELD = "signature"
 RULES_FORMAT = 3
@@ -90,7 +92,7 @@ def envelope(
         SIGNATURE_FIELD: (
             None
             if key is None
-            else signing.Signer(key=key).mac(charter.anchor())
+            else signing.Signer(key=key).mac(charter.encode())
         ),
     }
 
@@ -123,21 +125,21 @@ def inscribe(
 
 
 def lift(path: str | Path, record: Any) -> records.Layout:
-    """Reads a stored charter at its current schema version.
+    """Reads a stored charter, checking its schema version.
 
     Args:
         path: Charter file, used in the error message.
-        record: The stored charter record, of any schema version.
+        record: The stored charter record.
 
     Returns:
-        The record moved to the current version.
+        The record, stamped with the current version.
 
     Raises:
         ConfigError: If the record's schema version is not supported.
     """
     try:
-        return records.History(
-            contracts.Charter.migrations, contracts.Charter.__name__
+        return records.Version(
+            contracts.Charter.current, contracts.Charter.__name__
         ).load(record)
     except errors.InputError as error:
         raise errors.ConfigError(f"charter {path}: {error}") from error
@@ -275,7 +277,7 @@ def read(
                 f"charter {path} is signed but no signing key is configured"
             )
         return Verified(charter, charter.digest, signed=False)
-    expected = signing.Signer(key=key).mac(charter.anchor())
+    expected = signing.Signer(key=key).mac(charter.encode())
     if not hmac.compare_digest(str(signature), expected):
         raise errors.ArtifactError(
             f"charter signature does not verify for {path}"

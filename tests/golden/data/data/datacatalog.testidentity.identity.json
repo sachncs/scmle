@@ -24,7 +24,7 @@
   },
   "default": {
    "acquisition": "",
-   "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+   "identity": "sha256:8abcb9b94aec6fdcf4a487dceaceab2537dd74e392338528d9a4d4c9518c2408",
    "owner": "",
    "privacy": "",
    "uri": "memory:",
@@ -32,7 +32,7 @@
   },
   "dict": {
    "acquisition": "export",
-   "identity": "sha256:5af670ae8a90b5e02541e087f3f411ee95d7609a0fc9b2509f64c87e157abb2b",
+   "identity": "sha256:7627b0b2cbe111075c0896ced5a9831f9ce45c1cadd5de0401e7f24108084d33",
    "owner": "team",
    "privacy": "internal",
    "uri": "s3://bucket/data.csv",
@@ -42,7 +42,7 @@
    "error": "InputError",
    "message": "uri must not be empty"
   },
-  "identity": "sha256:5af670ae8a90b5e02541e087f3f411ee95d7609a0fc9b2509f64c87e157abb2b",
+  "identity": "sha256:7627b0b2cbe111075c0896ced5a9831f9ce45c1cadd5de0401e7f24108084d33",
   "legacy": {
    "error": "InputError",
    "message": "source_identity does not match source fields"

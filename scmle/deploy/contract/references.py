@@ -123,7 +123,7 @@ class Field:
         return value
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Image:
     """A container image pinned by digest, with the platforms it covers.
 
@@ -199,7 +199,7 @@ class Image:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Bundle:
     """A model bundle pinned by the digest of its manifest.
 
@@ -260,7 +260,7 @@ class Bundle:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Secret:
     """Names a secret and where to read it; never holds the value.
 

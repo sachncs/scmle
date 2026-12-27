@@ -19,8 +19,12 @@ class Cox(models.Model):
 
     name = "cox_ph"
     family = "linear"
-    capabilities = models.Capabilities(SURVIVAL, scaling=True, cost=2)
-    space = search.Space((search.Real("penalty", 1e-3, 100.0, log=True),))
+    capabilities = models.Capabilities(tasks=SURVIVAL, scaling=True, cost=2)
+    space = search.Space(
+        parameters=(
+            search.Real(name="penalty", low=1e-3, high=100.0, log=True),
+        )
+    )
 
     def build(
         self,
@@ -47,12 +51,12 @@ class Hazard(models.Model):
     name = "discrete_time_boosting"
     family = "boosting"
     capabilities = models.Capabilities(
-        SURVIVAL, missing=False, cost=4, factor=4.0
+        tasks=SURVIVAL, missing=False, cost=4, factor=4.0
     )
     space = search.Space(
-        (
-            search.Real("learning_rate", 0.02, 0.3, log=True),
-            search.Integer("max_leaf_nodes", 4, 32),
+        parameters=(
+            search.Real(name="learning_rate", low=0.02, high=0.3, log=True),
+            search.Integer(name="max_leaf_nodes", low=4, high=32),
         )
     )
 

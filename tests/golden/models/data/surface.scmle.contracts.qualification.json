@@ -24,6 +24,10 @@
    "clean": {
     "kind": "member_descriptor"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "decode": {
     "kind": "classmethod",
     "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
@@ -44,9 +48,6 @@
    "fallout": {
     "kind": "property"
    },
-   "migrations": {
-    "kind": "tuple"
-   },
    "planted": {
     "kind": "member_descriptor"
    },
@@ -57,7 +58,7 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(detector: str, defect: str, planted: int, detected: int, clean: int, alarms: int, seeds: tuple[str | int, ...]) -> None"
+  "signature": "(*, detector: str, defect: str, planted: int, detected: int, clean: int, alarms: int, seeds: tuple[str | int, ...]) -> None"
  },
  "Check": {
   "bases": [
@@ -78,6 +79,10 @@
   ],
   "kind": "class",
   "members": {
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "decision": {
     "kind": "member_descriptor"
    },
@@ -97,9 +102,6 @@
    },
    "interval": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "n": {
     "kind": "member_descriptor"
@@ -123,7 +125,7 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(identifier: str, null: str, statistic: float, p_value: float | None, interval: tuple[float, float] | None, effect: float, n: int, decision: scmle.contracts.qualification.Decision, subset: scmle.contracts.qualification.Subset, seeds: tuple[str | int, ...], tier: scmle.contracts.qualification.Tier) -> None"
+  "signature": "(*, identifier: str, null: str, statistic: float, p_value: float | None, interval: tuple[float, float] | None, effect: float, n: int, decision: scmle.contracts.qualification.Decision, subset: scmle.contracts.qualification.Subset, seeds: tuple[str | int, ...], tier: scmle.contracts.qualification.Tier) -> None"
  },
  "Claim": {
   "bases": [
@@ -149,6 +151,10 @@
    "checks": {
     "kind": "member_descriptor"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "decode": {
     "kind": "classmethod",
     "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
@@ -163,9 +169,6 @@
    "identifier": {
     "kind": "member_descriptor"
    },
-   "migrations": {
-    "kind": "tuple"
-   },
    "statement": {
     "kind": "member_descriptor"
    },
@@ -173,7 +176,7 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(identifier: str, statement: str, checks: tuple[str, ...], adjusted_p_value: float | None, effect: float, tier: scmle.contracts.qualification.Tier, assumptions: tuple[str, ...]) -> None"
+  "signature": "(*, identifier: str, statement: str, checks: tuple[str, ...], adjusted_p_value: float | None, effect: float, tier: scmle.contracts.qualification.Tier, assumptions: tuple[str, ...]) -> None"
  },
  "DEFAULT_CONFIDENCE": {
   "kind": "constant",
@@ -243,6 +246,10 @@
     "kind": "method",
     "signature": "(self, value: Any) -> object"
    },
+   "positive": {
+    "kind": "method",
+    "signature": "(self, value: Any) -> float"
+   },
    "probability": {
     "kind": "method",
     "signature": "(self, value: Any) -> float"
@@ -251,12 +258,16 @@
     "kind": "method",
     "signature": "(self, value: str) -> str"
    },
+   "texts": {
+    "kind": "method",
+    "signature": "(self, values: collections.abc.Iterable[typing.Any]) -> tuple[str, ...]"
+   },
    "tupled": {
     "kind": "method",
     "signature": "(self, value: Any) -> None"
    }
   },
-  "signature": "(name: str) -> None"
+  "signature": "(*, name: str) -> None"
  },
  "INTERVAL_LENGTH": {
   "kind": "constant",
@@ -279,7 +290,7 @@
     "signature": "(self, record: collections.abc.Mapping[str, typing.Any]) -> dict[str, typing.Any]"
    }
   },
-  "signature": "(kind: type) -> None"
+  "signature": "(*, kind: type) -> None"
  },
  "Subset": {
   "bases": [

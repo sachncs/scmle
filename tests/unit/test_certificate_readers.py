@@ -48,7 +48,13 @@ def store(folder, name, detectors):
     for detector, (digest, defects) in detectors.items():
         results = [
             qualification.Certificate(
-                detector, defect, 200, 200, 1000, 0, (0, "t", 0)
+                detector=detector,
+                defect=defect,
+                planted=200,
+                detected=200,
+                clean=1000,
+                alarms=0,
+                seeds=(0, "t", 0),
             )
             for defect in defects
         ]
@@ -110,7 +116,9 @@ class Source:
 
 
 def decisions():
-    report = reconcile.crosscheck(Source(), pandas.DataFrame({"x": range(10)}), "t")
+    report = reconcile.crosscheck(
+        Source(), pandas.DataFrame({"x": range(10)}), "t"
+    )
     return [c.decision for c in report.result.checks]
 
 
@@ -224,7 +232,11 @@ def test_a_threshold_without_a_certificate_is_unverified(shelf):
 
 @pytest.mark.parametrize(
     ("method", "passed", "word"),
-    [(None, True, "stale"), (STALE, True, "stale"), ("current", False, "floor")],
+    [
+        (None, True, "stale"),
+        (STALE, True, "stale"),
+        ("current", False, "floor"),
+    ],
 )
 def test_a_stale_or_failed_threshold_certificate_is_unverified(
     shelf, method, passed, word
@@ -308,7 +320,10 @@ def test_an_uncertified_alarm_escalates_instead_of_retraining(tmp_path, shelf):
     opened = loop(tmp_path, retrained)
     newest = opened.alert(2, verified=True)
     assert newest.question["action"] == "l1_alarm_investigate"
-    assert scmle.governance.loop.warrant.STORE in newest.question["detail"]["reason"]
+    assert (
+        scmle.governance.loop.warrant.STORE
+        in newest.question["detail"]["reason"]
+    )
     assert retrained == []
 
 
@@ -345,7 +360,12 @@ def test_a_certified_alarm_retrains(tmp_path, shelf):
 def test_charter_inputs_keep_only_numbers(shelf):
     document = {
         "gates": {},
-        "charter_inputs": {"tolerance": 0.05, "flag": True, "name": "x", "n": 3},
+        "charter_inputs": {
+            "tolerance": 0.05,
+            "flag": True,
+            "name": "x",
+            "n": 3,
+        },
     }
     (shelf / "loop_certificates.json").write_text(
         json.dumps(document), encoding="utf-8"

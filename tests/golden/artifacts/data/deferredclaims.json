@@ -154,7 +154,7 @@
  ],
  "steps": [
   {
-   "detail": "head a05b0c178aae",
+   "detail": "head a0c6e7bad7c3",
    "name": "claims file names the ledger head",
    "status": "pass"
   },
@@ -183,17 +183,17 @@
   "directory": "<tmp>",
   "findings": [
    {
-    "detail": "21 rows, head a05b0c178aae",
+    "detail": "21 rows, head a0c6e7bad7c3",
     "name": "ledger chain verifies and decisions replay",
     "status": "pass"
    },
    {
-    "detail": "head a05b0c178aae",
+    "detail": "head a0c6e7bad7c3",
     "name": "claims file names the ledger head",
     "status": "pass"
    },
    {
-    "detail": "df685532bd1c (hash only, not signed)",
+    "detail": "9fedfb8e6f63 (hash only, not signed)",
     "name": "charter verifies and matches the ledger",
     "status": "pass"
    },
@@ -247,17 +247,17 @@
   "directory": "<tmp>",
   "findings": [
    {
-    "detail": "21 rows, head a05b0c178aae",
+    "detail": "21 rows, head a0c6e7bad7c3",
     "name": "ledger chain verifies and decisions replay",
     "status": "pass"
    },
    {
-    "detail": "head a05b0c178aae",
+    "detail": "head a0c6e7bad7c3",
     "name": "claims file names the ledger head",
     "status": "pass"
    },
    {
-    "detail": "df685532bd1c (signature verified)",
+    "detail": "9fedfb8e6f63 (signature verified)",
     "name": "charter verifies and matches the ledger",
     "status": "pass"
    },

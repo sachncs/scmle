@@ -42,7 +42,7 @@
   },
   "trigger_key": "req-2",
   "workflow": "scmle-pipeline",
-  "workflow_digest": "f7e7c5d90e923e77b6ad8296a0d5dcdfb56e68506f5a0de01eefab69da8e05c7",
+  "workflow_digest": "2e7b25ea3ae73ce214664d5eb58fad14e2025f9c1d7939117e14c14a5d7cbc60",
   "workflow_version": "1"
  },
  "nohandler": {
@@ -76,7 +76,7 @@
   },
   "trigger_key": "req-2",
   "workflow": "scmle-pipeline",
-  "workflow_digest": "f7e7c5d90e923e77b6ad8296a0d5dcdfb56e68506f5a0de01eefab69da8e05c7",
+  "workflow_digest": "2e7b25ea3ae73ce214664d5eb58fad14e2025f9c1d7939117e14c14a5d7cbc60",
   "workflow_version": "1"
  },
  "sleeps": [

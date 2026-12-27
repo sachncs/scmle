@@ -1,5 +1,5 @@
 {
- "digest": "hash:5ee84c0b21172ad77343bc18c9c52f4dcefd6d3ec4f9cbf38ffdcb48690b30b1",
+ "digest": "hash:9a60bbea933a77a0164fcb2eac97968f6a4ad25b915bfcaafe32ab21cff77ede",
  "estimand": {
   "assumptions": [
    "the declared model is sufficient"
@@ -31,5 +31,5 @@
   true,
   true
  ],
- "written": "hash:5ee84c0b21172ad77343bc18c9c52f4dcefd6d3ec4f9cbf38ffdcb48690b30b1"
+ "written": "hash:9a60bbea933a77a0164fcb2eac97968f6a4ad25b915bfcaafe32ab21cff77ede"
 }

@@ -71,7 +71,7 @@
    "resources": {
     "latency": "<masked>",
     "machine": "<masked>",
-    "size": 0.00464820861816,
+    "size": 0.00467872619629,
     "timed": 30
    },
    "review": "machine_generated_unreviewed",
@@ -659,7 +659,7 @@
   "resources": {
    "latency": "<masked>",
    "machine": "<masked>",
-   "size": 0.00464820861816,
+   "size": 0.00467872619629,
    "timed": 30
   },
   "rolling": null,

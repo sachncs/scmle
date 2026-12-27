@@ -37,13 +37,11 @@ class Alert:
         details: Further JSON-compatible facts.
         digest: Digest of the evidence the alert is bound to.
         created: ISO-8601 creation time.
-        KEYS: Version-1 keys to the written ones (`identifier`,
-            `digests.evidence`, `created`); `downgrade` restores version 1.
-            The id is the digest of a fixed version-1 literal
-            (`assemble`), so renaming keys leaves every id unchanged.
+        spelling: Field names to the stored keys; `read` gives the field
+            names back.
     """
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         {"alert_id": "identifier", "created_at": "created"},
         groups={"digests": {"evidence_digest": "evidence"}},
     )
@@ -89,7 +87,7 @@ class Alert:
         Returns:
             A dict of all fields.
         """
-        return self.KEYS.upgrade(
+        return self.spelling.write(
             {
                 "alert_id": self.identifier,
                 "route": self.route,
@@ -129,14 +127,14 @@ class Alert:
             evidence, ensure_ascii=True, sort_keys=True, separators=(",", ":")
         ).encode("utf-8")
         evidence_digest = hashlib.sha256(encoded_evidence).hexdigest()
-        # The version-1 literal: the id must not move when keys are renamed.
+        # The identity fields in their stored layout.
         identity = json.dumps(
             {
                 "route": route,
                 "severity": severity,
                 "title": title,
                 "details": dict(details),
-                "evidence_digest": evidence_digest,
+                "digests": {"evidence": evidence_digest},
             },
             ensure_ascii=True,
             sort_keys=True,
@@ -165,11 +163,11 @@ class Delivery:
         attempts: Delivery attempts made.
         reason: One sentence explaining the status.
         observed: ISO-8601 time of the outcome.
-        KEYS: Version-1 keys to the written ones (`alert`, `observed`);
-            `downgrade` restores version 1.
+        spelling: Field names to the stored keys; `read` gives the field
+            names back.
     """
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={"alert_id": "alert", "observed_at": "observed"}
     )
 
@@ -200,7 +198,7 @@ class Delivery:
         Returns:
             A dict of all fields, with the written keys.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 class Sink(abc.ABC):

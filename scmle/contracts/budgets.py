@@ -9,12 +9,11 @@ from typing import ClassVar
 
 from scmle.contracts import errors
 from scmle.contracts import performance
-from scmle.contracts import records
 
 logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Budget:
     """Explicit time and optional memory ceilings for lifecycle operations.
 
@@ -22,17 +21,10 @@ class Budget:
     gigabytes); the fields keep their names.
 
     Attributes:
-        migrations: Version steps of the stored budget.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "max_seconds": "seconds",
-                "max_peak_memory_gb": "memory",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     seconds: Mapping[performance.Operation, float]
     memory: float | None = None
@@ -151,7 +143,7 @@ class Budget:
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Verdict:
     """Budget decision with the observations that justify it."""
 

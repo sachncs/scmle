@@ -50,11 +50,11 @@ class Response:
         digest: SHA-256 of the line retained for the window.
         head: Hash of the newest audit row: the one that opened the
             incident, or the current ledger head if none was opened.
-        KEYS: Version-1 keys to the written ones (`incident`,
-            `digests.telemetry`, `head`); `downgrade` restores version 1.
+        spelling: Field names to the stored keys; `read` gives the field
+            names back.
     """
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         {"incident_id": "incident", "audit_head": "head"},
         groups={"digests": {"telemetry_digest": "telemetry"}},
     )
@@ -72,7 +72,7 @@ class Response:
             The incident id, classification, deliveries, telemetry digest and
             audit head as a dict.
         """
-        return self.KEYS.upgrade(
+        return self.spelling.write(
             {
                 "incident_id": self.incident,
                 "classification": self.classification.encode(),

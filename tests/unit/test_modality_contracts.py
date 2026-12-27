@@ -75,19 +75,19 @@ def test_extension_modality_has_stable_namespaced_identity():
 
     Also enforces website/src/pages/docs/extensions.astro:31.
     """
-    identity = modalities.Bespoke("acme/point-cloud")
+    identity = modalities.Bespoke(name="acme/point-cloud")
 
     assert identity.value == "extension:acme/point-cloud"
     assert modalities.Bespoke.restore(identity.value) == identity
     with pytest.raises(ValueError, match="lowercase namespaced"):
-        modalities.Bespoke("Acme point cloud")
+        modalities.Bespoke(name="Acme point cloud")
     with pytest.raises(ValueError, match="conflicts"):
-        modalities.Bespoke("image")
+        modalities.Bespoke(name="image")
 
 
 def test_extension_declarations_are_never_promoted_to_supported():
     """Complete extension evidence still requires an explicit extension gate."""
-    identity = modalities.Bespoke("acme/point-cloud")
+    identity = modalities.Bespoke(name="acme/point-cloud")
     declaration = make_declaration(
         modality=identity,
         status=modalities.Status.EXTENSION_ONLY,
@@ -145,11 +145,10 @@ def test_stage_evidence_requires_json_native_structured_output():
 def test_modality_dataset_card_keeps_curation_and_governance_gaps_explicit():
     """A card cannot claim provenance or privacy that the adapter lacks."""
     report = {
-        "dataset_hash": "a" * 64,
-        "sample_count": 3,
-        "release_ready": True,
-        "quality_findings": [],
-        "risk_findings": [],
+        "digests": {"dataset": "a" * 64},
+        "samples": 3,
+        "ready": True,
+        "findings": {"quality": [], "risk": []},
     }
 
     card = curation.Datasheet.draft(
@@ -179,11 +178,10 @@ def test_modality_dataset_card_keeps_curation_and_governance_gaps_explicit():
 def test_modality_curation_card_can_describe_an_empty_snapshot():
     """Empty raw inputs are evidence, not an invitation to invent samples."""
     report = {
-        "dataset_hash": "c" * 64,
-        "sample_count": 0,
-        "release_ready": False,
-        "quality_findings": [],
-        "risk_findings": [],
+        "digests": {"dataset": "c" * 64},
+        "samples": 0,
+        "ready": False,
+        "findings": {"quality": [], "risk": []},
     }
 
     card = curation.Datasheet.draft(

@@ -11,7 +11,6 @@ import pandas
 from scmle import cli
 from scmle.cli import command
 from scmle.cli import erasure
-from scmle.cli import maintenance
 from scmle.cli import training
 from scmle.contracts import errors
 
@@ -155,7 +154,7 @@ class TestRegistry:
 
     def test_helpers(self, golden, tmp_path):
         parser = command.Parser(prog="x")
-        command.validators(parser)
+        command.Command.validators(parser)
         parsed = parser.parse_args(["--test", "0.3"])
         keyfile = tmp_path / "key"
         keyfile.write_text("  secret \n")
@@ -246,43 +245,6 @@ class TestCommands:
             }
         )
 
-    def test_store(self, golden, tmp_path, capsys, caplog):
-        root = tmp_path / "store"
-        (root / "a").mkdir(parents=True)
-        (root / "a" / "x.json").write_text("{}")
-        (root / "top.txt").write_text("t")
-        golden.check(
-            {
-                "adopt": Runs.main(
-                    ["store", "adopt", "--root", str(root), "--tenant", "acme"],
-                    capsys,
-                    caplog,
-                ),
-                "again": Runs.main(
-                    ["store", "adopt", "--root", str(root), "--tenant", "acme"],
-                    capsys,
-                    caplog,
-                ),
-                "files": sorted(
-                    str(p.relative_to(root))
-                    for p in root.rglob("*")
-                    if p.is_file()
-                ),
-                "badtenant": Runs.main(
-                    [
-                        "store",
-                        "adopt",
-                        "--root",
-                        str(root),
-                        "--tenant",
-                        "Bad Name",
-                    ],
-                    capsys,
-                    caplog,
-                ),
-            }
-        )
-
     def test_intake(self, golden, tmp_path, capsys, caplog):
         charter = tmp_path / "charter.json"
         table = tmp_path / "t.csv"
@@ -305,29 +267,6 @@ class TestCommands:
         catalog["source"]["identity"] = "<depends on the path>"
         out["catalog"]["out"] = catalog
         golden.check(out)
-
-    def test_records(self, golden, tmp_path, capsys, caplog):
-        run = tmp_path / "run"
-        shutil.copytree(SAMPLE / "trail" / "retained" / "run", run)
-        golden.place(run, "<run>")
-        found = maintenance.inventory(run)
-        golden.check(
-            {
-                "inventory": [str(p.relative_to(run)) for p in found],
-                "kinds": sorted(maintenance.KINDS),
-                "verify": golden.attempt(maintenance.verify, run, None),
-                "dryrun": Runs.main(
-                    ["records", "upgrade", str(run), "--dry-run"],
-                    capsys,
-                    caplog,
-                ),
-                "missing": Runs.main(
-                    ["records", "upgrade", str(tmp_path / "none")],
-                    capsys,
-                    caplog,
-                ),
-            }
-        )
 
 
 class TestDeferred:

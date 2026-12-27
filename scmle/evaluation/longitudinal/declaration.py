@@ -43,20 +43,10 @@ class Estimand:
         population: Non-empty description of the target population.
         assumptions: Declared identification assumptions; must include every
             member of `REQUIRED_ASSUMPTIONS`.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes the three columns as `subject`, `time` and
-            `treatment`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "subject_identity": "subject",
-                "time_column": "time",
-                "treatment_column": "treatment",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     __module__ = "scmle.evaluation.longitudinal"
 
@@ -111,9 +101,7 @@ class Estimand:
         Returns:
             The estimand fields keyed by field name.
         """
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        return dataclasses.asdict(self)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -139,27 +127,20 @@ class Config:
             the weights of each arm in each period.
         reference: Largest absolute difference allowed between the
             primary period estimates and their independent recomputation.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `confidence`, `clip`, `iterations`,
-            `reference` and `minimums.{period, arm, ess}`.
+        current: The one schema version the kind reads and writes.
+        spelling: Field names to the stored keys.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {
-                "confidence_level": "confidence",
-                "propensity_clip": "clip",
-                "max_iterations": "iterations",
-                "reference_tolerance": "reference",
-            },
-            groups={
-                "minimums": {
-                    "minimum_rows_per_period": "period",
-                    "minimum_rows_per_arm": "arm",
-                    "minimum_effective_sample_size": "ess",
-                }
-            },
-        ),
+    current: ClassVar[int] = 2
+
+    spelling: ClassVar[records.Spelling] = records.Spelling(
+        groups={
+            "minimums": {
+                "minimum_rows_per_period": "period",
+                "minimum_rows_per_arm": "arm",
+                "minimum_effective_sample_size": "ess",
+            }
+        }
     )
 
     __module__ = "scmle.evaluation.longitudinal"
@@ -246,9 +227,7 @@ class Config:
         Returns:
             The policy fields keyed by field name.
         """
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -273,30 +252,21 @@ class Period:
             control-arm weights.
         converged: Whether the propensity fit converged; must be True.
         iterations: Newton iterations the propensity fit used.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `se`, `treated`, `control`, `clipped`,
-            `propensity.{low, high}` and `ess.{treated, control}`.
+        current: The one schema version the kind reads and writes.
+        spelling: Field names to the stored keys.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {
-                "standard_error": "se",
-                "treated_rows": "treated",
-                "control_rows": "control",
-                "fraction_clipped": "clipped",
+    current: ClassVar[int] = 2
+
+    spelling: ClassVar[records.Spelling] = records.Spelling(
+        renames={"standard_error": "se"},
+        groups={
+            "propensity": {"propensity_min": "low", "propensity_max": "high"},
+            "ess": {
+                "effective_sample_size_treated": "treated",
+                "effective_sample_size_control": "control",
             },
-            groups={
-                "propensity": {
-                    "propensity_min": "low",
-                    "propensity_max": "high",
-                },
-                "ess": {
-                    "effective_sample_size_treated": "treated",
-                    "effective_sample_size_control": "control",
-                },
-            },
-        ),
+        },
     )
 
     __module__ = "scmle.evaluation.longitudinal"
@@ -379,6 +349,4 @@ class Period:
         Returns:
             The period fields keyed by field name.
         """
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        return self.spelling.write(dataclasses.asdict(self))

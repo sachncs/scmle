@@ -20,7 +20,7 @@ from scmle.contracts import errors
 logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, kw_only=True)
 class Panel:
     """A validated multi-series table ordered by entity, then time.
 

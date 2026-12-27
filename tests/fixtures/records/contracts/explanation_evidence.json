@@ -1,0 +1,59 @@
+{
+  "caveat": "Associations, not causes.",
+  "clearance": {
+    "decision": "redacted",
+    "reason": "aggregate only",
+    "redacted": [
+      "rows"
+    ]
+  },
+  "digests": {
+    "bundle": "sha256:bundle-123",
+    "model": "model-123",
+    "payload": "input-123"
+  },
+  "limitations": [
+    "associational only"
+  ],
+  "lineage": {
+    "fingerprint": "graph-123",
+    "version": 1
+  },
+  "links": [
+    {
+      "digest": "sha256:eval",
+      "relation": "evaluation",
+      "uri": "artifact://run/evaluation.json"
+    }
+  ],
+  "method": {
+    "name": "permutation_importance",
+    "parameters": {
+      "repeats": 5,
+      "seed": 7
+    }
+  },
+  "output": {
+    "features": [
+      {
+        "importance": 0.4,
+        "name": "age"
+      }
+    ]
+  },
+  "schema_version": 2,
+  "snapshot": {
+    "digest": "sha256:data-123",
+    "identifier": "dataset",
+    "version": "v1"
+  },
+  "software": "0.1.0",
+  "stability": {
+    "rank_correlation": 0.9
+  },
+  "timestamp": "2026-01-02T03:04:05Z",
+  "uncertainty": {
+    "method": "repeats",
+    "standard_error": 0.02
+  }
+}

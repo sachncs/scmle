@@ -208,19 +208,34 @@ def test_warehouse_snapshot_token_change_is_refused():
 
 def test_event_ingested_round_trips_and_is_validated():
     event = incremental.Event(
-        "e1",
-        1,
-        "2024-01-01T00:00:00Z",
-        {"a": 1},
+        identifier="e1",
+        sequence=1,
+        occurred="2024-01-01T00:00:00Z",
+        payload={"a": 1},
         ingested="2024-01-02T00:00:00Z",
     )
     assert incremental.Event.decode(event.encode()) == event
-    legacy = incremental.Event("e1", 1, "2024-01-01T00:00:00Z", {"a": 1})
+    legacy = incremental.Event(
+        identifier="e1",
+        sequence=1,
+        occurred="2024-01-01T00:00:00Z",
+        payload={"a": 1},
+    )
     assert "ingested" not in legacy.encode()
     assert incremental.Event.decode(legacy.encode()) == legacy
     with pytest.raises(ValueError):
-        incremental.Event("e1", 1, "2024-01-01T00:00:00Z", {}, ingested="no")
+        incremental.Event(
+            identifier="e1",
+            sequence=1,
+            occurred="2024-01-01T00:00:00Z",
+            payload={},
+            ingested="no",
+        )
     with pytest.raises(ValueError):
         incremental.Event(
-            "e1", 1, "2024-01-01T00:00:00Z", {}, ingested="2024-01-01"
+            identifier="e1",
+            sequence=1,
+            occurred="2024-01-01T00:00:00Z",
+            payload={},
+            ingested="2024-01-01",
         )

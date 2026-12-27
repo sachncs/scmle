@@ -19,7 +19,7 @@ from scmle.data.readers.incremental import timeline
 logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Ledger(sidecar.Sidecar):
     """Atomic durable commit boundary for incremental event processing.
 
@@ -61,7 +61,9 @@ class Ledger(sidecar.Sidecar):
                 state belongs to another source.
         """
         if not self.path.exists():
-            return evidence.Settlement(timeline.Checkpoint(self.identity))
+            return evidence.Settlement(
+                checkpoint=timeline.Checkpoint(source=self.identity)
+            )
         record = json.loads(self.path.read_text(encoding="utf-8"))
         state = evidence.Settlement.decode(record)
         if state.checkpoint.source != self.identity:
@@ -245,8 +247,8 @@ class Ledger(sidecar.Sidecar):
                     },
                 )
             state = evidence.Settlement(
-                batch.checkpoint,
-                tuple(sorted(set(current.seen) | set(batch.identities))),
+                checkpoint=batch.checkpoint,
+                seen=tuple(sorted(set(current.seen) | set(batch.identities))),
             )
             self.write(state)
             logger.info(
@@ -321,7 +323,11 @@ class Ledger(sidecar.Sidecar):
                 writer(tuple(accepted))
                 checkpoint = checkpoint.forward(accepted)
                 seen = {*current.seen, *identities}
-                self.write(evidence.Settlement(checkpoint, tuple(sorted(seen))))
+                self.write(
+                    evidence.Settlement(
+                        checkpoint=checkpoint, seen=tuple(sorted(seen))
+                    )
+                )
                 logger.info(
                     "finalized %d events through sequence %d",
                     len(accepted),
@@ -332,8 +338,8 @@ class Ledger(sidecar.Sidecar):
                     dataclasses.replace(acknowledgement, checkpoint=checkpoint)
                 )
             return evidence.Ack(
-                self.identity,
-                tuple(sorted(identities)),
-                tuple(sorted(duplicates)),
-                checkpoint,
+                identity=self.identity,
+                accepted=tuple(sorted(identities)),
+                duplicates=tuple(sorted(duplicates)),
+                checkpoint=checkpoint,
             )

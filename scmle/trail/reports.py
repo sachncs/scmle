@@ -47,8 +47,8 @@ def exploratory(directory: Path) -> dict[str, Any]:
         counts by kind and the confirmation outcome with its checks by tier.
     """
     base = directory / records.RETAINED / "run"
-    curation = scmle.contracts.records.History(
-        profiles.Curation.migrations, "Curation"
+    curation = scmle.contracts.records.Version(
+        profiles.Curation.current, "Curation"
     ).load(records.read(base / "curation_report.json"))
     manifest = provenance.Manifest.decode(
         records.read(base / "dataset_manifest.json")
@@ -119,8 +119,8 @@ def entry(path: Path) -> scmle.contracts.records.Layout:
         The trial id, model, strategy, status, mean score, its spread and
         the number of folds.
     """
-    trial = scmle.contracts.records.History(
-        scmle.contracts.experiments.Trial.migrations, "Trial"
+    trial = scmle.contracts.records.Version(
+        scmle.contracts.experiments.Trial.current, "Trial"
     ).load(records.read(path))
     return {
         "trial": trial["identifier"],
@@ -153,7 +153,7 @@ def experiments(directory: Path) -> dict[str, Any]:
         reading.
     """
     base = directory / records.RETAINED / "run"
-    evaluation = results.evaluation(records.read(base / "evaluation.json"))
+    evaluation = results.Evaluation.read(records.read(base / "evaluation.json"))
     rows = [entry(p) for p in sorted((base / "trials").glob("trial_*.json"))]
     done = [r for r in rows if r["status"] == "ok" and r["score"] is not None]
     done.sort(key=lambda r: (-r["score"], r["trial"]))

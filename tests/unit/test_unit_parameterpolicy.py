@@ -6,8 +6,6 @@ import math
 import pytest
 
 from scmle.contracts import errors
-from scmle.contracts import records
-from scmle.evaluation.envelope import rename
 from scmle.evaluation.parameter_estimation import config
 from scmle.evaluation.parameter_estimation import declaration
 from scmle.evaluation.parameter_estimation import rules
@@ -508,26 +506,13 @@ def test_a_continuous_policy_writes_its_cap():
     assert "clip" not in record
 
 
-def test_a_gather_drops_an_empty_assumption_group():
-    assert config.gather({"x": 1}) == {"x": 1}
-    assert config.gather({"causal_assumptions": (), "x": 1}) == {
-        "x": 1,
-        "assumptions": {"causal": ()},
-    }
-    assert config.gather({"causal_assumptions": ("a",)}) == {
-        "assumptions": {"causal": ("a",)}
-    }
-
-
-def test_a_config_round_trips_through_its_migration():
+def test_a_config_round_trips_through_its_spelling():
     policy = config.Config(
         estimator="ipw_ate",
         covariance="iid",
         treatment=0,
         causal_assumptions=CAUSAL,
     )
-    fields = records.History(config.Config.migrations).downgrade(
-        policy.encode()
-    )
-    assert config.Config(**rename(config.Config, fields)) == policy
+    fields = config.Config.spelling.read(policy.encode())
+    assert config.Config(**fields) == policy
     assert dataclasses.replace(policy, seed=3).seed == 3
