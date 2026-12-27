@@ -1,7 +1,7 @@
 """Raster tiles: identity, metadata, bounded decoding and description.
 
-`describe` reads a tile file once, in strips of rows bounded by `STRIP`
-bytes, so the memory it holds does not grow with the tile (register row
+`Picture.describe` reads a tile file once, in strips of rows bounded by
+`STRIP` bytes, so the memory it holds does not grow with the tile (register row
 MM-6). Pixels equal to the declared nodata value, and pixels that are not
 finite (NaN nodata, MM-16), are left out of every statistic. It returns the
 tile's per-band features, the digest of its decoded pixels (exact
@@ -13,63 +13,140 @@ through the optional `rasterio` library, and without it a GeoTIFF raises
 `GeometryError` naming the library.
 """
 
+import abc
 from collections.abc import Callable
 from collections.abc import Iterator
 import dataclasses
 import hashlib
 import importlib
+import logging
 import math
 from numbers import Real
 import pathlib
 from typing import Any
+from typing import ClassVar
 
 import numpy
 
 from scmle.contracts import errors
 from scmle.data.modalities.geospatial.geometry import GeometryError
 
+logger = logging.getLogger(__name__)
+
 AFFINE_TRANSFORM_LENGTH = 6
 
-RasterDecoder = Callable[[bytes], numpy.ndarray]
+Decoder = Callable[[bytes], numpy.ndarray]
+"""A caller-owned raster codec: encoded bytes to a pixel array."""
 
 
-def projector(
-    transform: tuple[float, ...],
-) -> Callable[[int, int], tuple[float, float]]:
-    """Builds the map from a pixel boundary to source-CRS coordinates.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Projector(abc.ABC):
+    """The map from a pixel boundary to source-CRS coordinates.
 
-    Args:
-        transform: A six-value affine transform in the order ``a, b, c, d,
-            e, f``, or a nine-value row-major homogeneous matrix.
+    Each subclass names the transform length it reads in `length` and
+    registers itself under it, so `read` finds it without a length ladder.
 
-    Returns:
-        A function from (column, row) to (x, y). Under a homogeneous
-        transform it raises ``GeometryError`` where the transform is
-        singular.
+    Attributes:
+        transform: The transform values.
     """
-    if len(transform) == AFFINE_TRANSFORM_LENGTH:
-        first, second, third, fourth, fifth, sixth = transform
 
-        def project(column: int, row: int) -> tuple[float, float]:
-            return (
-                first * column + second * row + third,
-                fourth * column + fifth * row + sixth,
-            )
+    kinds: ClassVar[dict[int, type["Projector"]]] = {}
+    """The registered subclasses, by transform length."""
 
-        return project
-    (
-        first,
-        second,
-        third,
-        fourth,
-        fifth,
-        sixth,
-        seventh,
-        eighth,
-        ninth,
-    ) = transform
+    length: ClassVar[int] = 0
+    """The transform length a subclass reads; zero on the base."""
 
-    def homogeneous(column: int, row: int) -> tuple[float, float]:
+    transform: tuple[float, ...]
+
+    def __init_subclass__(cls, **keywords: Any) -> None:
+        """Registers a subclass under the transform length it reads.
+
+        Args:
+            **keywords: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**keywords)
+        if cls.length:
+            Projector.kinds[cls.length] = cls
+
+    @classmethod
+    def read(cls, transform: tuple[float, ...]) -> "Projector":
+        """The projector of a six- or nine-value transform.
+
+        Args:
+            transform: A six-value affine transform in the order ``a, b, c,
+                d, e, f``, or a nine-value row-major homogeneous matrix.
+
+        Returns:
+            The projector for that transform.
+        """
+        return Projector.kinds[len(transform)](transform=tuple(transform))
+
+    @abc.abstractmethod
+    def project(self, column: int, row: int) -> tuple[float, float]:
+        """Maps a pixel boundary to source-CRS coordinates.
+
+        Args:
+            column: Pixel-column boundary.
+            row: Pixel-row boundary.
+
+        Returns:
+            The (x, y) coordinates.
+        """
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Affine(Projector):
+    """A six-value affine transform ``a, b, c, d, e, f``."""
+
+    length = AFFINE_TRANSFORM_LENGTH
+
+    def project(self, column: int, row: int) -> tuple[float, float]:
+        """Maps a pixel boundary through the affine transform.
+
+        Args:
+            column: Pixel-column boundary.
+            row: Pixel-row boundary.
+
+        Returns:
+            The (x, y) coordinates.
+        """
+        first, second, third, fourth, fifth, sixth = self.transform
+        return (
+            first * column + second * row + third,
+            fourth * column + fifth * row + sixth,
+        )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Homogeneous(Projector):
+    """A nine-value row-major homogeneous matrix."""
+
+    length = 9
+
+    def project(self, column: int, row: int) -> tuple[float, float]:
+        """Maps a pixel boundary through the homogeneous matrix.
+
+        Args:
+            column: Pixel-column boundary.
+            row: Pixel-row boundary.
+
+        Returns:
+            The (x, y) coordinates.
+
+        Raises:
+            GeometryError: If the transform is singular at the boundary.
+        """
+        (
+            first,
+            second,
+            third,
+            fourth,
+            fifth,
+            sixth,
+            seventh,
+            eighth,
+            ninth,
+        ) = self.transform
         denominator = seventh * column + eighth * row + ninth
         if denominator == 0:
             raise GeometryError(
@@ -81,56 +158,8 @@ def projector(
             (fourth * column + fifth * row + sixth) / denominator,
         )
 
-    return homogeneous
 
-
-def conform(decoded: numpy.ndarray, tile: "Tile", max_pixels: int) -> None:
-    """Checks decoded pixels against a tile's shape and the pixel limit.
-
-    Args:
-        decoded: The decoded pixel array.
-        tile: The tile whose metadata the pixels must match.
-        max_pixels: Maximum decoded array elements allowed.
-
-    Raises:
-        GeometryError: If the array is not 2-D or 3-D, is empty or larger
-            than ``max_pixels``, or does not match the declared dimensions.
-    """
-    if decoded.ndim not in {2, 3}:
-        raise GeometryError(
-            "decoded raster pixels must be grayscale or channel-last",
-            {
-                "code": "invalid_pixel_shape",
-                "source": tile.source,
-                "shape": list(decoded.shape),
-            },
-        )
-    if decoded.size < 1 or decoded.size > max_pixels:
-        raise GeometryError(
-            "decoded raster exceeds the configured pixel limit",
-            {
-                "code": "pixel_limit",
-                "source": tile.source,
-                "pixel_count": int(decoded.size),
-                "max_pixels": max_pixels,
-            },
-        )
-    expected_shape = (tile.height, tile.width)
-    if tile.bands == 1 and decoded.shape == expected_shape:
-        return
-    if decoded.shape != (tile.height, tile.width, tile.bands):
-        raise GeometryError(
-            "decoded raster dimensions do not match metadata",
-            {
-                "code": "pixel_dimension_mismatch",
-                "source": tile.source,
-                "expected": [tile.height, tile.width, tile.bands],
-                "observed": list(decoded.shape),
-            },
-        )
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Tile:
     """Raster identity and metadata without assuming a raster codec.
 
@@ -218,6 +247,50 @@ class Tile:
         if self.nodata is not None and not math.isfinite(float(self.nodata)):
             raise errors.InputError("nodata_fraction must be finite")
 
+    def conform(self, decoded: numpy.ndarray, max_pixels: int) -> None:
+        """Checks decoded pixels against the tile's shape and a pixel limit.
+
+        Args:
+            decoded: The decoded pixel array.
+            max_pixels: Maximum decoded array elements allowed.
+
+        Raises:
+            GeometryError: If the array is not 2-D or 3-D, is empty or larger
+                than ``max_pixels``, or does not match the declared
+                dimensions.
+        """
+        if decoded.ndim not in {2, 3}:
+            raise GeometryError(
+                "decoded raster pixels must be grayscale or channel-last",
+                {
+                    "code": "invalid_pixel_shape",
+                    "source": self.source,
+                    "shape": list(decoded.shape),
+                },
+            )
+        if decoded.size < 1 or decoded.size > max_pixels:
+            raise GeometryError(
+                "decoded raster exceeds the configured pixel limit",
+                {
+                    "code": "pixel_limit",
+                    "source": self.source,
+                    "pixel_count": int(decoded.size),
+                    "max_pixels": max_pixels,
+                },
+            )
+        if self.bands == 1 and decoded.shape == (self.height, self.width):
+            return
+        if decoded.shape != (self.height, self.width, self.bands):
+            raise GeometryError(
+                "decoded raster dimensions do not match metadata",
+                {
+                    "code": "pixel_dimension_mismatch",
+                    "source": self.source,
+                    "expected": [self.height, self.width, self.bands],
+                    "observed": list(decoded.shape),
+                },
+            )
+
     @property
     def status(self) -> str:
         """``"measured"``, ``"declared"``, or ``"unknown"`` nodata state."""
@@ -272,15 +345,17 @@ class Tile:
             (column_end, row_start),
             (column_end, row_end),
         )
-        project = projector(self.transform)
-        projected = tuple(project(column, row) for column, row in corners)
+        projector = Projector.read(self.transform)
+        projected = tuple(
+            projector.project(column, row) for column, row in corners
+        )
         x_values = tuple(point[0] for point in projected)
         y_values = tuple(point[1] for point in projected)
         return (min(x_values), min(y_values), max(x_values), max(y_values))
 
     def decode(
         self,
-        decoder: RasterDecoder,
+        decoder: Decoder,
         max_pixels: int = 4_000_000,
     ) -> numpy.ndarray:
         """Decodes bounded numeric pixels through a caller-owned decoder.
@@ -317,7 +392,7 @@ class Tile:
                 "raster decoding failed",
                 {"code": "decode_failed", "source": self.source},
             ) from error
-        conform(decoded, self, max_pixels)
+        self.conform(decoded, max_pixels)
         if not numpy.issubdtype(
             decoded.dtype, numpy.number
         ) or numpy.issubdtype(decoded.dtype, numpy.complexfloating):
@@ -336,7 +411,7 @@ class Tile:
 
     def measure(
         self,
-        decoder: RasterDecoder,
+        decoder: Decoder,
         max_pixels: int = 4_000_000,
     ) -> float | None:
         """Measures the declared nodata sentinel in decoded pixels.
@@ -376,7 +451,7 @@ cell by at most a tenth of a standard deviation before the cell's average
 shrinks it further."""
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Shape:
     """What a tile file says about its pixels.
 
@@ -397,13 +472,90 @@ class Shape:
     crs: str
 
 
-class Array:
-    """A `.npy` tile, height by width or height by width by bands.
+class Raster(abc.ABC):
+    """A tile file, read by the reader of its format.
+
+    Each subclass lists the file suffixes it reads in `suffixes` and
+    registers itself under them, so `open` finds the reader without a
+    ladder on the suffix.
 
     Attributes:
         path: The tile's file.
+    """
+
+    kinds: ClassVar[dict[str, type["Raster"]]] = {}
+    """The registered readers, by lower-case file suffix."""
+
+    suffixes: ClassVar[frozenset[str]] = frozenset()
+    """The lower-case file suffixes a reader reads."""
+
+    def __init_subclass__(cls, **keywords: Any) -> None:
+        """Registers a reader under each suffix it reads.
+
+        Args:
+            **keywords: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**keywords)
+        for suffix in cls.suffixes:
+            Raster.kinds[suffix] = cls
+
+    def __init__(self, path: pathlib.Path) -> None:
+        """Binds the tile's file.
+
+        Args:
+            path: The tile's file.
+        """
+        self.path = path
+
+    @classmethod
+    def open(cls, path: pathlib.Path) -> "Raster":
+        """The reader of a tile's format.
+
+        Args:
+            path: The tile's file.
+
+        Returns:
+            `Array` for `.npy`, `Geotiff` for `.tif` and `.tiff`.
+
+        Raises:
+            GeometryError: For any other suffix.
+        """
+        kind = Raster.kinds.get(path.suffix.lower())
+        if kind is None:
+            raise GeometryError(
+                f"'{path.name}' is neither .npy nor GeoTIFF",
+                {"code": "unsupported_raster", "source": str(path)},
+            )
+        return kind(path)
+
+    @abc.abstractmethod
+    def shape(self) -> Shape:
+        """The tile's dimensions and what it declares.
+
+        Returns:
+            The shape.
+        """
+
+    @abc.abstractmethod
+    def strips(self, rows: int) -> Iterator[numpy.ndarray]:
+        """Reads `rows` rows at a time.
+
+        Args:
+            rows: Rows per strip.
+
+        Yields:
+            Strips of rows by columns by bands, as float64.
+        """
+
+
+class Array(Raster):
+    """A `.npy` tile, height by width or height by width by bands.
+
+    Attributes:
         values: The memory-mapped array.
     """
+
+    suffixes = frozenset({".npy"})
 
     def __init__(self, path: pathlib.Path) -> None:
         """Maps the file without reading it.
@@ -414,7 +566,7 @@ class Array:
         Raises:
             GeometryError: If the file is not a numeric 2-D or 3-D array.
         """
-        self.path = path
+        super().__init__(path)
         try:
             self.values = numpy.load(path, mmap_mode="r", allow_pickle=False)
         except (OSError, EOFError) as error:
@@ -444,7 +596,14 @@ class Array:
             The shape.
         """
         dims = (*self.values.shape, 1)
-        return Shape(dims[0], dims[1], dims[2], None, None, "")
+        return Shape(
+            height=dims[0],
+            width=dims[1],
+            bands=dims[2],
+            nodata=None,
+            bounds=None,
+            crs="",
+        )
 
     def strips(self, rows: int) -> Iterator[numpy.ndarray]:
         """Reads `rows` rows at a time.
@@ -462,13 +621,14 @@ class Array:
             yield block.reshape(block.shape[0], block.shape[1], -1)
 
 
-class Geotiff:
+class Geotiff(Raster):
     """A GeoTIFF tile read through the optional `rasterio` library.
 
     Attributes:
-        path: The tile's file.
         library: The imported `rasterio` module.
     """
+
+    suffixes = frozenset({".tif", ".tiff"})
 
     def __init__(self, path: pathlib.Path) -> None:
         """Binds the file and imports the library.
@@ -479,7 +639,7 @@ class Geotiff:
         Raises:
             GeometryError: If `rasterio` is not installed.
         """
-        self.path = path
+        super().__init__(path)
         try:
             self.library: Any = importlib.import_module("rasterio")
         except ImportError as error:
@@ -499,14 +659,14 @@ class Geotiff:
         with self.library.open(self.path) as opened:
             bounds = tuple(float(value) for value in opened.bounds)
             return Shape(
-                opened.height,
-                opened.width,
-                opened.count,
-                None if opened.nodata is None else float(opened.nodata),
-                (bounds[0], bounds[1], bounds[2], bounds[3])
+                height=opened.height,
+                width=opened.width,
+                bands=opened.count,
+                nodata=None if opened.nodata is None else float(opened.nodata),
+                bounds=(bounds[0], bounds[1], bounds[2], bounds[3])
                 if opened.transform is not None
                 else None,
-                str(opened.crs or ""),
+                crs=str(opened.crs or ""),
             )
 
     def strips(self, rows: int) -> Iterator[numpy.ndarray]:
@@ -526,29 +686,6 @@ class Geotiff:
                 )
                 block = opened.read(window=window).astype(numpy.float64)
                 yield numpy.moveaxis(block, 0, -1)
-
-
-def opener(path: pathlib.Path) -> Array | Geotiff:
-    """The reader of a tile's format.
-
-    Args:
-        path: The tile's file.
-
-    Returns:
-        `Array` for `.npy`, `Geotiff` for `.tif` and `.tiff`.
-
-    Raises:
-        GeometryError: For any other suffix.
-    """
-    suffix = path.suffix.lower()
-    if suffix == ".npy":
-        return Array(path)
-    if suffix in {".tif", ".tiff"}:
-        return Geotiff(path)
-    raise GeometryError(
-        f"'{path.name}' is neither .npy nor GeoTIFF",
-        {"code": "unsupported_raster", "source": str(path)},
-    )
 
 
 class Scan:
@@ -679,40 +816,38 @@ class Scan:
                 ),
             }
         return Picture(
-            features,
-            self.hasher.hexdigest(),
-            thumbnail(self),
-            self.shape.bounds,
-            self.shape.crs,
+            features=features,
+            digest=self.hasher.hexdigest(),
+            envelope=self.thumbnail(),
+            bounds=self.shape.bounds,
+            crs=self.shape.crs,
+        )
+
+    def thumbnail(self) -> tuple[float, ...]:
+        """The standardised `GRID` x `GRID` thumbnail of the band mean.
+
+        Standardising (mean 0, standard deviation 1 over the cells) makes
+        the thumbnail blind to gain and offset, so a brighter or rescaled
+        copy of a tile keeps it. A flat thumbnail is all zeros.
+
+        Returns:
+            `GRID` x `GRID` cells, row by row.
+        """
+        cells = self.cells / numpy.maximum(self.weights, 1.0)
+        cells = numpy.where(
+            self.weights > 0,
+            cells,
+            float(numpy.mean(cells[self.weights > 0])),
+        )
+        spread = float(cells.std())
+        if spread <= 0.0:
+            return (0.0,) * cells.size
+        return tuple(
+            float(value) for value in ((cells - cells.mean()) / spread).flat
         )
 
 
-def thumbnail(scan: Scan) -> tuple[float, ...]:
-    """The standardised `GRID` x `GRID` thumbnail of the band mean.
-
-    Standardising (mean 0, standard deviation 1 over the cells) makes the
-    thumbnail blind to gain and offset, so a brighter or rescaled copy of a
-    tile keeps it. A flat thumbnail is all zeros.
-
-    Args:
-        scan: The closed sums of a tile.
-
-    Returns:
-        `GRID` x `GRID` cells, row by row.
-    """
-    cells = scan.cells / numpy.maximum(scan.weights, 1.0)
-    cells = numpy.where(
-        scan.weights > 0, cells, float(numpy.mean(cells[scan.weights > 0]))
-    )
-    spread = float(cells.std())
-    if spread <= 0.0:
-        return (0.0,) * cells.size
-    return tuple(
-        float(value) for value in ((cells - cells.mean()) / spread).flat
-    )
-
-
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Picture:
     """What one tile yields.
 
@@ -730,46 +865,55 @@ class Picture:
     bounds: tuple[float, float, float, float] | None
     crs: str
 
+    @classmethod
+    def describe(
+        cls,
+        path: pathlib.Path,
+        nodata: float | None = None,
+        bounds: tuple[float, float, float, float] | None = None,
+        crs: str = "",
+    ) -> "Picture":
+        """Reads a whole tile in bounded strips and describes it.
 
-def describe(
-    path: pathlib.Path,
-    nodata: float | None = None,
-    bounds: tuple[float, float, float, float] | None = None,
-    crs: str = "",
-) -> Picture:
-    """Reads a whole tile in bounded strips and describes it.
+        Args:
+            path: The tile's file.
+            nodata: The nodata value, overriding one the file declares.
+            bounds: West, south, east and north, overriding the file's.
+            crs: The CRS identifier, overriding the file's.
 
-    Args:
-        path: The tile's file.
-        nodata: The nodata value, overriding one the file declares.
-        bounds: West, south, east and north, overriding the file's.
-        crs: The CRS identifier, overriding the file's.
+        Returns:
+            Its features, digest, thumbnail, bounds and CRS.
 
-    Returns:
-        Its features, digest, thumbnail, bounds and CRS.
-
-    Raises:
-        GeometryError: If the file is unreadable, its format unsupported or
-            missing its optional library, or it holds no valid pixel.
-    """
-    source = opener(path)
-    found = source.shape()
-    shape = dataclasses.replace(
-        found,
-        nodata=found.nodata if nodata is None else float(nodata),
-        bounds=found.bounds if bounds is None else bounds,
-        crs=crs or found.crs,
-    )
-    scan = Scan(shape)
-    rows = max(1, STRIP // (8 * shape.width * shape.bands))
-    for strip in source.strips(rows):
-        scan.add(
-            strip
-            if shape.nodata is None
-            else numpy.where(strip == shape.nodata, numpy.nan, strip)
+        Raises:
+            GeometryError: If the file is unreadable, its format unsupported
+                or missing its optional library, or it holds no valid pixel.
+        """
+        source = Raster.open(path)
+        found = source.shape()
+        shape = dataclasses.replace(
+            found,
+            nodata=found.nodata if nodata is None else float(nodata),
+            bounds=found.bounds if bounds is None else bounds,
+            crs=crs or found.crs,
         )
-    try:
-        return scan.finish()
-    except GeometryError as error:
-        error.details = {**error.details, "source": str(path)}
-        raise
+        scan = Scan(shape)
+        rows = max(1, STRIP // (8 * shape.width * shape.bands))
+        for strip in source.strips(rows):
+            scan.add(
+                strip
+                if shape.nodata is None
+                else numpy.where(strip == shape.nodata, numpy.nan, strip)
+            )
+        try:
+            picture = scan.finish()
+        except GeometryError as error:  # adds the file to the details
+            error.details = {**error.details, "source": str(path)}
+            raise
+        logger.debug(
+            "described a %dx%dx%d raster tile in strips of %d rows",
+            shape.height,
+            shape.width,
+            shape.bands,
+            rows,
+        )
+        return picture

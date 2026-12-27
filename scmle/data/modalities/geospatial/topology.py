@@ -1,6 +1,7 @@
 """Neighbour topology, spatial autocorrelation and geometry features."""
 
 from collections.abc import Sequence
+import logging
 from numbers import Real
 from typing import Any
 
@@ -10,48 +11,13 @@ from scipy import spatial
 from scmle.contracts import errors
 from scmle.data.modalities.geospatial.evidence import Autocorrelation
 from scmle.data.modalities.geospatial.evidence import Features
-from scmle.data.modalities.geospatial.geometry import autocorrelate
 from scmle.data.modalities.geospatial.geometry import GeometryError
 from scmle.data.modalities.geospatial.geometry import MIN_OBSERVATIONS
 from scmle.data.modalities.geospatial.geometry import Placemark
-from scmle.data.modalities.geospatial.geometry import unpack
+
+logger = logging.getLogger(__name__)
 
 MAX_PERMUTATIONS = 10_000
-
-
-def permute(
-    numeric: numpy.ndarray,
-    edges: Sequence[tuple[int, int]],
-    statistic: float,
-    permutations: int,
-    seed: int,
-) -> float | None:
-    """Computes a two-sided permutation p-value for Moran's I.
-
-    Args:
-        numeric: The observed values.
-        edges: The neighbour edges.
-        statistic: The observed statistic.
-        permutations: Number of random permutations; zero skips the test.
-        seed: Seed of the permutation random generator.
-
-    Returns:
-        ``(exceedances + 1) / (permutations + 1)``, where an exceedance is a
-        permuted statistic at least as large in absolute value as the
-        observed one; None when ``permutations`` is zero.
-    """
-    if not permutations:
-        return None
-    randomizer = numpy.random.default_rng(seed)
-    exceedances = 0
-    permutation_index = 0
-    while permutation_index < permutations:
-        shuffled = randomizer.permutation(numeric)
-        permuted_statistic = autocorrelate(shuffled, edges)
-        if abs(permuted_statistic) >= abs(statistic):
-            exceedances += 1
-        permutation_index += 1
-    return (exceedances + 1) / (permutations + 1)
 
 
 class Topology:
@@ -66,6 +32,83 @@ class Topology:
 
     features: tuple[Placemark, ...]
     crs: str
+
+    @staticmethod
+    def moran(values: numpy.ndarray, edges: Sequence[tuple[int, int]]) -> float:
+        """Calculates global Moran's I for an undirected binary graph.
+
+        Args:
+            values: One-dimensional numeric values aligned with the feature
+                order. At least three observations are required.
+            edges: Undirected feature-neighbor pairs, given as indexes into
+                ``values``. Each pair is counted in both directions.
+
+        Returns:
+            The global Moran's I statistic.
+
+        Raises:
+            ValueError: If values are not one-dimensional with at least
+                three observations, are not finite, have no variation, or if
+                no edges are given.
+        """
+        numeric = numpy.asarray(values, dtype=numpy.float64)
+        if numeric.ndim != 1 or len(numeric) < MIN_OBSERVATIONS:
+            raise errors.InputError(
+                "values must contain at least three observations"
+            )
+        if not numpy.isfinite(numeric).all():
+            raise errors.InputError("values must be finite")
+        centered = numeric - numeric.mean()
+        denominator = float(numpy.dot(centered, centered))
+        if denominator == 0.0:
+            raise errors.InputError(
+                "values must contain more than one unique value"
+            )
+        total = 2 * len(edges)
+        if total == 0:
+            raise errors.InputError(
+                "edges must contain at least one neighbor pair"
+            )
+        pairs = numpy.asarray(edges, dtype=numpy.int64).reshape(-1, 2)
+        numerator = 2 * float(
+            numpy.dot(centered[pairs[:, 0]], centered[pairs[:, 1]])
+        )
+        return float(len(numeric) * numerator / (total * denominator))
+
+    @classmethod
+    def permute(
+        cls,
+        numeric: numpy.ndarray,
+        edges: Sequence[tuple[int, int]],
+        statistic: float,
+        permutations: int,
+        seed: int,
+    ) -> float | None:
+        """Computes a two-sided permutation p-value for Moran's I.
+
+        Args:
+            numeric: The observed values.
+            edges: The neighbour edges.
+            statistic: The observed statistic.
+            permutations: Number of random permutations; zero skips the test.
+            seed: Seed of the permutation random generator.
+
+        Returns:
+            ``(exceedances + 1) / (permutations + 1)``, where an exceedance
+            is a permuted statistic at least as large in absolute value as
+            the observed one; None when ``permutations`` is zero.
+        """
+        if not permutations:
+            return None
+        randomizer = numpy.random.default_rng(seed)
+        exceedances = 0
+        drawn = 0
+        while drawn < permutations:
+            shuffled = randomizer.permutation(numeric)
+            if abs(cls.moran(shuffled, edges)) >= abs(statistic):
+                exceedances += 1
+            drawn += 1
+        return (exceedances + 1) / (permutations + 1)
 
     def connect(self, neighbor_count: int = 4) -> tuple[tuple[int, int], ...]:
         """Builds deterministic symmetric k-nearest-neighbor edges.
@@ -226,20 +269,26 @@ class Topology:
         numeric = self.collect(values)
         edges = self.connect(effective_neighbor_count)
         try:
-            statistic = autocorrelate(numeric, edges)
+            statistic = self.moran(numeric, edges)
         except ValueError as error:
             raise GeometryError(
                 str(error), {"code": "statistic_not_estimable"}
             ) from error
 
-        p_value = permute(numeric, edges, statistic, permutations, seed)
+        value = self.permute(numeric, edges, statistic, permutations, seed)
+        logger.debug(
+            "Moran's I over %d features and %d edges with %d permutations",
+            len(self.features),
+            len(edges),
+            permutations,
+        )
         return Autocorrelation(
             features=len(self.features),
             neighbors=effective_neighbor_count,
             edges=len(edges),
             statistic=statistic,
             permutations=permutations,
-            p_value=p_value,
+            p_value=value,
             seed=seed,
         )
 
@@ -277,7 +326,7 @@ class Topology:
         rows = []
         for feature in self.features:
             minimum_x, minimum_y, maximum_x, maximum_y = feature.bounds
-            coordinates = unpack(feature.geometry)
+            coordinates = feature.shape.leaves()
             rows.append(
                 (
                     minimum_x,

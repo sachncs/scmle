@@ -3,12 +3,15 @@
 import dataclasses
 from datetime import datetime
 from datetime import UTC
+import logging
 import math
 from typing import Any
 from typing import ClassVar
 
 from scmle.contracts import errors
 from scmle.contracts import records
+
+logger = logging.getLogger(__name__)
 
 
 class GraphError(ValueError):
@@ -77,6 +80,18 @@ class Node:
             tuple(float(value) for value in self.features),
         )
 
+    @classmethod
+    def cast(cls, value: "Node | str") -> "Node":
+        """A node, or a featureless node for an identifier.
+
+        Args:
+            value: A node or a node identifier.
+
+        Returns:
+            The node unchanged, or a new node with that identifier.
+        """
+        return value if isinstance(value, Node) else cls(value)
+
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class Edge:
@@ -131,6 +146,38 @@ class Edge:
             )
         object.__setattr__(self, "weight", float(self.weight))
 
+    @staticmethod
+    def normalize(value: datetime | str) -> datetime:
+        """Parses and normalizes a timezone-aware event time to UTC.
+
+        Args:
+            value: A datetime, or ISO 8601 text; a trailing ``Z`` means UTC.
+
+        Returns:
+            The same instant as a UTC datetime.
+
+        Raises:
+            TemporalError: If the text is not ISO 8601, the value is
+                neither datetime nor text, or the time has no timezone.
+        """
+        if isinstance(value, str):
+            normalized = value.strip()
+            if normalized.endswith(("Z", "z")):
+                normalized = normalized[:-1] + "+00:00"
+            try:
+                parsed = datetime.fromisoformat(normalized)
+            except ValueError as error:
+                raise TemporalError(
+                    f"invalid graph event time: {value!r}"
+                ) from error
+        elif isinstance(value, datetime):
+            parsed = value
+        else:
+            raise TemporalError("graph event time must be datetime or text")
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise TemporalError("graph event time must be timezone-aware")
+        return parsed.astimezone(UTC)
+
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class Chronology:
@@ -174,38 +221,6 @@ class Chronology:
         )
 
 
-def normalize(value: datetime | str) -> datetime:
-    """Parses and normalizes a timezone-aware graph event timestamp to UTC.
-
-    Args:
-        value: A datetime, or ISO 8601 text; a trailing ``Z`` means UTC.
-
-    Returns:
-        The same instant as a UTC datetime.
-
-    Raises:
-        TemporalError: If the text is not ISO 8601, the value is
-            neither datetime nor text, or the time has no timezone.
-    """
-    if isinstance(value, str):
-        normalized = value.strip()
-        if normalized.endswith(("Z", "z")):
-            normalized = normalized[:-1] + "+00:00"
-        try:
-            parsed = datetime.fromisoformat(normalized)
-        except ValueError as error:
-            raise TemporalError(
-                f"invalid graph event time: {value!r}"
-            ) from error
-    elif isinstance(value, datetime):
-        parsed = value
-    else:
-        raise TemporalError("graph event time must be datetime or text")
-    if parsed.tzinfo is None or parsed.utcoffset() is None:
-        raise TemporalError("graph event time must be timezone-aware")
-    return parsed.astimezone(UTC)
-
-
 @dataclasses.dataclass(frozen=True, slots=True)
 class Issue:
     """One deterministic graph validation finding.
@@ -220,7 +235,7 @@ class Issue:
     message: str
     affected: tuple[str, ...] = ()
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-compatible issue mapping.
 
         Returns:
@@ -258,7 +273,7 @@ class Validation:
         """The unique issue codes, sorted."""
         return tuple(sorted({issue.code for issue in self.issues}))
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-compatible report mapping.
 
         Returns:
@@ -269,6 +284,6 @@ class Validation:
             {
                 "is_valid": self.valid,
                 "error_codes": list(self.codes),
-                "issues": [issue.to_dict() for issue in self.issues],
+                "issues": [issue.encode() for issue in self.issues],
             }
         )

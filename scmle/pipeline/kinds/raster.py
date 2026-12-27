@@ -6,7 +6,8 @@ the target and any other columns, or a directory of label-named
 subdirectories. A manifest may declare each tile's `nodata` value, its
 `crs` and its bounds (`west`, `south`, `east`, `north`); a GeoTIFF's own
 are used where the manifest declares none. `Raster.read` describes every
-tile in bounded strips (`raster.describe`) into numeric feature columns.
+tile in bounded strips (`raster.Picture.describe`) into numeric feature
+columns.
 
 Tiles that are copies or near-copies, or lie in one spatial block, form
 one cohort, which the shared splitter (`rows.Cohorts`) keeps on one side of
@@ -118,7 +119,7 @@ PAIR = 2e-8
 
 
 class Raster(media.Media):
-    """Labelled raster tiles, described by `raster.describe`."""
+    """Labelled raster tiles, described by `raster.Picture.describe`."""
 
     name = "raster"
     suffixes = frozenset({".npy", ".tif", ".tiff"})
@@ -156,7 +157,7 @@ class Raster(media.Media):
         """
         sides = [declared(row, side) for side in SIDES]
         nodata = declared(row, NODATA)
-        return raster.describe(
+        return raster.Picture.describe(
             path,
             None if nodata is None else float(str(nodata)),
             None

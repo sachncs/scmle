@@ -101,7 +101,11 @@ def test_a_geojson_file_runs_through_the_shared_engine(
     assert manifest["modality"] == "geospatial"
     assert (folder / "model" / "pipeline.joblib").is_file()
     assert (folder / "explanations" / "permutation_importance.json").is_file()
-    fresh = tables.tabulate(document(1, regression)).drop(columns=["y"])
+    fresh = (
+        tables.Layer(document=document(1, regression))
+        .tabulate()
+        .drop(columns=["y"])
+    )
     predicted = result.predict(fresh)
     assert len(predicted) == ROWS
 

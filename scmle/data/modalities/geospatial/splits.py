@@ -1,19 +1,20 @@
 """Spatial-block and temporal splits of a geospatial vector dataset."""
 
 from datetime import datetime
+import logging
 import math
 
 from scmle.contracts import errors
-from scmle.data.modalities.curation import allocate
-from scmle.data.modalities.curation import proportions
+from scmle.data.modalities.curation import Holdout
 from scmle.data.modalities.geospatial.evidence import Chronology
 from scmle.data.modalities.geospatial.evidence import Leakage
 from scmle.data.modalities.geospatial.evidence import Partition
 from scmle.data.modalities.geospatial.geometry import GeometryError
 from scmle.data.modalities.geospatial.geometry import Placemark
 from scmle.data.modalities.geospatial.geometry import TemporalError
-from scmle.data.modalities.geospatial.geometry import timestamp
 from scmle.data.modalities.geospatial.survey import Survey
+
+logger = logging.getLogger(__name__)
 
 
 class Splits(Survey):
@@ -158,43 +159,76 @@ class Splits(Survey):
             raise errors.InputError(
                 "block_size must be a positive finite number"
             )
-        proportions(validation_fraction, test_fraction)
-        origin_x = origin_y = 0.0  # the CRS origin, fixed (MM-11)
-
-        def locate(feature: Placemark) -> str:
-            minimum_x, minimum_y, maximum_x, maximum_y = feature.bounds
-            centroid_x = (minimum_x + maximum_x) / 2
-            centroid_y = (minimum_y + maximum_y) / 2
-            block_x = math.floor((centroid_x - origin_x) / block_size)
-            block_y = math.floor((centroid_y - origin_y) / block_size)
-            return f"{block_x}:{block_y}"
-
+        holdout = Holdout(
+            validation=validation_fraction, test=test_fraction, seed=seed
+        )
+        located = {
+            feature.identifier: self.locate(feature, block_size)
+            for feature in self.features
+        }
         grouped: dict[str, list[Placemark]] = {}
         for feature in self.features:
-            grouped.setdefault(locate(feature), []).append(feature)
+            grouped.setdefault(located[feature.identifier], []).append(feature)
         blocks = sorted(grouped)
-        validation_blocks, test_blocks = allocate(
-            grouped, validation_fraction, test_fraction, seed
-        )
-
-        def gather(selected: set[str]) -> tuple[Placemark, ...]:
-            return tuple(
-                feature
-                for feature in self.features
-                if locate(feature) in selected
-            )
-
+        validation_blocks, test_blocks = holdout.allocate(grouped)
         training = set(blocks) - test_blocks - validation_blocks
+        logger.info(
+            "split %d features over %d spatial blocks: %d train, %d "
+            "validation, %d test",
+            len(self.features),
+            len(blocks),
+            len(training),
+            len(validation_blocks),
+            len(test_blocks),
+        )
         return Partition(
-            train=gather(training),
-            validation=gather(validation_blocks),
-            test=gather(test_blocks),
+            train=self.gather(located, training),
+            validation=self.gather(located, validation_blocks),
+            test=self.gather(located, test_blocks),
             block_size=block_size,
             blocks={
                 "train": tuple(sorted(training)),
                 "validation": tuple(sorted(validation_blocks)),
                 "test": tuple(sorted(test_blocks)),
             },
+        )
+
+    @staticmethod
+    def locate(feature: Placemark, block_size: float) -> str:
+        """The spatial block of a feature's centroid.
+
+        Args:
+            feature: The feature.
+            block_size: Block edge length in CRS units.
+
+        Returns:
+            The block as ``"<x block>:<y block>"``, counted from the CRS
+            origin (MM-11).
+        """
+        origin_x = origin_y = 0.0  # the CRS origin, fixed (MM-11)
+        minimum_x, minimum_y, maximum_x, maximum_y = feature.bounds
+        centroid_x = (minimum_x + maximum_x) / 2
+        centroid_y = (minimum_y + maximum_y) / 2
+        block_x = math.floor((centroid_x - origin_x) / block_size)
+        block_y = math.floor((centroid_y - origin_y) / block_size)
+        return f"{block_x}:{block_y}"
+
+    def gather(
+        self, located: dict[str, str], selected: set[str]
+    ) -> tuple[Placemark, ...]:
+        """The features whose block is among the selected ones.
+
+        Args:
+            located: Each feature's block, by feature ID.
+            selected: The blocks to keep.
+
+        Returns:
+            The features in those blocks, in dataset order.
+        """
+        return tuple(
+            feature
+            for feature in self.features
+            if located[feature.identifier] in selected
         )
 
     def cutover(self, cutoff: datetime | str) -> Chronology:
@@ -215,7 +249,7 @@ class Splits(Survey):
             TemporalError: If the cutoff is invalid or lacks a
                 timezone, or any feature has no observation time.
         """
-        cutoff_time = timestamp(cutoff)
+        cutoff_time = Placemark.timestamp(cutoff)
         if any(feature.time is None for feature in self.features):
             raise TemporalError(
                 "temporal splitting requires an observation time on every "

@@ -1,7 +1,7 @@
 """Profiling and curation of a geospatial vector dataset."""
 
 from collections.abc import Mapping
-from collections.abc import Sequence
+import logging
 from numbers import Real
 from typing import Any
 from typing import cast
@@ -9,115 +9,15 @@ from typing import TYPE_CHECKING
 
 from scmle.contracts import data
 from scmle.data.modalities.curation import Curation
-from scmle.data.modalities.curation import flaw
-from scmle.data.modalities.curation import tally
 from scmle.data.modalities.geospatial.evidence import Profile
 from scmle.data.modalities.geospatial.geometry import GeometryError
 from scmle.data.modalities.geospatial.geometry import MIN_OBSERVATIONS
-from scmle.data.modalities.geospatial.geometry import Placemark
 from scmle.data.modalities.geospatial.topology import Topology
 
 if TYPE_CHECKING:
     from datetime import datetime
 
-
-def timeline(features: Sequence[Placemark]) -> dict[str, str | int]:
-    """Summarises how completely the features carry observation times.
-
-    Args:
-        features: The features of a dataset.
-
-    Returns:
-        Status ``"complete"`` with the earliest and latest observation time
-        when every feature is timed, ``"mixed"`` with the timed and untimed
-        counts when only some are, and ``"absent"`` when none is.
-    """
-    observation_times = tuple(
-        cast("datetime", feature.time)
-        for feature in features
-        if feature.time is not None
-    )
-    if observation_times and len(observation_times) == len(features):
-        return {
-            "status": "complete",
-            "observation_time_min": min(observation_times).isoformat(),
-            "observation_time_max": max(observation_times).isoformat(),
-        }
-    if observation_times:
-        return {
-            "status": "mixed",
-            "timed_feature_count": len(observation_times),
-            "untimed_feature_count": len(features) - len(observation_times),
-        }
-    return {"status": "absent"}
-
-
-def findings(
-    survey: "Survey", profile: Mapping[str, Any]
-) -> tuple[tuple[data.Finding, ...], tuple[data.Finding, ...]]:
-    """Builds the quality and risk findings of a geospatial curation.
-
-    Args:
-        survey: The dataset being curated.
-        profile: Its curation profile, with ``temporal``, ``geometries``
-            and ``tally``.
-
-    Returns:
-        The quality findings (mixed temporal state, missing CRS, mixed
-        geometry types) and the risk findings (mixed label state).
-    """
-    quality_findings = []
-    risk_findings = []
-    labels = profile["label_counts"]
-    if profile["temporal"]["status"] == "mixed":
-        quality_findings.append(
-            flaw(
-                "quality.geospatial-mixed-temporal-state",
-                data.Severity.WARNING,
-                {"source": survey.source},
-                {"temporal": profile["temporal"]},
-                "Supply observation times for every feature or explicitly "
-                "use a non-temporal geospatial capability.",
-                blocking=False,
-            )
-        )
-    if not survey.crs.strip():
-        quality_findings.append(
-            flaw(
-                "quality.geospatial-missing-crs",
-                data.Severity.ERROR,
-                {"source": survey.source},
-                {"feature_count": len(survey.features)},
-                "Declare the source CRS before spatial transforms or "
-                "modelling.",
-                blocking=True,
-            )
-        )
-    if len(profile["geometries"]) > 1:
-        quality_findings.append(
-            flaw(
-                "quality.geospatial-mixed-geometry",
-                data.Severity.WARNING,
-                {"source": survey.source},
-                {"geometry_types": list(profile["geometries"])},
-                "Choose a geometry normalization or task-specific "
-                "handling policy.",
-                blocking=False,
-            )
-        )
-    if "unlabeled" in labels and len(labels) > 1:
-        risk_findings.append(
-            flaw(
-                "risk.geospatial-mixed-label-state",
-                data.Severity.WARNING,
-                {"source": survey.source},
-                {"label_counts": labels},
-                "Declare whether unlabeled features are valid for the "
-                "intended spatial task before training.",
-                blocking=False,
-            )
-        )
-    return tuple(quality_findings), tuple(risk_findings)
+logger = logging.getLogger(__name__)
 
 
 class Survey(Topology):
@@ -125,7 +25,7 @@ class Survey(Topology):
 
     Attributes:
         source: Canonical source identifier.
-        content_hash: Content hash of the dataset.
+        digest: Content hash of the dataset.
     """
 
     __slots__ = ()
@@ -171,11 +71,11 @@ class Survey(Topology):
         Returns:
             A curation report for the geospatial modality.
         """
-        profile_data = self.profile().to_dict()
-        profile_data["label_counts"] = tally(
+        profile_data = self.profile().encode()
+        profile_data["label_counts"] = Curation.tally(
             feature.label for feature in self.features
         )
-        profile_data["temporal"] = timeline(self.features)
+        profile_data["temporal"] = self.timeline()
         numeric_labels = [feature.label for feature in self.features]
         if not self.crs.strip():
             profile_data["spatial_autocorrelation"] = {
@@ -197,7 +97,7 @@ class Survey(Topology):
         else:
             try:
                 profile_data["spatial_autocorrelation"] = (
-                    self.autocorrelate().to_dict()
+                    self.autocorrelate().encode()
                 )
             except GeometryError as error:
                 # MM-9: labels without variation have no statistic.
@@ -207,7 +107,14 @@ class Survey(Topology):
                     "status": "not_estimable",
                     "reason": str(error),
                 }
-        quality_findings, risk_findings = findings(self, profile_data)
+        quality_findings, risk_findings = self.findings(profile_data)
+        logger.info(
+            "curated %d geospatial features with %d quality and %d risk "
+            "findings",
+            len(self.features),
+            len(quality_findings),
+            len(risk_findings),
+        )
         return Curation(
             modality="geospatial",
             dataset_hash=self.digest,
@@ -216,3 +123,97 @@ class Survey(Topology):
             findings=quality_findings,
             risk_findings=risk_findings,
         )
+
+    def timeline(self) -> dict[str, str | int]:
+        """Summarises how completely the features carry observation times.
+
+        Returns:
+            Status ``"complete"`` with the earliest and latest observation
+            time when every feature is timed, ``"mixed"`` with the timed and
+            untimed counts when only some are, and ``"absent"`` when none
+            is.
+        """
+        times = tuple(
+            cast("datetime", feature.time)
+            for feature in self.features
+            if feature.time is not None
+        )
+        if times and len(times) == len(self.features):
+            return {
+                "status": "complete",
+                "observation_time_min": min(times).isoformat(),
+                "observation_time_max": max(times).isoformat(),
+            }
+        if times:
+            return {
+                "status": "mixed",
+                "timed_feature_count": len(times),
+                "untimed_feature_count": len(self.features) - len(times),
+            }
+        return {"status": "absent"}
+
+    def findings(
+        self, profile: Mapping[str, Any]
+    ) -> tuple[tuple[data.Finding, ...], tuple[data.Finding, ...]]:
+        """Builds the quality and risk findings of a geospatial curation.
+
+        Args:
+            profile: The curation profile, with ``temporal``,
+                ``geometries`` and ``label_counts``.
+
+        Returns:
+            The quality findings (mixed temporal state, missing CRS, mixed
+            geometry types) and the risk findings (mixed label state).
+        """
+        quality = []
+        risk = []
+        labels = profile["label_counts"]
+        if profile["temporal"]["status"] == "mixed":
+            quality.append(
+                Curation.flaw(
+                    "quality.geospatial-mixed-temporal-state",
+                    data.Severity.WARNING,
+                    {"source": self.source},
+                    {"temporal": profile["temporal"]},
+                    "Supply observation times for every feature or "
+                    "explicitly use a non-temporal geospatial capability.",
+                    blocking=False,
+                )
+            )
+        if not self.crs.strip():
+            quality.append(
+                Curation.flaw(
+                    "quality.geospatial-missing-crs",
+                    data.Severity.ERROR,
+                    {"source": self.source},
+                    {"feature_count": len(self.features)},
+                    "Declare the source CRS before spatial transforms or "
+                    "modelling.",
+                    blocking=True,
+                )
+            )
+        if len(profile["geometries"]) > 1:
+            quality.append(
+                Curation.flaw(
+                    "quality.geospatial-mixed-geometry",
+                    data.Severity.WARNING,
+                    {"source": self.source},
+                    {"geometry_types": list(profile["geometries"])},
+                    "Choose a geometry normalization or task-specific "
+                    "handling policy.",
+                    blocking=False,
+                )
+            )
+        if "unlabeled" in labels and len(labels) > 1:
+            risk.append(
+                Curation.flaw(
+                    "risk.geospatial-mixed-label-state",
+                    data.Severity.WARNING,
+                    {"source": self.source},
+                    {"label_counts": labels},
+                    "Declare whether unlabeled features are valid for the "
+                    "intended spatial task before training.",
+                    blocking=False,
+                )
+            )
+        return tuple(quality), tuple(risk)

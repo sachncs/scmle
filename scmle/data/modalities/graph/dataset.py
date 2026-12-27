@@ -2,13 +2,16 @@
 
 from collections.abc import Iterable
 import dataclasses
+import logging
 from pathlib import Path
 
 from scmle.contracts import errors
 from scmle.data.modalities.graph.elements import Edge
 from scmle.data.modalities.graph.elements import Node
-from scmle.data.modalities.graph.files import edgelist
+from scmle.data.modalities.graph.files import Edgelist
 from scmle.data.modalities.graph.survey import Survey
+
+logger = logging.getLogger(__name__)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -111,10 +114,7 @@ class Dataset(Survey):
                 )
             )
         else:
-            node_values = tuple(
-                value if isinstance(value, Node) else Node(value)
-                for value in nodes
-            )
+            node_values = tuple(Node.cast(value) for value in nodes)
         return cls(
             nodes=node_values,
             edges=edge_values,
@@ -151,17 +151,16 @@ class Dataset(Survey):
 
         Returns:
             The graph, with its source URI set to the file's URI. Errors
-            from `edgelist` propagate; a graph that fails `validate`
+            from `Edgelist.read` propagate; a graph that fails `validate`
             raises ValidationError.
         """
-        edges = edgelist(
-            path,
-            source_column=source_column,
-            target_column=target_column,
-            weight_column=weight_column,
-            relation_column=relation_column,
-            time_column=time_column,
-        )
+        edges = Edgelist(
+            source=source_column,
+            target=target_column,
+            weight=weight_column,
+            relation=relation_column,
+            time=time_column,
+        ).read(path)
         graph = cls.connect(
             edges,
             nodes=nodes,
@@ -169,4 +168,9 @@ class Dataset(Survey):
             source_uri=Path(path).expanduser().resolve(strict=False).as_uri(),
         )
         graph.ensure()
+        logger.info(
+            "loaded a graph of %d nodes and %d edges",
+            len(graph.nodes),
+            len(graph.edges),
+        )
         return graph

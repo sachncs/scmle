@@ -1,6 +1,7 @@
 """Profiles, partitions and feature matrices produced from a graph."""
 
 import dataclasses
+import logging
 from typing import Any
 from typing import ClassVar
 
@@ -8,6 +9,8 @@ import numpy
 
 from scmle.contracts import records
 from scmle.data.modalities.graph.elements import Edge
+
+logger = logging.getLogger(__name__)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -32,7 +35,7 @@ class Degrees:
     degree_max: int
     degree_mean: float
 
-    KEYS: ClassVar[records.Migration] = records.nest(
+    KEYS: ClassVar[records.Migration] = records.Nested(
         {
             "node_count": "nodes",
             "isolated_node_count": "isolated",
@@ -49,7 +52,7 @@ class Degrees:
     )
     """Version-1 keys to the written ones; `downgrade` restores version 1."""
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-compatible node profile.
 
         Returns:
@@ -80,7 +83,7 @@ class Connectivity:
     weight_max: float | None
     weight_mean: float | None
 
-    KEYS: ClassVar[records.Migration] = records.nest(
+    KEYS: ClassVar[records.Migration] = records.Nested(
         {
             "edge_count": "edges",
             "duplicate_edge_count": "duplicates",
@@ -96,7 +99,7 @@ class Connectivity:
     )
     """Version-1 keys to the written ones; `downgrade` restores version 1."""
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-compatible edge profile.
 
         Returns:
@@ -124,13 +127,13 @@ class Profile:
     node: Degrees
     edge: Connectivity
 
-    KEYS: ClassVar[records.Migration] = records.nest(
+    KEYS: ClassVar[records.Migration] = records.Nested(
         {"component_count": "components"},
         groups={"digests": {"graph_identity": "graph"}},
     )
     """Version-1 keys to the written ones; `downgrade` restores version 1."""
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-compatible graph profile.
 
         Returns:
@@ -142,8 +145,8 @@ class Profile:
                 "graph_identity": self.identity,
                 "directed": self.directed,
                 "component_count": self.components,
-                "node": self.node.to_dict(),
-                "edge": self.edge.to_dict(),
+                "node": self.node.encode(),
+                "edge": self.edge.encode(),
             }
         )
 
