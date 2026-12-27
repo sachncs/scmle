@@ -128,7 +128,7 @@ from benchmarks.evidence.refusal import openml
 from benchmarks.evidence.refusal import roster
 from benchmarks.evidence.refusal import simulation
 from benchmarks.evidence.refusal import trial
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.contracts import errors
 
 PATH = pathlib.Path(__file__).parent.with_suffix(".json")
@@ -259,17 +259,19 @@ def fingerprint() -> str:
     Returns:
         The combined source hash.
     """
-    return certificates.fingerprint(
-        openml,
-        simulation,
-        roster,
-        cache,
-        trial.locate,
-        trial.attempt,
-        tally,
-        splits,
-        withhold,
-    )
+    return hashing.Code(
+        objects=(
+            openml,
+            simulation,
+            roster,
+            cache,
+            trial.locate,
+            trial.attempt,
+            tally,
+            splits,
+            withhold,
+        )
+    ).digest()
 
 
 def schedule(

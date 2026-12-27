@@ -4,15 +4,19 @@ Order: sentinels, duplicates, missingness, labels, outliers. Sentinels run
 first and their codes are recoded to missing before any later detector sees
 the table, because a code such as 999 hides in every other statistic.
 
+Every later detector is a `Step` subclass registered under its detector id.
 Every detector's status is `gating` only if the certificate store holds a
 current, passing certificate for the defect type; otherwise it is
 `descriptive` and its decisions are limited to warnings.
 """
 
-from collections.abc import Callable
+import abc
 from collections.abc import Mapping
 import dataclasses
+import logging
 from typing import Any
+from typing import ClassVar
+from typing import Self
 
 import pandas
 
@@ -23,9 +27,163 @@ from scmle.assurance.detectors import missingness
 from scmle.assurance.detectors import outliers
 from scmle.assurance.detectors import registry
 from scmle.assurance.detectors import sentinels
+from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True)
+class Declined(errors.ScmleError):
+    """A detector did not run on the table; the message is the reason."""
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Request:
+    """What the caller supplies to the detectors besides the table.
+
+    Attributes:
+        target: Label column, if any; label noise needs a categorical one.
+        seed: Run seed.
+        provenance: Field provenance for outlier triage, or None.
+    """
+
+    target: str | None = None
+    seed: int = 0
+    provenance: Mapping[str, outliers.Pedigree] | None = None
+
+
+class Step(abc.ABC):
+    """A detector run after the sentinel recode, registered under its id.
+
+    Attributes:
+        key: Detector id the step is registered under, a key of
+            `registry.SPECS`.
+        members: Every registered step class, by detector id.
+    """
+
+    key: ClassVar[str] = ""
+    members: ClassVar[dict[str, type["Step"]]] = {}
+
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        """Registers a subclass under its detector id.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        Step.members[cls.key] = cls
+
+    @abc.abstractmethod
+    def examine(self, frame: pandas.DataFrame, request: Request) -> Any:
+        """Runs the detector.
+
+        Args:
+            frame: Exploration rows with sentinel codes recoded to missing.
+            request: Target, seed and provenance.
+
+        Returns:
+            The detector's result object.
+
+        Raises:
+            Declined: If the detector cannot run on the table.
+        """
+
+
+class Duplication(Step):
+    """Exact, near and text-near duplicate rows."""
+
+    key = "f5-duplicates"
+
+    def examine(
+        self, frame: pandas.DataFrame, request: Request
+    ) -> duplicates.Duplicates:
+        """Counts the duplicates and label conflicts.
+
+        Args:
+            frame: Exploration rows.
+            request: Its target is checked for conflicts.
+
+        Returns:
+            The duplicate report.
+        """
+        return duplicates.Detector().assess(frame, target=request.target)
+
+
+class Gaps(Step):
+    """The missingness mechanism."""
+
+    key = "f5-missingness"
+
+    def examine(
+        self, frame: pandas.DataFrame, request: Request
+    ) -> missingness.Missingness:
+        """Collects the evidence about the missingness mechanism.
+
+        Args:
+            frame: Exploration rows.
+            request: Its seed drives the permutations.
+
+        Returns:
+            The missingness report.
+        """
+        return missingness.Missingness.investigate(frame, request.seed)
+
+
+class Flips(Step):
+    """Label noise, declined with a reason rather than raised."""
+
+    key = "f5-label-noise"
+
+    def examine(
+        self, frame: pandas.DataFrame, request: Request
+    ) -> labels.Noise:
+        """Runs both label-noise detectors on the numeric features.
+
+        Args:
+            frame: Exploration rows.
+            request: Its target names the label column.
+
+        Returns:
+            The label-noise report.
+
+        Raises:
+            Declined: With no target column, no numeric features, or the
+                detector's own refusal.
+        """
+        target = request.target
+        if target is None or target not in frame.columns:
+            raise Declined("no target column")
+        numeric = frame.drop(columns=[target]).select_dtypes("number")
+        if numeric.shape[1] == 0:
+            raise Declined("no numeric features")
+        try:
+            return labels.Detector(seed=request.seed).detect(
+                numeric.fillna(numeric.median()), frame[target]
+            )
+        except ValueError as error:
+            raise Declined(str(error)) from error
+
+
+class Triaging(Step):
+    """Outlier triage by provenance."""
+
+    key = "f5-outlier-triage"
+
+    def examine(
+        self, frame: pandas.DataFrame, request: Request
+    ) -> outliers.Triage:
+        """Classes every row by the supplied provenance.
+
+        Args:
+            frame: Exploration rows.
+            request: Its provenance classes the rows.
+
+        Returns:
+            The triage.
+        """
+        return outliers.Provenance(fields=request.provenance).triage(frame)
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Findings:
     """What the detectors found and how far each may be trusted.
 
@@ -44,85 +202,52 @@ class Findings:
     log: tuple[dict[str, Any], ...]
     skipped: Mapping[str, str]
 
+    @classmethod
+    def run(
+        cls,
+        frame: pandas.DataFrame,
+        target: str | None = None,
+        store: certificates.Store | None = None,
+        seed: int = 0,
+        provenance: Mapping[str, outliers.Pedigree] | None = None,
+    ) -> Self:
+        """Runs all detectors on exploration rows.
 
-def adjudication(
-    store: certificates.Store | None, detector_id: str
-) -> dict[str, certificates.Authority]:
-    """Looks up the gating status of each defect type of a detector.
+        Args:
+            frame: Exploration set `X` only.
+            target: Label column, if any; label noise needs a categorical
+                one.
+            store: Certificates on file, or None (everything descriptive).
+            seed: Run seed.
+            provenance: Field provenance for outlier triage.
 
-    Args:
-        store: Certificates on file, or None.
-        detector_id: Key of the detector in `registry.SPECS`.
-
-    Returns:
-        Defect type -> gating status for the detector's current code. Every
-        status is descriptive when there is no store.
-    """
-    spec = registry.SPECS[detector_id]
-    digest = spec.digest()
-    return {
-        defect: (
-            certificates.Authority.DESCRIPTIVE
-            if store is None
-            else store.status(detector_id, digest, defect)
-        )
-        for defect in spec.types
-    }
-
-
-def run(
-    frame: pandas.DataFrame,
-    target: str | None = None,
-    store: certificates.Store | None = None,
-    seed: int = 0,
-    provenance: Mapping[str, outliers.Pedigree] | None = None,
-) -> Findings:
-    """Runs all detectors on exploration rows.
-
-    Args:
-        frame: Exploration set `X` only.
-        target: Label column, if any; label noise needs a categorical one.
-        store: Certificates on file, or None (everything descriptive).
-        seed: Run seed.
-        provenance: Field provenance for outlier triage.
-
-    Returns:
-        The results in execution order with gating status per defect type.
-    """
-    results: dict[str, Any] = {}
-    skipped: dict[str, str] = {}
-    order: list[str] = []
-    steps: dict[str, Callable[[pandas.DataFrame], Any]] = {}
-    log: list[dict[str, Any]] = []
-    working = frame
-    report = sentinels.hunt(frame)
-    results["f5-sentinel"] = report
-    order.append("f5-sentinel")
-    working, recoded = sentinels.nullify(frame, report)
-    log.extend(recoded)
-    steps["f5-duplicates"] = lambda f: duplicates.assess(f, target=target)
-    steps["f5-missingness"] = lambda f: missingness.investigate(f, seed)
-    steps["f5-outlier-triage"] = lambda f: outliers.triage(f, provenance)
-    for detector_id in registry.EXECUTION_ORDER[1:]:
-        order.append(detector_id)
-        if detector_id == "f5-label-noise":
-            # Label noise is declined with a reason, not raised: no target
-            # column, no numeric features, or the detector's own ValueError.
-            if target is None or target not in working.columns:
-                skipped[detector_id] = "no target column"
-                continue
-            numeric = working.drop(columns=[target]).select_dtypes("number")
-            if numeric.shape[1] == 0:
-                skipped[detector_id] = "no numeric features"
-                continue
+        Returns:
+            The results in execution order with gating status per defect
+            type.
+        """
+        request = Request(target=target, seed=seed, provenance=provenance)
+        report = sentinels.Sentinels.hunt(frame)
+        results: dict[str, Any] = {"f5-sentinel": report}
+        skipped: dict[str, str] = {}
+        order = ["f5-sentinel"]
+        working, recoded = report.nullify(frame)
+        for detector in registry.EXECUTION_ORDER[1:]:
+            order.append(detector)
             try:
-                results[detector_id] = labels.detect(
-                    numeric.fillna(numeric.median()), working[target], seed
+                results[detector] = Step.members[detector]().examine(
+                    working, request
                 )
-            except ValueError as error:
-                # handled: recorded in skipped map with reason
-                skipped[detector_id] = str(error)
-            continue
-        results[detector_id] = steps[detector_id](working)
-    status = {d: adjudication(store, d) for d in registry.SPECS}
-    return Findings(tuple(order), results, status, tuple(log), skipped)
+            except Declined as reason:
+                # handled: recorded in the skipped map with its reason
+                logger.info("detector %s declined: %s", detector, reason)
+                skipped[detector] = str(reason)
+        status = {
+            key: spec.authority(store) for key, spec in registry.SPECS.items()
+        }
+        return cls(
+            order=tuple(order),
+            results=results,
+            status=status,
+            log=tuple(recoded),
+            skipped=skipped,
+        )

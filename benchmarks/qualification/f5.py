@@ -49,6 +49,8 @@ from benchmarks.qualification import inject
 from benchmarks.qualification import standins
 from scmle.assurance.detectors import certificates
 from scmle.assurance.detectors import duplicates
+from scmle.assurance.detectors import hashing
+from scmle.assurance.detectors import intervals
 from scmle.assurance.detectors import labels
 from scmle.assurance.detectors import missingness
 from scmle.assurance.detectors import outliers
@@ -86,8 +88,8 @@ def label_detector(frame: pandas.DataFrame) -> pandas.Series:
         A boolean Series with the index of `frame`; True for the rows in the
         label-noise report's suspects.
     """
-    report = labels.detect(
-        frame.drop(columns=[standins.TARGET]), frame[standins.TARGET], 0
+    report = labels.Detector(seed=0).detect(
+        frame.drop(columns=[standins.TARGET]), frame[standins.TARGET]
     )
     flags = pandas.Series(data=False, index=frame.index)
     flags.iloc[list(report.suspects)] = True
@@ -222,10 +224,12 @@ def row_detectors(
     """
     provenance = provenance_for(frame)
     return {
-        "f5-sentinel": sentinels.placeholders,
-        "f5-duplicates": duplicates.flag,
+        "f5-sentinel": sentinels.Sentinels.placeholders,
+        "f5-duplicates": duplicates.Detector().flag,
         "f5-label-noise": label_detector,
-        "f5-outlier-triage": lambda f: outliers.misrecorded(f, provenance),
+        "f5-outlier-triage": lambda f: outliers.Provenance(
+            fields=provenance
+        ).misrecorded(f),
     }
 
 
@@ -263,7 +267,11 @@ def certify_missingness(
                 mechanism=mechanism,
                 driver=driver if mechanism == "mar" else None,
             )
-            count += int(missingness.investigate(planted.frame, seed).rejected)
+            count += int(
+                missingness.Missingness.investigate(
+                    planted.frame, seed
+                ).rejected
+            )
         rejected[mechanism] = count
     results = [
         qualification.Certificate(
@@ -279,10 +287,10 @@ def certify_missingness(
         )
         for mechanism in ("mar", "mnar")
     ]
-    return certificates.certify(
+    return certificates.Certification.certify(
         "f5-missingness",
         registry.SPECS["f5-missingness"].digest(),
-        certificates.checksum([certify.frame_digest(base)]),
+        hashing.Corpus(parts=(certify.frame_digest(base),)).digest(),
         seeds,
         results,
         policy,
@@ -311,10 +319,12 @@ def select_cut(
     best = CUT_GRID[0]
     columns = list(frame.columns)
     for cut in CUT_GRID:
-        flagged = int(duplicates.approximate(frame, columns, cut).sum())
-        upper = certificates.interval(
-            flagged, len(frame), policy.confidence, policy.method
-        )[1]
+        flagged = int(
+            duplicates.Detector(cut=cut).approximate(frame, columns).sum()
+        )
+        upper = intervals.Proportion(
+            successes=flagged, trials=len(frame)
+        ).interval(policy.confidence, policy.method)[1]
         if upper <= policy.alarms:
             best = cut
     return best

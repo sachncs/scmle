@@ -63,6 +63,8 @@ import pandas
 from benchmarks.qualification import ingest_checks
 from benchmarks.qualification import ingest_worlds
 from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
+from scmle.assurance.detectors import intervals
 from scmle.assurance.ingest import asof_view
 from scmle.assurance.ingest import budget
 from scmle.assurance.ingest import entities
@@ -90,9 +92,11 @@ MEASUREMENTS_PATH = Path(__file__).with_name("ingest_measurements.json")
 TORN_ID = "ingest-torn-read"
 TORN_DEFECT = "torn_read"
 TORN_RUNS = 500
-TORN_POLICY = certificates.Standard(0.99, 0.02, 0.95)
+TORN_POLICY = certificates.Standard(recall=0.99, alarms=0.02, confidence=0.95)
 RECONCILE_RUNS = 500
-RECONCILE_POLICY = certificates.Standard(0.95, 0.05, 0.95)
+RECONCILE_POLICY = certificates.Standard(
+    recall=0.95, alarms=0.05, confidence=0.95
+)
 LATE_WORLDS = 500
 DIFFERENTIAL_CASES = 1000
 METAMORPHIC_CASES = 10_000
@@ -178,13 +182,15 @@ def torn_code() -> str:
         The code hash of the consistent-read check and the connector batch
         check.
     """
-    return certificates.fingerprint(
-        profile.untorn,
-        profile.slurp,
-        profile.deterministic,
-        connectors.Database,
-        connectors.Database.feed,
-    )
+    return hashing.Code(
+        objects=(
+            profile.untorn,
+            profile.slurp,
+            profile.deterministic,
+            connectors.Database,
+            connectors.Database.feed,
+        )
+    ).digest()
 
 
 def torn_certificate(
@@ -217,12 +223,14 @@ def torn_certificate(
             seed=offset, component="ingest.certify.torn", index=0
         ).path(),
     )
-    cert = certificates.certify(
+    cert = certificates.Certification.certify(
         TORN_ID,
         torn_code(),
-        certificates.checksum(
-            [digest({"kinds": ingest_worlds.TORN_KINDS, "batch_rows": 5})]
-        ),
+        hashing.Corpus(
+            parts=(
+                digest({"kinds": ingest_worlds.TORN_KINDS, "batch_rows": 5}),
+            )
+        ).digest(),
         [offset],
         [result],
         TORN_POLICY,
@@ -311,19 +319,19 @@ def reconcile_certificate(
                 ).path(),
             )
         )
-    cert = certificates.certify(
+    cert = certificates.Certification.certify(
         reconcile.DETECTOR_ID,
         reconcile.fingerprint(),
-        certificates.checksum(
-            [
+        hashing.Corpus(
+            parts=(
                 digest(
                     {
                         "worlds": list(ingest_worlds.EXTRACTS),
                         "measure": "amount",
                     }
-                )
-            ]
-        ),
+                ),
+            )
+        ).digest(),
         [offset],
         results,
         RECONCILE_POLICY,
@@ -493,7 +501,7 @@ def unit_verdicts(offset: int, workers: int) -> dict[str, Any]:
         and coarser_as_match == 0
         and flips["exact"]
     )
-    lo, hi = certificates.bound(correct, UNIT_PAIRS)
+    lo, hi = intervals.Proportion(successes=correct, trials=UNIT_PAIRS).wilson()
     return judged(
         ok,
         None,
@@ -552,8 +560,12 @@ def join_discovery(offset: int, workers: int) -> dict[str, Any]:
     true_accepted = sum(r[1] for r in rows)
     truth = sum(r[2] for r in rows)
     spurious_worlds = sum(r[0] != r[1] for r in rows)
-    precision = certificates.bound(true_accepted, max(accepted, 1))
-    recall = certificates.bound(true_accepted, max(truth, 1))
+    precision = intervals.Proportion(
+        successes=true_accepted, trials=max(accepted, 1)
+    ).wilson()
+    recall = intervals.Proportion(
+        successes=true_accepted, trials=max(truth, 1)
+    ).wilson()
     return judged(
         spurious_worlds == 0,
         None,
@@ -638,7 +650,7 @@ def entity_resolution(offset: int, workers: int) -> dict[str, Any]:
     grouped = sum(r["grouped_pairs"] for r in rows)
     completeness = compared / truth
     recall = grouped / truth
-    interval = certificates.bound(grouped, truth)
+    interval = intervals.Proportion(successes=grouped, trials=truth).wilson()
     return judged(
         completeness >= ER_FLOOR and recall >= ER_FLOOR,
         None,
@@ -781,24 +793,30 @@ def code_hashes() -> dict[str, str]:
     return {
         "torn_read": torn_code(),
         "reconcile": reconcile.fingerprint(),
-        "point_in_time": certificates.fingerprint(
-            asof_view,
-            synthesize,
-            scmle.assurance.ingest.synthesize.grammar,
-            scmle.assurance.ingest.synthesize.evaluation,
-            scmle.assurance.ingest.synthesize.selection,
-        ),
-        "grain": certificates.fingerprint(grain),
-        "joins": certificates.fingerprint(joins),
-        "entities": certificates.fingerprint(
-            entities,
-            scmle.assurance.ingest.entities.similarity,
-            scmle.assurance.ingest.entities.blocking,
-            scmle.assurance.ingest.entities.fitting,
-            scmle.assurance.ingest.entities.sampling,
-            scmle.assurance.ingest.entities.resolution,
-        ),
-        "budget": certificates.fingerprint(budget, scmle.assurance.ingest.plan),
+        "point_in_time": hashing.Code(
+            objects=(
+                asof_view,
+                synthesize,
+                scmle.assurance.ingest.synthesize.grammar,
+                scmle.assurance.ingest.synthesize.evaluation,
+                scmle.assurance.ingest.synthesize.selection,
+            )
+        ).digest(),
+        "grain": hashing.Code(objects=(grain,)).digest(),
+        "joins": hashing.Code(objects=(joins,)).digest(),
+        "entities": hashing.Code(
+            objects=(
+                entities,
+                scmle.assurance.ingest.entities.similarity,
+                scmle.assurance.ingest.entities.blocking,
+                scmle.assurance.ingest.entities.fitting,
+                scmle.assurance.ingest.entities.sampling,
+                scmle.assurance.ingest.entities.resolution,
+            )
+        ).digest(),
+        "budget": hashing.Code(
+            objects=(budget, scmle.assurance.ingest.plan)
+        ).digest(),
     }
 
 
@@ -884,9 +902,7 @@ def audit_labels(store: certificates.Store) -> dict[str, list[str]]:
     digests = current_digests()
     for detector, defects in required_defects().items():
         for defect in defects:
-            report = certificates.audit(
-                store, {detector: (digests[detector], defect)}
-            )
+            report = store.audit({detector: (digests[detector], defect)})
             for label, entries in found.items():
                 if getattr(report, label):
                     entries.append(f"{detector}/{defect}")

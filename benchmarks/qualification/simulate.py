@@ -26,7 +26,7 @@ import numpy
 import pandas
 from scipy import stats
 
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import intervals
 from scmle.contracts import qualification
 from scmle.runtime import randomness
 
@@ -416,7 +416,9 @@ class RejectionRate:
     @property
     def interval(self) -> tuple[float, float]:
         """Wilson interval for the rejection probability."""
-        return certificates.bound(self.rejections, self.runs)
+        return intervals.Proportion(
+            successes=self.rejections, trials=self.runs
+        ).wilson()
 
     @property
     def within_size_band(self) -> bool:

@@ -387,13 +387,13 @@ def test_a_short_or_stale_document_is_not_measured():
 def test_the_digest_covers_the_catalog_and_the_thresholds(monkeypatch):
     before = nulls.digest()
     calls = []
-    real = nulls.certificates.fingerprint
+    real = nulls.hashing.Code.digest
 
-    def spy(*objects):
-        calls.append(objects)
-        return real(*objects)
+    def spy(code):
+        calls.append(code.objects)
+        return real(code)
 
-    monkeypatch.setattr(nulls.certificates, "fingerprint", spy)
+    monkeypatch.setattr(nulls.hashing.Code, "digest", spy)
     assert nulls.digest() == before
     assert calls == [(nulls, quality, acceptance)]
 

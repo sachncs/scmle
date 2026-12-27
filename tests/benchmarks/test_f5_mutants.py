@@ -11,6 +11,7 @@ import pytest
 from benchmarks.qualification import f5
 from benchmarks.qualification import standins
 from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.assurance.detectors import registry
 from scmle.contracts import qualification
 from scmle.runtime import randomness
@@ -44,7 +45,7 @@ def current_store(detector_ids=None, detected=300):
             for defect in spec.types
         ]
         store.add(
-            certificates.certify(
+            certificates.Certification.certify(
                 detector_id,
                 spec.digest(),
                 "c" * 64,
@@ -211,13 +212,15 @@ def test_label_detector_flags_by_position_on_the_frames_own_index(demo):
 
 def test_select_cut_follows_the_policy_ceiling_and_confidence(demo):
     assert f5.select_cut(demo) == 0.1
-    loose = certificates.Standard(0.8, 0.5, 0.95)
+    loose = certificates.Standard(recall=0.8, alarms=0.5, confidence=0.95)
     assert f5.select_cut(demo, loose) == 0.3
-    impossible = certificates.Standard(0.8, 0.0001, 0.95)
+    impossible = certificates.Standard(
+        recall=0.8, alarms=0.0001, confidence=0.95
+    )
     assert f5.select_cut(demo, impossible) == f5.CUT_GRID[0]
-    edge = certificates.Standard(0.8, 0.2, 0.90)
+    edge = certificates.Standard(recall=0.8, alarms=0.2, confidence=0.90)
     assert f5.select_cut(demo, edge) == 0.3
-    strict = certificates.Standard(0.8, 0.2, 0.99)
+    strict = certificates.Standard(recall=0.8, alarms=0.2, confidence=0.99)
     assert f5.select_cut(demo, strict) == 0.1
 
 
@@ -244,13 +247,14 @@ def test_certify_missingness_counts_one_replicate_per_seed(demo):
     assert (
         certificate.digests["code"] == registry.SPECS["f5-missingness"].digest()
     )
-    assert certificate.digests["corpus"] == certificates.checksum(
-        [f5.certify.frame_digest(base)]
+    assert (
+        certificate.digests["corpus"]
+        == hashing.Corpus(parts=(f5.certify.frame_digest(base),)).digest()
     )
 
 
 def test_certify_missingness_judges_against_the_given_policy(demo):
-    policy = certificates.Standard(0.2, 0.9, 0.5)
+    policy = certificates.Standard(recall=0.2, alarms=0.9, confidence=0.5)
     certificate = f5.certify_missingness(demo, seeds=(0, 1), policy=policy)
     assert certificate.policy == policy
     assert all(o.passed for o in certificate.outcomes)
@@ -310,7 +314,7 @@ def test_problems_names_each_detector_that_is_not_current():
     )
     stale = certificates.Store(
         [
-            certificates.certify(
+            certificates.Certification.certify(
                 "f5-sentinel",
                 "d" * 64,
                 "c" * 64,
@@ -335,7 +339,7 @@ def test_gating_lists_detector_hash_and_type_for_passing_outcomes_only():
     assert f5.gating(failing) == []
     mixed = certificates.Store(
         [
-            certificates.certify(
+            certificates.Certification.certify(
                 "f5-duplicates",
                 registry.SPECS["f5-duplicates"].digest(),
                 "c" * 64,
@@ -382,7 +386,7 @@ def test_summary_rounds_bounds_and_reports_every_outcome():
     )
     store = certificates.Store(
         [
-            certificates.certify(
+            certificates.Certification.certify(
                 "f5-sentinel",
                 "a" * 64,
                 "b" * 64,

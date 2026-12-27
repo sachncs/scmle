@@ -9,7 +9,7 @@ from typing import ClassVar
 
 import numpy
 
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import intervals
 from scmle.assurance.ingest.entities.blocking import Pair
 from scmle.assurance.ingest.entities.fitting import LEVELS
 from scmle.assurance.ingest.entities.fitting import Model
@@ -169,7 +169,11 @@ def grade(
         for i, j in itertools.combinations(members, 2)
     )
     recall = grouped / len(truth) if truth else 1.0
-    interval = certificates.bound(grouped, len(truth)) if truth else (0.0, 1.0)
+    interval = (
+        intervals.Proportion(successes=grouped, trials=len(truth)).wilson()
+        if truth
+        else (0.0, 1.0)
+    )
     return Quality(
         completeness, recall, interval, len(truth), grouped, false_pairs
     )

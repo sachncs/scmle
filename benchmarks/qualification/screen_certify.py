@@ -73,6 +73,8 @@ from scmle.assurance.admissibility import leakage
 from scmle.assurance.admissibility import plants
 from scmle.assurance.admissibility import screen
 from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
+from scmle.assurance.detectors import intervals
 from scmle.contracts import qualification
 from scmle.contracts import tasks
 from scmle.data.validation import columns
@@ -379,7 +381,7 @@ def wilson(successes: int, trials: int) -> tuple[float, float]:
     Returns:
         The lower and upper bounds.
     """
-    return certificates.bound(successes, trials, 0.95)
+    return intervals.Proportion(successes=successes, trials=trials).wilson(0.95)
 
 
 def band_99(alpha: float, runs: int) -> tuple[float, float]:
@@ -459,10 +461,10 @@ def measure(kind: str, workers: int = 1) -> tuple[Any, dict[str, Any]]:
                 ).path(),
             )
         )
-    cert = certificates.certify(
+    cert = certificates.Certification.certify(
         screen.DETECTORS[kind],
         screen.fingerprint(),
-        certificates.checksum([certify.frame_digest(frame)]),
+        hashing.Corpus(parts=(certify.frame_digest(frame),)).digest(),
         [0],
         results,
         f4_certify.LEAK_POLICY,
@@ -592,12 +594,14 @@ def measure_dated() -> tuple[Any, dict[str, Any]]:
             seed=0, component="screen.dated", index=0
         ).path(),
     )
-    cert = certificates.certify(
+    cert = certificates.Certification.certify(
         screen.DATED_ID,
         screen.dated_digest(),
-        certificates.checksum(
-            [certify.frame_digest(TABLES[kind][0]()) for kind in KINDS]
-        ),
+        hashing.Corpus(
+            parts=tuple(
+                [certify.frame_digest(TABLES[kind][0]()) for kind in KINDS]
+            )
+        ).digest(),
         [0],
         [result],
         f4_certify.LEAK_POLICY,
@@ -648,13 +652,13 @@ def problems(store: certificates.Store) -> list[str]:
     for kind in KINDS:
         detector = screen.DETECTORS[kind]
         for defect in DEFECTS:
-            report = certificates.audit(store, {detector: (digest, defect)})
+            report = store.audit({detector: (digest, defect)})
             if report.missing:
                 found.append(f"{detector}/{defect}: missing")
             if report.stale:
                 found.append(f"{detector}/{defect}: stale")
-    report = certificates.audit(
-        store, {screen.DATED_ID: (screen.dated_digest(), screen.DATED_DEFECT)}
+    report = store.audit(
+        {screen.DATED_ID: (screen.dated_digest(), screen.DATED_DEFECT)}
     )
     if report.missing:
         found.append(f"{screen.DATED_ID}/{screen.DATED_DEFECT}: missing")

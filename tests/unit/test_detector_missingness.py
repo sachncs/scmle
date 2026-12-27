@@ -65,7 +65,7 @@ def brute_force_mle(values):
 @pytest.mark.parametrize("seed", [0, 1, 2])
 def test_em_matches_brute_force_maximum_likelihood(seed):
     values = gaussian_with_gaps(seed)
-    fit = missingness.em(values)
+    fit = missingness.Moments.estimate(values)
     mean, cov = brute_force_mle(values)
     assert fit.converged
     numpy.testing.assert_allclose(fit.mean, mean, atol=2e-3)
@@ -74,7 +74,7 @@ def test_em_matches_brute_force_maximum_likelihood(seed):
 
 def test_em_on_complete_data_is_sample_moments():
     values = numpy.random.default_rng(3).normal(size=(40, 3))
-    fit = missingness.em(values)
+    fit = missingness.Moments.estimate(values)
     numpy.testing.assert_allclose(fit.mean, values.mean(axis=0), atol=1e-9)
     numpy.testing.assert_allclose(
         fit.covariance, numpy.cov(values.T, ddof=0), atol=1e-6
@@ -83,16 +83,16 @@ def test_em_on_complete_data_is_sample_moments():
 
 def test_em_rejects_bad_input():
     with pytest.raises(ValueError, match="two-dimensional"):
-        missingness.em(numpy.zeros(5))
+        missingness.Moments.estimate(numpy.zeros(5))
     bad = numpy.array([[1.0, numpy.nan], [2.0, numpy.nan], [3.0, numpy.nan]])
     with pytest.raises(ValueError, match="at least one observed"):
-        missingness.em(bad)
+        missingness.Moments.estimate(bad)
 
 
 def test_little_statistic_matches_naive_formula_at_brute_force_mle():
     values = gaussian_with_gaps(5)
     frame = pandas.DataFrame(values, columns=list("abc"))
-    result = missingness.little_mcar_test(frame, transform="none")
+    result = missingness.Mcar.test(frame, transform="none")
     mean, cov = brute_force_mle(values)
     d2, pj = 0.0, 0
     for group in dict(
@@ -128,7 +128,7 @@ def test_little_degrees_of_freedom_by_hand():
         ],
         dtype=float,
     )
-    result = missingness.little_mcar_test(
+    result = missingness.Mcar.test(
         pandas.DataFrame(data, columns=list("abc")), transform="none"
     )
     assert result.patterns == 3
@@ -139,17 +139,17 @@ def test_little_returns_none_without_gaps_or_columns():
     complete = pandas.DataFrame(
         numpy.random.default_rng(0).normal(size=(30, 3))
     )
-    assert missingness.little_mcar_test(complete) is None
+    assert missingness.Mcar.test(complete) is None
     one = pandas.DataFrame({"a": [1.0, numpy.nan, 3.0, 4.0]})
-    assert missingness.little_mcar_test(one) is None
+    assert missingness.Mcar.test(one) is None
 
 
 def test_little_validates_arguments():
     frame = pandas.DataFrame({"a": [1.0, 2.0, numpy.nan], "b": ["x", "y", "z"]})
     with pytest.raises(ValueError, match="transform"):
-        missingness.little_mcar_test(frame, ["a"], transform="log")
+        missingness.Mcar.test(frame, ["a"], transform="log")
     with pytest.raises(ValueError, match="not numeric"):
-        missingness.little_mcar_test(frame, ["a", "b"])
+        missingness.Mcar.test(frame, ["a", "b"])
 
 
 def test_little_p_values_are_uniform_under_mcar_normal_data():
@@ -161,9 +161,7 @@ def test_little_p_values_are_uniform_under_mcar_normal_data():
         x[rng.random(120) < 0.2, 1] = numpy.nan
         x[rng.random(120) < 0.2, 2] = numpy.nan
         ps.append(
-            missingness.little_mcar_test(
-                pandas.DataFrame(x), transform="none"
-            ).p_value
+            missingness.Mcar.test(pandas.DataFrame(x), transform="none").p_value
         )
     assert stats.kstest(ps, "uniform").pvalue > 0.001
     assert numpy.mean(numpy.array(ps) <= 0.05) == pytest.approx(0.05, abs=0.04)
@@ -171,12 +169,12 @@ def test_little_p_values_are_uniform_under_mcar_normal_data():
 
 def test_little_rejects_when_missingness_depends_on_observed_value():
     frame = pandas.DataFrame(gaussian_with_gaps(1, n=400, mar=True))
-    assert missingness.little_mcar_test(frame, transform="none").p_value < 1e-4
+    assert missingness.Mcar.test(frame, transform="none").p_value < 1e-4
 
 
 def test_normal_scores_are_monotone_symmetric_and_keep_gaps():
     column = numpy.array([5.0, 1.0, numpy.nan, 3.0, 9.0])
-    out = missingness.normalize(column[:, None])[:, 0]
+    out = missingness.Mcar.normalize(column[:, None])[:, 0]
     assert numpy.isnan(out[2])
     seen = out[~numpy.isnan(out)]
     assert list(numpy.argsort(seen)) == list(
@@ -190,11 +188,11 @@ def test_auc_from_ranks_matches_sklearn():
     rng = numpy.random.default_rng(0)
     flag = rng.random(100) < 0.3
     score = rng.normal(size=100) + flag
-    assert missingness.ranksum(score, flag) == pytest.approx(
+    assert missingness.Predictability.ranksum(score, flag) == pytest.approx(
         metrics.roc_auc_score(flag, score)
     )
     tied = numpy.zeros(100)
-    assert missingness.ranksum(tied, flag) == pytest.approx(0.5)
+    assert missingness.Predictability.ranksum(tied, flag) == pytest.approx(0.5)
 
 
 def indicator_frame(dependent, n=200, seed=0):
@@ -208,11 +206,13 @@ def indicator_frame(dependent, n=200, seed=0):
 
 
 def test_indicator_model_detects_dependence_and_respects_null():
-    hit = missingness.predict(indicator_frame(True), "t", 0, 99)
+    hit = missingness.Predictability.predict(indicator_frame(True), "t", 0, 99)
     assert hit.p_value <= 0.02 and hit.auc > 0.7
     assert hit.column == "t" and hit.missing > 0
     nulls = [
-        missingness.predict(indicator_frame(False, seed=s), "t", s, 99).p_value
+        missingness.Predictability.predict(
+            indicator_frame(False, seed=s), "t", s, 99
+        ).p_value
         for s in range(40)
     ]
     assert numpy.mean(numpy.array(nulls) <= 0.05) <= 0.2
@@ -221,9 +221,9 @@ def test_indicator_model_detects_dependence_and_respects_null():
 
 def test_indicator_model_is_deterministic():
     frame = indicator_frame(True)
-    assert missingness.predict(frame, "t", 3, 19) == missingness.predict(
+    assert missingness.Predictability.predict(
         frame, "t", 3, 19
-    )
+    ) == missingness.Predictability.predict(frame, "t", 3, 19)
 
 
 def test_indicator_model_boundaries():
@@ -232,63 +232,65 @@ def test_indicator_model_boundaries():
     )
     few = base.copy()
     few.loc[: missingness.MIN_MISSING - 2, "t"] = numpy.nan
-    assert missingness.predict(few, "t", 0, 9) is None
+    assert missingness.Predictability.predict(few, "t", 0, 9) is None
     enough = base.copy()
     enough.loc[: missingness.MIN_MISSING - 1, "t"] = numpy.nan
     assert (
-        missingness.predict(enough, "t", 0, 9).missing
+        missingness.Predictability.predict(enough, "t", 0, 9).missing
         == missingness.MIN_MISSING
     )
     crowded = base.iloc[
         : missingness.MIN_MISSING + missingness.MIN_ROWS - 1
     ].copy()
     crowded.loc[: missingness.MIN_MISSING - 1, "t"] = numpy.nan
-    assert missingness.predict(crowded, "t", 0, 9) is None
+    assert missingness.Predictability.predict(crowded, "t", 0, 9) is None
     ok = base.iloc[: missingness.MIN_MISSING + missingness.MIN_ROWS].copy()
     ok.loc[: missingness.MIN_MISSING - 1, "t"] = numpy.nan
-    assert missingness.predict(ok, "t", 0, 9) is not None
+    assert missingness.Predictability.predict(ok, "t", 0, 9) is not None
     alone = enough[["t"]]
-    assert missingness.predict(alone, "t", 0, 9) is None
+    assert missingness.Predictability.predict(alone, "t", 0, 9) is None
     with pytest.raises(ValueError, match="permutations"):
-        missingness.predict(enough, "t", 0, 0)
+        missingness.Predictability.predict(enough, "t", 0, 0)
     with pytest.raises(ValueError, match="folds"):
-        missingness.predict(enough, "t", 0, 9, folds=1)
+        missingness.Predictability.predict(enough, "t", 0, 9, folds=1)
 
 
 def test_numeric_columns_skip_constants_text_and_booleans():
     frame = pandas.DataFrame(
         {"a": [1.0, 2.0], "c": [1.0, 1.0], "s": ["x", "y"], "b": [True, False]}
     )
-    assert missingness.numerics(frame) == ["a"]
+    assert missingness.Missingness.numerics(frame) == ["a"]
 
 
 def test_assess_mechanism_reports_and_rejects():
-    report = missingness.investigate(indicator_frame(True, n=300), seed=1)
+    report = missingness.Missingness.investigate(
+        indicator_frame(True, n=300), seed=1
+    )
     assert report.rejected and report.tier == "unverified"
     assert report.checked == report.received == 300
     assert report.encode()["alpha"] == missingness.ALPHA
     clean = pandas.DataFrame(numpy.random.default_rng(0).normal(size=(60, 3)))
-    quiet = missingness.investigate(clean)
+    quiet = missingness.Missingness.investigate(clean)
     assert not quiet.rejected and quiet.little is None
     with pytest.raises(ValueError, match="alpha"):
-        missingness.investigate(clean, alpha=1.0)
+        missingness.Missingness.investigate(clean, alpha=1.0)
     with pytest.raises(ValueError, match="alpha"):
-        missingness.investigate(clean, alpha=0.0)
+        missingness.Missingness.investigate(clean, alpha=0.0)
 
 
 def test_assess_mechanism_records_caps_instead_of_failing(monkeypatch):
     frame = indicator_frame(False, n=300)
     monkeypatch.setattr(missingness, "MAX_ROWS", 100)
-    report = missingness.investigate(frame, permutations=9)
+    report = missingness.Missingness.investigate(frame, permutations=9)
     assert report.checked == 100 and report.received == 300
     assert any("sampled" in s for s in report.skipped)
     monkeypatch.setattr(missingness, "MAX_COLUMNS", 2)
-    report = missingness.investigate(frame, permutations=9)
+    report = missingness.Missingness.investigate(frame, permutations=9)
     assert any("over budget" in s for s in report.skipped)
     assert report.little is None and report.indicators == ()
     monkeypatch.setattr(missingness, "MAX_COLUMNS", 40)
     monkeypatch.setattr(missingness, "MAX_INDICATOR_COLUMNS", 0)
-    report = missingness.investigate(frame, permutations=9)
+    report = missingness.Missingness.investigate(frame, permutations=9)
     assert any("indicator models" in s for s in report.skipped)
 
 
@@ -302,14 +304,14 @@ def test_tipping_point_matches_closed_form_and_grid():
         len(observed) + k
     )
     assert full == pytest.approx(null)
-    result = missingness.tipover(
+    result = missingness.Sensitivity.tipover(
         observed, k, lambda v: v.mean() > null, -10.0, 10.0, steps=2001
     )
     assert result.baseline is True and result.flipped
     assert result.flip is not None
     assert result.flip == pytest.approx(delta, abs=0.02)
     assert result.flip <= delta + 1e-9
-    narrow = missingness.tipover(
+    narrow = missingness.Sensitivity.tipover(
         observed, k, lambda v: v.mean() > null, -1.0, 1.0, steps=101
     )
     assert narrow.flip is None and not narrow.flipped
@@ -319,13 +321,13 @@ def test_tipping_point_matches_closed_form_and_grid():
 def test_tipping_point_validates():
     f = lambda v: True  # noqa: E731
     with pytest.raises(ValueError, match="observed"):
-        missingness.tipover(numpy.array([]), 1, f, -1, 1)
+        missingness.Sensitivity.tipover(numpy.array([]), 1, f, -1, 1)
     with pytest.raises(ValueError, match="observed"):
-        missingness.tipover(numpy.ones(3), 0, f, -1, 1)
+        missingness.Sensitivity.tipover(numpy.ones(3), 0, f, -1, 1)
     with pytest.raises(ValueError, match="low < high"):
-        missingness.tipover(numpy.ones(3), 1, f, 1, 1)
+        missingness.Sensitivity.tipover(numpy.ones(3), 1, f, 1, 1)
     with pytest.raises(ValueError, match="steps"):
-        missingness.tipover(numpy.ones(3), 1, f, -1, 1, steps=1)
+        missingness.Sensitivity.tipover(numpy.ones(3), 1, f, -1, 1, steps=1)
 
 
 @pytest.mark.parametrize("strategy", imputation.STRATEGIES)
@@ -333,12 +335,12 @@ def test_fold_imputer_state_ignores_held_out_rows(strategy):
     rng = numpy.random.default_rng(0)
     values = rng.normal(size=(60, 4))
     values[rng.random(values.shape) < 0.1] = numpy.nan
-    folds = imputation.Imputer(strategy).folds(values, seed=2)
+    folds = imputation.Imputer.named(strategy).folds(values, seed=2)
     for train, held, fitted in folds:
         assert not set(train) & set(held)
         changed = values.copy()
         changed[held] = 1e6
-        again = imputation.Imputer(strategy).fit(changed, train)
+        again = imputation.Imputer.named(strategy).fit(changed, train)
         probe = values[train][:5]
         numpy.testing.assert_array_equal(
             fitted.transform(probe), again.transform(probe)
@@ -358,4 +360,4 @@ def test_imputation_errors_are_measured_per_strategy():
     with pytest.raises(ValueError, match="share"):
         imputation.Benchmark(share=1.0).measure(values)
     with pytest.raises(ValueError, match="strategy"):
-        imputation.Imputer("magic").build()
+        imputation.Imputer.named("magic").build()

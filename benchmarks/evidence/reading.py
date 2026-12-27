@@ -116,7 +116,7 @@ from benchmarks.evidence.refusal import roster
 from benchmarks.qualification import ingest_checks
 from benchmarks.qualification import ingest_naive
 import scmle.api.project
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.assurance.ingest import asof_view
 from scmle.assurance.ingest import synthesize
 import scmle.assurance.ingest.synthesize.evaluation
@@ -903,34 +903,36 @@ def digest() -> str:
     Returns:
         A SHA-256 hex digest.
     """
-    code = certificates.fingerprint(
-        tabular,
-        synthesize,
-        scmle.assurance.ingest.synthesize.evaluation,
-        scmle.assurance.ingest.synthesize.grammar,
-        scmle.assurance.ingest.synthesize.selection,
-        asof_view,
-        ingest_naive,
-        ingest_checks,
-        relational,
-        splitters.splits,
-        splitters.temporal,
-        splitters.Splitter,
-        duplicates,
-        tables,
-        declare,
-        shared,
-        hygiene,
-        split,
-        breached,
-        crossed,
-        corpus,
-        matches,
-        number,
-        judge,
-        read,
-        world,
-    )
+    code = hashing.Code(
+        objects=(
+            tabular,
+            synthesize,
+            scmle.assurance.ingest.synthesize.evaluation,
+            scmle.assurance.ingest.synthesize.grammar,
+            scmle.assurance.ingest.synthesize.selection,
+            asof_view,
+            ingest_naive,
+            ingest_checks,
+            relational,
+            splitters.splits,
+            splitters.temporal,
+            splitters.Splitter,
+            duplicates,
+            tables,
+            declare,
+            shared,
+            hygiene,
+            split,
+            breached,
+            crossed,
+            corpus,
+            matches,
+            number,
+            judge,
+            read,
+            world,
+        )
+    ).digest()
     return hashlib.sha256(
         (code + fingerprint(corpus())).encode("ascii")
     ).hexdigest()

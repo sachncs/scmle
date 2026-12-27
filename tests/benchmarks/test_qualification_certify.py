@@ -12,6 +12,7 @@ from benchmarks.qualification import inject
 from benchmarks.qualification import smoke
 from benchmarks.qualification import standins
 from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.assurance.detectors import sentinels
 
 POLICY = certificates.Standard(recall=0.5, alarms=0.1)
@@ -53,7 +54,7 @@ def test_a_detector_that_finds_the_plants_is_certified():
     result = certify.certify_detector(
         "dup",
         standins.duplicate_standin,
-        certificates.fingerprint(standins.duplicate_standin),
+        hashing.Code(objects=(standins.duplicate_standin,)).digest(),
         frame,
         [duplicate_plan()],
         seeds=(0, 1),
@@ -67,8 +68,9 @@ def test_a_detector_that_finds_the_plants_is_certified():
     assert outcome.certificate.clean == len(frame)
     assert result.certified == ("duplicate_exact",)
     assert result.seeds == (0, 1)
-    assert result.digests["corpus"] == certificates.checksum(
-        [certify.frame_digest(frame)]
+    assert (
+        result.digests["corpus"]
+        == hashing.Corpus(parts=(certify.frame_digest(frame),)).digest()
     )
 
 
@@ -79,7 +81,7 @@ def test_a_detector_that_finds_nothing_is_not_certified():
     result = certify.certify_detector(
         "silent",
         silent,
-        certificates.fingerprint(silent),
+        hashing.Code(objects=(silent,)).digest(),
         small_frame(),
         [duplicate_plan()],
         seeds=(0,),
@@ -96,7 +98,7 @@ def test_a_detector_that_flags_everything_is_not_certified():
     result = certify.certify_detector(
         "alarmist",
         alarmist,
-        certificates.fingerprint(alarmist),
+        hashing.Code(objects=(alarmist,)).digest(),
         small_frame(),
         [duplicate_plan()],
         seeds=(0,),

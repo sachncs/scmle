@@ -10,6 +10,7 @@ from typing import Any
 import numpy
 
 from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.assurance.robustness import multiverse
 from scmle.assurance.robustness.stability import estimation
 from scmle.assurance.robustness.stability import permutation
@@ -265,7 +266,7 @@ def certify(
         decision=(
             qualification.Decision.PASS
             if status == estimation.STABLE
-            else certificates.demote(qualification.Decision.QUARANTINE, gate)
+            else gate.demote(qualification.Decision.QUARANTINE)
         ),
         subset=qualification.Subset.EXPLORATION,
         seeds=randomness.Stream(
@@ -284,9 +285,9 @@ def fingerprint() -> str:
     Returns:
         The code hash that keys the stability certificates.
     """
-    return certificates.fingerprint(
-        multiverse, estimation, permutation, sys.modules[__name__]
-    )
+    return hashing.Code(
+        objects=(multiverse, estimation, permutation, sys.modules[__name__])
+    ).digest()
 
 
 def adjudication(

@@ -28,6 +28,7 @@ from sklearn.preprocessing import StandardScaler
 from benchmarks.qualification import certify
 from benchmarks.qualification import inject
 from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 
 TARGET = "target"
 SAMPLE_PATH = Path(__file__).with_name("sample_certificates.json")
@@ -133,7 +134,7 @@ class StandIn:
         Returns:
             The code hash that certificates are filed under.
         """
-        return certificates.fingerprint(self.detector, *self.helpers)
+        return hashing.Code(objects=(self.detector, *self.helpers)).digest()
 
 
 STANDINS: dict[str, StandIn] = {

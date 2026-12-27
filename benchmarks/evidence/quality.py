@@ -115,7 +115,7 @@ from benchmarks import acceptance
 from benchmarks.sota import scmle_runner
 import scmle
 import scmle.api.project
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.contracts import errors
 
 PATH = Path(__file__).with_suffix(".json")
@@ -921,12 +921,14 @@ def digest() -> str:
     Returns:
         The `code_hash` of `Project`, the runner helpers and this module.
     """
-    return certificates.fingerprint(
-        scmle.api.project.Project,
-        scmle_runner.score,
-        scmle_runner.seed_for,
-        sys.modules[__name__],
-    )
+    return hashing.Code(
+        objects=(
+            scmle.api.project.Project,
+            scmle_runner.score,
+            scmle_runner.seed_for,
+            sys.modules[__name__],
+        )
+    ).digest()
 
 
 def files() -> dict[str, str]:

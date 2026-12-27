@@ -53,13 +53,13 @@ class World:
             )
             for defect in leakage.LEAK_DEFECTS
         ]
-        cert = certificates.certify(
+        cert = certificates.Certification.certify(
             leakage.DETECTOR_ID,
             digest,
             CORPUS,
             [0],
             results,
-            certificates.Standard(0.9, 0.05, 0.95),
+            certificates.Standard(recall=0.9, alarms=0.05, confidence=0.95),
         )
         return certificates.Store([cert])
 

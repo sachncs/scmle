@@ -31,7 +31,7 @@ from typing import Any
 import numpy
 
 from benchmarks.qualification import oracles
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import intervals
 from scmle.assurance.ledger import bivariate
 from scmle.assurance.ledger import budget
 from scmle.assurance.ledger import multiplicity
@@ -61,11 +61,11 @@ def wilson(given: Mapping[str, Any]) -> Any:
         given: Case inputs `successes`, `n` and `confidence`.
 
     Returns:
-        The lower and upper bounds from `certificates.bound`.
+        The lower and upper bounds from `intervals.Proportion.wilson`.
     """
-    low, high = certificates.bound(
-        given["successes"], given["n"], given["confidence"]
-    )
+    low, high = intervals.Proportion(
+        successes=given["successes"], trials=given["n"]
+    ).wilson(given["confidence"])
     return {"low": low, "high": high}
 
 
@@ -149,7 +149,7 @@ def harmonic(given: Mapping[str, Any]) -> Any:
 
 WIRED: Mapping[str, Wired] = {
     "wilson_interval": Wired(
-        "scmle.assurance.detectors.certificates.bound", wilson
+        "scmle.assurance.detectors.intervals.Proportion.wilson", wilson
     ),
     "clopper_pearson": Wired(
         "scmle.evaluation.coverage.Binomial.interval", clopper

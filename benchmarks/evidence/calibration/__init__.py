@@ -225,18 +225,20 @@ def tally(
 
 def digest() -> str:
     """Hash of this package, its draws, the bootstrap trial and the product."""
-    own = hashing.fingerprint(
-        sys.modules[__name__],
-        checks,
-        intervals,
-        effects,
-        resampling,
-        scenarios,
-        targets,
-        worlds,
-        coverage.run,
-        coverage.simulate,
-    )
+    own = hashing.Code(
+        objects=(
+            sys.modules[__name__],
+            checks,
+            intervals,
+            effects,
+            resampling,
+            scenarios,
+            targets,
+            worlds,
+            coverage.run,
+            coverage.simulate,
+        )
+    ).digest()
     product = evidence.source(PRODUCT, PACKAGE)
     return hashlib.sha256(f"{own}{product}".encode()).hexdigest()
 

@@ -65,7 +65,7 @@ from typing import Any
 
 from benchmarks import acceptance
 from benchmarks.evidence import guarantees
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.contracts import errors
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -411,7 +411,9 @@ def measure(
         The document written to `RESULTS_PATH`.
     """
     started = time.monotonic()
-    code = certificates.fingerprint(draw, locate, apply, examine, run, bench)
+    code = hashing.Code(
+        objects=(draw, locate, apply, examine, run, bench)
+    ).digest()
     document = guarantees.measure(root)
     probes = load()
     paired: list[tuple[tuple[str, int, str], Probe | None]] = []

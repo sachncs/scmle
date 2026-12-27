@@ -23,6 +23,7 @@ to look at and never assigns a class.
 from collections.abc import Callable
 from collections.abc import Mapping
 import dataclasses
+import logging
 from typing import Any
 
 import numpy
@@ -30,12 +31,14 @@ import pandas
 
 from scmle.contracts import errors
 
+logger = logging.getLogger(__name__)
+
 MAD_SCALE = 1.4826
 CANDIDATE_Z = 6.0
 CLASSES = ("error", "population", "real_extreme", "unclassified", "none")
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Pedigree:
     """What is known about one numeric field.
 
@@ -56,7 +59,7 @@ class Pedigree:
 Contract = Callable[[pandas.DataFrame], pandas.Series]
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Triage:
     """Class of every row.
 
@@ -81,138 +84,146 @@ class Triage:
         counted = self.classes.value_counts()
         return {name: int(counted.get(name, 0)) for name in CLASSES}
 
+    def summary(self) -> dict[str, Any]:
+        """Summarises the triage.
 
-def standardize(series: pandas.Series) -> pandas.Series:
-    """Computes the absolute robust z-score of a series.
-
-    Args:
-        series: Numeric values.
-
-    Returns:
-        `|x - median| / (1.4826 * MAD)` per value, or all zeros where the
-        spread is zero or not finite. Missing values score zero.
-    """
-    values = series.astype(float)
-    centre = float(values.median())
-    mad = MAD_SCALE * float((values - centre).abs().median())
-    if not numpy.isfinite(mad) or mad == 0.0:
-        return pandas.Series(0.0, index=series.index)
-    return ((values - centre).abs() / mad).fillna(0.0)
+        Returns:
+            A JSON-ready mapping of the rows per class and the tier.
+        """
+        return {"counts": self.counts(), "tier": self.tier}
 
 
-def outside(
-    series: pandas.Series, bounds: tuple[float, float]
-) -> pandas.Series:
-    """Flags values that lie outside inclusive bounds.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Provenance:
+    """The field records and contracts that class a row.
 
-    Args:
-        series: Numeric values.
-        bounds: Low and high limits, both allowed.
-
-    Returns:
-        True where a non-missing value is below the low or above the high
-        limit.
-    """
-    low, high = bounds
-    values = series.astype(float)
-    return ((values < low) | (values > high)) & values.notna()
-
-
-def triage(
-    frame: pandas.DataFrame,
-    provenance: Mapping[str, Pedigree] | None = None,
-    contracts: Mapping[str, Contract] | None = None,
-    cutoff: float = CANDIDATE_Z,
-) -> Triage:
-    """Classes every row by provenance.
-
-    Args:
-        frame: Exploration rows.
-        provenance: Field name -> provenance; fields absent are unknown.
+    Attributes:
+        fields: Field name -> provenance; fields absent are unknown, and
+            None means none is known.
         contracts: Name -> function returning a boolean Series that is True
-            where a cross-field contract is violated.
+            where a cross-field contract is violated, or None.
         cutoff: Robust-z value from which a row is a ranked candidate.
-
-    Returns:
-        The triage. A numeric column without provenance still ranks
-        candidates but cannot produce `error`, `population` or
-        `real_extreme`.
-
-    Raises:
-        ValueError: If `provenance` names a column the frame lacks, or a
-            contract does not return a boolean Series.
     """
-    known = dict(provenance or {})
-    numeric = [
-        str(c)
-        for c in frame.columns
-        if pandas.api.types.is_numeric_dtype(frame[c])
-        and not pandas.api.types.is_bool_dtype(frame[c])
-    ]
-    # The largest robust z-score of each row; zeros without numeric columns.
-    if numeric:
-        scores = pandas.concat(
-            [standardize(frame[c]) for c in numeric], axis=1
-        ).max(axis=1)
-    else:
-        scores = pandas.Series(0.0, index=frame.index)
-    candidate = scores >= cutoff
-    error = pandas.Series(data=False, index=frame.index)
-    population = pandas.Series(data=False, index=frame.index)
-    permitted = pandas.Series(data=False, index=frame.index)
-    for name, info in known.items():
-        if name not in frame.columns:
-            raise errors.InputError(f"provenance names unknown column '{name}'")
-        if info.instrument is not None:
-            error |= outside(frame[name], info.instrument)
-        if info.population is not None:
-            population |= outside(frame[name], info.population)
-        if info.possible:
-            z = standardize(frame[name])
-            permitted |= z >= cutoff
-    for check in (contracts or {}).values():
-        violated: object = check(frame)
-        if not isinstance(violated, pandas.Series) or violated.dtype != bool:
-            raise errors.InputError("a contract must return a boolean Series")
-        error |= violated.reindex(frame.index, fill_value=False)
-    classes = pandas.Series("none", index=frame.index, dtype=object)
-    classes[candidate] = "unclassified"
-    classes[candidate & permitted & ~error & ~population] = "real_extreme"
-    classes[population] = "population"
-    classes[error] = "error"
-    tier = "attested" if known or contracts else "unverified"
-    return Triage(classes, scores, candidate, tier)
 
+    fields: Mapping[str, Pedigree] | None = None
+    contracts: Mapping[str, Contract] | None = None
+    cutoff: float = CANDIDATE_Z
 
-def misrecorded(
-    frame: pandas.DataFrame,
-    provenance: Mapping[str, Pedigree],
-    contracts: Mapping[str, Contract] | None = None,
-) -> pandas.Series:
-    """Flags the rows classed `error` by provenance.
+    @staticmethod
+    def standardize(series: pandas.Series) -> pandas.Series:
+        """Computes the absolute robust z-score of a series.
 
-    Args:
-        frame: Exploration rows.
-        provenance: Field name -> provenance.
-        contracts: Name -> function returning a boolean Series that is True
-            where a cross-field contract is violated.
+        Args:
+            series: Numeric values.
 
-    Returns:
-        A boolean per row on the index of `frame`.
-    """
-    result = triage(frame, provenance, contracts)
-    return pandas.Series(
-        (result.classes == "error").to_numpy(dtype=bool), index=frame.index
-    )
+        Returns:
+            `|x - median| / (1.4826 * MAD)` per value, or all zeros where
+            the spread is zero or not finite. Missing values score zero.
+        """
+        values = series.astype(float)
+        centre = float(values.median())
+        mad = MAD_SCALE * float((values - centre).abs().median())
+        if not numpy.isfinite(mad) or mad == 0.0:
+            return pandas.Series(0.0, index=series.index)
+        return ((values - centre).abs() / mad).fillna(0.0)
 
+    @staticmethod
+    def outside(
+        series: pandas.Series, bounds: tuple[float, float]
+    ) -> pandas.Series:
+        """Flags values that lie outside inclusive bounds.
 
-def summary(result: Triage) -> dict[str, Any]:
-    """Summarises a triage result.
+        Args:
+            series: Numeric values.
+            bounds: Low and high limits, both allowed.
 
-    Args:
-        result: The triage to summarise.
+        Returns:
+            True where a non-missing value is below the low or above the
+            high limit.
+        """
+        low, high = bounds
+        values = series.astype(float)
+        return ((values < low) | (values > high)) & values.notna()
 
-    Returns:
-        A JSON-ready mapping of the rows per class and the tier.
-    """
-    return {"counts": result.counts(), "tier": result.tier}
+    def triage(self, frame: pandas.DataFrame) -> Triage:
+        """Classes every row by provenance.
+
+        Args:
+            frame: Exploration rows.
+
+        Returns:
+            The triage. A numeric column without provenance still ranks
+            candidates but cannot produce `error`, `population` or
+            `real_extreme`.
+
+        Raises:
+            InputError: If `fields` names a column the frame lacks, or a
+                contract does not return a boolean Series.
+        """
+        known = dict(self.fields or {})
+        numeric = [
+            str(c)
+            for c in frame.columns
+            if pandas.api.types.is_numeric_dtype(frame[c])
+            and not pandas.api.types.is_bool_dtype(frame[c])
+        ]
+        # The largest robust z-score of each row; zeros without numeric
+        # columns.
+        if numeric:
+            scores = pandas.concat(
+                [self.standardize(frame[c]) for c in numeric], axis=1
+            ).max(axis=1)
+        else:
+            scores = pandas.Series(0.0, index=frame.index)
+        candidate = scores >= self.cutoff
+        error = pandas.Series(data=False, index=frame.index)
+        population = pandas.Series(data=False, index=frame.index)
+        permitted = pandas.Series(data=False, index=frame.index)
+        for name, info in known.items():
+            if name not in frame.columns:
+                logger.debug("refused provenance for an unknown column")
+                raise errors.InputError(
+                    f"provenance names unknown column '{name}'"
+                )
+            if info.instrument is not None:
+                error |= self.outside(frame[name], info.instrument)
+            if info.population is not None:
+                population |= self.outside(frame[name], info.population)
+            if info.possible:
+                z = self.standardize(frame[name])
+                permitted |= z >= self.cutoff
+        for check in (self.contracts or {}).values():
+            violated: object = check(frame)
+            if (
+                not isinstance(violated, pandas.Series)
+                or violated.dtype != bool
+            ):
+                logger.debug("refused a contract that is not a boolean Series")
+                raise errors.InputError(
+                    "a contract must return a boolean Series"
+                )
+            error |= violated.reindex(frame.index, fill_value=False)
+        classes = pandas.Series("none", index=frame.index, dtype=object)
+        classes[candidate] = "unclassified"
+        classes[candidate & permitted & ~error & ~population] = "real_extreme"
+        classes[population] = "population"
+        classes[error] = "error"
+        tier = "attested" if known or self.contracts else "unverified"
+        return Triage(
+            classes=classes, scores=scores, candidates=candidate, tier=tier
+        )
+
+    def misrecorded(self, frame: pandas.DataFrame) -> pandas.Series:
+        """Flags the rows classed `error` by provenance.
+
+        Args:
+            frame: Exploration rows.
+
+        Returns:
+            A boolean per row on the index of `frame`.
+        """
+        result = self.triage(frame)
+        return pandas.Series(
+            (result.classes == "error").to_numpy(dtype=bool),
+            index=frame.index,
+        )

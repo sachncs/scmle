@@ -27,19 +27,19 @@ def test_exact_flags_keep_the_first_copy():
     frame = table(20)
     frame.loc[15] = frame.loc[3]
     frame.loc[17] = frame.loc[3]
-    flags = duplicates.verbatim(frame, list(frame.columns))
+    flags = duplicates.Detector().verbatim(frame, list(frame.columns))
     assert list(numpy.flatnonzero(flags)) == [15, 17]
 
 
 def test_exact_flags_with_no_columns_flag_nothing():
-    assert not duplicates.verbatim(table(5), []).any()
+    assert not duplicates.Detector().verbatim(table(5), []).any()
 
 
 def test_near_flags_find_jittered_copies_but_not_distinct_rows():
     frame = table(300)
     copies = frame.iloc[:30].copy() + 1e-3
     both = pandas.concat([frame, copies], ignore_index=True)
-    flags = duplicates.approximate(both, list(both.columns), 0.01)
+    flags = duplicates.Detector(cut=0.01).approximate(both, list(both.columns))
     assert flags[300:].all() and not flags[:300].any()
 
 
@@ -48,8 +48,12 @@ def test_near_flags_cut_boundary_is_inclusive_in_rms_units():
     pair = pandas.DataFrame({"a": [100.0, 101.0]})
     both = pandas.concat([frame, pair], ignore_index=True)
     gap = 1.0 / both["a"].std(ddof=0)  # the pair's distance in column sds
-    assert duplicates.approximate(both, ["a"], gap * (1 + 1e-9))[-1]
-    assert not duplicates.approximate(both, ["a"], gap * (1 - 1e-6))[-1]
+    assert duplicates.Detector(cut=gap * (1 + 1e-9)).approximate(both, ["a"])[
+        -1
+    ]
+    assert not duplicates.Detector(cut=gap * (1 - 1e-6)).approximate(
+        both, ["a"]
+    )[-1]
 
 
 def test_text_columns_block_comparisons():
@@ -60,24 +64,26 @@ def test_text_columns_block_comparisons():
         }
     )
     cols = ["k", "v"]
-    flags = duplicates.approximate(frame, cols, 0.001)
+    flags = duplicates.Detector(cut=0.001).approximate(frame, cols)
     assert list(numpy.flatnonzero(flags)) == [
         20
     ]  # row 21 differs in k from row 0
-    assert not duplicates.approximate(frame[["k"]], ["k"], 0.1).any()
+    assert (
+        not duplicates.Detector(cut=0.1).approximate(frame[["k"]], ["k"]).any()
+    )
 
 
 def test_near_flags_validate_the_cut():
     for bad in (0.0, -1.0, float("nan"), float("inf")):
         with pytest.raises(ValueError, match="cut"):
-            duplicates.approximate(table(5), ["a"], bad)
+            duplicates.Detector(cut=bad).approximate(table(5), ["a"])
 
 
 def test_duplicate_flags_combine_exact_and_near():
     frame = table(100)
     frame.loc[100] = frame.loc[1]
     frame.loc[101] = frame.loc[2] + 1e-4
-    flags = duplicates.flag(frame)
+    flags = duplicates.Detector().flag(frame)
     assert flags[100] and flags[101] and flags.sum() == 2
     assert flags.index.equals(frame.index)
 
@@ -89,7 +95,9 @@ def test_assess_duplicates_report_and_exact_interval():
     conflict = frame.iloc[5:6].copy()
     conflict["y"] = 1 - conflict["y"]
     both = pandas.concat([frame, extra, conflict], ignore_index=True)
-    report = duplicates.assess(both, columns=["a", "b", "c"], target="y")
+    report = duplicates.Detector().assess(
+        both, columns=["a", "b", "c"], target="y"
+    )
     assert report.rows == 106 and report.exact_extra == 6 and report.groups == 6
     assert report.conflicts == 1
     assert report.exact_rate == pytest.approx(6 / 106)
@@ -97,15 +105,17 @@ def test_assess_duplicates_report_and_exact_interval():
     assert report.exact_interval == pytest.approx((ref.low, ref.high))
     assert report.near == 0 and report.cut == duplicates.DEFAULT_CUT
     assert report.encode()["groups"] == 6
-    plain = duplicates.assess(both)
+    plain = duplicates.Detector().assess(both)
     assert plain.conflicts == 0
 
 
 def test_robust_z_by_hand():
     series = pandas.Series([1.0, 2.0, 3.0, 4.0, 100.0])
-    z = outliers.standardize(series)
+    z = outliers.Provenance.standardize(series)
     assert z.iloc[4] == pytest.approx(97.0 / (1.4826 * 1.0))
-    assert outliers.standardize(pandas.Series([2.0] * 5)).sum() == 0.0
+    assert (
+        outliers.Provenance.standardize(pandas.Series([2.0] * 5)).sum() == 0.0
+    )
 
 
 def triage_frame():
@@ -129,7 +139,9 @@ def test_triage_assigns_class_only_from_provenance():
             possible=True,
         )
     }
-    result = outliers.triage(frame, info, {"neg": lambda f: f["v"] < -10})
+    result = outliers.Provenance(
+        fields=info, contracts={"neg": lambda f: f["v"] < -10}
+    ).triage(frame)
     assert result.classes[0] == "error"
     assert result.classes[1] == "real_extreme"
     assert result.classes[2] == "unclassified"
@@ -143,7 +155,7 @@ def test_triage_assigns_class_only_from_provenance():
 
 
 def test_without_provenance_everything_flagged_is_unclassified_and_kept():
-    result = outliers.triage(triage_frame())
+    result = outliers.Provenance().triage(triage_frame())
     assert result.tier == "unverified"
     assert set(result.classes.unique()) == {"none", "unclassified"}
     assert result.classes[0] == "unclassified"
@@ -152,39 +164,42 @@ def test_without_provenance_everything_flagged_is_unclassified_and_kept():
 def test_range_violation_is_an_error_even_when_not_a_ranked_candidate():
     frame = pandas.DataFrame({"v": numpy.linspace(0, 100, 101)})
     frame.loc[5, "v"] = 100.5
-    result = outliers.triage(
-        frame, {"v": outliers.Pedigree(instrument=(0, 100))}
-    )
+    result = outliers.Provenance(
+        fields={"v": outliers.Pedigree(instrument=(0, 100))}
+    ).triage(frame)
     assert result.classes[5] == "error" and not result.candidates[5]
-    flags = outliers.misrecorded(
-        frame, {"v": outliers.Pedigree(instrument=(0, 100))}
-    )
+    flags = outliers.Provenance(
+        fields={"v": outliers.Pedigree(instrument=(0, 100))}
+    ).misrecorded(frame)
     assert list(numpy.flatnonzero(flags)) == [5]
 
 
 def test_range_bounds_are_inclusive_and_missing_is_ignored():
     frame = pandas.DataFrame({"v": [0.0, 100.0, numpy.nan, 100.0001, -0.0001]})
-    mask = outliers.outside(frame["v"], (0.0, 100.0))
+    mask = outliers.Provenance.outside(frame["v"], (0.0, 100.0))
     assert list(mask) == [False, False, False, True, True]
 
 
 def test_extremes_possible_false_keeps_candidates_unclassified():
     frame = triage_frame()
     info = {"v": outliers.Pedigree(instrument=(-100.0, 100.0), possible=False)}
-    assert outliers.triage(frame, info).classes[1] == "unclassified"
+    assert (
+        outliers.Provenance(fields=info).triage(frame).classes[1]
+        == "unclassified"
+    )
 
 
 def test_triage_rejects_bad_provenance_and_contracts():
     frame = triage_frame()
     with pytest.raises(ValueError, match="unknown column"):
-        outliers.triage(frame, {"zz": outliers.Pedigree()})
+        outliers.Provenance(fields={"zz": outliers.Pedigree()}).triage(frame)
     with pytest.raises(ValueError, match="boolean"):
-        outliers.triage(frame, None, {"bad": lambda f: f["v"]})
+        outliers.Provenance(contracts={"bad": lambda f: f["v"]}).triage(frame)
 
 
 def test_triage_without_provenance_is_unverified():
     frame = triage_frame()
-    assert outliers.summary(outliers.triage(frame))["tier"] == "unverified"
+    assert outliers.Provenance().triage(frame).summary()["tier"] == "unverified"
 
 
 def test_registry_hashes_whole_modules_and_covers_every_detector():
@@ -210,7 +225,7 @@ def sentinel_table():
 
 def test_pipeline_runs_sentinels_first_and_recodes_before_later_detectors():
     frame = sentinel_table()
-    result = pipeline.run(frame, target="y", seed=0)
+    result = pipeline.Findings.run(frame, target="y", seed=0)
     assert result.order == registry.EXECUTION_ORDER
     assert result.log and result.log[0]["recoded"] == 30
     # missingness saw the recoded gaps; the raw table has none
@@ -225,14 +240,17 @@ def test_pipeline_runs_sentinels_first_and_recodes_before_later_detectors():
 
 def test_pipeline_declines_label_noise_without_a_target_or_features():
     frame = sentinel_table()
-    assert "no target" in pipeline.run(frame).skipped["f5-label-noise"]
+    assert "no target" in pipeline.Findings.run(frame).skipped["f5-label-noise"]
     only = frame[["y"]]
     assert (
         "numeric features"
-        in pipeline.run(only, target="y").skipped["f5-label-noise"]
+        in pipeline.Findings.run(only, target="y").skipped["f5-label-noise"]
     )
     tiny = frame.iloc[:20]
-    assert "50" in pipeline.run(tiny, target="y").skipped["f5-label-noise"]
+    assert (
+        "50"
+        in pipeline.Findings.run(tiny, target="y").skipped["f5-label-noise"]
+    )
 
 
 def passing_store(detector_id, defect):
@@ -248,10 +266,10 @@ def passing_store(detector_id, defect):
         alarms=0,
         seeds=(0, "c", 0),
     )
-    policy = certificates.Standard(0.8, 0.05, 0.95)
+    policy = certificates.Standard(recall=0.8, alarms=0.05, confidence=0.95)
     return certificates.Store(
         [
-            certificates.certify(
+            certificates.Certification.certify(
                 detector_id, spec.digest(), "c" * 64, (0,), [cert], policy
             )
         ]
@@ -259,18 +277,18 @@ def passing_store(detector_id, defect):
 
 
 def test_gate_status_is_descriptive_without_a_current_passing_certificate():
-    none = pipeline.adjudication(None, "f5-sentinel")
+    none = registry.SPECS["f5-sentinel"].authority(None)
     assert set(none.values()) == {certificates.Authority.DESCRIPTIVE}
     store = passing_store("f5-sentinel", "sentinel")
-    status = pipeline.adjudication(store, "f5-sentinel")
+    status = registry.SPECS["f5-sentinel"].authority(store)
     assert status["sentinel"] is certificates.Authority.GATING
-    empty = pipeline.adjudication(certificates.Store(), "f5-sentinel")
+    empty = registry.SPECS["f5-sentinel"].authority(certificates.Store())
     assert empty["sentinel"] is certificates.Authority.DESCRIPTIVE
     other = passing_store("f5-duplicates", "duplicate_exact")
-    assert pipeline.adjudication(other, "f5-sentinel")["sentinel"] is (
+    assert registry.SPECS["f5-sentinel"].authority(other)["sentinel"] is (
         certificates.Authority.DESCRIPTIVE
     )
-    result = pipeline.run(sentinel_table(), store=store)
+    result = pipeline.Findings.run(sentinel_table(), store=store)
     assert (
         result.status["f5-sentinel"]["sentinel"]
         is certificates.Authority.GATING
@@ -287,5 +305,5 @@ def test_a_missing_text_value_does_not_break_the_block_key():
             "v": [*numpy.arange(20.0), 0.0, 1.0],
         }
     )
-    flags = duplicates.approximate(frame, ["k", "v"], 0.01)
+    flags = duplicates.Detector(cut=0.01).approximate(frame, ["k", "v"])
     assert flags[-2:].all() and not flags[:20].any()

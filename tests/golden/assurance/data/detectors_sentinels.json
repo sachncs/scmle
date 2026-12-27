@@ -871,7 +871,7 @@
     "value": -999.0
    },
    {
-    "__type__": "Suspect",
+    "__type__": "Dictionary",
     "column": "c",
     "count": 8,
     "expected": null,
@@ -2008,7 +2008,7 @@
  },
  "scour": [
   {
-   "__type__": "Suspect",
+   "__type__": "Dictionary",
    "column": "c",
    "count": 8,
    "expected": null,

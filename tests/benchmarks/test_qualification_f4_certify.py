@@ -10,6 +10,7 @@ from scmle.assurance.admissibility import asof
 from scmle.assurance.admissibility import leakage
 from scmle.assurance.admissibility import reconciliation
 from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.contracts import qualification
 
 
@@ -45,7 +46,7 @@ def test_stale_and_missing_certificates_are_reported():
         )
         for d, defects in f4_certify.required_defects().items()
     }
-    report = certificates.audit(store, forged)
+    report = store.audit(forged)
     assert set(report.stale) == set(forged)
 
 
@@ -143,11 +144,12 @@ def test_the_cheap_certificates_reproduce_and_pass():
 
 
 def test_detector_code_hashes_cover_the_whole_module():
-    assert f4_certify.current_digests()[
-        asof.DETECTOR_ID
-    ] == certificates.fingerprint(asof)
+    assert (
+        f4_certify.current_digests()[asof.DETECTOR_ID]
+        == hashing.Code(objects=(asof,)).digest()
+    )
     assert f4_certify.current_digests()[reconciliation.DETECTOR_ID] == (
-        certificates.fingerprint(reconciliation)
+        hashing.Code(objects=(reconciliation,)).digest()
     )
     assert isinstance(f4_certify.asof_world(0)[0], pandas.DataFrame)
 
@@ -204,7 +206,7 @@ def issued(failing=()):
             for defect in defects
         ]
         store.add(
-            certificates.certify(
+            certificates.Certification.certify(
                 detector,
                 digests[detector],
                 "0" * 64,

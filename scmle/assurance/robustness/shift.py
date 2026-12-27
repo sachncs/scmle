@@ -48,6 +48,7 @@ from sklearn import ensemble
 from sklearn import metrics
 
 from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.assurance.ledger import controls
 from scmle.assurance.robustness import columns
 from scmle.contracts import errors
@@ -201,7 +202,7 @@ def decide(
     """
     if not rejected:
         return qualification.Decision.PASS
-    return certificates.demote(requested, gate)
+    return gate.demote(requested)
 
 
 def shuffle(
@@ -667,4 +668,4 @@ def fingerprint() -> str:
     Returns:
         The code hash that keys this module's certificates.
     """
-    return certificates.fingerprint(sys.modules[__name__])
+    return hashing.Code(objects=(sys.modules[__name__],)).digest()

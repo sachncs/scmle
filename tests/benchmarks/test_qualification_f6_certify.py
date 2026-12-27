@@ -56,7 +56,7 @@ def issued(failing=()):
             for defect in defects
         ]
         store.add(
-            certificates.certify(
+            certificates.Certification.certify(
                 detector, digests[detector], "0" * 64, (0,), results, policy
             )
         )
@@ -90,26 +90,26 @@ def test_missing_and_stale_certificates_are_reported():
         detector: ("0" * 64, defects[0])
         for detector, defects in f6_certify.required_defects().items()
     }
-    assert set(certificates.audit(stored(), forged).stale) == set(forged)
+    assert set(stored().audit(forged).stale) == set(forged)
 
 
 def test_the_floors_were_fixed_before_measuring():
     variables = acceptance.load()
     alpha = variables["alpha"].value
     shift_policy = certificates.Standard(
-        variables["shift_recall_min"].value,
-        acceptance.sized(shift.ALPHA, variables).bound,
-        1 - 2 * alpha,
-        "exact",
+        recall=variables["shift_recall_min"].value,
+        alarms=acceptance.sized(shift.ALPHA, variables).bound,
+        confidence=1 - 2 * alpha,
+        method="exact",
     )
     assert shift_policy == f6_certify.SHIFT_POLICY
     assert shift_policy.recall == 0.80
     assert shift_policy.alarms == pytest.approx(0.05 * 1.69)
     stability_policy = certificates.Standard(
-        variables["stability_recall_min"].value,
-        variables["stability_false_alarm_max"].value,
-        1 - 2 * alpha,
-        "exact",
+        recall=variables["stability_recall_min"].value,
+        alarms=variables["stability_false_alarm_max"].value,
+        confidence=1 - 2 * alpha,
+        method="exact",
     )
     assert stability_policy == f6_certify.STABILITY_POLICY
     assert (stability_policy.recall, stability_policy.alarms) == (0.80, 0.10)
@@ -142,9 +142,9 @@ def test_a_certificate_under_another_policy_is_reported():
     assert f6_certify.problems(store) == []
     digests = f6_certify.current_digests()
     (cert,) = store.current(shift.MMD_ID, digests[shift.MMD_ID])
-    old = certificates.Standard(0.80, 0.075, 0.95)
+    old = certificates.Standard(recall=0.80, alarms=0.075, confidence=0.95)
     store.add(
-        certificates.certify(
+        certificates.Certification.certify(
             cert.detector,
             cert.digests["code"],
             cert.digests["corpus"],

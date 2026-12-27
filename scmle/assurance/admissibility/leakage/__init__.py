@@ -102,6 +102,7 @@ from scmle.assurance.admissibility.leakage.skill import decide
 from scmle.assurance.admissibility.leakage.skill import Skill
 from scmle.assurance.admissibility.leakage.skill import summarize
 from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.runtime import randomness
@@ -442,12 +443,12 @@ def fingerprint() -> str:
 
     Returns:
         The code hash of the package and each of its modules, in name
-        order, as computed by `certificates.fingerprint`.
+        order, as computed by `hashing.Code`.
     """
-    return certificates.fingerprint(
-        *(
+    return hashing.Code(
+        objects=tuple(
             sys.modules[name]
             for name in sorted(sys.modules)
             if name == __name__ or name.startswith(f"{__name__}.")
         )
-    )
+    ).digest()

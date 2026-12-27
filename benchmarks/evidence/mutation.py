@@ -81,7 +81,7 @@ from mutmut.mutation import file_mutation
 import numpy
 
 from benchmarks import acceptance
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.contracts import errors
 import scmle.evaluation.coverage
 
@@ -853,31 +853,33 @@ def digest() -> str:
     Returns:
         The `code_hash` of this module's measuring functions.
     """
-    return certificates.fingerprint(
-        population,
-        mutants,
-        reason,
-        frame,
-        stratum,
-        required,
-        design,
-        allocate,
-        draw,
-        dotted,
-        imports,
-        suite,
-        catalog,
-        pick,
-        classify,
-        configure,
-        idle,
-        attempts,
-        fault,
-        pooled,
-        trial,
-        examine,
-        pool,
-    )
+    return hashing.Code(
+        objects=(
+            population,
+            mutants,
+            reason,
+            frame,
+            stratum,
+            required,
+            design,
+            allocate,
+            draw,
+            dotted,
+            imports,
+            suite,
+            catalog,
+            pick,
+            classify,
+            configure,
+            idle,
+            attempts,
+            fault,
+            pooled,
+            trial,
+            examine,
+            pool,
+        )
+    ).digest()
 
 
 def measure() -> dict[str, Any]:

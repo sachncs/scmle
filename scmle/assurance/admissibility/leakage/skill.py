@@ -59,7 +59,7 @@ def decide(
         raw = qualification.Decision.WARN
     else:
         raw = qualification.Decision.PASS
-    return certificates.demote(raw, gate)
+    return gate.demote(raw)
 
 
 def summarize(

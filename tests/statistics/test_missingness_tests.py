@@ -22,7 +22,7 @@ def mcar_p_value(rng, rho):
     gaps = rng.random(values.shape) < 0.2
     gaps[:, 0] = False
     values[gaps] = numpy.nan
-    result = missingness.little_mcar_test(
+    result = missingness.Mcar.test(
         pandas.DataFrame(values, columns=["a", "b", "c"])
     )
     return None if result is None else result.p_value

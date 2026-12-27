@@ -135,11 +135,13 @@ def digest(*objects: Any, root: Path = ROOT) -> str:
         module = module or inspect.getmodule(item)
         if module is not None:
             names.add(name(module))
-    parts = [hashing.fingerprint(*objects)]
+    parts = [hashing.Code(objects=tuple(objects)).digest()]
     for found in closure(names, root):
         path = locate(found, root)
         if path is None:
             continue
         parts.append(found)
-        parts.append(hashing.digest(path.read_text(encoding="utf-8")))
+        parts.append(
+            hashing.Source(text=path.read_text(encoding="utf-8")).digest()
+        )
     return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()

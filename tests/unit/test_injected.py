@@ -30,7 +30,7 @@ def frame(rows=300, missing=12, seed=0):
 
 def test_detect_leaves_out_rows_without_a_label():
     features, target = frame()
-    report = labels.detect(features, target, seed=0)
+    report = labels.Detector(seed=0).detect(features, target)
     assert report.received == len(target)
     assert report.checked == int(target.notna().sum())
     assert report.bound == 0.0
@@ -43,7 +43,7 @@ def test_detect_drops_audited_rows_without_a_label():
     audited = numpy.concatenate([unlabelled[:2], numpy.arange(40)])
     audited = numpy.unique(audited)
     audit = pandas.Series(numpy.zeros(len(audited), dtype=bool), index=audited)
-    report = labels.detect(features, target, seed=0, audit=audit)
+    report = labels.Detector(seed=0).detect(features, target, audit)
     kept = len(numpy.setdiff1d(audited, unlabelled))
     assert report.rate.audited == kept
 
@@ -51,13 +51,13 @@ def test_detect_drops_audited_rows_without_a_label():
 def test_detect_caps_only_the_labelled_rows(monkeypatch):
     features, target = frame(rows=200, missing=10)
     monkeypatch.setattr(labels, "MAX_ROWS", 120)
-    report = labels.detect(features, target, seed=0)
+    report = labels.Detector(seed=0).detect(features, target)
     assert report.checked == 120 and report.received == 200
-    assert report.bound == pytest.approx(labels.hoeffding(120))
+    assert report.bound == pytest.approx(labels.Detector.hoeffding(120))
 
 
 def test_pipeline_runs_label_noise_on_a_target_with_missing_labels():
     features, target = frame()
-    found = pipeline.run(features.assign(y=target), target="y")
+    found = pipeline.Findings.run(features.assign(y=target), target="y")
     assert "f5-label-noise" in found.results
     assert "f5-label-noise" not in found.skipped

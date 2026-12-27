@@ -510,8 +510,8 @@ def digest() -> str:
         )
         if found.name != "__main__"
     ]
-    own = hashing.fingerprint(*modules)
-    gates = hashing.fingerprint(*criteria.sites())
+    own = hashing.Code(objects=tuple(modules)).digest()
+    gates = hashing.Code(objects=tuple(criteria.sites())).digest()
     table = hashlib.sha256(registry.PATH.read_bytes()).hexdigest()
     return hashlib.sha256(f"{own}{gates}{table}".encode()).hexdigest()
 

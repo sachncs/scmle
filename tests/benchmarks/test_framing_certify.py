@@ -6,6 +6,7 @@ from benchmarks import sources
 from benchmarks.qualification import __main__
 from benchmarks.qualification import framing_certify
 from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import intervals
 from scmle.assurance.framing import baseline
 
 
@@ -26,15 +27,12 @@ def test_measured_floors_are_recomputed_from_counts():
     assert document["min_clusters_measured"] == baseline.MIN_CLUSTERS
     labels = document["selective_labels"]
     policy = framing_certify.LABEL_POLICY
-    low = certificates.interval(
-        labels["detected"], labels["planted"], policy.confidence, policy.method
-    )[0]
-    high = certificates.interval(
-        labels["false_alarms"],
-        labels["clean"],
-        policy.confidence,
-        policy.method,
-    )[1]
+    low = intervals.Proportion(
+        successes=labels["detected"], trials=labels["planted"]
+    ).interval(policy.confidence, policy.method)[0]
+    high = intervals.Proportion(
+        successes=labels["false_alarms"], trials=labels["clean"]
+    ).interval(policy.confidence, policy.method)[1]
     assert low >= framing_certify.LABEL_POLICY.recall
     assert high <= framing_certify.LABEL_POLICY.alarms
     assert document["schema_fuzz"]["accepted"] == 0

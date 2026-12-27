@@ -19,47 +19,18 @@ from collections.abc import Sequence
 import dataclasses
 import enum
 import json
+import logging
 from pathlib import Path
 from typing import Any
 from typing import ClassVar
 from typing import Self
 
-from scmle.assurance.detectors.hashing import checksum
-from scmle.assurance.detectors.hashing import digest
-from scmle.assurance.detectors.hashing import fingerprint
-from scmle.assurance.detectors.hashing import require
-from scmle.assurance.detectors.intervals import bound
-from scmle.assurance.detectors.intervals import interval
-from scmle.assurance.detectors.intervals import METHODS
+from scmle.assurance.detectors import hashing
+from scmle.assurance.detectors import intervals
 from scmle.contracts import errors
 from scmle.contracts import qualification
 
-# The hashing names live in `hashing` and the interval names in `intervals`;
-# both stay importable from here.
-__all__ = [
-    "INTERVAL_TOLERANCE",
-    "METHODS",
-    "PAIR_LENGTH",
-    "SCHEMA_VERSION",
-    "Audit",
-    "Authority",
-    "CertificateError",
-    "Certification",
-    "Freshness",
-    "Outcome",
-    "StaleError",
-    "Standard",
-    "Store",
-    "audit",
-    "bound",
-    "certify",
-    "checksum",
-    "demote",
-    "digest",
-    "fingerprint",
-    "interval",
-    "require",
-]
+logger = logging.getLogger(__name__)
 
 SCHEMA_VERSION = 1
 INTERVAL_TOLERANCE = 1e-9
@@ -80,6 +51,27 @@ class Authority(enum.StrEnum):
     GATING = "gating"
     DESCRIPTIVE = "descriptive"
 
+    def demote(
+        self, decision: qualification.Decision
+    ) -> qualification.Decision:
+        """Limits a descriptive check to a warning at most.
+
+        Args:
+            decision: The decision the check reached.
+
+        Returns:
+            `decision` when the check is gating or the decision is not a
+            block or quarantine; otherwise a warning.
+        """
+        if self is Authority.GATING:
+            return decision
+        if decision in (
+            qualification.Decision.BLOCK,
+            qualification.Decision.QUARANTINE,
+        ):
+            return qualification.Decision.WARN
+        return decision
+
 
 class Freshness(enum.StrEnum):
     """How the store relates to a detector's current code."""
@@ -89,7 +81,7 @@ class Freshness(enum.StrEnum):
     MISSING = "missing"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Standard:
     """Pre-registered floors a detector must clear to be certified.
 
@@ -127,9 +119,13 @@ class Standard:
             self.confidence
         )
         if not 0.0 < confidence < 1.0:
+            logger.debug("refused the confidence %s", confidence)
             raise errors.InputError("confidence must be within (0, 1)")
-        if self.method not in METHODS:
-            raise errors.InputError(f"method must be one of {METHODS}")
+        if self.method not in intervals.METHODS:
+            logger.debug("refused the interval method %r", self.method)
+            raise errors.InputError(
+                f"method must be one of {intervals.METHODS}"
+            )
 
     def encode(self) -> dict[str, Any]:
         """Returns the policy as a JSON-ready record.
@@ -157,7 +153,7 @@ class Standard:
         return cls(**qualification.Stored(kind=cls).require(record))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Outcome:
     """Measured result for one defect type, with its verdict.
 
@@ -197,20 +193,16 @@ class Outcome:
             rate is at most the false-alarm ceiling, both by the policy's
             method.
         """
-        recall = interval(
-            certificate.detected,
-            certificate.planted,
-            policy.confidence,
-            policy.method,
-        )
-        alarms = interval(
-            certificate.alarms,
-            certificate.clean,
-            policy.confidence,
-            policy.method,
-        )
+        recall = intervals.Proportion(
+            successes=certificate.detected, trials=certificate.planted
+        ).interval(policy.confidence, policy.method)
+        alarms = intervals.Proportion(
+            successes=certificate.alarms, trials=certificate.clean
+        ).interval(policy.confidence, policy.method)
         passed = recall[0] >= policy.recall and alarms[1] <= policy.alarms
-        return cls(certificate, recall, alarms, passed)
+        return cls(
+            certificate=certificate, recall=recall, alarms=alarms, passed=passed
+        )
 
     def encode(self) -> dict[str, Any]:
         """Returns the outcome as a JSON-ready record.
@@ -272,7 +264,7 @@ class Outcome:
         return expected
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Certification:
     """Certificate for one detector version on one corpus and seed set.
 
@@ -315,8 +307,8 @@ class Certification:
         qualification.Field(name="detector").require(self.detector)
         if set(self.digests) != {"code", "corpus"}:
             raise errors.InputError("digests must hold code and corpus")
-        require(self.digests["code"], "code digest")
-        require(self.digests["corpus"], "corpus digest")
+        hashing.Sha(name="code digest").require(self.digests["code"])
+        hashing.Sha(name="corpus digest").require(self.digests["corpus"])
         object.__setattr__(self, "digests", dict(self.digests))
         qualification.Field(name="seeds").tupled(self.seeds)
         if not self.seeds:
@@ -334,6 +326,42 @@ class Certification:
                 raise errors.InputError(
                     "outcome belongs to a different detector"
                 )
+
+    @classmethod
+    def certify(
+        cls,
+        detector_id: str,
+        code_digest: str,
+        corpus_digest: str,
+        seeds: Sequence[int],
+        results: Sequence[qualification.Certificate],
+        policy: Standard,
+        created: str | None = None,
+    ) -> Self:
+        """Judges measured results against a policy.
+
+        Args:
+            detector_id: Detector that was measured.
+            code_digest: `hashing.Code` digest of the measured code.
+            corpus_digest: `hashing.Corpus` digest of the data used.
+            seeds: Run seeds of the injections.
+            results: One measured `Certificate` per defect type.
+            policy: Pre-registered floors.
+            created: Optional ISO timestamp supplied by the caller.
+
+        Returns:
+            The certificate, with a verdict per defect type. An empty
+            `results` or a repeated defect type raises `ValueError`.
+        """
+        outcomes = tuple(Outcome.measure(r, policy) for r in results)
+        return cls(
+            detector=detector_id,
+            digests={"code": code_digest, "corpus": corpus_digest},
+            seeds=tuple(seeds),
+            policy=policy,
+            outcomes=outcomes,
+            created=created,
+        )
 
     @property
     def key(self) -> tuple[str, str, str, tuple[int, ...]]:
@@ -397,65 +425,7 @@ class Certification:
         )
 
 
-def certify(
-    detector_id: str,
-    code_digest: str,
-    corpus_digest: str,
-    seeds: Sequence[int],
-    results: Sequence[qualification.Certificate],
-    policy: Standard,
-    created: str | None = None,
-) -> Certification:
-    """Judges measured results against a policy.
-
-    Args:
-        detector_id: Detector that was measured.
-        code_digest: `fingerprint` of the measured code.
-        corpus_digest: `checksum` of the data used.
-        seeds: Run seeds of the injections.
-        results: One measured `Certificate` per defect type.
-        policy: Pre-registered floors.
-        created: Optional ISO timestamp supplied by the caller.
-
-    Returns:
-        The certificate, with a verdict per defect type. An empty `results`
-        or a repeated defect type raises `ValueError`.
-    """
-    outcomes = tuple(Outcome.measure(r, policy) for r in results)
-    return Certification(
-        detector=detector_id,
-        digests={"code": code_digest, "corpus": corpus_digest},
-        seeds=tuple(seeds),
-        policy=policy,
-        outcomes=outcomes,
-        created=created,
-    )
-
-
-def demote(
-    decision: qualification.Decision, status: Authority
-) -> qualification.Decision:
-    """Limits a descriptive check to a warning at most.
-
-    Args:
-        decision: The decision the check reached.
-        status: Whether the check may gate.
-
-    Returns:
-        `decision` when the check is gating or the decision is not a block
-        or quarantine; otherwise a warning.
-    """
-    if status is Authority.GATING:
-        return decision
-    if decision in (
-        qualification.Decision.BLOCK,
-        qualification.Decision.QUARANTINE,
-    ):
-        return qualification.Decision.WARN
-    return decision
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Audit:
     """Gating detectors that lack a usable certificate.
 
@@ -660,29 +630,32 @@ class Store:
         """
         return cls.decode(json.loads(path.read_text(encoding="utf-8")))
 
+    def audit(self, gating: Mapping[str, tuple[str, str]]) -> Audit:
+        """Checks every gating detector has a current, passing certificate.
 
-def audit(store: Store, gating: Mapping[str, tuple[str, str]]) -> Audit:
-    """Checks every gating detector has a current, passing certificate.
+        Args:
+            gating: Detector id -> (current code hash, defect type it gates
+                on).
 
-    Args:
-        store: Certificates on file.
-        gating: Detector id -> (current code hash, defect type it gates on).
-
-    Returns:
-        Which detectors are missing, stale or uncertified.
-    """
-    missing: list[str] = []
-    stale: list[str] = []
-    uncertified: list[str] = []
-    for detector_id in sorted(gating):
-        digest, defect = gating[detector_id]
-        state = store.state(detector_id, digest)
-        if state is Freshness.MISSING:
-            missing.append(detector_id)
-        elif state is Freshness.STALE:
-            stale.append(detector_id)
-        elif store.status(detector_id, digest, defect) is not (
-            Authority.GATING
-        ):
-            uncertified.append(detector_id)
-    return Audit(tuple(missing), tuple(stale), tuple(uncertified))
+        Returns:
+            Which detectors are missing, stale or uncertified.
+        """
+        missing: list[str] = []
+        stale: list[str] = []
+        uncertified: list[str] = []
+        for detector_id in sorted(gating):
+            digest, defect = gating[detector_id]
+            state = self.state(detector_id, digest)
+            if state is Freshness.MISSING:
+                missing.append(detector_id)
+            elif state is Freshness.STALE:
+                stale.append(detector_id)
+            elif self.status(detector_id, digest, defect) is not (
+                Authority.GATING
+            ):
+                uncertified.append(detector_id)
+        return Audit(
+            missing=tuple(missing),
+            stale=tuple(stale),
+            uncertified=tuple(uncertified),
+        )

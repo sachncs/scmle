@@ -1,15 +1,18 @@
 """How well each imputation strategy fills the gaps, fitted in the folds.
 
-The missingness detector (`missingness.investigate`) argues the mechanism
-of the gaps; this module measures the remedy. Each imputer is fitted on a
-fold's training rows only, and its error is read on observed cells of the
-held-out rows that are hidden for the purpose. Nothing here gates a run, so
-the detector's certificate does not cover it.
+The missingness detector (`missingness.Missingness.investigate`) argues the
+mechanism of the gaps; this module measures the remedy. Each imputer is
+fitted on a fold's training rows only, and its error is read on observed
+cells of the held-out rows that are hidden for the purpose. Nothing here
+gates a run, so the detector's certificate does not cover it. Each strategy
+is an `Imputer` subclass registered under its name.
 """
 
+import abc
 import dataclasses
 import logging
 from typing import Any
+from typing import ClassVar
 
 import numpy
 from sklearn import impute
@@ -21,36 +24,58 @@ from scmle.runtime import randomness
 
 logger = logging.getLogger(__name__)
 
-STRATEGIES = ("mean", "median", "knn")
 HOLDOUT_SHARE = 0.1
+NEIGHBOURS = 5
 
 
-@dataclasses.dataclass(frozen=True)
-class Imputer:
+class Imputer(abc.ABC):
     """One imputation strategy, fitted only on the rows it is given.
 
+    Each strategy is a subclass registered under its name.
+
     Attributes:
-        strategy: One of `STRATEGIES`.
+        strategy: Name the strategy is registered under.
+        members: Every registered strategy class, by name.
     """
 
-    strategy: str
+    strategy: ClassVar[str] = ""
+    members: ClassVar[dict[str, type["Imputer"]]] = {}
 
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        """Registers a concrete subclass under its strategy name.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        if cls.strategy:
+            Imputer.members[cls.strategy] = cls
+
+    @classmethod
+    def named(cls, strategy: str) -> "Imputer":
+        """Returns the imputer registered under a strategy name.
+
+        Args:
+            strategy: Name of a registered strategy.
+
+        Returns:
+            An instance of the registered strategy.
+
+        Raises:
+            InputError: If no strategy is registered under `strategy`.
+        """
+        if strategy not in cls.members:
+            logger.debug("refused the unknown imputation strategy %r", strategy)
+            raise errors.InputError(f"strategy must be one of {STRATEGIES}")
+        return cls.members[strategy]()
+
+    @abc.abstractmethod
     def build(self) -> Any:
         """Builds an unfitted imputer for the strategy.
 
         Returns:
             A scikit-learn imputer that keeps all-missing columns.
-
-        Raises:
-            ValueError: If `strategy` is not one of `STRATEGIES`.
         """
-        if self.strategy in ("mean", "median"):
-            return impute.SimpleImputer(
-                strategy=self.strategy, keep_empty_features=True
-            )
-        if self.strategy == "knn":
-            return impute.KNNImputer(n_neighbors=5, keep_empty_features=True)
-        raise errors.InputError(f"strategy must be one of {STRATEGIES}")
 
     def fit(self, values: numpy.ndarray, train: numpy.ndarray) -> Any:
         """Fits an imputer on the rows `train` of `values` and nothing else.
@@ -93,7 +118,53 @@ class Imputer:
         ]
 
 
-@dataclasses.dataclass(frozen=True)
+class Simple(Imputer):
+    """Fills each column with one statistic of its training rows."""
+
+    def build(self) -> Any:
+        """Builds an unfitted simple imputer for the statistic.
+
+        Returns:
+            A scikit-learn `SimpleImputer` that keeps all-missing columns.
+        """
+        return impute.SimpleImputer(
+            strategy=self.strategy, keep_empty_features=True
+        )
+
+
+class Mean(Simple):
+    """Fills each column with its training mean."""
+
+    strategy = "mean"
+
+
+class Median(Simple):
+    """Fills each column with its training median."""
+
+    strategy = "median"
+
+
+class Neighbours(Imputer):
+    """Fills each gap from the nearest training rows."""
+
+    strategy = "knn"
+
+    def build(self) -> Any:
+        """Builds an unfitted nearest-neighbour imputer.
+
+        Returns:
+            A scikit-learn `KNNImputer` of `NEIGHBOURS` neighbours that keeps
+            all-missing columns.
+        """
+        return impute.KNNImputer(
+            n_neighbors=NEIGHBOURS, keep_empty_features=True
+        )
+
+
+STRATEGIES = tuple(Imputer.members)
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Benchmark:
     """Held-out imputation error of every strategy, fitted in the folds.
 
@@ -130,7 +201,7 @@ class Benchmark:
         spread = numpy.where(spread > 0, spread, 1.0)
         found: dict[str, float] = {}
         for strategy in STRATEGIES:
-            scores = self.score(values, Imputer(strategy), spread)
+            scores = self.score(values, Imputer.named(strategy), spread)
             found[strategy] = (
                 float(numpy.mean(scores)) if scores else float("nan")
             )
@@ -171,11 +242,3 @@ class Benchmark:
             diff = (filled[rows, cols] - truth) / spread[cols]
             scores.append(float(numpy.sqrt(numpy.mean(diff**2))))
         return scores
-
-
-__all__ = [
-    "HOLDOUT_SHARE",
-    "STRATEGIES",
-    "Benchmark",
-    "Imputer",
-]

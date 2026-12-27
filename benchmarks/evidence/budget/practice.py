@@ -24,7 +24,7 @@ from typing import Any
 from benchmarks import evidence
 from benchmarks import reliability
 import scmle.api.project
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.contracts import errors
 from scmle.pipeline import stages
 from scmle.runtime import limits
@@ -492,25 +492,27 @@ def current() -> str:
         The combined hash of this module's practice and resume code and of
         the product code they run (`product`).
     """
-    own = certificates.fingerprint(
-        allowance,
-        settings,
-        project,
-        clean,
-        outcome,
-        child,
-        finish,
-        comply,
-        compliance,
-        checkpoints,
-        differences,
-        interrupt,
-        history,
-        resumption,
-        reliability.fast_project,
-        reliability.binary_data,
-        product,
-    )
+    own = hashing.Code(
+        objects=(
+            allowance,
+            settings,
+            project,
+            clean,
+            outcome,
+            child,
+            finish,
+            comply,
+            compliance,
+            checkpoints,
+            differences,
+            interrupt,
+            history,
+            resumption,
+            reliability.fast_project,
+            reliability.binary_data,
+            product,
+        )
+    ).digest()
     return hashlib.sha256(f"{own}{product()}".encode()).hexdigest()
 
 

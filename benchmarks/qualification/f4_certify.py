@@ -44,6 +44,7 @@ from scmle.assurance.admissibility import asof
 from scmle.assurance.admissibility import leakage
 from scmle.assurance.admissibility import reconciliation
 from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 import scmle.certificates
 from scmle.contracts import qualification
 from scmle.runtime import randomness
@@ -57,7 +58,7 @@ SEEDS = (0, 1, 2)
 Z_99 = 2.5758293035489004
 # Fixed in advance: Wilson lower bound of recall at least 0.9, upper bound of
 # the false-alarm rate on clean copies at most 0.05, 95 percent intervals.
-LEAK_POLICY = certificates.Standard(0.9, 0.05, 0.95)
+LEAK_POLICY = certificates.Standard(recall=0.9, alarms=0.05, confidence=0.95)
 THRESHOLD_NOISE = 0.25
 NOISY_COPY_NOISE = 0.02
 LOG_ROWS = 1000
@@ -253,10 +254,10 @@ def certify_leakage(workers: int = 1) -> tuple[Any, dict[str, Any]]:
                 ).path(),
             )
         )
-    cert = certificates.certify(
+    cert = certificates.Certification.certify(
         leakage.DETECTOR_ID,
         leakage.fingerprint(),
-        certificates.checksum([certify.frame_digest(frame)]),
+        hashing.Corpus(parts=(certify.frame_digest(frame),)).digest(),
         [0],
         results,
         LEAK_POLICY,
@@ -384,7 +385,7 @@ def certify_asof() -> certificates.Certification:
     return certify.certify_detector(
         asof.DETECTOR_ID,
         asof_detector(log),
-        certificates.fingerprint(asof),
+        hashing.Code(objects=(asof,)).digest(),
         rows,
         [overwrite_plan()],
         SEEDS,
@@ -502,7 +503,7 @@ def certify_reconciliation() -> certificates.Certification:
     return certify.certify_detector(
         reconciliation.DETECTOR_ID,
         gap_detector,
-        certificates.fingerprint(reconciliation),
+        hashing.Code(objects=(reconciliation,)).digest(),
         gap_frame(0),
         [gap_plan()],
         SEEDS,
@@ -518,8 +519,10 @@ def current_digests() -> dict[str, str]:
     """
     return {
         leakage.DETECTOR_ID: leakage.fingerprint(),
-        asof.DETECTOR_ID: certificates.fingerprint(asof),
-        reconciliation.DETECTOR_ID: certificates.fingerprint(reconciliation),
+        asof.DETECTOR_ID: hashing.Code(objects=(asof,)).digest(),
+        reconciliation.DETECTOR_ID: hashing.Code(
+            objects=(reconciliation,)
+        ).digest(),
     }
 
 
@@ -555,9 +558,7 @@ def audit_labels(store: certificates.Store) -> dict[str, list[str]]:
     digests = current_digests()
     for detector, defects in required_defects().items():
         for defect in defects:
-            report = certificates.audit(
-                store, {detector: (digests[detector], defect)}
-            )
+            report = store.audit({detector: (digests[detector], defect)})
             for label, entries in found.items():
                 if getattr(report, label):
                     entries.append(f"{detector}/{defect}")

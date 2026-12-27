@@ -95,7 +95,7 @@ from benchmarks.evidence import guarantees
 from benchmarks.evidence.snippets import availability
 from benchmarks.evidence.snippets import extraction
 from benchmarks.evidence.snippets import terminal
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 
 ROOT = Path(__file__).resolve().parents[3]
 RESULTS_PATH = Path(__file__).parent.with_name("snippets.json")
@@ -170,21 +170,23 @@ def measure(
         The document written to `RESULTS_PATH`.
     """
     started = time.monotonic()
-    code = certificates.fingerprint(
-        extraction.fences,
-        extraction.blocks,
-        extraction.deliberate,
-        extraction.cap,
-        terminal.follow,
-        terminal.snapshot,
-        terminal.furnish,
-        terminal.install,
-        terminal.pythons,
-        availability.diagnose,
-        availability.cascade,
-        availability.judge,
-        tally,
-    )
+    code = hashing.Code(
+        objects=(
+            extraction.fences,
+            extraction.blocks,
+            extraction.deliberate,
+            extraction.cap,
+            terminal.follow,
+            terminal.snapshot,
+            terminal.furnish,
+            terminal.install,
+            terminal.pythons,
+            availability.diagnose,
+            availability.cascade,
+            availability.judge,
+            tally,
+        )
+    ).digest()
     content = fingerprint(root)
     snippets = extraction.gather(root)
     limit = extraction.cap(snippets)

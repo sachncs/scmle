@@ -8,7 +8,7 @@ from scipy import stats
 
 from benchmarks.qualification import make_oracles
 from benchmarks.qualification import oracles
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import intervals
 from scmle.assurance.ledger import budget
 from scmle.contracts import qualification
 
@@ -94,9 +94,9 @@ def test_agreement_helper_accepts_close_values_and_names_the_worst_offender():
 def test_the_wilson_interval_agrees_with_scipy_on_every_frozen_case():
     for case in oracles.load_oracle("wilson_interval").cases:
         given = case["inputs"]
-        low, high = certificates.bound(
-            given["successes"], given["n"], given["confidence"]
-        )
+        low, high = intervals.Proportion(
+            successes=given["successes"], trials=given["n"]
+        ).wilson(given["confidence"])
         oracles.assert_agrees(
             {"low": low, "high": high},
             case["expected"],

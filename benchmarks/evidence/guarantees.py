@@ -92,7 +92,7 @@ from typing import Any
 
 from benchmarks.evidence import links
 from benchmarks.evidence import pages
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.contracts import errors
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -423,27 +423,31 @@ def fingerprint(
     """
     digest = hashlib.sha256()
     digest.update(
-        certificates.fingerprint(
-            slugify,
-            hide,
-            chunk,
-            start,
-            split,
-            extract,
-            links.enclosing,
-            links.mark,
-            links.specify,
-            links.link,
-            collect,
-            survey,
-            links.defined,
-            links.resolve,
-            gather,
-            tally,
-            replicate,
-            append,
-            plant,
-        ).encode("ascii")
+        hashing.Code(
+            objects=(
+                slugify,
+                hide,
+                chunk,
+                start,
+                split,
+                extract,
+                links.enclosing,
+                links.mark,
+                links.specify,
+                links.link,
+                collect,
+                survey,
+                links.defined,
+                links.resolve,
+                gather,
+                tally,
+                replicate,
+                append,
+                plant,
+            )
+        )
+        .digest()
+        .encode("ascii")
     )
     digest.update(Path(pages.__file__).read_bytes())
     digest.update(json.dumps(WORDS).encode("utf-8"))

@@ -101,7 +101,7 @@ from benchmarks import acceptance
 from benchmarks import evidence
 from benchmarks.evidence import quality
 import scmle.api.project
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.evaluation import metrics
@@ -631,7 +631,9 @@ def digest() -> str:
         are read and decided) and of every Python file of every product
         subpackage: a null task runs the whole product.
     """
-    own = certificates.fingerprint(sys.modules[__name__], quality, acceptance)
+    own = hashing.Code(
+        objects=(sys.modules[__name__], quality, acceptance)
+    ).digest()
     names = tuple(
         sorted(
             p.name

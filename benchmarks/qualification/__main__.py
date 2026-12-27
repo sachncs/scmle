@@ -93,7 +93,7 @@ def check_certificates() -> int:
     """
     store = certificates.Store.load(standins.SAMPLE_PATH)
     problems = standins.sample_problems(store)
-    report = certificates.audit(store, GATING)
+    report = store.audit(GATING)
     f5_store = certificates.Store.load(f5.CERT_PATH)
     f5_problems = f5.problems(f5_store) + f5.audit_problems(f5_store)
     f6_store = certificates.Store.load(f6_certify.STORE_PATH)

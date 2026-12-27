@@ -1,6 +1,5 @@
 """Behavioural tests of the custody journal and the detector hashes."""
 
-import ast
 import hashlib
 import json
 
@@ -190,11 +189,11 @@ def test_documentation_finds_lines_held_only_by_docstrings():
     source = (
         '"""Module."""\n\n\ndef f():\n    """Doc\n    more."""\n    return 1\n'
     )
-    assert hashing.documentation(ast.parse(source)) == {1, 5, 6}
+    assert hashing.Source(text=source).documentation() == {1, 5, 6}
     shared = 'def g(): "doc"; return 1\n'
-    assert hashing.documentation(ast.parse(shared)) == set()
+    assert hashing.Source(text=shared).documentation() == set()
     plain = "def h():\n    return 'x'\n"
-    assert hashing.documentation(ast.parse(plain)) == set()
+    assert hashing.Source(text=plain).documentation() == set()
 
 
 def test_hash_source_ignores_comments_docstrings_and_blank_lines():
@@ -206,16 +205,25 @@ def test_hash_source_ignores_comments_docstrings_and_blank_lines():
         "    # another\n"
         "    return x + 1   \n"
     )
-    assert hashing.digest(bare) == hashing.digest(noisy)
+    assert (
+        hashing.Source(text=bare).digest()
+        == hashing.Source(text=noisy).digest()
+    )
     expected = hashlib.sha256(b"def f(x):\n    return x + 1").hexdigest()
-    assert hashing.digest(bare) == expected
-    assert hashing.digest(bare) != hashing.digest(bare.replace("1", "2"))
+    assert hashing.Source(text=bare).digest() == expected
+    assert (
+        hashing.Source(text=bare).digest()
+        != hashing.Source(text=bare.replace("1", "2")).digest()
+    )
 
 
 def test_hash_source_dedents_and_refuses_invalid_python():
-    assert hashing.digest("    x = 1\n") == hashing.digest("x = 1\n")
+    assert (
+        hashing.Source(text="    x = 1\n").digest()
+        == hashing.Source(text="x = 1\n").digest()
+    )
     with pytest.raises(SyntaxError):
-        hashing.digest("def (:\n")
+        hashing.Source(text="def (:\n").digest()
 
 
 def sample_one():
@@ -227,33 +235,36 @@ def sample_two():
 
 
 def test_code_hash_combines_sources_in_order():
-    first = hashing.fingerprint(sample_one, sample_two)
-    second = hashing.fingerprint(sample_two, sample_one)
+    first = hashing.Code(objects=(sample_one, sample_two)).digest()
+    second = hashing.Code(objects=(sample_two, sample_one)).digest()
     assert first != second
     parts = [
-        hashing.digest("def sample_one():\n    return 1\n"),
-        hashing.digest("def sample_two():\n    return 2\n"),
+        hashing.Source(text="def sample_one():\n    return 1\n").digest(),
+        hashing.Source(text="def sample_two():\n    return 2\n").digest(),
     ]
     assert first == hashlib.sha256("\n".join(parts).encode("ascii")).hexdigest()
     with pytest.raises(
         errors.InputError, match="code_hash needs at least one object"
     ):
-        hashing.fingerprint()
+        hashing.Code(objects=()).digest()
 
 
 def test_corpus_hash_ignores_order_and_checks_each_part():
     a, b = "a" * 64, "b" * 64
-    assert hashing.checksum([a, b]) == hashing.checksum([b, a])
+    assert (
+        hashing.Corpus(parts=(a, b)).digest()
+        == hashing.Corpus(parts=(b, a)).digest()
+    )
     expected = hashlib.sha256(f"{a}\n{b}".encode("ascii")).hexdigest()
-    assert hashing.checksum([b, a]) == expected
+    assert hashing.Corpus(parts=(b, a)).digest() == expected
     with pytest.raises(
         errors.InputError, match="corpus_hash needs at least one part"
     ):
-        hashing.checksum([])
+        hashing.Corpus(parts=()).digest()
     with pytest.raises(
         errors.InputError, match="corpus part must be a 64-character"
     ):
-        hashing.checksum([a, "A" * 64])
+        hashing.Corpus(parts=(a, "A" * 64)).digest()
 
 
 @pytest.mark.parametrize(
@@ -261,9 +272,9 @@ def test_corpus_hash_ignores_order_and_checks_each_part():
 )
 def test_require_digest_refuses_anything_but_a_lowercase_sha256(value):
     with pytest.raises(errors.InputError, match="name must be a 64-character"):
-        hashing.require(value, "name")
+        hashing.Sha(name="name").require(value)
 
 
 def test_require_digest_returns_a_valid_digest_unchanged():
     value = "0123456789abcdef" * 4
-    assert hashing.require(value, "name") is value
+    assert hashing.Sha(name="name").require(value) is value

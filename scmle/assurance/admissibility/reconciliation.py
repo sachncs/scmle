@@ -262,7 +262,7 @@ def settle(
         interval=(min(gap, residual), max(gap, residual)),
         effect=gap,
         n=1,
-        decision=certificates.demote(decision, gate),
+        decision=gate.demote(decision),
         subset=set_id,
         seeds=seed_path,
         tier=tier,

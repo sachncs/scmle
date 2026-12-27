@@ -23,6 +23,7 @@ import pandas
 
 from benchmarks.qualification import inject
 from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.contracts import qualification
 from scmle.runtime import randomness
 
@@ -102,7 +103,7 @@ def certify_detector(
     Args:
         detector_id: Name the certificate is filed under.
         detector: Maps a frame to one boolean flag per row.
-        code_digest: `certificates.fingerprint` of the detector's code.
+        code_digest: `hashing.Code` digest of the detector's code.
         frame: Clean real data to plant into.
         plans: One plan per defect type.
         seeds: Run seeds; counts are pooled over them.
@@ -151,10 +152,10 @@ def certify_detector(
                 ).path(),
             )
         )
-    return certificates.certify(
+    return certificates.Certification.certify(
         detector_id,
         code_digest,
-        certificates.checksum([frame_digest(frame)]),
+        hashing.Corpus(parts=(frame_digest(frame),)).digest(),
         seeds,
         results,
         policy,

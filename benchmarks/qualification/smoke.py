@@ -22,6 +22,7 @@ from benchmarks.qualification import oracles
 from benchmarks.qualification import simulate
 from benchmarks.qualification import standins
 from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import intervals
 from scmle.assurance.ledger import budget
 from scmle.assurance.robustness import shift
 from scmle.contracts import qualification
@@ -366,9 +367,9 @@ def check_oracles() -> SmokeCheck:
         require_current_generators()
         for case in oracles.load_oracle("wilson_interval").cases:
             given = case["inputs"]
-            low, high = certificates.bound(
-                given["successes"], given["n"], given["confidence"]
-            )
+            low, high = intervals.Proportion(
+                successes=given["successes"], trials=given["n"]
+            ).wilson(given["confidence"])
             oracles.assert_agrees(
                 {"low": low, "high": high},
                 case["expected"],
@@ -452,8 +453,8 @@ def check_certificates() -> list[SmokeCheck]:
     demoted = (
         first.status(name, altered, standin.plan.defect_type)
         is certificates.Authority.DESCRIPTIVE
-        and certificates.demote(
-            qualification.Decision.BLOCK, certificates.Authority.DESCRIPTIVE
+        and certificates.Authority.DESCRIPTIVE.demote(
+            qualification.Decision.BLOCK
         )
         is qualification.Decision.WARN
     )

@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 from typing import ClassVar
 
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.assurance.ledger import multiplicity
 from scmle.causal.identification import aipw
 from scmle.causal.identification import battery
@@ -82,7 +82,10 @@ def checksum() -> dict[str, str]:
         Gate name to the code hash of the functions listed for it in
         `METHOD_SOURCES`.
     """
-    return {k: certificates.fingerprint(*v) for k, v in METHOD_SOURCES.items()}
+    return {
+        k: hashing.Code(objects=tuple(v)).digest()
+        for k, v in METHOD_SOURCES.items()
+    }
 
 
 def certificated(path: Path | None = None) -> set[str]:
@@ -157,12 +160,14 @@ def fingerprint(report: Any) -> str:
         The code hash of the report function, the Wald test and the
         multiplicity adjustment.
     """
-    return certificates.fingerprint(
-        report,
-        battery.wald,
-        multiplicity.Adjustment.compute,
-        multiplicity.Holm,
-    )
+    return hashing.Code(
+        objects=(
+            report,
+            battery.wald,
+            multiplicity.Adjustment.compute,
+            multiplicity.Holm,
+        )
+    ).digest()
 
 
 def gate(report: Any, path: Path | None = None) -> Gate:

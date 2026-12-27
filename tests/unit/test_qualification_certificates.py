@@ -7,6 +7,8 @@ import pytest
 from scipy import stats
 
 from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
+from scmle.assurance.detectors import intervals
 from scmle.contracts import qualification
 
 HASH_A = "a" * 64
@@ -28,7 +30,7 @@ def measured(defect="label_flip", planted=200, detected=190, fa=2, clean=1000):
 
 
 def certified(code_hash=HASH_A, results=None):
-    return certificates.certify(
+    return certificates.Certification.certify(
         "d1",
         code_hash,
         CORPUS,
@@ -44,7 +46,9 @@ def certified(code_hash=HASH_A, results=None):
     [(0, 10), (1, 10), (5, 10), (9, 10), (10, 10), (37, 120), (1, 1), (0, 1)],
 )
 def test_wilson_interval_matches_scipy(successes, n, confidence):
-    low, high = certificates.bound(successes, n, confidence)
+    low, high = intervals.Proportion(successes=successes, trials=n).wilson(
+        confidence
+    )
     reference = stats.binomtest(successes, n).proportion_ci(
         confidence_level=confidence, method="wilson"
     )
@@ -55,7 +59,7 @@ def test_wilson_interval_matches_scipy(successes, n, confidence):
 
 def test_wilson_interval_agrees_with_the_certificate_lower_bound():
     cert = measured(planted=57, detected=49)
-    low = certificates.bound(49, 57, 0.95)[0]
+    low = intervals.Proportion(successes=49, trials=57).wilson(0.95)[0]
     assert low == pytest.approx(cert.bound(0.95), abs=1e-12)
 
 
@@ -65,7 +69,7 @@ def test_wilson_interval_agrees_with_the_certificate_lower_bound():
 )
 def test_wilson_interval_rejects_invalid_input(successes, n, confidence):
     with pytest.raises(ValueError):
-        certificates.bound(successes, n, confidence)
+        intervals.Proportion(successes=successes, trials=n).wilson(confidence)
 
 
 def test_code_hash_ignores_comments_docstrings_and_blank_lines():
@@ -79,7 +83,10 @@ def test_code_hash_ignores_comments_docstrings_and_blank_lines():
             return x + 1  # trailing comment
         '''
     )
-    assert certificates.digest(plain) == certificates.digest(decorated)
+    assert (
+        hashing.Source(text=plain).digest()
+        == hashing.Source(text=decorated).digest()
+    )
 
 
 @pytest.mark.parametrize(
@@ -93,13 +100,18 @@ def test_code_hash_ignores_comments_docstrings_and_blank_lines():
 )
 def test_code_hash_changes_with_the_logic(changed):
     original = "def f(x):\n    return x + 1\n"
-    assert certificates.digest(original) != certificates.digest(changed)
+    assert (
+        hashing.Source(text=original).digest()
+        != hashing.Source(text=changed).digest()
+    )
 
 
 def test_code_hash_keeps_a_docstring_that_shares_a_line_with_code():
     one = 'def f():\n    "doc"; return 1\n'
     two = 'def f():\n    "doc"; return 2\n'
-    assert certificates.digest(one) != certificates.digest(two)
+    assert (
+        hashing.Source(text=one).digest() != hashing.Source(text=two).digest()
+    )
 
 
 def test_code_hash_of_objects_depends_on_order_and_content():
@@ -109,22 +121,23 @@ def test_code_hash_of_objects_depends_on_order_and_content():
     def second() -> int:
         return 2
 
-    forward = certificates.fingerprint(first, second)
-    assert forward == certificates.fingerprint(first, second)
-    assert forward != certificates.fingerprint(second, first)
-    assert forward != certificates.fingerprint(first)
+    forward = hashing.Code(objects=(first, second)).digest()
+    assert forward == hashing.Code(objects=(first, second)).digest()
+    assert forward != hashing.Code(objects=(second, first)).digest()
+    assert forward != hashing.Code(objects=(first,)).digest()
     assert len(forward) == 64
 
 
 def test_corpus_hash_is_order_independent_and_needs_parts():
-    assert certificates.checksum([HASH_A, HASH_B]) == (
-        certificates.checksum([HASH_B, HASH_A])
+    assert hashing.Corpus(parts=(HASH_A, HASH_B)).digest() == (
+        hashing.Corpus(parts=(HASH_B, HASH_A)).digest()
     )
-    assert certificates.checksum([HASH_A]) != certificates.checksum(
-        [HASH_A, HASH_B]
+    assert (
+        hashing.Corpus(parts=(HASH_A,)).digest()
+        != hashing.Corpus(parts=(HASH_A, HASH_B)).digest()
     )
     with pytest.raises(ValueError):
-        certificates.checksum([])
+        hashing.Corpus(parts=()).digest()
 
 
 def test_certify_passes_only_when_both_bounds_hold():
@@ -153,13 +166,17 @@ def test_certify_rejects_empty_duplicate_and_bad_inputs():
     with pytest.raises(ValueError):
         certified(results=[measured(), measured()])
     with pytest.raises(ValueError):
-        certificates.certify("d1", "short", CORPUS, (0,), [measured()], POLICY)
+        certificates.Certification.certify(
+            "d1", "short", CORPUS, (0,), [measured()], POLICY
+        )
     with pytest.raises(ValueError):
-        certificates.certify("d1", HASH_A, CORPUS, (), [measured()], POLICY)
+        certificates.Certification.certify(
+            "d1", HASH_A, CORPUS, (), [measured()], POLICY
+        )
     with pytest.raises(ValueError):
-        certificates.Standard(1.5, 0.05)
+        certificates.Standard(recall=1.5, alarms=0.05)
     with pytest.raises(ValueError):
-        certificates.Standard(0.8, 0.05, confidence=1.0)
+        certificates.Standard(recall=0.8, alarms=0.05, confidence=1.0)
 
 
 def test_store_round_trips_with_stable_bytes(tmp_path):
@@ -275,35 +292,32 @@ def test_descriptive_status_demotes_blocking_decisions():
     descriptive = certificates.Authority.DESCRIPTIVE
     gating = certificates.Authority.GATING
     decision = qualification.Decision
-    assert certificates.demote(decision.BLOCK, descriptive) is decision.WARN
-    assert (
-        certificates.demote(decision.QUARANTINE, descriptive) is decision.WARN
-    )
-    assert certificates.demote(decision.WARN, descriptive) is decision.WARN
-    assert certificates.demote(decision.PASS, descriptive) is decision.PASS
-    assert certificates.demote(decision.BLOCK, gating) is decision.BLOCK
+    assert descriptive.demote(decision.BLOCK) is decision.WARN
+    assert descriptive.demote(decision.QUARANTINE) is decision.WARN
+    assert descriptive.demote(decision.WARN) is decision.WARN
+    assert descriptive.demote(decision.PASS) is decision.PASS
+    assert gating.demote(decision.BLOCK) is decision.BLOCK
 
 
 def test_audit_reports_missing_and_stale_gating_detectors():
     store = certificates.Store([certified(HASH_A)])
-    report = certificates.audit(
-        store,
+    report = store.audit(
         {
             "d1": (HASH_B, "label_flip"),
             "d2": (HASH_A, "label_flip"),
-        },
+        }
     )
     assert report.stale == ("d1",)
     assert report.missing == ("d2",)
     assert report.uncertified == ()
     assert not report.ok
 
-    fine = certificates.audit(store, {"d1": (HASH_A, "label_flip")})
+    fine = store.audit({"d1": (HASH_A, "label_flip")})
     assert fine.ok
 
-    uncertified = certificates.audit(store, {"d1": (HASH_A, "sentinel")})
+    uncertified = store.audit({"d1": (HASH_A, "sentinel")})
     assert uncertified.uncertified == ("d1",)
-    assert certificates.audit(store, {}).ok
+    assert store.audit({}).ok
 
 
 class TestCheckAll:
@@ -379,7 +393,9 @@ class TestCheckAll:
 
 
 def test_an_exact_policy_decides_by_the_clopper_pearson_bounds():
-    policy = certificates.Standard(0.8, 0.075, 0.90, "exact")
+    policy = certificates.Standard(
+        recall=0.8, alarms=0.075, confidence=0.90, method="exact"
+    )
     result = measured(planted=300, detected=300, fa=60, clean=1000)
     outcome = certificates.Outcome.measure(result, policy)
     upper = stats.beta.ppf(0.95, 61, 940)
@@ -388,11 +404,13 @@ def test_an_exact_policy_decides_by_the_clopper_pearson_bounds():
     assert outcome.recall[0] == pytest.approx(lower, abs=1e-12)
     assert outcome.passed is bool(upper <= 0.075 and lower >= 0.8)
     wilson = certificates.Outcome.measure(
-        result, certificates.Standard(0.8, 0.075, 0.90)
+        result, certificates.Standard(recall=0.8, alarms=0.075, confidence=0.90)
     )
     assert wilson.alarms != outcome.alarms
     with pytest.raises(ValueError, match="method"):
-        certificates.Standard(0.8, 0.05, 0.95, "normal")
+        certificates.Standard(
+            recall=0.8, alarms=0.05, confidence=0.95, method="normal"
+        )
 
 
 def test_an_exact_policy_round_trips_and_an_old_policy_is_refused(
@@ -400,13 +418,15 @@ def test_an_exact_policy_round_trips_and_an_old_policy_is_refused(
 ):
     store = certificates.Store(
         [
-            certificates.certify(
+            certificates.Certification.certify(
                 "d1",
                 HASH_A,
                 CORPUS,
                 (0,),
                 [measured()],
-                certificates.Standard(0.8, 0.05, 0.90, "exact"),
+                certificates.Standard(
+                    recall=0.8, alarms=0.05, confidence=0.90, method="exact"
+                ),
             )
         ]
     )

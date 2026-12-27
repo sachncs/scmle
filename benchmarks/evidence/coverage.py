@@ -50,7 +50,7 @@ import sklearn
 
 from benchmarks import acceptance
 from benchmarks import evidence
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.contracts import data
 from scmle.contracts import errors
 from scmle.contracts import tasks
@@ -294,17 +294,19 @@ def digest() -> str:
         The combined hash of the product's interval, this module's trial
         and every file of the `PRODUCT` packages the trial runs.
     """
-    own = certificates.fingerprint(
-        bootstrap.Uncertainty,
-        bootstrap.Resampler,
-        bootstrap.Sample,
-        bootstrap.Cost,
-        caching.Cache,
-        scmle.evaluation.coverage.Binomial.interval,
-        simulate,
-        run,
-        tally,
-    )
+    own = hashing.Code(
+        objects=(
+            bootstrap.Uncertainty,
+            bootstrap.Resampler,
+            bootstrap.Sample,
+            bootstrap.Cost,
+            caching.Cache,
+            scmle.evaluation.coverage.Binomial.interval,
+            simulate,
+            run,
+            tally,
+        )
+    ).digest()
     product = evidence.source(PRODUCT, PACKAGE)
     return hashlib.sha256(f"{own}{product}".encode()).hexdigest()
 

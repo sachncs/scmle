@@ -474,13 +474,13 @@ def store_for(digest, defects=leakage.LEAK_DEFECTS, passed=True):
         )
         for defect in defects
     ]
-    cert = certificates.certify(
+    cert = certificates.Certification.certify(
         leakage.DETECTOR_ID,
         digest,
         "b" * 64,
         [0],
         results,
-        certificates.Standard(0.9, 0.05, 0.95),
+        certificates.Standard(recall=0.9, alarms=0.05, confidence=0.95),
     )
     return certificates.Store([cert])
 

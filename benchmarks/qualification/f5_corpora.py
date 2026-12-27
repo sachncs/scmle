@@ -53,7 +53,7 @@ from benchmarks.qualification import certify
 from benchmarks.qualification import f5
 from benchmarks.qualification import inject
 from benchmarks.qualification import standins
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import intervals
 from scmle.assurance.detectors import registry
 
 OUTPUT_PATH = Path(__file__).with_name("f5_corpora_measurements.json")
@@ -280,7 +280,10 @@ def tally(tables: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
             "tables_passing": passed,
             "tables": count,
             "table_level_wilson_lower": round(
-                certificates.bound(passed, count, 0.95)[0], 4
+                intervals.Proportion(successes=passed, trials=count).wilson(
+                    0.95
+                )[0],
+                4,
             ),
         }
         for (detector, defect), passed in sorted(keys.items())

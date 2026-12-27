@@ -125,7 +125,7 @@ import scmle.assurance.admissibility.screen.planning
 import scmle.assurance.admissibility.screen.records
 import scmle.assurance.admissibility.screen.report
 import scmle.assurance.admissibility.screen.settings
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.contracts import errors
 import scmle.evaluation.coverage
 from scmle.pipeline import profiler
@@ -774,35 +774,37 @@ def digest() -> str:
         makes the stored result stale), the gate, and this module's corpus and
         trial.
     """
-    return certificates.fingerprint(
-        screen,
-        scmle.assurance.admissibility.screen.association,
-        scmle.assurance.admissibility.screen.fitting,
-        scmle.assurance.admissibility.screen.hypotheses,
-        scmle.assurance.admissibility.screen.permutation,
-        scmle.assurance.admissibility.screen.planning,
-        scmle.assurance.admissibility.screen.records,
-        scmle.assurance.admissibility.screen.report,
-        scmle.assurance.admissibility.screen.settings,
-        profiler.Profiler.screen,
-        stages.Profiling.enforce,
-        cache.fetch,
-        Table,
-        Case,
-        clean,
-        catalog,
-        load,
-        score,
-        plant,
-        build,
-        attempt,
-        tally,
-        chance,
-        holm,
-        decide,
-        caught,
-        blocked,
-    )
+    return hashing.Code(
+        objects=(
+            screen,
+            scmle.assurance.admissibility.screen.association,
+            scmle.assurance.admissibility.screen.fitting,
+            scmle.assurance.admissibility.screen.hypotheses,
+            scmle.assurance.admissibility.screen.permutation,
+            scmle.assurance.admissibility.screen.planning,
+            scmle.assurance.admissibility.screen.records,
+            scmle.assurance.admissibility.screen.report,
+            scmle.assurance.admissibility.screen.settings,
+            profiler.Profiler.screen,
+            stages.Profiling.enforce,
+            cache.fetch,
+            Table,
+            Case,
+            clean,
+            catalog,
+            load,
+            score,
+            plant,
+            build,
+            attempt,
+            tally,
+            chance,
+            holm,
+            decide,
+            caught,
+            blocked,
+        )
+    ).digest()
 
 
 def measure(workers: int = WORKERS) -> dict[str, Any]:

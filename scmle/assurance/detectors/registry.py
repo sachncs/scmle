@@ -6,10 +6,12 @@ stale and the detector falls back to descriptive.
 """
 
 import dataclasses
+import logging
 from types import ModuleType
 
 from scmle.assurance.detectors import certificates
 from scmle.assurance.detectors import duplicates
+from scmle.assurance.detectors import hashing
 from scmle.assurance.detectors import labels
 from scmle.assurance.detectors import minhash
 from scmle.assurance.detectors import missingness
@@ -17,8 +19,10 @@ from scmle.assurance.detectors import outliers
 from scmle.assurance.detectors import sentinels
 import scmle.data.splitting.duplicates
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Identity:
     """A detector's identity for certification and gating.
 
@@ -39,29 +43,55 @@ class Identity:
         Returns:
             The code hash that a certificate for this detector must match.
         """
-        return certificates.fingerprint(*self.modules)
+        return hashing.Code(objects=self.modules).digest()
+
+    def authority(
+        self, store: certificates.Store | None
+    ) -> dict[str, certificates.Authority]:
+        """Looks up the gating status of each defect type of the detector.
+
+        Args:
+            store: Certificates on file, or None.
+
+        Returns:
+            Defect type -> gating status for the detector's current code.
+            Every status is descriptive when there is no store.
+        """
+        digest = self.digest()
+        return {
+            defect: (
+                certificates.Authority.DESCRIPTIVE
+                if store is None
+                else store.status(self.key, digest, defect)
+            )
+            for defect in self.types
+        }
 
 
 SPECS: dict[str, Identity] = {
     spec.key: spec
     for spec in (
-        Identity("f5-sentinel", (sentinels,), ("sentinel",)),
+        Identity(key="f5-sentinel", modules=(sentinels,), types=("sentinel",)),
         Identity(
-            "f5-duplicates",
-            (duplicates, minhash, scmle.data.splitting.duplicates),
-            ("duplicate_exact", "duplicate_near"),
+            key="f5-duplicates",
+            modules=(duplicates, minhash, scmle.data.splitting.duplicates),
+            types=("duplicate_exact", "duplicate_near"),
         ),
         Identity(
-            "f5-label-noise",
-            (labels,),
-            ("label_flip_symmetric", "label_flip_class_conditional"),
+            key="f5-label-noise",
+            modules=(labels,),
+            types=("label_flip_symmetric", "label_flip_class_conditional"),
         ),
         Identity(
-            "f5-missingness",
-            (missingness,),
-            ("missing_mar", "missing_mnar"),
+            key="f5-missingness",
+            modules=(missingness,),
+            types=("missing_mar", "missing_mnar"),
         ),
-        Identity("f5-outlier-triage", (outliers,), ("outlier_error",)),
+        Identity(
+            key="f5-outlier-triage",
+            modules=(outliers,),
+            types=("outlier_error",),
+        ),
     )
 }
 

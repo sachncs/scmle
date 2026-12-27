@@ -99,7 +99,7 @@ from benchmarks.evidence.refusal import cache
 from benchmarks.evidence.refusal import openml
 from benchmarks.sota import scmle_runner
 import scmle.api.project
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.contracts import errors
 from scmle.runtime import limits
 
@@ -424,28 +424,30 @@ def realcode() -> str:
         The combined hash of this module's measuring code and of the
         product code it runs (`product`).
     """
-    own = certificates.fingerprint(
-        practice.allowance,
-        allot,
-        locate,
-        tables,
-        custody.sources,
-        seeded,
-        load,
-        size,
-        table,
-        judge,
-        attempt,
-        realistic,
-        realsettings,
-        practice.finish,
-        practice.spawn,
-        quality.load,
-        cache.table,
-        cache.fetch,
-        scmle_runner.seed_for,
-        practice.product,
-    )
+    own = hashing.Code(
+        objects=(
+            practice.allowance,
+            allot,
+            locate,
+            tables,
+            custody.sources,
+            seeded,
+            load,
+            size,
+            table,
+            judge,
+            attempt,
+            realistic,
+            realsettings,
+            practice.finish,
+            practice.spawn,
+            quality.load,
+            cache.table,
+            cache.fetch,
+            scmle_runner.seed_for,
+            practice.product,
+        )
+    ).digest()
     return hashlib.sha256(f"{own}{practice.product()}".encode()).hexdigest()
 
 
