@@ -219,7 +219,7 @@ def test_the_profile_stage_returns_the_partition_and_its_parts():
                 "task": made.task,
                 "metric": made.metric.name,
                 "split": made.split.manifest.fingerprint,
-                "profile": made.profile.to_dict(),
+                "profile": made.profile.encode(),
             }
         )
     finally:

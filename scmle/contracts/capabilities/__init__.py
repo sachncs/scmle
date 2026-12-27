@@ -9,6 +9,8 @@ family, environment and capability records, `catalog` the registered
 declarations and their resource checks and `registry` the registry.
 """
 
+import logging
+
 from scmle.contracts.capabilities.axes import Evaluation
 from scmle.contracts.capabilities.axes import Explainability
 from scmle.contracts.capabilities.axes import Fairness
@@ -20,19 +22,19 @@ from scmle.contracts.capabilities.axes import Uncertainty
 from scmle.contracts.capabilities.declarations import Capability
 from scmle.contracts.capabilities.declarations import Coordinate
 from scmle.contracts.capabilities.declarations import Declaration
-from scmle.contracts.capabilities.declarations import (
-    DEFAULT_MODEL_FAMILY_DECLARATIONS,
-)
 from scmle.contracts.capabilities.declarations import Environment
+from scmle.contracts.capabilities.declarations import FAMILIES
 from scmle.contracts.capabilities.declarations import Reason
 from scmle.contracts.capabilities.declarations import Resources
 from scmle.contracts.capabilities.declarations import UnsupportedError
-from scmle.contracts.capabilities.registry import CAPABILITY_SCHEMA_VERSION
 from scmle.contracts.capabilities.registry import Registry
+from scmle.contracts.capabilities.registry import VERSION
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
-    "CAPABILITY_SCHEMA_VERSION",
-    "DEFAULT_MODEL_FAMILY_DECLARATIONS",
+    "FAMILIES",
+    "VERSION",
     "Capability",
     "Coordinate",
     "Declaration",

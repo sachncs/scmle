@@ -22,7 +22,7 @@ pytestmark = pytest.mark.skipif(
     reason="the onnx extra is not installed",
 )
 
-PLAN = data.Blueprint(("num", "num2"), ("cat",))
+PLAN = data.Blueprint(numeric=("num", "num2"), categorical=("cat",))
 REGISTRY = registry.Catalog.stock()
 
 

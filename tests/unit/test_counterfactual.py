@@ -14,7 +14,7 @@ from scmle.contracts import tasks
 from scmle.models import registry
 from scmle.preparation import preprocessing
 
-PLAN = data.Blueprint(("age", "income"), ("city",))
+PLAN = data.Blueprint(numeric=("age", "income"), categorical=("city",))
 REGISTRY = registry.Catalog.stock()
 
 

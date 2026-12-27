@@ -69,7 +69,7 @@ class Strangeness:
         """
         if not (numeric or categorical):
             return None
-        plan = data.Blueprint(numeric, categorical)
+        plan = data.Blueprint(numeric=numeric, categorical=categorical)
         options = data.Preprocessing(scale=True)
         encoder = preprocessing.build(plan, options)
         model = pipeline.Pipeline(

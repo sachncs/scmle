@@ -17,7 +17,7 @@ import scmle.pipeline.suite
 from scmle.preparation import preprocessing
 
 REGISTRY = registry.Catalog.stock()
-PLAN = data.Blueprint(("signal", "noise"), ("group",))
+PLAN = data.Blueprint(numeric=("signal", "noise"), categorical=("group",))
 
 
 def make_inputs(task, seed=0, rows=600):
@@ -59,8 +59,8 @@ def make_dated_inputs(rows=800):
         params={"part": "month"},
     )
     plan = data.Blueprint(
-        ("signal", "when__month"),
-        ("group",),
+        numeric=("signal", "when__month"),
+        categorical=("group",),
         derived=(month,),
         extras=("when",),
     )

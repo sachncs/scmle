@@ -1,6 +1,7 @@
 """Capability declarations: model families, environments and coordinates."""
 
 import dataclasses
+import logging
 import math
 from typing import ClassVar
 from typing import TYPE_CHECKING
@@ -12,6 +13,8 @@ from scmle.contracts.capabilities import axes
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
+
+logger = logging.getLogger(__name__)
 
 RESOURCES = records.Migration(
     renames={
@@ -27,7 +30,7 @@ RESOURCES = records.Migration(
 (cores, gigabytes) are in the field descriptions."""
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Declaration:
     """Evidence boundary for a model family without full task support.
 
@@ -39,12 +42,22 @@ class Declaration:
     Version 2 of the stored declaration writes `family`, `extras`,
     `failures` and `links` for the version-1 keys `model_family`,
     `required_extras`, `failure_modes` and `evidence_links`; `migrations`
-    moves a stored layout
-    between the versions.
+    moves a stored layout between the versions.
+
+    Attributes:
+        family: Lowercase family name.
+        status: Evidence level of the family.
+        modalities: Modalities the family claims, sorted.
+        extras: Optional package extras the family needs.
+        resources: Minimum resource and environment assumptions.
+        modes: Known failure conditions; stored as `failures`.
+        links: References to tests or evidence artifacts.
+        limitations: User-visible limitations of the declaration.
+        migrations: Version steps of the stored declaration.
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames={
                 "model_family": "family",
                 "required_extras": "extras",
@@ -114,14 +127,18 @@ class Declaration:
                 )
             object.__setattr__(self, name, tuple(sorted(set(values))))
 
-    def to_dict(self) -> dict[str, object]:
-        """Returns a stable JSON-compatible family declaration."""
+    def encode(self) -> dict[str, object]:
+        """Returns a stable JSON-compatible family declaration.
+
+        Returns:
+            The declaration record in its version-2 layout.
+        """
         return {
             "family": self.family,
             "status": self.status.value,
             "modalities": [item.value for item in self.modalities],
             "extras": list(self.extras),
-            "resources": self.resources.to_dict(),
+            "resources": self.resources.encode(),
             "failures": list(self.modes),
             "links": list(self.links),
             "limitations": list(self.limitations),
@@ -144,7 +161,7 @@ class Declaration:
         return modality in self.modalities
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Environment:
     """Observed runtime facts used to cross a capability boundary.
 
@@ -152,6 +169,14 @@ class Environment:
     guesses that an optional extra, GPU, network, or resource budget exists.
     ``None`` means unknown and is rejected when the declaration requires that
     fact.
+
+    Attributes:
+        extras: Optional package extras installed.
+        cores: CPU cores available.
+        memory: Working memory available, in gigabytes.
+        disk: Temporary disk space available, in gigabytes.
+        available: Whether a compatible GPU is available.
+        online: Whether network access is available.
     """
 
     extras: frozenset[str] = frozenset()
@@ -192,17 +217,28 @@ class Environment:
                 )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Reason:
-    """Machine-readable reason a capability cannot cross the boundary."""
+    """Machine-readable reason a capability cannot cross the boundary.
+
+    Attributes:
+        code: Stable code of the reason.
+        message: Human-readable explanation.
+        expected: What the declaration requires, if anything.
+        observed: What was observed, if anything.
+    """
 
     code: str
     message: str
     expected: object | None = None
     observed: object | None = None
 
-    def to_dict(self) -> dict[str, object]:
-        """Returns a stable JSON-compatible diagnostic."""
+    def encode(self) -> dict[str, object]:
+        """Returns a stable JSON-compatible diagnostic.
+
+        Returns:
+            The code, message, expected and observed values.
+        """
         return {
             "code": self.code,
             "message": self.message,
@@ -211,7 +247,7 @@ class Reason:
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Coordinate:
     """Coordinates of one complete pre-training capability decision.
 
@@ -272,8 +308,12 @@ class Coordinate:
                 "whitespace"
             )
 
-    def to_dict(self) -> dict[str, str]:
-        """Returns a stable, JSON-compatible representation of the key."""
+    def encode(self) -> dict[str, str]:
+        """Returns a stable, JSON-compatible representation of the key.
+
+        Returns:
+            The value of each of the eight dimensions.
+        """
         return {
             "modality": self.modality.value,
             "task": self.task.value,
@@ -286,7 +326,7 @@ class Coordinate:
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Resources:
     """Minimum resources and environmental assumptions for a capability.
 
@@ -338,8 +378,12 @@ class Resources:
             raise errors.InputError("resource notes must not be empty")
         object.__setattr__(self, "notes", tuple(sorted(set(self.notes))))
 
-    def to_dict(self) -> dict[str, object]:
-        """Returns a stable, JSON-compatible representation."""
+    def encode(self) -> dict[str, object]:
+        """Returns a stable, JSON-compatible representation.
+
+        Returns:
+            The resources in their version-2 layout.
+        """
         return {
             "cpu": self.cores,
             "memory": self.memory,
@@ -351,7 +395,7 @@ class Resources:
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Capability:
     """Declared support and evidence boundary for one capability key.
 
@@ -369,7 +413,7 @@ class Capability:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames={
                 "required_extras": "extras",
                 "failure_modes": "failures",
@@ -433,20 +477,24 @@ class Capability:
                 "supported capabilities must declare evidence_links"
             )
 
-    def to_dict(self) -> dict[str, object]:
-        """Returns a stable, JSON-compatible capability declaration."""
+    def encode(self) -> dict[str, object]:
+        """Returns a stable, JSON-compatible capability declaration.
+
+        Returns:
+            The capability record in its version-2 layout.
+        """
         return {
-            "key": self.key.to_dict(),
+            "key": self.key.encode(),
             "status": self.status.value,
             "extras": list(self.extras),
-            "resources": self.resources.to_dict(),
+            "resources": self.resources.encode(),
             "failures": list(self.modes),
             "links": list(self.links),
             "limitations": list(self.limitations),
         }
 
 
-DEFAULT_MODEL_FAMILY_DECLARATIONS = (
+FAMILIES = (
     Declaration(
         family=axes.Family.TRANSFORMER.value,
         status=axes.Status.EXPERIMENTAL,
@@ -572,6 +620,7 @@ DEFAULT_MODEL_FAMILY_DECLARATIONS = (
         ),
     ),
 )
+"""The built-in model-family declarations, as metadata, not support."""
 
 
 class UnsupportedError(errors.ConfigError):

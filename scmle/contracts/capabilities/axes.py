@@ -1,6 +1,9 @@
 """The axes of a capability: modality, task-level promises and status."""
 
 import enum
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class Modality(enum.StrEnum):

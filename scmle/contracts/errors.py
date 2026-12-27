@@ -7,8 +7,11 @@ programmatically instead of parsing messages.
 
 from collections.abc import Mapping
 import dataclasses
+import logging
 import traceback
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 # Bounds on what a stored failure keeps: the last characters of the
 # traceback (the innermost frames, where the failure is) and the nearest
@@ -117,7 +120,7 @@ class ReliabilityError(ScmleError):
     category = "reliability"
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Failure:
     """A stored failure: what was raised, where, and what caused it.
 
@@ -166,11 +169,14 @@ class Failure:
         while link is not None and len(causes) < CAUSES:
             causes.append(f"{type(link).__qualname__}: {link}")
             link = link.__cause__ or link.__context__
+        logger.debug(
+            "captured %s with %d causes", type(error).__qualname__, len(causes)
+        )
         return cls(
-            type(error).__qualname__,
-            str(error),
-            trace[-TRACE:],
-            tuple(causes),
+            kind=type(error).__qualname__,
+            message=str(error),
+            trace=trace[-TRACE:],
+            causes=tuple(causes),
         )
 
     @property
@@ -178,8 +184,12 @@ class Failure:
         """The one-line form, `"Type: message"`, for messages and logs."""
         return f"{self.kind}: {self.message}"
 
-    def dump(self) -> Mapping[str, object]:
-        """Returns a JSON-ready record of every field."""
+    def encode(self) -> Mapping[str, object]:
+        """Returns a JSON-ready record of every field.
+
+        Returns:
+            The kind, message, trace and causes.
+        """
         return {
             "kind": self.kind,
             "message": self.message,

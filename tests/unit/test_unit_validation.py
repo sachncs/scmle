@@ -60,7 +60,13 @@ def test_a_report_caps_unseen_values_at_twenty_sorted():
 
 def test_a_report_compares_categories_as_strings():
     schema = artifacts.Interface(
-        "y", "t", (), ("code",), {}, {"code": ["1", "2"]}, None
+        target="y",
+        task="t",
+        numeric=(),
+        categorical=("code",),
+        dtypes={},
+        categories={"code": ["1", "2"]},
+        classes=None,
     )
     frame = pandas.DataFrame({"code": [1, 2, 3]})
     report = validation.Validator(schema).report(frame)

@@ -10,7 +10,7 @@ from scmle.contracts import tasks
 import scmle.models.registry
 from scmle.preparation import preprocessing
 
-PLAN = data.Blueprint(("num", "flag"), ("cat",))
+PLAN = data.Blueprint(numeric=("num", "flag"), categorical=("cat",))
 
 
 @pytest.fixture(scope="module")
@@ -98,7 +98,7 @@ def test_clone_is_unfitted_and_refit_is_deterministic(registry):
 
 
 def test_plan_without_numeric_columns(registry):
-    plan = data.Blueprint((), ("cat",))
+    plan = data.Blueprint(numeric=(), categorical=("cat",))
     features, target = make_frame()
     pipe = preprocessing.instantiate(
         plan, registry.get("dummy"), tasks.Task.BINARY, 0

@@ -20,7 +20,7 @@ from scmle.preparation import preprocessing
 from tests.unit import test_loop
 
 APPROVAL_KEY = "promotion-review-key"
-PLAN = data.Blueprint(("a", "b"), ())
+PLAN = data.Blueprint(numeric=("a", "b"), categorical=())
 MODELS = scmle.models.registry.Catalog.stock()
 
 

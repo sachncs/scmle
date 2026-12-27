@@ -1,8 +1,9 @@
 """Artifact contracts: the input schema and validation report of a bundle.
 
 No category seen in fewer than `FLOOR` training rows is stored by its name
-in any artifact. `conceal` replaces each such level by its `token`, a keyed
-digest under a key derived from the fitted levels (`derive`); whoever holds
+in any artifact. `Cloak.conceal` replaces each such level by its
+`Cloak.token`, a keyed digest under a key derived from the fitted levels
+(`Cloak.derive`); whoever holds
 the fitted artifact recomputes the token of an incoming value and so still
 recognises the level, but cannot read it back without guessing candidates.
 """
@@ -11,11 +12,14 @@ from collections.abc import Mapping
 import dataclasses
 import hashlib
 import hmac
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Self
 
 from scmle.contracts import records
+
+logger = logging.getLogger(__name__)
 
 # k-anonymity: a level shared by at least k rows identifies any one of them
 # with probability at most 1/k; k = 5 (1/k = 20%) is the usual floor for
@@ -35,67 +39,76 @@ DOMAIN = b"scmle.contracts.artifacts.derive\n"
 MARK = "~"
 
 
-def derive(levels: Mapping[str, Mapping[str, int]]) -> str:
-    """The token key of a fit, from what was fitted.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Cloak:
+    """The keyed digest that stores a rare level without its name.
 
-    A key drawn at random would make two fits of the same rows store
-    different tokens (and order encoded columns differently); a key
-    derived from the fitted levels keeps fits reproducible while still
-    differing between data sets. The key is a digest, so storing it reveals
-    no level.
-
-    Args:
-        levels: Column to level to its row count.
-
-    Returns:
-        `KEY` bytes of SHA-256 over `DOMAIN` and the sorted levels, as hex.
+    Attributes:
+        key: Hex token key, from `derive`.
     """
-    digest = hashlib.sha256(DOMAIN)
-    for column in sorted(levels):
-        digest.update(f"{column}\n".encode())
-        for level, count in sorted(levels[column].items()):
-            digest.update(f"{level}\x00{count}\n".encode())
-    return digest.hexdigest()[: 2 * KEY]
+
+    key: str
+
+    @classmethod
+    def derive(cls, levels: Mapping[str, Mapping[str, int]]) -> Self:
+        """The token key of a fit, from what was fitted.
+
+        A key drawn at random would make two fits of the same rows store
+        different tokens (and order encoded columns differently); a key
+        derived from the fitted levels keeps fits reproducible while still
+        differing between data sets. The key is a digest, so storing it
+        reveals no level.
+
+        Args:
+            levels: Column to level to its row count.
+
+        Returns:
+            The cloak whose key is `KEY` bytes of SHA-256 over `DOMAIN` and
+            the sorted levels, as hex.
+        """
+        digest = hashlib.sha256(DOMAIN)
+        for column in sorted(levels):
+            digest.update(f"{column}\n".encode())
+            for level, count in sorted(levels[column].items()):
+                digest.update(f"{level}\x00{count}\n".encode())
+        logger.debug("derived a token key over %d columns", len(levels))
+        return cls(key=digest.hexdigest()[: 2 * KEY])
+
+    def token(self, value: str) -> str:
+        """The stored form of a rare level.
+
+        Args:
+            value: The level as text.
+
+        Returns:
+            `MARK` and the first `DIGEST` hex characters of the HMAC-SHA256
+            of `value` under `key`.
+        """
+        digest = hmac.new(
+            bytes.fromhex(self.key), value.encode("utf-8"), hashlib.sha256
+        ).hexdigest()
+        return MARK + digest[:DIGEST]
+
+    def conceal(
+        self, counts: Mapping[str, int], floor: int = FLOOR
+    ) -> dict[str, str]:
+        """Maps each level to the form an artifact may store.
+
+        Args:
+            counts: Training rows per level.
+            floor: Fewest rows a level needs to be stored by name.
+
+        Returns:
+            Level to itself when seen at least `floor` times, else to its
+            `token`.
+        """
+        return {
+            str(level): str(level) if count >= floor else self.token(str(level))
+            for level, count in counts.items()
+        }
 
 
-def token(value: str, key: str) -> str:
-    """The stored form of a rare level.
-
-    Args:
-        value: The level as text.
-        key: Hex key from `derive`.
-
-    Returns:
-        `MARK` and the first `DIGEST` hex characters of the HMAC-SHA256 of
-        `value` under `key`.
-    """
-    digest = hmac.new(
-        bytes.fromhex(key), value.encode("utf-8"), hashlib.sha256
-    ).hexdigest()
-    return MARK + digest[:DIGEST]
-
-
-def conceal(
-    counts: Mapping[str, int], key: str, floor: int = FLOOR
-) -> dict[str, str]:
-    """Maps each level to the form an artifact may store.
-
-    Args:
-        counts: Training rows per level.
-        key: Hex key from `derive`.
-        floor: Fewest rows a level needs to be stored by name.
-
-    Returns:
-        Level to itself when seen at least `floor` times, else to its
-        `token`.
-    """
-    return {
-        str(level): str(level) if count >= floor else token(str(level), key)
-        for level, count in counts.items()
-    }
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Interface:
     """Input contract of a trained model.
 
@@ -107,7 +120,8 @@ class Interface:
         dtypes: Training dtype name per numeric and categorical feature.
         categories: Sorted categories seen in training per categorical
             column (when built from training data, capped in number); a
-            level seen in fewer than `FLOOR` rows is stored as its `token`.
+            level seen in fewer than `FLOOR` rows is stored as its
+            `Cloak.token`.
         classes: Class labels for classification, else None.
         extras: Raw columns the caller must supply because the feature
             graph reads them, although the model does not use them directly.
@@ -127,7 +141,7 @@ class Interface:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames={
                 "known_categories": "categories",
                 "extra_inputs": "extras",
@@ -170,7 +184,7 @@ class Interface:
         known = self.categories.get(column, [])
         if value in known:
             return True
-        return bool(self.salt) and token(value, self.salt) in known
+        return bool(self.salt) and Cloak(key=self.salt).token(value) in known
 
     @property
     def features(self) -> list[str]:
@@ -184,8 +198,12 @@ class Interface:
         """Columns the fitted pipeline reads (supplied plus computed series)."""
         return list(dict.fromkeys([*self.features, *self.derived]))
 
-    def to_dict(self) -> dict[str, Any]:
-        """Returns a JSON-serializable mapping; `salt` only when set."""
+    def encode(self) -> dict[str, Any]:
+        """Returns a JSON-serializable mapping; `salt` only when set.
+
+        Returns:
+            The schema record at the current schema version.
+        """
         record = dataclasses.asdict(self)
         record["numeric"] = list(self.numeric)
         record["categorical"] = list(self.categorical)
@@ -205,29 +223,32 @@ class Interface:
         A digest that names the schema across runs (the serving schema
         digest) is computed on this layout, so renaming a stored key never
         changes it.
+
+        Returns:
+            The version-1 layout of the schema.
         """
-        record = self.to_dict()
+        record = self.encode()
         del record[records.KEY]
-        layout = records.downgrade(self.migrations, record)
+        layout = records.History(self.migrations).downgrade(record)
         # Version 1 always wrote the fingerprint, empty without a graph.
         layout.setdefault("graph_fingerprint", "")
         return layout
 
     @classmethod
-    def from_dict(cls, record: dict[str, Any]) -> Self:
-        """Rebuilds a schema from `to_dict` output.
+    def decode(cls, record: dict[str, Any]) -> Self:
+        """Rebuilds a schema from `encode` output.
 
         A schema stored at an older schema version is migrated first.
 
         Args:
-            record: A mapping as produced by `to_dict`, at any supported
+            record: A mapping as produced by `encode`, at any supported
                 schema version; the later fields default to empty when
                 absent.
 
         Returns:
             The schema.
         """
-        record = records.load(cls.__name__, cls.migrations, record)
+        record = records.History(cls.migrations, cls.__name__).load(record)
         classes = record["classes"]
         digests = {
             str(key): str(value)
@@ -253,7 +274,7 @@ class Interface:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Conformance:
     """Result of validating input data against a bundle schema.
 
@@ -261,10 +282,10 @@ class Conformance:
         missing: Required columns absent from the input.
         extra: Input columns that are neither required features nor the
             target column.
-        missing_value_counts: Count of missing values for each present feature
-            that has at least one.
-        unseen_categories: Per categorical column with any, the sorted values
-            never seen in training (at most the first 20).
+        gaps: Count of missing values for each present feature that has
+            at least one.
+        unseen: Per categorical column with any, the sorted values never
+            seen in training (at most the first 20).
     """
 
     missing: tuple[str, ...]

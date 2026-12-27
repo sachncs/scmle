@@ -258,7 +258,7 @@ def evaluate(payload: Payload) -> experiments.Trial:
         # handled: model failure stored in the FAILED trial, with its trace
         failure = errors.Failure.of(error)
         result.error = failure.text
-        result.failure = failure.dump()
+        result.failure = failure.encode()
     result.seconds = time.monotonic() - started
     return result
 
@@ -283,7 +283,7 @@ def lose(payload: Payload, error: Exception) -> experiments.Trial:
         params=dict(job.params),
         strategy=job.strategy,
         error=f"WorkerLost: {failure.text}",
-        failure=failure.dump(),
+        failure=failure.encode(),
     )
 
 
@@ -315,7 +315,7 @@ def supervise(payload: Payload) -> experiments.Trial:
             params=dict(job.params),
             strategy=job.strategy,
             error=f"TrialError: {error}",
-            failure=errors.Failure.of(error).dump(),
+            failure=errors.Failure.of(error).encode(),
         )
     return trial
 

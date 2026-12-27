@@ -44,7 +44,7 @@ def forest(tmp_path_factory):
     """The C7 bundle: the product's random forest on 5000 rows."""
     frame = reliability.binary_data(rows=5000, seed=7)
     target = frame.pop("y")
-    plan = data.Blueprint(("a", "b"), ("c",))
+    plan = data.Blueprint(numeric=("a", "b"), categorical=("c",))
     spec = registry.Catalog.stock().get("random_forest")
     fitted = preprocessing.instantiate(plan, spec, tasks.Task.BINARY, 0)
     fitted.fit(frame, target)

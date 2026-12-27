@@ -12,7 +12,7 @@ import scmle.contracts.signing
 import scmle.models.registry
 from scmle.preparation import preprocessing
 
-PLAN = data.Blueprint(("num",), ("cat",))
+PLAN = data.Blueprint(numeric=("num",), categorical=("cat",))
 KEY = "link-bundle-signing-key"
 
 

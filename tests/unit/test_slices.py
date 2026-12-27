@@ -14,7 +14,9 @@ from scmle.models import registry
 from scmle.preparation import preprocessing
 
 REGISTRY = registry.Catalog.stock()
-PLAN = scmle.contracts.data.Blueprint(("signal",), ("region",))
+PLAN = scmle.contracts.data.Blueprint(
+    numeric=("signal",), categorical=("region",)
+)
 
 
 def make_inputs(rows=1200):

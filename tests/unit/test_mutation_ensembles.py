@@ -13,7 +13,7 @@ from scmle.contracts import tasks
 from scmle.models import ensembles
 import scmle.models.registry
 
-PLAN = data.Blueprint(("x",), ("c",))
+PLAN = data.Blueprint(numeric=("x",), categorical=("c",))
 MEMBERS = {
     "members": [
         {"model": "decision_tree", "params": {"max_depth": 2}},

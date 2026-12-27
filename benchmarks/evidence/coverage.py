@@ -109,7 +109,9 @@ NOT_MEASURED = (
     "model families other than logistic regression and ridge",
     "real datasets",
 )
-PLAN = data.Blueprint(tuple(f"x{i}" for i in range(FEATURES)), ())
+PLAN = data.Blueprint(
+    numeric=tuple(f"x{i}" for i in range(FEATURES)), categorical=()
+)
 
 
 def simulate(

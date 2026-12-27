@@ -3,6 +3,7 @@
 from collections.abc import Collection
 from collections.abc import Iterable
 import json
+import logging
 from typing import NoReturn
 
 from scmle.contracts import errors
@@ -11,8 +12,10 @@ from scmle.contracts.capabilities import axes
 from scmle.contracts.capabilities import catalog
 from scmle.contracts.capabilities import declarations
 
+logger = logging.getLogger(__name__)
+
 MIGRATIONS = (
-    records.nest(
+    records.Nested(
         renames={},
         parts={
             "model_families": declarations.Declaration.migrations[0],
@@ -25,7 +28,7 @@ declaration and capability with single-word keys (`family`, `extras`,
 `failures`, `links`, `resources.{cpu, memory, disk, gpu, network,
 rows}`)."""
 
-CAPABILITY_SCHEMA_VERSION = records.ORIGIN + len(MIGRATIONS)
+VERSION = records.ORIGIN + len(MIGRATIONS)
 """Schema version for serialized capability-registry evidence."""
 
 
@@ -55,15 +58,15 @@ class Registry(catalog.Catalog):
         Returns:
             The registry, with the default model-family declarations.
         """
-        return cls(capabilities, declarations.DEFAULT_MODEL_FAMILY_DECLARATIONS)
+        return cls(capabilities, declarations.FAMILIES)
 
     def diagnose(
         self,
         key: declarations.Coordinate,
-        allowed_statuses: Collection[axes.Status] | None = None,
+        statuses: Collection[axes.Status] | None = None,
         *,
         environment: declarations.Environment | None = None,
-        row_count: int | None = None,
+        rows: int | None = None,
     ) -> tuple[declarations.Reason, ...]:
         """Returns every pre-training rejection for a capability request.
 
@@ -73,11 +76,11 @@ class Registry(catalog.Catalog):
 
         Args:
             key: Complete capability request.
-            allowed_statuses: Statuses the caller accepts; only ``supported``
-                if None.
+            statuses: Statuses the caller accepts; only ``supported`` if
+                None.
             environment: Observed extras and resources; the bound runtime
                 environment if None.
-            row_count: Dataset size used to check a declared row limit.
+            rows: Dataset size used to check a declared row limit.
 
         Returns:
             The diagnostics. A key with no declaration yields a missing
@@ -99,20 +102,20 @@ class Registry(catalog.Catalog):
             raise errors.KindError("environment must be Environment")
         if environment is None:
             environment = self.environment
-        statuses = (
+        accepted = (
             frozenset({axes.Status.SUPPORTED})
-            if allowed_statuses is None
-            else frozenset(allowed_statuses)
+            if statuses is None
+            else frozenset(statuses)
         )
-        if any(not isinstance(status, axes.Status) for status in statuses):
+        if any(not isinstance(status, axes.Status) for status in accepted):
             raise errors.KindError("allowed_statuses must contain Status")
 
         capability = self.records.get(key)
         if capability is None:
-            return self.reject(key, statuses)
+            return self.reject(key, accepted)
 
         diagnostics: list[declarations.Reason] = []
-        if capability.status not in statuses:
+        if capability.status not in accepted:
             diagnostics.append(
                 declarations.Reason(
                     code="status_not_allowed",
@@ -120,14 +123,14 @@ class Registry(catalog.Catalog):
                         f"registered as {capability.status.value}; accepted "
                         "statuses do not include it"
                     ),
-                    expected=sorted(status.value for status in statuses),
+                    expected=sorted(status.value for status in accepted),
                     observed=capability.status.value,
                 )
             )
         if environment is not None:
-            diagnostics.extend(self.audit(capability, environment, row_count))
-        elif row_count is not None or capability.resources.rows is not None:
-            diagnostics.extend(self.audit(capability, None, row_count))
+            diagnostics.extend(self.audit(capability, environment, rows))
+        elif rows is not None or capability.resources.rows is not None:
+            diagnostics.extend(self.audit(capability, None, rows))
         return tuple(diagnostics)
 
     def reject(
@@ -145,17 +148,17 @@ class Registry(catalog.Catalog):
             family status.
         """
         family = self.find(key.family)
-        family_status = None if family is None else family.status.value
-        family_diagnostics = [
+        standing = None if family is None else family.status.value
+        diagnostics = [
             declarations.Reason(
                 code="missing_declaration",
                 message=("no declaration exists for this complete capability"),
-                expected=key.to_dict(),
-                observed={"model_family_status": family_status},
+                expected=key.encode(),
+                observed={"model_family_status": standing},
             )
         ]
         if family is not None and not family.accommodates(key.modality):
-            family_diagnostics.append(
+            diagnostics.append(
                 declarations.Reason(
                     code="model_family_modality_unsupported",
                     message=(
@@ -167,7 +170,7 @@ class Registry(catalog.Catalog):
                 )
             )
         if family is not None and family.status not in statuses:
-            family_diagnostics.append(
+            diagnostics.append(
                 declarations.Reason(
                     code="model_family_status_not_allowed",
                     message=(
@@ -179,21 +182,21 @@ class Registry(catalog.Catalog):
                     observed=family.status.value,
                 )
             )
-        return tuple(family_diagnostics)
+        return tuple(diagnostics)
 
     def require(
         self,
         key: declarations.Coordinate,
-        allowed_statuses: Collection[axes.Status] | None = None,
+        statuses: Collection[axes.Status] | None = None,
         *,
         environment: declarations.Environment | None = None,
-        row_count: int | None = None,
+        rows: int | None = None,
     ) -> declarations.Capability:
         """Requires a capability to be eligible before training begins.
 
         By default only ``supported`` declarations cross the boundary.
         Experimental or extension-only declarations may be used only when the
-        caller explicitly includes their status in ``allowed_statuses``. A
+        caller explicitly includes their status in ``statuses``. A
         request with any diagnostic is refused with
         `UnsupportedError` (raised by `refuse`) whose
         message is the first diagnostic. `TypeError` from `diagnose` for
@@ -201,9 +204,9 @@ class Registry(catalog.Catalog):
 
         Args:
             key: Complete capability request.
-            allowed_statuses: Explicit statuses accepted by the caller.
+            statuses: Explicit statuses accepted by the caller.
             environment: Observed optional extras and runtime resources.
-            row_count: Dataset size used to check a declared row limit.
+            rows: Dataset size used to check a declared row limit.
 
         Returns:
             The registered capability declaration.
@@ -214,10 +217,7 @@ class Registry(catalog.Catalog):
         """
         capability = self.records.get(key)
         diagnostics = self.diagnose(
-            key,
-            allowed_statuses,
-            environment=environment,
-            row_count=row_count,
+            key, statuses, environment=environment, rows=rows
         )
         if diagnostics:
             self.refuse(
@@ -226,34 +226,42 @@ class Registry(catalog.Catalog):
                 diagnostics,
             )
         if capability is None:
+            logger.debug("capability resolution failed for %s", key)
             raise errors.ConfigError("capability resolution failed")
+        logger.info(
+            "capability %s eligible as %s", key, capability.status.value
+        )
         return capability
 
-    def to_dict(self) -> dict[str, object]:
-        """Returns a deterministic JSON-compatible registry record."""
+    def encode(self) -> dict[str, object]:
+        """Returns a deterministic JSON-compatible registry record.
+
+        Returns:
+            The schema version, family declarations and capabilities.
+        """
         return {
-            "schema_version": CAPABILITY_SCHEMA_VERSION,
+            "schema_version": VERSION,
             "model_families": [
-                declaration.to_dict() for declaration in self.inventory()
+                declaration.encode() for declaration in self.inventory()
             ],
             "capabilities": [
-                capability.to_dict() for capability in self.catalogue()
+                capability.encode() for capability in self.catalogue()
             ],
         }
 
     def canonize(self) -> str:
-        """Returns stable JSON suitable for hashing and release evidence."""
+        """Returns stable JSON suitable for hashing and release evidence.
+
+        Returns:
+            The registry record as compact, key-sorted JSON.
+        """
         return json.dumps(
-            self.to_dict(),
+            self.encode(),
             allow_nan=False,
             ensure_ascii=True,
             separators=(",", ":"),
             sort_keys=True,
         )
-
-    def to_json(self) -> str:
-        """Returns the canonical serialized registry."""
-        return self.canonize()
 
     def refuse(
         self,
@@ -275,14 +283,13 @@ class Registry(catalog.Catalog):
         details = {
             "status": "unsupported",
             "reason": reason,
-            "key": key.to_dict(),
-            "diagnostics": [diagnostic.to_dict() for diagnostic in diagnostics],
-            "registered_keys": [
-                item.key.to_dict() for item in self.catalogue()
-            ],
+            "key": key.encode(),
+            "diagnostics": [diagnostic.encode() for diagnostic in diagnostics],
+            "registered_keys": [item.key.encode() for item in self.catalogue()],
         }
+        logger.debug("unsupported capability %s: %s", key, reason)
         raise declarations.UnsupportedError(
             f"unsupported capability before training: {reason}; "
-            f"key={key.to_dict()}",
+            f"key={key.encode()}",
             details,
         )

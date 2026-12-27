@@ -28,7 +28,7 @@ import scmle.models.registry
 from scmle.preparation import preprocessing
 
 CENSUS = pathlib.Path(__file__).parents[1] / "fixtures" / "pickled_modules.json"
-PLAN = data.Blueprint(("num",), ("cat",))
+PLAN = data.Blueprint(numeric=("num",), categorical=("cat",))
 ROWS = 120
 
 

@@ -16,7 +16,7 @@ from scmle.evaluation import slices
 from scmle.models import registry
 from scmle.preparation import preprocessing
 
-PLAN = data.Blueprint(("signal", "noise"), ("group",))
+PLAN = data.Blueprint(numeric=("signal", "noise"), categorical=("group",))
 
 
 class Inputs:

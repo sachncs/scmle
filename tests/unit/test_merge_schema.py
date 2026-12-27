@@ -9,7 +9,7 @@ from scmle.contracts import artifacts
 from scmle.contracts import data
 from scmle.inference import validation
 
-PLAN = data.Blueprint(("num",), ("cat",))
+PLAN = data.Blueprint(numeric=("num",), categorical=("cat",))
 
 
 def features():

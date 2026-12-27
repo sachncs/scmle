@@ -14,7 +14,7 @@ from scmle.contracts import tasks
 import scmle.models.registry
 from scmle.preparation import preprocessing
 
-PLAN = data.Blueprint(("num",), ("cat",))
+PLAN = data.Blueprint(numeric=("num",), categorical=("cat",))
 
 
 @pytest.fixture

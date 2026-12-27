@@ -3,7 +3,7 @@
 A fitted encoder is pickled into the bundle, and scikit-learn's encoders
 keep every level they saw, the rarest included (`categories_`,
 `infrequent_categories_`). `Mask` replaces each level seen in fewer than
-`artifacts.FLOOR` fitted rows by its `artifacts.token` before the encoder
+`artifacts.FLOOR` fitted rows by its `artifacts.Cloak.token` before the encoder
 sees it, so the encoder stores the token, never the name. At prediction the
 same level gets the same token and the encoder maps it exactly as it did in
 training.
@@ -69,11 +69,11 @@ class Mask(base.TransformerMixin, base.BaseEstimator):
             str(c): frame[c].dropna().astype(str).value_counts().to_dict()
             for c in frame.columns
         }
-        self.salt = artifacts.derive(counts)
+        self.salt = artifacts.Cloak.derive(counts).key
         self.hidden = {}
         self.named = {}
         for column, levels in counts.items():
-            stored = artifacts.conceal(levels, self.salt, self.floor)
+            stored = artifacts.Cloak(key=self.salt).conceal(levels, self.floor)
             self.named[column] = sorted(k for k, v in stored.items() if k == v)
             self.hidden[column] = sorted(v for k, v in stored.items() if k != v)
         self.feature_names_in_ = numpy.asarray(
@@ -101,7 +101,7 @@ class Mask(base.TransformerMixin, base.BaseEstimator):
         def replace(value: str) -> str:
             if value in named:
                 return value
-            masked = artifacts.token(value, self.salt)
+            masked = artifacts.Cloak(key=self.salt).token(value)
             return masked if masked in hidden else value
 
         present = values.notna()

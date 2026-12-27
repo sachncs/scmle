@@ -56,7 +56,7 @@ def signed(tmp_path):
         {"num": rng.normal(size=80), "cat": rng.choice(["a", "b"], 80)}
     )
     target = pandas.Series((features.num > 0).astype(int))
-    plan = data.Blueprint(("num",), ("cat",))
+    plan = data.Blueprint(numeric=("num",), categorical=("cat",))
     adapter = scmle.models.registry.Catalog.stock().get("logistic_regression")
     pipe = preprocessing.instantiate(plan, adapter, tasks.Task.BINARY, 0).fit(
         features, target

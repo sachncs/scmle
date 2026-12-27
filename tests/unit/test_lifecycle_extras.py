@@ -15,7 +15,7 @@ from scmle.monitoring import shadow
 from scmle.operations import lifecycle
 from scmle.preparation import preprocessing
 
-PLAN = data.Blueprint(("a", "b"), ())
+PLAN = data.Blueprint(numeric=("a", "b"), categorical=())
 MODELS = scmle.models.registry.Catalog.stock()
 APPROVAL_KEY = "promotion-review-key"
 

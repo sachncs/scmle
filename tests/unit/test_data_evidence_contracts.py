@@ -36,7 +36,7 @@ def make_finding(
 def test_curation_finding_has_stable_json_contract_and_round_trips():
     finding = make_finding()
 
-    record = finding.to_dict()
+    record = finding.encode()
 
     assert set(record) == {
         "identifier",
@@ -53,7 +53,7 @@ def test_curation_finding_has_stable_json_contract_and_round_trips():
         "timestamp",
     }
     assert json.loads(json.dumps(record)) == record
-    assert data.Finding.from_dict(record) == finding
+    assert data.Finding.decode(record) == finding
 
 
 @pytest.mark.parametrize("confidence", [-0.01, 1.01, float("nan")])
@@ -138,28 +138,32 @@ def test_dataset_manifest_carries_source_lineage_privacy_and_findings():
         findings=(finding,),
     )
 
-    record = manifest.to_dict()
+    record = manifest.encode()
 
     assert record["snapshot"] == "snapshot-2026-10-20"
     assert record["source"]["units"] == {"income": "USD"}
     assert record["lineage"]["partitions"] == ["date=2026-10-20"]
     assert record["privacy"]["sensitive"] == ["email"]
-    assert record["findings"] == [finding.to_dict()]
+    assert record["findings"] == [finding.encode()]
     assert json.loads(json.dumps(record)) == record
-    assert data.Manifest.from_dict(record) == manifest
+    assert data.Manifest.decode(record) == manifest
 
 
 def test_dataset_profile_serializes_typed_quality_evidence():
     """Quality evidence is JSON-native without changing existing fields."""
     profile = data.Portrait(
         manifest=data.Manifest(
-            "ds_1", {"schema": "schema", "data": "data"}, 10, 2, "y"
+            identifier="ds_1",
+            digests={"schema": "schema", "data": "data"},
+            rows=10,
+            columns=2,
+            target="y",
         ),
         statistics={},
         quality=("label noise: review",),
         risks=(),
         summary={"task": "binary"},
-        plan=data.Blueprint(("x",), ()),
+        plan=data.Blueprint(numeric=("x",), categorical=()),
         evidence=(
             {
                 "method": "out_of_fold_confident_disagreement",
@@ -172,7 +176,7 @@ def test_dataset_profile_serializes_typed_quality_evidence():
         ),
     )
 
-    record = profile.to_dict()
+    record = profile.encode()
 
     assert record["findings"]["quality"] == ["label noise: review"]
     assert record["evidence"][0]["seed"] == 3
@@ -188,7 +192,7 @@ def test_dataset_profile_rejects_non_json_quality_evidence():
             quality=(),
             risks=(),
             summary={},
-            plan=data.Blueprint(("x",), ()),
+            plan=data.Blueprint(numeric=("x",), categorical=()),
             evidence=({"metrics": {"value": object()}},),
         )
 
@@ -225,20 +229,20 @@ def test_dataset_manifest_rejects_untyped_evidence_components():
     """Lineage, privacy, and findings remain typed contract components."""
     with pytest.raises(TypeError, match="source"):
         data.Manifest(
-            "dataset",
-            {"schema": "schema", "data": "data"},
-            1,
-            1,
-            "label",
+            identifier="dataset",
+            digests={"schema": "schema", "data": "data"},
+            rows=1,
+            columns=1,
+            target="label",
             source={},
         )
     with pytest.raises(TypeError, match="findings"):
         data.Manifest(
-            "dataset",
-            {"schema": "schema", "data": "data"},
-            1,
-            1,
-            "label",
+            identifier="dataset",
+            digests={"schema": "schema", "data": "data"},
+            rows=1,
+            columns=1,
+            target="label",
             findings=(object(),),
         )
 
@@ -251,7 +255,11 @@ def test_curation_report_serializes_structured_quality_and_risk_findings():
     )
     report = data.Curation(
         manifest=data.Manifest(
-            "ds_1", {"schema": "schema", "data": "data"}, 10, 2, "label"
+            identifier="ds_1",
+            digests={"schema": "schema", "data": "data"},
+            rows=10,
+            columns=2,
+            target="label",
         ),
         source=10,
         rows=10,
@@ -264,11 +272,11 @@ def test_curation_report_serializes_structured_quality_and_risk_findings():
         dropped={"email": "sensitive"},
     )
 
-    record = report.to_dict()
+    record = report.encode()
 
     assert record["findings"] == {
-        "quality": [quality.to_dict()],
-        "risk": [risk.to_dict()],
+        "quality": [quality.encode()],
+        "risk": [risk.encode()],
     }
     assert record["rows"] == {"source": 10, "profiled": 10}
     assert record["schema_version"] == 2
@@ -283,7 +291,11 @@ def test_curation_report_is_not_release_ready_with_open_blocking_findings():
     )
     report = data.Curation(
         manifest=data.Manifest(
-            "ds_1", {"schema": "schema", "data": "data"}, 10, 2, "label"
+            identifier="ds_1",
+            digests={"schema": "schema", "data": "data"},
+            rows=10,
+            columns=2,
+            target="label",
         ),
         source=10,
         rows=10,
@@ -298,8 +310,8 @@ def test_curation_report_is_not_release_ready_with_open_blocking_findings():
 
     assert report.release is False
     assert report.blockers == (risk,)
-    assert report.to_dict()["blockers"] == ["risk.target-leakage"]
-    assert report.to_dict()["ready"] is False
+    assert report.encode()["blockers"] == ["risk.target-leakage"]
+    assert report.encode()["ready"] is False
 
 
 def test_curation_report_accepts_explicit_safe_dispositions():
@@ -310,7 +322,11 @@ def test_curation_report_accepts_explicit_safe_dispositions():
     )
     report = data.Curation(
         manifest=data.Manifest(
-            "ds_1", {"schema": "schema", "data": "data"}, 10, 2, "label"
+            identifier="ds_1",
+            digests={"schema": "schema", "data": "data"},
+            rows=10,
+            columns=2,
+            target="label",
         ),
         source=10,
         rows=10,
@@ -333,11 +349,11 @@ def test_dataset_card_makes_intended_use_and_limits_explicit():
     # Enforces website/src/pages/docs/evidence.astro:82.
     report = data.Curation(
         manifest=data.Manifest(
-            "ds_1",
-            {"schema": "schema", "data": "data"},
-            10,
-            2,
-            "label",
+            identifier="ds_1",
+            digests={"schema": "schema", "data": "data"},
+            rows=10,
+            columns=2,
+            target="label",
             snapshot="snapshot-1",
             task="binary_classification",
             source=data.Origin(owner="ml-platform"),
@@ -354,7 +370,7 @@ def test_dataset_card_makes_intended_use_and_limits_explicit():
     )
 
     card = data.Datasheet.distill(report)
-    record = card.to_dict()
+    record = card.encode()
 
     assert card.owner == "ml-platform"
     assert card.status == "machine_generated_unreviewed"

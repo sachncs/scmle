@@ -22,7 +22,7 @@ pytestmark = pytest.mark.skipif(
     reason="the onnx extra is not installed",
 )
 
-PLAN = data.Blueprint(("num",), ("cat", "kind"))
+PLAN = data.Blueprint(numeric=("num",), categorical=("cat", "kind"))
 REGISTRY = registry.Catalog.stock()
 COMMON = ("a", "b", "c")
 RARE = tuple(f"r{n}" for n in range(12))
@@ -109,7 +109,7 @@ def test_rare_and_unseen_levels_reach_the_graph_masked():
 
     found = onnx_export.masks(onnx_export.unwrap(bundle.pipeline))
     mask = next(m for m, names in found if "cat" in names)
-    assert fed[0] == artifacts.token("r3", mask.salt)
+    assert fed[0] == artifacts.Cloak(key=mask.salt).token("r3")
     assert fed[0] in mask.hidden["cat"]
     assert fed[1] == "never"
     assert fed[2] == "a"

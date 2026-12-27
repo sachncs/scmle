@@ -92,7 +92,7 @@ def identities(path: pathlib.Path) -> frozenset[str]:
         ArtifactError: If the manifest cannot be read.
     """
     try:
-        manifest = provenance.Manifest.from_dict(read(path))
+        manifest = provenance.Manifest.decode(read(path))
     except (KeyError, TypeError, errors.InputError) as error:
         raise errors.ArtifactError(f"cannot read {path}: {error}") from error
     found = {

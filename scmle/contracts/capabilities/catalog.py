@@ -1,9 +1,12 @@
 """Registered capability declarations and their resource checks."""
 
 from collections.abc import Iterable
+import logging
 
 from scmle.contracts import errors
 from scmle.contracts.capabilities import declarations
+
+logger = logging.getLogger(__name__)
 
 
 class Catalog:
@@ -54,10 +57,12 @@ class Catalog:
         if not isinstance(capability, declarations.Capability):
             raise errors.KindError("capability must be Capability")
         if capability.key in self.records:
+            logger.debug("capability already registered: %s", capability.key)
             raise errors.ConfigError(
-                f"capability already registered: {capability.key.to_dict()}"
+                f"capability already registered: {capability.key.encode()}"
             )
         self.records[capability.key] = capability
+        logger.debug("registered capability %s", capability.key)
 
     def enroll(
         self,
@@ -75,29 +80,29 @@ class Catalog:
         if not isinstance(declaration, declarations.Declaration):
             raise errors.KindError("declaration must be ModelFamilyDeclaration")
         if declaration.family in self.families:
+            logger.debug(
+                "model family already registered: %s", declaration.family
+            )
             raise errors.ConfigError(
                 f"model family already registered: {declaration.family}"
             )
         self.families[declaration.family] = declaration
 
-    def find(
-        self,
-        model_family: str,
-    ) -> declarations.Declaration | None:
+    def find(self, family: str) -> declarations.Declaration | None:
         """Returns family metadata or ``None`` when it is not catalogued.
 
         Args:
-            model_family: The family name.
+            family: The family name.
 
         Returns:
             The family declaration, or None.
 
         Raises:
-            TypeError: If `model_family` is not a string.
+            TypeError: If `family` is not a string.
         """
-        if not isinstance(model_family, str):
+        if not isinstance(family, str):
             raise errors.KindError("model_family must be a string")
-        return self.families.get(model_family)
+        return self.families.get(family)
 
     def bind(self, environment: declarations.Environment) -> None:
         """Binds observed facts used when a caller omits an environment.
@@ -113,24 +118,32 @@ class Catalog:
         self.environment = environment
 
     def catalogue(self) -> tuple[declarations.Capability, ...]:
-        """Returns declarations in deterministic key order."""
+        """Returns declarations in deterministic key order.
+
+        Returns:
+            The registered capabilities, sorted by their encoded keys.
+        """
         return tuple(
             self.records[key]
             for key in sorted(
                 self.records,
-                key=lambda item: tuple(item.to_dict().values()),
+                key=lambda item: tuple(item.encode().values()),
             )
         )
 
     def inventory(self) -> tuple[declarations.Declaration, ...]:
-        """Returns model-family declarations in deterministic order."""
+        """Returns model-family declarations in deterministic order.
+
+        Returns:
+            The registered family declarations, sorted by family name.
+        """
         return tuple(self.families[name] for name in sorted(self.families))
 
     def audit(
         self,
         capability: declarations.Capability,
         environment: declarations.Environment | None,
-        row_count: int | None = None,
+        rows: int | None = None,
     ) -> tuple[declarations.Reason, ...]:
         """Checks extras and resource assumptions without starting work.
 
@@ -138,7 +151,7 @@ class Catalog:
             capability: The declared capability.
             environment: Observed extras and resources; the bound runtime
                 environment if None.
-            row_count: Dataset size used to check a declared row limit.
+            rows: Dataset size used to check a declared row limit.
 
         Returns:
             A diagnostic for each missing extra and unmet numeric, GPU or
@@ -159,23 +172,21 @@ class Catalog:
             environment = self.environment
         diagnostics: list[declarations.Reason] = []
         if environment is not None:
-            missing_extras = sorted(
-                set(capability.extras) - set(environment.extras)
-            )
-            if missing_extras:
+            missing = sorted(set(capability.extras) - set(environment.extras))
+            if missing:
                 diagnostics.append(
                     declarations.Reason(
                         code="missing_extra",
                         message=(
                             "required optional dependency extra is unavailable"
                         ),
-                        expected=missing_extras,
+                        expected=missing,
                         observed=sorted(environment.extras),
                     )
                 )
             diagnostics.extend(self.quantify(capability, environment))
         if capability.resources.rows is not None:
-            if row_count is None:
+            if rows is None:
                 diagnostics.append(
                     declarations.Reason(
                         code="unknown_row_count",
@@ -185,7 +196,7 @@ class Catalog:
                         expected=capability.resources.rows,
                     )
                 )
-            elif row_count > capability.resources.rows:
+            elif rows > capability.resources.rows:
                 diagnostics.append(
                     declarations.Reason(
                         code="row_limit_exceeded",
@@ -193,7 +204,7 @@ class Catalog:
                             "requested dataset exceeds capability row limit"
                         ),
                         expected=capability.resources.rows,
-                        observed=row_count,
+                        observed=rows,
                     )
                 )
         return tuple(diagnostics)
@@ -214,12 +225,12 @@ class Catalog:
         """
         requirements = capability.resources
         diagnostics: list[declarations.Reason] = []
-        numeric_values = (
+        amounts = (
             ("cpu_cores", requirements.cores, environment.cores),
             ("memory_gb", requirements.memory, environment.memory),
             ("disk_gb", requirements.disk, environment.disk),
         )
-        for name, expected, observed in numeric_values:
+        for name, expected, observed in amounts:
             if observed is None:
                 diagnostics.append(
                     declarations.Reason(
@@ -237,7 +248,7 @@ class Catalog:
                         observed=observed,
                     )
                 )
-        boolean_values = (
+        switches = (
             (
                 "gpu_available",
                 requirements.required,
@@ -251,7 +262,7 @@ class Catalog:
                 "network",
             ),
         )
-        for name, required, observed, label in boolean_values:
+        for name, required, observed, label in switches:
             if not required:
                 continue
             if observed is None:

@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 import dataclasses
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Self
@@ -10,10 +11,13 @@ from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.contracts.data import findings
 
-SHA256_HEX_LENGTH = 64
+logger = logging.getLogger(__name__)
+
+DIGEST = 64
+"""Hex characters of a SHA-256 digest."""
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Origin:
     """Provenance and semantic context for the dataset source.
 
@@ -59,8 +63,12 @@ class Origin:
     license: str = ""
     access: str = ""
 
-    def to_dict(self) -> dict[str, Any]:
-        """Returns a JSON- and Arrow-compatible mapping."""
+    def encode(self) -> dict[str, Any]:
+        """Returns a JSON- and Arrow-compatible mapping.
+
+        Returns:
+            The record at the current layout.
+        """
         return {
             "owner": self.owner,
             "acquisition": self.acquisition,
@@ -76,11 +84,11 @@ class Origin:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds source metadata from its serialized representation.
 
         Args:
-            record: A mapping as produced by `to_dict`; absent fields are empty.
+            record: A mapping as produced by `encode`; absent fields are empty.
 
         Returns:
             The source metadata.
@@ -100,7 +108,7 @@ class Origin:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Ancestry:
     """Transform and label provenance for an immutable dataset snapshot.
 
@@ -146,8 +154,12 @@ class Ancestry:
     digests: Mapping[str, str] = dataclasses.field(default_factory=dict)
     evolution: str = ""
 
-    def to_dict(self) -> dict[str, Any]:
-        """Returns a JSON- and Arrow-compatible mapping."""
+    def encode(self) -> dict[str, Any]:
+        """Returns a JSON- and Arrow-compatible mapping.
+
+        Returns:
+            The record at the current layout.
+        """
         return {
             "snapshot": self.snapshot,
             "parents": list(self.parents),
@@ -162,11 +174,11 @@ class Ancestry:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds lineage metadata from its serialized representation.
 
         Args:
-            record: A mapping as produced by `to_dict`; absent fields are empty.
+            record: A mapping as produced by `encode`; absent fields are empty.
 
         Returns:
             The lineage metadata.
@@ -185,7 +197,7 @@ class Ancestry:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Confidentiality:
     """Privacy, consent, and retention controls for a dataset snapshot.
 
@@ -226,8 +238,12 @@ class Confidentiality:
     access: str = ""
     redaction: bool = False
 
-    def to_dict(self) -> dict[str, Any]:
-        """Returns a JSON- and Arrow-compatible mapping."""
+    def encode(self) -> dict[str, Any]:
+        """Returns a JSON- and Arrow-compatible mapping.
+
+        Returns:
+            The record at the current layout.
+        """
         return {
             "classification": self.classification,
             "identifying": self.identifying,
@@ -240,11 +256,11 @@ class Confidentiality:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds privacy metadata from its serialized representation.
 
         Args:
-            record: A mapping as produced by `to_dict`; absent fields take
+            record: A mapping as produced by `encode`; absent fields take
                 their defaults.
 
         Returns:
@@ -271,7 +287,7 @@ PARTS = {
 VERSION = records.ORIGIN + 1
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Manifest:
     """Immutable identity of an ingested dataset.
 
@@ -295,7 +311,7 @@ class Manifest:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames={
                 "dataset_id": "identifier",
                 "row_count": "rows",
@@ -338,45 +354,45 @@ class Manifest:
                 count is negative, or the schema version is below one.
         """
         object.__setattr__(self, "digests", dict(self.digests))
-        text_fields: tuple[tuple[str, object], ...] = (
+        fields: tuple[tuple[str, object], ...] = (
             ("identifier", self.identifier),
             ("digests.schema", self.digests.get("schema")),
             ("digests.data", self.digests.get("data")),
             ("target", self.target),
             ("modality", self.modality),
         )
-        for field_name, field_value in text_fields:
-            if not isinstance(field_value, str) or not field_value.strip():
-                raise errors.InputError(f"{field_name} must not be empty")
-        for count_name, count_value in (
+        for name, value in fields:
+            if not isinstance(value, str) or not value.strip():
+                raise errors.InputError(f"{name} must not be empty")
+        for name, count in (
             ("rows", self.rows),
             ("columns", self.columns),
             ("schema_version", self.schema_version),
         ):
-            if isinstance(count_value, bool) or not isinstance(
-                count_value, int
-            ):
-                raise errors.KindError(f"{count_name} must be an integer")
+            if isinstance(count, bool) or not isinstance(count, int):
+                raise errors.KindError(f"{name} must be an integer")
         if self.rows < 0:
             raise errors.InputError("rows must not be negative")
         if self.columns < 0:
             raise errors.InputError("columns must not be negative")
         if self.schema_version < 1:
             raise errors.InputError("schema_version must be positive")
-        for component_name, component, expected in (
+        for name, part, expected in (
             ("source", self.source, Origin),
             ("lineage", self.lineage, Ancestry),
             ("privacy", self.privacy, Confidentiality),
         ):
-            if not isinstance(component, expected):
-                raise errors.KindError(
-                    f"{component_name} must be {expected.__name__}"
-                )
+            if not isinstance(part, expected):
+                raise errors.KindError(f"{name} must be {expected.__name__}")
         object.__setattr__(self, "findings", tuple(self.findings))
-        findings.vet(self.findings)
+        findings.Finding.vet(self.findings)
 
-    def to_dict(self) -> dict[str, Any]:
-        """Returns a JSON- and Arrow-compatible mapping."""
+    def encode(self) -> dict[str, Any]:
+        """Returns a JSON- and Arrow-compatible mapping.
+
+        Returns:
+            The record at the current layout.
+        """
         return {
             "identifier": self.identifier,
             "digests": dict(sorted(self.digests.items())),
@@ -388,10 +404,10 @@ class Manifest:
             "modality": self.modality,
             "task": self.task,
             "schema_version": self.schema_version,
-            "source": self.source.to_dict(),
-            "lineage": self.lineage.to_dict(),
-            "privacy": self.privacy.to_dict(),
-            "findings": [finding.to_dict() for finding in self.findings],
+            "source": self.source.encode(),
+            "lineage": self.lineage.encode(),
+            "privacy": self.privacy.encode(),
+            "findings": [finding.encode() for finding in self.findings],
         }
 
     def anchor(self) -> records.Layout:
@@ -399,27 +415,30 @@ class Manifest:
 
         A digest that names the manifest across runs is computed on this
         layout, so renaming a stored key never changes it.
+
+        Returns:
+            The version-1 layout of the manifest.
         """
-        record = self.to_dict()
+        record = self.encode()
         del record[records.KEY]
-        record = records.downgrade(self.migrations, record)
+        record = records.History(self.migrations).downgrade(record)
         return {**record, records.KEY: records.ORIGIN}
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a manifest from its serialized representation.
 
         A manifest stored at an older schema version is migrated first,
         parts included.
 
         Args:
-            record: A mapping as produced by `to_dict`, at any supported
+            record: A mapping as produced by `encode`, at any supported
                 schema version.
 
         Returns:
             The manifest.
         """
-        record = records.load(cls.__name__, cls.migrations, record)
+        record = records.History(cls.migrations, cls.__name__).load(record)
         return cls(
             identifier=str(record["identifier"]),
             digests={
@@ -434,17 +453,17 @@ class Manifest:
             modality=str(record.get("modality", "tabular")),
             task=str(record.get("task", "")),
             schema_version=int(record[records.KEY]),
-            source=Origin.from_dict(record.get("source", {})),
-            lineage=Ancestry.from_dict(record.get("lineage", {})),
-            privacy=Confidentiality.from_dict(record.get("privacy", {})),
+            source=Origin.decode(record.get("source", {})),
+            lineage=Ancestry.decode(record.get("lineage", {})),
+            privacy=Confidentiality.decode(record.get("privacy", {})),
             findings=tuple(
-                findings.Finding.from_dict(finding)
+                findings.Finding.decode(finding)
                 for finding in record.get("findings", ())
             ),
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Passport:
     """Immutable identity and governance metadata for any modality.
 
@@ -469,7 +488,7 @@ class Passport:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames={
                 "dataset_id": "identifier",
                 "snapshot_id": "snapshot",
@@ -524,7 +543,7 @@ class Passport:
             raise errors.InputError("samples must not be negative")
         if self.schema_version < 1:
             raise errors.InputError("schema_version must be positive")
-        if len(content) != SHA256_HEX_LENGTH or any(
+        if len(content) != DIGEST or any(
             character not in "0123456789abcdef" for character in content
         ):
             raise errors.InputError(
@@ -537,10 +556,14 @@ class Passport:
         if not isinstance(self.privacy, Confidentiality):
             raise errors.KindError("privacy must be Confidentiality")
         object.__setattr__(self, "findings", tuple(self.findings))
-        findings.vet(self.findings)
+        findings.Finding.vet(self.findings)
 
-    def to_dict(self) -> dict[str, Any]:
-        """Returns a JSON- and Arrow-compatible modality manifest."""
+    def encode(self) -> dict[str, Any]:
+        """Returns a JSON- and Arrow-compatible modality manifest.
+
+        Returns:
+            The record at the current layout.
+        """
         return {
             "identifier": self.identifier,
             "snapshot": self.snapshot,
@@ -549,10 +572,10 @@ class Passport:
             "samples": self.samples,
             "digests": dict(sorted(self.digests.items())),
             "schema_version": self.schema_version,
-            "source": self.source.to_dict(),
-            "lineage": self.lineage.to_dict(),
-            "privacy": self.privacy.to_dict(),
-            "findings": [finding.to_dict() for finding in self.findings],
+            "source": self.source.encode(),
+            "lineage": self.lineage.encode(),
+            "privacy": self.privacy.encode(),
+            "findings": [finding.encode() for finding in self.findings],
         }
 
     def anchor(self) -> records.Layout:
@@ -560,27 +583,30 @@ class Passport:
 
         A digest that names the manifest across runs is computed on this
         layout, so renaming a stored key never changes it.
+
+        Returns:
+            The version-1 layout of the manifest.
         """
-        record = self.to_dict()
+        record = self.encode()
         del record[records.KEY]
-        record = records.downgrade(self.migrations, record)
+        record = records.History(self.migrations).downgrade(record)
         return {**record, records.KEY: records.ORIGIN}
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a modality manifest from serialized evidence.
 
         A passport stored at an older schema version is migrated first,
         parts included.
 
         Args:
-            record: A mapping as produced by `to_dict`, at any supported
+            record: A mapping as produced by `encode`, at any supported
                 schema version.
 
         Returns:
             The manifest.
         """
-        record = records.load(cls.__name__, cls.migrations, record)
+        record = records.History(cls.migrations, cls.__name__).load(record)
         return cls(
             identifier=str(record["identifier"]),
             snapshot=str(record["snapshot"]),
@@ -592,11 +618,11 @@ class Passport:
                 for key, value in dict(record["digests"]).items()
             },
             schema_version=int(record[records.KEY]),
-            source=Origin.from_dict(record.get("source", {})),
-            lineage=Ancestry.from_dict(record.get("lineage", {})),
-            privacy=Confidentiality.from_dict(record.get("privacy", {})),
+            source=Origin.decode(record.get("source", {})),
+            lineage=Ancestry.decode(record.get("lineage", {})),
+            privacy=Confidentiality.decode(record.get("privacy", {})),
             findings=tuple(
-                findings.Finding.from_dict(finding)
+                findings.Finding.decode(finding)
                 for finding in record.get("findings", ())
             ),
         )

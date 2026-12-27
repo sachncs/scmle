@@ -324,9 +324,9 @@ def simulate(
 def plan(task: tasks.Task) -> data.Blueprint:
     """The feature plan the product would hold for the task's columns."""
     return data.Blueprint(
-        coverage.PLAN.numeric
+        numeric=coverage.PLAN.numeric
         + ((VALUE,) if task is tasks.Task.FORECAST else ()),
-        (),
+        categorical=(),
         event=EVENT if task is tasks.Task.SURVIVAL else None,
         query=QUERY if task is tasks.Task.RANKING else None,
         treatment=TREATMENT if task is tasks.Task.UPLIFT else None,

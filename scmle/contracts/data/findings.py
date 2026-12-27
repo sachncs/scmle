@@ -4,6 +4,7 @@ from collections.abc import Mapping
 import dataclasses
 import enum
 import hashlib
+import logging
 import math
 from typing import Any
 from typing import ClassVar
@@ -11,36 +12,13 @@ from typing import Self
 
 from scmle.contracts import errors
 from scmle.contracts import events
-from scmle.contracts import explanations
+from scmle.contracts import qualification
 from scmle.contracts import records
 
-
-def normalise(
-    evidence: Mapping[str, Any], field_name: str = "quality_evidence"
-) -> dict[str, object]:
-    """Validates and normalizes one JSON-native quality evidence record.
-
-    A floating-point value that is not finite is refused with a
-    `ValueError` by the JSON validation.
-
-    Args:
-        evidence: Mapping containing only JSON-native values.
-        field_name: Path used in validation errors.
-
-    Returns:
-        A detached dictionary containing JSON-native values.
-
-    Raises:
-        TypeError: If a key or value is not JSON-native, or the record does
-            not serialize to an object.
-    """
-    normalized = explanations.sanitise(evidence, field_name)
-    if not isinstance(normalized, dict):
-        raise errors.KindError(f"{field_name} must serialize to an object")
-    return normalized
+logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Observation:
     """One quality check result and its reproducible evidence.
 
@@ -67,8 +45,34 @@ class Observation:
         object.__setattr__(
             self,
             "evidence",
-            normalise(self.evidence, "evidence"),
+            self.normalise(self.evidence, "evidence"),
         )
+
+    @staticmethod
+    def normalise(
+        evidence: Mapping[str, Any], name: str = "quality_evidence"
+    ) -> dict[str, object]:
+        """Validates and normalizes one JSON-native quality evidence record.
+
+        A floating-point value that is not finite is refused with a
+        `ValueError` by the JSON validation.
+
+        Args:
+            evidence: Mapping containing only JSON-native values.
+            name: Path used in validation errors.
+
+        Returns:
+            A detached dictionary containing JSON-native values.
+
+        Raises:
+            TypeError: If a key or value is not JSON-native, or the record
+                does not serialize to an object.
+        """
+        normalized = qualification.Field(name).native(evidence)
+        if not isinstance(normalized, dict):
+            logger.debug("%s does not serialize to an object", name)
+            raise errors.KindError(f"{name} must serialize to an object")
+        return normalized
 
 
 class Severity(enum.StrEnum):
@@ -90,7 +94,7 @@ class Disposition(enum.StrEnum):
     FALSE_POSITIVE = "false_positive"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Finding:
     """One reviewable, reproducible observation about a dataset.
 
@@ -133,7 +137,7 @@ class Finding:
     reviewer: str | None
     disposition: Disposition
     blocking: bool
-    timestamp: str = dataclasses.field(default_factory=events.stamp)
+    timestamp: str = dataclasses.field(default_factory=events.Event.stamp)
 
     def __post_init__(self) -> None:
         """Validates fields that determine finding identity and decisions.
@@ -166,8 +170,12 @@ class Finding:
         if not isinstance(disposition, Disposition):
             object.__setattr__(self, "disposition", Disposition(disposition))
 
-    def to_dict(self) -> dict[str, Any]:
-        """Returns a JSON- and Arrow-compatible mapping."""
+    def encode(self) -> dict[str, Any]:
+        """Returns a JSON- and Arrow-compatible mapping.
+
+        Returns:
+            The finding record.
+        """
         return {
             "identifier": self.identifier,
             "rule": self.rule,
@@ -230,14 +238,14 @@ class Finding:
         )
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a finding from its serialized representation.
 
         A missing required key raises `KeyError`, and an invalid value is
         rejected by the constructor. Only `reviewer` may be absent.
 
         Args:
-            record: A mapping as produced by `to_dict`.
+            record: A mapping as produced by `encode`.
 
         Returns:
             The finding.
@@ -257,15 +265,16 @@ class Finding:
             timestamp=str(record["timestamp"]),
         )
 
+    @classmethod
+    def vet(cls, findings: tuple[Any, ...]) -> None:
+        """Checks that every entry of a record's findings is a finding.
 
-def vet(findings: tuple[Any, ...]) -> None:
-    """Checks that every entry of a record's findings is a finding.
+        Args:
+            findings: The findings of a manifest.
 
-    Args:
-        findings: The findings of a manifest.
-
-    Raises:
-        TypeError: If an entry is not a `Finding`.
-    """
-    if any(not isinstance(finding, Finding) for finding in findings):
-        raise errors.KindError("findings must contain Finding records")
+        Raises:
+            TypeError: If an entry is not a `Finding`.
+        """
+        if any(not isinstance(finding, cls) for finding in findings):
+            logger.debug("findings hold an entry that is not a Finding")
+            raise errors.KindError("findings must contain Finding records")

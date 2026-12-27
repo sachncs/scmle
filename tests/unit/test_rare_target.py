@@ -31,7 +31,7 @@ def profile_with(skew):
         quality=(),
         risks=(),
         summary={"task": "regression", "skew": skew},
-        plan=data.Blueprint(("x",), ()),
+        plan=data.Blueprint(numeric=("x",), categorical=()),
     )
 
 
@@ -75,7 +75,7 @@ def test_classification_resampling_strategies_never_touch_regression(registry):
 
 def test_weighted_pipeline_fits_and_predicts(registry):
     features, target = long_tailed()
-    plan = data.Blueprint(("x",), ())
+    plan = data.Blueprint(numeric=("x",), categorical=())
     candidate = strategies.lookup("rare_target_weighting").build(
         plan, registry.get("random_forest"), tasks.Task.REGRESSION, 0
     )

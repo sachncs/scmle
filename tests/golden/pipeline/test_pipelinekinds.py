@@ -66,7 +66,7 @@ class TestRoster:
 
     def test_declarations(self, golden):
         out = {
-            name: [record.to_dict() for record in kind.declare()]
+            name: [record.encode() for record in kind.declare()]
             for name, kind in kinds.KINDS.items()
         }
         golden.check(out)
@@ -90,11 +90,11 @@ class TestRoster:
         )
         golden.check(
             {
-                "capabilities": len(registry.to_dict()["capabilities"]),
+                "capabilities": len(registry.encode()["capabilities"]),
                 "canonize": hashlib.sha256(
                     registry.canonize().encode()
                 ).hexdigest(),
-                "describe": roster.describe(key).to_dict(),
+                "describe": roster.describe(key).encode(),
             }
         )
 

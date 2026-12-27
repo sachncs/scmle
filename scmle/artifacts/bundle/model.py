@@ -63,16 +63,16 @@ def levels(
     Returns:
         Per column, at most `MAX_KNOWN_CATEGORIES` sorted levels, each level
         seen fewer than `artifacts.FLOOR` times replaced by its keyed token
-        (`artifacts.conceal`); and the token key, empty when no level was
+        (`artifacts.Cloak.conceal`); and the token key, empty when no level was
         replaced.
     """
     counts = {
         column: frame[column].dropna().astype(str).value_counts().to_dict()
         for column in categorical
     }
-    key = artifacts.derive(counts)
+    cloak = artifacts.Cloak.derive(counts)
     known = {
-        column: sorted(artifacts.conceal(counts[column], key).values())[
+        column: sorted(cloak.conceal(counts[column]).values())[
             :MAX_KNOWN_CATEGORIES
         ]
         for column in categorical
@@ -82,7 +82,7 @@ def levels(
         for stored in known.values()
         for value in stored
     )
-    return known, key if tokened else ""
+    return known, cloak.key if tokened else ""
 
 
 def describe(
@@ -114,7 +114,7 @@ def describe(
         The schema. A categorical column keeps at most
         `MAX_KNOWN_CATEGORIES` of its sorted training categories; a level
         seen fewer than `artifacts.FLOOR` times is kept as its keyed token
-        (`artifacts.conceal`), and the schema's `salt` is the key when any
+        (`artifacts.Cloak.conceal`), and the schema's `salt` is the key when any
         token is kept.
     """
     computed = plan.engineered

@@ -67,7 +67,7 @@ def test_calibrating_a_multiclass_bundle_lowers_its_calibration_error():
         [features.a, features.b, -features.a - features.b]
     ) + rng.normal(0, 1.5, (900, 3))
     target = pandas.Series(scores.argmax(axis=1))
-    plan = data.Blueprint(("a", "b"), ())
+    plan = data.Blueprint(numeric=("a", "b"), categorical=())
     pipe = preprocessing.instantiate(
         plan,
         registry.Catalog.stock().get("logistic_regression"),
@@ -97,7 +97,7 @@ def overconfident_bundle():
         [features.a, features.b, -features.a - features.b]
     ) + rng.normal(0, 1.5, (900, 3))
     target = pandas.Series(scores.argmax(axis=1))
-    plan = data.Blueprint(("a", "b"), ())
+    plan = data.Blueprint(numeric=("a", "b"), categorical=())
     pipe = preprocessing.instantiate(
         plan,
         registry.Catalog.stock().get("logistic_regression"),

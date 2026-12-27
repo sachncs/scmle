@@ -9,7 +9,7 @@ import scmle.models.registry
 from scmle.preparation import multitarget
 from scmle.preparation import preprocessing
 
-PLAN = data.Blueprint(("x", "y"), ())
+PLAN = data.Blueprint(numeric=("x", "y"), categorical=())
 
 
 class Assembler:
@@ -22,7 +22,7 @@ class Assembler:
 
 
 def test_ordinal_levels_join_the_given_parameters() -> None:
-    plan = data.Blueprint(("x",), (), levels=3)
+    plan = data.Blueprint(numeric=("x",), categorical=(), levels=3)
     found = preprocessing.instantiate(
         plan, Assembler(), tasks.Task.ORDINAL, 0, {"C": 1.0}
     )
@@ -30,7 +30,9 @@ def test_ordinal_levels_join_the_given_parameters() -> None:
 
 
 def test_the_options_carry_the_plan_embedding_model() -> None:
-    plan = data.Blueprint(("x",), (), embedder="local/encoder")
+    plan = data.Blueprint(
+        numeric=("x",), categorical=(), embedder="local/encoder"
+    )
     adapter = scmle.models.registry.Catalog.stock().get("ridge")
     options = preprocessing.default(plan, adapter)
     assert options.model == "local/encoder"
@@ -38,7 +40,7 @@ def test_the_options_carry_the_plan_embedding_model() -> None:
 
 def test_derived_features_run_before_the_column_transformer() -> None:
     node = tasks.Node(name="z", op="square", inputs=["x"])
-    plan = data.Blueprint(("x",), (), derived=(node,))
+    plan = data.Blueprint(numeric=("x",), categorical=(), derived=(node,))
     adapter = scmle.models.registry.Catalog.stock().get("ridge")
     front = preprocessing.frontend(plan, preprocessing.default(plan, adapter))
     assert isinstance(front, pipeline.Pipeline)
@@ -48,14 +50,17 @@ def test_derived_features_run_before_the_column_transformer() -> None:
 
 
 def test_several_numeric_targets_are_fitted_as_multioutput() -> None:
-    plan = data.Blueprint(("x",), (), targets=("a", "b"))
+    plan = data.Blueprint(numeric=("x",), categorical=(), targets=("a", "b"))
     found = preprocessing.wrap("model", plan, tasks.Task.REGRESSION)
     assert type(found) is multitarget.Multioutput
 
 
 def test_missing_indicators_out_of_plan_order_are_named() -> None:
     plan = data.Blueprint(
-        ("x", "y"), (), monotonic={"x": 1}, informative=("y",)
+        numeric=("x", "y"),
+        categorical=(),
+        monotonic={"x": 1},
+        informative=("y",),
     )
     assert preprocessing.misalignment(plan, False, "indicator") == (
         "missing indicators move the flagged numeric columns ahead of the "

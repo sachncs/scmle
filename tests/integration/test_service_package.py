@@ -37,7 +37,7 @@ def boosted(tmp_path_factory):
         {"a": rng.normal(size=400), "b": rng.normal(size=400)}
     )
     target = (frame.a + frame.b > 0).astype(int)
-    plan = data.Blueprint(("a", "b"), ())
+    plan = data.Blueprint(numeric=("a", "b"), categorical=())
     fitted = preprocessing.instantiate(
         plan,
         registry.Catalog.stock().get("hist_gradient_boosting"),

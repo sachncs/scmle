@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 import dataclasses
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Self
@@ -12,7 +13,10 @@ from scmle.contracts import records
 from scmle.contracts.data import findings
 from scmle.contracts.data import provenance
 
-HIGH_CARDINALITY_LEVELS = 20
+logger = logging.getLogger(__name__)
+
+CARDINALITY = 20
+"""Distinct levels from which a categorical feature counts as cardinal."""
 
 BLUEPRINT = records.Migration(
     renames={"extra_inputs": "extras", "high_cardinality": "cardinal"}
@@ -25,7 +29,7 @@ FINDINGS = {
 """Quality and risk findings, stored together under `findings`."""
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Blueprint:
     """Which columns become features and why the others were dropped.
 
@@ -40,24 +44,23 @@ class Blueprint:
         extras: Raw columns only the feature graph reads.
         monotonic: Numeric feature to +1 / -1 monotonic constraint.
         cardinal: Categorical features with many distinct levels
-            (`HIGH_CARDINALITY_LEVELS` or more), which one-hot encoding
-            handles poorly.
-        group_column: Entity column, so inner cross-validation keeps entities
+            (`CARDINALITY` or more), which one-hot encoding handles poorly.
+        group: Entity column, so inner cross-validation keeps entities
             together.
-        time_column: Ordering column, so inner cross-validation keeps time
+        timestamp: Ordering column, so inner cross-validation keeps time
             order.
-        weight_column: Column of per-row training weights, if any.
-        event_column: Survival event indicator column, if any.
-        ordinal_levels: Number of ordered levels of an ordinal target.
-        query_column: Ranking query identifier column, if any.
-        target_columns: Every target column of a multi-target task.
-        value_column: The series value column of a forecasting task.
-        treatment_column: Uplift treatment indicator column, if any.
-        binary_outcome: Whether an uplift outcome is a 0/1 label.
-        text_encoding: `tfidf` or `embedding` for free-text columns.
-        embedding_model: Sentence-embedding model for `embedding`.
-        informative_missing: Features whose gaps are associated with the
-            target; `None` when missingness was not assessed.
+        weight: Column of per-row training weights, if any.
+        event: Survival event indicator column, if any.
+        levels: Number of ordered levels of an ordinal target.
+        query: Ranking query identifier column, if any.
+        targets: Every target column of a multi-target task.
+        value: The series value column of a forecasting task.
+        treatment: Uplift treatment indicator column, if any.
+        binary: Whether an uplift outcome is a 0/1 label.
+        encoding: `tfidf` or `embedding` for free-text columns.
+        embedder: Sentence-embedding model for `embedding`.
+        informative: Features whose gaps are associated with the target;
+            `None` when missingness was not assessed.
         migrations: Version steps of the stored plan; version 2 writes
             `extra_inputs` as `extras` and `high_cardinality` as
             `cardinal`. The other fields are not written.
@@ -110,24 +113,27 @@ class Blueprint:
         columns = [c for c in self.features if c not in rowwise]
         return tuple(dict.fromkeys([*columns, *self.extras]))
 
-    def pick(self, kind_name: str) -> tuple[str, ...]:
+    def pick(self, kind: str) -> tuple[str, ...]:
         """Returns the feature columns of one kind.
 
         The name is looked up with `getattr`, so any attribute name returns
         that attribute's value unchanged.
 
         Args:
-            kind_name: Name of a column kind such as `numeric` or
-                `categorical`.
+            kind: Name of a column kind such as `numeric` or `categorical`.
 
         Returns:
             The attribute stored under that name, or an empty tuple if there
             is no such attribute.
         """
-        return getattr(self, kind_name, ())
+        return getattr(self, kind, ())
 
-    def to_dict(self) -> dict[str, Any]:
-        """Returns a JSON-serializable mapping."""
+    def encode(self) -> dict[str, Any]:
+        """Returns a JSON-serializable mapping.
+
+        Returns:
+            The feature plan in its version-2 layout.
+        """
         return {
             "numeric": list(self.numeric),
             "categorical": list(self.categorical),
@@ -140,7 +146,7 @@ class Blueprint:
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Portrait:
     """Statistical profile and findings for a dataset.
 
@@ -148,7 +154,7 @@ class Portrait:
         manifest: Identity of the profiled dataset.
         statistics: Per-column statistics.
         quality: Data-quality observations.
-        risk_findings: Leakage / imbalance / shift hypotheses (not verdicts).
+        risks: Leakage / imbalance / shift hypotheses (not verdicts).
         summary: Target distribution summary.
         plan: Resulting feature selection.
         overview: Dataset-level fingerprint grouped by dimension
@@ -156,7 +162,7 @@ class Portrait:
             structure, quality, operational, risk).
         missingness: Per-column tests of whether gaps relate to the target.
         evidence: JSON-native records for reproducible quality checks.
-        leakage: The leakage screen (`screen.Screen.to_dict`): its level,
+        leakage: The leakage screen (`screen.Screen.encode`): its level,
             family size, suspects and the suspects that may block a run. Empty
             when the screen did not apply.
         migrations: Version steps of the stored profile; version 2 writes
@@ -166,7 +172,7 @@ class Portrait:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames={
                 "feature_plan": "plan",
                 "dataset": "statistics",
@@ -206,22 +212,26 @@ class Portrait:
     def __post_init__(self) -> None:
         """Validates and detaches structured quality evidence."""
         normalized = tuple(
-            findings.normalise(item, f"quality_evidence[{index}]")
+            findings.Observation.normalise(item, f"quality_evidence[{index}]")
             for index, item in enumerate(self.evidence)
         )
         object.__setattr__(self, "evidence", normalized)
 
-    def to_dict(self) -> dict[str, Any]:
-        """Returns a JSON-serializable mapping."""
+    def encode(self) -> dict[str, Any]:
+        """Returns a JSON-serializable mapping.
+
+        Returns:
+            The profile in its version-2 layout.
+        """
         return {
-            "manifest": self.manifest.to_dict(),
+            "manifest": self.manifest.encode(),
             "columns": dict(self.statistics),
             "findings": {
                 "quality": list(self.quality),
                 "risk": list(self.risks),
             },
             "target": dict(self.summary),
-            "plan": self.plan.to_dict(),
+            "plan": self.plan.encode(),
             "statistics": dict(self.overview),
             "missingness": [dict(item) for item in self.missingness],
             "evidence": [dict(item) for item in self.evidence],
@@ -229,7 +239,7 @@ class Portrait:
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Curation:
     """Auditable record of what happened before modelling.
 
@@ -245,7 +255,7 @@ class Curation:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames={
                 "read_seconds": "read",
                 "cleaning_notes": "notes",
@@ -276,7 +286,7 @@ class Curation:
     @property
     def blockers(self) -> tuple[findings.Finding, ...]:
         """The blocking findings without an explicit safe disposition."""
-        safe_dispositions = {
+        safe = {
             findings.Disposition.RESOLVED,
             findings.Disposition.WAIVED,
             findings.Disposition.FALSE_POSITIVE,
@@ -284,7 +294,7 @@ class Curation:
         return tuple(
             finding
             for finding in (*self.quality, *self.risks)
-            if finding.blocking and finding.disposition not in safe_dispositions
+            if finding.blocking and finding.disposition not in safe
         )
 
     @property
@@ -292,11 +302,15 @@ class Curation:
         """Whether curation has no unresolved blocking findings."""
         return not self.blockers
 
-    def to_dict(self) -> dict[str, Any]:
-        """Returns a JSON-serializable curation record."""
+    def encode(self) -> dict[str, Any]:
+        """Returns a JSON-serializable curation record.
+
+        Returns:
+            The curation report in its version-2 layout.
+        """
         return {
             "schema_version": self.schema_version,
-            "manifest": self.manifest.to_dict(),
+            "manifest": self.manifest.encode(),
             "read": self.read,
             "streamed": self.streamed,
             "notes": list(self.notes),
@@ -311,13 +325,13 @@ class Curation:
                 "profiled": self.rows,
             },
             "findings": {
-                "quality": [finding.to_dict() for finding in self.quality],
-                "risk": [finding.to_dict() for finding in self.risks],
+                "quality": [finding.encode() for finding in self.quality],
+                "risk": [finding.encode() for finding in self.risks],
             },
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Datasheet:
     """Human-reviewable summary of a dataset snapshot before modelling.
 
@@ -333,7 +347,7 @@ class Datasheet:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames={
                 "dataset_id": "dataset",
                 "snapshot_id": "snapshot",
@@ -365,7 +379,7 @@ class Datasheet:
     owner: str
     status: str = "machine_generated_unreviewed"
     schema_version: int = records.ORIGIN + len(migrations)
-    generated: str = dataclasses.field(default_factory=events.stamp)
+    generated: str = dataclasses.field(default_factory=events.Event.stamp)
 
     def __post_init__(self) -> None:
         """Validates the fields that make the card useful to reviewers.
@@ -451,8 +465,12 @@ class Datasheet:
             owner=manifest.source.owner or "unassigned",
         )
 
-    def to_dict(self) -> dict[str, Any]:
-        """Returns a JSON-serializable dataset card."""
+    def encode(self) -> dict[str, Any]:
+        """Returns a JSON-serializable dataset card.
+
+        Returns:
+            The card in its version-2 layout.
+        """
         return {
             "schema_version": self.schema_version,
             "dataset": self.dataset,
@@ -467,20 +485,20 @@ class Datasheet:
                 name: list(columns) for name, columns in self.summary.items()
             },
             "limitations": list(self.limitations),
-            "source": self.source.to_dict(),
-            "lineage": self.lineage.to_dict(),
-            "privacy": self.privacy.to_dict(),
+            "source": self.source.encode(),
+            "lineage": self.lineage.encode(),
+            "privacy": self.privacy.encode(),
             "owner": self.owner,
             "review": self.status,
             "generated": self.generated,
             "findings": {
-                "quality": [finding.to_dict() for finding in self.quality],
-                "risk": [finding.to_dict() for finding in self.risks],
+                "quality": [finding.encode() for finding in self.quality],
+                "risk": [finding.encode() for finding in self.risks],
             },
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Preprocessing:
     """Switches that shape the preprocessing transformers.
 
