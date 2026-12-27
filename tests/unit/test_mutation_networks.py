@@ -45,7 +45,7 @@ def installed(monkeypatch):
 @pytest.fixture
 def probe(monkeypatch, installed):
     found = Probe()
-    monkeypatch.setattr(worker, "client", lambda: found)
+    monkeypatch.setattr(worker.Client, "shared", lambda: found)
     return found
 
 
@@ -128,7 +128,7 @@ def test_jepa_shares_its_settings_between_steps(installed, task, head) -> None:
 
 
 def test_jepa_assembles_the_front_end_first(installed) -> None:
-    plan = data.Blueprint(("x",), ())
+    plan = data.Blueprint(numeric=("x",), categorical=())
     found = networks.Jepa().assemble(plan, tasks.Task.REGRESSION, 3)
     assert [step[0] for step in found.steps] == [
         "prep",

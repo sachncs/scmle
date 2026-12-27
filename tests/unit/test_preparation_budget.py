@@ -10,6 +10,7 @@ from scmle.contracts import tasks
 from scmle.data.profiling import label_noise
 from scmle.data.readers import tabular
 from scmle.pipeline import fingerprint
+from scmle.pipeline import pricing
 from scmle.pipeline import profiler
 
 
@@ -28,28 +29,32 @@ def test_label_noise_cost_follows_the_fitted_model():
         + label_noise.COLUMN_SECONDS * 10
         + label_noise.CELL_SECONDS * 1000 * 10
     )
-    assert label_noise.cost(1000, 10, 2) == pytest.approx(expected)
-    assert label_noise.cost(1000, 10, 8) > label_noise.cost(1000, 10, 2)
+    assert label_noise.Budget(columns=10, classes=2).cost(
+        1000
+    ) == pytest.approx(expected)
+    assert label_noise.Budget(columns=10, classes=8).cost(
+        1000
+    ) > label_noise.Budget(columns=10, classes=2).cost(1000)
 
 
 def test_contradict_checks_every_row_it_is_given():
     # Fitting the time budget is inspect's job (it subsamples or skips on
     # record); contradict itself never refuses for time.
     features, labels = labelled()
-    report = label_noise.contradict(features, labels, 0)
+    report = label_noise.Noise.contradict(features, labels, 0)
     assert report.rows == 2000
     assert all(0 <= index < 2000 for index in report.suspects)
 
 
 def test_running_out_of_time_skips_the_check_instead_of_blocking():
     features, labels = labelled()
-    observation = label_noise.inspect(features, labels, 0, allowance=0.0)
+    observation = label_noise.Check(features, labels, 0).inspect(allowance=0.0)
     assert observation.evidence["status"] == "skipped"
 
 
 def test_inspect_records_a_skip_with_its_reason():
     features, labels = labelled()
-    observation = label_noise.inspect(features, labels, 0, allowance=0.01)
+    observation = label_noise.Check(features, labels, 0).inspect(allowance=0.01)
     assert observation.evidence["status"] == "skipped"
     assert "allowance" in observation.evidence["metrics"]["reason"]
     assert observation.note is not None
@@ -58,8 +63,10 @@ def test_inspect_records_a_skip_with_its_reason():
 
 def test_inspect_bounds_the_rows_by_the_allowance():
     features, labels = labelled()
-    allowance = label_noise.cost(400, 2, 2)
-    observation = label_noise.inspect(features, labels, 0, allowance=allowance)
+    allowance = label_noise.Budget(columns=2, classes=2).cost(400)
+    observation = label_noise.Check(features, labels, 0).inspect(
+        allowance=allowance
+    )
     assert observation.evidence["sample_bounds"] == {
         "input_rows": 2000,
         "rows_checked": 400,
@@ -80,7 +87,7 @@ def test_inspect_applies_the_thread_cap(monkeypatch):
 
     monkeypatch.setattr(label_noise.threadpoolctl, "threadpool_limits", spy)
     features, labels = labelled(300)
-    label_noise.inspect(features, labels, 0, threads=1)
+    label_noise.Check(features, labels, 0).inspect(threads=1)
     assert seen == [1]
 
 
@@ -89,7 +96,7 @@ def portrait(frame, budget=1800, cpu=None):
         data=tasks.Dataset(uri="m", target="y"),
         resources=tasks.Resources(budget=budget, cpu=cpu),
     )
-    manifest = tabular.manifested(frame, "y")
+    manifest = tabular.Snapshot(frame=frame).manifest("y")
     return spec, profiler.Profiler(spec).profile(
         frame, manifest, tasks.Task.BINARY, 0.25
     )
@@ -162,19 +169,19 @@ def test_the_profiler_applies_the_thread_cap(monkeypatch):
 def test_estimate_bounds_the_capped_parts_by_their_share():
     budget = 60
     rows, columns, classes = 1600, 30, 2
-    total = profiler.estimate(rows, columns, classes, budget)
+    total = pricing.Price.estimate(rows, columns, classes, budget)
     shares = (screen.SCREEN_SHARE + fingerprint.SHARE) * budget
-    checked = profiler.noise(rows, columns, classes, budget)
-    assert 0 < total <= profiler.rest(rows, columns) + shares + checked
-    assert profiler.estimate(rows, columns, 0, budget) < total
-    tiny = profiler.estimate(100, 2, 2, budget)
+    checked = pricing.Price.noise(rows, columns, classes, budget)
+    assert 0 < total <= pricing.Price.rest(rows, columns) + shares + checked
+    assert pricing.Price.estimate(rows, columns, 0, budget) < total
+    tiny = pricing.Price.estimate(100, 2, 2, budget)
     assert tiny < total
-    assert profiler.estimate(rows, columns, classes, 1800) >= total
+    assert pricing.Price.estimate(rows, columns, classes, 1800) >= total
 
 
 def test_estimate_rejects_an_impossible_shape():
     with pytest.raises(errors.InputError):
-        profiler.estimate(-1, 3, 2, 60)
+        pricing.Price.estimate(-1, 3, 2, 60)
 
 
 @pytest.mark.parametrize(
@@ -194,10 +201,14 @@ def test_the_label_noise_check_is_priced_by_its_own_cost_model(
     # One model decides both how many rows the check admits and what the
     # preparation estimate charges for it, so the two cannot disagree.
     allowance = budget * label_noise.SHARE
-    admitted = label_noise.affordable(columns, classes, allowance)
+    admitted = label_noise.Budget(columns=columns, classes=classes).affordable(
+        allowance
+    )
     checked = min(rows, label_noise.MAX_ROWS, admitted)
-    priced = profiler.noise(rows, columns, classes, budget)
-    assert priced == pytest.approx(label_noise.cost(checked, columns, classes))
+    priced = pricing.Price.noise(rows, columns, classes, budget)
+    assert priced == pytest.approx(
+        label_noise.Budget(columns=columns, classes=classes).cost(checked)
+    )
     assert priced <= allowance * (1 + 1e-9)
 
 
@@ -205,19 +216,21 @@ def test_the_label_noise_cost_bounds_the_measured_checks():
     # Measured 2026-11-19 (OMP_NUM_THREADS=1, 60 s budget): gina's check
     # took 2.91 s on 638 of 970-column rows, Bioresponse's 2.21 s on 348 of
     # 1,776; gina took 8.8 s on all 2,522 rows.
-    assert label_noise.cost(638, 970, 2) >= 2.91
-    assert label_noise.cost(348, 1776, 2) >= 2.21
-    assert label_noise.cost(2522, 970, 2) >= 8.8
-    assert profiler.noise(2522, 970, 2, 60) >= 2.91
+    assert label_noise.Budget(columns=970, classes=2).cost(638) >= 2.91
+    assert label_noise.Budget(columns=1776, classes=2).cost(348) >= 2.21
+    assert label_noise.Budget(columns=970, classes=2).cost(2522) >= 8.8
+    assert pricing.Price.noise(2522, 970, 2, 60) >= 2.91
 
 
 def test_a_skipped_label_noise_check_is_free():
-    assert profiler.noise(2522, 970, 10, 30) == 0.0  # no MIN_ROWS rows fit
-    assert profiler.noise(1274, 256, 10, 60) > profiler.noise(1274, 256, 2, 60)
+    assert pricing.Price.noise(2522, 970, 10, 30) == 0.0  # no MIN_ROWS rows fit
+    assert pricing.Price.noise(1274, 256, 10, 60) > pricing.Price.noise(
+        1274, 256, 2, 60
+    )
 
 
 def test_the_rest_grows_with_the_columns():
-    assert profiler.rest(2522, 970) > 2 * profiler.rest(2522, 0)
+    assert pricing.Price.rest(2522, 970) > 2 * pricing.Price.rest(2522, 0)
 
 
 @pytest.mark.parametrize(
@@ -230,4 +243,4 @@ def test_wide_preparation_is_estimated_within_its_measured_seconds(
     # Seconds to the first trial at a 60 s budget, measured 2026-11-19
     # (OMP_NUM_THREADS=1, beside a mutation run) with the label-noise check
     # sampled to its allowance: gina, Bioresponse, Internet-Advertisements.
-    assert profiler.estimate(rows, columns, 2, 60) >= measured
+    assert pricing.Price.estimate(rows, columns, 2, 60) >= measured

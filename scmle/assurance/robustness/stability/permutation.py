@@ -34,7 +34,7 @@ class Curve:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {"median_abs_effect": "median", "share_significant": "significant"},
             groups={"pvalues": {"p_median": "median", "p_share": "share"}},
         ),
@@ -46,14 +46,14 @@ class Curve:
     p_median: float
     p_share: float
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the test to a JSON-ready dictionary.
 
         Returns:
             The fields by name.
         """
-        return records.upgrade(
-            self.migrations, dataclasses.asdict(self), records.ORIGIN
+        return records.History(self.migrations).upgrade(
+            dataclasses.asdict(self), records.ORIGIN
         )
 
 
@@ -122,9 +122,11 @@ def specify(
         The observed curve statistics and their permutation p-values, each
         ``(1 + #{permuted >= observed}) / (permutations + 1)``.
     """
-    qualification.count(permutations, "permutations", minimum=1)
+    qualification.Field("permutations").count(permutations, minimum=1)
     median, share = summarize(x, y, grid)
-    rng = randomness.spawn(seed, f"f6.curve.{finding}", 0)
+    rng = randomness.Stream(
+        seed=seed, component=f"f6.curve.{finding}", index=0
+    ).spawn()
     curves = list(
         map(
             operator.call,

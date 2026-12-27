@@ -32,8 +32,8 @@ class Pictures:
     @staticmethod
     def frame():
         """Descriptor rows of the blocks."""
-        rows = [descriptor.describe(block, 64, 48) for block in Pictures.blocks()]
-        return pandas.DataFrame(rows, columns=descriptor.names())
+        rows = [descriptor.Descriptor(pixels=block, width=64, height=48).describe() for block in Pictures.blocks()]
+        return pandas.DataFrame(rows, columns=descriptor.Descriptor.names())
 
     @staticmethod
     def sample(index, label="a", augmentation=None):
@@ -51,29 +51,28 @@ class TestImage:
 
     def testdescriptor(self, golden):
         frame = Pictures.frame()
-        thumbs = linkage.thumbnails(frame)
-        codes = linkage.signatures(thumbs)
+        thumbs = linkage.Linkage(frame=frame).thumbnails()
+        codes = linkage.Linkage.signatures(thumbs)
         observed = {
-            "names": [len(descriptor.names()), descriptor.names()[:3], descriptor.names()[-4:]],
+            "names": [len(descriptor.Descriptor.names()), descriptor.Descriptor.names()[:3], descriptor.Descriptor.names()[-4:]],
             "describe": [row[-4:] for row in frame.to_numpy()],
             "summary": [frame.to_numpy().sum(axis=1)],
-            "baddescribe": [golden.capture(descriptor.describe, numpy.zeros((8, 8, 3)), 1, 1),
-                            golden.capture(descriptor.describe, Pictures.blocks()[0], 0, 1)],
-            "tail": [linkage.tail(distance) for distance in (0, 4, 8, 32, 64)],
+            "baddescribe": [golden.capture(descriptor.Descriptor(pixels=numpy.zeros((8, 8, 3)), width=1, height=1).describe),
+                            golden.capture(descriptor.Descriptor(pixels=Pictures.blocks()[0], width=0, height=1).describe)],
+            "tail": [linkage.Linkage.tail(distance) for distance in (0, 4, 8, 32, 64)],
             "thumbnails": thumbs.shape,
             "signatures": codes,
-            "flat": linkage.flat(codes),
-            "edges": linkage.edges(frame),
-            "islands": duplicates.islands({0: {1}, 1: {0, 2}, 2: {1}, 3: set(), 4: {5}, 5: {4}}),
+            "flat": linkage.Linkage.flat(codes),
+            "edges": linkage.Linkage(frame=frame).edges(),
+            "islands": duplicates.Duplicates.islands({0: {1}, 1: {0, 2}, 2: {1}, 3: set(), 4: {5}, 5: {4}}),
         }
         golden.check("descriptor", observed)
 
     def testsample(self, golden, monkeypatch):
         extras.Extras.hide(monkeypatch)
         # The package looks for Pillow once, at import: hide what it found.
-        monkeypatch.setattr(image, "PillowModule", None)
-        monkeypatch.setattr(image, "PILLOW_AVAILABLE", False)
-        augmented = sample.Augmentation("mem://img0", "flip", {"axis": 1}, "tool/1")
+        monkeypatch.setattr(image.pillow, "module", None)
+        augmented = sample.Augmentation(source="mem://img0", operation="flip", parameters={"axis": 1}, tool="tool/1")
         samples = (Pictures.sample(0), Pictures.sample(1, "b"), Pictures.sample(2, None, augmented))
         profile = evidence.Profile(
             samples=3, profiled=3, truncated=False, size=30, unique=3, duplicates=0, modes=(("RGB", 3),),
@@ -81,23 +80,23 @@ class TestImage:
             mean_pixel=(0.5, 0.5, 0.5), pixel_std=(0.1, 0.1, 0.1),
         ) if "mean_pixel" in evidence.Profile.__dataclass_fields__ else None
         observed = {
-            "pillow": golden.capture(lambda: type(image.pillow("golden test")).__name__),
-            "configure": [golden.capture(pixels.configure, size, mode) for size, mode in
+            "pillow": golden.capture(lambda: type(image.pillow.require("golden test")).__name__),
+            "configure": [golden.capture(pixels.Pixels.configure, size, mode) for size, mode in
                           (((32, 32), "RGB"), ((0, 32), "RGB"), ((32, 32), "CMYK"), ((32,), "RGB"))],
-            "bounds": [golden.capture(sample.bounds, *case) for case in ((4, 3, 100, "s"), (0, 3, 100, "s"), (40, 30, 100, "s"), (4, 3, None, "s"))],
-            "identify": [sample.identify(value) for value in (" ", "mem://x", "S3://Bucket/a.png")],
-            "examine": golden.capture(sample.examine, b"not an image", None, "mem://x"),
-            "augmentation": [augmented.to_dict(), augmented.identity, golden.capture(sample.Augmentation, "", "flip")],
-            "sample": golden.capture(lambda: samples[0].to_dict()),
+            "bounds": [golden.capture(sample.Sample.bounds, *case) for case in ((4, 3, 100, "s"), (0, 3, 100, "s"), (40, 30, 100, "s"), (4, 3, None, "s"))],
+            "identify": [sample.Sample.identify(value) for value in (" ", "mem://x", "S3://Bucket/a.png")],
+            "examine": golden.capture(sample.Sample.examine, b"not an image", None, "mem://x"),
+            "augmentation": [augmented.encode(), augmented.identity, golden.capture(lambda: sample.Augmentation(source="", operation="flip"))],
+            "sample": golden.capture(samples[0].encode),
             "parse": golden.capture(sample.Sample.parse, b"\x89PNG", source="mem://p"),
-            "summary": survey.augmentation(samples),
-            "palette": golden.capture(survey.palette, samples, (8, 8)),
-            "imprint": golden.capture(sample.imprint, None, 4, 3),
-            "defects": golden.capture(survey.defects, 3, profile, (("mem://img0", "mem://img1"),), 2),
-            "hazards": [survey.hazards((), [], {"str:a": 2}), survey.hazards(({"identity": "x", "labels": ["a", "b"]},), ["mem://img0"], {"str:a": 1, "unlabeled": 1})],
+            "summary": dataset.Dataset(samples).augmentation(),
+            "palette": golden.capture(lambda: dataset.Dataset(samples).palette(len(samples), (8, 8))),
+            "imprint": golden.capture(sample.Sample.imprint, None, 4, 3),
+            "defects": golden.capture(dataset.Dataset(samples).defects, profile, (("mem://img0", "mem://img1"),), 2),
+            "hazards": [survey.Survey.hazards((), [], {"str:a": 2}), survey.Survey.hazards(({"identity": "x", "labels": ["a", "b"]},), ["mem://img0"], {"str:a": 1, "unlabeled": 1})],
             "dataset": golden.capture(lambda: dataset.Dataset(samples).digest),
             "split": golden.capture(lambda: dataset.Dataset(samples).split(0.3, 0.3, seed=0)),
-            "curate": golden.capture(lambda: dataset.Dataset(samples).curate().to_dict()),
+            "curate": golden.capture(lambda: dataset.Dataset(samples).curate().encode()),
             "empty": golden.capture(dataset.Dataset, ()),
         }
         golden.check("sample", observed)
@@ -107,13 +106,13 @@ class TestImage:
         extras.Extras.hide(monkeypatch, keep=("multimodal",))
         samples = (Pictures.sample(0), Pictures.sample(1, "b"))
         output = io.BytesIO()
-        image.pillow().fromarray(Pictures.blocks()[2]).save(output, format="PNG")
+        image.pillow.require().fromarray(Pictures.blocks()[2]).save(output, format="PNG")
         observed = {
-            "decoded": golden.capture(lambda: sample.Sample.parse(output.getvalue(), source="mem://png").to_dict()),
-            "pillow": golden.capture(lambda: type(image.pillow("golden test")).__name__),
-            "examine": golden.capture(sample.examine, b"not an image", None, "mem://x"),
+            "decoded": golden.capture(lambda: sample.Sample.parse(output.getvalue(), source="mem://png").encode()),
+            "pillow": golden.capture(lambda: type(image.pillow.require("golden test")).__name__),
+            "examine": golden.capture(sample.Sample.examine, b"not an image", None, "mem://x"),
             "parse": golden.capture(sample.Sample.parse, b"\x89PNG", source="mem://p"),
-            "palette": golden.capture(survey.palette, samples, (8, 8)),
-            "curate": golden.capture(lambda: dataset.Dataset(samples).curate().to_dict()),
+            "palette": golden.capture(lambda: dataset.Dataset(samples).palette(len(samples), (8, 8))),
+            "curate": golden.capture(lambda: dataset.Dataset(samples).curate().encode()),
         }
         golden.check("pillow", observed)

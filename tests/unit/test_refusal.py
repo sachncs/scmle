@@ -23,10 +23,11 @@ from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.data.readers import tabular
 from scmle.pipeline import fingerprint
+from scmle.pipeline import pricing
 from scmle.pipeline import profiler
 from scmle.runtime import budget
 
-# Uncapped preparation (`profiler.rest`) of 35 real tables of C14: the 30
+# Uncapped preparation (`pricing.Price.rest`) of 35 real tables of C14: the 30
 # of custody's `development` split and the five wide ones of `validation`
 # (fabert, Bioresponse, isolet, gina, Internet-Advertisements), measured
 # 2026-12-02: wall seconds from `Project(...)` to the training stage less
@@ -39,7 +40,7 @@ from scmle.runtime import budget
 # (columns that cannot pass the ceiling left out of the family, proposing
 # priced by column kind), when the 2026-12-02 figures had gone stale (six
 # tables that declined then ran): `screen.vet` timed by wrapping it inside
-# `Profiler.profile` at its full share (before `profiler.allot`), on an 80 %
+# `Profiler.profile` at its full share (before `pricing.Price.allot`), on an 80 %
 # development sample (`frame.sample(frac=0.8, random_state=0)` of the
 # table `cache.fetch` reads; the run's own split differs), OMP_NUM_THREADS=1,
 # one table at a time, at load average 4.3-8.1 (not the 108 of the first
@@ -96,7 +97,7 @@ WIDE = {
 
 def portrait(frame):
     spec = tasks.Config(data=tasks.Dataset(uri="m", target="y"))
-    manifest = tabular.manifested(frame, "y")
+    manifest = tabular.Snapshot(frame=frame).manifest("y")
     return profiler.Profiler(spec).profile(
         frame, manifest, tasks.Task.BINARY, 0.0
     )
@@ -152,10 +153,10 @@ def test_the_fit_covers_the_wide_validation_tables():
 def test_the_rest_coefficients_are_the_relative_least_squares_fit():
     found, *ignored = fit(MEASURED)
     stated = (
-        profiler.REST_BASE,
-        profiler.REST_ROW,
-        profiler.REST_COLUMN,
-        profiler.REST_CELL,
+        pricing.REST_BASE,
+        pricing.REST_ROW,
+        pricing.REST_COLUMN,
+        pricing.REST_CELL,
     )
     for value, coefficient in zip(found, stated, strict=True):
         assert coefficient == pytest.approx(max(value, 0.0), rel=0.1, abs=1e-7)
@@ -165,7 +166,7 @@ def test_the_rest_margin_is_the_upper_prediction_bound_of_the_ratios():
     seconds = fit(MEASURED)[2]
     plain = numpy.array(
         [
-            profiler.rest(row[1], row[2]) / profiler.REST_MARGIN
+            pricing.Price.rest(row[1], row[2]) / pricing.REST_MARGIN
             for row in MEASURED
         ]
     )
@@ -173,20 +174,22 @@ def test_the_rest_margin_is_the_upper_prediction_bound_of_the_ratios():
     n = len(logs)
     bound = math.exp(
         logs.mean()
-        + stats.t.ppf(1 - profiler.REST_ALPHA, n - 1)
+        + stats.t.ppf(1 - pricing.REST_ALPHA, n - 1)
         * logs.std(ddof=1)
         * math.sqrt(1 + 1 / n)
     )
-    assert bound == pytest.approx(profiler.REST_MARGIN, rel=0.05)
+    assert bound == pytest.approx(pricing.REST_MARGIN, rel=0.05)
 
 
 def test_the_rest_misses_are_few_and_the_recorded_ones():
     # The bound is a 1 - REST_ALPHA prediction bound, not a maximum: report
     # the misses rather than narrow the set.
     missed = sorted(
-        row[0] for row in MEASURED if profiler.rest(row[1], row[2]) < row[4]
+        row[0]
+        for row in MEASURED
+        if pricing.Price.rest(row[1], row[2]) < row[4]
     )
-    assert len(missed) <= math.ceil(profiler.REST_ALPHA * len(MEASURED))
+    assert len(missed) <= math.ceil(pricing.REST_ALPHA * len(MEASURED))
     assert missed == ["har", "isolet"]
 
 
@@ -198,30 +201,30 @@ def test_the_rest_bounds_four_of_the_five_wide_validation_tables():
     missed = sorted(
         name
         for name, rows, columns, ignored, wall, *ignored in MEASURED
-        if name in validation and profiler.rest(rows, columns) < wall
+        if name in validation and pricing.Price.rest(rows, columns) < wall
     )
     assert missed == ["isolet"]
 
 
 def test_kept_is_the_least_share_of_columns_inspection_kept():
     shares = [row[5] / row[2] for row in MEASURED]
-    assert profiler.KEPT <= min(shares)
-    assert min(shares) - profiler.KEPT < 0.01
-    assert 1 / (len(shares) + 1) <= profiler.REST_ALPHA
+    assert pricing.KEPT <= min(shares)
+    assert min(shares) - pricing.KEPT < 0.01
+    assert 1 / (len(shares) + 1) <= pricing.REST_ALPHA
 
 
 def test_a_sure_decline_is_a_measured_decline_within_its_price():
     for name, rows, columns, classes, *ignored, declined, seconds in MEASURED:
-        price = profiler.sift(rows, columns, classes, 30)
-        if profiler.declines(columns, 30):
-            assert price == profiler.dismiss(columns, classes), name
+        price = pricing.Price.sift(rows, columns, classes, 30)
+        if pricing.Price.declines(columns, 30):
+            assert price == pricing.Price.dismiss(columns, classes), name
             assert declined, name
             assert seconds <= price, name
     # Since wave 8 priced proposing by column kind, a shape alone proves a
     # decline at 30 s only for arcene. Bioresponse still declines on its
     # data (0.47 s) and Internet-Advertisements now runs (2.12 s); both are
     # priced as screens that may run.
-    sure = [row[0] for row in MEASURED if profiler.declines(row[2], 30)]
+    sure = [row[0] for row in MEASURED if pricing.Price.declines(row[2], 30)]
     assert sure == ["arcene"]
 
 
@@ -235,7 +238,7 @@ def test_every_measured_decline_is_within_the_price_of_a_decline():
         "isolet",
     ]
     for name, ignored, columns, classes, *ignored, seconds in declined:
-        assert seconds <= profiler.dismiss(columns, classes), name
+        assert seconds <= pricing.Price.dismiss(columns, classes), name
     assert max(row[7] for row in declined) > screen.SCAN_SECONDS
 
 
@@ -243,23 +246,23 @@ def test_a_screen_that_may_run_is_priced_at_its_share():
     # gina at 30 s: the lower bound of its proposing work is under the
     # share, and the screen did run (2.5 s).
     rows, columns, classes = WIDE["gina"]
-    assert profiler.sift(rows, columns, classes, 30) == pytest.approx(
+    assert pricing.Price.sift(rows, columns, classes, 30) == pytest.approx(
         30 * screen.SCREEN_SHARE
     )
     # A roomy budget never prices a sure decline.
-    assert profiler.sift(rows, columns, classes, 600) == pytest.approx(
+    assert pricing.Price.sift(rows, columns, classes, 600) == pytest.approx(
         min(screen.bound(rows, columns, classes), 600 * screen.SCREEN_SHARE)
     )
 
 
 def test_the_baselines_skip_exactly_when_gauge_would_at_every_kept_width():
     for name, rows, columns, classes, *ignored in MEASURED:
-        price = profiler.gauge(rows, columns, classes, 30)
+        price = pricing.Price.gauge(rows, columns, classes, 30)
         if price:
             assert price <= 30 * fingerprint.SHARE + 1e-9, name
             continue
         ways = classes if classes >= 2 else 1
-        widest = math.ceil(profiler.KEPT * columns)
+        widest = math.ceil(pricing.KEPT * columns)
         for width in (widest, columns):
             afforded = fingerprint.affordable(
                 width, ways, 30 * fingerprint.SHARE
@@ -270,12 +273,12 @@ def test_the_baselines_skip_exactly_when_gauge_would_at_every_kept_width():
 def test_preparation_is_smaller_where_its_parts_surely_stop():
     rows, columns, classes = WIDE["internet_advertisements"]
     capped = (
-        profiler.rest(rows, columns)
+        pricing.Price.rest(rows, columns)
         + min(screen.bound(rows, columns, classes), 30 * screen.SCREEN_SHARE)
         + min(fingerprint.cost(rows, columns, classes), 30 * fingerprint.SHARE)
-        + profiler.noise(rows, columns, classes, 30)
+        + pricing.Price.noise(rows, columns, classes, 30)
     )
-    assert profiler.estimate(rows, columns, classes, 30) < capped
+    assert pricing.Price.estimate(rows, columns, classes, 30) < capped
 
 
 # Still refused at 30 s: the minimum run of Bioresponse is 33.8 s (33 s is
@@ -309,12 +312,12 @@ UNMET = pytest.mark.xfail(
 def test_an_in_envelope_wide_table_is_admitted_at_thirty_seconds(name):
     rows, columns, classes = WIDE[name]
     reserve = budget.Reserve(30)
-    reserve.provision(rows, columns, classes, profiler.estimate)
+    reserve.provision(rows, columns, classes, pricing.Price.estimate)
     reserve.admit()
     assert reserve.minimum() <= 30
     assert (
-        profiler.estimate(rows, columns, classes, 30)
-        + budget.cheapest(rows, columns)
+        pricing.Price.estimate(rows, columns, classes, 30)
+        + budget.Shape(rows=rows, columns=columns).cheapest()
         + reserve.total
         <= 30 + 1e-9
     )
@@ -326,37 +329,43 @@ def test_an_in_envelope_wide_table_is_admitted_at_thirty_seconds(name):
 )
 def test_an_infeasible_budget_is_still_refused(rows, columns, classes, seconds):
     reserve = budget.Reserve(seconds)
-    reserve.provision(rows, columns, classes, profiler.estimate)
+    reserve.provision(rows, columns, classes, pricing.Price.estimate)
     with pytest.raises(errors.BlockedError, match="smallest budget") as caught:
         reserve.admit()
     smallest = caught.value.details["smallest_budget_seconds"]
     assert smallest > seconds
     roomy = budget.Reserve(smallest)
-    roomy.provision(rows, columns, classes, profiler.estimate)
+    roomy.provision(rows, columns, classes, pricing.Price.estimate)
     roomy.admit()
 
 
 def test_the_elastic_parts_shrink_first_and_never_below_their_floor():
     rows, columns, classes = WIDE["gina"]
     tight = budget.Reserve(30)
-    tight.provision(rows, columns, classes, profiler.estimate)
-    floor = budget.floor(rows, columns, classes, 30)
-    full = budget.reservation(rows, columns, classes, 30)
+    tight.provision(rows, columns, classes, pricing.Price.estimate)
+    floor = budget.Shape(rows=rows, columns=columns, classes=classes).floor(30)
+    full = budget.Shape(
+        rows=rows, columns=columns, classes=classes
+    ).reservation(30)
     for part, held in tight.parts.items():
         assert floor[part] - 1e-9 <= held <= full[part] + 1e-9
     roomy = budget.Reserve(600)
-    roomy.provision(rows, columns, classes, profiler.estimate)
+    roomy.provision(rows, columns, classes, pricing.Price.estimate)
     assert roomy.parts == pytest.approx(
-        budget.reservation(rows, columns, classes, 600)
+        budget.Shape(rows=rows, columns=columns, classes=classes).reservation(
+            600
+        )
     )
 
 
 def test_the_floor_keeps_only_the_work_that_cannot_stop_at_a_deadline():
     rows, columns, classes = WIDE["gina"]
-    floor = budget.floor(rows, columns, classes, 30)
+    floor = budget.Shape(rows=rows, columns=columns, classes=classes).floor(30)
     tested = round(budget.TEST_SHARE * rows)
     assert floor["diagnostics"] == pytest.approx(
-        budget.bootstrap(tested, columns, classes, budget.RESAMPLES_MIN)
+        budget.Shape(rows=tested, columns=columns, classes=classes).bootstrap(
+            budget.RESAMPLES_MIN
+        )
         + budget.OTHER_DIAGNOSTIC_SECONDS
     )
     assert floor["refit"] == pytest.approx(budget.REFIT_SHARE * 30)
@@ -455,11 +464,19 @@ def test_settling_on_a_preparation_overrun_shrinks_only_the_elastic_parts():
     # call is a shared edit to scmle/runtime/limits.py, not yet made).
     rows, columns, classes = WIDE["gina"]
     reserve = budget.Reserve(30)
-    reserve.provision(rows, columns, classes, profiler.estimate)
-    estimated = profiler.estimate(rows, columns, classes, 30)
+    reserve.provision(rows, columns, classes, pricing.Price.estimate)
+    estimated = pricing.Price.estimate(rows, columns, classes, 30)
     planned = reserve.total
-    least = sum(budget.floor(rows, columns, classes, 30).values())
-    room = 30 - (estimated + 2.0) - budget.cheapest(rows, columns)
+    least = sum(
+        budget.Shape(rows=rows, columns=columns, classes=classes)
+        .floor(30)
+        .values()
+    )
+    room = (
+        30
+        - (estimated + 2.0)
+        - budget.Shape(rows=rows, columns=columns).cheapest()
+    )
     reserve.settle(estimated + 2.0)
     assert reserve.total == pytest.approx(min(planned, max(room, least)))
     assert reserve.total < planned
@@ -475,7 +492,7 @@ def test_the_retry_margin_is_the_upper_prediction_bound_of_a_rerun():
     seconds = fit(MEASURED)[2]
     plain = numpy.array(
         [
-            profiler.rest(row[1], row[2]) / profiler.REST_MARGIN
+            pricing.Price.rest(row[1], row[2]) / pricing.REST_MARGIN
             for row in MEASURED
         ]
     )
@@ -485,7 +502,7 @@ def test_the_retry_margin_is_the_upper_prediction_bound_of_a_rerun():
         * logs.std(ddof=1)
         * math.sqrt(2)
     )
-    assert budget.RETRY_ALPHA == profiler.REST_ALPHA
+    assert budget.RETRY_ALPHA == pricing.REST_ALPHA
     assert bound == pytest.approx(budget.RETRY_MARGIN, rel=0.01)
 
 
@@ -500,19 +517,21 @@ def test_a_retry_at_the_suggested_budget_survives_a_slower_preparation(
     # budget a retry preparing up to RETRY_MARGIN times slower still fits:
     # admitted, and with the trial window its first trial needs.
     reserve = budget.Reserve(seconds)
-    reserve.provision(rows, columns, classes, profiler.estimate)
-    measured = profiler.estimate(rows, columns, classes, seconds) + seconds
+    reserve.provision(rows, columns, classes, pricing.Price.estimate)
+    measured = pricing.Price.estimate(rows, columns, classes, seconds) + seconds
     with pytest.raises(errors.BlockedError) as caught:
         reserve.admit(measured)
     suggested = caught.value.details["smallest_budget_seconds"]
     assert suggested == reserve.smallest(measured)
     for slower in (1.0, 1.2, budget.RETRY_MARGIN):
         retry = budget.Reserve(suggested)
-        retry.provision(rows, columns, classes, profiler.estimate)
+        retry.provision(rows, columns, classes, pricing.Price.estimate)
         retry.admit(slower * measured)
         retry.settle(slower * measured)
         window = suggested - slower * measured - retry.total
-        assert window >= budget.cheapest(rows, columns) - 1e-9
+        assert (
+            window >= budget.Shape(rows=rows, columns=columns).cheapest() - 1e-9
+        )
 
 
 def test_without_the_margin_a_slower_retry_is_refused_again():
@@ -520,18 +539,22 @@ def test_without_the_margin_a_slower_retry_is_refused_again():
     # preparation fits in refuses a retry that prepares slower.
     rows, columns, classes = (500, 3, 2)
     reserve = budget.Reserve(1)
-    reserve.provision(rows, columns, classes, profiler.estimate)
+    reserve.provision(rows, columns, classes, pricing.Price.estimate)
     measured = 6.0
     plain = next(
         b
         for b in range(1, 100)
         if measured
-        + budget.cheapest(rows, columns)
-        + sum(budget.floor(rows, columns, classes, b).values())
+        + budget.Shape(rows=rows, columns=columns).cheapest()
+        + sum(
+            budget.Shape(rows=rows, columns=columns, classes=classes)
+            .floor(b)
+            .values()
+        )
         <= b
     )
     retry = budget.Reserve(plain)
-    retry.provision(rows, columns, classes, profiler.estimate)
+    retry.provision(rows, columns, classes, pricing.Price.estimate)
     with pytest.raises(errors.BlockedError):
         retry.admit(budget.RETRY_MARGIN * measured)
     assert reserve.smallest(measured) > plain
@@ -541,24 +564,28 @@ def test_the_margin_widens_the_suggestion_not_the_admission():
     rows, columns, classes = (500, 3, 2)
     measured = 6.0
     suggested = budget.Reserve(1)
-    suggested.provision(rows, columns, classes, profiler.estimate)
+    suggested.provision(rows, columns, classes, pricing.Price.estimate)
     least = next(
         b
         for b in range(1, 100)
         if measured
-        + budget.cheapest(rows, columns)
-        + sum(budget.floor(rows, columns, classes, b).values())
+        + budget.Shape(rows=rows, columns=columns).cheapest()
+        + sum(
+            budget.Shape(rows=rows, columns=columns, classes=classes)
+            .floor(b)
+            .values()
+        )
         <= b
     )
     assert least < suggested.smallest(measured)
     # Admission keeps the plain measurement: the least budget it fits in
     # is admitted though it is below the suggestion.
     tight = budget.Reserve(least)
-    tight.provision(rows, columns, classes, profiler.estimate)
+    tight.provision(rows, columns, classes, pricing.Price.estimate)
     tight.admit(measured)
     # A suggestion from the estimate takes it as is: it is already an
     # upper prediction bound, and admission at it uses the same estimate.
     assert suggested.minimum() > 1
     roomy = budget.Reserve(suggested.smallest())
-    roomy.provision(rows, columns, classes, profiler.estimate)
+    roomy.provision(rows, columns, classes, pricing.Price.estimate)
     roomy.admit()

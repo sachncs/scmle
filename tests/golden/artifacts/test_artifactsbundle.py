@@ -184,7 +184,7 @@ class TestArchive:
         root = bundle.save(tmp_path / "b")
         document = json.loads((root / layout.MANIFEST_FILE).read_text("utf-8"))
         snapshot = archive.unpack(root)
-        info, legacy = archive.admit(document, False, False)
+        info = archive.admit(document)
         buffer = io.BytesIO()
         joblib.dump({"a": 1}, buffer)
         found = {
@@ -196,11 +196,9 @@ class TestArchive:
                 "layout": snapshot.layout
                 == (root / layout.SCHEMA_FILE).read_bytes(),
             },
-            "admit": [info, legacy],
+            "admit": info,
             "formats": [
-                golden.outcome(
-                    archive.admit, {**document, "format": value}, True, True
-                )
+                golden.outcome(archive.admit, {**document, "format": value})
                 for value in (9, 11, None)
             ],
             "noschema": golden.outcome(
@@ -213,18 +211,15 @@ class TestArchive:
                         if k != layout.SCHEMA_FILE
                     },
                 },
-                True,
-                False,
             ),
             "authenticate": golden.outcome(
-                archive.authenticate, root, snapshot, info, legacy, True, None
+                archive.authenticate, root, snapshot, info, True, None
             ),
             "authenticateuntrusted": golden.outcome(
                 archive.authenticate,
                 root,
                 snapshot,
                 info,
-                legacy,
                 False,
                 None,
             ),
@@ -313,11 +308,11 @@ class TestSmall:
                         {"commit": "abc", "tree": environment.DIRTY}
                     ),
                 ],
-                "manifest": manifest.to_dict(),
-                "read": provenance.Manifest.read(manifest.to_dict()),
+                "manifest": manifest.encode(),
+                "read": provenance.Manifest.read(manifest.encode()),
                 "incompatible": manifest.incompatibilities(),
                 "aged": provenance.Manifest.read(
-                    {**manifest.to_dict(), "sklearn": "0.1", "scmle": "0.0.1"}
+                    {**manifest.encode(), "sklearn": "0.1", "scmle": "0.0.1"}
                 ).incompatibilities(),
                 "lock": len(manifest.lock()),
             },

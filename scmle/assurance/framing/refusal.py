@@ -158,7 +158,7 @@ def digest(model_id: str, prompt: str, samples: Sequence[Any]) -> str:
         The SHA-256 hex digest of their canonical payload.
     """
     body = {"model": model_id, "prompt": prompt, "samples": list(samples)}
-    return hashlib.sha256(signing.canonicalise(body)).hexdigest()
+    return hashlib.sha256(signing.Signer.canonicalise(body)).hexdigest()
 
 
 def members(frame: pandas.DataFrame, predicate: Any) -> frozenset[int] | None:
@@ -354,7 +354,7 @@ class Calibration:
     calibration: int
     curve: tuple[tuple[float, float, float, float], ...]
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the calibration as a JSON-ready record.
 
         Returns:

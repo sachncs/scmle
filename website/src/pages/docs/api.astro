@@ -62,10 +62,10 @@ from scmle.data.modalities.document import Dataset, Sample
 from scmle.pipeline.kinds.preparers.document import Plaintext
 
 if __name__ == "__main__":  # training starts helper processes
-    adapter = Plaintext(Dataset(tuple(
+    adapter = Plaintext(Dataset(samples=tuple(
         Sample(
-            f"text-{index}",
-            ("long signal " if index % 2 else "short signal ")
+            identifier=f"text-{index}",
+            content=("long signal " if index % 2 else "short signal ")
             * ((index % 5) + (12 if index % 2 else 2)),
             label="long" if index % 2 else "short",
         )
@@ -89,10 +89,10 @@ from scmle.data.modalities.document import Dataset, Sample
 from scmle.pipeline.kinds.preparers.document import Plaintext
 
 if __name__ == "__main__":  # training starts helper processes
-    adapter = Plaintext(Dataset(tuple(
+    adapter = Plaintext(Dataset(samples=tuple(
         Sample(
-            f"text-{index}",
-            ("long signal " if index % 2 else "short signal ")
+            identifier=f"text-{index}",
+            content=("long signal " if index % 2 else "short signal ")
             * ((index % 5) + (12 if index % 2 else 2)),
             label="long" if index % 2 else "short",
         )
@@ -139,7 +139,9 @@ except capabilities.UnsupportedError as refusal:
 
 # A stand-in engine; bind both callbacks to the engine you operate.
 events = [(index, "click") for index in range(25_000)]
-schema = Columns((Field("id", "int"), Field("kind", "string")))
+schema = Columns(
+    columns=(Field(name="id", kind="int"), Field(name="kind", kind="string"))
+)
 
 
 def read_schema(query):
@@ -205,17 +207,17 @@ next_batch = connector.read(batch.checkpoint, limit=10_000)`}</code></pre>
   <pre><code class="language-python">from scmle.data.modalities.document import Dataset, Sample
 from scmle.models.documents import Classifier, Config
 
-train = Dataset((
-    Sample("a", "red apple orchard", label="fruit"),
-    Sample("b", "blue ocean water", label="water"),
-    Sample("c", "red orange harvest", label="fruit"),
-    Sample("d", "blue lake sailing", label="water"),
-    Sample("e", "sweet apple fruit", label="fruit"),
-    Sample("f", "deep ocean boat", label="water"),
-    Sample("g", "orchard orange crop", label="fruit"),
-    Sample("h", "lake water vessel", label="water"),
+train = Dataset(samples=(
+    Sample(identifier="a", content="red apple orchard", label="fruit"),
+    Sample(identifier="b", content="blue ocean water", label="water"),
+    Sample(identifier="c", content="red orange harvest", label="fruit"),
+    Sample(identifier="d", content="blue lake sailing", label="water"),
+    Sample(identifier="e", content="sweet apple fruit", label="fruit"),
+    Sample(identifier="f", content="deep ocean boat", label="water"),
+    Sample(identifier="g", content="orchard orange crop", label="fruit"),
+    Sample(identifier="h", content="lake water vessel", label="water"),
 ))
-split = train.split(validation_fraction=0, test_fraction=0.25, seed=7)
+split = train.split(validation=0, test=0.25, seed=7)
 model = Classifier(Config()).fit(split.train)
 evaluation = model.evaluate(split.test)
 ablation = model.ablate(split.test[0], top_k=5)
@@ -235,12 +237,12 @@ Path("policy.txt").write_text(
 model = Classifier.load("artifacts/document-model", trusted=True)
 
 reader = Reader()
-sample = reader.load("policy.txt", document_id="policy-2026")
-curation = Dataset((sample,)).curate()
+sample = reader.load("policy.txt", identifier="policy-2026")
+curation = Dataset(samples=(sample,)).curate()
 explanation = model.spotlight(sample)
 
 assert curation.traceability == 1.0
-citation = explanation.to_dict()["citations"][0]
+citation = explanation.encode()["citations"][0]
 assert citation["digests"]["source"] == sample.digest`}</code></pre>
   <p>Layout, OCR, and table extraction stay an explicit dependency boundary. Supply a <code>reader</code> callback when you own a parser; it receives the raw bytes, document ID, and resolved format. The reader validates the returned <code>Layout</code>, rejects malformed extraction results, and fails closed when the optional parser is unavailable.</p>
   <pre><code class="language-python">{`from pathlib import Path
@@ -248,14 +250,16 @@ assert citation["digests"]["source"] == sample.digest`}</code></pre>
 from scmle.data.modalities.document import Element, Layout, Reader
 
 
-def extract_layout(raw_bytes, document_id, document_format):
+def extract_layout(data, identifier, kind):
     # Call your pinned parser; this stand-in marks the first line a heading.
-    heading = raw_bytes.split(b"\\n")[0].decode()
+    heading = data.split(b"\\n")[0].decode()
     return Layout(
-        source=document_id,
+        source=identifier,
         provider="first-line",
         version="1",
-        elements=(Element("heading", 0, len(heading), 1),),
+        elements=(
+            Element(kind="heading", start=0, end=len(heading), page_number=1),
+        ),
     )
 
 
@@ -263,7 +267,7 @@ Path("policy.txt").write_text(
     "Refund policy\\nRefunds are paid within 30 days.\\n", encoding="utf-8"
 )
 reader = Reader(reader=extract_layout)
-sample = reader.load("policy.txt", document_id="policy-2026")
+sample = reader.load("policy.txt", identifier="policy-2026")
 print(sample.layout)`}</code></pre>
   <p>OCR, layout, tables, signed <code>Bundle</code> integration, HTTP serving, and release-grade document evidence are still outside this experimental boundary. A source-backed locator proves where the decoded span came from; it does not prove that a generated answer is semantically grounded in that span.</p>
 
@@ -370,7 +374,7 @@ print(features.truncated)</code></pre>
 
 # The bytes, and what your audited probe reported about them.
 encoded = bytes(range(64))
-metadata = Metadata("mp4", 32, 24, 120, 30.0, "h264")
+metadata = Metadata(format="mp4", width=32, height=24, frames=120, rate=30.0, codec="h264")
 clip = Sample.decode(encoded, metadata, source="clip.mp4")
 features = Dataset((clip,)).numerize()
 print(features.names)
@@ -379,7 +383,7 @@ print(features.materialize())</code></pre>
 
 from scmle.data.modalities.video import Dataset, Metadata, Sample
 
-metadata = Metadata("mp4", 32, 24, 120, 30.0, "h264")
+metadata = Metadata(format="mp4", width=32, height=24, frames=120, rate=30.0, codec="h264")
 clip = Sample.decode(bytes(range(64)), metadata, source="clip.mp4")
 
 
@@ -399,7 +403,7 @@ print(temporal.frames)</code></pre>
 
 clip = Sample.decode(
     bytes(range(64)),
-    Metadata("mp4", 32, 24, 120, 30.0, "h264"),
+    Metadata(format="mp4", width=32, height=24, frames=120, rate=30.0, codec="h264"),
     source="clip.mp4",
     observation_time="2026-01-03T00:00:00+00:00",
 )
@@ -489,10 +493,10 @@ def intersects_v1(site, district):
 join = places.join(
     boundaries,
     predicate=intersects_v1,
-    predicate_name="intersects/v1",
-    comparison_limit=100_000,
+    name="intersects/v1",
+    limit=100_000,
 )
-print(join.to_dict())`}</code></pre>
+print(join.encode())`}</code></pre>
   <p>The caller owns <code>intersects_v1</code> and its geometry dependency. The evidence records dataset identities and limits; the core does not reproject, choose a geometry engine, rasterize, or calculate distances. For different CRSs, reproject through an explicit versioned caller policy before joining.</p>
   <pre><code class="language-python">{`import dataclasses
 import json
@@ -517,15 +521,15 @@ def project_coordinates_v1(feature, source_crs, target_crs):
 
 
 projected = places.reproject(
-    target_crs="EPSG:4326",
+    target="EPSG:4326",
     transformer=project_coordinates_v1,
-    transformer_name="project_coordinates/v1",
+    name="project_coordinates/v1",
 )
-print(projected.report.to_dict())`}</code></pre>
+print(projected.report.encode())`}</code></pre>
   <p>The transformer must return the same feature IDs, properties, labels, and observation times with transformed geometry. The returned report binds the source and target dataset hashes. The core does not select a CRS database or silently transform coordinates.</p>
   <p>Dataset identity includes the canonical CRS and a sorted feature identity set. Reordering equivalent features therefore does not create a new snapshot, while changing the CRS always does.</p>
 
   <h2>Extending without forking</h2>
-  <p>Register an estimator or metric at application startup, give it a stable name, and cover the registration with a contract test. Keep extensions deterministic and record their package versions in the run evidence. Do not silently replace a metric used by an existing release. Estimators registered with <code>custom.register</code> default to <code>cost=3</code>, and budgets under 300 s search only cheap models, so pass <code>cost=1</code> for a fast one or raise <code>time_budget</code>.</p>
-  <div class="callout"><p><strong>Bundle compatibility:</strong> format 2 authenticates <code>schema.json</code>. Legacy format 1 bundles are refused by default and should only be migrated from a source you explicitly trust.</p></div>
+  <p>Register an estimator or metric at application startup, give it a stable name, and cover the registration with a contract test. Keep extensions deterministic and record their package versions in the run evidence. Do not silently replace a metric used by an existing release. Estimators registered with <code>custom.register</code> default to <code>cost=3</code>, and budgets under 300 s search only cheap models, so pass <code>cost=1</code> for a fast one or raise <code>budget</code>.</p>
+  <div class="callout"><p><strong>Bundle compatibility:</strong> format 10 authenticates <code>schema.json</code>. A bundle of an earlier format is refused; retrain and save it again.</p></div>
 </DocsLayout>

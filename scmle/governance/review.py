@@ -106,7 +106,7 @@ class Recomputation:
         if not isinstance(self.passed, bool):
             raise errors.KindError("passed must be bool")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a deterministic JSON-native claim."""
         return {
             "criterion": self.criterion,
@@ -119,7 +119,7 @@ class Recomputation:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a claim from a persisted record.
 
         Text fields are converted with ``str``; `passed` is taken as is and
@@ -128,7 +128,7 @@ class Recomputation:
 
         Args:
             record: A mapping with the claim's fields at the current version
-                (`Signoff.from_dict` migrates older claims).
+                (`Signoff.decode` migrates older claims).
 
         Returns:
             The claim.
@@ -231,7 +231,7 @@ class Signoff:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {
                 "release_id": "release",
                 "source_commit": "commit",
@@ -317,14 +317,16 @@ class Signoff:
             "reviewer": self.reviewer,
             "implementers": list(self.implementers),
             "commands": list(self.commands),
-            "claims": [claim.to_dict() for claim in self.claims],
+            "claims": [claim.encode() for claim in self.claims],
             "observed": self.observed,
             "decision": self.decision.value,
         }
-        record = records.downgrade(self.migrations, record, self.schema_version)
+        record = records.History(self.migrations).downgrade(
+            record, self.schema_version
+        )
         return {records.KEY: self.schema_version, **record}
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a persisted review record."""
         record = self.preimage()
         if self.signature is not None:
@@ -332,7 +334,7 @@ class Signoff:
         return record
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a review from a persisted JSON-native record.
 
         A version-1 review is migrated and remembers its version. A missing
@@ -349,10 +351,10 @@ class Signoff:
             ValueError: If the version is unknown.
         """
         values = {"claims": [], **record}
-        stored = records.detect("review", values)
+        stored = records.History(name="review").detect(values)
         if stored > records.ORIGIN + len(cls.migrations):
             raise errors.InputError(f"unsupported review version {stored}")
-        values = records.upgrade(cls.migrations, values, stored)
+        values = records.History(cls.migrations).upgrade(values, stored)
         digests = values["digests"]
         return cls(
             release=str(values["release"]),
@@ -366,8 +368,7 @@ class Signoff:
             implementers=tuple(values["implementers"]),
             commands=tuple(values["commands"]),
             claims=tuple(
-                Recomputation.from_dict(item)
-                for item in values.get("claims", ())
+                Recomputation.decode(item) for item in values.get("claims", ())
             ),
             observed=str(values["observed"]),
             decision=Verdict(values["decision"]),
@@ -397,7 +398,7 @@ class Signoff:
         """
         return dataclasses.replace(
             self,
-            signature=signing.mac(self.preimage(), signing_key),
+            signature=signing.Signer(key=signing_key).mac(self.preimage()),
         )
 
     def verify(self, signing_key: str | bytes) -> bool:
@@ -414,7 +415,7 @@ class Signoff:
         """
         if self.signature is None:
             return False
-        expected = signing.mac(self.preimage(), signing_key)
+        expected = signing.Signer(key=signing_key).mac(self.preimage())
         return hmac.compare_digest(self.signature, expected)
 
     def write(self, path: str | Path) -> None:
@@ -436,12 +437,12 @@ class Signoff:
         try:
             with temporary.open("w", encoding="utf-8", newline="\n") as stream:
                 stream.write(
-                    json.dumps(self.to_dict(), indent=2, sort_keys=True) + "\n"
+                    json.dumps(self.encode(), indent=2, sort_keys=True) + "\n"
                 )
                 stream.flush()
                 os.fsync(stream.fileno())
             temporary.replace(target)
-            durability.flush(target.parent)
+            durability.disk.flush(target.parent)
         except Exception:
             if temporary.exists():
                 temporary.unlink()
@@ -452,7 +453,7 @@ class Signoff:
         """Loads and validates a persisted review record.
 
         A missing file raises `OSError`, invalid JSON raises a `ValueError`
-        subclass, and the checks of `from_dict` apply.
+        subclass, and the checks of `decode` apply.
 
         Args:
             path: The file written by `write`.
@@ -466,7 +467,7 @@ class Signoff:
         record = json.loads(Path(path).read_text(encoding="utf-8"))
         if not isinstance(record, Mapping):
             raise errors.InputError("release review must be a JSON object")
-        return cls.from_dict(record)
+        return cls.decode(record)
 
     def accepted(
         self,

@@ -177,7 +177,7 @@ class Ledger:
             retraining attempt (None if none), and `rows_since_attempt`;
             the saved content as it is when the state file exists.
         """
-        with durability.latch(self.statefile):
+        with durability.disk.latch(self.statefile):
             if not self.statefile.exists():
                 return {"last_digest": None, "rows_since_attempt": 0}
             state: dict[str, Any] = json.loads(
@@ -191,7 +191,7 @@ class Ledger:
         Args:
             state: The state to save, as returned by `recall`.
         """
-        durability.write(self.statefile, json.dumps(state).encode("utf-8"))
+        durability.disk.write(self.statefile, json.dumps(state).encode("utf-8"))
 
     def skip(
         self, state: dict[str, Any], fresh: pandas.DataFrame
@@ -524,7 +524,7 @@ class Staging:
             self.model,
             bundle_dir,
             metrics=result.evaluation["metrics"],
-            config=result.plan.to_dict() | {"project": project},
+            config=result.plan.encode() | {"project": project},
             run_id=result.identifier,
             trusted=True,  # exported moments ago by this very process
         )
@@ -715,7 +715,7 @@ class Maintainer(Ledger, Staging, Rollback):
         Returns:
             The outcome.
         """
-        with durability.latch(self.statefile):  # One attempt at a time.
+        with durability.disk.latch(self.statefile):  # One attempt at a time.
             return self.locked(fresh, target, retrain, configure)
 
     def locked(

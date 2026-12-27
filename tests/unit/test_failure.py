@@ -34,7 +34,7 @@ def test_a_failure_keeps_its_cause_and_traceback():
     assert failure.text == "ValueError: bad input"
     assert failure.causes == ("ZeroDivisionError: division by zero",)
     assert "chained" in failure.trace and "1 / 0" in failure.trace
-    assert json.loads(json.dumps(failure.dump())) == {
+    assert json.loads(json.dumps(failure.encode())) == {
         "kind": "ValueError",
         "message": "bad input",
         "trace": failure.trace,
@@ -78,4 +78,4 @@ def test_a_lost_trial_records_its_failure():
     trial = trials.lose(Payload(), caught.value)
     assert trial.error == "WorkerLost: ValueError: bad input"
     assert trial.failure["causes"] == ["ZeroDivisionError: division by zero"]
-    assert json.loads(trial.to_dict()["failure"])["kind"] == "ValueError"
+    assert json.loads(trial.encode()["failure"])["kind"] == "ValueError"

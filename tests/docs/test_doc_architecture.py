@@ -38,7 +38,7 @@ def test_the_plan_records_included_rejected_and_deferred_techniques():
     )
     task = tasks.Task.BINARY
     found = profiler.Profiler(spec).profile(
-        frame, tabular.manifested(frame, "y"), task
+        frame, tabular.Snapshot(frame=frame).manifest("y"), task
     )
     plan = planner.Planner(registry.Catalog.stock()).plan(
         planner.Situation(spec, found, task)
@@ -217,10 +217,10 @@ def test_review_holds_the_state_lock_for_the_whole_retrain(tmp_path):
     seen = []
 
     def work(fresh, target, retrain, configure):
-        seen.append(lock_is_free(durability.latch(manager.statefile), 0.2))
+        seen.append(lock_is_free(durability.disk.latch(manager.statefile), 0.2))
         return "verdict"
 
     manager.locked = work
     assert manager.review(pandas.DataFrame({"y": [0, 1]}), "y") == "verdict"
     assert seen == [False]
-    assert lock_is_free(durability.latch(manager.statefile))
+    assert lock_is_free(durability.disk.latch(manager.statefile))

@@ -59,9 +59,9 @@ def test_the_causal_pattern_matches_whole_phrases_in_any_case():
 
 
 def test_a_source_description_reads_a_record_with_defaults():
-    plain = draft.Offer.from_dict({"uri": 5, "columns": ["a", "b"]})
+    plain = draft.Offer.decode({"uri": 5, "columns": ["a", "b"]})
     assert plain == draft.Offer("5", ("a", "b"), (), None)
-    full = draft.Offer.from_dict(
+    full = draft.Offer.decode(
         {
             "uri": "u",
             "columns": ["a", "b"],
@@ -71,16 +71,16 @@ def test_a_source_description_reads_a_record_with_defaults():
     )
     assert full.key == ("a",) and full.time == "b"
     current = {"schema_version": 2, "uri": "u", "columns": ["a", "b"]}
-    assert draft.Offer.from_dict({**current, "key": ["a"], "time": "b"}) == full
+    assert draft.Offer.decode({**current, "key": ["a"], "time": "b"}) == full
     with pytest.raises(KeyError):
-        draft.Offer.from_dict({"columns": ["a"]})
+        draft.Offer.decode({"columns": ["a"]})
     with pytest.raises(KeyError):
-        draft.Offer.from_dict({"uri": "u"})
+        draft.Offer.decode({"uri": "u"})
 
 
 def test_a_data_check_serialises_every_field():
     check = draft.Probe("n", ok=True, blocking=False, detail="d")
-    assert check.to_dict() == {
+    assert check.encode() == {
         "name": "n",
         "ok": True,
         "blocking": False,
@@ -323,7 +323,7 @@ def test_assembly_fills_blanks_with_placeholders_and_lists_them():
     frame = table()
     plain = request(frame, "Who leaves?")
     charter, open_items = draft.assemble(slot_set(), plain, None)
-    record = charter.to_dict()
+    record = charter.encode()
     assert record["question"] == "Who leaves?"
     assert record["estimand"]["kind"] == "predictive"
     assert record["estimand"]["population"] == (
@@ -357,7 +357,7 @@ def test_assembly_uses_given_slots_and_the_cost_model():
         question="",
     )
     charter, open_items = draft.assemble(slots, request(frame, "x"), MODEL)
-    record = charter.to_dict()
+    record = charter.encode()
     assert record["estimand"]["population"] == "region == 'n'"
     assert record["population"] == "all of them"
     assert record["unit"] == "a-b"
@@ -755,16 +755,16 @@ def test_the_default_number_of_draws_is_the_documented_one():
 def test_a_draft_serialises_to_the_stored_document():
     frame = table()
     result = draft.frame(request(frame), frame, cost_model=MODEL)
-    document = result.to_dict()
+    document = result.encode()
     assert document["schema_version"] == 2
     assert document["status"] == draft.WITH_QUESTIONS
-    assert document["charter"] == result.charter.to_dict()
+    assert document["charter"] == result.charter.encode()
     assert document["charter_hash"] == result.charter.digest
     assert document["fields"] == {
         k: v.value for k, v in sorted(result.fields.items())
     }
     assert list(document["fields"]) == sorted(document["fields"])
-    assert document["checks"] == [c.to_dict() for c in result.checks]
+    assert document["checks"] == [c.encode() for c in result.checks]
     assert document["pending"] == list(result.pending)
     assert document["llm"] is None and document["discarded"] == []
     assert document["label"] == (
@@ -788,7 +788,7 @@ def test_a_draft_serialises_to_the_stored_document():
 def test_a_refused_draft_has_no_charter_in_its_document():
     frame = table()
     result = draft.frame(request(frame, "Predict `nope`."), frame)
-    document = result.to_dict()
+    document = result.encode()
     assert document["charter"] is None and document["charter_hash"] is None
     assert document["status"] == "refused"
 
@@ -796,7 +796,7 @@ def test_a_refused_draft_has_no_charter_in_its_document():
 def test_the_draft_hash_is_the_sha256_of_the_canonical_document():
     frame = table()
     result = draft.frame(request(frame), frame)
-    current = result.to_dict()
+    current = result.encode()
     document = {
         **{k: v for k, v in current.items() if k != "pending"},
         "schema_version": 1,
@@ -805,7 +805,8 @@ def test_the_draft_hash_is_the_sha256_of_the_canonical_document():
     }
     assert result.anchor() == {**document, "charter": current["charter"]}
     assert (
-        result.sha == hashlib.sha256(signing.canonicalise(document)).hexdigest()
+        result.sha
+        == hashlib.sha256(signing.Signer.canonicalise(document)).hexdigest()
     )
 
 
@@ -827,7 +828,7 @@ def test_the_artifacts_hold_the_documents_and_the_directory_is_created(
         ]
     )
     stored = (target / "framing_draft.json").read_text(encoding="utf-8")
-    assert stored == refusal.dump(result.to_dict()) + "\n"
+    assert stored == refusal.dump(result.encode()) + "\n"
     questions = json.loads(
         (target / "framing_questions.json").read_text(encoding="utf-8")
     )
@@ -840,7 +841,7 @@ def test_the_artifacts_hold_the_documents_and_the_directory_is_created(
         json.loads(
             (target / "decision_cost_model.json").read_text(encoding="utf-8")
         )
-        == MODEL.to_dict()
+        == MODEL.encode()
     )
     assert json.loads(
         (target / "baseline_report.json").read_text(encoding="utf-8")

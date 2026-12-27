@@ -50,7 +50,6 @@ from typing import Self
 from scmle.assurance.admissibility import provenance
 from scmle.assurance.charter import causal
 from scmle.contracts import errors
-from scmle.contracts import evidence
 from scmle.contracts import qualification
 from scmle.contracts import signing
 import scmle.contracts.records
@@ -98,7 +97,7 @@ class Attestation:
             "evidence",
             "scope",
         ):
-            evidence.require(getattr(self, name), name)
+            qualification.Field(name).require(getattr(self, name))
         issued = provenance.parse(self.date, "date")
         if provenance.parse(self.expires, "expires") < issued:
             raise errors.InputError("expires must not precede date")
@@ -124,7 +123,7 @@ class Attestation:
             A copy carrying the signature computed under `key`.
         """
         return dataclasses.replace(
-            self, signature=signing.mac(self.payload(), key)
+            self, signature=signing.Signer(key=key).mac(self.payload())
         )
 
     def verify(self, key: str | bytes | None) -> bool:
@@ -137,13 +136,13 @@ class Attestation:
             True when a key is available, the attestation is signed and the
             signature matches the content; False otherwise.
         """
-        resolved = signing.keying(key)
+        resolved = signing.Signer.keying(key)
         if resolved is None or not self.signature:
             return False
-        expected = signing.mac(self.payload(), resolved)
+        expected = signing.Signer(key=resolved).mac(self.payload())
         return hmac.compare_digest(expected, self.signature)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
 
         Returns:
@@ -152,18 +151,18 @@ class Attestation:
         return dataclasses.asdict(self)
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the record, rejecting unknown or missing fields.
 
         Args:
-            record: A mapping as written by `to_dict`.
+            record: A mapping as written by `encode`.
 
         Returns:
             The attestation described by the record. A record that lacks a
             field (including `signature`), has an extra one or fails the
             checks of `__post_init__` raises `ValueError`.
         """
-        qualification.require(cls, record)
+        qualification.Stored(cls).require(record)
         return cls(**record)
 
 
@@ -188,7 +187,7 @@ class Applied:
     )
     """Version-1 keys to the written ones; `downgrade` restores version 1."""
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the `attestations` section of `causal_claims.json`.
 
         Returns:
@@ -198,7 +197,7 @@ class Applied:
         return self.KEYS.upgrade(
             {
                 "evaluated_on": self.evaluated,
-                "accepted": [r.to_dict() for r in self.records],
+                "accepted": [r.encode() for r in self.records],
                 "rejected": dict(self.rejected),
             }
         )
@@ -237,7 +236,7 @@ def load(path: str | Path) -> tuple[Attestation, ...]:
         raise errors.InputError(
             "attestations must hold a list under 'attestations'"
         )
-    found = tuple(Attestation.from_dict(r) for r in records)
+    found = tuple(Attestation.decode(r) for r in records)
     names = [a.assumption for a in found]
     if len(set(names)) != len(names):
         raise errors.InputError("at most one attestation per assumption")
@@ -299,7 +298,7 @@ def apply(
             rejected[assumption] = (
                 f"valid {item.date} to {item.expires}, not on {today}"
             )
-        elif signing.keying(key) is None:
+        elif signing.Signer.keying(key) is None:
             rejected[assumption] = "no signing key to verify the signature"
         elif not item.verify(key):
             rejected[assumption] = "the signature does not verify"

@@ -54,13 +54,13 @@ class Config:
             ValueError: If `size` or `mode` is unsupported,
                 `regularization` is not positive, or `max_iter` is below 1.
         """
-        image.configure(self.size, self.mode)
+        image.Pixels.configure(self.size, self.mode)
         if self.regularization <= 0:
             raise errors.InputError("regularization must be positive")
         if self.max_iter < 1:
             raise errors.InputError("max_iter must be positive")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the configuration to JSON-compatible values.
 
         Returns:
@@ -101,14 +101,14 @@ class Evaluation:
     log_loss: float
     labels: tuple[str, ...]
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the evaluation to JSON-compatible values.
 
         Returns:
             Mapping of field name to value.
         """
-        return records.upgrade(
-            self.migrations, dataclasses.asdict(self), records.ORIGIN
+        return records.History(self.migrations).upgrade(
+            dataclasses.asdict(self), records.ORIGIN
         )
 
 
@@ -129,7 +129,7 @@ class Explanation:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {},
             groups={
                 "digests": {"model_digest": "model", "input_hash": "payload"}
@@ -143,7 +143,7 @@ class Explanation:
     terms: tuple[tuple[str, float], ...]
     limitations: tuple[str, ...]
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the explanation to JSON-compatible values.
 
         Returns:
@@ -172,7 +172,7 @@ class Package:
     digest: str
     schema_version: int = 1
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the package identity to JSON-compatible values.
 
         Returns:
@@ -198,7 +198,7 @@ class Drift:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {"mean_pixel_distance": "pixels", "duplicate_rate": "duplicates"},
             groups={
                 "digests": {
@@ -220,14 +220,13 @@ class Drift:
         """Whether the pixel distance or duplicate rate passes the threshold."""
         return self.pixels > self.threshold or self.duplicates > self.threshold
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the drift report to JSON-compatible values.
 
         Returns:
             Mapping of field name to value, plus a `shifted` flag.
         """
-        return records.upgrade(
-            self.migrations,
+        return records.History(self.migrations).upgrade(
             {**dataclasses.asdict(self), "shifted": self.shifted},
             records.ORIGIN,
         )

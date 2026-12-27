@@ -13,9 +13,10 @@ import pytest
 
 from scmle.contracts import errors
 from scmle.contracts import experiments
+from scmle.models.sklearn import adapters
 from scmle.models.sklearn import classical
 from scmle.pipeline import journal
-from scmle.pipeline import profiler
+from scmle.pipeline import pricing
 from scmle.pipeline import rules
 from scmle.pipeline import strategy_search
 from scmle.pipeline.stages import profiling
@@ -35,7 +36,10 @@ def test_a_wide_table_is_admitted_in_thirty_seconds():
     reserve.provision(3153, 970, 2, prepared(8.8))
     reserve.admit()
     tested = round(budget.TEST_SHARE * 3153)
-    assert budget.bootstrap(tested, 970, 2) > budget.BOOTSTRAP_SHARE * 30
+    assert (
+        budget.Shape(rows=tested, columns=970, classes=2).bootstrap()
+        > budget.BOOTSTRAP_SHARE * 30
+    )
     held = reserve.parts["diagnostics"] - budget.OTHER_DIAGNOSTIC_SECONDS
     assert held - budget.EXPLAIN_SHARE * 30 == pytest.approx(
         budget.BOOTSTRAP_SHARE * 30
@@ -45,27 +49,36 @@ def test_a_wide_table_is_admitted_in_thirty_seconds():
 def test_the_bootstrap_share_lies_between_its_least_and_full_cost():
     for rows, columns, seconds in [(1132, 111, 60), (3153, 970, 30)]:
         tested = round(budget.TEST_SHARE * rows)
-        least = budget.bootstrap(tested, columns, 2, budget.RESAMPLES_MIN)
-        full = budget.bootstrap(tested, columns, 2)
+        least = budget.Shape(rows=tested, columns=columns, classes=2).bootstrap(
+            budget.RESAMPLES_MIN
+        )
+        full = budget.Shape(rows=tested, columns=columns, classes=2).bootstrap()
         part = (
-            budget.reservation(rows, columns, 2, seconds)["diagnostics"]
+            budget.Shape(rows=rows, columns=columns, classes=2).reservation(
+                seconds
+            )["diagnostics"]
             - budget.OTHER_DIAGNOSTIC_SECONDS
             - budget.EXPLAIN_SHARE * seconds
         )
         assert least <= part + 1e-9 and part <= full + 1e-9
-    roomy = budget.reservation(1132, 111, 8, 1800)["diagnostics"]
+    roomy = budget.Shape(rows=1132, columns=111, classes=8).reservation(1800)[
+        "diagnostics"
+    ]
     tested = round(budget.TEST_SHARE * 1132)
     assert roomy == pytest.approx(
-        budget.bootstrap(tested, 111, 8)
+        budget.Shape(rows=tested, columns=111, classes=8).bootstrap()
         + budget.OTHER_DIAGNOSTIC_SECONDS
         + budget.EXPLAIN_SHARE * 1800
     )
 
 
 def test_the_first_honest_trial_grows_with_the_width():
-    narrow, wide = budget.cheapest(3153, 10), budget.cheapest(3153, 970)
+    narrow, wide = (
+        budget.Shape(rows=3153, columns=10).cheapest(),
+        budget.Shape(rows=3153, columns=970).cheapest(),
+    )
     assert budget.START_SECONDS < narrow < wide
-    assert budget.cheapest(3153) == pytest.approx(
+    assert budget.Shape(rows=3153).cheapest() == pytest.approx(
         budget.START_SECONDS + budget.CHEAPEST_RATE * 3153
     )
     assert wide - narrow == pytest.approx(budget.LINEAR_CELL * 3153 * 960)
@@ -79,11 +92,13 @@ def test_a_minimum_too_large_is_still_refused():
 
 
 def test_the_boosted_cost_counts_folds_rounds_and_classes():
-    binary = budget.boosted(1000, 10, 2)
+    binary = budget.Shape(rows=1000, columns=10, classes=2).boosted()
     assert binary == pytest.approx(
         budget.BOOSTED_CELL * budget.BOOSTED_ROUNDS * 1000 * 4 * 10
     )
-    assert budget.boosted(1000, 10, 5) == pytest.approx(5 * binary)
+    assert budget.Shape(
+        rows=1000, columns=10, classes=5
+    ).boosted() == pytest.approx(5 * binary)
     shrunk = budget.BOOSTED_ROUNDS * classical.SHRINKAGE
     assert shrunk == pytest.approx(10.0)
 
@@ -105,16 +120,16 @@ def situation(rows, columns, seconds):
         summary={"n_classes": 2},
     )
     return types.SimpleNamespace(
-        spec=spec, profile=profile, cost=profiler.estimate
+        spec=spec, profile=profile, cost=pricing.Price.estimate
     )
 
 
 CANDIDATES = [
     classical.Dummy(),
-    classical.DECISION_TREE,
-    classical.LOGISTIC_REGRESSION,
-    classical.KNN,
-    classical.HIST_GRADIENT_BOOSTING,
+    adapters.DECISION_TREE,
+    adapters.LOGISTIC_REGRESSION,
+    adapters.KNN,
+    adapters.HIST_GRADIENT_BOOSTING,
 ]
 
 

@@ -137,7 +137,7 @@ def test_a_wide_multiclass_table_is_declined_small_and_screened_large():
     assert [f.significant for f in again.findings] == [
         f.significant for f in screened.findings
     ]
-    assert again.to_dict() == screened.to_dict()
+    assert again.encode() == screened.encode()
 
 
 def test_a_wide_table_without_a_strong_column_fits_a_small_budget():
@@ -169,7 +169,7 @@ def profile_of(frame, budget):
         resources=tasks.Resources(budget=budget),
     )
     resolved = scmle.data.validation.target.Resolver(spec).resolve(frame["y"])
-    manifest = tabular.manifested(frame, "y")
+    manifest = tabular.Snapshot(frame=frame).manifest("y")
     return profiler.Profiler(spec).profile(frame, manifest, resolved)
 
 

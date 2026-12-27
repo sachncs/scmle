@@ -20,7 +20,7 @@ import scmle.inference.mapping
 import scmle.models.registry
 from scmle.preparation import preprocessing
 
-PLAN = data.Blueprint(("num",), ("cat",))
+PLAN = data.Blueprint(numeric=("num",), categorical=("cat",))
 
 
 @pytest.fixture
@@ -175,10 +175,10 @@ def test_a_member_naming_a_missing_module_is_refused(tmp_path, trained):
     assert isinstance(raised.value.__cause__, ModuleNotFoundError)
 
 
-def test_legacy_bundle_requires_opt_in_and_can_be_migrated(tmp_path, trained):
-    # Enforces docs/API_STABILITY.md:475.
+def test_a_format_1_bundle_is_refused(tmp_path, trained):
+    # Enforces docs/API_STABILITY.md:480.
     # Enforces website/src/pages/docs/api-stability.astro:83.
-    # Enforces website/src/pages/docs/api.astro:530.
+    # Enforces website/src/pages/docs/api.astro:534.
     directory = trained[0].save(tmp_path / "legacy")
     manifest_path = directory / scmle.artifacts.bundle.MANIFEST_FILE
     manifest = json.loads(manifest_path.read_text())
@@ -187,20 +187,6 @@ def test_legacy_bundle_requires_opt_in_and_can_be_migrated(tmp_path, trained):
     manifest_path.write_text(json.dumps(manifest))
     with pytest.raises(errors.ArtifactError, match="unsupported"):
         scmle.artifacts.bundle.Bundle.load(directory, trusted=True)
-    legacy = scmle.artifacts.bundle.Bundle.load(
-        directory, trusted=True, allow_legacy_format=True
-    )
-    migrated = legacy.save(tmp_path / "migrated")
-    assert (
-        json.loads(
-            (migrated / scmle.artifacts.bundle.MANIFEST_FILE).read_text()
-        )["format"]
-        == scmle.artifacts.bundle.BUNDLE_FORMAT
-    )
-    assert (
-        scmle.artifacts.bundle.Bundle.load(migrated, trusted=True).info.format
-        == scmle.artifacts.bundle.BUNDLE_FORMAT
-    )
 
 
 def test_malformed_bundle_metadata_is_structured_error(tmp_path, trained):
@@ -224,7 +210,7 @@ def test_regression_bundle_has_no_probabilities(tmp_path):
     rng = numpy.random.default_rng(1)
     features = pandas.DataFrame({"num": rng.normal(size=80)})
     registry = scmle.models.registry.Catalog.stock()
-    plan = data.Blueprint(("num",), ())
+    plan = data.Blueprint(numeric=("num",), categorical=())
     pipe = preprocessing.instantiate(
         plan, registry.get("ridge"), tasks.Task.REGRESSION, 0
     ).fit(features, features.num * 2)
@@ -661,9 +647,9 @@ def test_a_version_mismatch_arrives_with_the_lock_attached(trained, tmp_path):
 
 def test_an_empty_bytes_key_is_rejected_when_resolved():
     with pytest.raises(ValueError, match="empty"):
-        scmle.contracts.signing.keying(b"")
+        scmle.contracts.signing.Signer.keying(b"")
     with pytest.raises(ValueError, match="empty"):
-        scmle.contracts.signing.keying("")
+        scmle.contracts.signing.Signer.keying("")
 
 
 class TestSinglePassScoring:

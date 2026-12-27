@@ -130,14 +130,14 @@ class Candidate:
         """
         return (len(self.columns), self.g3, self.nulls, self.columns)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the candidate.
 
         Returns:
             A JSON-ready mapping of the fields, with columns as a list.
         """
         layout = {**dataclasses.asdict(self), "columns": list(self.columns)}
-        return records.upgrade(self.migrations, layout, records.ORIGIN)
+        return records.History(self.migrations).upgrade(layout, records.ORIGIN)
 
 
 @dataclasses.dataclass(slots=True)
@@ -159,7 +159,7 @@ class Scan:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {"levels_done": "levels"},
             parts={"keys": Candidate.migrations[0]},
             groups={"tolerances": {"eps_key": "key", "eps_null": "null"}},
@@ -187,7 +187,7 @@ class Scan:
             groups.setdefault(key.rank()[:3], []).append(key.columns)
         return [g for g in groups.values() if len(g) > 1]
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the scan.
 
         Returns:
@@ -196,7 +196,7 @@ class Scan:
         return {
             "table": self.table,
             "rows": self.rows,
-            "keys": [k.to_dict() for k in self.keys],
+            "keys": [k.encode() for k in self.keys],
             "ties": [[list(c) for c in g] for g in self.ties()],
             "levels": self.done,
             "partial": self.partial,
@@ -495,7 +495,7 @@ class Verdict:
         """
         return self.verdict in (COARSER, UNKNOWN)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the verdict.
 
         Returns:
@@ -507,7 +507,7 @@ class Verdict:
             "questions": list(self.questions),
             "blocks": self.blocks,
         }
-        return records.upgrade(self.migrations, layout, records.ORIGIN)
+        return records.History(self.migrations).upgrade(layout, records.ORIGIN)
 
 
 def align(

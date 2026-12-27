@@ -16,7 +16,11 @@ def profile_of(frame, **spec_fields):
     )
     task = scmle.data.validation.target.Resolver(spec).resolve(frame["y"])
     manifest = scmle.contracts.data.Manifest(
-        "d", {"schema": "s", "data": "h"}, len(frame), frame.shape[1], "y"
+        identifier="d",
+        digests={"schema": "s", "data": "h"},
+        rows=len(frame),
+        columns=frame.shape[1],
+        target="y",
     )
     return spec, profiler.Profiler(spec).profile(frame, manifest, task, 0.0)
 
@@ -36,7 +40,7 @@ def test_severe_imbalance_suggests_metric_and_threshold():
     }
 
     assert ("imbalance", "metric") in topics
-    assert ("imbalance", "decision.threshold_objective") in topics
+    assert ("imbalance", "decision.objective") in topics
 
 
 def test_a_chosen_threshold_objective_is_not_suggested_again():
@@ -47,7 +51,7 @@ def test_a_chosen_threshold_objective_is_not_suggested_again():
 
     settings = {r.setting for r in recommendations.recommend(profile, spec)}
 
-    assert "decision.threshold_objective" not in settings
+    assert "decision.objective" not in settings
 
 
 def test_balanced_clean_data_gets_no_imbalance_or_missing_advice():

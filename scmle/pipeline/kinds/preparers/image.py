@@ -233,7 +233,7 @@ class Image(prepared.Preparer):
             raise errors.InputError(
                 "decoded RGB image must have three channels"
             )
-        image_library = image.pillow("raw image explanation")
+        image_library = image.pillow.require("raw image explanation")
         row_step = max(1, int(numpy.ceil(source_height / 4)))
         column_step = max(1, int(numpy.ceil(source_width / 4)))
         terms: list[tuple[str, float]] = []
@@ -286,7 +286,7 @@ class Image(prepared.Preparer):
         if not isinstance(observed, Image):
             raise errors.KindError("observed adapter must be an ImagePreparer")
         report = images.Monitor(self.dataset.curate()).observe(observed.dataset)
-        return report.to_dict()
+        return report.encode()
 
     def remarks(self) -> tuple[str, ...]:
         """Describes image lifecycle limits.

@@ -64,7 +64,7 @@ class Promotion(approval.Approval, rollout.Rollout):
                 previous revision raises it inside the rollout, where it is
                 caught and reported.)
         """
-        contract.require(image_digest, "image_digest")
+        contract.Field(value=image_digest, name="image_digest").digest()
         if (
             not steps
             or steps[-1] != status.FULL_ROLLOUT
@@ -228,7 +228,7 @@ class Promotion(approval.Approval, rollout.Rollout):
                 "version": version,
                 "revision": revision,
                 "image_digest": image_digest,
-                "confirmed_at": events.stamp(),
+                "confirmed_at": events.Event.stamp(),
                 "known_good": known_good[-10:],
             }
             self.write(state)

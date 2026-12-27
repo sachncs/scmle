@@ -68,7 +68,7 @@ def document_adapter() -> scmle.pipeline.kinds.preparers.document.Document:
         for index in range(12)
     )
     return scmle.pipeline.kinds.preparers.document.Document(
-        document.Dataset(samples)
+        document.Dataset(samples=samples)
     )
 
 
@@ -84,7 +84,7 @@ def text_adapter() -> scmle.pipeline.kinds.preparers.document.Plaintext:
         for index in range(12)
     )
     return scmle.pipeline.kinds.preparers.document.Plaintext(
-        document.Dataset(samples)
+        document.Dataset(samples=samples)
     )
 
 
@@ -143,12 +143,12 @@ def video_adapter() -> scmle.pipeline.kinds.preparers.video.Footage:
         video.Sample.decode(
             bytes([index + 1]) * 16,
             video.Metadata(
-                "fixture",
-                16 + index,
-                16,
-                8 + index,
-                8.0,
-                "fixture-codec",
+                format="fixture",
+                width=16 + index,
+                height=16,
+                frames=8 + index,
+                rate=8.0,
+                codec="fixture-codec",
             ),
             source=f"video-{index}.fixture",
             label="alpha" if index % 2 else "beta",
@@ -165,12 +165,12 @@ def decoded_video_adapter() -> scmle.pipeline.kinds.preparers.video.Footage:
         video.Sample.decode(
             bytes([index + 1]) * 16,
             video.Metadata(
-                "fixture",
-                16 + index,
-                16,
-                8 + index,
-                8.0,
-                "fixture-codec",
+                format="fixture",
+                width=16 + index,
+                height=16,
+                frames=8 + index,
+                rate=8.0,
+                codec="fixture-codec",
             ),
             source=f"decoded-video-{index}.fixture",
             label="alpha" if index % 2 else "beta",
@@ -531,12 +531,12 @@ def test_geospatial_explanation_is_crs_bound():
 def test_geospatial_curation_records_boundary_leakage_warning():
     """The adapter carries envelope-crossing evidence into curation.
 
-    Also enforces website/src/pages/docs/api.astro:449.
+    Also enforces website/src/pages/docs/api.astro:453.
     Also enforces website/src/pages/docs/data.astro:283.
     """
     adapter = scmle.pipeline.kinds.preparers.geospatial.Geospatial(
         geospatial.Dataset(
-            (
+            features=(
                 geospatial.Placemark(
                     "line",
                     {
@@ -612,7 +612,9 @@ def test_video_explanation_emits_temporal_frame_evidence():
 
 def test_video_adapter_uses_explicit_temporal_cutoff_for_its_split():
     """The lifecycle uses future clips only when a cutoff is declared."""
-    metadata = video.Metadata("fixture", 2, 2, 1, 1.0, "codec")
+    metadata = video.Metadata(
+        format="fixture", width=2, height=2, frames=1, rate=1.0, codec="codec"
+    )
     samples = tuple(
         video.Sample.decode(
             f"temporal-{index}".encode(),

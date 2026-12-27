@@ -46,10 +46,8 @@ def constrain(parser: argparse.ArgumentParser) -> None:
         metavar="COLUMN=SIGN",
         help="predictions must not fall (+1) or rise (-1) as COLUMN grows",
     )
-    command.option(
-        parser,
+    parser.add_argument(
         "--sensitive",
-        "--sensitive-columns",
         nargs="*",
         default=[],
         help="columns whose groups the fairness report compares",
@@ -61,27 +59,21 @@ def constrain(parser: argparse.ArgumentParser) -> None:
         help="close the gap of the first sensitive column: `reweighing` "
         "(binary, multiclass, regression) or `group_thresholds` (binary)",
     )
-    command.option(
-        parser,
+    parser.add_argument(
         "--delay",
-        "--feature-delay",
         nargs="*",
         default=[],
         metavar="COLUMN=ROWS",
         help="columns known only ROWS rows after the row they describe",
     )
-    command.option(
-        parser,
+    parser.add_argument(
         "--embargo",
-        "--embargo-rows",
         type=int,
         default=0,
         help="rows dropped between training and validation windows",
     )
-    command.option(
-        parser,
+    parser.add_argument(
         "--unavailable",
-        "--unavailable-at-prediction",
         nargs="*",
         default=[],
         help="columns known only after the outcome (excluded)",
@@ -114,10 +106,8 @@ def govern(parser: argparse.ArgumentParser) -> None:
         default=[],
         help="model families to skip (for example deep_learning)",
     )
-    command.option(
-        parser,
+    parser.add_argument(
         "--leakage",
-        "--leakage-policy",
         choices=["warn", "block"],
         default="warn",
     )
@@ -126,10 +116,8 @@ def govern(parser: argparse.ArgumentParser) -> None:
         help="analysis charter (see `scmle charter init`): splits off a "
         "sealed confirmation set the exploration stages cannot read",
     )
-    command.option(
-        parser,
+    parser.add_argument(
         "--attestations",
-        "--leakage-attestations",
         help="JSON file of per-column attestations that a strong "
         "predictor flagged by the leakage screen is legitimate "
         "(charter runs only)",
@@ -153,30 +141,24 @@ def roles(parser: argparse.ArgumentParser) -> None:
     Args:
         parser: The argument parser of the command.
     """
-    command.option(parser, "--group", "--group-column")
-    command.option(parser, "--weight", "--weight-column")
-    command.option(parser, "--event", "--event-column")
-    command.option(parser, "--query", "--query-column")
-    command.option(parser, "--treatment", "--treatment-column")
-    command.option(parser, "--baseline", "--baseline-column")
-    command.option(
-        parser,
+    parser.add_argument("--group")
+    parser.add_argument("--weight")
+    parser.add_argument("--event")
+    parser.add_argument("--query")
+    parser.add_argument("--treatment")
+    parser.add_argument("--baseline")
+    parser.add_argument(
         "--comparator",
-        "--baseline-subject",
         choices=("frozen_rule", "selected_model"),
         default="frozen_rule",
     )
-    command.option(parser, "--draft", "--framing-draft")
-    command.option(parser, "--propensity", "--propensity-column")
-    command.option(parser, "--action", "--logged-action-column")
-    command.option(parser, "--ingest", "--ingest-plan")
-    command.option(parser, "--time", "--time-column")
-    command.option(
-        parser, "--temporal", "--time-as-feature", action="store_true"
-    )
-    command.option(
-        parser, "--identifiers", "--id-columns", nargs="*", default=[]
-    )
+    parser.add_argument("--draft")
+    parser.add_argument("--propensity")
+    parser.add_argument("--action")
+    parser.add_argument("--ingest")
+    parser.add_argument("--time")
+    parser.add_argument("--temporal", action="store_true")
+    parser.add_argument("--identifiers", nargs="*", default=[])
 
 
 def declarations(args: argparse.Namespace) -> Mapping[str, Any]:
@@ -226,19 +208,15 @@ class Builder(command.Command):
         )
         parser.add_argument("--task", default="auto")
         parser.add_argument("--metric")
-        command.option(
-            parser,
+        parser.add_argument(
             "--budget",
-            "--time-budget",
             type=int,
             default=1800,
             help="time budget in seconds",
         )
         parser.add_argument("--workers", type=int, default=1)
-        command.option(
-            parser,
+        parser.add_argument(
             "--memory",
-            "--memory-budget-gb",
             type=float,
             help="largest in-memory size of the data in GB",
         )
@@ -246,8 +224,8 @@ class Builder(command.Command):
             "--training", choices=["sample", "stream"], default="sample"
         )
         parser.add_argument("--horizon", type=int)
-        command.option(parser, "--period", "--seasonal-period", type=int)
-        command.option(parser, "--order", "--ordinal-order", nargs="+")
+        parser.add_argument("--period", type=int)
+        parser.add_argument("--order", nargs="+")
         parser.add_argument(
             "--unlabeled",
             choices=["block", "ignore", "pseudo_label"],
@@ -256,24 +234,20 @@ class Builder(command.Command):
         roles(parser)
         parser.add_argument("--exclude", nargs="*", default=[])
         parser.add_argument("--seed", type=int, default=42)
-        command.option(
-            parser,
+        parser.add_argument(
             "--leaders",
-            "--top-models",
             type=int,
             default=2,
             help="models to hyperparameter-tune (0 disables search)",
         )
-        command.option(
-            parser,
+        parser.add_argument(
             "--configurations",
-            "--configs-per-model",
             type=int,
             default=6,
         )
         parser.add_argument(
             "--optimizer",
-            choices=sorted(optimizers.OPTIMIZERS),
+            choices=sorted(optimizers.Optimizer.registry),
             default="random",
         )
         parser.add_argument("--output-dir", default="runs")
@@ -292,27 +266,6 @@ class Builder(command.Command):
             The project; search, model and strategy settings given on the
             command line are used unless the config file sets that section.
         """
-        sections = {**declarations(args), **config.overlay(args.config)}
-        sections.setdefault(
-            "search",
-            tasks.Search(
-                leaders=args.leaders,
-                configurations=args.configurations,
-                optimizer=args.optimizer,
-            ),
-        )
-        if args.exclude_models or args.exclude_families:
-            sections.setdefault(
-                "models",
-                tasks.Candidates(
-                    models=args.exclude_models,
-                    families=args.exclude_families,
-                ),
-            )
-        if args.strategies is not None:
-            sections.setdefault(
-                "strategies", tasks.Strategies(names=args.strategies)
-            )
         return project.Project(
             args.data,
             args.target[0] if len(args.target) == 1 else args.target,
@@ -358,8 +311,45 @@ class Builder(command.Command):
             action=args.action,
             ingest=args.ingest,
             directory=args.output_dir,
-            **sections,
+            **self.sections(args),
         )
+
+    def sections(self, args: argparse.Namespace) -> Mapping[str, Any]:
+        """The project's config sections, from the file and the flags.
+
+        Args:
+            args: The parsed command-line arguments.
+
+        Returns:
+            The sections of the `--config` file and the declarations, with
+            the search, model and strategy settings of the command line
+            added where the file does not set that section.
+        """
+        sections = {
+            **declarations(args),
+            **config.Overlay.read(args.config).sections,
+        }
+        sections.setdefault(
+            "search",
+            tasks.Search(
+                leaders=args.leaders,
+                configurations=args.configurations,
+                optimizer=args.optimizer,
+            ),
+        )
+        if args.exclude_models or args.exclude_families:
+            sections.setdefault(
+                "models",
+                tasks.Candidates(
+                    models=args.exclude_models,
+                    families=args.exclude_families,
+                ),
+            )
+        if args.strategies is not None:
+            sections.setdefault(
+                "strategies", tasks.Strategies(names=args.strategies)
+            )
+        return sections
 
 
 class Plan(Builder):
@@ -442,7 +432,7 @@ class Estimation(command.Command):
             required=True,
             help="JSON file declaring the parameter (`estimand` and `policy`)",
         )
-        command.option(parser, "--treatment", "--treatment-column")
+        parser.add_argument("--treatment")
         parser.add_argument(
             "--output-dir",
             default="estimates",
@@ -604,7 +594,7 @@ class Backtest(command.Command):
             ),
             task="forecast",
         )
-        found = forecasting.run(spec, tabular.read(args.data))
+        found = forecasting.run(spec, tabular.Loader().load(args.data))
         for score in found.scores:
             LOGGER.info(
                 "%s: MASE %.4g, p = %s against %s",

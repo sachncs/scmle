@@ -117,8 +117,8 @@ class Core:
             The data as a pandas frame (a copy for pandas input).
         """
         if isinstance(data, (str, pathlib.Path)):
-            return tabular.read(data)
-        return interchange.frame(data)
+            return tabular.Loader().load(data)
+        return interchange.Table(data).frame()
 
     def validate(
         self,

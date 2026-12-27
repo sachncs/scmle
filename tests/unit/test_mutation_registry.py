@@ -19,7 +19,7 @@ VERSION_MESSAGE = r"^unsupported fault-injection plan schema version$"
 @pytest.mark.parametrize("version", [True, "1", 1.0])
 def test_only_an_integer_schema_version_is_read(version) -> None:
     with pytest.raises(errors.InputError, match=VERSION_MESSAGE):
-        reliability.Registry.from_dict(
+        reliability.Registry.decode(
             {"schema_version": version, "scenarios": []}
         )
 
@@ -28,7 +28,7 @@ def test_each_scenario_must_be_a_mapping() -> None:
     with pytest.raises(
         errors.KindError, match=r"^each scenario must be a mapping$"
     ):
-        reliability.Registry.from_dict(
+        reliability.Registry.decode(
             {"schema_version": reliability.VERSION, "scenarios": ["plan"]}
         )
 
@@ -55,7 +55,7 @@ def test_blank_evidence_text_is_refused_by_name(name) -> None:
 
 
 def test_flatten_lifts_the_digests_and_drops_their_object() -> None:
-    assert registry.flatten(
+    assert registry.Observation.migrations[0].scatter(
         {"rows": 1, "digests": {"schema": "s", "data": "d", "raw": "r"}}
     ) == {
         "rows": 1,
@@ -63,20 +63,22 @@ def test_flatten_lifts_the_digests_and_drops_their_object() -> None:
         "data_hash": "d",
         "raw_source_hash": "r",
     }
-    assert registry.flatten({"rows": 1}) == {"rows": 1}
+    assert registry.Observation.migrations[0].scatter({"rows": 1}) == {
+        "rows": 1
+    }
 
 
 def test_shift_leaves_entries_that_are_not_sources_with_snapshot_lists() -> (
     None
 ):
     layout = {"sources": ["text", {"source_id": "a"}]}
-    assert registry.shift(layout, dict) == layout
+    assert registry.Sources.migrations[0].upgrade(layout) == layout
 
 
 def test_a_missing_watermark_reads_as_empty() -> None:
-    record = make_snapshot().to_dict()
+    record = make_snapshot().encode()
     del record["watermark"]
-    assert registry.Observation.from_dict(record).watermark == ""
+    assert registry.Observation.decode(record).watermark == ""
 
 
 def test_restore_keeps_the_raw_source_hash_of_the_lineage() -> None:
@@ -93,9 +95,9 @@ def test_restore_keeps_the_raw_source_hash_of_the_lineage() -> None:
 def test_the_registry_json_is_ascii_with_sorted_keys() -> None:
     sources = registry.Sources()
     sources.register(make_snapshot(schema={"café": "int64"}))
-    text = sources.to_json()
+    text = sources.canonical()
     assert text == json.dumps(
-        sources.to_dict(),
+        sources.encode(),
         ensure_ascii=True,
         separators=(",", ":"),
         sort_keys=True,
@@ -106,7 +108,7 @@ def test_the_registry_json_is_ascii_with_sorted_keys() -> None:
 def test_a_registry_whose_sources_are_not_a_list_is_refused() -> None:
     record = {"schema_version": 2, "sources": {}}
     with pytest.raises(errors.InputError, match=r"^sources must be a list$"):
-        registry.Sources.from_dict(record)
+        registry.Sources.decode(record)
 
 
 def test_saving_something_that_is_not_sources_is_refused(tmp_path) -> None:

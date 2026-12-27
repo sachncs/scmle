@@ -119,7 +119,7 @@ def test_an_invalid_estimand_is_rejected(changes, message):
 
 
 def test_an_estimand_writes_features():
-    record = estimand(description="d").to_dict()
+    record = estimand(description="d").encode()
     assert record["features"] == ("a", "b")
     assert record["description"] == "d"
     assert "feature_names" not in record
@@ -147,7 +147,7 @@ def test_an_invalid_prior_is_rejected(arguments, message):
 def test_a_prior_defaults_and_serialises():
     found = prior(1)
     assert (found.shape, found.scale) == (2.0, 1.0)
-    assert found.to_dict() == {
+    assert found.encode() == {
         "mean": (0.0,),
         "precision": ((1.0,),),
         "shape": 2.0,
@@ -186,7 +186,7 @@ def test_an_invalid_parameter_estimate_is_rejected(arguments, message):
 
 def test_a_parameter_estimate_writes_se_and_accepts_bounds():
     found = declaration.Estimate("b", 1.0, 0.0, (1.0, 1.0), 1.0)
-    assert found.to_dict() == {
+    assert found.encode() == {
         "name": "b",
         "estimate": 1.0,
         "se": 0.0,
@@ -438,7 +438,7 @@ def test_a_bayesian_ate_rejects_clustered_data_with_iid_covariance():
 
 
 def test_a_linear_policy_writes_only_its_own_fields():
-    record = config.Config(estimator="linear").to_dict()
+    record = config.Config(estimator="linear").encode()
     assert record == {
         "estimator": "linear",
         "covariance": "hc3",
@@ -461,7 +461,7 @@ def test_a_causal_policy_writes_its_assumptions_and_clip():
         causal_assumptions=CAUSAL,
         folds=3,
         clip=0.05,
-    ).to_dict()
+    ).encode()
     assert record["treatment"] == 1
     assert record["clip"] == 0.05
     assert record["folds"] == 3
@@ -478,7 +478,7 @@ def test_a_hierarchical_policy_writes_its_method_and_bounds():
         slope=0,
         hierarchy="reml",
     )
-    record = policy.to_dict()
+    record = policy.encode()
     assert record["hierarchy"] == "reml"
     assert record["bounds"] == (1e-12, 1e12)
     assert record["slope"] == 0
@@ -491,8 +491,8 @@ def test_a_hierarchical_policy_writes_its_method_and_bounds():
 def test_a_bayesian_policy_writes_its_prior():
     record = config.Config(
         estimator="bayesian_linear", prior=prior(), covariance="iid"
-    ).to_dict()
-    assert record["prior"] == prior().to_dict()
+    ).encode()
+    assert record["prior"] == prior().encode()
 
 
 def test_a_continuous_policy_writes_its_cap():
@@ -502,7 +502,7 @@ def test_a_continuous_policy_writes_its_cap():
         treatment=0,
         continuous_treatment_assumptions=CONTINUOUS,
         cap=8.0,
-    ).to_dict()
+    ).encode()
     assert record["cap"] == 8.0
     assert record["assumptions"] == {"continuous": CONTINUOUS}
     assert "clip" not in record
@@ -526,6 +526,8 @@ def test_a_config_round_trips_through_its_migration():
         treatment=0,
         causal_assumptions=CAUSAL,
     )
-    fields = records.downgrade(config.Config.migrations, policy.to_dict())
+    fields = records.History(config.Config.migrations).downgrade(
+        policy.encode()
+    )
     assert config.Config(**rename(config.Config, fields)) == policy
     assert dataclasses.replace(policy, seed=3).seed == 3

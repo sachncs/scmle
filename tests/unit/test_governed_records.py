@@ -57,19 +57,19 @@ def current(record):
 def test_a_version_one_record_loads_writes_version_two_and_reverts(name):
     kind = KINDS[name]
     old = stored(name)
-    record = kind.from_dict(old)
-    written = record.to_dict()
-    assert kind.from_dict(written) == record
-    assert kind.from_dict(json.loads(json.dumps(written))) == record
-    assert records.downgrade(kind.migrations, current(written)) == old
+    record = kind.decode(old)
+    written = record.encode()
+    assert kind.decode(written) == record
+    assert kind.decode(json.loads(json.dumps(written))) == record
+    assert records.History(kind.migrations).downgrade(current(written)) == old
 
 
 @pytest.mark.parametrize("name", sorted(KINDS))
 def test_a_newer_version_is_refused(name):
-    newer = {**KINDS[name].from_dict(stored(name)).to_dict()}
+    newer = {**KINDS[name].decode(stored(name)).encode()}
     newer[records.KEY] = records.ORIGIN + 2
     with pytest.raises(ValueError, match="newer than this build"):
-        KINDS[name].from_dict(newer)
+        KINDS[name].decode(newer)
 
 
 def charters():
@@ -82,10 +82,10 @@ def charters():
 
 @pytest.mark.parametrize("wrapper", charters(), ids=("rich", "trail"))
 def test_a_version_one_charter_keeps_its_hash(wrapper):
-    charter = contracts.Charter.from_dict(wrapper["charter"])
+    charter = contracts.Charter.decode(wrapper["charter"])
     assert charter.anchor() == wrapper["charter"]
     assert charter.digest == wrapper["charter_hash"]
-    again = contracts.Charter.from_dict(charter.to_dict())
+    again = contracts.Charter.decode(charter.encode())
     assert again == charter
     assert again.digest == wrapper["charter_hash"]
 
@@ -100,8 +100,8 @@ def test_the_charter_migration_is_invertible(wrapper):
 
 
 def test_the_rich_charter_moves_every_renamed_key():
-    charter = contracts.Charter.from_dict(stored("charter")["charter"])
-    written = charter.to_dict()
+    charter = contracts.Charter.decode(stored("charter")["charter"])
+    written = charter.encode()
     assert {"population", "gates", "triggers", "quota", "costs"} <= set(written)
     assert written["estimand"]["causal"]["sensitivity"]["multiple"] == 2.5
     assert written["decision"]["rollout"]["guardrails"][0]["direction"] == (
@@ -152,8 +152,8 @@ def test_a_spent_version_one_confirmation_set_is_refused_by_new_code(
     rows = stored("manifest")["confirmation_ids"]
     first = usage.key(wrapper["charter_hash"], "exploration-data", rows)
     assert usage.Register(tmp_path, first, "run-v1").record() is None
-    charter = contracts.Charter.from_dict(wrapper["charter"])
-    sealed = manifest.Manifest.from_dict(stored("manifest"))
+    charter = contracts.Charter.decode(wrapper["charter"])
+    sealed = manifest.Manifest.decode(stored("manifest"))
     again = usage.key(
         charter.digest, "exploration-data", sealed.sets.confirmation
     )
@@ -170,13 +170,13 @@ def test_a_spent_version_one_confirmation_set_is_refused_by_new_code(
 )
 def test_a_sealed_version_one_manifest_still_verifies(path):
     old = json.loads(path.read_text("utf-8"))
-    sealed = manifest.Manifest.from_dict(old)
+    sealed = manifest.Manifest.decode(old)
     assert sealed.sha256 == old["sha256"]
-    written = sealed.to_dict()
+    written = sealed.encode()
     assert written["sha256"] == old["sha256"]
-    assert manifest.Manifest.from_dict(written) == sealed
+    assert manifest.Manifest.decode(written) == sealed
     body = current({k: v for k, v in written.items() if k != "sha256"})
-    assert records.downgrade(manifest.Manifest.migrations, body) == {
+    assert records.History(manifest.Manifest.migrations).downgrade(body) == {
         k: v for k, v in old.items() if k != "sha256"
     }
     assert sealed.digests.charter == old["charter_hash"]
@@ -187,12 +187,12 @@ def test_an_edited_manifest_is_refused(stamped):
     # Enforces website/src/pages/docs/recovery.astro:11.
     record = stored("manifest")
     if stamped:
-        record = manifest.Manifest.from_dict(record).to_dict()
+        record = manifest.Manifest.decode(record).encode()
         record["sets"]["confirmation"] = [3]
     else:
         record["confirmation_ids"] = [3]
     with pytest.raises(errors.ArtifactError, match="hash mismatch"):
-        manifest.Manifest.from_dict(record)
+        manifest.Manifest.decode(record)
 
 
 class TestLedger:
@@ -208,9 +208,7 @@ class TestLedger:
             assert ledger.freezes[identifier] == spec.freeze()
             assert spec.anchor()["code_hash"] == spec.digests.code
             assert (
-                scmle.assurance.ledger.ledger.records.Test.from_dict(
-                    spec.anchor()
-                )
+                scmle.assurance.ledger.ledger.records.Test.decode(spec.anchor())
                 == spec
             )
 
@@ -231,7 +229,7 @@ class TestLedger:
 
 
 def test_the_survivor_fingerprint_uses_the_version_one_layout():
-    spec = scmle.assurance.ledger.ledger.records.Test.from_dict(stored("test"))
+    spec = scmle.assurance.ledger.ledger.records.Test.decode(stored("test"))
     assert spec.anchor() == stored("test")
     expected = scmle.assurance.ledger.ledger.records.digest(
         {"ids": ["h000001"], "specs": [stored("test")]}
@@ -252,10 +250,10 @@ fractions = strategies.fractions(
 @hypothesis.given(promotion=fractions, rollback=fractions)
 def test_decision_budget_round_trips(promotion, rollback):
     record = budget.Decision(promotion=promotion, rollback=rollback)
-    written = record.to_dict()
-    assert budget.Decision.from_dict(written) == record
-    old = records.downgrade(record.migrations, current(written))
-    assert budget.Decision.from_dict(old) == record
+    written = record.encode()
+    assert budget.Decision.decode(written) == record
+    old = records.History(record.migrations).downgrade(current(written))
+    assert budget.Decision.decode(old) == record
 
 
 @hypothesis.given(
@@ -263,7 +261,7 @@ def test_decision_budget_round_trips(promotion, rollback):
     column=strategies.none() | strategies.text(min_size=1, max_size=5),
 )
 def test_test_round_trips(subset, column):
-    spec = scmle.assurance.ledger.ledger.records.Test.from_dict(stored("test"))
+    spec = scmle.assurance.ledger.ledger.records.Test.decode(stored("test"))
     record = scmle.assurance.ledger.ledger.records.Test(
         name=spec.name,
         family=spec.family,
@@ -275,11 +273,11 @@ def test_test_round_trips(subset, column):
         digests=spec.digests,
     )
     assert (
-        scmle.assurance.ledger.ledger.records.Test.from_dict(record.to_dict())
+        scmle.assurance.ledger.ledger.records.Test.decode(record.encode())
         == record
     )
     assert (
-        scmle.assurance.ledger.ledger.records.Test.from_dict(record.anchor())
+        scmle.assurance.ledger.ledger.records.Test.decode(record.anchor())
         == record
     )
 
@@ -294,10 +292,10 @@ def test_control_round_trips(counts, observed):
     record = controls.summarize(
         "permuted_target", "global", observed, tuple(counts)
     )
-    written = record.to_dict()
-    assert controls.Control.from_dict(written) == record
-    old = records.downgrade(record.migrations, current(written))
-    assert controls.Control.from_dict(old) == record
+    written = record.encode()
+    assert controls.Control.decode(written) == record
+    old = records.History(record.migrations).downgrade(current(written))
+    assert controls.Control.decode(old) == record
 
 
 @hypothesis.given(
@@ -308,11 +306,11 @@ def test_feasibility_round_trips(rows, effect):
     record = feasibility.assess(
         n_confirmation=rows, min_effect=effect, alpha=0.05, k_max=3, power=0.8
     )
-    written = record.to_dict()
-    restored = feasibility.Feasibility.from_dict(written)
-    assert restored.to_dict() == written
-    old = records.downgrade(record.migrations, current(written))
-    assert feasibility.Feasibility.from_dict(old).to_dict() == written
+    written = record.encode()
+    restored = feasibility.Feasibility.decode(written)
+    assert restored.encode() == written
+    old = records.History(record.migrations).downgrade(current(written))
+    assert feasibility.Feasibility.decode(old).encode() == written
 
 
 @hypothesis.given(
@@ -341,12 +339,11 @@ def test_manifest_round_trips(ids, embargo):
         isolation=(),
         scope="confirmatory",
     )
-    written = sealed.to_dict()
-    assert manifest.Manifest.from_dict(written) == sealed
-    old = records.downgrade(
-        sealed.migrations,
-        current({k: v for k, v in written.items() if k != "sha256"}),
+    written = sealed.encode()
+    assert manifest.Manifest.decode(written) == sealed
+    old = records.History(sealed.migrations).downgrade(
+        current({k: v for k, v in written.items() if k != "sha256"})
     )
-    assert manifest.Manifest.from_dict({**old, "sha256": sealed.sha256}) == (
+    assert manifest.Manifest.decode({**old, "sha256": sealed.sha256}) == (
         sealed
     )

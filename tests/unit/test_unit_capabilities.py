@@ -68,7 +68,7 @@ def test_resources_are_stored_in_single_words():
     assert declarations.RESOURCES.renames["cpu_cores"] == "cpu"
     made = declarations.Resources(rows=10, notes=("b", "a", "b"))
     assert made.notes == ("a", "b")
-    assert made.to_dict() == {
+    assert made.encode() == {
         "cpu": 1,
         "memory": 1.0,
         "disk": 0.0,
@@ -111,7 +111,7 @@ def test_resources_accept_their_edges():
 
 
 def test_a_coordinate_dumps_every_dimension():
-    assert coordinate().to_dict() == {
+    assert coordinate().encode() == {
         "modality": "tabular",
         "task": "binary_classification",
         "family": "tree",
@@ -164,12 +164,12 @@ def test_a_family_declaration_canonicalizes_its_lists():
     )
     assert made.modalities == (axes.Modality.IMAGE, axes.Modality.TEXT)
     assert made.extras == ("a", "b")
-    assert made.to_dict() == {
+    assert made.encode() == {
         "family": "tree",
         "status": "experimental",
         "modalities": ["image", "text"],
         "extras": ["a", "b"],
-        "resources": declarations.Resources().to_dict(),
+        "resources": declarations.Resources().encode(),
         "failures": ["fails"],
         "links": [],
         "limitations": ["y", "z"],
@@ -222,19 +222,23 @@ def test_an_environment_records_what_was_observed():
 
 
 def test_a_reason_dumps_its_fields():
-    assert declarations.Reason("c", "m", 1, 2).to_dict() == {
+    assert declarations.Reason(
+        code="c", message="m", expected=1, observed=2
+    ).encode() == {
         "code": "c",
         "message": "m",
         "expected": 1,
         "observed": 2,
     }
-    assert declarations.Reason("c", "m").to_dict()["expected"] is None
+    assert (
+        declarations.Reason(code="c", message="m").encode()["expected"] is None
+    )
 
 
 def test_a_capability_keeps_its_declaration_order_and_dumps():
     made = capability(limitations=["b", "a"])
     assert made.limitations == ("b", "a")
-    record = made.to_dict()
+    record = made.encode()
     assert record["key"]["family"] == "tree"
     assert record["status"] == "supported"
     assert record["extras"] == ["core"]
@@ -263,7 +267,7 @@ def test_a_capability_keeps_its_declaration_order_and_dumps():
     ],
 )
 def test_a_capability_refuses_incomplete_declarations(changes, error, message):
-    # Enforces website/src/pages/docs/capabilities.astro:137.
+    # Enforces website/src/pages/docs/capabilities.astro:138.
     with pytest.raises(error, match=message):
         capability(**changes)
 
@@ -274,7 +278,7 @@ def test_an_experimental_capability_may_lack_evidence():
 
 
 def test_the_default_families_cover_the_transformer_families():
-    names = [d.family for d in declarations.DEFAULT_MODEL_FAMILY_DECLARATIONS]
+    names = [d.family for d in declarations.FAMILIES]
     assert names == [f.value for f in axes.Family]
     assert declarations.UnsupportedError.category == "capability"
     assert issubclass(declarations.UnsupportedError, errors.ConfigError)
@@ -412,7 +416,7 @@ def test_audit_uses_the_bound_environment_and_checks_types():
 
 
 def test_the_schema_version_counts_the_migrations():
-    assert registry.CAPABILITY_SCHEMA_VERSION == 2
+    assert registry.VERSION == 2
     assert len(registry.MIGRATIONS) == 1
 
 
@@ -450,7 +454,7 @@ def test_an_unregistered_key_is_refused_with_its_diagnostics():
     )
     details = caught.value.details
     assert details["status"] == "unsupported"
-    assert details["key"] == key.to_dict()
+    assert details["key"] == key.encode()
     assert len(details["diagnostics"]) == 3
     assert details["registered_keys"] == []
 
@@ -493,12 +497,12 @@ def test_diagnose_checks_resources_and_row_limits():
     assert [r.code for r in limited.diagnose(coordinate())] == [
         "unknown_row_count"
     ]
-    assert limited.diagnose(coordinate(), row_count=5) == ()
-    assert made.diagnose(coordinate(), row_count=10**9) == ()
+    assert limited.diagnose(coordinate(), rows=5) == ()
+    assert made.diagnose(coordinate(), rows=10**9) == ()
     with pytest.raises(
         declarations.UnsupportedError, match="exceeds capability row"
     ):
-        limited.require(coordinate(), row_count=6)
+        limited.require(coordinate(), rows=6)
 
 
 def test_diagnose_checks_argument_types():
@@ -515,12 +519,12 @@ def test_diagnose_checks_argument_types():
 
 def test_a_registry_dumps_canonical_json():
     made = registry.Registry([capability()], [family()])
-    record = made.to_dict()
+    record = made.encode()
     assert record["schema_version"] == 2
     assert record["model_families"][0]["family"] == "tree"
     assert record["capabilities"][0]["key"]["family"] == "tree"
     text = made.canonize()
-    assert made.to_json() == text
+    assert made.canonize() == text
     assert json.loads(text) == record
     assert " " not in text.replace("tests/x.py", "")
 
@@ -530,5 +534,5 @@ def test_refuse_always_raises_with_the_registered_keys():
     with pytest.raises(declarations.UnsupportedError) as caught:
         made.refuse(coordinate(family="x"), "because")
     assert "because; key=" in str(caught.value)
-    assert caught.value.details["registered_keys"] == [coordinate().to_dict()]
+    assert caught.value.details["registered_keys"] == [coordinate().encode()]
     assert caught.value.details["diagnostics"] == []

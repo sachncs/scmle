@@ -66,7 +66,7 @@ class Finding:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {},
             groups={"effects": {"effect_x": "observed", "effect_f": "forward"}},
         ),
@@ -78,7 +78,7 @@ class Finding:
     label: str
     check: qualification.Check | None
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the record to a JSON-ready dictionary.
 
         Returns:
@@ -88,7 +88,7 @@ class Finding:
             "name": self.name,
             "effects": {"observed": self.effect_x, "forward": self.effect_f},
             "label": self.label,
-            "check": None if self.check is None else self.check.to_dict(),
+            "check": None if self.check is None else self.check.encode(),
         }
 
 
@@ -108,7 +108,7 @@ class Forward:
     opened: bool
     findings: tuple[Finding, ...]
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the record to a JSON-ready dictionary.
 
         Returns:
@@ -118,7 +118,7 @@ class Forward:
             "status": self.status,
             "reason": self.reason,
             "opened": self.opened,
-            "findings": [f.to_dict() for f in self.findings],
+            "findings": [f.encode() for f in self.findings],
         }
 
 
@@ -184,7 +184,9 @@ def evaluate(
     effect = stability.rankcorr(values, target)
     if not math.isfinite(effect):
         return Finding(name, effect_x, None, INCONCLUSIVE, None)
-    rng = randomness.spawn(seed, f"{CHECK_ID}.{name}", 0)
+    rng = randomness.Stream(
+        seed=seed, component=f"{CHECK_ID}.{name}", index=0
+    ).spawn()
     rows = len(values)
     picks = list(
         map(
@@ -220,7 +222,9 @@ def evaluate(
             else qualification.Decision.PASS
         ),
         subset=qualification.Subset.FORWARD,
-        seeds=randomness.seed(seed, f"{CHECK_ID}.{name}", 0),
+        seeds=randomness.Stream(
+            seed=seed, component=f"{CHECK_ID}.{name}", index=0
+        ).path(),
         tier=qualification.Tier.UNVERIFIED,
     )
     return Finding(name, effect_x, effect, label, check)

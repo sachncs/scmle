@@ -171,7 +171,7 @@ def test_project_dispatches_and_serializes_bayesian_ate(tmp_path):
     assert declaration["policy"]["estimator"] == "bayesian_ate"
     assert declaration["policy"]["treatment"] == 0
     assert declaration["policy"]["prior"] == json.loads(
-        json.dumps(prior.to_dict())
+        json.dumps(prior.encode())
     )
     assert result.estimation.reference["passed"] is True
 
@@ -276,7 +276,9 @@ def test_project_run_rejects_valid_digest_for_tampered_report(
         envelope["report"]["diagnostics"]["data_identity"]["source_uri"] = (
             "tampered"
         )
-        anchored = records.downgrade(Estimation.migrations, envelope["report"])
+        anchored = records.History(Estimation.migrations).downgrade(
+            envelope["report"]
+        )
         envelope["digest"] = hashlib.sha256(
             json.dumps(anchored, sort_keys=True, separators=(",", ":")).encode(
                 "utf-8"

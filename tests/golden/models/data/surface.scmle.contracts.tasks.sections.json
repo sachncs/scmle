@@ -10,14 +10,11 @@
   ],
   "kind": "class",
   "members": {
-   "former": {
-    "kind": "dict"
-   },
    "model_config": {
     "kind": "dict"
    },
    "spelling": {
-    "kind": "Migration"
+    "kind": "Nested"
    },
    "vocabulary": {
     "kind": "dict"
@@ -72,9 +69,6 @@
   ],
   "kind": "class",
   "members": {
-   "former": {
-    "kind": "dict"
-   },
    "model_config": {
     "kind": "dict"
    },
@@ -83,7 +77,7 @@
     "signature": "(cls, value: str | None) -> str | None"
    },
    "spelling": {
-    "kind": "Migration"
+    "kind": "Nested"
    },
    "vocabulary": {
     "kind": "dict"
@@ -105,14 +99,11 @@
   ],
   "kind": "class",
   "members": {
-   "former": {
-    "kind": "dict"
-   },
    "model_config": {
     "kind": "dict"
    },
    "spelling": {
-    "kind": "Migration"
+    "kind": "Nested"
    },
    "vocabulary": {
     "kind": "dict"
@@ -131,14 +122,11 @@
   ],
   "kind": "class",
   "members": {
-   "former": {
-    "kind": "dict"
-   },
    "model_config": {
     "kind": "dict"
    },
    "spelling": {
-    "kind": "Migration"
+    "kind": "Nested"
    },
    "vocabulary": {
     "kind": "dict"
@@ -162,14 +150,11 @@
   ],
   "kind": "class",
   "members": {
-   "former": {
-    "kind": "dict"
-   },
    "model_config": {
     "kind": "dict"
    },
    "spelling": {
-    "kind": "Migration"
+    "kind": "Nested"
    },
    "vocabulary": {
     "kind": "dict"
@@ -191,14 +176,11 @@
   ],
   "kind": "class",
   "members": {
-   "former": {
-    "kind": "dict"
-   },
    "model_config": {
     "kind": "dict"
    },
    "spelling": {
-    "kind": "Migration"
+    "kind": "Nested"
    },
    "vocabulary": {
     "kind": "dict"
@@ -213,9 +195,6 @@
   "fields": [],
   "kind": "class",
   "members": {
-   "former": {
-    "kind": "dict"
-   },
    "migrate": {
     "kind": "classmethod",
     "signature": "(cls, raw: Any) -> Any"
@@ -223,8 +202,9 @@
    "model_config": {
     "kind": "dict"
    },
-   "retired": {
-    "kind": "dict"
+   "normalize": {
+    "kind": "classmethod",
+    "signature": "(cls, raw: Any) -> dict[str, typing.Any]"
    },
    "vocabulary": {
     "kind": "dict"
@@ -256,14 +236,11 @@
   ],
   "kind": "class",
   "members": {
-   "former": {
-    "kind": "dict"
-   },
    "model_config": {
     "kind": "dict"
    },
    "spelling": {
-    "kind": "Migration"
+    "kind": "Nested"
    },
    "vocabulary": {
     "kind": "dict"
@@ -296,24 +273,17 @@
   ],
   "kind": "class",
   "members": {
-   "former": {
-    "kind": "dict"
-   },
    "model_config": {
     "kind": "dict"
    },
    "spelling": {
-    "kind": "Migration"
+    "kind": "Nested"
    },
    "vocabulary": {
     "kind": "dict"
    }
   },
   "signature": "(*, names: list[str] = <factory>, leaders: Annotated[int, Ge(ge=0)] = 2) -> None"
- },
- "TYPE_CHECKING": {
-  "kind": "constant",
-  "value": false
  },
  "Threshold": {
   "bases": [
@@ -326,14 +296,11 @@
   ],
   "kind": "class",
   "members": {
-   "former": {
-    "kind": "dict"
-   },
    "model_config": {
     "kind": "dict"
    },
    "spelling": {
-    "kind": "Migration"
+    "kind": "Nested"
    },
    "vocabulary": {
     "kind": "dict"
@@ -357,14 +324,11 @@
   ],
   "kind": "class",
   "members": {
-   "former": {
-    "kind": "dict"
-   },
    "model_config": {
     "kind": "dict"
    },
    "spelling": {
-    "kind": "Migration"
+    "kind": "Nested"
    },
    "vocabulary": {
     "kind": "dict"
@@ -372,20 +336,39 @@
   },
   "signature": "(*, strategy: Literal['auto', 'stratified', 'stratified_events', 'multilabel_stratified', 'treatment_stratified', 'random', 'group', 'temporal', 'rolling', 'grouped_temporal', 'spatial_block'] = 'auto', test: Annotated[float, Gt(gt=0), Lt(lt=1)] = 0.2, folds: Annotated[int, Ge(ge=2)] = 5, seed: int = 42, embargo: Annotated[int, Ge(ge=0)] = 0, horizon: Annotated[int | None, Ge(ge=1)] = None, window: Annotated[int | None, Ge(ge=1)] = None, entities: Literal['known', 'unseen'] = 'known') -> None"
  },
- "normalize": {
-  "kind": "function",
-  "signature": "(kind: type['Section'], raw: Any) -> dict[str, typing.Any]"
- },
- "spell": {
-  "kind": "function",
-  "signature": "(vocabulary: collections.abc.Mapping[str, str], former: collections.abc.Mapping[str, str] | None = None) -> scmle.contracts.records.Migration"
- },
- "succeed": {
-  "kind": "function",
-  "signature": "(vocabulary: collections.abc.Mapping[str, str], exceptions: collections.abc.Mapping[str, str] | None = None) -> dict[str, str]"
- },
- "warn": {
-  "kind": "function",
-  "signature": "(kind: type[pydantic.main.BaseModel], names: collections.abc.Mapping[str, str]) -> None"
+ "Vocabulary": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "words",
+   "exceptions"
+  ],
+  "kind": "class",
+  "members": {
+   "exceptions": {
+    "kind": "member_descriptor"
+   },
+   "keys": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, str]"
+   },
+   "origin": {
+    "kind": "method",
+    "signature": "(self) -> scmle.contracts.records.Migration"
+   },
+   "spell": {
+    "kind": "method",
+    "signature": "(self) -> scmle.contracts.records.Migration"
+   },
+   "step": {
+    "kind": "staticmethod",
+    "signature": "(keys: collections.abc.Mapping[str, str]) -> scmle.contracts.records.Migration"
+   },
+   "words": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(*, words: collections.abc.Mapping[str, str], exceptions: collections.abc.Mapping[str, str] = <factory>) -> None"
  }
 }

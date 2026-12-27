@@ -19,7 +19,7 @@ def make_spec(task="auto", **data_overrides):
 def profile(frame, task="auto", **data_overrides):
     spec = make_spec(task, **data_overrides)
     resolved = scmle.data.validation.target.Resolver(spec).resolve(frame["y"])
-    manifest = tabular.manifested(frame, "y")
+    manifest = tabular.Snapshot(frame=frame).manifest("y")
     result = profiler.Profiler(spec).profile(frame, manifest, resolved)
     return resolved, result
 
@@ -97,7 +97,7 @@ def test_roles_are_excluded_from_features(classification_frame):
     frame = classification_frame.assign(
         grp=numpy.arange(300) % 30, rid=range(300)
     )
-    result = profile(frame, group_column="grp", id_columns=["rid"])[1]
+    result = profile(frame, group="grp", identifiers=["rid"])[1]
     dropped = result.plan.dropped
     assert "splitting" in dropped["grp"] and dropped["rid"] == "id column"
     assert "grp" not in result.plan.features
@@ -105,7 +105,7 @@ def test_roles_are_excluded_from_features(classification_frame):
 
 def test_missing_configured_column(classification_frame):
     with pytest.raises(errors.DataError, match="not found"):
-        profile(classification_frame, excluded_columns=["ghost"])
+        profile(classification_frame, excluded=["ghost"])
 
 
 def test_leaky_feature_flagged(classification_frame):
@@ -124,7 +124,7 @@ def test_leaky_feature_flagged(classification_frame):
     assert found["adjusted_p"] <= screen["alpha"]
     assert found["lower_bound"] > screen["ceilings"]["skill"]
     assert result.blockers == ("leak",)
-    assert "leakage" in result.to_dict()
+    assert "leakage" in result.encode()
 
 
 def test_clean_table_has_an_empty_screen_result(classification_frame):
@@ -159,8 +159,8 @@ def test_the_screen_uses_groups_and_the_time_order(classification_frame):
         grp=numpy.arange(300) % 30,
         when=numpy.arange(300)[::-1],
     )
-    grouped = profile(frame, group_column="grp")[1]
-    timed = profile(frame, time_column="when")[1]
+    grouped = profile(frame, group="grp")[1]
+    timed = profile(frame, time="when")[1]
     assert grouped.leakage["suspects"] == ["leak"]
     assert timed.leakage["suspects"] == ["leak"]
 
@@ -207,7 +207,7 @@ def test_regression_target_summary():
 
 def test_profile_serializes(classification_frame):
     result = profile(classification_frame)[1]
-    payload = result.to_dict()
+    payload = result.encode()
     assert payload["plan"]["numeric"] == ["num"]
 
 
@@ -232,7 +232,7 @@ def test_features_unavailable_at_prediction_time_are_excluded_with_a_reason(
     classification_frame,
 ):
     frame = classification_frame.assign(refund_issued=lambda f: f["y"] * 3.0)
-    result = profile(frame, unavailable_at_prediction=["refund_issued"])[1]
+    result = profile(frame, unavailable=["refund_issued"])[1]
     reason = result.plan.dropped["refund_issued"]
     assert "not available at prediction time" in reason
     assert "refund_issued" not in result.plan.features
@@ -240,7 +240,7 @@ def test_features_unavailable_at_prediction_time_are_excluded_with_a_reason(
 
 def test_target_cannot_be_declared_unavailable():
     with pytest.raises(Exception, match="unavailable"):
-        make_spec(unavailable_at_prediction=["y"])
+        make_spec(unavailable=["y"])
 
 
 def test_datetime_columns_become_calendar_and_trend_features():
@@ -256,7 +256,7 @@ def test_datetime_columns_become_calendar_and_trend_features():
         }
     )
     spec = tasks.Config(data=tasks.Dataset(uri="m", target="y"))
-    manifest = tabular.manifested(frame, "y")
+    manifest = tabular.Snapshot(frame=frame).manifest("y")
 
     profile = profiler.Profiler(spec).profile(
         frame, manifest, tasks.Task.BINARY

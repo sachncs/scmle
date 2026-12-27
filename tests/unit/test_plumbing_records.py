@@ -53,7 +53,7 @@ def back(kind, layout):
         The version-1 layout, with `schema_version` 1.
     """
     rest = {key: value for key, value in layout.items() if key != records.KEY}
-    return {records.KEY: 1, **records.downgrade(kind.migrations, rest)}
+    return {records.KEY: 1, **records.History(kind.migrations).downgrade(rest)}
 
 
 def test_every_renamed_kind_is_at_version_two_and_injective():
@@ -82,7 +82,7 @@ def test_every_renamed_kind_is_at_version_two_and_injective():
         step = kind.migrations[-1]
         assert len(set(step.renames.values())) == len(step.renames)
         assert (step.change is None) == (step.revert is None)
-    assert catalog.CATALOG_SCHEMA_VERSION == 3
+    assert catalog.manifest.CATALOG_SCHEMA_VERSION == 3
     assert (
         records.ORIGIN + len(transaction.Settlement.migrations)
         == transaction.STREAM_STATE_SCHEMA
@@ -125,33 +125,31 @@ def test_a_tampered_version_one_catalog_is_refused(tmp_path):
 
 def test_the_source_identity_is_anchored_at_version_one():
     layout = stored("catalog")["source"]
-    source = catalog.Source.from_dict(
-        catalog.Source.migrations[0].upgrade(layout)
-    )
+    source = catalog.Source.decode(catalog.Source.migrations[0].upgrade(layout))
     assert source.identity == layout["source_identity"]
     fields = {k: v for k, v in layout.items() if k != "source_identity"}
-    assert source.identity == canon.fingerprint(fields)
+    assert source.identity == canon.Canon(value=fields).fingerprint()
 
 
 @hypothesis.given(samples=COUNT, kind=TEXT, owner=TEXT)
 def test_a_catalog_survives_both_migration_directions(samples, kind, owner):
-    base = catalog.Catalog.from_dict(stored("catalog"))
+    base = catalog.Catalog.decode(stored("catalog"))
     layout = base.contents()
     layout["samples"] = samples
     layout["kind"] = kind
     source = catalog.Source(uri="memory://x", owner=owner)
-    layout["source"] = source.to_dict()
-    record = catalog.Catalog.from_dict(layout)
-    assert catalog.Catalog.from_dict(record.contents()) == record
+    layout["source"] = source.encode()
+    record = catalog.Catalog.decode(layout)
+    assert catalog.Catalog.decode(record.contents()) == record
     older = back(catalog.Catalog, record.contents())
     assert "data_kind" in older and "kind" not in older
     assert older["source"]["acquisition_method"] == ""
-    assert catalog.Catalog.from_dict(older) == record
+    assert catalog.Catalog.decode(older) == record
 
 
 def test_a_version_one_source_registry_loads():
     layout = stored("sources")
-    restored = registry.Sources.from_dict(layout)
+    restored = registry.Sources.decode(layout)
     old = layout["sources"][0]["snapshots"][0]
     snapshot = restored.latest(old["source_id"])
     assert snapshot is not None
@@ -165,7 +163,7 @@ def test_a_version_one_source_registry_loads():
         old["schema"],
         old["captured_at"],
     )
-    assert restored.to_dict()["schema_version"] == 2
+    assert restored.encode()["schema_version"] == 2
 
 
 @hypothesis.given(rows=COUNT, snapshot=TEXT, digest=DIGEST)
@@ -181,22 +179,22 @@ def test_a_source_registry_survives_both_directions(rows, snapshot, digest):
     )
     sources = registry.Sources()
     sources.register(observation)
-    layout = sources.to_dict()
-    assert registry.Sources.from_dict(layout).snapshots == sources.snapshots
+    layout = sources.encode()
+    assert registry.Sources.decode(layout).snapshots == sources.snapshots
     older = back(registry.Sources, layout)
     assert older["sources"][0]["snapshots"][0]["row_count"] == rows
-    assert registry.Sources.from_dict(older).snapshots == sources.snapshots
+    assert registry.Sources.decode(older).snapshots == sources.snapshots
 
 
 def test_a_version_one_event_loads():
     layout = stored("event")
-    event = timeline.Event.from_dict(layout)
+    event = timeline.Event.decode(layout)
     assert (event.identifier, event.occurred, event.ingested) == (
         layout["event_id"],
         layout["event_time"],
         layout["ingest_time"],
     )
-    assert back(timeline.Event, event.to_dict()) == {
+    assert back(timeline.Event, event.encode()) == {
         records.KEY: 1,
         **layout,
     }
@@ -207,27 +205,25 @@ def test_an_event_survives_both_directions(identifier, sequence):
     event = timeline.Event(
         identifier, sequence, "2026-01-01T00:00:00+00:00", {"v": sequence}
     )
-    assert timeline.Event.from_dict(event.to_dict()) == event
-    assert timeline.Event.from_dict(back(timeline.Event, event.to_dict())) == (
+    assert timeline.Event.decode(event.encode()) == event
+    assert timeline.Event.decode(back(timeline.Event, event.encode())) == (
         event
     )
 
 
 def test_version_one_incremental_state_and_acknowledgement_load():
     state = stored("incremental_settlement")
-    settled = evidence.Settlement.from_dict(state)
+    settled = evidence.Settlement.decode(state)
     assert settled.seen == tuple(state["seen_event_ids"])
     assert settled.checkpoint.source == state["checkpoint"]["source_identity"]
     pending = stored("incremental_acknowledgement")
-    acknowledgement = evidence.Acknowledgement.from_dict(pending)
+    acknowledgement = evidence.Acknowledgement.decode(pending)
     assert (acknowledgement.consumer, acknowledgement.events) == (
         pending["consumer_group"],
         tuple(pending["event_ids"]),
     )
-    assert back(evidence.Settlement, settled.to_dict()) == state
-    assert back(evidence.Acknowledgement, acknowledgement.to_dict()) == (
-        pending
-    )
+    assert back(evidence.Settlement, settled.encode()) == state
+    assert back(evidence.Acknowledgement, acknowledgement.encode()) == pending
 
 
 @hypothesis.given(source=TEXT, sequence=COUNT, seen=strategies.sets(TEXT))
@@ -235,13 +231,13 @@ def test_incremental_state_survives_both_directions(source, sequence, seen):
     state = evidence.Settlement(
         timeline.Checkpoint(source, sequence), tuple(sorted(seen))
     )
-    for layout in (state.to_dict(), back(evidence.Settlement, state.to_dict())):
-        assert evidence.Settlement.from_dict(layout) == state
+    for layout in (state.encode(), back(evidence.Settlement, state.encode())):
+        assert evidence.Settlement.decode(layout) == state
 
 
 def test_version_one_streaming_state_and_acknowledgement_load():
     state = stored("streaming_settlement")
-    settled = transaction.Settlement.from_dict(state)
+    settled = transaction.Settlement.decode(state)
     commitment = settled.commitments[0]
     old = state["transaction_evidence"][0]
     assert commitment.batch == old["batch_id"]
@@ -252,36 +248,53 @@ def test_version_one_streaming_state_and_acknowledgement_load():
     assert settled.checkpoint.column == state["checkpoint"]["watermark_column"]
     assert settled.committed == tuple(state["committed_batch_ids"])
     pending = stored("streaming_acknowledgement")
-    acknowledgement = transaction.Acknowledgement.from_dict(pending)
+    acknowledgement = transaction.Acknowledgement.decode(pending)
     assert acknowledgement.batch == pending["batch_id"]
-    assert back(transaction.Acknowledgement, acknowledgement.to_dict()) == (
+    assert back(transaction.Acknowledgement, acknowledgement.encode()) == (
         pending
     )
     assert (
-        back(transaction.Commitment, commitment.to_dict())["sink_receipt"]
+        back(transaction.Commitment, commitment.encode())["sink_receipt"]
         == old["sink_receipt"]
     )
 
 
 @hypothesis.given(offset=COUNT, digest=DIGEST, consumer=TEXT)
 def test_streaming_state_survives_both_directions(offset, digest, consumer):
-    point = progress.Checkpoint("s", {"snapshot": digest}, offset, "", "t")
+    point = progress.Checkpoint(
+        source="s",
+        digests={"snapshot": digest},
+        offset=offset,
+        watermark="",
+        column="t",
+    )
     batch = "batch_" + digest
-    acknowledgement = transaction.Acknowledgement("s", consumer, batch, point)
-    voucher = transaction.Voucher("s", batch, point, "r")
-    commitment = transaction.Commitment("s", batch, voucher, acknowledgement)
-    state = transaction.Settlement(point, (batch,), (commitment,))
-    older = back(transaction.Settlement, state.to_dict())
+    acknowledgement = transaction.Acknowledgement(
+        source="s", consumer=consumer, batch=batch, checkpoint=point
+    )
+    voucher = transaction.Voucher(
+        source="s", batch=batch, checkpoint=point, receipt="r"
+    )
+    commitment = transaction.Commitment(
+        source="s",
+        batch=batch,
+        receipt=voucher,
+        acknowledgement=acknowledgement,
+    )
+    state = transaction.Settlement(
+        checkpoint=point, committed=(batch,), commitments=(commitment,)
+    )
+    older = back(transaction.Settlement, state.encode())
     assert "committed_batch_ids" in older
     assert older["checkpoint"]["snapshot_sha256"] == digest
-    assert transaction.Settlement.from_dict(older) == state
-    assert transaction.Settlement.from_dict(state.to_dict()) == state
+    assert transaction.Settlement.decode(older) == state
+    assert transaction.Settlement.decode(state.encode()) == state
 
 
 def test_a_version_one_certificate_store_keeps_its_code_hash(tmp_path):
     document = stored("detector_certificates")
     old = document["certificates"][0]
-    store = certificates.Store.from_dict(document)
+    store = certificates.Store.decode(document)
     (certificate,) = store.certificates
     assert certificate.digests == {
         "code": old["code_hash"],
@@ -301,17 +314,17 @@ def test_a_tampered_version_one_certificate_is_refused():
     outcome = document["certificates"][0]["outcomes"][0]
     outcome["recall_interval"] = [0.0, 0.5]
     with pytest.raises(certificates.CertificateError, match="interval"):
-        certificates.Store.from_dict(document)
+        certificates.Store.decode(document)
 
 
 @hypothesis.given(created=strategies.none() | TEXT)
 def test_a_certificate_survives_both_directions(created):
     document = stored("detector_certificates")
-    first = certificates.Store.from_dict(document).certificates[0]
-    layout = {**first.to_dict(), "created": created}
-    certificate = certificates.Certification.from_dict(layout)
-    older = back(certificates.Certification, certificate.to_dict())
+    first = certificates.Store.decode(document).certificates[0]
+    layout = {**first.encode(), "created": created}
+    certificate = certificates.Certification.decode(layout)
+    older = back(certificates.Certification, certificate.encode())
     assert older["code_hash"] == first.digests["code"]
-    assert certificates.Certification.from_dict(older) == certificate
-    policy = back(certificates.Standard, certificate.policy.to_dict())
-    assert certificates.Standard.from_dict(policy) == certificate.policy
+    assert certificates.Certification.decode(older) == certificate
+    policy = back(certificates.Standard, certificate.policy.encode())
+    assert certificates.Standard.decode(policy) == certificate.policy

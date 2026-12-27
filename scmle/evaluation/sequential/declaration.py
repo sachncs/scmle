@@ -72,7 +72,7 @@ class Estimand:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {
                 "subject_identity": "subject",
                 "time_column": "time",
@@ -152,14 +152,14 @@ class Estimand:
                 "target and comparator treatments must differ"
             )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-compatible estimand metadata.
 
         Returns:
             The estimand fields keyed by field name.
         """
-        return records.upgrade(
-            self.migrations, dataclasses.asdict(self), records.ORIGIN
+        return records.History(self.migrations).upgrade(
+            dataclasses.asdict(self), records.ORIGIN
         )
 
 
@@ -203,7 +203,7 @@ class Config:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {
                 "confidence_level": "confidence",
                 "propensity_clip": "clip",
@@ -303,7 +303,7 @@ class Config:
                 "minimum_effective_sample_size must be positive"
             )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-compatible policy metadata.
 
         Returns:
@@ -315,4 +315,4 @@ class Config:
         fields = dataclasses.asdict(self)
         if self.trimming == TRIMMING[0]:
             del fields["trimming"]
-        return records.upgrade(self.migrations, fields, records.ORIGIN)
+        return records.History(self.migrations).upgrade(fields, records.ORIGIN)

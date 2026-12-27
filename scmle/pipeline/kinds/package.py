@@ -169,7 +169,7 @@ class Package:
         Returns:
             True if the signature matches the unsigned record.
         """
-        expected = signing.mac(self.preimage(), key)
+        expected = signing.Signer(key=key).mac(self.preimage())
         return hmac.compare_digest(self.signature, expected)
 
     def record(self) -> records.Layout:
@@ -298,13 +298,13 @@ def seal(
     written = run.save(root / BUNDLE, key)
     digests = {"dataset": origin.digest, "bundle": fingerprint(written)}
     unsigned = Package(
-        modality=modalities.serialise(origin.modality),
+        modality=origin.modality.value,
         digests=digests,
         names=names,
         signature="0" * dossier.SHA256,
     )
     package = dataclasses.replace(
-        unsigned, signature=signing.mac(unsigned.preimage(), key)
+        unsigned, signature=signing.Signer(key=key).mac(unsigned.preimage())
     )
     (root / RECORD).write_text(
         json.dumps(package.record(), indent=2, sort_keys=True) + "\n",
@@ -356,7 +356,7 @@ class Model:
         """
         root = pathlib.Path(directory)
         package = Package.load(root, key)
-        if package.modality != modalities.serialise(origin.modality):
+        if package.modality != origin.modality.value:
             raise errors.InputError("package modality does not match adapter")
         names = tuple(origin.features(origin.samples[:1]).feature_names)
         if names != package.names:

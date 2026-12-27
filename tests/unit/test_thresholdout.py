@@ -52,12 +52,12 @@ def test_the_terms_follow_the_written_derivation():
     assert terms.sampling == pytest.approx(sampling, rel=1e-12)
     assert terms.threshold == pytest.approx(threshold, rel=1e-12)
     assert terms.noise == pytest.approx(threshold / 4, rel=1e-12)
-    record = terms.to_dict()
+    record = terms.encode()
     assert set(record) == {
         "size", "tolerance", "confidence", "queries", "budget", "step",
         "sampling", "threshold", "noise",
     }  # fmt: skip
-    assert thresholdout.Terms.from_dict(record) == terms
+    assert thresholdout.Terms.decode(record) == terms
 
 
 def test_the_minimum_is_the_smallest_size_that_fits():
@@ -94,7 +94,7 @@ def test_a_coarse_step_has_no_minimum():
 
 def test_from_dict_names_missing_parameters():
     with pytest.raises(errors.InputError, match=r"lack \['step'\]"):
-        thresholdout.Terms.from_dict(
+        thresholdout.Terms.decode(
             {"size": 1, "tolerance": 0.1, "confidence": 0.05}
             | {"queries": 1, "budget": 1}
         )
@@ -192,7 +192,7 @@ def test_a_failed_write_spends_nothing(tmp_path, monkeypatch):
     def refuse(path, content):
         raise OSError("disk full")
 
-    monkeypatch.setattr(thresholdout.durability, "write", refuse)
+    monkeypatch.setattr(thresholdout.durability.disk, "write", refuse)
     with pytest.raises(OSError, match="disk full"):
         guard.query(agreeing)
     assert (guard.asked, guard.spent, guard.answers) == (0, 0, [])
@@ -219,7 +219,7 @@ def explored():
     )
     explore.explore(ledger, x, y, explore.hypothesize(x, explore.NUMERIC))
     summary = controls.summarize("permuted_target", "strata", 6, (0,) * 20)
-    ledger.negatives(summary.to_dict())
+    ledger.negatives(summary.encode())
     return ledger, x, y
 
 

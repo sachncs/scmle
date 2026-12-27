@@ -10,9 +10,9 @@ from scmle.runtime import config
 
 def test_sections_build_typed_specs_and_reject_unknown_names(tmp_path):
     path = tmp_path / "sections.json"
-    path.write_text(json.dumps({"search": {"top_models": 1}}))
-    assert config.overlay(path)["search"].top_models == 1
-    assert config.overlay(None) == {}
+    path.write_text(json.dumps({"search": {"leaders": 1}}))
+    assert config.Overlay.read(path).sections["search"].leaders == 1
+    assert config.Overlay.read(None).sections == {}
     path.write_text(json.dumps({"mystery": {}}))
     with pytest.raises(errors.ConfigError, match="unknown config sections"):
-        config.overlay(path)
+        config.Overlay.read(path)

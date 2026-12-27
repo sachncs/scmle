@@ -207,7 +207,7 @@ class Register:
         self.journal = where / JOURNAL
         self.run = run
         self.detail = dict(detail or {})
-        self.secret = signing.keying(secret)
+        self.secret = signing.Signer.keying(secret)
 
     def body(self) -> dict[str, str]:
         """Builds the entry this run writes, signed when a key is set.
@@ -222,7 +222,7 @@ class Register:
             "token": secrets.token_hex(16),
         }
         if self.secret is not None:
-            fields["signature"] = signing.mac(fields, self.secret)
+            fields["signature"] = signing.Signer(key=self.secret).mac(fields)
         return fields
 
     def record(self) -> str | None:
@@ -294,7 +294,7 @@ class Register:
         """Adds this key to the register's append-only journal."""
         line = {"key": self.digest, "run": self.run}
         if self.secret is not None:
-            line["signature"] = signing.mac(line, self.secret)
+            line["signature"] = signing.Signer(key=self.secret).mac(line)
         data = (json.dumps(line, sort_keys=True) + "\n").encode("utf-8")
         handle = os.open(
             self.journal, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644
@@ -358,7 +358,7 @@ class Register:
             return None, self.altered(path, "it is filed under another key")
         if self.secret is None:
             if signature is not None:
-                logs.degrade(
+                logs.Degraded.warn(
                     LOGGER,
                     "the signed confirmation set record %s cannot be "
                     "verified without %s; its owner %s is honoured",
@@ -369,7 +369,7 @@ class Register:
             return fields, None
         if not isinstance(signature, str):
             return None, self.altered(path, "it is unsigned")
-        expected = signing.mac(payload, self.secret)
+        expected = signing.Signer(key=self.secret).mac(payload)
         if not hmac.compare_digest(signature, expected):
             return None, self.altered(path, "its signature does not match")
         return fields, None

@@ -53,7 +53,7 @@ def explored(tmp_path=None, effect=0.6, control=True, rule=online_fdr.ELOND):
     plan = explore.hypothesize(x, explore.NUMERIC)
     explore.explore(ledger, x, y, plan)
     if control:
-        ledger.negatives(passing_control().to_dict())
+        ledger.negatives(passing_control().encode())
     return ledger
 
 
@@ -203,7 +203,7 @@ def test_no_survivors_means_c_is_never_opened():
 
 def test_a_failed_gate_promotes_nothing_and_leaves_c_closed():
     ledger = explored(control=False)
-    ledger.negatives(passing_control(observed=0).to_dict())
+    ledger.negatives(passing_control(observed=0).encode())
     source = source_with(*c_rows())
     result = confirm.confirm(ledger, source, alpha_confirm=ALPHA)
     assert result.outcome == confirm.FLOOR_NOT_EXCEEDED
@@ -321,10 +321,10 @@ def test_claims_file_round_trips_and_carries_the_hashes(tmp_path):
     assert record["heads"]["ledger"] == ledger.head
     assert record["negative_control"]["exceeds"] is True
     assert record["guarantee"].startswith("FDR <=")
-    assert [qualification.Claim.from_dict(c) for c in record["claims"]] == list(
+    assert [qualification.Claim.decode(c) for c in record["claims"]] == list(
         result.claims
     )
-    assert [qualification.Check.from_dict(c) for c in record["checks"]] == list(
+    assert [qualification.Check.decode(c) for c in record["checks"]] == list(
         result.checks
     )
     # Tail truncation is caught against the head recorded in the claims file.

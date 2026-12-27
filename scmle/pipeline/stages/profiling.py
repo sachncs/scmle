@@ -60,7 +60,7 @@ class Partition(products.Derived):
             "task": self.task,
             "metric": self.metric.name,
             "split": self.split.manifest.fingerprint,
-            "profile": self.profile.to_dict(),
+            "profile": self.profile.encode(),
         }
 
     def close(self) -> None:
@@ -268,9 +268,7 @@ class Profiling(impounding.Impounding):
                 **{board.services.spec.data.target: split.target}
             )
             isolation = "separate vault process"
-        board.journal.write(
-            "validation_manifest.json", split.manifest.to_dict()
-        )
+        board.journal.write("validation_manifest.json", split.manifest.encode())
         board.journal.track(split_fingerprint=split.manifest.fingerprint)
         board.journal.emit(
             "split.created",

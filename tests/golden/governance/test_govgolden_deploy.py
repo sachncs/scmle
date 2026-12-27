@@ -8,7 +8,6 @@ import datetime
 import json
 import pathlib
 
-
 from scmle.deploy import attest
 from scmle.deploy import base_image
 from scmle.deploy import context
@@ -28,7 +27,6 @@ from scmle.deploy import release_state
 from scmle.deploy import verify
 from scmle.deploy.contract import deployment
 from scmle.deploy.contract import references
-from scmle.deploy.contract import runtime
 from scmle.deploy.release_state import status
 from scmle.governance import deployment_ledger
 from tests import support_release
@@ -265,12 +263,11 @@ class TestContract:
         golden.check(
             "deploy_contract_spec",
             {
-                "dict": spec.to_dict(),
+                "dict": spec.encode(),
                 "digest": spec.digest(),
                 "reference": spec.image.reference,
-                "roundtrip": contract.Deployment.from_dict(spec.to_dict())
-                == spec,
-                "probes": contract.Probes().to_dict(),
+                "roundtrip": contract.Deployment.decode(spec.encode()) == spec,
+                "probes": contract.Probes().encode(),
             },
         )
 
@@ -299,13 +296,18 @@ class TestContract:
                 "sources": [s.value for s in references.Source],
                 "environments": [e.value for e in references.Environment],
                 "require": [
-                    golden.attempt(references.require, v, "f") for v in values
+                    golden.attempt(references.Field(value=v, name="f").digest)
+                    for v in values
                 ],
                 "simple": [
-                    golden.attempt(references.simple, v, "f") for v in values
+                    golden.attempt(
+                        references.Field(value=v, name="f").identifier
+                    )
+                    for v in values
                 ],
                 "enforce": [
-                    golden.attempt(references.enforce, v, "f") for v in values
+                    golden.attempt(references.Field(value=v, name="f").positive)
+                    for v in values
                 ],
             },
         )
@@ -314,16 +316,20 @@ class TestContract:
         golden.check(
             "deploy_contract_deployment",
             {
-                "canonize": deployment.canonize({"b": [1, 2], "a": "é"}),
+                "canonize": deployment.Deployment.canonize(
+                    {"b": [1, 2], "a": "é"}
+                ),
                 "nonsecret": [
-                    golden.attempt(deployment.nonsecret, c)
+                    golden.attempt(
+                        lambda c=c: Spec().make(config=c).nonsecret()
+                    )
                     for c in [
                         {"PORT": "1"},
                         {"DB_PASSWORD": "x"},
                         {"URL": "postgres://u:p@h/db"},
                     ]
                 ],
-                "harden": golden.attempt(deployment.harden, Spec().make()),
+                "harden": golden.attempt(Spec().make().harden),
             },
         )
 
@@ -348,10 +354,10 @@ class TestContract:
             "deploy_contract_runtime",
             {
                 name: {
-                    "divergences": runtime.divergences(spec, report),
-                    "mounts": runtime.mounts(spec, report),
-                    "diff": runtime.diff(spec, report),
-                    "audit": runtime.audit(spec, report),
+                    "divergences": report.divergences(spec),
+                    "mounts": report.mounts(spec),
+                    "diff": report.diff(spec),
+                    "audit": report.audit(spec),
                 }
                 for name, report in reports.items()
             },
@@ -373,7 +379,7 @@ class TestControl:
         golden.check(
             "deploy_control_observation",
             {
-                "dict": seen.to_dict(),
+                "dict": seen.encode(),
                 "distill": [seen.distill("serve:12"), seen.distill("serve:11")],
                 "portion": [seen.portion("serve:12"), seen.portion("x")],
                 "expecting": check(seen),
@@ -438,7 +444,7 @@ class TestGate:
                     "audit": gate.audit(c, key),
                     "vet": gate.vet(c),
                     "absences": gate.absences(c),
-                    "admit": gate.admit(c, key).to_dict(),
+                    "admit": gate.admit(c, key).encode(),
                 }
                 for name, c in cases.items()
             },
@@ -458,8 +464,8 @@ class TestGate:
         golden.check(
             "deploy_gate_certify",
             {
-                "staging": staging.to_dict(),
-                "production": production.to_dict(),
+                "staging": staging.encode(),
+                "production": production.encode(),
             },
         )
 
@@ -468,11 +474,11 @@ class TestGate:
         golden.check(
             "deploy_livetests_check",
             {
-                "checks": [c.to_dict() for c in checks],
+                "checks": [c.encode() for c in checks],
                 "bearer": [livetests.bearer("t"), livetests.bearer(None)],
                 "prepare": [livetests.prepare("t"), livetests.prepare(None)],
                 "wrongmodel": [
-                    c.to_dict()
+                    c.encode()
                     for c in support_release.run_live(model_digest="sha256:0")
                 ],
             },
@@ -588,10 +594,10 @@ class TestParity:
                 "environment": loaded.environment,
                 "same": parity.compare(
                     expected, predictions, probabilities, loaded.process
-                ).to_dict(),
+                ).encode(),
                 "shifted": parity.compare(
                     expected, predictions, shifted, loaded.environment
-                ).to_dict(),
+                ).encode(),
                 "expect": parity.expect(loaded.spec, loaded.records),
             },
         )
@@ -629,7 +635,7 @@ class TestRecord:
         golden.check(
             "deploy_record_roundtrip",
             {
-                "dict": staged.to_dict(),
+                "dict": staged.encode(),
                 "digest": staged.digest(),
                 "verify": staged.verify(support_release.KEY),
                 "wrong": staged.verify("other"),
@@ -643,8 +649,8 @@ class TestRelease:
     """Reading release inputs back into gate objects."""
 
     def test_revive(self, golden, tmp_path):
-        sanction = support_release.approval().to_dict()
-        seen = support_release.seen().to_dict()
+        sanction = support_release.approval().encode()
+        seen = support_release.seen().encode()
         path = tmp_path / "doc.json"
         path.write_text(json.dumps({"a": 1}))
         golden.check(
@@ -677,7 +683,7 @@ class TestStatus:
                         status.predecessor, {"version": 2, "revision": "r2"}
                     ),
                 ],
-                "finding": status.Finding("drift", "x").to_dict(),
+                "finding": status.Finding("drift", "x").encode(),
             },
         )
 
@@ -732,18 +738,18 @@ class TestReleaseState:
             "deploy_releasestate_lifecycle",
             {
                 "approvals": approvals,
-                "steps": {k: v.to_dict() for k, v in steps.items()},
+                "steps": {k: v.encode() for k, v in steps.items()},
                 "states": {n: release.lookup("churn", n) for n in (1, 2, 3)},
                 "aliases": store.aliases("churn"),
-                "reconciled": reconciled.to_dict(),
-                "rolled": rolled.to_dict(),
+                "reconciled": reconciled.encode(),
+                "rolled": rolled.encode(),
                 "production": release.environment("churn", "production"),
                 "events": [
                     {"kind": r["kind"], "body": r["body"]} for r in book.rows
                 ],
                 "again": release.rollback(
                     "churn", "production", plane, key
-                ).to_dict(),
+                ).encode(),
             },
             masks=(
                 "at",

@@ -67,7 +67,7 @@ class Duplicates:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {"near_extra": "near", "label_conflicts": "conflicts"},
             groups={
                 "exact": {
@@ -77,7 +77,7 @@ class Duplicates:
                 }
             },
         ),
-        records.nest(
+        records.Nested(
             {}, groups={"text": {"similar": "near", "similarity": "threshold"}}
         ),
     )
@@ -93,14 +93,14 @@ class Duplicates:
     similar: int = 0
     similarity: float = DEFAULT_SIMILARITY
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the report as a JSON-ready record.
 
         Returns:
             A mapping of every field to its value.
         """
-        return records.upgrade(
-            self.migrations, dataclasses.asdict(self), records.ORIGIN
+        return records.History(self.migrations).upgrade(
+            dataclasses.asdict(self), records.ORIGIN
         )
 
 

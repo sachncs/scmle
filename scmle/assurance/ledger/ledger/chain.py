@@ -12,7 +12,6 @@ from typing import Protocol
 from scmle.assurance.ledger import online_fdr
 from scmle.assurance.ledger.ledger import records
 from scmle.contracts import qualification
-import scmle.contracts.evidence
 
 # Relative tolerance between a stored e-value and the calibrated p-value it
 # must equal. The writer computes it with the same calibrator and JSON keeps
@@ -139,7 +138,7 @@ class Chain:
                 "exploration to write a current ledger"
             )
         try:
-            self.config = online_fdr.Settings.from_dict(body["rule"])
+            self.config = online_fdr.Settings.decode(body["rule"])
         except (KeyError, ValueError) as error:
             raise records.LedgerError(
                 f"invalid rule in the ledger: {error}"
@@ -172,7 +171,7 @@ class Chain:
         """
         self.guard()
         try:
-            spec = records.Test.from_dict(body["spec"])
+            spec = records.Test.decode(body["spec"])
             hypothesis_id = str(body["hypothesis_id"])
             frozen = str(body["frozen"])
         except (KeyError, ValueError) as error:
@@ -192,6 +191,10 @@ class Chain:
             )
         self.hypotheses[hypothesis_id] = records.Hypothesis(hypothesis_id, spec)
         self.freezes[hypothesis_id] = frozen
+
+
+class Tally(Chain):
+    """Replays the result rows of a ledger through its online rule."""
 
     def replay(self, body: Mapping[str, Any]) -> None:
         """Replays one result through the rule and stores it.
@@ -243,7 +246,7 @@ class Chain:
         check = (
             None
             if body["check"] is None
-            else qualification.Check.from_dict(body["check"])
+            else qualification.Check.decode(body["check"])
         )
         decision = body["decision"]
         if decision not in records.Outcome.choices(
@@ -352,7 +355,7 @@ class Chain:
                 )
 
 
-class Replay(Chain):
+class Replay(Tally):
     """Chains rows and replays the control, claim and closing rows."""
 
     def benchmark(self, body: Mapping[str, Any]) -> None:
@@ -378,7 +381,7 @@ class Replay(Chain):
                 other than the exploration set.
         """
         self.guard()
-        check = qualification.Check.from_dict(body["check"])
+        check = qualification.Check.decode(body["check"])
         if check.subset is not qualification.Subset.EXPLORATION:
             raise records.LedgerError(
                 "diagnostics may only read the exploration set"
@@ -396,8 +399,8 @@ class Replay(Chain):
                 already used by a claim or a hypothesis.
         """
         self.guard()
-        claim_id = scmle.contracts.evidence.require(
-            str(body["claim_id"]), "claim_id"
+        claim_id = qualification.Field("claim_id").require(
+            str(body["claim_id"])
         )
         if claim_id in self.claims or claim_id in self.hypotheses:
             raise records.LedgerError(
@@ -405,12 +408,12 @@ class Replay(Chain):
             )
         self.claims[claim_id] = {
             "claim_id": claim_id,
-            "kind": scmle.contracts.evidence.require(str(body["kind"]), "kind"),
-            "statement": scmle.contracts.evidence.require(
-                str(body["statement"]), "statement"
+            "kind": qualification.Field("kind").require(str(body["kind"])),
+            "statement": qualification.Field("statement").require(
+                str(body["statement"])
             ),
-            "sha256": scmle.contracts.evidence.require(
-                str(body["sha256"]), "sha256"
+            "sha256": qualification.Field("sha256").require(
+                str(body["sha256"])
             ),
         }
 
@@ -488,7 +491,7 @@ class Replay(Chain):
             LedgerError: If the split is blank, no fingerprint is given or a
                 named candidate is neither a hypothesis nor a claim.
         """
-        split = scmle.contracts.evidence.require(str(body["split"]), "split")
+        split = qualification.Field("split").require(str(body["split"]))
         prints = [str(p) for p in body["fingerprints"]]
         if not prints:
             raise records.LedgerError("an exposure names at least one print")
@@ -516,11 +519,11 @@ class Replay(Chain):
         """
         self.refusals.append(
             {
-                "split": scmle.contracts.evidence.require(
-                    str(body["split"]), "split"
+                "split": qualification.Field("split").require(
+                    str(body["split"])
                 ),
-                "reason": scmle.contracts.evidence.require(
-                    str(body["reason"]), "reason"
+                "reason": qualification.Field("reason").require(
+                    str(body["reason"])
                 ),
             }
         )

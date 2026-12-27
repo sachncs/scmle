@@ -34,7 +34,7 @@ def assess(
         a key.
     """
     try:
-        given = attest.Attestation.from_dict(item)
+        given = attest.Attestation.decode(item)
     except (ValueError, TypeError) as error:
         # handled: returned as failed finding/problem/refusal with error text
         return None, [f"malformed attestation: {error}"], False
@@ -52,7 +52,7 @@ def assess(
     if not valid:
         problems.append(f"{given.assumption}: not valid on {day!r}")
     unchecked = False
-    if signing_key is None and not signing.keying(None):
+    if signing_key is None and not signing.Signer.keying(None):
         unchecked = True
     elif not given.verify(signing_key):
         problems.append(f"{given.assumption}: signature does not verify")

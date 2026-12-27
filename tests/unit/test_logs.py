@@ -24,7 +24,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 def capture(structured):
     """A configured stream handler on a fresh logger, and its stream."""
     stream = io.StringIO()
-    handler = logs.handler(structured=structured, stream=stream)
+    handler = logs.Handler(structured=structured, stream=stream)
     logger = logging.getLogger("scmle.tests.logs")
     logger.handlers[:] = [handler]
     logger.setLevel(logging.DEBUG)
@@ -34,8 +34,8 @@ def capture(structured):
 
 def test_structured_records_carry_the_run_and_request_ids():
     logger, stream = capture(structured=True)
-    with logs.bind(run="run-1"):
-        with logs.bind(request="req-9"):
+    with logs.Stamp.bind(run="run-1"):
+        with logs.Stamp.bind(request="req-9"):
             logger.warning("fell back to %s", "tf-idf")
         logger.info("after the request")
     logger.info("outside the run")
@@ -64,7 +64,7 @@ def test_structured_records_keep_the_traceback():
 
 def test_text_records_name_the_ids():
     logger, stream = capture(structured=False)
-    with logs.bind(run="run-1", request="req-9"):
+    with logs.Stamp.bind(run="run-1", request="req-9"):
         logger.warning("downgraded")
     text = stream.getvalue()
     assert "run=run-1" in text
@@ -78,7 +78,7 @@ def test_degrade_logs_a_warning_and_warns(caplog):
         caplog.at_level(logging.WARNING, logger=logger.name),
         pytest.warns(logs.Degraded, match="no psutil"),
     ):
-        logs.degrade(logger, "no psutil; %s", "memory unread")
+        logs.Degraded.warn(logger, "no psutil; %s", "memory unread")
     assert caplog.records[0].levelno == logging.WARNING
     assert caplog.records[0].getMessage() == "no psutil; memory unread"
 
@@ -87,8 +87,8 @@ def test_configure_installs_one_handler_on_the_package_logger():
     package = logging.getLogger("scmle")
     before = list(package.handlers)
     try:
-        logs.configure(logging.INFO, structured=True)
-        logs.configure(logging.INFO, structured=True)
+        logs.Handler.configure(logging.INFO, structured=True)
+        logs.Handler.configure(logging.INFO, structured=True)
         installed = [h for h in package.handlers if h not in before]
         assert len(installed) == 1
     finally:
@@ -105,8 +105,8 @@ def test_a_retried_transient_failure_is_logged(caplog):
         return outcome
 
     with caplog.at_level(logging.WARNING, logger="scmle.runtime.retry"):
-        result = retry.call(
-            operation, retry.Retries(attempts=2), sleep=lambda seconds: None
+        result = retry.Retries(attempts=2).call(
+            operation, sleep=lambda seconds: None
         )
     assert result == "done"
     assert any("slow" in r.getMessage() for r in caplog.records)
@@ -115,14 +115,19 @@ def test_a_retried_transient_failure_is_logged(caplog):
 def test_degrade_is_not_silenced_by_the_package_filter():
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("default")
-        logs.degrade(logging.getLogger("scmle.tests.x"), "optional path off")
+        logs.Degraded.warn(
+            logging.getLogger("scmle.tests.x"), "optional path off"
+        )
     assert [w.category for w in caught] == [logs.Degraded]
 
 
 def test_an_unreadable_disk_is_logged(caplog, tmp_path):
     missing = tmp_path / "absent"
     with caplog.at_level(logging.WARNING, logger="scmle.pipeline"):
-        assert resource_observation.freespace(missing) == (None, "unknown")
+        assert resource_observation.Observation.freespace(missing) == (
+            None,
+            "unknown",
+        )
     assert any("absent" in r.getMessage() for r in caplog.records)
 
 

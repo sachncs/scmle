@@ -1,13 +1,12 @@
 """Golden tests: budget, limits, deadline, engine, plugins, logs, tracing."""
 
-import collections
 import importlib
 import io
 import json
 import logging
 import math
+import multiprocessing
 import time
-import warnings
 
 import pytest
 
@@ -15,6 +14,7 @@ from scmle.contracts import tasks
 from scmle.runtime import budget
 from scmle.runtime import deadline
 from scmle.runtime import engine
+from scmle.runtime import launcher
 from scmle.runtime import limits
 from scmle.runtime import logs
 from scmle.runtime import plugins
@@ -93,29 +93,30 @@ class TestBudget:
         for rows, columns, classes in shapes:
             key = f"{rows}x{columns}x{classes}"
             seconds = 600.0
-            full = budget.reservation(rows, columns, classes, seconds)
-            least = budget.floor(rows, columns, classes, seconds)
+            shape = budget.Shape(rows=rows, columns=columns, classes=classes)
+            tested = budget.Shape(
+                rows=rows // 5, columns=columns, classes=classes
+            )
+            full = shape.reservation(seconds)
+            least = shape.floor(seconds)
             out[key] = {
-                "factor": budget.factor(classes),
-                "cheapest": budget.cheapest(rows, columns),
-                "grow": budget.grow(rows, columns, classes),
-                "boosted": budget.boosted(rows, columns, classes, 3),
-                "predict": budget.predict(rows // 5, columns, classes),
-                "bootstrap": budget.bootstrap(rows // 5, columns, classes),
-                "bootstrapdraws": budget.bootstrap(
-                    rows // 5, columns, classes, 300
-                ),
+                "factor": shape.factor(),
+                "cheapest": budget.Shape(rows=rows, columns=columns).cheapest(),
+                "grow": shape.grow(),
+                "boosted": shape.boosted(3),
+                "predict": tested.predict(),
+                "bootstrap": tested.bootstrap(),
+                "bootstrapdraws": tested.bootstrap(300),
                 "reservation": full,
                 "floor": least,
-                "shrinkall": budget.shrink(full, least, 1e9),
-                "shrinkhalf": budget.shrink(
-                    full,
-                    least,
+                "shrinkall": shape.shrink(seconds, 1e9),
+                "shrinkhalf": shape.shrink(
+                    seconds,
                     (sum(full.values()) + sum(least.values())) / 2,
                 ),
-                "shrinknone": budget.shrink(full, least, 0.0),
+                "shrinknone": shape.shrink(seconds, 0.0),
                 "refuse": golden.attempt(
-                    budget.refuse, rows, columns, classes, seconds
+                    budget.Reserve(seconds).prepared, seconds
                 ),
             }
         golden.check(out)
@@ -188,11 +189,15 @@ class TestLimits:
                 "failure": golden.attempt(
                     limits.Supervisor(ceiling=60.0).run, math.sqrt, -1.0
                 ),
-                "guardedinside": limits.guarded(str(guarded), 4),
-                "guardedoutside": limits.guarded(str(guarded), 5),
-                "guardedmissing": limits.guarded(str(tmp_path / "none.py"), 1),
-                "guard": limits.guard("fork"),
-                "watermark": limits.watermark() > 0,
+                "guardedinside": launcher.Launcher.guarded(str(guarded), 4),
+                "guardedoutside": launcher.Launcher.guarded(str(guarded), 5),
+                "guardedmissing": launcher.Launcher.guarded(
+                    str(tmp_path / "none.py"), 1
+                ),
+                "guard": launcher.Launcher(
+                    context=multiprocessing.get_context("fork")
+                ).guard(),
+                "watermark": limits.Table.watermark() > 0,
             }
         )
 
@@ -203,8 +208,10 @@ class TestDeadline:
     def test_answer(self, golden):
         golden.check(
             {
-                "ping": deadline.answer("state", (), deadline.PING),
-                "call": deadline.answer("abc", (str,), (0, "upper", {})),
+                "ping": deadline.Host(state="state").answer(deadline.PING),
+                "call": deadline.Host(state="abc", targets=(str,)).answer(
+                    (0, "upper", {})
+                ),
             }
         )
 
@@ -232,21 +239,20 @@ class TestEngine:
         title = engine.NAMES.title
         golden.check(
             {
-                "order": [s.name for s in engine.order(steps, engine.NAMES)],
+                "order": [s.name for s in engine.NAMES.order(steps)],
                 "layers": [
                     [s.name for s in layer]
-                    for layer in engine.layers(steps, engine.NAMES)
+                    for layer in engine.NAMES.layers(steps)
                 ],
                 "ready": [
-                    s.name
-                    for s in engine.ready([steps[2]], steps, engine.NAMES)
+                    s.name for s in engine.NAMES.ready([steps[2]], steps)
                 ],
-                "cycle": golden.attempt(engine.order, cycle, engine.NAMES),
+                "cycle": golden.attempt(engine.NAMES.order, cycle),
                 "missing": golden.attempt(
-                    engine.vet, [Step("q", ["zz"])], engine.NAMES
+                    engine.NAMES.vet, [Step("q", ["zz"])]
                 ),
                 "twice": golden.attempt(
-                    engine.vet, [Step("q"), Step("q")], engine.NAMES
+                    engine.NAMES.vet, [Step("q"), Step("q")]
                 ),
                 "title": [title("plain"), title(Step("s"))],
             }
@@ -257,16 +263,18 @@ class TestEngine:
         golden.check(
             {
                 "order": [
-                    engine.recorded(type(s)) for s in engine.order(stages)
+                    engine.CLASSES.recorded(type(s))
+                    for s in engine.CLASSES.order(stages)
                 ],
                 "layers": [
-                    [engine.recorded(type(s)) for s in layer]
-                    for layer in engine.layers(stages)
+                    [engine.CLASSES.recorded(type(s)) for s in layer]
+                    for layer in engine.CLASSES.layers(stages)
                 ],
-                "missing": golden.attempt(
-                    engine.vet, [Train()], engine.CLASSES
-                ),
-                "recorded": [engine.recorded(Profile), engine.recorded(Train)],
+                "missing": golden.attempt(engine.CLASSES.vet, [Train()]),
+                "recorded": [
+                    engine.CLASSES.recorded(Profile),
+                    engine.CLASSES.recorded(Train),
+                ],
                 "lifecycle": engine.LIFECYCLE,
             }
         )
@@ -280,9 +288,7 @@ class TestPlugins:
         registry.enrol(plugins.Kind.METRICS, "one", 1)
         taken = golden.attempt(registry.enrol, plugins.Kind.METRICS, "one", 2)
         registry.enrol(plugins.Kind.METRICS, "one", 3, replace=True)
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            registry.enrol("readers", "csv", "reader")
+        registry.enrol(plugins.Kind.READERS, "csv", "reader")
         found = registry.find(plugins.Kind.METRICS, "one")
         unknown = golden.attempt(registry.find, plugins.Kind.STAGES, "x")
         registry.withdraw(plugins.Kind.METRICS, "one")
@@ -293,12 +299,10 @@ class TestPlugins:
                 "taken": taken,
                 "found": found,
                 "unknown": unknown,
-                "deprecated": [str(w.message) for w in caught],
                 "metrics": registry.entries(plugins.Kind.METRICS),
                 "readers": registry.entries(plugins.Kind.READERS),
                 "nouns": {k.value: k.noun for k in plugins.Kind},
                 "groups": {k.value: v for k, v in plugins.GROUPS.items()},
-                "resolve": plugins.resolve(plugins.Kind.STAGES),
                 "discoverytype": type(discovery).__name__,
             }
         )
@@ -314,11 +318,11 @@ class TestLogs:
         texts = {}
         for structured in (False, True):
             stream = io.StringIO()
-            made = logs.handler(structured, stream)
+            made = logs.Handler(structured, stream)
             logger.addHandler(made)
             try:
-                with logs.bind(run="r1"):
-                    with logs.bind(request="q2"):
+                with logs.Stamp.bind(run="r1"):
+                    with logs.Stamp.bind(request="q2"):
                         logger.info("hello %s", "world")
                     logger.info("outer")
             finally:
@@ -335,8 +339,8 @@ class TestLogs:
         before = list(package.handlers)
         level = package.level
         try:
-            first = logs.configure("WARNING")
-            second = logs.configure(logging.DEBUG, structured=True)
+            first = logs.Handler.configure("WARNING")
+            second = logs.Handler.configure(logging.DEBUG, structured=True)
             installed = [
                 h for h in package.handlers if getattr(h, "convention", 0)
             ]
@@ -348,7 +352,7 @@ class TestLogs:
                     package.removeHandler(h)
             package.setLevel(level)
         with pytest.warns(logs.Degraded) as caught:
-            logs.degrade(logger, "lost %s", "x")
+            logs.Degraded.warn(logger, "lost %s", "x")
         golden.check(
             {
                 "lines": texts,
@@ -415,7 +419,7 @@ class TestObservation:
     """Host observation for capability gates."""
 
     def test_observe(self, golden, tmp_path):
-        observed = resource_observation.observe(tmp_path).to_dict()
+        observed = resource_observation.Observation.observe(tmp_path).encode()
         golden.check(
             {
                 "keys": sorted(observed),
@@ -431,10 +435,12 @@ class TestObservation:
                     for name, entry in observed["observations"].items()
                 },
                 "present": [
-                    resource_observation.present("numpy"),
-                    resource_observation.present("nonexistentpkg"),
+                    resource_observation.Observation.present("numpy"),
+                    resource_observation.Observation.present("nonexistentpkg"),
                 ],
-                "inventory": sorted(resource_observation.inventory()),
+                "inventory": sorted(
+                    resource_observation.Observation.inventory()
+                ),
                 "wrong": golden.attempt(
                     resource_observation.Observation,
                     object(),
@@ -452,28 +458,22 @@ class TestWorker:
 
     def test_handle(self, golden):
         path = f"{Engine.__module__}.Engine"
-        cache = collections.OrderedDict()
-        fitted = worker.handle(
-            cache, "fit", (path, {"scale": 2.0}, None, [1, 2, 3], None)
+        server = worker.Worker()
+        fitted = server.handle(
+            "fit", (path, {"scale": 2.0}, None, [1, 2, 3], None)
         )
-        missing = worker.handle(
-            cache, "call", (path, "s1", None, "predict", [1, 2])
-        )
-        called = worker.handle(
-            cache, "call", (path, "s1", fitted, "predict", [1, 2])
-        )
-        cached = worker.handle(
-            cache, "call", (path, "s1", None, "predict", [3])
-        )
+        missing = server.handle("call", (path, "s1", None, "predict", [1, 2]))
+        called = server.handle("call", (path, "s1", fitted, "predict", [1, 2]))
+        cached = server.handle("call", (path, "s1", None, "predict", [3]))
         golden.check(
             {
                 "fitted": fitted,
                 "missing": missing,
                 "called": called,
                 "cached": cached,
-                "resolve": worker.resolve("json.dumps").__name__,
-                "rebuild": worker.rebuild(path, fitted).predict([1]),
-                "cache": list(cache),
+                "resolve": worker.Worker.resolve("json.dumps").__name__,
+                "rebuild": worker.Worker.rebuild(path, fitted).predict([1]),
+                "cache": list(server.cache),
             }
         )
 

@@ -1,7 +1,7 @@
 """Digest-bound JSON persistence shared by the causal estimation reports.
 
 A report is written as an envelope of a schema version, the report's
-`to_dict` record and the SHA-256 digest of that record's canonical JSON. The
+`encode` record and the SHA-256 digest of that record's canonical JSON. The
 parameter, sequential and longitudinal estimations all persist this way;
 each names its kind in `label`, which the read errors carry.
 
@@ -15,6 +15,7 @@ records in single-word keys (each record's own `migrations`). Each kind's
 `migrations` move a report between the layouts, one version at a time.
 """
 
+import abc
 from collections.abc import Mapping
 import dataclasses
 import hashlib
@@ -204,11 +205,11 @@ def require(temporary: Path | None) -> Path:
     return temporary
 
 
-class Envelope:
+class Envelope(abc.ABC):
     """A report that writes and reads itself as a digest-bound envelope.
 
     Subclasses are frozen dataclasses that define `label`, `migrations`,
-    `to_dict` and `from_dict`.
+    `encode` and `decode`.
 
     Attributes:
         label: The kind of report, named in the read errors.
@@ -220,7 +221,8 @@ class Envelope:
     label = ""
     migrations: ClassVar[tuple[records.Migration, ...]] = ()
 
-    def to_dict(self) -> Mapping[str, Any]:
+    @abc.abstractmethod
+    def encode(self) -> Mapping[str, Any]:
         """Returns the JSON-compatible report.
 
         Raises:
@@ -230,11 +232,12 @@ class Envelope:
         raise NotImplementedError
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    @abc.abstractmethod
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a report from its JSON-compatible representation.
 
         Args:
-            record: Mapping in the form produced by `to_dict`.
+            record: Mapping in the form produced by `encode`.
 
         Raises:
             NotImplementedError: Always, in the base class; subclasses
@@ -249,12 +252,14 @@ class Envelope:
             The hexadecimal SHA-256 digest of the report, laid out as at
             schema version 1, serialized as sorted-key compact JSON.
         """
-        return canon(records.downgrade(self.migrations, dict(self.to_dict())))
+        return canon(
+            records.History(self.migrations).downgrade(dict(self.encode()))
+        )
 
     def write(self, path: str | Path) -> str:
         """Atomically writes a digest-bound report.
 
-        The envelope holds `schema_version` 3, the `to_dict` report and its
+        The envelope holds `schema_version` 3, the `encode` report and its
         `digest`. It is written as sorted-key JSON to a temporary file in the
         destination directory, flushed, renamed over the destination, and the
         directory is then synced. On any failure the temporary file is
@@ -275,7 +280,7 @@ class Envelope:
         destination.parent.mkdir(parents=True, exist_ok=True)
         envelope = {
             "schema_version": VERSION,
-            "report": self.to_dict(),
+            "report": self.encode(),
             "digest": self.digest(),
         }
         temporary: Path | None = None
@@ -294,7 +299,7 @@ class Envelope:
                 handle.flush()
                 os.fsync(handle.fileno())
             require(temporary).replace(destination)
-            durability.flush(destination.parent)
+            durability.disk.flush(destination.parent)
         except BaseException:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
@@ -338,10 +343,12 @@ class Envelope:
             )
         stored = dict(record)
         older = cls.migrations[: version - records.ORIGIN]
-        digest = canon(records.downgrade(older, stored))
+        digest = canon(records.History(older).downgrade(stored))
         if envelope.get("digest") != digest:
             raise errors.InputError(f"{cls.label} report digest mismatch")
-        result = cls.from_dict(records.upgrade(cls.migrations, stored, version))
+        result = cls.decode(
+            records.History(cls.migrations).upgrade(stored, version)
+        )
         if result.digest() != digest:
             raise errors.InputError(
                 f"{cls.label} report canonicalization mismatch"

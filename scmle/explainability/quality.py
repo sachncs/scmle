@@ -81,7 +81,7 @@ class Thresholds:
         if self.minimum is not None:
             validate(self.minimum, "fidelity_minimum")
 
-    def to_dict(self) -> dict[str, float | None]:
+    def encode(self) -> dict[str, float | None]:
         """Returns JSON-compatible threshold declarations.
 
         Returns:
@@ -114,7 +114,7 @@ class Evaluation:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {
                 "sample_count": "samples",
                 "stability_score": "stability",
@@ -152,7 +152,7 @@ class Evaluation:
         if not isinstance(self.findings, tuple):
             raise errors.KindError("findings must be a tuple")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a deterministic JSON-compatible evaluation.
 
         Returns:
@@ -164,7 +164,7 @@ class Evaluation:
             "samples": self.samples,
             "stability": self.stability,
             "fidelity": self.score,
-            "thresholds": self.thresholds.to_dict(),
+            "thresholds": self.thresholds.encode(),
             "passed": self.passed,
             "findings": list(self.findings),
         }
@@ -233,7 +233,7 @@ class Truth:
         if any(not limitation.strip() for limitation in self.limitations):
             raise errors.InputError("limitations must not contain empty values")
 
-    def to_dict(self) -> dict[str, object]:
+    def encode(self) -> dict[str, object]:
         """Returns the reference declaration as JSON-native evidence.
 
         Returns:
@@ -316,7 +316,7 @@ class Comparison:
         if not isinstance(self.findings, tuple):
             raise errors.KindError("findings must be a tuple")
 
-    def to_dict(self) -> dict[str, object]:
+    def encode(self) -> dict[str, object]:
         """Returns the comparison as deterministic JSON-native evidence.
 
         Returns:
@@ -356,7 +356,7 @@ class Suite:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {"sample_count": "samples", "reference_count": "references"},
             parts={"evaluations": Comparison.migrations[0]},
         ),
@@ -401,7 +401,7 @@ class Suite:
             return "partial"
         return "available"
 
-    def to_dict(self) -> dict[str, object]:
+    def encode(self) -> dict[str, object]:
         """Returns deterministic suite evidence.
 
         Returns:
@@ -421,7 +421,7 @@ class Suite:
             "passed": self.passed,
             "findings": list(self.findings),
             "evaluations": [
-                evaluation.to_dict() for evaluation in self.evaluations
+                evaluation.encode() for evaluation in self.evaluations
             ],
         }
 

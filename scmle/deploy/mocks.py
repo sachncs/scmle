@@ -194,7 +194,7 @@ class Handler(server.BaseHTTPRequestHandler):
             self.problem(400, "content digest mismatch")
             return
         path.parent.mkdir(parents=True, exist_ok=True)
-        durability.write(path, body)
+        durability.disk.write(path, body)
         self.reply(200, b"", {"ETag": digest})
 
     def do_GET(self) -> None:
@@ -338,7 +338,7 @@ class Sink(server.BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length))
             batch = payload if isinstance(payload, list) else [payload]
             samples = [
-                observability.Sample.from_dict(item).to_dict() for item in batch
+                observability.Sample.decode(item).encode() for item in batch
             ]
         except (ValueError, KeyError, TypeError) as error:
             # handled: 400 response with error
@@ -496,7 +496,7 @@ def transmit(
     """
     request = urllib.request.Request(  # noqa: S310 -- the mock endpoint is an http URL from the caller
         f"{base.rstrip('/')}/metrics",
-        json.dumps([sample.to_dict() for sample in samples]).encode(),
+        json.dumps([sample.encode() for sample in samples]).encode(),
         {"Content-Type": "application/json"},
         method="POST",
     )

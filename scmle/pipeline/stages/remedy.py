@@ -92,7 +92,7 @@ class Remedy(examination.Examination):
             else experiments.Edict.REJECT,
             result.reason,
         )
-        remedy = examination.Remedy(result.to_dict())
+        remedy = examination.Remedy(result.encode())
         if not result.applied:
             return pipeline, remedy
         return thresholds.Segmenter(
@@ -168,7 +168,9 @@ class Remedy(examination.Examination):
             board.services.spec.data,
             board.services.spec.validation.seed,
         )
-        fraction = board.services.spec.validation.test
+        sampler = streaming.Sampler(
+            fraction=board.services.spec.validation.test, seed=seed
+        )
         preprocess, model = pipeline[:-1], pipeline.steps[-1][1]
         classes = getattr(pipeline, "classes_", None)
         governor, reserve = board.services.governor, cost.hold(board)
@@ -184,7 +186,7 @@ class Remedy(examination.Examination):
                 break
             positions = numpy.arange(offset, offset + len(batch))
             offset += len(batch)
-            side = streaming.allot(positions, fraction, seed)
+            side = sampler.allot(positions)
             part = batch[side == streaming.DEVELOPMENT]
             if part.empty:
                 continue

@@ -20,7 +20,6 @@ from typing import ClassVar
 from typing import Self
 
 from scmle.contracts import errors
-from scmle.contracts import evidence
 from scmle.contracts import qualification
 from scmle.contracts import records
 
@@ -167,11 +166,11 @@ class Tolerance:
         A blank detector id or a rate that is not a finite number in [0, 1]
         is refused with a `ValueError` by the checks it calls.
         """
-        evidence.require(self.detector, "detector")
-        qualification.probability(self.alarms, "alarms")
-        qualification.probability(self.recall, "recall")
+        qualification.Field("detector").require(self.detector)
+        qualification.Field("alarms").probability(self.alarms)
+        qualification.Field("recall").probability(self.recall)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
 
         Returns:
@@ -180,7 +179,7 @@ class Tolerance:
         return dataclasses.asdict(self)
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the tolerance, rejecting unknown or missing fields.
 
         Args:
@@ -191,7 +190,7 @@ class Tolerance:
             or missing field, or with values the constructor refuses, raises
             a `ValueError` from `require` or the constructor.
         """
-        return cls(**qualification.require(cls, record))
+        return cls(**qualification.Stored(cls).require(record))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -224,8 +223,8 @@ class Reuse:
             ValueError: If `queries` or `budget` is not an integer of at
                 least 1, or `budget` exceeds `queries`.
         """
-        qualification.count(self.queries, "queries", minimum=1)
-        qualification.count(self.budget, "budget", minimum=1)
+        qualification.Field("queries").count(self.queries, minimum=1)
+        qualification.Field("budget").count(self.budget, minimum=1)
         if self.budget > self.queries:
             raise errors.InputError("budget must not exceed queries")
 
@@ -248,7 +247,7 @@ class Reuse:
             The limits. An unknown or missing field, or a value the
             constructor refuses, raises a `ValueError`.
         """
-        return cls(**qualification.require(cls, record))
+        return cls(**qualification.Stored(cls).require(record))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -267,7 +266,7 @@ class Alpha:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames={
                 "permutations_b": "permutations",
                 "detector_tolerances": "tolerances",
@@ -292,10 +291,10 @@ class Alpha:
                 tolerances that are not a tuple, are refused by the
                 `qualification` checks with a `ValueError`.
         """
-        qualification.count(
-            self.permutations, "permutations", minimum=MIN_PERMUTATIONS
+        qualification.Field("permutations").count(
+            self.permutations, minimum=MIN_PERMUTATIONS
         )
-        qualification.tupled(self.tolerances, "tolerances")
+        qualification.Field("tolerances").tupled(self.tolerances)
         names = [t.detector for t in self.tolerances]
         if len(set(names)) != len(names):
             raise errors.InputError("duplicate detector in tolerances")
@@ -338,7 +337,7 @@ class Alpha:
             reuse=reuse,
         )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
 
         Returns:
@@ -352,18 +351,18 @@ class Alpha:
                 "wealth": str(self.exploration.wealth),
             },
             "permutations": self.permutations,
-            "tolerances": [t.to_dict() for t in self.tolerances],
+            "tolerances": [t.encode() for t in self.tolerances],
         }
         if self.reuse is not None:
             record["reuse"] = self.reuse.encode()
         return record
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a budget exactly, rejecting unknown or missing fields.
 
         Args:
-            record: A mapping as written by `to_dict`; `reuse` may be
+            record: A mapping as written by `encode`; `reuse` may be
                 absent.
 
         Returns:
@@ -373,7 +372,7 @@ class Alpha:
             ValueError: If the record or its confirmation, exploration or
                 reuse part has unexpected or missing fields.
         """
-        record = qualification.require(cls, {"reuse": None, **record})
+        record = qualification.Stored(cls).require({"reuse": None, **record})
         confirmation = record["confirmation"]
         exploration = record["exploration"]
         names = {"alpha_confirm"}
@@ -391,7 +390,7 @@ class Alpha:
             ),
             permutations=record["permutations"],
             tolerances=tuple(
-                Tolerance.from_dict(item) for item in record["tolerances"]
+                Tolerance.decode(item) for item in record["tolerances"]
             ),
             reuse=(
                 None
@@ -466,7 +465,7 @@ def apportion(budget: Alpha, weights: Mapping[str, Number]) -> dict[str, Alpha]:
         raise errors.InputError("weights must not be empty")
     exact_weights: dict[str, Fraction] = {}
     for name, weight in weights.items():
-        evidence.require(name, "family name")
+        qualification.Field("family name").require(name)
         value = exact(weight, f"weight[{name}]")
         if value <= 0:
             raise errors.InputError(f"weight[{name}] must be positive")
@@ -523,7 +522,7 @@ def allot(budget: Alpha, n_survivors: int, rule: Correction) -> float:
         ValueError: If `n_survivors` is not a non-negative integer or `rule`
             is not a `Correction`.
     """
-    qualification.count(n_survivors, "n_survivors")
+    qualification.Field("n_survivors").count(n_survivors)
     if not isinstance(rule, Correction):
         raise errors.InputError("rule must be a Correction")
     alpha = budget.confirmation.alpha
@@ -540,7 +539,7 @@ def gammas(index: int, horizon: int | None) -> Fraction:
     With no horizon ``gamma_j = 1 / (j (j + 1))``, which sums to less than one
     for every finite count. With an integer ``H`` it is ``1 / H`` up to ``H``
     and zero afterwards. An `index` or `horizon` that is not an integer of at
-    least 1 is refused with a `ValueError` by `qualification.count`.
+    least 1 is refused with a `ValueError` by `qualification.Field.count`.
 
     Args:
         index: Position ``j`` in the sequence, at least 1.
@@ -549,10 +548,10 @@ def gammas(index: int, horizon: int | None) -> Fraction:
     Returns:
         The weight ``gamma_j`` as an exact fraction.
     """
-    qualification.count(index, "index", minimum=1)
+    qualification.Field("index").count(index, minimum=1)
     if horizon is None:
         return Fraction(1, index * (index + 1))
-    qualification.count(horizon, "horizon", minimum=1)
+    qualification.Field("horizon").count(horizon, minimum=1)
     return Fraction(1, horizon) if index <= horizon else Fraction(0)
 
 
@@ -607,7 +606,7 @@ class Decision:
                     f"{name} must be strictly between 0 and 1"
                 )
         if self.horizon is not None:
-            qualification.count(self.horizon, "horizon", minimum=1)
+            qualification.Field("horizon").count(self.horizon, minimum=1)
         ids = [pair[0] for pair in self.assigned]
         if len(set(ids)) != len(ids):
             raise errors.InputError("duplicate experiment id in assigned")
@@ -654,7 +653,7 @@ class Decision:
         """The promotion level not yet assigned."""
         return self.promotion - self.spent
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
 
         Returns:
@@ -672,11 +671,11 @@ class Decision:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the budget exactly, rejecting unknown or missing fields.
 
         Args:
-            record: A mapping as written by `to_dict`, of any schema
+            record: A mapping as written by `encode`, of any schema
                 version.
 
         Returns:
@@ -685,7 +684,7 @@ class Decision:
             overspent state raises a `ValueError` from `require`,
             `parse` or the constructor.
         """
-        record = qualification.require(cls, record)
+        record = qualification.Stored(cls).require(record)
         return cls(
             promotion=parse(record["promotion"], "promotion"),
             rollback=parse(record["rollback"], "rollback"),
@@ -720,7 +719,7 @@ def enroll(
         ExhaustedError: If the level would take the total past
             `promotion`, or the horizon is used up.
     """
-    evidence.require(experiment_id, "experiment_id")
+    qualification.Field("experiment_id").require(experiment_id)
     if any(pair[0] == experiment_id for pair in budget.assigned):
         raise errors.InputError(
             f"experiment {experiment_id} already has a level"
@@ -764,7 +763,7 @@ def watch(budget: Decision, champion_id: str) -> tuple[Decision, Fraction]:
     Raises:
         ValueError: If the id is blank or already monitored.
     """
-    evidence.require(champion_id, "champion_id")
+    qualification.Field("champion_id").require(champion_id)
     if champion_id in budget.monitored:
         raise errors.InputError(f"champion {champion_id} is already monitored")
     return (

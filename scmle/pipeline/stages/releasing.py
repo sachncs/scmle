@@ -175,7 +175,7 @@ class Releasing(interface.Stage):
             return self.abstain(store)
 
         evidence_index = self.index(board, store, policy)
-        signing_key = signing.keying(None)
+        signing_key = signing.Signer.keying(None)
         if signing_key is not None:
             evidence_index.sign(signing_key)
         declared_metrics = {metric.name for metric in policy.metrics}
@@ -205,12 +205,12 @@ class Releasing(interface.Stage):
         )
         verdict = Verdict(
             policy.model_dump(mode="json"),
-            outcome.to_dict(),
-            evidence_index.to_dict(),
+            outcome.encode(),
+            evidence_index.encode(),
         )
         store.write("evaluation_policy.json", policy.model_dump(mode="json"))
-        store.write("release_evidence.json", evidence_index.to_dict())
-        store.write("release_evaluation.json", outcome.to_dict())
+        store.write("release_evidence.json", evidence_index.encode())
+        store.write("release_evaluation.json", outcome.encode())
         return verdict
 
     def abstain(self, store: Any) -> Verdict:
@@ -248,13 +248,13 @@ class Releasing(interface.Stage):
             Whether the attestation verifies; False when it cannot be read.
         """
         try:
-            release_attestation = attestation.Attestation.from_dict(
+            release_attestation = attestation.Attestation.decode(
                 evaluation["release_attestation"]
             )
             return release_attestation.verify(
                 evaluation["provenance"],
                 evaluation["sbom"],
-                signing_key=signing.keying(None),
+                signing_key=signing.Signer.keying(None),
             )
         except (KeyError, TypeError, ValueError) as error:
             # handled: verification=False fed to attestation gate, which

@@ -32,7 +32,7 @@ def run(frame, spec):
     resolved = scmle.data.validation.target.Resolver(spec).resolve(
         frame["y"]
     )
-    manifest = tabular.manifested(frame, "y")
+    manifest = tabular.Snapshot(frame=frame).manifest("y")
     return profiler.Profiler(spec).profile(frame, manifest, resolved)
 
 
@@ -81,7 +81,7 @@ def strip(value):
 
 def test_the_cap_leaves_the_prepared_profile_unchanged(monkeypatch):
     frame = wide()
-    capped = run(frame, config()).to_dict()
+    capped = run(frame, config()).encode()
     monkeypatch.setattr(profiler, "THREADS", 8)
-    free = run(frame, config(cpu=8)).to_dict()
+    free = run(frame, config(cpu=8)).encode()
     assert strip(capped) == strip(free)

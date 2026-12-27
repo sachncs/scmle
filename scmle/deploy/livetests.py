@@ -90,7 +90,9 @@ class Check:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest({"source_commit": "commit"}, groups={"digests": DIGESTS}),
+        records.Nested(
+            {"source_commit": "commit"}, groups={"digests": DIGESTS}
+        ),
     )
 
     name: str
@@ -100,7 +102,7 @@ class Check:
     environment: str
     commit: str
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds a JSON-ready record at the current version.
 
         Returns:
@@ -114,11 +116,11 @@ class Check:
         return record
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> "Check":
-        """Rebuilds a result from `to_dict`, of this or the first version.
+    def decode(cls, record: Mapping[str, Any]) -> "Check":
+        """Rebuilds a result from `encode`, of this or the first version.
 
         Args:
-            record: A record produced by `to_dict`; one without a
+            record: A record produced by `encode`; one without a
                 `schema_version` is version 1 and is migrated.
 
         Returns:
@@ -129,7 +131,7 @@ class Check:
             InputError: If the version is not a positive integer or is newer
                 than this build.
         """
-        values = records.load("check", cls.migrations, record)
+        values = records.History(cls.migrations, "check").load(record)
         del values[records.KEY]
         names = {f.name for f in dataclasses.fields(cls)}
         if set(values) != names or set(values["digests"]) != set(

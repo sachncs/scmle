@@ -82,7 +82,7 @@ class Card:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {
                 "model_name": "model",
                 "model_version": "version",
@@ -215,7 +215,7 @@ class Card:
             support="tabular_beta_library_inference",
         )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-compatible model card.
 
         Returns:
@@ -243,5 +243,5 @@ class Card:
         }
         return {
             records.KEY: records.ORIGIN + len(self.migrations),
-            **records.upgrade(self.migrations, layout, records.ORIGIN),
+            **records.History(self.migrations).upgrade(layout, records.ORIGIN),
         }

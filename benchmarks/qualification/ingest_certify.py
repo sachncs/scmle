@@ -183,7 +183,7 @@ def torn_code() -> str:
         profile.slurp,
         profile.deterministic,
         connectors.Database,
-        connectors.feed,
+        connectors.Database.feed,
     )
 
 
@@ -213,7 +213,9 @@ def torn_certificate(
         sum(noisy),
         TORN_RUNS,
         sum(quiet),
-        randomness.seed(offset, "ingest.certify.torn", 0),
+        randomness.Stream(
+            seed=offset, component="ingest.certify.torn", index=0
+        ).path(),
     )
     cert = certificates.certify(
         TORN_ID,
@@ -304,7 +306,9 @@ def reconcile_certificate(
                 sum(flagged),
                 RECONCILE_RUNS,
                 sum(clean),
-                randomness.seed(offset, "ingest.certify.reconcile", 0),
+                randomness.Stream(
+                    seed=offset, component="ingest.certify.reconcile", index=0
+                ).path(),
             )
         )
     cert = certificates.certify(
@@ -665,7 +669,9 @@ def budget_run(seed: int, directory: Path) -> tuple[bool, list[dict[str, str]]]:
         Whether queries and rows scanned stayed within the budget, and the
         stop boundaries recorded by the meter.
     """
-    rng = randomness.spawn(seed, "ingest.certify.budget", 0)
+    rng = randomness.Stream(
+        seed=seed, component="ingest.certify.budget", index=0
+    ).spawn()
     limit = budget.Budget(
         queries=int(rng.integers(0, 800)),
         scanned=int(rng.integers(0, 150_000)),
@@ -684,7 +690,7 @@ def budget_run(seed: int, directory: Path) -> tuple[bool, list[dict[str, str]]]:
         and meter.rows <= (limit.scanned or 0)
         and plan.source.queries <= (limit.queries or 0)
     )
-    return within, [stop.to_dict() for stop in meter.stops]
+    return within, [stop.encode() for stop in meter.stops]
 
 
 def budget_adherence(offset: int, directory: Path) -> dict[str, Any]:

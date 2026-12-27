@@ -42,7 +42,7 @@ from scmle.monitoring import incidents
 from scmle.monitoring import shadow
 from scmle.monitoring import slo
 from scmle.operations import lifecycle
-from scmle.runtime import limits
+from scmle.runtime import launcher
 from scmle.runtime import worker
 from scmle.storage import stores
 
@@ -651,24 +651,24 @@ def test_key_registry_register_has_exactly_one_winner():
 
 def test_forkserver_environment_restores_the_variable(monkeypatch):
     monkeypatch.setattr(sys, "platform", "darwin")
-    monkeypatch.delenv(limits.ACCELERATE_THREADS, raising=False)
+    monkeypatch.delenv(launcher.ACCELERATE_THREADS, raising=False)
     inside = threading.Barrier(THREADS)
 
     def work(index):
-        with limits.preforked():
+        with launcher.Launcher.preforked():
             inside.wait(timeout=30)
             time.sleep(0.001 * index)  # Stagger the exits only.
 
     failures = failures_of(THREADS, work)
 
     assert not failures
-    assert limits.ACCELERATE_THREADS not in os.environ
+    assert launcher.ACCELERATE_THREADS not in os.environ
 
 
 def test_worker_client_is_a_singleton_per_process(monkeypatch):
     created = []
 
-    class Slow:
+    class Slow(worker.Client):
         """Counts constructions and widens the race window."""
 
         def __init__(self):
@@ -678,10 +678,9 @@ def test_worker_client_is_a_singleton_per_process(monkeypatch):
         def shutdown(self):
             """Nothing to stop."""
 
-    monkeypatch.setattr(worker, "Client", Slow)
-    monkeypatch.setattr(worker, "CLIENTS", {})
+    monkeypatch.setattr(worker.Client, "instances", {})
 
-    clients, failures = run_together(THREADS, lambda index: worker.client())
+    clients, failures = run_together(THREADS, lambda index: Slow.shared())
 
     assert not failures
     assert len(created) == 1

@@ -1,6 +1,6 @@
 """The data records write single-word keys (stage B, phase 5, rest F4).
 
-Each write-only record routes `to_dict` through a `KEYS` migration (or its
+Each write-only record routes `encode` through a `KEYS` migration (or its
 versioned `migrations`): the new keys are written, and the downgrade gives
 back the version-1 layout. Where a reader exists, a version-1 sample still
 reads; the identities hashed over a record (the image augmentation identity
@@ -51,27 +51,51 @@ def filled(kind, **given):
 # record, the written keys it gains, the version-1 keys it loses
 CASES = {
     "transcript": (
-        metadata.Transcript("t", "s", "p", "1.0", "en"),
+        metadata.Transcript(
+            text="t", source="s", provider="p", version="1.0", language="en"
+        ),
         {"version"},
         {"provider_version"},
     ),
     "citation": (
-        elements.Citation("d", "file:///d", DIGEST, 0, 3, "l", 2),
+        elements.Citation(
+            document="d",
+            uri="file:///d",
+            source_digest=DIGEST,
+            start=0,
+            end=3,
+            locator="l",
+            page=2,
+        ),
         {"document", "uri", "digests", "page"},
         {"document_id", "source_uri", "source_digest", "page_number"},
     ),
     "layout": (
-        elements.Layout("s", "p", "3.2", (), 0.5, DIGEST),
+        elements.Layout(
+            source="s",
+            provider="p",
+            version="3.2",
+            elements=(),
+            confidence=0.5,
+            source_digest=DIGEST,
+        ),
         {"version", "confidence", "digests"},
         {"provider_version", "ocr_confidence", "source_digest"},
     ),
     "match": (
-        evidence.Match("l", "r"),
+        evidence.Match(left="l", right="r"),
         {"left", "right"},
         {"left_feature_id", "right_feature_id"},
     ),
     "provenance": (
-        evidence.Provenance(DIGEST, OTHER, "EPSG:4326", "EPSG:3857", "t", 1),
+        evidence.Provenance(
+            source_dataset_hash=DIGEST,
+            target_dataset_hash=OTHER,
+            source_crs="EPSG:4326",
+            target_crs="EPSG:3857",
+            transformer="t",
+            features=1,
+        ),
         {"digests", "crs", "transformer", "features"},
         {
             "source_dataset_hash",
@@ -84,13 +108,25 @@ CASES = {
     ),
     "profile": (
         evidence.Profile(
-            1, ("Point",), "EPSG:4326", (0.0, 0.0, 1.0, 1.0), DIGEST
+            features=1,
+            geometries=("Point",),
+            crs="EPSG:4326",
+            bounds=(0.0, 0.0, 1.0, 1.0),
+            content_hash=DIGEST,
         ),
         {"features", "geometries", "digests"},
         {"feature_count", "geometry_types", "content_hash"},
     ),
     "autocorrelation": (
-        evidence.Autocorrelation(5, 2, 6, 0.3, 99, 0.04, 7),
+        evidence.Autocorrelation(
+            features=5,
+            neighbors=2,
+            edges=6,
+            statistic=0.3,
+            permutations=99,
+            p_value=0.04,
+            seed=7,
+        ),
         {"features", "neighbors", "edges", "permutations", "p_value"},
         {"feature_count", "neighbor_count", "edge_count", "permutation_count"},
     ),
@@ -168,7 +204,7 @@ CASES = {
 @pytest.mark.parametrize("name", sorted(CASES))
 def test_a_record_writes_its_new_keys_and_downgrades_to_version_one(name):
     record, gained, lost = CASES[name]
-    written = json.loads(json.dumps(record.to_dict()))
+    written = json.loads(json.dumps(record.encode()))
     assert gained <= set(written)
     assert not lost & set(written)
     old = record.KEYS.downgrade(written)
@@ -177,16 +213,16 @@ def test_a_record_writes_its_new_keys_and_downgrades_to_version_one(name):
 
 
 def test_nested_keys_hold_the_old_values():
-    degrees = CASES["degrees"][0].to_dict()
+    degrees = CASES["degrees"][0].encode()
     assert degrees["degree"] == {"low": 0, "high": 2, "mean": 1.0}
-    weight = CASES["connectivity"][0].to_dict()["weight"]
+    weight = CASES["connectivity"][0].encode()["weight"]
     assert weight == {"low": 0.5, "high": 1.5, "mean": 1.0}
-    pixel = CASES["image"][0].to_dict()["pixel"]
+    pixel = CASES["image"][0].encode()["pixel"]
     assert pixel == {"mean": "mean_pixel", "std": "pixel_std"}
-    found = CASES["provenance"][0].to_dict()
+    found = CASES["provenance"][0].encode()
     assert found["digests"] == {"source": DIGEST, "target": OTHER}
     assert found["crs"] == {"source": "EPSG:4326", "target": "EPSG:3857"}
-    assert CASES["processing"][0].to_dict()["rows"] == {
+    assert CASES["processing"][0].encode()["rows"] == {
         "dropped": 2,
         "used": 5,
     }
@@ -194,21 +230,21 @@ def test_nested_keys_hold_the_old_values():
 
 def test_a_join_nests_its_sides_and_limits():
     join = evidence.Join(
-        DIGEST,
-        OTHER,
-        "EPSG:4326",
-        "p/v1",
-        2,
-        2,
-        4,
-        1,
-        1,
-        1,
-        10,
-        5,
-        (evidence.Match("a", "b"),),
+        left_dataset_hash=DIGEST,
+        right_dataset_hash=OTHER,
+        crs="EPSG:4326",
+        predicate="p/v1",
+        left_feature_count=2,
+        right_feature_count=2,
+        comparisons=4,
+        matched=1,
+        unmatched_left_count=1,
+        unmatched_right_count=1,
+        limit=10,
+        match_limit=5,
+        matches=(evidence.Match(left="a", right="b"),),
     )
-    written = join.to_dict()
+    written = join.encode()
     assert written["digests"] == {"left": DIGEST, "right": OTHER}
     assert written["features"] == {"left": 2, "right": 2}
     assert written["unmatched"] == {"left": 1, "right": 1}
@@ -221,8 +257,15 @@ def test_a_join_nests_its_sides_and_limits():
 
 
 def test_a_leakage_record_writes_single_words():
-    leakage = evidence.Leakage(1.0, 2, (("a", 2), ("b", 1)), ("a",), (), 4)
-    written = leakage.to_dict()
+    leakage = evidence.Leakage(
+        block=1.0,
+        features=2,
+        blocks=(("a", 2), ("b", 1)),
+        crossing=("a",),
+        truncated=(),
+        spread=4,
+    )
+    written = leakage.encode()
     assert set(written) == {
         "status",
         "block",
@@ -245,21 +288,21 @@ def test_a_graph_profile_and_validation_write_single_words():
         CASES["degrees"][0],
         CASES["connectivity"][0],
     )
-    written = profile.to_dict()
+    written = profile.encode()
     assert written["digests"] == {"graph": "g" * 64}
     assert written["components"] == 1
     assert written["node"]["nodes"] == 3
     assert "graph_identity" not in written
     check = graph.elements.Validation(())
-    assert check.to_dict() == {"valid": True, "codes": [], "issues": []}
-    assert graph.elements.Validation.KEYS.downgrade(check.to_dict())["is_valid"]
+    assert check.encode() == {"valid": True, "codes": [], "issues": []}
+    assert graph.elements.Validation.KEYS.downgrade(check.encode())["is_valid"]
 
 
 def test_an_augmented_image_keeps_its_version_one_identity():
     augmentation = image.sample.Augmentation(
-        "s3://b/a.png", "flip", {"axis": 1}
+        source="s3://b/a.png", operation="flip", parameters={"axis": 1}
     )
-    written = augmentation.to_dict()
+    written = augmentation.encode()
     assert written["parent"] == "s3://b/a.png"
     assert "parent_source" not in written
     version_one = {
@@ -289,7 +332,7 @@ def test_an_image_sample_nests_its_digests():
         tags=("1",),
         metadata=("GPS",),
     )
-    written = sample.to_dict()
+    written = sample.encode()
     assert written["digests"] == {"file": DIGEST, "content": OTHER}
     assert (written["size"], written["group"]) == (2, "g")
     assert (written["exif"], written["sensitive"]) == (["1"], ["GPS"])
@@ -301,7 +344,7 @@ def test_an_image_sample_nests_its_digests():
 
 def finding(identifier, blocking):
     """A modality curation finding."""
-    return curation.flaw(
+    return curation.Curation.flaw(
         identifier,
         data.Severity.ERROR,
         {"source": "s"},
@@ -313,14 +356,14 @@ def finding(identifier, blocking):
 
 def test_a_modality_curation_is_version_two_and_reads_version_one():
     report = curation.Curation(
-        "image",
-        DIGEST,
-        3,
-        {"k": 1},
-        (finding("quality.a", True),),
-        (finding("risk.b", False),),
+        modality="image",
+        dataset_hash=DIGEST,
+        samples=3,
+        profile={"k": 1},
+        findings=(finding("quality.a", True),),
+        risk_findings=(finding("risk.b", False),),
     )
-    written = report.to_dict()
+    written = report.encode()
     assert written[records.KEY] == report.schema_version == 2
     assert written["digests"] == {"dataset": DIGEST}
     assert written["samples"] == 3
@@ -328,11 +371,12 @@ def test_a_modality_curation_is_version_two_and_reads_version_one():
     assert written["ready"] is False
     assert written["blockers"] == ["quality.a"]
     content = {k: v for k, v in written.items() if k != records.KEY}
-    old = records.downgrade(curation.Curation.migrations, content)
+    old = records.History(curation.Curation.migrations).downgrade(content)
     assert {"dataset_hash", "sample_count", "release_ready"} <= set(old)
     assert {"quality_findings", "unresolved_blocking_findings"} <= set(old)
-    assert curation.identify(old) == curation.identify(written) == (DIGEST, 3)
-    assert curation.findings(old) == curation.findings(written)
+    sheet = curation.Datasheet
+    assert sheet.identify(old) == sheet.identify(written) == (DIGEST, 3)
+    assert sheet.findings(old) == sheet.findings(written)
     for layout in (written, {**old, records.KEY: 1}):
         card = curation.Datasheet.draft("image", layout, ["small"])
         assert card.samples == 3
@@ -340,15 +384,17 @@ def test_a_modality_curation_is_version_two_and_reads_version_one():
 
 
 def test_a_dataset_card_is_version_two():
-    report = curation.Curation("image", DIGEST, 3, {}).to_dict()
+    report = curation.Curation(
+        modality="image", dataset_hash=DIGEST, samples=3, profile={}
+    ).encode()
     card = curation.Datasheet.draft("image", report, ["small"])
-    written = card.to_dict()
+    written = card.encode()
     assert written[records.KEY] == 2
     assert written["digests"] == {"dataset": DIGEST}
     assert (written["samples"], written["use"]) == (3, card.use)
     assert not {"dataset_hash", "sample_count", "intended_use"} & set(written)
     content = {k: v for k, v in written.items() if k != records.KEY}
-    old = records.downgrade(curation.Datasheet.migrations, content)
+    old = records.History(curation.Datasheet.migrations).downgrade(content)
     assert old["dataset_hash"] == DIGEST
     with pytest.raises(ValueError, match="dataset_hash"):
         dataclasses.replace(card, dataset_hash=OTHER)
@@ -356,29 +402,29 @@ def test_a_dataset_card_is_version_two():
 
 def test_a_document_curation_is_version_two_with_groups():
     found = report.Curation(
-        DIGEST,
-        2,
-        2,
-        (),
-        (("a", "b"),),
-        {"en": 2},
-        {"text": 2},
-        {"unlabeled": 2},
-        (),
-        (),
-        100,
-        50,
-        0.5,
-        ("ocr",),
-        3,
-        1,
-        0.2,
-        0.9,
-        {"email": 1},
-        1.0,
-        4,
+        dataset_hash=DIGEST,
+        samples=2,
+        documents=2,
+        profiles=(),
+        duplicates=(("a", "b"),),
+        language_counts={"en": 2},
+        format_counts={"text": 2},
+        label_counts={"unlabeled": 2},
+        quality_findings=(),
+        risk_findings=(),
+        characters=100,
+        tokens=50,
+        layout_coverage=0.5,
+        layout_providers=("ocr",),
+        layout_element_count=3,
+        tables=1,
+        ocr_confidence_min=0.2,
+        ocr_confidence_max=0.9,
+        sensitive_match_counts={"email": 1},
+        traceability=1.0,
+        citations=4,
     )
-    written = found.to_dict()
+    written = found.encode()
     assert written[records.KEY] == 2
     assert written["counts"] == {
         "languages": {"en": 2},
@@ -397,30 +443,32 @@ def test_a_document_curation_is_version_two_with_groups():
     assert written["duplicates"] == [["a", "b"]]
     assert written["ready"] is True
     content = {k: v for k, v in written.items() if k != records.KEY}
-    old = records.downgrade(report.Curation.migrations, content)
+    old = records.History(report.Curation.migrations).downgrade(content)
     assert old["ocr_confidence_min"] == 0.2
     assert old["source_traceability_coverage"] == 1.0
-    assert curation.identify(written) == (DIGEST, 2)
+    assert curation.Datasheet.identify(written) == (DIGEST, 2)
 
 
 def test_incremental_evidence_is_version_three_and_downgrades():
     point = timeline.Checkpoint("s", 2)
     receipt = incremental.evidence.Ack("s", ("a",), ("b",), point)
-    written = receipt.to_dict()
+    written = receipt.encode()
     assert written[records.KEY] == 3
     content = {k: v for k, v in written.items() if k != records.KEY}
-    two = records.downgrade(incremental.evidence.Ack.migrations, content, 2)
+    two = records.History(incremental.evidence.Ack.migrations).downgrade(
+        content, 2
+    )
     assert two["source_identity"] == "s"
-    assert two["checkpoint"] == point.to_dict()
+    assert two["checkpoint"] == point.encode()
     done = incremental.evidence.Consumption("s", "g", receipt, ("a",))
-    stored = done.to_dict()
+    stored = done.encode()
     assert stored[records.KEY] == 3
     assert (stored["consumer"], stored["acknowledged"]) == ("g", ["a"])
 
 
 def test_a_compatibility_record_nests_its_snapshots():
     compatibility = registry.Compatibility("p", "c", ("x",), (), ())
-    written = compatibility.to_dict()
+    written = compatibility.encode()
     assert written["snapshots"] == {"previous": "p", "current": "c"}
     assert written["status"] == "additive"
     old = registry.Compatibility.KEYS.downgrade(written)
@@ -431,9 +479,9 @@ def test_store_records_write_single_words():
     rule = quality.Finding(
         "r", quality.Severity.QUARANTINE, False, 1, True, (3,), "d"
     )
-    assert rule.to_dict()["granular"] is True
+    assert rule.encode()["granular"] is True
     assessment = quality.Assessment("train", "s1", "d", (rule,), "x", 9, 8)
-    written = assessment.to_dict()
+    written = assessment.encode()
     assert written["snapshot"] == "s1"
     assert written["rows"] == {"received": 9, "used": 8}
     assert written["findings"][0]["granular"] is True
@@ -445,7 +493,7 @@ def test_store_records_write_single_words():
         staleness=None,
         lineage=("a",),
     )
-    stored = read.to_dict()
+    stored = read.encode()
     assert stored["identifier"] == "identifier"
     assert stored["digests"] == {"schema": "schema_digest"}
     assert stored["schema_version"] == "schema_version"
@@ -459,14 +507,14 @@ def test_a_baseline_profile_writes_missing_and_reads_versions_one_and_two():
     plan = data.Blueprint(numeric=("x",), categorical=())
     output = pandas.Series(["a", "b", "a", "a"])
     profile = reference.Baseline.build(frame, plan, output, "label", {})
-    written = profile.to_dict()
+    written = profile.encode()
     assert written[records.KEY] == 3
     assert written["features"]["x"]["missing"] == 0.25
     assert "missing_rate" not in written["output"]
     content = {k: v for k, v in written.items() if k != records.KEY}
-    two = records.downgrade(reference.Baseline.migrations, content, 2)
+    two = records.History(reference.Baseline.migrations).downgrade(content, 2)
     assert two["features"]["x"]["missing_rate"] == 0.25
-    loaded = reference.Baseline.from_dict({**two, records.KEY: 2})
+    loaded = reference.Baseline.decode({**two, records.KEY: 2})
     assert loaded == profile
     assert reference.rebuild(two["output"]) == profile.output
 
@@ -475,20 +523,25 @@ def test_a_catalog_writes_identity_and_digest_and_reads_version_two(tmp_path):
     result = manifest.Catalog.observe(
         [{"text": "a"}, {"text": "b"}], source="file:///tmp/r.jsonl"
     )
-    written = result.to_dict()
+    written = result.encode()
     assert written["schema_version"] == manifest.CATALOG_SCHEMA_VERSION == 3
     assert written["digest"] == result.digest
     assert written["source"]["identity"] == result.source.identity
     assert "catalog_digest" not in written
     content = {k: v for k, v in written.items() if k != "digest"}
     content.pop(records.KEY)
-    two = records.downgrade(manifest.Catalog.migrations, content, 2)
+    two = records.History(manifest.Catalog.migrations).downgrade(content, 2)
     assert "source_identity" in two["source"]
     stored = {**two, records.KEY: 2}
     path = tmp_path / "catalog.json"
     path.write_text(
-        json.dumps({**stored, "catalog_digest": canon.fingerprint(stored)}),
+        json.dumps(
+            {
+                **stored,
+                "catalog_digest": canon.Canon(value=stored).fingerprint(),
+            }
+        ),
         encoding="utf-8",
     )
     assert manifest.Catalog.read(path) == result
-    assert identity.Source.from_dict(two["source"]) == result.source
+    assert identity.Source.decode(two["source"]) == result.source

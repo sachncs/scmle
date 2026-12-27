@@ -53,7 +53,7 @@ def assign(
         ValueError: If `assignment_prob` is not strictly between 0 and 1 or
             is not a finite number, or if `salt` is blank.
     """
-    q = qualification.finite(assignment_prob, "assignment_prob")
+    q = qualification.Field("assignment_prob").finite(assignment_prob)
     if not 0.0 < q < 1.0:
         raise errors.InputError(
             "assignment_prob must be strictly between 0 and 1"
@@ -123,9 +123,9 @@ def mismatch(challenger: int, total: int, assignment_prob: float) -> float:
     Raises:
         ValueError: If `challenger` lies outside [0, `total`]. A `total`
             that is not an integer of at least 1 is rejected by
-            `qualification.count` with a `ValueError`.
+            `qualification.Field.count` with a `ValueError`.
     """
-    qualification.count(total, "total", minimum=1)
+    qualification.Field("total").count(total, minimum=1)
     if not 0 <= challenger <= total:
         raise errors.InputError("challenger count must lie in [0, total]")
     return float(stats.binomtest(challenger, total, assignment_prob).pvalue)
@@ -198,7 +198,7 @@ def simulate(
     `effect`; peeking after every unit up to `n_max`.
 
     A `runs` that is not an integer of at least 1 is rejected by
-    `qualification.count` with a `ValueError`.
+    `qualification.Field.count` with a `ValueError`.
 
     Args:
         plan: The rollout plan giving the assignment probability, metric
@@ -216,9 +216,11 @@ def simulate(
         number of units at the crossing over the runs that crossed (None
         if none crossed), `n_max` and `runs`.
     """
-    qualification.count(runs, "runs", minimum=1)
+    qualification.Field("runs").count(runs, minimum=1)
     chosen = float(plan.promotion) if level is None else level
-    rng = randomness.spawn(seed, "decision.design.esn", 0)
+    rng = randomness.Stream(
+        seed=seed, component="decision.design.esn", index=0
+    ).spawn()
     q = plan.assignment
     arm = (rng.random((runs, plan.limit)) < q).astype(float)
     y = (rng.random((runs, plan.limit)) < p_control + effect * arm).astype(

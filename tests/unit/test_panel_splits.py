@@ -43,7 +43,7 @@ def ahead(embargo=0):
 
 
 def grouped(frame, **options):
-    settings = spec(group_column="g", time_column="t", **options)
+    settings = spec(group="g", time="t", **options)
     return temporal.Succession(settings, tasks.Task.REGRESSION).partition(frame)
 
 
@@ -137,7 +137,7 @@ def test_grouped_temporal_refuses_too_few_groups():
 
 
 def test_grouped_temporal_needs_its_columns():
-    settings = spec(time_column="t")
+    settings = spec(time="t")
     strategy = temporal.Succession(settings, tasks.Task.REGRESSION)
     with pytest.raises(errors.BlockedError, match=r"data\.group\b"):
         strategy.partition(weeks())
@@ -151,7 +151,7 @@ def test_grouped_temporal_refuses_missing_groups():
 
 
 def test_the_splitter_applies_grouped_temporal_end_to_end():
-    settings = spec(group_column="g", time_column="t")
+    settings = spec(group="g", time="t")
     settings = settings.model_copy(
         update={
             "validation": settings.validation.model_copy(
@@ -193,7 +193,7 @@ def test_spatial_blocks_keep_every_block_on_one_side():
     part = strategy.partition(frame)
     points = frame[["easting", "northing"]].to_numpy()
     side = strategy.side(frame)
-    places = blocks.label(points, side)
+    places = blocks.Blocks(points=points).label(side)
     assert not set(places[part.test]) & set(places[part.development])
     local = places[part.development]
     validated = numpy.concatenate([fold[1] for fold in part.folds])
@@ -207,8 +207,10 @@ def test_spatial_blocks_keep_every_block_on_one_side():
 def test_spatial_block_side_is_derived_from_the_label():
     frame = field(names=("easting", "northing"))
     points = frame[["easting", "northing"]].to_numpy()
-    gram = blocks.variogram(points, blocks.encode(frame["y"], False), 7)
-    expected = blocks.design(points, gram, 5)[0]
+    gram = blocks.Variogram.estimate(
+        points, blocks.Variogram.columns(frame["y"], False), 7
+    )
+    expected = blocks.Blocks(points=points).design(gram, 5)[0]
     assert tiled().side(frame) == expected
     assert expected >= 100.0
 
@@ -271,7 +273,7 @@ def test_the_splitter_applies_spatial_block_end_to_end():
     assert len(manifest.folds) == 4
     points = frame[["lon", "lat"]].to_numpy()
     strategy = spatial.Tiling(settings, tasks.Task.BINARY)
-    places = blocks.label(points, strategy.side(frame))
+    places = blocks.Blocks(points=points).label(strategy.side(frame))
     tested = set(places[list(manifest.test)])
     assert not tested & set(places[list(manifest.training)])
     assert len(manifest.test) + len(manifest.training) == len(frame)

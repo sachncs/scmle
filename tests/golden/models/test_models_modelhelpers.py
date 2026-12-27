@@ -8,7 +8,6 @@ the refactor moves a function onto the class named in the census.
 
 import importlib
 import os
-import warnings
 
 import numpy
 import pandas
@@ -438,36 +437,28 @@ class TestRanking:
 
 
 class TestRegistry:
-    """The deprecated registry calls and the built-in inventory."""
+    """User adapters in the shared registry and the built-in inventory."""
 
     def test_calls(self, golden):
-        module = "scmle.models.registry"
-        deprecate = golden.locate(module, "deprecate", "Catalog")
-        extensions = golden.locate(module, "extensions", "Catalog")
-        adopt = golden.locate(module, "adopt", "Catalog")
-        deregister = golden.locate(module, "deregister", "Catalog")
-        inventory = golden.locate(module, "inventory", "Catalog")
+        inventory = golden.locate(
+            "scmle.models.registry", "inventory", "Catalog"
+        )
+        kind = plugins.Kind.ESTIMATORS
         adapter = registry.Catalog.stock(include_user=False).get("ridge")
         clone = type(adapter).__new__(type(adapter))
         vars(clone).update(vars(adapter))
         clone.name = "golden_adopted"
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            deprecate("call", "successor")
-            before = sorted(extensions())
-            adopt(clone)
-            twice = golden.attempt(adopt, clone)
-            adopt(clone, replace=True)
-            during = "golden_adopted" in extensions()
-            deregister("golden_adopted")
-            deregister("golden_adopted")
-            after = "golden_adopted" in extensions()
+        before = sorted(plugins.REGISTRY.entries(kind))
+        plugins.REGISTRY.enrol(kind, clone.name, clone)
+        twice = golden.attempt(plugins.REGISTRY.enrol, kind, clone.name, clone)
+        plugins.REGISTRY.enrol(kind, clone.name, clone, replace=True)
+        during = "golden_adopted" in plugins.REGISTRY.entries(kind)
+        plugins.REGISTRY.withdraw(kind, "golden_adopted")
+        plugins.REGISTRY.withdraw(kind, "golden_adopted")
+        after = "golden_adopted" in plugins.REGISTRY.entries(kind)
         golden.check(
             "models.registry.calls",
             {
-                "warnings": [
-                    [w.category.__name__, str(w.message)] for w in caught
-                ],
                 "golden_before": [n for n in before if n.startswith("golden")],
                 "twice": twice,
                 "during": during,
@@ -617,28 +608,23 @@ class TestSurvival:
     """Kaplan-Meier and step lookup of `scmle.models.survival.estimators`."""
 
     def test_curves(self, golden):
-        module = "scmle.models.survival.estimators"
-        kaplan = golden.locate(module, "kaplan_meier", "Curve")
-        stair = golden.locate(module, "stair", "Curve")
+        module = importlib.import_module("scmle.models.survival.estimators")
         duration = numpy.array([5.0, 3.0, 3.0, 8.0, 1.0, 9.0, 6.0, 3.0])
         event = numpy.array([1, 1, 0, 1, 1, 0, 1, 1])
-        moments, values = kaplan(duration, event)
+        curve = module.Curve.estimate(duration, event)
+        censored = module.Curve.estimate(
+            numpy.array([1.0, 2.0]), numpy.array([0, 0])
+        )
+        empty = module.Curve(moments=numpy.array([]), levels=numpy.array([]))
         golden.check(
             "models.survival.curves",
             {
-                "kaplan_meier": [moments, values],
-                "kaplan_meier_censored": kaplan(
-                    numpy.array([1.0, 2.0]), numpy.array([0, 0])
+                "kaplan_meier": [curve.moments, curve.levels],
+                "kaplan_meier_censored": (censored.moments, censored.levels),
+                "stair": curve.at(
+                    numpy.array([0.0, 1.0, 2.5, 3.0, 100.0]), 1.0
                 ),
-                "stair": stair(
-                    moments,
-                    values,
-                    numpy.array([0.0, 1.0, 2.5, 3.0, 100.0]),
-                    1.0,
-                ),
-                "stair_empty": stair(
-                    numpy.array([]), numpy.array([]), numpy.array([1.0]), 0.7
-                ),
+                "stair_empty": empty.at(numpy.array([1.0]), 0.7),
             },
         )
 
@@ -714,35 +700,42 @@ class TestUplift:
     """Outcome models of `scmle.models.uplift.estimators`."""
 
     def test_models(self, golden):
-        module = "scmle.models.uplift.estimators"
-        booster = golden.locate(module, "booster", "Boosted")
-        linear = golden.locate(module, "linear", "Linear")
-        model = golden.locate(module, "model", "Family")
-        train = golden.locate(module, "train", "Learner")
-        expected = golden.locate(module, "expected", "Learner")
-        split = golden.locate(module, "split", "Learner")
+        found = importlib.import_module("scmle.models.uplift.estimators")
+        label = found.Learner(classify=True, kind="linear")
+        number = found.Learner(classify=False, kind="linear")
+        split = found.Learner.split
         features, target = Samples.frame(rows=80)
         single = pandas.Series(numpy.ones(80, dtype=int))
         zeros = pandas.Series(numpy.zeros(80, dtype=int))
-        linear_fit = train("linear", True, 0, features, target)
-        ridge_fit = train("linear", False, 0, features, features.b)
-        constant = train("linear", True, 0, features, single)
-        absent = train("linear", True, 0, features, zeros)
+        linear_fit = label.train(features, target)
+        ridge_fit = number.train(features, features.b)
+        constant = label.train(features, single)
+        absent = label.train(features, zeros)
         golden.check(
             "models.uplift.models",
             {
                 "booster": [
-                    Samples.described(booster(True, 1)),
-                    Samples.described(booster(False, 1)),
+                    Samples.described(
+                        found.Boosted(classify=True, seed=1).fresh()
+                    ),
+                    Samples.described(
+                        found.Boosted(classify=False, seed=1).fresh()
+                    ),
                 ],
                 "linear": [
-                    Samples.described(linear(True, 1)),
-                    Samples.described(linear(False, 1)),
+                    Samples.described(
+                        found.Linear(classify=True, seed=1).fresh()
+                    ),
+                    Samples.described(
+                        found.Linear(classify=False, seed=1).fresh()
+                    ),
                 ],
                 "model": [
                     golden.attempt(
                         lambda kind=kind: Samples.described(
-                            model(kind, True, 2)
+                            found.Family.named(
+                                kind, classify=True, seed=2
+                            ).fresh()
                         )
                     )
                     for kind in ("linear", "boosting", "forest")
@@ -753,10 +746,10 @@ class TestUplift:
                     Samples.described(constant),
                 ],
                 "expected": [
-                    expected(linear_fit, features.iloc[:5], True),
-                    expected(ridge_fit, features.iloc[:5], False),
-                    expected(constant, features.iloc[:3], True),
-                    expected(absent, features.iloc[:3], True),
+                    label.expected(linear_fit, features.iloc[:5]),
+                    number.expected(ridge_fit, features.iloc[:5]),
+                    label.expected(constant, features.iloc[:3]),
+                    label.expected(absent, features.iloc[:3]),
                 ],
                 "split": split([1, 0, 1, 1, 0]),
                 "split_text": split(pandas.Series(["1", "0", "1"])),

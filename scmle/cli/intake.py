@@ -159,7 +159,7 @@ class Cataloging(command.Command):
                     f"failed to write catalog artifact {args.output}: {error}"
                 ) from error
 
-        print(json.dumps(result.to_dict(), ensure_ascii=False, sort_keys=True))
+        print(json.dumps(result.encode(), ensure_ascii=False, sort_keys=True))
         return command.EXIT_OK
 
 
@@ -362,7 +362,7 @@ class Charter(command.Command):
             if args.key_file
             else None
         )
-        if signing.keying(key) is None:
+        if signing.Signer.keying(key) is None:
             raise errors.ConfigError(
                 "no signing key: set SCMLE_SIGNING_KEY or pass --key-file"
             )
@@ -420,12 +420,12 @@ class Frame(command.Command):
         Returns:
             EXIT_BLOCKED (2) if the framing was refused, else EXIT_OK (0).
         """
-        source = draft.Offer.from_dict(contracts.deserialize(args.source))
+        source = draft.Offer.decode(contracts.deserialize(args.source))
         dates = [c for c in args.parse_dates.split(",") if c]
         frame = pandas.read_csv(args.data, parse_dates=dates)
         text = pathlib.Path(args.request).read_text(encoding="utf-8")
         model = (
-            costs.Tariff.from_dict(contracts.deserialize(args.cost_model))
+            costs.Tariff.decode(contracts.deserialize(args.cost_model))
             if args.cost_model
             else None
         )
@@ -449,7 +449,7 @@ class Frame(command.Command):
         written = draft.emit(result, output)
         if result.charter is not None:
             (output / "charter.json").write_text(
-                json.dumps(result.charter.to_dict(), indent=2) + "\n",
+                json.dumps(result.charter.encode(), indent=2) + "\n",
                 encoding="utf-8",
                 newline="\n",
             )

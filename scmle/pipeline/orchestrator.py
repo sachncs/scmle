@@ -96,7 +96,7 @@ class Orchestrator:
             registry.load()
         self.registry = registry
         self.policy = policy or selection.Averager(spec.selection)
-        self.stages = scmle.runtime.engine.order(
+        self.stages = scmle.runtime.engine.CLASSES.order(
             confine(stages or scmle.pipeline.stages.sequence())
         )
         self.pipeline = engine.Pipeline(self.stages)
@@ -198,7 +198,7 @@ class Orchestrator:
         store.save("environment.lock", lock())
         journal.Journal.locate(store.directory).start(self.spec.digest())
         docket = archive.Directory(store.directory, self.spec.digest())
-        with logs.bind(run=store.run):
+        with logs.Stamp.bind(run=store.run):
             return self.execute(store, approved, docket, "run created")
 
     def resume(self, run_directory: str | pathlib.Path) -> results.Run:
@@ -233,7 +233,7 @@ class Orchestrator:
         """
         store = scmle.artifacts.store.Workspace.open(run_directory)
         docket = archive.Directory.open(store.directory, self.spec)
-        with logs.bind(run=store.run):
+        with logs.Stamp.bind(run=store.run):
             return self.execute(store, docket.plan(), docket, "run resumed")
 
     @classmethod
@@ -405,7 +405,7 @@ def enlist(
         store.directory.parent / "experiments.sqlite"
     )
     tracker.commence(
-        store.run, spec.digest(), str(store.directory), events.stamp()
+        store.run, spec.digest(), str(store.directory), events.Event.stamp()
     )
     tracker.revise(store.run, config_json=spec.canonize())
     log.listeners.append(functools.partial(tracker.listen, store.run))

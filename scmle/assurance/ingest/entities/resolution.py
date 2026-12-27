@@ -40,7 +40,7 @@ class Resolution:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {"reduction_ratio": "reduction", "skipped_blocks": "skipped"},
             groups={"thresholds": {"t_group": "group", "t_match": "linkage"}},
         ),
@@ -57,7 +57,7 @@ class Resolution:
     estimate: Estimate | None
     tier: qualification.Tier
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the resolution, for `entity_resolution.json`.
 
         Returns:
@@ -81,7 +81,7 @@ class Resolution:
             },
             "estimate": None
             if self.estimate is None
-            else self.estimate.to_dict(),
+            else self.estimate.encode(),
         }
 
 

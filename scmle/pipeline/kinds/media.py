@@ -33,7 +33,7 @@ from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.data.readers import streaming
 from scmle.data.readers import tabular
-from scmle.pipeline import profiler
+from scmle.pipeline import pricing
 from scmle.pipeline.kinds import rows
 
 SOURCE = "path"
@@ -254,7 +254,7 @@ class Media(rows.Rows):
             ]
             table = pandas.DataFrame(found, columns=[SOURCE, data.target])
         elif root.is_file():
-            table = tabular.read(root)
+            table = tabular.Loader().load(root)
             table = table.rename(
                 columns={self.column(table, root.parent): SOURCE}
             )
@@ -433,11 +433,11 @@ class Media(rows.Rows):
             budget: The run's time budget in seconds.
 
         Returns:
-            `profiler.estimate` plus `seconds` per file and `pair` per pair
+            `pricing.Price.estimate` plus `seconds` per file and `pair` per pair
             of files.
         """
         return (
-            profiler.estimate(rows, columns, classes, budget)
+            pricing.Price.estimate(rows, columns, classes, budget)
             + rows * self.seconds
             + rows * rows * self.pair
         )

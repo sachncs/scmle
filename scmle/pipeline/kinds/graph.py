@@ -11,7 +11,7 @@ Each node becomes one row: its features with four structural features
 (out-degree, in-degree, strength, the summed weight of its edges, and the
 mean degree of its neighbours). A node is predicted when it is first seen,
 so in a timed graph its structural features count only the edges known by
-then: its first timed edge (`graph.debut`), or the node table's declared
+then: its first timed edge (`graph.Dataset.debut`), or the node table's declared
 `data.time`. No feature counts an edge from the future of the node
 it describes. The split key (`rows.KEY`) is that time, so the shared
 splitter holds out the latest-seen nodes and trains only on earlier ones
@@ -253,9 +253,7 @@ class Graph(rows.Rows):
                 {"reserved": sorted(reserved)},
             )
         try:
-            edges = graph.edgelist(
-                locate(root, "edges", LISTS), time_column=TIME
-            )
+            edges = graph.Edgelist(time=TIME).read(locate(root, "edges", LISTS))
         except graph.GraphError as error:
             raise errors.DataError(str(error), {"uri": str(root)}) from error
         known = set(identities)
@@ -294,7 +292,7 @@ class Graph(rows.Rows):
         Raises:
             DataError: If a declared time is not a time, or a timed graph
                 is partly timed or has a node without an edge
-                (`graph.chronicle`).
+                (`graph.Dataset.chronicle`).
         """
         column = spec.data.time
         if column:
@@ -310,14 +308,14 @@ class Graph(rows.Rows):
             return [None] * len(listing)
         dataset = graph.Dataset.connect(edges, nodes=listing[IDENTITY].tolist())
         try:
-            graph.chronicle(dataset)
+            dataset.chronicle()
         except graph.TemporalError as error:
             raise errors.DataError(
                 f"{error}; declare data.time on the node table to "
                 "say when each node is predicted",
                 {"uri": spec.data.uri},
             ) from error
-        seen = graph.debut(dataset)
+        seen = dataset.debut()
         return [seen[node] for node in listing[IDENTITY]]
 
     def rows(

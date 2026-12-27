@@ -45,7 +45,7 @@ PHASES = ("before", "after")
 DEFAULT = scmle.pipeline.stages.sequence()
 STAGES = len(DEFAULT)
 KEPT = [
-    engine.recorded(type(stage))
+    engine.CLASSES.recorded(type(stage))
     for stage in DEFAULT
     if stage.makes is not None and issubclass(stage.makes, products.Kept)
 ]
@@ -127,7 +127,7 @@ def test_a_run_killed_at_a_stage_boundary_resumes_or_is_refused(
     assert child.returncode == -signal.SIGKILL, child.stderr[-2000:]
     directory = run_directory(tmp_path)
     assert not (directory / archive.MARKER).exists()
-    config = stage_child.spec().config_hash()
+    config = stage_child.spec().digest()
     before = archive.Directory(directory, config).read()
     assert len(before) == index + (phase == "after")
     spent = max((record["elapsed"] for record in before), default=0.0)
@@ -153,7 +153,7 @@ def test_a_run_killed_at_a_stage_boundary_resumes_or_is_refused(
     assert executed == [
         type(stage).__name__
         for stage in DEFAULT
-        if engine.recorded(type(stage)) not in restored
+        if engine.CLASSES.recorded(type(stage)) not in restored
     ]
     after = archive.Directory(directory, config).read()
     assert len(after) == STAGES

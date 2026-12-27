@@ -67,7 +67,7 @@ def test_every_step_kind_has_a_title_in_order():
 
 def test_a_finding_dumps_its_three_fields():
     item = finding.Finding("missing_link", "question", "gone")
-    assert item.to_dict() == {
+    assert item.encode() == {
         "kind": "missing_link",
         "step": "question",
         "detail": "gone",
@@ -358,7 +358,9 @@ def test_a_failed_acceptance_criterion_is_not_met(folder):
 def test_verify_records_nothing_for_a_good_signature(tmp_path):
     state = planning.Planning(tmp_path, {"analyst": "k"})
     charter = {"q": 1}
-    state.verify({"signature": signing.mac(charter, "k")}, charter, "question")
+    state.verify(
+        {"signature": signing.Signer(key="k").mac(charter)}, charter, "question"
+    )
     assert state.findings == []
 
 

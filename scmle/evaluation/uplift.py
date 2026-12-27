@@ -167,14 +167,14 @@ class Propensity:
     note: str
     balance_p_value: float | None = None
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the JSON-ready record.
 
         Returns:
             A mapping of the fields.
         """
-        return records.upgrade(
-            self.migrations, dataclasses.asdict(self), records.ORIGIN
+        return records.History(self.migrations).upgrade(
+            dataclasses.asdict(self), records.ORIGIN
         )
 
 

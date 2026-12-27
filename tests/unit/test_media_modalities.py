@@ -32,7 +32,9 @@ def failing_probe(payload: bytes) -> audio.Metadata:
 
 def flac_probe(payload: bytes) -> audio.Metadata:
     """Represent metadata returned by an explicit non-WAV codec adapter."""
-    return audio.Metadata("flac", 16_000, 1, len(payload))
+    return audio.Metadata(
+        format="flac", sample_rate=16_000, channels=1, frame_count=len(payload)
+    )
 
 
 def test_audio_wav_ingestion_preserves_identity_and_profile():
@@ -101,8 +103,12 @@ def test_audio_transcript_provenance_is_bounded_and_curated():
         version="2026.10",
         language="en",
         segments=(
-            audio.Segment(0.0, 0.5, "hello", 0.9),
-            audio.Segment(0.5, 1.0, "world", 0.8),
+            audio.Segment(
+                start_seconds=0.0, end_seconds=0.5, text="hello", confidence=0.9
+            ),
+            audio.Segment(
+                start_seconds=0.5, end_seconds=1.0, text="world", confidence=0.8
+            ),
         ),
         confidence=0.85,
     )
@@ -114,7 +120,7 @@ def test_audio_transcript_provenance_is_bounded_and_curated():
 
     assert sample.profile().transcript_present
     assert sample.profile().transcript_segment_count == 2
-    assert transcript.to_dict()["version"] == "2026.10"
+    assert transcript.encode()["version"] == "2026.10"
     assert report.profile["transcript_coverage"] == 1.0
     assert report.profile["transcript_sources"] == ["transcriber://run-7"]
     assert report.profile["transcript_segment_count"] == 2
@@ -130,7 +136,9 @@ def test_audio_transcript_confidence_and_timing_fail_closed():
         provider="acme-asr",
         version="2026.10",
         language="en",
-        segments=(audio.Segment(0.0, 0.5, "hello"),),
+        segments=(
+            audio.Segment(start_seconds=0.0, end_seconds=0.5, text="hello"),
+        ),
     )
     report = audio.Dataset(
         (
@@ -149,7 +157,9 @@ def test_audio_transcript_confidence_and_timing_fail_closed():
         provider="acme-asr",
         version="2026.10",
         language="en",
-        segments=(audio.Segment(0.0, 2.0, "too long"),),
+        segments=(
+            audio.Segment(start_seconds=0.0, end_seconds=2.0, text="too long"),
+        ),
     )
     with pytest.raises(audio.ValidationError, match="exceeds audio"):
         audio.Sample.decode(
@@ -160,7 +170,7 @@ def test_audio_transcript_confidence_and_timing_fail_closed():
 def test_audio_curation_blocks_conflicting_duplicate_labels():
     """Duplicate audio bytes cannot silently carry incompatible labels.
 
-    Also enforces website/src/pages/docs/api.astro:165.
+    Also enforces website/src/pages/docs/api.astro:167.
     """
     dataset = audio.Dataset(
         (
@@ -267,13 +277,13 @@ def test_video_metadata_is_explicit_and_profiled():
 def test_video_curation_records_explicit_audio_video_synchronization():
     """Synchronization claims require measured timing and tolerance."""
     metadata = video.Metadata(
-        "mp4",
-        2,
-        2,
-        60,
-        30.0,
-        "h264",
-        1,
+        format="mp4",
+        width=2,
+        height=2,
+        frames=60,
+        rate=30.0,
+        codec="h264",
+        tracks=1,
         audio_duration_seconds=2.02,
         offset=0.05,
         tolerance=0.1,
@@ -294,7 +304,9 @@ def test_video_curation_records_explicit_audio_video_synchronization():
 
 def test_video_curation_hash_matches_source_order_identity():
     """Video curation remains attached when source order is non-sorted."""
-    metadata = video.Metadata("mp4", 2, 2, 1, 1.0, "h264")
+    metadata = video.Metadata(
+        format="mp4", width=2, height=2, frames=1, rate=1.0, codec="h264"
+    )
     dataset = video.Dataset(
         (
             video.Sample.decode(b"z-video", metadata, "z-last.mp4"),
@@ -308,11 +320,13 @@ def test_video_curation_hash_matches_source_order_identity():
 def test_video_temporal_split_normalizes_time_and_records_coverage():
     """Observation times support UTC-safe future evaluation evidence.
 
-    Also enforces website/src/pages/docs/api.astro:397.
+    Also enforces website/src/pages/docs/api.astro:401.
     Also enforces website/src/pages/docs/data.astro:282.
     Also enforces website/src/pages/docs/modalities.astro:42.
     """
-    metadata = video.Metadata("mp4", 2, 2, 1, 1.0, "h264")
+    metadata = video.Metadata(
+        format="mp4", width=2, height=2, frames=1, rate=1.0, codec="h264"
+    )
     samples = tuple(
         video.Sample.decode(
             f"video-{index}".encode(),
@@ -344,11 +358,13 @@ def test_video_temporal_split_normalizes_time_and_records_coverage():
 def test_video_temporal_state_fails_closed_when_incomplete():
     """Missing observation times remain explicit before temporal splitting.
 
-    Also enforces website/src/pages/docs/api.astro:397.
+    Also enforces website/src/pages/docs/api.astro:401.
     Also enforces website/src/pages/docs/data.astro:282.
     Also enforces website/src/pages/docs/data.astro:361.
     """
-    metadata = video.Metadata("mp4", 2, 2, 1, 1.0, "h264")
+    metadata = video.Metadata(
+        format="mp4", width=2, height=2, frames=1, rate=1.0, codec="h264"
+    )
     dataset = video.Dataset(
         (
             video.Sample.decode(
@@ -376,24 +392,32 @@ def test_video_temporal_state_fails_closed_when_incomplete():
     with pytest.raises(video.TemporalError, match="every video"):
         dataset.cutover("2026-01-02T00:00:00Z")
     with pytest.raises(video.TemporalError, match="timezone"):
-        video.timestamp("2026-01-01T00:00:00")
+        video.Sample.timestamp("2026-01-01T00:00:00")
 
 
 def test_video_curation_blocks_measured_sync_drift_and_surfaces_unknown_sync():
     """Sync drift blocks timing-dependent data while missing evidence is visible."""
     drifted = video.Metadata(
-        "mp4",
-        2,
-        2,
-        60,
-        30.0,
-        "h264",
-        1,
+        format="mp4",
+        width=2,
+        height=2,
+        frames=60,
+        rate=30.0,
+        codec="h264",
+        tracks=1,
         audio_duration_seconds=2.4,
         offset=0.4,
         tolerance=0.1,
     )
-    unknown = video.Metadata("mp4", 2, 2, 60, 30.0, "h264", 1)
+    unknown = video.Metadata(
+        format="mp4",
+        width=2,
+        height=2,
+        frames=60,
+        rate=30.0,
+        codec="h264",
+        tracks=1,
+    )
 
     drift_report = video.Dataset(
         (video.Sample.decode(b"drift", drifted, "drift.mp4"),)
@@ -414,7 +438,9 @@ def test_video_curation_blocks_measured_sync_drift_and_surfaces_unknown_sync():
 
 def test_video_rejects_hash_mismatch():
     """A persisted video cannot claim an identity different from its bytes."""
-    metadata = video.Metadata("mp4", 2, 2, 1, 1.0, "raw")
+    metadata = video.Metadata(
+        format="mp4", width=2, height=2, frames=1, rate=1.0, codec="raw"
+    )
 
     with pytest.raises(ValueError, match="file_hash"):
         video.Sample(
@@ -427,8 +453,12 @@ def test_video_rejects_hash_mismatch():
 
 def test_video_curation_surfaces_encoding_and_dimension_drift():
     """Video curation records normalization risks instead of guessing."""
-    first_metadata = video.Metadata("mp4", 2, 2, 1, 1.0, "h264")
-    second_metadata = video.Metadata("webm", 4, 4, 2, 1.0, "vp9")
+    first_metadata = video.Metadata(
+        format="mp4", width=2, height=2, frames=1, rate=1.0, codec="h264"
+    )
+    second_metadata = video.Metadata(
+        format="webm", width=4, height=4, frames=2, rate=1.0, codec="vp9"
+    )
     dataset = video.Dataset(
         (
             video.Sample.decode(b"one", first_metadata, "one.mp4"),
@@ -449,9 +479,11 @@ def test_video_curation_surfaces_encoding_and_dimension_drift():
 def test_video_curation_blocks_conflicting_duplicate_labels():
     """Duplicate video bytes cannot silently carry incompatible labels.
 
-    Also enforces website/src/pages/docs/api.astro:165.
+    Also enforces website/src/pages/docs/api.astro:167.
     """
-    metadata = video.Metadata("mp4", 2, 2, 1, 1.0, "h264")
+    metadata = video.Metadata(
+        format="mp4", width=2, height=2, frames=1, rate=1.0, codec="h264"
+    )
     dataset = video.Dataset(
         (
             video.Sample.decode(
@@ -478,7 +510,15 @@ def test_video_metadata_features_are_numeric_and_decoder_free():
     Also enforces website/src/pages/docs/data.astro:282.
     Also enforces website/src/pages/docs/data.astro:360.
     """
-    metadata = video.Metadata("mp4", 1920, 1080, 60, 30.0, "h264", 1)
+    metadata = video.Metadata(
+        format="mp4",
+        width=1920,
+        height=1080,
+        frames=60,
+        rate=30.0,
+        codec="h264",
+        tracks=1,
+    )
     sample = video.Sample.decode(b"video-bytes", metadata, source="sample.mp4")
 
     prepared = video.Dataset((sample,)).numerize()
@@ -498,10 +538,18 @@ def test_video_metadata_features_are_numeric_and_decoder_free():
 def test_video_metadata_features_preserve_sample_order():
     """Feature rows remain bound to canonical source order."""
     first = video.Sample.decode(
-        b"one", video.Metadata("mp4", 2, 2, 2, 2.0, "h264"), "one.mp4"
+        b"one",
+        video.Metadata(
+            format="mp4", width=2, height=2, frames=2, rate=2.0, codec="h264"
+        ),
+        "one.mp4",
     )
     second = video.Sample.decode(
-        b"two", video.Metadata("mp4", 4, 2, 4, 2.0, "h264"), "two.mp4"
+        b"two",
+        video.Metadata(
+            format="mp4", width=4, height=2, frames=4, rate=2.0, codec="h264"
+        ),
+        "two.mp4",
     )
 
     prepared = video.Dataset((first, second)).numerize()
@@ -513,7 +561,9 @@ def test_video_metadata_features_preserve_sample_order():
 
 def test_video_frame_features_use_a_bounded_explicit_decoder():
     """Temporal features record evenly sampled frame identities."""
-    metadata = video.Metadata("mp4", 4, 4, 5, 2.0, "h264")
+    metadata = video.Metadata(
+        format="mp4", width=4, height=4, frames=5, rate=2.0, codec="h264"
+    )
     sample = video.Sample.decode(b"video-bytes", metadata, source="sample.mp4")
     calls: list[int] = []
 
@@ -538,9 +588,11 @@ def test_video_frame_features_use_a_bounded_explicit_decoder():
 def test_video_frame_features_reject_oversized_decoded_frames():
     """A decoder cannot bypass the configured per-frame resource budget.
 
-    Also enforces website/src/pages/docs/api.astro:395.
+    Also enforces website/src/pages/docs/api.astro:399.
     """
-    metadata = video.Metadata("mp4", 4, 4, 1, 1.0, "h264")
+    metadata = video.Metadata(
+        format="mp4", width=4, height=4, frames=1, rate=1.0, codec="h264"
+    )
     sample = video.Sample.decode(b"video-bytes", metadata, source="sample.mp4")
 
     with pytest.raises(video.VideoError, match="pixel limit"):
@@ -555,7 +607,14 @@ def test_video_split_keeps_explicit_subject_groups_together():
     samples = tuple(
         video.Sample.decode(
             f"video-{index}".encode(),
-            video.Metadata("mp4", 2, 2, 2, 2.0, "h264"),
+            video.Metadata(
+                format="mp4",
+                width=2,
+                height=2,
+                frames=2,
+                rate=2.0,
+                codec="h264",
+            ),
             source=f"clip-{index}.mp4",
             label="action",
             group_id=f"subject-{index // 2}",
@@ -616,7 +675,7 @@ def test_geospatial_feature_collection_preserves_bounds_and_crs():
 def test_geospatial_identity_binds_crs_and_ignores_feature_order():
     """Equivalent features share identity only when their CRS also matches.
 
-    Also enforces website/src/pages/docs/api.astro:526.
+    Also enforces website/src/pages/docs/api.astro:530.
     Also enforces website/src/pages/docs/data.astro:279.
     """
     first_feature = geospatial.Placemark(
@@ -626,13 +685,13 @@ def test_geospatial_identity_binds_crs_and_ignores_feature_order():
         "second", {"type": "Point", "coordinates": [1, 1]}
     )
     first = geospatial.Dataset(
-        (first_feature, second_feature), crs=" EPSG:4326 "
+        features=(first_feature, second_feature), crs=" EPSG:4326 "
     )
     reordered = geospatial.Dataset(
-        (second_feature, first_feature), crs="EPSG:4326"
+        features=(second_feature, first_feature), crs="EPSG:4326"
     )
     projected = geospatial.Dataset(
-        (first_feature, second_feature), crs="EPSG:3857"
+        features=(first_feature, second_feature), crs="EPSG:3857"
     )
 
     assert first.crs == "EPSG:4326"
@@ -647,11 +706,13 @@ def test_geospatial_identity_binds_labels_and_properties():
     """
     geometry = {"type": "Point", "coordinates": [0, 0]}
     baseline = geospatial.Dataset(
-        (geospatial.Placemark("feature", geometry, {"kind": "park"}, "open"),),
+        features=(
+            geospatial.Placemark("feature", geometry, {"kind": "park"}, "open"),
+        ),
         crs="EPSG:4326",
     )
     changed_label = geospatial.Dataset(
-        (
+        features=(
             geospatial.Placemark(
                 "feature", geometry, {"kind": "park"}, "closed"
             ),
@@ -659,7 +720,7 @@ def test_geospatial_identity_binds_labels_and_properties():
         crs="EPSG:4326",
     )
     changed_property = geospatial.Dataset(
-        (
+        features=(
             geospatial.Placemark(
                 "feature", geometry, {"kind": "school"}, "open"
             ),
@@ -680,7 +741,7 @@ def test_geospatial_spatial_join_records_bounded_same_crs_evidence():
     Also enforces website/src/pages/docs/data.astro:355.
     """
     left = geospatial.Dataset(
-        (
+        features=(
             geospatial.Placemark(
                 "left-a", {"type": "Point", "coordinates": [0, 0]}
             ),
@@ -691,7 +752,7 @@ def test_geospatial_spatial_join_records_bounded_same_crs_evidence():
         crs="EPSG:3857",
     )
     right = geospatial.Dataset(
-        (
+        features=(
             geospatial.Placemark(
                 "right-a", {"type": "Point", "coordinates": [1, 0]}
             ),
@@ -713,10 +774,10 @@ def test_geospatial_spatial_join_records_bounded_same_crs_evidence():
     assert report.matched == 1
     assert report.unmatched_left_count == 1
     assert report.unmatched_right_count == 1
-    assert report.matches == (geospatial.Match("left-a", "right-a"),)
+    assert report.matches == (geospatial.Match(left="left-a", right="right-a"),)
     assert report.left_dataset_hash == left.digest
     assert report.right_dataset_hash == right.digest
-    assert report.to_dict()["predicate"] == "centroid_distance_lt_5/v1"
+    assert report.encode()["predicate"] == "centroid_distance_lt_5/v1"
 
 
 def test_geospatial_spatial_join_rejects_crs_mismatch_and_unbounded_work():
@@ -728,8 +789,8 @@ def test_geospatial_spatial_join_rejects_crs_mismatch_and_unbounded_work():
     feature = geospatial.Placemark(
         "feature", {"type": "Point", "coordinates": [0, 0]}
     )
-    left = geospatial.Dataset((feature,), crs="EPSG:4326")
-    right = geospatial.Dataset((feature,), crs="EPSG:3857")
+    left = geospatial.Dataset(features=(feature,), crs="EPSG:4326")
+    right = geospatial.Dataset(features=(feature,), crs="EPSG:3857")
 
     with pytest.raises(geospatial.GeometryError, match="matching CRS"):
         left.join(right, lambda first, second: True, "always/v1")
@@ -740,7 +801,7 @@ def test_geospatial_spatial_join_rejects_crs_mismatch_and_unbounded_work():
     ):
         left.join(
             geospatial.Dataset(
-                tuple(
+                features=tuple(
                     geospatial.Placemark(
                         f"right-{index}",
                         {"type": "Point", "coordinates": [index, 0]},
@@ -751,7 +812,7 @@ def test_geospatial_spatial_join_rejects_crs_mismatch_and_unbounded_work():
             ),
             lambda first, second: True,
             "always/v1",
-            comparison_limit=2,
+            limit=2,
         )
 
 
@@ -760,7 +821,7 @@ def test_geospatial_spatial_join_rejects_invalid_predicate_output():
     feature = geospatial.Placemark(
         "feature", {"type": "Point", "coordinates": [0, 0]}
     )
-    dataset = geospatial.Dataset((feature,), crs="EPSG:4326")
+    dataset = geospatial.Dataset(features=(feature,), crs="EPSG:4326")
 
     with pytest.raises(
         geospatial.GeometryError,
@@ -772,13 +833,13 @@ def test_geospatial_spatial_join_rejects_invalid_predicate_output():
 def test_geospatial_reprojection_records_source_and_target_identity():
     """An explicit transformer preserves metadata and binds both snapshots.
 
-    Also enforces website/src/pages/docs/api.astro:525.
+    Also enforces website/src/pages/docs/api.astro:529.
     Also enforces website/src/pages/docs/capabilities.astro:22.
     Also enforces website/src/pages/docs/data.astro:355.
     """
     observation_time = datetime(2026, 1, 1, tzinfo=UTC)
     dataset = geospatial.Dataset(
-        (
+        features=(
             geospatial.Placemark(
                 "feature",
                 {"type": "Point", "coordinates": [1, 2]},
@@ -816,13 +877,13 @@ def test_geospatial_reprojection_records_source_and_target_identity():
     assert result.report.source_dataset_hash == dataset.digest
     assert result.report.target_dataset_hash == result.dataset.digest
     assert result.report.transformer == "scale/v1"
-    assert result.to_dict()["report"]["features"] == 1
+    assert result.encode()["report"]["features"] == 1
 
 
 def test_geospatial_reprojection_rejects_metadata_changes():
     """A transformer cannot silently alter labels or feature ownership.
 
-    Also enforces website/src/pages/docs/api.astro:525.
+    Also enforces website/src/pages/docs/api.astro:529.
     Also enforces website/src/pages/docs/data.astro:355.
     """
     feature = geospatial.Placemark(
@@ -830,7 +891,7 @@ def test_geospatial_reprojection_rejects_metadata_changes():
         {"type": "Point", "coordinates": [0, 0]},
         label="open",
     )
-    dataset = geospatial.Dataset((feature,), crs="EPSG:4326")
+    dataset = geospatial.Dataset(features=(feature,), crs="EPSG:4326")
 
     def changes_label(
         value: geospatial.Placemark, source_crs: str, target_crs: str
@@ -885,7 +946,7 @@ def test_geospatial_curation_blocks_missing_crs():
 def test_geospatial_curation_reports_mixed_label_state():
     """Spatial curation exposes mixed labels before spatial modelling."""
     dataset = geospatial.Dataset(
-        (
+        features=(
             geospatial.Placemark(
                 "a",
                 {"type": "Point", "coordinates": [0, 0]},
@@ -910,7 +971,7 @@ def test_geospatial_curation_reports_mixed_label_state():
 def test_geospatial_curation_records_deterministic_spatial_autocorrelation():
     """Numeric labels expose bounded spatial-dependence evidence."""
     dataset = geospatial.Dataset(
-        tuple(
+        features=tuple(
             geospatial.Placemark(
                 f"feature-{index}",
                 {"type": "Point", "coordinates": [float(index), 0]},
@@ -946,7 +1007,7 @@ def test_spatial_autocorrelation_rejects_non_numeric_and_constant_values():
         )
         for index in range(3)
     )
-    dataset = geospatial.Dataset(features, crs="EPSG:3857")
+    dataset = geospatial.Dataset(features=features, crs="EPSG:3857")
 
     with pytest.raises(geospatial.GeometryError, match="numeric"):
         dataset.autocorrelate()
@@ -958,7 +1019,7 @@ def test_spatial_autocorrelation_rejects_non_numeric_and_constant_values():
 def test_geospatial_spatial_split_keeps_blocks_together():
     """Spatial blocks remain isolated across train and evaluation data.
 
-    Also enforces website/src/pages/docs/api.astro:413.
+    Also enforces website/src/pages/docs/api.astro:417.
     Also enforces website/src/pages/docs/capabilities.astro:22.
     Also enforces website/src/pages/docs/data.astro:354.
     """
@@ -970,7 +1031,7 @@ def test_geospatial_spatial_split_keeps_blocks_together():
         )
         for index in range(6)
     )
-    dataset = geospatial.Dataset(features, crs="EPSG:3857")
+    dataset = geospatial.Dataset(features=features, crs="EPSG:3857")
 
     first = dataset.tile(
         block_size=5, validation_fraction=0.25, test_fraction=0.25, seed=3
@@ -989,13 +1050,13 @@ def test_geospatial_spatial_split_keeps_blocks_together():
 def test_geospatial_boundary_leakage_reports_conservative_envelope_crossings():
     """Bounds crossing blocks are surfaced before centroid-based splitting.
 
-    Also enforces website/src/pages/docs/api.astro:449.
+    Also enforces website/src/pages/docs/api.astro:453.
     Also enforces website/src/pages/docs/capabilities.astro:22.
     Also enforces website/src/pages/docs/data.astro:283.
     Also enforces website/src/pages/docs/modalities.astro:63.
     """
     dataset = geospatial.Dataset(
-        (
+        features=(
             geospatial.Placemark(
                 "point", {"type": "Point", "coordinates": [0, 0]}
             ),
@@ -1013,7 +1074,7 @@ def test_geospatial_boundary_leakage_reports_conservative_envelope_crossings():
     assert evidence.crossing == ("line",)
     assert evidence.truncated == ("line",)
     assert evidence.blocks == (("point", 1), ("line", 3))
-    assert evidence.to_dict()["spread"] == 2
+    assert evidence.encode()["spread"] == 2
 
 
 def test_geospatial_temporal_split_normalizes_time_and_curates_coverage():
@@ -1032,7 +1093,7 @@ def test_geospatial_temporal_split_normalizes_time_and_curates_coverage():
             )
         )
     )
-    dataset = geospatial.Dataset(features, crs="EPSG:3857")
+    dataset = geospatial.Dataset(features=features, crs="EPSG:3857")
 
     split = dataset.cutover("2026-01-02T00:00:00+00:00")
     report = dataset.curate()
@@ -1048,7 +1109,7 @@ def test_geospatial_temporal_split_normalizes_time_and_curates_coverage():
 def test_geospatial_temporal_state_fails_closed_when_incomplete():
     """Missing or malformed observation times remain explicit before splitting."""
     mixed = geospatial.Dataset(
-        (
+        features=(
             geospatial.Placemark(
                 "timed",
                 {"type": "Point", "coordinates": [0, 0]},
@@ -1073,16 +1134,16 @@ def test_geospatial_temporal_state_fails_closed_when_incomplete():
     with pytest.raises(geospatial.TemporalError, match="every feature"):
         mixed.cutover("2026-01-02T00:00:00Z")
     with pytest.raises(geospatial.TemporalError, match="timezone"):
-        geospatial.timestamp("2026-01-01T00:00:00")
+        geospatial.Placemark.timestamp("2026-01-01T00:00:00")
 
 
 def test_geospatial_feature_preparation_preserves_crs_units():
     """Geometry envelopes are prepared only after CRS provenance exists.
 
-    Also enforces website/src/pages/docs/api.astro:461.
+    Also enforces website/src/pages/docs/api.astro:465.
     """
     dataset = geospatial.Dataset(
-        (
+        features=(
             geospatial.Placemark(
                 "point", {"type": "Point", "coordinates": [2, 1]}
             ),
@@ -1140,11 +1201,11 @@ def test_geospatial_raw_axis_mask_rejects_invalid_axis():
 def test_geospatial_feature_preparation_rejects_missing_crs():
     """Coordinates cannot become model features without a reference CRS.
 
-    Also enforces website/src/pages/docs/api.astro:461.
+    Also enforces website/src/pages/docs/api.astro:465.
     Also enforces website/src/pages/docs/data.astro:350.
     """
     dataset = geospatial.Dataset(
-        (
+        features=(
             geospatial.Placemark(
                 "point", {"type": "Point", "coordinates": [0, 0]}
             ),

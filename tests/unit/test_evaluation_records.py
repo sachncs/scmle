@@ -45,11 +45,11 @@ def stored(name):
 
 def test_old_conformal_scores_load_under_the_new_name():
     old = stored("conformal")
-    calibrator = conformal.Calibrator.from_dict(old)
+    calibrator = conformal.Calibrator.decode(old)
     assert calibrator.conditional == tuple(
         tuple(scores) for scores in old["class_scores"]
     )
-    current = calibrator.to_dict()
+    current = calibrator.encode()
     assert current[records.KEY] == 2
     assert "class_scores" not in current
     del current[records.KEY]
@@ -60,7 +60,7 @@ def test_old_conformal_scores_load_under_the_new_name():
 def test_a_conformal_record_newer_than_the_build_is_refused():
     newer = {**stored("conformal"), records.KEY: 3}
     with pytest.raises(errors.InputError, match="schema version"):
-        conformal.Calibrator.from_dict(newer)
+        conformal.Calibrator.decode(newer)
 
 
 @hypothesis.given(
@@ -72,8 +72,8 @@ def test_a_conformal_record_survives_a_round_trip(scores):
     calibrator = conformal.Calibrator(
         "classification", tuple(scores), (0, 1), (tuple(scores), ())
     )
-    layout = calibrator.to_dict()
-    assert conformal.Calibrator.from_dict(layout) == calibrator
+    layout = calibrator.encode()
+    assert conformal.Calibrator.decode(layout) == calibrator
     del layout[records.KEY]
     step = conformal.Calibrator.migrations[0]
     assert step.upgrade(step.downgrade(layout)) == layout
@@ -86,8 +86,8 @@ def test_an_old_estimation_verifies_and_keeps_its_digest(name, tmp_path):
     assert old[records.KEY] == 1
     result = kind.read(OLD / f"{name}.json")
     assert result.digest() == old["digest"]
-    layout = json.loads(json.dumps(result.to_dict()))
-    assert records.downgrade(kind.migrations, layout) == old["report"]
+    layout = json.loads(json.dumps(result.encode()))
+    assert records.History(kind.migrations).downgrade(layout) == old["report"]
     path = tmp_path / f"{name}.json"
     assert result.write(path) == old["digest"]
     current = json.loads(path.read_text("utf-8"))
@@ -112,8 +112,10 @@ def test_a_tampered_old_estimation_is_refused(name, tmp_path):
 
 def test_the_sequential_contrast_and_subjects_are_nested():
     old = stored("sequential")["report"]
-    result = sequential.Estimation.from_dict(
-        records.upgrade(sequential.Estimation.migrations, old, records.ORIGIN)
+    result = sequential.Estimation.decode(
+        records.History(sequential.Estimation.migrations).upgrade(
+            old, records.ORIGIN
+        )
     )
     assert result.contrast.estimate == old["contrast_estimate"]
     assert result.contrast.se == old["contrast_standard_error"]
@@ -130,17 +132,22 @@ def test_the_sequential_contrast_and_subjects_are_nested():
 @hypothesis.given(dropped=strategies.integers(0, 10_000))
 def test_an_estimation_survives_a_round_trip(name, dropped):
     kind = ESTIMATIONS[name]
-    base = kind.from_dict(
-        records.upgrade(kind.migrations, stored(name)["report"], records.ORIGIN)
+    base = kind.decode(
+        records.History(kind.migrations).upgrade(
+            stored(name)["report"], records.ORIGIN
+        )
     )
     rows = envelope.Counts(base.rows.used + dropped, base.rows.used, dropped)
     result = dataclasses.replace(base, rows=rows)
-    again = kind.from_dict(json.loads(json.dumps(result.to_dict())))
+    again = kind.decode(json.loads(json.dumps(result.encode())))
     assert again == result
     assert again.digest() == result.digest()
-    layout = result.to_dict()
-    older = records.downgrade(kind.migrations, layout)
-    assert records.upgrade(kind.migrations, older, records.ORIGIN) == layout
+    layout = result.encode()
+    older = records.History(kind.migrations).downgrade(layout)
+    assert (
+        records.History(kind.migrations).upgrade(older, records.ORIGIN)
+        == layout
+    )
 
 
 def test_unfold_refuses_unknown_nested_keys():
@@ -153,17 +160,15 @@ def test_unfold_refuses_unknown_nested_keys():
 def test_an_old_curation_still_verifies_and_keeps_its_content_digest():
     old = stored("curation")
     curation = dossier.Curation.load(OLD / "curation.json", KEY)
-    assert curation.schema_version == 1
+    assert curation.version == 1
     assert curation.digests == {"dataset": old["dataset_hash"]}
     assert curation.samples == old["sample_count"]
     assert curation.card == old["dataset_card"]
-    assert curation.to_dict() == old
+    assert curation.encode() == old
     assert curation.digest == old["content_digest"]
-    current = dataclasses.replace(
-        curation, schema_version=dossier.VERSIONS[-1]
-    )
+    current = dataclasses.replace(curation, version=dossier.VERSIONS[-1])
     assert current.digest == old["content_digest"]
-    assert "samples" in current.to_dict()
+    assert "samples" in current.encode()
 
 
 @hypothesis.settings(max_examples=25)
@@ -172,18 +177,18 @@ def test_an_old_curation_still_verifies_and_keeps_its_content_digest():
     version=strategies.sampled_from(dossier.VERSIONS),
 )
 def test_a_curation_survives_a_round_trip(samples, version):
-    base = dossier.Curation.from_dict(stored("curation"))
+    base = dossier.Curation.decode(stored("curation"))
     draft = dataclasses.replace(
         base,
         samples=samples,
         curation={**base.curation, "sample_count": samples},
         card={**base.card, "sample_count": samples},
-        schema_version=version,
+        version=version,
     )
     curation = dataclasses.replace(
-        draft, signature=signing.mac(draft.preimage(), KEY)
+        draft, signature=signing.Signer(key=KEY).mac(draft.preimage())
     )
-    record = json.loads(json.dumps(curation.to_dict()))
-    again = dossier.Curation.from_dict(record)
+    record = json.loads(json.dumps(curation.encode()))
+    again = dossier.Curation.decode(record)
     assert again == curation
     assert again.verify(KEY)

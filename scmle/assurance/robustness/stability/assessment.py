@@ -46,7 +46,7 @@ class Stability:
     curve: permutation.Curve | None
     check: qualification.Check | None
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the verdict to a JSON-ready dictionary.
 
         Returns:
@@ -64,11 +64,11 @@ class Stability:
             "reason": self.reason,
             "headline": self.headline,
             "numbers": numbers,
-            "specs": [s.to_dict() for s in self.specs],
+            "specs": [s.encode() for s in self.specs],
             "skipped": [list(item) for item in self.skipped],
             "attribution": self.attribution,
-            "curve": None if self.curve is None else self.curve.to_dict(),
-            "check": None if self.check is None else self.check.to_dict(),
+            "curve": None if self.curve is None else self.curve.encode(),
+            "check": None if self.check is None else self.check.encode(),
         }
 
 
@@ -178,7 +178,7 @@ def judge(
     effects = tuple(
         estimation.Variant(
             spec.sha256,
-            spec.to_dict(),
+            spec.encode(),
             ran.results[spec.sha256].get("effect"),
             ran.results[spec.sha256].get("low"),
             ran.results[spec.sha256].get("high"),
@@ -268,7 +268,9 @@ def certify(
             else certificates.demote(qualification.Decision.QUARANTINE, gate)
         ),
         subset=qualification.Subset.EXPLORATION,
-        seeds=randomness.seed(seed, f"f6.stability.{name}", 0),
+        seeds=randomness.Stream(
+            seed=seed, component=f"f6.stability.{name}", index=0
+        ).path(),
         tier=qualification.Tier.UNVERIFIED,
     )
 

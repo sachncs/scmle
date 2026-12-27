@@ -43,7 +43,7 @@ class Alert:
             (`assemble`), so renaming keys leaves every id unchanged.
     """
 
-    KEYS: ClassVar[records.Migration] = records.nest(
+    KEYS: ClassVar[records.Migration] = records.Nested(
         {"alert_id": "identifier", "created_at": "created"},
         groups={"digests": {"evidence_digest": "evidence"}},
     )
@@ -83,7 +83,7 @@ class Alert:
             raise errors.KindError("details must be a mapping")
         object.__setattr__(self, "details", dict(self.details))
 
-    def to_dict(self) -> dict[str, object]:
+    def encode(self) -> dict[str, object]:
         """Returns JSON-native alert evidence.
 
         Returns:
@@ -194,7 +194,7 @@ class Delivery:
         if not self.reason.strip():
             raise errors.InputError("reason must not be empty")
 
-    def to_dict(self) -> dict[str, object]:
+    def encode(self) -> dict[str, object]:
         """Returns JSON-native delivery evidence.
 
         Returns:
@@ -246,15 +246,15 @@ class Jsonl(Sink):
         delivered_at = datetime.datetime.now(datetime.UTC).isoformat()
         record = {
             "type": "alert",
-            "alert": alert.to_dict(),
+            "alert": alert.encode(),
             "delivered_at": delivered_at,
         }
-        with durability.latch(self.path):
+        with durability.disk.latch(self.path):
             with self.path.open("a", encoding="utf-8", newline="\n") as stream:
                 stream.write(json.dumps(record, sort_keys=True) + "\n")
                 stream.flush()
                 os.fsync(stream.fileno())
-            durability.flush(self.path.parent)
+            durability.disk.flush(self.path.parent)
         return Delivery(
             alert.identifier,
             alert.route,
@@ -331,7 +331,7 @@ class Pager(Sink):
         Raises:
             DeliveryError: If no attempt succeeds within `attempts`.
         """
-        body = json.dumps(alert.to_dict(), sort_keys=True).encode("utf-8")
+        body = json.dumps(alert.encode(), sort_keys=True).encode("utf-8")
         headers = {"Content-Type": "application/json"}
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
@@ -401,7 +401,7 @@ class Dispatcher:
             raise errors.InputError("alert routes must not be empty")
         self.sinks = dict(sinks)
         self.journal = Path(journal)
-        self.lock = durability.latch(self.journal)
+        self.lock = durability.disk.latch(self.journal)
 
     def dispatch(self, alert: Alert) -> Delivery:
         """Delivers an alert unless a successful delivery is already journaled.
@@ -497,7 +497,7 @@ class Dispatcher:
             delivery: Its delivery outcome.
         """
         self.journal.parent.mkdir(parents=True, exist_ok=True)
-        record = {"alert": alert.to_dict(), "delivery": delivery.to_dict()}
+        record = {"alert": alert.encode(), "delivery": delivery.encode()}
         with self.lock:
             with self.journal.open(
                 "a", encoding="utf-8", newline="\n"
@@ -505,7 +505,7 @@ class Dispatcher:
                 stream.write(json.dumps(record, sort_keys=True) + "\n")
                 stream.flush()
                 os.fsync(stream.fileno())
-            durability.flush(self.journal.parent)
+            durability.disk.flush(self.journal.parent)
 
 
 __all__ = [

@@ -36,7 +36,7 @@ def sample(rows=1500, seed=0):
 def test_gaps_that_follow_the_class_are_flagged_and_random_gaps_are_not():
     frame, target = sample()
 
-    findings = missingness.assess(frame, list(frame), target, True)
+    findings = missingness.Missingness(frame, target, True).assess(list(frame))
 
     by_name = {f.column: f for f in findings}
     assert by_name["informative"].informative
@@ -51,8 +51,8 @@ def test_numeric_targets_use_a_rank_test():
         1
     ).normal(size=len(frame))
 
-    findings = missingness.assess(
-        frame, ["informative", "random"], value, False
+    findings = missingness.Missingness(frame, value, False).assess(
+        ["informative", "random"]
     )
 
     by_name = {f.column: f for f in findings}
@@ -71,7 +71,7 @@ def test_many_columns_raise_the_bar_for_significance():
     )
     target = pandas.Series(rng.integers(0, 2, 800))
 
-    findings = missingness.assess(frame, list(frame), target, True)
+    findings = missingness.Missingness(frame, target, True).assess(list(frame))
 
     assert len(findings) == 40
     assert not any(f.informative for f in findings)
@@ -80,8 +80,8 @@ def test_many_columns_raise_the_bar_for_significance():
 def test_indicators_are_added_only_for_flagged_columns():
     frame, target = sample()
     plan = data.Blueprint(
-        ("informative", "random", "complete"),
-        (),
+        numeric=("informative", "random", "complete"),
+        categorical=(),
         informative=("informative",),
     )
     adapter = registry.Catalog.stock().get("logistic_regression")
@@ -98,8 +98,8 @@ def test_indicators_are_added_only_for_flagged_columns():
 
 def test_monotonic_signs_that_missing_indicators_would_misalign_are_refused():
     plan = data.Blueprint(
-        ("informative", "random", "complete"),
-        (),
+        numeric=("informative", "random", "complete"),
+        categorical=(),
         informative=("informative",),
         monotonic={"random": 1},
     )

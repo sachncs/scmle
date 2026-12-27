@@ -61,7 +61,7 @@ def test_verification_serializes_every_field():
         finding("c", claims_audit.FAIL, "z"),
     )
     result = claims_audit.Verification("some/dir", items)
-    assert result.to_dict() == {
+    assert result.encode() == {
         "directory": "some/dir",
         "ok": False,
         "passed": 1,
@@ -144,12 +144,10 @@ def test_show_claim_reports_every_recorded_part(run):
         claim_id = claim["identifier"]
         shown = claims_audit.inspect(run, claim_id)
         result = ledger.results[claim_id]
-        expected_check = (
-            None if result.check is None else result.check.to_dict()
-        )
+        expected_check = None if result.check is None else result.check.encode()
         checks_seen.add(expected_check is None)
         assert shown["claim"] == claim
-        assert shown["hypothesis"] == ledger.hypotheses[claim_id].spec.to_dict()
+        assert shown["hypothesis"] == ledger.hypotheses[claim_id].spec.encode()
         assert shown["exploration"] == {
             "decision": result.decision,
             "level": str(result.level),
@@ -959,7 +957,7 @@ def test_show_claim_reports_a_missing_or_present_check(run, monkeypatch):
 
     def ledger_with(check):
         result = types.SimpleNamespace(decision="d", level=0.5, check=check)
-        spec = types.SimpleNamespace(to_dict=lambda: {"column": "c"})
+        spec = types.SimpleNamespace(encode=lambda: {"column": "c"})
         return types.SimpleNamespace(
             claims={},
             hypotheses={"h1": types.SimpleNamespace(spec=spec)},
@@ -976,7 +974,7 @@ def test_show_claim_reports_a_missing_or_present_check(run, monkeypatch):
         "check": None,
     }
     assert bare["hypothesis"] == {"column": "c"}
-    held = types.SimpleNamespace(to_dict=lambda: {"p": 1})
+    held = types.SimpleNamespace(encode=lambda: {"p": 1})
     monkeypatch.setattr(
         claims_audit, "rehydrate", lambda folder: ledger_with(held)
     )

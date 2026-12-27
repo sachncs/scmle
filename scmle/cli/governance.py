@@ -100,7 +100,7 @@ class Loop(command.Command):
         Returns:
             The exit status, EXIT_OK (0).
         """
-        policy = scmle.governance.loop.Preregistration.from_dict(
+        policy = scmle.governance.loop.Preregistration.decode(
             json.loads(pathlib.Path(args.policy).read_text(encoding="utf-8"))
         )
         charter = types.SimpleNamespace(charter_hash=args.charter_hash)
@@ -217,7 +217,7 @@ class Loop(command.Command):
             ConfigError: If the reply is refused.
         """
         loop = scmle.governance.loop.Loop.resume(args.deploy_dir)
-        reply = deployment_ledger.Attestation.from_dict(
+        reply = deployment_ledger.Attestation.decode(
             json.loads(
                 pathlib.Path(args.attestation).read_text(encoding="utf-8")
             )
@@ -395,7 +395,7 @@ class Claims(command.Command):
         )
         result = claims_audit.verify(args.run_dir, key)
         if args.json:
-            print(json.dumps(result.to_dict(), indent=2))
+            print(json.dumps(result.encode(), indent=2))
         else:
             for found in result.findings:
                 print(f"{found.status.upper():<8}{found.name}: {found.detail}")
@@ -477,7 +477,7 @@ class Trail(command.Command):
         else:
             report = chain.verify(args.trail_dir, keys)
         if args.json:
-            print(json.dumps(report.to_dict(), indent=2))
+            print(json.dumps(report.encode(), indent=2))
         else:
             for found in report.findings:
                 print(f"{found.kind:<30}{found.step}: {found.detail}")
@@ -506,5 +506,5 @@ class Trail(command.Command):
         if path:
             loaded = json.loads(pathlib.Path(path).read_text("utf-8"))
             return {str(k): str(v) for k, v in loaded.items()}
-        configured = signing.lookup(os.environ)
+        configured = signing.Signer.lookup(os.environ)
         return {"analyst": configured}

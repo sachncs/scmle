@@ -222,10 +222,10 @@ class Estimand:
         if not self.assumptions:
             raise errors.InputError("estimand needs explicit assumptions")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-compatible scientific metadata."""
-        return records.upgrade(
-            self.migrations, dataclasses.asdict(self), records.ORIGIN
+        return records.History(self.migrations).upgrade(
+            dataclasses.asdict(self), records.ORIGIN
         )
 
 
@@ -293,7 +293,7 @@ class Prior:
         if not math.isfinite(self.scale) or self.scale <= 0.0:
             raise errors.InputError("Bayesian prior scale must be positive")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-compatible prior metadata."""
         return dataclasses.asdict(self)
 
@@ -351,8 +351,8 @@ class Estimate:
         if self.interval[0] > self.interval[1]:
             raise errors.InputError("parameter interval must be ordered")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-compatible coefficient evidence."""
-        return records.upgrade(
-            self.migrations, dataclasses.asdict(self), records.ORIGIN
+        return records.History(self.migrations).upgrade(
+            dataclasses.asdict(self), records.ORIGIN
         )

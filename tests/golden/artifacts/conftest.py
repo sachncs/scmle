@@ -32,6 +32,7 @@ from scmle.contracts import tasks
 import scmle.models.registry
 from scmle.preparation import preprocessing
 from tests import support
+from tests.golden import codec
 from tests.golden import extras
 
 DATA = pathlib.Path(__file__).parent / "data"
@@ -140,8 +141,8 @@ class Canon:
             )
         if isinstance(value, list | tuple):
             return [self.convert(item) for item in value]
-        if hasattr(value, "to_dict"):
-            return self.convert(value.to_dict())
+        if codec.Codec.encodes(value):
+            return self.convert(value.encode())
         if hasattr(value, "model_dump"):
             return self.convert(value.model_dump(mode="json"))
         if isinstance(value, type):
@@ -209,7 +210,7 @@ class Fitted:
         plan: The column plan of `table`.
     """
 
-    plan = data.Blueprint(("num",), ("cat",))
+    plan = data.Blueprint(numeric=("num",), categorical=("cat",))
 
     @staticmethod
     def table(rows=120, seed=0):
@@ -262,7 +263,7 @@ class Fitted:
         target = numpy.where(
             score + rng.normal(0, 0.3, rows) > 0.4, "yes", "no"
         )
-        plan = data.Blueprint(("age", "income"), ("city",))
+        plan = data.Blueprint(numeric=("age", "income"), categorical=("city",))
         fitted = preprocessing.instantiate(
             plan,
             scmle.models.registry.Catalog.stock().get("logistic_regression"),

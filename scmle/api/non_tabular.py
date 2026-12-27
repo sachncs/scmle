@@ -24,7 +24,6 @@ from scmle.api import project
 from scmle.contracts import capabilities
 from scmle.contracts import data
 from scmle.contracts import errors
-from scmle.contracts import modalities
 from scmle.contracts import records
 from scmle.pipeline.kinds import package
 from scmle.pipeline.kinds import prepared
@@ -103,7 +102,7 @@ class Scope:
             )
         object.__setattr__(self, "limitations", tuple(self.limitations))
 
-    def to_dict(self) -> dict[str, object]:
+    def encode(self) -> dict[str, object]:
         """Returns JSON-native capability evidence.
 
         Returns:
@@ -364,7 +363,7 @@ def invariant(
         document.Plaintext,
     }:
         return Scope(
-            modality=modalities.serialise(adapter.modality),
+            modality=adapter.modality.value,
             representation="bounded_character_and_token_counts",
             policy="caller-decoded text or document samples",
             limitations=(
@@ -418,7 +417,7 @@ def entitle(
             "adapter_type": (
                 f"{adapter_type.__module__}.{adapter_type.__qualname__}"
             ),
-            "modality": modalities.serialise(adapter.modality),
+            "modality": adapter.modality.value,
             "supported_boundary": "exact built-in Preparer types",
         },
     )
@@ -446,8 +445,8 @@ def conform(
         raise capabilities.UnsupportedError(
             "observed adapter must use the same bounded capability",
             {
-                "reference": capability.to_dict(),
-                "observed": observed_capability.to_dict(),
+                "reference": capability.encode(),
+                "observed": observed_capability.encode(),
             },
         )
     if isinstance(adapter, video.Footage) and (

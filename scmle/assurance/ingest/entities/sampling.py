@@ -44,7 +44,7 @@ class Band:
     sampled: int
     matches: int
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the band.
 
         Returns:
@@ -71,7 +71,7 @@ class Estimate:
     bands: tuple[Band, ...]
     reviewer: str
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the estimate.
 
         Returns:
@@ -81,7 +81,7 @@ class Estimate:
         return {
             "precision": list(self.precision),
             "recall": list(self.recall),
-            "bands": [b.to_dict() for b in self.bands],
+            "bands": [b.encode() for b in self.bands],
             "reviewer": self.reviewer,
         }
 
@@ -146,7 +146,9 @@ def appraise(
         Precision and recall, each as (point, lower, upper) with a 95
         percent interval, the per-band sample and the reviewer.
     """
-    rng = randomness.spawn(seed, "ingest.entities.clerical", 0)
+    rng = randomness.Stream(
+        seed=seed, component="ingest.entities.clerical", index=0
+    ).spawn()
     order = numpy.argsort(weights, kind="stable")
     cuts = stratify(order, bands)
     sizes, hits, taken, above = [], [], [], []

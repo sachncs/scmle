@@ -123,8 +123,7 @@ def flat(value, width=2, height=2, mode="RGB"):
 
 @pytest.fixture(autouse=True)
 def pillow(monkeypatch):
-    monkeypatch.setattr(image, "PillowModule", Library)
-    monkeypatch.setattr(image, "PILLOW_AVAILABLE", True)
+    monkeypatch.setattr(image.pillow, "module", Library)
 
 
 def make(value, source, **kwargs):
@@ -143,7 +142,7 @@ def test_image_errors_carry_their_context():
 
 
 def test_the_dependency_error_is_raised_without_pillow(monkeypatch):
-    monkeypatch.setattr(image, "PILLOW_AVAILABLE", False)
+    monkeypatch.setattr(image.pillow, "module", None)
     with pytest.raises(failures.DependencyError):
         sample.Sample.parse(flat(1))
 
@@ -153,21 +152,21 @@ def test_the_dependency_error_is_raised_without_pillow(monkeypatch):
 )
 def test_configure_rejects_bad_sizes(size):
     with pytest.raises(errors.InputError, match="two positive integers"):
-        pixels.configure(size, "RGB")
+        pixels.Pixels.configure(size, "RGB")
 
 
 def test_configure_accepts_the_supported_modes():
     for mode in ("L", "RGB", "RGBA"):
-        assert pixels.configure((1, 1), mode) == (1, 1)
+        assert pixels.Pixels.configure((1, 1), mode) == (1, 1)
     with pytest.raises(errors.InputError, match="mode must be one of"):
-        pixels.configure((1, 1), "CMYK")
+        pixels.Pixels.configure((1, 1), "CMYK")
 
 
 def test_bounds_checks_dimensions_and_pixel_limit():
-    sample.bounds(2, 3, 6, "s")
-    sample.bounds(2, 3, None, "s")
+    sample.Sample.bounds(2, 3, 6, "s")
+    sample.Sample.bounds(2, 3, None, "s")
     with pytest.raises(failures.ViolationError) as raised:
-        sample.bounds(2, 3, 5, "s")
+        sample.Sample.bounds(2, 3, 5, "s")
     assert raised.value.details == {
         "code": "pixel_count_limit",
         "source": "s",
@@ -175,15 +174,15 @@ def test_bounds_checks_dimensions_and_pixel_limit():
         "max_pixels": 5,
     }
     with pytest.raises(failures.ViolationError, match="positive"):
-        sample.bounds(0, 3, None, "s")
+        sample.Sample.bounds(0, 3, None, "s")
     with pytest.raises(failures.ViolationError, match="positive"):
-        sample.bounds(3, 0, None, "s")
+        sample.Sample.bounds(3, 0, None, "s")
 
 
 def test_canonical_source_normalises_paths():
-    assert sample.identify("") == "memory://"
-    assert sample.identify(" mem://a ") == "mem://a"
-    assert sample.identify("x.png") == (
+    assert sample.Sample.identify("") == "memory://"
+    assert sample.Sample.identify(" mem://a ") == "mem://a"
+    assert sample.Sample.identify("x.png") == (
         pathlib.Path("x.png").resolve().as_uri()
     )
 
@@ -191,7 +190,10 @@ def test_canonical_source_normalises_paths():
 def test_imprint_hashes_dimensions_and_rgba_pixels():
     picture = Library.open(io.BytesIO(flat(7, 1, 1)))
     payload = b"scmle-image-content-v1\x001x1\x00" + bytes([7, 7, 7, 255])
-    assert sample.imprint(picture, 1, 1) == hashlib.sha256(payload).hexdigest()
+    assert (
+        sample.Sample.imprint(picture, 1, 1)
+        == hashlib.sha256(payload).hexdigest()
+    )
 
 
 def test_from_bytes_reads_metadata_and_identity():
@@ -292,9 +294,9 @@ def test_a_sample_validates_its_fields():
     assert sample.Sample(**fields).tags == ()
 
 
-def test_to_dict_omits_bytes_and_nests_digests():
+def test_encode_omits_bytes_and_nests_digests():
     built = make(1, "mem://a", group_id="g")
-    record = built.to_dict()
+    record = built.encode()
     assert "encoded_bytes" not in record
     assert record["digests"] == {
         "file": built.file_hash,
@@ -308,13 +310,16 @@ def test_to_dict_omits_bytes_and_nests_digests():
 
 def test_augmentation_normalises_its_provenance():
     record = sample.Augmentation(
-        " mem://p ", " flip ", {"b": 1, "a": [1, 2]}, tool=" t "
+        source=" mem://p ",
+        operation=" flip ",
+        parameters={"b": 1, "a": [1, 2]},
+        tool=" t ",
     )
     assert record.source == "mem://p"
     assert record.operation == "flip"
     assert record.tool == "t"
     assert dict(record.parameters) == {"a": [1, 2], "b": 1}
-    assert record.to_dict() == {
+    assert record.encode() == {
         "parent": "mem://p",
         "operation": "flip",
         "parameters": {"a": [1, 2], "b": 1},
@@ -340,7 +345,9 @@ def test_augmentation_normalises_its_provenance():
 )
 def test_augmentation_rejects_bad_provenance(operation, parameters, message):
     with pytest.raises(errors.InputError, match=message):
-        sample.Augmentation("p", operation, parameters)
+        sample.Augmentation(
+            source="p", operation=operation, parameters=parameters
+        )
 
 
 def test_decode_converts_and_resizes():
@@ -398,8 +405,8 @@ def test_fingerprint_quantises_a_luminance_thumbnail():
 
 def test_islands_returns_components_of_two_or_more():
     neighbors = {0: {2}, 1: set(), 2: {0, 3}, 3: {2}, 4: {5}, 5: {4}}
-    assert duplicates.islands(neighbors) == [{0, 2, 3}, {4, 5}]
-    assert duplicates.islands({0: set()}) == []
+    assert duplicates.Duplicates.islands(neighbors) == [{0, 2, 3}, {4, 5}]
+    assert duplicates.Duplicates.islands({0: set()}) == []
 
 
 def test_near_duplicate_groups_need_distinct_content():
@@ -411,24 +418,24 @@ def test_near_duplicate_groups_need_distinct_content():
             make(250, "mem://d"),
         )
     )
-    assert data.group(hash_size=2, max_hamming_distance=0) == (
+    assert data.group(side=2, distance=0) == (
         ("mem://a", "mem://b", "mem://c"),
     )
-    assert data.group(max_samples=1) == ()
+    assert data.group(limit=1) == ()
     identical = dataset.Dataset((make(1, "mem://a"), make(1, "mem://b")))
     assert identical.group() == ()
-    far = data.group(hash_size=2, max_hamming_distance=64)
+    far = data.group(side=2, distance=64)
     assert far == (("mem://a", "mem://b", "mem://c", "mem://d"),)
 
 
 @pytest.mark.parametrize(
     ("kwargs", "message"),
     [
-        ({"max_samples": 0}, "max_samples"),
-        ({"max_samples": True}, "max_samples"),
-        ({"max_samples": 1.0}, "max_samples"),
-        ({"max_hamming_distance": -1}, "max_hamming_distance"),
-        ({"max_hamming_distance": False}, "max_hamming_distance"),
+        ({"limit": 0}, "limit"),
+        ({"limit": True}, "limit"),
+        ({"limit": 1.0}, "limit"),
+        ({"distance": -1}, "distance"),
+        ({"distance": False}, "distance"),
     ],
 )
 def test_near_duplicate_groups_validate_limits(kwargs, message):
@@ -442,7 +449,9 @@ def test_a_dataset_hash_ignores_order_and_binds_augmentation():
     forward = dataset.Dataset((first, second))
     assert dataset.Dataset((second, first)).digest == forward.digest
     augmented = make(
-        2, "mem://b", augmentation=sample.Augmentation("mem://a", "flip")
+        2,
+        "mem://b",
+        augmentation=sample.Augmentation(source="mem://a", operation="flip"),
     )
     assert dataset.Dataset((first, augmented)).digest != forward.digest
     with pytest.raises(errors.KindError, match="only Sample"):
@@ -496,7 +505,9 @@ def test_split_keeps_groups_whole():
 
 def test_a_split_lists_its_cohorts():
     split = evidence.Split(
-        (make(1, "mem://b"), make(2, "mem://a", group_id="g")), (), ()
+        train=(make(1, "mem://b"), make(2, "mem://a", group_id="g")),
+        validation=(),
+        test=(),
     )
     assert split.cohorts() == {
         "train": ("g", "mem://b"),
@@ -534,7 +545,7 @@ def test_profile_measures_pixels_and_shapes():
     assert full.modes == (("L", 1), ("RGB", 2))
     assert full.channels == ((1, 1), (3, 2))
     assert full.duplicates == 1
-    record = full.to_dict()
+    record = full.encode()
     assert record["width"] == {"low": 2, "high": 4, "mean": 8 / 3}
     assert record["samples"] == 3
 
@@ -553,7 +564,7 @@ def test_palette_averages_channel_statistics():
     split = sample.Sample.parse(
         encode(numpy.array([[[0, 0, 0], [100, 100, 100]]]))
     )
-    mean, variance = survey.palette([split], (2, 1))
+    mean, variance = dataset.Dataset((split,)).palette(1, (2, 1))
     assert mean.tolist() == [50.0, 50.0, 50.0]
     assert variance.tolist() == [2500.0, 2500.0, 2500.0]
 
@@ -561,18 +572,22 @@ def test_palette_averages_channel_statistics():
 def test_augmentation_summary_lists_external_parents():
     inside = make(1, "mem://a")
     child = make(
-        2, "mem://b", augmentation=sample.Augmentation("mem://a", "flip")
+        2,
+        "mem://b",
+        augmentation=sample.Augmentation(source="mem://a", operation="flip"),
     )
     orphan = make(
-        3, "mem://c", augmentation=sample.Augmentation("mem://z", "crop")
+        3,
+        "mem://c",
+        augmentation=sample.Augmentation(source="mem://z", operation="crop"),
     )
-    assert survey.augmentation([inside]) == {
+    assert dataset.Dataset((inside,)).augmentation() == {
         "status": "absent",
         "augmented_sample_count": 0,
         "operations": [],
         "external_parent_sources": [],
     }
-    assert survey.augmentation([inside, child, orphan]) == {
+    assert dataset.Dataset((inside, child, orphan)).augmentation() == {
         "status": "declared",
         "augmented_sample_count": 2,
         "operations": ["crop", "flip"],
@@ -581,10 +596,11 @@ def test_augmentation_summary_lists_external_parents():
 
 
 def test_defects_lists_quality_findings_in_order():
-    profile = dataset.Dataset(
+    collection = dataset.Dataset(
         (make(1, "mem://a"), make(1, "mem://b"), make(2, "mem://c"))
-    ).profile(max_samples=2)
-    findings = survey.defects(3, profile, [("mem://a", "mem://b")], 2)
+    )
+    profile = collection.profile(max_samples=2)
+    findings = collection.defects(profile, [("mem://a", "mem://b")], 2)
     assert [f.identifier for f in findings] == [
         "quality.image-duplicate-content",
         "quality.image-near-duplicate-content",
@@ -592,22 +608,24 @@ def test_defects_lists_quality_findings_in_order():
     ]
     assert findings[0].evidence == {"duplicate_count": 1}
     assert findings[2].evidence == {"max_samples": 2, "profiled_count": 2}
-    empty = survey.defects(0, survey.EMPTY_PROFILE, [], 1)
+    empty = dataset.Dataset().defects(survey.EMPTY_PROFILE, [], 1)
     assert [f.identifier for f in empty] == ["quality.image-empty-dataset"]
     assert empty[0].severity == data.Severity.CRITICAL
     assert empty[0].blocking
 
 
 def test_hazards_lists_risk_findings_in_order():
-    findings = survey.hazards([{"identity": "x"}], ["gps_info"], {"a": 1})
+    findings = survey.Survey.hazards(
+        [{"identity": "x"}], ["gps_info"], {"a": 1}
+    )
     assert [f.identifier for f in findings] == [
         "risk.image-conflicting-duplicate-labels",
         "risk.image-sensitive-metadata",
     ]
     assert findings[1].evidence == {"tags": ["gps_info"]}
-    mixed = survey.hazards([], [], {"str:a": 1, "unlabeled": 1})
+    mixed = survey.Survey.hazards([], [], {"str:a": 1, "unlabeled": 1})
     assert [f.identifier for f in mixed] == ["risk.image-mixed-label-state"]
-    assert survey.hazards([], [], {"unlabeled": 2}) == []
+    assert survey.Survey.hazards([], [], {"unlabeled": 2}) == []
 
 
 def test_curate_assembles_profile_and_findings():

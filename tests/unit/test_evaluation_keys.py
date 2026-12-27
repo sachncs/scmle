@@ -5,7 +5,7 @@
 one to the version-2 layout, and the step downgrades back. The six F6 kinds
 (the non-tabular `Scope`, the bundle `Manifest`, the claims-audit
 `Verification`, the inference `Link` and the retry policy `Retries`; the
-modality lifecycle's `Package` was deleted with it) route `to_dict` through
+modality lifecycle's `Package` was deleted with it) route `encode` through
 their `KEYS` migration; the ones that are read back accept either layout,
 and the hashed one (`Link`) keeps its version-1 anchor.
 """
@@ -167,7 +167,7 @@ def test_evaluation_direction_is_lower_for_a_loss():
 def test_evaluation_downgrades_to_version_one():
     layout = current()
     del layout[records.KEY]
-    assert records.downgrade(results.MIGRATIONS, layout) == original()
+    assert records.History(results.MIGRATIONS).downgrade(layout) == original()
 
 
 def test_evaluation_refuses_a_newer_version():
@@ -218,7 +218,7 @@ def test_scope_writes_single_word_keys():
         policy="caller decodes",
         limitations=("small",),
     )
-    written = scope.to_dict()
+    written = scope.encode()
     assert written["decoder"] == "caller decodes"
     assert written["family"] == scope.family
     assert "decoder_policy" not in written
@@ -244,7 +244,7 @@ def manifest() -> provenance.Manifest:
 
 
 def test_manifest_writes_single_word_keys():
-    written = manifest().to_dict()
+    written = manifest().encode()
     assert written["model"] == "logistic"
     assert written["version"] == "v1"
     assert written["params"] == {"C": 1.0}
@@ -262,7 +262,7 @@ def test_manifest_writes_single_word_keys():
 
 def test_manifest_reads_either_layout():
     info = manifest()
-    written = info.to_dict()
+    written = info.encode()
     assert provenance.Manifest.read(written) == info
     assert (
         provenance.Manifest.read(provenance.Manifest.KEYS.downgrade(written))
@@ -271,7 +271,7 @@ def test_manifest_reads_either_layout():
 
 
 def test_verification_writes_directory():
-    written = verdict.Verification("runs/r1", ()).to_dict()
+    written = verdict.Verification("runs/r1", ()).encode()
     assert written["directory"] == "runs/r1"
     assert "run_dir" not in written
 
@@ -288,7 +288,7 @@ def link() -> evidence.Link:
 
 
 def test_link_writes_digests():
-    assert link().to_dict() == {
+    assert link().encode() == {
         "event": "e1",
         "digests": {
             "payload": "sha256:" + "a" * 64,
@@ -313,7 +313,7 @@ def test_link_node_digest_is_anchored_at_version_one():
 
 
 def test_retries_writes_single_word_keys():
-    written = retry.Retries(4, 0.25, 3.0, 9.0).to_dict()
+    written = retry.Retries(4, 0.25, 3.0, 9.0).encode()
     assert written == {
         "attempts": 4,
         "delays": {"base": 0.25, "cap": 9.0},
@@ -323,9 +323,9 @@ def test_retries_writes_single_word_keys():
 
 def test_retries_reads_either_layout():
     policy = retry.Retries(4, 0.25, 3.0, 9.0)
-    assert retry.Retries.read(policy.to_dict()) == policy
+    assert retry.Retries.decode(policy.encode()) == policy
     assert (
-        retry.Retries.read(
+        retry.Retries.decode(
             {
                 "max_attempts": 4,
                 "base_delay_seconds": 0.25,

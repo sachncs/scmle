@@ -71,7 +71,7 @@ class Geospatial(prepared.Preparer):
             dataset: Vector features the lifecycle runs on.
             block_size: Side of the spatial split blocks, in CRS units; None
                 derives it from the labels' autocorrelation range
-                (`blocks.design`, MM-11) with at least `MINIMUM` blocks.
+                (`blocks.Blocks.design`, MM-11) with at least `MINIMUM` blocks.
 
         Raises:
             ValueError: If `block_size` is not positive.
@@ -99,10 +99,10 @@ class Geospatial(prepared.Preparer):
             dtype=numpy.float64,
         )
         labels = [item.label for item in self.dataset.features]
-        gram = blocks.variogram(
-            points, blocks.encode(labels, categorical=False), 0
+        gram = blocks.Variogram.estimate(
+            points, blocks.Variogram.columns(labels, categorical=False), 0
         )
-        return float(blocks.design(points, gram, MINIMUM)[0])
+        return float(blocks.Blocks(points=points).design(gram, MINIMUM)[0])
 
     @property
     def digest(self) -> str:
@@ -131,17 +131,17 @@ class Geospatial(prepared.Preparer):
             }
         else:
             leakage = self.dataset.straddle(self.side)
-            profile["spatial_boundary_leakage"] = leakage.to_dict()
+            profile["spatial_boundary_leakage"] = leakage.encode()
             if leakage.crossing:
                 quality_findings.append(
-                    curation.flaw(
+                    curation.Curation.flaw(
                         "quality.geospatial-boundary-leakage",
                         data.Severity.WARNING,
                         {
                             "dataset": self.digest,
                             "block_size": self.side,
                         },
-                        leakage.to_dict(),
+                        leakage.encode(),
                         "Review geometries crossing spatial block envelopes "
                         "before using centroid-based evaluation.",
                         blocking=False,
@@ -187,7 +187,9 @@ class Geospatial(prepared.Preparer):
             Batch with one row per feature, identified by its feature ID.
         """
         dataset = geospatial.Dataset(
-            tuple(samples), crs=self.dataset.crs, source=self.dataset.source
+            features=tuple(samples),
+            crs=self.dataset.crs,
+            source=self.dataset.source,
         )
         extracted = dataset.prepare()
         return prepared.Batch(
@@ -299,8 +301,8 @@ class Geospatial(prepared.Preparer):
             raise errors.KindError(
                 "observed adapter must be a GeospatialPreparer"
             )
-        reference = self.dataset.profile().to_dict()
-        current = observed.dataset.profile().to_dict()
+        reference = self.dataset.profile().encode()
+        current = observed.dataset.profile().encode()
         return {
             "reference_hash": self.dataset.digest,
             "observed_hash": observed.dataset.digest,

@@ -17,7 +17,7 @@ from scmle.models.documents import Monitor
 
 def sample(document_id: str, content: str, label: str) -> Sample:
     """Build a labelled document fixture."""
-    return Sample(document_id, content, label=label)
+    return Sample(identifier=document_id, content=content, label=label)
 
 
 @pytest.fixture
@@ -81,13 +81,13 @@ def test_document_explanations_preserve_source_citations():
     """Local explanations carry source identity supplied by the reader."""
     reader = Reader()
     training = (
-        reader.load(b"alpha document", document_id="alpha", label="yes"),
-        reader.load(b"beta document", document_id="beta", label="no"),
+        reader.load(b"alpha document", identifier="alpha", label="yes"),
+        reader.load(b"beta document", identifier="beta", label="no"),
     )
     classifier = make_classifier().fit(training)
 
     explanation = classifier.spotlight(training[0])
-    payload = explanation.to_dict()
+    payload = explanation.encode()
 
     assert explanation.citations
     assert payload["citations"][0]["digests"]["source"] == (training[0].digest)
@@ -109,7 +109,9 @@ def test_document_term_ablation_rejects_invalid_configuration(
 def test_document_classifier_rejects_unlabelled_or_single_class_training():
     """Training fails before feature preparation when labels are unsafe."""
     with pytest.raises(ValueError, match="every training document"):
-        make_classifier().fit((Sample("missing", "some text"),))
+        make_classifier().fit(
+            (Sample(identifier="missing", content="some text"),)
+        )
 
     with pytest.raises(ValueError, match="two classes"):
         make_classifier().fit(
@@ -196,11 +198,13 @@ def test_document_classifier_cleans_failed_atomic_replacement(
 
 def test_document_monitor_detects_profile_shift(training_samples):
     """Monitoring compares observed corpus evidence with a fixed snapshot."""
-    reference = Dataset(training_samples).curate()
+    reference = Dataset(samples=training_samples).curate()
     observed = Dataset(
-        (
-            Sample("observed-1", "नमस्ते दुनिया", label="fruit"),
-            Sample("observed-2", "नमस्ते पानी", label="water"),
+        samples=(
+            Sample(
+                identifier="observed-1", content="नमस्ते दुनिया", label="fruit"
+            ),
+            Sample(identifier="observed-2", content="नमस्ते पानी", label="water"),
         )
     )
 

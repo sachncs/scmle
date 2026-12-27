@@ -56,7 +56,9 @@ class Feeding:
             sort_keys=True,
             default=str,
         )
-        durability.append(self.directory / records.LABELS_FILE, line + "\n")
+        durability.disk.append(
+            self.directory / records.LABELS_FILE, line + "\n"
+        )
 
     def absorb(
         self,
@@ -172,7 +174,7 @@ class Feeding:
                 / (version.replace(":", "-") + ".csv")
             )
             if not path.exists():
-                durability.write(path, records.serialize(frame))
+                durability.disk.write(path, records.serialize(frame))
         return self.history.record(
             "training",
             self.clock(),

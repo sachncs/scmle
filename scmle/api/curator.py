@@ -10,7 +10,6 @@ from typing import Any
 
 from scmle import durability
 from scmle.contracts import errors
-from scmle.contracts import modalities
 from scmle.contracts import signing
 import scmle.contracts.data
 from scmle.data.modalities import curation
@@ -42,7 +41,7 @@ def emplace(path: pathlib.Path, content: bytes) -> None:
             handle.flush()
             os.fsync(handle.fileno())
         os.link(temporary_name, path)
-        durability.flush(path.parent)
+        durability.disk.flush(path.parent)
     finally:
         with contextlib.suppress(FileNotFoundError):
             pathlib.Path(temporary_name).unlink()
@@ -108,7 +107,7 @@ def verify(
             "existing curation sample_count does not match current adapter"
         ) from None
     stored = json.loads(path.read_text(encoding="utf-8"))
-    canonical = json.loads(json.dumps(existing.to_dict()))
+    canonical = json.loads(json.dumps(existing.encode()))
     if stored != canonical or existing.digest != candidate.digest:
         raise errors.InputError(
             "existing curation canonical content does not match current adapter"
@@ -189,8 +188,8 @@ class Curator:
             raise errors.KindError(
                 "adapter curate() must return a modality curation report"
             )
-        curation_payload = report.to_dict()
-        digest, samples = curation.identify(curation_payload)
+        curation_payload = report.encode()
+        digest, samples = curation.Datasheet.identify(curation_payload)
         if digest != dataset_hash:
             raise errors.InputError("curation dataset_hash must match adapter")
         if samples != sample_count:
@@ -220,7 +219,7 @@ class Curator:
         if self.directory.exists() and not self.directory.is_dir():
             raise errors.InputError("output_dir must be a directory")
         sample_count = len(self.adapter.samples)
-        modality = modalities.serialise(self.adapter.modality)
+        modality = self.adapter.modality.value
         dataset_hash = self.adapter.digest
         curation_payload = self.examine(modality, dataset_hash, sample_count)
         card = curation.Datasheet.draft(
@@ -237,9 +236,9 @@ class Curator:
             "digests": {"dataset": dataset_hash},
             "samples": sample_count,
             "curation": curation_payload,
-            "card": card.to_dict(),
+            "card": card.encode(),
         }
-        signature = signing.mac(unsigned, self.key)
+        signature = signing.Signer(key=self.key).mac(unsigned)
         self.directory.mkdir(parents=True, exist_ok=True)
         path = self.directory / "modality_curation.json"
         candidate = dossier.Curation(
@@ -247,11 +246,11 @@ class Curator:
             digests={"dataset": dataset_hash},
             samples=sample_count,
             curation=curation_payload,
-            card=card.to_dict(),
+            card=card.encode(),
             path=str(path),
             signature=signature,
         )
-        payload = candidate.to_dict()
+        payload = candidate.encode()
         serialized_payload = (
             json.dumps(payload, indent=2, sort_keys=True) + "\n"
         ).encode("utf-8")

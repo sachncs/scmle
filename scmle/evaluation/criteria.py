@@ -75,15 +75,15 @@ class Criterion:
     direction: bool
     met: bool
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the JSON-ready record.
 
         Returns:
             A mapping of every field of the result, with the metric's
             direction as `higher` or `lower`.
         """
-        return records.upgrade(
-            self.migrations, dataclasses.asdict(self), records.ORIGIN
+        return records.History(self.migrations).upgrade(
+            dataclasses.asdict(self), records.ORIGIN
         )
 
 

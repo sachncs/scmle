@@ -12,6 +12,7 @@ from scmle.contracts import tasks
 from scmle.data.readers import tabular
 from scmle.data.validation import columns
 from scmle.pipeline import inspection
+from scmle.pipeline import pricing
 from scmle.pipeline import profiler
 
 DATA = pathlib.Path(__file__).parent / "data"
@@ -50,17 +51,17 @@ class TestForecast:
             for budget in BUDGETS:
                 key = f"{rows}x{width}x{classes}@{budget}"
                 out[key] = {
-                    "rest": profiler.rest(rows, width),
-                    "sift": profiler.sift(rows, width, classes, budget),
-                    "declines": profiler.declines(width, budget),
-                    "dismiss": profiler.dismiss(width, classes),
-                    "spare": profiler.spare(rows, width, classes, budget),
-                    "gauge": profiler.gauge(rows, width, classes, budget),
-                    "noise": profiler.noise(rows, width, classes, budget),
-                    "estimate": profiler.estimate(rows, width, classes, budget),
-                    "point": profiler.Profiler.point(
+                    "rest": pricing.Price.rest(rows, width),
+                    "sift": pricing.Price.sift(rows, width, classes, budget),
+                    "declines": pricing.Price.declines(width, budget),
+                    "dismiss": pricing.Price.dismiss(width, classes),
+                    "spare": pricing.Price.spare(rows, width, classes, budget),
+                    "gauge": pricing.Price.gauge(rows, width, classes, budget),
+                    "noise": pricing.Price.noise(rows, width, classes, budget),
+                    "estimate": pricing.Price.estimate(
                         rows, width, classes, budget
                     ),
+                    "point": pricing.Price.point(rows, width, classes, budget),
                 }
         out["cap"] = [profiler.cap(1), profiler.cap(4)]
         golden.check(out)
@@ -87,7 +88,7 @@ class TestProfiler:
                     profiler.withhold({}),
                 ],
                 "allot": [
-                    profiler.allot(
+                    pricing.Price.allot(
                         tasks.Config(data=tasks.Dataset(uri="m", target="y")),
                         frame,
                         tasks.Task.BINARY,
@@ -101,7 +102,7 @@ class TestProfiler:
     def test_profile(self, golden):
         frame = Deferral.table()
         spec = tasks.Config(data=tasks.Dataset(uri="m", target="y"))
-        manifest = tabular.manifested(frame, "y")
+        manifest = tabular.Snapshot(frame=frame).manifest("y")
         portrait = profiler.Profiler(spec).profile(
             frame, manifest, tasks.Task.BINARY, 0.25
         )

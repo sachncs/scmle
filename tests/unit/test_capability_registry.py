@@ -48,7 +48,7 @@ def make_capability(
 def test_key_covers_every_support_boundary_dimension():
     key = make_key()
 
-    assert key.to_dict() == {
+    assert key.encode() == {
         "modality": "tabular",
         "task": "binary_classification",
         "family": "tree",
@@ -63,8 +63,8 @@ def test_key_covers_every_support_boundary_dimension():
 def test_capability_declaration_serializes_resources_failures_and_evidence():
     record = make_capability()
 
-    assert record.to_dict() == {
-        "key": record.key.to_dict(),
+    assert record.encode() == {
+        "key": record.key.encode(),
         "status": "supported",
         "extras": ["core"],
         "resources": {
@@ -124,14 +124,12 @@ def test_unknown_combination_fails_before_training_with_structured_diagnostic():
     assert failure.value.category == "capability"
     assert failure.value.details["status"] == "unsupported"
     assert failure.value.details["reason"].startswith("no declaration")
-    assert failure.value.details["key"] == requested.to_dict()
-    assert failure.value.details["registered_keys"] == [
-        registered.key.to_dict()
-    ]
+    assert failure.value.details["key"] == requested.encode()
+    assert failure.value.details["registered_keys"] == [registered.key.encode()]
 
 
 def test_duplicate_keys_and_incomplete_declarations_are_rejected():
-    # Enforces website/src/pages/docs/capabilities.astro:137.
+    # Enforces website/src/pages/docs/capabilities.astro:138.
     record = make_capability()
     registry = capabilities.Registry((record,))
 
@@ -161,12 +159,12 @@ def test_registry_serialization_is_canonical_across_registration_order():
     first = capabilities.Registry.seed((make_capability(),))
     second = capabilities.Registry(
         (make_capability(),),
-        tuple(reversed(capabilities.DEFAULT_MODEL_FAMILY_DECLARATIONS)),
+        tuple(reversed(capabilities.FAMILIES)),
     )
 
-    assert first.canonize() == second.to_json()
-    assert json.loads(first.canonize()) == first.to_dict()
-    assert first.to_dict()["schema_version"] == 2
+    assert first.canonize() == second.canonize()
+    assert json.loads(first.canonize()) == first.encode()
+    assert first.encode()["schema_version"] == 2
 
 
 def test_transformer_and_jepa_family_statuses_are_explicit():
@@ -359,4 +357,4 @@ def test_row_limits_are_checked_before_training():
         ),
     )
     with pytest.raises(capabilities.UnsupportedError):
-        registry.require(record.key, row_count=11)
+        registry.require(record.key, rows=11)

@@ -52,8 +52,8 @@ def moves(kind, old, new):
         new: The layout the current writer produces.
     """
     assert len(kind.migrations) == 1
-    assert records.upgrade(kind.migrations, dict(old), 1) == new
-    assert records.downgrade(kind.migrations, dict(new)) == old
+    assert records.History(kind.migrations).upgrade(dict(old), 1) == new
+    assert records.History(kind.migrations).downgrade(dict(new)) == old
 
 
 def writes(record, old, new):
@@ -64,7 +64,7 @@ def writes(record, old, new):
         old: Its layout as the previous writer produced it.
         new: Its layout as the current writer produces it.
     """
-    assert record.to_dict() == new
+    assert record.encode() == new
     moves(type(record), old, new)
 
 
@@ -226,7 +226,7 @@ def test_a_verdict_and_its_scorecard_write_single_words():
         finding(release.Kind.INPUT, True),
     )
     verdict = release.Verdict("binary", 3, False, findings, ("why",))
-    layout = verdict.to_dict()
+    layout = verdict.encode()
     assert layout["policy"] == 3
     assert layout["blockers"] == ["why"]
     readiness = layout["readiness"]
@@ -238,14 +238,14 @@ def test_a_verdict_and_its_scorecard_write_single_words():
     }
     assert (readiness["blockers"], readiness["warnings"]) == (1, 1)
     assert readiness["kinds"]["input"]["blockers"] == 0
-    old = records.downgrade(release.Verdict.migrations, layout)
+    old = records.History(release.Verdict.migrations).downgrade(layout)
     assert old["policy_schema_version"] == 3
     assert old["blocking_reasons"] == ["why"]
     scorecard = old["readiness"]
     assert scorecard["total_findings"] == 3
     assert scorecard["non_blocking_failures"] == 1
     assert scorecard["counts_by_kind"]["metric"]["blocking_failures"] == 1
-    assert records.upgrade(release.Verdict.migrations, old, 1) == layout
+    assert records.History(release.Verdict.migrations).upgrade(old, 1) == layout
 
 
 def test_release_grades_both_quality_layouts():
@@ -325,28 +325,32 @@ def test_a_comparison_and_its_suite_write_single_words():
     }
     writes(comparison(), old, new)
     suite = quality.Suite(2, 1, (comparison(),), False, ("partial",))
-    layout = suite.to_dict()
+    layout = suite.encode()
     assert (layout["samples"], layout["references"]) == (2, 1)
     assert layout["evaluations"] == [new]
-    before = records.downgrade(quality.Suite.migrations, layout)
+    before = records.History(quality.Suite.migrations).downgrade(layout)
     assert (before["sample_count"], before["reference_count"]) == (2, 1)
     assert before["evaluations"] == [old]
-    assert records.upgrade(quality.Suite.migrations, before, 1) == layout
+    assert (
+        records.History(quality.Suite.migrations).upgrade(before, 1) == layout
+    )
 
 
 def test_a_deep_learning_boundary_writes_single_words():
     boundary = contracts.TABULAR_TRANSFORMER_CONTRACT
-    layout = boundary.to_dict()
+    layout = boundary.encode()
     assert layout["family"] == boundary.family
     assert layout["extras"] == list(boundary.extras)
     assert {"trusted", "atomic", "schema_version"} <= set(layout["checkpoint"])
     assert {"rank", "dtype"} <= set(layout["inference"])
-    old = records.downgrade(contracts.Boundary.migrations, layout)
+    old = records.History(contracts.Boundary.migrations).downgrade(layout)
     assert old["model_family"] == boundary.family
     assert old["required_extras"] == list(boundary.extras)
     assert old["checkpoint"]["trusted_local_storage"] is True
     assert old["inference"]["input_rank"] == 2
-    assert records.upgrade(contracts.Boundary.migrations, old, 1) == layout
+    assert (
+        records.History(contracts.Boundary.migrations).upgrade(old, 1) == layout
+    )
 
 
 def test_a_contribution_writes_features():
@@ -366,11 +370,13 @@ def test_model_evaluations_and_explanations_write_single_words(module):
     }
     writes(evaluation, {**common, "sample_count": 4}, {**common, "samples": 4})
     explanation = module.Explanation(DIGEST, "b" * 64, "m", (("x", 1.0),), ())
-    layout = explanation.to_dict()
+    layout = explanation.encode()
     assert layout["digests"] == {"model": DIGEST, "payload": "b" * 64}
-    old = records.downgrade(module.Explanation.migrations, layout)
+    old = records.History(module.Explanation.migrations).downgrade(layout)
     assert (old["model_digest"], old["input_hash"]) == (DIGEST, "b" * 64)
-    assert records.upgrade(module.Explanation.migrations, old, 1) == layout
+    assert (
+        records.History(module.Explanation.migrations).upgrade(old, 1) == layout
+    )
 
 
 def test_a_document_drift_writes_digests_and_signals():
@@ -428,14 +434,14 @@ def fitted():
 
 def test_an_image_config_writes_size_and_keeps_its_model_digest():
     config = images.Config(size=(2, 2), max_iter=200)
-    assert config.to_dict()["size"] == [2, 2]
-    old = records.downgrade(images.Config.migrations, config.to_dict())
+    assert config.encode()["size"] == [2, 2]
+    old = records.History(images.Config.migrations).downgrade(config.encode())
     assert old["target_size"] == [2, 2] and "size" not in old
     classifier = fitted()
     estimator = classifier.estimator
     state = {
-        "config": records.downgrade(
-            images.Config.migrations, classifier.config.to_dict()
+        "config": records.History(images.Config.migrations).downgrade(
+            classifier.config.encode()
         ),
         "feature_names": classifier.names,
         "classes": estimator.classes_.tolist(),
@@ -468,8 +474,8 @@ def test_an_image_package_writes_version_two_and_reads_version_one(tmp_path):
         if key in ("model_path", "artifact_digest", "model_digest")
     }
     manifest["schema_version"] = 1
-    manifest["config"] = records.downgrade(
-        images.Config.migrations, classifier.config.to_dict()
+    manifest["config"] = records.History(images.Config.migrations).downgrade(
+        classifier.config.encode()
     )
     (older / "manifest.json").write_text(json.dumps(manifest))
     loaded = images.Classifier.load(older, trusted=True)
@@ -489,23 +495,23 @@ def test_longitudinal_declarations_write_single_words():
     estimand = longitudinal.Estimand(
         "e", "id", "t", "a", "y", ("x",), "p", tuple(sorted(LONGITUDINAL))
     )
-    layout = estimand.to_dict()
+    layout = estimand.encode()
     assert (layout["subject"], layout["time"], layout["treatment"]) == (
         "id",
         "t",
         "a",
     )
-    old = records.downgrade(longitudinal.Estimand.migrations, layout)
+    old = records.History(longitudinal.Estimand.migrations).downgrade(layout)
     assert old["subject_identity"] == "id" and old["time_column"] == "t"
     assert (
         longitudinal.Estimand(**envelope.rename(longitudinal.Estimand, old))
         == estimand
     )
-    policy = longitudinal.Config().to_dict()
+    policy = longitudinal.Config().encode()
     assert policy["minimums"] == {"period": 8, "arm": 2, "ess": 2.0}
     assert (policy["confidence"], policy["clip"]) == (0.95, 0.01)
     assert (policy["iterations"], policy["reference"]) == (100, 1e-6)
-    old = records.downgrade(longitudinal.Config.migrations, policy)
+    old = records.History(longitudinal.Config.migrations).downgrade(policy)
     assert (
         longitudinal.Config(**envelope.rename(longitudinal.Config, old))
         == longitudinal.Config()
@@ -513,12 +519,12 @@ def test_longitudinal_declarations_write_single_words():
     period = longitudinal.Period(
         "1", 0.5, 0.1, (0.3, 0.7), 10, 4, 6, 0.2, 0.8, 0.0, 3.5, 5.5, True, 4
     )
-    layout = period.to_dict()
+    layout = period.encode()
     assert (layout["se"], layout["treated"], layout["control"]) == (0.1, 4, 6)
     assert layout["propensity"] == {"low": 0.2, "high": 0.8}
     assert layout["ess"] == {"treated": 3.5, "control": 5.5}
     assert layout["clipped"] == 0.0
-    old = records.downgrade(longitudinal.Period.migrations, layout)
+    old = records.History(longitudinal.Period.migrations).downgrade(layout)
     assert (
         longitudinal.Period(**envelope.rename(longitudinal.Period, old))
         == period
@@ -547,18 +553,18 @@ def test_sequential_declarations_write_single_words():
         "p",
         tuple(sorted(SEQUENTIAL)),
     )
-    layout = estimand.to_dict()
+    layout = estimand.encode()
     assert layout["covariates"] == {"baseline": ("x",), "varying": ("z",)}
     assert layout["regimes"] == {"target": 1, "comparator": 0}
-    old = records.downgrade(sequential.Estimand.migrations, layout)
+    old = records.History(sequential.Estimand.migrations).downgrade(layout)
     assert (
         sequential.Estimand(**envelope.rename(sequential.Estimand, old))
         == estimand
     )
-    policy = sequential.Config().to_dict()
+    policy = sequential.Config().encode()
     assert policy["minimums"] == {"subjects": 30, "arm": 2, "ess": 5.0}
     assert policy["weight"] == 20.0
-    old = records.downgrade(sequential.Config.migrations, policy)
+    old = records.History(sequential.Config.migrations).downgrade(policy)
     assert (
         sequential.Config(**envelope.rename(sequential.Config, old))
         == sequential.Config()
@@ -566,12 +572,12 @@ def test_sequential_declarations_write_single_words():
     period = sequential.Diagnostics(
         "1", 10, 4, 6, 0.2, 0.8, 0.3, 0.7, 0.1, 25.0, 20.0, 7.5
     )
-    layout = period.to_dict()
+    layout = period.encode()
     assert layout["denominator"] == {"low": 0.2, "high": 0.8}
     assert layout["numerator"] == {"low": 0.3, "high": 0.7}
     assert (layout["truncated"], layout["untruncated"]) == (0.1, 25.0)
     assert (layout["weight"], layout["ess"]) == (20.0, 7.5)
-    old = records.downgrade(sequential.Diagnostics.migrations, layout)
+    old = records.History(sequential.Diagnostics.migrations).downgrade(layout)
     assert (
         sequential.Diagnostics(**envelope.rename(sequential.Diagnostics, old))
         == period
@@ -579,9 +585,9 @@ def test_sequential_declarations_write_single_words():
     regime = sequential.Estimate(
         "always_treated", 1, 0.5, 0.1, (0.3, 0.7), 5, 6.0, 4.5
     )
-    layout = regime.to_dict()
+    layout = regime.encode()
     assert (layout["se"], layout["weights"], layout["ess"]) == (0.1, 6.0, 4.5)
-    old = records.downgrade(sequential.Estimate.migrations, layout)
+    old = records.History(sequential.Estimate.migrations).downgrade(layout)
     assert (
         sequential.Estimate(**envelope.rename(sequential.Estimate, old))
         == regime
@@ -592,20 +598,22 @@ def test_parameter_declarations_write_single_words():
     estimand = parameter_estimation.Estimand(
         "e", "y", "p", "gaussian", ("x", "z"), ("a",)
     )
-    layout = estimand.to_dict()
+    layout = estimand.encode()
     assert layout["features"] == ("x", "z") and "feature_names" not in layout
     estimate = parameter_estimation.Estimate("x", 0.5, 0.1, (0.3, 0.7), 0.01)
-    layout = estimate.to_dict()
+    layout = estimate.encode()
     assert (layout["se"], layout["p_value"]) == (0.1, 0.01)
     policy = continuous_treatment_policy("clustered")
-    layout = policy.to_dict()
+    layout = policy.encode()
     assert layout["cluster"] == "site_id"
     assert (layout["treatment"], layout["cap"]) == (0, 8.0)
     assert layout["assumptions"] == {
         "continuous": policy.continuous_treatment_assumptions
     }
     assert layout["confidence"] == 0.95
-    old = records.downgrade(parameter_estimation.Config.migrations, layout)
+    old = records.History(parameter_estimation.Config.migrations).downgrade(
+        layout
+    )
     assert old["continuous_weight_cap"] == 8.0 and "assumptions" not in old
     assert (
         parameter_estimation.Config(
@@ -613,7 +621,7 @@ def test_parameter_declarations_write_single_words():
         )
         == policy
     )
-    plain = parameter_estimation.Config(estimator="linear").to_dict()
+    plain = parameter_estimation.Config(estimator="linear").encode()
     assert "assumptions" not in plain
 
 
@@ -651,10 +659,10 @@ def test_an_estimation_newer_than_the_build_is_refused(name, tmp_path):
 
 def test_estimation_parts_are_written_in_single_words():
     result = sequential.Estimation.read(OLD / "sequential.json")
-    layout = result.to_dict()
+    layout = result.encode()
     assert "subject" in layout["estimand"]
     assert "minimums" in layout["policy"]
     assert all("ess" in period for period in layout["periods"])
     assert all("weights" in regime for regime in layout["regimes"])
     replayed = dataclasses.replace(result)
-    assert sequential.Estimation.from_dict(layout) == replayed
+    assert sequential.Estimation.decode(layout) == replayed

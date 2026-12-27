@@ -26,7 +26,7 @@ TRAIN_SECONDS = 60
 def corpus(size: int = 40) -> scmle.data.modalities.document.Dataset:
     """A labelled two-class corpus whose classes differ in length."""
     return scmle.data.modalities.document.Dataset(
-        tuple(
+        samples=tuple(
             scmle.data.modalities.document.Sample(
                 identifier=f"doc-{index}",
                 content=("alpha signal " if index % 2 else "beta signal ")
@@ -96,7 +96,7 @@ def test_a_modality_without_a_kind_is_refused_by_name():
     """A caller's extension has no registered kind, so it cannot train."""
     extension = modalities.Bespoke("acme/point-cloud")
     with pytest.raises(capabilities.UnsupportedError) as caught:
-        prepared.resolve(modalities.serialise(extension))
+        prepared.resolve(extension.value)
     assert caught.value.details["modality"] == "extension:acme/point-cloud"
     assert "text" in caught.value.details["kinds"]
 

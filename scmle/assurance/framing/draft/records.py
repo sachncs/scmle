@@ -59,7 +59,7 @@ class Offer:
     time: str | None = None
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> "Offer":
+    def decode(cls, record: Mapping[str, Any]) -> "Offer":
         """Builds the description from a JSON object of any stored version.
 
         Args:
@@ -70,7 +70,7 @@ class Offer:
         Returns:
             The description. A missing `uri` or `columns` raises `KeyError`.
         """
-        layout = records.load(cls.__name__, cls.migrations, record)
+        layout = records.History(cls.migrations, cls.__name__).load(record)
         return cls(
             uri=str(layout["uri"]),
             columns=tuple(layout["columns"]),
@@ -108,7 +108,7 @@ class Probe:
     blocking: bool
     detail: str
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the check as a JSON-ready record.
 
         Returns:
@@ -154,7 +154,7 @@ class Draft:
     llm: dict[str, Any] | None
     discarded: tuple[str, ...]
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the `framing_draft.json` document.
 
         Returns:
@@ -166,12 +166,12 @@ class Draft:
         return {
             records.KEY: records.ORIGIN + len(self.migrations),
             "status": self.status,
-            "charter": None if self.charter is None else self.charter.to_dict(),
+            "charter": None if self.charter is None else self.charter.encode(),
             "charter_hash": (
                 None if self.charter is None else self.charter.digest
             ),
             "fields": {k: v.value for k, v in sorted(self.fields.items())},
-            "checks": [c.to_dict() for c in self.checks],
+            "checks": [c.encode() for c in self.checks],
             "pending": list(self.pending),
             "llm": self.llm,
             "discarded": list(self.discarded),
@@ -193,7 +193,7 @@ class Draft:
         document = self.anchor()
         if self.charter is not None:
             document["charter"] = self.charter.anchor()
-        return hashlib.sha256(signing.canonicalise(document)).hexdigest()
+        return hashlib.sha256(signing.Signer.canonicalise(document)).hexdigest()
 
     def anchor(self) -> records.Layout:
         """Builds the document in its version-1 layout.
@@ -202,9 +202,9 @@ class Draft:
             The `framing_draft.json` document as version 1 wrote it
             (`pending`), with `schema_version` 1.
         """
-        current = self.to_dict()
+        current = self.encode()
         del current[records.KEY]
         return {
             records.KEY: records.ORIGIN,
-            **records.downgrade(self.migrations, current),
+            **records.History(self.migrations).downgrade(current),
         }

@@ -198,7 +198,7 @@ class Job:
             in seconds, `digests.project`); `downgrade` restores version 1.
     """
 
-    KEYS: ClassVar[records.Migration] = records.nest(
+    KEYS: ClassVar[records.Migration] = records.Nested(
         {"run_id": "identifier", "timeout_seconds": "timeout"},
         groups={"digests": {"project_digest": "project"}},
     )
@@ -246,14 +246,14 @@ class Job:
         text = json.dumps(self.project, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(text.encode()).hexdigest()
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready form that is stored with the run.
 
         Returns:
             A dict of all fields, plus the project digest under
             `digests.project`, with nested objects as dicts.
         """
-        return self.KEYS.upgrade(self.layout(self.retries.to_dict()))
+        return self.KEYS.upgrade(self.layout(self.retries.encode()))
 
     def anchor(self) -> records.Layout:
         """Builds the spec in its version-1 layout, the one `digest` names.
@@ -296,7 +296,7 @@ class Job:
         """Rebuilds a spec from its stored form.
 
         Args:
-            record: The spec as `to_dict` wrote it, in the current layout
+            record: The spec as `encode` wrote it, in the current layout
                 (`identifier`, `timeout`, `digests.project`) or in version 1
                 (`run_id`, `timeout_seconds`, `project_digest`).
 
@@ -316,7 +316,7 @@ class Job:
                 identity=fields["identity"],
                 resources=Resources(**fields["resources"]),
                 timeout=fields["timeout_seconds"],
-                retries=retry.Retries.read(fields["retries"]),
+                retries=retry.Retries.decode(fields["retries"]),
                 budget=None
                 if budget is None
                 else Budget(budget["max_cost"], Rate(**budget["rate"])),

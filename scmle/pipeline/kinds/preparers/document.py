@@ -93,7 +93,7 @@ class Document(prepared.Preparer):
             Batch with one row per document and two columns, "character_count"
             and "token_count".
         """
-        profiles = document.Dataset(tuple(samples)).profile()
+        profiles = document.Dataset(samples=tuple(samples)).profile()
         rows = numpy.asarray(
             [
                 (profile.character_count, profile.token_count)
@@ -162,9 +162,7 @@ class Document(prepared.Preparer):
             "source_digest": sample.digest,
             "format": sample.format.value,
             "content_hash": sample.content_hash,
-            "citations": [
-                citation.to_dict() for citation in sample.citations()
-            ],
+            "citations": [citation.encode() for citation in sample.citations()],
             "spans": [
                 {
                     "kind": span.kind,
@@ -237,7 +235,7 @@ class Document(prepared.Preparer):
                     "page_number": provenance.page_number,
                     "citation": next(
                         (
-                            citation.to_dict()
+                            citation.encode()
                             for citation in citations
                             if citation.start == provenance.start
                             and citation.end == provenance.end
@@ -252,7 +250,7 @@ class Document(prepared.Preparer):
             "status": "available",
             "method": "raw_document_span_occlusion",
             "spans": spans,
-            "citations": [citation.to_dict() for citation in citations],
+            "citations": [citation.encode() for citation in citations],
             "baseline": "space replacement in source character spans",
             "feature_space_only": False,
             "limitations": [
@@ -285,7 +283,7 @@ class Document(prepared.Preparer):
             )
         current = self.dataset.curate()
         report = documents.Monitor(current).observe(observed.dataset)
-        return report.to_dict()
+        return report.encode()
 
     def remarks(self) -> tuple[str, ...]:
         """Describes the bounded document representation.

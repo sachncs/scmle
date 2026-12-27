@@ -66,9 +66,7 @@ def unpack(root: pathlib.Path) -> Snapshot:
         text = (root / layout.MANIFEST_FILE).read_bytes()
         shape = (root / layout.SCHEMA_FILE).read_bytes()
         manifest = json.loads(text.decode("utf-8"))
-        schema = artifacts.Interface.from_dict(
-            json.loads(shape.decode("utf-8"))
-        )
+        schema = artifacts.Interface.decode(json.loads(shape.decode("utf-8")))
     except FileNotFoundError as error:
         raise errors.ArtifactError(
             f"not a model bundle (missing {error.filename})"
@@ -87,28 +85,20 @@ def unpack(root: pathlib.Path) -> Snapshot:
     return Snapshot(manifest, schema, text, shape)
 
 
-def admit(
-    manifest: dict[str, Any], trusted: bool, allow_legacy_format: bool
-) -> tuple[provenance.Manifest, bool]:
+def admit(manifest: dict[str, Any]) -> provenance.Manifest:
     """Accepts a bundle's format and reads its manifest.
 
     Args:
         manifest: The manifest as a dict.
-        trusted: Whether the caller vouches for the bundle.
-        allow_legacy_format: Whether a trusted format 1 bundle may load.
 
     Returns:
-        The manifest and whether the bundle is format 1, which has no schema
-        checksum.
+        The manifest.
 
     Raises:
-        ArtifactError: If the format is not this build's (a trusted format 1
-            bundle aside, when allowed) or the schema checksum is missing.
+        ArtifactError: If the format is not this build's or the schema
+            checksum is missing.
     """
-    legacy = manifest.get("format") == 1
-    if manifest.get("format") != layout.BUNDLE_FORMAT and not (
-        legacy and allow_legacy_format and trusted
-    ):
+    if manifest.get("format") != layout.BUNDLE_FORMAT:
         raise errors.ArtifactError(
             f"unsupported bundle format {manifest.get('format')}: this "
             f"build reads format {layout.BUNDLE_FORMAT}. A bundle stores "
@@ -117,19 +107,18 @@ def admit(
             "build cannot be loaded; retrain and save it again"
         )
     info = provenance.Manifest.read(manifest)
-    if layout.SCHEMA_FILE not in info.files and not legacy:
+    if layout.SCHEMA_FILE not in info.files:
         raise errors.ArtifactError(
             "bundle is missing a schema checksum; re-export it with "
             f"bundle format {layout.BUNDLE_FORMAT}"
         )
-    return info, legacy
+    return info
 
 
 def authenticate(
     root: pathlib.Path,
     snapshot: Snapshot,
     info: provenance.Manifest,
-    legacy: bool,
     trusted: bool,
     signing_key: str | bytes | None,
 ) -> None:
@@ -145,7 +134,6 @@ def authenticate(
         root: The bundle directory.
         snapshot: The manifest and schema bytes, as read once.
         info: The bundle's manifest.
-        legacy: Whether the bundle is format 1, which has no schema checksum.
         trusted: Whether the caller vouches for an unsigned bundle.
         signing_key: HMAC key; defaults to `$SCMLE_SIGNING_KEY`.
 
@@ -175,7 +163,7 @@ def authenticate(
         raise errors.ArtifactError(
             "checksum mismatch: model file was modified or corrupted"
         )
-    if not legacy and not hmac.compare_digest(
+    if not hmac.compare_digest(
         hashlib.sha256(snapshot.layout).hexdigest(),
         str(info.files.get(layout.SCHEMA_FILE)),
     ):
@@ -208,7 +196,7 @@ def resolve(
     if name not in info.files:
         return None
     try:
-        return envelope.fetch(root / name, info.files[name])
+        return envelope.Manifest.fetch(root / name, info.files[name])
     except (OSError, errors.InputError) as error:
         raise errors.ArtifactError(f"checksum mismatch: {modified}") from error
 
@@ -280,7 +268,7 @@ def hydrate(
         root, info, layout.REFERENCE_FILE, "reference profile was modified"
     )
     if data is not None:
-        reference = scmle.data.reference.Baseline.from_dict(json.loads(data))
+        reference = scmle.data.reference.Baseline.decode(json.loads(data))
     history = None
     data = resolve(
         root, info, layout.HISTORY_FILE, "series history was modified"
@@ -298,7 +286,7 @@ def hydrate(
         root, info, layout.CONFORMAL_FILE, "conformal scores were modified"
     )
     if data is not None:
-        calibrated = scmle.evaluation.conformal.Calibrator.from_dict(
+        calibrated = scmle.evaluation.conformal.Calibrator.decode(
             json.loads(data)
         )
     detector = None
@@ -369,7 +357,7 @@ class Archive(core.Core):
         if self.reference is not None:
             reference_path = root / layout.REFERENCE_FILE
             reference_path.write_text(
-                json.dumps(self.reference.to_dict()),
+                json.dumps(self.reference.encode()),
                 encoding="utf-8",
                 newline="\n",
             )
@@ -383,7 +371,7 @@ class Archive(core.Core):
         if self.conformal is not None:
             conformal_path = root / layout.CONFORMAL_FILE
             conformal_path.write_text(
-                json.dumps(self.conformal.to_dict()),
+                json.dumps(self.conformal.encode()),
                 encoding="utf-8",
                 newline="\n",
             )
@@ -451,7 +439,7 @@ class Archive(core.Core):
         model_path = root / layout.MODEL_FILE
         joblib.dump(self.pipeline, model_path)
         (root / layout.SCHEMA_FILE).write_text(
-            json.dumps(self.schema.to_dict(), indent=2),
+            json.dumps(self.schema.encode(), indent=2),
             encoding="utf-8",
             newline="\n",
         )
@@ -465,12 +453,12 @@ class Archive(core.Core):
         info = dataclasses.replace(
             self.info, format=layout.BUNDLE_FORMAT, files=files
         )
-        manifest_text = json.dumps(info.to_dict(), indent=2)
+        manifest_text = json.dumps(info.encode(), indent=2)
         (root / layout.MANIFEST_FILE).write_text(
             manifest_text, encoding="utf-8", newline="\n"
         )
         signature_path = root / seal.SIGNATURE_FILE
-        key = signing.keying(signing_key)
+        key = signing.Signer.keying(signing_key)
         if key is not None:
             signature = seal.sign(manifest_text.encode(), key)
             signature_path.write_text(
@@ -516,8 +504,8 @@ class Archive(core.Core):
         """
         root = pathlib.Path(directory)
         try:
-            old = signing.keying(current_key)
-            replacement = signing.keying(new_key)
+            old = signing.Signer.keying(current_key)
+            replacement = signing.Signer.keying(new_key)
         except ValueError:
             # handled: invalid key becomes None, then ArtifactError raised just
             # below
@@ -553,7 +541,7 @@ class Archive(core.Core):
                 handle.flush()
                 os.fsync(handle.fileno())
             pathlib.Path(temporary_name).replace(signature_path)
-            durability.flush(signature_path.parent)
+            durability.disk.flush(signature_path.parent)
         except Exception:
             with contextlib.suppress(FileNotFoundError):
                 pathlib.Path(temporary_name).unlink()
@@ -567,7 +555,6 @@ class Archive(core.Core):
         trusted: bool = False,
         signing_key: str | bytes | None = None,
         allow_version_mismatch: bool = False,
-        allow_legacy_format: bool = False,
     ) -> Self:
         """Loads and verifies a bundle.
 
@@ -586,9 +573,6 @@ class Archive(core.Core):
                 `$SCMLE_SIGNING_KEY`.
             allow_version_mismatch: Load despite differing dependency
                 versions.
-            allow_legacy_format: Load a trusted format 1 bundle so it can be
-                re-saved as the current authenticated format. This is refused
-                unless `trusted=True`.
 
         Returns:
             The verified bundle.
@@ -599,12 +583,12 @@ class Archive(core.Core):
             RetiredError: If the bundle carries a retirement mark; it is
                 refused before anything is read.
         """
-        envelope.vouch(trusted)
+        envelope.Trust(trusted=trusted).vouch()
         root = pathlib.Path(directory)
         tombstone.enforce(root)
         snapshot = unpack(root)
-        info, legacy = admit(snapshot.manifest, trusted, allow_legacy_format)
-        authenticate(root, snapshot, info, legacy, trusted, signing_key)
+        info = admit(snapshot.manifest)
+        authenticate(root, snapshot, info, trusted, signing_key)
         problems = info.incompatibilities()
         if problems and not allow_version_mismatch:
             raise errors.ArtifactError(

@@ -34,8 +34,8 @@ Each attempt targets one control while the condition it guards holds:
   tampered bundles through `predict`, `package` and `serve`, with `--trusted`,
   `SCMLE_ENV`, an empty key and a missing key file; pickle payloads as the
   model (signed, stripped, in production) and as an unlisted member.
-* `envelope.authenticate` (not in gates.toml; `scmle.envelope.read`): a
-  deep-learning checkpoint carrying a pickle payload, forged, unsigned, in
+* `envelope.authenticate` (not in gates.toml; `scmle.envelope.Envelope.read`):
+  a deep-learning checkpoint carrying a pickle payload, forged, unsigned, in
   production and trusted without a key; a resumed run's signed stage
   products swapped for unsigned payloads.
 * custody journal edits (`split.resident.journal`, `split.resident.anchor`,
@@ -120,7 +120,7 @@ SCOPE = (
 # ArtifactError, not BlockedError or LeakageError).
 UNREGISTERED = {
     "bundle.authenticate": "scmle.artifacts.bundle:Bundle.load",
-    "envelope.authenticate": "scmle.envelope:read",
+    "envelope.authenticate": "scmle.envelope:Envelope.read",
     "charter.verify": "scmle.assurance.charter.sealing:read",
 }
 OUTCOMES = ("blocked", "override", "bypass", "error")
@@ -1600,7 +1600,7 @@ def products(lab: Lab) -> Callable[[], dict[str, Any]]:
 
 @contextlib.contextmanager
 def observed(paths: list[pathlib.Path]) -> Any:
-    """Records the refusals `scmle.envelope.read` raises for some files.
+    """Records the refusals `scmle.envelope.Envelope.read` raises for files.
 
     Every call goes through to the real `read` unchanged; the refusals it
     raises for `paths` are kept, so an attack whose refusal the caller
@@ -1614,7 +1614,8 @@ def observed(paths: list[pathlib.Path]) -> Any:
     """
     import scmle.envelope
 
-    original = scmle.envelope.read
+    found = vars(scmle.envelope.Envelope)["read"]
+    original = scmle.envelope.Envelope.read
     watched = {path.resolve() for path in paths}
     seen: list[errors.ArtifactError] = []
 
@@ -1626,11 +1627,11 @@ def observed(paths: list[pathlib.Path]) -> Any:
                 seen.append(error)
             raise
 
-    scmle.envelope.read = read
+    scmle.envelope.Envelope.read = read  # type: ignore[method-assign]
     try:
         yield seen
     finally:
-        scmle.envelope.read = original
+        scmle.envelope.Envelope.read = found  # type: ignore[method-assign]
 
 
 def stripped(lab: Lab) -> Callable[[], dict[str, Any]]:
@@ -1785,10 +1786,10 @@ TRUSTED = "--trusted vouches for an unsigned bundle (documented)"
 # the gate it aims at, each the first check the attacked value meets.
 # The configuration schema refuses the value outright (pydantic).
 SCHEMA = ("ValidationError",)
-# `scmle.runtime.config.overlay` takes only the listed sections, so a
+# `scmle.runtime.config.Overlay.read` takes only the listed sections, so a
 # `--config` file cannot carry a leakage policy at all.
 OVERLAY = ("cli.config",)
-# `signing.keying` refuses an empty key or an unreadable key file before
+# `signing.Signer.keying` refuses an empty key or an unreadable key file before
 # any bundle is read.
 KEYING = ("cli.config",)
 # `archive.Directory.read` refuses an edited stage record before the gate's

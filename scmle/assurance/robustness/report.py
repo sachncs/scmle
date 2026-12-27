@@ -9,7 +9,6 @@ and the choice-to-result attribution are inside each finding.
 from collections.abc import Mapping
 from typing import Any
 
-from scmle.assurance.robustness import periods
 from scmle.assurance.robustness import qualify
 from scmle.assurance.robustness import shift
 from scmle.assurance.robustness import stability
@@ -17,7 +16,7 @@ from scmle.contracts import errors
 
 # Version 2: the nested records spell their keys in single words (the
 # stability rule, the permutation curve, coverage cells, forward findings and
-# drift rows; see each record's `to_dict`). Version 1 documents still pass
+# drift rows; see each record's `encode`). Version 1 documents still pass
 # `conform` and `validate`, whose keys did not change.
 SCHEMA_VERSION = 2
 STABILITY_KEYS = (
@@ -88,13 +87,13 @@ def stability_report(
         "estimator": "Spearman rank correlation of one feature with the "
         "target on the exploration set X; bootstrap resamples whole groups "
         "or time blocks when the data have them",
-        "rule": found.rule.to_dict(),
+        "rule": found.rule.encode(),
         "grid": {
             "declaration_sha256": None if grid is None else grid.digest,
             "total": None if grid is None else grid.total,
             "run": None if grid is None else len(grid.specs),
             "subset": None if grid is None else grid.subset,
-            "choices": [c.to_dict() for c in found.applicable],
+            "choices": [c.encode() for c in found.applicable],
             "not_run": list(found.notes),
             "inclusion_note": "first_half and second_half refer to the "
             "stored row order",
@@ -113,7 +112,7 @@ def stability_report(
         },
         "counts": counts,
         "fragile": list(found.fragile),
-        "findings": [f.to_dict() for f in found.findings],
+        "findings": [f.encode() for f in found.findings],
         "confirmation_filter": filter_note
         or "not applied: the charter does not ask for fragile survivors to "
         "be withdrawn, so fragile findings were still confirmed or left "
@@ -133,7 +132,7 @@ def report(found: qualify.Robustness) -> dict[str, Any]:
     Returns:
         The JSON-ready document, with the keys of `SHIFT_KEYS`.
     """
-    result = found.shift.to_dict()
+    result = found.shift.encode()
     gates = {
         shift.C2ST_ID: found.classifier.value,
         shift.MMD_ID: found.kernel.value,
@@ -146,9 +145,9 @@ def report(found: qualify.Robustness) -> dict[str, Any]:
         "c2st": result["c2st"],
         "mmd": result["mmd"],
         "features": result["features"],
-        "coverage": [row.to_dict() for row in found.coverage],
-        "periods": found.drift.to_dict(),
-        "forward": found.forward.to_dict(),
+        "coverage": [row.encode() for row in found.coverage],
+        "periods": found.drift.encode(),
+        "forward": found.forward.encode(),
         "certificate": {"gates": gates, "note": found.store_note},
         "assumptions": [
             "Selection into the deployment sample is assumed random.",
@@ -229,9 +228,6 @@ def validate(document: dict[str, Any]) -> None:
 def periodic(record: Mapping[str, Any]) -> None:
     """Checks the per-period drift record of a shift report.
 
-    Reports written before per-period drift was implemented say `not_run`,
-    which still passes.
-
     Args:
         record: The `periods` entry of the shift report.
 
@@ -241,6 +237,5 @@ def periodic(record: Mapping[str, Any]) -> None:
     missing = [k for k in ("status", "reason") if k not in record]
     if missing:
         raise errors.InputError(f"shift report periods are missing {missing}")
-    known = {s.value for s in shift.Status} | {periods.LEGACY}
-    if record["status"] not in known:
+    if record["status"] not in {s.value for s in shift.Status}:
         raise errors.InputError("shift report has an unknown per-period status")

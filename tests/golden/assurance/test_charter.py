@@ -23,24 +23,23 @@ class TestContracts:
         bare = Worlds.charter()
         full = Worlds.full()
         path = tmp_path / "charter.json"
-        path.write_text(json.dumps(full.to_dict()), encoding="utf-8")
+        path.write_text(json.dumps(full.encode()), encoding="utf-8")
         broken = tmp_path / "broken.json"
         broken.write_text("{", encoding="utf-8")
         golden.check(
             "charter_contracts",
             {
                 "template": contracts.template(),
-                "bare": bare.to_dict(),
+                "bare": bare.encode(),
                 "bare_digest": bare.digest,
                 "bare_edition": bare.edition,
                 "bare_anchor": bare.anchor(),
-                "full": full.to_dict(),
+                "full": full.encode(),
                 "full_digest": full.digest,
                 "full_edition": full.edition,
                 "full_anchor": full.anchor(),
-                "roundtrip": contracts.Charter.from_dict(full.to_dict())
-                == full,
-                "parse": contracts.parse(full.to_dict()).digest,
+                "roundtrip": contracts.Charter.decode(full.encode()) == full,
+                "parse": contracts.parse(full.encode()).digest,
                 "parse_template": golden.outcome(
                     contracts.parse, contracts.template()
                 ),
@@ -53,9 +52,9 @@ class TestContracts:
                 "lint": golden.outcome(full.lint, ["leakage.skill"]),
                 "lint_unknown": golden.outcome(bare.lint, ["other"]),
                 "revive": [
-                    specification.revive(None, rules.Procedure.from_dict),
+                    specification.revive(None, rules.Procedure.decode),
                     specification.revive(
-                        rules.Procedure().to_dict(), rules.Procedure.from_dict
+                        rules.Procedure().encode(), rules.Procedure.decode
                     ),
                 ],
                 "texts": [
@@ -68,13 +67,13 @@ class TestContracts:
                     golden.outcome(contracts.positive, True, "n"),
                 ],
                 "parts": [
-                    contracts.Event.from_dict({"event": "e", "strategy": "s"}),
-                    contracts.Trigger.from_dict(bare.triggers[0].to_dict()),
+                    contracts.Event.decode({"event": "e", "strategy": "s"}),
+                    contracts.Trigger.decode(bare.triggers[0].encode()),
                     golden.outcome(
-                        contracts.Sizes.from_dict, {"confirmation": 0.3}
+                        contracts.Sizes.decode, {"confirmation": 0.3}
                     ),
-                    contracts.Choice.from_dict(bare.multiverse[0].to_dict()),
-                    contracts.Estimand.from_dict(full.estimand.to_dict()),
+                    contracts.Choice.decode(bare.multiverse[0].encode()),
+                    contracts.Estimand.decode(full.estimand.encode()),
                 ],
                 "bad_sizes": golden.outcome(contracts.Sizes, 0.9),
                 "bad_choice": golden.outcome(
@@ -83,7 +82,6 @@ class TestContracts:
                 "constants": [
                     contracts.ESTIMAND_KINDS,
                     contracts.FORMAT_VERSION,
-                    contracts.OLDEST_READABLE_FORMAT,
                     contracts.UNITS_OF_PREDICTION,
                     contracts.MAX_CONFIRMATION_FRACTION,
                 ],
@@ -100,8 +98,8 @@ class TestCausal:
         golden.check(
             "charter_causal",
             {
-                "question": spec.to_dict(),
-                "roundtrip": causal.Question.from_dict(spec.to_dict()) == spec,
+                "question": spec.encode(),
+                "roundtrip": causal.Question.decode(spec.encode()) == spec,
                 "check": golden.outcome(spec.check),
                 "reconcile": golden.outcome(spec.reconcile),
                 "adjusters": [
@@ -114,14 +112,12 @@ class TestCausal:
                 ],
                 "bad": golden.outcome(Worlds.question, estimand="nonsense"),
                 "parts": [
-                    causal.Control.from_dict(
-                        {"kind": "outcome", "variable": "x"}
-                    ),
-                    causal.Subgroup.from_dict(
+                    causal.Control.decode({"kind": "outcome", "variable": "x"}),
+                    causal.Subgroup.decode(
                         {"column": "region", "values": ["n", "s"]}
                     ),
-                    causal.Attestor("A", "owner", ("positivity",)).to_dict(),
-                    causal.Confounding().to_dict(),
+                    causal.Attestor("A", "owner", ("positivity",)).encode(),
+                    causal.Confounding().encode(),
                 ],
                 "iv": golden.outcome(
                     Worlds.question,
@@ -139,8 +135,8 @@ class TestDecision:
         golden.check(
             "charter_decision",
             {
-                "layer": layer.to_dict(),
-                "roundtrip": decision.Layer.from_dict(layer.to_dict()) == layer,
+                "layer": layer.encode(),
+                "roundtrip": decision.Layer.decode(layer.encode()) == layer,
                 "budget": layer.rollout.budget(),
                 "check": [
                     decision.check(0.5, "x"),
@@ -157,12 +153,12 @@ class TestDecision:
                     0.05,
                     "group_thresholds",
                 ),
-                "guardrail": decision.Guardrail.from_dict(
-                    layer.rollout.guardrails[0].to_dict()
+                "guardrail": decision.Guardrail.decode(
+                    layer.rollout.guardrails[0].encode()
                 ),
-                "gates": decision.Gates().to_dict(),
+                "gates": decision.Gates().encode(),
                 "policy": golden.outcome(
-                    decision.Policy.from_dict, {"unit": "EUR"}
+                    decision.Policy.decode, {"unit": "EUR"}
                 ),
             },
         )
@@ -221,10 +217,10 @@ class TestFeasibility:
                         **common,
                     ),
                 ],
-                "roundtrip": feasibility.Feasibility.from_dict(
+                "roundtrip": feasibility.Feasibility.decode(
                     feasibility.assess(
                         n_confirmation=400, min_effect=0.2, **common
-                    ).to_dict()
+                    ).encode()
                 ),
             },
         )
@@ -233,12 +229,12 @@ class TestFeasibility:
 class TestIngest:
     def test_blocks(self, golden):
         block = Worlds.ingestion()
-        layout = block.to_dict()
+        layout = block.encode()
         golden.check(
             "charter_ingest",
             {
                 "ingestion": layout,
-                "roundtrip": ingest.Ingestion.from_dict(layout) == block,
+                "roundtrip": ingest.Ingestion.decode(layout) == block,
                 "nonnegative": [
                     ingest.nonnegative(0, "x"),
                     golden.outcome(ingest.nonnegative, -1, "x"),
@@ -247,7 +243,7 @@ class TestIngest:
                 "unfold": ingest.unfold(dict(layout)),
                 "tolerances": ingest.Tolerances(),
                 "totals": golden.outcome(
-                    ingest.Totals.from_dict, {"view": "v", "rows": 3}
+                    ingest.Totals.decode, {"view": "v", "rows": 3}
                 ),
                 "bad_pass": golden.outcome(ingest.Pass, "zip", "magic"),
             },
@@ -261,16 +257,16 @@ class TestRulesUncertainty:
         golden.check(
             "charter_rules",
             {
-                "procedure": procedure.to_dict(),
-                "procedure_roundtrip": rules.Procedure.from_dict(
-                    procedure.to_dict()
+                "procedure": procedure.encode(),
+                "procedure_roundtrip": rules.Procedure.decode(
+                    procedure.encode()
                 ),
                 "bad_procedure": golden.outcome(
                     rules.Procedure, ledger="magic"
                 ),
-                "uncertainty": limit.to_dict(),
-                "uncertainty_roundtrip": uncertainty.Uncertainty.from_dict(
-                    limit.to_dict()
+                "uncertainty": limit.encode(),
+                "uncertainty_roundtrip": uncertainty.Uncertainty.decode(
+                    limit.encode()
                 ),
                 "bad_uncertainty": golden.outcome(
                     uncertainty.Uncertainty, limit=-1

@@ -177,7 +177,7 @@ def test_the_system_clock_reads_monotonic_and_utc_time():
 
 def test_the_random_streams_are_the_keyed_streams():
     drawn = services.Random().generator(7, "conformal.entity", 2).random(4)
-    expected = randomness.spawn(7, "conformal.entity", 2).random(4)
+    expected = randomness.Stream(seed=7, component="conformal.entity", index=2).spawn().random(4)
     assert drawn.tolist() == expected.tolist()
 
 
@@ -234,7 +234,7 @@ def test_forgo_keeps_the_record_and_announces_it(tmp_path):
     assert event["kind"] == "budget.skipped"
     assert event["reason"] == "conformal skipped or reduced: needs 9 s"
     assert event["data"] == {"work": "conformal", "reason": "needs 9 s"}
-    assert event["config_hash"] == config().config_hash()
+    assert event["config_hash"] == config().digest()
 
 
 def test_a_preview_journal_keeps_records_but_writes_nothing():
@@ -293,8 +293,8 @@ def test_amend_restamps_the_later_events(tmp_path):
     held.journal.emit("after")
     assert held.services.spec is amended
     first, second = lines(tmp_path / "run")
-    assert first["config_hash"] == config().config_hash()
-    assert second["config_hash"] == amended.config_hash()
+    assert first["config_hash"] == config().digest()
+    assert second["config_hash"] == amended.digest()
 
 
 def test_the_board_checks_cancellation_and_caps_threads(tmp_path):

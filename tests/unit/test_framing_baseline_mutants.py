@@ -135,7 +135,7 @@ def test_selective_labels_reports_every_field_in_the_flagged_direction():
     assert got.p_value == pytest.approx(expected)
     assert got.flagged is True
     assert got.tolerance == 0.2 and got.alpha == 0.01
-    assert got.to_dict() == {
+    assert got.encode() == {
         "flagged": True,
         "missing": {"control": 0.5, "treated": 0.1},
         "difference": got.difference,
@@ -313,7 +313,9 @@ def test_registration_hash_covers_every_field_and_the_rule_digest_is_sha256():
     assert registration.alpha == 0.05
     assert (registration.t_lo, registration.t_hi) == (0.1, 0.4)
     assert registration.cost_model_hash == MODEL.digest
-    expected_rule = hashlib.sha256(signing.canonicalise(RULE)).hexdigest()
+    expected_rule = hashlib.sha256(
+        signing.Signer.canonicalise(RULE)
+    ).hexdigest()
     assert registration.rule_hash == expected_rule == baseline.fingerprint(RULE)
     payload = {
         "cost_model_hash": MODEL.digest,
@@ -324,7 +326,7 @@ def test_registration_hash_covers_every_field_and_the_rule_digest_is_sha256():
     }
     assert (
         registration.digest
-        == hashlib.sha256(signing.canonicalise(payload)).hexdigest()
+        == hashlib.sha256(signing.Signer.canonicalise(payload)).hexdigest()
     )
     assert baseline.register(MODEL, RULE, 0.06).digest != (registration.digest)
 
@@ -435,13 +437,13 @@ def test_the_report_document_states_the_guarantee():
     y, a, b, cluster = world(30)
     g = guard()
     report = run(g, y, a, b, cluster)
-    document = report.to_dict()
+    document = report.encode()
     assert document["schema_version"] == 2
     assert document["status"] == "issued" and document["issued"] is True
     assert document["reasons"] == []
     assert document["p_value_intersection_union"] == report.p_value
     assert [e["clusters"] for e in document["endpoints"]] == [30, 30]
-    assert document["selective_labels"] == report.selectivity.to_dict()
+    assert document["selective_labels"] == report.selectivity.encode()
     assert document["digests"] == {"registration": g.registration.digest}
     assert [c["identifier"] for c in document["checks"]] == [
         c.identifier for c in report.checks

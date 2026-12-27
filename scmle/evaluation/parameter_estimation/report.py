@@ -57,7 +57,7 @@ class Estimation(Envelope):
             change=functools.partial(fold, groups=NESTED),
             revert=functools.partial(unfold, groups=NESTED),
         ),
-        records.nest(
+        records.Nested(
             {},
             parts={
                 "estimand": Estimand.migrations[0],
@@ -132,7 +132,7 @@ class Estimation(Envelope):
         if not numpy.allclose(covariance, covariance.T, rtol=1e-10, atol=1e-12):
             raise errors.InputError("covariance must be symmetric")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-compatible estimation report.
 
         Returns:
@@ -140,9 +140,9 @@ class Estimation(Envelope):
             to dictionaries and matrices to lists.
         """
         return {
-            "estimand": self.estimand.to_dict(),
-            "policy": self.policy.to_dict(),
-            "parameters": [item.to_dict() for item in self.parameters],
+            "estimand": self.estimand.encode(),
+            "policy": self.policy.encode(),
+            "parameters": [item.encode() for item in self.parameters],
             "covariance": [list(row) for row in self.covariance],
             "rows": dataclasses.asdict(self.rows),
             "diagnostics": dict(self.diagnostics),
@@ -152,11 +152,11 @@ class Estimation(Envelope):
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> "Estimation":
+    def decode(cls, record: Mapping[str, Any]) -> "Estimation":
         """Rebuilds a result from its JSON-compatible report.
 
         Args:
-            record: Dictionary in the form produced by `to_dict`.
+            record: Dictionary in the form produced by `encode`.
 
         Returns:
             The estimation result described by the record.  A missing key
@@ -166,7 +166,7 @@ class Estimation(Envelope):
         # The parts were written in single words at version 3. They are read
         # at version 2, where the assumption groups are flat, and the keys
         # whose fields took single words are renamed back to the fields.
-        record = records.downgrade(cls.migrations[1:], dict(record))
+        record = records.History(cls.migrations[1:]).downgrade(dict(record))
         estimand_record = record["estimand"]
         policy_record = record["policy"]
         parameters = tuple(

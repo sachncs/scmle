@@ -52,7 +52,7 @@ class Journal(chain.Replay):
             records.REGISTER,
             {
                 "hypothesis_id": hypothesis_id,
-                "spec": spec.to_dict(),
+                "spec": spec.encode(),
                 "frozen": spec.freeze(),
             },
         )
@@ -188,9 +188,11 @@ class Journal(chain.Replay):
                 else qualification.Decision.PASS
             ),
             subset=qualification.Subset.EXPLORATION,
-            seeds=randomness.seed(
-                self.seed, f"ledger.{hypothesis.spec.statistic}", index
-            ),
+            seeds=randomness.Stream(
+                seed=self.seed,
+                component=f"ledger.{hypothesis.spec.statistic}",
+                index=index,
+            ).path(),
             tier=qualification.Tier.UNVERIFIED,
         )
         return self.settle(
@@ -258,7 +260,7 @@ class Journal(chain.Replay):
             {
                 "hypothesis_id": hypothesis.identifier,
                 "frozen": self.freezes[hypothesis.identifier],
-                "check": None if check is None else check.to_dict(),
+                "check": None if check is None else check.encode(),
                 "evidence": {"p": p, "e": step.e_value},
                 "e_value": step.e_value,
                 "level": str(step.level),
@@ -305,199 +307,8 @@ class Journal(chain.Replay):
         )
 
 
-class Ledger(Journal):
-    """The hypothesis ledger of one run (file-backed or in memory)."""
-
-    @classmethod
-    def create(
-        cls,
-        path: str | Path | None,
-        *,
-        charter_hash: str,
-        config: online_fdr.Settings,
-        alpha_confirm: Fraction,
-        seed: int,
-        carried: Mapping[str, Any] | None = None,
-    ) -> "Ledger":
-        """Starts a new ledger and writes its `open` row.
-
-        Args:
-            path: File to persist to, or None for an in-memory ledger.
-            charter_hash: Hash of the governing charter.
-            config: The online rule and its parameters.
-            alpha_confirm: Level of the later confirmation.
-            seed: The run seed.
-            carried: The anchored head and rule state this ledger continues
-                (`anchor.Anchor.carry`), written in the `open` row, or None
-                to start with the full budget.
-
-        Returns:
-            The new ledger, holding only its `open` row.
-
-        Raises:
-            LedgerError: If the file already exists.
-        """
-        target = Path(path) if path is not None else None
-        if target is not None and target.exists():
-            raise records.LedgerError(
-                f"{target} already exists; use Ledger.load"
-            )
-        ledger = cls(target)
-        rule = config.build()
-        extra = {} if carried is None else {"carried": dict(carried)}
-        ledger.commit(
-            records.OPEN,
-            {
-                **extra,
-                "ledger_version": records.LEDGER_VERSION,
-                "charter_hash": charter_hash,
-                "rule": config.to_dict(),
-                "guarantee": {
-                    "statement": rule.guarantee.statement,
-                    "assumptions": list(rule.guarantee.assumptions),
-                    "citation": rule.guarantee.citation,
-                    "verified": rule.guarantee.verified,
-                    "dependence": rule.guarantee.dependence,
-                },
-                "alpha_confirm": str(alpha_confirm),
-                "seed": seed,
-            },
-        )
-        return ledger
-
-    @classmethod
-    def load(
-        cls, path: str | Path, expected_head: str | None = None
-    ) -> "Ledger":
-        """Reads a ledger file, verifying the chain and replaying the rule.
-
-        Args:
-            path: The ledger file.
-            expected_head: Head hash recorded elsewhere. When given, the last
-                row must carry exactly this hash, which detects deleted rows
-                at the end of the file.
-
-        Returns:
-            The ledger rebuilt from the file.
-
-        Raises:
-            LedgerError: If the file is missing or empty, a line is not JSON,
-                a row fails its hash or `ingest` refuses it (broken chain,
-                invalid order or content, a replayed level, decision or
-                wealth that differs), or `expected_head` does not match.
-        """
-        source = Path(path)
-        if not source.exists():
-            raise records.LedgerError(f"ledger {source} does not exist")
-        lines = [
-            line
-            for line in source.read_text(encoding="utf-8").splitlines()
-            if line.strip()
-        ]
-        ledger = cls(source)
-        for index, line in enumerate(lines):
-            try:
-                row = json.loads(line)
-            except ValueError as error:
-                raise records.LedgerError(
-                    f"ledger row {index} is not JSON"
-                ) from error
-            ledger.ingest(row)
-        if not ledger.rows:
-            raise records.LedgerError("ledger is empty")
-        if expected_head is not None and ledger.head != expected_head:
-            raise records.LedgerError(
-                "ledger head does not match the recorded head: rows were "
-                "removed from the end or the file was replaced"
-            )
-        return ledger
-
-    @classmethod
-    def open(
-        cls,
-        run_dir: str | Path,
-        charter: Any,
-        rule: str = online_fdr.ELOND,
-        horizon: int | None = None,
-        anchor: "scmle.assurance.ledger.ledger.anchor.Anchor | None" = None,
-    ) -> "Ledger":
-        """Opens the run's ledger, creating it on first use.
-
-        With an `anchor` (the head kept in the ledger home, see `anchor`),
-        the budget belongs to the data identity (`Anchor.identify`): a run
-        directory without a ledger, or with a new seed or charter, on data
-        whose identity already spent wealth continues from the anchored head
-        with the wealth left (`Anchor.carry`), and the chain of the current
-        ledger must pass through the anchored head, so a truncated or deleted
-        ledger is refused and logged instead of starting again with the full
-        exploration wealth. Every later row re-anchors the head.
-
-        Args:
-            run_dir: Run directory; the file is `hypothesis_ledger.jsonl`.
-            charter: The `Charter` governing the run. Its
-                exploration wealth is the FDR level of the online rule and its
-                confirmation level is recorded in the `open` row of a new
-                ledger.
-            rule: `e-lond` (default), `e-bh` or `alpha-spending` (arbitrary
-                dependence), `lord++` or `saffron` (independence only).
-            horizon: The declared decision horizon ``H`` from which
-                ``gamma_j = 1 / H`` is derived (`online_fdr.Discount`), or
-                None for ``1 / (j (j + 1))``.
-            anchor: Where the head is kept outside the run directory, or
-                None to rely on the file alone.
-
-        Returns:
-            The existing ledger loaded from the run directory, or a new one
-            if the file does not exist.
-
-        Raises:
-            LedgerError: If an existing ledger belongs to another charter or
-                was created with a different rule configuration (rule, level,
-                horizon or other parameters), fails to load (see `load`),
-                does not pass through or continue the anchored head
-                (`Anchor.verify`), or the anchored budget cannot be continued
-                (`Anchor.carry`).
-                An unknown `rule` or invalid `horizon` is refused with a
-                `ValueError` by `online_fdr.Settings`.
-        """
-        directory = Path(run_dir)
-        path = directory / records.FILE_NAME
-        config = online_fdr.Settings(
-            rule=rule,
-            alpha=charter.budget.exploration.initial,
-            horizon=horizon,
-        )
-        if path.exists():
-            ledger = cls.load(path)
-            if ledger.header["charter_hash"] != charter.digest:
-                logger.error(
-                    "refusing the ledger %s: it belongs to charter %s, not %s",
-                    path,
-                    ledger.header["charter_hash"],
-                    charter.digest,
-                )
-                raise records.LedgerError(
-                    "ledger belongs to a different charter"
-                )
-            if ledger.config != config:
-                raise records.LedgerError(
-                    "ledger was created with a different rule"
-                )
-        else:
-            carried = None if anchor is None else anchor.carry(config)
-            directory.mkdir(parents=True, exist_ok=True)
-            ledger = cls.create(
-                path,
-                charter_hash=charter.digest,
-                config=config,
-                alpha_confirm=charter.budget.confirmation.alpha,
-                seed=charter.seed,
-                carried=carried,
-            )
-        if anchor is not None:
-            anchor.verify(ledger)
-            ledger.anchor = anchor
-        return ledger
+class Exposure(Journal):
+    """Records the controls, checks, exposures and refusals of a ledger."""
 
     def negatives(self, summary: Mapping[str, Any]) -> None:
         """Logs the negative-control summary; call before `freeze`.
@@ -624,8 +435,223 @@ class Ledger(Journal):
             source: Which detector produced it, for the reader.
         """
         self.commit(
-            records.DIAGNOSTIC, {"source": source, "check": check.to_dict()}
+            records.DIAGNOSTIC, {"source": source, "check": check.encode()}
         )
+
+
+class Ledger(Exposure):
+    """The hypothesis ledger of one run (file-backed or in memory)."""
+
+    @classmethod
+    def create(
+        cls,
+        path: str | Path | None,
+        *,
+        charter_hash: str,
+        config: online_fdr.Settings,
+        alpha_confirm: Fraction,
+        seed: int,
+        carried: Mapping[str, Any] | None = None,
+    ) -> "Ledger":
+        """Starts a new ledger and writes its `open` row.
+
+        Args:
+            path: File to persist to, or None for an in-memory ledger.
+            charter_hash: Hash of the governing charter.
+            config: The online rule and its parameters.
+            alpha_confirm: Level of the later confirmation.
+            seed: The run seed.
+            carried: The anchored head and rule state this ledger continues
+                (`anchor.Anchor.carry`), written in the `open` row, or None
+                to start with the full budget.
+
+        Returns:
+            The new ledger, holding only its `open` row.
+
+        Raises:
+            LedgerError: If the file already exists.
+        """
+        target = Path(path) if path is not None else None
+        if target is not None and target.exists():
+            raise records.LedgerError(
+                f"{target} already exists; use Ledger.load"
+            )
+        ledger = cls(target)
+        rule = config.build()
+        extra = {} if carried is None else {"carried": dict(carried)}
+        ledger.commit(
+            records.OPEN,
+            {
+                **extra,
+                "ledger_version": records.LEDGER_VERSION,
+                "charter_hash": charter_hash,
+                "rule": config.encode(),
+                "guarantee": {
+                    "statement": rule.guarantee.statement,
+                    "assumptions": list(rule.guarantee.assumptions),
+                    "citation": rule.guarantee.citation,
+                    "verified": rule.guarantee.verified,
+                    "dependence": rule.guarantee.dependence,
+                },
+                "alpha_confirm": str(alpha_confirm),
+                "seed": seed,
+            },
+        )
+        return ledger
+
+    @classmethod
+    def load(
+        cls, path: str | Path, expected_head: str | None = None
+    ) -> "Ledger":
+        """Reads a ledger file, verifying the chain and replaying the rule.
+
+        Args:
+            path: The ledger file.
+            expected_head: Head hash recorded elsewhere. When given, the last
+                row must carry exactly this hash, which detects deleted rows
+                at the end of the file.
+
+        Returns:
+            The ledger rebuilt from the file.
+
+        Raises:
+            LedgerError: If the file is missing or empty, a line is not JSON,
+                a row fails its hash or `ingest` refuses it (broken chain,
+                invalid order or content, a replayed level, decision or
+                wealth that differs), or `expected_head` does not match.
+        """
+        source = Path(path)
+        if not source.exists():
+            raise records.LedgerError(f"ledger {source} does not exist")
+        lines = [
+            line
+            for line in source.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        ledger = cls(source)
+        for index, line in enumerate(lines):
+            try:
+                row = json.loads(line)
+            except ValueError as error:
+                raise records.LedgerError(
+                    f"ledger row {index} is not JSON"
+                ) from error
+            ledger.ingest(row)
+        if not ledger.rows:
+            raise records.LedgerError("ledger is empty")
+        if expected_head is not None and ledger.head != expected_head:
+            raise records.LedgerError(
+                "ledger head does not match the recorded head: rows were "
+                "removed from the end or the file was replaced"
+            )
+        return ledger
+
+    @classmethod
+    def resume(
+        cls, path: Path, charter: str, config: online_fdr.Settings
+    ) -> "Ledger":
+        """Loads a run's existing ledger, which must match its charter.
+
+        Args:
+            path: The ledger file.
+            charter: Hash of the charter governing the run.
+            config: The online rule the run asks for.
+
+        Returns:
+            The ledger loaded from the file.
+
+        Raises:
+            LedgerError: If the ledger belongs to another charter, was
+                created with a different rule configuration or fails to
+                load (see `load`).
+        """
+        ledger = cls.load(path)
+        if ledger.header["charter_hash"] != charter:
+            logger.error(
+                "refusing the ledger %s: it belongs to charter %s, not %s",
+                path,
+                ledger.header["charter_hash"],
+                charter,
+            )
+            raise records.LedgerError("ledger belongs to a different charter")
+        if ledger.config != config:
+            raise records.LedgerError(
+                "ledger was created with a different rule"
+            )
+        return ledger
+
+    @classmethod
+    def open(
+        cls,
+        run_dir: str | Path,
+        charter: Any,
+        rule: str = online_fdr.ELOND,
+        horizon: int | None = None,
+        anchor: "scmle.assurance.ledger.ledger.anchor.Anchor | None" = None,
+    ) -> "Ledger":
+        """Opens the run's ledger, creating it on first use.
+
+        With an `anchor` (the head kept in the ledger home, see `anchor`),
+        the budget belongs to the data identity (`Anchor.identify`): a run
+        directory without a ledger, or with a new seed or charter, on data
+        whose identity already spent wealth continues from the anchored head
+        with the wealth left (`Anchor.carry`), and the chain of the current
+        ledger must pass through the anchored head, so a truncated or deleted
+        ledger is refused and logged instead of starting again with the full
+        exploration wealth. Every later row re-anchors the head.
+
+        Args:
+            run_dir: Run directory; the file is `hypothesis_ledger.jsonl`.
+            charter: The `Charter` governing the run. Its
+                exploration wealth is the FDR level of the online rule and its
+                confirmation level is recorded in the `open` row of a new
+                ledger.
+            rule: `e-lond` (default), `e-bh` or `alpha-spending` (arbitrary
+                dependence), `lord++` or `saffron` (independence only).
+            horizon: The declared decision horizon ``H`` from which
+                ``gamma_j = 1 / H`` is derived (`online_fdr.Discount`), or
+                None for ``1 / (j (j + 1))``.
+            anchor: Where the head is kept outside the run directory, or
+                None to rely on the file alone.
+
+        Returns:
+            The existing ledger loaded from the run directory, or a new one
+            if the file does not exist.
+
+        Raises:
+            LedgerError: If an existing ledger belongs to another charter or
+                was created with a different rule configuration (rule, level,
+                horizon or other parameters), fails to load (see `load`),
+                does not pass through or continue the anchored head
+                (`Anchor.verify`), or the anchored budget cannot be continued
+                (`Anchor.carry`).
+                An unknown `rule` or invalid `horizon` is refused with a
+                `ValueError` by `online_fdr.Settings`.
+        """
+        directory = Path(run_dir)
+        path = directory / records.FILE_NAME
+        config = online_fdr.Settings(
+            rule=rule,
+            alpha=charter.budget.exploration.initial,
+            horizon=horizon,
+        )
+        if path.exists():
+            ledger = cls.resume(path, charter.digest, config)
+        else:
+            carried = None if anchor is None else anchor.carry(config)
+            directory.mkdir(parents=True, exist_ok=True)
+            ledger = cls.create(
+                path,
+                charter_hash=charter.digest,
+                config=config,
+                alpha_confirm=charter.budget.confirmation.alpha,
+                seed=charter.seed,
+                carried=carried,
+            )
+        if anchor is not None:
+            anchor.verify(ledger)
+            ledger.anchor = anchor
+        return ledger
 
     def freeze(self) -> records.Selection:
         """Freezes the survivor set before the confirmation set is opened.

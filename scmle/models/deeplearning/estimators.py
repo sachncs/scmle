@@ -189,11 +189,11 @@ class NetworkEstimator(Settings):
             "architecture": self.architecture,
             "modality": family.inference.modality.value,
             "input_width": self.state_["input_width_"],
-            "inference": family.inference.to_dict(),
+            "inference": family.inference.encode(),
             "explanation": (
                 None
                 if family.explanation is None
-                else family.explanation.to_dict()
+                else family.explanation.encode()
             ),
         }
 
@@ -219,7 +219,7 @@ class NetworkEstimator(Settings):
             else numpy.asarray(sample_weight, dtype=numpy.float32)
         )
         matrix = self.contract().validate(features)
-        state = worker.client().request(
+        state = worker.Client.shared().request(
             "fit",
             (
                 self.engine,
@@ -265,13 +265,13 @@ class NetworkEstimator(Settings):
         matrix = self.contract().validate(
             features, expected_width=self.state_["input_width_"]
         )
-        client = worker.client()
+        client = worker.Client.shared()
         for state in (None, self.state_):
             reply = client.request(
                 "call",
                 (self.engine, self.token_, state, method, matrix),
             )
-            if not (isinstance(reply, str) and reply == worker.NEED_STATE):
+            if not (isinstance(reply, str) and reply == worker.MISSING):
                 return numpy.asarray(reply)
         raise worker.WorkerError("the worker could not load the model state")
 
@@ -323,9 +323,9 @@ class NetworkEstimator(Settings):
             {"format": family.checkpoint.format, "estimator": self},
             serialized,
         )
-        return envelope.seal(
-            path, self.inventory(), serialized.getvalue(), signing_key
-        )
+        return envelope.Envelope(
+            meta=self.inventory(), payload=serialized.getvalue()
+        ).seal(path, signing_key)
 
     @classmethod
     def restore(
@@ -353,7 +353,7 @@ class NetworkEstimator(Settings):
                 `trusted` is true and `$SCMLE_ENV` is `production`.
         """
         try:
-            meta, payload = envelope.read(path, signing_key, trusted)
+            meta, payload = envelope.Envelope.read(path, signing_key, trusted)
         except OSError as error:
             raise errors.InputError(
                 "could not read deep-learning checkpoint"
@@ -562,7 +562,7 @@ class Tabpfn(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no
             The fitted estimator.
         """
         matrix = NetworkEstimator.dense(features)
-        self.state_ = worker.client().request(
+        self.state_ = worker.Client.shared().request(
             "fit",
             (
                 self.engine,
@@ -601,13 +601,13 @@ class Tabpfn(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no
                 sent.
         """
         matrix = NetworkEstimator.dense(features)
-        client = worker.client()
+        client = worker.Client.shared()
         for state in (None, self.state_):
             reply = client.request(
                 "call",
                 (self.engine, self.token_, state, method, matrix),
             )
-            if not (isinstance(reply, str) and reply == worker.NEED_STATE):
+            if not (isinstance(reply, str) and reply == worker.MISSING):
                 return numpy.asarray(reply)
         raise worker.WorkerError("the worker could not load the model state")
 

@@ -336,6 +336,52 @@ class Outcome:
     reason: str
     check: qualification.Check | None
 
+    @classmethod
+    def judge(
+        cls,
+        statement: Statement,
+        result: Independence,
+        level: float,
+        subset: qualification.Subset,
+        seeds: qualification.SeedPath,
+    ) -> "Outcome":
+        """Decides one tested statement and records its ledger check.
+
+        Args:
+            statement: The implication tested.
+            result: Its test.
+            level: Per-test level; a p-value at most this falsifies.
+            subset: Set the data belongs to.
+            seeds: Seed path of the test's random stream.
+
+        Returns:
+            A `falsified` or `not_falsified` outcome with its check.
+        """
+        falsified = result.p_value <= level
+        statistic = (
+            result.statistic if math.isfinite(result.statistic) else FINITE_CAP
+        )
+        check = qualification.Check(
+            identifier=f"dag.ci.{statement.x}.{statement.y}|"
+            + ",".join(statement.given),
+            null=statement.text(),
+            statistic=statistic,
+            p_value=result.p_value,
+            interval=None,
+            effect=result.effect,
+            n=result.n,
+            decision=(
+                qualification.Decision.WARN
+                if falsified
+                else qualification.Decision.PASS
+            ),
+            subset=subset,
+            seeds=seeds,
+            tier=qualification.Tier.UNVERIFIED,
+        )
+        verdict = Verdict.FALSIFIED if falsified else Verdict.NOT_FALSIFIED
+        return cls(statement, verdict, result, "", check)
+
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class Falsification:
@@ -400,7 +446,7 @@ def falsify(
         ValueError: If `alpha` is not a finite number in (0, 1) or an
             observed node is not a column of `frame`.
     """
-    level_in = qualification.finite(alpha, "alpha")
+    level_in = qualification.Field("alpha").finite(alpha)
     if not 0.0 < level_in < 1.0:
         raise errors.InputError("alpha must be within (0, 1)")
     missing = [n for n in graph.observed if n not in frame.columns]
@@ -418,30 +464,10 @@ def falsify(
                 Outcome(statement, Verdict.SKIPPED, None, str(error), None)
             )
             continue
-        falsified = result.p_value <= level
-        statistic = (
-            result.statistic if math.isfinite(result.statistic) else FINITE_CAP
-        )
-        check = qualification.Check(
-            identifier=f"dag.ci.{statement.x}.{statement.y}|"
-            + ",".join(statement.given),
-            null=statement.text(),
-            statistic=statistic,
-            p_value=result.p_value,
-            interval=None,
-            effect=result.effect,
-            n=result.n,
-            decision=(
-                qualification.Decision.WARN
-                if falsified
-                else qualification.Decision.PASS
-            ),
-            subset=set_id,
-            seeds=randomness.seed(run_seed, COMPONENT, index),
-            tier=qualification.Tier.UNVERIFIED,
-        )
-        verdict = Verdict.FALSIFIED if falsified else Verdict.NOT_FALSIFIED
-        outcomes.append(Outcome(statement, verdict, result, "", check))
+        seeds = randomness.Stream(
+            seed=run_seed, component=COMPONENT, index=index
+        ).path()
+        outcomes.append(Outcome.judge(statement, result, level, set_id, seeds))
     return Falsification(
         graph.digest(),
         level_in,

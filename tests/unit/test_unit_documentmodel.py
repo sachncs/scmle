@@ -19,19 +19,31 @@ from scmle.models.documents import monitor
 from scmle.models.documents import records
 
 TRAINING = (
-    Sample("train-1", "red apple orchard fruit", label="fruit"),
-    Sample("train-2", "red orange orchard harvest", label="fruit"),
-    Sample("train-3", "blue ocean water sailing", label="water"),
-    Sample("train-4", "blue lake water boat", label="water"),
+    Sample(
+        identifier="train-1", content="red apple orchard fruit", label="fruit"
+    ),
+    Sample(
+        identifier="train-2",
+        content="red orange orchard harvest",
+        label="fruit",
+    ),
+    Sample(
+        identifier="train-3", content="blue ocean water sailing", label="water"
+    ),
+    Sample(identifier="train-4", content="blue lake water boat", label="water"),
 )
 HELD = (
-    Sample("test-1", "red fruit harvest", label="fruit"),
-    Sample("test-2", "blue water sailing", label="water"),
+    Sample(identifier="test-1", content="red fruit harvest", label="fruit"),
+    Sample(identifier="test-2", content="blue water sailing", label="water"),
 )
 THREE = (
     *TRAINING,
-    Sample("train-5", "green grass meadow field", label="land"),
-    Sample("train-6", "green hill field meadow", label="land"),
+    Sample(
+        identifier="train-5", content="green grass meadow field", label="land"
+    ),
+    Sample(
+        identifier="train-6", content="green hill field meadow", label="land"
+    ),
 )
 
 
@@ -96,7 +108,7 @@ def test_an_invalid_config_is_rejected(changes, message):
 
 
 def test_a_config_serialises_with_a_list_range():
-    assert records.Config().to_dict() == {
+    assert records.Config().encode() == {
         "max_features": 10_000,
         "ngram_range": [1, 2],
         "min_df": 1,
@@ -108,7 +120,7 @@ def test_a_config_serialises_with_a_list_range():
 
 
 def test_the_evidence_records_serialise_to_their_layouts():
-    assert records.Evaluation(3, 0.5, 0.4, 0.7, ("a", "b")).to_dict() == {
+    assert records.Evaluation(3, 0.5, 0.4, 0.7, ("a", "b")).encode() == {
         "samples": 3,
         "accuracy": 0.5,
         "macro_f1": 0.4,
@@ -116,14 +128,14 @@ def test_the_evidence_records_serialise_to_their_layouts():
         "labels": ("a", "b"),
     }
     explanation = records.Explanation("m", None, "x", (("t", 1.0),), ("l",))
-    assert explanation.to_dict() == {
+    assert explanation.encode() == {
         "digests": {"model": "m", "payload": None},
         "method": "x",
         "terms": [["t", 1.0]],
         "limitations": ["l"],
         "citations": [],
     }
-    assert records.Package("p", "d").to_dict() == {
+    assert records.Package("p", "d").encode() == {
         "path": "p",
         "digest": "d",
         "schema_version": 1,
@@ -145,7 +157,7 @@ def test_a_drift_is_shifted_when_any_signal_passes_the_threshold(
 ):
     drift = records.Drift("r", "o", *values, 0.2)
     assert drift.shifted is shifted
-    record = drift.to_dict()
+    record = drift.encode()
     assert record["shifted"] is shifted
     assert record["digests"] == {"reference": "r", "observed": "o"}
     assert record["language"] == values[0]
@@ -189,7 +201,7 @@ def test_a_fit_matches_tfidf_and_logistic_regression(fitted):
 def test_a_model_digest_hashes_the_fitted_state(fitted):
     vectorizer, model = reference()
     state = {
-        "config": config().to_dict(),
+        "config": config().encode(),
         "vocabulary": sorted(
             (str(t), int(i)) for t, i in vectorizer.vocabulary_.items()
         ),
@@ -212,12 +224,17 @@ def test_a_fit_rejects_empty_unlabelled_single_class_or_tokenless_input():
     with pytest.raises(
         errors.InputError, match="every training document must have a label"
     ):
-        model.fit((*TRAINING, Sample("x", "plain words here")))
+        model.fit(
+            (*TRAINING, Sample(identifier="x", content="plain words here"))
+        )
     with pytest.raises(errors.InputError, match="must contain two classes"):
         model.fit(TRAINING[:2])
     with pytest.raises(ValueError, match=r"vocabulary|no usable tokens"):
         model.fit(
-            (Sample("a", "a b", label="x"), Sample("b", "c d", label="y"))
+            (
+                Sample(identifier="a", content="a b", label="x"),
+                Sample(identifier="b", content="c d", label="y"),
+            )
         )
     assert model.fitted is False
 
@@ -239,7 +256,7 @@ def test_an_evaluation_scores_held_out_documents(fitted):
     with pytest.raises(
         errors.InputError, match="every evaluation document must have a label"
     ):
-        fitted.evaluate((Sample("u", "red apple"),))
+        fitted.evaluate((Sample(identifier="u", content="red apple"),))
 
 
 # classifier
@@ -320,7 +337,7 @@ def test_an_ablation_that_flips_the_class_is_scored_on_the_original_class(
     fitted,
 ):
     """MM-13: removing `orchard` flips the prediction to water."""
-    sample = Sample("q", "orchard ocean")
+    sample = Sample(identifier="q", content="orchard ocean")
     matrix = fitted.transform((sample,))
     assert fitted.estimator.predict(matrix)[0] == "fruit"
     removed = fitted.vectorizer.transform(["ocean"])
@@ -338,7 +355,7 @@ def test_an_ablation_that_flips_the_class_is_scored_on_the_original_class(
 
 def test_a_multiclass_model_uses_the_class_row():
     model = classifier.Classifier(config()).fit(THREE)
-    sample = Sample("q", "green meadow")
+    sample = Sample(identifier="q", content="green meadow")
     found = model.spotlight(sample)
     row = model.transform((sample,)).toarray()[0]
     index = list(model.classes).index("land")
@@ -407,7 +424,7 @@ def test_a_file_digest_is_the_sha256_of_the_bytes(tmp_path):
 
 
 def test_a_monitor_needs_a_threshold_in_the_unit_interval():
-    reference = Dataset(TRAINING).curate()
+    reference = Dataset(samples=TRAINING).curate()
     for threshold in (0.0, 1.5):
         with pytest.raises(
             errors.InputError, match=r"threshold must be in \(0, 1\]"
@@ -418,8 +435,8 @@ def test_a_monitor_needs_a_threshold_in_the_unit_interval():
 
 
 def test_a_monitor_of_the_same_corpus_reports_no_shift():
-    reference = Dataset(TRAINING).curate()
-    drift = monitor.Monitor(reference).observe(Dataset(TRAINING))
+    reference = Dataset(samples=TRAINING).curate()
+    drift = monitor.Monitor(reference).observe(Dataset(samples=TRAINING))
     assert drift.language == 0.0
     assert drift.characters == 0.0
     assert drift.duplicates == 0.0
@@ -428,23 +445,23 @@ def test_a_monitor_of_the_same_corpus_reports_no_shift():
 
 
 def test_a_monitor_measures_length_and_duplicate_shift():
-    reference = Dataset(TRAINING).curate()
+    reference = Dataset(samples=TRAINING).curate()
     watcher = monitor.Monitor(reference, 0.2)
     long = tuple(
-        Sample(f"l{i}", s.content * 3, label=s.label)
+        Sample(identifier=f"l{i}", content=s.content * 3, label=s.label)
         for i, s in enumerate(TRAINING)
     )
-    drift = watcher.observe(Dataset(long))
+    drift = watcher.observe(Dataset(samples=long))
     base = watcher.measure(reference)
     assert base == pytest.approx(sum(len(s.content) for s in TRAINING) / 4)
     assert drift.characters == pytest.approx(
-        (watcher.measure(Dataset(long).curate()) - base) / base
+        (watcher.measure(Dataset(samples=long).curate()) - base) / base
     )
     assert drift.shifted is True
     copies = (
         TRAINING[0],
-        Sample("dup", TRAINING[0].content, label="fruit"),
+        Sample(identifier="dup", content=TRAINING[0].content, label="fruit"),
         *TRAINING[1:3],
     )
-    duplicated = watcher.observe(Dataset(copies))
+    duplicated = watcher.observe(Dataset(samples=copies))
     assert duplicated.duplicates == pytest.approx(2 / 4)

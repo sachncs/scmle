@@ -44,7 +44,7 @@ CLOCK = (
 class Traffic:
     """Seeded traffic and two small bundles trained on it."""
 
-    plan = data.Blueprint(("a", "b"), ())
+    plan = data.Blueprint(numeric=("a", "b"), categorical=())
 
     @staticmethod
     def frame(rows=600, seed=0):
@@ -401,7 +401,7 @@ class TestService:
                     target, "2026-10-20T12:00:00+00:00"
                 ),
                 "digest": incidents.digest({"a": 1, "b": "x"}),
-                "fromdict": incidents.Incident.from_dict(resolved.to_dict()),
+                "fromdict": incidents.Incident.decode(resolved.encode()),
                 "proceed": golden.outcome(incidents.proceed, opened, resolved),
                 "requirefield": [
                     incidents.require("x", "f"),

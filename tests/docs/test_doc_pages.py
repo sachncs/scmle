@@ -122,7 +122,7 @@ def test_status_limits_renames_and_new_refusals_are_where_the_page_says():
     for family in families:
         assert isinstance(family.status, capabilities.Status)
         assert isinstance(family.resources, capabilities.Resources)
-        assert family.to_dict()["resources"]["memory"] is not None
+        assert family.encode()["resources"]["memory"] is not None
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     breaking = changelog.split("### Breaking changes", 1)[1]
     breaking = breaking.split("\n### ", 1)[0]
@@ -206,7 +206,7 @@ def test_the_estimation_report_answers_the_acceptance_questions():
     )
     report = parameter_estimation.infer(
         features, outcome, estimand, policy
-    ).to_dict()
+    ).encode()
     # The estimand and its population; the assumptions; the estimator, its
     # resolved parameters and convergence; the uncertainty method; what
     # reproduces it; the checks that would change the reading.
@@ -252,7 +252,7 @@ def test_a_valid_signature_proves_neither_custody_rotation_nor_review():
     )
     # A rotation records what the caller says, with no operator identity.
     retired = ring.retire("old", "2026-11-02T00:00:00+00:00", "said so", "new")
-    assert "operator" not in retired.to_dict()
+    assert "operator" not in retired.encode()
     # A validly signed review that is not approved is not a release.
     blocked = signoff(review.Verdict.BLOCKED).sign("release-key")
     assert blocked.verify("release-key")

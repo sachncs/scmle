@@ -105,7 +105,7 @@ class Estimate:
             return self.ar_low < value < self.ar_high
         return False
 
-    KEYS: ClassVar[records.Migration] = records.nest(
+    KEYS: ClassVar[records.Migration] = records.Nested(
         {
             "first_stage": "stage",
             "f_stat": "fstat",
@@ -124,7 +124,7 @@ class Estimate:
     )
     """Version-1 keys to the written ones; `downgrade` restores version 1."""
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
 
         Returns:

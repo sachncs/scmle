@@ -103,7 +103,7 @@ class Verdict:
     effective: float
     reason: str
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the verdict as a JSON-ready record.
 
         Returns:
@@ -112,7 +112,7 @@ class Verdict:
         """
         record = dataclasses.asdict(self)
         record["interval"] = list(self.interval)
-        return records.upgrade(self.migrations, record, records.ORIGIN)
+        return records.History(self.migrations).upgrade(record, records.ORIGIN)
 
 
 def judge(

@@ -1,6 +1,7 @@
 """Behavioural tests for streamed reading, sampling and the batch journal."""
 
 import json
+import pathlib
 
 import numpy
 import pandas
@@ -26,7 +27,7 @@ def csv(tmp_path, rows=5, name="t.csv"):
         }
     )
     frame.to_csv(path, index=False)
-    return feed.locate(path)
+    return feed.Feed.locate(path)
 
 
 def book(tmp_path, source):
@@ -43,13 +44,19 @@ class Sink(transaction.Sink):
         if self.receipt is not None:
             return self.receipt
         return transaction.Voucher(
-            batch.identity, batch.key, batch.checkpoint, "ok"
+            source=batch.identity,
+            batch=batch.key,
+            checkpoint=batch.checkpoint,
+            receipt="ok",
         )
 
 
 def ack(batch, group="g"):
     return transaction.Acknowledgement(
-        batch.identity, group, batch.key, batch.checkpoint
+        source=batch.identity,
+        consumer=group,
+        batch=batch.key,
+        checkpoint=batch.checkpoint,
     )
 
 
@@ -80,13 +87,13 @@ def test_locate_picks_the_reader_by_suffix(tmp_path):
     ):
         path = tmp_path / name
         path.write_bytes(b"")
-        assert isinstance(feed.locate(path), kind)
+        assert isinstance(feed.Feed.locate(path), kind)
     with pytest.raises(errors.DataError, match="dataset not found"):
-        feed.locate(tmp_path / "missing.csv")
+        feed.Feed.locate(tmp_path / "missing.csv")
     other = tmp_path / "a.xlsx"
     other.write_bytes(b"")
     with pytest.raises(errors.DataError, match=r"cannot stream '\.xlsx'"):
-        feed.locate(other)
+        feed.Feed.locate(other)
 
 
 def test_feeds_report_shape_and_footprint(tmp_path):
@@ -97,14 +104,14 @@ def test_feeds_report_shape_and_footprint(tmp_path):
     pandas.DataFrame({"a": range(6), "b": range(6)}).to_parquet(
         parquet, row_group_size=2
     )
-    chunked = feed.locate(parquet)
+    chunked = feed.Feed.locate(parquet)
     assert chunked.shape() == (6, 2)
     assert chunked.footprint() == 6 * 2 * 8
     assert sum(len(f) for f in chunked.batches(4)) == 6
     lines = tmp_path / "t.jsonl"
     lines.write_text('{"a": 1, "b": 2}\n{"a": 3, "b": 4}\n')
-    assert feed.locate(lines).shape() == (None, 2)
-    assert [len(f) for f in feed.locate(lines).batches(1)] == [1, 1]
+    assert feed.Feed.locate(lines).shape() == (None, 2)
+    assert [len(f) for f in feed.Feed.locate(lines).batches(1)] == [1, 1]
     assert (feed.BATCH_ROWS, feed.CSV_EXPANSION, feed.BYTES_PER_CELL) == (
         50_000,
         4,
@@ -112,22 +119,43 @@ def test_feeds_report_shape_and_footprint(tmp_path):
     )
 
 
+class Frames(feed.Feed):
+    """A feed over given frames, to drive `Feed.pick` directly."""
+
+    def __init__(self, frames):
+        super().__init__(pathlib.Path("frames"))
+        self.frames = frames
+
+    def batches(self, rows=feed.BATCH_ROWS):
+        yield from self.frames
+
+    def shape(self):
+        return None, 1
+
+    @classmethod
+    def take(cls, frames, position, rows):
+        checkpoint = progress.Checkpoint(
+            source="s", digests={"snapshot": "a" * 64}, offset=position
+        )
+        return cls(frames).pick(checkpoint, rows)
+
+
 def test_pick_takes_rows_after_a_position():
     frames = [pandas.DataFrame({"a": [0, 1]}), pandas.DataFrame({"a": [2, 3]})]
-    selected, more = feed.pick(frames, 0, 2, "s")
+    selected, more = Frames.take(frames, 0, 2)
     assert selected["a"].tolist() == [0, 1]
     assert more
-    selected, more = feed.pick(frames, 2, 2, "s")
+    selected, more = Frames.take(frames, 2, 2)
     assert selected["a"].tolist() == [2, 3]
     assert not more
-    selected, more = feed.pick(frames, 1, 1, "s")
+    selected, more = Frames.take(frames, 1, 1)
     assert selected["a"].tolist() == [1]
     assert more
-    selected, more = feed.pick(frames, 3, 5, "s")
+    selected, more = Frames.take(frames, 3, 5)
     assert selected["a"].tolist() == [3]
     assert not more
     trailing = [*frames, pandas.DataFrame({"a": []})]
-    assert not feed.pick(trailing, 2, 2, "s")[1]
+    assert not Frames.take(trailing, 2, 2)[1]
 
 
 def test_pick_spans_frames_and_skips_empty_ones():
@@ -139,24 +167,24 @@ def test_pick_spans_frames_and_skips_empty_ones():
         empty,
         pandas.DataFrame({"a": [3, 4]}),
     ]
-    selected, more = feed.pick(frames, 1, 3, "s")
+    selected, more = Frames.take(frames, 1, 3)
     assert selected["a"].tolist() == [1, 2, 3]
     assert more
-    selected, more = feed.pick(frames, 1, 4, "s")
+    selected, more = Frames.take(frames, 1, 4)
     assert selected["a"].tolist() == [1, 2, 3, 4]
     assert not more
-    selected, more = feed.pick(frames, 0, 3, "s")
+    selected, more = Frames.take(frames, 0, 3)
     assert selected["a"].tolist() == [0, 1, 2]
     assert more
-    assert not feed.pick([*frames, empty], 2, 3, "s")[1]
+    assert not Frames.take([*frames, empty], 2, 3)[1]
 
 
 def test_pick_refuses_bad_frames_and_the_end_of_the_source():
     with pytest.raises(failure.StreamingError) as raised:
-        feed.pick(["x"], 0, 1, "s")
+        Frames.take(["x"], 0, 1)
     assert raised.value.code == "invalid_batch"
     with pytest.raises(failure.StreamingError) as raised:
-        feed.pick([pandas.DataFrame({"a": [1]})], 1, 1, "s")
+        Frames.take([pandas.DataFrame({"a": [1]})], 1, 1)
     assert raised.value.code == "end_of_source"
     assert raised.value.details["offset"] == 1
 
@@ -171,34 +199,35 @@ def test_a_resumed_read_with_another_batch_size_reports_rows_left(tmp_path):
 
 def test_align_keeps_the_checkpoints_watermark_column(tmp_path):
     snapshot = "a" * 64
-    fresh = progress.Checkpoint("s", {"snapshot": snapshot})
-    assert feed.align(None, fresh, "t", "s") == "t"
-    assert feed.align(fresh, fresh, "t", "s") == "t"
-    resumed = progress.Checkpoint("s", {"snapshot": snapshot}, 3, column="t")
-    assert feed.align(resumed, resumed, "t", "s") == "t"
+    fresh = progress.Checkpoint(source="s", digests={"snapshot": snapshot})
+    assert fresh.align("t") == "t"
+    resumed = progress.Checkpoint(
+        source="s", digests={"snapshot": snapshot}, offset=3, column="t"
+    )
+    assert resumed.align("t") == "t"
     with pytest.raises(failure.StreamingError) as raised:
-        feed.align(resumed, resumed, "u", "s")
+        resumed.align("u")
     assert raised.value.code == "watermark_mismatch"
     assert raised.value.details["requested_watermark_column"] == "u"
 
 
 def test_read_batch_advances_offset_and_watermark(tmp_path):
     source = csv(tmp_path, 5)
-    first = source.read(rows=2, watermark_column="t")
+    first = source.read(rows=2, column="t")
     assert first.frame["a"].tolist() == [0, 1]
     assert first.offset == 0
     assert first.more
     assert first.checkpoint.offset == 2
     assert first.checkpoint.watermark == "2026-01-02T00:00:00+00:00"
     assert first.checkpoint.column == "t"
-    second = source.read(first.checkpoint, rows=2, watermark_column="t")
+    second = source.read(first.checkpoint, rows=2, column="t")
     assert second.frame["a"].tolist() == [2, 3]
     assert second.checkpoint.watermark == "2026-01-04T00:00:00+00:00"
-    last = source.read(second.checkpoint, rows=2, watermark_column="t")
+    last = source.read(second.checkpoint, rows=2, column="t")
     assert last.frame["a"].tolist() == [4]
     assert not last.more
     with pytest.raises(failure.StreamingError) as raised:
-        source.read(last.checkpoint, rows=2, watermark_column="t")
+        source.read(last.checkpoint, rows=2, column="t")
     assert raised.value.code == "end_of_source"
     with pytest.raises(errors.InputError, match="rows must be positive"):
         source.read(rows=0)
@@ -209,7 +238,9 @@ def test_rebind_rejects_foreign_and_stale_checkpoints(tmp_path):
     snapshot = source.digest()
     fresh = source.rebind(None, snapshot)
     assert (fresh.source, fresh.offset) == (source.identify(), 0)
-    foreign = progress.Checkpoint("src_x", {"snapshot": snapshot})
+    foreign = progress.Checkpoint(
+        source="src_x", digests={"snapshot": snapshot}
+    )
     with pytest.raises(failure.StreamingError) as raised:
         source.rebind(foreign, snapshot)
     assert raised.value.code == "checkpoint_source_mismatch"
@@ -242,55 +273,69 @@ def test_read_batch_detects_a_change_during_the_read(tmp_path, monkeypatch):
 
 def test_row_hash_is_deterministic_and_seeded():
     positions = numpy.arange(1000)
-    first = sampling.scramble(positions, 0)
-    assert first.tolist() == sampling.scramble(positions, 0).tolist()
+    sampler = sampling.Sampler(fraction=0.2, seed=0)
+    first = sampler.scramble(positions)
+    assert first.tolist() == sampler.scramble(positions).tolist()
     assert ((first >= 0) & (first < 1)).all()
-    assert first.tolist() != sampling.scramble(positions, 1).tolist()
+    assert first.tolist() != sampler.scramble(positions, 1).tolist()
     assert 0.45 < first.mean() < 0.55
     assert len(set(first.tolist())) == 1000
 
 
 def test_allot_locks_rows_below_the_fraction():
     positions = numpy.arange(10_000)
-    sides = sampling.allot(positions, 0.2, 3)
+    sampler = sampling.Sampler(fraction=0.2, seed=3)
+    sides = sampler.allot(positions)
     assert set(sides.tolist()) == {0, 1}
     assert 0.18 < sides.mean() < 0.22
-    expected = (sampling.scramble(positions, 3) < 0.2).astype(int)
+    expected = (sampler.scramble(positions) < 0.2).astype(int)
     assert sides.tolist() == expected.tolist()
-    assert sampling.allot(positions, 0.0, 3).sum() == 0
-    assert sampling.allot(positions, 1.0, 3).sum() == 10_000
+    assert sampling.Sampler(fraction=0.0, seed=3).allot(positions).sum() == 0
+    every = sampling.Sampler(fraction=1.0, seed=3).allot(positions)
+    assert every.sum() == 10_000
 
 
 def test_budgets_split_half_the_memory():
-    assert sampling.budgets(10, 1.0, 0.2) == (5_000_000, 1_250_000)
-    assert sampling.budgets(0, 1e-9, 0.5) == (1_000, 250)
-    assert sampling.budgets(1, 0.0008, 0.25) == (37_500, 12_500)
+    def caps(columns, gigabytes, fraction):
+        sampler = sampling.Sampler.budget(columns, gigabytes, fraction, 0)
+        return sampler.development, sampler.locked
+
+    assert caps(10, 1.0, 0.2) == (5_000_000, 1_250_000)
+    assert caps(0, 1e-9, 0.5) == (1_000, 250)
+    assert caps(1, 0.0008, 0.25) == (37_500, 12_500)
 
 
 def test_retain_keeps_the_lowest_priority_rows():
     batch = pandas.DataFrame({"x": [1, 2, 3], "priority": [0.9, 0.1, 0.5]})
-    kept = sampling.retain(None, batch, 2)
+    kept = sampling.Sampler.retain(None, batch, 2)
     assert kept["x"].tolist() == [2, 3]
     more = pandas.DataFrame({"x": [4], "priority": [0.05]})
-    assert sampling.retain(kept, more, 2)["x"].tolist() == [4, 2]
-    assert len(sampling.retain(kept, more, 3)) == 3
+    assert sampling.Sampler.retain(kept, more, 2)["x"].tolist() == [4, 2]
+    assert len(sampling.Sampler.retain(kept, more, 3)) == 3
 
 
 def test_sweep_splits_one_pass_into_two_samples(tmp_path):
     source = csv(tmp_path, 200)
-    kept, totals = sampling.sweep(source, 1_000, 1_000, 0.3, seed=1)
+    sampler = sampling.Sampler(
+        fraction=0.3, seed=1, development=1_000, locked=1_000
+    )
+    kept, totals = sampler.sweep(source)
     assert totals.rows == 200
     assert totals.sample + totals.locked_sample == 200
     assert totals.locked == totals.locked_sample
-    sides = sampling.allot(numpy.arange(200), 0.3, 1)
+    sides = sampler.allot(numpy.arange(200))
     assert totals.locked == int(sides.sum())
     assert "priority" not in kept.columns
     assert set(kept[sampling.SPLIT_COLUMN]) == {0, 1}
-    capped, totals = sampling.sweep(source, 10, 5, 0.3, seed=1)
+    capped, totals = sampling.Sampler(
+        fraction=0.3, seed=1, development=10, locked=5
+    ).sweep(source)
     assert (totals.sample, totals.locked_sample) == (10, 5)
     assert len(capped) == 15
     with pytest.raises(errors.DataError, match="too small to split"):
-        sampling.sweep(csv(tmp_path, 1, "one.csv"), 10, 10, 0.5, seed=0)
+        sampling.Sampler(fraction=0.5, seed=0, development=10, locked=10).sweep(
+            csv(tmp_path, 1, "one.csv")
+        )
 
 
 # archive and journal
@@ -303,7 +348,7 @@ def test_an_archive_starts_empty_and_round_trips_state(tmp_path):
     assert state.checkpoint.offset == 0
     assert state.checkpoint.digests == {"snapshot": source.digest()}
     batch = ledger.read(rows=2)
-    ledger.write(journal.settle(state, batch))
+    ledger.write(state.settle(batch))
     reloaded = ledger.load()
     assert reloaded.checkpoint.offset == 2
     assert reloaded.committed == (batch.key,)
@@ -318,9 +363,11 @@ def test_an_archive_fails_closed_on_bad_state(tmp_path):
     assert raised.value.code == "invalid_state"
     other = csv(tmp_path, 3, "other.csv")
     foreign = transaction.Settlement(
-        progress.Checkpoint(other.identify(), {"snapshot": other.digest()})
+        checkpoint=progress.Checkpoint(
+            source=other.identify(), digests={"snapshot": other.digest()}
+        )
     )
-    ledger.path.write_text(json.dumps(foreign.to_dict()))
+    ledger.path.write_text(json.dumps(foreign.encode()))
     with pytest.raises(failure.StreamingError) as raised:
         ledger.load()
     assert raised.value.code == "checkpoint_source_mismatch"
@@ -328,9 +375,11 @@ def test_an_archive_fails_closed_on_bad_state(tmp_path):
         ledger.write(foreign)
     assert raised.value.code == "checkpoint_source_mismatch"
     stale = transaction.Settlement(
-        progress.Checkpoint(source.identify(), {"snapshot": "c" * 64})
+        checkpoint=progress.Checkpoint(
+            source=source.identify(), digests={"snapshot": "c" * 64}
+        )
     )
-    ledger.path.write_text(json.dumps(stale.to_dict()))
+    ledger.path.write_text(json.dumps(stale.encode()))
     with pytest.raises(failure.StreamingError) as raised:
         ledger.load()
     assert raised.value.code == "source_snapshot_changed"
@@ -341,18 +390,18 @@ def test_an_archive_fails_closed_on_bad_state(tmp_path):
 
 def test_confine_checks_identity_then_snapshot(tmp_path):
     source = csv(tmp_path, 1)
-    archive.confine(
-        source,
+    keeper = archive.Archive(tmp_path / "state.json", source)
+    keeper.confine(
         source.identify(),
         source.digest(),
         "c",
         ("x", "y"),
     )
     with pytest.raises(failure.StreamingError, match="x") as raised:
-        archive.confine(source, "src_z", "a" * 64, "c", ("x", "y"))
+        keeper.confine("src_z", "a" * 64, "c", ("x", "y"))
     assert raised.value.code == "c"
     with pytest.raises(failure.StreamingError, match="y") as raised:
-        archive.confine(source, source.identify(), "a" * 64, "c", ("x", "y"))
+        keeper.confine(source.identify(), "a" * 64, "c", ("x", "y"))
     assert raised.value.code == "source_snapshot_changed"
 
 
@@ -382,19 +431,28 @@ def test_vouch_and_attest_compare_with_the_batch(tmp_path):
         ledger.vouch(batch, ack(other))
     assert raised.value.code == "acknowledgement_batch_mismatch"
     shifted = transaction.Acknowledgement(
-        batch.identity, "g", batch.key, other.checkpoint
+        source=batch.identity,
+        consumer="g",
+        batch=batch.key,
+        checkpoint=other.checkpoint,
     )
     with pytest.raises(failure.StreamingError) as raised:
         ledger.vouch(batch, shifted)
     assert raised.value.code == "acknowledgement_checkpoint_mismatch"
     voucher = transaction.Voucher(
-        batch.identity, other.key, batch.checkpoint, "r"
+        source=batch.identity,
+        batch=other.key,
+        checkpoint=batch.checkpoint,
+        receipt="r",
     )
     with pytest.raises(failure.StreamingError) as raised:
         ledger.attest(batch, voucher)
     assert raised.value.code == "sink_receipt_batch_mismatch"
     moved = transaction.Voucher(
-        batch.identity, batch.key, other.checkpoint, "r"
+        source=batch.identity,
+        batch=batch.key,
+        checkpoint=other.checkpoint,
+        receipt="r",
     )
     with pytest.raises(failure.StreamingError) as raised:
         ledger.attest(batch, moved)
@@ -483,7 +541,7 @@ def test_settle_adds_the_batch_and_sorted_evidence(tmp_path):
     ledger = book(tmp_path, source)
     state = ledger.load()
     batch = ledger.read(rows=1)
-    settled = journal.settle(state, batch)
+    settled = state.settle(batch)
     assert settled.committed == (batch.key,)
     assert settled.commitments == ()
     assert settled.checkpoint == batch.checkpoint

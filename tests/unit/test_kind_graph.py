@@ -24,6 +24,7 @@ from scmle.contracts import tasks
 import scmle.contracts.data
 from scmle.data.readers import tabular
 from scmle.pipeline import kinds
+from scmle.pipeline import pricing
 from scmle.pipeline import profiler
 from scmle.pipeline.kinds import graph
 from scmle.pipeline.kinds import rows
@@ -224,7 +225,9 @@ def test_the_survey_names_the_order_and_the_unconnected_nodes(tmp_path):
     root = network(tmp_path / "g", count=40)
     spec = config(root)
     frame = graph.GRAPH.read(spec)[0]
-    manifest = tabular.manifested(frame, "label", str(root), "graph")
+    manifest = tabular.Snapshot(frame=frame, uri=str(root)).manifest(
+        "label", "graph"
+    )
     portrait = graph.GRAPH.survey(spec, frame, manifest, tasks.Task.BINARY)
     assert rows.KEY not in portrait.statistics
     assert set(graph.STRUCTURE) & set(portrait.plan.numeric)
@@ -235,7 +238,7 @@ def test_the_survey_names_the_order_and_the_unconnected_nodes(tmp_path):
 def test_the_featuriser_cost_decoder_and_capabilities(tmp_path):
     assert graph.GRAPH.decode(None) is None
     assert graph.GRAPH.cost(1000, 4, 2, 600.0) == pytest.approx(
-        profiler.estimate(1000, 4, 2, 600.0) + 1000 * graph.SECONDS
+        pricing.Price.estimate(1000, 4, 2, 600.0) + 1000 * graph.SECONDS
     )
     declared = graph.GRAPH.declare()
     assert {item.key.modality for item in declared} == {
@@ -250,7 +253,9 @@ def test_the_featuriser_cost_decoder_and_capabilities(tmp_path):
         profiler.Profiler(config(root))
         .profile(
             frame.drop(columns=[rows.KEY]),
-            tabular.manifested(frame, "label", str(root), "graph"),
+            tabular.Snapshot(frame=frame, uri=str(root)).manifest(
+                "label", "graph"
+            ),
             tasks.Task.BINARY,
         )
         .plan

@@ -121,7 +121,7 @@ class Sql:
         """Runs one read-only query.
 
         A statement that is not a single read-only query is refused by
-        `connectors.readonly`, whose `ConnectorError` propagates.
+        `connectors.Database.readonly`, whose `ConnectorError` propagates.
 
         Args:
             sql: The statement.
@@ -133,7 +133,7 @@ class Sql:
             The rows as tuples, or None when the budget refused the step
             (the boundary is on the meter).
         """
-        connectors.readonly(sql, self.connector.uri)
+        connectors.Database.readonly(sql, self.connector.uri)
         if (
             self.meter is not None
             and stage
@@ -174,7 +174,7 @@ class Sql:
             refused the query.
         """
         sql = statement("SELECT * FROM {t} WHERE 1 = 0", t=quote(table))
-        connectors.readonly(sql, self.connector.uri)
+        connectors.Database.readonly(sql, self.connector.uri)
         if (
             self.meter is not None
             and stage
@@ -233,14 +233,14 @@ class Aggregates:
     minimum: str | None
     maximum: str | None
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the profile.
 
         Returns:
             A JSON-ready mapping of the fields.
         """
-        return records.upgrade(
-            self.migrations, dataclasses.asdict(self), records.ORIGIN
+        return records.History(self.migrations).upgrade(
+            dataclasses.asdict(self), records.ORIGIN
         )
 
 
@@ -275,7 +275,7 @@ class Census:
                 return item
         raise KeyError(f"{self.name} has no column {name!r}")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the table profile.
 
         Returns:
@@ -285,7 +285,7 @@ class Census:
         return {
             "name": self.name,
             "rows": self.rows,
-            "columns": [c.to_dict() for c in self.columns],
+            "columns": [c.encode() for c in self.columns],
         }
 
 
@@ -307,9 +307,7 @@ class Catalog:
     @property
     def fingerprint(self) -> str:
         """The SHA-256 hex digest of the aggregates in this catalog."""
-        document = json.dumps(
-            [t.to_dict() for t in self.tables], sort_keys=True
-        )
+        document = json.dumps([t.encode() for t in self.tables], sort_keys=True)
         return hashlib.sha256(document.encode("utf-8")).hexdigest()
 
     def table(self, name: str) -> Census:
@@ -329,7 +327,7 @@ class Catalog:
                 return item
         raise KeyError(f"table {name!r} was not profiled")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the catalog, for `ingest_catalog.json`.
 
         Returns:
@@ -339,7 +337,7 @@ class Catalog:
         return {
             "partial": self.partial,
             "fingerprint": self.fingerprint,
-            "tables": [t.to_dict() for t in self.tables],
+            "tables": [t.encode() for t in self.tables],
         }
 
 

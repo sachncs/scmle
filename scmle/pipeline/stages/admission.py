@@ -102,7 +102,7 @@ class Admission(identification.Identification):
             baseline_column=column,
             group_column=data.group,
             classes=classes,
-            selection=selection.to_dict(),
+            selection=selection.encode(),
             ceiling=ceiling,
             seed=charter.seed,
         )
@@ -263,10 +263,10 @@ def register(board: engine.Board, found: qualify.Qualification) -> list[str]:
     """
     written: list[str] = []
     if found.table is not None:
-        board.journal.write("admissibility_table.json", found.table.to_dict())
+        board.journal.write("admissibility_table.json", found.table.encode())
         written.append("admissibility_table.json")
     if found.store is not None:
-        board.journal.write("detector_certificates.json", found.store.to_dict())
+        board.journal.write("detector_certificates.json", found.store.encode())
         written.append("detector_certificates.json")
     return written
 
@@ -328,7 +328,7 @@ def amend(
     """
     portrait = board.get(surveying.Portrait)
     profile = dataclasses.replace(portrait.profile, plan=plan)
-    board.journal.write("dataset_profile.json", profile.to_dict())
+    board.journal.write("dataset_profile.json", profile.encode())
     curation = portrait.curation
     if curation is None:
         surveying.Portrait(profile, None).apply(board)
@@ -343,10 +343,10 @@ def amend(
         dropped=plan.dropped,
     )
     surveying.Portrait(profile, amended).apply(board)
-    board.journal.write("curation_report.json", amended.to_dict())
+    board.journal.write("curation_report.json", amended.encode())
     board.journal.write(
         "dataset_card.json",
-        scmle.contracts.data.Datasheet.distill(amended).to_dict(),
+        scmle.contracts.data.Datasheet.distill(amended).encode(),
     )
     return ["curation_report.json", "dataset_card.json"]
 

@@ -246,8 +246,8 @@
   "modality": "document",
   "path": "<tmp>/modality_curation.json",
   "samples": 6,
-  "schema_version": 2,
-  "signature": "<masked>"
+  "signature": "<masked>",
+  "version": 2
  },
  "conform": [
   null,
@@ -607,8 +607,8 @@
   "modality": "document",
   "path": "<tmp>/modality_curation.json",
   "samples": 6,
-  "schema_version": 2,
-  "signature": "<masked>"
+  "signature": "<masked>",
+  "version": 2
  },
  "verify": {
   "card": {
@@ -857,7 +857,7 @@
   "modality": "document",
   "path": "<tmp>/modality_curation.json",
   "samples": 6,
-  "schema_version": 2,
-  "signature": "<masked>"
+  "signature": "<masked>",
+  "version": 2
  }
 }

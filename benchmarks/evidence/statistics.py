@@ -556,7 +556,9 @@ def censored(case: Case) -> Values:
 
 def stream(name: str, index: int) -> numpy.random.Generator:
     """The seeded generator of one simulated input."""
-    return randomness.spawn(0, f"evidence.statistics.{name}", index)
+    return randomness.Stream(
+        seed=0, component=f"evidence.statistics.{name}", index=index
+    ).spawn()
 
 
 def bundled(loader: str) -> tuple[pandas.DataFrame, pandas.Series]:
@@ -1658,7 +1660,9 @@ def draw(
     done = batch = 0
     while done < total and any(h.active for h in live):
         count = min(settings.BATCH, total - done)
-        rng = randomness.spawn(seed, "leakage.screen.batch", batch)
+        rng = randomness.Stream(
+            seed=seed, component="leakage.screen.batch", index=batch
+        ).spawn()
         index = permutation(fitting.permute(strata, count, rng))
         for h in live:
             if not h.active or h.measure is None:
@@ -1752,7 +1756,7 @@ def bound(
         )[0]
         return standard(float(limit), base[chosen], size)
     path = f"leakage.screen.{f.mechanism}.{f.feature}"
-    rng = randomness.spawn(cfg.seed, path, 0)
+    rng = randomness.Stream(seed=cfg.seed, component=path, index=0).spawn()
     replicate = resampler(h, sample, problem, codes, flavour)
     values = []
     for ignored in range(cfg.bootstrap):
@@ -2501,6 +2505,9 @@ PREDICATES: dict[str, str] = {
     "confirm.single_use": CUSTODY,
     "confirm.reuse_journal": CUSTODY,
     "confirm.unseen": CUSTODY,
+    "confirm.fold_decided": CUSTODY,
+    "confirm.fold_opened": CUSTODY,
+    "confirm.fold_owner": CUSTODY,
     "split.resident.bind": CUSTODY,
     "split.resident.open": CUSTODY,
     "split.resident.reopen": CUSTODY,

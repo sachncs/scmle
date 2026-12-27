@@ -56,7 +56,7 @@ class Verification:
         """
         return {f.kind for f in self.findings}
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds a JSON-ready record.
 
         Returns:
@@ -68,7 +68,7 @@ class Verification:
             "ok": self.ok,
             "head": self.head,
             "steps": self.steps,
-            "findings": [f.to_dict() for f in self.findings],
+            "findings": [f.encode() for f in self.findings],
             "note": FOLLOW_UP,
         }
 
@@ -125,8 +125,8 @@ def sign(head: str, held: Mapping[str, str], key: str | bytes) -> str:
     Returns:
         The signature over the head and the digest of the record digests.
     """
-    return signing.mac(
-        {"head": head, "retained": records.digest(dict(held))}, key
+    return signing.Signer(key=key).mac(
+        {"head": head, "retained": records.digest(dict(held))}
     )
 
 

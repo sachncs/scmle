@@ -40,6 +40,7 @@ from scmle.data.readers import tabular
 from scmle.data.splitting import splitters
 from scmle.data.splitting.splitters import lockbox
 from scmle.data.splitting.splitters import splitter
+from scmle.pipeline import pricing
 from scmle.pipeline import profiler
 from scmle.preparation import preprocessing
 
@@ -117,10 +118,10 @@ def unite(
 class Strata(splitters.splits.Group):
     """The group split whose holdout is drawn stratified by label (MM-8).
 
-    The test groups are allocated with `curation.allocate` under each
-    group's most frequent label (`cohorts.consensus`), so every class with
-    enough groups is held out in proportion; the folds over the development
-    groups are the group split's (each holding every class for
+    The test groups are allocated with `curation.Holdout.allocate` under
+    each group's most frequent label (`cohorts.Cohorts.consensus`), so every
+    class with enough groups is held out in proportion; the folds over the
+    development groups are the group split's (each holding every class for
     classification).
     """
 
@@ -144,17 +145,17 @@ class Strata(splitters.splits.Group):
         groups = frame[column].astype(str).to_numpy()
         folds = self.validation.folds
         strata = (
-            cohorts.consensus(groups.tolist(), frame[self.data.target].tolist())
+            cohorts.Cohorts(
+                keys=groups.tolist(), labels=frame[self.data.target].tolist()
+            ).consensus()
             if self.task.classification
             else None
         )
-        test = curation.allocate(
-            set(groups),
-            0.0,
-            self.validation.test,
-            self.validation.seed,
-            strata,
-        )[1]
+        test = curation.Holdout(
+            validation=0.0,
+            test=self.validation.test,
+            seed=self.validation.seed,
+        ).allocate(set(groups), strata)[1]
         held = numpy.isin(groups, sorted(test))
         dev_ids = numpy.flatnonzero(~held)
         test_ids = numpy.flatnonzero(held)
@@ -449,7 +450,7 @@ def catalogue(path: pathlib.Path, column: str) -> pandas.DataFrame:
         The table.
 
     Raises:
-        DataError: If the file cannot be read (see `tabular.read`).
+        DataError: If the file cannot be read (see `tabular.Loader.load`).
     """
     if path.suffix.lower() in {".csv", ".tsv"}:
         try:
@@ -468,7 +469,7 @@ def catalogue(path: pathlib.Path, column: str) -> pandas.DataFrame:
                 f"failed to read {path.name}: {error}"
             ) from error
     else:
-        frame = tabular.read(path)
+        frame = tabular.Loader().load(path)
     if column in frame.columns:
         frame[column] = [
             value if value is None or pandas.isna(value) else str(value)
@@ -672,9 +673,9 @@ class Rows(abc.ABC):
             budget: The run's time budget in seconds.
 
         Returns:
-            `profiler.estimate` plus `seconds` per row.
+            `pricing.Price.estimate` plus `seconds` per row.
         """
-        estimate = profiler.estimate(rows, columns, classes, budget)
+        estimate = pricing.Price.estimate(rows, columns, classes, budget)
         return estimate + rows * self.seconds
 
     def declare(self) -> tuple[capabilities.Capability, ...]:

@@ -71,39 +71,39 @@ def test_from_records_message_and_signature_cover_the_unsigned_record():
 
     provenance, sbom = records()
     record = attestation.Attestation.assemble(provenance, sbom, signing_key="k")
-    assert record.signature == signing.mac(record.preimage(), b"k")
+    assert record.signature == signing.Signer(key=b"k").mac(record.preimage())
 
 
 def test_a_missing_signed_flag_reads_as_false_and_true_is_kept():
-    base = build_record(signed=False).to_dict()
+    base = build_record(signed=False).encode()
     del base["signed"]
-    loaded = attestation.Attestation.from_dict(base)
+    loaded = attestation.Attestation.decode(base)
     assert loaded.signed is False
     assert loaded.signature is None
     base["signed"] = True
-    assert attestation.Attestation.from_dict(base).signed is True
+    assert attestation.Attestation.decode(base).signed is True
 
 
 def test_from_dict_rejects_blank_or_missing_signature_values():
     provenance, sbom = records()
     persisted = attestation.Attestation.assemble(
         provenance, sbom, signing_key="k"
-    ).to_dict()
+    ).encode()
     for bad in ("  ", 5, None):
         persisted["signature"] = {
             "algorithm": signing.SIGNATURE_ALGORITHM,
             "value": bad,
         }
         with pytest.raises(ValueError, match="value must be non-empty"):
-            attestation.Attestation.from_dict(persisted)
+            attestation.Attestation.decode(persisted)
     persisted["signature"] = "text"
     with pytest.raises(ValueError, match="signature must be an object"):
-        attestation.Attestation.from_dict(persisted)
+        attestation.Attestation.decode(persisted)
     persisted["signature"] = {"algorithm": "nope", "value": "v"}
     with pytest.raises(
         ValueError, match=r"^unsupported attestation signature algorithm$"
     ):
-        attestation.Attestation.from_dict(persisted)
+        attestation.Attestation.decode(persisted)
 
 
 def test_unsigned_dict_is_exactly_the_schema_two_record():

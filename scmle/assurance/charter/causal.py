@@ -23,7 +23,6 @@ from typing import ClassVar
 from typing import Self
 
 from scmle.contracts import errors
-from scmle.contracts import evidence
 from scmle.contracts import qualification
 from scmle.contracts import records
 
@@ -127,9 +126,9 @@ class Control:
             raise errors.InputError(
                 f"kind must be one of {NEGATIVE_CONTROL_KINDS}"
             )
-        evidence.require(self.variable, "variable")
+        qualification.Field("variable").require(self.variable)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the record.
 
         Returns:
@@ -138,19 +137,19 @@ class Control:
         return dataclasses.asdict(self)
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the control from a dict.
 
         Keys other than the fields, and missing fields, are rejected with
-        the `ValueError` of `qualification.require`.
+        the `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt control.
         """
-        qualification.require(cls, record)
+        qualification.Stored(cls).require(record)
         return cls(**record)
 
 
@@ -179,16 +178,16 @@ class Subgroup:
             ValueError: If `column` or any value is blank, `values` is not
                 a tuple, is empty, or contains a duplicate.
         """
-        evidence.require(self.column, "column")
-        qualification.tupled(self.values, "values")
+        qualification.Field("column").require(self.column)
+        qualification.Field("values").tupled(self.values)
         if not self.values:
             raise errors.InputError("a subgroup needs at least one value")
         for value in self.values:
-            evidence.require(value, "value")
+            qualification.Field("value").require(value)
         if len(set(self.values)) != len(self.values):
             raise errors.InputError("duplicate subgroup value")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the record.
 
         Returns:
@@ -197,19 +196,19 @@ class Subgroup:
         return {"column": self.column, "values": list(self.values)}
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the subgroup from a dict.
 
         Keys other than the fields, and missing fields, are rejected with
-        the `ValueError` of `qualification.require`.
+        the `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt subgroup.
         """
-        qualification.require(cls, record)
+        qualification.Stored(cls).require(record)
         return cls(record["column"], tuple(record["values"]))
 
 
@@ -237,9 +236,9 @@ class Attestor:
                 a tuple, is empty, holds a word `vet` rejects,
                 or contains a duplicate.
         """
-        evidence.require(self.name, "name")
-        evidence.require(self.role, "role")
-        qualification.tupled(self.assumptions, "assumptions")
+        qualification.Field("name").require(self.name)
+        qualification.Field("role").require(self.role)
+        qualification.Field("assumptions").tupled(self.assumptions)
         if not self.assumptions:
             raise errors.InputError("an attestor needs at least one assumption")
         for item in self.assumptions:
@@ -247,7 +246,7 @@ class Attestor:
         if len(set(self.assumptions)) != len(self.assumptions):
             raise errors.InputError("duplicate assumption for an attestor")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the record.
 
         Returns:
@@ -261,19 +260,19 @@ class Attestor:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the attestor from a dict.
 
         Keys other than the fields, and missing fields, are rejected with
-        the `ValueError` of `qualification.require`.
+        the `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt attestor.
         """
-        qualification.require(cls, record)
+        qualification.Stored(cls).require(record)
         return cls(record["name"], record["role"], tuple(record["assumptions"]))
 
 
@@ -310,15 +309,15 @@ class Confounding:
         """
         if self.benchmark not in BENCHMARKS:
             raise errors.InputError(f"benchmark must be one of {BENCHMARKS}")
-        value = qualification.finite(self.strength, "strength")
+        value = qualification.Field("strength").finite(self.strength)
         if value <= 0:
             raise errors.InputError("strength must be positive")
         if self.benchmark == "fixed" and value >= 1:
             raise errors.InputError("a fixed strength is a partial R2 below 1")
-        if qualification.finite(self.multiple, "multiple") < 0:
+        if qualification.Field("multiple").finite(self.multiple) < 0:
             raise errors.InputError("multiple must not be negative")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the record.
 
         Returns:
@@ -327,19 +326,19 @@ class Confounding:
         return dataclasses.asdict(self)
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the record from a dict.
 
         Keys other than the fields, and missing fields, are rejected with
-        the `ValueError` of `qualification.require`.
+        the `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt record.
         """
-        return cls(**qualification.require(cls, record))
+        return cls(**qualification.Stored(cls).require(record))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -381,7 +380,7 @@ class Question:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames={"negative_controls": "controls", "min_share": "retained"},
             parts={"sensitivity": Confounding.migrations[0]},
         ),
@@ -421,8 +420,8 @@ class Question:
                 is not finite; `trim` is not finite or outside [0, 0.5);
                 or `retained` is not finite or outside (0, 1].
         """
-        evidence.require(self.treatment, "treatment")
-        evidence.require(self.outcome, "outcome")
+        qualification.Field("treatment").require(self.treatment)
+        qualification.Field("outcome").require(self.outcome)
         if self.estimand not in CAUSAL_ESTIMANDS:
             raise errors.InputError(
                 f"estimand must be one of {CAUSAL_ESTIMANDS}"
@@ -435,7 +434,7 @@ class Question:
             "subgroups",
             "attestors",
         ):
-            qualification.tupled(getattr(self, name), name)
+            qualification.Field(name).tupled(getattr(self, name))
         for item in self.assumptions:
             vet(item)
         self.check()
@@ -448,11 +447,11 @@ class Question:
                 "a subgroup cannot be defined by the treatment"
             )
         if self.cutoff is not None:
-            qualification.finite(self.cutoff, "cutoff")
-        trim = qualification.finite(self.trim, "trim")
+            qualification.Field("cutoff").finite(self.cutoff)
+        trim = qualification.Field("trim").finite(self.trim)
         if not 0.0 <= trim < MAX_TRIM_EXCLUSIVE:
             raise errors.InputError("trim must be within [0, 0.5)")
-        share = qualification.finite(self.retained, "retained")
+        share = qualification.Field("retained").finite(self.retained)
         if not 0.0 < share <= 1.0:
             raise errors.InputError("retained must be within (0, 1]")
 
@@ -482,7 +481,7 @@ class Question:
         if self.attestors and not self.attestations:
             raise errors.InputError("attestors need an attestations file")
         if self.attestations is not None:
-            evidence.require(self.attestations, "attestations")
+            qualification.Field("attestations").require(self.attestations)
             if not self.attestors:
                 raise errors.InputError("an attestations file needs attestors")
         for attestor in self.attestors:
@@ -493,7 +492,7 @@ class Question:
                     f"does not declare: {sorted(unknown)}"
                 )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the block.
 
         Tuples become lists and nested records become dicts. `subgroups`,
@@ -504,31 +503,31 @@ class Question:
             A JSON-ready dict of the block.
         """
         record = dataclasses.asdict(self)
-        record["controls"] = [c.to_dict() for c in self.controls]
+        record["controls"] = [c.encode() for c in self.controls]
         record["sensitivity"] = (
-            None if self.sensitivity is None else self.sensitivity.to_dict()
+            None if self.sensitivity is None else self.sensitivity.encode()
         )
         for name in ("assumptions", "strategies", "strata"):
             record[name] = list(record[name])
         del record["subgroups"], record["attestors"], record["attestations"]
         if self.subgroups:
-            record["subgroups"] = [g.to_dict() for g in self.subgroups]
+            record["subgroups"] = [g.encode() for g in self.subgroups]
         if self.attestors:
-            record["attestors"] = [a.to_dict() for a in self.attestors]
+            record["attestors"] = [a.encode() for a in self.attestors]
         if self.attestations is not None:
             record["attestations"] = self.attestations
         return record
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the block from a dict.
 
         Fields that have a default may be absent from `record` and then take
         that default. Other missing fields, and keys that are not fields,
-        are rejected with the `ValueError` of `qualification.require`.
+        are rejected with the `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt block.
@@ -538,9 +537,11 @@ class Question:
             for f in dataclasses.fields(cls)
             if f.default is not dataclasses.MISSING
         }
-        record = qualification.require(
-            cls,
-            {**defaults, **records.load(cls.__name__, cls.migrations, record)},
+        record = qualification.Stored(cls).require(
+            {
+                **defaults,
+                **records.History(cls.migrations, cls.__name__).load(record),
+            }
         )
         sensitivity = record["sensitivity"]
         return cls(
@@ -556,16 +557,14 @@ class Question:
             dag=record["dag"],
             assumptions=tuple(record["assumptions"]),
             strategies=tuple(record["strategies"]),
-            controls=tuple(Control.from_dict(c) for c in record["controls"]),
+            controls=tuple(Control.decode(c) for c in record["controls"]),
             strata=tuple(record["strata"]),
             sensitivity=(
-                None
-                if sensitivity is None
-                else Confounding.from_dict(sensitivity)
+                None if sensitivity is None else Confounding.decode(sensitivity)
             ),
             trim=record["trim"],
             retained=record["retained"],
-            subgroups=tuple(Subgroup.from_dict(g) for g in record["subgroups"]),
-            attestors=tuple(Attestor.from_dict(a) for a in record["attestors"]),
+            subgroups=tuple(Subgroup.decode(g) for g in record["subgroups"]),
+            attestors=tuple(Attestor.decode(a) for a in record["attestors"]),
             attestations=record["attestations"],
         )

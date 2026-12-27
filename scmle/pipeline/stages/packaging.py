@@ -75,7 +75,7 @@ class Package(products.Derived):
         Returns:
             The graph and the evaluation.
         """
-        graph = self.graph.to_dict()
+        graph = self.graph.encode()
         graph["nodes"] = [
             {
                 key: value
@@ -232,7 +232,7 @@ class Packaging(tracing.Tracing):
         evaluation["skipped"] = list(board.journal.skipped)
         store.write("evaluation.json", evaluation)
         evidence_graph = self.trace(board, store)
-        graph_record = evidence_graph.to_dict()
+        graph_record = evidence_graph.encode()
         graph_record["graph_digest"] = evidence_graph.digest()
         store.write("evidence_graph.json", graph_record)
         board.journal.track(artifacts=self.lineage(store))
@@ -330,16 +330,16 @@ class Packaging(tracing.Tracing):
                 store.path(f"model/{scmle.artifacts.bundle.MANIFEST_FILE}")
             ),
         )
-        evaluation["model_card"] = card.to_dict()
-        store.write("model_card.json", card.to_dict())
+        evaluation["model_card"] = card.encode()
+        store.write("model_card.json", card.encode())
         evaluation["reliability_plan"] = self.persist(board, store)
         evaluation["sbom"] = self.inventory(store, bundle)
         evaluation["provenance"] = self.notarise(board, store, bundle)
         release_attestation = attestation.Attestation.assemble(
             evaluation["provenance"],
             evaluation["sbom"],
-            signing_key=signing.keying(None),
-        ).to_dict()
+            signing_key=signing.Signer.keying(None),
+        ).encode()
         evaluation["release_attestation"] = release_attestation
         store.write("release_attestation.json", release_attestation)
         evaluation["explanation_evidence"] = self.explain(board, store)
@@ -359,12 +359,12 @@ class Packaging(tracing.Tracing):
             "diagnostics/decision_log.json",
             {
                 "plan": [
-                    d.to_dict()
+                    d.encode()
                     for d in products.require(
                         board.get(planning.Blueprint).plan, "plan"
                     ).decisions
                 ],
-                "outcomes": [d.to_dict() for d in board.journal.outcomes],
+                "outcomes": [d.encode() for d in board.journal.outcomes],
                 "selection": {
                     "model": selected.model,
                     "strategy": selected.strategy,

@@ -173,11 +173,11 @@ class TestEmbedding:
                 model, unique = arguments
                 return [[float(len(text)), float(index)] for index, text in enumerate(unique)], len(unique)
 
-        monkeypatch.setattr(embedding.worker, "client", lambda: Down())
+        monkeypatch.setattr(embedding.worker.Client, "shared", Down)
         fallback = embedding.Embedder(fallback_terms=4).fit(texts)
         values = fallback.transform(texts).toarray()
         names = golden.capture(fallback.get_feature_names_out)
-        monkeypatch.setattr(embedding.worker, "client", lambda: Fixed())
+        monkeypatch.setattr(embedding.worker.Client, "shared", Fixed)
         embedder = embedding.Embedder("fixed/model").fit(texts)
         observed = {
             "flatten": embedding.Embedder.flatten(pandas.DataFrame({"a": ["x", "y"], "b": [1, 2]})),
@@ -207,7 +207,7 @@ class TestReference:
         for name, ref, same, other in (("deciles", deciles, numbers, shifted),
                                        ("frequencies", frequencies, levels, drifted)):
             observed[name] = {
-                "dict": ref.to_dict(),
+                "dict": ref.encode(),
                 "expected": ref.expected(),
                 "proportions": ref.proportions(other),
                 "psisame": ref.psi(same),
@@ -215,7 +215,7 @@ class TestReference:
                 "estimate": ref.estimate(100),
                 "adjust": ref.adjust(other),
                 "rate": ref.rate(other.where(other.index % 7 != 0)),
-                "rebuild": reference.rebuild(ref.to_dict()).to_dict(),
+                "rebuild": reference.rebuild(ref.encode()).encode(),
             }
         observed["levels"] = frequencies.levels()
         observed["store"] = [frequencies.store(value) for value in ("a", "zzz")]
@@ -231,6 +231,6 @@ class TestReference:
         features = pandas.DataFrame({"n": numbers, "k": levels})
         plan = profiles.Blueprint(numeric=("n",), categorical=("k",))
         baseline = reference.Baseline.build(features, plan, numbers.rename("score"), "score", {"auc": 0.75})
-        observed["baseline"] = baseline.to_dict()
-        observed["baselineroundtrip"] = reference.Baseline.from_dict(baseline.to_dict()).to_dict() == baseline.to_dict()
+        observed["baseline"] = baseline.encode()
+        observed["baselineroundtrip"] = reference.Baseline.decode(baseline.encode()).encode() == baseline.encode()
         golden.check("reference", observed)

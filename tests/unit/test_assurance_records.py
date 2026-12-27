@@ -33,6 +33,7 @@ from scmle.assurance.ingest import reconcile
 from scmle.assurance.ingest.entities import resolution
 from scmle.assurance.ingest.synthesize import selection
 from scmle.assurance.ledger import confirm
+from scmle.assurance.robustness import columns
 from scmle.assurance.robustness import coverage
 from scmle.assurance.robustness import forward
 from scmle.assurance.robustness import shift
@@ -58,8 +59,8 @@ def moves(kind, old, new):
         new: The layout the current writer produces, without a version.
     """
     assert len(kind.migrations) == 1
-    assert records.upgrade(kind.migrations, dict(old), 1) == new
-    assert records.downgrade(kind.migrations, dict(new)) == old
+    assert records.History(kind.migrations).upgrade(dict(old), 1) == new
+    assert records.History(kind.migrations).downgrade(dict(new)) == old
 
 
 def bare(layout):
@@ -70,7 +71,7 @@ def bare(layout):
 def test_a_flag_gate_writes_rows():
     gate = coverage_slices.Gate("gating", "certified", 100)
     new = {"status": "gating", "reason": "certified", "rows": 100}
-    assert gate.to_dict() == new
+    assert gate.encode() == new
     moves(
         coverage_slices.Gate,
         {"status": "gating", "reason": "certified", "min_rows": 100},
@@ -90,7 +91,7 @@ def test_duplicates_group_the_exact_counts():
     }
     text = {"near": 0, "threshold": duplicates.DEFAULT_SIMILARITY}
     new = {**grouped, "text": text}
-    assert found.to_dict() == new
+    assert found.encode() == new
     old = {
         "rows": 10,
         "exact_extra": 1,
@@ -109,22 +110,22 @@ def test_duplicates_group_the_exact_counts():
     assert second.upgrade(dict(middle)) == new
     assert second.downgrade(dict(new)) == middle
     migrations = duplicates.Duplicates.migrations
-    assert records.upgrade(migrations, dict(middle), 2) == new
-    assert records.downgrade(migrations, dict(new), 2) == middle
+    assert records.History(migrations).upgrade(dict(middle), 2) == new
+    assert records.History(migrations).downgrade(dict(new), 2) == middle
 
 
 def test_label_noise_and_missingness_write_single_words():
     rate = labels.Rate(0.1, (0.0, 0.2), "detector_only", 0.95, "u", "c", 0)
     noise = labels.Noise((1,), (1, 2), (1,), 0.5, 5, 6, 0.3, rate, (0.5,))
-    written = noise.to_dict()
+    written = noise.encode()
     assert {"candidates", "checked", "received", "bound"} <= set(written)
     assert written["candidates"] == (1,) and written["bound"] == 0.3
-    old = records.downgrade(labels.Noise.migrations, written)
+    old = records.History(labels.Noise.migrations).downgrade(written)
     assert old["confident_learning"] == (1,)
     assert (old["rows_checked"], old["input_rows"]) == (5, 6)
     assert old["sampling_bound"] == 0.3
     gaps = missingness.Missingness(5, 6, None, (), True, 0.05, ())
-    assert gaps.to_dict() == {
+    assert gaps.encode() == {
         "checked": 5,
         "received": 6,
         "little": None,
@@ -134,24 +135,28 @@ def test_label_noise_and_missingness_write_single_words():
         "skipped": (),
         "tier": "unverified",
     }
-    old = records.downgrade(missingness.Missingness.migrations, gaps.to_dict())
+    old = records.History(missingness.Missingness.migrations).downgrade(
+        gaps.encode()
+    )
     assert old["mcar_rejected"] is True and old["input_rows"] == 6
 
 
 def test_reconciliation_results_write_residual_at_format_three():
     item = reconciliation.Item("rows", 900.0, 1000.0, "ledger")
     verdict = reconciliation.settle(item, 0.2)
-    written = verdict.to_dict()
+    written = verdict.encode()
     assert written["residual"] == verdict.residual
     assert "residual_gap" not in written
     assert (
         1 + len(reconciliation.Verdict.migrations)
         == reconciliation.FORMAT_VERSION
     )
-    old = records.downgrade(reconciliation.Verdict.migrations, written, 2)
+    old = records.History(reconciliation.Verdict.migrations).downgrade(
+        written, 2
+    )
     assert old["residual_gap"] == verdict.residual
     report = reconcile.Report(reconciliation.reconcile([item], 0.2), ("x",))
-    document = report.to_dict()
+    document = report.encode()
     assert document["unreconciled"] == ["x"]
     assert document["format_version"] == reconciliation.FORMAT_VERSION
     assert "not_reconciled" not in document
@@ -172,7 +177,7 @@ def test_the_admissibility_table_nests_the_dag_digest():
         "decisions": [],
         "digests": {"dag": "d"},
     }
-    assert table_.to_dict() == current
+    assert table_.encode() == current
     assert 1 + len(rules.Admissibility.migrations) == rules.FORMAT_VERSION
     second = {
         "format_version": 3,
@@ -182,9 +187,9 @@ def test_the_admissibility_table_nests_the_dag_digest():
         "adjustment_set": ["z"],
         "decisions": [],
     }
-    assert records.upgrade(rules.Admissibility.migrations, second, 2) == (
-        current
-    )
+    assert records.History(rules.Admissibility.migrations).upgrade(
+        second, 2
+    ) == (current)
 
 
 def test_an_abstaining_screen_keeps_its_rationale():
@@ -193,14 +198,14 @@ def test_an_abstaining_screen_keeps_its_rationale():
     )
     assert screen.rationale == "too few rows"
     assert "(too few rows)" in screen.warning
-    assert "rationale" not in screen.to_dict()
+    assert "rationale" not in screen.encode()
 
 
 def test_the_baseline_report_nests_its_registration_digest():
     y, a, b, cluster = world(30)
     evaluator = guard()
     outcome = run(evaluator, y, a, b, cluster)
-    document = outcome.to_dict()
+    document = outcome.encode()
     assert document[records.KEY] == 1 + len(baseline.Outcome.migrations) == 2
     digest = evaluator.registration.digest
     assert document["digests"] == {"registration": digest}
@@ -208,19 +213,19 @@ def test_the_baseline_report_nests_its_registration_digest():
         "control",
         "treated",
     }
-    old = records.downgrade(baseline.Outcome.migrations, bare(document))
+    old = records.History(baseline.Outcome.migrations).downgrade(bare(document))
     assert old["registration_hash"] == digest
     assert "missing_rate_b0" in old["selective_labels"]
     stored = {**old, records.KEY: 1}
-    assert records.load("Outcome", baseline.Outcome.migrations, stored) == (
-        document
-    )
+    assert records.History(baseline.Outcome.migrations, "Outcome").load(
+        stored
+    ) == (document)
 
 
 def test_a_refused_baseline_report_is_written_at_version_two():
     found = baseline.screen([True] * 20 + [False] * 20, [0, 1] * 20)
     registration = guard().registration
-    document = claim.refused(registration, found.to_dict())
+    document = claim.refused(registration, found.encode())
     assert document[records.KEY] == 2
     assert document["digests"] == {"registration": registration.digest}
     assert "registration_hash" not in document
@@ -229,7 +234,7 @@ def test_a_refused_baseline_report_is_written_at_version_two():
 def test_the_framing_draft_hash_is_anchored_at_version_one():
     frame = table()
     result = draft.frame(request(frame), frame, cost_model=MODEL)
-    document = result.to_dict()
+    document = result.encode()
     assert document[records.KEY] == 2
     assert document["pending"] == list(result.pending)
     assert "open_items" not in document
@@ -246,7 +251,8 @@ def test_the_framing_draft_hash_is_anchored_at_version_one():
         "charter": result.charter.anchor(),
     }
     assert (
-        result.sha == hashlib.sha256(signing.canonicalise(written)).hexdigest()
+        result.sha
+        == hashlib.sha256(signing.Signer.canonicalise(written)).hexdigest()
     )
 
 
@@ -267,9 +273,9 @@ def test_the_framing_records_write_single_words():
             "n_effective": 20.0,
             "reason": "r",
         },
-        verdict.to_dict(),
+        verdict.encode(),
     )
-    assert verdict.to_dict()["interval"] == [0.5, 2.0]
+    assert verdict.encode()["interval"] == [0.5, 2.0]
     question = questions.Question("s", "f", 0.0, 1.0, 0.5, ("a", "b"))
     moves(
         questions.Question,
@@ -281,22 +287,22 @@ def test_the_framing_records_write_single_words():
             "tipping_value": 0.5,
             "verdicts": ["a", "b"],
         },
-        question.to_dict(),
+        question.encode(),
     )
-    assert question.to_dict()["tipping"] == 0.5
+    assert question.encode()["tipping"] == 0.5
     calibration = refusal.Calibration(0.2, 0.05, 40, ())
     moves(
         refusal.Calibration,
         {"tau": 0.2, "epsilon": 0.05, "n_calibration": 40, "risk_coverage": []},
-        calibration.to_dict(),
+        calibration.encode(),
     )
-    assert calibration.to_dict()["calibration"] == 40
+    assert calibration.encode()["calibration"] == 40
 
 
 def test_the_ingest_budget_uses_the_charter_spelling():
     limits = budget.Budget(1, 2, 3.0, 4)
     new = {"queries": 1, "scanned": 2, "seconds": 3.0, "features": 4}
-    assert limits.to_dict() == new
+    assert limits.encode() == new
     moves(
         budget.Budget,
         {
@@ -311,22 +317,25 @@ def test_the_ingest_budget_uses_the_charter_spelling():
 
 def test_entity_resolution_nests_its_thresholds():
     result = resolution.isolate(3, 2, 1.0, 4)
-    written = result.to_dict()
+    written = result.encode()
     assert written["thresholds"] == {
         "group": result.group,
         "linkage": result.t_match,
     }
     assert (written["reduction"], written["skipped"]) == (1.0, 4)
-    old = records.downgrade(resolution.Resolution.migrations, written)
+    old = records.History(resolution.Resolution.migrations).downgrade(written)
     assert (old["t_group"], old["t_match"]) == (result.group, result.t_match)
     assert (old["reduction_ratio"], old["skipped_blocks"]) == (1.0, 4)
-    assert records.upgrade(resolution.Resolution.migrations, old, 1) == written
+    assert (
+        records.History(resolution.Resolution.migrations).upgrade(old, 1)
+        == written
+    )
 
 
 def test_a_grain_scan_writes_tolerances_and_its_keys_at_version_two():
     key = grain.Candidate(("a",), 0.0, 0.1, 5, 10, True)
     scan = grain.Scan("t", 10, [key], {}, 2, False, 0.0, 0.05)
-    written = scan.to_dict()
+    written = scan.encode()
     assert written["keys"] == [
         {
             "columns": ["a"],
@@ -339,17 +348,17 @@ def test_a_grain_scan_writes_tolerances_and_its_keys_at_version_two():
     ]
     assert written["levels"] == 2
     assert written["tolerances"] == {"key": 0.0, "null": 0.05}
-    old = records.downgrade(grain.Scan.migrations, written)
+    old = records.History(grain.Scan.migrations).downgrade(written)
     assert old["keys"][0]["null_rate"] == 0.1 and old["keys"][0]["small_n"]
     assert (old["levels_done"], old["eps_key"], old["eps_null"]) == (
         2,
         0.0,
         0.05,
     )
-    assert records.upgrade(grain.Scan.migrations, old, 1) == written
+    assert records.History(grain.Scan.migrations).upgrade(old, 1) == written
     unit = grain.Verdict("unknown", "u", ("a",), "why")
-    assert unit.to_dict()["columns"] == ["a"]
-    assert "unit_columns" not in unit.to_dict()
+    assert unit.encode()["columns"] == ["a"]
+    assert "unit_columns" not in unit.encode()
 
 
 def test_a_link_nests_its_columns():
@@ -381,7 +390,7 @@ def test_a_link_nests_its_columns():
         "joinable": True,
         "columns": {"child": ["a"], "parent": ["b"]},
     }
-    assert link.to_dict() == new
+    assert link.encode() == new
     moves(
         joins.Link,
         {
@@ -415,7 +424,7 @@ def test_aggregates_and_the_feature_set_write_single_words():
             "minimum": "1",
             "maximum": "2",
         },
-        column.to_dict(),
+        column.encode(),
     )
     kept = selection.Selection(pandas.DataFrame(), ({"kept": True},), 1)
     moves(
@@ -425,7 +434,7 @@ def test_aggregates_and_the_feature_set_write_single_words():
             "proposed": 1,
             "features": [{"kept": True}],
         },
-        kept.to_dict(),
+        kept.encode(),
     )
 
 
@@ -448,22 +457,24 @@ def confirmation(**changes):
 
 
 def test_the_claims_file_groups_digests_and_heads_at_version_two():
-    written = confirmation().to_dict()
+    written = confirmation().encode()
     assert written[records.KEY] == 2
     assert written["alpha"] == "1/20"
     assert written["digests"] == {"survivors": "s"}
     assert written["heads"] == {"ledger": "l", "custody": "c"}
     assert written["second"] == {"family": []}
-    old = records.downgrade(confirm.Confirmation.migrations, bare(written))
+    old = records.History(confirm.Confirmation.migrations).downgrade(
+        bare(written)
+    )
     assert old["alpha_confirm"] == "1/20"
     assert old["survivors_sha256"] == "s"
     assert (old["ledger_head"], old["custody_head"]) == ("l", "c")
     assert old["stage_two"] == {"family": []}
     # A version-1 file carries no version key and still loads.
-    assert records.load(
-        "Confirmation", confirm.Confirmation.migrations, old
-    ) == (written)
-    plain = confirmation(second=None, head=None).to_dict()
+    assert records.History(
+        confirm.Confirmation.migrations, "Confirmation"
+    ).load(old) == (written)
+    plain = confirmation(second=None, head=None).encode()
     assert "second" not in plain and plain["heads"]["custody"] is None
 
 
@@ -471,20 +482,22 @@ def test_the_robustness_records_write_single_words():
     cell = coverage.Cell(
         "c", "l", 1, 10, 0.1, (0.0, 0.4), 0.2, shift.Status.PASS
     )
-    assert cell.to_dict()["deployment"] == 0.2
-    assert "deployment_share" not in cell.to_dict()
+    assert cell.encode()["deployment"] == 0.2
+    assert "deployment_share" not in cell.encode()
     finding = forward.Finding("f", 0.3, None, forward.INCONCLUSIVE, None)
-    assert finding.to_dict()["effects"] == {"observed": 0.3, "forward": None}
-    old = records.downgrade(forward.Finding.migrations, finding.to_dict())
+    assert finding.encode()["effects"] == {"observed": 0.3, "forward": None}
+    old = records.History(forward.Finding.migrations).downgrade(
+        finding.encode()
+    )
     assert (old["effect_x"], old["effect_f"]) == (0.3, None)
-    drift = shift.Drift("c", "numeric", 0.1, 0.5, 0.5, 0.1, False, True)
-    assert drift.to_dict()["sparse"] is True
+    drift = columns.Drift("c", "numeric", 0.1, 0.5, 0.5, 0.1, False, True)
+    assert drift.encode()["sparse"] is True
     moves(
         estimation.Thresholds,
         {"s_min": 0.8, "band": 0.5, "q_min": 0.8},
         {"agreement": 0.8, "band": 0.5, "exclusion": 0.8},
     )
-    assert estimation.Thresholds().to_dict() == {
+    assert estimation.Thresholds().encode() == {
         "agreement": 0.8,
         "band": 0.5,
         "exclusion": 0.8,
@@ -496,7 +509,7 @@ def test_the_robustness_records_write_single_words():
         "significant": 0.5,
         "pvalues": {"median": 0.1, "share": 0.2},
     }
-    assert curve.to_dict() == new
+    assert curve.encode() == new
     moves(
         permutation.Curve,
         {

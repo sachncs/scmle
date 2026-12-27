@@ -8,6 +8,7 @@ import pandas
 from scmle.assurance.charter import contracts
 from scmle.assurance.custody import sealed
 from scmle.assurance.detectors import certificates
+from scmle.assurance.robustness import columns
 from scmle.assurance.robustness import coverage
 from scmle.assurance.robustness import forward
 from scmle.assurance.robustness import html_report
@@ -109,7 +110,7 @@ class TestMultiverse:
                 "grid": grid,
                 "default": grid.default,
                 "full": [full.total, full.subset, len(full.specs)],
-                "spec": [spec.sha256, spec.to_dict()],
+                "spec": [spec.sha256, spec.encode()],
                 "sweep": ran,
                 "again": again,
                 "memo_key": multiverse.Memo.key("a", spec, 1),
@@ -172,13 +173,13 @@ class TestStability:
                 ],
                 "conclusive": [v.conclusive for v in variants],
                 "attribution": estimation.attribution(variants),
-                "thresholds": estimation.Thresholds().to_dict(),
+                "thresholds": estimation.Thresholds().encode(),
                 "summarize": permutation.summarize(x, y, grid),
                 "specify": permutation.specify(
                     x, y, grid, 1, "a", permutations=20
                 ),
                 "assess": found,
-                "to_dict": found.to_dict(),
+                "to_dict": found.encode(),
                 "adjudication": assessment.adjudication(certificates.Store()),
                 "fingerprint_shape": len(assessment.fingerprint()),
             },
@@ -237,14 +238,14 @@ class TestShift:
                     frame, reference, 1, permutations=19
                 ),
                 "contrast": [
-                    shift.contrast(frame["a"], reference["a"]),
-                    shift.contrast(frame["g"], reference["g"]),
+                    columns.Drift.contrast(frame["a"], reference["a"]),
+                    columns.Drift.contrast(frame["g"], reference["g"]),
                 ],
-                "compare": shift.compare(frame, reference),
+                "compare": columns.Drift.compare(frame, reference, shift.ALPHA),
                 "unverifiable": shift.unverifiable("no reference"),
                 "assess": found,
-                "to_dict": found.to_dict(),
-                "assess_none": shift.assess(frame, None, 1).to_dict(),
+                "to_dict": found.encode(),
+                "assess_none": shift.assess(frame, None, 1).encode(),
                 "fingerprint_shape": len(shift.fingerprint()),
             },
         )
@@ -255,8 +256,10 @@ class TestCoveragePeriods:
         frame = World.frame()[0]
         timed = World.timed()
         tested = [
-            shift.compare(
-                timed.iloc[:120][["a", "b"]], timed.iloc[120:][["a", "b"]]
+            columns.Drift.compare(
+                timed.iloc[:120][["a", "b"]],
+                timed.iloc[120:][["a", "b"]],
+                shift.ALPHA,
             )
         ]
         golden.check(
@@ -280,7 +283,7 @@ class TestCoveragePeriods:
                     periods.check(timed, "nope", ["a"]),
                 ],
                 "assess": periods.assess(timed, "when", ["a", "b"]),
-                "assess_none": periods.assess(timed, None, ["a"]).to_dict(),
+                "assess_none": periods.assess(timed, None, ["a"]).encode(),
             },
         )
 
@@ -320,7 +323,7 @@ class TestForward:
                         "f", 0.5, x, target.to_numpy(), 0, 50
                     ),
                     "check": result,
-                    "to_dict": result.to_dict(),
+                    "to_dict": result.encode(),
                     "not_temporal": forward.check(
                         held, {"f": 0.5}, encode, temporal=False, seed=0
                     ),

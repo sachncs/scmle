@@ -35,7 +35,7 @@ def parse(kind, argv):
 
 @pytest.fixture
 def saved(tmp_path):
-    plan = data.Blueprint(("num",), ("cat",))
+    plan = data.Blueprint(numeric=("num",), categorical=("cat",))
     rng = numpy.random.default_rng(0)
     features = pandas.DataFrame(
         {"num": rng.normal(size=80), "cat": rng.choice(["a", "b"], 80)}
@@ -357,7 +357,7 @@ class Controller:
         self.revoked.append((envelope_id, reason))
 
     def tick(self, inbox):
-        return types.SimpleNamespace(to_dict=lambda: {"inbox": inbox})
+        return types.SimpleNamespace(encode=lambda: {"inbox": inbox})
 
     def status(self):
         return {"envelopes": ["e1"], "state": "running"}
@@ -456,7 +456,7 @@ def test_deploy_gate_blocks_a_refusal_and_writes_an_allowed_record(
     (tmp_path / "key").write_text("k")
     written = []
     decision = types.SimpleNamespace(
-        allowed=False, record="rec", to_dict=lambda: {"allowed": False}
+        allowed=False, record="rec", encode=lambda: {"allowed": False}
     )
     monkeypatch.setattr(rollout.release, "gather", lambda path: path)
     monkeypatch.setattr(rollout.gate, "admit", lambda c, key: decision)
@@ -531,7 +531,7 @@ def report(ok):
         steps=2,
         head="0123456789abcdef",
         findings=[types.SimpleNamespace(kind="sealed", step="s1", detail="d")],
-        to_dict=lambda: {"ok": ok},
+        encode=lambda: {"ok": ok},
     )
 
 
@@ -628,7 +628,7 @@ def test_claims_verify_prints_steps_and_fails_on_a_failed_step(
 ):
     found = types.SimpleNamespace(status="pass", name="n", detail="d")
     result = types.SimpleNamespace(
-        ok=True, verified=1, findings=[found], to_dict=lambda: {"ok": True}
+        ok=True, verified=1, findings=[found], encode=lambda: {"ok": True}
     )
     keys = []
     monkeypatch.setattr(

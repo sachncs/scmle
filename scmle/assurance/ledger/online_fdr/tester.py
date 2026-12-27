@@ -71,7 +71,7 @@ class Discount:
     and those decisions are refused (see `Step.exhausted`), never silently
     retained.
     The horizon is a configurable variable; it is stored with the rule
-    settings (`Settings.to_dict`), which the ledger writes in its `open`
+    settings (`Settings.encode`), which the ledger writes in its `open`
     row, so every later entry is read against the horizon that was declared.
 
     Attributes:
@@ -88,10 +88,10 @@ class Discount:
         """Validates the horizon.
 
         A horizon that is not an integer of at least 1 is refused with a
-        `ValueError` by `qualification.count`.
+        `ValueError` by `qualification.Field.count`.
         """
         if self.horizon is not None:
-            qualification.count(self.horizon, "horizon", minimum=1)
+            qualification.Field("horizon").count(self.horizon, minimum=1)
 
     def weight(self, index: int) -> Fraction:
         """Computes `gamma_index` for ``index >= 1``.
@@ -120,12 +120,12 @@ class Discount:
 
         Args:
             count: Number of terms; a negative or non-integer count is
-                refused with a `ValueError` by `qualification.count`.
+                refused with a `ValueError` by `qualification.Field.count`.
 
         Returns:
             The partial sum of the first `count` weights.
         """
-        qualification.count(count, "count")
+        qualification.Field("count").count(count)
         if self.horizon is None:
             return Fraction(count, count + 1)
         return Fraction(min(count, self.horizon), self.horizon)
@@ -173,9 +173,9 @@ class Evidence:
         if self.p is None and self.e is None:
             raise errors.InputError("evidence needs a p-value or an e-value")
         if self.p is not None:
-            qualification.probability(self.p, "p")
+            qualification.Field("p").probability(self.p)
         if self.e is not None:
-            value = qualification.finite(self.e, "e")
+            value = qualification.Field("e").finite(self.e)
             if value < 0.0:
                 raise errors.InputError("e must be non-negative")
 
@@ -233,7 +233,7 @@ class State:
         if not isinstance(record, dict) or set(record) != names:
             raise errors.InputError("unexpected or missing state fields")
         return cls(
-            tests=qualification.count(record["tests"], "tests"),
+            tests=qualification.Field("tests").count(record["tests"]),
             rejections=tuple(int(time) for time in record["rejections"]),
             candidates=tuple(int(time) for time in record["candidates"]),
             spent=budget.parse(record["spent"], "spent"),
@@ -288,8 +288,8 @@ def calibrate(p: float, kappa: float = DEFAULT_KAPPA) -> float:
     Raises:
         ValueError: If `p` is outside [0, 1] or `kappa` outside (0, 1).
     """
-    qualification.probability(p, "p")
-    level = qualification.finite(kappa, "kappa")
+    qualification.Field("p").probability(p)
+    level = qualification.Field("kappa").finite(kappa)
     if not 0.0 < level < 1.0:
         raise errors.InputError("kappa must be strictly between 0 and 1")
     floored = max(p, P_FLOOR)

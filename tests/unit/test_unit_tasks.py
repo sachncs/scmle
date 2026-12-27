@@ -34,12 +34,16 @@ def test_graph_constants_are_the_documented_values():
 
 
 def test_horizons_name_each_future_step():
-    assert graph.horizons("sales", 3) == ["sales__h1", "sales__h2", "sales__h3"]
-    assert graph.horizons("sales", 0) == []
+    assert config.Config.horizons("sales", 3) == [
+        "sales__h1",
+        "sales__h2",
+        "sales__h3",
+    ]
+    assert config.Config.horizons("sales", 0) == []
 
 
 def test_derive_builds_a_one_input_node():
-    assert graph.derive("n", "lag", "c", k=2) == {
+    assert graph.Node.derive("n", "lag", "c", k=2) == {
         "name": "n",
         "op": "lag",
         "inputs": ["c"],
@@ -48,7 +52,7 @@ def test_derive_builds_a_one_input_node():
 
 
 def test_featurize_uses_the_defaults_without_a_clock():
-    nodes = graph.featurize({}, "v")
+    nodes = graph.Node.featurize({}, "v")
     assert [n["name"] for n in nodes] == [
         "v__lag1",
         "v__lag2",
@@ -71,7 +75,7 @@ def test_featurize_adds_the_season_and_calendar_parts():
         "time": "t",
         "calendar": ["month", "dow"],
     }
-    names = [n["name"] for n in graph.featurize(record, "v")]
+    names = [n["name"] for n in graph.Node.featurize(record, "v")]
     assert names == [
         "v__lag1",
         "v__lag12",
@@ -80,7 +84,7 @@ def test_featurize_adds_the_season_and_calendar_parts():
         "t__month",
         "t__dow",
     ]
-    again = graph.featurize({**record, "lags": [12]}, "v")
+    again = graph.Node.featurize({**record, "lags": [12]}, "v")
     assert [n["name"] for n in again][:1] == ["v__lag12"]
     assert len(again) == 5
 
@@ -136,7 +140,9 @@ def test_a_fingerprint_hashes_the_version_and_the_nodes():
 
 
 def test_spell_splits_flat_and_dotted_keys():
-    step = sections.spell({"a_b": "a", "c_d": "group.c", "e": "group.e"})
+    step = sections.Vocabulary(
+        words={"a_b": "a", "c_d": "group.c", "e": "group.e"}
+    ).origin()
     stored = step.upgrade({"a_b": 1, "c_d": 2, "e": 3})
     assert stored == {"a": 1, "group": {"c": 2, "e": 3}}
     assert step.downgrade(stored) == {"a_b": 1, "c_d": 2, "e": 3}
@@ -152,19 +158,20 @@ def test_a_section_reads_either_spelling():
 
 
 def test_a_field_name_wins_over_its_stored_key():
-    made = sections.Resources.model_validate(
-        {"budget": 10, "time_budget_seconds": 99}
-    )
-    assert made.budget == 99
     nested = sections.Resources.model_validate(
-        {"limits": {"memory": 2.0, "cpu": 3}, "memory_limit_gb": 4.0}
+        {"limits": {"memory": 2.0, "cpu": 3}, "memory": 4.0}
     )
     assert nested.memory == 4.0
     assert nested.cpu == 3
     only = sections.Resources.model_validate(
-        {"limits": {"memory": 2.0}, "memory_limit_gb": 4.0}
+        {"limits": {"memory": 2.0}, "memory": 4.0}
     )
     assert only.memory == 4.0
+
+
+def test_an_old_field_name_is_refused():
+    with pytest.raises(ValueError, match="time_budget_seconds"):
+        sections.Resources.model_validate({"time_budget_seconds": 99})
 
 
 def test_a_section_passes_a_non_mapping_through():
@@ -205,15 +212,15 @@ def test_section_defaults_are_the_documented_values():
     ("kind", "values"),
     [
         (sections.Validation, {"folds": 1}),
-        (sections.Validation, {"test_fraction": 1.0}),
+        (sections.Validation, {"test": 1.0}),
         (sections.Search, {"eta": 1}),
-        (sections.Search, {"prune_fraction": 1.0}),
-        (sections.Selection, {"latency_safety_factor": 0.99}),
+        (sections.Search, {"discard": 1.0}),
+        (sections.Selection, {"headroom": 0.99}),
         (sections.Dataset, {"uri": "u", "target": "y", "horizon": 0}),
-        (sections.Dataset, {"uri": "u", "target": "y", "seasonal_period": 1}),
-        (sections.Dataset, {"uri": "u", "target": "y", "memory_budget_gb": 0}),
-        (sections.Parity, {"trigger_gap": 1.0}),
-        (sections.Parity, {"min_reduction": 0.0}),
+        (sections.Dataset, {"uri": "u", "target": "y", "period": 1}),
+        (sections.Dataset, {"uri": "u", "target": "y", "memory": 0}),
+        (sections.Parity, {"trigger": 1.0}),
+        (sections.Parity, {"reduction": 0.0}),
     ],
 )
 def test_sections_refuse_values_outside_their_bounds(kind, values):
@@ -254,40 +261,35 @@ def test_a_minimal_config_has_its_defaults():
     made = make()
     assert made.version == 1
     assert made.task == "auto"
-    assert made.leakage_policy == "warn"
-    assert made.ledger_rule == "e-lond"
-    assert made.confirmation_rule == "by"
-    assert made.primary_metric is None
+    assert made.leakage == "warn"
+    assert made.ledger == "e-lond"
+    assert made.confirmation == "by"
+    assert made.primary is None
 
 
 def test_the_primary_metric_prefers_metric_over_selection():
-    assert make(metric="auc").primary_metric == "auc"
-    assert make(selection={"maximize": "f1"}).primary_metric == "f1"
+    assert make(metric="auc").primary == "auc"
+    assert make(selection={"maximize": "f1"}).primary == "f1"
     refused("conflicts with metric", metric="auc", selection={"maximize": "f1"})
-    assert (
-        make(metric="f1", selection={"maximize": "f1"}).primary_metric == "f1"
-    )
+    assert make(metric="f1", selection={"maximize": "f1"}).primary == "f1"
 
 
 def test_a_short_budget_shrinks_the_search_and_strategies():
-    long = make(resources={"time_budget_seconds": 300})
+    long = make(resources={"budget": 300})
     assert long.brief is False
     assert long.budgeted() is long.search
     assert long.effective() is long.strategies
     short = make(
-        resources={"time_budget_seconds": 299},
-        search={"top_models": 4, "configs_per_model": 2},
+        resources={"budget": 299},
+        search={"leaders": 4, "configurations": 2},
     )
     assert short.brief is True
-    assert short.budgeted().top_models == 1
-    assert short.budgeted().configs_per_model == 2
-    assert (
-        make(resources={"time_budget_seconds": 10}).budgeted().configs_per_model
-        == 3
-    )
-    assert short.effective().top_models == 1
-    zero = make(resources={"time_budget_seconds": 10}, search={"top_models": 0})
-    assert zero.budgeted().top_models == 0
+    assert short.budgeted().leaders == 1
+    assert short.budgeted().configurations == 2
+    assert make(resources={"budget": 10}).budgeted().configurations == 3
+    assert short.effective().leaders == 1
+    zero = make(resources={"budget": 10}, search={"leaders": 0})
+    assert zero.budgeted().leaders == 0
 
 
 def test_canonize_is_sorted_compact_json():
@@ -298,55 +300,50 @@ def test_canonize_is_sorted_compact_json():
 
 
 def test_the_config_hash_is_taken_on_the_field_name_layout():
-    made = make(data={"group_column": "g"}, validation={"strategy": "group"})
+    made = make(data={"group": "g"}, validation={"strategy": "group"})
     layout = made.anchor()
     assert layout["data"]["group_column"] == "g"
     assert layout["feature_graph"] == {"version": 1, "nodes": []}
     text = json.dumps(layout, sort_keys=True, separators=(",", ":"))
-    assert made.config_hash() == hashlib.sha256(text.encode()).hexdigest()[:16]
+    assert made.digest() == hashlib.sha256(text.encode()).hexdigest()[:16]
     stored = config.Config.model_validate(made.model_dump(mode="json"))
-    assert stored.digest() == made.config_hash()
-    assert make().config_hash() != made.config_hash()
+    assert stored.digest() == made.digest()
+    assert make().digest() != made.digest()
 
 
 def test_normalize_reads_every_spelling_by_field_name():
-    assert sections.normalize(sections.Validation, {"test": 0.1}) == {
-        "test": 0.1
+    assert sections.Validation.normalize({"test": 0.1}) == {"test": 0.1}
+    assert sections.Validation.normalize({"rolling": {"horizon": 2}}) == {
+        "horizon": 2
     }
-    with pytest.warns(DeprecationWarning, match="test_fraction -> test"):
-        old = sections.normalize(sections.Validation, {"test_fraction": 0.1})
-    assert old == {"test": 0.1}
-    assert sections.normalize(
-        sections.Validation, {"rolling": {"horizon": 2}}
-    ) == {"horizon": 2}
-    assert sections.normalize(sections.Validation, {"folds": 3}) == {"folds": 3}
-    assert sections.normalize(sections.Validation, None) == {}
+    assert sections.Validation.normalize({"folds": 3}) == {"folds": 3}
+    assert sections.Validation.normalize(None) == {}
     made = sections.Validation(folds=3)
-    assert sections.normalize(sections.Validation, made)["folds"] == 3
+    assert sections.Validation.normalize(made)["folds"] == 3
 
 
 def test_parts_and_renamed_list_the_spelled_sections():
-    found = config.parts()
+    found = config.Config.parts()
     assert found["data"] is sections.Dataset
     assert found["validation"] is sections.Validation
     assert "feature_graph" not in found
     assert "ensemble" not in found
-    names = config.renamed()
+    names = config.Config.renamed()
     assert names["feature_graph"] == "derivation"
     assert names["data.group_column"] == "data.group"
     assert names["validation.horizon_rows"] == "validation.rolling.horizon"
 
 
 def test_feature_delays_become_lagged_nodes_and_exclusions():
-    made = make(data={"time_column": "t", "feature_delays": {"x": 2}})
-    node = made.feature_graph.nodes[0]
+    made = make(data={"time": "t", "delays": {"x": 2}})
+    node = made.derivation.nodes[0]
     assert (node.name, node.op, node.inputs, node.params) == (
         "x__available",
         "lag",
         ["x"],
         {"k": 2},
     )
-    assert made.data.excluded_columns == ["x"]
+    assert made.data.excluded == ["x"]
     again = config.Config.model_validate(made.model_dump(mode="json"))
     assert len(again.derivation.nodes) == 1
     assert again.data.excluded == ["x"]
@@ -355,15 +352,15 @@ def test_feature_delays_become_lagged_nodes_and_exclusions():
 def test_a_forecast_expands_into_targets_and_features():
     made = make(
         "forecast",
-        data={"time_column": "t", "horizon": 2, "lags": [1]},
+        data={"time": "t", "horizon": 2, "lags": [1]},
     )
-    assert made.data.value_column == "y"
+    assert made.data.value == "y"
     assert made.data.target == "y__h1"
     assert made.data.targets == ["y__h1", "y__h2"]
-    assert [n.name for n in made.feature_graph.nodes][:1] == ["y__lag1"]
+    assert [n.name for n in made.derivation.nodes][:1] == ["y__lag1"]
     again = config.Config.model_validate(made.model_dump(mode="json"))
     assert again.data.targets == made.data.targets
-    assert len(again.derivation.nodes) == len(made.feature_graph.nodes)
+    assert len(again.derivation.nodes) == len(made.derivation.nodes)
 
 
 @pytest.mark.parametrize(
@@ -382,17 +379,17 @@ def test_a_forecast_expands_into_targets_and_features():
         ("auto", {"validation": {"strategy": "rolling"}}, "'rolling' requires"),
         (
             "auto",
-            {"validation": {"strategy": "random", "horizon_rows": 2}},
+            {"validation": {"strategy": "random", "horizon": 2}},
             "apply to the rolling strategy",
         ),
         (
             "auto",
-            {"data": {"feature_delays": {"x": 1}}},
+            {"data": {"delays": {"x": 1}}},
             "requires data.time",
         ),
         (
             "auto",
-            {"data": {"time_column": "t", "feature_delays": {"x": 0}}},
+            {"data": {"time": "t", "delays": {"x": 0}}},
             "at least 1 row",
         ),
         (
@@ -401,21 +398,21 @@ def test_a_forecast_expands_into_targets_and_features():
             "stratified validation is undefined for regression",
         ),
         ("survival", {}, "survival tasks need data.event"),
-        ("auto", {"data": {"event_column": "e"}}, "survival tasks need"),
+        ("auto", {"data": {"event": "e"}}, "survival tasks need"),
         ("ordinal", {}, "ordinal tasks need data.order"),
         (
             "ordinal",
-            {"data": {"ordinal_order": ["a", "a", "b"]}},
+            {"data": {"order": ["a", "a", "b"]}},
             "must not repeat",
         ),
         (
             "ordinal",
-            {"data": {"ordinal_order": ["a", "b"]}},
+            {"data": {"order": ["a", "b"]}},
             "at least three levels",
         ),
         (
             "auto",
-            {"data": {"memory_budget_gb": 1.0, "time_column": "t"}},
+            {"data": {"memory": 1.0, "time": "t"}},
             "streaming a file larger than memory",
         ),
         (
@@ -426,7 +423,7 @@ def test_a_forecast_expands_into_targets_and_features():
         (
             "auto",
             {
-                "data": {"weight_column": "w", "sensitive_columns": ["s"]},
+                "data": {"weight": "w", "sensitive": ["s"]},
                 "fairness": {"mitigation": "reweighing"},
             },
             "cannot be combined with data.weight",
@@ -439,7 +436,7 @@ def test_a_forecast_expands_into_targets_and_features():
         (
             "auto",
             {
-                "data": {"sensitive_columns": ["s"]},
+                "data": {"sensitive": ["s"]},
                 "fairness": {"mitigation": "group_thresholds", "column": "z"},
             },
             "needs a column listed",
@@ -464,31 +461,31 @@ def test_a_forecast_expands_into_targets_and_features():
         ),
         ("uplift", {}, "uplift tasks need data.treatment"),
         ("ranking", {}, "ranking tasks need data.query"),
-        ("auto", {"data": {"group_column": "y"}}, "group must differ"),
-        ("auto", {"data": {"time_column": "y"}}, "time must differ"),
-        ("auto", {"data": {"id_columns": ["y"]}}, "cannot be an id column"),
-        ("auto", {"data": {"excluded_columns": ["y"]}}, "cannot be excluded"),
+        ("auto", {"data": {"group": "y"}}, "group must differ"),
+        ("auto", {"data": {"time": "y"}}, "time must differ"),
+        ("auto", {"data": {"identifiers": ["y"]}}, "cannot be an id column"),
+        ("auto", {"data": {"excluded": ["y"]}}, "cannot be excluded"),
         (
             "auto",
-            {"data": {"monotonic_constraints": {"x": 2}}},
+            {"data": {"monotonic": {"x": 2}}},
             "must be \\+1 or -1",
         ),
         (
             "auto",
-            {"data": {"monotonic_constraints": {"y": 1}}},
+            {"data": {"monotonic": {"y": 1}}},
             "monotonic constraint",
         ),
         (
             "auto",
-            {"data": {"sensitive_columns": ["y"]}},
+            {"data": {"sensitive": ["y"]}},
             "cannot be a sensitive",
         ),
         (
             "auto",
-            {"data": {"unavailable_at_prediction": ["y"]}},
+            {"data": {"unavailable": ["y"]}},
             "cannot be unavailable at prediction",
         ),
-        ("auto", {"validation": {"embargo_rows": 3}}, "embargo requires"),
+        ("auto", {"validation": {"embargo": 3}}, "embargo requires"),
     ],
 )
 def test_inconsistent_configs_are_refused(task, changes, message):
@@ -496,34 +493,32 @@ def test_inconsistent_configs_are_refused(task, changes, message):
 
 
 def test_a_survival_event_equal_to_the_target_is_refused():
-    refused("event must differ", "survival", data={"event_column": "y"})
+    refused("event must differ", "survival", data={"event": "y"})
 
 
 def test_a_node_reading_a_delayed_column_directly_is_refused():
     refused(
         r"read a delayed column directly",
-        data={"time_column": "t", "feature_delays": {"x": 1}},
-        feature_graph={
-            "nodes": [{"name": "z", "op": "log1p", "inputs": ["x"]}]
-        },
+        data={"time": "t", "delays": {"x": 1}},
+        derivation={"nodes": [{"name": "z", "op": "log1p", "inputs": ["x"]}]},
     )
 
 
 def test_consistent_special_tasks_are_accepted():
-    assert make("survival", data={"event_column": "e"}).data.event_column == "e"
-    assert make("ordinal", data={"ordinal_order": ["a", "b", "c"]})
+    assert make("survival", data={"event": "e"}).data.event == "e"
+    assert make("ordinal", data={"order": ["a", "b", "c"]})
     assert make("multilabel", data={"targets": ["y", "z"]}).data.targets == [
         "y",
         "z",
     ]
-    assert make("uplift", data={"treatment_column": "t"})
+    assert make("uplift", data={"treatment": "t"})
     assert make(
-        "ranking", data={"query_column": "q"}, validation={"strategy": "group"}
+        "ranking", data={"query": "q"}, validation={"strategy": "group"}
     )
     assert make(
-        data={"sensitive_columns": ["s"], "weight_column": "fairness_weight"},
+        data={"sensitive": ["s"], "weight": "fairness_weight"},
         fairness={"mitigation": "reweighing"},
     )
-    assert make(data={"memory_budget_gb": 1.0, "training": "stream"})
-    assert make(data={"time_column": "t"}, validation={"embargo_rows": 3})
-    assert make(validation={"strategy": "auto", "window_rows": 2})
+    assert make(data={"memory": 1.0, "training": "stream"})
+    assert make(data={"time": "t"}, validation={"embargo": 3})
+    assert make(validation={"strategy": "auto", "window": 2})

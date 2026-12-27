@@ -35,7 +35,7 @@ class Link:
             key never breaks a stored chain.
     """
 
-    KEYS: ClassVar[records.Migration] = records.nest(
+    KEYS: ClassVar[records.Migration] = records.Nested(
         {"event_id": "event"},
         groups={
             "digests": {
@@ -76,7 +76,7 @@ class Link:
         if parsed.tzinfo is None:
             raise errors.InputError("timestamp must include a timezone")
 
-    def to_dict(self) -> dict[str, str]:
+    def encode(self) -> dict[str, str]:
         """Converts the link to a JSON-native record.
 
         Returns:
@@ -177,7 +177,7 @@ class Linker:
         node = candidate.node()
         graph.add(node)
         graph.connect(lineage.Edge("bundle", node.identifier, "serves"))
-        graph_record = graph.to_dict()
+        graph_record = graph.encode()
         graph_record["graph_digest"] = graph.digest()
         self.write(path, graph_record)
         return dataclasses.replace(
@@ -202,7 +202,7 @@ class Linker:
         record = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
         if not isinstance(record, Mapping):
             raise errors.KindError("evidence graph must be a JSON object")
-        graph = lineage.Graph.from_dict(record)
+        graph = lineage.Graph.decode(record)
         expected_digest = record.get("graph_digest")
         if expected_digest is not None and expected_digest != graph.digest():
             raise errors.InputError(
@@ -235,7 +235,7 @@ class Linker:
                 handle.flush()
                 os.fsync(handle.fileno())
             pathlib.Path(temporary_name).replace(path)
-            durability.flush(path.parent)
+            durability.disk.flush(path.parent)
         except BaseException:
             pathlib.Path(temporary_name).unlink(missing_ok=True)
             raise

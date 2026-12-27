@@ -43,7 +43,7 @@ class TestEvidence:
             )
         )
         graph.connect(lineage.Edge("source", "bundle", "packages"))
-        record = graph.to_dict()
+        record = graph.encode()
         record["graph_digest"] = graph.digest()
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(record), encoding="utf-8")
@@ -64,7 +64,7 @@ class TestEvidence:
         other = linker.link(path, **{**fields, "event_id": "event-2"})
         nobundle = tmp_path / "nobundle.json"
         nobundle.write_text(
-            json.dumps(lineage.Graph().to_dict()), encoding="utf-8"
+            json.dumps(lineage.Graph().encode()), encoding="utf-8"
         )
         tampered = tmp_path / "tampered.json"
         record = json.loads(path.read_text(encoding="utf-8"))
@@ -75,13 +75,13 @@ class TestEvidence:
         golden.stamps = False
         golden.check(
             {
-                "first": first.to_dict(),
+                "first": first.encode(),
                 "second_same": first == second,
-                "other": other.to_dict(),
-                "node": first.node().to_dict(),
+                "other": other.encode(),
+                "node": first.node().encode(),
                 "file": json.loads(path.read_text(encoding="utf-8")),
                 "files": sorted(p.name for p in path.parent.iterdir()),
-                "load": linker.load(path).to_dict(),
+                "load": linker.load(path).encode(),
                 "conflict": golden.attempt(
                     linker.link, path, **{**fields, "output_fingerprint": "x"}
                 ),
@@ -396,7 +396,7 @@ class TestValidation:
 class Exports:
     """Fitted pipelines and stand-in bundles for the ONNX helpers."""
 
-    plan = data.Blueprint(("num",), ("cat", "kind"))
+    plan = data.Blueprint(numeric=("num",), categorical=("cat", "kind"))
 
     @classmethod
     def frame(cls, rows=200, seed=0):
@@ -481,7 +481,9 @@ class TestExport:
                 ],
                 "casts": [
                     onnx_export.casts(cast),
-                    onnx_export.casts(sklearn.preprocessing.FunctionTransformer()),
+                    onnx_export.casts(
+                        sklearn.preprocessing.FunctionTransformer()
+                    ),
                     onnx_export.casts(imputer),
                     onnx_export.casts(sklearn.preprocessing.StandardScaler()),
                     golden.attempt(onnx_export.casts, odd),

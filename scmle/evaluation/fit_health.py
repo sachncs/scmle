@@ -42,7 +42,7 @@ class Health:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {"noise_share": "noise"},
             groups={
                 "gains": {
@@ -60,15 +60,15 @@ class Health:
     noise: float
     note: str
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the assessment as a plain dictionary.
 
         Returns:
             A mapping of every field of the assessment. `noise` is
             infinity when the validation gain is about zero.
         """
-        return records.upgrade(
-            self.migrations, dataclasses.asdict(self), records.ORIGIN
+        return records.History(self.migrations).upgrade(
+            dataclasses.asdict(self), records.ORIGIN
         )
 
 

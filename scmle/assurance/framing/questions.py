@@ -70,7 +70,7 @@ class Question:
     tipping: float
     verdicts: tuple[str, str]
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the question as a JSON-ready record.
 
         Returns:
@@ -79,7 +79,7 @@ class Question:
         """
         record = dataclasses.asdict(self)
         record["verdicts"] = list(self.verdicts)
-        return records.upgrade(self.migrations, record, records.ORIGIN)
+        return records.History(self.migrations).upgrade(record, records.ORIGIN)
 
 
 def tipover(unknown: Unknown) -> Question | None:

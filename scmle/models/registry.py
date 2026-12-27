@@ -8,7 +8,6 @@ imports only happen when an adapter is actually built.
 
 import logging
 from typing import Self
-import warnings
 
 from scmle.contracts import errors
 from scmle.contracts import models
@@ -21,7 +20,7 @@ import scmle.models.multitarget.adapters
 import scmle.models.ordinal.adapters
 import scmle.models.ranking.adapters
 from scmle.models.sklearn import bagging
-from scmle.models.sklearn import classical
+import scmle.models.sklearn.adapters
 import scmle.models.survival.adapters
 import scmle.models.uplift.adapters
 from scmle.runtime import plugins
@@ -35,60 +34,6 @@ USER_ADAPTERS: plugins.Shelf = plugins.REGISTRY.shelves[plugins.Kind.ESTIMATORS]
 `plugins.REGISTRY.entries` and change it through `plugins.REGISTRY.enrol`
 and `withdraw`, which hold `plugins.REGISTRY.lock`.
 """
-
-
-def deprecate(call: str, successor: str) -> None:
-    """Warns that a registry call moved to the shared plugin registry.
-
-    Args:
-        call: The deprecated call.
-        successor: The `plugins.REGISTRY` call that replaces it.
-    """
-    warnings.warn(
-        f"registry.{call} is deprecated; use plugins.REGISTRY.{successor}"
-        "(plugins.Kind.ESTIMATORS, ...) instead",
-        DeprecationWarning,
-        stacklevel=3,
-    )
-
-
-def extensions() -> dict[str, models.Model]:
-    """Returns a consistent copy of the registered user adapters.
-
-    Deprecated: use `plugins.REGISTRY.entries(plugins.Kind.ESTIMATORS)`.
-
-    Returns:
-        A new mapping of model name to adapter.
-    """
-    deprecate("extensions", "entries")
-    return plugins.REGISTRY.entries(plugins.Kind.ESTIMATORS)
-
-
-def adopt(adapter: models.Model, replace: bool = False) -> None:
-    """Registers a user adapter atomically.
-
-    Deprecated: use `plugins.REGISTRY.enrol(plugins.Kind.ESTIMATORS, ...)`.
-
-    Args:
-        adapter: The adapter to add.
-        replace: Allow replacing an earlier registration of the same name.
-    """
-    deprecate("adopt", "enrol")
-    plugins.REGISTRY.enrol(
-        plugins.Kind.ESTIMATORS, adapter.name, adapter, replace
-    )
-
-
-def deregister(name: str) -> None:
-    """Removes a user adapter atomically (no-op if it is not registered).
-
-    Deprecated: use `plugins.REGISTRY.withdraw(plugins.Kind.ESTIMATORS, ...)`.
-
-    Args:
-        name: Name of the adapter to remove.
-    """
-    deprecate("deregister", "withdraw")
-    plugins.REGISTRY.withdraw(plugins.Kind.ESTIMATORS, name)
 
 
 def inventory() -> frozenset[str]:
@@ -133,17 +78,17 @@ class Catalog:
         """
         classes = (
             *bagging.BAGGING_ADAPTERS,
-            *scmle.models.survival.adapters.SURVIVAL_ADAPTERS,
+            *scmle.models.survival.adapters.ADAPTERS,
         )
         registry = cls(
             (
-                *classical.BUILTIN_ADAPTERS,
+                *scmle.models.sklearn.adapters.BUILTIN_ADAPTERS,
                 *boosters.BOOSTING_ADAPTERS,
                 *networks.DEEP_LEARNING_ADAPTERS,
                 *(adapter() for adapter in classes),
                 *scmle.models.ordinal.adapters.ORDINAL_ADAPTERS,
                 *scmle.models.ranking.adapters.RANKING_ADAPTERS,
-                *scmle.models.multitarget.adapters.MULTITARGET_ADAPTERS,
+                *scmle.models.multitarget.adapters.ADAPTERS,
                 *scmle.models.uplift.adapters.UPLIFT_ADAPTERS,
             )
         )

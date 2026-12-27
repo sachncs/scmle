@@ -84,7 +84,7 @@ class Link:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {"child_distinct": "distinct", "name_support": "named"},
             groups={
                 "columns": {
@@ -113,7 +113,7 @@ class Link:
         """Whether synthesis may traverse the link (it was accepted)."""
         return self.decision == ACCEPTED
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the link.
 
         Returns:
@@ -125,7 +125,7 @@ class Link:
             "parent_columns": list(self.parent_columns),
             "joinable": self.joinable,
         }
-        return records.upgrade(self.migrations, layout, records.ORIGIN)
+        return records.History(self.migrations).upgrade(layout, records.ORIGIN)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -188,7 +188,7 @@ class Joins:
             if item.decision in (CANDIDATE, VIOLATED)
         ]
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the graph, for `join_graph.json`.
 
         Returns:
@@ -197,7 +197,7 @@ class Joins:
         """
         return {
             "partial": self.partial,
-            "links": [link.to_dict() for link in self.links],
+            "links": [link.encode() for link in self.links],
             "questions": self.questions(),
         }
 

@@ -381,7 +381,7 @@ class Estimate:
     population: str
     nuisance_digest: str
 
-    KEYS: ClassVar[records.Migration] = records.nest(
+    KEYS: ClassVar[records.Migration] = records.Nested(
         {
             "n_input": "received",
         },
@@ -393,7 +393,7 @@ class Estimate:
     )
     """Version-1 keys to the written ones; `downgrade` restores version 1."""
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
 
         Returns:
@@ -538,7 +538,7 @@ class Difference:
     n: int
     df: float
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
 
         Returns:

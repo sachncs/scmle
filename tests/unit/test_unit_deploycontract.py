@@ -69,18 +69,18 @@ def test_reference_constants_are_the_documented_patterns():
 )
 def test_require_digest_refuses_anything_but_a_sha256_digest(value):
     with pytest.raises(errors.ConfigError, match="f must be 'sha256:'"):
-        references.require(value, "f")
+        references.Field(value=value, name="f").digest()
 
 
 def test_require_digest_returns_a_digest():
-    assert references.require(IMAGE, "f") == IMAGE
+    assert references.Field(value=IMAGE, name="f").digest() == IMAGE
 
 
 def test_simple_accepts_names_up_to_128_characters():
-    assert references.simple("a" * 128, "n") == "a" * 128
+    assert references.Field(value="a" * 128, name="n").identifier() == "a" * 128
     for bad in ("a" * 129, "-a", "", "a b", None):
         with pytest.raises(errors.ConfigError, match="n is not a valid name"):
-            references.simple(bad, "n")
+            references.Field(value=bad, name="n").identifier()
 
 
 @pytest.mark.parametrize(
@@ -90,12 +90,12 @@ def test_require_positive_refuses_non_positive_or_odd_values(value):
     with pytest.raises(
         errors.ConfigError, match="x must be positive and finite"
     ):
-        references.enforce(value, "x")
+        references.Field(value=value, name="x").positive()
 
 
 def test_require_positive_returns_small_positive_values():
-    assert references.enforce(1e-9, "x") == 1e-9
-    assert references.enforce(3, "x") == 3
+    assert references.Field(value=1e-9, name="x").positive() == 1e-9
+    assert references.Field(value=3, name="x").positive() == 3
 
 
 def test_an_image_reference_converts_and_sorts_architectures():
@@ -105,14 +105,12 @@ def test_an_image_reference_converts_and_sorts_architectures():
         references.Architecture.AMD64,
     )
     assert image.reference == f"repo@{IMAGE}"
-    assert image.to_dict() == {
+    assert image.encode() == {
         "repository": "repo",
         "digest": IMAGE,
         "architectures": ["amd64", "arm64"],
     }
-    assert references.Image.from_dict(image.to_dict()).to_dict() == (
-        image.to_dict()
-    )
+    assert references.Image.decode(image.encode()).encode() == (image.encode())
 
 
 @pytest.mark.parametrize("architectures", [(), ("amd64", "amd64")])
@@ -128,13 +126,13 @@ def test_an_image_with_an_unknown_architecture_is_a_value_error():
 
 def test_a_bundle_reference_validates_and_round_trips():
     bundle = references.Bundle("churn", "1.2+b", BUNDLE, False)
-    assert bundle.to_dict() == {
+    assert bundle.encode() == {
         "model": "churn",
         "version": "1.2+b",
         "digest": BUNDLE,
         "signed": False,
     }
-    assert references.Bundle.from_dict(bundle.to_dict()) == bundle
+    assert references.Bundle.decode(bundle.encode()) == bundle
     with pytest.raises(
         errors.ConfigError, match=r"bundle\.version is not valid"
     ):
@@ -173,14 +171,14 @@ def test_a_secret_name_must_be_an_upper_case_variable():
 def test_a_secret_reference_round_trips_and_defaults_to_required():
     made = references.Secret("TOKEN", "store", "vault/path-1")
     assert made.source is references.Source.STORE
-    assert made.to_dict() == {
+    assert made.encode() == {
         "name": "TOKEN",
         "source": "store",
         "locator": "vault/path-1",
         "required": True,
     }
     record = {"name": "TOKEN", "source": "file", "locator": "/a"}
-    assert references.Secret.from_dict(record).required is True
+    assert references.Secret.decode(record).required is True
 
 
 # ---- deployment ------------------------------------------------------------
@@ -214,7 +212,7 @@ def test_resources_equal_to_requests_are_allowed_and_round_trip():
     made = deployment.Resources(
         deployment.Quota(1.0, 512), deployment.Quota(1.0, 512)
     )
-    assert made.to_dict() == {
+    assert made.encode() == {
         "requests": {"cpu": 1.0, "memory": 512},
         "limits": {"cpu": 1.0, "memory": 512},
         "scratch": 64,
@@ -222,7 +220,7 @@ def test_resources_equal_to_requests_are_allowed_and_round_trip():
         "rootless": True,
         "concurrency": 8,
     }
-    assert deployment.Resources.from_dict(made.to_dict()) == made
+    assert deployment.Resources.decode(made.encode()) == made
 
 
 @pytest.mark.parametrize(
@@ -256,12 +254,15 @@ def test_probes_refuse_bad_paths_and_timings(changes, message):
 
 def test_probes_allow_a_timeout_equal_to_the_period():
     made = deployment.Probes(timeout=10.0)
-    assert deployment.Probes.from_dict(made.to_dict()) == made
-    assert made.to_dict()["liveness"] == "/livez"
+    assert deployment.Probes.decode(made.encode()) == made
+    assert made.encode()["liveness"] == "/livez"
 
 
 def test_canonize_is_compact_sorted_ascii_json():
-    assert deployment.canonize({"b": 1, "a": "é"}) == b'{"a":"\\u00e9","b":1}'
+    assert (
+        deployment.Deployment.canonize({"b": 1, "a": "é"})
+        == b'{"a":"\\u00e9","b":1}'
+    )
 
 
 @pytest.mark.parametrize(
@@ -276,17 +277,17 @@ def test_canonize_is_compact_sorted_ascii_json():
 )
 def test_nonsecret_refuses_secrets_in_config(config, message):
     with pytest.raises(errors.ConfigError, match=message):
-        deployment.nonsecret(config)
+        spec(config=config)
 
 
 def test_a_deployment_sorts_its_config_and_round_trips():
     made = spec(config={"ZED": "1", "ALPHA": "2"})
     assert list(made.config) == ["ALPHA", "ZED"]
-    record = made.to_dict()
+    record = made.encode()
     assert record["format"] == 2
     assert [s["name"] for s in record["secrets"]] == ["API_TOKEN", "EXTRA"]
     assert record["port"] == 8000
-    assert deployment.Deployment.from_dict(record) == made
+    assert deployment.Deployment.decode(record) == made
 
 
 @pytest.mark.parametrize(
@@ -345,12 +346,12 @@ def test_production_needs_a_signed_untrusted_bundle():
 
 def test_a_newer_spec_format_is_refused():
     # Enforces website/src/pages/docs/api-stability.astro:36.
-    record = spec().to_dict()
+    record = spec().encode()
     record["format"] = 3
     with pytest.raises(
         errors.ConfigError, match="unsupported deployment spec format 3"
     ):
-        deployment.Deployment.from_dict(record)
+        deployment.Deployment.decode(record)
 
 
 def test_the_digest_is_anchored_at_format_one():
@@ -360,14 +361,14 @@ def test_the_digest_is_anchored_at_format_one():
     assert len(digest) == 71
     assert spec().digest() == digest
     assert spec(port=8001).digest() != digest
-    old = deployment.Deployment.from_dict(
+    old = deployment.Deployment.decode(
         json.loads(
             json.dumps(
                 {
                     "format": 1,
                     "version": "1.0",
                     "environment": "staging",
-                    "image": made.image.to_dict(),
+                    "image": made.image.encode(),
                     "bundle": {
                         "model": "churn",
                         "model_version": "3",
@@ -393,7 +394,7 @@ def test_the_digest_is_anchored_at_format_one():
                         "startup_grace_seconds": 60.0,
                     },
                     "config": {"LOG_LEVEL": "info"},
-                    "secrets": [s.to_dict() for s in made.secrets],
+                    "secrets": [s.encode() for s in made.secrets],
                     "port": 8000,
                 }
             )
@@ -405,12 +406,14 @@ def test_the_digest_is_anchored_at_format_one():
 
 def test_the_digest_hashes_the_canonical_format_one_layout():
     made = spec()
-    layout = made.to_dict()
+    layout = made.encode()
     del layout["format"]
 
-    layout = records.downgrade(made.migrations, layout)
+    layout = records.History(made.migrations).downgrade(layout)
     layout["format"] = records.ORIGIN
-    expected = hashlib.sha256(deployment.canonize(layout)).hexdigest()
+    expected = hashlib.sha256(
+        deployment.Deployment.canonize(layout)
+    ).hexdigest()
     assert made.digest() == "sha256:" + expected
 
 
@@ -419,18 +422,18 @@ def test_the_digest_hashes_the_canonical_format_one_layout():
 
 def test_a_runtime_report_needs_digests():
     with pytest.raises(errors.ConfigError, match=r"report\.spec_digest"):
-        runtime.Runtime("x", IMAGE, BUNDLE, "1", True)
+        report(spec(), spec="x")
     with pytest.raises(errors.ConfigError, match=r"report\.image_digest"):
-        runtime.Runtime(IMAGE, "x", BUNDLE, "1", True)
+        report(spec(), image="x")
     with pytest.raises(errors.ConfigError, match=r"report\.bundle_digest"):
-        runtime.Runtime(IMAGE, IMAGE, "x", "1", True)
+        report(spec(), digest="x")
 
 
 def test_a_conforming_report_has_no_problems():
     made = spec()
-    assert runtime.audit(made, report(made)) == []
+    assert report(made).audit(made) == []
     exact = report(made, memory=512, limit=1.0)
-    assert runtime.diff(made, exact) == []
+    assert exact.diff(made) == []
 
 
 def test_divergences_list_identity_differences_in_order():
@@ -443,7 +446,7 @@ def test_divergences_list_identity_differences_in_order():
         version="4",
         ready=False,
     )
-    assert runtime.divergences(made, seen) == [
+    assert seen.divergences(made) == [
         "runtime was started from a different spec",
         f"image digest {OTHER} != {IMAGE}",
         f"bundle digest {OTHER} != {BUNDLE}",
@@ -454,12 +457,12 @@ def test_divergences_list_identity_differences_in_order():
 
 def test_mounts_list_missing_and_undeclared_secrets():
     made = spec()
-    assert runtime.mounts(made, report(made, secrets=("ZZ", "AA"))) == [
+    assert report(made, secrets=("ZZ", "AA")).mounts(made) == [
         "required secrets not mounted: API_TOKEN",
         "undeclared secrets mounted: AA, ZZ",
     ]
     optional = report(made, secrets=("API_TOKEN", "EXTRA"))
-    assert runtime.mounts(made, optional) == []
+    assert optional.mounts(made) == []
 
 
 def test_diff_lists_isolation_and_limit_differences():
@@ -471,7 +474,7 @@ def test_diff_lists_isolation_and_limit_differences():
         memory=513,
         limit=1.01,
     )
-    assert runtime.diff(made, seen) == [
+    assert seen.diff(made) == [
         "root filesystem is writable",
         "container runs as root",
         "memory limit exceeds the spec",

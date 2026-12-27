@@ -104,7 +104,7 @@ class Affidavit:
         """
         if not self.column or not isinstance(self.column, str):
             raise errors.InputError("column must be a non-empty string")
-        qualification.finite(self.seconds, "seconds")
+        qualification.Field("seconds").finite(self.seconds)
 
     def field(self) -> provenance.Pedigree:
         """Builds the provenance record the admissibility rules consume.
@@ -128,7 +128,7 @@ class Affidavit:
             attestation=self.attestation,
         )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the record to a JSON-ready dict.
 
         Returns:
@@ -138,11 +138,11 @@ class Affidavit:
         return {
             "column": self.column,
             "seconds": self.seconds,
-            **self.attestation.to_dict(),
+            **self.attestation.encode(),
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the record, rejecting unknown or missing fields.
 
         Args:
@@ -158,7 +158,7 @@ class Affidavit:
                 a finite number, or the attestation fields are unexpected,
                 missing or invalid.
         """
-        layout = records.load(cls.__name__, cls.migrations, record)
+        layout = records.History(cls.migrations, cls.__name__).load(record)
         del layout[records.KEY]
         body = {k: v for k, v in layout.items() if k not in OWN_FIELDS}
         own = {k: layout[k] for k in OWN_FIELDS if k in layout}
@@ -167,8 +167,8 @@ class Affidavit:
             raise errors.InputError(f"missing field(s): {missing}")
         return cls(
             own["column"],
-            provenance.Attestation.from_dict(body),
-            qualification.finite(own["seconds"], "seconds"),
+            provenance.Attestation.decode(body),
+            qualification.Field("seconds").finite(own["seconds"]),
         )
 
 
@@ -181,7 +181,7 @@ def forward(document: records.Layout) -> records.Layout:
     Returns:
         The file with each entry that is an object in the version-2 layout.
     """
-    return travel(document, records.upgrade)
+    return travel(document, records.History.upgrade)
 
 
 def backward(document: records.Layout) -> records.Layout:
@@ -193,20 +193,18 @@ def backward(document: records.Layout) -> records.Layout:
     Returns:
         The file with each entry that is an object in the version-1 layout.
     """
-    return travel(document, records.downgrade)
+    return travel(document, records.History.downgrade)
 
 
 def travel(
     document: records.Layout,
-    move: Callable[
-        [tuple[records.Migration, ...], records.Layout, int], records.Layout
-    ],
+    move: Callable[[records.History, records.Layout, int], records.Layout],
 ) -> records.Layout:
     """Moves every entry of an attestation file.
 
     Args:
         document: The file without its version key.
-        move: `records.upgrade` or `records.downgrade`.
+        move: `records.History.upgrade` or `records.History.downgrade`.
 
     Returns:
         A copy with each entry that is an object moved; anything else is left
@@ -218,7 +216,7 @@ def travel(
     return {
         **document,
         "attestations": [
-            move(Affidavit.migrations, dict(e), records.ORIGIN)
+            move(records.History(Affidavit.migrations), dict(e), records.ORIGIN)
             if isinstance(e, Mapping)
             else e
             for e in entries
@@ -268,13 +266,13 @@ def load(path: str | Path) -> tuple[Affidavit, ...]:
         raise errors.InputError(
             f"attestations must be an object with schema_version {VERSION}"
         )
-    layout = records.load("attestations", MIGRATIONS, document, LEGACY)
+    layout = records.History(MIGRATIONS, "attestations", LEGACY).load(document)
     entries = layout.get("attestations")
     if not isinstance(entries, list):
         raise errors.InputError(
             "attestations must hold a list under 'attestations'"
         )
-    found = tuple(Affidavit.from_dict(r) for r in entries)
+    found = tuple(Affidavit.decode(r) for r in entries)
     names = [a.column for a in found]
     if len(set(names)) != len(names):
         raise errors.InputError("at most one attestation per column")

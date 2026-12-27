@@ -15,6 +15,7 @@ from scmle.evaluation import selection
 import scmle.models.registry
 from scmle.pipeline import engine
 from scmle.pipeline import kinds
+from scmle.pipeline import pricing
 from scmle.pipeline import products
 from scmle.pipeline import profiler
 from scmle.pipeline import roster
@@ -97,7 +98,7 @@ def test_the_reader_reads_a_whole_file_without_a_stream(tmp_path):
     spec = config(str(path))
     frame, stream = kinds.Tabular().read(spec)
     assert stream is None
-    pandas.testing.assert_frame_equal(frame, tabular.read(str(path)))
+    pandas.testing.assert_frame_equal(frame, tabular.Loader().load(str(path)))
 
 
 def test_the_reader_streams_a_file_over_the_memory_budget(tmp_path):
@@ -114,7 +115,9 @@ def test_the_reader_streams_a_file_over_the_memory_budget(tmp_path):
 def test_the_findings_are_the_profilers_portrait():
     spec = config()
     frame = rows()
-    manifest = tabular.manifested(frame, "y", "x.csv", "tabular")
+    manifest = tabular.Snapshot(frame=frame, uri="x.csv").manifest(
+        "y", "tabular"
+    )
     found = kinds.Tabular().survey(
         spec, frame, manifest, tasks.Task.BINARY, 0.5
     )
@@ -127,7 +130,7 @@ def test_the_findings_are_the_profilers_portrait():
 
 
 def test_the_split_constraints_are_the_splitter_of_the_spec():
-    spec = config(group_column="g")
+    spec = config(group="g")
     splitter = kinds.Tabular().constrain(spec, tasks.Task.BINARY)
     assert isinstance(splitter, splitters.Splitter)
     assert splitter.strategy == splitters.scheme(spec, tasks.Task.BINARY)
@@ -150,7 +153,7 @@ def test_the_decoder_keeps_ordinal_labels_and_defers_otherwise():
 
 def test_the_featurise_cost_is_the_profilers_bound():
     kind = kinds.Tabular()
-    assert kind.cost(1000, 10, 2, 600.0) == profiler.estimate(
+    assert kind.cost(1000, 10, 2, 600.0) == pricing.Price.estimate(
         1000, 10, 2, 600.0
     )
     with pytest.raises(errors.InputError):
@@ -186,7 +189,7 @@ def test_a_product_applied_to_a_board_without_products_changes_nothing():
     target = Board()
     made = ingestion.Intake(
         rows(),
-        tabular.manifested(rows(), "y", "x.csv", "tabular"),
+        tabular.Snapshot(frame=rows(), uri="x.csv").manifest("y", "tabular"),
         [],
         0.0,
         None,

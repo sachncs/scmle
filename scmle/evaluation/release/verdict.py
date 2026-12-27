@@ -67,7 +67,7 @@ class Scorecard:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {
                 "policy_schema_version": "policy",
                 "blocking_failures": "blockers",
@@ -176,7 +176,7 @@ class Scorecard:
                 "aggregate counts do not match counts_by_kind"
             )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns deterministic JSON-compatible readiness data.
 
         Returns:
@@ -195,23 +195,23 @@ class Scorecard:
             "blocking_failures": self.failures,
             "non_blocking_failures": self.warnings,
             "counts_by_kind": {
-                kind: records.downgrade(
-                    Tally.migrations, self.kinds[kind].to_dict()
+                kind: records.History(Tally.migrations).downgrade(
+                    self.kinds[kind].encode()
                 )
                 for kind in sorted(self.kinds)
             },
         }
-        return records.upgrade(self.migrations, legacy, records.ORIGIN)
+        return records.History(self.migrations).upgrade(legacy, records.ORIGIN)
 
     def canonize(self) -> str:
         """Returns stable JSON suitable for release automation.
 
         Returns:
-            The `to_dict` record as compact JSON with sorted keys and ASCII
+            The `encode` record as compact JSON with sorted keys and ASCII
             only.
         """
         return json.dumps(
-            self.to_dict(),
+            self.encode(),
             allow_nan=False,
             ensure_ascii=True,
             separators=(",", ":"),
@@ -237,7 +237,7 @@ class Verdict:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {
                 "policy_schema_version": "policy",
                 "blocking_reasons": "blockers",
@@ -293,7 +293,7 @@ class Verdict:
         """Whether at least one failed blocking finding prevents release."""
         return not self.passed
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a deterministic JSON-compatible release outcome.
 
         Returns:
@@ -308,22 +308,22 @@ class Verdict:
             "passed": self.passed,
             "blocked": self.blocked,
             "blocking_reasons": list(self.reasons),
-            "findings": [item.to_dict() for item in self.findings],
-            "readiness": records.downgrade(
-                readiness.migrations, readiness.to_dict()
+            "findings": [item.encode() for item in self.findings],
+            "readiness": records.History(readiness.migrations).downgrade(
+                readiness.encode()
             ),
         }
-        return records.upgrade(self.migrations, legacy, records.ORIGIN)
+        return records.History(self.migrations).upgrade(legacy, records.ORIGIN)
 
     def canonize(self) -> str:
         """Returns stable JSON suitable for release evidence storage.
 
         Returns:
-            The `to_dict` record as compact JSON with sorted keys and ASCII
+            The `encode` record as compact JSON with sorted keys and ASCII
             only.
         """
         return json.dumps(
-            self.to_dict(),
+            self.encode(),
             allow_nan=False,
             ensure_ascii=True,
             separators=(",", ":"),

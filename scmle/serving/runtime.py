@@ -230,7 +230,7 @@ def emit(
     Returns:
         The number of signals evaluated.
     """
-    found = [item.to_dict() for item in monitor.evaluate(now)]
+    found = [item.encode() for item in monitor.evaluate(now)]
     line = json.dumps({"at": now, "signals": found}, sort_keys=True)
     if path is None:
         LOGGER.info("signals %s", line)
@@ -433,7 +433,7 @@ def run(folder: pathlib.Path, environ: Mapping[str, str]) -> None:
         environ: The environment (settings, signing key, access settings,
             `SCMLE_LOG_JSON` and `SCMLE_TRACING`).
     """
-    logs.configure(logging.INFO, structured=bool(environ.get(LOG_JSON)))
+    logs.Handler.configure(logging.INFO, structured=bool(environ.get(LOG_JSON)))
     if environ.get(tracing.SWITCH):
         tracing.TRACING.enable(environ=environ)
     chosen = cadence(environ)

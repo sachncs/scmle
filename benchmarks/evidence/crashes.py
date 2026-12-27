@@ -54,7 +54,7 @@ keeps the reference's (CON-1); the predictions and their manifest
 included (`Erasure`). `CONTROLS` more uninterrupted runs (the controls)
 are compared with the reference first. Where an output differs between
 the reference and any control (timings, wall-clock stamps the product
-takes outside `events.stamp`, the run's absolute path, disk and memory
+takes outside `events.Event.stamp`, the run's absolute path, disk and memory
 readings, and the digests over them), the comparison is narrowed field by
 field, never file by file: for an output that parses as JSON or JSON
 lines, only the exact fields (JSON pointers) that differ in some control
@@ -66,7 +66,7 @@ volatile outputs are listed in the document. An output a subject names
 leaderboard, the trial records, the predictions, the receipt) must not be
 volatile and may have masked only timing fields (a pointer whose last
 token ends in one of `TIMINGS`), or the subject fails. Children freeze
-`events.stamp` at `STAMP`, and each run folder's children keep the scmle
+`events.Event.stamp` at `STAMP`, and each run folder's children keep the scmle
 state folder (`$SCMLE_STATE`: custody rollback counters, the confirmation
 register) beside it (`counters`), shared by its kill and its resume only.
 
@@ -217,7 +217,7 @@ DURATIONS = ("fit",)
 # under 0.34 for one varying in a third. A missed field shows as a
 # `differs` point, so too few controls fail the verdict, never pass it.
 CONTROLS = 3
-# The ISO stamp every child's `events.stamp` returns.
+# The ISO stamp every child's `events.Event.stamp` returns.
 STAMP = "2026-01-01T00:00:00+00:00"
 SIGNING_KEY = "crashes-evidence-key"
 REASON = "kill -9 evidence"
@@ -439,7 +439,7 @@ def clip(text: str) -> str:
 
 
 def frozen() -> str:
-    """The ISO stamp every child's `events.stamp` returns.
+    """The ISO stamp every child's `events.Event.stamp` returns.
 
     Returns:
         `STAMP`.
@@ -798,7 +798,7 @@ def product(path: Path, content: bytes) -> bytes:
                 for field in dataclasses.fields(made)
             }
         else:
-            meta, payload = envelope.read(path, trusted=True)
+            meta, payload = envelope.Envelope.read(path, trusted=True)
             fields = joblib.load(io.BytesIO(payload))  # nosec B301 -- own
     except (
         OSError,
@@ -837,7 +837,7 @@ def named(kept: Path) -> str | None:
             made = rebuilt(content)
             text = None if made is None else made.text()
             return None if text is None else made.identify(text)
-        meta, payload = envelope.read(kept, trusted=True)
+        meta, payload = envelope.Envelope.read(kept, trusted=True)
     except (OSError, KeyError, TypeError, ValueError, errors.ScmleError):
         # handled: an unreadable product does not hold
         return None
@@ -1382,18 +1382,18 @@ class Batch(Subject):
         Operation(
             "journal",
             APPEND,
-            "scmle.durability",
+            "scmle.durability:Disk",
             "write",
             ".progress.json",
         ),
         Operation(
             "manifest",
             OUTPUT,
-            "scmle.durability",
+            "scmle.durability:Disk",
             "write",
             ".manifest.json",
         ),
-        Operation("swap", OUTPUT, "scmle.durability", "swap"),
+        Operation("swap", OUTPUT, "scmle.durability:Disk", "swap"),
     )
     essential = ("scores/predictions.csv",)
     needs = ("engine",)
@@ -1605,7 +1605,7 @@ def child(
     if name not in SUBJECTS or role not in {"start", "resume"}:
         raise errors.InputError(f"unknown child {name} {role}")
     subject = SUBJECTS[name]()
-    events.stamp = frozen
+    events.Event.stamp = staticmethod(frozen)
     if armed is not None or trace is not None:
         Hook(trace, armed).install(subject.operations)
     getattr(subject, role)(folder)

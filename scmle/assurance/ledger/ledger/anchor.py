@@ -199,12 +199,12 @@ class Anchor:
             "rows": len(ledger.rows),
             "ledger": str(self.ledger),
             "charter": ledger.header.get("charter_hash"),
-            "rule": ledger.config.to_dict(),
+            "rule": ledger.config.encode(),
             "state": ledger.state.encode(),
             "segments": self.segments,
         }
         text = json.dumps(record, sort_keys=True) + "\n"
-        durability.write(self.path, text.encode("utf-8"))
+        durability.disk.write(self.path, text.encode("utf-8"))
 
     def carry(self, config: online_fdr.Settings) -> dict[str, Any] | None:
         """Gives what a new ledger of this identity continues from.
@@ -228,17 +228,17 @@ class Anchor:
             return None
         if stored["ledger"] == str(self.ledger):
             self.shorter(0, stored)
-        if stored["rule"] != config.to_dict():
+        if stored["rule"] != config.encode():
             logger.error(
                 "refusing the ledger %s: this data identity's budget runs "
                 "under the rule %s, not %s",
                 self.ledger,
                 stored["rule"],
-                config.to_dict(),
+                config.encode(),
             )
             raise records.LedgerError(
                 f"this data identity's exploration budget runs under the rule "
-                f"{stored['rule']}; a ledger under {config.to_dict()} cannot "
+                f"{stored['rule']}; a ledger under {config.encode()} cannot "
                 "continue it, and the budget is not reset"
             )
         return {"previous": stored["head"], "state": stored["state"]}

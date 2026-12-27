@@ -54,7 +54,7 @@ class Response:
             `digests.telemetry`, `head`); `downgrade` restores version 1.
     """
 
-    KEYS: ClassVar[records.Migration] = records.nest(
+    KEYS: ClassVar[records.Migration] = records.Nested(
         {"incident_id": "incident", "audit_head": "head"},
         groups={"digests": {"telemetry_digest": "telemetry"}},
     )
@@ -65,7 +65,7 @@ class Response:
     digest: str
     head: str
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """A JSON-ready record.
 
         Returns:
@@ -75,8 +75,8 @@ class Response:
         return self.KEYS.upgrade(
             {
                 "incident_id": self.incident,
-                "classification": self.classification.to_dict(),
-                "deliveries": [d.to_dict() for d in self.deliveries],
+                "classification": self.classification.encode(),
+                "deliveries": [d.encode() for d in self.deliveries],
                 "telemetry_digest": self.digest,
                 "audit_head": self.head,
             }
@@ -136,11 +136,11 @@ class Desk:
                 "at": round(at, 3),
                 "model_version": self.version,
                 "artifact_digest": self.digest,
-                "signals": [s.to_dict() for s in signal_rows],
+                "signals": [s.encode() for s in signal_rows],
             },
             sort_keys=True,
         )
-        durability.append(self.archive, line + "\n")
+        durability.disk.append(self.archive, line + "\n")
         return hashlib.sha256(line.encode()).hexdigest()
 
     def retained(self, since: float = 0.0) -> list[dict[str, Any]]:
@@ -177,7 +177,7 @@ class Desk:
         rows = self.retained()
         keep = [row for row in rows if row["at"] >= older_than]
         text = "".join(json.dumps(r, sort_keys=True) + "\n" for r in keep)
-        durability.write(self.archive, text.encode())
+        durability.disk.write(self.archive, text.encode())
         return len(rows) - len(keep)
 
     def handle(

@@ -99,10 +99,10 @@ class Spool:
             The number of samples spooled.
         """
         text = "".join(
-            json.dumps(s.to_dict(), sort_keys=True) + "\n" for s in samples
+            json.dumps(s.encode(), sort_keys=True) + "\n" for s in samples
         )
         if text:
-            durability.append(self.path, text)
+            durability.disk.append(self.path, text)
         return len(samples)
 
     def flush(self) -> Flush:
@@ -129,8 +129,7 @@ class Spool:
         while lines:
             batch = lines[: self.size]
             samples = [
-                observability.Sample.from_dict(json.loads(line))
-                for line in batch
+                observability.Sample.decode(json.loads(line)) for line in batch
             ]
             try:
                 accepted = self.send(samples)
@@ -145,5 +144,5 @@ class Spool:
             lines = lines[len(batch) :]
             sent += len(batch)
             text = "".join(line + "\n" for line in lines)
-            durability.write(self.path, text.encode("utf-8"))
+            durability.disk.write(self.path, text.encode("utf-8"))
         return Flush(sent, len(lines), error)

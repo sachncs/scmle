@@ -22,6 +22,7 @@ cut into `BANDS` bands at quantiles of the development rows, never of the
 final rows; a column with more than `MAX_LEVELS` levels cannot be sliced.
 """
 
+from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
 import json
@@ -71,15 +72,59 @@ class Gate:
     reason: str
     rows: int | None = None
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the JSON-ready record.
 
         Returns:
             A mapping of `status`, `reason` and `rows`.
         """
-        return records.upgrade(
-            self.migrations, dataclasses.asdict(self), records.ORIGIN
+        return records.History(self.migrations).upgrade(
+            dataclasses.asdict(self), records.ORIGIN
         )
+
+    def entry(
+        self,
+        name: str,
+        held: numpy.ndarray,
+        sizes: numpy.ndarray,
+        level: float,
+        verdict: Mapping[str, Any],
+    ) -> dict[str, str | int | float | bool | None]:
+        """Coverage, mean size and flag of one slice.
+
+        Args:
+            name: The slice label.
+            held: Whether the interval or set held, per row of the slice.
+            sizes: Interval width or set size, per row of the slice.
+            level: Confidence level of the coverage interval.
+            verdict: The slice's `flagged` and `p_value` from
+                `coverage.undercovered`.
+
+        Returns:
+            Its counts, coverage with interval, mean size (None if any size
+            is infinite), flag, flag p-value and whether the flag is
+            certified for its size.
+        """
+        rows = len(held)
+        hits = int(held.sum())
+        lower, upper = coverage.clopper_pearson(hits, rows, level)
+        gating = self.status == GATING
+        return {
+            "slice": name,
+            "rows": rows,
+            "covered": hits,
+            "coverage": hits / rows,
+            "lower": lower,
+            "upper": upper,
+            "mean_size": None
+            if numpy.isinf(sizes).any()
+            else float(sizes.mean()),
+            "flag": bool(verdict["flagged"]),
+            "flag_p_value": verdict["p_value"],
+            "flag_certified": bool(
+                gating and (self.rows is None or rows >= self.rows)
+            ),
+        }
 
 
 def fingerprint() -> str:
@@ -225,26 +270,9 @@ def summary(
         if rows < coverage.MIN_SLICE_ROWS:
             skipped += 1
             continue
-        hits = int(flags[mask].sum())
-        lower, upper = coverage.clopper_pearson(hits, rows, level)
-        chosen = widths[mask]
+        verdict = flags_found["slices"][name]
         found.append(
-            {
-                "slice": name,
-                "rows": rows,
-                "covered": hits,
-                "coverage": hits / rows,
-                "lower": lower,
-                "upper": upper,
-                "mean_size": None
-                if numpy.isinf(chosen).any()
-                else float(chosen.mean()),
-                "flag": bool(flags_found["slices"][name]["flagged"]),
-                "flag_p_value": flags_found["slices"][name]["p_value"],
-                "flag_certified": bool(
-                    gating and (gate.rows is None or rows >= gate.rows)
-                ),
-            }
+            gate.entry(name, flags[mask], widths[mask], level, verdict)
         )
     return {
         "descriptive": not gating,
@@ -253,7 +281,7 @@ def summary(
         "slices": found,
         "flagged": [item["slice"] for item in found if item["flag"]],
         "flag_margin": coverage.SLICE_MARGIN,
-        "flag_gate": gate.to_dict(),
+        "flag_gate": gate.encode(),
         "skipped_for_support": skipped,
         "note": NOTE,
     }

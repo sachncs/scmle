@@ -11,9 +11,8 @@ from typing import Self
 
 from scmle.contracts import errors
 from scmle.contracts import records
-from scmle.contracts.signing import keying
-from scmle.contracts.signing import mac
 from scmle.contracts.signing import SIGNATURE_ALGORITHM
+from scmle.contracts.signing import Signer
 
 
 def checksum(record: Mapping[str, Any]) -> str:
@@ -87,7 +86,7 @@ class Attestation:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {
                 "run_id": "run",
                 "subjects": "digests",
@@ -176,13 +175,15 @@ class Attestation:
         Returns:
             A signed copy, or this attestation unchanged if no key exists.
         """
-        key = keying(signing_key)
+        key = Signer.keying(signing_key)
         if key is None:
             return self
-        return dataclasses.replace(self, signature=mac(self.preimage(), key))
+        return dataclasses.replace(
+            self, signature=Signer(key=key).mac(self.preimage())
+        )
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Parses a persisted release attestation without verifying it.
 
         The signature is carried over as stored; `verify` checks it. A
@@ -202,14 +203,14 @@ class Attestation:
                 value is blank, or a required field is missing.
         """
         values = dict(record)
-        stored = records.detect("attestation", values)
+        stored = records.History(name="attestation").detect(values)
         if stored == records.ORIGIN and not isinstance(
             values.get("subjects"), Mapping
         ):
             raise errors.InputError("attestation.subjects must be an object")
         if stored > records.ORIGIN + len(cls.migrations):
             raise errors.InputError(f"unsupported attestation version {stored}")
-        values = records.upgrade(cls.migrations, values, stored)
+        values = records.History(cls.migrations).upgrade(values, stored)
         digests = values.get("digests")
         if not isinstance(digests, Mapping):
             raise errors.InputError("attestation.digests must be an object")
@@ -251,10 +252,12 @@ class Attestation:
             "digests": {name: self.digests[name] for name in SUBJECTS.values()},
             "signed": self.signed,
         }
-        record = records.downgrade(self.migrations, record, self.schema_version)
+        record = records.History(self.migrations).downgrade(
+            record, self.schema_version
+        )
         return {records.KEY: self.schema_version, **record}
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-compatible attestation record."""
         record = self.preimage()
         if self.signature is not None:

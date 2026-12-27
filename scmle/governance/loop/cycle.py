@@ -71,7 +71,7 @@ class Loop(intake.Intake, alarms.Alarms, guard.Gatekeeper):
         directory.mkdir(parents=True, exist_ok=True)
         path = directory / deployment_ledger.FILE_NAME
         fingerprints = [deployment_ledger.thumbprint(k) for k in system_keys]
-        environment = signing.keying(None)
+        environment = signing.Signer.keying(None)
         if environment is not None:
             fingerprints.append(deployment_ledger.thumbprint(environment))
         keys = dict(verification_keys or {})
@@ -82,9 +82,9 @@ class Loop(intake.Intake, alarms.Alarms, guard.Gatekeeper):
                 raise deployment_ledger.MisuseError(
                     "ledger belongs to a different charter"
                 )
-            recorded = terms.Preregistration.from_dict(terms.amend(ledger))
-            if terms.jsonify(recorded.to_dict()) != terms.jsonify(
-                policy.to_dict()
+            recorded = terms.Preregistration.decode(terms.amend(ledger))
+            if terms.jsonify(recorded.encode()) != terms.jsonify(
+                policy.encode()
             ):
                 raise deployment_ledger.MisuseError(
                     "ledger was opened with a different policy"
@@ -93,7 +93,7 @@ class Loop(intake.Intake, alarms.Alarms, guard.Gatekeeper):
             ledger = deployment_ledger.Ledger.create(
                 path,
                 charter_hash=charter.charter_hash,
-                policy=terms.jsonify(policy.to_dict()),
+                policy=terms.jsonify(policy.encode()),
                 alpha_promo=policy.promotion["alpha"],
                 horizon=policy.promotion.get("horizon"),
                 system_keys=sorted(set(fingerprints)),
@@ -142,7 +142,7 @@ class Loop(intake.Intake, alarms.Alarms, guard.Gatekeeper):
         """
         path = Path(deploy_dir) / deployment_ledger.FILE_NAME
         ledger = deployment_ledger.Ledger.load(path)
-        policy = terms.Preregistration.from_dict(terms.amend(ledger))
+        policy = terms.Preregistration.decode(terms.amend(ledger))
         charter = types.SimpleNamespace(
             charter_hash=ledger.header["charter_hash"]
         )

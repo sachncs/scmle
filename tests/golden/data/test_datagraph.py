@@ -5,9 +5,6 @@ import datetime
 from scmle.data.modalities.graph import dataset
 from scmle.data.modalities.graph import elements
 from scmle.data.modalities.graph import files
-from scmle.data.modalities.graph import identity
-from scmle.data.modalities.graph import preparation
-from scmle.data.modalities.graph import survey
 
 
 class Graphs:
@@ -51,17 +48,16 @@ class TestElements:
                      ((" ",), (1,), ("a", ("1",)), ("a", (float("nan"),)))],
             "edge": [elements.Edge("a", "b", weight=2, time=shifted)] + [golden.capture(lambda k: elements.Edge(**{"source": "a", "target": "b", **k}), keywords)
                      for keywords in ({"source": ""}, {"weight": -1}, {"weight": float("inf")}, {"relation": " "}, {"time": "2020-01-01"})],
-            "normalize": [golden.capture(elements.normalize, value) for value in ("2020-01-01T05:00:00+05:00", shifted, "2020-01-01", "bad", 5)],
-            "issue": elements.Issue("code", "message", ("a",)).to_dict() if hasattr(elements, "Issue") else None,
-            "lines": golden.capture(files.lines, tmp_path / "edges.jsonl"),
-            "linesbad": golden.capture(files.lines, tmp_path / "bad.jsonl"),
-            "edgelist": [golden.capture(files.edgelist, tmp_path / "edges.jsonl", time_column="when"),
-                         golden.capture(files.edgelist, tmp_path / "edges.csv"),
-                         golden.capture(files.edgelist, tmp_path / "missing.csv")],
-            "link": [golden.capture(files.link, records), golden.capture(files.link, [{"source": "a"}]),
-                     golden.capture(files.link, [{"src": "a", "dst": "b", "w": 2}], source_column="src", target_column="dst", weight_column="w")],
-            "identify": [identity.identify(Graphs.plain().nodes, Graphs.plain().edges, False),
-                         identity.identify(Graphs.timed().nodes, Graphs.timed().edges, True, ("f1", "f2"))],
+            "normalize": [golden.capture(elements.Edge.normalize, value) for value in ("2020-01-01T05:00:00+05:00", shifted, "2020-01-01", "bad", 5)],
+            "issue": elements.Issue("code", "message", ("a",)).encode() if hasattr(elements, "Issue") else None,
+            "lines": golden.capture(files.Edgelist.lines, tmp_path / "edges.jsonl"),
+            "linesbad": golden.capture(files.Edgelist.lines, tmp_path / "bad.jsonl"),
+            "edgelist": [golden.capture(files.Edgelist(time="when").read, tmp_path / "edges.jsonl"),
+                         golden.capture(files.Edgelist().read, tmp_path / "edges.csv"),
+                         golden.capture(files.Edgelist().read, tmp_path / "missing.csv")],
+            "link": [golden.capture(files.Edgelist().link, records), golden.capture(files.Edgelist().link, [{"source": "a"}]),
+                     golden.capture(files.Edgelist(source="src", target="dst", weight="w").link, [{"src": "a", "dst": "b", "w": 2}])],
+            "identify": [Graphs.plain().identity, Graphs.timed().identity],
             "load": golden.capture(lambda: (lambda g: [g.nodes, g.edges, g.directed])(dataset.Dataset.load(tmp_path / "edges.jsonl", time_column="when"))),
         }
         golden.check("elements", observed)
@@ -79,19 +75,19 @@ class TestGraph:
                 "dataset": graph,
                 "identifiers": graph.identifiers,
                 "identity": graph.identity,
-                "validate": graph.validate().to_dict(),
+                "validate": graph.validate().encode(),
                 "valid": [graph.validate().valid, graph.validate().codes],
                 "ensure": golden.capture(graph.ensure),
-                "prepare": golden.capture(preparation.prepare, graph),
+                "prepare": golden.capture(graph.prepare),
                 "canonicalize": [graph.canonicalize(edge) for edge in graph.edges[:3]],
                 "components": graph.components(),
-                "census": graph.census().to_dict(),
-                "inspect": graph.inspect().to_dict(),
+                "census": graph.census().encode(),
+                "inspect": graph.inspect().encode(),
                 "tally": graph.tally(),
-                "profile": graph.profile().to_dict(),
-                "curate": graph.curate().to_dict(),
-                "timeline": survey.timeline(graph.edges),
-                "findings": golden.capture(survey.findings, graph, graph.profile(), survey.timeline(graph.edges), {"str:a": 2, "unlabeled": 1}),
+                "profile": graph.profile().encode(),
+                "curate": graph.curate().encode(),
+                "timeline": graph.timeline(),
+                "findings": golden.capture(graph.findings, graph.profile(), graph.timeline(), {"str:a": 2, "unlabeled": 1}),
             }
         observed["badgraph"] = [golden.capture(dataset.Dataset.connect, [elements.Edge("a", "b")], nodes=["a"]),
                                 golden.capture(dataset.Dataset.connect, [], nodes=[])]
@@ -100,21 +96,21 @@ class TestGraph:
     def testpreparation(self, golden):
         timed, plain = Graphs.timed(), Graphs.plain()
         observed = {
-            "apportion": [preparation.apportion((0.8, 0.1, 0.1), count) for count in (1, 3, 10, 17)],
-            "debut": preparation.debut(timed),
-            "chronicle": preparation.chronicle(timed),
-            "arrange": [preparation.arrange(timed, 0), golden.capture(preparation.arrange, plain, 1)],
-            "induct": [preparation.induct(timed, seed=1), golden.capture(preparation.induct, plain, 0.6, 0.2, 0.2, seed=2)],
-            "divisions": preparation.induct(timed, seed=1).divisions,
-            "badinduct": golden.capture(preparation.induct, timed, 0.5, 0.5, 0.5),
-            "valence": preparation.valence(timed),
-            "valenceplain": golden.capture(preparation.valence, plain),
-            "featurize": [preparation.featurize([[1.0, 2.0], [3.0, 6.0]], 2, standardize=False),
-                          preparation.featurize([[1.0, 2.0], [3.0, 6.0]], 2, standardize=True)],
-            "prepare": [preparation.prepare(timed), golden.capture(preparation.prepare, plain, standardize=True),
-                        preparation.prepare(timed, include_structural=False)],
-            "shape": preparation.prepare(timed).shape,
-            "materialize": preparation.prepare(timed).materialize(),
-            "limits": [golden.capture(preparation.prepare, timed, max_nodes=2), golden.capture(preparation.prepare, timed, max_features=1)],
+            "apportion": [dataset.Dataset.apportion((0.8, 0.1, 0.1), count) for count in (1, 3, 10, 17)],
+            "debut": timed.debut(),
+            "chronicle": timed.chronicle(),
+            "arrange": [timed.arrange(0), golden.capture(plain.arrange, 1)],
+            "induct": [timed.induct(seed=1), golden.capture(plain.induct, 0.6, 0.2, 0.2, seed=2)],
+            "divisions": timed.induct(seed=1).divisions,
+            "badinduct": golden.capture(timed.induct, 0.5, 0.5, 0.5),
+            "valence": timed.valence(),
+            "valenceplain": golden.capture(plain.valence),
+            "featurize": [dataset.Dataset.featurize([[1.0, 2.0], [3.0, 6.0]], 2, standardize=False),
+                          dataset.Dataset.featurize([[1.0, 2.0], [3.0, 6.0]], 2, standardize=True)],
+            "prepare": [timed.prepare(), golden.capture(plain.prepare, standardize=True),
+                        timed.prepare(structural=False)],
+            "shape": timed.prepare().shape,
+            "materialize": timed.prepare().materialize(),
+            "limits": [golden.capture(timed.prepare, nodes=2), golden.capture(timed.prepare, columns=1)],
         }
         golden.check("preparation", observed)

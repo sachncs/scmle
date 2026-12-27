@@ -66,14 +66,14 @@ class Budget:
         if self.max_features < 0:
             raise errors.InputError("max_features must be non-negative")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the limits.
 
         Returns:
             A JSON-ready mapping of limit name to value.
         """
-        return records.upgrade(
-            self.migrations, dataclasses.asdict(self), records.ORIGIN
+        return records.History(self.migrations).upgrade(
+            dataclasses.asdict(self), records.ORIGIN
         )
 
 
@@ -91,7 +91,7 @@ class Stop:
     unit: str
     reason: str
 
-    def to_dict(self) -> dict[str, str]:
+    def encode(self) -> dict[str, str]:
         """Serializes the boundary.
 
         Returns:
@@ -186,7 +186,7 @@ class Meter:
         self.rows += rows
         return True
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes spend against limits, for `ingest_budget.json`.
 
         Returns:
@@ -195,12 +195,12 @@ class Meter:
             boundaries.
         """
         return {
-            "allowed": self.budget.to_dict(),
+            "allowed": self.budget.encode(),
             "spent": {
                 "queries": self.queries,
                 "rows_scanned": self.rows,
                 "seconds": self.seconds,
             },
             "partial": self.partial,
-            "stopped": [stop.to_dict() for stop in self.stops],
+            "stopped": [stop.encode() for stop in self.stops],
         }

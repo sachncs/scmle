@@ -36,12 +36,12 @@ def observe(board: engine.Board) -> None:
         board.services.observation, "capability_observation"
     )
     path = "evidence/capability_resources.json"
-    board.journal.write(path, observation.to_dict())
+    board.journal.write(path, observation.encode())
     board.journal.emit(
         "capability.environment.observed",
         "runtime facts captured for the capability gate",
         (path,),
-        observation.to_dict()["environment"],
+        observation.encode()["environment"],
     )
 
 
@@ -101,8 +101,8 @@ def devise(
         try:
             board.services.capabilities.require(
                 key,
-                allowed_statuses=allowed_statuses,
-                row_count=manifest.rows,
+                statuses=allowed_statuses,
+                rows=manifest.rows,
             )
         except capabilities.UnsupportedError as error:
             if model_family not in {"custom", "test"}:
@@ -117,8 +117,8 @@ def devise(
                 board.services.capabilities.register(roster.describe(key))
             board.services.capabilities.require(
                 key,
-                allowed_statuses={capabilities.Status.EXTENSION_ONLY},
-                row_count=manifest.rows,
+                statuses={capabilities.Status.EXTENSION_ONLY},
+                rows=manifest.rows,
             )
     return plan
 
@@ -301,9 +301,9 @@ class Blueprint(products.Kept):
             registry digest, as their records write them.
         """
         return {
-            "plan": None if self.plan is None else self.plan.to_dict(),
-            "recommendations": [r.to_dict() for r in self.recommendations],
-            "extensions": [key.to_dict() for key in self.extensions],
+            "plan": None if self.plan is None else self.plan.encode(),
+            "recommendations": [r.encode() for r in self.recommendations],
+            "extensions": [key.encode() for key in self.extensions],
             "registry": self.registry,
         }
 
@@ -321,7 +321,7 @@ class Blueprint(products.Kept):
             return None
         plan = record["plan"]
         return cls(
-            None if plan is None else experiments.Plan.from_dict(plan),
+            None if plan is None else experiments.Plan.decode(plan),
             tuple(
                 scmle.pipeline.recommendations.Recommendation(
                     str(r["topic"]), str(r["message"]), str(r["setting"])
@@ -346,7 +346,7 @@ def fingerprint(registry: capabilities.Registry) -> str:
 
 
 def locate(record: dict[str, str]) -> capabilities.Coordinate:
-    """Parses a capability key from the JSON its `to_dict` writes.
+    """Parses a capability key from the JSON its `encode` writes.
 
     Args:
         record: The key's fields, by name.
@@ -415,16 +415,16 @@ class Planning(interface.Stage):
         before = set(registry.records)
         plan = devise(board)
         extensions = tuple(key for key in registry.records if key not in before)
-        board.journal.write("execution_plan.json", plan.to_dict())
-        board.journal.write("capability_registry.json", registry.to_dict())
+        board.journal.write("execution_plan.json", plan.encode())
+        board.journal.write("capability_registry.json", registry.encode())
         board.journal.write(
             "diagnostics/decision_log.json",
-            {"plan": [d.to_dict() for d in plan.decisions], "outcomes": []},
+            {"plan": [d.encode() for d in plan.decisions], "outcomes": []},
         )
         advice = advise(board)
         board.journal.write(
             "diagnostics/recommendations.json",
-            [item.to_dict() for item in advice],
+            [item.encode() for item in advice],
         )
         board.journal.emit(
             "plan.recommendations",

@@ -88,10 +88,10 @@ JSON_VALUES = strategies.recursive(
 def test_attestation_parser_fails_closed_on_arbitrary_json(payload):
     """Malformed persisted evidence never escapes as an incidental error."""
     try:
-        parsed = attestation.Attestation.from_dict(payload)
+        parsed = attestation.Attestation.decode(payload)
     except (TypeError, ValueError):
         return
-    assert parsed.to_dict()["run_id"] == parsed.run_id
+    assert parsed.encode()["run_id"] == parsed.run_id
 
 
 @SETTINGS
@@ -101,7 +101,7 @@ def test_document_reader_fails_closed_on_arbitrary_bytes(payload):
     reader = document.Reader(limit=1024)
     rejection = None
     try:
-        sample = reader.load(payload, document_id="fuzzed")
+        sample = reader.load(payload, identifier="fuzzed")
     except document.DocumentError as error:
         rejection = error
     if rejection is not None:
@@ -115,7 +115,7 @@ def test_document_reader_fails_closed_on_arbitrary_bytes(payload):
 @given(frame=frames())
 def test_profiling_yields_a_consistent_plan_or_a_clear_refusal(frame):
     spec = spec_for()
-    manifest = tabular.manifested(frame, "y")
+    manifest = tabular.Snapshot(frame=frame).manifest("y")
     try:
         task = scmle.data.validation.target.Resolver(spec).resolve(frame["y"])
         profile = profiler.Profiler(spec).profile(frame, manifest, task)
@@ -135,7 +135,7 @@ def test_profiling_yields_a_consistent_plan_or_a_clear_refusal(frame):
 @given(frame=frames(min_rows=60), seed=strategies.integers(0, 100))
 def test_pipelines_fit_and_predict_on_arbitrary_clean_frames(frame, seed):
     spec = spec_for()
-    manifest = tabular.manifested(frame, "y")
+    manifest = tabular.Snapshot(frame=frame).manifest("y")
     try:
         task = scmle.data.validation.target.Resolver(spec).resolve(frame["y"])
         plan = profiler.Profiler(spec).profile(frame, manifest, task).plan
@@ -207,7 +207,7 @@ def test_group_splits_never_share_a_group(groups, rows, seed):
             "y": rng.integers(0, 2, rows),
         }
     )
-    spec = spec_for(group_column="g")
+    spec = spec_for(group="g")
     try:
         result = splitters.Splitter(spec, tasks.Task.BINARY).split(frame)
     except errors.BlockedError:
@@ -237,7 +237,7 @@ def test_temporal_splits_never_train_on_the_future(rows, seed):
             "y": rng.integers(0, 2, rows),
         }
     )
-    spec = spec_for(time_column="t")
+    spec = spec_for(time="t")
     try:
         result = splitters.Splitter(spec, tasks.Task.BINARY).split(frame)
     except errors.BlockedError:

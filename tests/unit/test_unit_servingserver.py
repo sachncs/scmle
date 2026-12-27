@@ -120,8 +120,8 @@ def test_a_server_without_a_bundle_is_not_loaded():
 
 
 def test_digests_name_the_manifest_and_the_schema(scorer, bundle):
-    assert scorer.digest == provenance.identify(bundle.info.to_dict())
-    assert scorer.layout == serving.digest(bundle.schema.anchor())
+    assert scorer.digest == provenance.identify(bundle.info.encode())
+    assert scorer.layout == serving.Inquiry.digest(bundle.schema.anchor())
     assert scorer.layout.startswith("sha256:")
 
 
@@ -363,13 +363,13 @@ def test_a_monitor_failure_never_escapes(bundle):
 
 def test_score_refuses_an_unexpected_schema(bundle):
     adapter = web.Service(bundle)
-    request = serving.parse(
+    request = serving.Inquiry.parse(
         {"records": [ROW], "expected_schema_digest": "sha256:" + "0" * 64}, 10
     )
     with pytest.raises(serving.MismatchError) as caught:
         adapter.score(request)
     assert caught.value.details["served"] == adapter.layout
-    exact = serving.parse(
+    exact = serving.Inquiry.parse(
         {"records": [ROW], "expected_schema_digest": adapter.layout}, 10
     )
     assert adapter.score(exact)["record_count"] == 1

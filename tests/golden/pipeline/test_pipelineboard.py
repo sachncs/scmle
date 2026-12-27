@@ -46,7 +46,7 @@ class Views:
     @staticmethod
     def plan(made):
         """A plan's record without the decisions about uninstalled extras."""
-        record = made.to_dict()
+        record = made.encode()
         record["decisions"] = [
             decision
             for decision in record.get("decisions", [])
@@ -184,7 +184,7 @@ class TestPlanning:
             )
             for family in ("linear", "tree", "baseline")
         }
-        record = keys["linear"]["value"].to_dict()
+        record = keys["linear"]["value"].encode()
         golden.check(
             {
                 "requisition": keys,

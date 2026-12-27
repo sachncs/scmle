@@ -130,9 +130,11 @@ def test_numeric_only_tables_have_no_text_pass():
 
 def test_the_report_writes_the_text_group_and_moves_back():
     found = duplicates.Duplicates(10, 1, 0.1, (0.0, 0.4), 2, 0.01, 3, 1, 4, 0.8)
-    written = found.to_dict()
+    written = found.encode()
     assert written["text"] == {"near": 4, "threshold": 0.8}
     assert written["near"] == 2 and written["exact"]["extra"] == 1
-    older = duplicates.records.downgrade(found.migrations, dict(written), 2)
+    older = duplicates.records.History(found.migrations).downgrade(
+        dict(written), 2
+    )
     assert "text" not in older
     assert older["similar"] == 4 and older["similarity"] == 0.8

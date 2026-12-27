@@ -162,7 +162,7 @@ class Imagery(prepared.Preparer):
         self,
         samples: Sequence[geospatial.Tile],
         labels: Mapping[str, object],
-        decoder: geospatial.RasterDecoder | None = None,
+        decoder: geospatial.Decoder | None = None,
         codec: str | None = None,
         pixels: int = 4_000_000,
     ) -> None:
@@ -205,7 +205,7 @@ class Imagery(prepared.Preparer):
             f"max_pixels={self.pixels}"
             for sample in self.dataset
         )
-        return curation.digest(identities)
+        return curation.Curation.digest(identities)
 
     @property
     def samples(self) -> tuple[geospatial.Tile, ...]:
@@ -224,7 +224,7 @@ class Imagery(prepared.Preparer):
         profile = survey(self)
         quality_findings = flaws(self, profile)
         return curation.Curation(
-            modality=modalities.serialise(self.modality),
+            modality=self.modality.value,
             dataset_hash=self.digest,
             samples=len(self.dataset),
             profile=profile,
@@ -358,7 +358,7 @@ class Imagery(prepared.Preparer):
         if self.decoder is None:
             return {
                 "status": "not_available",
-                "modality": modalities.serialise(self.modality),
+                "modality": self.modality.value,
                 "reason": "an explicit named raster decoder is required",
                 "limitations": list(METADATA_LIMITATIONS),
             }
@@ -443,7 +443,7 @@ class Imagery(prepared.Preparer):
 def admit(
     samples: Sequence[geospatial.Tile],
     labels: Mapping[str, object],
-    decoder: geospatial.RasterDecoder | None,
+    decoder: geospatial.Decoder | None,
     decoder_name: str | None,
     max_pixels: int,
 ) -> tuple[geospatial.Tile, ...]:
@@ -530,7 +530,7 @@ def survey(preparer: Imagery) -> Survey:
         ),
         "total_bytes": sum(sample.size for sample in preparer.dataset),
         "nodata": nodata_profile,
-        "label_counts": curation.tally(preparer.annotations.values()),
+        "label_counts": curation.Curation.tally(preparer.annotations.values()),
         "pixels": decoding(preparer),
     }
 
@@ -593,7 +593,7 @@ def flaws(preparer: Imagery, profile: Survey) -> tuple[data.Finding, ...]:
     quality_findings: list[data.Finding] = []
     if len(crs_values) > 1 or len(dimensions) > 1 or len(dtypes) > 1:
         quality_findings.append(
-            curation.flaw(
+            curation.Curation.flaw(
                 "quality.raster-shape-or-crs-drift",
                 data.Severity.WARNING,
                 {"dataset": preparer.digest},
@@ -609,7 +609,7 @@ def flaws(preparer: Imagery, profile: Survey) -> tuple[data.Finding, ...]:
         )
     if any(sample.status == "unknown" for sample in preparer.dataset):
         quality_findings.append(
-            curation.flaw(
+            curation.Curation.flaw(
                 "quality.raster-nodata-unknown",
                 data.Severity.WARNING,
                 {"dataset": preparer.digest},

@@ -219,7 +219,7 @@ class Selectivity:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {},
             groups={
                 "missing": {
@@ -238,14 +238,14 @@ class Selectivity:
     tolerance: float
     alpha: float
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the finding as a JSON-ready record.
 
         Returns:
             A mapping of every field of the finding to its value.
         """
-        return records.upgrade(
-            self.migrations, dataclasses.asdict(self), records.ORIGIN
+        return records.History(self.migrations).upgrade(
+            dataclasses.asdict(self), records.ORIGIN
         )
 
 
@@ -344,7 +344,7 @@ def gauge(
     selectivity = screen(mask, b)
     grid = numpy.linspace(model.low, model.high, 5)
     profile: dict[str, Any] = {
-        "selective_labels": selectivity.to_dict(),
+        "selective_labels": selectivity.encode(),
         "thresholds": [float(t) for t in grid],
         "net_benefit_none": [costs.net_benefit_none()] * len(grid),
     }
@@ -391,7 +391,7 @@ class Registration:
     def digest(self) -> str:
         """The SHA-256 hex digest of the registration."""
         return hashlib.sha256(
-            signing.canonicalise(dataclasses.asdict(self))
+            signing.Signer.canonicalise(dataclasses.asdict(self))
         ).hexdigest()
 
 
@@ -414,7 +414,7 @@ def register(
         ValueError: If `alpha` is not a finite number strictly between 0 and
             1.
     """
-    level = qualification.probability(alpha, "alpha")
+    level = qualification.Field("alpha").probability(alpha)
     if not 0.0 < level < 1.0:
         raise errors.InputError("alpha must be strictly between 0 and 1")
     return Registration(
@@ -434,7 +434,7 @@ def fingerprint(rule: Mapping[str, Any]) -> str:
     Returns:
         The SHA-256 hex digest of the canonical payload of `rule`.
     """
-    return hashlib.sha256(signing.canonicalise(rule)).hexdigest()
+    return hashlib.sha256(signing.Signer.canonicalise(rule)).hexdigest()
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -459,7 +459,7 @@ class Outcome:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {},
             parts={"selective_labels": Selectivity.migrations[0]},
             groups={"digests": {"registration_hash": "registration"}},
@@ -476,7 +476,7 @@ class Outcome:
     checks: tuple[qualification.Check, ...]
     claim: qualification.Claim
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the `baseline_report.json` document.
 
         Returns:
@@ -491,10 +491,10 @@ class Outcome:
             "reasons": list(self.reasons),
             "p_value_intersection_union": self.p_value,
             "endpoints": [dataclasses.asdict(e) for e in self.endpoints],
-            "selective_labels": self.selectivity.to_dict(),
+            "selective_labels": self.selectivity.encode(),
             "digests": {"registration": self.registration_hash},
-            "checks": [c.to_dict() for c in self.checks],
-            "claim": self.claim.to_dict(),
+            "checks": [c.encode() for c in self.checks],
+            "claim": self.claim.encode(),
             "guarantee": (
                 "Pr(claim | no true gain at some t in the range) <= alpha "
                 "under independent C, read once, a rule frozen on X and "

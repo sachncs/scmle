@@ -313,7 +313,12 @@ def test_the_label_certificate_counts_detections_and_false_alarms(
     assert result.defect == baseline.DEFECT_TYPE
     assert (result.planted, result.detected) == (4, 4)
     assert (result.clean, result.alarms) == (4, 0)
-    assert result.seeds == randomness.seed(9, "framing.certify.labels", 0)
+    assert (
+        result.seeds
+        == randomness.Stream(
+            seed=9, component="framing.certify.labels", index=0
+        ).path()
+    )
     assert result.seeds == (9, "framing.certify.labels", 0)
 
 
@@ -559,13 +564,13 @@ def expected_base(number):
 
 def test_the_fuzz_tries_the_count_of_records_and_accepts_none(monkeypatch):
     tried = []
-    real = contracts.Charter.from_dict
+    real = contracts.Charter.decode
 
     def spy(record):
         tried.append(json.loads(json.dumps(record)))
         return real(record)
 
-    monkeypatch.setattr(contracts.Charter, "from_dict", spy)
+    monkeypatch.setattr(contracts.Charter, "decode", spy)
     assert framing_certify.fuzz_rows(1000) == {
         "malformed": 1000,
         "accepted": 0,
@@ -647,7 +652,7 @@ def test_the_fuzz_counts_what_it_is_asked_for():
 
 
 def test_a_charter_that_is_accepted_is_counted(monkeypatch):
-    monkeypatch.setattr(contracts.Charter, "from_dict", lambda record: record)
+    monkeypatch.setattr(contracts.Charter, "decode", lambda record: record)
     assert framing_certify.fuzz_rows(25) == {"malformed": 25, "accepted": 25}
 
 
@@ -1000,13 +1005,13 @@ def test_the_fuzz_default_is_a_thousand_records_with_known_extra_fields(
     monkeypatch,
 ):
     names = []
-    real = contracts.Charter.from_dict
+    real = contracts.Charter.decode
 
     def spy(record):
         names.extend(k for k in record if k.startswith("extra"))
         return real(record)
 
-    monkeypatch.setattr(contracts.Charter, "from_dict", spy)
+    monkeypatch.setattr(contracts.Charter, "decode", spy)
     assert framing_certify.fuzz_rows() == {"malformed": 1000, "accepted": 0}
     assert names[:6] == [
         "extra440",

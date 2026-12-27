@@ -34,9 +34,7 @@ def test_plan_run_predict_roundtrip(binary_frame, tmp_path, caplog):
     assert cli.main(["run", *common, "--budget", "120"]) == 0
     assert "selected" in caplog.text and "artifacts:" in caplog.text
     caplog.clear()
-    bundle_dir = (
-        next(d for d in (tmp_path / "runs").iterdir() if d.is_dir()) / "model"
-    )
+    bundle_dir = next((tmp_path / "runs").glob("run_*")) / "model"
 
     features = binary_frame.drop(columns="y")
     features.to_csv(tmp_path / "new.csv", index=False)
@@ -147,7 +145,7 @@ def test_catalog_command_catalogs_tabular_data_and_writes_verified_artifact(
     assert code == cli.EXIT_OK
     emitted = json.loads(capsys.readouterr().out)
     restored = Catalog.read(output)
-    assert emitted == restored.to_dict()
+    assert emitted == restored.encode()
     assert restored.shape == (3, 2)
     assert restored.source.uri == "s3://bucket/events.csv?version=7"
     assert restored.label.field == "label"
@@ -229,9 +227,7 @@ def test_predict_with_explicit_renames(binary_frame, tmp_path, monkeypatch):
         ]
     )
     assert code == 0
-    bundle_dir = (
-        next(d for d in (tmp_path / "runs").iterdir() if d.is_dir()) / "model"
-    )
+    bundle_dir = next((tmp_path / "runs").glob("run_*")) / "model"
     renamed = binary_frame.drop(columns="y").rename(
         columns={"a": "A_value", "b": "B"}
     )
@@ -247,13 +243,13 @@ def test_predict_with_explicit_renames(binary_frame, tmp_path, monkeypatch):
     ]
     assert cli.main(base) == cli.EXIT_FAILED  # exact names required by default
     writes = []
-    real_write = cli.delivery.durability.write
+    real_write = cli.delivery.durability.disk.write
 
     def record_write(path, content):
         writes.append((path, content))
         return real_write(path, content)
 
-    monkeypatch.setattr(cli.delivery.durability, "write", record_write)
+    monkeypatch.setattr(cli.delivery.durability.disk, "write", record_write)
     code = cli.main([*base, "--rename", "A_value=a", "--case-insensitive"])
     assert code == 0 and len(pandas.read_csv(output)) == len(binary_frame)
     assert writes and writes[0][0] == output

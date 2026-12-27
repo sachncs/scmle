@@ -341,7 +341,7 @@ class Feasibility:
     power: float
     reason: str
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the report.
 
         Returns:
@@ -357,17 +357,17 @@ class Feasibility:
         return {records.KEY: records.ORIGIN + len(self.migrations), **record}
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> "Feasibility":
-        """Rebuilds a report written by `to_dict`.
+    def decode(cls, record: Mapping[str, Any]) -> "Feasibility":
+        """Rebuilds a report written by `encode`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`, at any
+            record: Field names to values, as produced by `encode`, at any
                 schema version.
 
         Returns:
             The report, with a None `mde` or `power` read back as NaN.
         """
-        values = records.load(cls.__name__, cls.migrations, record)
+        values = records.History(cls.migrations, cls.__name__).load(record)
         del values[records.KEY]
         values["verdict"] = Verdict(values["verdict"])
         for key in ("mde", "power"):

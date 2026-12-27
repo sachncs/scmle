@@ -128,10 +128,10 @@ def test_write_statements_are_refused_at_construction(query):
 
 
 def test_reads_with_quoted_keywords_are_allowed():
-    connectors.readonly(
+    connectors.Database.readonly(
         "SELECT 'delete' AS a, \"update\" FROM t -- drop\n;", URI
     )
-    connectors.readonly("WITH x AS (SELECT 1) SELECT * FROM x", URI)
+    connectors.Database.readonly("WITH x AS (SELECT 1) SELECT * FROM x", URI)
 
 
 def test_session_is_query_only(tmp_path):
@@ -183,7 +183,9 @@ def test_read_only_statement_runs_before_the_query():
 
 
 def test_warehouse_snapshot_token_change_is_refused():
-    schema = connectors.Columns((connectors.Field("a", "int"),))
+    schema = connectors.Columns(
+        columns=(connectors.Field(name="a", kind="int"),)
+    )
     token = ["v1"]
 
     def reader(query, offset, limit):
@@ -212,10 +214,10 @@ def test_event_ingested_round_trips_and_is_validated():
         {"a": 1},
         ingested="2024-01-02T00:00:00Z",
     )
-    assert incremental.Event.from_dict(event.to_dict()) == event
+    assert incremental.Event.decode(event.encode()) == event
     legacy = incremental.Event("e1", 1, "2024-01-01T00:00:00Z", {"a": 1})
-    assert "ingested" not in legacy.to_dict()
-    assert incremental.Event.from_dict(legacy.to_dict()) == legacy
+    assert "ingested" not in legacy.encode()
+    assert incremental.Event.decode(legacy.encode()) == legacy
     with pytest.raises(ValueError):
         incremental.Event("e1", 1, "2024-01-01T00:00:00Z", {}, ingested="no")
     with pytest.raises(ValueError):

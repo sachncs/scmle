@@ -200,7 +200,7 @@ def test_the_profile_issues_these_exact_statements_and_charges():
         'SELECT COUNT("a"), COUNT(DISTINCT "a"), MIN("a"), MAX("a") FROM "t"',
         'SELECT COUNT("b"), COUNT(DISTINCT "b"), MIN("b"), MAX("b") FROM "t"',
     ]
-    assert table.to_dict() == {
+    assert table.encode() == {
         "name": "t",
         "rows": 3,
         "columns": [
@@ -249,7 +249,7 @@ def test_an_all_null_column_has_no_extremes_and_kind_empty():
     only = table.column("a")
     assert (only.kind, only.present, only.distinct) == ("empty", 0, 0)
     assert (only.minimum, only.maximum) == (None, None)
-    assert table.to_dict()["columns"][1]["minimum"] is None
+    assert table.encode()["columns"][1]["minimum"] is None
 
 
 def test_a_table_with_no_columns_profile_is_refused_as_none():
@@ -296,7 +296,7 @@ def test_table_and_catalog_lookups_and_dicts():
     catalog = profile.Catalog((first,))
     assert catalog.table("one") is first
     assert catalog.partial is False
-    assert catalog.to_dict() == {
+    assert catalog.encode() == {
         "partial": False,
         "fingerprint": catalog.fingerprint,
         "tables": [{"name": "one", "rows": 2, "columns": []}],
@@ -326,7 +326,7 @@ def test_the_catalog_fingerprint_is_the_digest_of_sorted_json():
     )
     catalog = profile.Catalog((first,))
     expected = hashlib.sha256(
-        json.dumps([first.to_dict()], sort_keys=True).encode("utf-8")
+        json.dumps([first.encode()], sort_keys=True).encode("utf-8")
     ).hexdigest()
     assert catalog.fingerprint == expected
 
@@ -417,7 +417,7 @@ def test_the_unordered_error_carries_the_message_and_uri():
         "code": "unordered_query",
         "source_uri": "sqlite://ordered",
     }
-    assert caught.value.serialize()["message"] == (
+    assert caught.value.encode()["message"] == (
         "batched reads need an ORDER BY on a unique key"
     )
     assert profile.untorn(connector, require_order=False).frame.empty
@@ -452,7 +452,7 @@ def test_a_changing_token_gives_a_torn_read_with_the_reason_and_attempts():
 
 def test_a_moved_batch_offset_is_retried_and_then_reported():
     moved = connectors.CheckpointError(
-        "scripted://x", "source_changed", "moved", {}
+        "source_changed", "moved", "scripted://x", {}
     )
     connector = Scripted([[moved], [moved]])
     with pytest.raises(profile.TornError) as caught:
@@ -460,7 +460,7 @@ def test_a_moved_batch_offset_is_retried_and_then_reported():
     assert caught.value.reason == "rows before a batch offset changed"
     assert caught.value.attempts == 2
     other = connectors.CheckpointError(
-        "scripted://x", "something_else", "bad", {}
+        "something_else", "bad", "scripted://x", {}
     )
     with pytest.raises(connectors.CheckpointError):
         profile.untorn(Scripted([[other]]), 4)
@@ -475,7 +475,7 @@ def test_at_least_one_attempt_is_made_whatever_the_count():
 
 def test_a_moved_batch_offset_on_the_first_attempt_is_retried():
     moved = connectors.CheckpointError(
-        "scripted://x", "source_changed", "moved", {}
+        "source_changed", "moved", "scripted://x", {}
     )
     connector = Scripted([[moved], [Batch([(1,)], "c", False)]])
     read = profile.untorn(connector, 4, attempts=2)

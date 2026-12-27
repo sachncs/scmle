@@ -81,14 +81,16 @@ def envelope(
         signature algorithm and the signature (None when no key is
         available).
     """
-    key = signing.keying(signing_key)
+    key = signing.Signer.keying(signing_key)
     return {
         "format": charter.edition,
-        "charter": charter.to_dict(),
+        "charter": charter.encode(),
         "charter_hash": charter.digest,
         "algorithm": signing.SIGNATURE_ALGORITHM,
         SIGNATURE_FIELD: (
-            None if key is None else signing.mac(charter.anchor(), key)
+            None
+            if key is None
+            else signing.Signer(key=key).mac(charter.anchor())
         ),
     }
 
@@ -134,11 +136,9 @@ def lift(path: str | Path, record: Any) -> records.Layout:
         ConfigError: If the record's schema version is not supported.
     """
     try:
-        return records.load(
-            contracts.Charter.__name__,
-            contracts.Charter.migrations,
-            record,
-        )
+        return records.History(
+            contracts.Charter.migrations, contracts.Charter.__name__
+        ).load(record)
     except errors.InputError as error:
         raise errors.ConfigError(f"charter {path}: {error}") from error
 
@@ -162,12 +162,12 @@ def check(path: str | Path, record: dict[str, Any]) -> None:
         record: The decoded wrapper.
 
     Raises:
-        ConfigError: If the declared format is not an integer or is newer
+        ConfigError: If the declared format is missing, not an integer or newer
             than `contracts.FORMAT_VERSION`, an older format carries a field
             that a later format introduced, or the charter's schema version
             is not supported.
     """
-    declared = record.get("format", contracts.OLDEST_READABLE_FORMAT)
+    declared = record.get("format")
     if not isinstance(declared, int) or declared > contracts.FORMAT_VERSION:
         raise errors.ConfigError(
             f"charter {path} has format {declared!r}; this version reads "
@@ -264,7 +264,7 @@ def read(
             f"charter hash mismatch in {path}: the file was edited"
         )
     signature = record.get(SIGNATURE_FIELD)
-    key = signing.keying(signing_key)
+    key = signing.Signer.keying(signing_key)
     if signature is None:
         if require_signature:
             raise errors.ArtifactError(f"charter {path} is unsigned")
@@ -275,7 +275,7 @@ def read(
                 f"charter {path} is signed but no signing key is configured"
             )
         return Verified(charter, charter.digest, signed=False)
-    expected = signing.mac(charter.anchor(), key)
+    expected = signing.Signer(key=key).mac(charter.anchor())
     if not hmac.compare_digest(str(signature), expected):
         raise errors.ArtifactError(
             f"charter signature does not verify for {path}"
@@ -310,7 +310,7 @@ def permit(old: contracts.Charter, new: contracts.Charter) -> None:
         ConfigError: If any of those three values is larger in `new`, or any
             other field differs.
     """
-    before, after = old.to_dict(), new.to_dict()
+    before, after = old.encode(), new.encode()
     budget_old, budget_new = old.budget, new.budget
     ok = (
         tighter(

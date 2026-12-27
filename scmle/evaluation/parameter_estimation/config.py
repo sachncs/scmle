@@ -1,7 +1,6 @@
 """The numerical and uncertainty policy of an estimation run."""
 
 import dataclasses
-import functools
 from typing import Any
 from typing import ClassVar
 
@@ -68,7 +67,7 @@ def gather(layout: records.Layout) -> records.Layout:
         The policy with `assumptions.{causal, continuous, hierarchical}`;
         `assumptions` is left out when the estimator declares none.
     """
-    layout = records.gather(layout, ASSUMPTIONS)
+    layout = records.Nested(groups=ASSUMPTIONS).gather(layout)
     if not layout["assumptions"]:
         del layout["assumptions"]
     return layout
@@ -140,7 +139,7 @@ class Config(Rules):
                 "random_slope_position": "slope",
             },
             change=gather,
-            revert=functools.partial(records.scatter, folds=ASSUMPTIONS),
+            revert=records.Nested(groups=ASSUMPTIONS).scatter,
         ),
     )
 
@@ -343,7 +342,7 @@ class Config(Rules):
                     "hierarchical_linear"
                 )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-compatible policy metadata, in the current layout."""
         values = dataclasses.asdict(self)
         if self.prior is None:
@@ -370,5 +369,5 @@ class Config(Rules):
             values.pop("bounds")
             values.pop("slope")
         if self.prior is not None:
-            values["prior"] = self.prior.to_dict()
-        return records.upgrade(self.migrations, values, records.ORIGIN)
+            values["prior"] = self.prior.encode()
+        return records.History(self.migrations).upgrade(values, records.ORIGIN)

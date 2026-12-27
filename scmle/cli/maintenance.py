@@ -86,25 +86,25 @@ def rewrite(name: str, stored: Any) -> Any:
     """
     if name == CHARTER:
         if "charter" not in stored:
-            return contracts.Charter.from_dict(stored).to_dict()
-        inner = contracts.Charter.from_dict(stored["charter"])
-        return {**stored, "charter": inner.to_dict()}
+            return contracts.Charter.decode(stored).encode()
+        inner = contracts.Charter.decode(stored["charter"])
+        return {**stored, "charter": inner.encode()}
     if name == CLAIMS:
-        header = records.load(
-            "Confirmation", confirm.Confirmation.migrations, stored
-        )
+        header = records.History(
+            confirm.Confirmation.migrations, "Confirmation"
+        ).load(stored)
         return {
             **header,
             "claims": [
-                qualification.Claim.from_dict(row).to_dict()
+                qualification.Claim.decode(row).encode()
                 for row in stored["claims"]
             ],
             "checks": [
-                qualification.Check.from_dict(row).to_dict()
+                qualification.Check.decode(row).encode()
                 for row in stored["checks"]
             ],
         }
-    return KINDS[name].from_dict(stored).to_dict()
+    return KINDS[name].decode(stored).encode()
 
 
 def inventory(folder: pathlib.Path) -> list[pathlib.Path]:
@@ -165,7 +165,7 @@ def restore(paths: list[pathlib.Path]) -> None:
     """
     for path in paths:
         backup = path.with_name(path.name + BACKUP)
-        durability.write(path, backup.read_bytes())
+        durability.disk.write(path, backup.read_bytes())
         backup.unlink()
 
 
@@ -235,9 +235,9 @@ class Records(command.Command):
             return command.EXIT_OK
         for path, current in changes.items():
             backup = path.with_name(path.name + BACKUP)
-            durability.write(backup, path.read_bytes())
+            durability.disk.write(backup, path.read_bytes())
             text = json.dumps(current, indent=2, sort_keys=True) + "\n"
-            durability.write(path, text.encode("utf-8"))
+            durability.disk.write(path, text.encode("utf-8"))
         problems = verify(folder, key)
         if problems:
             restore(list(changes))

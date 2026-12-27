@@ -122,14 +122,14 @@ class Noise:
     rate: Rate
     thresholds: tuple[float, ...]
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the report as a JSON-ready record.
 
         Returns:
             A mapping of every field to its value.
         """
-        return records.upgrade(
-            self.migrations, dataclasses.asdict(self), records.ORIGIN
+        return records.History(self.migrations).upgrade(
+            dataclasses.asdict(self), records.ORIGIN
         )
 
 
@@ -204,7 +204,9 @@ def heldout(
             cv=model_selection.StratifiedKFold(
                 folds,
                 shuffle=True,
-                random_state=randomness.narrow(seed, "labels.folds", 0),
+                random_state=randomness.Stream(
+                    seed=seed, component="labels.folds", index=0
+                ).narrow(),
             ),
             method="predict_proba",
         ),
@@ -477,7 +479,9 @@ def sample(
         audit = audit[known[audited]]
         audited = audited[known[audited]]
     if len(positions) > MAX_ROWS:
-        rng = randomness.spawn(seed, "labels.cap", 0)
+        rng = randomness.Stream(
+            seed=seed, component="labels.cap", index=0
+        ).spawn()
         others = (
             positions
             if audited is None

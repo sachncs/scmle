@@ -9,7 +9,7 @@ from hypothesis import strategies
 import pytest
 
 from scmle.assurance.ledger import online_fdr
-from scmle.monitoring import sequential_tests
+from scmle.monitoring import spending
 
 ALPHA = Fraction(1, 10)
 
@@ -75,10 +75,10 @@ class TestEbh:
 
     def test_settings_round_trip_rebuilds_it(self):
         config = online_fdr.Settings(online_fdr.EBH, ALPHA, horizon=4)
-        rebuilt = online_fdr.Settings.from_dict(config.to_dict())
+        rebuilt = online_fdr.Settings.decode(config.encode())
         assert isinstance(rebuilt.build(), online_fdr.Ebh)
         assert isinstance(rebuilt.build(), online_fdr.Calibrated)
-        assert rebuilt.to_dict()["horizon"] == 4
+        assert rebuilt.encode()["horizon"] == 4
 
 
 class TestSpending:
@@ -197,7 +197,7 @@ class TestSequence:
     """The deployment promotion sequence is an alpha-spending stream."""
 
     def test_promotions_do_not_raise_the_next_level(self):
-        sequence = sequential_tests.Sequence(ALPHA, horizon=3)
+        sequence = spending.Sequence(ALPHA, horizon=3)
         assert isinstance(sequence.rule, online_fdr.Spending)
         for name in ("a", "b", "c"):
             sequence.register(name)
@@ -206,7 +206,7 @@ class TestSequence:
         assert sequence.wealth == ALPHA * Fraction(2, 3)
 
     def test_a_challenger_past_the_horizon_is_refused(self, caplog):
-        sequence = sequential_tests.Sequence(ALPHA, horizon=1)
+        sequence = spending.Sequence(ALPHA, horizon=1)
         sequence.register("a")
         sequence.register("b")
         sequence.decide("a", 1.0)

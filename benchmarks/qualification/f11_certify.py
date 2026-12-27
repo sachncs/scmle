@@ -350,7 +350,9 @@ def rng_for(base: int, name: str, index: int = 0) -> numpy.random.Generator:
     Returns:
         A generator seeded from `base + index` and `name`.
     """
-    return randomness.spawn(base + index, f"f11.{name}", 0)
+    return randomness.Stream(
+        seed=base + index, component=f"f11.{name}", index=0
+    ).spawn()
 
 
 def cost_model() -> costs.Tariff:
@@ -1734,8 +1736,8 @@ def gate_b5(runs: int, base: int = 0) -> dict[str, Any]:
             violations += 1
         except scmle.assurance.ledger.budget.ExhaustedError:
             pass
-        rebuilt = scmle.assurance.ledger.budget.Decision.from_dict(
-            json.loads(json.dumps(budget.to_dict()))
+        rebuilt = scmle.assurance.ledger.budget.Decision.decode(
+            json.loads(json.dumps(budget.encode()))
         )
         if rebuilt != budget:
             violations += 1
@@ -1821,7 +1823,7 @@ def hook_bundle(seed: int) -> bundle.Bundle:
     frame["y"] = (frame.a + 0.3 * frame.b + rng.normal(0, 0.5, 300) > 0).astype(
         int
     )
-    plan = scmle.contracts.data.Blueprint(("a", "b"), ())
+    plan = scmle.contracts.data.Blueprint(numeric=("a", "b"), categorical=())
     models = scmle.models.registry.Catalog.stock()
     features = frame.drop(columns="y")
     fitted = preprocessing.instantiate(
@@ -2238,7 +2240,7 @@ def battery_digest(base: int) -> str:
     arm, y2 = f11_generators.experiment(rng, 1, 3000, 0.5, 0.1, 0.04)
     run = rollout.Rollout(plan_for(), "e", ALPHA_PROMOTE).observe(arm[0], y2[0])
     payload = json.dumps(
-        [decision.to_dict(), band.to_dict(), run.to_dict()],
+        [decision.encode(), band.encode(), run.encode()],
         sort_keys=True,
         default=float,
     )

@@ -58,7 +58,7 @@ class Cell:
     deployment: float | None
     status: shift.Status
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the record to a JSON-ready dictionary.
 
         Returns:
@@ -68,7 +68,7 @@ class Cell:
         record = dataclasses.asdict(self)
         record["status"] = self.status.value
         record["interval"] = list(self.interval)
-        return records.upgrade(self.migrations, record, records.ORIGIN)
+        return records.History(self.migrations).upgrade(record, records.ORIGIN)
 
 
 def shares(column: pandas.Series) -> dict[str, float]:

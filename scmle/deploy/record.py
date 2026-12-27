@@ -38,7 +38,7 @@ DIGESTS = {
 }
 """Version-1 digest keys of a record and their names under `digests`."""
 MIGRATIONS = (
-    records.nest(
+    records.Nested(
         {
             "source_commit": "commit",
             "model_version": "version",
@@ -110,7 +110,9 @@ class Record:
         if COMMIT_PATTERN.fullmatch(self.commit) is None:
             raise errors.ConfigError("commit must be 40 hex characters")
         for name in DIGESTS.values():
-            contract.require(str(self.digests.get(name)), f"digests.{name}")
+            contract.Field(
+                value=str(self.digests.get(name)), name=f"digests.{name}"
+            ).digest()
         if self.environment not in ENVIRONMENTS:
             raise errors.ConfigError(
                 "environment must be staging or production"
@@ -131,7 +133,7 @@ class Record:
         if not self.evidence:
             raise errors.ConfigError("a record needs evidence")
         for check, digest in self.evidence:
-            contract.require(digest, f"evidence[{check}]")
+            contract.Field(value=digest, name=f"evidence[{check}]").digest()
 
     def preimage(self) -> dict[str, Any]:
         """Builds the signed content, in the layout the record is stored in.
@@ -146,11 +148,11 @@ class Record:
         record["digests"] = dict(self.digests)
         if self.schema_version == records.ORIGIN:
             del record[records.KEY]
-            record = records.downgrade(self.migrations, record)
+            record = records.History(self.migrations).downgrade(record)
             record[LEGACY] = records.ORIGIN
         return record
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the full record.
 
         Returns:
@@ -165,7 +167,7 @@ class Record:
             `sha256:` followed by the hex SHA-256 of the record's key-sorted
             JSON.
         """
-        payload = json.dumps(self.to_dict(), sort_keys=True).encode()
+        payload = json.dumps(self.encode(), sort_keys=True).encode()
         return "sha256:" + hashlib.sha256(payload).hexdigest()
 
     def signed(self, key: str | bytes) -> Self:
@@ -178,7 +180,7 @@ class Record:
             A copy of the record with `signature` set.
         """
         return dataclasses.replace(
-            self, signature=signing.mac(self.preimage(), key)
+            self, signature=signing.Signer(key=key).mac(self.preimage())
         )
 
     def verify(self, key: str | bytes) -> bool:
@@ -193,18 +195,18 @@ class Record:
         """
         if not self.signature:
             return False
-        expected = signing.mac(self.preimage(), key)
+        expected = signing.Signer(key=key).mac(self.preimage())
         return hmac.compare_digest(self.signature, expected)
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
-        """Rebuilds a record from `to_dict`, of this or the first version.
+    def decode(cls, record: Mapping[str, Any]) -> Self:
+        """Rebuilds a record from `encode`, of this or the first version.
 
         A version-1 record (`format` 1) is migrated and remembers its
         version, so its signature is checked against its stored layout.
 
         Args:
-            record: A record produced by `to_dict`.
+            record: A record produced by `encode`.
 
         Returns:
             The record, with whatever signature the dict carried (not verified).
@@ -215,10 +217,12 @@ class Record:
         values = dict(record)
         if records.KEY not in values and LEGACY not in values:
             raise errors.ConfigError("unsupported deployment record format")
-        stored = records.detect("deployment record", values, LEGACY)
+        stored = records.History(
+            name="deployment record", legacy=LEGACY
+        ).detect(values)
         if stored > VERSION:
             raise errors.ConfigError("unsupported deployment record format")
-        values = records.upgrade(cls.migrations, values, stored)
+        values = records.History(cls.migrations).upgrade(values, stored)
         values[records.KEY] = stored
         names = {f.name for f in dataclasses.fields(cls)}
         if set(values) != names or set(values["digests"]) != set(
@@ -243,7 +247,7 @@ def write(path: str | pathlib.Path, record: Record) -> None:
     target = pathlib.Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(
-        json.dumps(record.to_dict(), indent=2, sort_keys=True) + "\n",
+        json.dumps(record.encode(), indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
         newline="\n",
     )
@@ -260,7 +264,7 @@ def read(path: str | pathlib.Path) -> Record:
 
     Raises:
         ArtifactError: If the file cannot be read or does not hold a JSON
-            object. A malformed record is refused by `from_dict` with
+            object. A malformed record is refused by `decode` with
             `ConfigError`.
     """
     try:
@@ -269,4 +273,4 @@ def read(path: str | pathlib.Path) -> Record:
         raise errors.ArtifactError(f"cannot read record {path}") from error
     if not isinstance(data, dict):
         raise errors.ArtifactError(f"{path} is not a record")
-    return Record.from_dict(data)
+    return Record.decode(data)

@@ -144,7 +144,7 @@ class Finding:
                 quantify(field_name, getattr(self, field_name)),
             )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a deterministic JSON-compatible finding.
 
         Returns:
@@ -224,15 +224,14 @@ class Tally:
                 "blocking_failures must not exceed blocking"
             )
 
-    def to_dict(self) -> dict[str, int]:
+    def encode(self) -> dict[str, int]:
         """Returns deterministic JSON-compatible aggregate counts.
 
         Returns:
             A mapping from each count's name to its value, in the current
             layout.
         """
-        return records.upgrade(
-            self.migrations,
+        return records.History(self.migrations).upgrade(
             {
                 "total": self.total,
                 "passed": self.passed,

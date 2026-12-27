@@ -11,6 +11,7 @@ import pandas
 import pytest
 import support
 
+from scmle import durability
 import scmle.api.project
 from scmle.contracts import errors
 from scmle.governance import registry
@@ -116,7 +117,7 @@ def test_registry_versions_aliases_and_audit(trained, tmp_path):
         "promote",
     ]
     assert audit[-1]["previous"] == 1
-    assert audit[-1]["approval_record"] == sanction(second).to_dict()
+    assert audit[-1]["approval_record"] == sanction(second).encode()
     features = make_frame(20, 1).drop(columns="y")
     numpy.testing.assert_array_equal(
         store.load("churn").predict(features), trained.predict(features)
@@ -256,21 +257,21 @@ def test_batch_serving_scores_files(trained, tmp_path, monkeypatch):
     make_frame(40, 3).drop(columns="y").to_csv(source, index=False)
     adapter = server.Batcher(trained.bundle)
     writes = []
-    real_write = server.durability.write
+    real_write = durability.disk.write
 
     def record_write(path, content):
         writes.append((path, content))
         return real_write(path, content)
 
     swaps = []
-    real_swap = server.durability.swap
+    real_swap = durability.disk.swap
 
     def record_swap(staged, path):
         swaps.append((staged, path))
         return real_swap(staged, path)
 
-    monkeypatch.setattr(server.durability, "write", record_write)
-    monkeypatch.setattr(server.durability, "swap", record_swap)
+    monkeypatch.setattr(durability.disk, "write", record_write)
+    monkeypatch.setattr(durability.disk, "swap", record_swap)
     destination = tmp_path / "out.csv"
     assert adapter.score(source, destination) == 40
     # The scored rows are staged beside the destination and swapped in whole;

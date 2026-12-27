@@ -64,7 +64,7 @@ class TestPromotion:
             sequence = ledger.sequence()
             step = sequence.rule.step(
                 sequence.state,
-                deployment_ledger.sequential_tests.online_fdr.Evidence(e=1e6),
+                deployment_ledger.spending.online_fdr.Evidence(e=1e6),
             )
             ledger.commit(
                 deployment_ledger.CHALLENGER_RESULT,
@@ -163,18 +163,18 @@ class TestMonitor:
     def test_the_horizon_survives_a_round_trip(self):
         alarm = sequential_tests.Tripwire(0.1, 0.05, 0.05, horizon=7)
         alarm.update(0.2)
-        record = alarm.to_dict()
+        record = alarm.encode()
         assert record["test"]["horizon"] == 7
-        again = sequential_tests.Tripwire.from_dict(record)
+        again = sequential_tests.Tripwire.decode(record)
         assert again.test.horizon == 7
-        assert again.to_dict() == record
+        assert again.encode() == record
 
     def test_a_state_without_a_horizon_is_refused(self):
         test = sequential_tests.Mixture(0.3, sequential_tests.GREATER, 0.05)
-        record = test.to_dict()
+        record = test.encode()
         del record["horizon"]
         with pytest.raises(ValueError, match="horizon"):
-            sequential_tests.Mixture.from_dict(record)
+            sequential_tests.Mixture.decode(record)
 
 
 class TestLoop:

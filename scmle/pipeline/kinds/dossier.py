@@ -91,7 +91,7 @@ class Curation:
         card: Dataset card evidence as a JSON-native mapping.
         path: Where the evidence file is written.
         signature: SHA-256 signature of the unsigned evidence.
-        schema_version: Version of the layout the record is stored and
+        version: Version of the layout the record is stored and
             signed in.
     """
 
@@ -102,7 +102,7 @@ class Curation:
     card: Mapping[str, object]
     path: str
     signature: str
-    schema_version: int = SCHEMA
+    version: int = SCHEMA
 
     def __post_init__(self) -> None:
         """Validates curation evidence identity before it is published.
@@ -133,7 +133,7 @@ class Curation:
             or samples < 0
         ):
             raise errors.InputError("samples must be a non-negative integer")
-        if self.schema_version not in VERSIONS:
+        if self.version not in VERSIONS:
             raise errors.InputError(
                 "unsupported modality curation schema version"
             )
@@ -157,7 +157,7 @@ class Curation:
         ):
             if "modality" in record and record.get("modality") != self.modality:
                 raise errors.InputError(f"{name} does not match modality")
-            digest, samples = curation.identify(record)
+            digest, samples = curation.Datasheet.identify(record)
             if digest != self.digests["dataset"]:
                 raise errors.InputError(f"{name} does not match dataset_hash")
             if samples != self.samples:
@@ -192,9 +192,9 @@ class Curation:
         """Builds the exact curation content covered by the signature.
 
         Returns:
-            The unsigned evidence laid out as at `schema_version`.
+            The unsigned evidence laid out as at `version`.
         """
-        return self.layout(self.schema_version)
+        return self.layout(self.version)
 
     @property
     def digest(self) -> str:
@@ -212,21 +212,21 @@ class Curation:
         Returns:
             True if the signature matches the unsigned evidence, else False.
         """
-        expected = signing.mac(self.preimage(), signing_key)
+        expected = signing.Signer(key=signing_key).mac(self.preimage())
         return hmac.compare_digest(self.signature, expected)
 
-    def to_dict(self) -> dict[str, object]:
+    def encode(self) -> dict[str, object]:
         """Converts the result to JSON-native curation evidence.
 
         Returns:
-            The unsigned content, laid out as at `schema_version`, plus the
+            The unsigned content, laid out as at `version`, plus the
             content digest (`digest`; `content_digest` at version 1), path
             and a `signature` entry holding the algorithm and value.
         """
         record = self.preimage()
         name = (
             "content_digest"
-            if self.schema_version == records.ORIGIN
+            if self.version == records.ORIGIN
             else "digest"
         )
         record[name] = self.digest
@@ -238,7 +238,7 @@ class Curation:
         return record
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, object]) -> Self:
+    def decode(cls, record: Mapping[str, object]) -> Self:
         """Restores a curation result without trusting its signature claim.
 
         A version-1 record is migrated to the current field names but keeps
@@ -246,7 +246,7 @@ class Curation:
         was signed in.
 
         Args:
-            record: Mapping produced by `to_dict`.
+            record: Mapping produced by `encode`.
 
         Returns:
             The restored result.
@@ -294,7 +294,7 @@ class Curation:
             card=card,
             path=cast("str", path),
             signature=unseal(layout.get("signature")),
-            schema_version=version,
+            version=version,
         )
         digest = layout.get("digest", layout.get("content_digest"))
         if digest is not None:
@@ -324,7 +324,7 @@ class Curation:
         """Reads a persisted curation result.
 
         Args:
-            path: JSON file written from `to_dict`.
+            path: JSON file written from `encode`.
 
         Returns:
             The parsed result (signature not yet verified).
@@ -337,14 +337,14 @@ class Curation:
             raise errors.InputError(
                 "modality curation record must be an object"
             )
-        return cls.from_dict(record)
+        return cls.decode(record)
 
     @classmethod
     def load(cls, path: str | Path, signing_key: str | bytes) -> Self:
         """Reads curation evidence and requires a valid content signature.
 
         Args:
-            path: JSON file written from `to_dict`.
+            path: JSON file written from `encode`.
             signing_key: Key the signature should have been made with.
 
         Returns:
@@ -478,7 +478,7 @@ class Extension(Curator):
             raise errors.KindError(
                 "curation_callback must return a curation report"
             )
-        expected_modality = modalities.serialise(self.extension)
+        expected_modality = self.extension.value
         if report.modality != expected_modality:
             raise errors.InputError(
                 "curation report modality does not match extension"

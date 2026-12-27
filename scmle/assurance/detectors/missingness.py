@@ -10,6 +10,8 @@ Mechanism is argued from evidence, never asserted:
   the missing values at which a conclusion flips, over a declared range.
 * The per-column screen against the target stays in
   `scmle.data.profiling.missingness`.
+* How well each imputation strategy fills the gaps is measured in
+  `imputation`.
 
 References:
     Little, R. J. A. (1988). A test of missing completely at random for
@@ -30,6 +32,7 @@ from collections.abc import Callable
 from collections.abc import Sequence
 import dataclasses
 import itertools
+import logging
 import operator
 from typing import Any
 from typing import ClassVar
@@ -37,12 +40,12 @@ from typing import ClassVar
 import numpy
 import pandas
 from scipy import stats
-from sklearn import impute
-from sklearn import model_selection
 
 from scmle.contracts import records
 import scmle.contracts.errors
 from scmle.runtime import randomness
+
+logger = logging.getLogger(__name__)
 
 MAX_ROWS = 5000
 MAX_COLUMNS = 40
@@ -55,8 +58,6 @@ RIDGE = 1e-8
 ALPHA = 0.01
 PERMUTATIONS = 199
 FOLDS = 5
-STRATEGIES = ("mean", "median", "knn")
-HOLDOUT_SHARE = 0.1
 MIN_DISTINCT_VALUES = 2
 MATRIX_DIMENSIONS = 2
 MIN_COLUMNS = 2
@@ -158,14 +159,14 @@ class Missingness:
     skipped: tuple[str, ...]
     tier: str = "unverified"
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the report as a JSON-ready record.
 
         Returns:
             A mapping of every field to its value.
         """
-        return records.upgrade(
-            self.migrations, dataclasses.asdict(self), records.ORIGIN
+        return records.History(self.migrations).upgrade(
+            dataclasses.asdict(self), records.ORIGIN
         )
 
 
@@ -510,7 +511,9 @@ def predict(
     spread = block.std(axis=0)
     block = (block - block.mean(axis=0)) / numpy.where(spread > 0, spread, 1.0)
     design = numpy.column_stack([numpy.ones(len(block)), block])
-    rng = randomness.spawn(seed, f"detectors.indicator.{column}", 0)
+    rng = randomness.Stream(
+        seed=seed, component=f"detectors.indicator.{column}", index=0
+    ).spawn()
     order = rng.permutation(len(flag))
     parts = [numpy.sort(part) for part in numpy.array_split(order, folds)]
     target = flag.astype(float)
@@ -562,7 +565,9 @@ def investigate(
     skipped: list[str] = []
     input_rows = len(frame)
     if input_rows > MAX_ROWS:
-        rng = randomness.spawn(seed, "detectors.missingness.cap", 0)
+        rng = randomness.Stream(
+            seed=seed, component="detectors.missingness.cap", index=0
+        ).spawn()
         keep = numpy.sort(rng.choice(input_rows, MAX_ROWS, replace=False))
         frame = frame.iloc[keep]
         skipped.append(f"rows sampled to {MAX_ROWS} of {input_rows}")
@@ -675,118 +680,3 @@ def tipover(
     ]
     flip = min(flips, key=abs) if flips else None
     return Sensitivity(low, high, flip, flip is not None, baseline, steps)
-
-
-def provision(strategy: str) -> Any:
-    """Builds an unfitted imputer for a strategy name.
-
-    Args:
-        strategy: One of `STRATEGIES`.
-
-    Returns:
-        A scikit-learn imputer that keeps all-missing columns.
-
-    Raises:
-        ValueError: If `strategy` is not one of `STRATEGIES`.
-    """
-    if strategy in ("mean", "median"):
-        return impute.SimpleImputer(strategy=strategy, keep_empty_features=True)
-    if strategy == "knn":
-        return impute.KNNImputer(n_neighbors=5, keep_empty_features=True)
-    raise scmle.contracts.errors.InputError(
-        f"strategy must be one of {STRATEGIES}"
-    )
-
-
-def imputers(
-    values: numpy.ndarray, strategy: str, seed: int, folds: int = FOLDS
-) -> list[tuple[numpy.ndarray, numpy.ndarray, Any]]:
-    """Fits one imputer per fold on that fold's training rows only.
-
-    Args:
-        values: Array (n, p) with NaN for gaps.
-        strategy: One of `STRATEGIES`.
-        seed: Run seed for the fold split.
-        folds: Number of folds, at least 2.
-
-    Returns:
-        (train rows, held-out rows, fitted imputer) per fold. The fitted
-        state depends only on the train rows.
-    """
-    splitter = model_selection.KFold(
-        folds,
-        shuffle=True,
-        random_state=randomness.narrow(seed, "detectors.folds", 0),
-    )
-    return [
-        (train, held, fit(values, strategy, train))
-        for train, held in splitter.split(values)
-    ]
-
-
-def fit(values: numpy.ndarray, strategy: str, train: numpy.ndarray) -> Any:
-    """Fits an imputer on the rows `train` of `values` and nothing else.
-
-    Args:
-        values: Array (n, p) with NaN for gaps.
-        strategy: One of `STRATEGIES`.
-        train: Positions of the rows to fit on.
-
-    Returns:
-        The fitted imputer.
-    """
-    imputer = provision(strategy)
-    imputer.fit(values[train])
-    return imputer
-
-
-def benchmark(
-    values: numpy.ndarray,
-    seed: int = 0,
-    folds: int = FOLDS,
-    share: float = HOLDOUT_SHARE,
-) -> dict[str, float]:
-    """Measures held-out imputation error per strategy, fitted in the folds.
-
-    Within each fold a share of observed cells of the held-out rows is
-    hidden; the imputer, fitted on the training rows, fills them; the error
-    is the RMSE in units of the column standard deviation.
-
-    Args:
-        values: Array (n, p) with NaN for gaps.
-        seed: Run seed.
-        folds: Folds, at least 2.
-        share: Share of held-out observed cells to hide, in (0, 1).
-
-    Returns:
-        Strategy name -> mean standardized RMSE over folds (NaN when no
-        cell could be hidden in any fold).
-
-    Raises:
-        ValueError: If `share` is not strictly between 0 and 1.
-    """
-    if not 0.0 < share < 1.0:
-        raise scmle.contracts.errors.InputError("share must be within (0, 1)")
-    spread = numpy.nanstd(values, axis=0)
-    spread = numpy.where(spread > 0, spread, 1.0)
-    errors: dict[str, float] = {}
-    for strategy in STRATEGIES:
-        scores = []
-        for index, fold in enumerate(imputers(values, strategy, seed, folds)):
-            held, imputer = fold[1], fold[2]
-            block = values[held].copy()
-            # Hide each observed cell with probability `share`; the fold
-            # index varies the draw.
-            rng = randomness.spawn(seed, "detectors.imputation.holdout", index)
-            rows, cols = numpy.nonzero(~numpy.isnan(block))
-            chosen = rng.random(len(rows)) < share
-            rows, cols = rows[chosen], cols[chosen]
-            if len(rows) == 0:
-                continue
-            truth = block[rows, cols].copy()
-            block[rows, cols] = numpy.nan
-            filled = imputer.transform(block)
-            diff = (filled[rows, cols] - truth) / spread[cols]
-            scores.append(float(numpy.sqrt(numpy.mean(diff**2))))
-        errors[strategy] = float(numpy.mean(scores)) if scores else float("nan")
-    return errors

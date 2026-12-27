@@ -8,9 +8,8 @@ every function in the package that raises `BlockedError` or `LeakageError`;
 a site that raises and is not registered, or a registered site that no
 longer raises, fails CI, so no gate exists that the scorecard cannot see.
 
-A variable names a configuration field by its stored key. The keys renamed
-to single words (`tasks.renamed`) are still read in their old spelling for
-one release, with a warning, and stored under the new one.
+A variable names a configuration field by its stored key; a version-1 key
+renamed to a single word (`tasks.Config.renamed`) is refused.
 
     python -m benchmarks.registry        # compare the registry with the code
 """
@@ -21,7 +20,6 @@ import json
 import pathlib
 import sys
 import tomllib
-import warnings
 
 from scmle.contracts import errors
 from scmle.contracts import tasks
@@ -32,7 +30,7 @@ PACKAGE = ROOT / "scmle"
 ERRORS = frozenset({"BlockedError", "LeakageError"})
 CLAIMS = frozenset(f"C{n}" for n in range(1, 15))
 TEXTS = ("site", "error", "claim", "passes", "blocks", "override")
-RENAMED = tasks.renamed()
+RENAMED = tasks.Config.renamed()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -102,12 +100,11 @@ def parse(name: str, table: dict[str, object]) -> Gate:
     variables = table.get("variables", [])
     if not isinstance(variables, list):
         raise errors.InputError(f"{name}: variables must be a list")
-    for old in [str(v) for v in variables if v in RENAMED]:
-        warnings.warn(
-            f"{name}: variable {old} is deprecated and will be removed in "
-            f"the next release; write {RENAMED[old]}",
-            FutureWarning,
-            stacklevel=2,
+    retired = sorted(str(v) for v in variables if v in RENAMED)
+    if retired:
+        raise errors.InputError(
+            f"{name}: variables {retired} are version-1 names; write "
+            f"{[RENAMED[v] for v in retired]}"
         )
     return Gate(
         name,
@@ -117,7 +114,7 @@ def parse(name: str, table: dict[str, object]) -> Gate:
         str(table["passes"]),
         str(table["blocks"]),
         str(table["override"]),
-        tuple(RENAMED.get(str(v), str(v)) for v in variables),
+        tuple(str(v) for v in variables),
         str(table.get("certificate", "")),
     )
 

@@ -65,7 +65,7 @@ class Estimator:
         if vectorizer is None or estimator is None:
             raise errors.OrderError("classifier is not fitted")
         state = {
-            "config": self.config.to_dict(),
+            "config": self.config.encode(),
             "vocabulary": sorted(
                 (str(term), int(index))
                 for term, index in vectorizer.vocabulary_.items()
@@ -99,7 +99,7 @@ class Estimator:
         values = tuple(training_samples)
         if not values:
             raise errors.InputError("training_samples must not be empty")
-        dataset = document.Dataset(values)
+        dataset = document.Dataset(samples=values)
         report = dataset.curate()
         if report.blockers:
             raise errors.InputError(

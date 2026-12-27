@@ -112,17 +112,17 @@ def test_verify_rows_messages_are_exact():
 
 
 def test_hash_and_version_errors_are_exact_and_a_missing_hash_is_an_error():
-    record = make().to_dict()
+    record = make().encode()
     record["strategy"] = "other"
     assert message(
-        lambda: scmle.assurance.custody.manifest.Manifest.from_dict(record)
+        lambda: scmle.assurance.custody.manifest.Manifest.decode(record)
     ) == ("split manifest hash mismatch: the manifest was edited")
     del record["sha256"]
     assert message(
-        lambda: scmle.assurance.custody.manifest.Manifest.from_dict(record)
+        lambda: scmle.assurance.custody.manifest.Manifest.decode(record)
     ) == ("split manifest hash mismatch: the manifest was edited")
     assert message(
-        lambda: scmle.assurance.custody.manifest.Manifest.from_dict({})
+        lambda: scmle.assurance.custody.manifest.Manifest.decode({})
     ) == ("unsupported split manifest version")
 
 
@@ -139,7 +139,7 @@ def test_a_record_without_a_version_or_ids_is_unsupported_not_a_key_error():
 
 def test_a_v1_record_without_notes_loads_and_a_bad_fingerprint_is_exact():
     v1 = splitters.Manifest("random", 3, (0, 1), (2,), (((0,), (1,)),))
-    record = v1.to_dict()
+    record = v1.encode()
     record.pop("notes", None)
     assert scmle.assurance.custody.manifest.restore(record).notes == ()
     record["fingerprint"] = "0" * 16
@@ -149,18 +149,16 @@ def test_a_v1_record_without_notes_loads_and_a_bad_fingerprint_is_exact():
 
 
 def test_a_manifest_without_roots_loads_with_empty_roots():
-    record = make().to_dict()
+    record = make().encode()
     assert "roots" not in record
-    assert scmle.assurance.custody.manifest.Manifest.from_dict(
-        record
-    ).roots == (())
+    assert scmle.assurance.custody.manifest.Manifest.decode(record).roots == (
+        ()
+    )
 
 
 def test_pairs_of_a_root_are_stored_as_tuples_after_a_round_trip():
     manifest = make(roots=(("exploration", "a" * 64),))
-    loaded = scmle.assurance.custody.manifest.Manifest.from_dict(
-        manifest.to_dict()
-    )
+    loaded = scmle.assurance.custody.manifest.Manifest.decode(manifest.encode())
     assert loaded.roots == (("exploration", "a" * 64),)
     assert loaded == manifest
 
@@ -384,7 +382,7 @@ def test_sealed_rows_have_a_fresh_index_and_their_own_labels():
 def test_a_time_column_does_not_make_a_stratified_split_temporal():
     frame = make_frame()
     frame["t"] = numpy.arange(len(frame))
-    spec = make_spec(time_column="t")
+    spec = make_spec(time="t")
     ran = run(frame, spec=spec)
     assert not any("time blocks" in note for note in ran.outcome.manifest.notes)
     ran.vault.close()
@@ -411,7 +409,7 @@ def test_a_missing_class_in_c_means_no_confirmation_set():
     frame["g"] = numpy.arange(len(frame)) // 100
     frame["y"] = 0
     frame.loc[frame["g"] == 3, "y"] = 1
-    spec = make_spec(group_column="g")
+    spec = make_spec(group="g")
     split = splitters.Splitter(spec, scmle.contracts.tasks.Task.BINARY).split(
         frame
     )

@@ -11,13 +11,9 @@ import pytest
 
 from scmle.data.modalities.graph import Dataset
 from scmle.data.modalities.graph import Edge
-from scmle.data.modalities.graph import edgelist
-from scmle.data.modalities.graph import identify
-from scmle.data.modalities.graph import induct
-from scmle.data.modalities.graph import link
+from scmle.data.modalities.graph import Edgelist
 from scmle.data.modalities.graph import Node
 from scmle.data.modalities.graph import ParseError
-from scmle.data.modalities.graph import prepare
 from scmle.data.modalities.graph import ValidationError
 
 
@@ -79,8 +75,8 @@ def shifted_graph() -> Dataset:
 
 def test_reads_csv_and_jsonl_edges(valid_csv: Path, valid_jsonl: Path) -> None:
     """CSV and JSONL ingestion create immutable weighted edges."""
-    csv_edges = edgelist(valid_csv)
-    jsonl_edges = edgelist(valid_jsonl)
+    csv_edges = Edgelist().read(valid_csv)
+    jsonl_edges = Edgelist().read(valid_jsonl)
 
     assert csv_edges[0] == Edge("a", "b", 1.5)
     assert jsonl_edges[1] == Edge("b", "c")
@@ -99,15 +95,15 @@ def test_empty_fixture_is_a_valid_empty_graph(empty_csv: Path) -> None:
 def test_malformed_fixture_fails_closed(malformed_jsonl: Path) -> None:
     """Malformed JSONL is reported as a bounded input error."""
     with pytest.raises(ParseError, match="malformed JSONL"):
-        edgelist(malformed_jsonl)
+        Edgelist().read(malformed_jsonl)
 
 
 def test_invalid_weight_fails_closed() -> None:
     """Non-numeric and non-finite weights cannot enter the graph contract."""
     with pytest.raises(ParseError, match="non-numeric"):
-        link([{"source": "a", "target": "b", "weight": "bad"}])
+        Edgelist().link([{"source": "a", "target": "b", "weight": "bad"}])
     with pytest.raises(ParseError, match="invalid weight"):
-        link([{"source": "a", "target": "b", "weight": numpy.nan}])
+        Edgelist().link([{"source": "a", "target": "b", "weight": numpy.nan}])
     with pytest.raises(ValueError, match="finite"):
         Edge("a", "b", float("inf"))
 
@@ -142,7 +138,9 @@ def test_undirected_duplicate_detection_and_identity_are_canonical() -> None:
 
     assert first.identity == second.identity
     assert first.validate().codes == ("duplicate_edge",)
-    assert identify(first.nodes, first.edges, directed=False) == first.identity
+    assert Dataset(first.nodes, first.edges, directed=False).identity == (
+        first.identity
+    )
 
 
 def test_components_and_profiles_are_deterministic(
@@ -193,7 +191,7 @@ def test_graph_curation_reports_mixed_label_state():
 
 def test_temporal_edges_are_normalized_and_curated() -> None:
     """Timestamped edges are normalized to UTC and curated."""
-    edges = link(
+    edges = Edgelist(time="event_time").link(
         [
             {
                 "source": "a",
@@ -210,8 +208,7 @@ def test_temporal_edges_are_normalized_and_curated() -> None:
                 "target": "a",
                 "event_time": "2026-01-03T00:00:00+00:00",
             },
-        ],
-        time_column="event_time",
+        ]
     )
     graph = Dataset.connect(edges, nodes=["a", "b", "c"])
 
@@ -243,9 +240,8 @@ def test_temporal_graphs_fail_closed_on_mixed_or_invalid_time_state() -> None:
     quality_ids = {finding.identifier for finding in report.findings}
     assert "quality.graph-mixed-temporal-state" in quality_ids
     with pytest.raises(ParseError, match="invalid event time"):
-        link(
-            [{"source": "a", "target": "b", "event_time": "no-zone"}],
-            time_column="event_time",
+        Edgelist(time="event_time").link(
+            [{"source": "a", "target": "b", "event_time": "no-zone"}]
         )
 
 
@@ -275,8 +271,8 @@ def test_inductive_split_is_deterministic_and_withholds_cross_partition_edges(
     shifted_graph: Dataset,
 ) -> None:
     """Repeated seeded splits match and retain no crossing edges."""
-    first = induct(shifted_graph, seed=41)
-    second = induct(shifted_graph, seed=41)
+    first = shifted_graph.induct(seed=41)
+    second = shifted_graph.induct(seed=41)
 
     assert first == second
     assert set(first.train_nodes).isdisjoint(first.validation_nodes)
@@ -299,12 +295,7 @@ def test_feature_preparation_is_bounded_and_shift_fixture_is_observable(
     shifted_graph: Dataset,
 ) -> None:
     """Baseline preparation is finite, bounded, and exposes feature shift."""
-    prepared = prepare(
-        shifted_graph,
-        max_nodes=2,
-        max_features=3,
-        standardize=True,
-    )
+    prepared = shifted_graph.prepare(nodes=2, columns=3, standardize=True)
     unshifted = Dataset.connect(
         shifted_graph.edges,
         nodes=[
@@ -314,7 +305,7 @@ def test_feature_preparation_is_bounded_and_shift_fixture_is_observable(
         ],
         feature_names=("x", "y"),
     )
-    baseline = prepare(unshifted, max_features=3)
+    baseline = unshifted.prepare(columns=3)
 
     assert prepared.shape == (2, 3)
     assert prepared.names == ("x", "y", "out_degree")

@@ -144,7 +144,7 @@ class Parity:
     tolerance: float
     mismatches: tuple[str, ...]
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the report to a JSON-compatible record.
 
         Returns:
@@ -312,7 +312,9 @@ def handwrite(spec: dict[str, Any]) -> bundle.Bundle:
     model.coef_ = numpy.array([weights])
     model.intercept_ = numpy.array([spec["intercept"]])
     model.classes_ = numpy.array(spec["classes"])
-    plan = data.Blueprint(tuple(numeric), tuple(categorical))
+    plan = data.Blueprint(
+        numeric=tuple(numeric), categorical=tuple(categorical)
+    )
     return bundle.Bundle.create(
         pipeline,
         plan,
@@ -473,7 +475,7 @@ def crosscheck(
         }
     report = compare(
         expected, body["predictions"], body["probabilities"], tolerance
-    ).to_dict()
+    ).encode()
     missing = [key for key in serving.RESPONSE_KEYS if key not in body]
     if missing:
         report["passed"] = False

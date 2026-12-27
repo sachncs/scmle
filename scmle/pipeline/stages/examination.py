@@ -201,7 +201,7 @@ class Examination(interface.Stage):
             board.journal.trials,
             board.get(profiling.Partition).metric.maximize,
         )
-        return None if health is None else health.to_dict()
+        return None if health is None else health.encode()
 
     def tally(
         self,
@@ -226,14 +226,16 @@ class Examination(interface.Stage):
             board.services.spec.data,
             board.services.spec.validation.seed,
         )
-        fraction = board.services.spec.validation.test
+        sampler = streaming.Sampler(
+            fraction=board.services.spec.validation.test, seed=seed
+        )
         task = board.get(profiling.Partition).task
         labels, guesses, scores = [], [], []
         offset = 0
         for batch in source.batches():
             positions = numpy.arange(offset, offset + len(batch))
             offset += len(batch)
-            side = streaming.allot(positions, fraction, seed)
+            side = sampler.allot(positions)
             part = batch[side == streaming.LOCKED]
             if part.empty:
                 continue

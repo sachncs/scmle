@@ -8,7 +8,7 @@ from typing import Any
 from scmle.assurance.ledger import ledger
 from scmle.governance.deployment_ledger import grants
 from scmle.governance.deployment_ledger import kinds
-from scmle.monitoring import sequential_tests
+from scmle.monitoring import spending
 
 
 class Oversight:
@@ -31,7 +31,7 @@ class Oversight:
         self.closed: dict[str, str] = {}
         self.attestations: dict[str, dict[str, Any]] = {}
         self.used: dict[str, dict[str, Any]] = {}
-        self.promotion: sequential_tests.Sequence | None = None
+        self.promotion: spending.Sequence | None = None
         self.registered: list[str] = []
         self.decided: dict[str, dict[str, Any]] = {}
         self.halted = False
@@ -77,11 +77,11 @@ class Oversight:
             raise kinds.MisuseError("policy does not match its hash")
         self.header = dict(body)
         self.keys = frozenset(body["system_keys"])
-        self.promotion = sequential_tests.Sequence(
+        self.promotion = spending.Sequence(
             body["alpha_promo"], body.get("horizon")
         )
 
-    def sequence(self) -> sequential_tests.Sequence:
+    def sequence(self) -> spending.Sequence:
         """The alpha-spending sequence, which exists once `open` is in.
 
         Returns:
@@ -181,7 +181,7 @@ class Oversight:
                 bound to a different question, or it is signed with a key
                 the system holds. The signature and expiry are not checked.
         """
-        reply = grants.Attestation.from_dict(body)
+        reply = grants.Attestation.decode(body)
         escalation = self.escalations.get(reply.escalation)
         if escalation is None:
             raise kinds.MisuseError("attestation answers no escalation")
@@ -269,7 +269,7 @@ class Automation(Oversight):
                 envelope was already granted, or it is signed with a key the
                 system holds. The signature and expiry are not checked.
         """
-        grant = grants.Envelope.from_dict(body)
+        grant = grants.Envelope.decode(body)
         if grant.identifier in self.envelopes:
             raise kinds.MisuseError(
                 f"envelope {grant.identifier!r} was already granted"
@@ -278,7 +278,7 @@ class Automation(Oversight):
             raise kinds.MisuseError(
                 "envelope is signed with a key the system holds"
             )
-        self.envelopes[grant.identifier] = grant.to_dict()
+        self.envelopes[grant.identifier] = grant.encode()
         self.uses[grant.identifier] = {}
 
     def consume(self, body: Mapping[str, Any]) -> None:

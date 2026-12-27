@@ -210,7 +210,7 @@ class Responder(Exchange):
         with self.traced():
             if not self.identify() or not self.authorize("GET"):
                 return
-            with logs.bind(request=self.identifier):
+            with logs.Stamp.bind(request=self.identifier):
                 self.probe()
 
     def probe(self) -> None:
@@ -259,7 +259,7 @@ class Responder(Exchange):
                 200,
                 {
                     "schema_version": serving.SCHEMA_VERSION,
-                    "schema": adapter.bundle.schema.to_dict(),
+                    "schema": adapter.bundle.schema.encode(),
                     "schema_digest": adapter.layout,
                     "request_schema": serving.REQUEST_JSON_SCHEMA,
                     "response_schema": serving.RESPONSE_JSON_SCHEMA,
@@ -337,7 +337,7 @@ class Responder(Exchange):
         with self.traced():
             if not self.identify() or not self.authorize("POST"):
                 return
-            with logs.bind(request=self.identifier):
+            with logs.Stamp.bind(request=self.identifier):
                 self.accept()
 
     def accept(self) -> None:
@@ -441,7 +441,7 @@ class Responder(Exchange):
             self.fail(400, f"invalid JSON request: {error.msg}", "request")
             return
         adapter = self.adapter
-        request = serving.parse(payload, adapter.batch)
+        request = serving.Inquiry.parse(payload, adapter.batch)
         response = adapter.admission.run(lambda: adapter.score(request))
         response["request_id"] = self.identifier
         self.transmit(200, response)

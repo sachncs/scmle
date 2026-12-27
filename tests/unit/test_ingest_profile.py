@@ -109,7 +109,9 @@ def test_unordered_query_is_refused():
 
 
 def test_read_without_a_token_is_marked_unverified():
-    schema = connectors.Columns((connectors.Field("a", "int"),))
+    schema = connectors.Columns(
+        columns=(connectors.Field(name="a", kind="int"),)
+    )
     connector = connectors.Lakehouse(
         "warehouse://x/t",
         "select a from t order by a",
@@ -129,7 +131,7 @@ def test_budget_meter_is_deterministic_and_validates():
     def run():
         meter = budget.Meter(budget.Budget(scanned=100, queries=10))
         done = [meter.admit("s", f"u{k}", 30) for k in range(6)]
-        return done, [s.to_dict() for s in meter.stops], meter.rows
+        return done, [s.encode() for s in meter.stops], meter.rows
 
     assert run() == run()
     done, stops, rows = run()

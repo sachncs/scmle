@@ -62,10 +62,9 @@ class Checkpoint:
                 "checkpoint schema version must be positive"
             )
 
-    def to_dict(self) -> dict[str, object]:
+    def encode(self) -> dict[str, object]:
         """Returns a stable JSON-compatible description."""
-        return records.upgrade(
-            self.migrations,
+        return records.History(self.migrations).upgrade(
             {
                 "format": self.format,
                 "schema_version": self.schema_version,
@@ -125,10 +124,9 @@ class Contract:
             )
         object.__setattr__(self, "methods", tuple(sorted(set(self.methods))))
 
-    def to_dict(self) -> dict[str, object]:
+    def encode(self) -> dict[str, object]:
         """Returns a stable JSON-compatible description."""
-        return records.upgrade(
-            self.migrations,
+        return records.History(self.migrations).upgrade(
             {
                 "modality": self.modality.value,
                 "input_rank": self.rank,
@@ -176,7 +174,7 @@ class Explainability:
             self, "limitations", tuple(sorted(set(self.limitations)))
         )
 
-    def to_dict(self) -> dict[str, object]:
+    def encode(self) -> dict[str, object]:
         """Returns a stable JSON-compatible description."""
         return {
             "method": self.method,
@@ -234,10 +232,9 @@ class Contribution:
             )
         object.__setattr__(self, "values", values)
 
-    def to_dict(self) -> dict[str, object]:
+    def encode(self) -> dict[str, object]:
         """Returns JSON-compatible metadata without silently losing values."""
-        return records.upgrade(
-            self.migrations,
+        return records.History(self.migrations).upgrade(
             {
                 "method": self.method,
                 "target": self.target,
@@ -269,7 +266,7 @@ class Boundary:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {"model_family": "family", "required_extras": "extras"},
             parts={
                 "checkpoint": Checkpoint.migrations[0],
@@ -377,17 +374,17 @@ class Boundary:
             raise errors.InputError(f"{self.family} requires finite features")
         return matrix
 
-    def to_dict(self) -> dict[str, object]:
+    def encode(self) -> dict[str, object]:
         """Returns the complete declaration for evidence and diagnostics."""
         return {
             "family": self.family,
             "status": self.status.value,
             "modalities": [item.value for item in self.modalities],
             "extras": list(self.extras),
-            "checkpoint": self.checkpoint.to_dict(),
-            "inference": self.inference.to_dict(),
+            "checkpoint": self.checkpoint.encode(),
+            "inference": self.inference.encode(),
             "explanation": (
-                None if self.explanation is None else self.explanation.to_dict()
+                None if self.explanation is None else self.explanation.encode()
             ),
             "limitations": list(self.limitations),
         }

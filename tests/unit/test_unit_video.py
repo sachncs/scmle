@@ -11,7 +11,6 @@ import pytest
 from scmle.contracts import errors
 from scmle.data.modalities.video import dataset
 from scmle.data.modalities.video import evidence
-from scmle.data.modalities.video import frames
 from scmle.data.modalities.video import sample
 from scmle.data.modalities.video import splits
 from scmle.data.modalities.video import survey
@@ -109,20 +108,20 @@ def test_a_zero_tolerance_is_allowed():
 
 
 def test_canonical_source_and_time():
-    assert sample.identify(" ") == "memory://"
-    assert sample.identify("s3://v") == "s3://v"
-    assert sample.identify("v.mp4") == (
+    assert sample.Sample.identify(" ") == "memory://"
+    assert sample.Sample.identify("s3://v") == "s3://v"
+    assert sample.Sample.identify("v.mp4") == (
         pathlib.Path("v.mp4").resolve().as_uri()
     )
-    assert sample.timestamp("2020-01-01T00:00:00Z") == at(1)
+    assert sample.Sample.timestamp("2020-01-01T00:00:00Z") == at(1)
     with pytest.raises(sample.TemporalError) as raised:
-        sample.timestamp("2020-01-01T00:00:00")
+        sample.Sample.timestamp("2020-01-01T00:00:00")
     assert raised.value.details["code"] == "timezone_required"
     with pytest.raises(sample.TemporalError) as raised:
-        sample.timestamp("x")
+        sample.Sample.timestamp("x")
     assert raised.value.details["code"] == "invalid_observation_time"
     with pytest.raises(sample.TemporalError, match="datetime or text"):
-        sample.timestamp(1)
+        sample.Sample.timestamp(1)
 
 
 def test_from_bytes_builds_a_sample_and_enforces_limits():
@@ -142,16 +141,32 @@ def test_from_bytes_builds_a_sample_and_enforces_limits():
 def test_a_sample_validates_identity():
     digest = hashlib.sha256(b"x").hexdigest()
     with pytest.raises(errors.InputError, match="source"):
-        sample.Sample(" ", b"x", digest, meta())
+        sample.Sample(
+            source=" ", encoded=b"x", file_hash=digest, metadata=meta()
+        )
     with pytest.raises(errors.InputError, match="group_id"):
-        sample.Sample("s", b"x", digest, meta(), group=" ")
+        sample.Sample(
+            source="s",
+            encoded=b"x",
+            file_hash=digest,
+            metadata=meta(),
+            group=" ",
+        )
     with pytest.raises(errors.InputError, match="SHA-256 hex"):
-        sample.Sample("s", b"x", digest.upper(), meta())
+        sample.Sample(
+            source="s", encoded=b"x", file_hash=digest.upper(), metadata=meta()
+        )
     with pytest.raises(errors.InputError, match="does not match"):
-        sample.Sample("s", b"x", "0" * 64, meta())
+        sample.Sample(
+            source="s", encoded=b"x", file_hash="0" * 64, metadata=meta()
+        )
     with pytest.raises(sample.VideoError, match="empty"):
-        sample.Sample("s", b"", digest, meta())
-    timed = sample.Sample("s", b"x", digest, meta(), time=at(1))
+        sample.Sample(
+            source="s", encoded=b"", file_hash=digest, metadata=meta()
+        )
+    timed = sample.Sample(
+        source="s", encoded=b"x", file_hash=digest, metadata=meta(), time=at(1)
+    )
     assert timed.time == at(1)
 
 
@@ -207,18 +222,18 @@ def test_numerize_lists_metadata_features():
     [(10, 4, (0, 3, 6, 9)), (3, 8, (0, 1, 2)), (5, 1, (0,)), (1, 2, (0,))],
 )
 def test_stride_spaces_frame_indices_evenly(count, limit, expected):
-    # Enforces website/src/pages/docs/api.astro:395.
+    # Enforces website/src/pages/docs/api.astro:399.
     built = clip("mem://a", metadata=meta(frames=count))
-    assert frames.Frames.stride(built, limit) == expected
+    assert built.stride(limit) == expected
 
 
 def test_stride_needs_a_positive_limit():
     with pytest.raises(errors.InputError, match="max_frames"):
-        frames.Frames.stride(clip("mem://a"), 0)
+        clip("mem://a").stride(0)
 
 
 def test_summarize_records_frame_statistics_and_indices():
-    # Enforces website/src/pages/docs/api.astro:395.
+    # Enforces website/src/pages/docs/api.astro:399.
     data = dataset.Dataset((clip("mem://a", metadata=meta(frames=3)),))
     calls = []
 
@@ -268,17 +283,15 @@ def test_summarize_validates_its_arguments():
     ],
 )
 def test_measure_rejects_bad_frames(frame, code):
-    # Enforces website/src/pages/docs/api.astro:395.
+    # Enforces website/src/pages/docs/api.astro:399.
     with pytest.raises(sample.VideoError) as raised:
-        frames.measure(clip("mem://a"), lambda raw, index: frame, 7, 8)
+        clip("mem://a").measure(lambda raw, index: frame, 7, 8)
     assert raised.value.details["code"] == code
     assert raised.value.details["frame_index"] == 7
 
 
 def test_measure_accepts_frames_at_the_limits():
-    full = frames.measure(
-        clip("mem://a"), lambda raw, index: numpy.ones((2, 4)), 0, 8
-    )
+    full = clip("mem://a").measure(lambda raw, index: numpy.ones((2, 4)), 0, 8)
     assert full.dtype == numpy.float64
     assert full.shape == (2, 4)
 
@@ -286,22 +299,28 @@ def test_measure_accepts_frames_at_the_limits():
         raise RuntimeError
 
     with pytest.raises(sample.VideoError) as raised:
-        frames.measure(clip("mem://a"), failing, 0, 8)
+        clip("mem://a").measure(failing, 0, 8)
     assert raised.value.details["code"] == "frame_decode_failed"
 
 
 def test_features_validate_their_shape():
     with pytest.raises(errors.InputError, match="rows must match"):
-        evidence.Features(("a",), ("x",), ())
+        evidence.Features(sources=("a",), names=("x",), values=())
     with pytest.raises(errors.InputError, match="columns must match"):
-        evidence.Features(("a",), ("x",), ((1.0, 2.0),))
+        evidence.Features(sources=("a",), names=("x",), values=((1.0, 2.0),))
     with pytest.raises(errors.InputError, match="finite"):
-        evidence.Features(("a",), ("x",), ((numpy.nan,),))
+        evidence.Features(sources=("a",), names=("x",), values=((numpy.nan,),))
     with pytest.raises(errors.InputError, match="sampled frame metadata"):
-        evidence.Features(("a",), ("x",), ((1.0,),), ((0,), (1,)))
+        evidence.Features(
+            sources=("a",), names=("x",), values=((1.0,),), frames=((0,), (1,))
+        )
     with pytest.raises(errors.InputError, match="not be negative"):
-        evidence.Features(("a",), ("x",), ((1.0,),), ((-1,),))
-    built = evidence.Features(["a"], ["x"], [[1]], [[2.0]])
+        evidence.Features(
+            sources=("a",), names=("x",), values=((1.0,),), frames=((-1,),)
+        )
+    built = evidence.Features(
+        sources=["a"], names=["x"], values=[[1]], frames=[[2.0]]
+    )
     assert built.values == ((1.0,),)
     assert built.frames == ((2,),)
     assert built.sources == ("a",)
@@ -313,14 +332,18 @@ def test_features_validate_their_shape():
 def test_a_chronology_validates_and_detects_lookahead():
     early = clip("mem://a", observation_time=at(1))
     late = clip("mem://b", observation_time=at(3))
-    assert not evidence.Chronology(at(2), (early,), (late,)).lookahead
-    assert evidence.Chronology(at(2), (late,), ()).lookahead
+    assert not evidence.Chronology(
+        cutoff=at(2), train=(early,), future=(late,)
+    ).lookahead
+    assert evidence.Chronology(cutoff=at(2), train=(late,), future=()).lookahead
     with pytest.raises(errors.InputError, match="cutoff"):
-        evidence.Chronology(datetime.fromisoformat("2020-01-01"), (), ())
+        evidence.Chronology(
+            cutoff=datetime.fromisoformat("2020-01-01"), train=(), future=()
+        )
     with pytest.raises(errors.InputError, match="train videos"):
-        evidence.Chronology(at(1), (clip("mem://c"),), ())
+        evidence.Chronology(cutoff=at(1), train=(clip("mem://c"),), future=())
     with pytest.raises(errors.InputError, match="future videos"):
-        evidence.Chronology(at(1), (), (clip("mem://c"),))
+        evidence.Chronology(cutoff=at(1), train=(), future=(clip("mem://c"),))
 
 
 def test_split_keeps_groups_whole():
@@ -367,7 +390,9 @@ def test_synchronization_findings_are_ordered():
         ),
     )
     unknown = clip("mem://b", metadata=meta(tracks=1))
-    findings = survey.synchronization([drifted, unknown, clip("mem://c")])
+    findings = dataset.Dataset(
+        (drifted, unknown, clip("mem://c"))
+    ).synchronization()
     assert [f.identifier for f in findings] == [
         "quality.video-audio-sync-out-of-tolerance",
         "quality.video-audio-sync-unknown",
@@ -375,42 +400,46 @@ def test_synchronization_findings_are_ordered():
     assert findings[0].blocking
     assert findings[0].scope == {"sources": ["mem://a"]}
     assert findings[1].evidence == {"count": 1}
-    assert survey.synchronization([clip("mem://c")]) == []
+    assert dataset.Dataset((clip("mem://c"),)).synchronization() == []
 
 
 def test_drift_flags_encoding_and_dimensions():
-    profiles = [clip("mem://a").profile()]
-    assert survey.drift(profiles, ["mp4"], ["h264"], [(4, 2)]) == []
-    codec = survey.drift(profiles, ["mp4"], ["a", "b"], [(4, 2)])
+    data = dataset.Dataset((clip("mem://a"),))
+    assert data.drift(["mp4"], ["h264"], [(4, 2)]) == []
+    codec = data.drift(["mp4"], ["a", "b"], [(4, 2)])
     assert [f.identifier for f in codec] == ["quality.video-encoding-drift"]
-    sizes = survey.drift(profiles, ["mp4"], ["h264"], [(1, 1), (2, 2)])
+    sizes = data.drift(["mp4"], ["h264"], [(1, 1), (2, 2)])
     assert sizes[0].evidence == {"dimensions": [[1, 1], [2, 2]]}
 
 
 def test_timeline_reports_temporal_completeness():
-    # Enforces website/src/pages/docs/api.astro:397.
+    # Enforces website/src/pages/docs/api.astro:401.
     # Enforces website/src/pages/docs/data.astro:361.
     first = clip("mem://a", observation_time=at(2))
     second = clip("mem://b", observation_time=at(1))
-    assert survey.timeline([first, second]) == {
+    assert dataset.Dataset((first, second)).timeline() == {
         "status": "complete",
         "observation_time_min": at(1).isoformat(),
         "observation_time_max": at(2).isoformat(),
     }
-    assert survey.timeline([first, clip("mem://c")]) == {
+    assert dataset.Dataset((first, clip("mem://c"))).timeline() == {
         "status": "mixed",
         "timed_video_count": 1,
         "untimed_video_count": 1,
     }
-    assert survey.timeline([clip("mem://c")]) == {"status": "absent"}
+    assert dataset.Dataset((clip("mem://c"),)).timeline() == {
+        "status": "absent"
+    }
 
 
 def test_risks_flag_mixed_and_conflicting_labels():
-    assert survey.risks("h", {"str:a": 1}, ()) == []
-    assert survey.risks("h", {"unlabeled": 1}, ()) == []
+    assert survey.Survey.risks("h", {"str:a": 1}, ()) == []
+    assert survey.Survey.risks("h", {"unlabeled": 1}, ()) == []
     names = [
         f.identifier
-        for f in survey.risks("h", {"str:a": 1, "unlabeled": 1}, [{"x": 1}])
+        for f in survey.Survey.risks(
+            "h", {"str:a": 1, "unlabeled": 1}, [{"x": 1}]
+        )
     ]
     assert names == [
         "risk.video-mixed-label-state",

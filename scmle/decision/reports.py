@@ -90,7 +90,7 @@ def digest(path: Path) -> str | None:
     body = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(body, dict):
         raise errors.InputError(f"{path.name} is not a JSON object")
-    return hashlib.sha256(signing.canonicalise(body)).hexdigest()
+    return hashlib.sha256(signing.Signer.canonicalise(body)).hexdigest()
 
 
 def hashsums(folder: str | Path) -> dict[str, str | None]:
@@ -167,7 +167,7 @@ def value(
         ess_floor=rules.ess,
     )
     return {
-        **found.to_dict(),
+        **found.encode(),
         "rows": log.rows,
         "reward": "1 if the positive class occurred",
         "assumptions": [
@@ -211,7 +211,7 @@ def fairness(
         found = constraints.satisfy(
             outcome, actions, features[item.attribute].to_numpy(), item, alpha
         )
-        out.append({"attribute": item.attribute, **found.to_dict()})
+        out.append({"attribute": item.attribute, **found.encode()})
     return out
 
 
@@ -234,15 +234,17 @@ def plan(
     plan = layer.rollout if layer is not None else None
     if layer is None or plan is None:
         return None
-    plan_hash = hashlib.sha256(signing.canonicalise(plan.to_dict())).hexdigest()
+    plan_hash = hashlib.sha256(
+        signing.Signer.canonicalise(plan.encode())
+    ).hexdigest()
     budget = plan.budget()
     level = float(plan.promotion) / 2.0
     record: dict[str, Any] = {
-        "plan": plan.to_dict(),
+        "plan": plan.encode(),
         "plan_hash": plan_hash,
         "base_rate": base_rate,
         "first_experiment_level": level,
-        "budget": budget.to_dict(),
+        "budget": budget.encode(),
         "ran": False,
         "note": "design only: no experiment has run, so there is no "
         "assignment or decision; the first level shown is illustrative",

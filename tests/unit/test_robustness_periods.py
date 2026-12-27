@@ -34,7 +34,7 @@ def test_the_count_is_derived_from_the_rows_per_period():
 def test_a_stable_series_passes_with_ordered_contiguous_periods():
     found = periods.assess(frame(), "when", ["x", "kind"])
 
-    record = found.to_dict()
+    record = found.encode()
     assert found.status is shift.Status.PASS
     assert record["column"] == "when"
     assert [p["index"] for p in record["periods"]] == list(range(8))
@@ -53,7 +53,7 @@ def test_a_stable_series_passes_with_ordered_contiguous_periods():
 def test_a_level_jump_fails_in_the_later_periods_only():
     found = periods.assess(frame(jump=3.0), "when", ["x", "kind"])
 
-    record = found.to_dict()
+    record = found.encode()
     assert found.status is shift.Status.FAIL
     assert record["reason"] == (
         "4 of 7 later periods differ from the first (Benjamini-Hochberg "
@@ -119,15 +119,16 @@ def test_unparseable_times_are_unverifiable():
     assert found.reason == "the time column 'when' holds no orderable values"
 
 
-def test_the_period_record_validates_old_and_new_spellings():
+def test_the_period_record_validates_and_refuses_an_old_status():
     found = periods.assess(frame(jump=3.0), "when", ["x"])
 
-    report.periodic(found.to_dict())
-    report.periodic({"status": "not_run", "reason": "older report"})
-    with pytest.raises(
-        ValueError, match=r"^shift report has an unknown per-period status$"
-    ):
-        report.periodic({**found.to_dict(), "status": "bogus"})
+    report.periodic(found.encode())
+    for status in ("bogus", "not_run"):
+        with pytest.raises(
+            ValueError,
+            match=r"^shift report has an unknown per-period status$",
+        ):
+            report.periodic({**found.encode(), "status": status})
     with pytest.raises(
         ValueError,
         match="^shift report periods are missing "

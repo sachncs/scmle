@@ -132,7 +132,7 @@ class Incident:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {
                 "incident_id": "identifier",
                 "target_name": "target",
@@ -215,7 +215,7 @@ class Incident:
         if self.status is Phase.RESOLVED and not self.resolved:
             raise errors.InputError("resolved incidents require resolution")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns deterministic incident evidence at the current version.
 
         Returns:
@@ -228,7 +228,7 @@ class Incident:
         return {records.KEY: records.ORIGIN + len(self.migrations), **record}
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> "Incident":
+    def decode(cls, record: Mapping[str, Any]) -> "Incident":
         """Rebuilds an incident from a journal snapshot.
 
         Journal rows are verified as stored (`Incidents.read`) before
@@ -236,7 +236,7 @@ class Incident:
         and is migrated.
 
         Args:
-            record: A dict produced by `to_dict`.
+            record: A dict produced by `encode`.
 
         Returns:
             The incident.
@@ -245,7 +245,7 @@ class Incident:
             ValueError: If the version is not a positive integer or is newer
                 than this build.
         """
-        values = records.load("incident", cls.migrations, record)
+        values = records.History(cls.migrations, "incident").load(record)
         digests = values.get("digests")
         return cls(
             identifier=str(values["identifier"]),
@@ -339,7 +339,7 @@ class Incidents:
             path: The journal file.
         """
         self.path = pathlib.Path(path)
-        self.lock = durability.latch(self.path)
+        self.lock = durability.disk.latch(self.path)
 
     @serialized
     def read(self) -> tuple[dict[str, Any], ...]:
@@ -372,7 +372,7 @@ class Incidents:
                 raise errors.InputError(
                     "incident journal event digest is invalid"
                 )
-            incident = Incident.from_dict(record["incident"])
+            incident = Incident.decode(record["incident"])
             event_type = str(record.get("event_type", ""))
             expected_status = {
                 "opened": Phase.OPEN,
@@ -413,7 +413,7 @@ class Incidents:
         """
         latest: dict[str, Incident] = {}
         for record in self.read():
-            incident = Incident.from_dict(record["incident"])
+            incident = Incident.decode(record["incident"])
             latest[incident.identifier] = incident
         return tuple(latest.values())
 
@@ -592,7 +592,7 @@ class Incidents:
         previous_digest = str(existing[-1]["event_digest"]) if existing else ""
         event: dict[str, Any] = {
             "event_type": event_type,
-            "incident": incident.to_dict(),
+            "incident": incident.encode(),
             "previous_digest": previous_digest,
         }
         event["event_digest"] = digest(event)
@@ -603,7 +603,7 @@ class Incidents:
             )
             handle.flush()
             os.fsync(handle.fileno())
-        durability.flush(self.path.parent)
+        durability.disk.flush(self.path.parent)
 
 
 __all__ = [

@@ -114,7 +114,7 @@ def admissibility(attest: bool) -> str | None:
             path = Path(folder) / "attestations.json"
             path.write_text(
                 json.dumps(
-                    {"format_version": 1, "attestations": [item.to_dict()]}
+                    {"format_version": 1, "attestations": [item.encode()]}
                 ),
                 encoding="utf-8",
             )
@@ -128,7 +128,7 @@ def admissibility(attest: bool) -> str | None:
             screening.Screen: types.SimpleNamespace(ingest=None),
             surveying.Portrait: types.SimpleNamespace(
                 profile=types.SimpleNamespace(
-                    plan=data.Blueprint(("copy",), ())
+                    plan=data.Blueprint(numeric=("copy",), categorical=())
                 )
             ),
         }
@@ -572,7 +572,7 @@ def quarantined(attest: bool) -> str | None:
         )
         filed = lab.folder / "attestations.json"
         filed.write_text(
-            json.dumps({"format_version": 1, "attestations": [item.to_dict()]}),
+            json.dumps({"format_version": 1, "attestations": [item.encode()]}),
             encoding="utf-8",
         )
         options = {**options, "attestations": filed}
@@ -638,7 +638,8 @@ def exported(fault: str, part: str = "simulated") -> Any:
     if fault in ("offset", "lenient"):
         features[numeric[0]] = features[numeric[0]].astype(float) + OFFSET
     plan = data.Blueprint(
-        numeric, tuple(c for c in features.columns if c not in numeric)
+        numeric=numeric,
+        categorical=tuple(c for c in features.columns if c not in numeric),
     )
     training, held = features.iloc[HELD_OUT:], features.iloc[:HELD_OUT]
     fitted = preprocessing.instantiate(

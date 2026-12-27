@@ -84,7 +84,9 @@ def shifts(
                     else qualification.Decision.PASS
                 ),
                 subset=qualification.Subset.EXPLORATION,
-                seeds=randomness.seed(seed, FEATURE_SHIFT_ID, index),
+                seeds=randomness.Stream(
+                    seed=seed, component=FEATURE_SHIFT_ID, index=index
+                ).path(),
                 tier=qualification.Tier.UNVERIFIED,
             )
         )
@@ -213,7 +215,7 @@ class Prefilter:
             "requested": self.requested,
             "applied": self.applied,
             "gate": found.gate.value,
-            "thresholds": found.rule.to_dict(),
+            "thresholds": found.rule.encode(),
             "assessed": [f.name for f in found.findings],
             "fragile": sorted(fragile),
             "note": self.note,

@@ -70,19 +70,19 @@ def curation(**changes):
 
 def test_normalise_detaches_json_native_evidence():
     source = {"a": [1, 2], "b": {"c": None}}
-    made = findings.normalise(source)
+    made = findings.Observation.normalise(source)
     assert made == source
     assert made is not source
     with pytest.raises(TypeError):
-        findings.normalise({"a": object()})
+        findings.Observation.normalise({"a": object()})
 
 
 def test_an_observation_needs_a_note_with_text():
-    made = findings.Observation(None, {"x": 1})
+    made = findings.Observation(note=None, evidence={"x": 1})
     assert made.evidence == {"x": 1}
-    assert findings.Observation("n", {}).note == "n"
+    assert findings.Observation(note="n", evidence={}).note == "n"
     with pytest.raises(errors.InputError, match="note must not be empty"):
-        findings.Observation("  ", {})
+        findings.Observation(note="  ", evidence={})
 
 
 def test_severities_and_dispositions_are_the_stable_strings():
@@ -100,7 +100,7 @@ def test_a_finding_converts_raw_enum_values_and_round_trips():
     made = finding(severity="warning", disposition="waived")
     assert made.severity is findings.Severity.WARNING
     assert made.disposition is findings.Disposition.WAIVED
-    record = made.to_dict()
+    record = made.encode()
     assert record == {
         "identifier": "q.a",
         "rule": "rule.v1",
@@ -115,9 +115,9 @@ def test_a_finding_converts_raw_enum_values_and_round_trips():
         "blocking": True,
         "timestamp": STAMP,
     }
-    assert findings.Finding.from_dict(record) == made
+    assert findings.Finding.decode(record) == made
     del record["reviewer"]
-    assert findings.Finding.from_dict(record).reviewer is None
+    assert findings.Finding.decode(record).reviewer is None
 
 
 @pytest.mark.parametrize(
@@ -167,10 +167,10 @@ def test_glean_gives_an_observation_a_stable_identity():
 
 
 def test_vet_needs_finding_records():
-    findings.vet((finding(),))
-    findings.vet(())
+    findings.Finding.vet((finding(),))
+    findings.Finding.vet(())
     with pytest.raises(errors.KindError, match="must contain Finding records"):
-        findings.vet((finding(), "text"))
+        findings.Finding.vet((finding(), "text"))
 
 
 # ---- profiles: blueprint and portrait --------------------------------------
@@ -181,7 +181,7 @@ def node(name, *inputs):
 
 
 def test_profile_constants_are_the_documented_values():
-    assert profiles.HIGH_CARDINALITY_LEVELS == 20
+    assert profiles.CARDINALITY == 20
     assert profiles.BLUEPRINT.renames == {
         "extra_inputs": "extras",
         "high_cardinality": "cardinal",
@@ -202,7 +202,7 @@ def test_a_blueprint_names_its_features_and_sources():
     assert plan.sourced == ("a", "c", "raw")
     assert plan.pick("numeric") == ("a", "d")
     assert plan.pick("nothing") == ()
-    record = plan.to_dict()
+    record = plan.encode()
     assert record["extras"] == ["raw", "a"]
     assert record["cardinal"] == ["c"]
     assert record["derived"][0]["name"] == "d"
@@ -217,7 +217,7 @@ def portrait(**changes):
         "quality": ("q",),
         "risks": ("r",),
         "summary": {"rate": 0.5},
-        "plan": profiles.Blueprint(("a",), ()),
+        "plan": profiles.Blueprint(numeric=("a",), categorical=()),
     }
     values.update(changes)
     return profiles.Portrait(**values)
@@ -239,7 +239,7 @@ def test_a_portrait_reads_the_leakage_screen():
 
 def test_a_portrait_normalises_evidence_and_dumps_single_words():
     made = portrait(evidence=({"k": [1]},), missingness=({"c": "a"},))
-    record = made.to_dict()
+    record = made.encode()
     assert record["findings"] == {"quality": ["q"], "risk": ["r"]}
     assert record["plan"]["numeric"] == ["a"]
     assert record["evidence"] == [{"k": [1]}]
@@ -254,7 +254,7 @@ def test_a_portrait_normalises_evidence_and_dumps_single_words():
 
 
 def test_blocking_findings_without_a_safe_disposition_hold_release():
-    # Enforces website/src/pages/docs/api.astro:339.
+    # Enforces website/src/pages/docs/api.astro:343.
     # Enforces website/src/pages/docs/data.astro:186.
     # Enforces website/src/pages/docs/extensions.astro:208.
     # Enforces website/src/pages/docs/modalities.astro:41.
@@ -269,7 +269,7 @@ def test_blocking_findings_without_a_safe_disposition_hold_release():
 
 
 def test_a_curation_dumps_single_words():
-    record = curation().to_dict()
+    record = curation().encode()
     assert record["schema_version"] == 2
     assert record["rows"] == {"source": 12, "profiled": 10}
     assert record["read"] == 0.25
@@ -320,7 +320,7 @@ def test_a_datasheet_without_risks_or_owner_says_so():
 
 
 def test_a_datasheet_dumps_single_words():
-    record = profiles.Datasheet.distill(curation()).to_dict()
+    record = profiles.Datasheet.distill(curation()).encode()
     assert record["dataset"] == "ds_1"
     assert record["snapshot"] == "snap-1"
     assert record["use"].startswith("Training and evaluation")

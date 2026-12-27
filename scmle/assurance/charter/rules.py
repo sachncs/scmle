@@ -99,13 +99,13 @@ class Procedure:
         if not isinstance(self.stability, bool):
             raise errors.InputError("stability must be a boolean")
         for name in ("agreement", "exclusion"):
-            share = qualification.finite(getattr(self, name), name)
+            share = qualification.Field(name).finite(getattr(self, name))
             if not 0.0 < share <= 1.0:
                 raise errors.InputError(f"{name} must be within (0, 1]")
-        if qualification.finite(self.band, "band") <= 0.0:
+        if qualification.Field("band").finite(self.band) <= 0.0:
             raise errors.InputError("band must be positive")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the record.
 
         Returns:
@@ -114,16 +114,16 @@ class Procedure:
         return dataclasses.asdict(self)
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the rules from a dict.
 
         Keys other than the fields, and missing fields, are rejected with
-        the `ValueError` of `qualification.require`.
+        the `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt rules.
         """
-        return cls(**qualification.require(cls, record))
+        return cls(**qualification.Stored(cls).require(record))

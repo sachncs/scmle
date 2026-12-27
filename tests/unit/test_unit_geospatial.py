@@ -18,7 +18,6 @@ from scmle.data.modalities.geospatial import geometry
 from scmle.data.modalities.geospatial import linkage
 from scmle.data.modalities.geospatial import raster
 from scmle.data.modalities.geospatial import splits
-from scmle.data.modalities.geospatial import survey
 from scmle.data.modalities.geospatial import topology
 
 
@@ -40,32 +39,32 @@ def grid(crs="EPSG:3857", labels=None):
         )
         for i in range(4)
     )
-    return dataset.Dataset(features, crs=crs)
+    return dataset.Dataset(features=features, crs=crs)
 
 
 def test_verify_accepts_only_lowercase_digests():
-    geometry.verify("f", "a" * 64)
+    geometry.Placemark.verify("f", "a" * 64)
     with pytest.raises(errors.InputError, match="f must be a SHA-256"):
-        geometry.verify("f", "A" * 64)
+        geometry.Placemark.verify("f", "A" * 64)
     with pytest.raises(errors.InputError, match="SHA-256"):
-        geometry.verify("f", "a" * 63)
+        geometry.Placemark.verify("f", "a" * 63)
 
 
 def test_canonical_source_normalises_paths():
-    assert geometry.identify(" ") == "memory://"
-    assert geometry.identify("s3://x") == "s3://x"
-    assert geometry.identify("f.json") == (
+    assert geometry.Placemark.identify(" ") == "memory://"
+    assert geometry.Placemark.identify("s3://x") == "s3://x"
+    assert geometry.Placemark.identify("f.json") == (
         pathlib.Path("f.json").resolve().as_uri()
     )
 
 
 def test_observation_times_are_normalised_to_utc():
-    parsed = geometry.timestamp("2020-01-01T05:00:00+05:00")
+    parsed = geometry.Placemark.timestamp("2020-01-01T05:00:00+05:00")
     assert parsed == datetime(2020, 1, 1, tzinfo=UTC)
     assert parsed.tzinfo is not None
-    assert geometry.timestamp("2020-01-01T00:00:00z") == parsed
+    assert geometry.Placemark.timestamp("2020-01-01T00:00:00z") == parsed
     aware = datetime(2020, 1, 1, 1, tzinfo=timezone(timedelta(hours=1)))
-    assert geometry.timestamp(aware) == parsed
+    assert geometry.Placemark.timestamp(aware) == parsed
 
 
 @pytest.mark.parametrize(
@@ -79,13 +78,13 @@ def test_observation_times_are_normalised_to_utc():
 )
 def test_bad_observation_times_are_rejected(value, code):
     with pytest.raises(geometry.TemporalError) as raised:
-        geometry.timestamp(value)
+        geometry.Placemark.timestamp(value)
     assert raised.value.details["code"] == code
 
 
 def test_flatten_reads_nested_positions():
-    assert geometry.flatten([[1, 2], [3, 4.5]]) == (1.0, 2.0, 3.0, 4.5)
-    assert geometry.flatten((1, 2, 3)) == (1.0, 2.0, 3.0)
+    assert geometry.Geometry.flatten([[1, 2], [3, 4.5]]) == (1.0, 2.0, 3.0, 4.5)
+    assert geometry.Geometry.flatten((1, 2, 3)) == (1.0, 2.0, 3.0)
 
 
 @pytest.mark.parametrize(
@@ -101,7 +100,7 @@ def test_flatten_reads_nested_positions():
 )
 def test_flatten_rejects_bad_coordinates(value, code):
     with pytest.raises(geometry.GeometryError) as raised:
-        geometry.flatten(value)
+        geometry.Geometry.flatten(value)
     assert raised.value.details["code"] == code
 
 
@@ -110,7 +109,7 @@ def test_unpack_handles_collections_and_rejects_bad_types():
         "type": "GeometryCollection",
         "geometries": [point(1, 2), point(3, 4)],
     }
-    assert geometry.unpack(collection) == (1.0, 2.0, 3.0, 4.0)
+    assert geometry.Geometry.read(collection).leaves() == (1.0, 2.0, 3.0, 4.0)
     for bad, code in (
         ({"type": "Circle"}, "unsupported_geometry"),
         (
@@ -124,7 +123,7 @@ def test_unpack_handles_collections_and_rejects_bad_types():
         ),
     ):
         with pytest.raises(geometry.GeometryError) as raised:
-            geometry.unpack(bad)
+            geometry.Geometry.read(bad).leaves()
         assert raised.value.details["code"] == code
     assert len(geometry.GEOMETRY_TYPES) == 7
 
@@ -132,46 +131,48 @@ def test_unpack_handles_collections_and_rejects_bad_types():
 def test_autocorrelate_computes_morans_i():
     # Exact in real arithmetic; the platform's dot product may round the
     # last bit (0.5000000000000001 on Windows).
-    clustered = geometry.autocorrelate(numpy.array([1.0, 1.0, 3.0]), [(0, 1)])
+    clustered = topology.Topology.moran(numpy.array([1.0, 1.0, 3.0]), [(0, 1)])
     assert clustered == pytest.approx(0.5)
-    line = geometry.autocorrelate(
+    line = topology.Topology.moran(
         numpy.array([1.0, 2.0, 3.0]), [(0, 1), (1, 2)]
     )
     assert line == pytest.approx(0.0, abs=1e-12)
-    negative = geometry.autocorrelate(numpy.array([1.0, 3.0, 1.0]), [(0, 1)])
+    negative = topology.Topology.moran(numpy.array([1.0, 3.0, 1.0]), [(0, 1)])
     assert negative == pytest.approx(-1.0)
 
 
 def test_autocorrelate_rejects_unusable_inputs():
     with pytest.raises(errors.InputError, match="at least three"):
-        geometry.autocorrelate(numpy.array([1.0, 2.0]), [(0, 1)])
+        topology.Topology.moran(numpy.array([1.0, 2.0]), [(0, 1)])
     with pytest.raises(errors.InputError, match="at least three"):
-        geometry.autocorrelate(numpy.zeros((3, 1)), [(0, 1)])
+        topology.Topology.moran(numpy.zeros((3, 1)), [(0, 1)])
     with pytest.raises(errors.InputError, match="finite"):
-        geometry.autocorrelate(numpy.array([1.0, 2.0, numpy.nan]), [(0, 1)])
+        topology.Topology.moran(numpy.array([1.0, 2.0, numpy.nan]), [(0, 1)])
     with pytest.raises(errors.InputError, match="more than one unique"):
-        geometry.autocorrelate(numpy.ones(3), [(0, 1)])
+        topology.Topology.moran(numpy.ones(3), [(0, 1)])
     with pytest.raises(errors.InputError, match="neighbor pair"):
-        geometry.autocorrelate(numpy.array([1.0, 2.0, 3.0]), [])
+        topology.Topology.moran(numpy.array([1.0, 2.0, 3.0]), [])
 
 
 def test_substitute_replaces_one_axis_and_keeps_structure():
     line = {"type": "LineString", "coordinates": [[1, 2, 9], [3, 4, 9]]}
-    assert geometry.substitute(line, 1, 0) == {
+    assert geometry.Geometry.read(line).substitute(1, 0) == {
         "type": "LineString",
         "coordinates": [[1.0, 0.0, 9.0], [3.0, 0.0, 9.0]],
     }
     collection = {"type": "GeometryCollection", "geometries": [point(1, 2)]}
-    masked = geometry.substitute(collection, 0, 5)
+    masked = geometry.Geometry.read(collection).substitute(0, 5)
     assert masked["geometries"][0]["coordinates"] == [5.0, 2.0]
     with pytest.raises(errors.InputError, match="axis"):
-        geometry.substitute(line, 2, 0)
+        geometry.Geometry.read(line).substitute(2, 0)
     with pytest.raises(errors.InputError, match="baseline"):
-        geometry.substitute(line, 0, float("nan"))
+        geometry.Geometry.read(line).substitute(0, float("nan"))
     with pytest.raises(geometry.GeometryError, match="non-empty"):
-        geometry.substitute({"type": "Point", "coordinates": []}, 0, 0)
+        geometry.Geometry.read({"type": "Point", "coordinates": []}).substitute(
+            0, 0
+        )
     with pytest.raises(geometry.GeometryError, match="must contain"):
-        geometry.substitute({"type": "GeometryCollection"}, 0, 0)
+        geometry.Geometry.read({"type": "GeometryCollection"}).substitute(0, 0)
 
 
 def test_a_placemark_hashes_its_canonical_geometry():
@@ -251,7 +252,7 @@ def test_placemarks_read_a_feature_collection():
             },
         ],
     }
-    features = geometry.placemarks(document)
+    features = geometry.Placemark.parse(document)
     assert [f.identifier for f in features] == ["7", "1"]
     assert dict(features[1].properties) == {"a": 1}
 
@@ -276,45 +277,65 @@ def test_placemarks_read_a_feature_collection():
 )
 def test_placemarks_reject_malformed_documents(document, code):
     with pytest.raises(geometry.GeometryError) as raised:
-        geometry.placemarks(document)
+        geometry.Placemark.parse(document)
     assert raised.value.details["code"] == code
 
 
 def test_probe_checks_the_predicate_result():
     first, second = mark("a", 0, 0), mark("b", 1, 1)
-    assert linkage.probe(lambda a, b: True, first, second, "p") is True
-    falsy = linkage.probe(lambda a, b: numpy.bool_(False), first, second, "p")
+    assert (
+        linkage.Matcher(predicate=lambda a, b: True, name="p").probe(
+            first, second
+        )
+        is True
+    )
+    falsy = linkage.Matcher(
+        predicate=lambda a, b: numpy.bool_(False), name="p"
+    ).probe(first, second)
     assert isinstance(falsy, numpy.bool_)
     assert not falsy
     with pytest.raises(geometry.GeometryError) as raised:
-        linkage.probe(lambda a, b: 1, first, second, "p")
+        linkage.Matcher(predicate=lambda a, b: 1, name="p").probe(first, second)
     assert raised.value.details["result_type"] == "int"
     with pytest.raises(geometry.GeometryError) as raised:
-        linkage.probe(lambda a, b: 1 / 0, first, second, "p")
+        linkage.Matcher(predicate=lambda a, b: 1 / 0, name="p").probe(
+            first, second
+        )
     assert raised.value.details["exception"] == "ZeroDivisionError"
 
 
 def test_pairs_enforces_the_match_limit():
     left = [mark("a", 0, 0), mark("b", 1, 1)]
     right = [mark("c", 0, 0)]
-    matches = linkage.pairs(left, right, lambda a, b: True, "p", 2)
+    matches = linkage.Matcher(predicate=lambda a, b: True, name="p").pairs(
+        left, right, 2
+    )
     assert [(m.left, m.right) for m in matches] == [
         ("a", "c"),
         ("b", "c"),
     ]
     with pytest.raises(geometry.GeometryError, match="match limit"):
-        linkage.pairs(left, right, lambda a, b: True, "p", 1)
-    assert linkage.pairs(left, right, lambda a, b: False, "p", 1) == []
+        linkage.Matcher(predicate=lambda a, b: True, name="p").pairs(
+            left, right, 1
+        )
+    assert (
+        linkage.Matcher(predicate=lambda a, b: False, name="p").pairs(
+            left, right, 1
+        )
+        == []
+    )
 
 
 def test_transform_guards_feature_metadata():
-    # Enforces website/src/pages/docs/api.astro:525.
+    # Enforces website/src/pages/docs/api.astro:529.
     features = [mark("a", 1, 2, properties={"k": 1})]
 
     def shift(feature, source, target):
         return feature.substituted(0, 9)
 
-    moved = linkage.transform(features, shift, "A", "B", "t")
+    moved = linkage.Projection(
+        transformer=shift, source="A", target="B", name="t"
+    ).transform(features)
     assert moved[0].bounds[0] == 9.0
 
     def rename(feature, source, target):
@@ -333,25 +354,27 @@ def test_transform_guards_feature_metadata():
         (lambda f, s, t: "x", "invalid_transformer_result"),
     ):
         with pytest.raises(geometry.GeometryError) as raised:
-            linkage.transform(features, bad, "A", "B", "t")
+            linkage.Projection(
+                transformer=bad, source="A", target="B", name="t"
+            ).transform(features)
         assert raised.value.details["code"] == code
 
 
 def test_a_dataset_hash_binds_crs_and_ignores_order():
-    # Enforces website/src/pages/docs/api.astro:526.
+    # Enforces website/src/pages/docs/api.astro:530.
     first, second = mark("a", 0, 0), mark("b", 1, 1)
-    forward = dataset.Dataset((first, second), crs=" EPSG:4326 ")
+    forward = dataset.Dataset(features=(first, second), crs=" EPSG:4326 ")
     assert forward.crs == "EPSG:4326"
-    assert dataset.Dataset((second, first), crs="EPSG:4326").digest == (
-        forward.digest
-    )
-    assert dataset.Dataset((first, second)).digest != forward.digest
+    assert dataset.Dataset(
+        features=(second, first), crs="EPSG:4326"
+    ).digest == (forward.digest)
+    assert dataset.Dataset(features=(first, second)).digest != forward.digest
     with pytest.raises(geometry.GeometryError, match="at least one"):
-        dataset.Dataset(())
+        dataset.Dataset(features=())
     with pytest.raises(geometry.GeometryError, match="duplicate"):
-        dataset.Dataset((first, first))
+        dataset.Dataset(features=(first, first))
     with pytest.raises(errors.KindError, match="crs"):
-        dataset.Dataset((first,), crs=None)
+        dataset.Dataset(features=(first,), crs=None)
 
 
 def test_from_geojson_builds_a_dataset():
@@ -369,7 +392,7 @@ def test_from_geojson_builds_a_dataset():
 
 def test_spatial_join_reports_matches_and_unmatched_counts():
     left = grid()
-    right = dataset.Dataset((mark("r", 0, 0),), crs="EPSG:3857")
+    right = dataset.Dataset(features=(mark("r", 0, 0),), crs="EPSG:3857")
     report = left.join(right, lambda a, b: a.bounds == b.bounds, " near/v1 ")
     assert report.predicate == "near/v1"
     assert report.comparisons == 4
@@ -377,9 +400,9 @@ def test_spatial_join_reports_matches_and_unmatched_counts():
     assert report.unmatched_left_count == 3
     assert report.unmatched_right_count == 0
     assert report.matches[0].left == "0"
-    left.join(right, lambda a, b: False, "p", comparison_limit=4)
+    left.join(right, lambda a, b: False, "p", limit=4)
     with pytest.raises(geometry.GeometryError, match="comparison limit"):
-        left.join(right, lambda a, b: False, "p", comparison_limit=3)
+        left.join(right, lambda a, b: False, "p", limit=3)
 
 
 def test_vet_rejects_bad_join_arguments():
@@ -408,8 +431,8 @@ def test_reproject_binds_source_and_target():
     assert result.dataset.crs == "EPSG:4326"
     assert result.report.source_dataset_hash == source.digest
     assert result.report.features == 4
-    assert result.to_dict()["dataset_hash"] == result.dataset.digest
-    assert result.to_dict()["crs"] == "EPSG:4326"
+    assert result.encode()["dataset_hash"] == result.dataset.digest
+    assert result.encode()["crs"] == "EPSG:4326"
     with pytest.raises(errors.InputError, match="differ"):
         source.reproject("EPSG:3857", lambda f, s, t: f, "t")
     with pytest.raises(errors.InputError, match="target_crs"):
@@ -426,12 +449,12 @@ def test_a_reprojection_must_match_its_report():
     result = grid().reproject("B", lambda f, s, t: f, "t")
     other = grid(crs="C")
     with pytest.raises(errors.InputError, match="must match the transformed"):
-        dataset.Reprojection(other, result.report)
+        dataset.Reprojection(dataset=other, report=result.report)
     renamed = dataclasses.replace(
         result.report, target_dataset_hash=other.digest
     )
     with pytest.raises(errors.InputError, match="CRS must match"):
-        dataset.Reprojection(other, renamed)
+        dataset.Reprojection(dataset=other, report=renamed)
 
 
 def test_profile_spans_every_feature():
@@ -444,17 +467,19 @@ def test_profile_spans_every_feature():
 def test_timeline_reports_temporal_completeness():
     first = mark("a", 0, 0, time="2020-01-02T00:00:00Z")
     second = mark("b", 0, 0, time="2020-01-01T00:00:00Z")
-    assert survey.timeline([first, second]) == {
+    assert dataset.Dataset(features=(first, second)).timeline() == {
         "status": "complete",
         "observation_time_min": "2020-01-01T00:00:00+00:00",
         "observation_time_max": "2020-01-02T00:00:00+00:00",
     }
-    assert survey.timeline([first, mark("c", 0, 0)]) == {
+    assert dataset.Dataset(features=(first, mark("c", 0, 0))).timeline() == {
         "status": "mixed",
         "timed_feature_count": 1,
         "untimed_feature_count": 1,
     }
-    assert survey.timeline([mark("c", 0, 0)]) == {"status": "absent"}
+    assert dataset.Dataset(features=(mark("c", 0, 0),)).timeline() == {
+        "status": "absent"
+    }
 
 
 def test_curate_without_crs_blocks_and_skips_autocorrelation():
@@ -480,7 +505,9 @@ def test_curate_measures_autocorrelation_for_numeric_labels():
     assert report.findings == ()
     text = grid(labels=["a", "b", "c", "d"]).curate()
     assert text.profile["spatial_autocorrelation"]["status"] == "not_applicable"
-    few = dataset.Dataset((mark("a", 0, 0), mark("b", 1, 1)), crs="X").curate()
+    few = dataset.Dataset(
+        features=(mark("a", 0, 0), mark("b", 1, 1)), crs="X"
+    ).curate()
     assert few.profile["spatial_autocorrelation"]["status"] == "not_estimable"
 
 
@@ -490,7 +517,7 @@ def test_findings_flag_mixed_geometry_and_temporal_state():
         {"type": "LineString", "coordinates": [[0, 0], [1, 1]]},
         time="2020-01-01T00:00:00Z",
     )
-    data = dataset.Dataset((mark("a", 0, 0), line), crs="X")
+    data = dataset.Dataset(features=(mark("a", 0, 0), line), crs="X")
     names = [f.identifier for f in data.curate().findings]
     assert names == [
         "quality.geospatial-mixed-temporal-state",
@@ -500,7 +527,7 @@ def test_findings_flag_mixed_geometry_and_temporal_state():
 
 def test_connect_builds_symmetric_nearest_neighbour_edges():
     data = dataset.Dataset(
-        (mark("a", 0, 0), mark("b", 1, 0), mark("c", 5, 0)), crs="X"
+        features=(mark("a", 0, 0), mark("b", 1, 0), mark("c", 5, 0)), crs="X"
     )
     assert data.connect(1) == ((0, 1), (1, 2))
     assert data.connect(2) == ((0, 1), (0, 2), (1, 2))
@@ -509,7 +536,7 @@ def test_connect_builds_symmetric_nearest_neighbour_edges():
     with pytest.raises(errors.InputError, match="neighbor_count"):
         data.connect(0)
     with pytest.raises(geometry.GeometryError, match="CRS"):
-        dataset.Dataset(data.features).connect(1)
+        dataset.Dataset(features=data.features).connect(1)
 
 
 def test_collect_checks_value_count_and_type():
@@ -542,7 +569,7 @@ def test_spatial_autocorrelation_validates_and_is_seeded():
     with pytest.raises(geometry.GeometryError) as raised:
         data.autocorrelate([1, 1, 1, 1])
     assert raised.value.details["code"] == "statistic_not_estimable"
-    two = dataset.Dataset((mark("a", 0, 0), mark("b", 1, 1)), crs="X")
+    two = dataset.Dataset(features=(mark("a", 0, 0), mark("b", 1, 1)), crs="X")
     with pytest.raises(geometry.GeometryError, match="three features"):
         two.autocorrelate([1, 2])
     assert topology.MAX_PERMUTATIONS == 10_000
@@ -551,29 +578,29 @@ def test_spatial_autocorrelation_validates_and_is_seeded():
 def test_permutation_p_value_counts_exceedances():
     values = numpy.array([1.0, 2.0, 3.0, 4.0])
     edges = [(0, 1), (2, 3)]
-    assert topology.permute(values, edges, 0.0, 0, 0) is None
-    assert topology.permute(values, edges, 0.0, 9, 0) == 1.0
-    assert topology.permute(values, edges, 99.0, 9, 0) == 0.1
+    assert topology.Topology.permute(values, edges, 0.0, 0, 0) is None
+    assert topology.Topology.permute(values, edges, 0.0, 9, 0) == 1.0
+    assert topology.Topology.permute(values, edges, 99.0, 9, 0) == 0.1
 
 
 def test_prepare_features_lists_bounds_and_centroids():
     line = geometry.Placemark(
         "l", {"type": "LineString", "coordinates": [[0, 0], [2, 4]]}
     )
-    prepared = dataset.Dataset((line,), crs="X").prepare()
+    prepared = dataset.Dataset(features=(line,), crs="X").prepare()
     assert prepared.values == ((0.0, 0.0, 2.0, 4.0, 2.0, 4.0, 1.0, 2.0, 4.0),)
     assert prepared.names[-1] == "coordinate_value_count"
     assert prepared.crs == "X"
     with pytest.raises(geometry.GeometryError, match="CRS"):
-        dataset.Dataset((line,)).prepare()
+        dataset.Dataset(features=(line,)).prepare()
 
 
 def test_envelop_and_straddle_count_blocks():
-    # Enforces website/src/pages/docs/api.astro:449.
+    # Enforces website/src/pages/docs/api.astro:453.
     line = geometry.Placemark(
         "l", {"type": "LineString", "coordinates": [[0, 0], [2.5, 0.5]]}
     )
-    data = dataset.Dataset((line, mark("p", 1, 0)), crs="X")
+    data = dataset.Dataset(features=(line, mark("p", 1, 0)), crs="X")
     assert data.envelop(1.0) == {"l": (0, 0, 2, 0), "p": (1, 0, 1, 0)}
     leakage = data.straddle(1.0, max_blocks_per_feature=2)
     assert leakage.blocks == (("l", 3), ("p", 1))
@@ -587,14 +614,14 @@ def test_envelop_and_straddle_count_blocks():
     with pytest.raises(errors.InputError, match="block_size"):
         data.envelop(float("inf"))
     with pytest.raises(geometry.GeometryError, match="CRS"):
-        dataset.Dataset((line,)).envelop(1.0)
+        dataset.Dataset(features=(line,)).envelop(1.0)
 
 
 def test_tile_keeps_each_block_in_one_partition():
-    # Enforces website/src/pages/docs/api.astro:449.
+    # Enforces website/src/pages/docs/api.astro:453.
     # Enforces website/src/pages/docs/data.astro:354.
     features = tuple(mark(str(i), float(i), 0.0) for i in range(10))
-    data = dataset.Dataset(features, crs="X")
+    data = dataset.Dataset(features=features, crs="X")
     partition = data.tile(2.0, 0.2, 0.2, seed=0)
     assert len(partition.blocks["validation"]) == 1
     assert len(partition.blocks["test"]) == 1
@@ -612,13 +639,15 @@ def test_tile_keeps_each_block_in_one_partition():
 def test_cutover_puts_the_cutoff_in_training():
     early = mark("a", 0, 0, time="2020-01-01T00:00:00Z")
     late = mark("b", 0, 0, time="2020-01-02T00:00:00Z")
-    data = dataset.Dataset((early, late))
+    data = dataset.Dataset(features=(early, late))
     chronology = data.cutover("2020-01-01T00:00:00+00:00")
     assert [f.identifier for f in chronology.train] == ["a"]
     assert [f.identifier for f in chronology.future] == ["b"]
     assert chronology.cutoff == datetime(2020, 1, 1, tzinfo=UTC)
     with pytest.raises(geometry.TemporalError, match="every feature"):
-        dataset.Dataset((early, mark("c", 0, 0))).cutover("2020-01-01T00:00Z")
+        dataset.Dataset(features=(early, mark("c", 0, 0))).cutover(
+            "2020-01-01T00:00Z"
+        )
     assert isinstance(data, splits.Splits)
 
 
@@ -688,12 +717,12 @@ def test_extent_projects_the_window_boundaries():
 
 
 def test_a_homogeneous_projector_divides_and_detects_singularity():
-    project = raster.projector((2, 0, 0, 0, 2, 0, 0, 0, 2))
-    assert project(3, 4) == (3.0, 4.0)
-    singular = raster.projector((1, 0, 0, 0, 1, 0, 1, 0, 0))
-    assert singular(1, 0) == (1.0, 0.0)
+    project = raster.Projector.read((2, 0, 0, 0, 2, 0, 0, 0, 2))
+    assert project.project(3, 4) == (3.0, 4.0)
+    singular = raster.Projector.read((1, 0, 0, 0, 1, 0, 1, 0, 0))
+    assert singular.project(1, 0) == (1.0, 0.0)
     with pytest.raises(geometry.GeometryError, match="singular"):
-        singular(0, 5)
+        singular.project(0, 5)
     tile = payload_tile(transform=(1, 0, 0, 0, 1, 0, 0, 0, 1))
     assert tile.extent(0, 1, 0, 1) == (0.0, 0.0, 1.0, 1.0)
 

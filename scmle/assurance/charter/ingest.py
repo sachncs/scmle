@@ -19,7 +19,6 @@ from typing import ClassVar
 from typing import Self
 
 from scmle.contracts import errors
-from scmle.contracts import evidence
 from scmle.contracts import qualification
 from scmle.contracts import records
 
@@ -44,7 +43,7 @@ def nonnegative(value: Any, name: str) -> float:
         ValueError: If `value` is not a finite int or float (a bool is
             rejected) or is negative.
     """
-    number = qualification.finite(value, name)
+    number = qualification.Field(name).finite(value)
     if number < 0:
         raise errors.InputError(f"{name} must not be negative")
     return number
@@ -67,11 +66,11 @@ class Attribute:
     def __post_init__(self) -> None:
         """Validates the record.
 
-        A blank `name` raises `ValueError` (from `evidence.require`).
+        A blank `name` raises `ValueError` (from `qualification.Field.require`).
         """
-        evidence.require(self.name, "name")
+        qualification.Field("name").require(self.name)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the record.
 
         Returns:
@@ -80,19 +79,19 @@ class Attribute:
         return dataclasses.asdict(self)
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the record from a dict.
 
         Keys other than the fields, and missing fields, are rejected with
-        the `ValueError` of `qualification.require`.
+        the `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt record.
         """
-        return cls(**qualification.require(cls, record))
+        return cls(**qualification.Stored(cls).require(record))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -118,12 +117,12 @@ class Pass:
             ValueError: If `field` is blank, `kind` is not in `PASS_KINDS`,
                 or `size` is not an integer of at least 1.
         """
-        evidence.require(self.field, "field")
+        qualification.Field("field").require(self.field)
         if self.kind not in PASS_KINDS:
             raise errors.InputError(f"kind must be one of {PASS_KINDS}")
-        qualification.count(self.size, "size", minimum=1)
+        qualification.Field("size").count(self.size, minimum=1)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the record.
 
         Returns:
@@ -132,19 +131,19 @@ class Pass:
         return dataclasses.asdict(self)
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the record from a dict.
 
         Keys other than the fields, and missing fields, are rejected with
-        the `ValueError` of `qualification.require`.
+        the `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt record.
         """
-        return cls(**qualification.require(cls, record))
+        return cls(**qualification.Stored(cls).require(record))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -172,16 +171,16 @@ class Entity:
             ValueError: If `fields` or `passes` is not a tuple or is empty,
                 two fields share a name, or `column` is blank.
         """
-        qualification.tupled(self.fields, "fields")
-        qualification.tupled(self.passes, "passes")
+        qualification.Field("fields").tupled(self.fields)
+        qualification.Field("passes").tupled(self.passes)
         if not self.fields or not self.passes:
             raise errors.InputError("an entity block needs fields and passes")
         names = [f.name for f in self.fields]
         if len(set(names)) != len(names):
             raise errors.InputError("duplicate entity field")
-        evidence.require(self.column, "column")
+        qualification.Field("column").require(self.column)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the block.
 
         Returns:
@@ -189,28 +188,28 @@ class Entity:
             and `column`.
         """
         return {
-            "fields": [f.to_dict() for f in self.fields],
-            "passes": [p.to_dict() for p in self.passes],
+            "fields": [f.encode() for f in self.fields],
+            "passes": [p.encode() for p in self.passes],
             "column": self.column,
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the block from a dict.
 
         Keys other than the fields, and missing fields, are rejected with
-        the `ValueError` of `qualification.require`.
+        the `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt block.
         """
-        record = qualification.require(cls, record)
+        record = qualification.Stored(cls).require(record)
         return cls(
-            tuple(Attribute.from_dict(f) for f in record["fields"]),
-            tuple(Pass.from_dict(p) for p in record["passes"]),
+            tuple(Attribute.decode(f) for f in record["fields"]),
+            tuple(Pass.decode(p) for p in record["passes"]),
             record["column"],
         )
 
@@ -233,12 +232,12 @@ class Total:
         """Validates the record.
 
         A blank `column` or a `total` that is not finite raises `ValueError`
-        (from `evidence.require` and `qualification.finite`).
+        (from `qualification.Field.require` and `qualification.Field.finite`).
         """
-        evidence.require(self.column, "column")
-        qualification.finite(self.total, "total")
+        qualification.Field("column").require(self.column)
+        qualification.Field("total").finite(self.total)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the record.
 
         Returns:
@@ -247,19 +246,19 @@ class Total:
         return dataclasses.asdict(self)
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the record from a dict.
 
         Keys other than the fields, and missing fields, are rejected with
-        the `ValueError` of `qualification.require`.
+        the `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt record.
         """
-        return cls(**qualification.require(cls, record))
+        return cls(**qualification.Stored(cls).require(record))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -295,10 +294,10 @@ class Totals:
                 lower-case hex digits, or none of `rows`, `sums` and
                 `checksum` is declared.
         """
-        evidence.require(self.view, "view")
-        qualification.tupled(self.sums, "sums")
+        qualification.Field("view").require(self.view)
+        qualification.Field("sums").tupled(self.sums)
         if self.rows is not None:
-            qualification.count(self.rows, "rows")
+            qualification.Field("rows").count(self.rows)
         if (self.column is None) != (self.checksum is None):
             raise errors.InputError("checksum and column go together")
         if self.checksum is not None and not HEX64.match(self.checksum):
@@ -308,7 +307,7 @@ class Totals:
                 f"nothing is declared for view {self.view!r}"
             )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the record.
 
         Returns:
@@ -318,29 +317,29 @@ class Totals:
         return {
             "view": self.view,
             "rows": self.rows,
-            "sums": [s.to_dict() for s in self.sums],
+            "sums": [s.encode() for s in self.sums],
             "column": self.column,
             "checksum": self.checksum,
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the record from a dict.
 
         Keys other than the fields, and missing fields, are rejected with
-        the `ValueError` of `qualification.require`.
+        the `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt record.
         """
-        record = qualification.require(cls, record)
+        record = qualification.Stored(cls).require(record)
         return cls(
             record["view"],
             record["rows"],
-            tuple(Total.from_dict(s) for s in record["sums"]),
+            tuple(Total.decode(s) for s in record["sums"]),
             record["column"],
             record["checksum"],
         )
@@ -356,7 +355,7 @@ class Expectation:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(renames={}, parts={"tables": Totals.migrations[0]}),
+        records.Nested(renames={}, parts={"tables": Totals.migrations[0]}),
     )
 
     tables: tuple[Totals, ...]
@@ -368,7 +367,7 @@ class Expectation:
             ValueError: If `tables` is not a tuple or is empty, or two
                 records name the same view.
         """
-        qualification.tupled(self.tables, "tables")
+        qualification.Field("tables").tupled(self.tables)
         if not self.tables:
             raise errors.InputError(
                 "a reconcile block needs at least one table"
@@ -377,29 +376,29 @@ class Expectation:
         if len(set(names)) != len(names):
             raise errors.InputError("duplicate view in the reconcile block")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the block.
 
         Returns:
             A JSON-ready dict with `tables` as a list of dicts.
         """
-        return {"tables": [t.to_dict() for t in self.tables]}
+        return {"tables": [t.encode() for t in self.tables]}
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the block from a dict.
 
         Keys other than the fields, and missing fields, are rejected with
-        the `ValueError` of `qualification.require`.
+        the `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt block.
         """
-        record = qualification.require(cls, record)
-        return cls(tuple(Totals.from_dict(t) for t in record["tables"]))
+        record = qualification.Stored(cls).require(record)
+        return cls(tuple(Totals.decode(t) for t in record["tables"]))
 
 
 def fold(layout: records.Layout) -> records.Layout:
@@ -414,7 +413,7 @@ def fold(layout: records.Layout) -> records.Layout:
     """
     if not EPSILONS.keys() & layout.keys():
         return layout
-    return records.gather(layout, {"tolerances": EPSILONS})
+    return records.Nested(groups={"tolerances": EPSILONS}).gather(layout)
 
 
 def unfold(layout: records.Layout) -> records.Layout:
@@ -428,7 +427,7 @@ def unfold(layout: records.Layout) -> records.Layout:
     """
     if "tolerances" not in layout:
         return layout
-    return records.scatter(layout, {"tolerances": EPSILONS})
+    return records.Nested(groups={"tolerances": EPSILONS}).scatter(layout)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -490,11 +489,11 @@ class Ingestion:
                 "feature_budget": "features",
                 "delta_rec": "reconciliation",
             },
-            change=lambda layout: records.nest(
+            change=lambda layout: records.Nested(
                 {}, parts={"reconcile": Expectation.migrations[0]}
             ).upgrade(fold(layout)),
             revert=lambda layout: unfold(
-                records.nest(
+                records.Nested(
                     {}, parts={"reconcile": Expectation.migrations[0]}
                 ).downgrade(layout)
             ),
@@ -527,20 +526,20 @@ class Ingestion:
         for name in ("queries", "scanned"):
             value = getattr(self, name)
             if value is not None:
-                qualification.count(value, name)
+                qualification.Field(name).count(value)
         if self.seconds is not None:
             nonnegative(self.seconds, "seconds")
-        qualification.count(self.features, "features", minimum=1)
-        qualification.tupled(self.windows, "windows")
+        qualification.Field("features").count(self.features, minimum=1)
+        qualification.Field("windows").tupled(self.windows)
         if not self.windows or len(set(self.windows)) != len(self.windows):
             raise errors.InputError("windows must be non-empty and distinct")
         for window in self.windows:
-            if qualification.finite(window, "window") <= 0:
+            if qualification.Field("window").finite(window) <= 0:
                 raise errors.InputError("windows must be positive")
         for name in ("lag", "reconciliation"):
             nonnegative(getattr(self, name), name)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the block.
 
         Returns:
@@ -552,41 +551,40 @@ class Ingestion:
         record["windows"] = list(self.windows)
         del record["entity"], record["reconcile"]
         if self.entity is not None:
-            record["entity"] = self.entity.to_dict()
+            record["entity"] = self.entity.encode()
         if self.reconcile is not None:
-            record["reconcile"] = self.reconcile.to_dict()
+            record["reconcile"] = self.reconcile.encode()
         return record
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the block from a dict.
 
         `entity` and `reconcile` may be absent and then default to None.
         Other missing fields, and keys that are not fields, are rejected
-        with the `ValueError` of `qualification.require`.
+        with the `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt block.
         """
-        values: dict[str, Any] = qualification.require(
-            cls,
+        values: dict[str, Any] = qualification.Stored(cls).require(
             {
                 "entity": None,
                 "reconcile": None,
-                **records.load(cls.__name__, cls.migrations, record),
-            },
+                **records.History(cls.migrations, cls.__name__).load(record),
+            }
         )
         values["windows"] = tuple(values["windows"])
         values["tolerances"] = Tolerances(
-            **qualification.require(Tolerances, values["tolerances"])
+            **qualification.Stored(Tolerances).require(values["tolerances"])
         )
         block = values["entity"]
-        values["entity"] = None if block is None else Entity.from_dict(block)
+        values["entity"] = None if block is None else Entity.decode(block)
         totals = values["reconcile"]
         values["reconcile"] = (
-            None if totals is None else Expectation.from_dict(totals)
+            None if totals is None else Expectation.decode(totals)
         )
         return cls(**values)

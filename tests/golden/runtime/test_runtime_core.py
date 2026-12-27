@@ -29,21 +29,22 @@ class TestRandomness:
         out = {}
         for seed, name, index in [(0, "check", 0), (7, " drift ", 2)]:
             key = f"{seed}/{name}/{index}"
+            stream = randomness.Stream(seed=seed, component=name, index=index)
             out[key] = {
-                "derive": randomness.derive(name.strip()),
-                "narrow": randomness.narrow(seed, name, index),
-                "seed": randomness.seed(seed, name, index),
-                "draws": randomness.spawn(seed, name, index).random(4),
-                "state": randomness.sequence(seed, name, index).generate_state(
-                    2
-                ),
-                "vet": randomness.vet(seed, name, index),
+                "derive": stream.words(),
+                "narrow": stream.narrow(),
+                "seed": stream.path(),
+                "draws": stream.spawn().random(4),
+                "state": stream.sequence().generate_state(2),
+                "vet": stream.component,
             }
         out["errors"] = [
-            golden.attempt(randomness.vet, -1, "a", 0),
-            golden.attempt(randomness.vet, 0, "  ", 0),
-            golden.attempt(randomness.vet, True, "a", 0),
-            golden.attempt(randomness.vet, 0, "a", -2),
+            golden.attempt(randomness.Stream, seed=-1, component="a", index=0),
+            golden.attempt(randomness.Stream, seed=0, component="  ", index=0),
+            golden.attempt(
+                randomness.Stream, seed=True, component="a", index=0
+            ),
+            golden.attempt(randomness.Stream, seed=0, component="a", index=-2),
         ]
         golden.check(out)
 
@@ -87,14 +88,14 @@ class TestRetry:
             factor=3.0,
             max_delay_seconds=2.0,
         )
-        stored = policy.to_dict()
+        stored = policy.encode()
         out = {
-            "default": retry.Retries().to_dict(),
+            "default": retry.Retries().encode(),
             "delays": policy.delays(),
             "delay": [policy.delay(n) for n in range(1, 6)],
             "stored": stored,
-            "read": retry.Retries.read(stored),
-            "readold": retry.Retries.read(policy.anchor()),
+            "read": retry.Retries.decode(stored),
+            "readold": retry.Retries.decode(policy.anchor()),
             "anchor": policy.anchor(),
             "invalid": [
                 golden.attempt(retry.Retries, attempts=0),
@@ -119,7 +120,7 @@ class TestRetry:
             "eacces": OSError(errno.EACCES, "denied"),
             "value": ValueError("v"),
         }
-        golden.check({k: retry.transient(v) for k, v in cases.items()})
+        golden.check({k: retry.Transience.judge(v) for k, v in cases.items()})
 
     def test_call(self, golden):
         waits = []
@@ -132,16 +133,15 @@ class TestRetry:
             return "done"
 
         policy = retry.Retries(attempts=4, base_delay_seconds=1.0)
-        result = retry.call(flaky, policy, sleep=waits.append)
+        result = policy.call(flaky, sleep=waits.append)
         exhausted = []
 
         def always():
             raise retry.TransientError("again")
 
         failure = golden.attempt(
-            retry.call,
+            retry.Retries(attempts=2).call,
             always,
-            retry.Retries(attempts=2),
             sleep=exhausted.append,
         )
 
@@ -155,14 +155,11 @@ class TestRetry:
                 "waits": waits,
                 "failure": failure,
                 "exhaustedwaits": exhausted,
-                "fatal": golden.attempt(
-                    retry.call, fatal, policy, sleep=waits.append
-                ),
+                "fatal": golden.attempt(policy.call, fatal, sleep=waits.append),
                 "custom": golden.attempt(
-                    retry.call,
+                    retry.Retries(attempts=2).call,
                     fatal,
-                    retry.Retries(attempts=2),
-                    is_transient=lambda error: True,
+                    judge=lambda error: True,
                     sleep=lambda wait: None,
                 ),
             }
@@ -174,17 +171,17 @@ class TestConfig:
 
     def test_overlay(self, golden, tmp_path):
         good = tmp_path / "good.json"
-        good.write_text(json.dumps({"feature_graph": {}, "search": {}}))
+        good.write_text(json.dumps({"derivation": {}, "search": {}}))
         bad = tmp_path / "bad.json"
         bad.write_text(json.dumps({"nonsense": {}}))
-        loaded = config.overlay(good)
+        loaded = config.Overlay.read(good).sections
         golden.check(
             {
-                "none": config.overlay(None),
+                "none": config.Overlay.read(None).sections,
                 "keys": sorted(loaded),
                 "types": {k: type(v).__name__ for k, v in loaded.items()},
                 "values": loaded,
-                "bad": golden.attempt(config.overlay, bad),
+                "bad": golden.attempt(config.Overlay.read, bad),
                 "sections": sorted(config.SECTIONS),
                 "keywords": config.KEYWORDS,
             }
@@ -198,8 +195,8 @@ class TestState:
         golden.check(
             {
                 "table": {k.value: v for k, v in state.TABLE.items()},
-                "terminal": state.TERMINAL_STATES,
-                "chain": state.chain(("a", "b", "c"), frozenset({"x"})),
+                "terminal": state.TERMINAL,
+                "chain": state.Machine.chain(("a", "b", "c"), frozenset({"x"})),
             }
         )
 
@@ -236,8 +233,8 @@ class TestScheduler:
 
     def test_select(self, golden, monkeypatch):
         extras.Extras.hide(monkeypatch)
-        serial = scheduler.select(1)
-        pool = scheduler.select(3)
+        serial = scheduler.Executor.select(1)
+        pool = scheduler.Executor.select(3)
         golden.check(
             {
                 "serial": [
@@ -246,8 +243,10 @@ class TestScheduler:
                     serial.map(Square(), [1, 2, 3]),
                 ],
                 "pool": [pool.name, pool.workers, pool.map(Square(), [4])],
-                "unknown": golden.attempt(scheduler.select, 2, "spark"),
+                "unknown": golden.attempt(
+                    scheduler.Executor.select, 2, "spark"
+                ),
                 "small": golden.attempt(scheduler.Pool, 1),
-                "ray": golden.attempt(scheduler.select, 2, "ray"),
+                "ray": golden.attempt(scheduler.Executor.select, 2, "ray"),
             }
         )

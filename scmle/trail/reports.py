@@ -47,12 +47,10 @@ def exploratory(directory: Path) -> dict[str, Any]:
         counts by kind and the confirmation outcome with its checks by tier.
     """
     base = directory / records.RETAINED / "run"
-    curation = scmle.contracts.records.load(
-        "Curation",
-        profiles.Curation.migrations,
-        records.read(base / "curation_report.json"),
-    )
-    manifest = provenance.Manifest.from_dict(
+    curation = scmle.contracts.records.History(
+        profiles.Curation.migrations, "Curation"
+    ).load(records.read(base / "curation_report.json"))
+    manifest = provenance.Manifest.decode(
         records.read(base / "dataset_manifest.json")
     )
     feasibility = records.read(base / "feasibility.json")
@@ -121,11 +119,9 @@ def entry(path: Path) -> scmle.contracts.records.Layout:
         The trial id, model, strategy, status, mean score, its spread and
         the number of folds.
     """
-    trial = scmle.contracts.records.load(
-        "Trial",
-        scmle.contracts.experiments.Trial.migrations,
-        records.read(path),
-    )
+    trial = scmle.contracts.records.History(
+        scmle.contracts.experiments.Trial.migrations, "Trial"
+    ).load(records.read(path))
     return {
         "trial": trial["identifier"],
         "model": trial["model"],

@@ -76,7 +76,7 @@ def kinds(report):
 
 def test_the_committed_trail_verifies_from_its_own_folder():
     report = chain.verify(EVIDENCE / "trail", KEYS)
-    assert report.ok, [f.to_dict() for f in report.findings]
+    assert report.ok, [f.encode() for f in report.findings]
     assert report.steps == len(trace.KINDS)
 
 
@@ -231,7 +231,7 @@ def test_self_approval_is_an_unapproved_step(folder):
     record = promotion_row(rows)["approval_record"]
     record["reviewer"] = "sachin"
     record.pop("signature")
-    record["signature"] = signing.mac(record, KEYS["reviewer"])
+    record["signature"] = signing.Signer(key=KEYS["reviewer"]).mac(record)
     write_rows(path, rows)
     report = reseal(folder)
     assert trace.UNAPPROVED in kinds(report)
@@ -246,7 +246,7 @@ def test_an_approval_of_another_bundle_is_not_accepted(folder):
     record = promotion_row(rows)["approval_record"]
     record["content_id"] = "0" * 64
     record.pop("signature")
-    record["signature"] = signing.mac(record, KEYS["reviewer"])
+    record["signature"] = signing.Signer(key=KEYS["reviewer"]).mac(record)
     write_rows(path, rows)
     assert trace.UNAPPROVED in kinds(reseal(folder))
 

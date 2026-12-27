@@ -277,11 +277,11 @@ def inspect(run_dir: str | Path, claim_id: str) -> dict[str, Any]:
     stage_two = document.get("second") or {}
     return {
         "claim": claim,
-        "hypothesis": hypothesis.spec.to_dict(),
+        "hypothesis": hypothesis.spec.encode(),
         "exploration": {
             "decision": result.decision,
             "level": str(result.level),
-            "check": None if result.check is None else result.check.to_dict(),
+            "check": None if result.check is None else result.check.encode(),
         },
         "confirmation_check": next(
             (

@@ -9,6 +9,10 @@
   ],
   "kind": "class",
   "members": {
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
    "evaluate": {
     "kind": "method",
     "signature": "(self, current: scmle.contracts.performance.Run) -> scmle.contracts.performance.Comparison"
@@ -20,10 +24,6 @@
    "migrations": {
     "kind": "tuple"
    },
-   "regress": {
-    "kind": "method",
-    "signature": "(self, operation: scmle.contracts.performance.Operation, current: scmle.contracts.performance.Run) -> tuple[dict[str, float | None], list[str]]"
-   },
    "regression": {
     "kind": "member_descriptor"
    },
@@ -33,43 +33,9 @@
    "tally": {
     "kind": "method",
     "signature": "(self, current: scmle.contracts.performance.Run, expected: set[scmle.contracts.performance.Operation]) -> tuple[str, ...]"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    }
   },
   "signature": "(runs: tuple[scmle.contracts.performance.Run, ...], regression: float = 0.1) -> None"
- },
- "Budget": {
-  "bases": [
-   "builtins.object"
-  ],
-  "fields": [
-   "seconds",
-   "memory"
-  ],
-  "kind": "class",
-  "members": {
-   "evaluate": {
-    "kind": "method",
-    "signature": "(self, observations: tuple[scmle.contracts.performance.Observation, ...]) -> 'Verdict'"
-   },
-   "memory": {
-    "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
-   },
-   "seconds": {
-    "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
-   }
-  },
-  "signature": "(seconds: collections.abc.Mapping[scmle.contracts.performance.Operation, float], memory: float | None = None) -> None"
  },
  "Comparison": {
   "bases": [
@@ -87,6 +53,10 @@
    "baselines": {
     "kind": "member_descriptor"
    },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
    "migrations": {
     "kind": "tuple"
    },
@@ -99,15 +69,42 @@
    "run": {
     "kind": "member_descriptor"
    },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
-   },
    "violations": {
     "kind": "member_descriptor"
    }
   },
   "signature": "(passed: bool, baselines: int, run: str, regressions: dict[str, dict[str, float | None]], violations: tuple[str, ...]) -> None"
+ },
+ "Drift": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "runs",
+   "regression"
+  ],
+  "kind": "class",
+  "members": {
+   "regress": {
+    "kind": "method",
+    "signature": "(self, operation: scmle.contracts.performance.Operation, current: scmle.contracts.performance.Run) -> tuple[dict[str, float | None], list[str]]"
+   },
+   "regression": {
+    "kind": "member_descriptor"
+   },
+   "rise": {
+    "kind": "staticmethod",
+    "signature": "(reference: float, current: float) -> float"
+   },
+   "runs": {
+    "kind": "member_descriptor"
+   },
+   "weigh": {
+    "kind": "classmethod",
+    "signature": "(cls, operation: scmle.contracts.performance.Operation, reference: list[float | None], current: float | None) -> tuple[float | None, list[str]]"
+   }
+  },
+  "signature": "(runs: tuple[scmle.contracts.performance.Run, ...], regression: float) -> None"
  },
  "MIN_REFERENCE_RUNS": {
   "kind": "constant",
@@ -128,12 +125,16 @@
   ],
   "kind": "class",
   "members": {
+   "decode": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
    "elapsed": {
     "kind": "member_descriptor"
    },
-   "from_dict": {
-    "kind": "classmethod",
-    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
    },
    "machine": {
     "kind": "member_descriptor"
@@ -155,10 +156,6 @@
    },
    "software": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    }
   },
   "signature": "(operation: scmle.contracts.performance.Operation, elapsed: float, memory: float | None, samples: int, machine: str, observed: str, software: str) -> None"
@@ -201,9 +198,13 @@
   ],
   "kind": "class",
   "members": {
-   "from_dict": {
+   "decode": {
     "kind": "classmethod",
     "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
    },
    "identifier": {
     "kind": "member_descriptor"
@@ -217,51 +218,8 @@
    },
    "observations": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    }
   },
   "signature": "(identifier: str, observations: tuple[scmle.contracts.performance.Observation, ...]) -> None"
- },
- "Verdict": {
-  "bases": [
-   "builtins.object"
-  ],
-  "fields": [
-   "passed",
-   "observations",
-   "violations"
-  ],
-  "kind": "class",
-  "members": {
-   "observations": {
-    "kind": "member_descriptor"
-   },
-   "passed": {
-    "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
-   },
-   "violations": {
-    "kind": "member_descriptor"
-   }
-  },
-  "signature": "(passed: bool, observations: tuple[scmle.contracts.performance.Observation, ...], violations: tuple[str, ...]) -> None"
- },
- "parse": {
-  "kind": "function",
-  "signature": "(value: str, field_name: str) -> datetime.datetime"
- },
- "rise": {
-  "kind": "function",
-  "signature": "(reference: float, current: float) -> float"
- },
- "weigh": {
-  "kind": "function",
-  "signature": "(operation: scmle.contracts.performance.Operation, reference: list[float | None], current: float | None) -> tuple[float | None, list[str]]"
  }
 }

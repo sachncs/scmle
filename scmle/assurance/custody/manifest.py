@@ -19,7 +19,6 @@ import pandas
 
 from scmle.assurance.custody import merkle
 from scmle.contracts import errors
-from scmle.contracts import evidence
 from scmle.contracts import qualification
 from scmle.contracts import records
 from scmle.contracts import signing
@@ -43,10 +42,10 @@ def ids(value: Any, name: str) -> tuple[int, ...]:
 
     Raises:
         ValueError: If a member is not an integer (a bool does not count).
-            `qualification.tupled` raises first when `value` is not
+            `qualification.Field.tupled` raises first when `value` is not
             a tuple.
     """
-    qualification.tupled(value, name)
+    qualification.Field(name).tupled(value)
     if not all(isinstance(i, int) and not isinstance(i, bool) for i in value):
         raise errors.InputError(f"{name} must hold integers")
     members: tuple[int, ...] = value
@@ -120,7 +119,7 @@ class Manifest:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames={"embargo_rows": "embargo", "row_roots": "roots"},
             groups={
                 "digests": {"charter_hash": "charter", "data_hash": "data"},
@@ -146,15 +145,15 @@ class Manifest:
         Raises:
             ValueError: If `scope` is not a known scope, or a set repeats a
                 row, or two sets share a row. The field checks of
-                `evidence.require`, `qualification.count`,
-                `qualification.tupled` and `ids` raise on a malformed
+                `qualification.Field.require`, `qualification.Field.count`,
+                `qualification.Field.tupled` and `ids` raise on a malformed
                 field.
         """
-        evidence.require(self.strategy, "strategy")
-        evidence.require(self.digests.charter, "digests.charter")
-        evidence.require(self.digests.data, "digests.data")
-        qualification.count(self.seed, "seed")
-        qualification.count(self.embargo, "embargo")
+        qualification.Field("strategy").require(self.strategy)
+        qualification.Field("digests.charter").require(self.digests.charter)
+        qualification.Field("digests.data").require(self.digests.data)
+        qualification.Field("seed").count(self.seed)
+        qualification.Field("embargo").count(self.embargo)
         if self.scope not in SCOPES:
             raise errors.InputError(f"scope must be one of {SCOPES}")
         groups = {
@@ -168,10 +167,10 @@ class Manifest:
             if seen & set(members):
                 raise errors.InputError(f"sets.{name} overlap another set")
             seen |= set(members)
-        qualification.tupled(self.folds, "folds")
-        qualification.tupled(self.isolation, "isolation")
-        qualification.tupled(self.notes, "notes")
-        qualification.tupled(self.roots, "roots")
+        qualification.Field("folds").tupled(self.folds)
+        qualification.Field("isolation").tupled(self.isolation)
+        qualification.Field("notes").tupled(self.notes)
+        qualification.Field("roots").tupled(self.roots)
 
     def body(self) -> dict[str, Any]:
         """Builds the content at the current schema version, without hash.
@@ -212,14 +211,16 @@ class Manifest:
         """
         current = self.body()
         del current[records.KEY]
-        return records.downgrade(self.migrations, current)
+        return records.History(self.migrations).downgrade(current)
 
     @property
     def sha256(self) -> str:
         """SHA-256 of the canonical JSON of the version 1 manifest."""
-        return hashlib.sha256(signing.canonicalise(self.anchor())).hexdigest()
+        return hashlib.sha256(
+            signing.Signer.canonicalise(self.anchor())
+        ).hexdigest()
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record including the hash.
 
         Returns:
@@ -260,18 +261,19 @@ class Manifest:
                 )
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the manifest and verifies its hash.
 
         A version 1 record is verified on its stored bytes before it is
         migrated; every record is verified again, after it is rebuilt,
         against the hash of its version 1 layout. Unknown or missing fields
-        raise ValueError from `qualification.require`, as does any invalid
-        value from the constructor; only `notes` and `roots` may be absent.
+        raise ValueError from `qualification.Stored.require`, as does any
+        invalid value from the constructor; only `notes` and `roots` may be
+        absent.
         The version is checked before the fields.
 
         Args:
-            record: A parsed manifest record as written by `to_dict`, at any
+            record: A parsed manifest record as written by `encode`, at any
                 schema version.
 
         Returns:
@@ -288,19 +290,18 @@ class Manifest:
         if (
             records.KEY not in values
             and claimed
-            != hashlib.sha256(signing.canonicalise(values)).hexdigest()
+            != hashlib.sha256(signing.Signer.canonicalise(values)).hexdigest()
         ):
             raise errors.ArtifactError(
                 "split manifest hash mismatch: the manifest was edited"
             )
         del values["manifest_version"]
-        values = qualification.require(
-            cls,
+        values = qualification.Stored(cls).require(
             {
                 "notes": (),
                 "roots": (),
-                **records.load(cls.__name__, cls.migrations, values),
-            },
+                **records.History(cls.migrations, cls.__name__).load(values),
+            }
         )
         sets = values["sets"]
         manifest = cls(
@@ -343,7 +344,7 @@ def restore(
     """
     version = record.get("manifest_version")
     if version == MANIFEST_VERSION:
-        return Manifest.from_dict(record)
+        return Manifest.decode(record)
     if version is None and ("training" in record or "train_ids" in record):
         ids = splitters.Manifest.KEYS.downgrade(dict(record))
         v1 = splitters.Manifest(

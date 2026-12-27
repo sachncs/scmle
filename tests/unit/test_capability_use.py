@@ -105,7 +105,9 @@ def test_target_encoding_strategy_is_cross_fitted_and_conditional(registry):
         quality=(),
         risks=(),
         summary={},
-        plan=scmle.contracts.data.Blueprint(("x",), ("cat",)),
+        plan=scmle.contracts.data.Blueprint(
+            numeric=("x",), categorical=("cat",)
+        ),
     )
     reason = strategy.applicability(profile, tasks.Task.BINARY, adapter)
     assert reason == "no high-cardinality categorical feature"
@@ -114,7 +116,12 @@ def test_target_encoding_strategy_is_cross_fitted_and_conditional(registry):
 def planning_context(spec, plan):
     profile = scmle.contracts.data.Portrait(
         manifest=scmle.contracts.data.Manifest(
-            "ds", {"schema": "s", "data": "h"}, 900, 3, "y", "<in-memory>"
+            identifier="ds",
+            digests={"schema": "s", "data": "h"},
+            rows=900,
+            columns=3,
+            target="y",
+            uri="<in-memory>",
         ),
         statistics={},
         quality=(),
@@ -136,7 +143,7 @@ def test_planner_prefers_native_categorical_models_for_high_cardinality(
     registry,
 ):
     plan = planner.Planner(registry).plan(
-        planning_context(make_spec(time_budget_seconds=900), PLAN)
+        planning_context(make_spec(budget=900), PLAN)
     )
     by_name = {d.technique: d for d in plan.decisions}
     assert "native_categorical_boosting" in by_name
@@ -151,20 +158,20 @@ def test_planner_prefers_native_categorical_models_for_high_cardinality(
 def test_no_high_cardinality_decisions_without_such_features(registry):
     plain = scmle.contracts.data.Blueprint(numeric=("x",), categorical=("cat",))
     plan = planner.Planner(registry).plan(
-        planning_context(make_spec(time_budget_seconds=900), plain)
+        planning_context(make_spec(budget=900), plain)
     )
     techniques = {d.technique for d in plan.decisions}
     assert "native_categorical_boosting" not in techniques
 
 
 def test_short_budget_reduces_search_complexity_and_is_recorded(registry):
-    spec = make_spec(time_budget_seconds=120)
+    spec = make_spec(budget=120)
     assert spec.brief
     search = spec.budgeted()
-    assert search.top_models == 1 and search.configs_per_model == 3
-    assert spec.effective().top_models == 1
+    assert search.leaders == 1 and search.configurations == 3
+    assert spec.effective().leaders == 1
     plan = planner.Planner(registry).plan(planning_context(spec, PLAN))
     by_name = {d.technique: d for d in plan.decisions}
     assert by_name["reduce_search_complexity"].action == "include"
-    relaxed = make_spec(time_budget_seconds=900)
+    relaxed = make_spec(budget=900)
     assert relaxed.budgeted() == relaxed.search

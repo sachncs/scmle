@@ -79,20 +79,20 @@ class Thresholds:
             ("s_min", self.agreement),
             ("q_min", self.exclusion),
         ):
-            share = qualification.finite(value, name)
+            share = qualification.Field(name).finite(value)
             if not 0.0 < share <= 1.0:
                 raise errors.InputError(f"{name} must be within (0, 1]")
-        if qualification.finite(self.band, "band") <= 0.0:
+        if qualification.Field("band").finite(self.band) <= 0.0:
             raise errors.InputError("band must be positive")
 
-    def to_dict(self) -> dict[str, float]:
+    def encode(self) -> dict[str, float]:
         """Converts the rule to a JSON-ready dictionary.
 
         Returns:
             The thresholds `agreement`, `band` and `exclusion` by name.
         """
-        return records.upgrade(
-            self.migrations, dataclasses.asdict(self), records.ORIGIN
+        return records.History(self.migrations).upgrade(
+            dataclasses.asdict(self), records.ORIGIN
         )
 
 
@@ -161,7 +161,7 @@ def prepare(
         outlier rule or by `complete_case`, and rows whose target is not
         finite, are removed from both.
     """
-    inclusion = spec.to_dict().get(INCLUSION, "all")
+    inclusion = spec.encode().get(INCLUSION, "all")
     keep = numpy.ones(len(x), dtype=bool)
     if inclusion == "first_half":
         keep = positions < rows / 2.0
@@ -170,7 +170,7 @@ def prepare(
     values = numpy.array(x[keep], dtype=float)
     target = numpy.array(y[keep], dtype=float)
     observed = values[numpy.isfinite(values)]
-    rule = spec.to_dict().get(OUTLIER_RULE, "none")
+    rule = spec.encode().get(OUTLIER_RULE, "none")
     if rule != "none" and observed.size:
         if rule == "winsorize":
             low, high = numpy.percentile(observed, WINSOR_TAILS)
@@ -184,7 +184,7 @@ def prepare(
                 (values < q1 - fence) | (values > q3 + fence)
             )
             values, target = values[~outside], target[~outside]
-    method = spec.to_dict().get(IMPUTATION, "median")
+    method = spec.encode().get(IMPUTATION, "median")
     missing = ~numpy.isfinite(values)
     if method == "complete_case":
         values, target = values[~missing], target[~missing]
@@ -272,7 +272,7 @@ class Variant:
             and (self.low > 0.0 or self.high < 0.0)
         )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the record to a JSON-ready dictionary.
 
         Returns:
@@ -320,7 +320,9 @@ def estimate(
     if not math.isfinite(effect):
         return out
     out["effect"] = effect
-    rng = randomness.spawn(seed, f"f6.stability.{finding}.{spec.sha256}", 0)
+    rng = randomness.Stream(
+        seed=seed, component=f"f6.stability.{finding}.{spec.sha256}", index=0
+    ).spawn()
     picks = list(
         map(
             operator.call,

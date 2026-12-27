@@ -93,8 +93,13 @@ class Dataset:
         path = pathlib.Path(source)
         if not path.is_file():
             raise errors.InputError(f"no such data file: {path}")
-        frame = tabular.read(path)
-        return cls((tabular.data_hash(frame), tabular.raw_source_hash(path)))
+        frame = tabular.Loader().load(path)
+        return cls(
+            (
+                tabular.Snapshot(frame=frame).content(),
+                tabular.Location.parse(path).digest(),
+            )
+        )
 
     def describe(self) -> records.Layout:
         """Returns what the receipt says was forgotten.
@@ -195,10 +200,10 @@ class Subject(Dataset):
                 f"no row of {self.source.name} has one of the identifiers in "
                 f"'{self.column}'"
             )
-        frame = tabular.read(self.source)
+        frame = tabular.Loader().load(self.source)
         current = {
-            tabular.data_hash(frame),
-            tabular.raw_source_hash(self.source),
+            tabular.Snapshot(frame=frame).content(),
+            tabular.Location.parse(self.source).digest(),
         }
         return frozenset(current | set(self.digests))
 
@@ -250,7 +255,7 @@ class Erasure(abc.ABC):
     @property
     def identifier(self) -> str:
         """The erasure's id: its kind and a digest of its request."""
-        payload = signing.canonicalise(self.request())
+        payload = signing.Signer.canonicalise(self.request())
         return f"{self.kind}-{hashlib.sha256(payload).hexdigest()[:16]}"
 
     def preview(self) -> list[steps.Step]:
@@ -302,8 +307,8 @@ class Erasure(abc.ABC):
                 "kind": self.kind,
                 "reason": self.reason,
                 "request": self.request(),
-                "started": events.stamp(),
-                "steps": [s.to_dict() for s in self.check(self.survey())],
+                "started": events.Event.stamp(),
+                "steps": [s.encode() for s in self.check(self.survey())],
             }
             ledger.record(stored)
         return stored
@@ -320,7 +325,7 @@ class Erasure(abc.ABC):
         Raises:
             ConfigError: If no signing key is given or configured.
         """
-        resolved = signing.keying(key)
+        resolved = signing.Signer.keying(key)
         if resolved is None:
             raise errors.ConfigError(
                 "an erasure receipt is signed: pass a key or set "
@@ -344,11 +349,11 @@ class Erasure(abc.ABC):
             stored["reason"],
             stored["request"],
             tuple(
-                {**step.to_dict(), "result": done[index]}
+                {**step.encode(), "result": done[index]}
                 for index, step in enumerate(planned)
             ),
             stored["started"],
-            events.stamp(),
+            events.Event.stamp(),
         ).sign(resolved)
         receipt.write(path)
         return receipt

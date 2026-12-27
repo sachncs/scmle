@@ -51,7 +51,7 @@ def text_adapter(
         for index in range(size)
     )
     return scmle.pipeline.kinds.preparers.document.Plaintext(
-        document.Dataset(samples)
+        document.Dataset(samples=samples)
     )
 
 
@@ -61,12 +61,12 @@ def metadata_video_adapter() -> scmle.pipeline.kinds.preparers.video.Footage:
         video.Sample.decode(
             bytes([index + 1]) * 16,
             video.Metadata(
-                "fixture",
-                16 + index,
-                16,
-                8 + index,
-                8.0,
-                "fixture-codec",
+                format="fixture",
+                width=16 + index,
+                height=16,
+                frames=8 + index,
+                rate=8.0,
+                codec="fixture-codec",
             ),
             source=f"video-{index}.fixture",
             label="alpha" if index % 2 else "beta",
@@ -268,7 +268,7 @@ def test_project_rejects_mismatched_observed_representation(tmp_path: Path):
 
 def test_public_capability_record_is_json_native():
     """The representation claim can travel with release evidence."""
-    record = scmle.api.non_tabular.entitle(text_adapter()).to_dict()
+    record = scmle.api.non_tabular.entitle(text_adapter()).encode()
 
     assert record["status"] == "experimental"
     assert record["family"] == scmle.api.non_tabular.NON_TABULAR_MODEL_FAMILY

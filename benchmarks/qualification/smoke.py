@@ -69,7 +69,7 @@ class SmokeReport:
         """Whether every check passed."""
         return all(check.ok for check in self.checks)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """JSON-ready record.
 
         Returns:
@@ -572,7 +572,7 @@ def run_smoke(
     """
     if sabotage not in SABOTAGES:
         raise ValueError(f"sabotage must be one of {SABOTAGES}")
-    qualification.count(runs, "runs", minimum=1)
+    qualification.Field("runs").count(runs, minimum=1)
     checks = check_masks()
     checks += check_size(FULL_RUNS if full else runs, seed, sabotage)
     checks.append(check_oracles())

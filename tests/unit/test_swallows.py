@@ -60,7 +60,7 @@ def test_too_few_kept_resamples_give_no_interval_and_no_decision(monkeypatch):
     assert thin.dropped > 50
     assert numpy.isnan(thin.interval[0]) and numpy.isnan(thin.interval[1])
     assert thin.decision == "inconclusive"
-    assert thin.to_dict()["dropped"] == thin.dropped
+    assert thin.encode()["dropped"] == thin.dropped
 
 
 def test_an_unreadable_coverage_report_is_named_not_misreported(tmp_path):
@@ -121,7 +121,7 @@ def test_an_unreadable_source_file_is_not_hashed_as_no_file(
 
     source = tmp_path / "data.csv"
     source.write_text("a\n1\n", encoding="utf-8")
-    assert len(tabular.raw_source_hash(source)) == 64
+    assert len(tabular.Location.parse(source).digest()) == 64
 
     def refuse(self, *args, **kwargs):
         raise PermissionError("denied")
@@ -130,8 +130,8 @@ def test_an_unreadable_source_file_is_not_hashed_as_no_file(
     import pytest
 
     with pytest.raises(errors.DataError, match="cannot read"):
-        tabular.raw_source_hash(source)
-    assert tabular.raw_source_hash("memory://frame") == ""
+        tabular.Location.parse(source).digest()
+    assert tabular.Location.parse("memory://frame").digest() == ""
 
 
 def test_an_undefined_metric_says_why_it_is_nan(caplog):
@@ -193,11 +193,11 @@ def test_a_failed_attestation_check_keeps_its_reason(monkeypatch, caplog):
 
     policy = types.SimpleNamespace(metrics=(), model_dump=lambda mode: {})
     index = types.SimpleNamespace(
-        sign=lambda key: None, verify=lambda key: False, to_dict=dict
+        sign=lambda key: None, verify=lambda key: False, encode=dict
     )
     monkeypatch.setattr(policies, "derive", lambda *args: policy)
     monkeypatch.setattr(stages.Packaging, "index", lambda *args: index)
-    verdict = types.SimpleNamespace(to_dict=dict)
+    verdict = types.SimpleNamespace(encode=dict)
     monkeypatch.setattr(release, "assess", lambda *args: verdict)
     monkeypatch.setattr(release, "faults", lambda outcome, plan: outcome)
     monkeypatch.setattr(release, "certify", lambda outcome, *args: outcome)

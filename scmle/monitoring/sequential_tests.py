@@ -73,23 +73,21 @@ still needs their levels split (for example ``alpha / k`` each, by the union
 bound); the governance loop declares the horizon (`Preregistration.horizon`)
 but splits no level, so it makes no family-wise drift claim.
 
-Promotion uses `Sequence`, an alpha-spending stream with its own declared
-horizon, so the lifetime probability of any false promotion is at most its
-``alpha`` and is not loosened by earlier promotions.
+Promotion uses `spending.Sequence`, an alpha-spending stream with its own
+declared horizon, so the lifetime probability of any false promotion is at
+most its ``alpha`` and is not loosened by earlier promotions.
 
 Not covered: observations that are not bounded, or whose conditional mean
 drifts under the null (a null that is a composite of moving means).
 """
 
 from collections.abc import Mapping
-from fractions import Fraction
 import logging
 import math
 from typing import Any
 
 import numpy
 
-from scmle.assurance.ledger import online_fdr
 from scmle.contracts import errors
 from scmle.contracts import qualification
 
@@ -234,7 +232,7 @@ class Betting:
         """The capital now: an e-value for the null at any stopping time."""
         return numpy.asarray(numpy.exp(self.capital))
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the JSON-ready state (scalar tests only).
 
         Returns:
@@ -259,11 +257,11 @@ class Betting:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> "Betting":
-        """Rebuilds a test from `to_dict`.
+    def decode(cls, record: Mapping[str, Any]) -> "Betting":
+        """Rebuilds a test from `encode`.
 
         Args:
-            record: A dict produced by `to_dict`.
+            record: A dict produced by `encode`.
 
         Returns:
             The test, in the state that was saved.
@@ -338,7 +336,7 @@ class Mixture:
         if stride < 1 or terms < 1:
             raise errors.InputError("stride and terms must be positive")
         if horizon is not None:
-            qualification.count(horizon, "horizon", minimum=1)
+            qualification.Field("horizon").count(horizon, minimum=1)
         self.null = numpy.asarray(null_mean, dtype=float)
         self.direction = direction
         self.alpha = alpha
@@ -429,7 +427,7 @@ class Mixture:
         """The mixture now: an e-value at any stopping time."""
         return numpy.asarray(numpy.exp(self.capital))
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the JSON-ready state (scalar tests only).
 
         Returns:
@@ -452,17 +450,17 @@ class Mixture:
             "count": self.count,
             "started": self.started,
             "log_weights": list(self.weights),
-            "inner": [t.to_dict() for t in self.inner],
+            "inner": [t.encode() for t in self.inner],
             "log_capital": float(self.capital),
             "peak": float(self.peak),
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> "Mixture":
-        """Rebuilds a test from `to_dict`.
+    def decode(cls, record: Mapping[str, Any]) -> "Mixture":
+        """Rebuilds a test from `encode`.
 
         Args:
-            record: A dict produced by `to_dict`.
+            record: A dict produced by `encode`.
 
         Returns:
             The test, in the state that was saved.
@@ -489,7 +487,7 @@ class Mixture:
         test.count = int(record["count"])
         test.started = int(record["started"])
         test.weights = [float(w) for w in record["log_weights"]]
-        test.inner = [Betting.from_dict(t) for t in record["inner"]]
+        test.inner = [Betting.decode(t) for t in record["inner"]]
         test.capital = numpy.asarray(float(record["log_capital"]))
         test.peak = numpy.asarray(float(record["peak"]))
         return test
@@ -601,30 +599,30 @@ class Tripwire:
         self.scale = scale
         self.test = Mixture(null, GREATER, alpha, horizon=horizon)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the JSON-ready state.
 
         Returns:
             A dict with the scale and the test's state.
         """
-        return {"scale": self.scale, "test": self.test.to_dict()}
+        return {"scale": self.scale, "test": self.test.encode()}
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> "Tripwire":
-        """Rebuilds an alarm from `to_dict`.
+    def decode(cls, record: Mapping[str, Any]) -> "Tripwire":
+        """Rebuilds an alarm from `encode`.
 
         Args:
-            record: A dict produced by `to_dict`.
+            record: A dict produced by `encode`.
 
         Returns:
             The alarm, in the state that was saved.
 
         Raises:
             ValueError: If the test's state has no ``horizon`` (see
-                `Mixture.from_dict`).
+                `Mixture.decode`).
         """
         state = record["test"]
-        test = Mixture.from_dict(state)
+        test = Mixture.decode(state)
         alarm = cls(
             state["null_mean"] * record["scale"],
             0.0,
@@ -745,7 +743,7 @@ class Comparison:
         """Whether the process is at or above ``1 / alpha``."""
         return bool(self.test.crossed)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the JSON-ready state.
 
         Returns:
@@ -754,124 +752,20 @@ class Comparison:
         return {
             "margin": self.margin,
             "scale": self.scale,
-            "test": self.test.to_dict(),
+            "test": self.test.encode(),
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> "Comparison":
-        """Rebuilds a process from `to_dict`.
+    def decode(cls, record: Mapping[str, Any]) -> "Comparison":
+        """Rebuilds a process from `encode`.
 
         Args:
-            record: A dict produced by `to_dict`.
+            record: A dict produced by `encode`.
 
         Returns:
             The process, in the state that was saved.
         """
         state = record["test"]
         process = cls(record["margin"], state["alpha"], record["scale"])
-        process.test = Mixture.from_dict(state)
+        process.test = Mixture.decode(state)
         return process
-
-
-class Sequence:
-    """Alpha-spending across challengers, decided in registration order.
-
-    Challenger ``j`` gets the level ``alpha * gamma_j``, fixed before it is
-    scored and independent of every earlier decision, and is promoted when
-    its final e-value is at least ``1 / (alpha gamma_j)``. By Markov's
-    inequality and the union bound the probability of any false promotion
-    over the stream's lifetime is at most ``alpha`` under arbitrary
-    dependence, provided every challenger that is no better has an e-value
-    with ``E[e] <= 1``. Unlike e-LOND, a promotion never raises a later
-    level, so true promotions cannot loosen the family-wise guarantee
-    (risk 4.1 of plan/research/related_work.md). ``gamma`` is derived from the
-    declared horizon (``gamma_j = 1 / H``; see `online_fdr.Discount`); a
-    challenger past it is refused with a logged "budget exhausted". A
-    challenger is registered before it is scored and decisions are taken in
-    registration order, so the order never depends on the evidence.
-
-    Attributes:
-        config: The online rule configuration (`alpha-spending`).
-        rule: The alpha-spending rule.
-        state: The rule's current state.
-        names: Registered challengers, in registration order.
-        decisions: The step taken for each decided challenger.
-    """
-
-    def __init__(
-        self, alpha: Fraction | float | str, horizon: int | None = None
-    ) -> None:
-        """Creates the sequence at family-wise level `alpha`.
-
-        Args:
-            alpha: The probability of any false promotion.
-            horizon: Declared number of challengers, or None for the
-                open-ended ``gamma_j = 1 / (j (j + 1))``.
-        """
-        config = online_fdr.Settings(
-            rule=online_fdr.SPENDING,
-            alpha=Fraction(alpha).limit_denominator(),
-            horizon=horizon,
-        )
-        self.config = config
-        self.rule = config.build()
-        self.state = self.rule.initial()
-        self.names: list[str] = []
-        self.decisions: dict[str, online_fdr.Step] = {}
-
-    def register(self, name: str) -> int:
-        """Registers a challenger before it is scored.
-
-        Args:
-            name: Name of the challenger.
-
-        Returns:
-            Its index in the registration order, from 1.
-
-        Raises:
-            ValueError: If the challenger is already registered.
-        """
-        if name in self.names:
-            raise errors.InputError(
-                f"challenger {name!r} is already registered"
-            )
-        self.names.append(name)
-        return len(self.names)
-
-    def decide(self, name: str, e_value: float) -> online_fdr.Step:
-        """Decides the next undecided challenger with its final e-value.
-
-        Args:
-            name: Name of the challenger.
-            e_value: Its final e-value.
-
-        Returns:
-            The rule's step, which carries the decision; a challenger past
-            the horizon is marked `exhausted` and the refusal is logged.
-
-        Raises:
-            ValueError: If `name` is unregistered, decided, or not next.
-        """
-        if name not in self.names:
-            raise errors.InputError(f"challenger {name!r} was not registered")
-        if name in self.decisions:
-            raise errors.InputError(f"challenger {name!r} is already decided")
-        pending = [n for n in self.names if n not in self.decisions]
-        if pending[0] != name:
-            raise errors.InputError(
-                f"decisions follow registration order; {pending[0]!r} is next"
-            )
-        step = self.rule.step(self.state, online_fdr.Evidence(e=e_value))
-        self.state = step.state
-        self.decisions[name] = step
-        if step.exhausted:
-            logger.warning(
-                "challenger %r refused: the promotion budget is exhausted",
-                name,
-            )
-        return step
-
-    @property
-    def wealth(self) -> Fraction:
-        """The promotion level not yet assigned to a challenger."""
-        return self.rule.remaining(self.state)

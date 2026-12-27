@@ -26,7 +26,6 @@ from typing import Self
 
 from scmle.assurance.detectors import certificates
 from scmle.contracts import errors
-from scmle.contracts import evidence
 from scmle.contracts import qualification
 from scmle.contracts import records
 
@@ -87,12 +86,12 @@ class Explanation:
         """
         if not isinstance(self.mechanism, Mechanism):
             raise errors.InputError("mechanism must be a Mechanism")
-        evidence.require(self.detail, "detail")
-        qualification.finite(self.amount, "amount")
+        qualification.Field("detail").require(self.detail)
+        qualification.Field("amount").finite(self.amount)
         if self.attestor is not None:
-            evidence.require(self.attestor, "attestor")
+            qualification.Field("attestor").require(self.attestor)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the explanation to a JSON-ready record.
 
         Returns:
@@ -107,18 +106,18 @@ class Explanation:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the record, rejecting unknown or missing fields.
 
         Args:
-            record: A mapping in the form `to_dict` returns, or its version-1
+            record: A mapping in the form `encode` returns, or its version-1
                 layout (`attested_by`).
 
         Returns:
             The explanation. Unexpected or missing fields, an unknown
             mechanism and invalid values are rejected with a `ValueError`.
         """
-        layout = qualification.require(cls, record)
+        layout = qualification.Stored(cls).require(record)
         return cls(
             Mechanism(layout["mechanism"]),
             layout["detail"],
@@ -153,14 +152,14 @@ class Item:
                 `source` is not finite, `source` is zero, or
                 `explanations` is not a tuple.
         """
-        evidence.require(self.name, "name")
-        evidence.require(self.origin, "source_name")
-        qualification.finite(self.extract, "extract")
-        if qualification.finite(self.source, "source") == 0.0:
+        qualification.Field("name").require(self.name)
+        qualification.Field("source_name").require(self.origin)
+        qualification.Field("extract").finite(self.extract)
+        if qualification.Field("source").finite(self.source) == 0.0:
             raise errors.InputError(
                 "source must be non-zero to form a gap ratio"
             )
-        qualification.tupled(self.explanations, "explanations")
+        qualification.Field("explanations").tupled(self.explanations)
 
     @property
     def gap(self) -> float:
@@ -187,7 +186,7 @@ class Verdict:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest({}, parts={"explanations": Explanation.migrations[0]}),
+        records.Nested({}, parts={"explanations": Explanation.migrations[0]}),
         records.Migration(renames={"residual_gap": "residual"}),
     )
 
@@ -198,7 +197,7 @@ class Verdict:
     tier: qualification.Tier
     check: qualification.Check
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the verdict to a JSON-ready record.
 
         Returns:
@@ -214,7 +213,7 @@ class Verdict:
             "residual": self.residual,
             "status": self.status.value,
             "tier": self.tier.value,
-            "explanations": [e.to_dict() for e in self.item.explanations],
+            "explanations": [e.encode() for e in self.item.explanations],
         }
 
 
@@ -241,7 +240,7 @@ def settle(
         The verdict and its ledger record. A `tolerance` outside [0, 1] is
         rejected with a `ValueError`.
     """
-    level = qualification.probability(tolerance, "tolerance")
+    level = qualification.Field("tolerance").probability(tolerance)
     gap = item.gap
     accounted = sum(e.amount for e in item.explanations)
     residual = abs((item.extract - item.source) - accounted) / abs(item.source)
@@ -306,7 +305,7 @@ class Reconciliation:
         """Ledger records, in order."""
         return tuple(r.check for r in self.results)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the reconciliation to a JSON-ready document.
 
         Returns:
@@ -317,7 +316,7 @@ class Reconciliation:
             "format_version": FORMAT_VERSION,
             "tolerance": self.tolerance,
             "passed": self.passed,
-            "results": [r.to_dict() for r in self.results],
+            "results": [r.encode() for r in self.results],
         }
 
 

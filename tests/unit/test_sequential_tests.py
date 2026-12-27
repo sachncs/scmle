@@ -4,6 +4,7 @@ import numpy
 import pytest
 
 from scmle.monitoring import sequential_tests
+from scmle.monitoring import spending
 
 
 def brute_force_log_capital(values, null_mean, direction, alpha, cap=0.5):
@@ -111,14 +112,14 @@ def test_state_round_trips():
     test = sequential_tests.Betting(0.2, sequential_tests.LESS, 0.1)
     for value in (0.1, 0.4, 0.2):
         test.update(value)
-    again = sequential_tests.Betting.from_dict(test.to_dict())
+    again = sequential_tests.Betting.decode(test.encode())
     again.update(0.3)
     test.update(0.3)
     assert float(again.capital) == pytest.approx(float(test.capital))
 
 
 def test_promotion_sequence_enforces_registration_order():
-    sequence = sequential_tests.Sequence("1/20")
+    sequence = spending.Sequence("1/20")
     sequence.register("a")
     sequence.register("b")
     with pytest.raises(ValueError, match="registration order"):
@@ -155,7 +156,7 @@ def test_scaled_gaps_and_state_round_trip_for_processes_and_alarms():
     process = sequential_tests.Comparison(0.0, 0.05, scale=10.0)
     for gap in (2.0, 3.0, -1.0):
         process.ingest(gap)
-    again = sequential_tests.Comparison.from_dict(process.to_dict())
+    again = sequential_tests.Comparison.decode(process.encode())
     assert again.e_value == pytest.approx(process.e_value)
     with pytest.raises(ValueError, match="gap"):
         process.ingest(11.0)
@@ -163,7 +164,7 @@ def test_scaled_gaps_and_state_round_trip_for_processes_and_alarms():
         sequential_tests.Comparison(10.0, 0.05, scale=10.0)
     alarm = sequential_tests.Tripwire(0.1, 0.05, 0.05, scale=2.0)
     alarm.update(0.5)
-    restored = sequential_tests.Tripwire.from_dict(alarm.to_dict())
+    restored = sequential_tests.Tripwire.decode(alarm.encode())
     assert restored.update(0.9) == alarm.update(0.9)
     assert float(restored.test.capital) == pytest.approx(
         float(alarm.test.capital)
@@ -215,7 +216,7 @@ def test_mixture_state_round_trips():
     )
     for value in (0.1, 0.4, 0.2, 0.3, 0.1, 0.0, 0.5):
         test.update(value)
-    again = sequential_tests.Mixture.from_dict(test.to_dict())
+    again = sequential_tests.Mixture.decode(test.encode())
     test.update(0.25)
     again.update(0.25)
     assert float(again.capital) == pytest.approx(float(test.capital))

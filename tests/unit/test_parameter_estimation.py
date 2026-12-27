@@ -24,7 +24,7 @@ from scmle.evaluation.parameter_estimation import Prior
 def fields(policy: Config) -> dict[str, Any]:
     """The policy's field values, from its written layout."""
     return rename(
-        Config, records.downgrade(Config.migrations, policy.to_dict())
+        Config, records.History(Config.migrations).downgrade(policy.encode())
     )
 
 
@@ -267,7 +267,7 @@ def test_estimation_fingerprint_binds_raw_feature_outcome_and_clusters():
     assert first.digests["frame"] == second.digests["frame"]
     assert first.digests["frame"] != changed.digests["frame"]
     assert len(first.digests["frame"]) == 64
-    assert first.to_dict()["digests"]["frame"] == (first.digests["frame"])
+    assert first.encode()["digests"]["frame"] == (first.digests["frame"])
 
 
 def test_clustered_covariance_and_shift_diagnostics_are_explicit():
@@ -300,7 +300,7 @@ def test_clustered_covariance_and_shift_diagnostics_are_explicit():
         ]
         > 1
     )
-    json.dumps(result.to_dict())
+    json.dumps(result.encode())
 
 
 def test_logistic_estimation_has_independent_optimization_check():
@@ -359,7 +359,7 @@ def test_bayesian_linear_estimation_reports_posterior_evidence():
     assert result.diagnostics["uncertainty"] == "posterior_credible_interval"
     assert result.sensitivity["prior"]["status"] == "evaluated"
     assert result.reference["passed"] is True
-    json.dumps(result.to_dict())
+    json.dumps(result.encode())
 
 
 def test_bayesian_prior_round_trip_preserves_digest_contract(tmp_path):
@@ -485,7 +485,7 @@ def test_bayesian_ate_reports_causal_posterior_evidence():
         "nuisance-model uncertainty" in limitation
         for limitation in result.diagnostics["limitations"]
     )
-    json.dumps(result.to_dict())
+    json.dumps(result.encode())
 
 
 def test_bayesian_ate_validates_causal_policy_and_prior_shape():
@@ -620,7 +620,7 @@ def test_ipw_ate_requires_declared_assumptions_and_reports_overlap():
     assert result.diagnostics["positivity"]["status"] == "diagnosed_not_proven"
     assert result.diagnostics["effective_sample_size"]["treated"] > 2
     assert result.reference["passed"] is True
-    json.dumps(result.to_dict())
+    json.dumps(result.encode())
 
 
 def test_ipw_ate_fails_closed_without_all_causal_assumptions():
@@ -645,7 +645,7 @@ def test_continuous_ipw_ate_reports_gps_overlap_and_effect():
         features.copy(), outcome.copy(), continuous_treatment_estimand(), policy
     )
 
-    assert first.to_dict() == second.to_dict()
+    assert first.encode() == second.encode()
     assert first.parameters[1].name == "dose_dose_response_slope"
     assert first.parameters[1].estimate == pytest.approx(1.75, abs=0.18)
     assert first.diagnostics["estimator_family"] == "causal_continuous_ipw"
@@ -658,7 +658,7 @@ def test_continuous_ipw_ate_reports_gps_overlap_and_effect():
     assert first.diagnostics["weights"]["effective_sample_size"] > 2.0
     assert first.diagnostics["capability"]["status"] == "experimental"
     assert first.reference["passed"] is True
-    json.dumps(first.to_dict())
+    json.dumps(first.encode())
 
 
 def test_continuous_ipw_ate_supports_clustered_uncertainty():
@@ -716,8 +716,8 @@ def test_continuous_policy_round_trip_preserves_explicit_capability():
     restored = Config(**fields(policy))
 
     assert restored == policy
-    assert restored.to_dict()["cap"] == 8.0
-    assert restored.to_dict()["assumptions"]["continuous"] == (
+    assert restored.encode()["cap"] == 8.0
+    assert restored.encode()["assumptions"]["continuous"] == (
         "consistency",
         "conditional_exchangeability",
         "continuous_treatment_positivity",
@@ -765,7 +765,7 @@ def test_aipw_ate_reports_augmented_score_and_reference_evidence():
     )
     assert result.diagnostics["positivity"]["status"] == "diagnosed_not_proven"
     assert result.reference["passed"] is True
-    json.dumps(result.to_dict())
+    json.dumps(result.encode())
 
 
 def test_ipw_ate_clustered_influence_uncertainty_is_deterministic():
@@ -788,7 +788,7 @@ def test_ipw_ate_clustered_influence_uncertainty_is_deterministic():
         Config(**iid_policy_values),
     )
 
-    assert first.to_dict() == second.to_dict()
+    assert first.encode() == second.encode()
     assert first.parameters[0].estimate == pytest.approx(1.8, abs=0.35)
     assert first.diagnostics["uncertainty_method"] == (
         "clustered_centered_influence_function"
@@ -822,11 +822,11 @@ def test_aipw_ate_clustered_influence_uncertainty_is_serializable(tmp_path):
     assert result.reference["variance_method"] == (
         "clustered_centered_influence_function"
     )
-    json.dumps(result.to_dict())
+    json.dumps(result.encode())
     path = tmp_path / "clustered-aipw.json"
     result.write(path)
     restored = Estimation.read(path)
-    assert restored.to_dict() == result.to_dict()
+    assert restored.encode() == result.encode()
 
 
 def test_causal_clustered_uncertainty_rejects_hc3_and_one_cluster():
@@ -910,8 +910,8 @@ def test_aipw_ate_cross_fitting_is_deterministic_and_auditable():
         "not Bayesian" in limitation and "time-varying" in limitation
         for limitation in cross_fitting["limitations"]
     )
-    assert first.to_dict()["policy"]["folds"] == 5
-    json.dumps(first.to_dict())
+    assert first.encode()["policy"]["folds"] == 5
+    json.dumps(first.encode())
 
 
 @pytest.mark.parametrize("estimator", ["ipw_ate", "aipw_ate"])
@@ -940,7 +940,7 @@ def test_causal_row_bootstrap_is_reproducible_and_reports_intervals(
     second = infer(features, outcome, causal_estimand(), policy)
     sampling = first.sensitivity["sampling"]
 
-    assert first.to_dict() == second.to_dict()
+    assert first.encode() == second.encode()
     assert sampling["status"] == "available"
     assert sampling["method"] == "nonparametric_percentile_bootstrap"
     assert sampling["resampling_unit"] == "row"
@@ -1172,7 +1172,7 @@ def test_hierarchical_linear_reports_random_intercept_variance():
     )
     assert result.policy.hierarchy == "moment_gls"
     assert result.reference["passed"] is True
-    json.dumps(result.to_dict())
+    json.dumps(result.encode())
 
 
 def make_hierarchical_reml_fixture() -> tuple[
@@ -1306,9 +1306,9 @@ def test_hierarchical_linear_supports_one_declared_random_slope():
         "dense_random_intercept_slope_covariance"
     )
     assert result.reference["passed"] is True
-    serialized = json.loads(json.dumps(result.to_dict()))
-    restored = Estimation.from_dict(serialized)
-    assert restored.to_dict() == result.to_dict()
+    serialized = json.loads(json.dumps(result.encode()))
+    restored = Estimation.decode(serialized)
+    assert restored.encode() == result.encode()
 
 
 def test_hierarchical_linear_random_slope_supports_bounded_reml():
@@ -1376,7 +1376,7 @@ def test_hierarchical_linear_reml_is_deterministic():
         clusters=clusters,
     )
 
-    assert first.to_dict() == second.to_dict()
+    assert first.encode() == second.encode()
 
 
 @pytest.mark.parametrize("method", ["moment_gls", "reml"])
@@ -1411,7 +1411,7 @@ def test_hierarchical_bootstrap_is_deterministic_and_reference_checked(
     )
     sampling = first.sensitivity["sampling"]
 
-    assert first.to_dict() == second.to_dict()
+    assert first.encode() == second.encode()
     assert sampling["status"] == "available"
     assert sampling["method"] == "nonparametric_percentile_bootstrap"
     assert sampling["resampling_unit"] == "cluster"
@@ -1545,7 +1545,7 @@ def test_hierarchical_linear_reml_serializes_without_losing_policy(
     result.write(path)
     restored = Estimation.read(path)
 
-    assert restored.to_dict() == result.to_dict()
+    assert restored.encode() == result.encode()
     assert restored.policy.hierarchy == "reml"
     assert restored.policy.bounds == (
         1e-12,

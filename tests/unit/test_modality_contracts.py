@@ -78,7 +78,7 @@ def test_extension_modality_has_stable_namespaced_identity():
     identity = modalities.Bespoke("acme/point-cloud")
 
     assert identity.value == "extension:acme/point-cloud"
-    assert modalities.restore(identity.value) == identity
+    assert modalities.Bespoke.restore(identity.value) == identity
     with pytest.raises(ValueError, match="lowercase namespaced"):
         modalities.Bespoke("Acme point cloud")
     with pytest.raises(ValueError, match="conflicts"):
@@ -98,7 +98,7 @@ def test_extension_declarations_are_never_promoted_to_supported():
         registry.require(identity, {modalities.Status.EXTENSION_ONLY})
         is declaration
     )
-    assert declaration.to_dict()["modality"] == "extension:acme/point-cloud"
+    assert declaration.encode()["modality"] == "extension:acme/point-cloud"
     with pytest.raises(ValueError, match="extension-only status"):
         make_declaration(
             modality=identity,
@@ -111,7 +111,7 @@ def test_complete_declaration_serializes_evidence_in_required_stage_order():
 
     assert declaration.complete
     assert declaration.stages == ()
-    payload = declaration.to_dict()
+    payload = declaration.encode()
     stage_records = cast("list[dict[str, object]]", payload["evidence"])
     resources = cast("dict[str, object]", payload["resources"])
 
@@ -131,7 +131,7 @@ def test_stage_evidence_requires_json_native_structured_output():
         evidence={"sample_count": 2, "groups": ["a", "b"]},
     )
 
-    assert record.to_dict()["evidence"] == {
+    assert record.encode()["evidence"] == {
         "groups": ["a", "b"],
         "sample_count": 2,
     }
@@ -156,7 +156,7 @@ def test_modality_dataset_card_keeps_curation_and_governance_gaps_explicit():
         "image", report, ("bounded representation",)
     )
 
-    payload = card.to_dict()
+    payload = card.encode()
     assert payload["curation"] == report
     assert payload["privacy"]["status"] == "not_assessed"
     assert payload["provenance"]["status"] == (
@@ -222,7 +222,7 @@ def test_modality_manifest_round_trip_binds_governance_to_content():
         ),
     )
 
-    restored = data.Passport.from_dict(manifest.to_dict())
+    restored = data.Passport.decode(manifest.encode())
 
     assert restored == manifest
     assert restored.privacy.identifying is True
@@ -334,8 +334,8 @@ def test_registry_serialization_is_deterministic_and_duplicate_safe():
     first = modalities.Registry((image, tabular))
     second = modalities.Registry((tabular, image))
 
-    assert first.to_json() == second.to_json()
-    assert json.loads(first.to_json()) == first.to_dict()
+    assert first.canonize() == second.canonize()
+    assert json.loads(first.canonize()) == first.encode()
     assert [item.modality for item in first.catalog()] == [
         modalities.Modality.IMAGE,
         modalities.Modality.TABULAR,

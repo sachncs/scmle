@@ -27,6 +27,8 @@ import pydantic
 import pytest
 import threadpoolctl
 
+from tests.golden import codec
+
 DATA = pathlib.Path(__file__).parent / "data"
 DIGITS = 12
 ADDRESS = re.compile(r" at 0x[0-9a-fA-F]+")
@@ -85,8 +87,8 @@ class Golden:
             return f"<class {value.__module__}.{value.__qualname__}>"
         if isinstance(value, pydantic.BaseModel):
             return self.plain(value.model_dump(mode="json"))
-        if hasattr(value, "to_dict") and callable(value.to_dict):
-            return self.plain(value.to_dict())
+        if codec.Codec.encodes(value):
+            return self.plain(value.encode())
         if dataclasses.is_dataclass(value):
             return self.plain(
                 {

@@ -29,7 +29,7 @@ def replay(*events, policy=timeline.Lateness.REJECT):
 
 
 def identity():
-    return connectors.identify(URI)
+    return connectors.Locator.canonicalize(URI).identify()
 
 
 def ledger(tmp_path, source_identity=None):
@@ -40,7 +40,7 @@ def test_a_source_canonicalises_its_uri_and_policy():
     source = sources.Replay("MEMORY://events", [], "drop")
     assert source.uri == "memory://events"
     assert source.identity == identity()
-    assert source.lateness is timeline.Lateness.DROP
+    assert source.policy.lateness is timeline.Lateness.DROP
     with pytest.raises(ValueError, match="nope"):
         sources.Replay(URI, [], "nope")
 
@@ -143,7 +143,9 @@ def test_a_stream_polls_through_its_reader():
         calls.append((uri, checkpoint.sequence, limit))
         return [event("a", 1), event("b", 2)]
 
-    source = sources.Stream(" kafka://t ", poll, budget=connectors.Retries(0))
+    source = sources.Stream(
+        " kafka://t ", poll, budget=connectors.Retries(limit=0)
+    )
     batch = source.read(limit=2)
     assert batch.identities == ("a", "b")
     assert calls == [("kafka://t", 0, 2)]
@@ -155,7 +157,7 @@ def test_a_stream_polls_through_its_reader():
     with pytest.raises(timeline.IncrementalError) as raised:
         source.unconsumed()
     assert raised.value.code == "bounded_poll_required"
-    assert source.budget == connectors.Retries(0)
+    assert source.budget == connectors.Retries(limit=0)
     assert sources.Stream("kafka://t", poll).budget == connectors.Retries()
 
 
@@ -173,7 +175,9 @@ def test_a_failing_stream_poll_is_retried_then_reported():
         calls.append(1)
         raise OSError("down")
 
-    source = sources.Stream("kafka://t", poll, budget=connectors.Retries(1))
+    source = sources.Stream(
+        "kafka://t", poll, budget=connectors.Retries(limit=1)
+    )
     with pytest.raises(connectors.RetryError):
         source.read()
     assert len(calls) == 2
@@ -181,18 +185,18 @@ def test_a_failing_stream_poll_is_retried_then_reported():
 
 def test_publish_writes_sorted_json_and_cleans_up(tmp_path):
     target = tmp_path / "deep" / "state.json"
-    store.publish(target, {"b": 1, "a": 2})
+    store.Ledger.publish(target, {"b": 1, "a": 2})
     assert target.read_text() == '{"a": 2, "b": 1}\n'
     with pytest.raises(TypeError):
-        store.publish(target, {"a": object()})
+        store.Ledger.publish(target, {"a": object()})
     assert sorted(p.name for p in target.parent.iterdir()) == ["state.json"]
     assert json.loads(target.read_text()) == {"a": 2, "b": 1}
 
 
 def test_partition_separates_unseen_and_duplicate_events():
-    accepted, duplicates = store.partition(
-        [event("b", 2), event("a", 1), event("b", 3), event("c", 4)], ["c"]
-    )
+    accepted, duplicates = evidence.Settlement(
+        timeline.Checkpoint(identity()), ("c",)
+    ).partition([event("b", 2), event("a", 1), event("b", 3), event("c", 4)])
     assert [e.identifier for e in accepted] == ["a", "b"]
     assert [e.sequence for e in accepted] == [1, 2]
     assert duplicates == {"c"}
@@ -335,7 +339,7 @@ def test_reclaim_rejects_bad_staged_files(tmp_path):
     other = evidence.Acknowledgement(
         "src_x", "g", ("a",), timeline.Checkpoint("src_x")
     )
-    store.publish(book.pending, other.to_dict())
+    store.Ledger.publish(book.pending, other.encode())
     with pytest.raises(timeline.IncrementalError) as raised:
         book.reclaim()
     assert raised.value.code == "acknowledgement_source_mismatch"

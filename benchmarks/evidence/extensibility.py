@@ -499,7 +499,7 @@ def rows(seed=0, size=300):
 def fit(folder, plan, model, **declared):
     """Plans a project, then runs it with only `model` as the candidate."""
     made = project.Project(
-        output_dir=pathlib.Path(folder) / "runs", time_budget=60, **declared
+        directory=pathlib.Path(folder) / "runs", budget=60, **declared
     )
     planned = made.plan()
     plan(planned)
@@ -671,7 +671,7 @@ class Lines(kinds.Tabular):
                 key=capabilities.Coordinate(
                     modality=capabilities.Modality(self.name),
                     task=task,
-                    model_family=family,
+                    family=family,
                     evaluation=capabilities.Evaluation.STANDARD,
                     uncertainty=capabilities.Uncertainty.NONE,
                     fairness=fairness,

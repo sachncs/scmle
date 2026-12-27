@@ -23,7 +23,7 @@ from scmle.data.modalities.image import descriptor
 from scmle.data.modalities.image import linkage
 from scmle.data.modalities.video import stream
 from scmle.pipeline import kinds
-from scmle.pipeline import profiler
+from scmle.pipeline import pricing
 from scmle.pipeline import roster
 from scmle.pipeline.kinds import image
 from scmle.pipeline.kinds import rows
@@ -60,7 +60,11 @@ def png(pixels: numpy.ndarray) -> bytes:
 
 def thumbs(rows: numpy.ndarray) -> pandas.DataFrame:
     """A frame holding only the thumbnail columns of rows x 64 x 3 values."""
-    names = [name for name in descriptor.names() if name.startswith("thumb_")]
+    names = [
+        name
+        for name in descriptor.Descriptor.names()
+        if name.startswith("thumb_")
+    ]
     return pandas.DataFrame(
         rows.transpose(0, 2, 1).reshape(len(rows), -1), columns=names
     )
@@ -68,25 +72,25 @@ def thumbs(rows: numpy.ndarray) -> pandas.DataFrame:
 
 def link(frame, *declared):
     """Each row's cohort: linked pictures and declared groups joined."""
-    left, right = linkage.edges(frame)
+    left, right = linkage.Linkage(frame=frame).edges()
     return rows.unite(
         len(frame), zip(left.tolist(), right.tolist(), strict=True), *declared
     )
 
 
 def test_the_link_distance_is_the_largest_with_a_null_tail_below_one_false_link():
-    assert linkage.tail(linkage.DISTANCE) <= linkage.FALSE
-    assert linkage.tail(linkage.DISTANCE + 1) > linkage.FALSE
+    assert linkage.Linkage.tail(linkage.DISTANCE) <= linkage.FALSE
+    assert linkage.Linkage.tail(linkage.DISTANCE + 1) > linkage.FALSE
     assert math.isclose(linkage.FALSE * math.comb(linkage.REFERENCE, 2), 1.0)
 
 
 def test_a_descriptor_row_matches_its_names_and_reads_back_its_thumbnail():
     pixels = texture(3, descriptor.WORK)
-    row = descriptor.describe(pixels, 640, 480)
-    assert row.shape == (len(descriptor.names()),)
+    row = descriptor.Descriptor(pixels=pixels, width=640, height=480).describe()
+    assert row.shape == (len(descriptor.Descriptor.names()),)
     assert numpy.isfinite(row).all()
-    frame = pandas.DataFrame([row], columns=descriptor.names())
-    back = linkage.thumbnails(frame)[0]
+    frame = pandas.DataFrame([row], columns=descriptor.Descriptor.names())
+    back = linkage.Linkage(frame=frame).thumbnails()[0]
     step = descriptor.WORK // descriptor.SIDE
     expected = (pixels / 255.0).reshape(8, step, 8, step, 3).mean(axis=(1, 3))
     numpy.testing.assert_allclose(back, expected.reshape(64, 3))
@@ -95,7 +99,9 @@ def test_a_descriptor_row_matches_its_names_and_reads_back_its_thumbnail():
 
 def test_descriptors_refuse_pixels_of_the_wrong_shape():
     with pytest.raises(errors.InputError, match="RGB pixels"):
-        descriptor.describe(numpy.zeros((8, 8, 3)), 8, 8)
+        descriptor.Descriptor(
+            pixels=numpy.zeros((8, 8, 3)), width=8, height=8
+        ).describe()
 
 
 def test_exact_and_brightness_edited_copies_link_and_unrelated_pictures_do_not():
@@ -144,7 +150,7 @@ def test_a_row_without_a_declared_group_is_tied_by_nothing_else():
 
 def test_linking_without_thumbnail_columns_is_a_data_error():
     with pytest.raises(errors.DataError, match="thumbnail"):
-        linkage.edges(pandas.DataFrame({"x": [1.0, 2.0]}))
+        linkage.Linkage(frame=pandas.DataFrame({"x": [1.0, 2.0]})).edges()
 
 
 def test_media_kinds_declare_experimental_capabilities_beside_the_tabular_ones():
@@ -161,7 +167,7 @@ def test_media_kinds_declare_experimental_capabilities_beside_the_tabular_ones()
 
 
 def test_media_cost_adds_the_per_file_bound_to_the_profiling_bound():
-    base = profiler.estimate(100, 250, 2, 600)
+    base = pricing.Price.estimate(100, 250, 2, 600)
     assert image.IMAGE.cost(100, 250, 2, 600) == pytest.approx(
         base + 100 * image.IMAGE.seconds + 100 * 100 * image.PAIR
     )
@@ -179,7 +185,7 @@ def test_media_kinds_satisfy_the_kind_protocol():
 def test_reading_images_without_pillow_names_the_missing_extra(
     monkeypatch, tmp_path
 ):
-    monkeypatch.setattr(scmle.data.modalities.image, "PILLOW_AVAILABLE", False)
+    monkeypatch.setattr(scmle.data.modalities.image.pillow, "module", None)
     spec = tasks.Config(
         data=tasks.Dataset(uri=str(tmp_path), target="y", modality="image")
     )
@@ -220,7 +226,8 @@ def test_a_class_directory_reads_one_descriptor_row_per_image(tmp_path):
     frame, streamed = image.IMAGE.read(spec)
     assert streamed is None
     assert len(frame) == 8
-    assert list(frame.columns) == ["animal", *descriptor.names(), rows.KEY]
+    columns = ["animal", *descriptor.Descriptor.names(), rows.KEY]
+    assert list(frame.columns) == columns
     assert sorted(frame["animal"].unique()) == ["cat", "dog"]
 
 
@@ -339,14 +346,14 @@ def clip(
 @NEEDS_FFMPEG
 def test_a_video_is_probed_and_described_from_sampled_frames(tmp_path):
     path = clip(tmp_path / "a.mp4", "testsrc", 2.0)
-    metadata = stream.probe(path)
+    metadata = stream.Video(path=path).probe()
     assert (metadata.width, metadata.height, metadata.frames) == (
         64,
         48,
         20,
     )
     named = video.VIDEO.trace(path, pandas.Series(dtype=object)).features
-    assert list(named) == list(stream.names())
+    assert list(named) == list(stream.Video.names())
     assert numpy.isfinite(list(named.values())).all()
     assert named["timing_seconds"] == pytest.approx(2.0)
     assert named["motion_mean"] > 0
@@ -393,7 +400,7 @@ def test_an_unreadable_video_is_a_typed_error(tmp_path):
     ],
 )
 def test_ffprobe_numbers_read_as_plain_or_ratio(text, value):
-    assert stream.fraction(text) == pytest.approx(value)
+    assert stream.Video.fraction(text) == pytest.approx(value)
 
 
 def test_occlusion_reads_every_mask_on_the_class_the_picture_was_given(
@@ -409,7 +416,11 @@ def test_occlusion_reads_every_mask_on_the_class_the_picture_was_given(
     """
     path = tmp_path / "grey.png"
     path.write_bytes(png(numpy.full((16, 16, 3), 129, dtype=numpy.uint8)))
-    names = [name for name in descriptor.names() if name.startswith("thumb_")]
+    names = [
+        name
+        for name in descriptor.Descriptor.names()
+        if name.startswith("thumb_")
+    ]
 
     def score(frame):
         bright = 1 / (1 + numpy.exp(-200 * (frame[names].mean(axis=1) - 0.5)))

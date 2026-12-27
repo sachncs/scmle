@@ -109,7 +109,7 @@ class Decision:
     reasons: tuple[str, ...]
     record: scmle.deploy.record.Record | None = None
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds a JSON-ready record.
 
         Returns:
@@ -118,7 +118,7 @@ class Decision:
         return {
             "allowed": self.allowed,
             "reasons": list(self.reasons),
-            "record": None if self.record is None else self.record.to_dict(),
+            "record": None if self.record is None else self.record.encode(),
         }
 
 
@@ -164,7 +164,7 @@ def veto(candidate: Candidate, key: str | bytes) -> list[str]:
             # text
             problems.append(f"the model approval is not valid: {error}")
     try:
-        contract.require(candidate.reported, "model_digest")
+        contract.Field(value=candidate.reported, name="model_digest").digest()
     except errors.ConfigError as error:
         # handled: returned as failed finding/problem/refusal with error text
         problems.append(str(error))
@@ -347,6 +347,6 @@ def certify(
         approved=candidate.approved,
         evidence=tuple(sorted(results.items())),
         revision=seen.revision,
-        recorded=now or events.stamp(),
+        recorded=now or events.Event.stamp(),
     )
     return Decision(allowed=True, reasons=(), record=unsigned.signed(key))

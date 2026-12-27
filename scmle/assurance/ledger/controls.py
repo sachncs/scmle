@@ -220,9 +220,9 @@ def block(order: numpy.ndarray, block_size: int) -> numpy.ndarray:
     Returns:
         An integer block label per row; ties in `order` keep row order. A
         `block_size` that is not an integer of at least 2 raises a
-        `ValueError` from `qualification.count`.
+        `ValueError` from `qualification.Field.count`.
     """
-    qualification.count(block_size, "block_size", minimum=2)
+    qualification.Field("block_size").count(block_size, minimum=2)
     ranks = numpy.empty(len(order), dtype=int)
     ranks[numpy.argsort(order, kind="stable")] = numpy.arange(len(order))
     return ranks // block_size
@@ -279,7 +279,7 @@ class Control:
             f"{self.kind} re-runs is {self.p95}"
         )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record (``negative_control.json``).
 
         Returns:
@@ -310,11 +310,11 @@ class Control:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> "Control":
+    def decode(cls, record: Mapping[str, Any]) -> "Control":
         """Rebuilds a result from its JSON record.
 
         Args:
-            record: A mapping with the fields written by `to_dict`, at any
+            record: A mapping with the fields written by `encode`, at any
                 schema version.
 
         Returns:
@@ -322,7 +322,7 @@ class Control:
             validated, `b`, `message` and the other derived entries are
             ignored, and a missing key raises `KeyError`.
         """
-        record = records.load(cls.__name__, cls.migrations, record)
+        record = records.History(cls.migrations, cls.__name__).load(record)
         counts = tuple(int(c) for c in record["permuted"])
         low, high = record["interval"]
         return cls(
@@ -356,7 +356,7 @@ def summarize(
         ValueError: If there are fewer re-runs than the minimum number of
             permutations, or `observed` is not a non-negative integer.
     """
-    qualification.count(observed, "observed")
+    qualification.Field("observed").count(observed)
     if len(counts) < budget.MIN_PERMUTATIONS:
         raise errors.InputError(
             f"a control needs at least {budget.MIN_PERMUTATIONS} re-runs"
@@ -410,12 +410,14 @@ def placebo(
         ValueError: If `b` is below the minimum or `strata` has the wrong
             length.
     """
-    qualification.count(b, "b", minimum=budget.MIN_PERMUTATIONS)
+    qualification.Field("b").count(b, minimum=budget.MIN_PERMUTATIONS)
     if strata is not None and len(strata) != len(target):
         raise errors.InputError("strata needs one label per row")
     counts = []
     for repeat in range(b):
-        rng = randomness.spawn(seed, component, repeat)
+        rng = randomness.Stream(
+            seed=seed, component=component, index=repeat
+        ).spawn()
         values = permute(target.to_numpy(), strata, rng)
         shuffled = pandas.Series(values, index=target.index, name=target.name)
         counts.append(int(discoveries(features, shuffled)))
@@ -523,7 +525,7 @@ def control(
         ValueError: On an unknown mode, `blocks` mode without labels, or
             `b` below the minimum.
     """
-    qualification.count(b, "b", minimum=budget.MIN_PERMUTATIONS)
+    qualification.Field("b").count(b, minimum=budget.MIN_PERMUTATIONS)
     if mode not in ("columns", "blocks"):
         raise errors.InputError("mode must be 'columns' or 'blocks'")
     if mode == "blocks" and blocks is None:
@@ -531,7 +533,9 @@ def control(
     labels = blocks
     counts = []
     for repeat in range(b):
-        rng = randomness.spawn(seed, component, repeat)
+        rng = randomness.Stream(
+            seed=seed, component=component, index=repeat
+        ).spawn()
         if labels is not None and mode == "blocks":
             changed = jumble(features, labels, rng)
         else:

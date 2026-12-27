@@ -208,7 +208,7 @@ def replanted(fault: str, limits: dict[str, int] | None = None) -> Any:
             {
                 **bypass.CHARTER,
                 "error_budget": budget,
-                "rules": procedure.to_dict(),
+                "rules": procedure.encode(),
             }
         ),
         encoding="utf-8",
@@ -363,7 +363,7 @@ def confirmation(times: int, seen: bool = False) -> None:
         explore.hypothesize(features, explore.NUMERIC),
     )
     ledger.negatives(
-        controls.summarize("permuted_target", "strata", 6, (0,) * 20).to_dict()
+        controls.summarize("permuted_target", "strata", 6, (0,) * 20).encode()
     )
     rows, labels = world(500, 2)
     locked = splitters.lockbox.Resident(rows, labels, tuple(range(len(rows))))
@@ -697,7 +697,7 @@ def peek(fault: str, chartered: bool = False, enrolled: bool = True) -> Any:
     else:
         from scmle.pipeline.stages import defaults
 
-        sequence = engine.order((*defaults.sequence(), stage()))
+        sequence = engine.CLASSES.order((*defaults.sequence(), stage()))
     try:
         if not chartered:
             return common.launch(frame, target, stages=sequence, **options)

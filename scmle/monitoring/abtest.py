@@ -66,7 +66,7 @@ class Comparison:
             `downgrade` restores version 1.
     """
 
-    KEYS: ClassVar[records.Migration] = records.nest(
+    KEYS: ClassVar[records.Migration] = records.Nested(
         {},
         groups={
             "scores": {
@@ -87,7 +87,7 @@ class Comparison:
     decision: str
     dropped: int = 0
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds a JSON-ready record.
 
         Returns:

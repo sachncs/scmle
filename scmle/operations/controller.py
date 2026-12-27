@@ -102,7 +102,7 @@ class Tick:
     events: tuple[tuple[str, str], ...]
     escalations: tuple[str, ...]
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """JSON-ready form.
 
         Returns:
@@ -482,7 +482,7 @@ class Controller(Intake):
                 {
                     "envelope": used,
                     "error": failure.text,
-                    "failure": dict(failure.dump()),
+                    "failure": dict(failure.encode()),
                 },
             )
             return None

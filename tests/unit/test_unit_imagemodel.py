@@ -116,7 +116,7 @@ def test_an_invalid_config_is_rejected(changes, message):
 
 
 def test_a_config_serialises_its_size_as_a_list():
-    assert records.Config().to_dict() == {
+    assert records.Config().encode() == {
         "size": [16, 16],
         "mode": "RGB",
         "normalize": True,
@@ -128,18 +128,18 @@ def test_a_config_serialises_its_size_as_a_list():
 
 def test_the_evidence_records_serialise_to_their_layouts():
     assert (
-        records.Evaluation(2, 1.0, 1.0, 0.1, ("b", "r")).to_dict()["samples"]
+        records.Evaluation(2, 1.0, 1.0, 0.1, ("b", "r")).encode()["samples"]
         == 2
     )
     assert records.Explanation(
         "m", "p", "x", (("t", 2.0),), ("l",)
-    ).to_dict() == {
+    ).encode() == {
         "digests": {"model": "m", "payload": "p"},
         "method": "x",
         "terms": [["t", 2.0]],
         "limitations": ["l"],
     }
-    assert records.Package("p", "d").to_dict() == {
+    assert records.Package("p", "d").encode() == {
         "path": "p",
         "digest": "d",
         "schema_version": 1,
@@ -155,7 +155,7 @@ def test_a_drift_is_shifted_when_a_signal_passes_the_threshold(
 ):
     drift = records.Drift("r", "o", pixels, duplicates, 0.25)
     assert drift.shifted is shifted
-    assert drift.to_dict() == {
+    assert drift.encode() == {
         "digests": {"reference": "r", "observed": "o"},
         "pixels": pixels,
         "duplicates": duplicates,
@@ -212,9 +212,9 @@ def test_a_fit_matches_a_logistic_regression_on_flattened_pixels(fitted):
 
 def test_a_model_digest_hashes_the_version_one_config(fitted):
     state = {
-        "config": scmle.contracts.records.downgrade(
-            records.Config.migrations, config().to_dict()
-        ),
+        "config": scmle.contracts.records.History(
+            records.Config.migrations
+        ).downgrade(config().encode()),
         "feature_names": list(fitted.names),
         "classes": fitted.estimator.classes_.tolist(),
         "coef": fitted.estimator.coef_.tolist(),

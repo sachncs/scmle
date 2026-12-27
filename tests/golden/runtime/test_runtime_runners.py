@@ -79,7 +79,7 @@ class TestJob:
             budget=job.Budget(5.0, job.Rate(per_cpu_hour=1.0)),
             environment={"MODE": "fast"},
         )
-        stored = made.to_dict()
+        stored = made.encode()
         rate = job.Rate(per_cpu_hour=2.0, per_gb_hour=1.0, per_gpu_hour=10.0)
         resources = job.Resources(cpu=2, memory_mb=2048, gpu=1, gpu_reason="x")
         meter = job.Meter(
@@ -92,8 +92,8 @@ class TestJob:
         golden.check(
             {
                 "stored": stored,
-                "read": job.Job.read(stored).to_dict(),
-                "readanchor": job.Job.read(made.anchor()).to_dict(),
+                "read": job.Job.read(stored).encode(),
+                "readanchor": job.Job.read(made.anchor()).encode(),
                 "anchor": made.anchor(),
                 "digest": made.digest(),
                 "fingerprint": made.fingerprint,
@@ -169,7 +169,7 @@ class TestRunner:
             spec = Specs.make(identifier=f"run-{name}", **fields)
             manifest = made.run(spec)
             out[name] = {
-                "manifest": manifest.to_dict(),
+                "manifest": manifest.encode(),
                 "stored": Specs.manifest(store, spec.identifier),
                 "submitted": made.submitted,
                 "cancelled": made.cancelled,
@@ -219,7 +219,7 @@ class TestLocal:
         keys = sorted(m.key for m in store.catalog("runs/"))
         golden.check(
             {
-                "manifest": manifest.to_dict(),
+                "manifest": manifest.encode(),
                 "result": json.loads(result),
                 "log": log,
                 "keys": keys,
@@ -283,7 +283,7 @@ class TestLocal:
                 timeout=120.0,
             )
         )
-        record = manifest.to_dict()
+        record = manifest.encode()
         for attempt in record.get("attempts", []):
             attempt.pop("seconds", None)
             attempt.pop("cost", None)
@@ -436,7 +436,7 @@ class TestEntrypoint:
                     {**environ, "SCMLE_SPEC_DIGEST": "0" * 64},
                     support_runners.toy_workload(fake),
                 ),
-                "respec": entrypoint.respec(store, "run-entry").to_dict(),
+                "respec": entrypoint.respec(store, "run-entry").encode(),
                 "resolve": entrypoint.resolve("json:dumps").__name__,
                 "nocolon": golden.attempt(entrypoint.resolve, "json"),
                 "mount": type(
@@ -458,10 +458,10 @@ class TestProject:
         (tmp_path / "work" / "other.json").write_text("{}")
         configured = project.configure(
             {
-                "time_budget": 10,
+                "budget": 10,
                 "search": {"leaders": 0},
-                "feature_graph": {},
-                "models": {"exclude_families": ["boosting"]},
+                "derivation": {},
+                "models": {"families": ["boosting"]},
             }
         )
         disk = objectstore.Disk(tmp_path / "store")

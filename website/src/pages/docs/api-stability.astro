@@ -7,7 +7,7 @@ const surfaces = [
   ["Causal identification", "<code>scmle.causal.identification</code> (<code>select</code>, <code>aipw</code>, <code>did</code>, <code>iv</code>, <code>rd</code>, <code>synth</code>, <code>sensitivity</code>, <code>battery</code>, <code>tier</code>, <code>run</code>, <code>certified</code>)"],
   ["Decision layer", "<code>scmle.decision</code>, <code>scmle.assurance.charter.decision</code>"],
   ["Closed loop", "<code>scmle.monitoring.sequential_tests</code>, <code>scmle.monitoring.labels</code>, <code>scmle.governance.escalation</code>, <code>deployment_ledger</code>, <code>never_list</code>, <code>loop</code>, and the <code>scmle loop</code> command"],
-  ["Deployment contract", "<code>scmle.deploy.contract</code>: <code>Deployment</code> with <code>Image</code>, <code>Bundle</code>, <code>Secret</code>, <code>Resources</code>, <code>Probes</code>; <code>Runtime</code>; <code>conformance_problems</code>; <code>Provider</code>"],
+  ["Deployment contract", "<code>scmle.deploy.contract</code>: <code>Deployment</code> with <code>Image</code>, <code>Bundle</code>, <code>Secret</code>, <code>Resources</code>, <code>Probes</code>; <code>Runtime</code> with <code>Runtime.audit</code>; <code>Provider</code>"],
   ["Security", "<code>scmle.security.tokens</code> (<code>Verifier</code>, <code>Keystore</code>, <code>Key</code>, <code>Revocations</code>, <code>Principal</code>), <code>access</code> (<code>Gateway</code>, <code>Limiter</code>, <code>DeniedError</code>), <code>audit</code> (<code>Log</code>)"],
   ["Governed data", "<code>scmle.data.store</code> (<code>objectstore</code>, <code>snapshot</code>, <code>quality</code>, <code>processing</code>) and <code>scmle.runtime.retry</code>"],
   ["Training runners", "<code>scmle.runners</code> (<code>base</code>, <code>local</code>, <code>roles</code>, <code>checkpoint</code>, <code>reproducibility</code>); the entrypoint, project workload and fakes are not pinned"],
@@ -33,7 +33,7 @@ const surfaces = [
   <h2>Extension surfaces</h2>
   <p>These modules are pinned the same way, in a separate block of the snapshot that records the signature of each name. A change is reported as <code>surface added</code>, <code>surface removed</code> or <code>surface contract changed</code>. None of them is part of the top-level export list, so none can change the pinned exports.</p>
   <DocTable label="Extension surfaces" head={["Area", "Modules and names"]} rows={surfaces} />
-  <p>Pinned signatures avoid function-valued defaults (a <code>None</code> default is resolved in the body), because a function's representation carries an address and would make the snapshot differ between runs. The deployment spec format is versioned and <code>from_dict</code> refuses any other format.</p>
+  <p>Pinned signatures avoid function-valued defaults (a <code>None</code> default is resolved in the body), because a function's representation carries an address and would make the snapshot differ between runs. The deployment spec format is versioned and <code>Deployment.decode</code> refuses any other format.</p>
   <p><strong>The rule for qualification names:</strong> new names are added without touching any entry of the pinned snapshot, and a name is promoted to the top level only deliberately, with a changelog entry and a regenerated snapshot. A test enforces both halves.</p>
 
   <h2>Deliberate changes to the pinned surface</h2>
@@ -80,7 +80,7 @@ const surfaces = [
   <p>The project does not claim a stable v1 API until its release, compatibility, security and operational evidence is complete.</p>
 
   <h2 id="bundle-migration">Bundle migration</h2>
-  <p>Bundle format 2 authenticates <code>schema.json</code>. Format 1 bundles are refused by default. To migrate a format 1 bundle from a source you explicitly trust, load it with <code>trusted=True, allow_legacy_format=True</code> and immediately call <code>save()</code> to write a format 2 bundle. Then verify the migrated bundle through the normal signed loading path. The <a href={`${base}/docs/migrations/`}>Migrations</a> page covers upgrade practice in general.</p>
+  <p>Bundle format 10 authenticates <code>schema.json</code>. A bundle of an earlier format is refused, and no loader option reads one: retrain and save it again. The <a href={`${base}/docs/migrations/`}>Migrations</a> page covers upgrade practice in general.</p>
 
   <p class="meta">Stability policy of the 0.1 beta line</p>
 </DocsLayout>

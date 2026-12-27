@@ -3,7 +3,7 @@
 import time
 
 from scmle.contracts import tasks
-from scmle.pipeline import profiler
+from scmle.pipeline import pricing
 from scmle.runtime import budget
 from scmle.runtime import limits
 
@@ -14,10 +14,10 @@ BUDGET = 30
 
 def governor(overrun: float) -> limits.Governor:
     """A governor whose preparation took `overrun` seconds past its estimate."""
-    estimated = profiler.estimate(*SHAPE, BUDGET)
+    estimated = pricing.Price.estimate(*SHAPE, BUDGET)
     started = time.monotonic() - (estimated + overrun)
     made = limits.Governor(tasks.Resources(budget=BUDGET), started)
-    made.reserve.provision(*SHAPE, profiler.estimate)
+    made.reserve.provision(*SHAPE, pricing.Price.estimate)
     return made
 
 
@@ -26,7 +26,9 @@ def test_the_first_trial_starts_after_a_preparation_overrun():
     planned = made.reserve.total
     assert made.skip(first=True) is None
     assert made.reserve.total < planned
-    least = sum(budget.floor(*SHAPE, BUDGET).values())
+    rows, columns, classes = SHAPE
+    shape = budget.Shape(rows=rows, columns=columns, classes=classes)
+    least = sum(shape.floor(BUDGET).values())
     assert made.reserve.total >= least
 
 

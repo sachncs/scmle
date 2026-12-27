@@ -2,6 +2,7 @@
 
 import pytest
 
+from scmle.contracts import budgets
 from scmle.contracts import performance
 
 OBSERVED = "2026-10-21T00:00:00+00:00"
@@ -57,7 +58,7 @@ def run(
 
 def test_budget_requires_every_declared_operation_and_passes_complete_input():
     """A green budget requires measurements for every requested operation."""
-    budget = performance.Budget(
+    budget = budgets.Budget(
         {
             performance.Operation.INGEST: 2.0,
             performance.Operation.INFERENCE: 2.0,
@@ -74,12 +75,12 @@ def test_budget_requires_every_declared_operation_and_passes_complete_input():
 
     assert result.passed
     assert result.violations == ()
-    assert len(result.to_dict()["observations"]) == 2
+    assert len(result.encode()["observations"]) == 2
 
 
 def test_budget_fails_closed_for_missing_and_exceeded_observations():
     """Missing evidence and observed regressions are both release failures."""
-    budget = performance.Budget(
+    budget = budgets.Budget(
         {
             "ingest": 1.0,
             performance.Operation.FIT: 2.0,
@@ -102,7 +103,7 @@ def test_budget_fails_closed_for_missing_and_exceeded_observations():
 
 def test_memory_budget_fails_closed_when_memory_was_not_measured():
     """A memory ceiling cannot pass without a peak-memory observation."""
-    budget = performance.Budget(
+    budget = budgets.Budget(
         {performance.Operation.LOAD: 2.0},
         memory=1.0,
     )
@@ -120,9 +121,9 @@ def test_measurements_are_unique_and_json_round_trip():
     first = observation(performance.Operation.PACKAGE)
     second = observation(performance.Operation.PACKAGE, 0.5)
     with pytest.raises(ValueError, match="unique per operation"):
-        performance.Budget({"package": 2.0}).evaluate((first, second))
+        budgets.Budget({"package": 2.0}).evaluate((first, second))
 
-    restored = performance.Observation.from_dict(first.to_dict())
+    restored = performance.Observation.decode(first.encode())
     assert restored == first
 
 
@@ -131,7 +132,7 @@ def test_invalid_measurement_and_budget_values_fail_at_the_boundary():
     with pytest.raises(ValueError, match="elapsed"):
         observation(performance.Operation.LOAD, float("nan"))
     with pytest.raises(ValueError, match="positive"):
-        performance.Budget({"load": 0.0})
+        budgets.Budget({"load": 0.0})
     with pytest.raises(ValueError, match="timezone"):
         performance.Observation(
             performance.Operation.LOAD,
@@ -146,14 +147,14 @@ def test_invalid_measurement_and_budget_values_fail_at_the_boundary():
 
 def test_result_and_budget_are_deterministic():
     """Serialized policy evidence has stable operation ordering."""
-    budget = performance.Budget(
+    budget = budgets.Budget(
         {
             performance.Operation.INFERENCE: 2.0,
             performance.Operation.INGEST: 1.0,
         }
     )
 
-    assert list(budget.to_dict()["seconds"]) == ["inference", "ingest"]
+    assert list(budget.encode()["seconds"]) == ["inference", "ingest"]
 
 
 def test_repeated_baseline_compares_median_time_and_memory():
@@ -170,7 +171,7 @@ def test_repeated_baseline_compares_median_time_and_memory():
     assert result.regressions["ingest"]["elapsed_seconds"] == pytest.approx(
         (1.2 - 1.05) / 1.05
     )
-    assert result.to_dict()["run"] == "current"
+    assert result.encode()["run"] == "current"
 
 
 def test_repeated_baseline_fails_time_and_memory_regressions():

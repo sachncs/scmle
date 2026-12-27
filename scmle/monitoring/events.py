@@ -158,7 +158,7 @@ class Journal:
             record: Fields of the record.
         """
         line = json.dumps({"type": kind, **record}, default=str)
-        durability.append(self.path, line + "\n")
+        durability.disk.append(self.path, line + "\n")
 
     def chronicle(
         self,
@@ -224,7 +224,7 @@ class Journal:
             event = Served(
                 event_id=event_id,
                 model_version=bundle.info.version,
-                timestamp=events.stamp(),
+                timestamp=events.Event.stamp(),
                 features={
                     str(k): (None if pandas.isna(v) else v)
                     for k, v in frame.iloc[row].to_dict().items()
@@ -267,15 +267,15 @@ class Journal:
             model_fingerprint=model_fingerprint,
             outcome=outcome,
             latency=(time.perf_counter() - started) * 1000.0,
-            timestamp=events.stamp(),
+            timestamp=events.Event.stamp(),
             fingerprint=input_fingerprint,
             category=error_category,
             fields=self.policy.fields,
         )
-        durability.append(
+        durability.disk.append(
             self.sidecar,
             json.dumps(
-                {"type": "inference", **event.to_dict()},
+                {"type": "inference", **event.encode()},
                 ensure_ascii=True,
                 separators=(",", ":"),
             )
@@ -299,7 +299,7 @@ class Journal:
             The evaluation time, the cutoff and the number of events retained
             and removed.
         """
-        with durability.latch(self.sidecar):
+        with durability.disk.latch(self.sidecar):
             return self.prune(observed_at)
 
     def prune(self, observed_at: str | None) -> dict[str, Any]:
@@ -321,7 +321,7 @@ class Journal:
             raise errors.InputError(
                 "retention enforcement requires an observability policy"
             )
-        observed_text = observed_at or events.stamp()
+        observed_text = observed_at or events.Event.stamp()
         observed_timestamp = scmle.monitoring.observability.parse(
             observed_text, "observed_at"
         )
@@ -356,7 +356,7 @@ class Journal:
                 handle.flush()
                 os.fsync(handle.fileno())
             pathlib.Path(temporary_name).replace(path)
-            durability.flush(path.parent)
+            durability.disk.flush(path.parent)
         except BaseException:
             pathlib.Path(temporary_name).unlink(missing_ok=True)
             raise
@@ -378,7 +378,7 @@ class Journal:
         """
         logged = []
         for event_id, actual in outcomes.items():
-            event = Outcome(event_id, events.stamp(), unwrap(actual))
+            event = Outcome(event_id, events.Event.stamp(), unwrap(actual))
             self.append("outcome", dataclasses.asdict(event))
             logged.append(event)
         return logged

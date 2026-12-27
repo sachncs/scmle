@@ -217,8 +217,18 @@ def test_the_direction_and_seed_path_reach_the_check():
     )
     assert up.check.p_value + down.check.p_value == pytest.approx(1.0)
     assert up.check.p_value != both.p
-    assert up.check.seeds == randomness.seed(7, "ledger.spearman", 0)
-    assert down.check.seeds == randomness.seed(7, "ledger.spearman", 1)
+    assert (
+        up.check.seeds
+        == randomness.Stream(
+            seed=7, component="ledger.spearman", index=0
+        ).path()
+    )
+    assert (
+        down.check.seeds
+        == randomness.Stream(
+            seed=7, component="ledger.spearman", index=1
+        ).path()
+    )
 
 
 # --- confirmation record ----------------------------------------------------
@@ -242,7 +252,7 @@ def explored_ledger(alpha=TEN_PERCENT, control_observed=5):
     ledger.negatives(
         controls.summarize(
             "permuted_target", "strata", control_observed, (0,) * 20
-        ).to_dict()
+        ).encode()
     )
     return ledger
 
@@ -256,7 +266,7 @@ def test_the_claims_file_is_indented_sorted_json_in_a_new_folder(tmp_path):
     path = tmp_path / "new" / "folder" / confirm.CLAIMS_FILE
     result.write(path)
     assert path.read_text(encoding="utf-8") == (
-        json.dumps(result.to_dict(), indent=2, sort_keys=True) + "\n"
+        json.dumps(result.encode(), indent=2, sort_keys=True) + "\n"
     )
 
 
@@ -331,7 +341,12 @@ def test_reasons_and_event_names_are_exact():
     check = result.checks[0]
     assert check.decision is qualification.Decision.WARN
     assert check.tier is qualification.Tier.CONFIRMED
-    assert check.seeds == randomness.seed(7, "confirm.spearman", 0)
+    assert (
+        check.seeds
+        == randomness.Stream(
+            seed=7, component="confirm.spearman", index=0
+        ).path()
+    )
     # A repeat is denied on set C with a reason.
     with pytest.raises(errors.LeakageError):
         confirm.confirm(ledger, source, alpha_confirm=Fraction(1, 20))
@@ -430,7 +445,7 @@ def test_hypotheses_without_a_column_or_with_a_direction_run_on_c():
     for s in (plain, up):
         ledger.test(ledger.register(s), features, target)
     ledger.negatives(
-        controls.summarize("permuted_target", "strata", 5, (0,) * 20).to_dict()
+        controls.summarize("permuted_target", "strata", 5, (0,) * 20).encode()
     )
     cfeatures, ctarget = signal_data(400, 2)
     result = confirm.confirm(
@@ -530,7 +545,7 @@ def test_a_governed_run_reports_exact_counts_and_artifacts(tmp_path):
     assert summary["control_scope"] == "global"
     text = (tmp_path / governed.CONTROL_FILE).read_text(encoding="utf-8")
     assert text == (
-        json.dumps(run.control.to_dict(), indent=2, sort_keys=True) + "\n"
+        json.dumps(run.control.encode(), indent=2, sort_keys=True) + "\n"
     )
 
 
@@ -564,7 +579,7 @@ def two_signal_ledger():
         explore.hypothesize(features, explore.NUMERIC),
     )
     ledger.negatives(
-        controls.summarize("permuted_target", "strata", 5, (0,) * 20).to_dict()
+        controls.summarize("permuted_target", "strata", 5, (0,) * 20).encode()
     )
     return ledger
 
@@ -647,8 +662,8 @@ def test_every_check_on_c_has_its_own_seed_index():
         ledger, locate(cfeatures, ctarget), alpha_confirm=Fraction(1, 20)
     )
     assert [c.seeds for c in result.checks] == [
-        randomness.seed(7, "confirm.spearman", 0),
-        randomness.seed(7, "confirm.spearman", 1),
+        randomness.Stream(seed=7, component="confirm.spearman", index=0).path(),
+        randomness.Stream(seed=7, component="confirm.spearman", index=1).path(),
     ]
 
 

@@ -209,7 +209,7 @@ class Credential:
         changed = parse(self.changed, "changed")
         return signed < changed
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns deterministic public key metadata."""
         return {
             "key_id": self.key_id,
@@ -223,7 +223,7 @@ class Credential:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds key metadata from a JSON object.
 
         A missing `key_id`, `owner` or `created` raises `KeyError`; other
@@ -231,7 +231,7 @@ class Credential:
 
         Args:
             record: A mapping with the key's fields at the registry's current
-                version (`Keyring.from_dict` migrates older ones); the state
+                version (`Keyring.decode` migrates older ones); the state
                 defaults to active and unknown entries are ignored.
 
         Returns:
@@ -296,7 +296,7 @@ class Wrapper:
         if self.algorithm != signing.SIGNATURE_ALGORITHM:
             raise errors.InputError("unsupported signature algorithm")
 
-    def to_dict(self) -> records.Layout:
+    def encode(self) -> records.Layout:
         """Returns a JSON-compatible signature envelope."""
         return {
             records.KEY: VERSION,
@@ -307,7 +307,7 @@ class Wrapper:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a signature envelope from JSON.
 
         A missing algorithm is read as empty and refused as unsupported.
@@ -323,7 +323,7 @@ class Wrapper:
         Raises:
             ValueError: If the version is unknown.
         """
-        values = records.load("signature", cls.migrations, record)
+        values = records.History(cls.migrations, "signature").load(record)
         return cls(
             key_id=str(values["key_id"]),
             issued=str(values["issued"]),
@@ -498,7 +498,7 @@ class Keyring(Roster):
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest({}, parts={"keys": CREDENTIAL}),
+        records.Nested({}, parts={"keys": CREDENTIAL}),
     )
 
     def sign(
@@ -530,7 +530,7 @@ class Keyring(Roster):
         return Wrapper(
             key_id=key_id,
             issued=signed_at,
-            value=signing.mac(payload, secret),
+            value=signing.Signer(key=secret).mac(payload),
         )
 
     def verify(
@@ -566,29 +566,29 @@ class Keyring(Roster):
             return False
         if not record.verifies(envelope.issued, observed_at, historical):
             return False
-        expected = signing.mac(payload, secret)
+        expected = signing.Signer(key=secret).mac(payload)
         return hmac.compare_digest(envelope.value, expected)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns deterministic metadata without secret material."""
         return {
             records.KEY: VERSION,
             "keys": [
-                self.records[key].to_dict() for key in sorted(self.records)
+                self.records[key].encode() for key in sorted(self.records)
             ],
         }
 
-    def to_json(self) -> str:
+    def canonize(self) -> str:
         """Returns canonical registry JSON."""
         return json.dumps(
-            self.to_dict(),
+            self.encode(),
             ensure_ascii=True,
             separators=(",", ":"),
             sort_keys=True,
         )
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds and validates a registry from JSON-native metadata.
 
         Args:
@@ -613,8 +613,8 @@ class Keyring(Roster):
         keys = record.get("keys")
         if not isinstance(keys, list):
             raise errors.InputError("signing-key registry keys must be a list")
-        layout = records.upgrade(cls.migrations, {"keys": keys}, stored)
-        return cls(Credential.from_dict(item) for item in layout["keys"])
+        layout = records.History(cls.migrations).upgrade({"keys": keys}, stored)
+        return cls(Credential.decode(item) for item in layout["keys"])
 
     @classmethod
     def parse(cls, value: str) -> Self:
@@ -628,12 +628,12 @@ class Keyring(Roster):
 
         Raises:
             ValueError: If the JSON is invalid or not an object, or
-                `from_dict` refuses its content.
+                `decode` refuses its content.
         """
         record = json.loads(value)
         if not isinstance(record, Mapping):
             raise errors.InputError("signing-key registry must be an object")
-        return cls.from_dict(record)
+        return cls.decode(record)
 
     def write(self, path: str | Path) -> None:
         """Atomically persists metadata and flushes the containing directory.
@@ -654,11 +654,11 @@ class Keyring(Roster):
         temporary = Path(temporary_name)
         try:
             with temporary.open("w", encoding="utf-8", newline="\n") as stream:
-                stream.write(json.dumps(self.to_dict(), indent=2) + "\n")
+                stream.write(json.dumps(self.encode(), indent=2) + "\n")
                 stream.flush()
                 os.fsync(stream.fileno())
             temporary.replace(target)
-            durability.flush(target.parent)
+            durability.disk.flush(target.parent)
         except Exception:
             if temporary.exists():
                 temporary.unlink()

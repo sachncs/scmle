@@ -16,6 +16,7 @@ import pandas
 from sklearn import linear_model
 
 from scmle.contracts import artifacts
+from scmle.contracts import budgets
 from scmle.contracts import capabilities
 from scmle.contracts import data
 from scmle.contracts import errors
@@ -29,7 +30,6 @@ from scmle.contracts import metrics
 from scmle.contracts import modalities
 from scmle.contracts import performance
 from scmle.contracts import qualification
-from scmle.contracts import records
 from scmle.contracts import reliability
 from scmle.contracts import search
 from scmle.contracts import tasks
@@ -84,18 +84,21 @@ class TestFixtures:
         found = {}
         for name, kind in sorted(STANDALONE.items()):
             old = Records.stored(f"contracts/{name}.json")
-            record = kind.from_dict(old)
-            current = record.to_dict()
+            record = kind.decode(old)
+            current = record.encode()
             found[name] = {
                 "current": current,
-                "reloaded": kind.from_dict(current).to_dict() == current,
+                "reloaded": kind.decode(current).encode() == current,
                 **Records.surface(record),
                 "newer": golden.attempt(
-                    kind.from_dict, {**current, "schema_version": 99}
+                    kind.decode, {**current, "schema_version": 99}
                 ),
             }
+        # The registry's canonical JSON (its former `to_json`) is checked by
+        # TestReliability; this characterisation predates its `canonize` name.
+        found["reliability_registry"].pop("canonize")
         found["evidence_index"]["verify"] = [
-            evidence.Index.from_dict(
+            evidence.Index.decode(
                 Records.stored("contracts/evidence_index.json")
             ).verify(key)
             for key in (KEY, "another-key")
@@ -114,14 +117,14 @@ class TestFixtures:
             record = kind.model_validate(layout)
             found[name] = {
                 "current": record.model_dump(mode="json"),
-                "anchor": records.anchor(record),
-                "same": records.anchor(record) == layout,
+                "anchor": record.anchor(),
+                "same": record.anchor() == layout,
                 **Records.surface(record),
             }
         golden.check("contracts.fixtures.validated", found)
 
     def test_signing(self, golden):
-        index = evidence.Index.from_dict(
+        index = evidence.Index.decode(
             Records.stored("contracts/evidence_index.json")
         )
         fresh = evidence.Index(index.ordered())
@@ -132,9 +135,9 @@ class TestFixtures:
             "contracts.fixtures.signing",
             {
                 "signature": signature,
-                "record": fresh.to_dict(),
+                "record": fresh.encode(),
                 "verify": [fresh.verify(KEY), fresh.verify("other")],
-                "tampered": evidence.Index.from_dict(tampered).verify(KEY),
+                "tampered": evidence.Index.decode(tampered).verify(KEY),
                 "ready": fresh.ready(),
                 "pending": fresh.pending(),
                 "preimage": fresh.preimage(),
@@ -202,9 +205,9 @@ class TestCapabilities:
                         capabilities.Status,
                     )
                 },
-                "record": registry.to_dict(),
+                "record": registry.encode(),
                 "canonize": registry.canonize(),
-                "json": json.loads(registry.to_json()),
+                "json": json.loads(registry.canonize()),
                 "diagnose": {
                     label: golden.attempt(registry.diagnose, key)
                     for label, key in asks.items()
@@ -336,7 +339,9 @@ class TestErrors:
                     "message": failure.message,
                     "causes": failure.causes,
                     "dump": {
-                        k: v for k, v in failure.dump().items() if k != "trace"
+                        k: v
+                        for k, v in failure.encode().items()
+                        if k != "trace"
                     },
                     "text": failure.text() if callable(failure.text) else None,
                 },
@@ -377,7 +382,7 @@ class TestPerformance:
         baseline = performance.Baseline(
             (self.run("a", (1.0, 0.1), 10.0), self.run("b", (1.2, 0.1), 12.0))
         )
-        budget = performance.Budget(
+        budget = budgets.Budget(
             {
                 performance.Operation.FIT: 1.5,
                 performance.Operation.INFERENCE: 0.05,
@@ -388,7 +393,7 @@ class TestPerformance:
         golden.check(
             "contracts.performance.evaluate",
             {
-                "baseline": baseline.to_dict(),
+                "baseline": baseline.encode(),
                 "same": baseline.evaluate(self.run("d", (1.1, 0.1), 11.0)),
                 "slower": baseline.evaluate(current),
                 "missing": golden.attempt(
@@ -398,7 +403,7 @@ class TestPerformance:
                         observations=current.observations[:1],
                     ),
                 ),
-                "budget": budget.to_dict(),
+                "budget": budget.encode(),
                 "verdict": budget.evaluate(current.observations),
                 "observation": current.observation(performance.Operation.FIT),
             },
@@ -413,11 +418,11 @@ class TestReliability:
         golden.check(
             "contracts.reliability.registry",
             {
-                "record": registry.to_dict(),
+                "record": registry.encode(),
                 "parsed": reliability.Registry.parse(
-                    registry.to_json()
-                ).to_dict()
-                == registry.to_dict(),
+                    registry.canonize()
+                ).encode()
+                == registry.encode(),
                 "insist": golden.attempt(registry.insist),
                 "members": {
                     kind.__name__: [member.value for member in kind]
@@ -437,7 +442,7 @@ class TestLineage:
     """Graph operations of `scmle.contracts.lineage`."""
 
     def test_graph(self, golden):
-        graph = lineage.Graph.from_dict(
+        graph = lineage.Graph.decode(
             Records.stored("contracts/lineage_graph.json")
         )
         order = graph.order()
@@ -484,7 +489,7 @@ class TestEvents:
         golden.check(
             "contracts.events.log",
             {
-                "json": json.loads(event.to_json()),
+                "json": json.loads(event.encode()),
                 "lines": [json.loads(lines[0]), second],
                 "kinds": list(log.kinds()),
                 "memory": list(memory.kinds()),
@@ -500,8 +505,8 @@ class TestModalities:
         golden.check(
             "contracts.modalities.registry",
             {
-                "empty": registry.to_dict(),
-                "json": json.loads(registry.to_json()),
+                "empty": registry.encode(),
+                "json": json.loads(registry.canonize()),
                 "find": registry.find(modalities.Modality.TABULAR),
                 "require": golden.attempt(
                     registry.require, modalities.Modality.TABULAR
@@ -523,7 +528,7 @@ class TestEvaluation:
         golden.check(
             "contracts.evaluation.registry",
             {
-                "record": registry.to_dict(),
+                "record": registry.encode(),
                 "canonize": registry.canonize(),
                 "tabulate": registry.tabulate(),
                 "require": registry.require(policy.task),

@@ -105,14 +105,14 @@ class Estimand:
                 + ", ".join(sorted(missing))
             )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-compatible estimand metadata.
 
         Returns:
             The estimand fields keyed by field name.
         """
-        return records.upgrade(
-            self.migrations, dataclasses.asdict(self), records.ORIGIN
+        return records.History(self.migrations).upgrade(
+            dataclasses.asdict(self), records.ORIGIN
         )
 
 
@@ -145,7 +145,7 @@ class Config:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {
                 "confidence_level": "confidence",
                 "propensity_clip": "clip",
@@ -240,14 +240,14 @@ class Config:
                 "minimum_rows_per_period must cover both treatment arms"
             )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-compatible policy metadata.
 
         Returns:
             The policy fields keyed by field name.
         """
-        return records.upgrade(
-            self.migrations, dataclasses.asdict(self), records.ORIGIN
+        return records.History(self.migrations).upgrade(
+            dataclasses.asdict(self), records.ORIGIN
         )
 
 
@@ -279,7 +279,7 @@ class Period:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {
                 "standard_error": "se",
                 "treated_rows": "treated",
@@ -373,12 +373,12 @@ class Period:
             if not math.isfinite(float(value)):
                 raise errors.InputError(f"{name} must be finite")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-compatible period evidence.
 
         Returns:
             The period fields keyed by field name.
         """
-        return records.upgrade(
-            self.migrations, dataclasses.asdict(self), records.ORIGIN
+        return records.History(self.migrations).upgrade(
+            dataclasses.asdict(self), records.ORIGIN
         )

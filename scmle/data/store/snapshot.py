@@ -208,7 +208,7 @@ class Record:
     freshness: str
     lineage: tuple[str, ...]
 
-    KEYS: ClassVar[records.Migration] = records.nest(
+    KEYS: ClassVar[records.Migration] = records.Nested(
         {
             "snapshot_id": "identifier",
             "schema_matches": "conforms",
@@ -224,7 +224,7 @@ class Record:
     this record's layout version.
     """
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the record to plain data.
 
         Returns:
@@ -262,8 +262,8 @@ class Log:
         """
         self.records.append(record)
         if self.path is not None:
-            line = json.dumps(record.to_dict(), sort_keys=True) + "\n"
-            durability.append(self.path, line)
+            line = json.dumps(record.encode(), sort_keys=True) + "\n"
+            durability.disk.append(self.path, line)
 
     def trace(self, snapshot_id: str) -> list[Record]:
         """Follows a snapshot back through the snapshots it derives from.
@@ -361,7 +361,7 @@ class Reader:
         payload, meta = self.store.get(key)
         uri = self.store.uri(key)
         try:
-            frame = connectors.unpack(uri, payload)
+            frame = connectors.Bucket.unpack(uri, payload)
         except (ValueError, errors.ScmleError) as error:
             raise SnapshotError(f"cannot decode {uri}: {error}") from error
         observed = dtypes(frame)

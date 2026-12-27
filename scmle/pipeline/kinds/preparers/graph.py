@@ -117,7 +117,7 @@ class Graph(prepared.Preparer):
             Train, validation and test partitions of nodes, with the node IDs of
             each under `groups`.
         """
-        result = graph.induct(self.dataset, seed=seed)
+        result = self.dataset.induct(seed=seed)
         by_id = {node.identifier: node for node in self.dataset.nodes}
         return prepared.Partitions(
             tuple(by_id[node_id] for node_id in result.train_nodes),
@@ -334,8 +334,8 @@ class Graph(prepared.Preparer):
         """
         if not isinstance(observed, Graph):
             raise errors.KindError("observed adapter must be a GraphPreparer")
-        reference = self.dataset.profile().to_dict()
-        current = observed.dataset.profile().to_dict()
+        reference = self.dataset.profile().encode()
+        current = observed.dataset.profile().encode()
         return {
             "reference_hash": self.dataset.identity,
             "observed_hash": observed.dataset.identity,

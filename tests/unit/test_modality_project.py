@@ -48,7 +48,7 @@ def text_adapter() -> scmle.pipeline.kinds.preparers.document.Plaintext:
         for index in range(12)
     )
     return scmle.pipeline.kinds.preparers.document.Plaintext(
-        document.Dataset(samples)
+        document.Dataset(samples=samples)
     )
 
 
@@ -64,7 +64,7 @@ def corpus(size: int) -> scmle.pipeline.kinds.preparers.document.Plaintext:
         for index in range(size)
     )
     return scmle.pipeline.kinds.preparers.document.Plaintext(
-        document.Dataset(samples)
+        document.Dataset(samples=samples)
     )
 
 
@@ -108,7 +108,7 @@ def test_built_in_modality_stays_experimental(ran):
     Also enforces website/src/learn/breadth.html:27.
     """
     project = ran[0]
-    name = prepared.resolve(modalities.serialise(project.adapter.modality))
+    name = prepared.resolve(project.adapter.modality.value)
     frame = prepared.tabulate(project.adapter)
 
     assert {record.status for record in kinds.KINDS[name].declare()} == {
@@ -132,9 +132,9 @@ class TestAdmission:
         """Every listed candidate is of a declared family, none excluded."""
         catalog = scmle.models.registry.Catalog.stock().adapters
         assert admitted.experimental
-        assert {
-            catalog[name].family for name in admitted.experimental
-        } <= set(rows.FAMILIES)
+        assert {catalog[name].family for name in admitted.experimental} <= set(
+            rows.FAMILIES
+        )
         assert not set(admitted.families) & set(rows.FAMILIES)
 
     def test_with_the_extra_deep_learning_is_excluded(self):
@@ -252,7 +252,7 @@ def test_modality_curation_project_accepts_unlabeled_data_without_modelling(
         for index in range(3)
     )
     adapter = scmle.pipeline.kinds.preparers.document.Plaintext(
-        document.Dataset(samples)
+        document.Dataset(samples=samples)
     )
 
     result = scmle.api.project.Curator(
@@ -271,7 +271,7 @@ def test_modality_curation_project_accepts_unlabeled_data_without_modelling(
     restored = dossier.Curation.load(result.path, "test-signing-key")
     assert restored == result
     assert json.loads(Path(result.path).read_text(encoding="utf-8")) == (
-        result.to_dict()
+        result.encode()
     )
     tampered = json.loads(Path(result.path).read_text(encoding="utf-8"))
     tampered["card"]["intended_use"] = "tampered"
@@ -306,7 +306,7 @@ def test_modality_curation_project_reuses_identical_artifact(tmp_path):
     second = project.run()
 
     assert second == first
-    assert second.to_dict() == first.to_dict()
+    assert second.encode() == first.encode()
     assert Path(first.path).read_bytes() == original_bytes
 
 
@@ -326,7 +326,7 @@ def test_modality_curation_project_rejects_identity_conflict_without_overwrite(
         label=samples[0].label,
     )
     changed_adapter = scmle.pipeline.kinds.preparers.document.Plaintext(
-        document.Dataset(tuple(samples))
+        document.Dataset(samples=tuple(samples))
     )
 
     with pytest.raises(

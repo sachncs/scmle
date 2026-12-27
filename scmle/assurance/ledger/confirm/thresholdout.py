@@ -198,7 +198,7 @@ class Terms:
         """The Laplace scale ``sigma`` of a holdout answer."""
         return self.threshold / RATIO
 
-    def to_dict(self) -> Mapping[str, Any]:
+    def encode(self) -> Mapping[str, Any]:
         """Returns the parameters and the derived values, JSON-ready.
 
         Returns:
@@ -217,11 +217,11 @@ class Terms:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> "Terms":
-        """Rebuilds the terms from `to_dict`; the derived values are recomputed.
+    def decode(cls, record: Mapping[str, Any]) -> "Terms":
+        """Rebuilds the terms from `encode`; the derived values are recomputed.
 
         Args:
-            record: A `to_dict` mapping.
+            record: A `encode` mapping.
 
         Returns:
             The terms.
@@ -285,7 +285,7 @@ class Answer:
     origin: str
     left: int
 
-    def to_dict(self) -> Mapping[str, Any]:
+    def encode(self) -> Mapping[str, Any]:
         """Returns the answer as a JSON-ready record.
 
         Returns:
@@ -379,7 +379,7 @@ class Thresholdout:
             "train": usage.fingerprint(*train),
             "holdout": usage.fingerprint(*holdout),
             "terms": scmle.assurance.ledger.ledger.digest(
-                dict(self.terms.to_dict())
+                dict(self.terms.encode())
             ),
         }
         if self.journal is not None and self.journal.exists():
@@ -424,11 +424,11 @@ class Thresholdout:
         """
         return {
             scmle.contracts.records.KEY: VERSION,
-            "terms": dict(self.terms.to_dict()),
+            "terms": dict(self.terms.encode()),
             "seal": self.seal,
             "asked": self.asked,
             "spent": self.spent,
-            "answers": [dict(a.to_dict()) for a in self.answers],
+            "answers": [dict(a.encode()) for a in self.answers],
             "state": self.generator.bit_generator.state,
         }
 
@@ -496,7 +496,7 @@ class Thresholdout:
         """Writes the session to the journal, if there is one."""
         if self.journal is not None:
             text = json.dumps(self.record(), sort_keys=True) + "\n"
-            durability.write(self.journal, text.encode("utf-8"))
+            durability.disk.write(self.journal, text.encode("utf-8"))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

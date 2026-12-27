@@ -21,10 +21,10 @@
     ],
     "methods": {
      "assemble": "classmethod (cls, provenance: collections.abc.Mapping[str, typing.Any], sbom: collections.abc.Mapping[str, typing.Any], signing_key: str | bytes | None = None) -> Self",
-     "from_dict": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "encode": "method (self) -> dict[str, typing.Any]",
      "preimage": "method (self) -> dict[str, typing.Any]",
      "sign": "method (self, signing_key: str | bytes | None = None) -> Self",
-     "to_dict": "method (self) -> dict[str, typing.Any]",
      "verify": "method (self, provenance: collections.abc.Mapping[str, typing.Any], sbom: collections.abc.Mapping[str, typing.Any], signing_key: str | bytes | None = None) -> bool"
     },
     "signature": "(run: str, digests: collections.abc.Mapping[str, str], signed: bool, signature: str | None = None, schema_version: int = 2) -> None"
@@ -84,7 +84,7 @@
    "TICK",
    "mapped",
    "parse",
-   "sequential_tests",
+   "spending",
    "thumbprint"
   ],
   "classes": {
@@ -205,9 +205,9 @@
     ],
     "methods": {
      "create": "classmethod (cls, key: str | bytes, **fields: Any) -> Self",
-     "from_dict": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "encode": "method (self) -> dict[str, typing.Any]",
      "preimage": "method (self) -> dict[str, typing.Any]",
-     "to_dict": "method (self) -> dict[str, typing.Any]",
      "verify": "method (self, key: str | bytes) -> bool"
     },
     "signature": "(escalation: str, digests: collections.abc.Mapping[str, str], decision: scmle.governance.deployment_ledger.kinds.Reply, statement: str, evidence: str, role: str, attestor: str, date: str, scope: str, expires: str, key_id: str, signature: str = '', schema_version: int = 2) -> None"
@@ -231,9 +231,9 @@
     ],
     "methods": {
      "create": "classmethod (cls, key: str | bytes, **fields: Any) -> Self",
-     "from_dict": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "encode": "method (self) -> dict[str, typing.Any]",
      "preimage": "method (self) -> dict[str, typing.Any]",
-     "to_dict": "method (self) -> dict[str, typing.Any]",
      "verify": "method (self, key: str | bytes) -> bool"
     },
     "signature": "(identifier: str, limits: collections.abc.Mapping[str, int], statement: str, role: str, attestor: str, date: str, scope: str, expires: str, key_id: str, signature: str = '', schema_version: int = 2) -> None"
@@ -379,7 +379,7 @@
      "head": "property",
      "pending": "method (self) -> list[dict[str, typing.Any]]",
      "replay": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None",
-     "sequence": "method (self) -> scmle.monitoring.sequential_tests.Sequence",
+     "sequence": "method (self) -> scmle.monitoring.spending.Sequence",
      "spend": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None"
     },
     "signature": "(path: pathlib.Path | None) -> None"
@@ -454,7 +454,7 @@
      "aurc"
     ],
     "methods": {
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(tau: numpy.ndarray, coverage: numpy.ndarray, risk: numpy.ndarray, aurc: float) -> None"
    },
@@ -500,8 +500,8 @@
      "steps"
     ],
     "methods": {
-     "saturated": "property",
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]",
+     "saturated": "property"
     },
     "signature": "(tau: float, coverage: float, risk: float, target: float, delta: float, weighted: bool, steps: tuple[scmle.governance.escalation.Step, ...]) -> None"
    }
@@ -550,9 +550,9 @@
      "successor"
     ],
     "methods": {
-     "from_dict": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "encode": "method (self) -> dict[str, typing.Any]",
      "signs": "method (self, observed_at: str) -> bool",
-     "to_dict": "method (self) -> dict[str, typing.Any]",
      "verifies": "method (self, signed_at: str, observed_at: str, historical: bool = False) -> bool"
     },
     "signature": "(key_id: str, owner: str, created: str, expires: str | None = None, state: scmle.governance.keyring.State = <State.ACTIVE: 'active'>, changed: str | None = None, reason: str = '', successor: str | None = None) -> None"
@@ -562,12 +562,12 @@
      "Roster"
     ],
     "methods": {
-     "from_dict": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "canonize": "method (self) -> str",
+     "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "encode": "method (self) -> dict[str, typing.Any]",
      "parse": "classmethod (cls, value: str) -> Self",
      "read": "classmethod (cls, path: str | pathlib.Path) -> Self",
      "sign": "method (self, payload: collections.abc.Mapping[str, typing.Any], key_id: str, secret: str | bytes, signed_at: str) -> scmle.governance.keyring.Wrapper",
-     "to_dict": "method (self) -> dict[str, typing.Any]",
-     "to_json": "method (self) -> str",
      "verify": "method (self, payload: collections.abc.Mapping[str, typing.Any], envelope: scmle.governance.keyring.Wrapper, secrets: collections.abc.Mapping[str, str | bytes], observed_at: str, historical: bool = False) -> bool",
      "write": "method (self, path: str | pathlib.Path) -> None"
     },
@@ -609,8 +609,8 @@
      "algorithm"
     ],
     "methods": {
-     "from_dict": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "encode": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(key_id: str, issued: str, value: str, algorithm: str = 'hmac-sha256') -> None"
    }
@@ -950,9 +950,9 @@
     ],
     "methods": {
      "alpha": "property",
-     "from_dict": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> 'Preregistration'",
+     "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> 'Preregistration'",
+     "encode": "method (self) -> dict[str, typing.Any]",
      "scale": "property",
-     "to_dict": "method (self) -> dict[str, typing.Any]",
      "verify": "method (self) -> None"
     },
     "signature": "(reference: float, tolerance: float = 0.05, alarm: float = 0.05, promotion: collections.abc.Mapping[str, typing.Any] = <factory>, rollback: collections.abc.Mapping[str, typing.Any] = <factory>, target: float = 0.05, delta: float = 0.1, escalation: float = 0.2, retrain: bool = False, maturity: int = 1, epsilon: float = 0.0, bypass: float = 0.0, loss: float = 1.0, fallback: str = 'defer', timeout: int = 100, matured: int = 30, budget: int = 200, coverage: float | None = None, novelty: float = 0.05, critical: tuple[str, ...] = (), step: float = 0.05, tau: float | None = None, horizon: int | None = None, scope: str = 'stream') -> None"
@@ -1034,7 +1034,7 @@
     ],
     "methods": {
      "assemble": "classmethod (cls, manifest: scmle.contracts.data.provenance.Manifest, profile: scmle.contracts.data.profiles.Portrait, bundle: scmle.artifacts.bundle.model.Bundle, evaluation: collections.abc.Mapping[str, typing.Any], model_fingerprint: str) -> 'Card'",
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(model: str, version: str, fingerprint: str, task: str, metric: str, dataset: str, snapshot: str, use: str, excluded: tuple[str, ...], limitations: tuple[str, ...], features: tuple[str, ...], evaluation: collections.abc.Mapping[str, typing.Any], resources: collections.abc.Mapping[str, typing.Any], artifacts: tuple[str, ...], support: str, status: str = 'machine_generated_unreviewed', schema_version: int = 2, generated: str = <factory>) -> None"
    }
@@ -1173,10 +1173,10 @@
      "signature"
     ],
     "methods": {
+     "encode": "method (self) -> dict[str, typing.Any]",
      "load": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
      "preimage": "method (self) -> dict[str, typing.Any]",
      "sign": "method (self, signing_key: str | bytes) -> Self",
-     "to_dict": "method (self) -> dict[str, typing.Any]",
      "validate": "method (self, model: str, version: int, content_id: str, signing_key: str | bytes | None = None) -> None",
      "verify": "method (self, signing_key: str | bytes | None = None) -> bool"
     },
@@ -1290,8 +1290,8 @@
      "notes"
     ],
     "methods": {
-     "from_dict": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "encode": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(criterion: str, kind: scmle.governance.review.Kind, passed: bool, observed: str, reference: str, uri: str, notes: str) -> None"
    },
@@ -1315,11 +1315,11 @@
     "methods": {
      "accepted": "method (self, source_commit: str, required_kinds: collections.abc.Iterable[scmle.governance.review.Kind | str], signing_key: str | bytes) -> bool",
      "canonize": "method (self) -> str",
-     "from_dict": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "encode": "method (self) -> dict[str, typing.Any]",
      "preimage": "method (self) -> dict[str, typing.Any]",
      "read": "classmethod (cls, path: str | pathlib.Path) -> Self",
      "sign": "method (self, signing_key: str | bytes) -> Self",
-     "to_dict": "method (self) -> dict[str, typing.Any]",
      "verify": "method (self, signing_key: str | bytes) -> bool",
      "write": "method (self, path: str | pathlib.Path) -> None"
     },

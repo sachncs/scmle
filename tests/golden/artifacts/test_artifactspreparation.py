@@ -51,7 +51,7 @@ class Table:
 
     @staticmethod
     def plan(**changes):
-        return data.Blueprint(("a", "b"), ("c",), **changes)
+        return data.Blueprint(numeric=("a", "b"), categorical=("c",), **changes)
 
     @staticmethod
     def steps(model):
@@ -363,10 +363,10 @@ class TestWrappers:
         dataset = tasks.Dataset(
             uri="m",
             target="v",
-            value_column="v",
+            value="v",
             horizon=2,
-            time_column="t",
-            group_column="g",
+            time="t",
+            group="g",
         )
         naive = forecasters.Naive(
             target_columns=("v__h1", "v__h2"), value_column="v"
@@ -392,9 +392,9 @@ class TestWrappers:
                     tasks.Dataset(
                         uri="m",
                         target="v",
-                        value_column="v",
+                        value="v",
                         horizon=1,
-                        time_column="t",
+                        time="t",
                     ),
                 ),
                 "noseries": golden.outcome(

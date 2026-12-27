@@ -1,12 +1,12 @@
 """The geospatial vector kind: features read as rows, split by spatial blocks.
 
-A vector file (`tables.load`) becomes one row per feature: its properties
+A vector file (`tables.Layer.load`) becomes one row per feature: its properties
 and its geometry measures (`tables.COLUMNS`). From there the rows take the
 shared stages as a table does, so the shared model families, search,
 selection, the sealed test set, explanation, packaging and serving apply
 unchanged. What the kind adds is its spatial blocks (`Geospatial.places`):
 blocks with a side derived from the label's autocorrelation range
-(`blocks.variogram`, MM-11), which the shared splitter (`rows.Cohorts`)
+(`blocks.Variogram`, MM-11), which the shared splitter (`rows.Cohorts`)
 keeps on one side of the test split and of every fold, together with any
 declared group.
 
@@ -24,7 +24,7 @@ from scmle.data.modalities.geospatial import blocks
 from scmle.data.modalities.geospatial import geometry
 from scmle.data.modalities.geospatial import tables
 from scmle.data.readers import streaming
-from scmle.pipeline import profiler
+from scmle.pipeline import pricing
 from scmle.pipeline.kinds import rows
 
 PARSE = 3e-4
@@ -91,7 +91,7 @@ class Geospatial(rows.Rows):
             spec: The run's specification.
 
         Returns:
-            The rows (`tables.tabulate`) and None: a vector file is read
+            The rows (`tables.Layer.tabulate`) and None: a vector file is read
             whole.
 
         Raises:
@@ -117,9 +117,9 @@ class Geospatial(rows.Rows):
                     "uri": data.uri,
                 },
             )
-        document, crs = tables.load(path)
-        frame = tables.tabulate(document)
-        frame.attrs["crs"] = crs
+        layer = tables.Layer.load(path)
+        frame = layer.tabulate()
+        frame.attrs["crs"] = layer.crs
         return frame, None
 
     def notice(self, frame: pandas.DataFrame) -> list[str]:
@@ -153,8 +153,8 @@ class Geospatial(rows.Rows):
     ) -> tuple[list[object] | None, str | None]:
         """The spatial block of each row, sized by the label's range.
 
-        `blocks.design` with the `folds + 2` blocks the group split needs;
-        the note says when the blocks are smaller than the range. A
+        `blocks.Blocks.design` with the `folds + 2` blocks the group split
+        needs; the note says when the blocks are smaller than the range. A
         time-ordered split keeps its order and gets no blocks.
 
         Args:
@@ -171,7 +171,7 @@ class Geospatial(rows.Rows):
         Raises:
             GeometryError: If the centre columns are missing.
             BlockedError: If fewer distinct places exist than blocks needed
-                (`blocks.design`).
+                (`blocks.Blocks.design`).
         """
         if timed:
             return None, (
@@ -185,14 +185,16 @@ class Geospatial(rows.Rows):
                 {"code": "missing_centres", "columns": sorted(missing)},
             )
         points = frame[["geo_x", "geo_y"]].to_numpy(dtype=numpy.float64)
-        gram = blocks.variogram(
+        gram = blocks.Variogram.estimate(
             points,
-            blocks.encode(
+            blocks.Variogram.columns(
                 frame[spec.data.target], categorical=task.classification
             ),
             spec.validation.seed,
         )
-        side, places = blocks.design(points, gram, spec.validation.folds + 2)
+        side, places = blocks.Blocks(points=points).design(
+            gram, spec.validation.folds + 2
+        )
         note = (
             f"spatial blocks of {side:g} CRS units ({len(set(places))} "
             "blocks, grid at the CRS origin); the label's autocorrelation "
@@ -217,12 +219,12 @@ class Geospatial(rows.Rows):
             budget: The run's time budget in seconds.
 
         Returns:
-            `profiler.estimate`, plus `PARSE` seconds a feature, plus the
+            `pricing.Price.estimate`, plus `PARSE` seconds a feature, plus the
             semivariogram's bound scaled by the pairs it takes.
         """
         sample = min(rows, blocks.SAMPLE)
         return (
-            profiler.estimate(rows, columns, classes, budget)
+            pricing.Price.estimate(rows, columns, classes, budget)
             + rows * self.seconds
             + blocks.SECONDS * (sample / blocks.SAMPLE) ** 2
         )

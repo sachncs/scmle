@@ -76,7 +76,7 @@ class Receipt:
             A signed copy.
         """
         return dataclasses.replace(
-            self, signature=signing.mac(self.preimage(), key)
+            self, signature=signing.Signer(key=key).mac(self.preimage())
         )
 
     def verify(self, key: str | bytes | None = None) -> bool:
@@ -88,10 +88,10 @@ class Receipt:
         Returns:
             Whether the receipt is signed and the signature matches.
         """
-        resolved = signing.keying(key)
+        resolved = signing.Signer.keying(key)
         if not self.signature or resolved is None:
             return False
-        expected = signing.mac(self.preimage(), resolved)
+        expected = signing.Signer(key=resolved).mac(self.preimage())
         return hmac.compare_digest(self.signature, expected)
 
     def tally(self) -> dict[str, int]:
@@ -105,7 +105,7 @@ class Receipt:
             counts[step["action"]] = counts.get(step["action"], 0) + 1
         return counts
 
-    def to_dict(self) -> records.Layout:
+    def encode(self) -> records.Layout:
         """Returns the stored form.
 
         Returns:
@@ -118,7 +118,7 @@ class Receipt:
         """Rebuilds a receipt from its stored form.
 
         Args:
-            stored: A record from `to_dict`.
+            stored: A record from `encode`.
 
         Returns:
             The receipt.
@@ -145,8 +145,8 @@ class Receipt:
         Args:
             path: The file.
         """
-        text = json.dumps(self.to_dict(), indent=2, sort_keys=True) + "\n"
-        durability.write(path, text.encode("utf-8"))
+        text = json.dumps(self.encode(), indent=2, sort_keys=True) + "\n"
+        durability.disk.write(path, text.encode("utf-8"))
 
     @classmethod
     def read(cls, path: str | pathlib.Path) -> Self:
@@ -217,7 +217,7 @@ class Journal:
         """
         self.folder.mkdir(parents=True, exist_ok=True)
         text = json.dumps(plan, indent=2, sort_keys=True) + "\n"
-        durability.write(self.folder / PLAN, text.encode("utf-8"))
+        durability.disk.write(self.folder / PLAN, text.encode("utf-8"))
 
     def done(self) -> dict[int, records.Layout]:
         """Returns the finished steps and their results.
@@ -251,5 +251,5 @@ class Journal:
         path = self.folder / JOURNAL
         line = json.dumps({"step": index, "result": result}, sort_keys=True)
         torn = path.is_file() and not path.read_bytes().endswith(b"\n")
-        durability.append(path, ("\n" if torn else "") + line + "\n")
-        durability.sync(path)
+        durability.disk.append(path, ("\n" if torn else "") + line + "\n")
+        durability.disk.sync(path)

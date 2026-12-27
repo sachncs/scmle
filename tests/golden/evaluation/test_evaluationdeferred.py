@@ -29,7 +29,7 @@ from scmle.models import registry
 from scmle.preparation import preprocessing
 
 DATA = pathlib.Path(__file__).parent / "data"
-PLAN = data.Blueprint(("signal", "noise"), ("group",))
+PLAN = data.Blueprint(numeric=("signal", "noise"), categorical=("group",))
 
 
 class Deferred:
@@ -128,11 +128,11 @@ class TestConformal:
                 "mondrian": classification.sets(
                     probabilities[:20], 0.8, "class"
                 ),
-                "record": regression.to_dict(),
-                "roundtrip": conformal.Calibrator.from_dict(
-                    regression.to_dict()
-                ).to_dict()
-                == regression.to_dict(),
+                "record": regression.encode(),
+                "roundtrip": conformal.Calibrator.decode(
+                    regression.encode()
+                ).encode()
+                == regression.encode(),
             },
         )
 

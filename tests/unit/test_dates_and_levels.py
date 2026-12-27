@@ -8,7 +8,7 @@ from scmle.contracts import data
 from scmle.contracts import tasks
 from scmle.data.readers import tabular
 from scmle.data.validation import columns
-from scmle.models.sklearn import classical
+from scmle.models.sklearn import adapters
 from scmle.pipeline import profiler
 from scmle.preparation import preprocessing
 
@@ -105,7 +105,7 @@ def portray(frame, cutoff=None, budget=600):
         data=tasks.Dataset(uri="m", target="y", cutoff=cutoff),
         resources=tasks.Resources(budget=budget),
     )
-    manifest = tabular.manifested(frame, "y")
+    manifest = tabular.Snapshot(frame=frame).manifest("y")
     return profiler.Profiler(spec).profile(
         frame, manifest, tasks.Task.BINARY, 0.0
     )
@@ -126,7 +126,7 @@ def test_the_calendar_features_fit_from_the_raw_text():
     frame = campaign()
     plan = portray(frame).plan
     model = preprocessing.instantiate(
-        plan, classical.HIST_GRADIENT_BOOSTING, tasks.Task.BINARY, 0
+        plan, adapters.HIST_GRADIENT_BOOSTING, tasks.Task.BINARY, 0
     )
     features = frame.drop(columns="y")
     model.fit(features, frame.y)
@@ -178,7 +178,7 @@ PLAN = data.Blueprint(numeric=("x",), categorical=("code",), cardinal=("code",))
 def test_levels_past_the_native_limit_are_target_encoded_after_the_rest():
     frame, target = wide()
     model = preprocessing.instantiate(
-        PLAN, classical.HIST_GRADIENT_BOOSTING, tasks.Task.BINARY, 0
+        PLAN, adapters.HIST_GRADIENT_BOOSTING, tasks.Task.BINARY, 0
     )
     model.fit(frame, target)
     prep = model.named_steps["prep"]
@@ -210,7 +210,7 @@ def test_the_overflow_encoding_is_cross_fitted():
 def test_columns_within_the_native_limit_add_no_overflow():
     frame, target = wide(levels=40)
     model = preprocessing.instantiate(
-        PLAN, classical.HIST_GRADIENT_BOOSTING, tasks.Task.BINARY, 0
+        PLAN, adapters.HIST_GRADIENT_BOOSTING, tasks.Task.BINARY, 0
     )
     model.fit(frame, target)
     names = list(model.named_steps["prep"].get_feature_names_out())
@@ -223,7 +223,7 @@ def test_the_overflow_encoding_recovers_the_tail_signal():
     frame, target = wide(levels=1000, rows=20000)
     test, labels = wide(levels=1000, rows=4000, seed=1)
     model = preprocessing.instantiate(
-        PLAN, classical.HIST_GRADIENT_BOOSTING, tasks.Task.BINARY, 0
+        PLAN, adapters.HIST_GRADIENT_BOOSTING, tasks.Task.BINARY, 0
     )
     model.fit(frame, target)
     assert model.score(test, labels) > 0.9
@@ -235,7 +235,7 @@ def test_multiclass_overflow_keeps_the_layout():
         numpy.random.default_rng(0).integers(0, 3, len(frame))
     )
     model = preprocessing.instantiate(
-        PLAN, classical.HIST_GRADIENT_BOOSTING, tasks.Task.MULTICLASS, 0
+        PLAN, adapters.HIST_GRADIENT_BOOSTING, tasks.Task.MULTICLASS, 0
     )
     model.fit(frame, target)
     names = list(model.named_steps["prep"].get_feature_names_out())

@@ -178,7 +178,9 @@ def shift_samples(
         Two frames of `SHIFT_ROWS` rows and `SHIFT_COLUMNS` standard normal
         columns `x0`, `x1`, ....
     """
-    rng = randomness.spawn(seed, "f6.shift.world", int(planted))
+    rng = randomness.Stream(
+        seed=seed, component="f6.shift.world", index=int(planted)
+    ).spawn()
     names = [f"x{k}" for k in range(SHIFT_COLUMNS)]
     first = pandas.DataFrame(
         rng.normal(size=(SHIFT_ROWS, SHIFT_COLUMNS)), columns=names
@@ -242,7 +244,9 @@ def stability_world(
     Raises:
         ValueError: If `kind` is not a known kind.
     """
-    rng = randomness.spawn(seed, f"f6.stability.world.{kind}", 0)
+    rng = randomness.Stream(
+        seed=seed, component=f"f6.stability.world.{kind}", index=0
+    ).spawn()
     pool = source_values()
     x = rng.permutation(pool)[:STABILITY_ROWS].copy()
     noise = rng.normal(size=STABILITY_ROWS)
@@ -340,7 +344,9 @@ def shift_certificate(
         detected=detected,
         clean=null_count,
         alarms=false_alarms,
-        seeds=randomness.seed(offset, f"f6.certify.{test}", 0),
+        seeds=randomness.Stream(
+            seed=offset, component=f"f6.certify.{test}", index=0
+        ).path(),
     )
     cert = certificates.certify(
         test,
@@ -424,7 +430,9 @@ def stability_certificate(
                 detected=found,
                 clean=STABLE_REPS,
                 alarms=false_alarms,
-                seeds=randomness.seed(offset, "f6.certify.stability", 0),
+                seeds=randomness.Stream(
+                    seed=offset, component="f6.certify.stability", index=0
+                ).path(),
             )
         )
     pool = pandas.Series(source_values()).to_frame("value")
@@ -436,7 +444,7 @@ def stability_certificate(
                 certify.frame_digest(pool),
                 multiverse.digest(
                     {
-                        "choices": [c.to_dict() for c in GRID_CHOICES],
+                        "choices": [c.encode() for c in GRID_CHOICES],
                         "rows": STABILITY_ROWS,
                         "missing": MISSING_RATE,
                         "bootstrap": BOOTSTRAP,
@@ -453,7 +461,7 @@ def stability_certificate(
         "genuine_labelled_stable": STABLE_REPS - false_alarms,
         "genuine_statuses": {s: clean.count(s) for s in sorted(set(clean))},
         "by_defect": counts,
-        "rule": stability.DEFAULT_RULE.to_dict(),
+        "rule": stability.DEFAULT_RULE.encode(),
         "bootstrap": BOOTSTRAP,
         "specifications": len(
             multiverse.universe(

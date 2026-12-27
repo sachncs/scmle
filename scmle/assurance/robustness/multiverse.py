@@ -61,7 +61,7 @@ class Specification:
         """The hex SHA-256 of the specification's (choice, option) pairs."""
         return digest([list(pair) for pair in self.values])
 
-    def to_dict(self) -> dict[str, str]:
+    def encode(self) -> dict[str, str]:
         """Converts the specification to a dictionary.
 
         Returns:
@@ -81,9 +81,7 @@ def fingerprint(choices: Sequence[contracts.Choice]) -> str:
         their order.
     """
     return digest(
-        sorted(
-            (c.to_dict() for c in choices), key=lambda record: record["name"]
-        )
+        sorted((c.encode() for c in choices), key=lambda record: record["name"])
     )
 
 
@@ -151,7 +149,7 @@ def universe(
         ValueError: On repeated choice names, or when `max_specs` is not
             an integer of at least 1.
     """
-    qualification.count(max_specs, "max_specs", minimum=1)
+    qualification.Field("max_specs").count(max_specs, minimum=1)
     ordered = sorted(choices, key=lambda c: c.name)
     if len({c.name for c in ordered}) != len(ordered):
         raise errors.InputError("choice names must be distinct")

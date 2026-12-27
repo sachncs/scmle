@@ -42,10 +42,10 @@ def patterned_png(delta=0):
 def test_dependency_error_is_structured_when_dependency_is_disabled(
     monkeypatch,
 ):
-    monkeypatch.setattr(image, "PILLOW_AVAILABLE", False)
+    monkeypatch.setattr(image.pillow, "module", None)
 
     with pytest.raises(image.DependencyError) as raised:
-        image.pillow("test operation")
+        image.pillow.require("test operation")
 
     assert raised.value.category == "dependency"
     assert raised.value.details == {
@@ -217,7 +217,9 @@ def test_augmentation_provenance_changes_dataset_identity():
             image.Sample.parse(
                 payload,
                 "source.png",
-                augmentation=image.Augmentation("raw.png", "resize"),
+                augmentation=image.Augmentation(
+                    source="raw.png", operation="resize"
+                ),
             ),
         )
     )
@@ -250,7 +252,7 @@ def test_curation_reports_mixed_label_state():
 def test_curation_blocks_conflicting_duplicate_labels():
     """Duplicate pixels cannot silently carry incompatible labels.
 
-    Also enforces website/src/pages/docs/api.astro:165.
+    Also enforces website/src/pages/docs/api.astro:167.
     """
     payload = png_bytes((10, 20, 30))
     report = image.Dataset(
@@ -271,8 +273,8 @@ def test_curation_blocks_conflicting_duplicate_labels():
 def test_curation_blocks_sensitive_exif_metadata():
     """GPS and author metadata require an explicit privacy disposition.
 
-    Also enforces website/src/pages/docs/api.astro:165.
-    Also enforces website/src/pages/docs/api.astro:339.
+    Also enforces website/src/pages/docs/api.astro:167.
+    Also enforces website/src/pages/docs/api.astro:343.
     Also enforces website/src/pages/docs/data.astro:279.
     Also enforces website/src/pages/docs/data.astro:363.
     """

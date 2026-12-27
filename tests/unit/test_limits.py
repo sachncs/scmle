@@ -6,7 +6,7 @@ import pytest
 
 from scmle.contracts import errors
 from scmle.contracts import tasks
-from scmle.pipeline import profiler
+from scmle.pipeline import pricing
 from scmle.runtime import budget
 from scmle.runtime import limits
 
@@ -35,19 +35,19 @@ def test_the_trial_window_and_memory_gate_trials(monkeypatch):
     assert "trial window" in tight.skip(first=False)
     roomy = governor(budget=1000)
     assert roomy.skip(first=False) is None
-    monkeypatch.setattr(limits, "watermark", lambda: 99.0)
+    monkeypatch.setattr(limits.Table, "watermark", staticmethod(lambda: 99.0))
     assert "memory limit" in roomy.skip(first=False)
     assert roomy.skip(first=True) is None
 
 
 def test_peak_memory_is_positive_and_plausible():
-    assert 0.01 < limits.watermark() < 1024
+    assert 0.01 < limits.Table.watermark() < 1024
 
 
 def test_report_states_enforcement_honestly(monkeypatch):
     # Enforces docs/ARCHITECTURE.md:90.
     # Enforces README.md:157.
-    monkeypatch.setattr(limits, "watermark", lambda: 1.5)
+    monkeypatch.setattr(limits.Table, "watermark", staticmethod(lambda: 1.5))
     report = governor(workers=4, cpu=2, memory=1.0).report()
     assert (
         report["cpu"]["workers"] == 2
@@ -89,33 +89,39 @@ def test_the_slack_is_the_poll_interval_plus_the_kill_time():
 def test_the_reserve_follows_the_measured_cost_models():
     # MIC (diagnosis 2026-11-17): 1132 rows, 111 columns, 8 classes; the
     # bootstrap took 3.6 s, the other diagnostics at most 1.7 s.
-    reserve = budget.reservation(1132, 111, 8, 60)
+    reserve = budget.Shape(rows=1132, columns=111, classes=8).reservation(60)
     assert set(reserve) == {"refit", "diagnostics", "package"}
-    assert 3.6 <= budget.bootstrap(226, 111, 8) <= 3.6 * budget.RESAMPLE_MARGIN
+    assert (
+        3.6
+        <= budget.Shape(rows=226, columns=111, classes=8).bootstrap()
+        <= 3.6 * budget.RESAMPLE_MARGIN
+    )
     assert reserve["diagnostics"] > 3.6 + 1.7
     assert all(value > 0 for value in reserve.values())
-    larger = budget.reservation(1132, 111, 8, 600)
+    larger = budget.Shape(rows=1132, columns=111, classes=8).reservation(600)
     assert larger["refit"] > reserve["refit"]
 
 
 def test_the_preparation_estimate_grows_with_the_table():
-    small = profiler.estimate(500, 5, 2, 60)
-    wide = profiler.estimate(1132, 111, 8, 60)
+    small = pricing.Price.estimate(500, 5, 2, 60)
+    wide = pricing.Price.estimate(1132, 111, 8, 60)
     assert 0 < small < wide
     assert (
-        budget.cheapest(52035) > budget.cheapest(1000) >= (budget.START_SECONDS)
+        budget.Shape(rows=52035).cheapest()
+        > budget.Shape(rows=1000).cheapest()
+        >= (budget.START_SECONDS)
     )
 
 
 def test_a_run_that_cannot_fit_is_refused_with_the_smallest_budget():
     tight = budget.Reserve(5)
-    tight.provision(50_000, 100, 10, profiler.estimate)
+    tight.provision(50_000, 100, 10, pricing.Price.estimate)
     with pytest.raises(errors.BlockedError, match="smallest budget") as caught:
         tight.admit()
     smallest = caught.value.details["smallest_budget_seconds"]
     assert smallest > 5 and caught.value.details["estimate_seconds"] > 5
     roomy = budget.Reserve(smallest)
-    roomy.provision(50_000, 100, 10, profiler.estimate)
+    roomy.provision(50_000, 100, 10, pricing.Price.estimate)
     roomy.admit()
 
 

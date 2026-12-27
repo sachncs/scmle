@@ -101,12 +101,12 @@ class Server(abc.ABC):
     @property
     def digest(self) -> str:
         """Digest of the manifest of the bundle being served."""
-        return provenance.identify(self.bundle.info.to_dict())
+        return provenance.identify(self.bundle.info.encode())
 
     @property
     def layout(self) -> str:
         """Digest of the input schema of the bundle being served."""
-        return serving.digest(self.bundle.schema.anchor())
+        return serving.Inquiry.digest(self.bundle.schema.anchor())
 
     def identity(self) -> dict[str, Any]:
         """Reports the model version and digest.

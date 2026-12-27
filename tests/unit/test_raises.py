@@ -29,6 +29,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 BUILTINS = frozenset({"ValueError", "TypeError", "RuntimeError"})
 OWNED = (
     "scmle/contracts/serving.py",
+    "scmle/contracts/budgets.py",
     "scmle/contracts/performance.py",
     "scmle/evaluation/envelope.py",
     "scmle/evaluation/parameter_estimation",
@@ -82,7 +83,7 @@ def test_no_owned_module_raises_a_bare_builtin(path):
 )
 def test_a_bad_request_raises_an_input_error(payload, kind, message):
     with pytest.raises(kind, match=message) as caught:
-        serving.parse(payload, 10)
+        serving.Inquiry.parse(payload, 10)
     assert type(caught.value) is kind
 
 

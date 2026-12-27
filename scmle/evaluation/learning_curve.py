@@ -58,7 +58,7 @@ class Curve:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {}, groups={"gains": {"last_gain": "last", "total_gain": "total"}}
         ),
     )
@@ -69,7 +69,7 @@ class Curve:
     last_gain: float
     total_gain: float
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-serializable mapping.
 
         Returns:
@@ -78,7 +78,7 @@ class Curve:
         record = dataclasses.asdict(self)
         record["sizes"] = list(self.sizes)
         record["scores"] = list(self.scores)
-        return records.upgrade(self.migrations, record, records.ORIGIN)
+        return records.History(self.migrations).upgrade(record, records.ORIGIN)
 
 
 class Padded(base.ClassifierMixin, base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information

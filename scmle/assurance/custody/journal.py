@@ -294,7 +294,7 @@ class Counter:
             last: The digest of its last line.
         """
         record = json.dumps(self.mark(first, count, last))
-        durability.write(self.path(first), record.encode("utf-8"))
+        durability.disk.write(self.path(first), record.encode("utf-8"))
 
 
 def lasting(entry: Entry) -> bool:
@@ -311,11 +311,74 @@ def lasting(entry: Entry) -> bool:
     return entry["kind"] == "decided" and not entry.get("approved", False)
 
 
+class Lines:
+    """The newline-ended lines of a journal file.
+
+    A power loss can cut the last append before its flush, leaving a line
+    with no newline that the sealed head never counted.
+
+    Attributes:
+        path: The journal file.
+    """
+
+    def __init__(self, path: pathlib.Path) -> None:
+        """Initializes the lines over an existing journal file.
+
+        Args:
+            path: The journal file.
+        """
+        self.path = path
+
+    def read(self) -> list[str]:
+        """Every newline-ended line, ignoring a cut last line.
+
+        Returns:
+            The lines, oldest first, without their newlines.
+        """
+        text = self.path.read_text(encoding="utf-8")
+        whole = text.rfind("\n") + 1
+        if whole < len(text):
+            LOGGER.warning(
+                "custody journal %s ends in a cut line after character %d, "
+                "never flushed; it is ignored",
+                self.path,
+                whole,
+            )
+            text = text[:whole]
+        return text.splitlines()
+
+    def trim(self) -> None:
+        """Cuts a line left without its newline, and flushes the cut.
+
+        `Journal.append` calls it under the latch after `read` accepted the
+        journal, so the cut line is one the head never counted. Without it
+        the next line would be written after the fragment and read as one
+        line that is not JSON.
+        """
+        if not self.path.exists():
+            return
+        with self.path.open("r+b") as handle:
+            data = handle.read()
+            whole = data.rfind(b"\n") + 1
+            if whole == len(data):
+                return
+            LOGGER.warning(
+                "custody journal %s: truncating a cut line after byte %d "
+                "before appending",
+                self.path,
+                whole,
+            )
+            handle.truncate(whole)
+            handle.flush()
+            os.fsync(handle.fileno())
+
+
 class Journal:
     """The keyed, anchored, hash-chained custody record of one run.
 
     Attributes:
         path: The journal file.
+        head: The file holding the sealed head of the chain.
         run: The run id the entries belong to.
         key: The signing key the chain is keyed with, or None for none.
         counter: Its rollback counter, outside the runs folder.
@@ -337,8 +400,9 @@ class Journal:
             location: The counters' folder; `store()` when None.
         """
         self.path = path
+        self.head = path.with_suffix(".head")
         self.run = run
-        self.key = signing.keying(key)
+        self.key = signing.Signer.keying(key)
         folder = store() if location is None else pathlib.Path(location)
         self.counter = Counter(folder, run, self.key)
 
@@ -354,11 +418,6 @@ class Journal:
         """
         run = pathlib.Path(directory)
         return cls(run.parent / FOLDER / f"{run.name}.jsonl", run.name)
-
-    @property
-    def head(self) -> pathlib.Path:
-        """The file holding the sealed head of the chain."""
-        return self.path.with_suffix(".head")
 
     def refuse(
         self, why: str, line: int | None = None, note: str = ""
@@ -470,17 +529,7 @@ class Journal:
         """
         if not self.path.exists():
             return []
-        text = self.path.read_text(encoding="utf-8")
-        whole = text.rfind("\n") + 1
-        if whole < len(text):
-            LOGGER.warning(
-                "custody journal %s ends in a cut line after character %d, "
-                "never flushed; it is ignored",
-                self.path,
-                whole,
-            )
-            text = text[:whole]
-        rows = text.splitlines()
+        rows = Lines(self.path).read()
         if not rows and not self.head.exists():
             return []
         entries: list[Entry] = []
@@ -511,46 +560,21 @@ class Journal:
         Args:
             entry: Its kind and data; the run, time and chain are added.
         """
-        with durability.latch(self.path):
+        with durability.disk.latch(self.path):
             entries = self.read()
-            self.trim()
+            Lines(self.path).trim()
             previous = digest(entries[-1], self.key) if entries else GENESIS
             entry = entry | Entry(
-                run=self.run, time=events.stamp(), previous=previous
+                run=self.run, time=events.Event.stamp(), previous=previous
             )
             stated = digest(entry, self.key)
             line = json.dumps(entry | Entry(digest=stated))
-            durability.append(self.path, line + "\n")
-            durability.sync(self.path)
+            durability.disk.append(self.path, line + "\n")
+            durability.disk.sync(self.path)
             head = json.dumps(self.seal(len(entries) + 1, stated))
-            durability.write(self.head, head.encode("utf-8"))
+            durability.disk.write(self.head, head.encode("utf-8"))
             first = digest(entries[0], self.key) if entries else stated
             self.counter.move(first, len(entries) + 1, stated)
-
-    def trim(self) -> None:
-        """Cuts a line left without its newline, and flushes the cut.
-
-        `append` calls it under the latch after `read` accepted the
-        journal, so the cut line is one the head never counted. Without it
-        the next line would be written after the fragment and read as one
-        line that is not JSON.
-        """
-        if not self.path.exists():
-            return
-        with self.path.open("r+b") as handle:
-            data = handle.read()
-            whole = data.rfind(b"\n") + 1
-            if whole == len(data):
-                return
-            LOGGER.warning(
-                "custody journal %s: truncating a cut line after byte %d "
-                "before appending",
-                self.path,
-                whole,
-            )
-            handle.truncate(whole)
-            handle.flush()
-            os.fsync(handle.fileno())
 
     def current(self) -> list[Entry]:
         """The entries that bind the run now.

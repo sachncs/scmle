@@ -31,7 +31,7 @@ def test_attestation_binds_model_provenance_and_sbom_digests():
     record = attestation.Attestation.assemble(provenance, sbom)
 
     assert record.verify(provenance, sbom)
-    assert record.to_dict()["digests"] == {
+    assert record.encode()["digests"] == {
         "manifest": "model-digest",
         "provenance": attestation.checksum(provenance),
         "sbom": attestation.checksum(sbom),
@@ -66,7 +66,7 @@ def test_attestation_signature_binds_all_release_subjects():
     assert record.signature
     assert record.verify(provenance, sbom, signing_key="release-key")
     assert not record.verify(provenance, sbom, signing_key="wrong-key")
-    assert attestation.Attestation.from_dict(record.to_dict()) == record
+    assert attestation.Attestation.decode(record.encode()) == record
 
 
 def test_attestation_signature_rejects_tampered_persisted_record():
@@ -75,40 +75,43 @@ def test_attestation_signature_rejects_tampered_persisted_record():
     record = attestation.Attestation.assemble(
         provenance, sbom, signing_key="release-key"
     )
-    persisted = record.to_dict()
+    persisted = record.encode()
     persisted["digests"]["sbom"] = "tampered"
 
-    loaded = attestation.Attestation.from_dict(persisted)
+    loaded = attestation.Attestation.decode(persisted)
 
     assert not loaded.verify(provenance, sbom, signing_key="release-key")
 
 
 def test_an_empty_bytes_signing_key_is_rejected():
     with pytest.raises(ValueError, match="empty"):
-        signing.keying(b"")
+        signing.Signer.keying(b"")
     with pytest.raises(ValueError, match="empty"):
-        signing.mac({"a": 1}, b"")
+        signing.Signer(key=b"").mac({"a": 1})
     # ERR-3: an empty string used to mean "no key" and left records unsigned.
     with pytest.raises(ValueError, match="empty"):
-        signing.keying("")
-    assert signing.keying(b"k") == b"k"
+        signing.Signer.keying("")
+    assert signing.Signer.keying(b"k") == b"k"
 
 
 def test_an_unusable_configured_key_is_refused_and_named(tmp_path):
     # Enforces docs/SERVICE_SLO.md:135.
     # Enforces website/src/pages/docs/service.astro:83.
     with pytest.raises(errors.ConfigError, match="set but empty"):
-        signing.lookup({signing.SIGNING_KEY_ENV: ""})
+        signing.Signer.lookup({signing.SIGNING_KEY_ENV: ""})
     with pytest.raises(errors.ConfigError, match="set but empty"):
-        signing.lookup({signing.SIGNING_KEY_FILE_ENV: ""})
+        signing.Signer.lookup({signing.SIGNING_KEY_FILE_ENV: ""})
     missing = tmp_path / "absent.key"
     with pytest.raises(errors.ConfigError, match="cannot read"):
-        signing.lookup({signing.SIGNING_KEY_FILE_ENV: str(missing)})
+        signing.Signer.lookup({signing.SIGNING_KEY_FILE_ENV: str(missing)})
     empty = tmp_path / "empty.key"
     empty.write_text("  \n", encoding="utf-8")
     with pytest.raises(errors.ConfigError, match="is empty"):
-        signing.lookup({signing.SIGNING_KEY_FILE_ENV: str(empty)})
+        signing.Signer.lookup({signing.SIGNING_KEY_FILE_ENV: str(empty)})
     good = tmp_path / "good.key"
     good.write_text("secret\n", encoding="utf-8")
-    assert signing.lookup({signing.SIGNING_KEY_FILE_ENV: str(good)}) == "secret"
-    assert signing.lookup({}) is None
+    assert (
+        signing.Signer.lookup({signing.SIGNING_KEY_FILE_ENV: str(good)})
+        == "secret"
+    )
+    assert signing.Signer.lookup({}) is None

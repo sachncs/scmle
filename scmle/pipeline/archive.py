@@ -153,7 +153,7 @@ class Directory:
         path = self.directory / "execution_plan.json"
         if not path.exists():
             return None
-        return experiments.Plan.from_dict(
+        return experiments.Plan.decode(
             json.loads(path.read_text(encoding="utf-8"))
         )
 
@@ -210,13 +210,13 @@ class Directory:
             "config": self.config,
             "seconds": seconds,
             "elapsed": self.elapsed(),
-            "time": events.stamp(),
+            "time": events.Event.stamp(),
             "product": product,
             "needs": dict(needs or {}),
         }
         body["digest"] = digest(body)
         text = json.dumps(body, indent=2, sort_keys=True)
-        durability.write(self.path(index, name), text.encode())
+        durability.disk.write(self.path(index, name), text.encode())
         return body
 
     def read(self) -> list[records.Layout]:
@@ -298,11 +298,11 @@ class Directory:
             records.KEY: SCHEMA_VERSION,
             "config": self.config,
             "elapsed": self.elapsed(),
-            "time": events.stamp(),
+            "time": events.Event.stamp(),
         }
         body["digest"] = digest(body)
         text = json.dumps(body, indent=2, sort_keys=True)
-        durability.write(self.directory / MARKER, text.encode())
+        durability.disk.write(self.directory / MARKER, text.encode())
 
     def complete(self) -> bool:
         """Whether the run wrote its completion marker."""
@@ -318,7 +318,7 @@ class Directory:
         found: dict[str, experiments.Trial] = {}
         for path in sorted((self.directory / "trials").glob("trial_*.json")):
             stored = json.loads(path.read_text(encoding="utf-8"))
-            trial = experiments.Trial.load(stored)
+            trial = experiments.Trial.decode(stored)
             found[trial.identifier] = trial
         return found
 

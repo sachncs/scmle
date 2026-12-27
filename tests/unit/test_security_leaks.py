@@ -151,7 +151,7 @@ def test_labels_are_stable_within_a_scan_and_unrelated_across_scans(tmp_path):
     assert len(secrets) == 1
     assert secrets.isdisjoint(f.label for f in second.findings)
     plain = hashlib.sha256(SECRET.encode()).hexdigest()[:12]
-    assert plain not in json.dumps(first.to_dict())
+    assert plain not in json.dumps(first.encode())
 
 
 @pytest.mark.parametrize(
@@ -181,8 +181,8 @@ def written(folder):
     joblib.dump({"categories": [RARE]}, folder / "model.joblib", compress=3)
     payload = io.BytesIO()
     joblib.dump({"id": IDENT}, payload, compress=3)
-    envelope.seal(
-        folder / "stage.product", {"product": "x"}, payload.getvalue(), "k" * 32
+    envelope.Envelope(meta={"product": "x"}, payload=payload.getvalue()).seal(
+        folder / "stage.product", "k" * 32
     )
     pandas.DataFrame({"who": [NAME]}).to_parquet(folder / "board.parquet")
     connection = sqlite3.connect(folder / "store.sqlite")
@@ -227,7 +227,7 @@ def test_every_container_and_form_is_searched(tmp_path):
     ]
     assert report.counts() == {"row": 8, "category": 1, "secret": 2}
     assert report.files == 13
-    summary = report.to_dict()
+    summary = report.encode()
     assert summary["cells"] == 3
     assert summary["leaks"] == {"row": 8, "category": 1, "secret": 2}
     assert NAME not in json.dumps(summary)

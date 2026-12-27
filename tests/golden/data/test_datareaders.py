@@ -8,6 +8,7 @@ import numpy
 import pandas
 import pyarrow
 
+from scmle.contracts import records
 from scmle.data.readers import delimited
 from scmle.data.readers import interchange
 from scmle.data.readers import registry
@@ -41,12 +42,13 @@ class TestDelimited:
     def testtext(self, golden):
         observed = {}
         for name, body in BODIES.items():
-            delimiter = golden.capture(delimited.sniff, body)
+            delimiter = golden.capture(lambda body=body: delimited.Delimited.sniff(body).delimiter)
             entry = {"sniff": delimiter}
             if isinstance(delimiter, str):
-                entry["records"] = golden.capture(lambda: list(delimited.records(body, delimiter)))
-                entry["check"] = golden.capture(delimited.check, body, delimiter)
-                entry["parse"] = golden.capture(delimited.parse, body, delimiter)
+                table = delimited.Delimited(text=body, delimiter=delimiter)
+                entry["records"] = golden.capture(lambda table=table: list(table.records()))
+                entry["check"] = golden.capture(table.check)
+                entry["parse"] = golden.capture(table.parse)
             observed[name] = entry
         golden.check("text", observed)
 
@@ -61,20 +63,20 @@ class TestDelimited:
         }
         observed = {
             name: {
-                "decode": golden.capture(delimited.decode, payload),
-                "latin1": golden.capture(delimited.decode, payload, "latin-1"),
-                "strict": golden.capture(delimited.strict, payload, "utf-8"),
+                "decode": golden.capture(delimited.Payload(data=payload).decode),
+                "latin1": golden.capture(delimited.Payload(data=payload).decode, "latin-1"),
+                "strict": golden.capture(delimited.Payload(data=payload).strict, "utf-8"),
             }
             for name, payload in payloads.items()
         }
-        observed["plausible"] = [delimited.plausible(text) for text in ("café", "Ã©Ã¨", "plain", "€uro", "\x81\x8d")]
+        observed["plausible"] = [delimited.Payload.plausible(text) for text in ("café", "Ã©Ã¨", "plain", "€uro", "\x81\x8d")]
         raw = pandas.Series(["1", "2", None], name="n")
         observed["settle"] = [
-            golden.capture(delimited.settle, pandas.Series([1.0, 2.0, numpy.nan], name="n"), raw),
-            golden.capture(delimited.settle, pandas.Series(["007", "1"], name="p"), pandas.Series(["007", "1"])),
-            golden.capture(delimited.settle, pandas.Series([1.5, 2.0], name="c"), pandas.Series(["1,500", "2,000"]), ","),
-            golden.capture(delimited.settle, pandas.Series([float(BIG), 1.0], name="b"), pandas.Series([str(BIG), "1"])),
-            golden.capture(delimited.settle, pandas.Series([float(BIG), 2.5], name="m"), pandas.Series([str(BIG), "2.5"])),
+            golden.capture(delimited.Delimited.settle, pandas.Series([1.0, 2.0, numpy.nan], name="n"), raw),
+            golden.capture(delimited.Delimited.settle, pandas.Series(["007", "1"], name="p"), pandas.Series(["007", "1"])),
+            golden.capture(delimited.Delimited.settle, pandas.Series([1.5, 2.0], name="c"), pandas.Series(["1,500", "2,000"]), ","),
+            golden.capture(delimited.Delimited.settle, pandas.Series([float(BIG), 1.0], name="b"), pandas.Series([str(BIG), "1"])),
+            golden.capture(delimited.Delimited.settle, pandas.Series([float(BIG), 2.5], name="m"), pandas.Series([str(BIG), "2.5"])),
         ]
         golden.check("decode", observed)
 
@@ -85,10 +87,10 @@ class TestDelimited:
         for suffix, writer in writers.items():
             path = tmp_path / f"data{suffix}"
             path.write_bytes(writer(body))
-            observed[suffix] = golden.capture(delimited.inflate, path)
+            observed[suffix] = golden.capture(lambda path=path: delimited.Payload.inflate(path).data)
         bad = tmp_path / "bad.gz"
         bad.write_bytes(b"not gzip")
-        observed["bad"] = golden.capture(delimited.inflate, bad)
+        observed["bad"] = golden.capture(lambda: delimited.Payload.inflate(bad).data)
         golden.check("inflate", observed)
 
 
@@ -101,18 +103,18 @@ class TestChunks:
         plain.write_text(body)
         packed = tmp_path / "s.csv.gz"
         packed.write_bytes(gzip.compress(body.encode()))
-        with stream.opened(packed) as handle:
+        with stream.Chunks(packed, 1).opened() as handle:
             head = handle.read(8)
         observed = {
             "opened": head,
-            "detect": [golden.capture(stream.detect, value, *rest) for value, *rest in
+            "detect": [golden.capture(stream.Chunks(plain, 1, None, *rest).detect, value) for value, *rest in
                        ((b"a,b", ), ("\ufeffa".encode(), ), ("a".encode("utf-16"), ), (b"\xe9t\xe9", ), (b"x", "latin-1"))],
-            "frames": golden.capture(lambda: list(stream.frames(plain, 3))),
-            "gzipframes": golden.capture(lambda: list(stream.frames(packed, 4, ";" if False else None))),
-            "delimiter": golden.capture(lambda: list(stream.frames(plain, 10, ","))),
-            "zero": golden.capture(lambda: list(stream.frames(plain, 0))),
-            "split": golden.capture(lambda: list(stream.split(iter([["a", "b"], ["1", "2"], ["3", "4"], ["5", "6"]]), 2))),
-            "render": stream.render(["a", "b"], [["1", "x,y"], ["2", 'q"']], ","),
+            "frames": golden.capture(lambda: list(stream.Chunks(plain, 3).frames())),
+            "gzipframes": golden.capture(lambda: list(stream.Chunks(packed, 4, ";" if False else None).frames())),
+            "delimiter": golden.capture(lambda: list(stream.Chunks(plain, 10, ",").frames())),
+            "zero": golden.capture(lambda: list(stream.Chunks(plain, 0).frames())),
+            "split": golden.capture(lambda: list(stream.Chunks(plain, 2).split(iter([["a", "b"], ["1", "2"], ["3", "4"], ["5", "6"]])))),
+            "render": stream.Chunks.render(["a", "b"], [["1", "x,y"], ["2", 'q"']], ","),
         }
         golden.check("stream", observed)
 
@@ -135,32 +137,32 @@ class TestTabular:
         observed = {
             "extensions": loader.extensions(),
             "pick": {name: golden.capture(lambda n: type(loader.pick(tmp_path / n)).__name__, name) for name in names},
-            "read": {name: golden.capture(tabular.read, tmp_path / name) for name in names},
+            "read": {name: golden.capture(tabular.Loader().load, tmp_path / name) for name in names},
             "stream": {
                 name: golden.capture(lambda n: list(loader.stream(tmp_path / n, 2)), name)
                 for name in ("f.csv", "f.jsonl", "f.parquet", "f.json")
             },
             "streamzero": golden.capture(lambda: list(loader.stream(tmp_path / "f.csv", 0))),
-            "rawhash": tabular.raw_source_hash(tmp_path / "f.csv"),
-            "rawhashremote": tabular.raw_source_hash("s3://b/k.csv"),
-            "rawhashmissing": tabular.raw_source_hash(tmp_path / "none.csv"),
+            "rawhash": tabular.Location.parse(tmp_path / "f.csv").digest(),
+            "rawhashremote": tabular.Location.parse("s3://b/k.csv").digest(),
+            "rawhashmissing": tabular.Location.parse(tmp_path / "none.csv").digest(),
         }
         golden.check("formats", observed)
 
     def testidentity(self, golden):
         frame = pandas.DataFrame({"a": [1, 2], "b": ["x", "y"], "c": [numpy.inf, 1.0]})
-        manifest = tabular.manifested(frame, "a", "s3://bucket/data.csv")
+        manifest = tabular.Snapshot(frame=frame, uri="s3://bucket/data.csv").manifest("a")
         observed = {
-            "schemahash": tabular.schema_hash(frame),
-            "datahash": tabular.data_hash(frame),
-            "datahashindex": tabular.data_hash(frame.set_axis([5, 6])),
-            "canonicalize": {uri: tabular.canonicalize(uri) for uri in ("", "<memory>", "<in-memory>", "S3://B/k", "https://h/p?q")},
-            "semantic": {uri: tabular.semantic(uri) for uri in ("", "S3://B/k", "/abs/path.csv", "gs://x")},
-            "identify": tabular.identify(frame, "s3://bucket/data.csv"),
-            "identifymemory": tabular.identify(frame, ""),
+            "schemahash": tabular.Snapshot(frame=frame).schema(),
+            "datahash": tabular.Snapshot(frame=frame).content(),
+            "datahashindex": tabular.Snapshot(frame=frame.set_axis([5, 6])).content(),
+            "canonicalize": {uri: tabular.Location.parse(uri).uri for uri in ("", "<memory>", "<in-memory>", "S3://B/k", "https://h/p?q")},
+            "semantic": {uri: tabular.Location.parse(uri).semantic() for uri in ("", "S3://B/k", "/abs/path.csv", "gs://x")},
+            "identify": tabular.Snapshot(frame=frame, uri="s3://bucket/data.csv").identify(),
+            "identifymemory": tabular.Snapshot(frame=frame, uri="").identify(),
             "manifest": manifest,
-            "manifestmemory": tabular.manifested(frame, "a", modality="image"),
-            "sanitize": tabular.sanitize(frame),
+            "manifestmemory": tabular.Snapshot(frame=frame).manifest("a", "image"),
+            "sanitize": tabular.Snapshot(frame=frame).sanitize(),
         }
         golden.check("identity", observed)
 
@@ -172,8 +174,8 @@ class TestInterchange:
         frame = pandas.DataFrame({"a": [1, 2], "b": ["x", "y"]})
         table = pyarrow.table({"a": [1, 2], "b": ["x", "y"]})
         observed = {
-            "tablelike": [interchange.tablelike(value) for value in (frame, table, [1], "path.csv", {"a": 1})],
-            "frame": [golden.capture(interchange.frame, value) for value in (frame, table, [1, 2], "x")],
+            "tablelike": [interchange.Table(value).tabular() for value in (frame, table, [1], "path.csv", {"a": 1})],
+            "frame": [golden.capture(interchange.Table(value).frame) for value in (frame, table, [1, 2], "x")],
         }
         golden.check("interchange", observed)
 
@@ -183,11 +185,11 @@ class TestRegistry:
 
     def testregistry(self, golden, tmp_path):
         frame = pandas.DataFrame({"a": [1, 2], "b": ["x", "y"]})
-        manifest = tabular.manifested(frame, "a", "s3://bucket/data.csv")
+        manifest = tabular.Snapshot(frame=frame, uri="s3://bucket/data.csv").manifest("a")
         first = registry.Observation.restore(manifest, {"a": "int64", "b": "object"}, "2026-01-01T00:00:00+00:00")
         wider = frame.assign(c=[1.0, 2.0]).drop(columns="b")
         second = registry.Observation.restore(
-            tabular.manifested(wider, "a", "s3://bucket/data.csv"),
+            tabular.Snapshot(frame=wider, uri="s3://bucket/data.csv").manifest("a"),
             {"a": "float64", "c": "float64"},
             "2026-01-02T00:00:00+00:00",
         )
@@ -198,29 +200,36 @@ class TestRegistry:
         compatibility = store.register(first)
         update = store.register(second)
         (tmp_path / "bad.json").write_text("{")
-        legacy = first.to_dict()
+        legacy = first.encode()
+
+        def step(item):
+            return {**item, "s": 1}
+
         observed = {
-            "first": first.to_dict(),
-            "fromdict": registry.Observation.from_dict(first.to_dict()) == first,
-            "diffnew": registry.diff(None, first).to_dict(),
-            "diff": registry.diff(first, second).to_dict(),
-            "diffsame": registry.diff(first, first).to_dict(),
-            "status": [registry.diff(first, second).status, registry.diff(first, second).compatible],
+            "first": first.encode(),
+            "fromdict": registry.Observation.decode(first.encode()) == first,
+            "diffnew": registry.Compatibility.diff(None, first).encode(),
+            "diff": registry.Compatibility.diff(first, second).encode(),
+            "diffsame": registry.Compatibility.diff(first, first).encode(),
+            "status": [registry.Compatibility.diff(first, second).status, registry.Compatibility.diff(first, second).compatible],
             "latest": sources.latest(first.source),
             "latestnone": sources.latest("unknown"),
-            "compatibility": sources.compatibility(second).to_dict(),
-            "sources": sources.to_dict(),
-            "json": sources.to_json(),
-            "parse": registry.Sources.parse(sources.to_json()) == sources,
+            "compatibility": sources.compatibility(second).encode(),
+            "sources": sources.encode(),
+            "json": sources.canonical(),
+            "parse": registry.Sources.parse(sources.canonical()) == sources,
             "parsebad": golden.capture(registry.Sources.parse, "[]"),
-            "store": [compatibility.to_dict(), update.to_dict()],
-            "load": store.load().to_dict(),
+            "store": [compatibility.encode(), update.encode()],
+            "load": store.load().encode(),
             "loadbad": golden.capture(registry.Registry(tmp_path / "bad.json").load),
-            "nest": golden.capture(registry.nest, {"schema_hash": "s", "data_hash": "d", "raw_source_hash": "r"}),
-            "flatten": golden.capture(registry.flatten, {"digests": {"schema": "s", "data": "d", "raw": "r"}}),
-            "lift": golden.capture(registry.lift, {"snapshots": {"x": [legacy]}}),
-            "lower": golden.capture(registry.lower, {"snapshots": {"x": [legacy]}}),
-            "shift": golden.capture(registry.shift, {"snapshots": {"x": [{"k": 1}]}}, lambda item: {**item, "s": 1}),
+            "nest": golden.capture(registry.Observation.migrations[0].gather, {"schema_hash": "s", "data_hash": "d", "raw_source_hash": "r"}),
+            "flatten": golden.capture(registry.Observation.migrations[0].scatter, {"digests": {"schema": "s", "data": "d", "raw": "r"}}),
+            "lift": golden.capture(registry.Sources.migrations[0].upgrade, {"snapshots": {"x": [legacy]}}),
+            "lower": golden.capture(registry.Sources.migrations[0].downgrade, {"snapshots": {"x": [legacy]}}),
+            "shift": golden.capture(
+                records.Nested(parts={"sources": records.Nested(parts={"snapshots": records.Migration(change=step, revert=step)})}).upgrade,
+                {"snapshots": {"x": [{"k": 1}]}},
+            ),
             "conflict": golden.capture(
                 sources.register,
                 registry.Observation.restore(manifest, {"a": "int8"}, "2026-01-03T00:00:00+00:00"),

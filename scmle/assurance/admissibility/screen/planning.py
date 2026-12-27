@@ -20,15 +20,12 @@ from scmle.assurance.admissibility.screen.fitting import Problem
 from scmle.assurance.admissibility.screen.fitting import reach
 from scmle.assurance.admissibility.screen.hypotheses import members
 from scmle.assurance.admissibility.screen.hypotheses import Pending
-from scmle.assurance.admissibility.screen.hypotheses import propose
 from scmle.assurance.admissibility.screen.hypotheses import sift
 from scmle.assurance.admissibility.screen.hypotheses import tested
 from scmle.assurance.admissibility.screen.pairing import peak
 from scmle.assurance.admissibility.screen.pairing import survey
 from scmle.assurance.admissibility.screen.permutation import resamples
 from scmle.assurance.admissibility.screen.records import assess
-from scmle.assurance.admissibility.screen.records import duplication
-from scmle.assurance.admissibility.screen.records import encodings
 from scmle.assurance.admissibility.screen.report import exceed
 from scmle.assurance.admissibility.screen.report import halt
 from scmle.assurance.admissibility.screen.report import Screen
@@ -95,7 +92,9 @@ def subsample(
     """
     if n <= MAX_ROWS:
         return numpy.arange(n), block_size
-    rng = randomness.spawn(seed, "leakage.screen.rows", 0)
+    rng = randomness.Stream(
+        seed=seed, component="leakage.screen.rows", index=0
+    ).spawn()
     if groups is not None:
         names = pandas.unique(groups)
         chosen: list[numpy.ndarray] = []
@@ -753,60 +752,3 @@ def reckon(
     )
     columns = tested(pending, names)
     return Demand(rows, family, total, skill, work, columns, seconds)
-
-
-def measure(
-    frame: pandas.DataFrame,
-    target: str,
-    task: str,
-    cfg: leakage.Config,
-    names: Sequence[Hashable],
-    groups: pandas.Series | None,
-    block_size: int | None,
-) -> Demand | None:
-    """Counts the work of `screen` on these rows without drawing any.
-
-    It chooses the rows as `screen` does and forms the same hypotheses, so
-    the count equals the scan's; forming them is itself the work `foresee`
-    predicts.
-
-    Args:
-        frame: Rows to screen, with the target.
-        target: Target column.
-        task: `classification` or `regression`.
-        cfg: Settings.
-        names: Candidate columns.
-        groups: Group label per row, or None.
-        block_size: Rows per time block, or None.
-
-    Returns:
-        The demand (`reckon`); None when the scan will stop before drawing
-        (`ready`, nothing to test, or the permutation limit), which costs no
-        more than `SCAN_SECONDS`.
-    """
-    found = ready(frame, target, task, cfg, names, groups, block_size)
-    if found is None:
-        return None
-    sample, grouping, blocks, problem = found
-    classes = leakage.bucket(sample[target], task)
-    codes = pandas.factorize(classes, sort=True)[0].astype("int64")
-    totals = numpy.bincount(codes).astype("float64")
-    structured = grouping is not None or blocks is not None
-    pending = propose(
-        sample,
-        target,
-        names,
-        problem,
-        cfg,
-        codes,
-        totals,
-        structured=structured,
-    )[0]
-    pending += encodings(sample, names, problem, cfg)
-    copied = duplication(frame, names, target, cfg) if pending else None
-    pending += [] if copied is None else [copied]
-    live = sift(pending, cfg)
-    demand = reckon(pending, problem, sample, names, cfg)
-    if not pending or (live and demand.permutations > MAX_PERMUTATIONS):
-        return None
-    return demand

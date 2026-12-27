@@ -68,7 +68,7 @@ class Manifest:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {
                 "run_id": "identifier",
                 "total_cost": "cost",
@@ -98,7 +98,7 @@ class Manifest:
     started: str = ""
     ended: str = ""
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready form.
 
         Returns:
@@ -109,11 +109,11 @@ class Manifest:
         return record
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> "Manifest":
+    def decode(cls, record: Mapping[str, Any]) -> "Manifest":
         """Rebuilds a manifest from its stored form.
 
         Args:
-            record: A dict produced by `to_dict`; format 1 is migrated.
+            record: A dict produced by `encode`; format 1 is migrated.
 
         Returns:
             The manifest.
@@ -122,7 +122,9 @@ class Manifest:
             InputError: If the format is not a positive integer or is newer
                 than this build.
         """
-        fields = records.load("run manifest", cls.migrations, record, "format")
+        fields = records.History(cls.migrations, "run manifest", "format").load(
+            record
+        )
         del fields[records.KEY]
         fields["attempts"] = [Attempt(**a) for a in fields["attempts"]]
         return cls(**fields)

@@ -198,7 +198,7 @@ decision boundary, not merely rename a function call.
 | a metric | `Metric` | `plugins.REGISTRY.enrol(plugins.Kind.METRICS, ...)` |
 | a data strategy | `Strategy` | `strategies.STRATEGIES` |
 | a planning policy | `Refiner` | `Planner(rules=...)` |
-| a search algorithm | `Optimizer` | `optimizers.OPTIMIZERS` |
+| a search algorithm | `Optimizer` | `Optimizer.registry` |
 | a selection rule | `Selector` | `Orchestrator(policy=...)` |
 | a diagnostic | `Diagnostic` | `suite.run_suite(suite=...)` |
 | an executor | `Executor` | `execution.select` |
@@ -215,8 +215,8 @@ advertises items through the kind's entry-point group (`plugins.GROUPS`:
 vets and reports them, so a broken plugin is logged and skipped rather than
 raised. The model catalog discovers `scmle.models` itself; enrolled metrics
 join the metric catalog and enrolled stages the standard stage sequence. A
-plain string as the kind, and `models.registry.adopt`, `extensions` and
-`deregister`, are deprecated.
+`plugins.REGISTRY` is the only enrolment path: the forwarders
+`models.registry.adopt`, `extensions` and `deregister` were removed.
 
 An adapter from the `scmle.models` entry point, or an estimator added with
 `custom.register`, must pass `scmle.models.conformance.comply` or it is
@@ -247,20 +247,20 @@ on the free-threaded build (`tests/unit/test_thread_safety.py`).
   with an atomic `mkdir`) and seeded random state, so parallel runs give the
   results a sequential run with the same seed gives. Runs that share an
   `output_dir` share one `experiments.sqlite`, whose connections are
-  per call. `limits.preforked` reference-counts its change to
+  per call. `launcher.Launcher.preforked` reference-counts its change to
   `VECLIB_MAXIMUM_THREADS` so overlapping trials restore the original value.
 * **Prediction.** `Bundle.predict`, `predict_proba` and `score` only
   read the bundle. `remember` (series history) is serialized by
   `history_lock`; `calibrate` and other methods that replace fitted parts are
   setup steps, not safe to run beside predictions.
-* **Files.** `durability.latch(path)` gives every writer of one file the
-  same re-entrant lock, and `durability.append` appends whole records.
+* **Files.** `durability.disk.latch(path)` gives every writer of one file the
+  same re-entrant lock, and `durability.disk.append` appends whole records.
   The model registry store, lifecycle state, incident journal, alert
   journal, prediction log and SQLite schema migration use them. Their
   read-modify-write steps (assign a version, move an alias, chain an
   incident event, dedupe an alert) are one critical section each.
-* **Lazy singletons.** `worker.client()` creates the PyTorch worker client
-  once; requests to the worker are serialized by its own lock.
+* **Lazy singletons.** `worker.Client.shared()` creates the PyTorch worker
+  client once; requests to the worker are serialized by its own lock.
 
 Limits: locks are per process. Separate processes writing one registry,
 journal or run directory are not coordinated (SQLite and `os.replace` keep

@@ -32,7 +32,6 @@ from scmle.assurance.detectors.intervals import bound
 from scmle.assurance.detectors.intervals import interval
 from scmle.assurance.detectors.intervals import METHODS
 from scmle.contracts import errors
-from scmle.contracts import evidence
 from scmle.contracts import qualification
 from scmle.contracts import records
 
@@ -163,15 +162,15 @@ class Standard:
                 `confidence` is not strictly between 0 and 1, or the method
                 is unknown.
         """
-        qualification.probability(self.recall, "recall")
-        qualification.probability(self.alarms, "alarms")
-        confidence = qualification.finite(self.confidence, "confidence")
+        qualification.Field("recall").probability(self.recall)
+        qualification.Field("alarms").probability(self.alarms)
+        confidence = qualification.Field("confidence").finite(self.confidence)
         if not 0.0 < confidence < 1.0:
             raise errors.InputError("confidence must be within (0, 1)")
         if self.method not in METHODS:
             raise errors.InputError(f"method must be one of {METHODS}")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the policy as a JSON-ready record.
 
         Returns:
@@ -183,7 +182,7 @@ class Standard:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a policy, rejecting unknown or missing fields.
 
         Args:
@@ -194,7 +193,7 @@ class Standard:
             The policy. A record with unexpected or missing fields, or
             invalid values, raises `ValueError`.
         """
-        return cls(**qualification.require(cls, record))
+        return cls(**qualification.Stored(cls).require(record))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -260,7 +259,7 @@ class Outcome:
         passed = recall[0] >= policy.recall and alarms[1] <= policy.alarms
         return cls(certificate, recall, alarms, passed)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the outcome as a JSON-ready record.
 
         Returns:
@@ -269,14 +268,14 @@ class Outcome:
         """
         return {
             "schema_version": records.ORIGIN + len(self.migrations),
-            "certificate": self.certificate.to_dict(),
+            "certificate": self.certificate.encode(),
             "recall": list(self.recall),
             "alarms": list(self.alarms),
             "passed": self.passed,
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any], policy: Standard) -> Self:
+    def decode(cls, record: Mapping[str, Any], policy: Standard) -> Self:
         """Rebuilds an outcome and checks it against its own counts.
 
         Args:
@@ -291,8 +290,8 @@ class Outcome:
             CertificateError: If a stored interval or verdict disagrees with
                 the value recomputed from the counts.
         """
-        record = qualification.require(cls, record)
-        certificate = qualification.Certificate.from_dict(record["certificate"])
+        record = qualification.Stored(cls).require(record)
+        certificate = qualification.Certificate.decode(record["certificate"])
         expected = cls.measure(certificate, policy)
         for name in ("recall", "alarms"):
             limits = record[name]
@@ -302,8 +301,8 @@ class Outcome:
             ):
                 raise errors.InputError(f"{name} must hold (low, high)")
             stored = (
-                qualification.finite(limits[0], name),
-                qualification.finite(limits[1], name),
+                qualification.Field(name).finite(limits[0]),
+                qualification.Field(name).finite(limits[1]),
             )
             recomputed = getattr(expected, name)
             if any(
@@ -400,18 +399,18 @@ class Certification:
                 defect types repeat, or an outcome belongs to a different
                 detector.
         """
-        evidence.require(self.detector, "detector")
+        qualification.Field("detector").require(self.detector)
         if set(self.digests) != {"code", "corpus"}:
             raise errors.InputError("digests must hold code and corpus")
         require(self.digests["code"], "code digest")
         require(self.digests["corpus"], "corpus digest")
         object.__setattr__(self, "digests", dict(self.digests))
-        qualification.tupled(self.seeds, "seeds")
+        qualification.Field("seeds").tupled(self.seeds)
         if not self.seeds:
             raise errors.InputError("seeds must not be empty")
         for seed in self.seeds:
-            qualification.count(seed, "seeds")
-        qualification.tupled(self.outcomes, "outcomes")
+            qualification.Field("seeds").count(seed)
+        qualification.Field("outcomes").tupled(self.outcomes)
         if not self.outcomes:
             raise errors.InputError("outcomes must not be empty")
         kinds = [o.certificate.defect for o in self.outcomes]
@@ -438,7 +437,7 @@ class Certification:
         """The defect types whose outcome passed the policy."""
         return tuple(o.certificate.defect for o in self.outcomes if o.passed)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the certificate as a JSON-ready record.
 
         Returns:
@@ -450,13 +449,13 @@ class Certification:
             "detector": self.detector,
             "digests": dict(self.digests),
             "seeds": list(self.seeds),
-            "policy": self.policy.to_dict(),
-            "outcomes": [o.to_dict() for o in self.outcomes],
+            "policy": self.policy.encode(),
+            "outcomes": [o.encode() for o in self.outcomes],
             "created": self.created,
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a certificate, verifying every stored verdict.
 
         Args:
@@ -468,8 +467,8 @@ class Certification:
             verdict disagrees with its counts, raises `ValueError` or
             `CertificateError`.
         """
-        record = qualification.require(cls, record)
-        policy = Standard.from_dict(record["policy"])
+        record = qualification.Stored(cls).require(record)
+        policy = Standard.decode(record["policy"])
         digests = record["digests"]
         if not isinstance(digests, Mapping):
             raise errors.InputError("digests must be a mapping")
@@ -479,7 +478,7 @@ class Certification:
             seeds=tuple(record["seeds"]),
             policy=policy,
             outcomes=tuple(
-                Outcome.from_dict(item, policy) for item in record["outcomes"]
+                Outcome.decode(item, policy) for item in record["outcomes"]
             ),
             created=record["created"],
         )
@@ -684,7 +683,7 @@ class Store:
             )
         return Authority.GATING
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the store as a JSON-ready document.
 
         Returns:
@@ -693,11 +692,11 @@ class Store:
         """
         return {
             "schema_version": SCHEMA_VERSION,
-            "certificates": [c.to_dict() for c in self.certificates],
+            "certificates": [c.encode() for c in self.certificates],
         }
 
     @classmethod
-    def from_dict(cls, document: Mapping[str, Any]) -> Self:
+    def decode(cls, document: Mapping[str, Any]) -> Self:
         """Rebuilds a store, verifying every stored verdict.
 
         Each certificate migrates itself from the version it was stored at.
@@ -723,7 +722,7 @@ class Store:
         if extra:
             raise errors.InputError(f"unexpected field(s): {extra}")
         return cls(
-            Certification.from_dict(item) for item in document["certificates"]
+            Certification.decode(item) for item in document["certificates"]
         )
 
     def save(self, path: Path) -> None:
@@ -732,7 +731,7 @@ class Store:
         Args:
             path: File to write.
         """
-        text = json.dumps(self.to_dict(), indent=2, sort_keys=True)
+        text = json.dumps(self.encode(), indent=2, sort_keys=True)
         path.write_text(text + "\n", encoding="utf-8", newline="\n")
 
     @classmethod
@@ -744,10 +743,10 @@ class Store:
 
         Returns:
             The store. A missing file raises `OSError`, invalid JSON raises
-            `json.JSONDecodeError`, and a document `from_dict` rejects
+            `json.JSONDecodeError`, and a document `decode` rejects
             raises the error it raises.
         """
-        return cls.from_dict(json.loads(path.read_text(encoding="utf-8")))
+        return cls.decode(json.loads(path.read_text(encoding="utf-8")))
 
 
 def audit(store: Store, gating: Mapping[str, tuple[str, str]]) -> Audit:

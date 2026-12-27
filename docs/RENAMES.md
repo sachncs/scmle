@@ -2376,8 +2376,8 @@ names in the public API snapshot are also listed in the changelog.
 - `add_user_adapter` -> `adopt`
 - `remove_user_adapter` -> `deregister`
 
-Deprecated in favour of the shared plugin registry (`scmle.runtime.plugins`),
-with a `DeprecationWarning` until the next release:
+Removed in favour of the shared plugin registry (`scmle.runtime.plugins`),
+with no forwarder:
 
 - `extensions()` -> `plugins.REGISTRY.entries(plugins.Kind.ESTIMATORS)`
 - `adopt(adapter)` -> `plugins.REGISTRY.enrol(plugins.Kind.ESTIMATORS,
@@ -4931,3 +4931,921 @@ and the sealed test set moved to `lockbox`. The old names were removed (no alias
 - `scmle.storage.conformance.check_missing` -> `miss`
 - `scmle.storage.conformance.check_overwrite` -> `overwrite`
 - `scmle.storage.conformance.check_round_trip` -> `retrieve`
+
+## Owner rules (Wave B super-round 1)
+
+Module functions moved onto the class that owns their data, serialisers
+renamed to `encode`/`decode` and module loggers renamed to `logger`. The
+new name is the method on its class (`Class.method`), or the full path when
+it moved to another module. Signatures may have changed where a function
+became a method: the data it took as arguments is now the instance.
+
+- `scmle.api.erasure.receipts.Receipt.to_dict` -> `Receipt.encode`
+- `scmle.api.erasure.steps.Step.to_dict` -> `Step.encode`
+- `scmle.api.non_tabular.Scope.to_dict` -> `Scope.encode`
+- `scmle.artifacts.bundle.provenance.Manifest.to_dict` -> `Manifest.encode`
+- `scmle.artifacts.claims_audit.verdict.Finding.to_dict` -> `Finding.encode`
+- `scmle.artifacts.claims_audit.verdict.Verification.to_dict` -> `Verification.encode`
+- `scmle.assurance.admissibility.attestations.Affidavit.from_dict` -> `Affidavit.decode`
+- `scmle.assurance.admissibility.attestations.Affidavit.to_dict` -> `Affidavit.encode`
+- `scmle.assurance.admissibility.dag.Dag.to_dict` -> `Dag.encode`
+- `scmle.assurance.admissibility.leakage.assessment.Assessments.to_dict` -> `Assessments.encode`
+- `scmle.assurance.admissibility.provenance.Attestation.from_dict` -> `Attestation.decode`
+- `scmle.assurance.admissibility.provenance.Attestation.to_dict` -> `Attestation.encode`
+- `scmle.assurance.admissibility.provenance.Dictionary.from_dict` -> `Dictionary.decode`
+- `scmle.assurance.admissibility.provenance.Dictionary.to_dict` -> `Dictionary.encode`
+- `scmle.assurance.admissibility.provenance.Lead.from_dict` -> `Lead.decode`
+- `scmle.assurance.admissibility.provenance.Lead.to_dict` -> `Lead.encode`
+- `scmle.assurance.admissibility.provenance.Pedigree.from_dict` -> `Pedigree.decode`
+- `scmle.assurance.admissibility.provenance.Pedigree.to_dict` -> `Pedigree.encode`
+- `scmle.assurance.admissibility.provenance.Reconstruction.from_dict` -> `Reconstruction.decode`
+- `scmle.assurance.admissibility.provenance.Reconstruction.to_dict` -> `Reconstruction.encode`
+- `scmle.assurance.admissibility.reconciliation.Explanation.from_dict` -> `Explanation.decode`
+- `scmle.assurance.admissibility.reconciliation.Explanation.to_dict` -> `Explanation.encode`
+- `scmle.assurance.admissibility.reconciliation.Reconciliation.to_dict` -> `Reconciliation.encode`
+- `scmle.assurance.admissibility.reconciliation.Verdict.to_dict` -> `Verdict.encode`
+- `scmle.assurance.admissibility.rules.Admissibility.to_dict` -> `Admissibility.encode`
+- `scmle.assurance.admissibility.rules.Decision.from_dict` -> `Decision.decode`
+- `scmle.assurance.admissibility.rules.Decision.to_dict` -> `Decision.encode`
+- `scmle.assurance.admissibility.screen.report.Screen.to_dict` -> `Screen.encode`
+- `scmle.assurance.charter.causal.Attestor.from_dict` -> `Attestor.decode`
+- `scmle.assurance.charter.causal.Attestor.to_dict` -> `Attestor.encode`
+- `scmle.assurance.charter.causal.Confounding.from_dict` -> `Confounding.decode`
+- `scmle.assurance.charter.causal.Confounding.to_dict` -> `Confounding.encode`
+- `scmle.assurance.charter.causal.Control.from_dict` -> `Control.decode`
+- `scmle.assurance.charter.causal.Control.to_dict` -> `Control.encode`
+- `scmle.assurance.charter.causal.Question.from_dict` -> `Question.decode`
+- `scmle.assurance.charter.causal.Question.to_dict` -> `Question.encode`
+- `scmle.assurance.charter.causal.Subgroup.from_dict` -> `Subgroup.decode`
+- `scmle.assurance.charter.causal.Subgroup.to_dict` -> `Subgroup.encode`
+- `scmle.assurance.charter.contracts.parts.Choice.from_dict` -> `Choice.decode`
+- `scmle.assurance.charter.contracts.parts.Choice.to_dict` -> `Choice.encode`
+- `scmle.assurance.charter.contracts.parts.Estimand.from_dict` -> `Estimand.decode`
+- `scmle.assurance.charter.contracts.parts.Estimand.to_dict` -> `Estimand.encode`
+- `scmle.assurance.charter.contracts.parts.Event.from_dict` -> `Event.decode`
+- `scmle.assurance.charter.contracts.parts.Event.to_dict` -> `Event.encode`
+- `scmle.assurance.charter.contracts.parts.Sizes.from_dict` -> `Sizes.decode`
+- `scmle.assurance.charter.contracts.parts.Sizes.to_dict` -> `Sizes.encode`
+- `scmle.assurance.charter.contracts.parts.Trigger.from_dict` -> `Trigger.decode`
+- `scmle.assurance.charter.contracts.parts.Trigger.to_dict` -> `Trigger.encode`
+- `scmle.assurance.charter.contracts.specification.Charter.from_dict` -> `Charter.decode`
+- `scmle.assurance.charter.contracts.specification.Charter.to_dict` -> `Charter.encode`
+- `scmle.assurance.charter.decision.Constraint.from_dict` -> `Constraint.decode`
+- `scmle.assurance.charter.decision.Constraint.to_dict` -> `Constraint.encode`
+- `scmle.assurance.charter.decision.Experiment.from_dict` -> `Experiment.decode`
+- `scmle.assurance.charter.decision.Experiment.to_dict` -> `Experiment.encode`
+- `scmle.assurance.charter.decision.Gates.from_dict` -> `Gates.decode`
+- `scmle.assurance.charter.decision.Gates.to_dict` -> `Gates.encode`
+- `scmle.assurance.charter.decision.Guardrail.from_dict` -> `Guardrail.decode`
+- `scmle.assurance.charter.decision.Guardrail.to_dict` -> `Guardrail.encode`
+- `scmle.assurance.charter.decision.Layer.from_dict` -> `Layer.decode`
+- `scmle.assurance.charter.decision.Layer.to_dict` -> `Layer.encode`
+- `scmle.assurance.charter.decision.Policy.from_dict` -> `Policy.decode`
+- `scmle.assurance.charter.decision.Policy.to_dict` -> `Policy.encode`
+- `scmle.assurance.charter.feasibility.Feasibility.from_dict` -> `Feasibility.decode`
+- `scmle.assurance.charter.feasibility.Feasibility.to_dict` -> `Feasibility.encode`
+- `scmle.assurance.charter.ingest.Attribute.from_dict` -> `Attribute.decode`
+- `scmle.assurance.charter.ingest.Attribute.to_dict` -> `Attribute.encode`
+- `scmle.assurance.charter.ingest.Entity.from_dict` -> `Entity.decode`
+- `scmle.assurance.charter.ingest.Entity.to_dict` -> `Entity.encode`
+- `scmle.assurance.charter.ingest.Expectation.from_dict` -> `Expectation.decode`
+- `scmle.assurance.charter.ingest.Expectation.to_dict` -> `Expectation.encode`
+- `scmle.assurance.charter.ingest.Ingestion.from_dict` -> `Ingestion.decode`
+- `scmle.assurance.charter.ingest.Ingestion.to_dict` -> `Ingestion.encode`
+- `scmle.assurance.charter.ingest.Pass.from_dict` -> `Pass.decode`
+- `scmle.assurance.charter.ingest.Pass.to_dict` -> `Pass.encode`
+- `scmle.assurance.charter.ingest.Total.from_dict` -> `Total.decode`
+- `scmle.assurance.charter.ingest.Total.to_dict` -> `Total.encode`
+- `scmle.assurance.charter.ingest.Totals.from_dict` -> `Totals.decode`
+- `scmle.assurance.charter.ingest.Totals.to_dict` -> `Totals.encode`
+- `scmle.assurance.charter.rules.Procedure.from_dict` -> `Procedure.decode`
+- `scmle.assurance.charter.rules.Procedure.to_dict` -> `Procedure.encode`
+- `scmle.assurance.charter.uncertainty.Uncertainty.from_dict` -> `Uncertainty.decode`
+- `scmle.assurance.charter.uncertainty.Uncertainty.to_dict` -> `Uncertainty.encode`
+- `scmle.assurance.coverage_slices.Gate.to_dict` -> `Gate.encode`
+- `scmle.assurance.custody.manifest.Manifest.from_dict` -> `Manifest.decode`
+- `scmle.assurance.custody.manifest.Manifest.to_dict` -> `Manifest.encode`
+- `scmle.assurance.detectors.certificates.Certification.from_dict` -> `Certification.decode`
+- `scmle.assurance.detectors.certificates.Certification.to_dict` -> `Certification.encode`
+- `scmle.assurance.detectors.certificates.Outcome.from_dict` -> `Outcome.decode`
+- `scmle.assurance.detectors.certificates.Outcome.to_dict` -> `Outcome.encode`
+- `scmle.assurance.detectors.certificates.Standard.from_dict` -> `Standard.decode`
+- `scmle.assurance.detectors.certificates.Standard.to_dict` -> `Standard.encode`
+- `scmle.assurance.detectors.certificates.Store.from_dict` -> `Store.decode`
+- `scmle.assurance.detectors.certificates.Store.to_dict` -> `Store.encode`
+- `scmle.assurance.detectors.duplicates.Duplicates.to_dict` -> `Duplicates.encode`
+- `scmle.assurance.detectors.labels.Noise.to_dict` -> `Noise.encode`
+- `scmle.assurance.detectors.missingness.Missingness.to_dict` -> `Missingness.encode`
+- `scmle.assurance.detectors.sentinels.Sentinels.to_dict` -> `Sentinels.encode`
+- `scmle.assurance.framing.baseline.Outcome.to_dict` -> `Outcome.encode`
+- `scmle.assurance.framing.baseline.Selectivity.to_dict` -> `Selectivity.encode`
+- `scmle.assurance.framing.costs.Tariff.from_dict` -> `Tariff.decode`
+- `scmle.assurance.framing.costs.Tariff.to_dict` -> `Tariff.encode`
+- `scmle.assurance.framing.draft.records.Draft.to_dict` -> `Draft.encode`
+- `scmle.assurance.framing.draft.records.Offer.from_dict` -> `Offer.decode`
+- `scmle.assurance.framing.draft.records.Probe.to_dict` -> `Probe.encode`
+- `scmle.assurance.framing.feasibility.Verdict.to_dict` -> `Verdict.encode`
+- `scmle.assurance.framing.questions.Question.to_dict` -> `Question.encode`
+- `scmle.assurance.framing.refusal.Calibration.to_dict` -> `Calibration.encode`
+- `scmle.assurance.ingest.budget.Budget.to_dict` -> `Budget.encode`
+- `scmle.assurance.ingest.budget.Meter.to_dict` -> `Meter.encode`
+- `scmle.assurance.ingest.budget.Stop.to_dict` -> `Stop.encode`
+- `scmle.assurance.ingest.entities.resolution.Resolution.to_dict` -> `Resolution.encode`
+- `scmle.assurance.ingest.entities.sampling.Band.to_dict` -> `Band.encode`
+- `scmle.assurance.ingest.entities.sampling.Estimate.to_dict` -> `Estimate.encode`
+- `scmle.assurance.ingest.grain.Candidate.to_dict` -> `Candidate.encode`
+- `scmle.assurance.ingest.grain.Scan.to_dict` -> `Scan.encode`
+- `scmle.assurance.ingest.grain.Verdict.to_dict` -> `Verdict.encode`
+- `scmle.assurance.ingest.joins.Joins.to_dict` -> `Joins.encode`
+- `scmle.assurance.ingest.joins.Link.to_dict` -> `Link.encode`
+- `scmle.assurance.ingest.profile.Aggregates.to_dict` -> `Aggregates.encode`
+- `scmle.assurance.ingest.profile.Catalog.to_dict` -> `Catalog.encode`
+- `scmle.assurance.ingest.profile.Census.to_dict` -> `Census.encode`
+- `scmle.assurance.ingest.reconcile.Report.to_dict` -> `Report.encode`
+- `scmle.assurance.ingest.synthesize.selection.Selection.to_dict` -> `Selection.encode`
+- `scmle.assurance.ledger.budget.Alpha.from_dict` -> `Alpha.decode`
+- `scmle.assurance.ledger.budget.Alpha.to_dict` -> `Alpha.encode`
+- `scmle.assurance.ledger.budget.Decision.from_dict` -> `Decision.decode`
+- `scmle.assurance.ledger.budget.Decision.to_dict` -> `Decision.encode`
+- `scmle.assurance.ledger.budget.Tolerance.from_dict` -> `Tolerance.decode`
+- `scmle.assurance.ledger.budget.Tolerance.to_dict` -> `Tolerance.encode`
+- `scmle.assurance.ledger.confirm.records.Confirmation.to_dict` -> `Confirmation.encode`
+- `scmle.assurance.ledger.confirm.thresholdout.Answer.to_dict` -> `Answer.encode`
+- `scmle.assurance.ledger.confirm.thresholdout.Terms.from_dict` -> `Terms.decode`
+- `scmle.assurance.ledger.confirm.thresholdout.Terms.to_dict` -> `Terms.encode`
+- `scmle.assurance.ledger.controls.Control.from_dict` -> `Control.decode`
+- `scmle.assurance.ledger.controls.Control.to_dict` -> `Control.encode`
+- `scmle.assurance.ledger.ledger.records.Test.from_dict` -> `Test.decode`
+- `scmle.assurance.ledger.ledger.records.Test.to_dict` -> `Test.encode`
+- `scmle.assurance.ledger.online_fdr.settings.Settings.from_dict` -> `Settings.decode`
+- `scmle.assurance.ledger.online_fdr.settings.Settings.to_dict` -> `Settings.encode`
+- `scmle.assurance.robustness.coverage.Cell.to_dict` -> `Cell.encode`
+- `scmle.assurance.robustness.forward.Finding.to_dict` -> `Finding.encode`
+- `scmle.assurance.robustness.forward.Forward.to_dict` -> `Forward.encode`
+- `scmle.assurance.robustness.multiverse.Specification.to_dict` -> `Specification.encode`
+- `scmle.assurance.robustness.periods.Periods.to_dict` -> `Periods.encode`
+- `scmle.assurance.robustness.shift.Drift.to_dict` -> `Drift.encode`
+- `scmle.assurance.robustness.shift.Shift.to_dict` -> `Shift.encode`
+- `scmle.assurance.robustness.stability.assessment.Stability.to_dict` -> `Stability.encode`
+- `scmle.assurance.robustness.stability.estimation.Thresholds.to_dict` -> `Thresholds.encode`
+- `scmle.assurance.robustness.stability.estimation.Variant.to_dict` -> `Variant.encode`
+- `scmle.assurance.robustness.stability.permutation.Curve.to_dict` -> `Curve.encode`
+- `scmle.causal.identification.aipw.Difference.to_dict` -> `Difference.encode`
+- `scmle.causal.identification.aipw.Estimate.to_dict` -> `Estimate.encode`
+- `scmle.causal.identification.attest.Applied.to_dict` -> `Applied.encode`
+- `scmle.causal.identification.attest.Attestation.from_dict` -> `Attestation.decode`
+- `scmle.causal.identification.attest.Attestation.to_dict` -> `Attestation.encode`
+- `scmle.causal.identification.battery.Battery.to_dict` -> `Battery.encode`
+- `scmle.causal.identification.battery.Replication.to_dict` -> `Replication.encode`
+- `scmle.causal.identification.battery.Test.to_dict` -> `Test.encode`
+- `scmle.causal.identification.certified.Gate.to_dict` -> `Gate.encode`
+- `scmle.causal.identification.did.Estimate.to_dict` -> `Estimate.encode`
+- `scmle.causal.identification.iv.Estimate.to_dict` -> `Estimate.encode`
+- `scmle.causal.identification.rd.Estimate.to_dict` -> `Estimate.encode`
+- `scmle.causal.identification.select.Plan.to_dict` -> `Plan.encode`
+- `scmle.causal.identification.select.Verdict.to_dict` -> `Verdict.encode`
+- `scmle.causal.identification.sensitivity.Sensitivity.to_dict` -> `Sensitivity.encode`
+- `scmle.causal.identification.synth.Estimate.to_dict` -> `Estimate.encode`
+- `scmle.causal.identification.tier.Assignment.to_dict` -> `Assignment.encode`
+- `scmle.contracts.artifacts.Interface.from_dict` -> `Interface.decode`
+- `scmle.contracts.artifacts.Interface.to_dict` -> `Interface.encode`
+- `scmle.contracts.artifacts.conceal` -> `Cloak.conceal`
+- `scmle.contracts.artifacts.derive` -> `Cloak.derive`
+- `scmle.contracts.artifacts.token` -> `Cloak.token`
+- `scmle.contracts.capabilities.declarations.Capability.to_dict` -> `Capability.encode`
+- `scmle.contracts.capabilities.declarations.Coordinate.to_dict` -> `Coordinate.encode`
+- `scmle.contracts.capabilities.declarations.Declaration.to_dict` -> `Declaration.encode`
+- `scmle.contracts.capabilities.declarations.Reason.to_dict` -> `Reason.encode`
+- `scmle.contracts.capabilities.declarations.Resources.to_dict` -> `Resources.encode`
+- `scmle.contracts.capabilities.registry.Registry.to_dict` -> `Registry.encode`
+- `scmle.contracts.capabilities.registry.Registry.to_json` -> `Registry.encode`
+- `scmle.contracts.data.findings.Finding.from_dict` -> `Finding.decode`
+- `scmle.contracts.data.findings.Finding.to_dict` -> `Finding.encode`
+- `scmle.contracts.data.findings.normalise` -> `Observation.normalise`
+- `scmle.contracts.data.findings.vet` -> `Finding.vet`
+- `scmle.contracts.data.profiles.Blueprint.to_dict` -> `Blueprint.encode`
+- `scmle.contracts.data.profiles.Curation.to_dict` -> `Curation.encode`
+- `scmle.contracts.data.profiles.Datasheet.to_dict` -> `Datasheet.encode`
+- `scmle.contracts.data.profiles.Portrait.to_dict` -> `Portrait.encode`
+- `scmle.contracts.data.provenance.Ancestry.from_dict` -> `Ancestry.decode`
+- `scmle.contracts.data.provenance.Ancestry.to_dict` -> `Ancestry.encode`
+- `scmle.contracts.data.provenance.Confidentiality.from_dict` -> `Confidentiality.decode`
+- `scmle.contracts.data.provenance.Confidentiality.to_dict` -> `Confidentiality.encode`
+- `scmle.contracts.data.provenance.Manifest.from_dict` -> `Manifest.decode`
+- `scmle.contracts.data.provenance.Manifest.to_dict` -> `Manifest.encode`
+- `scmle.contracts.data.provenance.Origin.from_dict` -> `Origin.decode`
+- `scmle.contracts.data.provenance.Origin.to_dict` -> `Origin.encode`
+- `scmle.contracts.data.provenance.Passport.from_dict` -> `Passport.decode`
+- `scmle.contracts.data.provenance.Passport.to_dict` -> `Passport.encode`
+- `scmle.contracts.errors.Failure.dump` -> `Failure.encode`
+- `scmle.contracts.evaluation.parts.confine` -> `Canonical.fraction`
+- `scmle.contracts.evaluation.parts.qualify` -> `Explanations.qualify`
+- `scmle.contracts.evaluation.parts.vet` -> `Canonical.distinct`
+- `scmle.contracts.evaluation.policy.Registry.to_dict` -> `Registry.encode`
+- `scmle.contracts.events.Event.to_json` -> `Event.encode`
+- `scmle.contracts.events.stamp` -> `Event.stamp`
+- `scmle.contracts.evidence.Index.from_dict` -> `Index.decode`
+- `scmle.contracts.evidence.Index.to_dict` -> `Index.encode`
+- `scmle.contracts.evidence.Record.from_dict` -> `Record.decode`
+- `scmle.contracts.evidence.Record.to_dict` -> `Record.encode`
+- `scmle.contracts.experiments.Decision.to_dict` -> `Decision.encode`
+- `scmle.contracts.experiments.Plan.from_dict` -> `Plan.decode`
+- `scmle.contracts.experiments.Plan.to_dict` -> `Plan.encode`
+- `scmle.contracts.experiments.Trial.to_dict` -> `Trial.encode`
+- `scmle.contracts.explanations.Evidence.anchor` -> `Evidence.instant`
+- `scmle.contracts.lineage.Edge.from_dict` -> `Edge.decode`
+- `scmle.contracts.lineage.Edge.to_dict` -> `Edge.encode`
+- `scmle.contracts.lineage.Graph.from_dict` -> `Graph.decode`
+- `scmle.contracts.lineage.Graph.to_dict` -> `Graph.encode`
+- `scmle.contracts.lineage.Node.from_dict` -> `Node.decode`
+- `scmle.contracts.lineage.Node.to_dict` -> `Node.encode`
+- `scmle.contracts.modalities.Declaration.to_dict` -> `Declaration.encode`
+- `scmle.contracts.modalities.Proof.to_dict` -> `Proof.encode`
+- `scmle.contracts.modalities.Registry.to_dict` -> `Registry.encode`
+- `scmle.contracts.modalities.Registry.to_json` -> `Registry.encode`
+- `scmle.contracts.modalities.restore` -> `Bespoke.restore`
+- `scmle.contracts.modalities.serialise` -> `Bespoke.serialise`
+- `scmle.contracts.observability.Inference.to_dict` -> `Inference.encode`
+- `scmle.contracts.observability.Requirements.to_dict` -> `Requirements.encode`
+- `scmle.contracts.observability.Sample.from_dict` -> `Sample.decode`
+- `scmle.contracts.observability.Sample.to_dict` -> `Sample.encode`
+- `scmle.contracts.observability.canonize` -> `Requirements.canonize`
+- `scmle.contracts.observability.validate` -> `scmle.contracts.qualification.Field.instant`
+- `scmle.contracts.performance.Baseline.to_dict` -> `Baseline.encode`
+- `scmle.contracts.performance.Budget.to_dict` -> `Budget.encode`
+- `scmle.contracts.performance.Comparison.to_dict` -> `Comparison.encode`
+- `scmle.contracts.performance.Observation.from_dict` -> `Observation.decode`
+- `scmle.contracts.performance.Observation.to_dict` -> `Observation.encode`
+- `scmle.contracts.performance.Run.from_dict` -> `Run.decode`
+- `scmle.contracts.performance.Run.to_dict` -> `Run.encode`
+- `scmle.contracts.performance.Verdict.to_dict` -> `Verdict.encode`
+- `scmle.contracts.performance.parse` -> `scmle.contracts.qualification.Field.moment`
+- `scmle.contracts.performance.rise` -> `Baseline.rise`
+- `scmle.contracts.performance.weigh` -> `Baseline.weigh`
+- `scmle.contracts.qualification.Certificate.from_dict` -> `Certificate.decode`
+- `scmle.contracts.qualification.Certificate.to_dict` -> `Certificate.encode`
+- `scmle.contracts.qualification.Check.from_dict` -> `Check.decode`
+- `scmle.contracts.qualification.Check.to_dict` -> `Check.encode`
+- `scmle.contracts.qualification.Claim.from_dict` -> `Claim.decode`
+- `scmle.contracts.qualification.Claim.to_dict` -> `Claim.encode`
+- `scmle.contracts.qualification.count` -> `Field.count`
+- `scmle.contracts.qualification.finite` -> `Field.finite`
+- `scmle.contracts.qualification.probability` -> `Field.probability`
+- `scmle.contracts.qualification.tupled` -> `Field.tupled`
+- `scmle.contracts.records.Record.detect` -> `History.detect`
+- `scmle.contracts.records.anchor` -> `Record.anchor`
+- `scmle.contracts.records.detect` -> `History.detect`
+- `scmle.contracts.records.gather` -> `Nested.gather`
+- `scmle.contracts.records.load` -> `History.load`
+- `scmle.contracts.records.scatter` -> `Nested.scatter`
+- `scmle.contracts.records.shift` -> `Nested.shift`
+- `scmle.contracts.reliability.Evidence.from_dict` -> `Evidence.decode`
+- `scmle.contracts.reliability.Evidence.to_dict` -> `Evidence.encode`
+- `scmle.contracts.reliability.Plan.from_dict` -> `Plan.decode`
+- `scmle.contracts.reliability.Plan.to_dict` -> `Plan.encode`
+- `scmle.contracts.reliability.Registry.from_dict` -> `Registry.decode`
+- `scmle.contracts.reliability.Registry.to_dict` -> `Registry.encode`
+- `scmle.contracts.reliability.Registry.to_json` -> `Registry.encode`
+- `scmle.contracts.reliability.drills` -> `Plan.drills`
+- `scmle.contracts.reliability.require` -> `Plan.require`
+- `scmle.contracts.serving.digest` -> `Inquiry.digest`
+- `scmle.contracts.serving.parse` -> `Inquiry.parse`
+- `scmle.contracts.signing.canonicalise` -> `Signer.canonicalise`
+- `scmle.contracts.signing.keying` -> `Signer.keying`
+- `scmle.contracts.signing.lookup` -> `Signer.lookup`
+- `scmle.contracts.signing.mac` -> `Signer.mac`
+- `scmle.contracts.tasks.config.exclusive` -> `Config.exclusive`
+- `scmle.contracts.tasks.config.ordered` -> `Config.ordered`
+- `scmle.contracts.tasks.config.parts` -> `Config.parts`
+- `scmle.contracts.tasks.config.renamed` -> `Config.renamed`
+- `scmle.contracts.tasks.config.streamed` -> `Config.streamed`
+- `scmle.contracts.tasks.config.targeted` -> `Config.targeted`
+- `scmle.contracts.tasks.config.validate` -> `Config.partitioned`
+- `scmle.contracts.tasks.graph.derive` -> `Node.derive`
+- `scmle.contracts.tasks.graph.featurize` -> `Node.featurize`
+- `scmle.contracts.tasks.graph.horizons` -> `scmle.contracts.tasks.config.Config.horizons`
+- `scmle.contracts.tasks.sections.normalize` -> `Section.normalize`
+- `scmle.contracts.tasks.sections.spell` -> `Vocabulary.spell`
+- `scmle.contracts.tasks.sections.succeed` -> `Vocabulary.keys`
+- `scmle.contracts.tasks.sections.warn` -> removed (an old name is refused, not read with a warning)
+- `scmle.data.catalog.canon.canonicalize` -> `Canon.canonicalize`
+- `scmle.data.catalog.canon.canonize` -> `Canon.canonize`
+- `scmle.data.catalog.canon.convert` -> `Canon.convert`
+- `scmle.data.catalog.canon.fingerprint` -> `Canon.fingerprint`
+- `scmle.data.catalog.canon.normalise` -> `Canon.normalise`
+- `scmle.data.catalog.evidence.Duplication.from_dict` -> `Duplication.decode`
+- `scmle.data.catalog.evidence.Duplication.to_dict` -> `Duplication.encode`
+- `scmle.data.catalog.evidence.Field.from_dict` -> `Field.decode`
+- `scmle.data.catalog.evidence.Field.to_dict` -> `Field.encode`
+- `scmle.data.catalog.evidence.Labeling.from_dict` -> `Labeling.decode`
+- `scmle.data.catalog.evidence.Labeling.to_dict` -> `Labeling.encode`
+- `scmle.data.catalog.evidence.Missingness.from_dict` -> `Missingness.decode`
+- `scmle.data.catalog.evidence.Missingness.to_dict` -> `Missingness.encode`
+- `scmle.data.catalog.identity.Source.from_dict` -> `Source.decode`
+- `scmle.data.catalog.identity.Source.to_dict` -> `Source.encode`
+- `scmle.data.catalog.identity.assay` -> `Digest.assay`
+- `scmle.data.catalog.identity.normalize` -> `Source.normalize`
+- `scmle.data.catalog.inspection.adopt` -> `Intake.adopt`
+- `scmle.data.catalog.inspection.assemble` -> `Intake.assemble`
+- `scmle.data.catalog.inspection.coerce` -> `Intake.coerce`
+- `scmle.data.catalog.inspection.dedupe` -> `Frame.dedupe`
+- `scmle.data.catalog.inspection.describe` -> `Frame.describe`
+- `scmle.data.catalog.inspection.examine` -> `Observation.examine`
+- `scmle.data.catalog.inspection.extract` -> `Frame.extract`
+- `scmle.data.catalog.inspection.fallback` -> `Intake.fallback`
+- `scmle.data.catalog.inspection.measure` -> `Frame.measure`
+- `scmle.data.catalog.inspection.scrutinize` -> `Observation.scrutinize`
+- `scmle.data.catalog.inspection.sequential` -> `Intake.sequential`
+- `scmle.data.catalog.inspection.summarize` -> `Frame.summarize`
+- `scmle.data.catalog.inspection.tabulate` -> `Intake.tabulate`
+- `scmle.data.catalog.inspection.tally` -> `Frame.tally`
+- `scmle.data.catalog.inspection.weigh` -> `Observation.weigh`
+- `scmle.data.catalog.manifest.Catalog.from_dict` -> `Catalog.decode`
+- `scmle.data.catalog.manifest.Catalog.to_dict` -> `Catalog.encode`
+- `scmle.data.catalog.manifest.adopt` -> `scmle.data.catalog.identity.Source.adopt`
+- `scmle.data.catalog.manifest.census` -> `Catalog.census`
+- `scmle.data.catalog.manifest.fingerprint` -> `Catalog.fingerprint`
+- `scmle.data.catalog.manifest.lift` -> `Parts.lift`
+- `scmle.data.catalog.manifest.load` -> `Catalog.load`
+- `scmle.data.catalog.manifest.lower` -> `Parts.lower`
+- `scmle.data.catalog.manifest.vet` -> `Catalog.vet`
+- `scmle.data.catalog.manifest.withhold` -> `scmle.data.catalog.identity.Source.withhold`
+- `scmle.data.modalities.audio.metadata.Transcript.to_dict` -> `Transcript.encode`
+- `scmle.data.modalities.audio.sample.identify` -> `Sample.identify`
+- `scmle.data.modalities.audio.spectrum.describe` -> `Trace.describe`
+- `scmle.data.modalities.audio.spectrum.envelope` -> `Tally.envelope`
+- `scmle.data.modalities.audio.spectrum.masks` -> `Tally.masks`
+- `scmle.data.modalities.audio.spectrum.reader` -> `Container.open`
+- `scmle.data.modalities.audio.survey.confidence` -> `Survey.confidence`
+- `scmle.data.modalities.audio.survey.drift` -> `Survey.drift`
+- `scmle.data.modalities.audio.survey.risks` -> `Survey.risks`
+- `scmle.data.modalities.audio.survey.transcription` -> `Survey.transcription`
+- `scmle.data.modalities.audio.wav.encode` -> `Wav.encode`
+- `scmle.data.modalities.audio.wav.extract` -> `Wav.extract`
+- `scmle.data.modalities.audio.wav.parse` -> `Wav.parse`
+- `scmle.data.modalities.audio.wav.pcm` -> `Wav.pcm`
+- `scmle.data.modalities.audio.wav.scaled` -> `Width.decode`
+- `scmle.data.modalities.audio.wav.statistics` -> `Wav.statistics`
+- `scmle.data.modalities.cohorts.bucket` -> `scmle.data.modalities.curation.Curation.bucket`
+- `scmle.data.modalities.cohorts.consensus` -> `Cohorts.consensus`
+- `scmle.data.modalities.cohorts.divide` -> `Cohorts.divide`
+- `scmle.data.modalities.curation.Curation.to_dict` -> `Curation.encode`
+- `scmle.data.modalities.curation.Datasheet.to_dict` -> `Datasheet.encode`
+- `scmle.data.modalities.curation.allocate` -> `Holdout.allocate`
+- `scmle.data.modalities.curation.audit` -> `Datasheet.audit`
+- `scmle.data.modalities.curation.conflict` -> `Curation.conflict`
+- `scmle.data.modalities.curation.digest` -> `Curation.digest`
+- `scmle.data.modalities.curation.disclose` -> `Datasheet.disclose`
+- `scmle.data.modalities.curation.findings` -> `Datasheet.findings`
+- `scmle.data.modalities.curation.flaw` -> `Curation.flaw`
+- `scmle.data.modalities.curation.govern` -> `Datasheet.govern`
+- `scmle.data.modalities.curation.identify` -> `Datasheet.identify`
+- `scmle.data.modalities.curation.proofread` -> `Datasheet.proofread`
+- `scmle.data.modalities.curation.roundtrip` -> `Datasheet.roundtrip`
+- `scmle.data.modalities.curation.stratify` -> `Holdout.stratify`
+- `scmle.data.modalities.curation.tally` -> `Curation.tally`
+- `scmle.data.modalities.document.elements.Citation.to_dict` -> `Citation.encode`
+- `scmle.data.modalities.document.elements.Layout.to_dict` -> `Layout.encode`
+- `scmle.data.modalities.document.elements.pii` -> `scmle.data.modalities.document.text.Text.pii`
+- `scmle.data.modalities.document.likeness.merge` -> `Forest.merge`
+- `scmle.data.modalities.document.likeness.resemblance` -> `Resemblance.jaccard`
+- `scmle.data.modalities.document.likeness.shingle` -> `Resemblance.shingle`
+- `scmle.data.modalities.document.reader.slurp` -> `Reader.slurp`
+- `scmle.data.modalities.document.report.Curation.to_dict` -> `Curation.encode`
+- `scmle.data.modalities.document.review.flaw` -> `Review.flaw`
+- `scmle.data.modalities.document.review.layering` -> `Review.layering`
+- `scmle.data.modalities.document.review.legibility` -> `Review.legibility`
+- `scmle.data.modalities.document.review.traceability` -> `Review.traceability`
+- `scmle.data.modalities.document.text.detect` -> `Text.language`
+- `scmle.data.modalities.document.text.segment` -> `Text.spans`
+- `scmle.data.modalities.geospatial.blocks.design` -> `Blocks.design`
+- `scmle.data.modalities.geospatial.blocks.encode` -> `Variogram.columns`
+- `scmle.data.modalities.geospatial.blocks.label` -> `Blocks.label`
+- `scmle.data.modalities.geospatial.blocks.reach` -> `Variogram.level`
+- `scmle.data.modalities.geospatial.blocks.shrink` -> `Blocks.shrink`
+- `scmle.data.modalities.geospatial.blocks.snap` -> `Blocks.snap`
+- `scmle.data.modalities.geospatial.blocks.variogram` -> `Variogram.estimate`
+- `scmle.data.modalities.geospatial.dataset.Reprojection.to_dict` -> `Reprojection.encode`
+- `scmle.data.modalities.geospatial.evidence.Autocorrelation.to_dict` -> `Autocorrelation.encode`
+- `scmle.data.modalities.geospatial.evidence.Join.to_dict` -> `Join.encode`
+- `scmle.data.modalities.geospatial.evidence.Leakage.to_dict` -> `Leakage.encode`
+- `scmle.data.modalities.geospatial.evidence.Match.to_dict` -> `Match.encode`
+- `scmle.data.modalities.geospatial.evidence.Profile.to_dict` -> `Profile.encode`
+- `scmle.data.modalities.geospatial.evidence.Provenance.to_dict` -> `Provenance.encode`
+- `scmle.data.modalities.geospatial.geometry.autocorrelate` -> `scmle.data.modalities.geospatial.topology.Topology.moran`
+- `scmle.data.modalities.geospatial.geometry.flatten` -> `Geometry.flatten`
+- `scmle.data.modalities.geospatial.geometry.identify` -> `Placemark.identify`
+- `scmle.data.modalities.geospatial.geometry.placemarks` -> `Placemark.parse`
+- `scmle.data.modalities.geospatial.geometry.substitute` -> `Geometry.substitute`
+- `scmle.data.modalities.geospatial.geometry.timestamp` -> `Placemark.timestamp`
+- `scmle.data.modalities.geospatial.geometry.verify` -> `Placemark.verify`
+- `scmle.data.modalities.geospatial.linkage.pairs` -> `Matcher.pairs`
+- `scmle.data.modalities.geospatial.linkage.probe` -> `Matcher.probe`
+- `scmle.data.modalities.geospatial.linkage.transform` -> `Projection.transform`
+- `scmle.data.modalities.geospatial.raster.conform` -> `Tile.conform`
+- `scmle.data.modalities.geospatial.raster.describe` -> `Picture.describe`
+- `scmle.data.modalities.geospatial.raster.opener` -> `Raster.open`
+- `scmle.data.modalities.geospatial.raster.thumbnail` -> `Scan.thumbnail`
+- `scmle.data.modalities.geospatial.survey.findings` -> `Survey.findings`
+- `scmle.data.modalities.geospatial.survey.timeline` -> `Survey.timeline`
+- `scmle.data.modalities.geospatial.tables.declared` -> `Layer.declared`
+- `scmle.data.modalities.geospatial.tables.dtype` -> `Layer.dtype`
+- `scmle.data.modalities.geospatial.tables.foreign` -> `Layer.foreign`
+- `scmle.data.modalities.geospatial.tables.load` -> `Layer.load`
+- `scmle.data.modalities.geospatial.tables.planar` -> `scmle.data.modalities.geospatial.geometry.Geometry.planar`
+- `scmle.data.modalities.geospatial.tables.scalar` -> `Layer.scalar`
+- `scmle.data.modalities.geospatial.tables.shoelace` -> `scmle.data.modalities.geospatial.geometry.Geometry.shoelace`
+- `scmle.data.modalities.geospatial.tables.tabulate` -> `Layer.tabulate`
+- `scmle.data.modalities.geospatial.topology.permute` -> `Topology.permute`
+- `scmle.data.modalities.graph.elements.Issue.to_dict` -> `Issue.encode`
+- `scmle.data.modalities.graph.elements.Validation.to_dict` -> `Validation.encode`
+- `scmle.data.modalities.graph.elements.normalize` -> `Edge.normalize`
+- `scmle.data.modalities.graph.evidence.Connectivity.to_dict` -> `Connectivity.encode`
+- `scmle.data.modalities.graph.evidence.Degrees.to_dict` -> `Degrees.encode`
+- `scmle.data.modalities.graph.evidence.Profile.to_dict` -> `Profile.encode`
+- `scmle.data.modalities.graph.files.edgelist` -> `Edgelist.read`
+- `scmle.data.modalities.graph.files.lines` -> `Edgelist.lines`
+- `scmle.data.modalities.graph.files.link` -> `Edgelist.link`
+- `scmle.data.modalities.graph.preparation.apportion` -> `Preparation.apportion`
+- `scmle.data.modalities.graph.preparation.arrange` -> `Preparation.arrange`
+- `scmle.data.modalities.graph.preparation.chronicle` -> `Preparation.chronicle`
+- `scmle.data.modalities.graph.preparation.debut` -> `Preparation.debut`
+- `scmle.data.modalities.graph.preparation.featurize` -> `Preparation.featurize`
+- `scmle.data.modalities.graph.preparation.induct` -> `Preparation.induct`
+- `scmle.data.modalities.graph.preparation.prepare` -> `Preparation.prepare`
+- `scmle.data.modalities.graph.preparation.valence` -> `Preparation.valence`
+- `scmle.data.modalities.graph.survey.findings` -> `Survey.findings`
+- `scmle.data.modalities.graph.survey.timeline` -> `Survey.timeline`
+- `scmle.data.modalities.image.descriptor.describe` -> `Descriptor.describe`
+- `scmle.data.modalities.image.descriptor.names` -> `Descriptor.names`
+- `scmle.data.modalities.image.duplicates.islands` -> `Duplicates.islands`
+- `scmle.data.modalities.image.evidence.Profile.to_dict` -> `Profile.encode`
+- `scmle.data.modalities.image.linkage.edges` -> `Linkage.edges`
+- `scmle.data.modalities.image.linkage.flat` -> `Linkage.flat`
+- `scmle.data.modalities.image.linkage.signatures` -> `Linkage.signatures`
+- `scmle.data.modalities.image.linkage.tail` -> `Linkage.tail`
+- `scmle.data.modalities.image.linkage.thumbnails` -> `Linkage.thumbnails`
+- `scmle.data.modalities.image.pixels.configure` -> `Pixels.configure`
+- `scmle.data.modalities.image.sample.Augmentation.to_dict` -> `Augmentation.encode`
+- `scmle.data.modalities.image.sample.Sample.to_dict` -> `Sample.encode`
+- `scmle.data.modalities.image.sample.bounds` -> `Sample.bounds`
+- `scmle.data.modalities.image.sample.examine` -> `Sample.examine`
+- `scmle.data.modalities.image.sample.identify` -> `Sample.identify`
+- `scmle.data.modalities.image.sample.imprint` -> `Sample.imprint`
+- `scmle.data.modalities.image.survey.augmentation` -> `Survey.augmentation`
+- `scmle.data.modalities.image.survey.defects` -> `Survey.defects`
+- `scmle.data.modalities.image.survey.hazards` -> `Survey.hazards`
+- `scmle.data.modalities.image.survey.palette` -> `Survey.palette`
+- `scmle.data.modalities.video.sample.identify` -> `Sample.identify`
+- `scmle.data.modalities.video.sample.timestamp` -> `Sample.timestamp`
+- `scmle.data.modalities.video.stream.describe` -> `Video.describe`
+- `scmle.data.modalities.video.stream.fraction` -> `Video.fraction`
+- `scmle.data.modalities.video.stream.frames` -> `Video.frames`
+- `scmle.data.modalities.video.stream.names` -> `Video.names`
+- `scmle.data.modalities.video.stream.probe` -> `Video.probe`
+- `scmle.data.modalities.video.survey.drift` -> `Survey.drift`
+- `scmle.data.modalities.video.survey.risks` -> `Survey.risks`
+- `scmle.data.modalities.video.survey.synchronization` -> `Survey.synchronization`
+- `scmle.data.modalities.video.survey.timeline` -> `Survey.timeline`
+- `scmle.data.profiling.label_noise.Noise.to_dict` -> `Noise.encode`
+- `scmle.data.profiling.label_noise.affordable` -> `Budget.affordable`
+- `scmle.data.profiling.label_noise.contradict` -> `Noise.contradict`
+- `scmle.data.profiling.label_noise.cost` -> `Budget.cost`
+- `scmle.data.profiling.label_noise.inspect` -> `Check.inspect`
+- `scmle.data.profiling.label_noise.plan` -> `Budget.plan`
+- `scmle.data.profiling.label_noise.skip` -> `Check.skip`
+- `scmle.data.profiling.label_noise.unevaluated` -> `Check.unevaluated`
+- `scmle.data.profiling.label_noise.ways` -> `Budget.ways`
+- `scmle.data.profiling.missingness.Finding.to_dict` -> `Finding.encode`
+- `scmle.data.profiling.missingness.assess` -> `Missingness.assess`
+- `scmle.data.profiling.missingness.chisquare` -> `Missingness.chisquare`
+- `scmle.data.profiling.missingness.mannwhitney` -> `Missingness.mannwhitney`
+- `scmle.data.profiling.purity.determinacy` -> `Purity.determinacy`
+- `scmle.data.profiling.purity.stump` -> `Purity.stump`
+- `scmle.data.profiling.representativeness.Representativeness.to_dict` -> `Representativeness.encode`
+- `scmle.data.profiling.representativeness.assess` -> `Comparison.assess`
+- `scmle.data.profiling.representativeness.contrast` -> `Gap.contrast`
+- `scmle.data.profiling.representativeness.distinguish` -> `Representativeness.distinguish`
+- `scmle.data.profiling.representativeness.withhold` -> `Comparison.withhold`
+- `scmle.data.readers.connectors.bucket.unpack` -> `Bucket.unpack`
+- `scmle.data.readers.connectors.database.feed` -> `Database.feed`
+- `scmle.data.readers.connectors.database.readonly` -> `Database.readonly`
+- `scmle.data.readers.connectors.database.release` -> `Database.release`
+- `scmle.data.readers.connectors.failure.persevere` -> `Retries.persevere`
+- `scmle.data.readers.connectors.locator.canonicalize` -> `Locator.canonicalize`
+- `scmle.data.readers.connectors.locator.identify` -> `Locator.identify`
+- `scmle.data.readers.connectors.stream.classify` -> `Stream.classify`
+- `scmle.data.readers.connectors.stream.interpret` -> `Stream.interpret`
+- `scmle.data.readers.delimited.check` -> `Delimited.check`
+- `scmle.data.readers.delimited.decode` -> `Payload.decode`
+- `scmle.data.readers.delimited.inflate` -> `Payload.inflate`
+- `scmle.data.readers.delimited.parse` -> `Delimited.parse`
+- `scmle.data.readers.delimited.plausible` -> `Payload.plausible`
+- `scmle.data.readers.delimited.records` -> `Delimited.records`
+- `scmle.data.readers.delimited.settle` -> `Delimited.settle`
+- `scmle.data.readers.delimited.sniff` -> `Delimited.sniff`
+- `scmle.data.readers.delimited.strict` -> `Payload.strict`
+- `scmle.data.readers.incremental.evidence.Ack.to_dict` -> `Ack.encode`
+- `scmle.data.readers.incremental.evidence.Acknowledgement.from_dict` -> `Acknowledgement.decode`
+- `scmle.data.readers.incremental.evidence.Acknowledgement.to_dict` -> `Acknowledgement.encode`
+- `scmle.data.readers.incremental.evidence.Consumption.to_dict` -> `Consumption.encode`
+- `scmle.data.readers.incremental.evidence.Settlement.from_dict` -> `Settlement.decode`
+- `scmle.data.readers.incremental.evidence.Settlement.to_dict` -> `Settlement.encode`
+- `scmle.data.readers.incremental.store.publish` -> `Ledger.publish`
+- `scmle.data.readers.incremental.timeline.Checkpoint.from_dict` -> `Checkpoint.decode`
+- `scmle.data.readers.incremental.timeline.Checkpoint.to_dict` -> `Checkpoint.encode`
+- `scmle.data.readers.incremental.timeline.Event.from_dict` -> `Event.decode`
+- `scmle.data.readers.incremental.timeline.Event.to_dict` -> `Event.encode`
+- `scmle.data.readers.incremental.timeline.forward` -> `Checkpoint.forward`
+- `scmle.data.readers.incremental.timeline.horizon` -> `Checkpoint.horizon`
+- `scmle.data.readers.incremental.timeline.parse` -> `Event.parse`
+- `scmle.data.readers.interchange.frame` -> `Table.frame`
+- `scmle.data.readers.registry.Compatibility.to_dict` -> `Compatibility.encode`
+- `scmle.data.readers.registry.Observation.from_dict` -> `Observation.decode`
+- `scmle.data.readers.registry.Observation.to_dict` -> `Observation.encode`
+- `scmle.data.readers.registry.Sources.from_dict` -> `Sources.decode`
+- `scmle.data.readers.registry.Sources.to_dict` -> `Sources.encode`
+- `scmle.data.readers.registry.Sources.to_json` -> `Sources.encode`
+- `scmle.data.readers.registry.diff` -> `Compatibility.diff`
+- `scmle.data.readers.stream.detect` -> `Chunks.detect`
+- `scmle.data.readers.stream.frames` -> `Chunks.frames`
+- `scmle.data.readers.stream.opened` -> `Chunks.opened`
+- `scmle.data.readers.stream.render` -> `Chunks.render`
+- `scmle.data.readers.stream.split` -> `Chunks.split`
+- `scmle.data.readers.streaming.archive.confine` -> `Archive.confine`
+- `scmle.data.readers.streaming.feed.locate` -> `Feed.locate`
+- `scmle.data.readers.streaming.feed.pick` -> `Feed.pick`
+- `scmle.data.readers.streaming.journal.adjoin` -> `scmle.data.readers.streaming.transaction.Settlement.adjoin`
+- `scmle.data.readers.streaming.journal.replay` -> `scmle.data.readers.streaming.transaction.Settlement.replay`
+- `scmle.data.readers.streaming.journal.settle` -> `scmle.data.readers.streaming.transaction.Settlement.settle`
+- `scmle.data.readers.streaming.progress.Checkpoint.from_dict` -> `Checkpoint.decode`
+- `scmle.data.readers.streaming.progress.Checkpoint.to_dict` -> `Checkpoint.encode`
+- `scmle.data.readers.streaming.progress.advance` -> `Checkpoint.advance`
+- `scmle.data.readers.streaming.progress.assay` -> `Checkpoint.assay`
+- `scmle.data.readers.streaming.progress.validate` -> `Checkpoint.parse`
+- `scmle.data.readers.streaming.sampling.allot` -> `Sampler.allot`
+- `scmle.data.readers.streaming.sampling.retain` -> `Sampler.retain`
+- `scmle.data.readers.streaming.sampling.scramble` -> `Sampler.scramble`
+- `scmle.data.readers.streaming.sampling.sweep` -> `Sampler.sweep`
+- `scmle.data.readers.streaming.transaction.Acknowledgement.from_dict` -> `Acknowledgement.decode`
+- `scmle.data.readers.streaming.transaction.Acknowledgement.to_dict` -> `Acknowledgement.encode`
+- `scmle.data.readers.streaming.transaction.Commitment.from_dict` -> `Commitment.decode`
+- `scmle.data.readers.streaming.transaction.Commitment.to_dict` -> `Commitment.encode`
+- `scmle.data.readers.streaming.transaction.Settlement.from_dict` -> `Settlement.decode`
+- `scmle.data.readers.streaming.transaction.Settlement.to_dict` -> `Settlement.encode`
+- `scmle.data.readers.streaming.transaction.Voucher.from_dict` -> `Voucher.decode`
+- `scmle.data.readers.streaming.transaction.Voucher.to_dict` -> `Voucher.encode`
+- `scmle.data.readers.tabular.identify` -> `Snapshot.identify`
+- `scmle.data.readers.tabular.sanitize` -> `Snapshot.sanitize`
+- `scmle.data.reference.Baseline.from_dict` -> `Baseline.decode`
+- `scmle.data.reference.Baseline.to_dict` -> `Baseline.encode`
+- `scmle.data.reference.Deciles.to_dict` -> `Deciles.encode`
+- `scmle.data.reference.Frequencies.to_dict` -> `Frequencies.encode`
+- `scmle.data.reference.Reference.to_dict` -> `Reference.encode`
+- `scmle.data.splitting.splitters.partitions.Manifest.to_dict` -> `Manifest.encode`
+- `scmle.data.store.processing.Processing.to_dict` -> `Processing.encode`
+- `scmle.data.store.quality.Assessment.to_dict` -> `Assessment.encode`
+- `scmle.data.store.quality.Finding.to_dict` -> `Finding.encode`
+- `scmle.data.store.snapshot.Record.to_dict` -> `Record.encode`
+- `scmle.decision.constraints.satisfaction.Satisfaction.to_dict` -> `Satisfaction.encode`
+- `scmle.decision.netbenefit.Benefit.to_dict` -> `Benefit.encode`
+- `scmle.decision.ope.Estimate.to_dict` -> `Estimate.encode`
+- `scmle.decision.rollout.Decision.to_dict` -> `Decision.encode`
+- `scmle.decision.threshold.Thresholding.to_dict` -> `Thresholding.encode`
+- `scmle.deploy.contract.deployment.Deployment.from_dict` -> `Deployment.decode`
+- `scmle.deploy.contract.deployment.Deployment.to_dict` -> `Deployment.encode`
+- `scmle.deploy.contract.deployment.Probes.from_dict` -> `Probes.decode`
+- `scmle.deploy.contract.deployment.Probes.to_dict` -> `Probes.encode`
+- `scmle.deploy.contract.deployment.Resources.from_dict` -> `Resources.decode`
+- `scmle.deploy.contract.deployment.Resources.to_dict` -> `Resources.encode`
+- `scmle.deploy.contract.deployment.canonize` -> `Deployment.canonize`
+- `scmle.deploy.contract.deployment.harden` -> `Deployment.harden`
+- `scmle.deploy.contract.deployment.nonsecret` -> `Deployment.nonsecret`
+- `scmle.deploy.contract.references.Bundle.from_dict` -> `Bundle.decode`
+- `scmle.deploy.contract.references.Bundle.to_dict` -> `Bundle.encode`
+- `scmle.deploy.contract.references.Image.from_dict` -> `Image.decode`
+- `scmle.deploy.contract.references.Image.to_dict` -> `Image.encode`
+- `scmle.deploy.contract.references.Secret.from_dict` -> `Secret.decode`
+- `scmle.deploy.contract.references.Secret.to_dict` -> `Secret.encode`
+- `scmle.deploy.contract.runtime.audit` -> `Runtime.audit`
+- `scmle.deploy.contract.runtime.diff` -> `Runtime.diff`
+- `scmle.deploy.contract.runtime.divergences` -> `Runtime.divergences`
+- `scmle.deploy.contract.runtime.mounts` -> `Runtime.mounts`
+- `scmle.deploy.gate.Decision.to_dict` -> `Decision.encode`
+- `scmle.deploy.livetests.Check.from_dict` -> `Check.decode`
+- `scmle.deploy.livetests.Check.to_dict` -> `Check.encode`
+- `scmle.deploy.observation.Observation.to_dict` -> `Observation.encode`
+- `scmle.deploy.parity.Parity.to_dict` -> `Parity.encode`
+- `scmle.deploy.record.Record.from_dict` -> `Record.decode`
+- `scmle.deploy.record.Record.to_dict` -> `Record.encode`
+- `scmle.deploy.release_state.status.Finding.to_dict` -> `Finding.encode`
+- `scmle.deploy.release_state.status.Outcome.to_dict` -> `Outcome.encode`
+- `scmle.deploy.release_state.status.Reconciliation.to_dict` -> `Reconciliation.encode`
+- `scmle.durability.append` -> `Disk.append`
+- `scmle.durability.flush` -> `Disk.flush`
+- `scmle.durability.latch` -> `Disk.latch`
+- `scmle.durability.swap` -> `Disk.swap`
+- `scmle.durability.sync` -> `Disk.sync`
+- `scmle.durability.write` -> `Disk.write`
+- `scmle.envelope.admit` -> `Trust.admit`
+- `scmle.envelope.check` -> `Manifest.check`
+- `scmle.envelope.fetch` -> `Manifest.fetch`
+- `scmle.envelope.mac` -> `Trust.mac`
+- `scmle.envelope.read` -> `Envelope.read`
+- `scmle.envelope.seal` -> `Envelope.seal`
+- `scmle.envelope.sign` -> `Manifest.sign`
+- `scmle.envelope.vouch` -> `Trust.vouch`
+- `scmle.evaluation.bias_variance.Decomposition.to_dict` -> `Decomposition.encode`
+- `scmle.evaluation.conformal.Calibrator.from_dict` -> `Calibrator.decode`
+- `scmle.evaluation.conformal.Calibrator.to_dict` -> `Calibrator.encode`
+- `scmle.evaluation.criteria.Criterion.to_dict` -> `Criterion.encode`
+- `scmle.evaluation.envelope.Envelope.from_dict` -> `Envelope.decode`
+- `scmle.evaluation.envelope.Envelope.to_dict` -> `Envelope.encode`
+- `scmle.evaluation.fit_health.Health.to_dict` -> `Health.encode`
+- `scmle.evaluation.learning_curve.Curve.to_dict` -> `Curve.encode`
+- `scmle.evaluation.longitudinal.declaration.Config.to_dict` -> `Config.encode`
+- `scmle.evaluation.longitudinal.declaration.Estimand.to_dict` -> `Estimand.encode`
+- `scmle.evaluation.longitudinal.declaration.Period.to_dict` -> `Period.encode`
+- `scmle.evaluation.longitudinal.report.Estimation.from_dict` -> `Estimation.decode`
+- `scmle.evaluation.longitudinal.report.Estimation.to_dict` -> `Estimation.encode`
+- `scmle.evaluation.mitigation.Mitigation.to_dict` -> `Mitigation.encode`
+- `scmle.evaluation.nested.Scores.to_dict` -> `Scores.encode`
+- `scmle.evaluation.parameter_estimation.config.Config.to_dict` -> `Config.encode`
+- `scmle.evaluation.parameter_estimation.declaration.Estimand.to_dict` -> `Estimand.encode`
+- `scmle.evaluation.parameter_estimation.declaration.Estimate.to_dict` -> `Estimate.encode`
+- `scmle.evaluation.parameter_estimation.declaration.Prior.to_dict` -> `Prior.encode`
+- `scmle.evaluation.parameter_estimation.report.Estimation.from_dict` -> `Estimation.decode`
+- `scmle.evaluation.parameter_estimation.report.Estimation.to_dict` -> `Estimation.encode`
+- `scmle.evaluation.release.finding.Finding.to_dict` -> `Finding.encode`
+- `scmle.evaluation.release.finding.Tally.to_dict` -> `Tally.encode`
+- `scmle.evaluation.release.verdict.Scorecard.to_dict` -> `Scorecard.encode`
+- `scmle.evaluation.release.verdict.Verdict.to_dict` -> `Verdict.encode`
+- `scmle.evaluation.resources.Usage.to_dict` -> `Usage.encode`
+- `scmle.evaluation.sensitivity.Sensitivity.to_dict` -> `Sensitivity.encode`
+- `scmle.evaluation.sensitivity.Spread.to_dict` -> `Spread.encode`
+- `scmle.evaluation.sequential.declaration.Config.to_dict` -> `Config.encode`
+- `scmle.evaluation.sequential.declaration.Estimand.to_dict` -> `Estimand.encode`
+- `scmle.evaluation.sequential.report.Diagnostics.to_dict` -> `Diagnostics.encode`
+- `scmle.evaluation.sequential.report.Estimate.to_dict` -> `Estimate.encode`
+- `scmle.evaluation.sequential.report.Estimation.from_dict` -> `Estimation.decode`
+- `scmle.evaluation.sequential.report.Estimation.to_dict` -> `Estimation.encode`
+- `scmle.evaluation.uplift.Propensity.to_dict` -> `Propensity.encode`
+- `scmle.explainability.quality.Comparison.to_dict` -> `Comparison.encode`
+- `scmle.explainability.quality.Evaluation.to_dict` -> `Evaluation.encode`
+- `scmle.explainability.quality.Suite.to_dict` -> `Suite.encode`
+- `scmle.explainability.quality.Thresholds.to_dict` -> `Thresholds.encode`
+- `scmle.explainability.quality.Truth.to_dict` -> `Truth.encode`
+- `scmle.governance.attestation.Attestation.from_dict` -> `Attestation.decode`
+- `scmle.governance.attestation.Attestation.to_dict` -> `Attestation.encode`
+- `scmle.governance.deployment_ledger.grants.Attestation.from_dict` -> `Attestation.decode`
+- `scmle.governance.deployment_ledger.grants.Attestation.to_dict` -> `Attestation.encode`
+- `scmle.governance.deployment_ledger.grants.Envelope.from_dict` -> `Envelope.decode`
+- `scmle.governance.deployment_ledger.grants.Envelope.to_dict` -> `Envelope.encode`
+- `scmle.governance.escalation.Curve.to_dict` -> `Curve.encode`
+- `scmle.governance.escalation.Threshold.to_dict` -> `Threshold.encode`
+- `scmle.governance.keyring.Credential.from_dict` -> `Credential.decode`
+- `scmle.governance.keyring.Credential.to_dict` -> `Credential.encode`
+- `scmle.governance.keyring.Keyring.from_dict` -> `Keyring.decode`
+- `scmle.governance.keyring.Keyring.to_dict` -> `Keyring.encode`
+- `scmle.governance.keyring.Keyring.to_json` -> `Keyring.canonize`
+- `scmle.governance.keyring.Wrapper.from_dict` -> `Wrapper.decode`
+- `scmle.governance.keyring.Wrapper.to_dict` -> `Wrapper.encode`
+- `scmle.governance.loop.terms.Preregistration.from_dict` -> `Preregistration.decode`
+- `scmle.governance.loop.terms.Preregistration.to_dict` -> `Preregistration.encode`
+- `scmle.governance.model_card.Card.to_dict` -> `Card.encode`
+- `scmle.governance.registry.Sanction.to_dict` -> `Sanction.encode`
+- `scmle.governance.review.Recomputation.from_dict` -> `Recomputation.decode`
+- `scmle.governance.review.Recomputation.to_dict` -> `Recomputation.encode`
+- `scmle.governance.review.Signoff.from_dict` -> `Signoff.decode`
+- `scmle.governance.review.Signoff.to_dict` -> `Signoff.encode`
+- `scmle.inference.evidence.Link.to_dict` -> `Link.encode`
+- `scmle.models.deeplearning.contracts.Boundary.to_dict` -> `Boundary.encode`
+- `scmle.models.deeplearning.contracts.Checkpoint.to_dict` -> `Checkpoint.encode`
+- `scmle.models.deeplearning.contracts.Contract.to_dict` -> `Contract.encode`
+- `scmle.models.deeplearning.contracts.Contribution.to_dict` -> `Contribution.encode`
+- `scmle.models.deeplearning.contracts.Explainability.to_dict` -> `Explainability.encode`
+- `scmle.models.documents.records.Config.to_dict` -> `Config.encode`
+- `scmle.models.documents.records.Drift.to_dict` -> `Drift.encode`
+- `scmle.models.documents.records.Evaluation.to_dict` -> `Evaluation.encode`
+- `scmle.models.documents.records.Explanation.to_dict` -> `Explanation.encode`
+- `scmle.models.documents.records.Package.to_dict` -> `Package.encode`
+- `scmle.models.forecast.families.loss` -> `Smoothing.loss`
+- `scmle.models.forecast.families.scale` -> `Boosted.scale`
+- `scmle.models.images.records.Config.to_dict` -> `Config.encode`
+- `scmle.models.images.records.Drift.to_dict` -> `Drift.encode`
+- `scmle.models.images.records.Evaluation.to_dict` -> `Evaluation.encode`
+- `scmle.models.images.records.Explanation.to_dict` -> `Explanation.encode`
+- `scmle.models.images.records.Package.to_dict` -> `Package.encode`
+- `scmle.models.multitarget.estimators.forest` -> `Ensemble.forest`
+- `scmle.models.ranking.estimators.sizes` -> `Pairwise.sizes`
+- `scmle.models.uplift.estimators.expected` -> `Learner.expected`
+- `scmle.models.uplift.estimators.split` -> `Learner.split`
+- `scmle.models.uplift.estimators.train` -> `Learner.train`
+- `scmle.monitoring.abtest.Comparison.to_dict` -> `Comparison.encode`
+- `scmle.monitoring.alerts.Alert.to_dict` -> `Alert.encode`
+- `scmle.monitoring.alerts.Delivery.to_dict` -> `Delivery.encode`
+- `scmle.monitoring.incidents.Incident.from_dict` -> `Incident.decode`
+- `scmle.monitoring.incidents.Incident.to_dict` -> `Incident.encode`
+- `scmle.monitoring.monitor.Assessment.to_dict` -> `Assessment.encode`
+- `scmle.monitoring.observability.Evaluation.to_dict` -> `Evaluation.encode`
+- `scmle.monitoring.sequential_tests.Betting.from_dict` -> `Betting.decode`
+- `scmle.monitoring.sequential_tests.Betting.to_dict` -> `Betting.encode`
+- `scmle.monitoring.sequential_tests.Comparison.from_dict` -> `Comparison.decode`
+- `scmle.monitoring.sequential_tests.Comparison.to_dict` -> `Comparison.encode`
+- `scmle.monitoring.sequential_tests.Mixture.from_dict` -> `Mixture.decode`
+- `scmle.monitoring.sequential_tests.Mixture.to_dict` -> `Mixture.encode`
+- `scmle.monitoring.sequential_tests.Tripwire.from_dict` -> `Tripwire.decode`
+- `scmle.monitoring.sequential_tests.Tripwire.to_dict` -> `Tripwire.encode`
+- `scmle.monitoring.slo.Assessment.to_dict` -> `Assessment.encode`
+- `scmle.monitoring.slo.Slo.to_dict` -> `Slo.encode`
+- `scmle.operations.classify.Classification.to_dict` -> `Classification.encode`
+- `scmle.operations.continuous.evaluation.Replacement.to_dict` -> `Replacement.encode`
+- `scmle.operations.continuous.policies.Decision.to_dict` -> `Decision.encode`
+- `scmle.operations.controller.Tick.to_dict` -> `Tick.encode`
+- `scmle.operations.notify.Delivery.to_dict` -> `Delivery.encode`
+- `scmle.operations.recovery.Measurement.to_dict` -> `Measurement.encode`
+- `scmle.operations.recovery.Outcome.to_dict` -> `Outcome.encode`
+- `scmle.operations.respond.Response.to_dict` -> `Response.encode`
+- `scmle.operations.signals.Signal.to_dict` -> `Signal.encode`
+- `scmle.optimization.optimizers.suggest` -> `Parzen.suggest`
+- `scmle.pipeline.kinds.dossier.Curation.from_dict` -> `Curation.decode`
+- `scmle.pipeline.kinds.dossier.Curation.to_dict` -> `Curation.encode`
+- `scmle.pipeline.recommendations.Recommendation.to_dict` -> `Recommendation.encode`
+- `scmle.preparation.pseudo_labeling.Outcome.to_dict` -> `Outcome.encode`
+- `scmle.rehearsal.demo.journal.Transcript.to_dict` -> `Transcript.encode`
+- `scmle.runners.base.job.Job.to_dict` -> `Job.encode`
+- `scmle.runners.base.ledger.Manifest.from_dict` -> `Manifest.decode`
+- `scmle.runners.base.ledger.Manifest.to_dict` -> `Manifest.encode`
+- `scmle.runtime.budget.boosted` -> `Shape.boosted`
+- `scmle.runtime.budget.bootstrap` -> `Shape.bootstrap`
+- `scmle.runtime.budget.cheapest` -> `Shape.cheapest`
+- `scmle.runtime.budget.factor` -> `Shape.factor`
+- `scmle.runtime.budget.floor` -> `Shape.floor`
+- `scmle.runtime.budget.grow` -> `Shape.grow`
+- `scmle.runtime.budget.predict` -> `Shape.predict`
+- `scmle.runtime.budget.reservation` -> `Shape.reservation`
+- `scmle.runtime.budget.shrink` -> `Shape.shrink`
+- `scmle.runtime.config.overlay` -> `Overlay.read`
+- `scmle.runtime.deadline.answer` -> `Host.answer`
+- `scmle.runtime.deadline.deliver` -> `Server.deliver`
+- `scmle.runtime.deadline.serve` -> `Host.serve`
+- `scmle.runtime.engine.layers` -> `Dependency.layers`
+- `scmle.runtime.engine.order` -> `Dependency.order`
+- `scmle.runtime.engine.ready` -> `Dependency.ready`
+- `scmle.runtime.engine.recorded` -> `Classes.recorded`
+- `scmle.runtime.engine.stuck` -> `Dependency.stuck`
+- `scmle.runtime.engine.vet` -> `Dependency.vet`
+- `scmle.runtime.ipc.attach` -> `Helper.attach`
+- `scmle.runtime.ipc.launch` -> `Helper.launch`
+- `scmle.runtime.ipc.rendezvous` -> `Rendezvous.wait`
+- `scmle.runtime.limits.Supervisor.reap` -> `Table.reap`
+- `scmle.runtime.limits.execute` -> `Supervisor.execute`
+- `scmle.runtime.limits.footprint` -> `Table.footprint`
+- `scmle.runtime.limits.guard` -> `Launcher.guard`
+- `scmle.runtime.limits.guarded` -> `Launcher.guarded`
+- `scmle.runtime.limits.pids` -> `Table.rows`
+- `scmle.runtime.limits.preforked` -> `Launcher.preforked`
+- `scmle.runtime.limits.prepare` -> `Launcher.prepare`
+- `scmle.runtime.limits.residency` -> `Table.residency`
+- `scmle.runtime.limits.watermark` -> `Table.watermark`
+- `scmle.runtime.logs.bind` -> `Stamp.bind`
+- `scmle.runtime.logs.configure` -> `Handler.configure`
+- `scmle.runtime.logs.degrade` -> `Degraded.warn`
+- `scmle.runtime.plugins.resolve` -> removed (pass a `plugins.Kind`)
+- `scmle.runtime.randomness.narrow` -> `Stream.narrow`
+- `scmle.runtime.randomness.seed` -> `Stream.path`
+- `scmle.runtime.randomness.sequence` -> `Stream.sequence`
+- `scmle.runtime.randomness.spawn` -> `Stream.spawn`
+- `scmle.runtime.resource_observation.Observation.to_dict` -> `Observation.encode`
+- `scmle.runtime.resource_observation.freespace` -> `Observation.freespace`
+- `scmle.runtime.resource_observation.inventory` -> `Observation.inventory`
+- `scmle.runtime.resource_observation.memory` -> `Observation.memory`
+- `scmle.runtime.resource_observation.observe` -> `Observation.observe`
+- `scmle.runtime.resource_observation.optionals` -> `Observation.optionals`
+- `scmle.runtime.resource_observation.present` -> `Observation.present`
+- `scmle.runtime.resource_observation.processors` -> `Observation.processors`
+- `scmle.runtime.retry.Retries.read` -> `Retries.decode`
+- `scmle.runtime.retry.Retries.to_dict` -> `Retries.encode`
+- `scmle.runtime.retry.call` -> `Retries.call`
+- `scmle.runtime.retry.transient` -> `Transience.judge`
+- `scmle.runtime.scheduler.select` -> `Executor.select`
+- `scmle.runtime.state.chain` -> `Machine.chain`
+- `scmle.runtime.worker.client` -> `Client.shared`
+- `scmle.runtime.worker.handle` -> `Worker.handle`
+- `scmle.runtime.worker.main` -> `Worker.main`
+- `scmle.runtime.worker.rebuild` -> `Worker.rebuild`
+- `scmle.runtime.worker.resolve` -> `Worker.resolve`
+- `scmle.runtime.worker.serve` -> `Worker.serve`
+- `scmle.security.leaks.Report.to_dict` -> `Report.encode`
+- `scmle.storage.conformance.Conformance.to_dict` -> `Conformance.encode`
+- `scmle.trail.chain.Verification.to_dict` -> `Verification.encode`
+- `scmle.trail.trace.finding.Finding.to_dict` -> `Finding.encode`
+- `scmle.unsupervised.clustering.Clustering.to_dict` -> `Clustering.encode`
+- `scmle.unsupervised.clustering.assign` -> `Method.assign`
+- `scmle.unsupervised.clustering.attempt` -> `Method.attempt`
+- `scmle.unsupervised.clustering.compare` -> `Clustering.compare`
+- `scmle.unsupervised.clustering.discover` -> `Clustering.discover`
+- `scmle.unsupervised.clustering.fit` -> `Method.fit`
+- `scmle.unsupervised.clustering.score` -> `Candidate.score`
+- `scmle.unsupervised.clustering.stability` -> `Method.stability`
+- `scmle.workflow.definition.Step.to_dict` -> `Step.encode`
+- `scmle.workflow.definition.Workflow.to_dict` -> `Workflow.encode`
+- `scmle.workflow.schedule.Tick.to_dict` -> `Tick.encode`
+- `scmle.contracts.events.LOGGER` -> `logger`
+- `scmle.runtime.limits.LOGGER` -> `logger`
+- `scmle.runtime.plugins.LOGGER` -> `logger`
+- `scmle.runtime.resource_observation.LOGGER` -> `logger`
+- `scmle.runtime.retry.LOGGER` -> `logger`
+- `scmle.runtime.tracing.LOGGER` -> `logger`
+
+### Removed with no one-to-one successor
+
+Folded into a class whose methods split or merged the old work, or dropped
+with their last caller; read the module for the replacement.
+
+- `scmle.contracts.evaluation.parts.sanitize`
+- `scmle.contracts.evidence.require`
+- `scmle.contracts.experiments.Trial.load`
+- `scmle.contracts.explanations.PrivacyStatus`
+- `scmle.contracts.explanations.require`
+- `scmle.contracts.explanations.sanitise`
+- `scmle.contracts.lineage.require`
+- `scmle.contracts.modalities.blanks`
+- `scmle.contracts.observability.require`
+- `scmle.contracts.qualification.require`
+- `scmle.contracts.records.Migration.apply`
+- `scmle.contracts.records.downgrade`
+- `scmle.contracts.records.nest`
+- `scmle.contracts.records.upgrade`
+- `scmle.data.modalities.audio.sample.AudioProbe`
+- `scmle.data.modalities.curation.proportions`
+- `scmle.data.modalities.document.reader.DocumentSource`
+- `scmle.data.modalities.document.reader.LayoutReader`
+- `scmle.data.modalities.document.reader.PdfPageReader`
+- `scmle.data.modalities.document.sample.bucketize`
+- `scmle.data.modalities.geospatial.geometry.CoordinateTransformer`
+- `scmle.data.modalities.geospatial.geometry.SpatialJoinPredicate`
+- `scmle.data.modalities.geospatial.geometry.unpack`
+- `scmle.data.modalities.geospatial.raster.RasterDecoder`
+- `scmle.data.modalities.geospatial.raster.projector`
+- `scmle.data.modalities.geospatial.tables.measure`
+- `scmle.data.modalities.geospatial.tables.members`
+- `scmle.data.modalities.graph.identity.identify`
+- `scmle.data.modalities.image.PillowModule`
+- `scmle.data.modalities.video.frames.Frames.stride`
+- `scmle.data.modalities.video.frames.measure`
+- `scmle.data.modalities.video.sample.VideoFrameDecoder`
+- `scmle.data.modalities.video.sample.VideoProbe`
+- `scmle.data.modalities.video.stream.execute`
+- `scmle.data.modalities.video.stream.tool`
+- `scmle.data.readers.connectors.failure.ConnectorError.serialize`
+- `scmle.data.readers.connectors.filesystem.checksum`
+- `scmle.data.readers.connectors.layout.Columns.serialize`
+- `scmle.data.readers.connectors.locator.bookmark`
+- `scmle.data.readers.connectors.locator.unwrap`
+- `scmle.data.readers.incremental.evidence.lift`
+- `scmle.data.readers.incremental.evidence.lower`
+- `scmle.data.readers.incremental.evidence.shift`
+- `scmle.data.readers.incremental.store.partition`
+- `scmle.data.readers.interchange.tablelike`
+- `scmle.data.readers.registry.flatten`
+- `scmle.data.readers.registry.lift`
+- `scmle.data.readers.registry.lower`
+- `scmle.data.readers.registry.nest`
+- `scmle.data.readers.registry.shift`
+- `scmle.data.readers.streaming.feed.align`
+- `scmle.data.readers.streaming.progress.flatten`
+- `scmle.data.readers.streaming.progress.nest`
+- `scmle.data.readers.streaming.progress.shift`
+- `scmle.data.readers.streaming.sampling.budgets`
+- `scmle.data.readers.streaming.transaction.lift`
+- `scmle.data.readers.streaming.transaction.lower`
+- `scmle.data.readers.tabular.canonicalize`
+- `scmle.data.readers.tabular.data_hash`
+- `scmle.data.readers.tabular.manifested`
+- `scmle.data.readers.tabular.raw_source_hash`
+- `scmle.data.readers.tabular.read`
+- `scmle.data.readers.tabular.schema_hash`
+- `scmle.data.readers.tabular.semantic`
+- `scmle.deploy.contract.references.enforce`
+- `scmle.deploy.contract.references.require`
+- `scmle.deploy.contract.references.simple`
+- `scmle.models.survival.estimators.kaplan_meier`
+- `scmle.models.survival.estimators.stair`
+- `scmle.models.uplift.estimators.booster`
+- `scmle.models.uplift.estimators.linear`
+- `scmle.models.uplift.estimators.model`
+- `scmle.optimization.optimizers.choose`
+- `scmle.optimization.optimizers.count`
+- `scmle.optimization.optimizers.draw`
+- `scmle.optimization.optimizers.instantiate`
+- `scmle.runtime.budget.refuse`
+- `scmle.runtime.deadline.Server.kill`
+- `scmle.runtime.limits.ps_table`
+- `scmle.runtime.limits.psutil_table`
+- `scmle.runtime.limits.tabulate`
+- `scmle.runtime.logs.handler`
+- `scmle.runtime.randomness.derive`
+- `scmle.runtime.randomness.vet`
+- `scmle.runtime.resource_observation.observe_windows_memory_gb`
+- `scmle.unsupervised.clustering.build`

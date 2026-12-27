@@ -1,9 +1,9 @@
 """Clustering unlabeled rows into a bundle that assigns new rows to groups.
 
 `cluster` searches methods and cluster counts (`scmle.unsupervised.
-clustering.discover`), labels every row, and wraps the chosen model in a
-`Bundle` whose task is `clustering`, so `scmle predict` and `Bundle.predict`
-return cluster labels. `evaluate` scores a saved bundle
+clustering.Clustering.discover`), labels every row, and wraps the chosen
+model in a `Bundle` whose task is `clustering`, so `scmle predict` and
+`Bundle.predict` return cluster labels. `evaluate` scores a saved bundle
 on other rows: the internal indices always, and agreement with known groups
 when a column of them is named.
 """
@@ -73,12 +73,12 @@ class Segmentation:
         """Writes the JSON report saved next to the bundle.
 
         Returns:
-            `Clustering.to_dict` plus `task`, `columns`, `rows`, `metrics`
+            `Clustering.encode` plus `task`, `columns`, `rows`, `metrics`
             and `agreement`, as indented JSON with sorted keys. Infinite
             indices (one-group candidates) are written as null.
         """
         record = {
-            **self.report.to_dict(),
+            **self.report.encode(),
             "task": TASK,
             "columns": list(self.bundle.schema.numeric),
             "rows": len(self.labels),
@@ -122,14 +122,14 @@ class Segmentation:
             shutil.rmtree(stage)
         try:
             self.bundle.save(stage, signing_key)
-            durability.write(
+            durability.disk.write(
                 stage / REPORT_FILE, self.describe().encode("utf-8")
             )
             stage.replace(target)
         finally:
             with contextlib.suppress(FileNotFoundError):
                 shutil.rmtree(stage)
-        durability.flush(target.parent)
+        durability.disk.flush(target.parent)
         return target
 
 
@@ -161,8 +161,8 @@ def read(data: str | pathlib.Path | Any) -> pandas.DataFrame:
         The table as a pandas frame.
     """
     if isinstance(data, (str, pathlib.Path)):
-        return tabular.read(data)
-    return interchange.frame(data)
+        return tabular.Loader().load(data)
+    return interchange.Table(data).frame()
 
 
 def check(frame: pandas.DataFrame, names: list[str]) -> None:
@@ -194,7 +194,7 @@ def agree(frame: pandas.DataFrame, truth: str, labels: Any) -> dict[str, float]:
         The adjusted Rand index and normalized mutual information.
     """
     known = frame[truth].notna().to_numpy()
-    return clustering.compare(
+    return clustering.Clustering.compare(
         frame[truth].to_numpy()[known], numpy.asarray(labels)[known]
     )
 
@@ -240,12 +240,14 @@ def cluster(
     if not len(counts):
         raise errors.InputError("give at least one cluster count")
     features = frame.drop(columns=named)
-    report = clustering.discover(features, counts, methods, rounds, seed)
+    report = clustering.Clustering.discover(
+        features, counts, methods, rounds, seed
+    )
     columns = [str(c) for c in report.profile.columns]
     labels = numpy.asarray(report.model.predict(features[columns]))
     model = bundle.Bundle.create(
         report.model,
-        scmle.contracts.data.Blueprint(tuple(columns), ()),
+        scmle.contracts.data.Blueprint(numeric=tuple(columns), categorical=()),
         features[columns],
         target="",
         task=TASK,
@@ -297,5 +299,5 @@ def evaluate(
         check(frame, [truth])
     labels = model.predict(frame)
     matrix = model.pipeline[:-1].transform(model.prepare(frame))
-    scores = clustering.score(matrix, labels)
+    scores = clustering.Candidate.score(matrix, labels)
     return scores | (agree(frame, truth, labels) if truth else {})

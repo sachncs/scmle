@@ -158,14 +158,14 @@ class Step:
         if self.kind is Kind.APPROVAL and self.effect == APPROVED:
             raise errors.ConfigError("an approval step is itself automatic")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds a JSON-ready form.
 
         Returns:
             A dict of all fields with the written keys, the kind as its
             value and the retry policy as a dict.
         """
-        return self.KEYS.upgrade(self.layout(self.retries.to_dict()))
+        return self.KEYS.upgrade(self.layout(self.retries.encode()))
 
     def anchor(self) -> records.Layout:
         """Builds the step in its version-1 layout, the one digests name.
@@ -245,7 +245,7 @@ class Workflow:
             restores version 1.
     """
 
-    KEYS: ClassVar[records.Migration] = records.nest(
+    KEYS: ClassVar[records.Migration] = records.Nested(
         {
             "max_concurrent_runs": "concurrency",
             "cost_budget": "budget",
@@ -315,7 +315,8 @@ class Workflow:
     def order(self) -> tuple[str, ...]:
         """Computes a deterministic topological order (ties broken by name).
 
-        The engine's waves (`scmle.runtime.engine.layers`), flattened.
+        The engine's waves (`scmle.runtime.engine.Dependency.layers`),
+        flattened.
 
         Returns:
             The step names, each after all of its dependencies.
@@ -331,7 +332,7 @@ class Workflow:
         """
         return tuple(
             tuple(step.name for step in layer)
-            for layer in engine.layers(self.steps, engine.NAMES)
+            for layer in engine.NAMES.layers(self.steps)
         )
 
     def ancestors(self, name: str) -> frozenset[str]:
@@ -376,7 +377,7 @@ class Workflow:
         """
         return int(self.limits.get(group, 1))
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds a JSON-ready form.
 
         Returns:
@@ -384,7 +385,7 @@ class Workflow:
             schedule as dicts.
         """
         written = self.KEYS.upgrade(self.anchor())
-        written["steps"] = [step.to_dict() for step in self.steps]
+        written["steps"] = [step.encode() for step in self.steps]
         return written
 
     def anchor(self) -> records.Layout:

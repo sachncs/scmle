@@ -122,7 +122,7 @@ def test_packaged_release_attestation_is_signed_when_key_is_configured(
     monkeypatch.setenv("SCMLE_SIGNING_KEY", "release-key")
 
     result = run(tmp_path, {"roc_auc": 0.8})
-    record = attestation.Attestation.from_dict(
+    record = attestation.Attestation.decode(
         result.evaluation["release"]["attestation"]
     )
 
@@ -132,7 +132,7 @@ def test_packaged_release_attestation_is_signed_when_key_is_configured(
         result.evaluation["sbom"],
         signing_key="release-key",
     )
-    evidence_index = evidence.Index.from_dict(
+    evidence_index = evidence.Index.decode(
         result.evaluation["release"]["evidence"]
     )
     assert evidence_index.verify("release-key")

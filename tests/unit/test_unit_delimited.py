@@ -25,10 +25,10 @@ def test_inflate_decompresses_by_suffix(tmp_path):
     ):
         path = tmp_path / f"t{suffix}"
         path.write_bytes(pack(payload))
-        assert delimited.inflate(path) == payload
+        assert delimited.Payload.inflate(path).data == payload
     upper = tmp_path / "t.GZ"
     upper.write_bytes(gzip.compress(payload))
-    assert delimited.inflate(upper) == payload
+    assert delimited.Payload.inflate(upper).data == payload
 
 
 def test_inflate_reads_a_single_member_zip(tmp_path):
@@ -36,55 +36,65 @@ def test_inflate_reads_a_single_member_zip(tmp_path):
     with zipfile.ZipFile(path, "w") as archive:
         archive.writestr("folder/", "")
         archive.writestr("folder/t.csv", "a\n1\n")
-    assert delimited.inflate(path) == b"a\n1\n"
+    assert delimited.Payload.inflate(path).data == b"a\n1\n"
     with zipfile.ZipFile(path, "w") as archive:
         archive.writestr("a.csv", "a\n")
         archive.writestr("b.csv", "b\n")
     with pytest.raises(errors.InputError, match="one file, found 2"):
-        delimited.inflate(path)
+        delimited.Payload.inflate(path)
 
 
 def test_decode_honours_marks_and_stated_encodings():
-    assert delimited.decode(codecs.BOM_UTF8 + b"a") == "a"
-    assert delimited.decode("ab".encode("utf-16")) == "ab"
-    assert delimited.decode("ab".encode("utf-32")) == "ab"
+    assert delimited.Payload(data=codecs.BOM_UTF8 + b"a").decode() == "a"
+    assert delimited.Payload(data="ab".encode("utf-16")).decode() == "ab"
+    assert delimited.Payload(data="ab".encode("utf-32")).decode() == "ab"
     assert (
-        delimited.decode(codecs.BOM_UTF16_BE + "a".encode("utf-16-be")) == "a"
+        delimited.Payload(
+            data=codecs.BOM_UTF16_BE + "a".encode("utf-16-be")
+        ).decode()
+        == "a"
     )
-    assert delimited.decode("é".encode("latin-1"), "latin-1") == "é"
-    assert delimited.decode("café".encode()) == "café"
+    assert (
+        delimited.Payload(data="é".encode("latin-1")).decode("latin-1") == "é"
+    )
+    assert delimited.Payload(data="café".encode()).decode() == "café"
     with pytest.raises(errors.InputError, match="cannot decode as ascii"):
-        delimited.decode("é".encode(), "ascii")
+        delimited.Payload(data="é".encode()).decode("ascii")
     with pytest.raises(errors.InputError, match="cannot decode as nope"):
-        delimited.decode(b"a", "nope")
+        delimited.Payload(data=b"a").decode("nope")
 
 
 def test_decode_falls_back_to_cp1252_only_when_plausible():
-    assert delimited.decode("café, Ångström".encode("cp1252")) == (
-        "café, Ångström"
+    assert delimited.Payload(
+        data="café, Ångström".encode("cp1252")
+    ).decode() == ("café, Ångström")
+    assert (
+        delimited.Payload(data="price €5".encode("cp1252")).decode()
+        == "price €5"
     )
-    assert delimited.decode("price €5".encode("cp1252")) == "price €5"
     with pytest.raises(errors.InputError, match="NUL bytes"):
-        delimited.decode(b"a\x00b")
+        delimited.Payload(data=b"a\x00b").decode()
     with pytest.raises(errors.InputError, match="neither UTF-8"):
-        delimited.decode("中文".encode("gbk"))
+        delimited.Payload(data="中文".encode("gbk")).decode()
     with pytest.raises(errors.InputError, match="cannot decode as cp1252"):
-        delimited.decode(b"\x81\xff")
+        delimited.Payload(data=b"\x81\xff").decode()
 
 
 def test_plausible_limits_runs_of_non_ascii():
-    assert delimited.plausible("ção")
-    assert delimited.plausible("abc")
-    assert delimited.plausible("éé a éée")
-    assert not delimited.plausible("éééé")
-    assert not delimited.plausible("ж")
-    assert delimited.plausible("ÿ")
-    assert not delimited.plausible("÷")
+    assert delimited.Payload.plausible("ção")
+    assert delimited.Payload.plausible("abc")
+    assert delimited.Payload.plausible("éé a éée")
+    assert not delimited.Payload.plausible("éééé")
+    assert not delimited.Payload.plausible("ж")
+    assert delimited.Payload.plausible("ÿ")
+    assert not delimited.Payload.plausible("÷")
     assert delimited.RUN == 3
 
 
 def test_records_split_on_the_delimiter():
-    assert list(delimited.records('a;"b;c"\n1;2\n', ";")) == [
+    assert list(
+        delimited.Delimited(text='a;"b;c"\n1;2\n', delimiter=";").records()
+    ) == [
         ["a", "b;c"],
         ["1", "2"],
     ]
@@ -102,90 +112,105 @@ def test_records_split_on_the_delimiter():
     ],
 )
 def test_sniff_finds_the_one_delimiter(text, delimiter):
-    assert delimited.sniff(text) == delimiter
+    assert delimited.Delimited.sniff(text).delimiter == delimiter
 
 
 def test_sniff_refuses_an_ambiguous_header():
     with pytest.raises(errors.InputError, match=r"\[',', ';'\]"):
-        delimited.sniff("a,b;c\n")
+        delimited.Delimited.sniff("a,b;c\n")
 
 
 def test_check_refuses_duplicates_and_ragged_rows():
-    delimited.check("a,b\n1,2\n\n3,4\n", ",")
-    delimited.check("", ",")
-    delimited.check(",\n1,2\n", ",")
+    delimited.Delimited(text="a,b\n1,2\n\n3,4\n", delimiter=",").check()
+    delimited.Delimited(text="", delimiter=",").check()
+    delimited.Delimited(text=",\n1,2\n", delimiter=",").check()
     with pytest.raises(
         errors.InputError, match=r"duplicate column names: \['a'\]"
     ):
-        delimited.check("a,a,b\n1,2,3\n", ",")
+        delimited.Delimited(text="a,a,b\n1,2,3\n", delimiter=",").check()
     with pytest.raises(
         errors.InputError, match="line 3 has 3 fields, the header 2"
     ):
-        delimited.check("a,b\n1,2\n1,2,3\n", ",")
+        delimited.Delimited(text="a,b\n1,2\n1,2,3\n", delimiter=",").check()
     with pytest.raises(errors.InputError, match="line 2 has 1 fields"):
-        delimited.check("a,b\n1\n", ",")
+        delimited.Delimited(text="a,b\n1\n", delimiter=",").check()
 
 
 def test_parse_reads_decimal_commas_with_semicolons():
-    frame = delimited.parse("a;b\n1,5;x\n2,25;y\n", ";")
+    frame = delimited.Delimited(
+        text="a;b\n1,5;x\n2,25;y\n", delimiter=";"
+    ).parse()
     assert frame["a"].tolist() == [1.5, 2.25]
-    frame = delimited.parse("a,b\n1.5,x\n", ",")
+    frame = delimited.Delimited(text="a,b\n1.5,x\n", delimiter=",").parse()
     assert frame["a"].tolist() == [1.5]
 
 
 def test_parse_keeps_padded_identifiers_as_text():
-    frame = delimited.parse("id,v\n02134,1\n2,2\n", ",")
+    frame = delimited.Delimited(
+        text="id,v\n02134,1\n2,2\n", delimiter=","
+    ).parse()
     assert frame["id"].tolist() == ["02134", "2"]
     assert frame["v"].tolist() == [1, 2]
-    signed = delimited.parse("id\n-01\n3\n", ",")
+    signed = delimited.Delimited(text="id\n-01\n3\n", delimiter=",").parse()
     assert signed["id"].tolist() == ["-01", "3"]
-    zero = delimited.parse("id\n0\n3\n", ",")
+    zero = delimited.Delimited(text="id\n0\n3\n", delimiter=",").parse()
     assert zero["id"].tolist() == [0, 3]
 
 
 def test_parse_keeps_large_integers_exact():
     big = 2**53 + 1
-    gap = delimited.parse(f"a,b\n{big},1\n,2\n", ",")
+    gap = delimited.Delimited(text=f"a,b\n{big},1\n,2\n", delimiter=",").parse()
     assert str(gap["a"].dtype) == "Int64"
     assert gap["a"].iloc[0] == big
     assert gap["a"].isna().iloc[1]
-    mixed = delimited.parse(f"a,b\n{big},1\n1.5,2\n", ",")
+    mixed = delimited.Delimited(
+        text=f"a,b\n{big},1\n1.5,2\n", delimiter=","
+    ).parse()
     assert mixed["a"].tolist() == [big, 1.5]
     assert type(mixed["a"].iloc[0]) is int
-    small = delimited.parse("a,b\n1,1\n,2\n", ",")
+    small = delimited.Delimited(text="a,b\n1,1\n,2\n", delimiter=",").parse()
     assert str(small["a"].dtype) == "float64"
-    exact = delimited.parse(f"a,b\n{2**53},1\n,2\n", ",")
+    exact = delimited.Delimited(
+        text=f"a,b\n{2**53},1\n,2\n", delimiter=","
+    ).parse()
     assert str(exact["a"].dtype) == "float64"
 
 
 def test_parse_refuses_ambiguous_thousands():
     with pytest.raises(errors.InputError, match="thousands separator"):
-        delimited.parse("a;b\n1,500;2\n", ";")
-    assert delimited.parse("a;b\n1,500;2\n2,5;3\n", ";")["a"].tolist() == [
+        delimited.Delimited(text="a;b\n1,500;2\n", delimiter=";").parse()
+    assert delimited.Delimited(
+        text="a;b\n1,500;2\n2,5;3\n", delimiter=";"
+    ).parse()["a"].tolist() == [
         1.5,
         2.5,
     ]
 
 
 def test_parse_leaves_text_and_booleans_alone():
-    frame = delimited.parse("a,b\nTrue,x\nFalse,y\n", ",")
+    frame = delimited.Delimited(
+        text="a,b\nTrue,x\nFalse,y\n", delimiter=","
+    ).parse()
     assert frame["a"].tolist() == [True, False]
 
 
 def test_settle_returns_the_exact_form():
     column = pandas.Series([1.0, None], name="c")
     raw = pandas.Series(["1", None])
-    assert delimited.settle(column, raw) is column
+    assert delimited.Delimited.settle(column, raw) is column
     integers = pandas.Series([1, 2], name="c")
-    assert delimited.settle(integers, pandas.Series(["1", "2"])) is integers
+    assert (
+        delimited.Delimited.settle(integers, pandas.Series(["1", "2"]))
+        is integers
+    )
     padded = pandas.Series(["007", "1"])
-    assert delimited.settle(pandas.Series([7, 1]), padded) is padded
+    assert delimited.Delimited.settle(pandas.Series([7, 1]), padded) is padded
     with pytest.raises(errors.InputError, match="column 'c' reads '1,000'"):
-        delimited.settle(column, pandas.Series(["1,000", None]), ",")
+        delimited.Delimited.settle(column, pandas.Series(["1,000", None]), ",")
     huge = pandas.Series([float(2**64), None], name="h")
     with pytest.raises(errors.InputError, match="beyond int64"):
-        delimited.settle(huge, pandas.Series([str(2**64), None]))
-    decimals = delimited.settle(
+        delimited.Delimited.settle(huge, pandas.Series([str(2**64), None]))
+    decimals = delimited.Delimited.settle(
         pandas.Series([float(2**53 + 1), 2.5]),
         pandas.Series([str(2**53 + 1), "2,5"]),
         ",",
@@ -194,25 +219,25 @@ def test_settle_returns_the_exact_form():
 
 
 def test_tablelike_detects_in_memory_tables():
-    assert interchange.tablelike(pandas.DataFrame())
-    assert interchange.tablelike(pyarrow.table({"a": [1]}))
+    assert interchange.Table(pandas.DataFrame()).tabular()
+    assert interchange.Table(pyarrow.table({"a": [1]})).tabular()
 
     class Collectable:
         def collect(self):
             return pandas.DataFrame({"a": [1]})
 
-    assert interchange.tablelike(Collectable())
-    assert not interchange.tablelike("data.csv")
-    assert not interchange.tablelike([1, 2])
+    assert interchange.Table(Collectable()).tabular()
+    assert not interchange.Table("data.csv").tabular()
+    assert not interchange.Table([1, 2]).tabular()
     assert interchange.ARROW_STREAM == "__arrow_c_stream__"
 
 
 def test_to_pandas_converts_each_supported_form():
     frame = pandas.DataFrame({"a": [1, 2]})
-    copied = interchange.frame(frame)
+    copied = interchange.Table(frame).frame()
     assert copied.equals(frame)
     assert copied is not frame
-    assert interchange.frame(pyarrow.table({"a": [1, 2]})).equals(frame)
+    assert interchange.Table(pyarrow.table({"a": [1, 2]})).frame().equals(frame)
 
     class Streamed:
         def __arrow_c_stream__(self, requested_schema=None):
@@ -220,25 +245,25 @@ def test_to_pandas_converts_each_supported_form():
                 requested_schema
             )
 
-    assert interchange.frame(Streamed()).equals(frame)
+    assert interchange.Table(Streamed()).frame().equals(frame)
 
     class Convertible:
         def to_pandas(self):
             return frame
 
-    assert interchange.frame(Convertible()) is frame
+    assert interchange.Table(Convertible()).frame() is frame
 
     class Lazy:
         def collect(self):
             return pyarrow.table({"a": [1, 2]})
 
-    assert interchange.frame(Lazy()).equals(frame)
+    assert interchange.Table(Lazy()).frame().equals(frame)
 
 
 def test_to_pandas_refuses_paths_and_other_objects(tmp_path):
     with pytest.raises(errors.DataError, match="dataset loader"):
-        interchange.frame("data.csv")
+        interchange.Table("data.csv").frame()
     with pytest.raises(errors.DataError, match="dataset loader"):
-        interchange.frame(tmp_path)
+        interchange.Table(tmp_path).frame()
     with pytest.raises(errors.DataError, match="unsupported table type list"):
-        interchange.frame([1])
+        interchange.Table([1]).frame()

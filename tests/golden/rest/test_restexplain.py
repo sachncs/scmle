@@ -22,7 +22,9 @@ from scmle.explainability import suite
 from scmle.models import registry
 from scmle.preparation import preprocessing
 
-PLAN = data.Blueprint(("signal", "noise", "extra"), ("group",))
+PLAN = data.Blueprint(
+    numeric=("signal", "noise", "extra"), categorical=("group",)
+)
 
 
 class Inputs:
@@ -279,7 +281,7 @@ class TestInteraction:
             inputs.target,
             inputs.task,
             inputs.metric,
-            data.Blueprint(("signal",), ("group",)),
+            data.Blueprint(numeric=("signal",), categorical=("group",)),
             0,
         )
         golden.check(interaction.Pairwise().compute(narrow))
@@ -411,14 +413,14 @@ class TestQuality:
         failing = quality.truth(truth, self.report("c", "d", "a"), "s2")
         golden.check(
             {
-                "thresholds": thresholds.to_dict(),
-                "stability_only": quality.Thresholds(stability=0.1).to_dict(),
+                "thresholds": thresholds.encode(),
+                "stability_only": quality.Thresholds(stability=0.1).encode(),
                 "no_thresholds": golden.attempt(quality.Thresholds),
                 "bad_threshold": golden.attempt(quality.Thresholds, 1.5),
                 "bool_threshold": golden.attempt(quality.Thresholds, True),
-                "truth": truth.to_dict(),
-                "comparison": comparison.to_dict(),
-                "failing": failing.to_dict(),
+                "truth": truth.encode(),
+                "comparison": comparison.encode(),
+                "failing": failing.encode(),
                 "bad_truth": golden.attempt(
                     quality.Truth, method="m", reference="r", features=()
                 ),
@@ -455,7 +457,7 @@ class TestQuality:
             "missing": quality.referee(1, []),
         }
         result = {
-            name: {"dict": suite.to_dict(), "status": suite.status}
+            name: {"dict": suite.encode(), "status": suite.status}
             for name, suite in cases.items()
         }
         result["zero"] = golden.attempt(quality.referee, 0, [])
@@ -538,13 +540,13 @@ class TestQuality:
                 ],
                 "evaluate_pass": quality.evaluate(
                     "m", 10, thresholds, stability=0.9, fidelity=0.6
-                ).to_dict(),
+                ).encode(),
                 "evaluate_low": quality.evaluate(
                     "m", 10, thresholds, stability=0.1, fidelity=0.2
-                ).to_dict(),
+                ).encode(),
                 "evaluate_missing": quality.evaluate(
                     "m", 10, thresholds
-                ).to_dict(),
+                ).encode(),
                 "evaluate_record": quality.evaluate(
                     "m", 3, quality.Thresholds(minimum=0.5), fidelity=0.75
                 ),

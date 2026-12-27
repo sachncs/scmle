@@ -31,7 +31,6 @@ from typing import Any
 from typing import Self
 
 from scmle.contracts import errors
-from scmle.contracts import evidence
 from scmle.contracts import qualification
 
 FORMAT_VERSION = 1
@@ -194,12 +193,12 @@ class Dag:
                 is empty.
         """
         for name, values in (("nodes", self.nodes), ("latent", self.latent)):
-            qualification.tupled(values, name)
+            qualification.Field(name).tupled(values)
             for item in values:
-                evidence.require(item, name)
+                qualification.Field(name).require(item)
             if list(values) != sorted(set(values)):
                 raise errors.InputError(f"{name} must be sorted and unique")
-        qualification.tupled(self.edges, "edges")
+        qualification.Field("edges").tupled(self.edges)
         if list(self.edges) != sorted(set(self.edges)):
             raise errors.InputError("edges must be sorted and unique")
         names = set(self.nodes)
@@ -213,8 +212,8 @@ class Dag:
         kids = successors(self.edges)
         if any(node in reach([node], kids) for node in self.nodes):
             raise errors.InputError("the graph has a cycle")
-        evidence.require(self.source, "source")
-        evidence.require(self.prompt, "prompt")
+        qualification.Field("source").require(self.source)
+        qualification.Field("prompt").require(self.prompt)
 
     @classmethod
     def build(
@@ -392,7 +391,7 @@ class Dag:
                     return subset
         return None
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the graph to a JSON-ready record, without the hash.
 
         Returns:
@@ -416,16 +415,16 @@ class Dag:
             The hex SHA-256 of the record's JSON with sorted keys and no
             whitespace.
         """
-        text = json.dumps(self.to_dict(), sort_keys=True, separators=(",", ":"))
+        text = json.dumps(self.encode(), sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
     def artifact(self) -> dict[str, Any]:
         """Builds the stored DAG document.
 
         Returns:
-            The record from `to_dict` plus its `hash`.
+            The record from `encode` plus its `hash`.
         """
-        return {**self.to_dict(), "hash": self.digest()}
+        return {**self.encode(), "hash": self.digest()}
 
     @classmethod
     def restore(cls, document: Mapping[str, Any]) -> Self:

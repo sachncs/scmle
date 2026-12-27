@@ -8,6 +8,7 @@ from scipy import stats
 from sklearn import metrics
 
 from scmle.assurance.detectors import certificates
+from scmle.assurance.robustness import columns
 from scmle.assurance.robustness import shift
 from scmle.contracts import qualification
 
@@ -234,7 +235,9 @@ def test_feature_tests_match_scipy_and_adjust_with_bh():
     left, right = frames(rows=200, shift_by=0.7, seed=9)
     left["g"] = numpy.where(numpy.arange(200) % 2 == 0, "u", "v")
     right["g"] = numpy.where(numpy.arange(200) % 3 == 0, "u", "v")
-    rows = {r.column: r for r in shift.compare(left, right)}
+    rows = {
+        r.column: r for r in columns.Drift.compare(left, right, shift.ALPHA)
+    }
     ks = stats.ks_2samp(left["f0"], right["f0"])
     assert rows["f0"].statistic == pytest.approx(ks.statistic)
     assert rows["f0"].p_value == pytest.approx(ks.pvalue)
@@ -258,7 +261,9 @@ def test_feature_tests_match_scipy_and_adjust_with_bh():
 def test_a_column_with_one_level_and_an_empty_column_have_p_one():
     left = pandas.DataFrame({"c": ["a"] * 60, "n": [numpy.nan] * 60})
     right = pandas.DataFrame({"c": ["a"] * 60, "n": [numpy.nan] * 60})
-    rows = {r.column: r for r in shift.compare(left, right)}
+    rows = {
+        r.column: r for r in columns.Drift.compare(left, right, shift.ALPHA)
+    }
     assert rows["c"].p_value == 1.0 and rows["n"].p_value == 1.0
 
 
@@ -294,7 +299,7 @@ def test_assess_reports_fail_pass_and_whether_the_tests_agree():
     same_left, same_right = frames(rows=300, seed=2)
     passed = shift.assess(same_left, same_right, 0, permutations=99)
     assert passed.status is shift.Status.PASS
-    record = passed.to_dict()
+    record = passed.encode()
     assert record["status"] == "pass" and record["c2st"]["identifier"]
 
 

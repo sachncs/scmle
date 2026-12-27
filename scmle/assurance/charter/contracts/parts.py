@@ -10,12 +10,10 @@ from typing import Self
 
 import scmle.assurance.charter.causal
 from scmle.contracts import errors
-from scmle.contracts import evidence
 from scmle.contracts import qualification
 from scmle.contracts import records
 
 FORMAT_VERSION = 12
-OLDEST_READABLE_FORMAT = 1
 ESTIMAND_KINDS = ("predictive", "causal")
 MAX_CONFIRMATION_FRACTION = 0.5
 
@@ -40,7 +38,7 @@ class Edict(enum.StrEnum):
 def texts(values: Iterable[Any], name: str) -> tuple[str, ...]:
     """Converts values to text and requires each to be non-blank.
 
-    A blank value raises `ValueError` (from `evidence.require`).
+    A blank value raises `ValueError` (from `qualification.Field.require`).
 
     Args:
         values: The items; each is converted with `str`.
@@ -49,7 +47,7 @@ def texts(values: Iterable[Any], name: str) -> tuple[str, ...]:
     Returns:
         The stripped strings, in the order of `values`.
     """
-    return tuple(evidence.require(str(v), name) for v in values)
+    return tuple(qualification.Field(name).require(str(v)) for v in values)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -70,12 +68,12 @@ class Event:
         """Validates the record.
 
         A blank `event` or `strategy` raises `ValueError` (from
-        `evidence.require`).
+        `qualification.Field.require`).
         """
-        evidence.require(self.event, "event")
-        evidence.require(self.strategy, "strategy")
+        qualification.Field("event").require(self.event)
+        qualification.Field("strategy").require(self.strategy)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the record.
 
         Returns:
@@ -84,19 +82,19 @@ class Event:
         return dataclasses.asdict(self)
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the event from a dict.
 
         Keys other than the fields, and missing fields, are rejected with
-        the `ValueError` of `qualification.require`.
+        the `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt event.
         """
-        return cls(**qualification.require(cls, record))
+        return cls(**qualification.Stored(cls).require(record))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -118,7 +116,7 @@ class Estimand:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames={
                 "prediction_moment": "moment",
                 "intercurrent_events": "intercurrent",
@@ -149,11 +147,11 @@ class Estimand:
         """
         if self.kind not in ESTIMAND_KINDS:
             raise errors.InputError(f"kind must be one of {ESTIMAND_KINDS}")
-        evidence.require(self.population, "population")
-        evidence.require(self.target, "target")
-        evidence.require(self.moment, "moment")
-        evidence.require(self.summary, "summary")
-        qualification.tupled(self.intercurrent, "intercurrent")
+        qualification.Field("population").require(self.population)
+        qualification.Field("target").require(self.target)
+        qualification.Field("moment").require(self.moment)
+        qualification.Field("summary").require(self.summary)
+        qualification.Field("intercurrent").tupled(self.intercurrent)
         if not self.intercurrent:
             raise errors.InputError(
                 "intercurrent must not be empty: state a strategy "
@@ -162,7 +160,7 @@ class Estimand:
         if self.causal is not None and self.kind != "causal":
             raise errors.InputError("a causal block needs kind='causal'")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the estimand.
 
         Returns:
@@ -174,33 +172,32 @@ class Estimand:
             "population": self.population,
             "target": self.target,
             "moment": self.moment,
-            "intercurrent": [e.to_dict() for e in self.intercurrent],
+            "intercurrent": [e.encode() for e in self.intercurrent],
             "summary": self.summary,
         }
         if self.causal is not None:
-            record["causal"] = self.causal.to_dict()
+            record["causal"] = self.causal.encode()
         return record
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the estimand from a dict.
 
         `causal` may be absent and then defaults to None. Other missing
         fields, and keys that are not fields, are rejected with the
-        `ValueError` of `qualification.require`.
+        `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt estimand.
         """
-        record = qualification.require(
-            cls,
+        record = qualification.Stored(cls).require(
             {
                 "causal": None,
-                **records.load(cls.__name__, cls.migrations, record),
-            },
+                **records.History(cls.migrations, cls.__name__).load(record),
+            }
         )
         block = record["causal"]
         return cls(
@@ -208,14 +205,12 @@ class Estimand:
             population=record["population"],
             target=record["target"],
             moment=record["moment"],
-            intercurrent=tuple(
-                Event.from_dict(e) for e in record["intercurrent"]
-            ),
+            intercurrent=tuple(Event.decode(e) for e in record["intercurrent"]),
             summary=record["summary"],
             causal=(
                 None
                 if block is None
-                else scmle.assurance.charter.causal.Question.from_dict(block)
+                else scmle.assurance.charter.causal.Question.decode(block)
             ),
         )
 
@@ -250,12 +245,12 @@ class Trigger:
             ValueError: If `check` or `trigger` is blank, or `action` is
                 not an `Edict`.
         """
-        evidence.require(self.check, "check")
-        evidence.require(self.trigger, "trigger")
+        qualification.Field("check").require(self.check)
+        qualification.Field("trigger").require(self.trigger)
         if not isinstance(self.action, Edict):
             raise errors.InputError("action must be an Edict")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the row.
 
         Returns:
@@ -270,20 +265,20 @@ class Trigger:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the row from a dict.
 
         Keys other than the fields, and missing fields, are rejected with
-        the `ValueError` of `qualification.require`; an `action`
+        the `ValueError` of `qualification.Stored.require`; an `action`
         that is not an `Edict` value also raises `ValueError`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt row.
         """
-        record = qualification.require(cls, record)
+        record = qualification.Stored(cls).require(record)
         return cls(
             check=record["check"],
             trigger=record["trigger"],
@@ -323,15 +318,15 @@ class Sizes:
                 `MAX_CONFIRMATION_FRACTION`], or `embargo` is not a
                 non-negative integer.
         """
-        fraction = qualification.finite(self.confirmation, "confirmation")
+        fraction = qualification.Field("confirmation").finite(self.confirmation)
         if not 0 < fraction <= MAX_CONFIRMATION_FRACTION:
             raise errors.InputError(
                 "confirmation must be in (0, "
                 f"{MAX_CONFIRMATION_FRACTION}] so exploration keeps a majority"
             )
-        qualification.count(self.embargo, "embargo")
+        qualification.Field("embargo").count(self.embargo)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the record.
 
         Returns:
@@ -340,19 +335,19 @@ class Sizes:
         return dataclasses.asdict(self)
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the sizes from a dict.
 
         Keys other than the fields, and missing fields, are rejected with
-        the `ValueError` of `qualification.require`.
+        the `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt sizes.
         """
-        return cls(**qualification.require(cls, record))
+        return cls(**qualification.Stored(cls).require(record))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -379,14 +374,14 @@ class Choice:
                 empty or has a repeat, or `default` is not one of the
                 options.
         """
-        evidence.require(self.name, "name")
-        qualification.tupled(self.options, "options")
+        qualification.Field("name").require(self.name)
+        qualification.Field("options").tupled(self.options)
         if not self.options or len(set(self.options)) != len(self.options):
             raise errors.InputError("options must be non-empty and distinct")
         if self.default not in self.options:
             raise errors.InputError("default must be one of the options")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the choice.
 
         Returns:
@@ -399,19 +394,19 @@ class Choice:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the choice from a dict.
 
         Keys other than the fields, and missing fields, are rejected with
-        the `ValueError` of `qualification.require`.
+        the `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt choice.
         """
-        record = qualification.require(cls, record)
+        record = qualification.Stored(cls).require(record)
         return cls(
             name=record["name"],
             options=tuple(record["options"]),
@@ -433,7 +428,7 @@ def positive(value: Any, name: str) -> float:
         ValueError: If `value` is not a finite int or float (a bool is
             rejected) or is not greater than 0.
     """
-    number = qualification.finite(value, name)
+    number = qualification.Field(name).finite(value)
     if number <= 0:
         raise errors.InputError(f"{name} must be greater than 0")
     return number

@@ -71,7 +71,9 @@ class Random:
         Returns:
             A generator that depends only on the three arguments.
         """
-        return randomness.spawn(seed, component, index)
+        return randomness.Stream(
+            seed=seed, component=component, index=index
+        ).spawn()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -202,7 +204,7 @@ def start(
     Returns:
         The services, with the metric catalog.
     """
-    observation = resource_observation.observe(
+    observation = resource_observation.Observation.observe(
         store.directory if store is not None else None
     )
     declared = capability_registry or roster.enrol()
@@ -221,7 +223,7 @@ def start(
         capabilities=declared,
         observation=observation,
         store=store,
-        backend=scheduler.select(
+        backend=scheduler.Executor.select(
             limits.Governor(spec.resources).workers,
             spec.resources.executor,
             spec.resources.cluster,

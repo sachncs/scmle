@@ -43,9 +43,15 @@ def test_feature_checks_put_rejected_columns_first_and_keep_their_seed_index():
         qualification.Decision.PASS,
     ]
     assert [c.seeds for c in checks] == [
-        randomness.seed(7, prefilter.FEATURE_SHIFT_ID, 1),
-        randomness.seed(7, prefilter.FEATURE_SHIFT_ID, 0),
-        randomness.seed(7, prefilter.FEATURE_SHIFT_ID, 2),
+        randomness.Stream(
+            seed=7, component=prefilter.FEATURE_SHIFT_ID, index=1
+        ).path(),
+        randomness.Stream(
+            seed=7, component=prefilter.FEATURE_SHIFT_ID, index=0
+        ).path(),
+        randomness.Stream(
+            seed=7, component=prefilter.FEATURE_SHIFT_ID, index=2
+        ).path(),
     ]
     assert all(
         c.n == 40 and c.subset is qualification.Subset.EXPLORATION
@@ -72,7 +78,7 @@ def test_the_applied_stage_records_every_field_and_the_fragile_reason(
     assert record["requested"] is True
     assert record["applied"] is True
     assert record["gate"] == certificates.Authority.GATING.value
-    assert record["thresholds"] == stability.DEFAULT_RULE.to_dict()
+    assert record["thresholds"] == stability.DEFAULT_RULE.encode()
     assert record["assessed"] == [f.name for f in found.findings]
     assert record["fragile"] == sorted(found.fragile) == ["o"]
     assert record["note"] == stage.note

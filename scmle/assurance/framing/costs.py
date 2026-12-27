@@ -98,14 +98,14 @@ class Tariff:
                 `basis` have the wrong type or length.
         """
         for name in ENTRY_NAMES:
-            qualification.finite(getattr(self, name), name)
+            qualification.Field(name).finite(getattr(self, name))
         if self.alarm <= 0 or self.miss <= 0:
             raise DominatedError(
                 "one action dominates (c_FP and c_FN must both be positive): "
                 f"c_FP={self.alarm}, c_FN={self.miss}"
             )
-        low = qualification.finite(self.low, "low")
-        high = qualification.finite(self.high, "high")
+        low = qualification.Field("low").finite(self.low)
+        high = qualification.Field("high").finite(self.high)
         if not 0.0 < low <= high < 1.0:
             raise errors.InputError(
                 "the range must satisfy 0 < low <= high < 1"
@@ -115,7 +115,7 @@ class Tariff:
                 f"the implied threshold {self.threshold:.4f} lies outside "
                 f"the range [{low}, {high}]"
             )
-        qualification.tupled(self.sources, "sources")
+        qualification.Field("sources").tupled(self.sources)
         if len(self.sources) != len(ENTRY_NAMES) or not all(
             isinstance(s, Basis) for s in self.sources
         ):
@@ -157,10 +157,10 @@ class Tariff:
         The hash is anchored at version 1 (`t_lo`, `t_hi`, `range_source`),
         so a model registered before its keys were renamed keeps its hash.
         """
-        anchored = records.downgrade(self.migrations, self.to_dict())
-        return hashlib.sha256(signing.canonicalise(anchored)).hexdigest()
+        anchored = records.History(self.migrations).downgrade(self.encode())
+        return hashlib.sha256(signing.Signer.canonicalise(anchored)).hexdigest()
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the model as a JSON-ready record.
 
         Returns:
@@ -181,8 +181,8 @@ class Tariff:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
-        """Rebuilds the model from a record made by `to_dict`.
+    def decode(cls, record: Mapping[str, Any]) -> Self:
+        """Rebuilds the model from a record made by `encode`.
 
         A record that is invalid, or fails the checks in `__post_init__`,
         raises `ValueError` or `DominatedError`.
@@ -196,7 +196,7 @@ class Tariff:
         Returns:
             The model.
         """
-        layout = qualification.require(cls, record)
+        layout = qualification.Stored(cls).require(record)
         sources = tuple(Basis(v) for v in layout["sources"])
         if len(sources) != len(ENTRY_NAMES):
             raise errors.InputError("sources must hold one entry per cost")
@@ -224,7 +224,7 @@ def odds(t: float) -> float:
     Raises:
         ValueError: If `t` is not a finite number strictly between 0 and 1.
     """
-    threshold = qualification.finite(t, "t")
+    threshold = qualification.Field("t").finite(t)
     if not 0.0 < threshold < 1.0:
         raise errors.InputError("t must be strictly between 0 and 1")
     return threshold / (1.0 - threshold)

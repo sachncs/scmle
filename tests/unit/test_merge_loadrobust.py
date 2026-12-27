@@ -26,7 +26,7 @@ import types
 import pytest
 
 from scmle.contracts import experiments
-from scmle.pipeline import profiler
+from scmle.pipeline import pricing
 from scmle.pipeline.stages import training
 from scmle.runtime import budget
 from scmle.runtime import limits
@@ -99,14 +99,15 @@ def test_the_suggested_budget_fits_a_preparation_that_grows_with_it(shape):
     # (gina: 30.1 s at 30 s, 50.1 s at the 64 s held measured preparation
     # fixed and therefore named, which refused the retry).
     reserve = budget.Reserve(30)
-    reserve.provision(*shape, profiler.estimate)
-    measured = 2 * profiler.estimate(*shape, 30)
+    reserve.provision(*shape, pricing.Price.estimate)
+    measured = 2 * pricing.Price.estimate(*shape, 30)
     suggested = reserve.smallest(measured)
-    grown = measured * profiler.estimate(*shape, suggested)
-    grown /= profiler.estimate(*shape, 30)
+    grown = measured * pricing.Price.estimate(*shape, suggested)
+    grown /= pricing.Price.estimate(*shape, 30)
     retry = budget.Reserve(suggested)
-    retry.provision(*shape, profiler.estimate)
+    retry.provision(*shape, pricing.Price.estimate)
     retry.admit(grown)
     retry.settle(grown)
     window = suggested - grown - retry.total
-    assert window >= budget.cheapest(*shape[:2]) - 1e-9
+    rows, columns = shape[:2]
+    assert window >= budget.Shape(rows=rows, columns=columns).cheapest() - 1e-9

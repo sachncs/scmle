@@ -138,7 +138,7 @@ class Sanction:
         """
         return dataclasses.replace(
             self,
-            signature=signing.mac(self.preimage(), signing_key),
+            signature=signing.Signer(key=signing_key).mac(self.preimage()),
         )
 
     def verify(self, signing_key: str | bytes | None = None) -> bool:
@@ -154,10 +154,10 @@ class Sanction:
         """
         if self.signature is None:
             return False
-        key = signing.keying(signing_key)
+        key = signing.Signer.keying(signing_key)
         if key is None:
             return False
-        expected = signing.mac(self.preimage(), key)
+        expected = signing.Signer(key=key).mac(self.preimage())
         return hmac.compare_digest(self.signature, expected)
 
     def validate(
@@ -200,7 +200,7 @@ class Sanction:
                 "champion promotion requires a valid signature"
             )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the complete approval record for durable audit evidence.
 
         Returns:
@@ -217,7 +217,7 @@ class Sanction:
         """Rebuilds an approval from its stored record.
 
         Args:
-            record: A record from `to_dict`, in the written layout or
+            record: A record from `encode`, in the written layout or
                 version 1 (`content_id`, `approved_at`).
 
         Returns:
@@ -292,7 +292,7 @@ class Store:
         """
         self.root = pathlib.Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
-        self.lock = durability.latch(self.root)
+        self.lock = durability.disk.latch(self.root)
 
     def read(self) -> dict[str, Any]:
         """Loads the registry index (empty when new).
@@ -312,7 +312,7 @@ class Store:
         Args:
             index: The complete registry index.
         """
-        durability.write(
+        durability.disk.write(
             self.root / INDEX_FILE, json.dumps(index, indent=2).encode("utf-8")
         )
 
@@ -324,11 +324,11 @@ class Store:
             **details: Further fields of the record.
         """
         record = {
-            "timestamp": events.stamp(),
+            "timestamp": events.Event.stamp(),
             "action": action,
             **details,
         }
-        durability.append(
+        durability.disk.append(
             self.root / AUDIT_FILE, json.dumps(record, default=str) + "\n"
         )
 
@@ -425,7 +425,7 @@ class Store:
         record = Release(
             model,
             version,
-            events.stamp(),
+            events.Event.stamp(),
             dict(metrics or {}),
             dict(config or {}),
             run_id,
@@ -691,5 +691,5 @@ class Registry(Store):
             alias=alias,
             version=version,
             previous=previous,
-            approval_record=approval.to_dict() if approval else None,
+            approval_record=approval.encode() if approval else None,
         )

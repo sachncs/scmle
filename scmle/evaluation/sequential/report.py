@@ -69,7 +69,7 @@ class Diagnostics:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {
                 "treated_rows": "treated",
                 "control_rows": "control",
@@ -161,14 +161,14 @@ class Diagnostics:
             if not math.isfinite(float(value)):
                 raise errors.InputError(f"{name} must be finite")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-compatible period diagnostics.
 
         Returns:
             The diagnostic fields keyed by field name.
         """
-        return records.upgrade(
-            self.migrations, dataclasses.asdict(self), records.ORIGIN
+        return records.History(self.migrations).upgrade(
+            dataclasses.asdict(self), records.ORIGIN
         )
 
 
@@ -243,14 +243,14 @@ class Estimate:
                 "regime uncertainty must be ordered and non-negative"
             )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-compatible regime evidence.
 
         Returns:
             The regime fields keyed by field name.
         """
-        return records.upgrade(
-            self.migrations, dataclasses.asdict(self), records.ORIGIN
+        return records.History(self.migrations).upgrade(
+            dataclasses.asdict(self), records.ORIGIN
         )
 
 
@@ -343,7 +343,7 @@ class Estimation(Envelope):
             change=functools.partial(fold, groups=NESTED),
             revert=functools.partial(unfold, groups=NESTED),
         ),
-        records.nest(
+        records.Nested(
             {},
             parts={
                 "estimand": Estimand.migrations[0],
@@ -421,22 +421,22 @@ class Estimation(Envelope):
         ):
             raise errors.InputError("covariance must be finite and symmetric")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-compatible sequential report.
 
         Returns:
             All report fields keyed by field name. The estimand, policy,
             periods and regimes are the dictionaries from their own
-            `to_dict` (tuples inside them stay tuples); the contrast, rows
+            `encode` (tuples inside them stay tuples); the contrast, rows
             and subjects are objects; `covariance` is a list; `diagnostics`,
             `limitations`, `reference` and `digests` are shallow dictionary
             copies.
         """
         return {
-            "estimand": self.estimand.to_dict(),
-            "policy": self.policy.to_dict(),
-            "periods": [item.to_dict() for item in self.periods],
-            "regimes": [item.to_dict() for item in self.regimes],
+            "estimand": self.estimand.encode(),
+            "policy": self.policy.encode(),
+            "periods": [item.encode() for item in self.periods],
+            "regimes": [item.encode() for item in self.regimes],
             "contrast": {
                 **dataclasses.asdict(self.contrast),
                 "interval": list(self.contrast.interval),
@@ -451,13 +451,13 @@ class Estimation(Envelope):
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> "Estimation":
+    def decode(cls, record: Mapping[str, Any]) -> "Estimation":
         """Rebuilds a result from its JSON-compatible representation.
 
         A missing key raises `KeyError`.
 
         Args:
-            record: Mapping in the form produced by `to_dict`.
+            record: Mapping in the form produced by `encode`.
 
         Returns:
             The result built from the record; field validation runs on
@@ -466,7 +466,7 @@ class Estimation(Envelope):
         # The parts were written in single words at version 3. They are read
         # at version 2, where the nested groups are flat, and the keys whose
         # fields took single words are renamed back to the fields.
-        record = records.downgrade(cls.migrations[1:], dict(record))
+        record = records.History(cls.migrations[1:]).downgrade(dict(record))
         estimand_values = rename(Estimand, record["estimand"])
         estimand_values["baseline_covariates"] = tuple(
             estimand_values["baseline_covariates"]

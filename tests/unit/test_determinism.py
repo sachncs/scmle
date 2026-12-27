@@ -156,14 +156,14 @@ class Tally(products.Kept):
 
     def record(self):
         return {
-            "trials": [trial.to_dict() for trial in self.trials],
+            "trials": [trial.encode() for trial in self.trials],
             "counter": self.counter,
         }
 
     @classmethod
     def rebuild(cls, record):
         return cls(
-            [experiments.Trial.load(trial) for trial in record["trials"]],
+            [experiments.Trial.decode(trial) for trial in record["trials"]],
             int(record["counter"]),
         )
 
@@ -219,7 +219,9 @@ def test_with_no_key_an_unsigned_pickle_is_still_never_unpickled(
 
     path = tmp_path / "04-trainstage.product"
     payload = pickle.dumps({"trials": Hostile(), "counter": 1})
-    envelope.seal(path, {"product": "Tally", "digest": "d"}, payload)
+    envelope.Envelope(
+        meta={"product": "Tally", "digest": "d"}, payload=payload
+    ).seal(path)
     assert Tally.load(path, "d") is None
 
 

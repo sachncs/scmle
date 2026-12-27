@@ -166,7 +166,7 @@ def partial(name: str) -> bool:
     """Whether a file name is a half-written temp file, not an object.
 
     Both the exclusive-create path (``.put-*``) and
-    `scmle.durability.write` (``.<name>.<random>.tmp``) write a
+    `scmle.durability.disk.write` (``.<name>.<random>.tmp``) write a
     temp file first, and a conditional write holds a lock file
     (``.lock-*``). A writer killed between the two steps leaves one behind;
     it must not make the store unlistable.
@@ -505,7 +505,7 @@ class Disk(Depot):
         """Stores `data` atomically.
 
         An unconditional put replaces the file through
-        `scmle.durability.write`; `if_absent` links a fully
+        `scmle.durability.disk.write`; `if_absent` links a fully
         written temp file into place only if no object exists, and raises
         `ExistsError` if one does; `if_version` compares and replaces
         under an exclusive lock that other processes respect. An invalid
@@ -532,9 +532,9 @@ class Disk(Depot):
         elif if_version is not None:
             with locked(path):
                 self.expect(key, path, if_version)
-                durability.write(path, data)
+                durability.disk.write(path, data)
         else:
-            durability.write(path, data)
+            durability.disk.write(path, data)
         return self.describe(key, path, data)
 
     def expect(self, key: str, path: pathlib.Path, version: str) -> None:
@@ -710,7 +710,7 @@ class Retrier(Depot):
         Returns:
             Whatever the operation returned on the attempt that succeeded.
         """
-        return retry.call(operation, self.policy, sleep=self.sleep)
+        return self.policy.call(operation, sleep=self.sleep)
 
     def put(
         self,

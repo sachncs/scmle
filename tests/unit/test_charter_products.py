@@ -203,7 +203,7 @@ def test_a_known_entity_charter_names_the_cluster_column(custody, monkeypatch):
         "read",
         lambda path: types.SimpleNamespace(charter=charter, signed=True),
     )
-    board = start(group_column="g", time_column="t")
+    board = start(group="g", time="t")
     split = types.SimpleNamespace(
         manifest=types.SimpleNamespace(strategy="temporal")
     )
@@ -352,8 +352,8 @@ def test_a_predictive_charter_identifies_nothing():
 
 
 def test_planning_returns_the_blueprint_without_applying_it(monkeypatch):
-    plan = types.SimpleNamespace(to_dict=dict, decisions=())
-    advice = (types.SimpleNamespace(to_dict=dict),)
+    plan = types.SimpleNamespace(encode=dict, decisions=())
+    advice = (types.SimpleNamespace(encode=dict),)
     monkeypatch.setattr(planning, "observe", lambda board: None)
     monkeypatch.setattr(planning, "devise", lambda board: plan)
     monkeypatch.setattr(planning, "advise", lambda board: advice)

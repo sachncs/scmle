@@ -67,12 +67,17 @@
     "kind": "method",
     "signature": "(self) -> scmle.contracts.tasks.sections.Strategies"
    },
+   "exclusive": {
+    "kind": "method",
+    "signature": "(self) -> None"
+   },
    "expand": {
     "kind": "classmethod",
     "signature": "(cls, values: Any) -> Any"
    },
-   "former": {
-    "kind": "dict"
+   "horizons": {
+    "kind": "staticmethod",
+    "signature": "(value: str, horizon: int) -> list[str]"
    },
    "lag": {
     "kind": "classmethod",
@@ -81,11 +86,32 @@
    "model_config": {
     "kind": "dict"
    },
+   "ordered": {
+    "kind": "method",
+    "signature": "(self) -> None"
+   },
+   "partitioned": {
+    "kind": "method",
+    "signature": "(self) -> None"
+   },
+   "parts": {
+    "kind": "classmethod",
+    "signature": "(cls) -> dict[str, type[scmle.contracts.tasks.sections.Section]]"
+   },
    "primary": {
     "kind": "property"
    },
-   "retired": {
-    "kind": "dict"
+   "renamed": {
+    "kind": "classmethod",
+    "signature": "(cls) -> dict[str, str]"
+   },
+   "streamed": {
+    "kind": "method",
+    "signature": "(self) -> None"
+   },
+   "targeted": {
+    "kind": "method",
+    "signature": "(self) -> None"
    },
    "vocabulary": {
     "kind": "dict"
@@ -130,33 +156,5 @@
    "rolling",
    "temporal"
   ]
- },
- "exclusive": {
-  "kind": "function",
-  "signature": "(config: scmle.contracts.tasks.config.Config) -> None"
- },
- "ordered": {
-  "kind": "function",
-  "signature": "(config: scmle.contracts.tasks.config.Config) -> None"
- },
- "parts": {
-  "kind": "function",
-  "signature": "() -> dict[str, type[scmle.contracts.tasks.sections.Section]]"
- },
- "renamed": {
-  "kind": "function",
-  "signature": "() -> dict[str, str]"
- },
- "streamed": {
-  "kind": "function",
-  "signature": "(config: scmle.contracts.tasks.config.Config) -> None"
- },
- "targeted": {
-  "kind": "function",
-  "signature": "(config: scmle.contracts.tasks.config.Config) -> None"
- },
- "validate": {
-  "kind": "function",
-  "signature": "(config: scmle.contracts.tasks.config.Config) -> None"
  }
 }

@@ -78,14 +78,14 @@ def inventory(path: pathlib.Path) -> records.Layout:
         return {
             "files": 1,
             "bytes": path.stat().st_size,
-            "sha256": tabular.raw_source_hash(path),
+            "sha256": tabular.Location.parse(path).digest(),
         }
     digest = hashlib.sha256()
     count = size = 0
     if path.is_dir():
         for found in sorted(p for p in path.rglob("*") if p.is_file()):
             relative = found.relative_to(path).as_posix()
-            line = f"{relative}\0{tabular.raw_source_hash(found)}\n"
+            line = f"{relative}\0{tabular.Location.parse(found).digest()}\n"
             digest.update(line.encode("utf-8"))
             count += 1
             size += found.stat().st_size
@@ -117,7 +117,7 @@ class Step(abc.ABC):
             What the step did, for the receipt.
         """
 
-    def to_dict(self) -> records.Layout:
+    def encode(self) -> records.Layout:
         """Returns the stored form of the step.
 
         Returns:
@@ -130,7 +130,7 @@ class Step(abc.ABC):
         """Rebuilds a step from its stored form.
 
         Args:
-            stored: A record from `to_dict`.
+            stored: A record from `encode`.
 
         Returns:
             The step, of the class its `action` names.
@@ -176,11 +176,11 @@ class Removal(Step):
         path = pathlib.Path(self.target)
         if path.is_dir() and not path.is_symlink():
             shutil.rmtree(path)
-            durability.flush(path.parent)
+            durability.disk.flush(path.parent)
             return {"removed": True}
         if path.exists() or path.is_symlink():
             path.unlink()
-            durability.flush(path.parent)
+            durability.disk.flush(path.parent)
             return {"removed": True}
         return {"removed": False}
 
@@ -246,11 +246,11 @@ class Mark(Step):
         if tombstone.read(root) is None:
             record = {
                 "reason": order.reason,
-                "retired": events.stamp(),
+                "retired": events.Event.stamp(),
                 "operation": order.identifier,
                 "content": self.evidence.get("content", ""),
             }
-            record["signature"] = signing.mac(record, order.key)
+            record["signature"] = signing.Signer(key=order.key).mac(record)
             tombstone.mark(root, record)
         state = ""
         if self.registry:
@@ -446,8 +446,11 @@ class Purge(Step):
         flagged = matches(frame, self.column, self.hashes)
         removed = int(flagged.sum())
         if removed:
-            durability.write(path, table.write(frame[~flagged]))
-        return {"rows": removed, "sha256": tabular.raw_source_hash(path)}
+            durability.disk.write(path, table.write(frame[~flagged]))
+        return {
+            "rows": removed,
+            "sha256": tabular.Location.parse(path).digest(),
+        }
 
 
 @dataclasses.dataclass(frozen=True)
@@ -470,7 +473,7 @@ class Retraining(Step):
         Returns:
             `run`: the new run directory.
         """
-        frame = tabular.read(self.source)
+        frame = tabular.Loader().load(self.source)
         run = pathlib.Path(self.target)
         orchestrator = scmle.pipeline.orchestrator.Orchestrator.reload(
             run, frame=frame

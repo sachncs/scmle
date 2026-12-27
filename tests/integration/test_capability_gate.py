@@ -12,6 +12,7 @@ from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.models.deeplearning import networks
 import scmle.models.registry
+from scmle.models.sklearn import adapters
 from scmle.models.sklearn import classical
 from scmle.pipeline import engine
 from scmle.pipeline import kinds
@@ -46,7 +47,7 @@ def profiled(
     models = model_registry or scmle.models.registry.Catalog(
         (
             classical.Dummy(),
-            classical.LOGISTIC_REGRESSION,
+            adapters.LOGISTIC_REGRESSION,
         )
     )
     project = orchestrator.Orchestrator(
@@ -123,7 +124,7 @@ def test_ft_transformer_uses_an_experimental_tabular_boundary():
 
     board = profiled()
     key = stages.requisition(board, tasks.Task.BINARY, adapter.boundary)
-    diagnostics = registry.diagnose(key, row_count=120)
+    diagnostics = registry.diagnose(key, rows=120)
     assert {item.code for item in diagnostics} == {
         "status_not_allowed",
     }
@@ -191,7 +192,7 @@ def test_extension_only_foundation_adapter_cannot_break_auto_planning(
 def test_unimplemented_contract_dimensions_are_not_promoted():
     """Missing modality, uncertainty, and explanation paths fail closed.
 
-    Also enforces website/src/pages/docs/capabilities.astro:137.
+    Also enforces website/src/pages/docs/capabilities.astro:138.
     Also enforces website/src/pages/docs/evidence.astro:32.
     """
     registry = roster.enrol()

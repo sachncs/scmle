@@ -31,7 +31,6 @@ CONTRACT = (
     "Resources",
     "Runtime",
     "Secret",
-    "audit",
 )
 SECURITY = {
     "scmle.security.tokens": (
@@ -105,17 +104,21 @@ def test_a_portrait_has_an_empty_leakage_field_and_writes_its_key():
     """
     portrait = data.Portrait(
         manifest=data.Manifest(
-            "ds", {"schema": "schema", "data": "data"}, 3, 1, "y"
+            identifier="ds",
+            digests={"schema": "schema", "data": "data"},
+            rows=3,
+            columns=1,
+            target="y",
         ),
         statistics={},
         quality=(),
         risks=(),
         summary={},
-        plan=data.Blueprint(("x",), ()),
+        plan=data.Blueprint(numeric=("x",), categorical=()),
     )
     assert portrait.leakage == {}
     assert portrait.blockers == ()
-    assert portrait.to_dict()["leakage"] == {}
+    assert portrait.encode()["leakage"] == {}
 
 
 def test_a_multiclass_copy_of_the_target_blocks_in_a_run_screen():
@@ -136,7 +139,7 @@ def test_a_multiclass_copy_of_the_target_blocks_in_a_run_screen():
     )
     assert set(found.gates.values()) == {screen.certificates.Authority.GATING}
     assert [f.feature for f in found.blocking] == ["leak"]
-    assert found.to_dict()["blocking"] == ["leak"]
+    assert found.encode()["blocking"] == ["leak"]
 
 
 @pytest.fixture(scope="module")
@@ -151,7 +154,7 @@ def saved(tmp_path_factory):
         {"num": rng.normal(size=120), "cat": rng.choice(["a", "b"], 120)}
     )
     target = pandas.Series((features.num > 0).astype(int))
-    plan = data.Blueprint(("num",), ("cat",))
+    plan = data.Blueprint(numeric=("num",), categorical=("cat",))
     registry = scmle.models.registry.Catalog.stock()
     pipe = preprocessing.instantiate(
         plan, registry.get("logistic_regression"), tasks.Task.BINARY, 0

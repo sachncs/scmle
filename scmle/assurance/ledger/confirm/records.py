@@ -289,7 +289,7 @@ class Confirmation:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {"alpha_confirm": "alpha", "stage_two": "second"},
             groups={
                 "digests": {"survivors_sha256": "survivors"},
@@ -321,7 +321,7 @@ class Confirmation:
             c for c in self.claims if c.tier is qualification.Tier.CONFIRMED
         )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record (``confirmed_claims.json``).
 
         Returns:
@@ -342,8 +342,8 @@ class Confirmation:
             "digests": {"survivors": self.survivors_sha256},
             "heads": {"ledger": self.ledger_head, "custody": self.head},
             "negative_control": self.control,
-            "claims": [c.to_dict() for c in self.claims],
-            "checks": [c.to_dict() for c in self.checks],
+            "claims": [c.encode() for c in self.claims],
+            "checks": [c.encode() for c in self.checks],
             "note": (
                 "Only claims with tier 'confirmed' carry the FDR/FWER "
                 "guarantee, and only under the assumptions listed on them. "
@@ -363,7 +363,7 @@ class Confirmation:
         return record
 
     def write(self, path: str | Path) -> None:
-        """Writes the `to_dict` record as indented JSON.
+        """Writes the `encode` record as indented JSON.
 
         Args:
             path: File to write (``confirmed_claims.json`` by convention);
@@ -373,7 +373,7 @@ class Confirmation:
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(
-            json.dumps(self.to_dict(), indent=2, sort_keys=True) + "\n",
+            json.dumps(self.encode(), indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
             newline="\n",
         )

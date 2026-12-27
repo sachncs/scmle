@@ -59,7 +59,7 @@ class Records:
         Args:
             state: The complete state document.
         """
-        durability.write(
+        durability.disk.write(
             self.store.root / status.STATE_FILE,
             json.dumps(state, indent=2, sort_keys=True).encode("utf-8"),
         )
@@ -162,7 +162,7 @@ class Records:
             {
                 "from": current.value,
                 "to": target.value,
-                "at": events.stamp(),
+                "at": events.Event.stamp(),
                 "reason": reason,
             }
         )

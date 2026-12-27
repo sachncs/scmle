@@ -16,6 +16,7 @@ import types
 import pytest
 
 from scmle.contracts import errors
+from scmle.runtime import launcher
 from scmle.runtime import limits
 
 GUARD = 'if __name__ == "__main__":'
@@ -92,7 +93,7 @@ def run_as_main(monkeypatch, path, source, filename=None):
 
 def test_guard_refuses_a_module_level_call(monkeypatch, tmp_path):
     path = tmp_path / "script.py"
-    source = "from scmle.runtime import limits\nlimits.guard('forkserver')\n"
+    source = "import multiprocessing\nfrom scmle.runtime import launcher\nlauncher.Launcher(context=multiprocessing.get_context('forkserver')).guard()\n"
     path.write_text(source)
     with pytest.raises(errors.InputError, match="__name__"):
         run_as_main(monkeypatch, path, source)
@@ -101,9 +102,9 @@ def test_guard_refuses_a_module_level_call(monkeypatch, tmp_path):
 def test_guard_allows_a_call_inside_the_guard(monkeypatch, tmp_path):
     path = tmp_path / "script.py"
     source = (
-        "from scmle.runtime import limits\n"
+        "import multiprocessing\nfrom scmle.runtime import launcher\n"
         f"{GUARD}\n"
-        "    limits.guard('spawn')\n"
+        "    launcher.Launcher(context=multiprocessing.get_context('spawn')).guard()\n"
     )
     path.write_text(source)
     run_as_main(monkeypatch, path, source)
@@ -111,17 +112,17 @@ def test_guard_allows_a_call_inside_the_guard(monkeypatch, tmp_path):
 
 def test_guard_allows_fork_and_interactive_input(monkeypatch, tmp_path):
     path = tmp_path / "script.py"
-    source = "from scmle.runtime import limits\nlimits.guard('fork')\n"
+    source = "import multiprocessing\nfrom scmle.runtime import launcher\nlauncher.Launcher(context=multiprocessing.get_context('fork')).guard()\n"
     path.write_text(source)
     run_as_main(monkeypatch, path, source)
     # Typed at a prompt after the script ran (`python -i`): not the file.
-    typed = "from scmle.runtime import limits\nlimits.guard('spawn')\n"
+    typed = "import multiprocessing\nfrom scmle.runtime import launcher\nlauncher.Launcher(context=multiprocessing.get_context('spawn')).guard()\n"
     run_as_main(monkeypatch, path, typed, filename="<stdin>")
 
 
 def test_guard_allows_an_unreadable_script(monkeypatch, tmp_path):
     path = tmp_path / "gone.py"
-    source = "from scmle.runtime import limits\nlimits.guard('spawn')\n"
+    source = "import multiprocessing\nfrom scmle.runtime import launcher\nlauncher.Launcher(context=multiprocessing.get_context('spawn')).guard()\n"
     run_as_main(monkeypatch, path, source)
 
 
@@ -130,7 +131,7 @@ def test_guard_allows_a_main_without_a_file(monkeypatch):
     monkeypatch.setitem(sys.modules, "__main__", module)
     exec(  # nosec B102 -- test code
         compile(
-            "from scmle.runtime import limits\nlimits.guard('spawn')\n",
+            "import multiprocessing\nfrom scmle.runtime import launcher\nlauncher.Launcher(context=multiprocessing.get_context('spawn')).guard()\n",
             "<input>",
             "exec",
         ),
@@ -140,7 +141,10 @@ def test_guard_allows_a_main_without_a_file(monkeypatch):
 
 def test_prepare_checks_the_guard_under_pytest():
     # pytest's own __main__ is guarded or a package main: never refused.
-    assert limits.prepare().get_start_method() in {"spawn", "forkserver"}
+    assert launcher.Launcher.prepare().context.get_start_method() in {
+        "spawn",
+        "forkserver",
+    }
     assert limits.Supervisor().run(math.sqrt, 9.0) == 3.0
 
 
@@ -166,18 +170,20 @@ def test_an_unguarded_training_script_names_the_guard(tmp_path):
 
 
 GUARDS = [
-    'if __name__ == "__main__" and True:\n    limits.guard("spawn")\n',
-    'if __name__ != "__main__":\n    pass\nelse:\n    limits.guard("spawn")\n',
-    'if __name__ in ("__main__",):\n    limits.guard("spawn")\n',
-    'if "__main__" == __name__:\n    limits.guard("spawn")\n',
-    'if not __name__ != "__main__":\n    limits.guard("spawn")\n',
+    'if __name__ == "__main__" and True:\n    launcher.Launcher(context=multiprocessing.get_context("spawn")).guard()\n',
+    'if __name__ != "__main__":\n    pass\nelse:\n    launcher.Launcher(context=multiprocessing.get_context("spawn")).guard()\n',
+    'if __name__ in ("__main__",):\n    launcher.Launcher(context=multiprocessing.get_context("spawn")).guard()\n',
+    'if "__main__" == __name__:\n    launcher.Launcher(context=multiprocessing.get_context("spawn")).guard()\n',
+    'if not __name__ != "__main__":\n    launcher.Launcher(context=multiprocessing.get_context("spawn")).guard()\n',
 ]
 
 
 @pytest.mark.parametrize("body", GUARDS)
 def test_guard_allows_every_spelling_of_the_guard(monkeypatch, tmp_path, body):
     path = tmp_path / "script.py"
-    source = f"from scmle.runtime import limits\n{body}"
+    source = (
+        f"import multiprocessing\nfrom scmle.runtime import launcher\n{body}"
+    )
     path.write_text(source)
     run_as_main(monkeypatch, path, source)
 
@@ -185,9 +191,9 @@ def test_guard_allows_every_spelling_of_the_guard(monkeypatch, tmp_path, body):
 def test_guard_refuses_a_call_under_an_unrelated_test(monkeypatch, tmp_path):
     path = tmp_path / "script.py"
     source = (
-        "from scmle.runtime import limits\n"
+        "import multiprocessing\nfrom scmle.runtime import launcher\n"
         "if True:\n"
-        "    limits.guard('spawn')\n"
+        "    launcher.Launcher(context=multiprocessing.get_context('spawn')).guard()\n"
     )
     path.write_text(source)
     with pytest.raises(errors.InputError, match="__name__"):

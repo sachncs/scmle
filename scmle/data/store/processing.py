@@ -175,13 +175,13 @@ class Processing:
     error: str | None
     retries: tuple[float, ...]
 
-    KEYS: ClassVar[records.Migration] = records.nest(
+    KEYS: ClassVar[records.Migration] = records.Nested(
         {"duplicate_objects": "duplicates"},
         groups={"rows": {"duplicate_rows": "dropped", "rows_out": "used"}},
     )
     """Version-1 keys to the written ones; `downgrade` restores version 1."""
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the result to plain data.
 
         Returns:
@@ -321,7 +321,7 @@ class Processor:
             self.waits.append(seconds)
             self.sleep(seconds)
 
-        return retry.call(operation, self.policy, sleep=sleeper)
+        return self.policy.call(operation, sleep=sleeper)
 
     def run(self, max_objects: int | None = None) -> Processing:
         """Processes the new input objects.

@@ -2,8 +2,8 @@
 
 Each fixture in `tests/fixtures/records/v1` was written by the writer that
 existed before the kind became a `records.Record` (the hand-written
-`to_dict`). Both kinds are now at version 2 (single-word keys); loading a
-fixture migrates it, its version-1 anchor (`records.anchor`) must give back
+`encode`). Both kinds are now at version 2 (single-word keys); loading a
+fixture migrates it, its version-1 anchor (`records.Record.anchor`) must give back
 the stored record, and every pinned identity digest in
 `tests/fixtures/record_digests.json` must be unchanged.
 """
@@ -51,7 +51,7 @@ def test_a_version_one_record_loads_and_anchors_to_the_same_record(name):
     text = stored(name)
     record = KINDS[name].model_validate(json.loads(text))
     assert record.schema_version == 2
-    assert records.anchor(record) == json.loads(text)
+    assert record.anchor() == json.loads(text)
     assert KINDS[name].model_validate_json(record.model_dump_json()) == record
     assert KINDS[name].model_validate_json(write(record)) == record
 
@@ -116,7 +116,7 @@ def test_an_old_version_fixture_loads_through_its_migration():
     restored = Successor.migrations[0].downgrade(newer)
     assert {"schema_version": 1, **restored} == layout
     original = evaluation.Criteria.model_validate(layout)
-    assert records.anchor(original) == json.loads(stored("evaluation_policy"))
+    assert original.anchor() == json.loads(stored("evaluation_policy"))
 
 
 @hypothesis.given(

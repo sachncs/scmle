@@ -51,7 +51,7 @@ def digest(label: str, threshold: float) -> str:
     The rule is identified by what fixed it on development data, never by
     its actions on the final table. A threshold that is not a finite real
     number (a bool counts as not) is rejected with a `ValueError` by
-    `qualification.finite`.
+    `qualification.Field.finite`.
 
     Args:
         label: Text identifying how the rule was fixed.
@@ -61,7 +61,7 @@ def digest(label: str, threshold: float) -> str:
         The hexadecimal SHA-256 digest of the label and the `repr` of the
         threshold as a float, joined by `|`.
     """
-    payload = f"{label}|{qualification.finite(threshold, 'threshold')!r}"
+    payload = f"{label}|{qualification.Field('threshold').finite(threshold)!r}"
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
@@ -219,7 +219,7 @@ class Benefit:
     )
     """Version-1 keys to the written ones; `downgrade` restores version 1."""
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the JSON-ready record.
 
         Returns:
@@ -282,7 +282,9 @@ def band(
         lower band and the critical value.
     """
     alpha, replicates, seed = settings
-    rng = randomness.spawn(seed, "decision.netbenefit", 0)
+    rng = randomness.Stream(
+        seed=seed, component="decision.netbenefit", index=0
+    ).spawn()
     point = diffs(stats.mean(axis=0, keepdims=True), weights, incumbent)[0]
     boot = diffs(redraw(stats, groups, replicates, rng), weights, incumbent)
     sd = numpy.maximum(boot.std(axis=0, ddof=1), MIN_SD)
@@ -344,7 +346,7 @@ def lowerband(
             `alpha` is not strictly between 0 and 1. Invalid outcomes,
             actions, incumbent or `replicates` below 20 are also rejected
             with a `ValueError` by `costs.pair`, `costs.dichotomous`,
-            `qualification.count` and `factorize`.
+            `qualification.Field.count` and `factorize`.
     """
     outcomes, actions = costs.pair(y, acts)
     base = None if incumbent is None else costs.dichotomous(incumbent, "b")
@@ -355,7 +357,7 @@ def lowerband(
         raise errors.InputError("t_range must satisfy 0 < t_lo <= t_hi < 1")
     if not 0.0 < alpha < 1.0:
         raise errors.InputError("alpha must be strictly between 0 and 1")
-    qualification.count(replicates, "replicates", minimum=20)
+    qualification.Field("replicates").count(replicates, minimum=20)
     grid = numpy.linspace(low, high, 1 if low == high else points)
     weights = grid / (1.0 - grid)
     stats = columns(outcomes, actions, base)

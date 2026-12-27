@@ -15,7 +15,7 @@ from scmle.contracts import experiments
 from scmle.contracts import models
 from scmle.contracts import tasks
 from scmle.models.sklearn import classical
-from scmle.pipeline import profiler
+from scmle.pipeline import pricing
 from scmle.runtime import budget
 
 EXPENSIVE_COST = 3
@@ -51,7 +51,7 @@ class Situation:
     task: tasks.Task
     models: tuple[str, ...] | None = None
     history: tuple[experiments.Precedent, ...] = ()
-    cost: Callable[[int, int, int, float], float] = profiler.estimate
+    cost: Callable[[int, int, int, float], float] = pricing.Price.estimate
 
 
 def shape(context: Situation) -> tuple[int, int, int]:
@@ -78,11 +78,12 @@ def window(context: Situation) -> float:
 
     Returns:
         The budget less the preparation estimate and the post-training
-        reserve (`budget.reservation`), never below zero.
+        reserve (`budget.Shape.reservation`), never below zero.
     """
     rows, columns, classes = shape(context)
     seconds = context.spec.resources.budget
-    held = sum(budget.reservation(rows, columns, classes, seconds).values())
+    table = budget.Shape(rows=rows, columns=columns, classes=classes)
+    held = sum(table.reservation(seconds).values())
     prepared = context.cost(rows, columns, classes, seconds)
     return max(seconds - prepared - held, 0.0)
 
@@ -120,13 +121,15 @@ def outlasts(context: Situation, adapter: models.Model) -> bool:
 
     Returns:
         True for a learner of `FAST_EXCEPTIONS` whose estimated default
-        trial (`budget.boosted`) is longer than the trial window (`window`).
+        trial (`budget.Shape.boosted`) is longer than the trial window
+        (`window`).
     """
     if adapter.name not in FAST_EXCEPTIONS:
         return False
     rows, columns, classes = shape(context)
     members = committee(rows, columns, classes)
-    return budget.boosted(rows, columns, classes, members) > window(context)
+    table = budget.Shape(rows=rows, columns=columns, classes=classes)
+    return table.boosted(members) > window(context)
 
 
 class Refiner(abc.ABC):
@@ -224,8 +227,8 @@ class Budget(Refiner):
             trial window that closes early skips a weak model, not the
             boosted learner. A boosted learner that would outlast the whole
             window (`outlasts`) goes last instead, after the linear learners
-            (the trial `budget.cheapest` bounds) and the rest by cost, so the
-            window holds an honest model first.
+            (the trial `budget.Shape.cheapest` bounds) and the rest by cost,
+            so the window holds an honest model first.
         """
         if not context.spec.brief:
             return candidates

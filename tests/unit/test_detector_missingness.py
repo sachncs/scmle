@@ -7,6 +7,7 @@ from scipy import optimize
 from scipy import stats
 from sklearn import metrics
 
+from scmle.assurance.detectors import imputation
 from scmle.assurance.detectors import missingness
 
 
@@ -265,7 +266,7 @@ def test_assess_mechanism_reports_and_rejects():
     report = missingness.investigate(indicator_frame(True, n=300), seed=1)
     assert report.rejected and report.tier == "unverified"
     assert report.checked == report.received == 300
-    assert report.to_dict()["alpha"] == missingness.ALPHA
+    assert report.encode()["alpha"] == missingness.ALPHA
     clean = pandas.DataFrame(numpy.random.default_rng(0).normal(size=(60, 3)))
     quiet = missingness.investigate(clean)
     assert not quiet.rejected and quiet.little is None
@@ -327,17 +328,17 @@ def test_tipping_point_validates():
         missingness.tipover(numpy.ones(3), 1, f, -1, 1, steps=1)
 
 
-@pytest.mark.parametrize("strategy", missingness.STRATEGIES)
+@pytest.mark.parametrize("strategy", imputation.STRATEGIES)
 def test_fold_imputer_state_ignores_held_out_rows(strategy):
     rng = numpy.random.default_rng(0)
     values = rng.normal(size=(60, 4))
     values[rng.random(values.shape) < 0.1] = numpy.nan
-    folds = missingness.imputers(values, strategy, seed=2)
+    folds = imputation.Imputer(strategy).folds(values, seed=2)
     for train, held, fitted in folds:
         assert not set(train) & set(held)
         changed = values.copy()
         changed[held] = 1e6
-        again = missingness.fit(changed, strategy, train)
+        again = imputation.Imputer(strategy).fit(changed, train)
         probe = values[train][:5]
         numpy.testing.assert_array_equal(
             fitted.transform(probe), again.transform(probe)
@@ -351,10 +352,10 @@ def test_imputation_errors_are_measured_per_strategy():
         [base + 0.05 * rng.normal(size=(200, 1)) for col in range(4)]
     )
     values[rng.random(values.shape) < 0.1] = numpy.nan
-    errors = missingness.benchmark(values, seed=0)
-    assert set(errors) == set(missingness.STRATEGIES)
+    errors = imputation.Benchmark(seed=0).measure(values)
+    assert set(errors) == set(imputation.STRATEGIES)
     assert errors["knn"] < errors["mean"]
     with pytest.raises(ValueError, match="share"):
-        missingness.benchmark(values, share=1.0)
+        imputation.Benchmark(share=1.0).measure(values)
     with pytest.raises(ValueError, match="strategy"):
-        missingness.provision("magic")
+        imputation.Imputer("magic").build()

@@ -20,7 +20,6 @@ from typing import Self
 
 import scmle.assurance.ledger.budget
 from scmle.contracts import errors
-from scmle.contracts import evidence
 from scmle.contracts import qualification
 from scmle.contracts import records
 
@@ -54,7 +53,7 @@ def check(value: Any, name: str) -> float:
         ValueError: If `value` is not a finite int or float (a bool is
             rejected) or is not greater than 0.
     """
-    number = qualification.finite(value, name)
+    number = qualification.Field(name).finite(value)
     if number <= 0:
         raise errors.InputError(f"{name} must be greater than 0")
     return number
@@ -74,7 +73,7 @@ def confine(value: Any, name: str) -> float:
         ValueError: If `value` is not a finite int or float (a bool is
             rejected) or is outside the open interval (0, 1).
     """
-    number = qualification.finite(value, name)
+    number = qualification.Field(name).finite(value)
     if not 0 < number < 1:
         raise errors.InputError(f"{name} must be strictly between 0 and 1")
     return number
@@ -116,10 +115,10 @@ class Gates:
             raise errors.InputError("clip must be at least 1")
         confine(self.propensity, "propensity")
         confine(self.ess, "ess")
-        if qualification.finite(self.penalty, "penalty") < 0:
+        if qualification.Field("penalty").finite(self.penalty) < 0:
             raise errors.InputError("penalty must be non-negative")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the record.
 
         Returns:
@@ -128,19 +127,19 @@ class Gates:
         return dataclasses.asdict(self)
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the rules from a dict.
 
         Keys other than the fields, and missing fields, are rejected with
-        the `ValueError` of `qualification.require`.
+        the `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt rules.
         """
-        return cls(**qualification.require(cls, record))
+        return cls(**qualification.Stored(cls).require(record))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -156,7 +155,7 @@ class Policy:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames={
                 "treatment_cost": "cost",
                 "calibration_level": "calibration",
@@ -181,8 +180,8 @@ class Policy:
                 `cost` is set but not finite, or `calibration` is not
                 strictly in (0, 1).
         """
-        evidence.require(self.unit, "unit")
-        qualification.tupled(self.baselines, "baselines")
+        qualification.Field("unit").require(self.unit)
+        qualification.Field("baselines").tupled(self.baselines)
         if not self.baselines or len(set(self.baselines)) != len(
             self.baselines
         ):
@@ -191,10 +190,10 @@ class Policy:
             if name not in BASELINES:
                 raise errors.InputError(f"unknown baseline {name!r}")
         if self.cost is not None:
-            qualification.finite(self.cost, "cost")
+            qualification.Field("cost").finite(self.cost)
         confine(self.calibration, "calibration")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the model.
 
         Returns:
@@ -206,29 +205,29 @@ class Policy:
             "baselines": list(self.baselines),
             "cost": self.cost,
             "calibration": self.calibration,
-            "gates": self.gates.to_dict(),
+            "gates": self.gates.encode(),
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the model from a dict.
 
         Keys other than the fields, and missing fields, are rejected with
-        the `ValueError` of `qualification.require`.
+        the `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt model.
         """
-        record = qualification.require(cls, record)
+        record = qualification.Stored(cls).require(record)
         return cls(
             unit=record["unit"],
             baselines=tuple(record["baselines"]),
             cost=record["cost"],
             calibration=record["calibration"],
-            gates=Gates.from_dict(record["gates"]),
+            gates=Gates.decode(record["gates"]),
         )
 
 
@@ -268,7 +267,7 @@ class Constraint:
                 non-blank `attestation`, or `minimum` is not an integer of
                 at least 2.
         """
-        evidence.require(self.attribute, "attribute")
+        qualification.Field("attribute").require(self.attribute)
         if self.criterion not in CRITERIA:
             raise errors.InputError(f"unknown criterion {self.criterion!r}")
         confine(self.gap, "gap")
@@ -280,9 +279,9 @@ class Constraint:
             raise errors.InputError(
                 "group thresholds need an attestation that they are permitted"
             )
-        qualification.count(self.minimum, "minimum", minimum=2)
+        qualification.Field("minimum").count(self.minimum, minimum=2)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the record.
 
         Returns:
@@ -291,19 +290,19 @@ class Constraint:
         return dataclasses.asdict(self)
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the constraint from a dict.
 
         Keys other than the fields, and missing fields, are rejected with
-        the `ValueError` of `qualification.require`.
+        the `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt constraint.
         """
-        return cls(**qualification.require(cls, record))
+        return cls(**qualification.Stored(cls).require(record))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -357,16 +356,16 @@ class Guardrail:
                 positive, `low` is not finite and below a finite `high`, or
                 `direction` is not in `DIRECTIONS`.
         """
-        evidence.require(self.name, "name")
+        qualification.Field("name").require(self.name)
         check(self.margin, "margin")
         if self.direction not in DIRECTIONS:
             raise errors.InputError(f"direction must be one of {DIRECTIONS}")
-        if not qualification.finite(self.low, "low") < qualification.finite(
-            self.high, "high"
-        ):
+        if not qualification.Field("low").finite(
+            self.low
+        ) < qualification.Field("high").finite(self.high):
             raise errors.InputError("low must be below high")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the record.
 
         Returns:
@@ -375,19 +374,19 @@ class Guardrail:
         return dataclasses.asdict(self)
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the guardrail from a dict.
 
         Keys other than the fields, and missing fields, are rejected with
-        the `ValueError` of `qualification.require`.
+        the `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt guardrail.
         """
-        return cls(**qualification.require(cls, record))
+        return cls(**qualification.Stored(cls).require(record))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -415,7 +414,7 @@ class Experiment:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames={
                 "assignment_prob": "assignment",
                 "delta_min": "delta",
@@ -456,28 +455,28 @@ class Experiment:
                 `guardrails` is not a tuple; or guardrail names repeat or
                 include `primary`.
         """
-        evidence.require(self.unit, "unit")
-        evidence.require(self.primary, "primary")
-        evidence.require(self.salt, "salt")
+        qualification.Field("unit").require(self.unit)
+        qualification.Field("primary").require(self.primary)
+        qualification.Field("salt").require(self.salt)
         confine(self.assignment, "assignment")
         check(self.delta, "delta")
         check(self.tolerance, "tolerance")
-        qualification.count(self.limit, "limit", minimum=2)
+        qualification.Field("limit").count(self.limit, minimum=2)
         for name in ("promotion", "rollback"):
             if not 0 < getattr(self, name) < 1:
                 raise errors.InputError(
                     f"{name} must be strictly between 0 and 1"
                 )
-        if not qualification.finite(self.low, "low") < qualification.finite(
-            self.high, "high"
-        ):
+        if not qualification.Field("low").finite(
+            self.low
+        ) < qualification.Field("high").finite(self.high):
             raise errors.InputError("low must be below high")
         if self.delta >= self.high - self.low:
             raise errors.InputError(
                 "delta must be smaller than the metric range"
             )
         confine(self.srm, "srm")
-        qualification.tupled(self.guardrails, "guardrails")
+        qualification.Field("guardrails").tupled(self.guardrails)
         names = [g.name for g in self.guardrails]
         if len(set(names)) != len(names) or self.primary in names:
             raise errors.InputError(
@@ -497,7 +496,7 @@ class Experiment:
             horizon=self.horizon,
         )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the rollout.
 
         Returns:
@@ -516,28 +515,28 @@ class Experiment:
             "rollback": str(self.rollback),
             "low": self.low,
             "high": self.high,
-            "guardrails": [g.to_dict() for g in self.guardrails],
+            "guardrails": [g.encode() for g in self.guardrails],
             "salt": self.salt,
             "srm": self.srm,
             "horizon": self.horizon,
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the rollout from a dict.
 
         Keys other than the fields, and missing fields, are rejected with
-        the `ValueError` of `qualification.require`; an alpha level
+        the `ValueError` of `qualification.Stored.require`; an alpha level
         that is not a valid fraction string raises `ValueError` from
         `budget.parse`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt rollout.
         """
-        record = qualification.require(cls, record)
+        record = qualification.Stored(cls).require(record)
         return cls(
             unit=record["unit"],
             primary=record["primary"],
@@ -553,9 +552,7 @@ class Experiment:
             ),
             low=record["low"],
             high=record["high"],
-            guardrails=tuple(
-                Guardrail.from_dict(g) for g in record["guardrails"]
-            ),
+            guardrails=tuple(Guardrail.decode(g) for g in record["guardrails"]),
             salt=record["salt"],
             srm=record["srm"],
             horizon=record["horizon"],
@@ -574,7 +571,7 @@ class Layer:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames={},
             parts={
                 "model": Policy.migrations[0],
@@ -592,11 +589,11 @@ class Layer:
         """Validates the block.
 
         A `fairness` that is not a tuple raises `ValueError` (from
-        `qualification.tupled`).
+        `qualification.Field.tupled`).
         """
-        qualification.tupled(self.fairness, "fairness")
+        qualification.Field("fairness").tupled(self.fairness)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the block.
 
         Returns:
@@ -604,37 +601,36 @@ class Layer:
             dicts), plus `rollout` only when it is set.
         """
         record: dict[str, Any] = {
-            "model": self.model.to_dict(),
-            "fairness": [f.to_dict() for f in self.fairness],
+            "model": self.model.encode(),
+            "fairness": [f.encode() for f in self.fairness],
         }
         if self.rollout is not None:
-            record["rollout"] = self.rollout.to_dict()
+            record["rollout"] = self.rollout.encode()
         return record
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the block from a dict.
 
         `rollout` may be absent and then defaults to None. Other missing
         fields, and keys that are not fields, are rejected with the
-        `ValueError` of `qualification.require`.
+        `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt block.
         """
-        record = qualification.require(
-            cls,
+        record = qualification.Stored(cls).require(
             {
                 "rollout": None,
-                **records.load(cls.__name__, cls.migrations, record),
-            },
+                **records.History(cls.migrations, cls.__name__).load(record),
+            }
         )
         plan = record["rollout"]
         return cls(
-            model=Policy.from_dict(record["model"]),
-            fairness=tuple(Constraint.from_dict(f) for f in record["fairness"]),
-            rollout=None if plan is None else Experiment.from_dict(plan),
+            model=Policy.decode(record["model"]),
+            fairness=tuple(Constraint.decode(f) for f in record["fairness"]),
+            rollout=None if plan is None else Experiment.decode(plan),
         )

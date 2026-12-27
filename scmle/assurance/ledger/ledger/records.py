@@ -12,7 +12,6 @@ from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.contracts import records
 from scmle.contracts import signing
-import scmle.contracts.evidence
 
 GENESIS = "0" * 64
 # Version 2 binds every result to the freeze hash of its registration, adds
@@ -57,7 +56,7 @@ def digest(body: Mapping[str, Any]) -> str:
     Returns:
         The SHA-256 hex digest of the canonical JSON form of `body`.
     """
-    return hashlib.sha256(signing.canonicalise(body)).hexdigest()
+    return hashlib.sha256(signing.Signer.canonicalise(body)).hexdigest()
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -92,7 +91,7 @@ class Test:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames={"set": "subset"},
             groups={"digests": {"code_hash": "code"}},
         ),
@@ -125,7 +124,7 @@ class Test:
             ("null", self.null),
             ("digests.code", self.digests.code),
         ):
-            scmle.contracts.evidence.require(value, field)
+            qualification.Field(field).require(value)
         if self.direction not in bivariate.DIRECTIONS:
             raise errors.InputError(
                 f"direction must be one of {bivariate.DIRECTIONS}"
@@ -184,9 +183,9 @@ class Test:
             The digest of the candidate (`column`) and the full
             specification at the current schema version.
         """
-        return digest({"candidate": self.column, "test": self.to_dict()})
+        return digest({"candidate": self.column, "test": self.encode()})
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record at the current schema version.
 
         Returns:
@@ -212,16 +211,16 @@ class Test:
             The specification as version 1 stored it (`set`, `code_hash`),
             without `schema_version`.
         """
-        current = self.to_dict()
+        current = self.encode()
         del current[records.KEY]
-        return records.downgrade(self.migrations, current)
+        return records.History(self.migrations).downgrade(current)
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> "Test":
+    def decode(cls, record: Mapping[str, Any]) -> "Test":
         """Rebuilds a specification, rejecting unknown or missing fields.
 
         Args:
-            record: A mapping as written by `to_dict`, at any schema
+            record: A mapping as written by `encode`, at any schema
                 version.
 
         Returns:
@@ -232,7 +231,7 @@ class Test:
                 newer schema version. An unknown set value or an invalid
                 field is also refused with a `ValueError`.
         """
-        record = records.load(cls.__name__, cls.migrations, record)
+        record = records.History(cls.migrations, cls.__name__).load(record)
         del record[records.KEY]
         names = {
             "name",

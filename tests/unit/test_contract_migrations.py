@@ -63,22 +63,22 @@ def test_every_fixture_names_a_kind():
 def test_a_version_one_record_loads_and_steps_back_exactly(name):
     kind = STANDALONE[name]
     old = stored(name)
-    record = kind.from_dict(old)
-    current = record.to_dict()
+    record = kind.decode(old)
+    current = record.encode()
     assert current[records.KEY] == records.ORIGIN + 1
-    assert kind.from_dict(current) == record
+    assert kind.decode(current) == record
     layout = dict(current)
     del layout[records.KEY]
-    restored = records.downgrade(kind.migrations, layout)
+    restored = records.History(kind.migrations).downgrade(layout)
     expected = {k: v for k, v in old.items() if k != records.KEY}
     assert json.loads(json.dumps(restored)) == expected
 
 
 @pytest.mark.parametrize("name", sorted(STANDALONE))
 def test_a_record_newer_than_the_build_is_refused(name):
-    current = STANDALONE[name].from_dict(stored(name)).to_dict()
+    current = STANDALONE[name].decode(stored(name)).encode()
     with pytest.raises(ValueError, match="newer than this build"):
-        STANDALONE[name].from_dict({**current, records.KEY: 3})
+        STANDALONE[name].decode({**current, records.KEY: 3})
 
 
 @pytest.mark.parametrize(
@@ -129,12 +129,12 @@ def test_a_claim_round_trips_through_both_versions(
         tier=qualification.Tier.UNVERIFIED,
         assumptions=(),
     )
-    current = claim.to_dict()
+    current = claim.encode()
     del current[records.KEY]
-    old = records.downgrade(qualification.Claim.migrations, current)
+    old = records.History(qualification.Claim.migrations).downgrade(current)
     assert "claim_id" in old and "check_ids" in old
-    assert qualification.Claim.from_dict(old) == claim
-    assert qualification.Claim.from_dict(claim.to_dict()) == claim
+    assert qualification.Claim.decode(old) == claim
+    assert qualification.Claim.decode(claim.encode()) == claim
 
 
 @hypothesis.given(
@@ -162,8 +162,8 @@ def test_a_manifest_round_trips_through_both_versions(
     old = manifest.anchor()
     assert old["schema_hash"] == schema and old["data_hash"] == content
     assert old["privacy"]["contains_pii"] is pii
-    assert data.Manifest.from_dict(old) == manifest
-    assert data.Manifest.from_dict(manifest.to_dict()) == manifest
+    assert data.Manifest.decode(old) == manifest
+    assert data.Manifest.decode(manifest.encode()) == manifest
 
 
 @hypothesis.given(
@@ -188,74 +188,76 @@ def test_a_performance_run_round_trips_through_both_versions(
             ),
         ),
     )
-    current = run.to_dict()
+    current = run.encode()
     del current[records.KEY]
-    old = records.downgrade(performance.Run.migrations, current)
+    old = records.History(performance.Run.migrations).downgrade(current)
     assert old["run_id"] == "run"
     assert old["observations"][0]["elapsed_seconds"] == elapsed
-    assert performance.Run.from_dict(old) == run
+    assert performance.Run.decode(old) == run
 
 
 def test_a_version_one_signed_evidence_index_still_verifies():
     old = stored("evidence_index")
-    index = evidence.Index.from_dict(old)
+    index = evidence.Index.decode(old)
     assert index.version == records.ORIGIN
     assert index.verify(KEY)
     assert not index.verify("another-key")
     assert index.ordered()[0].criterion == "accuracy"
-    assert index.to_dict() == old
+    assert index.encode() == old
 
 
 def test_a_new_evidence_index_is_signed_at_the_current_version():
-    index = evidence.Index.from_dict(stored("evidence_index"))
+    index = evidence.Index.decode(stored("evidence_index"))
     fresh = evidence.Index(index.ordered())
     fresh.sign(KEY)
-    record = fresh.to_dict()
+    record = fresh.encode()
     assert record[records.KEY] == evidence.VERSION
     assert "criterion" in record["records"][0]
-    assert evidence.Index.from_dict(record).verify(KEY)
+    assert evidence.Index.decode(record).verify(KEY)
 
 
 def test_a_tampered_version_one_index_fails_verification():
     old = stored("evidence_index")
     old["records"][0]["claim"] = "a different claim"
-    assert not evidence.Index.from_dict(old).verify(KEY)
+    assert not evidence.Index.decode(old).verify(KEY)
 
 
 def test_the_lineage_digest_is_anchored_at_version_one():
     pinned = (VERSION_ONE / "lineage_graph.digest").read_text("utf-8").strip()
-    graph = lineage.Graph.from_dict(stored("lineage_graph"))
+    graph = lineage.Graph.decode(stored("lineage_graph"))
     assert graph.digest() == pinned
-    current = graph.to_dict()
+    current = graph.encode()
     assert current[records.KEY] == lineage.Graph.schema_version
     assert "identifier" in current["nodes"][0]
     assert "source" in current["edges"][0]
-    assert lineage.Graph.from_dict(current).digest() == pinned
+    assert lineage.Graph.decode(current).digest() == pinned
 
 
 def test_the_serving_schema_digest_is_anchored_at_version_one():
     old = stored("interface")
-    schema = artifacts.Interface.from_dict(old)
+    schema = artifacts.Interface.decode(old)
     assert schema.digests == {"graph": "f" * 64}
-    assert serving.digest(schema.anchor()) == serving.digest(old)
+    assert serving.Inquiry.digest(schema.anchor()) == serving.Inquiry.digest(
+        old
+    )
 
 
 def test_the_passport_checksum_is_anchored_at_version_one():
     old = stored("passport")
-    passport = data.Passport.from_dict(old)
+    passport = data.Passport.decode(old)
     assert passport.digests == {"content": "b" * 64}
     assert passport.findings[0].identifier == "quality.missingness"
     assert attestation.checksum(passport.anchor()) == attestation.checksum(old)
 
 
 def test_a_version_one_reliability_registry_migrates_its_evidence():
-    registry = reliability.Registry.from_dict(stored("reliability_registry"))
+    registry = reliability.Registry.decode(stored("reliability_registry"))
     plan = registry.plans[reliability.Contingency.PROCESS_DEATH]
     assert plan.verification is reliability.Verification.PASSED
     assert all(item.digests["artifact"] for item in plan.evidence)
-    record = registry.to_dict()
+    record = registry.encode()
     assert record[records.KEY] == reliability.VERSION
-    assert reliability.Registry.from_dict(record).to_dict() == record
+    assert reliability.Registry.decode(record).encode() == record
 
 
 def test_a_version_one_ledger_check_row_is_read_by_the_chain():

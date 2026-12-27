@@ -146,7 +146,7 @@ def check_rate(rate: float, name: str = "rate") -> float:
     Raises:
         ValueError: If it is outside (0, 1].
     """
-    value = qualification.finite(rate, name)
+    value = qualification.Field(name).finite(rate)
     if not 0.0 < value <= 1.0:
         raise ValueError(f"{name} must be within (0, 1]")
     return value
@@ -213,7 +213,9 @@ def stream(seed: int, family: str, index: int) -> numpy.random.Generator:
     Returns:
         The generator for `inject.<family>` at that index.
     """
-    return randomness.spawn(seed, f"inject.{family}", index)
+    return randomness.Stream(
+        seed=seed, component=f"inject.{family}", index=index
+    ).spawn()
 
 
 def blank_mask(frame: pandas.DataFrame) -> pandas.DataFrame:
@@ -270,7 +272,9 @@ def finish(
         frame=frame,
         mask=mask,
         defect_type=defect_type,
-        seed_path=randomness.seed(seed, f"inject.{family}", index),
+        seed_path=randomness.Stream(
+            seed=seed, component=f"inject.{family}", index=index
+        ).path(),
         info=dict(info),
     )
 
@@ -341,7 +345,11 @@ def flip_labels(
         for label, share in class_rates.items():
             if label not in classes:
                 raise ValueError(f"class {label!r} is not in the target")
-            if not 0.0 <= qualification.finite(share, "class rate") <= 1.0:
+            if (
+                not 0.0
+                <= qualification.Field("class rate").finite(share)
+                <= 1.0
+            ):
                 raise ValueError("class rates must be within [0, 1]")
             members = labelled[(series.iloc[labelled] == label).to_numpy()]
             count = min(round(share * len(members)), len(members))
@@ -432,7 +440,7 @@ def missing_strength(mechanism: str, strength: float) -> float:
     """
     if mechanism not in MECHANISMS:
         raise ValueError(f"mechanism must be one of {MECHANISMS}")
-    scale = qualification.finite(strength, "strength")
+    scale = qualification.Field("strength").finite(strength)
     if mechanism != "mcar" and scale == 0.0:
         raise ValueError("strength must be nonzero for MAR and MNAR")
     return scale
@@ -685,7 +693,7 @@ def inject_duplicates(
     sources = rng.choice(rows, count, replace=False)
     copies = frame.iloc[sources].reset_index(drop=True)
     if near:
-        jitter = qualification.finite(scale, "scale")
+        jitter = qualification.Field("scale").finite(scale)
         if jitter <= 0.0:
             raise ValueError("scale must be positive")
         floats = [
@@ -764,7 +772,7 @@ def inject_outliers(
     names = check_columns(frame, columns)
     require_numeric(frame, names)
     check_rate(rate)
-    distance = qualification.finite(magnitude, "magnitude")
+    distance = qualification.Field("magnitude").finite(magnitude)
     if distance <= 0.0:
         raise ValueError("magnitude must be positive")
     rng = stream(seed, "outlier", index)
@@ -830,7 +838,7 @@ def noisy_leak(
         ValueError: On a bad noise level, too few classes or a target
             without spread.
     """
-    level = qualification.finite(noise, "noise")
+    level = qualification.Field("noise").finite(noise)
     if is_classification(series):
         if not 0.0 < level < 1.0:
             raise ValueError("noise must be within (0, 1) for classes")
@@ -981,7 +989,7 @@ def shift_covariates(
     names = check_columns(frame, columns)
     require_numeric(frame, names)
     check_rate(fraction, "fraction")
-    shift = qualification.finite(delta, "delta")
+    shift = qualification.Field("delta").finite(delta)
     if shift == 0.0:
         raise ValueError("delta must be nonzero")
     rng = stream(seed, "covariate_shift", index)

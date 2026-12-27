@@ -1,9 +1,8 @@
 """The configuration's single-word keys, CLI flags and gate variables (5, F7).
 
-A configuration file is written with the approved single-word keys and read
-in either spelling; its hash is taken on the old (version-1) layout, so the
-hash of a run does not change. Every renamed CLI flag and `gates.toml`
-variable keeps its old spelling for one release, with a warning.
+A configuration file is written and read with the approved single-word
+keys; its hash is taken on the version-1 layout, so the hash of a run does
+not change. A version-1 key, CLI flag or `gates.toml` variable is refused.
 """
 
 import json
@@ -15,6 +14,7 @@ from benchmarks import registry
 from scmle import cli
 from scmle.cli import command
 from scmle.cli import training
+from scmle.contracts import errors
 from scmle.contracts import tasks
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -69,10 +69,13 @@ HASH = "c7c20496a54618ee"
 FORECAST_HASH = "f634083b6ad69498"
 
 
-def test_an_old_and_a_new_configuration_are_the_same():
-    old = tasks.Config.model_validate(OLD)
+def test_an_old_configuration_is_refused():
+    with pytest.raises(ValueError, match="time_column"):
+        tasks.Config.model_validate(OLD)
+
+
+def test_a_new_configuration_reads_its_fields():
     new = tasks.Config.model_validate(NEW)
-    assert old == new
     assert new.data.time == "t"
     assert new.validation.horizon == 5
     assert new.resources.memory == 4.0
@@ -82,7 +85,6 @@ def test_an_old_and_a_new_configuration_are_the_same():
 
 
 def test_the_hash_is_anchored_at_the_old_layout():
-    assert tasks.Config.model_validate(OLD).digest() == HASH
     assert tasks.Config.model_validate(NEW).digest() == HASH
     forecast = tasks.Config(
         task="forecast",
@@ -100,7 +102,7 @@ def test_the_hash_is_anchored_at_the_old_layout():
 
 
 def test_a_configuration_is_written_with_single_words():
-    dumped = json.loads(tasks.Config.model_validate(OLD).canonize())
+    dumped = json.loads(tasks.Config.model_validate(NEW).canonize())
     assert "derivation" in dumped
     assert dumped["leakage"] == "block"
     assert dumped["data"]["time"] == "t"
@@ -128,11 +130,11 @@ def test_a_configuration_is_written_with_single_words():
     collect({k: v for k, v in dumped.items() if k != "derivation"})
     assert [w for w in words if "_" in w] == []
     again = tasks.Config.model_validate_json(json.dumps(dumped))
-    assert again == tasks.Config.model_validate(OLD)
+    assert again == tasks.Config.model_validate(NEW)
 
 
 def test_the_renamed_paths_cover_every_section():
-    renamed = tasks.renamed()
+    renamed = tasks.Config.renamed()
     assert len(renamed) == 70
     assert renamed["leakage_policy"] == "leakage"
     assert renamed["feature_graph"] == "derivation"
@@ -220,31 +222,13 @@ def test_a_renamed_flag_parses(flag, value, dest, parsed):
     assert getattr(parse(flag, value), dest) == parsed
 
 
-@pytest.mark.parametrize(("flag", "value", "dest", "parsed"), NEW_FLAGS)
-def test_an_old_flag_still_works_and_warns(flag, value, dest, parsed):
-    with pytest.warns(FutureWarning, match=f"{OLD_FLAGS[flag]}.*{flag}"):
-        args = parse(OLD_FLAGS[flag], value)
-    assert getattr(args, dest) == parsed
+@pytest.mark.parametrize("old", [*OLD_FLAGS.values(), "--time-as-feature"])
+def test_an_old_flag_is_refused(old):
+    with pytest.raises(SystemExit):
+        parse(old, "1")
 
 
-def test_the_old_boolean_flag_still_works_and_warns():
-    assert parse("--temporal").temporal is True
-    assert parse().temporal is False
-    with pytest.warns(FutureWarning, match="--time-as-feature"):
-        assert parse("--time-as-feature").temporal is True
-
-
-def test_an_old_flag_warns_once():
-    parser = command.Parser()
-    command.option(parser, "--group", "--group-column")
-    with pytest.warns(FutureWarning) as caught:
-        args = parser.parse_args(["--group-column", "a", "--group-column", "b"])
-    assert len(caught) == 1
-    assert args.group == "b"
-    assert parser.parse_args([]).group is None
-
-
-def test_old_flags_are_hidden_from_the_help():
+def test_old_flags_are_absent_from_the_help():
     parser = command.Parser()
     training.Run().configure(parser)
     text = parser.format_help()
@@ -253,7 +237,7 @@ def test_old_flags_are_hidden_from_the_help():
         assert old not in text, old
 
 
-def test_the_defaults_survive_the_aliases():
+def test_the_flag_defaults():
     args = parse()
     assert args.budget == 1800
     assert args.test == pytest.approx(0.2)
@@ -265,20 +249,14 @@ def test_the_defaults_survive_the_aliases():
     assert args.identifiers == []
 
 
-def test_an_old_flag_parses_like_the_new_one():
-    with pytest.warns(FutureWarning):
-        old = parse("--time-budget", "60", "--horizon-rows", "3")
-    assert old == parse("--budget", "60", "--rolling-horizon", "3")
-
-
 def test_the_gate_registry_uses_the_new_variables():
-    renamed = tasks.renamed()
+    renamed = tasks.Config.renamed()
     for gate in registry.load().values():
         stale = [v for v in gate.variables if v in renamed]
         assert stale == [], gate.name
 
 
-def test_an_old_gate_variable_is_read_with_a_warning():
+def test_an_old_gate_variable_is_refused():
     table = {
         "site": "scmle.a:b",
         "error": "BlockedError",
@@ -288,9 +266,8 @@ def test_an_old_gate_variable_is_read_with_a_warning():
         "override": "none",
         "variables": ["data.time_column", "validation.folds"],
     }
-    with pytest.warns(FutureWarning, match=r"data\.time_column.*data\.time"):
-        gate = registry.parse("x", table)
-    assert gate.variables == ("data.time", "validation.folds")
+    with pytest.raises(errors.InputError, match=r"data\.time_column"):
+        registry.parse("x", table)
 
 
 def test_the_cli_page_names_the_new_flags():
@@ -302,11 +279,13 @@ def test_the_cli_page_names_the_new_flags():
 
 
 def test_a_field_name_written_into_a_dump_wins():
-    dumped = tasks.Config.model_validate(OLD).model_dump()
-    dumped["resources"]["time_budget_seconds"] = 250
-    dumped["validation"]["horizon_rows"] = 7
+    dumped = tasks.Config.model_validate(NEW).model_dump()
+    dumped["resources"]["budget"] = 250
+    dumped["resources"]["memory"] = 3.0
+    dumped["validation"]["horizon"] = 7
     again = tasks.Config.model_validate(dumped)
     assert again.resources.budget == 250
-    assert again.resources.memory == 4.0
+    assert again.resources.memory == 3.0
+    assert again.resources.cpu == 2
     assert again.validation.horizon == 7
     assert again.validation.window == 20

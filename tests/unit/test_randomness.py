@@ -20,24 +20,32 @@ def draw(rng, size=1000):
 
 
 def test_same_key_gives_a_bit_identical_stream():
-    first = draw(randomness.spawn(7, "missingness", 0))
-    second = draw(randomness.spawn(7, "missingness", 0))
+    first = draw(
+        randomness.Stream(seed=7, component="missingness", index=0).spawn()
+    )
+    second = draw(
+        randomness.Stream(seed=7, component="missingness", index=0).spawn()
+    )
     assert first.tobytes() == second.tobytes()
 
 
 def test_adding_a_component_never_changes_another_stream():
-    alone = draw(randomness.spawn(7, "alpha", 0))
-    randomness.spawn(7, "beta", 0).random(50)
-    after_another = draw(randomness.spawn(7, "alpha", 0))
+    alone = draw(randomness.Stream(seed=7, component="alpha", index=0).spawn())
+    randomness.Stream(seed=7, component="beta", index=0).spawn().random(50)
+    after_another = draw(
+        randomness.Stream(seed=7, component="alpha", index=0).spawn()
+    )
     assert alone.tobytes() == after_another.tobytes()
 
 
 def test_request_order_does_not_matter():
     forward = [
-        draw(randomness.spawn(3, name)).tobytes() for name in ("a", "b", "c")
+        draw(randomness.Stream(seed=3, component=name).spawn()).tobytes()
+        for name in ("a", "b", "c")
     ]
     backward = [
-        draw(randomness.spawn(3, name)).tobytes() for name in ("c", "b", "a")
+        draw(randomness.Stream(seed=3, component=name).spawn()).tobytes()
+        for name in ("c", "b", "a")
     ][::-1]
     assert forward == backward
 
@@ -45,43 +53,71 @@ def test_request_order_does_not_matter():
 @pytest.mark.parametrize(
     "other",
     [
-        {"run_seed": 8, "component": "alpha", "index": 0},
-        {"run_seed": 7, "component": "beta", "index": 0},
-        {"run_seed": 7, "component": "alpha", "index": 1},
+        {"seed": 8, "component": "alpha", "index": 0},
+        {"seed": 7, "component": "beta", "index": 0},
+        {"seed": 7, "component": "alpha", "index": 1},
     ],
 )
 def test_any_key_change_changes_the_stream(other):
-    base = draw(randomness.spawn(7, "alpha", 0))
-    changed = draw(randomness.spawn(**other))
+    base = draw(randomness.Stream(seed=7, component="alpha", index=0).spawn())
+    changed = draw(randomness.Stream(**other).spawn())
     assert base.tobytes() != changed.tobytes()
 
 
 def test_distinct_components_are_uncorrelated():
     size = 20000
-    left = randomness.spawn(11, "alpha").standard_normal(size)
-    right = randomness.spawn(11, "beta").standard_normal(size)
+    left = (
+        randomness.Stream(seed=11, component="alpha")
+        .spawn()
+        .standard_normal(size)
+    )
+    right = (
+        randomness.Stream(seed=11, component="beta")
+        .spawn()
+        .standard_normal(size)
+    )
     # Under independence |r| has sd 1/sqrt(n) ~ 0.007; 0.05 is ~7 sd.
     assert abs(float(numpy.corrcoef(left, right)[0, 1])) < 0.05
 
 
 def test_component_names_are_hashed_stably_not_with_python_hash():
-    first = randomness.sequence(1, "x").generate_state(2)
-    assert (
-        first.tolist() == randomness.sequence(1, "x").generate_state(2).tolist()
+    first = (
+        randomness.Stream(seed=1, component="x").sequence().generate_state(2)
     )
-    assert randomness.derive("x") == randomness.derive("x")
-    assert randomness.derive("x") != randomness.derive("y")
+    assert (
+        first.tolist()
+        == randomness.Stream(seed=1, component="x")
+        .sequence()
+        .generate_state(2)
+        .tolist()
+    )
+    assert (
+        randomness.Stream(seed=1, component="x").words()
+        == randomness.Stream(seed=2, component="x").words()
+    )
+    assert (
+        randomness.Stream(seed=1, component="x").words()
+        != randomness.Stream(seed=1, component="y").words()
+    )
 
 
 def test_seed_path_records_the_key():
-    assert randomness.seed(7, "alpha", 2) == (7, "alpha", 2)
+    assert randomness.Stream(seed=7, component="alpha", index=2).path() == (
+        7,
+        "alpha",
+        2,
+    )
 
 
 def test_integer_seed_is_deterministic_and_in_range():
-    value = randomness.narrow(7, "alpha", 0)
-    assert value == randomness.narrow(7, "alpha", 0)
+    value = randomness.Stream(seed=7, component="alpha", index=0).narrow()
+    assert (
+        value == randomness.Stream(seed=7, component="alpha", index=0).narrow()
+    )
     assert 0 <= value < 2**32
-    assert value != randomness.narrow(7, "beta", 0)
+    assert (
+        value != randomness.Stream(seed=7, component="beta", index=0).narrow()
+    )
 
 
 @pytest.mark.parametrize(
@@ -89,8 +125,9 @@ def test_integer_seed_is_deterministic_and_in_range():
     [(-1, "a", 0), (True, "a", 0), (1, "  ", 0), (1, "a", -1), (1, "a", 1.5)],
 )
 def test_invalid_keys_are_rejected(arguments):
+    seed, component, index = arguments
     with pytest.raises(ValueError):
-        randomness.spawn(*arguments)
+        randomness.Stream(seed=seed, component=component, index=index)
 
 
 SCRIPT = """
@@ -100,7 +137,7 @@ from scmle.runtime import randomness
 
 checks = []
 for index, name in enumerate(("alpha", "beta", "gamma")):
-    rng = randomness.spawn(42, name, index)
+    rng = randomness.Stream(seed=42, component=name, index=index).spawn()
     checks.append(
         q.Check(
             identifier=name,
@@ -112,9 +149,11 @@ for index, name in enumerate(("alpha", "beta", "gamma")):
             n=100,
             decision=q.Decision.PASS,
             subset=q.Subset.EXPLORATION,
-            seeds=randomness.seed(42, name, index),
+            seeds=randomness.Stream(
+                seed=42, component=name, index=index
+            ).path(),
             tier=q.Tier.UNVERIFIED,
-        ).to_dict()
+        ).encode()
     )
 print(json.dumps(checks, sort_keys=True))
 """
@@ -142,4 +181,4 @@ def test_check_lists_are_bit_identical_across_processes():
         "beta",
         "gamma",
     ]
-    assert all(qualification.Check.from_dict(record) for record in records)
+    assert all(qualification.Check.decode(record) for record in records)

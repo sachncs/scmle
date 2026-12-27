@@ -6,15 +6,14 @@ import json
 import numpy
 import pandas
 
+from scmle.contracts import records
 from scmle.data.readers import connectors
 from scmle.data.readers import incremental
 from scmle.data.readers import streaming
 from scmle.data.readers.incremental import evidence
 from scmle.data.readers.incremental import store
 from scmle.data.readers.incremental import timeline
-from scmle.data.readers.streaming import archive
 from scmle.data.readers.streaming import feed
-from scmle.data.readers.streaming import journal
 from scmle.data.readers.streaming import progress
 from scmle.data.readers.streaming import sampling
 from scmle.data.readers.streaming import transaction
@@ -68,22 +67,25 @@ class TestTimeline:
         source = incremental.Replay("memory://events", events).identity
         checkpoint = incremental.Checkpoint(source, 1, "2026-10-20T10:00:00+00:00")
         observed = {
-            "parse": [golden.capture(timeline.parse, value, "t") for value in
+            "parse": [golden.capture(timeline.Event.parse, value, "t") for value in
                       ("2026-10-20T10:00:00Z", "2026-10-20T12:00:00+02:00", "2026-10-20", " ", 5)],
-            "event": [item.to_dict() for item in events],
-            "fromdict": incremental.Event.from_dict(events[0].to_dict()) == events[0],
+            "event": [item.encode() for item in events],
+            "fromdict": incremental.Event.decode(events[0].encode()) == events[0],
             "badevent": [
                 golden.capture(incremental.Event, "", 1, "2026-10-20T10:00:00Z"),
                 golden.capture(incremental.Event, "x", -1, "2026-10-20T10:00:00Z"),
                 golden.capture(incremental.Event, "x", 1, "bad"),
             ],
-            "checkpoint": checkpoint.to_dict(),
-            "checkpointfromdict": incremental.Checkpoint.from_dict(checkpoint.to_dict()) == checkpoint,
+            "checkpoint": checkpoint.encode(),
+            "checkpointfromdict": incremental.Checkpoint.decode(checkpoint.encode()) == checkpoint,
             "bind": golden.capture(lambda: incremental.Checkpoint("").bind(source)),
-            "bindsame": checkpoint.bind(source).to_dict(),
+            "bindsame": checkpoint.bind(source).encode(),
             "bindother": golden.capture(checkpoint.bind, "src_" + "0" * 64),
-            "horizon": [timeline.horizon(events, ""), timeline.horizon(events, "2026-10-20T11:00:00+00:00")],
-            "forward": timeline.forward(checkpoint, events).to_dict(),
+            "horizon": [
+                incremental.Checkpoint(source).horizon(events),
+                incremental.Checkpoint(source, watermark="2026-10-20T11:00:00+00:00").horizon(events),
+            ],
+            "forward": checkpoint.forward(events).encode(),
             "batch": incremental.Batch(source, tuple(events), checkpoint).identities,
             "lateness": [item.value for item in incremental.Lateness],
         }
@@ -141,23 +143,32 @@ class TestIncremental:
         accepted = sink.finalize((Events.event("b", 2, 1), Events.event("a", 1, 0)), written.extend)
         repeated = sink.finalize((Events.event("a", 1, 0), Events.event("b", 2, 1)), written.extend)
         other = incremental.Replay("memory://other", [Events.event("z", 1, 0)])
+
+        def step(part):
+            return {**part, "b": 2}
+
         observed = {
             "batch": batch,
-            "committed": committed.to_dict(),
+            "committed": committed.encode(),
             "same": committed == retried == incremental.Ledger(ledger.path, source.identity).load(),
             "next": ledger.read(source),
             "stored": json.loads(ledger.path.read_text()),
-            "finalize": [accepted.to_dict(), repeated.to_dict()],
+            "finalize": [accepted.encode(), repeated.encode()],
             "written": [item.identifier for item in written],
             "crossed": golden.capture(ledger.read, other),
             "reclaim": ledger.reclaim(),
-            "publish": golden.capture(store.publish, tmp_path / "p.json", {"b": 1, "a": [1]}),
+            "publish": golden.capture(store.Ledger.publish, tmp_path / "p.json", {"b": 1, "a": [1]}),
             "published": (tmp_path / "p.json").read_text(),
-            "partition": store.partition([Events.event("a", 1, 0), Events.event("b", 2, 1), Events.event("a", 3, 2)], ["b"]),
-            "settlement": evidence.Settlement.from_dict(committed.to_dict()) == committed,
-            "lift": golden.capture(evidence.lift, {"checkpoint": {"source_identity": "s", "sequence": 1}}),
-            "lower": golden.capture(evidence.lower, {"checkpoint": {"source": "s", "sequence": 1}}),
-            "shift": golden.capture(evidence.shift, {"checkpoint": {"a": 1}}, lambda part: {**part, "b": 2}),
+            "partition": evidence.Settlement(incremental.Checkpoint(source.identity), ("b",)).partition(
+                [Events.event("a", 1, 0), Events.event("b", 2, 1), Events.event("a", 3, 2)]
+            ),
+            "settlement": evidence.Settlement.decode(committed.encode()) == committed,
+            "lift": golden.capture(evidence.RELOCATION.upgrade, {"checkpoint": {"source_identity": "s", "sequence": 1}}),
+            "lower": golden.capture(evidence.RELOCATION.downgrade, {"checkpoint": {"source": "s", "sequence": 1}}),
+            "shift": golden.capture(
+                records.Nested(parts={"checkpoint": records.Migration(change=step, revert=step)}).upgrade,
+                {"checkpoint": {"a": 1}},
+            ),
         }
         golden.check("ledger", observed)
 
@@ -174,16 +185,16 @@ class TestIncremental:
 
         broken = incremental.Ingestor(source, failing, "orders-worker", lambda items: None, refuse)
         observed = {
-            "result": result.to_dict(),
+            "result": result.encode(),
             "written": [item.identifier for item in written],
-            "acknowledged": [item.to_dict() for item in acknowledged],
+            "acknowledged": [item.encode() for item in acknowledged],
             "handoff": consumer.handoff(),
-            "again": consumer.consume(limit=2).to_dict(),
+            "again": consumer.consume(limit=2).encode(),
             "broken": golden.capture(broken.consume, limit=2),
             "pending": failing.pending.exists(),
             "reclaimed": failing.reclaim(),
             "ackfromdict": golden.capture(
-                lambda: evidence.Acknowledgement.from_dict(acknowledged[0].to_dict()) == acknowledged[0]
+                lambda: evidence.Acknowledgement.decode(acknowledged[0].encode()) == acknowledged[0]
             ),
         }
         golden.check("ingestor", observed)
@@ -194,24 +205,34 @@ class TestProgress:
 
     def testprogress(self, golden):
         frame = pandas.DataFrame({"t": ["2026-10-20T10:00:00+00:00", "2026-10-20T10:05:00+00:00"], "v": [1, 2]})
-        checkpoint = progress.Checkpoint("src_" + "1" * 64, {"snapshot": "a" * 64}, 2, "2026-10-20T10:00:00+00:00", "t")
+        checkpoint = progress.Checkpoint(source="src_" + "1" * 64, digests={"snapshot": "a" * 64}, offset=2, watermark="2026-10-20T10:00:00+00:00", column="t")
+        origin = progress.Checkpoint(source="src", digests={"snapshot": "a" * 64})
         observed = {
-            "assay": [golden.capture(progress.assay, value, "d") for value in ("a" * 64, "A" * 64, "a" * 3, "g" * 64)],
-            "validate": [golden.capture(progress.validate, value, "w") for value in
+            "assay": [golden.capture(progress.Checkpoint.assay, value, "d") for value in ("a" * 64, "A" * 64, "a" * 3, "g" * 64)],
+            "validate": [golden.capture(progress.Checkpoint.parse, value, "w") for value in
                          ("2026-10-20T10:00:00Z", "2026-10-20T10:00:00", "", "x")],
-            "nest": golden.capture(progress.nest, {"snapshot_sha256": "a" * 64, "offset": 1}),
-            "flatten": golden.capture(progress.flatten, {"digests": {"snapshot": "a" * 64}, "offset": 1}),
-            "shift": golden.capture(progress.shift, {"checkpoint": {"x": 1}}, "checkpoint", lambda part: {**part, "y": 2}),
+            "nest": golden.capture(progress.Checkpoint.migrations[0].upgrade, {"snapshot_sha256": "a" * 64, "offset": 1}),
+            "flatten": golden.capture(
+                progress.Checkpoint.migrations[0].downgrade, {"digests": {"snapshot": "a" * 64}, "offset": 1}
+            ),
+            "shift": golden.capture(
+                records.Nested(parts={"checkpoint": records.Migration(change=lambda part: {**part, "y": 2}, revert=dict)}).upgrade,
+                {"checkpoint": {"x": 1}},
+            ),
             "advance": [
-                golden.capture(progress.advance, frame, "t", "", "src"),
-                golden.capture(progress.advance, frame, "t", "2026-10-21T00:00:00+00:00", "src"),
-                golden.capture(progress.advance, frame, None, "", "src"),
-                golden.capture(progress.advance, frame, "v", "", "src"),
+                golden.capture(origin.advance, frame, "t"),
+                golden.capture(dataclasses.replace(origin, watermark="2026-10-21T00:00:00+00:00").advance, frame, "t"),
+                golden.capture(origin.advance, frame, None),
+                golden.capture(origin.advance, frame, "v"),
             ],
-            "checkpoint": checkpoint.to_dict(),
-            "fromdict": progress.Checkpoint.from_dict(checkpoint.to_dict()) == checkpoint,
-            "transactionlift": golden.capture(transaction.lift, {"checkpoint": {"snapshot_sha256": "a" * 64}}),
-            "transactionlower": golden.capture(transaction.lower, {"checkpoint": {"digests": {"snapshot": "a" * 64}}}),
+            "checkpoint": checkpoint.encode(),
+            "fromdict": progress.Checkpoint.decode(checkpoint.encode()) == checkpoint,
+            "transactionlift": golden.capture(
+                transaction.Acknowledgement.migrations[0].upgrade, {"checkpoint": {"snapshot_sha256": "a" * 64}}
+            ),
+            "transactionlower": golden.capture(
+                transaction.Acknowledgement.migrations[0].downgrade, {"checkpoint": {"digests": {"snapshot": "a" * 64}}}
+            ),
         }
         golden.check("progress", observed)
 
@@ -219,15 +240,22 @@ class TestProgress:
         positions = numpy.arange(10, dtype=numpy.int64)
         path = tmp_path / "s.parquet"
         pandas.DataFrame({"a": numpy.arange(200), "y": numpy.arange(200) % 2}).to_parquet(path, index=False)
-        kept, totals = sampling.sweep(streaming.Chunked(path), 50, 20, 0.2, 3)
+        kept, totals = sampling.Sampler(fraction=0.2, seed=3, development=50, locked=20).sweep(streaming.Chunked(path))
         buffer = pandas.DataFrame({"priority": [0.5, 0.01]})
         observed = {
-            "scramble": sampling.scramble(positions, 7),
-            "allot": sampling.allot(positions, 0.3, 7),
-            "budgets": [sampling.budgets(10, 0.01, 0.2), sampling.budgets(10, 1.0, 0.2), sampling.budgets(500, 0.5, 0.1)],
-            "retain": golden.capture(sampling.retain, None, pandas.DataFrame({"priority": [0.3, 0.1, 0.2]}), 2),
-            "retainbuffer": golden.capture(sampling.retain, buffer, pandas.DataFrame({"priority": [0.05]}), 2),
-            "retainmissing": golden.capture(sampling.retain, None, pandas.DataFrame({"x": [3, 1, 2]}), 2),
+            "scramble": sampling.Sampler(fraction=0.3, seed=7).scramble(positions),
+            "allot": sampling.Sampler(fraction=0.3, seed=7).allot(positions),
+            "budgets": [
+                (sampler.development, sampler.locked)
+                for sampler in (
+                    sampling.Sampler.budget(10, 0.01, 0.2, 0),
+                    sampling.Sampler.budget(10, 1.0, 0.2, 0),
+                    sampling.Sampler.budget(500, 0.5, 0.1, 0),
+                )
+            ],
+            "retain": golden.capture(sampling.Sampler.retain, None, pandas.DataFrame({"priority": [0.3, 0.1, 0.2]}), 2),
+            "retainbuffer": golden.capture(sampling.Sampler.retain, buffer, pandas.DataFrame({"priority": [0.05]}), 2),
+            "retainmissing": golden.capture(sampling.Sampler.retain, None, pandas.DataFrame({"x": [3, 1, 2]}), 2),
             "sweep": [kept.sort_index(), totals],
             "constants": [sampling.DEVELOPMENT, sampling.LOCKED, sampling.MIN_SAMPLE_ROWS, sampling.SPLIT_COLUMN],
         }
@@ -245,35 +273,36 @@ class TestFeed:
         frame.to_parquet(tmp_path / "events.parquet", index=False)
         (tmp_path / "t.xlsx").write_text("x")
         source = streaming.Csv(path)
-        first = source.read(rows=2, watermark_column="event_time")
-        second = source.read(first.checkpoint, rows=2, watermark_column="event_time")
+        first = source.read(rows=2, column="event_time")
+        second = source.read(first.checkpoint, rows=2, column="event_time")
+        start = source.rebind(None, source.digest())
         changed = dataclasses.replace(first.checkpoint, digests={"snapshot": "0" * 64})
         observed = {
             "locate": {
-                name: golden.capture(lambda n: type(feed.locate(tmp_path / n)).__name__, name)
+                name: golden.capture(lambda n: type(feed.Feed.locate(tmp_path / n)).__name__, name)
                 for name in ("events.csv", "events.jsonl", "events.parquet", "t.xlsx", "none.parquet")
             },
             "batches": {
-                name: [len(batch) for batch in feed.locate(tmp_path / name).batches(rows=3)]
+                name: [len(batch) for batch in feed.Feed.locate(tmp_path / name).batches(rows=3)]
                 for name in ("events.csv", "events.jsonl", "events.parquet")
             },
-            "shape": {name: feed.locate(tmp_path / name).shape() for name in ("events.csv", "events.jsonl", "events.parquet")},
-            "footprint": feed.locate(tmp_path / "events.parquet").footprint(),
+            "shape": {name: feed.Feed.locate(tmp_path / name).shape() for name in ("events.csv", "events.jsonl", "events.parquet")},
+            "footprint": feed.Feed.locate(tmp_path / "events.parquet").footprint(),
             "digest": source.digest(),
-            "first": [first.offset, first.checkpoint.to_dict(), first.more, first.frame],
-            "second": [second.offset, second.checkpoint.to_dict(), second.more],
-            "changed": golden.capture(source.read, changed, rows=2, watermark_column="event_time"),
-            "column": golden.capture(source.read, first.checkpoint, rows=2, watermark_column="value"),
+            "first": [first.offset, first.checkpoint.encode(), first.more, first.frame],
+            "second": [second.offset, second.checkpoint.encode(), second.more],
+            "changed": golden.capture(source.read, changed, rows=2, column="event_time"),
+            "column": golden.capture(source.read, first.checkpoint, rows=2, column="value"),
             "align": [
-                golden.capture(feed.align, None, first.checkpoint, "event_time", "src"),
-                golden.capture(feed.align, first.checkpoint, first.checkpoint, None, "src"),
-                golden.capture(feed.align, first.checkpoint, first.checkpoint, "other", "src"),
+                golden.capture(start.align, "event_time"),
+                golden.capture(first.checkpoint.align, None),
+                golden.capture(first.checkpoint.align, "other"),
             ],
-            "pick": golden.capture(feed.pick, iter([frame.iloc[:2], frame.iloc[2:]]), 1, 2, "src"),
-            "pickend": golden.capture(feed.pick, iter([frame]), 4, 2, "src"),
-            "rebind": golden.capture(lambda: source.rebind(None, source.digest()).to_dict()),
+            "pick": golden.capture(source.pick, dataclasses.replace(start, offset=1), 2),
+            "pickend": golden.capture(source.pick, dataclasses.replace(start, offset=4), 2),
+            "rebind": golden.capture(lambda: source.rebind(None, source.digest()).encode()),
             "rebindother": golden.capture(
-                source.rebind, progress.Checkpoint("src_" + "0" * 64, {"snapshot": "a" * 64}), source.digest()
+                source.rebind, progress.Checkpoint(source="src_" + "0" * 64, digests={"snapshot": "a" * 64}), source.digest()
             ),
         }
         golden.check("feed", observed)
@@ -283,40 +312,40 @@ class TestFeed:
         path = Events.csv(tmp_path / "events.csv")
         source = streaming.Csv(path)
         ledger = streaming.Journal(tmp_path / "state.json", source)
-        batch = ledger.read(rows=2, watermark_column="event_time")
-        acknowledgement = streaming.Acknowledgement(batch.identity, "events-consumer", batch.key, batch.checkpoint)
-        voucher = streaming.Voucher(batch.identity, batch.key, batch.checkpoint, "sink-receipt-1")
+        batch = ledger.read(rows=2, column="event_time")
+        acknowledgement = streaming.Acknowledgement(source=batch.identity, consumer="events-consumer", batch=batch.key, checkpoint=batch.checkpoint)
+        voucher = streaming.Voucher(source=batch.identity, batch=batch.key, checkpoint=batch.checkpoint, receipt="sink-receipt-1")
         sink = Recorder(voucher)
         first = ledger.commit(batch, sink, acknowledgement)
         before = streaming.Journal(ledger.path, source).load()
         second = streaming.Journal(ledger.path, source).commit(batch, Recorder(voucher), acknowledgement)
         state = streaming.Journal(ledger.path, source).load()
-        wrong = streaming.Voucher(batch.identity, "batch_" + "0" * 64, batch.checkpoint, "bad")
+        wrong = streaming.Voucher(source=batch.identity, batch="batch_" + "0" * 64, checkpoint=batch.checkpoint, receipt="bad")
         fresh = streaming.Journal(tmp_path / "fresh.json", source)
         early = fresh.read(rows=2)
         observed = {
-            "batch": [batch.offset, batch.more, batch.checkpoint.to_dict(), batch.frame],
+            "batch": [batch.offset, batch.more, batch.checkpoint.encode(), batch.frame],
             "first": first,
             "second": second,
             "keys": sink.keys,
             "durable": json.loads(ledger.path.read_text()),
-            "acknowledgement": acknowledgement.to_dict(),
-            "ackroundtrip": streaming.Acknowledgement.from_dict(acknowledgement.to_dict()) == acknowledgement,
-            "voucher": voucher.to_dict(),
-            "voucherroundtrip": streaming.Voucher.from_dict(voucher.to_dict()) == voucher,
-            "state": state.to_dict(),
-            "stateroundtrip": transaction.Settlement.from_dict(state.to_dict()) == state,
+            "acknowledgement": acknowledgement.encode(),
+            "ackroundtrip": streaming.Acknowledgement.decode(acknowledgement.encode()) == acknowledgement,
+            "voucher": voucher.encode(),
+            "voucherroundtrip": streaming.Voucher.decode(voucher.encode()) == voucher,
+            "state": state.encode(),
+            "stateroundtrip": transaction.Settlement.decode(state.encode()) == state,
             "wrongreceipt": golden.capture(
                 fresh.commit, early, Recorder(wrong),
-                streaming.Acknowledgement(early.identity, "g", early.key, early.checkpoint),
+                streaming.Acknowledgement(source=early.identity, consumer="g", batch=early.key, checkpoint=early.checkpoint),
             ),
-            "adjoin": golden.capture(journal.adjoin, state, batch, source),
-            "replay": golden.capture(journal.replay, before, batch, acknowledgement, source),
-            "settle": golden.capture(lambda: journal.settle(before, batch).to_dict()),
+            "adjoin": golden.capture(state.adjoin, batch, source.identify()),
+            "replay": golden.capture(before.replay, batch, acknowledgement, source.identify()),
+            "settle": golden.capture(lambda: before.settle(batch).encode()),
             "confine": [
-                golden.capture(archive.confine, source, source.identify(), source.digest(), "c", ("m1", "m2")),
-                golden.capture(archive.confine, source, "src_" + "0" * 64, source.digest(), "c", ("m1", "m2")),
-                golden.capture(archive.confine, source, source.identify(), "0" * 64, "c", ("m1", "m2")),
+                golden.capture(ledger.confine, source.identify(), source.digest(), "c", ("m1", "m2")),
+                golden.capture(ledger.confine, "src_" + "0" * 64, source.digest(), "c", ("m1", "m2")),
+                golden.capture(ledger.confine, source.identify(), "0" * 64, "c", ("m1", "m2")),
             ],
             "validate": golden.capture(ledger.validate, batch),
             "reclaim": ledger.reclaim(),
@@ -336,13 +365,13 @@ class TestFeed:
         def flaky(acknowledgement):
             if failures and failures.pop(0):
                 raise OSError("transport unavailable")
-            acknowledged.append(acknowledgement.to_dict())
+            acknowledged.append(acknowledgement.encode())
 
         first = streaming.Consumer(streaming.Journal(tmp_path / "state.json", source), "events-consumer", writer, flaky)
-        failed = golden.capture(first.consume, rows=2, watermark_column="event_time")
+        failed = golden.capture(first.consume, rows=2, column="event_time")
         restarted = streaming.Consumer(streaming.Journal(tmp_path / "state.json", source), "events-consumer", writer, flaky)
         handoff = restarted.handoff()
-        second = restarted.consume(rows=2, watermark_column="event_time")
+        second = restarted.consume(rows=2, column="event_time")
         final = streaming.Journal(tmp_path / "final.json", source)
         finalized = final.finalize(final.read(rows=4), lambda frame, key: None)
         pandas.DataFrame({"event_id": ["z"], "event_time": ["2026-10-20T11:00:00+00:00"], "value": [9]}).to_csv(path, index=False)

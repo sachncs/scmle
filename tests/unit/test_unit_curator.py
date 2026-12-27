@@ -22,7 +22,7 @@ def adapter(count=6):
         )
         for index in range(count)
     )
-    return document.Document(modalities.document.Dataset(samples))
+    return document.Document(modalities.document.Dataset(samples=samples))
 
 
 def test_emplace_publishes_once_and_leaves_no_temporary_file(tmp_path):
@@ -76,7 +76,7 @@ def test_a_run_writes_signed_curation_evidence(tmp_path):
     assert result.samples == 6
     assert result.signature
     stored = json.loads(path.read_text("utf-8"))
-    assert stored == json.loads(json.dumps(result.to_dict()))
+    assert stored == json.loads(json.dumps(result.encode()))
     assert path.read_text("utf-8").endswith("}\n")
 
 
@@ -84,7 +84,7 @@ def test_a_second_run_reuses_the_matching_artifact(tmp_path):
     first = curator.Curator(adapter(), KEY, directory=tmp_path).run()
     again = curator.Curator(adapter(), KEY, directory=tmp_path).run()
     assert again.digest == first.digest
-    assert again.to_dict() == first.to_dict()
+    assert again.encode() == first.encode()
 
 
 def test_an_artifact_of_other_data_is_not_replaced(tmp_path):

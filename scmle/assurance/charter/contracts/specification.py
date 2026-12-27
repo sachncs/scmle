@@ -19,7 +19,6 @@ import scmle.assurance.charter.uncertainty
 import scmle.assurance.framing.costs
 import scmle.assurance.ledger.budget
 from scmle.contracts import errors
-from scmle.contracts import evidence
 from scmle.contracts import qualification
 from scmle.contracts import records
 from scmle.contracts import signing
@@ -27,7 +26,7 @@ from scmle.contracts import signing
 # The charter's version steps: version 1 spelled the keys before the
 # record-key vocabulary; its parts are moved by their own steps.
 STEPS = (
-    records.nest(
+    records.Nested(
         renames={
             "deployment_population": "population",
             "gating_checks": "gates",
@@ -56,11 +55,11 @@ STEPS = (
 
 # The optional blocks a stored charter may leave out, with their readers.
 BLOCKS: dict[str, Callable[[Any], Any]] = {
-    "costs": scmle.assurance.framing.costs.Tariff.from_dict,
-    "rules": scmle.assurance.charter.rules.Procedure.from_dict,
-    "decision": scmle.assurance.charter.decision.Layer.from_dict,
-    "ingest": scmle.assurance.charter.ingest.Ingestion.from_dict,
-    "uncertainty": scmle.assurance.charter.uncertainty.Uncertainty.from_dict,
+    "costs": scmle.assurance.framing.costs.Tariff.decode,
+    "rules": scmle.assurance.charter.rules.Procedure.decode,
+    "decision": scmle.assurance.charter.decision.Layer.decode,
+    "ingest": scmle.assurance.charter.ingest.Ingestion.decode,
+    "uncertainty": scmle.assurance.charter.uncertainty.Uncertainty.decode,
 }
 
 
@@ -153,17 +152,17 @@ class Charter:
                 `costs`; or `purpose` is set and not in
                 `UNITS_OF_PREDICTION`.
         """
-        evidence.require(self.question, "question")
-        evidence.require(self.unit, "unit")
-        evidence.require(self.population, "population")
+        qualification.Field("question").require(self.question)
+        qualification.Field("unit").require(self.unit)
+        qualification.Field("population").require(self.population)
         for name in ("gates", "triggers", "multiverse"):
-            qualification.tupled(getattr(self, name), name)
+            qualification.Field(name).tupled(getattr(self, name))
         parts.positive(self.effect, "effect")
-        qualification.count(self.quota, "quota", minimum=1)
-        power = qualification.finite(self.power, "power")
+        qualification.Field("quota").count(self.quota, minimum=1)
+        power = qualification.Field("power").finite(self.power)
         if not 0 < power < 1:
             raise errors.InputError("power must be strictly between 0 and 1")
-        qualification.count(self.seed, "seed")
+        qualification.Field("seed").count(self.seed)
         names = [c.name for c in self.multiverse]
         if len(set(names)) != len(names):
             raise errors.InputError("duplicate name in multiverse")
@@ -221,7 +220,9 @@ class Charter:
     @property
     def digest(self) -> str:
         """SHA-256 of the canonical JSON of the version 1 charter (64 hex)."""
-        return hashlib.sha256(signing.canonicalise(self.anchor())).hexdigest()
+        return hashlib.sha256(
+            signing.Signer.canonicalise(self.anchor())
+        ).hexdigest()
 
     def anchor(self) -> records.Layout:
         """Serializes the charter in its version 1 layout.
@@ -232,11 +233,11 @@ class Charter:
         Returns:
             The JSON-ready version 1 record, without `schema_version`.
         """
-        current = self.to_dict()
+        current = self.encode()
         del current[records.KEY]
-        return records.downgrade(self.migrations, current)
+        return records.History(self.migrations).downgrade(current)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the charter at its current schema version.
 
         The optional blocks (`costs`, `rules`, `decision`, `purpose`,
@@ -249,31 +250,31 @@ class Charter:
         """
         record = {
             "question": self.question,
-            "estimand": self.estimand.to_dict(),
+            "estimand": self.estimand.encode(),
             "unit": self.unit,
             "population": self.population,
             "gates": list(self.gates),
-            "triggers": [r.to_dict() for r in self.triggers],
-            "sets": self.sets.to_dict(),
+            "triggers": [r.encode() for r in self.triggers],
+            "sets": self.sets.encode(),
             "effect": self.effect,
             "quota": self.quota,
             "power": self.power,
-            "budget": self.budget.to_dict(),
-            "multiverse": [c.to_dict() for c in self.multiverse],
+            "budget": self.budget.encode(),
+            "multiverse": [c.encode() for c in self.multiverse],
             "seed": self.seed,
         }
         if self.costs is not None:
-            record["costs"] = self.costs.to_dict()
+            record["costs"] = self.costs.encode()
         if self.rules is not None:
-            record["rules"] = self.rules.to_dict()
+            record["rules"] = self.rules.encode()
         if self.decision is not None:
-            record["decision"] = self.decision.to_dict()
+            record["decision"] = self.decision.encode()
         if self.purpose is not None:
             record["purpose"] = self.purpose
         if self.ingest is not None:
-            record["ingest"] = self.ingest.to_dict()
+            record["ingest"] = self.ingest.encode()
         if self.uncertainty is not None:
-            record["uncertainty"] = self.uncertainty.to_dict()
+            record["uncertainty"] = self.uncertainty.encode()
         return {records.KEY: records.ORIGIN + len(self.migrations), **record}
 
     @property
@@ -314,27 +315,26 @@ class Charter:
         return found
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the charter from a dict of any schema version.
 
-        The record is first moved to the current version (`records.load`).
+        The record is first moved to the current version (`records.History.load`).
         The optional fields `costs`, `rules`, `decision`, `purpose`, `ingest`
         and `uncertainty` may be absent and then default to None. Other
         missing fields, and keys that are not fields, are rejected with the
-        `ValueError` of `qualification.require`.
+        `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt charter.
         """
-        record = qualification.require(
-            cls,
+        record = qualification.Stored(cls).require(
             {
                 **dict.fromkeys((*BLOCKS, "purpose")),
-                **records.load(cls.__name__, cls.migrations, record),
-            },
+                **records.History(cls.migrations, cls.__name__).load(record),
+            }
         )
         blocks = {
             name: revive(record[name], reader)
@@ -342,22 +342,18 @@ class Charter:
         }
         return cls(
             question=record["question"],
-            estimand=parts.Estimand.from_dict(record["estimand"]),
+            estimand=parts.Estimand.decode(record["estimand"]),
             unit=record["unit"],
             population=record["population"],
             gates=tuple(record["gates"]),
-            triggers=tuple(
-                parts.Trigger.from_dict(r) for r in record["triggers"]
-            ),
-            sets=parts.Sizes.from_dict(record["sets"]),
+            triggers=tuple(parts.Trigger.decode(r) for r in record["triggers"]),
+            sets=parts.Sizes.decode(record["sets"]),
             effect=record["effect"],
             quota=record["quota"],
             power=record["power"],
-            budget=scmle.assurance.ledger.budget.Alpha.from_dict(
-                record["budget"]
-            ),
+            budget=scmle.assurance.ledger.budget.Alpha.decode(record["budget"]),
             multiverse=tuple(
-                parts.Choice.from_dict(c) for c in record["multiverse"]
+                parts.Choice.decode(c) for c in record["multiverse"]
             ),
             seed=record["seed"],
             purpose=record["purpose"],
@@ -370,7 +366,7 @@ def revive(value: Any, reader: Callable[[Any], Any]) -> Any:
 
     Args:
         value: The stored block, or None when the charter has none.
-        reader: The `from_dict` of the block's class.
+        reader: The `decode` of the block's class.
 
     Returns:
         None when `value` is None, otherwise what `reader` builds from it.
@@ -388,7 +384,7 @@ def template() -> dict[str, Any]:
     budget created with levels 0.05 and 0.1, and seed 0.
 
     Returns:
-        A dict in the shape of `Charter.to_dict`.
+        A dict in the shape of `Charter.encode`.
     """
     return {
         records.KEY: records.ORIGIN + len(Charter.migrations),
@@ -411,7 +407,7 @@ def template() -> dict[str, Any]:
         "power": 0.8,
         "budget": scmle.assurance.ledger.budget.Alpha.create(
             0.05, 0.1
-        ).to_dict(),
+        ).encode(),
         "multiverse": [],
         "seed": 0,
     }
@@ -421,17 +417,17 @@ def parse(record: Mapping[str, Any]) -> Charter:
     """Builds a charter from a record, reporting problems as `ConfigError`.
 
     Args:
-        record: A charter record as written by `Charter.to_dict`.
+        record: A charter record as written by `Charter.encode`.
 
     Returns:
         The validated charter.
 
     Raises:
-        ConfigError: If `Charter.from_dict` raises `ValueError`,
+        ConfigError: If `Charter.decode` raises `ValueError`,
             `KeyError` or `TypeError` for the record.
     """
     try:
-        return Charter.from_dict(record)
+        return Charter.decode(record)
     except (ValueError, KeyError, TypeError) as error:
         raise errors.ConfigError(
             f"invalid analysis charter: {error}"

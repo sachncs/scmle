@@ -2,10 +2,10 @@
 
 The exploration rows are ordered by the time column and cut into contiguous
 periods of equal size. Every later period is compared with the first, column
-by column, with the tests of `shift.compare` (Kolmogorov-Smirnov for numeric
-columns, chi-square for categorical ones). The Benjamini-Hochberg adjustment
-runs once over every period and column, so the false discovery rate is held
-over the whole family, not per period.
+by column, with the tests of `columns.Drift.compare` (Kolmogorov-Smirnov for
+numeric columns, chi-square for categorical ones). The Benjamini-Hochberg
+adjustment runs once over every period and column, so the false discovery rate
+is held over the whole family, not per period.
 
 The number of periods follows from the rows: each period holds at least
 `shift.MIN_ROWS` rows, the same floor the two-sample tests of `shift` need, and
@@ -28,10 +28,10 @@ import numpy
 import pandas
 from scipy import stats
 
+from scmle.assurance.robustness import columns
 from scmle.assurance.robustness import shift
 
 MAX_PERIODS = 10
-LEGACY = "not_run"
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -51,7 +51,7 @@ class Period:
     start: str
     end: str
     rows: int
-    features: tuple[shift.Drift, ...]
+    features: tuple[columns.Drift, ...]
 
     @property
     def rejected(self) -> tuple[str, ...]:
@@ -76,7 +76,7 @@ class Periods:
     column: str | None = None
     periods: tuple[Period, ...] = ()
 
-    def to_dict(self) -> Mapping[str, Any]:
+    def encode(self) -> Mapping[str, Any]:
         """Converts the record to a JSON-ready dictionary.
 
         Returns:
@@ -94,7 +94,7 @@ class Periods:
                     "start": p.start,
                     "end": p.end,
                     "rows": p.rows,
-                    "features": [d.to_dict() for d in p.features],
+                    "features": [d.encode() for d in p.features],
                     "rejected": list(p.rejected),
                 }
                 for p in self.periods
@@ -148,8 +148,8 @@ UNTIMED = unverifiable("the data have no time column", None)
 
 
 def adjust(
-    tested: list[tuple[shift.Drift, ...]], alpha: float
-) -> list[tuple[shift.Drift, ...]]:
+    tested: list[tuple[columns.Drift, ...]], alpha: float
+) -> list[tuple[columns.Drift, ...]]:
     """Re-runs Benjamini-Hochberg over every period's tests at once.
 
     Args:
@@ -224,10 +224,10 @@ def assess(
     reason = check(features, time, candidates)
     if reason or time is None:
         return unverifiable(reason, time)
-    columns = [c for c in candidates if c in features.columns and c != time]
+    kept = [c for c in candidates if c in features.columns and c != time]
     keys = order(features[time])
     timed = keys.notna().to_numpy()
-    rows = features.loc[timed, columns].reset_index(drop=True)
+    rows = features.loc[timed, kept].reset_index(drop=True)
     stamps = keys[timed].reset_index(drop=True)
     total = count(len(rows))
     if total < 2:  # noqa: PLR2004 -- a comparison needs two periods
@@ -241,7 +241,8 @@ def assess(
     )
     first = rows.iloc[chunks[0]]
     tested = adjust(
-        [shift.compare(rows.iloc[c], first, alpha) for c in chunks[1:]], alpha
+        [columns.Drift.compare(rows.iloc[c], first, alpha) for c in chunks[1:]],
+        alpha,
     )
     found = tuple(
         Period(

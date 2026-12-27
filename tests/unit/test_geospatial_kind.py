@@ -29,6 +29,7 @@ from scmle.data.modalities.geospatial import tables
 from scmle.data.readers import tabular
 from scmle.data.splitting import splitters
 from scmle.pipeline import kinds
+from scmle.pipeline import pricing
 from scmle.pipeline import profiler
 from scmle.pipeline.kinds import geospatial
 from scmle.pipeline.kinds import rows
@@ -138,9 +139,9 @@ def test_three_dimensional_positions_measure_only_x_and_y():
     """MM-2: an elevation never enters a bound, an area or a length."""
     flat = {"type": "LineString", "coordinates": [[0, 0], [3, 4]]}
     raised = {"type": "LineString", "coordinates": [[0, 0, 100], [3, 4, -50]]}
-    frame = tables.tabulate(
-        collection([feature(flat, y=1), feature(raised, y=1)])
-    )
+    frame = tables.Layer(
+        document=collection([feature(flat, y=1), feature(raised, y=1)])
+    ).tabulate()
     columns = ["geo_x", "geo_y", "geo_width", "geo_height", "geo_length"]
     assert frame.loc[0, columns].tolist() == frame.loc[1, columns].tolist()
     assert frame.loc[1, "geo_length"] == 5.0
@@ -149,16 +150,18 @@ def test_three_dimensional_positions_measure_only_x_and_y():
 def test_a_property_named_like_a_geometry_column_is_refused():
     point = {"type": "Point", "coordinates": [0, 0]}
     with pytest.raises(geometry.GeometryError, match="geo_area"):
-        tables.tabulate(collection([feature(point, geo_area=3, y=1)]))
+        tables.Layer(
+            document=collection([feature(point, geo_area=3, y=1)])
+        ).tabulate()
 
 
 def test_the_declared_crs_is_read_and_rfc7946_defaults_to_crs84(tmp_path):
     point = {"type": "Point", "coordinates": [1, 2]}
     declared = written(tmp_path, [feature(point, y=1)], "EPSG:27700")
-    assert tables.load(declared)[1] == "EPSG:27700"
+    assert tables.Layer.load(declared).crs == "EPSG:27700"
     plain = tmp_path / "plain.geojson"
     plain.write_text(json.dumps(collection([feature(point, y=1)])), "utf-8")
-    assert tables.load(plain)[1] == tables.DEFAULT
+    assert tables.Layer.load(plain).crs == tables.DEFAULT
 
 
 def test_a_feature_sequence_file_is_read_line_by_line(tmp_path):
@@ -168,9 +171,9 @@ def test_a_feature_sequence_file_is_read_line_by_line(tmp_path):
         for i in range(3)
     ]
     path.write_text("\x1e" + "\n\x1e".join(lines) + "\n\n", "utf-8")
-    document, crs = tables.load(path)
-    assert len(document["features"]) == 3
-    assert crs == tables.DEFAULT
+    layer = tables.Layer.load(path)
+    assert len(layer.document["features"]) == 3
+    assert layer.crs == tables.DEFAULT
 
 
 def test_a_format_needing_a_missing_library_names_it(tmp_path, monkeypatch):
@@ -178,7 +181,7 @@ def test_a_format_needing_a_missing_library_names_it(tmp_path, monkeypatch):
     path.write_bytes(b"")
     monkeypatch.setattr(tables, "LIBRARY", "scmle_missing_geo_library")
     with pytest.raises(capabilities.UnsupportedError, match="geopandas") as hit:
-        tables.load(path)
+        tables.Layer.load(path)
     assert hit.value.details["library"] == "scmle_missing_geo_library"
 
 
@@ -186,13 +189,13 @@ def test_malformed_files_raise_typed_errors(tmp_path):
     broken = tmp_path / "broken.geojson"
     broken.write_text("{", "utf-8")
     with pytest.raises(errors.DataError):
-        tables.load(broken)
+        tables.Layer.load(broken)
     with pytest.raises(errors.DataError):
-        tables.load(tmp_path / "absent.geojson")
+        tables.Layer.load(tmp_path / "absent.geojson")
     wrong = tmp_path / "wrong.geojson"
     wrong.write_text(json.dumps({"type": "Point", "coordinates": [0, 0]}))
     with pytest.raises(geometry.GeometryError):
-        tables.load(wrong)
+        tables.Layer.load(wrong)
 
 
 # MM-11: a block size derived from the data, on a fixed origin.
@@ -201,8 +204,8 @@ def test_malformed_files_raise_typed_errors(tmp_path):
 def test_the_block_side_follows_the_autocorrelation_range_not_one_unit():
     """MM-11: a metre CRS gets blocks of the label's range, not of 1 m."""
     points, values = field(600)
-    gram = blocks.variogram(points, values[:, None], 0)
-    side = blocks.snap(gram.reach)
+    gram = blocks.Variogram.estimate(points, values[:, None], 0)
+    side = blocks.Blocks.snap(gram.reach)
     assert 50 <= gram.reach <= 1000
     assert side >= gram.reach
     assert side in {m * 10.0**e for m in (1, 2, 5) for e in range(-3, 6)}
@@ -212,26 +215,28 @@ def test_a_label_without_spatial_structure_gets_the_smallest_lag():
     generator = numpy.random.default_rng(1)
     points = generator.uniform(0, 1000, size=(600, 2))
     values = generator.normal(size=(600, 1))
-    gram = blocks.variogram(points, values, 0)
+    gram = blocks.Variogram.estimate(points, values, 0)
     assert gram.reach == gram.lags[0]
 
 
 def test_the_block_origin_is_fixed_so_a_new_feature_moves_no_block():
     """MM-11: adding one feature far away changes no existing block."""
     points = field(100)[0]
-    before = blocks.label(points, 200.0)
-    after = blocks.label(numpy.vstack([points, [[-5000.0, -7000.0]]]), 200.0)
+    before = blocks.Blocks(points=points).label(200.0)
+    after = blocks.Blocks(
+        points=numpy.vstack([points, [[-5000.0, -7000.0]]])
+    ).label(200.0)
     assert list(after[:-1]) == list(before)
 
 
 def test_the_variogram_sample_is_capped_and_order_free():
     points, values = field(blocks.SAMPLE + 500)
     started = time.perf_counter()
-    gram = blocks.variogram(points, values[:, None], 3)
+    gram = blocks.Variogram.estimate(points, values[:, None], 3)
     assert time.perf_counter() - started < blocks.SECONDS
     assert gram.pairs <= blocks.SAMPLE * (blocks.SAMPLE - 1) // 2
     order = numpy.random.default_rng(5).permutation(len(points))
-    again = blocks.variogram(points[order], values[order, None], 3)
+    again = blocks.Variogram.estimate(points[order], values[order, None], 3)
     assert again.reach == gram.reach
 
 
@@ -272,7 +277,7 @@ def test_a_declared_time_column_keeps_the_temporal_split_and_says_so(
         )
         for index, (x, y) in enumerate(points)
     ]
-    spec = config(written(tmp_path, features), time_column="when")
+    spec = config(written(tmp_path, features), time="when")
     frame = geospatial.GEOSPATIAL.read(spec)[0]
     split = geospatial.GEOSPATIAL.constrain(spec, tasks.Task.REGRESSION).split(
         frame
@@ -326,7 +331,7 @@ def test_no_block_duplicate_or_group_straddles_a_split(seed, count, duplicates):
         return
     side = sides(split, count)
     side_of = {}
-    places = blocks.label(points, splitter.side)
+    places = blocks.Blocks(points=points).label(splitter.side)
     for key in (places, frame["team"].to_numpy(), [tuple(p) for p in points]):
         side_of.clear()
         for row, value in enumerate(key):
@@ -349,7 +354,9 @@ def test_the_survey_adds_spatial_findings_to_the_profilers_portrait(tmp_path):
     ]
     spec = config(written(tmp_path, features))
     frame = geospatial.GEOSPATIAL.read(spec)[0]
-    manifest = tabular.manifested(frame, "y", spec.data.uri, "geospatial")
+    manifest = tabular.Snapshot(frame=frame, uri=spec.data.uri).manifest(
+        "y", "geospatial"
+    )
     found = geospatial.GEOSPATIAL.survey(
         spec, frame, manifest, tasks.Task.BINARY
     )
@@ -366,20 +373,20 @@ def test_the_featuriser_decoder_and_cost_follow_the_shared_contract():
     plan = scmle.contracts.data.Blueprint(
         numeric=("geo_x", "geo_y"), categorical=("geo_type",)
     )
-    table = tables.tabulate(
-        collection(
+    table = tables.Layer(
+        document=collection(
             feature({"type": "Point", "coordinates": [i, i * 2]}, y=i % 2)
             for i in range(10)
         )
-    )
+    ).tabulate()
     values = geospatial.GEOSPATIAL.featurise(
         plan, scmle.contracts.data.Preprocessing()
     ).fit_transform(table)
     assert values.shape[0] == 10
     assert geospatial.GEOSPATIAL.decode(("a", "b")) == ("a", "b")
-    assert geospatial.GEOSPATIAL.cost(1000, 10, 2, 600.0) > profiler.estimate(
+    assert geospatial.GEOSPATIAL.cost(
         1000, 10, 2, 600.0
-    )
+    ) > pricing.Price.estimate(1000, 10, 2, 600.0)
 
 
 def test_the_declared_capabilities_cover_real_families_and_regression():
@@ -409,7 +416,7 @@ def test_the_neighbour_search_is_not_a_quadratic_python_loop():
         )
         for index, (x, y) in enumerate(points)
     )
-    collected = dataset.Dataset(features, crs="EPSG:3857")
+    collected = dataset.Dataset(features=features, crs="EPSG:3857")
     started = time.perf_counter()
     edges = collected.connect(4)
     assert time.perf_counter() - started < 1.0
@@ -423,7 +430,7 @@ def test_neighbours_break_distance_ties_by_feature_index():
         )
         for index, x in enumerate([0.0, 1.0, -1.0, 2.0, -2.0])
     )
-    edges = dataset.Dataset(marks, crs="EPSG:3857").connect(1)
+    edges = dataset.Dataset(features=marks, crs="EPSG:3857").connect(1)
     assert edges == ((0, 1), (0, 2), (1, 3), (2, 4))
 
 
@@ -437,7 +444,7 @@ def test_equal_numeric_labels_report_an_unestimable_autocorrelation():
         )
         for index in range(6)
     )
-    report = dataset.Dataset(marks, crs="EPSG:3857").curate()
+    report = dataset.Dataset(features=marks, crs="EPSG:3857").curate()
     autocorrelation = report.profile["spatial_autocorrelation"]
     assert autocorrelation["status"] == "not_estimable"
 
@@ -456,7 +463,7 @@ def test_the_lifecycle_preparer_derives_its_block_side_by_default():
         )
     )
     preparer = scmle.pipeline.kinds.preparers.geospatial.Geospatial(
-        dataset.Dataset(marks, crs="EPSG:3857")
+        dataset.Dataset(features=marks, crs="EPSG:3857")
     )
     assert preparer.side > 1.0
     assert len(preparer.split(0).groups["test"]) >= 1

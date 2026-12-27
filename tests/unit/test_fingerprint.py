@@ -15,7 +15,7 @@ def profile_of(frame, task=tasks.Task.BINARY, **data_overrides):
     spec = tasks.Config(
         data=tasks.Dataset(uri="m", target="y", **data_overrides)
     )
-    manifest = tabular.manifested(frame, "y")
+    manifest = tabular.Snapshot(frame=frame).manifest("y")
     return profiler.Profiler(spec).profile(frame, manifest, task, 0.25)
 
 
@@ -81,7 +81,7 @@ def frame_with_everything(rows=600):
 
 def test_fingerprint_covers_every_dimension():
     result = profile_of(
-        frame_with_everything(), group_column="grp", time_column="when"
+        frame_with_everything(), group="grp", time="when"
     ).overview
     assert set(result) == {
         "shape",
@@ -138,7 +138,7 @@ def test_regression_target_fingerprint():
 
 
 def test_profile_serializes_the_fingerprint():
-    payload = profile_of(frame_with_everything()).to_dict()
+    payload = profile_of(frame_with_everything()).encode()
     assert payload["statistics"]["shape"]["columns"] == 6
     assert payload["columns"]["num"]["outlier_rate"] >= 0
 
@@ -172,7 +172,7 @@ def test_ml_difficulty_fails_closed_when_scores_are_all_undefined(
         fingerprint.model_selection, "cross_val_score", undefined_scores
     )
     spec = tasks.Config(data=tasks.Dataset(uri="m", target="y"))
-    manifest = tabular.manifested(frame, "y")
+    manifest = tabular.Snapshot(frame=frame).manifest("y")
     task = tasks.Task.BINARY
     plan = profiler.Profiler(spec).profile(frame, manifest, task, 0.25).plan
 

@@ -203,7 +203,7 @@ class Screen:
             f.describe(self.ceilings[f.mechanism]) for f in self.suspects
         )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the report to a JSON-ready document.
 
         A suspicion is not a finding, and the document says so.
@@ -596,7 +596,7 @@ def weigh(
         rest = rival(h, pending, problem, apart)
     if rest is not None and h.data is not None:
         path = f"leakage.screen.margin.{h.feature}"
-        rng = randomness.spawn(cfg.seed, path, 0)
+        rng = randomness.Stream(seed=cfg.seed, component=path, index=0).spawn()
         mine = reading(h, h.data, frame, problem)
         suspect = margin(problem, mine, rest, cfg, groups, rng) >= 0
     return bound, suspect

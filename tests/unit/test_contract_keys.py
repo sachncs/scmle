@@ -4,7 +4,7 @@ Each record writes the approved vocabulary (plan/stage_b/
 phase5_vocabulary_rest.md, F3 and F8) while its Python fields keep their
 names. Its `migrations` (or `spelling`) moves the written layout back to the
 version-1 keys and up again, so a version-1 sample still reads where a
-reader exists (`Trial.load`, `Criteria`, `Evidence`), and identity
+reader exists (`Trial.decode`, `Criteria`, `Evidence`), and identity
 digests are computed on the version-1 anchor.
 """
 
@@ -15,6 +15,7 @@ import pathlib
 
 import pytest
 
+from scmle.contracts import budgets
 from scmle.contracts import capabilities
 from scmle.contracts import data
 from scmle.contracts import evaluation
@@ -69,11 +70,11 @@ def finding(identifier):
 
 def manifest():
     return data.Manifest(
-        "ds_1",
-        {"schema": "schema", "data": "data"},
-        10,
-        2,
-        "label",
+        identifier="ds_1",
+        digests={"schema": "schema", "data": "data"},
+        rows=10,
+        columns=2,
+        target="label",
         snapshot="snapshot-1",
         task="binary_classification",
         source=data.Origin(owner="ml-platform"),
@@ -146,7 +147,9 @@ def records_by_kind():
         quality=("q",),
         risks=("r",),
         summary={},
-        plan=data.Blueprint(("x",), (), extras=("raw",), cardinal=("c",)),
+        plan=data.Blueprint(
+            numeric=("x",), categorical=(), extras=("raw",), cardinal=("c",)
+        ),
         overview={"shape": {}},
         evidence=({"seed": 1},),
     )
@@ -174,7 +177,7 @@ def records_by_kind():
         fields=("email",),
         thresholds={"latency": 1.0},
     )
-    budget = performance.Budget({performance.Operation.INGEST: 2.0}, memory=1.0)
+    budget = budgets.Budget({performance.Operation.INGEST: 2.0}, memory=1.0)
     return {
         "declaration": (
             declaration,
@@ -263,13 +266,13 @@ def multiword(layout):
 @pytest.mark.parametrize("kind", KINDS)
 def test_a_record_writes_the_new_keys_and_moves_to_version_one(kind):
     record, old, new = records_by_kind()[kind]
-    written = record.to_dict()
+    written = record.encode()
     assert new <= set(written)
     assert not old & set(written)
     stored = {k: v for k, v in written.items() if k != records.KEY}
-    first = records.downgrade(type(record).migrations, stored)
+    first = records.History(type(record).migrations).downgrade(stored)
     assert old <= set(first)
-    assert records.upgrade(type(record).migrations, first, 1) == stored
+    assert records.History(type(record).migrations).upgrade(first, 1) == stored
 
 
 @pytest.mark.parametrize(
@@ -277,33 +280,32 @@ def test_a_record_writes_the_new_keys_and_moves_to_version_one(kind):
 )
 def test_a_flat_record_writes_no_multi_word_key(kind):
     record = records_by_kind()[kind][0]
-    assert multiword(record.to_dict()) == set()
+    assert multiword(record.encode()) == set()
 
 
 def test_the_versioned_records_moved_to_version_two():
     registry = capabilities.Registry.seed()
-    assert capabilities.CAPABILITY_SCHEMA_VERSION == 2
-    assert registry.to_dict()["schema_version"] == 2
-    assert curation().to_dict()["schema_version"] == 2
-    assert data.Datasheet.distill(curation()).to_dict()["schema_version"] == 2
-    families = registry.to_dict()["model_families"]
+    assert capabilities.VERSION == 2
+    assert registry.encode()["schema_version"] == 2
+    assert curation().encode()["schema_version"] == 2
+    assert data.Datasheet.distill(curation()).encode()["schema_version"] == 2
+    families = registry.encode()["model_families"]
     assert {"family", "extras", "failures", "links"} <= set(families[0])
-    first = records.downgrade(
-        capabilities.registry.MIGRATIONS,
-        {k: v for k, v in registry.to_dict().items() if k != records.KEY},
+    first = records.History(capabilities.registry.MIGRATIONS).downgrade(
+        {k: v for k, v in registry.encode().items() if k != records.KEY}
     )
     assert first["model_families"][0]["model_family"] == families[0]["family"]
     assert "cpu_cores" in first["model_families"][0]["resources"]
 
 
 def test_the_grouped_keys_hold_the_right_values():
-    written = curation().to_dict()
+    written = curation().encode()
     assert written["rows"] == {"source": 12, "profiled": 10}
     assert [f["identifier"] for f in written["findings"]["quality"]] == [
         "quality.a"
     ]
     assert written["blockers"] == ["quality.a", "risk.b"]
-    event = records_by_kind()["inference"][0].to_dict()
+    event = records_by_kind()["inference"][0].encode()
     assert event["digests"] == {"model": "model", "payload": "payload"}
 
 
@@ -326,7 +328,7 @@ def trial():
 
 
 def test_a_trial_writes_the_new_keys_and_reads_both_versions():
-    written = trial().to_dict()
+    written = trial().encode()
     assert {
         "identifier",
         "model",
@@ -339,17 +341,17 @@ def test_a_trial_writes_the_new_keys_and_reads_both_versions():
         "training",
     } <= set(written)
     assert multiword(written) == set()
-    assert experiments.Trial.load(written) == trial()
-    first = records.downgrade(experiments.Trial.migrations, written)
+    assert experiments.Trial.decode(written) == trial()
+    first = records.History(experiments.Trial.migrations).downgrade(written)
     assert first["trial_id"] == "trial_001"
     assert first["score_mean"] == 0.7
-    assert experiments.Trial.load(first) == trial()
+    assert experiments.Trial.decode(first) == trial()
 
 
 def test_a_trial_mixing_old_and_new_keys_is_refused():
-    written = trial().to_dict()
+    written = trial().encode()
     with pytest.raises(ValueError, match="overwrite"):
-        experiments.Trial.load({**written, "trial_id": "trial_002"})
+        experiments.Trial.decode({**written, "trial_id": "trial_002"})
 
 
 def policy():
@@ -387,7 +389,7 @@ def test_a_policy_digest_is_anchored_at_version_one():
     stored = json.loads(
         (FIXTURES / "records" / "v1" / "evaluation_policy.json").read_text()
     )
-    assert records.anchor(loaded) == stored
+    assert loaded.anchor() == stored
     pinned = json.loads((FIXTURES / "record_digests.json").read_text())
     digest = hashlib.sha256(loaded.canonize().encode()).hexdigest()
     assert digest == pinned["evaluation_policy"]["sha256"]
@@ -431,7 +433,7 @@ def test_explanation_evidence_writes_the_new_keys_and_reads_version_one():
     )
     assert multiword(written) == set()
     assert explanations.Evidence.model_validate(written) == evidence()
-    first = records.anchor(evidence())
+    first = evidence().anchor()
     assert first["schema_version"] == 1
     assert first["privacy_decision"]["redacted_fields"] == ["email"]
     assert explanations.Evidence.model_validate(first) == evidence()

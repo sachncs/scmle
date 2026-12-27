@@ -29,7 +29,6 @@ from typing import ClassVar
 from typing import Self
 
 from scmle.contracts import errors
-from scmle.contracts import evidence
 from scmle.contracts import qualification
 from scmle.contracts import records
 
@@ -122,7 +121,7 @@ class Lead:
         else:
             if self.seconds is None:
                 raise errors.InputError("a known as-of rule needs seconds")
-            qualification.finite(self.seconds, "seconds")
+            qualification.Field("seconds").finite(self.seconds)
 
     @classmethod
     def unknown(cls) -> Self:
@@ -138,7 +137,7 @@ class Lead:
         """Whether a lead is stated."""
         return self.kind is not Cutoff.UNKNOWN
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the rule to a JSON-ready record.
 
         Returns:
@@ -147,7 +146,7 @@ class Lead:
         return {"kind": self.kind.value, "seconds": self.seconds}
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a rule from a record, rejecting unknown or missing fields.
 
         Args:
@@ -158,7 +157,7 @@ class Lead:
             The rule. Unexpected or missing fields, an unknown `kind` and
             an invalid rule are rejected with a `ValueError`.
         """
-        layout = qualification.require(cls, record)
+        layout = qualification.Stored(cls).require(record)
         return cls(Cutoff(layout["kind"]), layout["seconds"])
 
 
@@ -229,7 +228,7 @@ class Attestation:
         ):
             if not isinstance(getattr(self, name), str):
                 raise errors.InputError(f"{name} must be text")
-            evidence.require(getattr(self, name), name)
+            qualification.Field(name).require(getattr(self, name))
         issued = parse(self.date, "date")
         if parse(self.expires, "expires") < issued:
             raise errors.InputError("expires must not precede date")
@@ -246,7 +245,7 @@ class Attestation:
         issued = parse(self.date, "date")
         return issued <= day <= parse(self.expires, "expires")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the record to a JSON-ready dict.
 
         Returns:
@@ -255,7 +254,7 @@ class Attestation:
         return dataclasses.asdict(self)
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the record, rejecting unknown or missing fields.
 
         Args:
@@ -266,7 +265,7 @@ class Attestation:
             The record. Unexpected or missing fields, empty text and invalid
             dates are rejected with a `ValueError`.
         """
-        layout = qualification.require(cls, record)
+        layout = qualification.Stored(cls).require(record)
         return cls(**layout)
 
 
@@ -295,11 +294,11 @@ class Reconstruction:
                 not a non-negative integer or exceeds `rows`, or `tolerance`
                 is outside [0, 1].
         """
-        qualification.count(self.rows, "rows", minimum=1)
-        qualification.count(self.mismatched, "mismatched")
+        qualification.Field("rows").count(self.rows, minimum=1)
+        qualification.Field("mismatched").count(self.mismatched)
         if self.mismatched > self.rows:
             raise errors.InputError("mismatched must not exceed rows")
-        qualification.probability(self.tolerance, "tolerance")
+        qualification.Field("tolerance").probability(self.tolerance)
 
     @property
     def rate(self) -> float:
@@ -311,7 +310,7 @@ class Reconstruction:
         """Whether the disagreement share is within the tolerance."""
         return self.rate <= self.tolerance
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the record to a JSON-ready dict.
 
         Returns:
@@ -320,7 +319,7 @@ class Reconstruction:
         return dataclasses.asdict(self)
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the record, rejecting unknown or missing fields.
 
         Args:
@@ -330,7 +329,7 @@ class Reconstruction:
             The record. Unexpected or missing fields and invalid values are
             rejected with a `ValueError`.
         """
-        return cls(**qualification.require(cls, record))
+        return cls(**qualification.Stored(cls).require(record))
 
 
 def promote(layout: records.Layout) -> records.Layout:
@@ -342,7 +341,7 @@ def promote(layout: records.Layout) -> records.Layout:
     Returns:
         The record with its rule and attestation in the version-2 layout.
     """
-    return shift(layout, records.upgrade)
+    return shift(layout, records.History.upgrade)
 
 
 def demote(layout: records.Layout) -> records.Layout:
@@ -354,20 +353,18 @@ def demote(layout: records.Layout) -> records.Layout:
     Returns:
         The record with its rule and attestation in the version-1 layout.
     """
-    return shift(layout, records.downgrade)
+    return shift(layout, records.History.downgrade)
 
 
 def shift(
     layout: records.Layout,
-    move: Callable[
-        [tuple[records.Migration, ...], records.Layout, int], records.Layout
-    ],
+    move: Callable[[records.History, records.Layout, int], records.Layout],
 ) -> records.Layout:
     """Moves the rule and the attestation of a `Pedigree` layout.
 
     Args:
         layout: The record, its own keys at version 2.
-        move: `records.upgrade` or `records.downgrade`.
+        move: `records.History.upgrade` or `records.History.downgrade`.
 
     Returns:
         A copy with `lead` and `attestation` moved; a part that is not an
@@ -376,7 +373,11 @@ def shift(
     moved = dict(layout)
     for key, kind in (("lead", Lead), ("attestation", Attestation)):
         if isinstance(moved.get(key), Mapping):
-            moved[key] = move(kind.migrations, dict(moved[key]), records.ORIGIN)
+            moved[key] = move(
+                records.History(kind.migrations),
+                dict(moved[key]),
+                records.ORIGIN,
+            )
     return moved
 
 
@@ -442,11 +443,11 @@ class Pedigree:
                 the wrong type, or the as-of rule, its source, the
                 attestation and the reconstruction are inconsistent.
         """
-        evidence.require(self.name, "name")
-        evidence.require(self.writer, "writer")
-        qualification.tupled(self.definitions, "definitions")
+        qualification.Field("name").require(self.name)
+        qualification.Field("writer").require(self.writer)
+        qualification.Field("definitions").tupled(self.definitions)
         for note in self.definitions:
-            evidence.require(note, "definitions")
+            qualification.Field("definitions").require(note)
         for value, kind in (
             (self.origin, Origin),
             (self.stamp, Stamp),
@@ -501,7 +502,7 @@ class Pedigree:
             return qualification.Tier.ATTESTED
         return qualification.Tier.UNVERIFIED
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the record to a JSON-ready dict.
 
         Returns:
@@ -515,23 +516,23 @@ class Pedigree:
             "stamp": self.stamp.value,
             "overwritten": self.overwritten.value,
             "definitions": list(self.definitions),
-            "lead": self.lead.to_dict(),
+            "lead": self.lead.encode(),
             "provenance": self.provenance.value,
             "availability": self.availability.value,
             "attestation": None
             if self.attestation is None
-            else self.attestation.to_dict(),
+            else self.attestation.encode(),
             "reconstruction": None
             if self.reconstruction is None
-            else self.reconstruction.to_dict(),
+            else self.reconstruction.encode(),
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a record, rejecting unknown or missing fields.
 
         Args:
-            record: A mapping in the form `to_dict` returns, or its version-1
+            record: A mapping in the form `encode` returns, or its version-1
                 layout.
 
         Returns:
@@ -539,7 +540,7 @@ class Pedigree:
             value and an inconsistent record are rejected with a
             `ValueError`.
         """
-        layout = qualification.require(cls, record)
+        layout = qualification.Stored(cls).require(record)
         attestation = layout["attestation"]
         reconstruction = layout["reconstruction"]
         return cls(
@@ -549,15 +550,15 @@ class Pedigree:
             stamp=Stamp(layout["stamp"]),
             overwritten=Overwritten(layout["overwritten"]),
             definitions=tuple(layout["definitions"]),
-            lead=Lead.from_dict(layout["lead"]),
+            lead=Lead.decode(layout["lead"]),
             provenance=Provenance(layout["provenance"]),
             availability=Availability(layout["availability"]),
             attestation=None
             if attestation is None
-            else Attestation.from_dict(attestation),
+            else Attestation.decode(attestation),
             reconstruction=None
             if reconstruction is None
-            else Reconstruction.from_dict(reconstruction),
+            else Reconstruction.decode(reconstruction),
         )
 
 
@@ -592,7 +593,7 @@ def forward(document: records.Layout) -> records.Layout:
     Returns:
         The table with each field record in the version-2 layout.
     """
-    return travel(document, records.upgrade)
+    return travel(document, records.History.upgrade)
 
 
 def backward(document: records.Layout) -> records.Layout:
@@ -604,20 +605,18 @@ def backward(document: records.Layout) -> records.Layout:
     Returns:
         The table with each field record in the version-1 layout.
     """
-    return travel(document, records.downgrade)
+    return travel(document, records.History.downgrade)
 
 
 def travel(
     document: records.Layout,
-    move: Callable[
-        [tuple[records.Migration, ...], records.Layout, int], records.Layout
-    ],
+    move: Callable[[records.History, records.Layout, int], records.Layout],
 ) -> records.Layout:
     """Moves every field record of a `Dictionary` document.
 
     Args:
         document: The table without its version key.
-        move: `records.upgrade` or `records.downgrade`.
+        move: `records.History.upgrade` or `records.History.downgrade`.
 
     Returns:
         A copy with each field record that is an object moved; anything else
@@ -629,7 +628,7 @@ def travel(
     return {
         **document,
         "fields": [
-            move(Pedigree.migrations, dict(f), records.ORIGIN)
+            move(records.History(Pedigree.migrations), dict(f), records.ORIGIN)
             if isinstance(f, Mapping)
             else f
             for f in fields
@@ -660,7 +659,7 @@ class Dictionary:
         Raises:
             ValueError: If `fields` is not a tuple or names repeat.
         """
-        qualification.tupled(self.fields, "fields")
+        qualification.Field("fields").tupled(self.fields)
         names = [f.name for f in self.fields]
         if len(set(names)) != len(names):
             raise errors.InputError("field names must be unique")
@@ -726,7 +725,7 @@ class Dictionary:
         """
         return {f.name: f.tier(today) for f in self.fields}
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the table to a JSON-ready document.
 
         Returns:
@@ -734,15 +733,15 @@ class Dictionary:
         """
         return {
             records.KEY: records.ORIGIN + len(self.migrations),
-            "fields": [f.to_dict() for f in self.fields],
+            "fields": [f.encode() for f in self.fields],
         }
 
     @classmethod
-    def from_dict(cls, document: Mapping[str, Any]) -> Self:
+    def decode(cls, document: Mapping[str, Any]) -> Self:
         """Rebuilds a table of any stored version, rejecting unknown fields.
 
         Args:
-            document: A mapping in the form `to_dict` returns, or the
+            document: A mapping in the form `encode` returns, or the
                 version-1 form with `format_version` 1.
 
         Returns:
@@ -755,13 +754,15 @@ class Dictionary:
         """
         if records.KEY not in document and LEGACY not in document:
             raise errors.InputError("the table carries no schema_version")
-        layout = records.load(cls.__name__, cls.migrations, document, LEGACY)
+        layout = records.History(cls.migrations, cls.__name__, LEGACY).load(
+            document
+        )
         extra = sorted(set(layout) - {records.KEY, "fields"})
         if extra:
             raise errors.InputError(f"unexpected field(s): {extra}")
         if "fields" not in layout:
             raise errors.InputError("missing field(s): ['fields']")
-        return cls(tuple(Pedigree.from_dict(f) for f in layout["fields"]))
+        return cls(tuple(Pedigree.decode(f) for f in layout["fields"]))
 
     def digest(self) -> str:
         """Hashes the table, anchored at its version-1 form.
@@ -773,11 +774,11 @@ class Dictionary:
             the field records in their version-1 layout) as JSON with sorted
             keys and no whitespace.
         """
-        layout = self.to_dict()
+        layout = self.encode()
         del layout[records.KEY]
         anchored = {
             LEGACY: records.ORIGIN,
-            **records.downgrade(self.migrations, layout),
+            **records.History(self.migrations).downgrade(layout),
         }
         text = json.dumps(anchored, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(text.encode("utf-8")).hexdigest()

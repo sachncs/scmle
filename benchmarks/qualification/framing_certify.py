@@ -149,7 +149,9 @@ def world(
         The outcome `y`, the model's action `a`, the baseline's action `b`
         (each 0/1 per row) and the cluster index of each row.
     """
-    rng = randomness.spawn(seed, "framing.world", clusters)
+    rng = randomness.Stream(
+        seed=seed, component="framing.world", index=clusters
+    ).spawn()
     concentration = (1 - RHO) / RHO
     prevalence = rng.beta(
         PREVALENCE * concentration,
@@ -334,7 +336,9 @@ def label_world(
     Returns:
         A boolean array of observed outcomes and the 0/1 array `b`.
     """
-    rng = randomness.spawn(seed, "framing.labels", int(planted))
+    rng = randomness.Stream(
+        seed=seed, component="framing.labels", index=int(planted)
+    ).spawn()
     b = (rng.random(LABEL_ROWS) < B_SHARE).astype(float)
     if planted:
         keep = rng.uniform(0.0, 0.3)
@@ -373,7 +377,9 @@ def label_certificate(
         detected=detected,
         clean=LABEL_RUNS,
         alarms=alarms,
-        seeds=randomness.seed(offset, "framing.certify.labels", 0),
+        seeds=randomness.Stream(
+            seed=offset, component="framing.certify.labels", index=0
+        ).path(),
     )
     cert = certificates.certify(
         baseline.DETECTOR_ID,
@@ -503,7 +509,9 @@ def omission_frame(
     Returns:
         The 600-row exploration table and the pilot's 0/1 actions.
     """
-    rng = randomness.spawn(seed, "framing.omission", int(flips))
+    rng = randomness.Stream(
+        seed=seed, component="framing.omission", index=int(flips)
+    ).spawn()
     n = 600
     y = (rng.random(n) < FLIP_PREVALENCE).astype(int)
     if flips:
@@ -602,7 +610,7 @@ def omission_rows(offset: int, runs: int) -> dict[str, Any]:
 
 
 def fuzz_rows(count: int = 1000) -> dict[str, Any]:
-    """Malformed charter records that `from_dict` wrongly accepts.
+    """Malformed charter records that `decode` wrongly accepts.
 
     Args:
         count: Number of malformed records to try.
@@ -644,7 +652,7 @@ def fuzz_rows(count: int = 1000) -> dict[str, Any]:
             case _:
                 record["quota"] = float(rng.choice([0, -3]))
         try:
-            contracts.Charter.from_dict(record)
+            contracts.Charter.decode(record)
             accepted += 1
         except (ValueError, KeyError, TypeError):
             pass

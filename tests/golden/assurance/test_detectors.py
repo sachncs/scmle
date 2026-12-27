@@ -8,6 +8,7 @@ import pandas
 from scmle.assurance.detectors import certificates
 from scmle.assurance.detectors import duplicates
 from scmle.assurance.detectors import hashing
+from scmle.assurance.detectors import imputation
 from scmle.assurance.detectors import intervals
 from scmle.assurance.detectors import labels
 from scmle.assurance.detectors import minhash
@@ -88,15 +89,14 @@ class TestCertificates:
         store.add(bad)
         path = tmp_path / "store.json"
         store.save(path)
-        layout = good.to_dict()
+        layout = good.encode()
         golden.check(
             "detectors_certificates",
             {
                 "certification": layout,
                 "key": good.key,
                 "certified": [good.certified, bad.certified],
-                "roundtrip": certificates.Certification.from_dict(layout)
-                == good,
+                "roundtrip": certificates.Certification.decode(layout) == good,
                 "stamp": certificates.stamp(dict(layout)),
                 "unstamp": certificates.unstamp(dict(layout)),
                 "nest": certificates.nest(dict(layout)),
@@ -114,7 +114,7 @@ class TestCertificates:
                     for d in qualification.Decision
                     for a in certificates.Authority
                 },
-                "store": store.to_dict(),
+                "store": store.encode(),
                 "certificates": store.certificates,
                 "current": [
                     store.current("det", CODE),
@@ -132,10 +132,8 @@ class TestCertificates:
                     golden.outcome(store.authorise, "det", CODE, d)
                     for d in ("d1", "d3")
                 ],
-                "load": certificates.Store.load(path).to_dict(),
-                "from_dict": certificates.Store.from_dict(
-                    store.to_dict()
-                ).to_dict(),
+                "load": certificates.Store.load(path).encode(),
+                "from_dict": certificates.Store.decode(store.encode()).encode(),
                 "audit": certificates.audit(
                     store,
                     {
@@ -273,7 +271,7 @@ class TestDuplicates:
                 "assess": duplicates.assess(frame, target="y"),
                 "assess_columns": duplicates.assess(
                     frame, columns=["c"]
-                ).to_dict(),
+                ).encode(),
             },
         )
 
@@ -328,7 +326,7 @@ class TestLabels:
                 "detect": labels.detect(features, flipped, 0),
                 "detect_audited": labels.detect(
                     features, flipped, 0, audit
-                ).to_dict(),
+                ).encode(),
             },
         )
 
@@ -430,15 +428,17 @@ class TestMissingness:
                     61,
                 ),
                 "provision": [
-                    missingness.provision(s) for s in ("mean", "median")
+                    imputation.Imputer(s).build() for s in ("mean", "median")
                 ],
                 "imputers": golden.outcome(
-                    missingness.imputers, values, "mean", 0, 3
+                    imputation.Imputer("mean").folds, values, 0, 3
                 ),
                 "fit": golden.outcome(
-                    missingness.fit, values, "median", numpy.arange(100)
+                    imputation.Imputer("median").fit,
+                    values,
+                    numpy.arange(100),
                 ),
-                "benchmark": missingness.benchmark(values, folds=3),
+                "benchmark": imputation.Benchmark(folds=3).measure(values),
             },
         )
 
@@ -484,7 +484,7 @@ class TestSentinels:
                 "spot": sentinels.spot("a", frame["a"]),
                 "scour": sentinels.scour("c", frame["c"], ("n/a",)),
                 "hunt": report,
-                "to_dict": report.to_dict(),
+                "to_dict": report.encode(),
                 "coded": sentinels.coded(frame, report),
                 "nullify": sentinels.nullify(frame, report),
                 "placeholders": sentinels.placeholders(frame),

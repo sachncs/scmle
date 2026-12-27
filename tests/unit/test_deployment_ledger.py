@@ -154,7 +154,7 @@ def test_challenger_decisions_are_replayed_exactly():
     )
     step = ledger.sequence().rule.step(
         ledger.sequence().state,
-        deployment_ledger.sequential_tests.online_fdr.Evidence(e=100.0),
+        deployment_ledger.spending.online_fdr.Evidence(e=100.0),
     )
     good = {
         "name": "c1",
@@ -190,9 +190,9 @@ def test_an_attestation_is_bound_to_its_question_hash():
     with pytest.raises(
         deployment_ledger.MisuseError, match="different question"
     ):
-        ledger.commit(deployment_ledger.ATTESTATION, wrong.to_dict())
+        ledger.commit(deployment_ledger.ATTESTATION, wrong.encode())
     ledger.commit(
-        deployment_ledger.ATTESTATION, reply(identity, digest).to_dict()
+        deployment_ledger.ATTESTATION, reply(identity, digest).encode()
     )
     assert ledger.pending() == []
 
@@ -208,7 +208,7 @@ def test_an_attestation_signed_with_a_system_key_is_refused():
     with pytest.raises(deployment_ledger.MisuseError, match="system holds"):
         ledger.commit(
             deployment_ledger.ATTESTATION,
-            reply(identity, digest, key=SYSTEM_KEY).to_dict(),
+            reply(identity, digest, key=SYSTEM_KEY).encode(),
         )
 
 
@@ -216,11 +216,11 @@ def test_an_escalation_is_answered_once_and_timeouts_close_it():
     ledger = make()
     identity, digest = escalate(ledger)
     ledger.commit(
-        deployment_ledger.ATTESTATION, reply(identity, digest).to_dict()
+        deployment_ledger.ATTESTATION, reply(identity, digest).encode()
     )
     with pytest.raises(deployment_ledger.MisuseError, match="already closed"):
         ledger.commit(
-            deployment_ledger.ATTESTATION, reply(identity, digest).to_dict()
+            deployment_ledger.ATTESTATION, reply(identity, digest).encode()
         )
     other, ignored = escalate(ledger, "rollback")
     ledger.commit(
@@ -262,8 +262,8 @@ def test_attestation_signature_and_fields():
     answer = reply("esc-1", "a" * 64)
     assert answer.verify(KEY)
     assert not answer.verify("another key")
-    assert not deployment_ledger.Attestation.from_dict(
-        {**answer.to_dict(), "statement": "changed"}
+    assert not deployment_ledger.Attestation.decode(
+        {**answer.encode(), "statement": "changed"}
     ).verify(KEY)
     with pytest.raises(deployment_ledger.MisuseError, match="expires"):
         reply("esc-1", "a" * 64, expires="2026-01-01")
@@ -272,7 +272,7 @@ def test_attestation_signature_and_fields():
     with pytest.raises(deployment_ledger.MisuseError, match="statement"):
         reply("esc-1", "a" * 64, statement=" ")
     with pytest.raises(deployment_ledger.MisuseError, match="unexpected"):
-        deployment_ledger.Attestation.from_dict({"escalation_id": "x"})
+        deployment_ledger.Attestation.decode({"escalation_id": "x"})
 
 
 def test_halt_is_released_only_with_a_recalibration():

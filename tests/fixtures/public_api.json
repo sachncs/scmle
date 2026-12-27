@@ -141,13 +141,13 @@
     "scmle.data.catalog": {
       "Catalog": {
         "kind": "class",
-        "signature_sha256": "97e538a625751125259a6b808e3fda11ce095f384a4de3aad5f04a2c73644907"
+        "signature_sha256": "693f0d23db9185f232c14f10f4b78b115698fe4eb81a429b709a3c62257be4e5"
       }
     },
     "scmle.data.modalities.audio.wav": {
-      "pcm": {
-        "kind": "callable",
-        "signature_sha256": "c488893b3b946d797459363f2035d624114a5cd6680eda56ead815b3e14e572e"
+      "Wav": {
+        "kind": "class",
+        "signature_sha256": "12c409a4fa9ab8c55bb703049995b5bb43b92df28e2b27c2093a465cd2018874"
       }
     },
     "scmle.data.splitting.splitters.spatial": {
@@ -255,7 +255,7 @@
       },
       "Runtime": {
         "kind": "class",
-        "signature_sha256": "0d559119c2ade1bcf1696e4c17b4abf2d453b33da35216fba6b11c31cf166fc6"
+        "signature_sha256": "910174bde369910340501e4b91eb296a444b491419bc768b56216b4f0cfc77c3"
       },
       "Secret": {
         "kind": "class",
@@ -264,10 +264,6 @@
       "Source": {
         "kind": "class",
         "signature_sha256": "8a2809b48cc3d3a1fb6ab63643a2d2ce9f7368f7697ff40d5f5f8960c6168052"
-      },
-      "audit": {
-        "kind": "callable",
-        "signature_sha256": "9acbba036aa2a1c4e1e223398c8a400876e79d7c0fe47d6110bce14658b1d2e7"
       }
     },
     "scmle.deploy.control": {
@@ -891,13 +887,13 @@
     "scmle.pipeline.kinds.preparers.raster": {
       "Imagery": {
         "kind": "class",
-        "signature_sha256": "7dd086529daa8eeede38c385b126d4cb3f87eb459e72d7cdf160f52fb426c896"
+        "signature_sha256": "86c4b4060787d6516dd0762e4fb7d6f8b8f4446a9fd056268aa65a77c567859c"
       }
     },
     "scmle.pipeline.kinds.preparers.video": {
       "Footage": {
         "kind": "class",
-        "signature_sha256": "a8ec677208f85d5e7850b2524a98f0e667e46f11718927ac3608741af9967615"
+        "signature_sha256": "67f75731e41a206a2c28c4b76328c0d31b9fc98512a0639a3d3f6954fbd20892"
       }
     },
     "scmle.pipeline.kinds.raster": {
@@ -1020,10 +1016,6 @@
       "TransientError": {
         "kind": "class",
         "signature_sha256": "ac48ce8e419a9558b2d5a642ab88618a1e3c2e24d2e203a5aabe0c868a664234"
-      },
-      "call": {
-        "kind": "callable",
-        "signature_sha256": "5d1024975bdf14f553e8594635616e9add5aa0aabf1a8be98e38eb82b610c357"
       }
     },
     "scmle.security.access": {

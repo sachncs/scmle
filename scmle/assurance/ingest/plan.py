@@ -83,7 +83,7 @@ def persist(
     """
     path = run_dir / name
     run_dir.mkdir(parents=True, exist_ok=True)
-    durability.write(
+    durability.disk.write(
         path, (json.dumps(document, indent=2, sort_keys=True) + "\n").encode()
     )
     return path
@@ -132,7 +132,7 @@ class Plan:
             The catalog of the profiled tables.
         """
         self.catalog = profile.inventory(self.source, self.settings.tables)
-        persist(self.directory, CATALOG, self.catalog.to_dict())
+        persist(self.directory, CATALOG, self.catalog.encode())
         return self.catalog
 
     def infer(self) -> dict[str, grain.Scan]:
@@ -159,7 +159,7 @@ class Plan:
                 self.settings.width,
             )
         document: dict[str, Any] = {
-            "tables": {n: s.to_dict() for n, s in self.scans.items()},
+            "tables": {n: s.encode() for n, s in self.scans.items()},
             "partial": catalog.partial
             or any(s.partial for s in self.scans.values()),
             "verdict": None,
@@ -172,7 +172,7 @@ class Plan:
                 self.settings.unit,
                 self.scans[target],
             )
-            document["verdict"] = self.verdict.to_dict()
+            document["verdict"] = self.verdict.encode()
         elif self.settings.unit is not None:
             self.verdict = grain.Verdict(
                 grain.UNKNOWN,
@@ -181,7 +181,7 @@ class Plan:
                 "target table was not profiled (budget or scope)",
                 ("raise the ingest budget",),
             )
-            document["verdict"] = self.verdict.to_dict()
+            document["verdict"] = self.verdict.encode()
         persist(self.directory, GRAIN, document)
         return self.scans
 
@@ -207,7 +207,7 @@ class Plan:
             self.settings.declared,
             self.settings.orphans,
         )
-        persist(self.directory, JOINS, self.graph.to_dict())
+        persist(self.directory, JOINS, self.graph.encode())
         return self.graph
 
     def execute(self) -> dict[str, Any]:
@@ -229,7 +229,7 @@ class Plan:
             verdict (None if none), the number of accepted links and the
             open questions.
         """
-        document = self.meter.to_dict()
+        document = self.meter.encode()
         document["source_queries"] = self.source.queries
         persist(self.directory, BUDGET, document)
         return {

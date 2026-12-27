@@ -119,7 +119,7 @@ class Verdict:
     reasons: tuple[str, ...] = ()
     checked: bool = False
 
-    KEYS: ClassVar[records.Migration] = records.nest(
+    KEYS: ClassVar[records.Migration] = records.Nested(
         {},
         groups={
             "missing": {
@@ -130,7 +130,7 @@ class Verdict:
     )
     """Version-1 keys to the written ones; `downgrade` restores version 1."""
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
 
         Returns:
@@ -191,7 +191,7 @@ class Plan:
     )
     """Version-1 keys to the written ones; `downgrade` restores version 1."""
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready plan.
 
         Returns:
@@ -207,7 +207,7 @@ class Plan:
             "multiverse": list(self.multiverse),
             "order": list(self.order),
             "order_chartered": self.chartered,
-            "strategies": [v.to_dict() for v in self.verdicts],
+            "strategies": [v.encode() for v in self.verdicts],
         }
         if self.status == NOT_IDENTIFIED:
             record["estimate"] = None

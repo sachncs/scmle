@@ -43,12 +43,12 @@ def test_late_work_reports_no_negative_time_left() -> None:
 
 
 def test_work_that_fits_is_stopped_by_the_memory_limit(monkeypatch) -> None:
-    monkeypatch.setattr(limits, "watermark", lambda: HUGE)
+    monkeypatch.setattr(limits.Table, "watermark", staticmethod(lambda: HUGE))
     assert governor().overdue(0.0) == "memory limit reached"
 
 
 def test_the_first_trial_runs_above_the_memory_limit(monkeypatch) -> None:
-    monkeypatch.setattr(limits, "watermark", lambda: HUGE)
+    monkeypatch.setattr(limits.Table, "watermark", staticmethod(lambda: HUGE))
     found = governor()
     assert found.skip(first=True) is None
     assert found.skip(first=False) == (
@@ -63,7 +63,7 @@ def test_a_closed_trial_window_is_named() -> None:
 
 
 def test_the_report_names_every_limit_and_its_enforcement() -> None:
-    found = governor(time_budget_seconds=100).report()
+    found = governor(budget=100).report()
     assert found["time_budget"]["within_limit"] is True
     assert 0.0 <= found["time_budget"]["elapsed_seconds"] < 100
     assert found["cpu"]["enforcement"] == "no cap configured"
@@ -78,18 +78,18 @@ def test_the_report_names_every_limit_and_its_enforcement() -> None:
 
 
 def test_peak_memory_is_a_positive_number_of_gigabytes() -> None:
-    assert 0.0 < limits.watermark() < HUGE
+    assert 0.0 < limits.Table.watermark() < HUGE
 
 
 def test_the_footprint_follows_children_only(monkeypatch) -> None:
     table = {1: (0, 10), 2: (1, 20), 3: (2, 30), 4: (9, 40)}
-    monkeypatch.setattr(limits, "pids", lambda: table)
-    assert limits.footprint(1) == {1: 10, 2: 20, 3: 30}
+    monkeypatch.setattr(limits.Ps, "rows", lambda self: table)
+    assert limits.Ps().footprint(1) == {1: 10, 2: 20, 3: 30}
 
 
 def test_the_process_table_lists_this_process() -> None:
-    # `pids` reads the platform's own table: /proc, `ps` or psutil.
-    table = limits.pids()
+    # `Table.current` reads the platform's own table: /proc, `ps` or psutil.
+    table = limits.Table.current().rows()
     assert table[os.getpid()][0] == os.getppid()
     assert table[os.getpid()][1] > 0
 
@@ -97,10 +97,10 @@ def test_the_process_table_lists_this_process() -> None:
 @pytest.mark.skipif(
     limits.WINDOWS,
     reason="Windows has no native `ps` (a `ps` on PATH is MSYS's and lists "
-    "MSYS pids); `pids` reads psutil there, tested above",
+    "MSYS pids); `Table.current` reads psutil there, tested above",
 )
 def test_the_ps_table_lists_this_process() -> None:
-    table = limits.ps_table()
+    table = limits.Ps().rows()
     assert table[os.getpid()][0] == os.getppid()
 
 
@@ -115,7 +115,7 @@ def test_the_psutil_table_skips_processes_without_memory(monkeypatch) -> None:
         ]
     )
     monkeypatch.setitem(sys.modules, "psutil", fake)
-    assert limits.psutil_table() == {5: (1, 7)}
+    assert limits.Psutil().rows() == {5: (1, 7)}
 
 
 def test_the_proc_table_reads_parent_and_resident_pages(
@@ -132,15 +132,15 @@ def test_the_proc_table_reads_parent_and_resident_pages(
 
     monkeypatch.setattr(limits, "pathlib", types.SimpleNamespace(Path=path))
     page = mmap.PAGESIZE
-    assert limits.tabulate() == {42: (7, 25 * page)}
+    assert limits.Proc().rows() == {42: (7, 25 * page)}
 
 
 def test_the_child_sends_its_value_or_its_failure() -> None:
     receiver, sender = multiprocessing.Pipe(duplex=False)
-    limits.execute(sender, abs, -3)
+    limits.Supervisor.execute(sender, abs, -3)
     assert receiver.recv() == (True, 3)
     receiver, sender = multiprocessing.Pipe(duplex=False)
-    limits.execute(sender, explode, 1)
+    limits.Supervisor.execute(sender, explode, 1)
     succeeded, failure = receiver.recv()
     assert succeeded is False
     assert failure["kind"] == "ValueError"
@@ -178,7 +178,7 @@ def test_the_proc_table_reads_the_lowercase_statm(
         limits, "pathlib", types.SimpleNamespace(Path=lambda text: root)
     )
     page = mmap.PAGESIZE
-    assert limits.tabulate() == {42: (7, 25 * page)}
+    assert limits.Proc().rows() == {42: (7, 25 * page)}
 
 
 def test_a_process_with_a_non_ascii_name_is_still_counted(
@@ -202,7 +202,7 @@ def test_a_process_with_a_non_ascii_name_is_still_counted(
             Path=lambda path: real(proc) if path == "/proc" else real(path)
         ),
     )
-    table = limits.tabulate()
+    table = limits.Proc().rows()
     assert table[4242] == (1, 3 * mmap.PAGESIZE)
 
 
@@ -218,11 +218,11 @@ def test_a_statm_that_is_not_ascii_skips_the_process(
     monkeypatch.setattr(
         limits, "pathlib", types.SimpleNamespace(Path=lambda text: root)
     )
-    assert limits.tabulate() == {}
+    assert limits.Proc().rows() == {}
 
 
 def test_a_cpu_cap_is_reported_word_for_word() -> None:
-    found = governor(cpu_limit=2).report()
+    found = governor(cpu=2).report()
     assert found["cpu"]["enforcement"] == (
         "worker count and library threads capped"
     )

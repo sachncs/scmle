@@ -32,7 +32,7 @@ class Recommendation:
     message: str
     setting: str = ""
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-serializable mapping.
 
         Returns:
@@ -95,7 +95,7 @@ class Imbalance(Advisor):
                     "imbalance",
                     "choose a decision threshold from your real costs "
                     "instead of the default 0.5",
-                    "decision.threshold_objective",
+                    "decision.objective",
                 )
             )
         return advice
@@ -162,8 +162,8 @@ class Leakage(Advisor):
                 "possible leakage (a statistical suspicion, not proof) in "
                 + ", ".join(suspects)
                 + ". List columns that are only known after the outcome in "
-                "data.unavailable_at_prediction",
-                "data.unavailable_at_prediction",
+                "data.unavailable",
+                "data.unavailable",
             )
         ]
         if spec.leakage != "block":

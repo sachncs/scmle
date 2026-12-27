@@ -64,7 +64,7 @@ class Estimate:
     placebos: dict[str, float]
     alpha: float
 
-    KEYS: ClassVar[records.Migration] = records.nest(
+    KEYS: ClassVar[records.Migration] = records.Nested(
         {
             "min_p": "floor",
             "placebo_ratios": "placebos",
@@ -78,7 +78,7 @@ class Estimate:
     )
     """Version-1 keys to the written ones; `downgrade` restores version 1."""
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
 
         Returns:

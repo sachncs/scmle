@@ -49,12 +49,14 @@ def stored(name):
 def revert(migrations, layout, version=records.ORIGIN):
     """A current layout, without its version key, moved down to `version`."""
     content = {k: v for k, v in layout.items() if k != records.KEY}
-    return records.downgrade(migrations, content, version)
+    return records.History(migrations).downgrade(content, version)
 
 
 def lift(migrations, layout):
     """A version-1 layout moved up to the current version."""
-    return records.upgrade(migrations, json.loads(json.dumps(layout)), 1)
+    return records.History(migrations).upgrade(
+        json.loads(json.dumps(layout)), 1
+    )
 
 
 # ---- the deployment spec: an identity digest anchored at format 1 ------
@@ -62,23 +64,23 @@ def lift(migrations, layout):
 
 def test_a_format_one_spec_loads_and_keeps_its_digest():
     fixture = stored("deployment_spec")
-    spec = contract.Deployment.from_dict(fixture["record"])
+    spec = contract.Deployment.decode(fixture["record"])
     assert spec.bundle.version == "v3"
     assert spec.resources.requests == contract.Quota(0.5, 256)
     assert spec.resources.limits == contract.Quota(1.0, 512)
     assert (spec.health.period, spec.health.timeout) == (5.0, 1.0)
     assert spec.digest() == fixture["digest"]
-    written = spec.to_dict()
+    written = spec.encode()
     assert written["format"] == contract.SPEC_FORMAT == 2
     assert written["resources"]["limits"] == {"cpu": 1.0, "memory": 512}
-    again = contract.Deployment.from_dict(written)
+    again = contract.Deployment.decode(written)
     assert again == spec and again.digest() == fixture["digest"]
 
 
 def test_a_spec_format_newer_than_the_build_is_refused():
     record = stored("deployment_spec")["record"]
     with pytest.raises(errors.ConfigError, match="format"):
-        contract.Deployment.from_dict({**record, "format": 3})
+        contract.Deployment.decode({**record, "format": 3})
 
 
 @hypothesis.given(memory=strategies.integers(1, 4096), path=TEXT)
@@ -96,16 +98,16 @@ def test_the_spec_migration_round_trips(memory, path):
 
 def test_a_version_one_check_loads_and_writes_version_two():
     record = stored("live_check")["record"]
-    check = livetests.Check.from_dict(record)
+    check = livetests.Check.decode(record)
     assert check.commit == record["source_commit"]
     assert check.digests == {
         "evidence": record["evidence_digest"],
         "container": record["container_digest"],
         "model": record["model_digest"],
     }
-    written = check.to_dict()
+    written = check.encode()
     assert written[records.KEY] == 2
-    assert livetests.Check.from_dict(written) == check
+    assert livetests.Check.decode(written) == check
     assert revert(livetests.Check.migrations, written) == record
 
 
@@ -113,7 +115,7 @@ def test_a_check_missing_a_digest_is_refused():
     record = stored("live_check")["record"]
     del record["model_digest"]
     with pytest.raises(errors.ConfigError, match="missing"):
-        livetests.Check.from_dict(record)
+        livetests.Check.decode(record)
 
 
 # ---- the signed deployment record --------------------------------------
@@ -121,26 +123,26 @@ def test_a_check_missing_a_digest_is_refused():
 
 def test_a_version_one_deployment_record_still_verifies():
     fixture = stored("deploy_record")
-    record = scmle.deploy.record.Record.from_dict(fixture["record"])
+    record = scmle.deploy.record.Record.decode(fixture["record"])
     assert record.schema_version == 1
     assert record.commit == fixture["record"]["source_commit"]
     assert record.digests["config"] == fixture["record"]["config_digest"]
     assert record.verify(fixture["key"])
     assert record.digest() == fixture["digest"]
-    assert record.to_dict() == fixture["record"]
+    assert record.encode() == fixture["record"]
     forged = dataclasses.replace(record, approver="intruder")
     assert not forged.verify(fixture["key"])
 
 
 def test_a_deployment_record_signed_now_is_version_two():
     fixture = stored("deploy_record")
-    old = scmle.deploy.record.Record.from_dict(fixture["record"])
+    old = scmle.deploy.record.Record.decode(fixture["record"])
     fresh = dataclasses.replace(
         old, schema_version=scmle.deploy.record.VERSION
     ).signed(fixture["key"])
-    written = fresh.to_dict()
+    written = fresh.encode()
     assert written[records.KEY] == 2 and "format" not in written
-    again = scmle.deploy.record.Record.from_dict(written)
+    again = scmle.deploy.record.Record.decode(written)
     assert again == fresh and again.verify(fixture["key"])
     assert not dataclasses.replace(again, schema_version=1).verify(
         fixture["key"]
@@ -161,15 +163,15 @@ def test_the_deployment_record_migration_round_trips(approver, revision):
 
 def test_a_version_one_attestation_still_verifies():
     fixture = stored("release_attestation")
-    loaded = attestation.Attestation.from_dict(fixture["record"])
+    loaded = attestation.Attestation.decode(fixture["record"])
     assert loaded.schema_version == 1
     assert loaded.run == "run-1"
-    assert loaded.to_dict() == fixture["record"]
+    assert loaded.encode() == fixture["record"]
     assert loaded.verify(fixture["provenance"], fixture["sbom"], fixture["key"])
     assert not loaded.verify(fixture["provenance"], fixture["sbom"], "other")
     tampered = json.loads(json.dumps(fixture["record"]))
     tampered["subjects"]["sbom_sha256"] = "0" * 64
-    assert not attestation.Attestation.from_dict(tampered).verify(
+    assert not attestation.Attestation.decode(tampered).verify(
         fixture["provenance"], fixture["sbom"], fixture["key"]
     )
 
@@ -179,10 +181,10 @@ def test_an_attestation_made_now_is_version_two():
     fresh = attestation.Attestation.assemble(
         fixture["provenance"], fixture["sbom"], fixture["key"]
     )
-    written = fresh.to_dict()
+    written = fresh.encode()
     assert written[records.KEY] == 2
     assert set(written["digests"]) == {"manifest", "provenance", "sbom"}
-    assert attestation.Attestation.from_dict(written).verify(
+    assert attestation.Attestation.decode(written).verify(
         fixture["provenance"], fixture["sbom"], fixture["key"]
     )
 
@@ -201,13 +203,13 @@ def test_the_attestation_migration_round_trips(run, signed):
 
 def test_a_version_one_keyring_loads_and_its_signatures_verify():
     fixture = stored("keyring")
-    ring = keyring.Keyring.from_dict(fixture["record"])
+    ring = keyring.Keyring.decode(fixture["record"])
     retired = ring.get("k0")
     assert (retired.changed, retired.successor) == (
         "2026-10-01T00:00:00+00:00",
         "k1",
     )
-    wrapper = keyring.Wrapper.from_dict(fixture["wrapper"])
+    wrapper = keyring.Wrapper.decode(fixture["wrapper"])
     assert wrapper.issued == fixture["wrapper"]["signed_at"]
     assert ring.verify(
         fixture["payload"],
@@ -215,9 +217,9 @@ def test_a_version_one_keyring_loads_and_its_signatures_verify():
         {"k1": fixture["secret"]},
         "2026-10-03T00:00:00+00:00",
     )
-    written = ring.to_dict()
+    written = ring.encode()
     assert written[records.KEY] == 2
-    assert keyring.Keyring.from_dict(written).to_json() == ring.to_json()
+    assert keyring.Keyring.decode(written).canonize() == ring.canonize()
     assert revert(keyring.Keyring.migrations, {"keys": written["keys"]}) == {
         "keys": fixture["record"]["keys"]
     }
@@ -226,7 +228,7 @@ def test_a_version_one_keyring_loads_and_its_signatures_verify():
 def test_a_keyring_newer_than_the_build_is_refused():
     record = stored("keyring")["record"]
     with pytest.raises(ValueError, match="schema version"):
-        keyring.Keyring.from_dict({**record, records.KEY: 3})
+        keyring.Keyring.decode({**record, records.KEY: 3})
 
 
 @hypothesis.given(owner=TEXT, reason=TEXT)
@@ -245,11 +247,11 @@ def test_the_keyring_migration_round_trips(owner, reason):
 
 def test_a_version_one_review_still_verifies():
     fixture = stored("release_review")
-    loaded = review.Signoff.from_dict(fixture["record"])
+    loaded = review.Signoff.decode(fixture["record"])
     assert loaded.schema_version == 1
     assert loaded.digests["artifacts"] == {"wheel": "sha256:w"}
     assert loaded.claims[0].criterion == "metric.auc"
-    assert loaded.to_dict() == fixture["record"]
+    assert loaded.encode() == fixture["record"]
     assert loaded.verify(fixture["key"])
     assert loaded.accepted("abc1234", ("metric",), fixture["key"])
     changed = dataclasses.replace(loaded, reviewer="someone@example.com")
@@ -258,13 +260,13 @@ def test_a_version_one_review_still_verifies():
 
 def test_a_review_signed_now_is_version_two():
     fixture = stored("release_review")
-    old = review.Signoff.from_dict(fixture["record"])
+    old = review.Signoff.decode(fixture["record"])
     fresh = dataclasses.replace(old, schema_version=2, signature=None).sign(
         fixture["key"]
     )
-    written = fresh.to_dict()
+    written = fresh.encode()
     assert written[records.KEY] == 2 and written["claims"][0]["uri"]
-    again = review.Signoff.from_dict(written)
+    again = review.Signoff.decode(written)
     assert again == fresh and again.verify(fixture["key"])
 
 
@@ -298,16 +300,14 @@ def test_a_version_one_ledger_verifies_and_its_replies_still_verify(tmp_path):
     loaded = deployment_ledger.Ledger.load(
         directory / deployment_ledger.FILE_NAME
     )
-    reply = deployment_ledger.Attestation.from_dict(
-        loaded.attestations["esc-1"]
-    )
+    reply = deployment_ledger.Attestation.decode(loaded.attestations["esc-1"])
     assert reply.schema_version == 1 and reply.escalation == "esc-1"
     assert reply.digests["question"] == fixture["reply"]["question_hash"]
-    assert reply.to_dict() == fixture["reply"]
+    assert reply.encode() == fixture["reply"]
     assert reply.verify(fixture["key"])
-    envelope = deployment_ledger.Envelope.from_dict(loaded.envelopes["e1"])
+    envelope = deployment_ledger.Envelope.decode(loaded.envelopes["e1"])
     assert envelope.identifier == "e1" and envelope.attestor == "P. Owner"
-    assert envelope.to_dict() == fixture["envelope"]
+    assert envelope.encode() == fixture["envelope"]
     assert envelope.verify(fixture["key"])
     forged = dataclasses.replace(envelope, limits={"train_challenger": 9})
     assert not forged.verify(fixture["key"])
@@ -326,7 +326,7 @@ def test_a_version_one_ledger_resumes_with_its_amended_policy(tmp_path):
     fixture = stored("deployment_ledger")
     directory = copy_ledger(tmp_path)
     loop = scmle.governance.loop.Loop.resume(directory)
-    original = terms.Preregistration.from_dict(fixture["policy"])
+    original = terms.Preregistration.decode(fixture["policy"])
     assert original.target == 0.6 and original.critical == ("deny",)
     assert loop.policy == dataclasses.replace(
         original,
@@ -443,8 +443,8 @@ def test_the_incident_migration_round_trips(owner, reason):
     layout = {**json.loads(line)["incident"], "owner": owner, "reason": reason}
     migrations = incidents.Incident.migrations
     assert revert(migrations, lift(migrations, layout)) == layout
-    rebuilt = incidents.Incident.from_dict(layout)
-    assert incidents.Incident.from_dict(rebuilt.to_dict()) == rebuilt
+    rebuilt = incidents.Incident.decode(layout)
+    assert incidents.Incident.decode(rebuilt.encode()) == rebuilt
 
 
 # ---- the bundle's reference profile and the run manifest ----------------
@@ -452,25 +452,25 @@ def test_the_incident_migration_round_trips(owner, reason):
 
 def test_a_version_one_baseline_loads():
     record = stored("baseline")["record"]
-    profile = reference.Baseline.from_dict(record)
+    profile = reference.Baseline.decode(record)
     assert (profile.name, profile.metrics) == ("score", {"roc_auc": 0.8})
-    written = profile.to_dict()
+    written = profile.encode()
     assert written[records.KEY] == 3
     assert revert(reference.Baseline.migrations, written) == record
 
 
 def test_a_version_one_run_manifest_loads():
     record = stored("run_manifest")["record"]
-    manifest = ledger.Manifest.from_dict(record)
+    manifest = ledger.Manifest.decode(record)
     assert manifest.identifier == "run-1" and manifest.cost == 0.1
     assert manifest.digests == {
         "spec": record["spec_digest"],
         "project": record["project_digest"],
         "result": record["result_sha256"],
     }
-    written = manifest.to_dict()
+    written = manifest.encode()
     assert written["format"] == ledger.MANIFEST_FORMAT == 2
-    assert ledger.Manifest.from_dict(written) == manifest
+    assert ledger.Manifest.decode(written) == manifest
     content = {k: v for k, v in written.items() if k != "format"}
     restored = revert(ledger.Manifest.migrations, content)
     assert {**restored, "format": 1} == record
@@ -479,7 +479,7 @@ def test_a_version_one_run_manifest_loads():
 def test_a_run_manifest_newer_than_the_build_is_refused():
     record = stored("run_manifest")["record"]
     with pytest.raises(ValueError, match="newer"):
-        ledger.Manifest.from_dict({**record, "format": 3})
+        ledger.Manifest.decode({**record, "format": 3})
 
 
 @hypothesis.given(runner=TEXT, name=TEXT)

@@ -97,7 +97,7 @@ override = "none"
 variables = []
 
 [confirm.unseen]
-site = "scmle.assurance.ledger.ledger.journal:Ledger.unseen"
+site = "scmle.assurance.ledger.ledger.journal:Exposure.unseen"
 error = "LeakageError"
 claim = "C2, C3"
 passes = "No frozen candidate (a survivor or a registered claim) has an exposure recorded in the ledger that names the confirmation split C or one of its fingerprints: the digest of C's row ids before the opening, the content fingerprint of its rows after it, before any evidence is computed."
@@ -123,8 +123,35 @@ blocks = "The journal is unreadable or belongs to other rows or terms; the budge
 override = "none"
 variables = []
 
+[confirm.fold_decided]
+site = "scmle.pipeline.stages.modes:Account.decide"
+error = "LeakageError"
+claim = "C2, C3"
+passes = "The decision names no confirmation fold, or the account of this data identity in the ledger home records no earlier decision on the named fold, so the fold gives its first decision."
+blocks = "The account (a replay of every earlier run's rows for this data identity) already records a decision on the fold, so a second decision would spend the same confirmation rows twice; the refusal is logged and nothing is spent."
+override = "none"
+variables = []
+
+[confirm.fold_opened]
+site = "scmle.pipeline.stages.modes:Account.unseal"
+error = "LeakageError"
+claim = "C2, C3"
+passes = "The account of this data identity in the ledger home records no earlier opening of the fold, so it is opened once, for this frozen candidate."
+blocks = "The account already records an opening of the fold, by this run or an earlier one, so opening it again would let a candidate see confirmation rows already opened; the refusal is logged and no opening row is written."
+override = "none"
+variables = []
+
+[confirm.fold_owner]
+site = "scmle.pipeline.stages.modes:Account.promote"
+error = "LeakageError"
+claim = "C2, C3"
+passes = "The fold is opened for the candidate being promoted, either earlier or by this call (Account.unseal)."
+blocks = "The account records that the fold was opened for another frozen candidate, so this candidate's promotion evidence would come from rows opened for a different one; the refusal is logged and nothing is spent."
+override = "none"
+variables = []
+
 [profile.monotonic_columns]
-site = "scmle.pipeline.profiler:Profiler.constrain"
+site = "scmle.pipeline.profiler:Assay.constrain"
 error = "BlockedError"
 claim = "C1"
 passes = "Every column in data.monotonic_constraints is a numeric feature."
@@ -469,7 +496,7 @@ variables = ["data.monotonic", "task"]
 site = "scmle.runtime.budget:Reserve.admit"
 error = "BlockedError"
 claim = "C7, C1"
-passes = "Preparation, one cheapest trial and the reserve for the final refit, diagnostics and packaging fit in the time budget; checked right after ingestion, before any profiling or training, with preparation at its point estimate from the table's rows, feature columns and classes (profiler.Profiler.point). A run that only the upper prediction bound of preparation refuses is admitted and goes on to measured preparation, where the first trial's refit of the reserve (limits.Governor.skip) and train.first_trial decide."
+passes = "Preparation, one cheapest trial and the reserve for the final refit, diagnostics and packaging fit in the time budget; checked right after ingestion, before any profiling or training, with preparation at its point estimate from the table's rows, feature columns and classes (pricing.Price.point). A run that only the upper prediction bound of preparation refuses is admitted and goes on to measured preparation, where the first trial's refit of the reserve (limits.Governor.skip) and train.first_trial decide."
 blocks = "That minimum run, with preparation at its point estimate, is estimated above resources.budget; the message and details give the estimate, the reserve by part and the smallest budget that fits the bound."
 override = "none; raise resources.budget (time_budget, --budget) to at least the smallest budget the refusal names."
 variables = ["resources.budget", "START_SECONDS", "CHEAPEST_RATE", "REFIT_SHARE", "EXPLAIN_SHARE", "PACKAGE_SHARE", "OTHER_DIAGNOSTIC_SECONDS"]
@@ -529,7 +556,7 @@ override = "none; shorten data.lags or data.windows, use fewer origins or a long
 variables = ["data.lags", "data.windows", "data.period", "validation.folds", "validation.seed"]
 
 [geospatial.blocks]
-site = "scmle.data.modalities.geospatial.blocks:design"
+site = "scmle.data.modalities.geospatial.blocks:Blocks.design"
 error = "BlockedError"
 claim = "C5"
 passes = "At least `needed` distinct finite places exist (validation.folds + 1 for the spatial_block split, validation.folds + 2 for the geospatial kind's group split), the label has a positive practical range, and a block side on the 1-2-5 series within STEPS steps down from that range gives `needed` blocks."

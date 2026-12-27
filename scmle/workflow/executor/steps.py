@@ -146,7 +146,7 @@ class Steps(heartbeat.Heartbeat):
                 "attempt": attempt,
                 "state": state,
                 "error": text,
-                "failure": dict(failure.dump()),
+                "failure": dict(failure.encode()),
             }
         )
         return text
@@ -222,7 +222,7 @@ class Steps(heartbeat.Heartbeat):
             spend=spend,
             cost=round(sum(spend), 6),
         )
-        retry.call(save, WRITES, sleep=self.sleep)
+        WRITES.call(save, sleep=self.sleep)
 
     def process(
         self,

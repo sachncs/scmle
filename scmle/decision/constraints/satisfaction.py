@@ -62,7 +62,7 @@ class Satisfaction:
     )
     """Version-1 keys to the written ones; `downgrade` restores version 1."""
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the JSON-ready record.
 
         Returns:
@@ -260,7 +260,9 @@ def bound(
     """
     count = len(matrix)
     point = float(spread(matrix.sum(axis=0)))
-    rng = randomness.spawn(seed, "decision.constraints.cluster", 0)
+    rng = randomness.Stream(
+        seed=seed, component="decision.constraints.cluster", index=0
+    ).spawn()
     weights = rng.multinomial(
         count, numpy.full(count, 1.0 / count), size=draws
     ).astype(float)

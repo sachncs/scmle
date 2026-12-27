@@ -85,7 +85,7 @@ class Decision:
     reasons: tuple[str, ...]
     suspected: bool = False
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the decision to a JSON-ready record.
 
         Returns:
@@ -100,18 +100,18 @@ class Decision:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a decision, rejecting unknown or missing fields.
 
         Args:
-            record: A mapping in the form `to_dict` returns, or its version-1
+            record: A mapping in the form `encode` returns, or its version-1
                 layout (`suspicion_kept`).
 
         Returns:
             The decision. Unexpected or missing fields and unknown enum
             values are rejected with a `ValueError`.
         """
-        layout = qualification.require(cls, record)
+        layout = qualification.Stored(cls).require(record)
         return cls(
             layout["name"],
             Admission(layout["admission"]),
@@ -245,7 +245,9 @@ def forecastable(
     Raises:
         ValueError: If `declared_lag_seconds` is negative or not finite.
     """
-    lag = qualification.finite(declared_lag_seconds, "declared_lag_seconds")
+    lag = qualification.Field("declared_lag_seconds").finite(
+        declared_lag_seconds
+    )
     if lag < 0.0:
         raise errors.InputError("declared_lag_seconds must be non-negative")
     return clock(record, mode, lag, today, suspect, leakage_gate)
@@ -386,8 +388,8 @@ class Admissibility:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest({}, parts={"decisions": Decision.migrations[0]}),
-        records.nest(
+        records.Nested({}, parts={"decisions": Decision.migrations[0]}),
+        records.Nested(
             {"adjustment_set": "adjustment"},
             groups={"digests": {"dag_hash": "dag"}},
         ),
@@ -423,7 +425,7 @@ class Admissibility:
         """
         return tuple(d.name for d in self.decisions if d.admission is admission)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the table to a JSON-ready document.
 
         Returns:
@@ -437,7 +439,7 @@ class Admissibility:
             "adjustment": None
             if self.adjustment is None
             else list(self.adjustment),
-            "decisions": [d.to_dict() for d in self.decisions],
+            "decisions": [d.encode() for d in self.decisions],
             "digests": {"dag": self.dag_hash},
         }
 

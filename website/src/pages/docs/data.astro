@@ -103,22 +103,22 @@ ledger = Ledger(Path("state/orders.json"), source.identity)
 consumer = Ingestor(
     source,
     ledger,
-    consumer_group="orders-worker",
+    group="orders-worker",
     writer=write_idempotently,
     acknowledge=broker_acknowledge,
 )
 evidence = consumer.consume(limit=500)
-print(evidence.to_dict())`}</code></pre>
+print(evidence.encode())`}</code></pre>
   <div class="callout"><p><strong>Important boundary:</strong> the core package proves durable local ordering and retry semantics. A real Kafka/Pulsar/Kinesis adapter still owns leases, partition assignment, broker transactions, credentials, and the independent evidence needed for distributed exactly-once claims.</p></div>
 
   <h2>Read a large local snapshot with a durable ledger</h2>
   <p>For CSV, JSONL, and Parquet files, <code>Journal</code> binds each bounded batch to the raw snapshot digest, row offset, watermark column, and deterministic batch id. The sink receives that id as its idempotency key. A changed file, malformed state file, checkpoint from another source, or acknowledgement from another consumer group fails closed before the next commit.</p>
-  <p>When the sink can return a transport-owned receipt, use <code>Sink</code> and <code>commit_transaction()</code>. The ledger atomically stores the receipt with the matching acknowledgement and checkpoint evidence, and a matching retry after restart does not call the sink again. This is a local idempotency boundary; it is not a broker transaction or distributed exactly-once guarantee.</p>
+  <p>When the sink can return a transport-owned receipt, use <code>Sink</code> and <code>Journal.commit()</code>. The ledger atomically stores the receipt with the matching acknowledgement and checkpoint evidence, and a matching retry after restart does not call the sink again. This is a local idempotency boundary; it is not a broker transaction or distributed exactly-once guarantee.</p>
   <pre><code class="language-python">{`from pathlib import Path
 
 import pandas as pd
 
-from scmle.data.readers.streaming import Consumer, Journal, locate
+from scmle.data.readers.streaming import Consumer, Feed, Journal
 
 pd.DataFrame({
     "event_time": pd.date_range(
@@ -137,16 +137,16 @@ def acknowledge_external_delivery(acknowledgement):
     print("acknowledged", acknowledgement.batch)
 
 
-source = locate(Path("events.csv"))
+source = Feed.locate(Path("events.csv"))
 ledger = Journal(Path("state/events.json"), source)
 consumer = Consumer(
     ledger,
-    consumer_group="events-worker",
+    group="events-worker",
     writer=write_batch_idempotently,
     acknowledge=acknowledge_external_delivery,
 )
-receipt = consumer.consume(rows=500, watermark_column="event_time")
-print(receipt.batch, receipt.duplicate, receipt.checkpoint.to_dict())`}</code></pre>
+receipt = consumer.consume(rows=500, column="event_time")
+print(receipt.batch, receipt.duplicate, receipt.checkpoint.encode())`}</code></pre>
   <p>This proves a durable local idempotency and acknowledgement-retry boundary. It remains an at-least-once seam for external sinks: the sink must deduplicate the batch id, and a broker owner must provide the leases, transactions, and distributed exactly-once evidence.</p>
 
   <h2>Decode an object format you own</h2>
@@ -252,7 +252,7 @@ from scmle.pipeline.kinds.preparers.document import Document
 
 # The adapter the package above was trained with, built again from the
 # same documents, and two new ones to score.
-adapter = Document(Dataset(tuple(
+adapter = Document(Dataset(samples=tuple(
     Sample(
         identifier=f"policy-{index}",
         content=("approved terms " if index % 2 else "review terms ")
@@ -263,8 +263,8 @@ adapter = Document(Dataset(tuple(
 )))
 signing_key = "documents-signing-key"
 new_samples = (
-    Sample("policy-new-1", "approved terms approved terms"),
-    Sample("policy-new-2", "review terms review terms"),
+    Sample(identifier="policy-new-1", content="approved terms approved terms"),
+    Sample(identifier="policy-new-2", content="review terms review terms"),
 )
 
 model = package.Model.load(
@@ -322,9 +322,9 @@ clip = video.Sample.decode(
 places = geospatial.Dataset.parse(
     feature_collection, source="places.geojson", crs="EPSG:4326"
 )
-documents = document.Dataset((
-    document.Sample("policy-1", "...", label="approved"),
-    document.Sample("policy-2", "...", label="review"),
+documents = document.Dataset(samples=(
+    document.Sample(identifier="policy-1", content="...", label="approved"),
+    document.Sample(identifier="policy-2", content="...", label="review"),
 ))
 curation = documents.curate()
 assert curation.dataset_hash == documents.digest
@@ -352,7 +352,7 @@ assert not video_split.lookahead
   <p class="meta">Hand-off rule · identity → curation → split → representation → model</p>
   <h2>Spatial split boundary</h2>
   <p><code>Dataset.prepare_features()</code> emits CRS-preserving bounds, widths, heights, centroids, and coordinate counts for a deterministic numeric hand-off. <code>Dataset.tile(block_size=...)</code> requires a block size in the dataset CRS units and assigns each feature to one spatial block using its geometry centroid. Blocks, not individual features, are assigned to train, validation, and test. This prevents the common mistake of evaluating on points immediately adjacent to training points.</p>
-  <p>Large polygons or lines that cross block boundaries need a domain-specific spatial join policy. <code>Dataset.spatial_join()</code> provides a bounded same-CRS evidence boundary for that policy: the caller supplies a versioned predicate, while the contract records both dataset hashes, CRS, comparison and match limits, matched feature IDs, and unmatched counts. When coordinates must change CRS, <code>Dataset.reproject()</code> accepts a caller-owned versioned transformer and verifies that feature ownership and metadata survive the transformation. Both operations fail closed on incompatible CRS or resource/identity violations. The core contract does not choose a geometry engine or pretend that centroid assignment solves every spatial leakage problem.</p>
+  <p>Large polygons or lines that cross block boundaries need a domain-specific spatial join policy. <code>Dataset.join()</code> provides a bounded same-CRS evidence boundary for that policy: the caller supplies a versioned predicate, while the contract records both dataset hashes, CRS, comparison and match limits, matched feature IDs, and unmatched counts. When coordinates must change CRS, <code>Dataset.reproject()</code> accepts a caller-owned versioned transformer and verifies that feature ownership and metadata survive the transformation. Both operations fail closed on incompatible CRS or resource/identity violations. The core contract does not choose a geometry engine or pretend that centroid assignment solves every spatial leakage problem.</p>
   <h2>Audio feature boundary</h2>
   <p><code>Dataset.prepare_features()</code> produces a small, inspectable baseline matrix: amplitude mean and spread, RMS, peak level, clipping fraction, silence fraction, observed duration, PCM scale, and recorded metadata. It reads a bounded prefix and exposes <code>frames_observed</code> and <code>frames_truncated</code> beside the values. This makes resource limits and measurement scope visible in data evidence.</p>
   <p>The core implementation intentionally decodes WAV only. A sample accepted through an explicit FLAC, MP3, or other codec probe can be curated, but signal preparation stops until the caller supplies a versioned decoder adapter. There is no hidden resampling, speaker identification, transcript generation, spectrogram claim, or production audio model behind this API.</p>

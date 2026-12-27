@@ -154,7 +154,7 @@ def test_each_failure_ends_in_its_terminal_state(
 
 def test_a_complete_run_ends_completed_with_its_artifacts(tmp_path):
     tracker, path = machine(tmp_path)
-    lifecycle = state.FORWARD_ORDER[1:-1]
+    lifecycle = state.ORDER[1:-1]
     stages = [
         stage(f"S{index}", progress)()
         for index, progress in enumerate(lifecycle)
@@ -168,8 +168,10 @@ def test_a_complete_run_ends_completed_with_its_artifacts(tmp_path):
 
 def test_ready_lists_the_stages_whose_needs_are_done():
     first, second, third = chain()
-    assert scmle.runtime.engine.ready((), (first, second, third)) == (first,)
-    assert scmle.runtime.engine.ready((first,), (second, third)) == (
+    assert scmle.runtime.engine.CLASSES.ready((), (first, second, third)) == (
+        first,
+    )
+    assert scmle.runtime.engine.CLASSES.ready((first,), (second, third)) == (
         second,
         third,
     )
@@ -185,21 +187,14 @@ class Step:
 
 def test_steps_are_matched_by_name_and_ordered_by_name():
     steps = (Step("c", ("a",)), Step("b"), Step("a"))
-    ordered = scmle.runtime.engine.order(steps, scmle.runtime.engine.NAMES)
+    ordered = scmle.runtime.engine.NAMES.order(steps)
     assert [step.name for step in ordered] == ["a", "b", "c"]
     done = (steps[2],)
-    assert (
-        scmle.runtime.engine.ready(done, steps[:2], scmle.runtime.engine.NAMES)
-        == steps[:2]
-    )
+    assert scmle.runtime.engine.NAMES.ready(done, steps[:2]) == steps[:2]
     with pytest.raises(errors.ConfigError, match=r"c requires \['z'\]"):
-        scmle.runtime.engine.order(
-            (Step("c", ("z",)),), scmle.runtime.engine.NAMES
-        )
+        scmle.runtime.engine.NAMES.order((Step("c", ("z",)),))
     with pytest.raises(errors.ConfigError, match="more than once"):
-        scmle.runtime.engine.order(
-            (Step("a"), Step("a")), scmle.runtime.engine.NAMES
-        )
+        scmle.runtime.engine.NAMES.order((Step("a"), Step("a")))
 
 
 def test_layers_group_steps_into_waves_that_need_only_earlier_waves():
@@ -209,7 +204,7 @@ def test_layers_group_steps_into_waves_that_need_only_earlier_waves():
         Step("b"),
         Step("a"),
     )
-    waves = scmle.runtime.engine.layers(steps, scmle.runtime.engine.NAMES)
+    waves = scmle.runtime.engine.NAMES.layers(steps)
     assert [[step.name for step in wave] for wave in waves] == [
         ["a", "b"],
         ["c"],
@@ -217,11 +212,9 @@ def test_layers_group_steps_into_waves_that_need_only_earlier_waves():
     ]
     loop = (Step("x", ("y",)), Step("y", ("x",)))
     with pytest.raises(errors.ConfigError, match=r"cycle among \['x', 'y'\]"):
-        scmle.runtime.engine.layers(loop, scmle.runtime.engine.NAMES)
+        scmle.runtime.engine.NAMES.layers(loop)
     with pytest.raises(errors.ConfigError, match=r"c requires \['z'\]"):
-        scmle.runtime.engine.layers(
-            (Step("c", ("z",)),), scmle.runtime.engine.NAMES
-        )
+        scmle.runtime.engine.NAMES.layers((Step("c", ("z",)),))
 
 
 def test_the_ordering_engine_imports_none_of_the_pipeline():

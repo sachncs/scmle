@@ -8,7 +8,7 @@ Each test names its row and failed before the fix it pins:
 - MM-10: exact and near-duplicate documents straddled train and test.
 - MM-11: the graph node split ignored event time.
 - MM-16: duplicate document ids collapsed, hiding conflicting labels.
-- MM-22: one group split serves every modality (`cohorts.divide`).
+- MM-22: one group split serves every modality (`cohorts.Cohorts.divide`).
 """
 
 from datetime import datetime
@@ -33,10 +33,12 @@ EMAIL_BUDGET = 0.1
 def test_mm1_the_email_pattern_is_linear_on_dotted_runs_without_at():
     content = "a." * 40_000
     started = time.perf_counter()
-    found = document.pii(content)
+    found = document.Text(content=content).pii()
     assert time.perf_counter() - started < EMAIL_BUDGET
     assert found == {}
-    assert document.pii("write to ann.lee@example.org today") == {"email": 1}
+    assert document.Text(
+        content="write to ann.lee@example.org today"
+    ).pii() == {"email": 1}
 
 
 def test_mm7_csv_edge_ids_keep_their_text(tmp_path):
@@ -50,12 +52,12 @@ def test_mm7_csv_edge_ids_keep_their_text(tmp_path):
     jsonl.write_text(
         "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
     )
-    from_csv = graph.edgelist(csv)
+    from_csv = graph.Edgelist().read(csv)
     assert [(edge.source, edge.target) for edge in from_csv] == [
         ("007", "NA"),
         ("NA", "null"),
     ]
-    assert from_csv == graph.edgelist(jsonl)
+    assert from_csv == graph.Edgelist().read(jsonl)
     assert (
         graph.Dataset.load(csv).identity == graph.Dataset.load(jsonl).identity
     )
@@ -68,7 +70,9 @@ def test_mm8_a_stratified_group_split_holds_out_every_class():
         for index, name in enumerate(cohorts)
     }
     for seed in range(25):
-        validation, test = curation.allocate(cohorts, 0.2, 0.2, seed, strata)
+        validation, test = curation.Holdout(
+            validation=0.2, test=0.2, seed=seed
+        ).allocate(cohorts, strata)
         assert {strata[name] for name in test} == {"rare", "common"}
         assert {strata[name] for name in validation} == {"rare", "common"}
         train = set(cohorts) - validation - test
@@ -78,17 +82,23 @@ def test_mm8_a_stratified_group_split_holds_out_every_class():
 def test_mm8_a_class_with_one_group_stays_in_training():
     strata = {"a": "x", "b": "y", "c": "y", "d": "y", "e": "y"}
     for seed in range(10):
-        validation, test = curation.allocate(strata, 0.4, 0.4, seed, strata)
+        validation, test = curation.Holdout(
+            validation=0.4, test=0.4, seed=seed
+        ).allocate(strata, strata)
         assert "a" not in validation | test
 
 
 def test_mm8_an_unstratified_allocation_is_unchanged():
     cohorts = [f"g{index}" for index in range(10)]
-    assert curation.allocate(cohorts, 0.2, 0.2, 3) == (
+    assert curation.Holdout(validation=0.2, test=0.2, seed=3).allocate(
+        cohorts
+    ) == (
         {"g6", "g0"},
         {"g5", "g1"},
     )
-    assert curation.allocate(cohorts, 0.1, 0.3, 8) == (
+    assert curation.Holdout(validation=0.1, test=0.3, seed=8).allocate(
+        cohorts
+    ) == (
         {"g4"},
         {"g2", "g9", "g8"},
     )
@@ -98,14 +108,10 @@ def test_mm22_one_group_split_keeps_groups_whole_and_strata_present():
     samples = [
         (f"s{index}", f"g{index // 2}", index % 3) for index in range(60)
     ]
-    train, validation, test = cohorts.divide(
-        samples,
-        [sample[1] for sample in samples],
-        [sample[2] % 2 for sample in samples],
-        0.2,
-        0.2,
-        5,
-    )
+    train, validation, test = cohorts.Cohorts(
+        keys=[sample[1] for sample in samples],
+        labels=[sample[2] % 2 for sample in samples],
+    ).divide(samples, curation.Holdout(validation=0.2, test=0.2, seed=5))
     assert len(train) + len(validation) + len(test) == len(samples)
     sides = [
         {sample[1] for sample in part} for part in (train, validation, test)
@@ -114,7 +120,9 @@ def test_mm22_one_group_split_keeps_groups_whole_and_strata_present():
     assert not sides[0] & sides[2]
     assert not sides[1] & sides[2]
     with pytest.raises(ValueError, match="test_fraction"):
-        cohorts.divide(samples, ["g"] * 60, [0] * 60, 0.2, 1.2, 0)
+        cohorts.Cohorts(keys=["g"] * 60, labels=[0] * 60).divide(
+            samples, curation.Holdout(validation=0.2, test=1.2, seed=0)
+        )
 
 
 VOCABULARY = tuple(f"word{index}" for index in range(400))
@@ -128,14 +136,22 @@ def prose(seed, count=80):
 
 def corpus():
     samples = [
-        document.Sample(f"doc-{index}", prose(index), label=index % 2)
+        document.Sample(
+            identifier=f"doc-{index}", content=prose(index), label=index % 2
+        )
         for index in range(40)
     ]
     words = samples[3].content.split()
     words[40] = "edited"
-    samples.append(document.Sample("copy-3", " ".join(words), label=1))
-    samples.append(document.Sample("copy-7", samples[7].content, label=1))
-    return document.Dataset(tuple(samples))
+    samples.append(
+        document.Sample(identifier="copy-3", content=" ".join(words), label=1)
+    )
+    samples.append(
+        document.Sample(
+            identifier="copy-7", content=samples[7].content, label=1
+        )
+    )
+    return document.Dataset(samples=tuple(samples))
 
 
 def test_mm10_near_duplicate_documents_share_a_side_of_the_split():
@@ -167,10 +183,16 @@ def test_mm10_unrelated_documents_are_not_merged():
 
 def test_mm16_duplicate_document_ids_with_conflicting_labels_are_found():
     dataset = document.Dataset(
-        (
-            document.Sample("same", "identical words", label="x"),
-            document.Sample("same", "identical words", label="y"),
-            document.Sample("other", "different words", label="x"),
+        samples=(
+            document.Sample(
+                identifier="same", content="identical words", label="x"
+            ),
+            document.Sample(
+                identifier="same", content="identical words", label="y"
+            ),
+            document.Sample(
+                identifier="other", content="different words", label="x"
+            ),
         )
     )
     found = {finding.identifier for finding in dataset.curate().risk_findings}
@@ -188,8 +210,8 @@ def test_mm11_a_timed_graph_holds_out_the_latest_nodes():
     ]
     timed = graph.Dataset.connect(edges)
     for seed in range(5):
-        part = graph.induct(timed, 0.6, 0.2, 0.2, seed=seed)
-        seen = graph.debut(timed)
+        part = timed.induct(0.6, 0.2, 0.2, seed=seed)
+        seen = timed.debut()
         latest_train = max(seen[node] for node in part.train_nodes)
         assert all(seen[node] >= latest_train for node in part.test_nodes)
         assert all(seen[node] >= latest_train for node in part.validation_nodes)
@@ -202,4 +224,4 @@ def test_mm11_a_partly_timed_graph_is_refused_for_the_node_split():
         graph.Edge("c", "d", time=stamp(2)),
     ]
     with pytest.raises(graph.TemporalError, match="partly timed"):
-        graph.induct(graph.Dataset.connect(edges), 0.5, 0.25, 0.25)
+        graph.Dataset.connect(edges).induct(0.5, 0.25, 0.25)

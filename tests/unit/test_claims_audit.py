@@ -104,7 +104,7 @@ def test_chartered_rules_are_checked_against_the_ledger(tmp_path):
     changed = json.loads((other / "analysis_charter.json").read_text())
     changed["charter"]["rules"] = scmle.assurance.charter.rules.Procedure(
         confirmation="holm"
-    ).to_dict()
+    ).encode()
     changed["format"] = 3
     (other / "analysis_charter.json").write_text(json.dumps(changed))
     assert not claims_audit.verify(other, KEY).ok  # hash no longer matches
@@ -122,7 +122,9 @@ def test_a_claims_file_written_before_the_key_renames_verifies(tmp_path):
 
     def downgrade(document):
         document.pop(records.KEY)
-        old = records.downgrade(confirm.Confirmation.migrations, document)
+        old = records.History(confirm.Confirmation.migrations).downgrade(
+            document
+        )
         document.clear()
         document.update(old)
 

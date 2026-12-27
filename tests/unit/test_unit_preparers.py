@@ -41,7 +41,7 @@ def documents(kind=document.Document):
         )
         for index in range(12)
     )
-    return kind(modalities.document.Dataset(samples))
+    return kind(modalities.document.Dataset(samples=samples))
 
 
 def png(value):
@@ -94,7 +94,12 @@ def clips(decoded=False):
         modalities.video.Sample.decode(
             bytes([index + 1]) * 16,
             modalities.video.Metadata(
-                "fixture", 16 + index, 16, 8 + index, 8.0, "fixture-codec"
+                format="fixture",
+                width=16 + index,
+                height=16,
+                frames=8 + index,
+                rate=8.0,
+                codec="fixture-codec",
             ),
             source=f"video-{index}.fixture",
             label=label(index),
@@ -334,7 +339,14 @@ def test_video_groups_fall_back_to_the_source():
     assert video.groups(samples) == ("camera-0", "camera-1")
     loose = modalities.video.Sample.decode(
         b"\x01" * 16,
-        modalities.video.Metadata("fixture", 16, 16, 8, 8.0, "fixture-codec"),
+        modalities.video.Metadata(
+            format="fixture",
+            width=16,
+            height=16,
+            frames=8,
+            rate=8.0,
+            codec="fixture-codec",
+        ),
         source="z.fixture",
     )
     assert video.groups((loose, samples[0])) == ("camera-0", loose.source)

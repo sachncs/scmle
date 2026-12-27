@@ -10,8 +10,8 @@ class named in the census.
 import datetime
 import json
 import pathlib
-import warnings
 
+from scmle.contracts import artifacts
 from scmle.contracts import evaluation
 from scmle.contracts import modalities
 from scmle.contracts import observability
@@ -37,24 +37,23 @@ class TestArtifacts:
     """Level tokens of `scmle.contracts.artifacts`."""
 
     def test_cloak(self, golden):
-        derive = golden.locate("scmle.contracts.artifacts", "derive", "Cloak")
-        token = golden.locate("scmle.contracts.artifacts", "token", "Cloak")
-        conceal = golden.locate("scmle.contracts.artifacts", "conceal", "Cloak")
         levels = {"colour": {"red": 9, "blue": 2}, "size": {"s": 1, "l": 40}}
-        key = derive(levels)
+        cloak = artifacts.Cloak.derive(levels)
         golden.check(
             "contracts.artifacts.cloak",
             {
-                "derive": key,
-                "derive_empty": derive({}),
-                "derive_reordered": derive(
+                "derive": cloak.key,
+                "derive_empty": artifacts.Cloak.derive({}).key,
+                "derive_reordered": artifacts.Cloak.derive(
                     {"size": {"l": 40, "s": 1}, "colour": {"blue": 2, "red": 9}}
+                ).key,
+                "token": cloak.token("blue"),
+                "token_other": cloak.token("red"),
+                "token_badkey": golden.attempt(
+                    artifacts.Cloak(key="nothex").token, "x"
                 ),
-                "token": token("blue", key),
-                "token_other": token("red", key),
-                "token_badkey": golden.attempt(token, "x", "nothex"),
-                "conceal": conceal(levels["colour"], key),
-                "conceal_floor": conceal({"a": 3, "b": 1}, key, floor=2),
+                "conceal": cloak.conceal(levels["colour"]),
+                "conceal_floor": cloak.conceal({"a": 3, "b": 1}, floor=2),
             },
         )
 
@@ -62,44 +61,43 @@ class TestArtifacts:
 class TestFields:
     """The text, number and JSON field checks spread over contracts."""
 
+    @staticmethod
+    def blanks(fields):
+        """Checks each named text collection for a blank value, in order."""
+        for name, values in fields:
+            qualification.Field(name).blanks(values)
+
     def test_text(self, golden):
         found = {}
-        for module, name in (
-            ("scmle.contracts.evaluation.parts", "sanitize"),
-            ("scmle.contracts.evidence", "require"),
-            ("scmle.contracts.explanations", "require"),
-            ("scmle.contracts.lineage", "require"),
-            ("scmle.contracts.observability", "require"),
-        ):
-            call = golden.locate(module, name, "Field")
-            found[f"{module}.{name}"] = [
-                golden.attempt(call, value, "field")
+        exact = evaluation.parts.Canonical("field").exact
+        found["scmle.contracts.evaluation.parts.sanitize"] = [
+            golden.attempt(exact, value)
+            for value in ("text", "  padded  ", "", "   ")
+        ]
+        # The four copies of the trimmed-text check are one method now.
+        for module in ("evidence", "explanations", "lineage", "observability"):
+            found[f"scmle.contracts.{module}.require"] = [
+                golden.attempt(qualification.Field("field").require, value)
                 for value in ("text", "  padded  ", "", "   ")
             ]
         golden.check("contracts.fields.text", found)
 
     def test_collections(self, golden):
-        vet = golden.locate("scmle.contracts.evaluation.parts", "vet", "Field")
-        confine = golden.locate(
-            "scmle.contracts.evaluation.parts", "confine", "Field"
-        )
-        blanks = golden.locate("scmle.contracts.modalities", "blanks", "Field")
-        tupled = golden.locate(
-            "scmle.contracts.qualification", "tupled", "Field"
-        )
+        vet = evaluation.parts.Canonical("names").distinct
+        confine = evaluation.parts.Canonical("share").fraction
         golden.check(
             "contracts.fields.collections",
             {
                 "vet": [
-                    golden.attempt(vet, values, "names")
+                    golden.attempt(vet, values)
                     for values in (("a", "b"), ("a", "a"), ("a", " b"), ())
                 ],
                 "confine": [
-                    golden.attempt(confine, value, "share")
+                    golden.attempt(confine, value)
                     for value in (0.5, 0.0, 1.0, -0.1, 0.999)
                 ],
                 "blanks": [
-                    golden.attempt(blanks, fields)
+                    golden.attempt(self.blanks, fields)
                     for fields in (
                         (("tags", ("a", "b")),),
                         (("tags", ("a", " ")), ("more", ("",))),
@@ -107,39 +105,36 @@ class TestFields:
                     )
                 ],
                 "tupled": [
-                    golden.attempt(tupled, value, "items")
+                    golden.attempt(qualification.Field("items").tupled, value)
                     for value in ((), (1,), [1], "x")
                 ],
             },
         )
 
     def test_numbers(self, golden):
-        module = "scmle.contracts.qualification"
-        finite = golden.locate(module, "finite", "Field")
-        probability = golden.locate(module, "probability", "Field")
-        count = golden.locate(module, "count", "Field")
+        finite = qualification.Field("x").finite
+        probability = qualification.Field("p").probability
+        count = qualification.Field("n").count
         values = (1, 2.5, 0, -3, True, "1", None, float("nan"), float("inf"))
         golden.check(
             "contracts.fields.numbers",
             {
-                "finite": [golden.attempt(finite, v, "x") for v in values],
+                "finite": [golden.attempt(finite, v) for v in values],
                 "probability": [
-                    golden.attempt(probability, v, "p")
+                    golden.attempt(probability, v)
                     for v in (*values, 1.0, 1.5, -0.01)
                 ],
-                "count": [golden.attempt(count, v, "n") for v in values],
+                "count": [golden.attempt(count, v) for v in values],
                 "count_minimum": [
-                    golden.attempt(count, v, "n", minimum=2) for v in (1, 2, 3)
+                    golden.attempt(count, v, minimum=2) for v in (1, 2, 3)
                 ],
             },
         )
 
     def test_json(self, golden):
-        sanitise = golden.locate(
-            "scmle.contracts.explanations", "sanitise", "Field"
-        )
+        sanitise = qualification.Field("value").native
         normalise = golden.locate(
-            "scmle.contracts.data.findings", "normalise", "Field"
+            "scmle.contracts.data.findings", "normalise", "Observation"
         )
         nested = {"a": [1, 2.5, None, True, "x"], "b": {"c": (1, 2)}}
         golden.check(
@@ -157,7 +152,9 @@ class TestFields:
                         {"a": [1, float("inf")]},
                     )
                 ],
-                "sanitise_named": golden.attempt(sanitise, {"k": {2}}, "spec"),
+                "sanitise_named": golden.attempt(
+                    qualification.Field("spec").native, {"k": {2}}
+                ),
                 "normalise": [
                     golden.attempt(normalise, value)
                     for value in (nested, {"x": float("nan")})
@@ -167,10 +164,8 @@ class TestFields:
         )
 
     def test_instants(self, golden):
-        validate = golden.locate(
-            "scmle.contracts.observability", "validate", "Field"
-        )
-        parse = golden.locate("scmle.contracts.performance", "parse", "Field")
+        validate = qualification.Field("at").instant
+        parse = qualification.Field("at").moment
         values = (
             "2026-10-20T12:00:00+00:00",
             "2026-10-20T12:00:00",
@@ -181,8 +176,8 @@ class TestFields:
         golden.check(
             "contracts.fields.instants",
             {
-                "validate": [golden.attempt(validate, v, "at") for v in values],
-                "parse": [golden.attempt(parse, v, "at") for v in values],
+                "validate": [golden.attempt(validate, v) for v in values],
+                "parse": [golden.attempt(parse, v) for v in values],
             },
         )
 
@@ -195,7 +190,7 @@ class TestFindings:
         passport = Records.stored("contracts/passport.json")
         from scmle.contracts import data
 
-        real = data.Passport.from_dict(passport).findings
+        real = data.Passport.decode(passport).findings
         golden.check(
             "contracts.findings.vet",
             {
@@ -290,9 +285,6 @@ class TestObservability:
     """Canonical policy text of `scmle.contracts.observability`."""
 
     def test_canonize(self, golden):
-        canonize = golden.locate(
-            "scmle.contracts.observability", "canonize", "Requirements"
-        )
         policy = observability.Requirements(
             retention=30,
             signals=(
@@ -323,9 +315,9 @@ class TestObservability:
         golden.check(
             "contracts.observability.canonize",
             {
-                "empty": canonize((), (), policy),
-                "full": canonize((metric,), (event,), policy),
-                "sample": observability.Sample.from_dict(metric.to_dict()),
+                "empty": policy.canonize((), ()),
+                "full": policy.canonize((metric,), (event,)),
+                "sample": observability.Sample.decode(metric.encode()),
                 "invalid": [
                     golden.attempt(
                         observability.Requirements,
@@ -352,9 +344,9 @@ class TestPerformance:
     """Regression arithmetic of `scmle.contracts.performance`."""
 
     def test_rise(self, golden):
-        rise = golden.locate("scmle.contracts.performance", "rise", "Baseline")
+        rise = golden.locate("scmle.contracts.performance", "rise", "Drift")
         weigh = golden.locate(
-            "scmle.contracts.performance", "weigh", "Baseline"
+            "scmle.contracts.performance", "weigh", "Drift"
         )
         fit = performance.Operation.FIT
         golden.check(
@@ -392,22 +384,18 @@ class TestQualification:
     """Stored-record field check of `scmle.contracts.qualification`."""
 
     def test_require(self, golden):
-        require = golden.locate(
-            "scmle.contracts.qualification", "require", "Stored"
-        )
+        require = qualification.Stored(qualification.Check).require
         check = Records.stored("contracts/qualification_check.json")
         extra = {**check, "surplus": 1}
         short = {k: v for k, v in check.items() if k != "statistic"}
-        current = qualification.Check.from_dict(check).to_dict()
+        current = qualification.Check.decode(check).encode()
         golden.check(
             "contracts.qualification.require",
             {
-                "stored": golden.attempt(require, qualification.Check, check),
-                "current": golden.attempt(
-                    require, qualification.Check, current
-                ),
-                "extra": golden.attempt(require, qualification.Check, extra),
-                "short": golden.attempt(require, qualification.Check, short),
+                "stored": golden.attempt(require, check),
+                "current": golden.attempt(require, current),
+                "extra": golden.attempt(require, extra),
+                "short": golden.attempt(require, short),
             },
         )
 
@@ -432,23 +420,21 @@ class TestRecords:
             },
         )
 
+    @staticmethod
+    def detected(layout, legacy=None):
+        """The version `History.detect` reads, and what it leaves behind."""
+        copy = dict(layout)
+        found = records.History(name="Kind", legacy=legacy).detect(copy)
+        return {"version": found, "rest": copy}
+
     def test_versions(self, golden):
-        module = "scmle.contracts.records"
-        detect = golden.locate(module, "detect", "History")
-        load = golden.locate(module, "load", "History")
-        upgrade = golden.locate(module, "upgrade", "History")
-        downgrade = golden.locate(module, "downgrade", "History")
         steps = (self.STEP, records.Migration(renames={"new": "newest"}))
-
-        def detected(layout, legacy=None):
-            copy = dict(layout)
-            return {"version": detect("Kind", copy, legacy), "rest": copy}
-
+        history = records.History(steps, "Kind")
         golden.check(
             "contracts.records.versions",
             {
                 "detect": [
-                    golden.attempt(detected, layout, legacy)
+                    golden.attempt(self.detected, layout, legacy)
                     for layout, legacy in (
                         ({"a": 1}, None),
                         ({"schema_version": 2, "a": 1}, None),
@@ -460,7 +446,7 @@ class TestRecords:
                     )
                 ],
                 "load": [
-                    golden.attempt(load, "Kind", steps, raw)
+                    golden.attempt(history.load, raw)
                     for raw in (
                         {"old": 1, "keep": 2},
                         {"schema_version": 2, "new": 1},
@@ -470,27 +456,24 @@ class TestRecords:
                     )
                 ],
                 "load_legacy": golden.attempt(
-                    load, "Kind", steps, {"v": 2, "new": 1}, legacy="v"
+                    records.History(steps, "Kind", "v").load,
+                    {"v": 2, "new": 1},
                 ),
                 "upgrade": [
-                    golden.attempt(upgrade, steps, {"old": 1}, version)
+                    golden.attempt(history.upgrade, {"old": 1}, version)
                     for version in (1, 2, 3)
                 ],
                 "downgrade": [
-                    golden.attempt(downgrade, steps, {"newest": 1}, version)
+                    golden.attempt(history.downgrade, {"newest": 1}, version)
                     for version in (1, 2, 3)
                 ],
             },
         )
 
     def test_nesting(self, golden):
-        module = "scmle.contracts.records"
-        nest = golden.locate(module, "nest", "Nested")
-        shift = golden.locate(module, "shift", "Nested")
-        gather = golden.locate(module, "gather", "Groups")
-        scatter = golden.locate(module, "scatter", "Groups")
         folds = {"group": {"left": "l", "right": "r"}}
-        step = nest(
+        grouped = records.Nested(groups=folds)
+        step = records.Nested(
             {"name": "label"},
             parts={"child": self.STEP},
             groups=folds,
@@ -503,7 +486,7 @@ class TestRecords:
             "children": [{"old": 4}],
         }
         newer = step.upgrade(dict(older))
-        listed = nest({}, parts={"children": self.STEP})
+        listed = records.Nested({}, parts={"children": self.STEP})
         golden.check(
             "contracts.records.nesting",
             {
@@ -512,11 +495,13 @@ class TestRecords:
                 "downgrade": step.downgrade(dict(newer)),
                 "list": listed.upgrade({"children": [{"old": 1}, "x"]}),
                 "shift": [
-                    shift(value, lambda layout: {**layout, "moved": True})
+                    records.Nested.shift(
+                        value, lambda layout: {**layout, "moved": True}
+                    )
                     for value in ({"a": 1}, [{"a": 1}, 2], (3,), "x", None)
                 ],
                 "gather": [
-                    golden.attempt(gather, layout, folds)
+                    golden.attempt(grouped.gather, layout)
                     for layout in (
                         {"left": 1, "right": 2, "other": 3},
                         {"left": 1},
@@ -524,7 +509,7 @@ class TestRecords:
                     )
                 ],
                 "scatter": [
-                    golden.attempt(scatter, layout, folds)
+                    golden.attempt(grouped.scatter, layout)
                     for layout in (
                         {"group": {"l": 1, "r": 2}, "other": 3},
                         {"other": 3},
@@ -610,7 +595,6 @@ class TestSigning:
         lookup = golden.locate(module, "lookup", "Signer")
         keying = golden.locate(module, "keying", "Signer")
         canonicalise = golden.locate(module, "canonicalise", "Signer")
-        mac = golden.locate(module, "mac", "Signer")
         from scmle.contracts import signing
 
         direct, named = signing.SIGNING_KEY_ENV, signing.SIGNING_KEY_FILE_ENV
@@ -644,7 +628,7 @@ class TestSigning:
                 ],
                 "canonicalise": canonicalise(payload),
                 "mac": [
-                    golden.attempt(mac, payload, key)
+                    golden.attempt(signing.Signer(key=key).mac, payload)
                     for key in ("k", b"k", "other", "")
                 ],
             },
@@ -691,8 +675,17 @@ class TestConfig:
 
     def test_checks(self, golden):
         module = "scmle.contracts.tasks.config"
-        names = ("validate", "ordered", "streamed", "targeted", "exclusive")
-        calls = {name: golden.locate(module, name, "Config") for name in names}
+        names = {
+            "validate": "partitioned",
+            "ordered": "ordered",
+            "streamed": "streamed",
+            "targeted": "targeted",
+            "exclusive": "exclusive",
+        }
+        calls = {
+            label: golden.locate(module, name, "Config")
+            for label, name in names.items()
+        }
         base = self.base()
         amend = self.amend
         cases = {
@@ -807,7 +800,7 @@ class TestGraph:
 
     def test_nodes(self, golden):
         module = "scmle.contracts.tasks.graph"
-        horizons = golden.locate(module, "horizons", "Config")
+        horizons = config.Config.horizons
         derive = golden.locate(module, "derive", "Node")
         featurize = golden.locate(module, "featurize", "Node")
         golden.check(
@@ -837,68 +830,43 @@ class TestSections:
     """Spelling helpers of `scmle.contracts.tasks.sections`."""
 
     def test_spelling(self, golden):
-        module = "scmle.contracts.tasks.sections"
-        succeed = golden.locate(module, "succeed", "Vocabulary")
-        spell = golden.locate(module, "spell", "Vocabulary")
-        warn = golden.locate(module, "warn", "Section")
-        normalize = golden.locate(module, "normalize", "Section")
         vocabulary = {"old_name": "name", "split_rows": "split.rows"}
-        step = spell(vocabulary)
+        words = sections.Vocabulary(words=vocabulary)
+        excepted = sections.Vocabulary(
+            words=vocabulary, exceptions={"split_rows": "rows"}
+        )
+        step = words.origin()
         older = {"old_name": 1, "split_rows": 2, "kept": 3}
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            warn(sections.Dataset, {"b_old": "b", "a_old": "a"})
         dataset = {"uri": "x.csv", "target": "y"}
-        with warnings.catch_warnings(record=True) as former:
-            warnings.simplefilter("always")
-            spelled = {
-                name: golden.attempt(normalize, kind, raw)
-                for name, kind, raw in (
-                    ("dataset", sections.Dataset, dataset),
-                    ("dataset_none", sections.Dataset, None),
-                    (
-                        "dataset_model",
-                        sections.Dataset,
-                        sections.Dataset(**dataset),
-                    ),
-                    (
-                        "config_former",
-                        config.Config,
-                        {"data": dataset, "feature_graph": {"nodes": []}},
-                    ),
-                    (
-                        "config_old_layout",
-                        config.Config,
-                        {"data": dataset, "leakage_policy": "block"},
-                    ),
-                )
-            }
+        spelled = {
+            name: golden.attempt(kind.normalize, raw)
+            for name, kind, raw in (
+                ("dataset", sections.Dataset, dataset),
+                ("dataset_none", sections.Dataset, None),
+                (
+                    "dataset_model",
+                    sections.Dataset,
+                    sections.Dataset(**dataset),
+                ),
+            )
+        }
         golden.check(
             "contracts.sections.spelling",
             {
-                "succeed": succeed(vocabulary),
-                "succeed_exceptions": succeed(
-                    vocabulary, {"split_rows": "rows"}
-                ),
+                "keys": words.keys(),
+                "keys_exceptions": excepted.keys(),
                 "spell_renames": dict(step.renames),
                 "spell_upgrade": step.upgrade(dict(older)),
                 "spell_downgrade": step.downgrade(step.upgrade(dict(older))),
-                "spell_former": dict(
-                    spell(vocabulary, {"old_name": "older_name"}).renames
-                ),
-                "warn": [[w.category.__name__, str(w.message)] for w in caught],
+                "spell_fields": dict(excepted.spell().renames),
                 "normalize": spelled,
-                "normalize_warnings": sorted(
-                    {f"{w.category.__name__}: {w.message}" for w in former}
-                ),
                 "vocabularies": {
-                    name: {
-                        "vocabulary": kind.vocabulary,
-                        "former": kind.former,
-                        "retired": kind.retired,
-                    }
+                    name: {"vocabulary": kind.vocabulary}
                     for name, kind in sorted(
-                        {**config.parts(), "config": config.Config}.items()
+                        {
+                            **config.Config.parts(),
+                            "config": config.Config,
+                        }.items()
                     )
                 },
             },

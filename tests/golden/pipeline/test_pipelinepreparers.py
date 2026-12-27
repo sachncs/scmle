@@ -43,7 +43,7 @@ class Fixtures:
             )
             for index in range(COUNT)
         )
-        return kind(modalities.document.Dataset(samples))
+        return kind(modalities.document.Dataset(samples=samples))
 
     @staticmethod
     def plaintext():
@@ -96,7 +96,12 @@ class Fixtures:
             modalities.video.Sample.decode(
                 bytes([index + 1]) * 16,
                 modalities.video.Metadata(
-                    "fixture", 16 + index, 16, 8 + index, 8.0, "fixture-codec"
+                    format="fixture",
+                    width=16 + index,
+                    height=16,
+                    frames=8 + index,
+                    rate=8.0,
+                    codec="fixture-codec",
                 ),
                 source=f"video-{index}.fixture",
                 label=Fixtures.label(index),

@@ -25,7 +25,7 @@ import scmle.data.modalities.document
 from scmle.data.readers import tabular
 from scmle.data.validation import columns
 from scmle.pipeline import kinds
-from scmle.pipeline import profiler
+from scmle.pipeline import pricing
 from scmle.pipeline import roster
 from scmle.pipeline.kinds import document
 from scmle.pipeline.kinds import rows
@@ -239,7 +239,9 @@ def test_the_survey_profiles_the_rows_and_names_the_duplicate_groups(
     )
     spec = config(root)
     frame = document.DOCUMENT.read(spec)[0]
-    manifest = tabular.manifested(frame, "label", str(root), "document")
+    manifest = tabular.Snapshot(frame=frame, uri=str(root)).manifest(
+        "label", "document"
+    )
     portrait = document.DOCUMENT.survey(
         spec, frame, manifest, tasks.Task.BINARY
     )
@@ -258,7 +260,7 @@ def test_the_featuriser_encodes_the_text_and_the_decoder_defers(tmp_path):
     kept = document.DOCUMENT.rows(
         [
             scmle.data.modalities.document.Sample(
-                f"d{i}", f"alpha beta gamma {i}"
+                identifier=f"d{i}", content=f"alpha beta gamma {i}"
             )
             for i in range(8)
         ]
@@ -274,7 +276,7 @@ def test_the_featuriser_encodes_the_text_and_the_decoder_defers(tmp_path):
 
 
 def test_the_featurise_cost_adds_the_document_reading_bound():
-    bound = profiler.estimate(1000, 4, 2, 600.0)
+    bound = pricing.Price.estimate(1000, 4, 2, 600.0)
     assert document.DOCUMENT.cost(1000, 4, 2, 600.0) == pytest.approx(
         bound + 1000 * document.SECONDS
     )
@@ -360,7 +362,9 @@ def test_a_short_corpus_keeps_its_text_column_as_text(tmp_path):
     spec = config(root)
     frame = document.DOCUMENT.read(spec)[0]
     assert len(frame) < columns.MIN_TEXT_ROWS
-    manifest = tabular.manifested(frame, "label", str(root), "document")
+    manifest = tabular.Snapshot(frame=frame, uri=str(root)).manifest(
+        "label", "document"
+    )
     portrait = document.DOCUMENT.survey(
         spec, frame, manifest, tasks.Task.BINARY
     )

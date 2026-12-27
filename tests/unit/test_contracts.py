@@ -30,11 +30,13 @@ def test_errors_carry_category_and_details():
 
 
 def test_feature_plan_helpers():
-    plan = data.Blueprint(("a",), ("b", "c"), {"d": "constant"})
+    plan = data.Blueprint(
+        numeric=("a",), categorical=("b", "c"), dropped={"d": "constant"}
+    )
     assert plan.features == ("a", "b", "c")
     assert plan.pick("categorical") == ("b", "c")
     assert plan.pick("datetime") == ()
-    assert plan.to_dict()["dropped"] == {"d": "constant"}
+    assert plan.encode()["dropped"] == {"d": "constant"}
 
 
 def test_plan_summary_and_dict():
@@ -45,14 +47,14 @@ def test_plan_summary_and_dict():
         "p1", "regression", "rmse", "random", ("dummy",), 60, (decision,)
     )
     assert "[include] dummy: baseline" in plan.summary()
-    assert plan.to_dict()["decisions"][0]["action"] == "include"
+    assert plan.encode()["decisions"][0]["action"] == "include"
 
 
 def test_trial_result_serializes_status():
     trial = experiments.Trial(
         "t1", "dummy", experiments.Termination.FAILED, error="boom"
     )
-    assert trial.to_dict()["status"] == "failed"
+    assert trial.encode()["status"] == "failed"
 
 
 def test_adapter_rejection_reasons():

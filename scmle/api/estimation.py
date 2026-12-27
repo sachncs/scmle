@@ -76,8 +76,8 @@ def declare(
         "enabled": estimand is not None,
     }
     if estimand is not None and policy is not None:
-        declaration["estimand"] = estimand.to_dict()
-        declaration["policy"] = policy.to_dict()
+        declaration["estimand"] = estimand.encode()
+        declaration["policy"] = policy.encode()
     return declaration
 
 
@@ -187,12 +187,12 @@ def rebuild(
     estimand_record = dict(envelope["estimand"])
     policy_values = dict(envelope["policy"])
     if envelope.get("schema_version") != records.ORIGIN:
-        estimand_record = records.downgrade(
-            parameter_estimation.Estimand.migrations, estimand_record
-        )
-        policy_values = records.downgrade(
-            parameter_estimation.Config.migrations, policy_values
-        )
+        estimand_record = records.History(
+            parameter_estimation.Estimand.migrations
+        ).downgrade(estimand_record)
+        policy_values = records.History(
+            parameter_estimation.Config.migrations
+        ).downgrade(policy_values)
     estimand = parameter_estimation.Estimand(
         name=estimand_record["name"],
         outcome=estimand_record["outcome"],
@@ -395,11 +395,11 @@ def refuse(
         "reason": str(error),
         "category": error.category,
         "details": error.details,
-        "estimand": estimand.to_dict(),
-        "policy": policy.to_dict(),
+        "estimand": estimand.encode(),
+        "policy": policy.encode(),
     }
     path = folder / REFUSAL
-    durability.write(
+    durability.disk.write(
         path,
         (
             json.dumps(record, default=str, indent=2, sort_keys=True) + "\n"
@@ -472,7 +472,7 @@ def bind(
     updated.connect(
         lineage.Edge("evaluation", "parameter-estimation", "records")
     )
-    record = updated.to_dict()
+    record = updated.encode()
     record["graph_digest"] = updated.digest()
     evidence.Linker.write(graph_path, record)
 
@@ -525,7 +525,7 @@ def persist(
         **result.evaluation,
         "parameter_estimation": parameter_record,
     }
-    durability.write(
+    durability.disk.write(
         result.directory / "evaluation.json",
         (
             json.dumps(
@@ -649,10 +649,10 @@ def trace(uri: str, frame: pandas.DataFrame) -> dict[str, str | None]:
         The source URI, the source's identity (None for in-memory data) and
         the snapshot identifier of the frame.
     """
-    snapshot_id = tabular.identify(frame, uri)
+    snapshot_id = tabular.Snapshot(frame=frame, uri=uri).identify()
     source_identity: str | None = None
     if uri not in {"<memory>", "<in-memory>"}:
-        source_identity = connectors.identify(uri)
+        source_identity = connectors.Locator.canonicalize(uri).identify()
     return {
         "source_uri": uri,
         "source_identity": source_identity,
@@ -698,7 +698,7 @@ def estimate(
         )
     frame = orchestrator.frame
     if frame is None:
-        frame = tabular.read(orchestrator.spec.data.uri)
+        frame = tabular.Loader().load(orchestrator.spec.data.uri)
     declared, treatment_column, missing_values = screen(
         orchestrator, estimand, policy, frame
     )

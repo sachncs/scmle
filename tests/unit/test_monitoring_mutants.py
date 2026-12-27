@@ -14,6 +14,7 @@ import pytest
 
 from scmle.monitoring import labels
 from scmle.monitoring import sequential_tests
+from scmle.monitoring import spending
 
 OBS = [0.3, 0.9, 0.1, 0.7, 0.5, 0.8, 0.2, 0.6, 0.95, 0.4, 0.85, 0.15]
 
@@ -98,7 +99,7 @@ def test_a_betting_test_reproduces_its_recorded_state():
     test = sequential_tests.Betting(0.4, "greater", 0.05)
     for value in OBS[:5]:
         test.update(value)
-    record = test.to_dict()
+    record = test.encode()
     assert record["count"] == 5 and record["total"] == pytest.approx(2.5)
     assert record["deviation"] == pytest.approx(0.2836111111111111, rel=1e-12)
     assert record["log_capital"] == pytest.approx(
@@ -113,7 +114,7 @@ def test_the_less_direction_bets_the_other_way_with_its_own_cap():
     test = sequential_tests.Betting(0.4, "less", 0.1, cap=0.3)
     for value in OBS[:4]:
         test.update(value)
-    record = test.to_dict()
+    record = test.encode()
     assert record["cap"] == 0.3 and record["direction"] == "less"
     assert record["log_capital"] == pytest.approx(
         -0.26164889540496505, rel=1e-12
@@ -125,12 +126,12 @@ def test_a_betting_test_round_trips_through_its_record():
     test = sequential_tests.Betting(0.4, "less", 0.1, cap=0.3)
     for value in OBS[:6]:
         test.update(value)
-    again = sequential_tests.Betting.from_dict(test.to_dict())
-    assert again.to_dict() == test.to_dict()
+    again = sequential_tests.Betting.decode(test.encode())
+    assert again.encode() == test.encode()
     assert again.cap == 0.3 and again.alpha == 0.1
     again.update(0.5)
     test.update(0.5)
-    assert again.to_dict() == test.to_dict()
+    assert again.encode() == test.encode()
 
 
 def test_the_threshold_and_crossing_use_the_level():
@@ -143,16 +144,16 @@ def test_the_threshold_and_crossing_use_the_level():
 
 def test_a_serialized_array_test_is_refused():
     with pytest.raises(ValueError, match="only a single test"):
-        sequential_tests.Betting([0.2, 0.5], "greater", 0.1).to_dict()
+        sequential_tests.Betting([0.2, 0.5], "greater", 0.1).encode()
     with pytest.raises(ValueError, match="only a single test"):
-        sequential_tests.Mixture([0.2, 0.5], "greater", 0.1).to_dict()
+        sequential_tests.Mixture([0.2, 0.5], "greater", 0.1).encode()
 
 
 def test_a_mixture_keeps_its_newest_terms_and_weights():
     test = sequential_tests.Mixture(0.4, "greater", 0.05, stride=3, terms=2)
     for value in OBS:
         test.update(value)
-    record = test.to_dict()
+    record = test.encode()
     assert record["count"] == 12 and record["started"] == 4
     assert record["log_weights"] == pytest.approx(
         [-2.4849066497880004, -2.995732273553991], rel=1e-12
@@ -208,13 +209,13 @@ def test_a_mixture_round_trips_and_continues_identically():
     )
     for value in OBS[:8]:
         test.update(value)
-    again = sequential_tests.Mixture.from_dict(test.to_dict())
-    assert again.to_dict() == test.to_dict()
+    again = sequential_tests.Mixture.decode(test.encode())
+    assert again.encode() == test.encode()
     assert (again.started, again.cap, again.terms) == (3, 0.3, 2)
     for value in OBS[8:]:
         again.update(value)
         test.update(value)
-    assert again.to_dict() == test.to_dict()
+    assert again.encode() == test.encode()
 
 
 # ------------------------------------------------------ confidence sequence
@@ -282,13 +283,13 @@ def test_a_risk_alarm_round_trips_with_its_scale_and_null():
     alarm = sequential_tests.Tripwire(0.1, 0.05, 0.05, scale=2.0)
     for value in [0.3, 0.1, 1.9]:
         alarm.update(value)
-    again = sequential_tests.Tripwire.from_dict(alarm.to_dict())
-    assert again.to_dict() == alarm.to_dict()
+    again = sequential_tests.Tripwire.decode(alarm.encode())
+    assert again.encode() == alarm.encode()
     assert again.scale == 2.0
     assert again.test.null == pytest.approx(0.075)
     again.update(1.0)
     alarm.update(1.0)
-    assert again.to_dict() == alarm.to_dict()
+    assert again.encode() == alarm.encode()
 
 
 def test_a_risk_alarm_alarms_on_a_sustained_rise_and_stays_quiet_below():
@@ -364,8 +365,8 @@ def test_a_paired_process_round_trips_with_scale_and_level():
     process = sequential_tests.Comparison(0.1, 0.05, scale=2.0)
     for gap in [0.5, -1.0, 0.3]:
         process.ingest(gap)
-    again = sequential_tests.Comparison.from_dict(process.to_dict())
-    assert again.to_dict() == process.to_dict()
+    again = sequential_tests.Comparison.decode(process.encode())
+    assert again.encode() == process.encode()
     assert again.scale == 2.0 and again.test.alpha == 0.05
 
 
@@ -373,7 +374,7 @@ def test_a_paired_process_round_trips_with_scale_and_level():
 
 
 def test_the_promotion_sequence_orders_and_refuses_repeats():
-    sequence = sequential_tests.Sequence("1/20")
+    sequence = spending.Sequence("1/20")
     assert [sequence.register(name) for name in "abc"] == [1, 2, 3]
     with pytest.raises(ValueError, match="'a' is already registered"):
         sequence.register("a")
@@ -395,8 +396,8 @@ def test_the_promotion_sequence_orders_and_refuses_repeats():
 
 def test_the_promotion_sequence_accepts_fractions_and_floats():
     assert (
-        sequential_tests.Sequence(0.05).config.alpha
-        == sequential_tests.Sequence("1/20").config.alpha
+        spending.Sequence(0.05).config.alpha
+        == spending.Sequence("1/20").config.alpha
     )
 
 
@@ -646,12 +647,12 @@ def test_a_round_trip_with_a_small_scale_rebuilds_the_same_alarm():
     alarm = sequential_tests.Tripwire(0.1, 0.05, 0.05, scale=0.2)
     for value in [0.02, 0.15, 0.19]:
         alarm.update(value)
-    again = sequential_tests.Tripwire.from_dict(alarm.to_dict())
-    assert again.to_dict() == alarm.to_dict()
+    again = sequential_tests.Tripwire.decode(alarm.encode())
+    assert again.encode() == alarm.encode()
     unit = sequential_tests.Tripwire(0.1, 0.05, 0.05)
     assert (
-        sequential_tests.Tripwire.from_dict(unit.to_dict()).to_dict()
-        == unit.to_dict()
+        sequential_tests.Tripwire.decode(unit.encode()).encode()
+        == unit.encode()
     )
 
 
@@ -726,11 +727,11 @@ def test_every_error_message_is_exact():
     )
     raises_exactly(
         "only a single test can be serialized",
-        lambda: sequential_tests.Betting([0.2, 0.4], "greater", 0.1).to_dict(),
+        lambda: sequential_tests.Betting([0.2, 0.4], "greater", 0.1).encode(),
     )
     raises_exactly(
         "only a single test can be serialized",
-        lambda: sequential_tests.Mixture([0.2, 0.4], "greater", 0.1).to_dict(),
+        lambda: sequential_tests.Mixture([0.2, 0.4], "greater", 0.1).encode(),
     )
     raises_exactly(
         "stride and terms must be positive",

@@ -13,7 +13,7 @@ from scmle.contracts import signing
 from scmle.governance.deployment_ledger import kinds
 
 REPLY = (
-    records.nest(
+    records.Nested(
         {"escalation_id": "escalation", "name_or_id": "attestor"},
         groups={"digests": {"question_hash": "question"}},
     ),
@@ -44,7 +44,7 @@ def store(
     """
     stored = layout[records.KEY]
     content = {k: v for k, v in layout.items() if k != records.KEY}
-    content = records.downgrade(migrations, content, stored)
+    content = records.History(migrations).downgrade(content, stored)
     return (
         content
         if stored == records.ORIGIN
@@ -70,12 +70,12 @@ def load(
     """
     values = dict(record)
     try:
-        stored = records.detect("ledger record", values)
+        stored = records.History(name="ledger record").detect(values)
     except errors.InputError as error:
         raise kinds.MisuseError(str(error)) from error
     if stored > records.ORIGIN + len(migrations):
         raise kinds.MisuseError(f"unsupported record version {stored}")
-    values = records.upgrade(migrations, values, stored)
+    values = records.History(migrations).upgrade(values, stored)
     values[records.KEY] = stored
     return values
 
@@ -167,7 +167,7 @@ class Attestation:
         del record["signature"]
         return store(record, REPLY)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """The full record.
 
         Returns:
@@ -191,15 +191,15 @@ class Attestation:
         """
         fields["decision"] = kinds.Reply(fields["decision"])
         unsigned = cls(key_id=kinds.thumbprint(key), **fields)
-        signature = signing.mac(unsigned.preimage(), key)
+        signature = signing.Signer(key=key).mac(unsigned.preimage())
         return dataclasses.replace(unsigned, signature=signature)
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
-        """Rebuilds a reply from `to_dict`.
+    def decode(cls, record: Mapping[str, Any]) -> Self:
+        """Rebuilds a reply from `encode`.
 
         Args:
-            record: A mapping as produced by `to_dict`; one without a
+            record: A mapping as produced by `encode`; one without a
                 `schema_version` is version 1 and is migrated.
 
         Returns:
@@ -231,7 +231,7 @@ class Attestation:
         """
         if not self.signature or self.key_id != kinds.thumbprint(key):
             return False
-        expected = signing.mac(self.preimage(), key)
+        expected = signing.Signer(key=key).mac(self.preimage())
         return hmac.compare_digest(self.signature, expected)
 
 
@@ -330,7 +330,7 @@ class Envelope:
         del record["signature"]
         return store(record, GRANT)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """The full record.
 
         Returns:
@@ -351,15 +351,15 @@ class Envelope:
             The signed envelope.
         """
         unsigned = cls(key_id=kinds.thumbprint(key), **fields)
-        signature = signing.mac(unsigned.preimage(), key)
+        signature = signing.Signer(key=key).mac(unsigned.preimage())
         return dataclasses.replace(unsigned, signature=signature)
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
-        """Rebuilds an envelope from `to_dict`.
+    def decode(cls, record: Mapping[str, Any]) -> Self:
+        """Rebuilds an envelope from `encode`.
 
         Args:
-            record: A mapping as produced by `to_dict`; one without a
+            record: A mapping as produced by `encode`; one without a
                 `schema_version` is version 1 and is migrated.
 
         Returns:
@@ -387,5 +387,5 @@ class Envelope:
         """
         if not self.signature or self.key_id != kinds.thumbprint(key):
             return False
-        expected = signing.mac(self.preimage(), key)
+        expected = signing.Signer(key=key).mac(self.preimage())
         return hmac.compare_digest(self.signature, expected)

@@ -57,7 +57,7 @@ def test_stratified_preserves_ratio_and_is_disjoint(frame):
 def test_group_split_has_no_group_overlap(frame):
     # Enforces docs/GLOSSARY.md:239.
     # Enforces website/src/learn/glossary.html:125.
-    result = split(frame, make_spec(group_column="g"))
+    result = split(frame, make_spec(group="g"))
     manifest = result.manifest
     assert manifest.strategy == "group"
     train_groups = set(frame.g.iloc[list(manifest.training)])
@@ -72,7 +72,7 @@ def test_temporal_split_respects_order(frame):
     # Enforces docs/GLOSSARY.md:253.
     # Enforces website/src/learn/glossary.html:133.
     shuffled = frame.sample(frac=1, random_state=1).reset_index(drop=True)
-    manifest = split(shuffled, make_spec(time_column="t")).manifest
+    manifest = split(shuffled, make_spec(time="t")).manifest
     times = shuffled.t
     assert manifest.strategy == "temporal"
     assert (
@@ -91,21 +91,21 @@ def test_temporal_with_unparseable_time_blocks(frame):
     broken = frame.assign(t=frame.t.astype(str))
     broken.loc[3, "t"] = "not a date"
     with pytest.raises(errors.BlockedError, match="ambiguous"):
-        split(broken, make_spec(time_column="t"))
+        split(broken, make_spec(time="t"))
 
 
 def test_group_split_blocks_with_few_groups(frame):
     # Enforces README.md:151.
     few = frame.assign(g=frame.index % 3)
     with pytest.raises(errors.BlockedError, match="groups"):
-        split(few, make_spec(group_column="g"))
+        split(few, make_spec(group="g"))
 
 
 def test_manifest_is_deterministic(frame):
     first = split(frame).manifest
     second = split(frame.copy()).manifest
     assert first.fingerprint == second.fingerprint
-    assert first.to_dict()["n_test"] == len(first.test)
+    assert first.encode()["n_test"] == len(first.test)
 
 
 def test_tiny_minority_class_blocks(frame):
@@ -377,7 +377,7 @@ def rolling_spec(**validation):
 def test_rolling_windows_slide_forward_and_always_validate_on_the_future(frame):
     result = split(
         frame,
-        rolling_spec(folds=4, horizon_rows=30, window_rows=100),
+        rolling_spec(folds=4, horizon=30, window=100),
     )
     manifest = result.manifest
     times = (
@@ -394,9 +394,7 @@ def test_rolling_windows_slide_forward_and_always_validate_on_the_future(frame):
 
 
 def test_rolling_embargo_leaves_a_gap_before_each_validation_window(frame):
-    result = split(
-        frame, rolling_spec(folds=3, horizon_rows=20, embargo_rows=5)
-    )
+    result = split(frame, rolling_spec(folds=3, horizon=20, embargo=5))
 
     positions = {
         row: rank for rank, row in enumerate(sorted(result.manifest.training))
@@ -411,7 +409,7 @@ def test_rolling_embargo_leaves_a_gap_before_each_validation_window(frame):
 
 def test_rolling_blocks_when_no_window_fits(frame):
     with pytest.raises(errors.BlockedError, match="rolling window"):
-        split(frame, rolling_spec(folds=4, horizon_rows=200))
+        split(frame, rolling_spec(folds=4, horizon=200))
 
 
 def test_the_rolling_strategy_needs_a_time_column_and_its_options_need_rolling():
@@ -596,7 +594,7 @@ def test_unseen_entities_keep_each_entity_on_one_side_of_every_split(strategy):
     ).manifest
     who, times = frame["who"].to_numpy(), frame["t"].to_numpy()
     assert manifest.entities == "unseen"
-    assert manifest.to_dict()["entities"] == "unseen"
+    assert manifest.encode()["entities"] == "unseen"
     assert len(manifest.folds) >= 2
     for left, right in sides(manifest):
         assert len(left) and len(right)
@@ -608,7 +606,7 @@ def test_unseen_entities_keep_each_entity_on_one_side_of_every_split(strategy):
 def test_a_split_without_a_time_strategy_records_no_entity_declaration(frame):
     manifest = split(frame).manifest
     assert manifest.entities is None
-    assert "entities" not in manifest.to_dict()
+    assert "entities" not in manifest.encode()
 
 
 def test_unseen_entities_need_an_entity_column():
@@ -630,8 +628,8 @@ def test_the_declaration_keeps_the_hash_of_an_existing_configuration():
     stored["validation"].pop("entities")
     old = tasks.Config.model_validate(stored)
     assert old.validation.entities == "known"
-    assert old.digest() == entity_spec("temporal").config_hash()
+    assert old.digest() == entity_spec("temporal").digest()
     assert "entities" not in old.anchor()["validation"]
     unseen = entity_spec("temporal", "unseen")
-    assert unseen.config_hash() != old.digest()
+    assert unseen.digest() != old.digest()
     assert unseen.anchor()["validation"]["entities"] == "unseen"

@@ -55,15 +55,15 @@ class Archive(Estimator):
             )
             model_path = temporary_directory / "model.joblib"
             joblib.dump(self, model_path, compress=3)
-            durability.sync(model_path)
+            durability.disk.sync(model_path)
             manifest = {
                 "schema_version": 1,
                 "model_path": "model.joblib",
                 "artifact_digest": digest(model_path),
                 "model_digest": self.digest,
-                "config": self.config.to_dict(),
+                "config": self.config.encode(),
             }
-            manifest = dict(envelope.sign(manifest, signing_key))
+            manifest = envelope.Manifest(content=manifest).sign(signing_key)
             manifest_path = temporary_directory / "manifest.json"
             with manifest_path.open(
                 "w", encoding="utf-8", newline="\n"
@@ -78,9 +78,9 @@ class Archive(Estimator):
                 stream.write("\n")
                 stream.flush()
                 os.fsync(stream.fileno())
-            durability.flush(temporary_directory)
+            durability.disk.flush(temporary_directory)
             pathlib.Path(temporary_directory).replace(target)
-            durability.flush(target.parent)
+            durability.disk.flush(target.parent)
         except Exception:
             if temporary_directory is not None:
                 shutil.rmtree(temporary_directory, ignore_errors=True)
@@ -131,8 +131,10 @@ class Archive(Estimator):
             raise errors.InputError(
                 "document model package has no model payload"
             )
-        envelope.check(manifest, target, signing_key, trusted)
-        payload = envelope.fetch(model_path, manifest.get("artifact_digest"))
+        envelope.Manifest(content=manifest).check(target, signing_key, trusted)
+        payload = envelope.Manifest.fetch(
+            model_path, manifest.get("artifact_digest")
+        )
         loaded = joblib.load(io.BytesIO(payload))
         if not isinstance(loaded, cls):
             raise errors.KindError("package does not contain a Classifier")

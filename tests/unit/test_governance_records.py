@@ -1,7 +1,7 @@
 """The governance and operations records write single-word keys (phase 5).
 
 Each write-only record of the governance, deploy, monitoring, operations,
-runners and workflow packages routes `to_dict` through its `KEYS` migration
+runners and workflow packages routes `encode` through its `KEYS` migration
 (or, for the versioned model card, its `migrations`): the new keys are
 written, and the downgrade gives back the version-1 layout, so a version-1
 sample still reads where a reader exists. The self-hashing records (job,
@@ -153,7 +153,7 @@ def job() -> base.Job:
 class Verdict:
     """Stands in for a classification: only its record is written."""
 
-    def to_dict(self):
+    def encode(self):
         return {"verdict": "none"}
 
 
@@ -280,7 +280,7 @@ CASES = {
 @pytest.mark.parametrize("name", sorted(CASES))
 def test_each_record_writes_its_new_keys_and_downgrades_to_version_one(name):
     record, gained, lost = CASES[name]
-    written = record.to_dict()
+    written = record.encode()
     assert gained <= set(written), name
     assert not lost & set(written), name
     json.dumps(written)
@@ -290,14 +290,14 @@ def test_each_record_writes_its_new_keys_and_downgrades_to_version_one(name):
 
 
 def test_the_assessment_names_the_incident_path_and_route_once():
-    written = assessment().to_dict()
+    written = assessment().encode()
     assert written["escalate"] is True
     assert written["alert_route"] == "on-call"
     assert written["target"]["route"] == "on-call"
 
 
 def test_the_workflow_steps_are_written_with_the_step_keys():
-    written = definition.scaffold().to_dict()
+    written = definition.scaffold().encode()
     train = next(s for s in written["steps"] if s["name"] == "train")
     assert train["needs"] == ["ingest"] and train["concurrency"] == "train"
     restored = definition.Workflow.KEYS.downgrade(written)
@@ -316,7 +316,7 @@ def test_the_digests_and_the_alert_id_hash_the_version_one_layout():
 
 def test_a_version_one_job_spec_still_reads():
     spec = job()
-    old = base.Job.KEYS.downgrade(spec.to_dict())
+    old = base.Job.KEYS.downgrade(spec.encode())
 
     class Store:
         def __init__(self, document):
@@ -325,7 +325,7 @@ def test_a_version_one_job_spec_still_reads():
         def get(self, key):
             return (json.dumps(self.document).encode(), None)
 
-    for document in (old, spec.to_dict()):
+    for document in (old, spec.encode()):
         rebuilt = entrypoint.respec(Store(document), "run-1")
         assert rebuilt == spec
         assert rebuilt.digest() == JOB_DIGEST
@@ -335,8 +335,8 @@ def test_the_approval_signs_its_version_one_fields_and_reads_both_layouts():
     signed = approval().sign(KEY)
     old = {**signed.preimage(), "signature": signed.signature}
     assert {"content_id", "approved_at"} <= set(signed.preimage())
-    assert signed.signature == signing.mac(signed.preimage(), KEY)
-    for stored in (old, signed.to_dict()):
+    assert signed.signature == signing.Signer(key=KEY).mac(signed.preimage())
+    for stored in (old, signed.encode()):
         held = registry.Sanction.load(stored)
         assert held == signed and held.verify(KEY)
         assert release.revive(stored) == signed
@@ -344,17 +344,17 @@ def test_the_approval_signs_its_version_one_fields_and_reads_both_layouts():
 
 def test_a_version_one_observation_still_reads():
     current = seen()
-    old = observation.Observation.KEYS.downgrade(current.to_dict())
+    old = observation.Observation.KEYS.downgrade(current.encode())
     assert old["image_digest"] == DIGEST and old["observed_at"] == NOW
     assert release.rebuild(old) == current
-    assert release.rebuild(current.to_dict()) == current
+    assert release.rebuild(current.encode()) == current
 
 
 def test_a_version_one_delivery_journal_still_deduplicates(tmp_path: Path):
     journal = tmp_path / "journal.jsonl"
     item = alert()
     old = {
-        "alert": alerts.Alert.KEYS.downgrade(item.to_dict()),
+        "alert": alerts.Alert.KEYS.downgrade(item.encode()),
         "delivery": {"status": "delivered"},
     }
     journal.write_text(json.dumps(old) + "\n", encoding="utf-8")
@@ -365,14 +365,14 @@ def test_a_version_one_delivery_journal_still_deduplicates(tmp_path: Path):
 
 
 def test_the_model_card_is_version_two_and_downgrades_to_version_one():
-    written = card().to_dict()
+    written = card().encode()
     assert written[records.KEY] == 2
     assert written["digests"] == {"model": "sha256:x"}
     assert (written["model"], written["version"]) == ("m", "v1")
     assert (written["use"], written["excluded"]) == ("inference", ["elsewhere"])
     stored = dict(written)
     del stored[records.KEY]
-    old = records.downgrade(model_card.Card.migrations, stored)
+    old = records.History(model_card.Card.migrations).downgrade(stored)
     assert old["model_fingerprint"] == "sha256:x"
     assert {
         "model_name",

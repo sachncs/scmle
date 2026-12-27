@@ -65,18 +65,18 @@ def test_profile_roundtrips_through_json():
     frame = pandas.DataFrame(
         {"n": rng.normal(size=500), "c": rng.choice(["x", "y"], 500)}
     )
-    plan = data.Blueprint(("n",), ("c",))
+    plan = data.Blueprint(numeric=("n",), categorical=("c",))
     scores = pandas.Series(rng.random(500))
     profile = reference.Baseline.build(
         frame, plan, scores, "p", {"roc_auc": 0.9}
     )
-    clone = reference.Baseline.from_dict(profile.to_dict())
+    clone = reference.Baseline.decode(profile.encode())
     assert clone == profile
     labels = reference.Baseline.build(
         frame, plan, pandas.Series(rng.choice(["u", "v"], 500)), "class", {}
     )
     assert isinstance(labels.output, reference.Frequencies)
-    assert reference.Baseline.from_dict(labels.to_dict()) == labels
+    assert reference.Baseline.decode(labels.encode()) == labels
 
 
 def test_noise_floor_shrinks_with_sample_size():

@@ -448,8 +448,8 @@ def test_governing_prefers_the_charter_and_refuses_a_contradiction():
 
 def plan():
     return data.Blueprint(
-        ("a", "b"),
-        ("c", "d"),
+        numeric=("a", "b"),
+        categorical=("c", "d"),
         text=("t",),
         monotonic={"a": 1, "b": -1},
         cardinal=("d",),
@@ -479,8 +479,8 @@ def test_register_writes_only_what_the_qualification_holds():
             write=lambda path, body: written.update({path: body})
         )
     )
-    table = types.SimpleNamespace(to_dict=lambda: {"t": 1})
-    store = types.SimpleNamespace(to_dict=lambda: {"s": 1})
+    table = types.SimpleNamespace(encode=lambda: {"t": 1})
+    store = types.SimpleNamespace(encode=lambda: {"s": 1})
     found = types.SimpleNamespace(table=table, store=store)
     assert admission.register(board, found) == [
         "admissibility_table.json",
@@ -533,7 +533,7 @@ def test_attested_explains_an_invalid_file(tmp_path):
 class Profile:
     plan: object
 
-    def to_dict(self):
+    def encode(self):
         return {"plan": self.plan.numeric}
 
 

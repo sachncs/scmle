@@ -86,7 +86,7 @@ def bundle(folder: pathlib.Path, key: str | None) -> None:
         {"num": rng.normal(size=60), "cat": rng.choice(["a", "b"], 60)}
     )
     target = pandas.Series((features.num > 0).astype(int))
-    plan = data.Blueprint(("num",), ("cat",))
+    plan = data.Blueprint(numeric=("num",), categorical=("cat",))
     adapter = scmle.models.registry.Catalog.stock().get("logistic_regression")
     pipe = preprocessing.instantiate(plan, adapter, tasks.Task.BINARY, 0).fit(
         features, target
@@ -139,7 +139,7 @@ def checkpointed(kind):
         meta = {"schema_version": kind.CHECKPOINT_SCHEMA_VERSION}
         if hasattr(kind, "CHECKPOINT_FORMAT"):
             meta["format"] = kind.CHECKPOINT_FORMAT
-        envelope.seal(path, meta, tripwire(), key)
+        envelope.Envelope(meta=meta, payload=tripwire()).seal(path, key)
         return lambda: kind.restore(path, signing_key=KEY)
 
     return plant
@@ -155,7 +155,7 @@ def packaged(module):
             "artifact_digest": module.digest(payload),
         }
         if key is not None:
-            manifest = dict(envelope.sign(manifest, key))
+            manifest = envelope.Manifest(content=manifest).sign(key)
         (tmp_path / "manifest.json").write_text(json.dumps(manifest))
         return lambda: module.Classifier.load(tmp_path, signing_key=KEY)
 
@@ -178,7 +178,7 @@ def sealed(
     path = tmp_path / "04-trainstage.product"
     payload = tripwire()
     meta = {"product": "Search", "digest": named}
-    envelope.seal(path, meta, payload, key)
+    envelope.Envelope(meta=meta, payload=payload).seal(path, key)
     expected = hashlib.sha256(payload).hexdigest()
 
     def load() -> object:
@@ -278,7 +278,9 @@ def test_kept_refuses_a_signed_product_the_record_does_not_name(tmp_path):
     """
     assert sealed(tmp_path, KEY, "0" * 64)() is None
     path = tmp_path / "04-trainstage.product"
-    envelope.seal(path, {"product": "Search"}, tripwire(), KEY)
+    envelope.Envelope(meta={"product": "Search"}, payload=tripwire()).seal(
+        path, KEY
+    )
     expected = hashlib.sha256(tripwire()).hexdigest()
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv(signing.SIGNING_KEY_ENV, KEY)

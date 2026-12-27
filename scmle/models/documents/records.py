@@ -63,7 +63,7 @@ class Config:
         if self.max_iter < 1:
             raise errors.InputError("max_iter must be positive")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the configuration to JSON-compatible values.
 
         Returns:
@@ -104,14 +104,14 @@ class Evaluation:
     log_loss: float
     labels: tuple[str, ...]
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the evaluation to JSON-compatible values.
 
         Returns:
             Mapping of field name to value.
         """
-        return records.upgrade(
-            self.migrations, dataclasses.asdict(self), records.ORIGIN
+        return records.History(self.migrations).upgrade(
+            dataclasses.asdict(self), records.ORIGIN
         )
 
 
@@ -132,7 +132,7 @@ class Explanation:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {},
             groups={
                 "digests": {"model_digest": "model", "input_hash": "payload"}
@@ -147,7 +147,7 @@ class Explanation:
     limitations: tuple[str, ...]
     citations: tuple[document.Citation, ...] = ()
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the explanation to JSON-compatible values.
 
         Returns:
@@ -159,7 +159,7 @@ class Explanation:
             "method": self.method,
             "terms": [list(term) for term in self.terms],
             "limitations": list(self.limitations),
-            "citations": [citation.to_dict() for citation in self.citations],
+            "citations": [citation.encode() for citation in self.citations],
         }
 
 
@@ -177,7 +177,7 @@ class Package:
     digest: str
     schema_version: int = 1
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the package identity to JSON-compatible values.
 
         Returns:
@@ -205,7 +205,7 @@ class Drift:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             {
                 "language_distance": "language",
                 "mean_character_delta": "characters",
@@ -236,14 +236,13 @@ class Drift:
             or self.duplicates > self.threshold
         )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the drift report to JSON-compatible values.
 
         Returns:
             Mapping of field name to value, plus a `shifted` flag.
         """
-        return records.upgrade(
-            self.migrations,
+        return records.History(self.migrations).upgrade(
             {**dataclasses.asdict(self), "shifted": self.shifted},
             records.ORIGIN,
         )

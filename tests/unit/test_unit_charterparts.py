@@ -63,7 +63,6 @@ def make_charter(**changes):
 
 def test_the_part_constants_hold_their_values():
     assert parts.FORMAT_VERSION == 12
-    assert parts.OLDEST_READABLE_FORMAT == 1
     assert parts.ESTIMAND_KINDS == ("predictive", "causal")
     assert parts.MAX_CONFIRMATION_FRACTION == 0.5
     assert parts.UNITS_OF_PREDICTION == ("new_entity", "known_entity_future")
@@ -79,19 +78,19 @@ def test_texts_strips_each_value_and_refuses_a_blank():
 
 def test_an_event_round_trips_and_refuses_blanks():
     event = parts.Event("closed", "censor")
-    assert event.to_dict() == {"event": "closed", "strategy": "censor"}
-    assert parts.Event.from_dict(event.to_dict()) == event
+    assert event.encode() == {"event": "closed", "strategy": "censor"}
+    assert parts.Event.decode(event.encode()) == event
     with pytest.raises(errors.InputError, match="event must not be empty"):
         parts.Event(" ", "censor")
     with pytest.raises(errors.InputError, match="strategy must not be empty"):
         parts.Event("closed", "")
     with pytest.raises(ValueError):
-        parts.Event.from_dict({"event": "closed"})
+        parts.Event.decode({"event": "closed"})
 
 
 def test_an_estimand_serialises_without_an_absent_causal_block():
     estimand = make_estimand()
-    record = estimand.to_dict()
+    record = estimand.encode()
     assert record == {
         "kind": "predictive",
         "population": "active subscribers",
@@ -100,7 +99,7 @@ def test_an_estimand_serialises_without_an_absent_causal_block():
         "intercurrent": [{"event": "closed", "strategy": "treat as outcome"}],
         "summary": "ROC AUC",
     }
-    assert parts.Estimand.from_dict(record) == estimand
+    assert parts.Estimand.decode(record) == estimand
 
 
 def test_an_estimand_reads_its_old_key_names():
@@ -112,7 +111,7 @@ def test_an_estimand_reads_its_old_key_names():
         "intercurrent_events": [{"event": "e", "strategy": "s"}],
         "summary_measure": "auc",
     }
-    estimand = parts.Estimand.from_dict(old)
+    estimand = parts.Estimand.decode(old)
     assert (estimand.moment, estimand.summary) == ("m", "auc")
     assert estimand.intercurrent == (parts.Event("e", "s"),)
 
@@ -140,18 +139,18 @@ def test_an_invalid_estimand_is_refused(changes, message):
 
 def test_a_trigger_round_trips_with_its_action_value():
     trigger = make_trigger()
-    assert trigger.to_dict() == {
+    assert trigger.encode() == {
         "check": "leakage.skill",
         "trigger": "lower bound above floor",
         "action": "quarantine_column",
         "certificate": "cert",
     }
-    assert parts.Trigger.from_dict(trigger.to_dict()) == trigger
+    assert parts.Trigger.decode(trigger.encode()) == trigger
     assert parts.Trigger("c", "t", parts.Edict.REWEIGHT).certificate == ""
 
 
 def test_a_trigger_reads_its_old_key_names():
-    trigger = parts.Trigger.from_dict(
+    trigger = parts.Trigger.decode(
         {
             "check_id": "c",
             "trigger": "t",
@@ -170,7 +169,7 @@ def test_an_invalid_trigger_is_refused():
     with pytest.raises(errors.InputError, match="action must be an Edict"):
         parts.Trigger("c", "t", "reweight")
     with pytest.raises(ValueError):
-        parts.Trigger.from_dict(
+        parts.Trigger.decode(
             {
                 "check": "c",
                 "trigger": "t",
@@ -181,8 +180,8 @@ def test_an_invalid_trigger_is_refused():
 
 
 def test_set_sizes_accept_the_half_and_refuse_beyond():
-    assert parts.Sizes(0.5).to_dict() == {"confirmation": 0.5, "embargo": 0}
-    assert parts.Sizes.from_dict(
+    assert parts.Sizes(0.5).encode() == {"confirmation": 0.5, "embargo": 0}
+    assert parts.Sizes.decode(
         {"confirmation_fraction": 0.1, "embargo_rows": 3}
     ) == (parts.Sizes(0.1, 3))
     for bad in (0.0, 0.5000001, -0.1):
@@ -198,12 +197,12 @@ def test_set_sizes_accept_the_half_and_refuse_beyond():
 
 def test_a_choice_round_trips_and_validates_its_options():
     choice = parts.Choice("imputation", ("median", "mice"), "mice")
-    assert choice.to_dict() == {
+    assert choice.encode() == {
         "name": "imputation",
         "options": ["median", "mice"],
         "default": "mice",
     }
-    assert parts.Choice.from_dict(choice.to_dict()) == choice
+    assert parts.Choice.decode(choice.encode()) == choice
     with pytest.raises(errors.InputError, match="name must not be empty"):
         parts.Choice("", ("a",), "a")
     with pytest.raises(errors.InputError, match="options must be a tuple"):
@@ -232,9 +231,9 @@ def test_positive_accepts_only_finite_numbers_above_zero():
 
 def test_a_charter_round_trips_through_json():
     charter = make_charter()
-    record = json.loads(json.dumps(charter.to_dict()))
+    record = json.loads(json.dumps(charter.encode()))
     assert record[records.KEY] == 2
-    assert specification.Charter.from_dict(record) == charter
+    assert specification.Charter.decode(record) == charter
     assert set(record) == {
         records.KEY,
         "question",
@@ -266,7 +265,7 @@ def test_the_hash_covers_the_version_one_layout():
 def test_a_version_one_record_loads_and_keeps_its_hash():
     charter = make_charter()
     old = charter.anchor()
-    rebuilt = specification.Charter.from_dict(old)
+    rebuilt = specification.Charter.decode(old)
     assert rebuilt == charter
     assert rebuilt.digest == charter.digest
 
@@ -348,11 +347,11 @@ def test_optional_blocks_serialise_only_when_set():
         purpose=parts.NEW_ENTITY,
         uncertainty=uncertainty.Uncertainty(),
     )
-    record = charter.to_dict()
+    record = charter.encode()
     assert record["purpose"] == "new_entity"
     assert "rules" in record and "uncertainty" in record
     assert "costs" not in record and "decision" not in record
-    assert specification.Charter.from_dict(record) == charter
+    assert specification.Charter.decode(record) == charter
 
 
 def test_revive_skips_an_absent_block():
@@ -376,17 +375,17 @@ def test_the_template_is_a_current_skeleton_that_fails_validation():
         0,
     )
     assert record["estimand"]["kind"] == "predictive"
-    assert record["budget"] == budget.Alpha.create(0.05, 0.1).to_dict()
+    assert record["budget"] == budget.Alpha.create(0.05, 0.1).encode()
     with pytest.raises(errors.ConfigError, match="invalid analysis charter"):
         specification.parse(record)
 
 
 def test_parse_wraps_missing_keys_and_type_errors():
-    record = make_charter().to_dict()
+    record = make_charter().encode()
     del record["seed"]
     with pytest.raises(errors.ConfigError, match="invalid analysis charter"):
         specification.parse(record)
-    assert specification.parse(make_charter().to_dict()) == make_charter()
+    assert specification.parse(make_charter().encode()) == make_charter()
 
 
 def test_deserialize_reads_an_object_and_refuses_anything_else(tmp_path):
@@ -408,10 +407,10 @@ def test_deserialize_reads_an_object_and_refuses_anything_else(tmp_path):
 def test_peek_reads_a_bare_or_a_wrapped_charter(tmp_path):
     charter = make_charter()
     bare = tmp_path / "bare.json"
-    bare.write_text(json.dumps(charter.to_dict()), encoding="utf-8")
+    bare.write_text(json.dumps(charter.encode()), encoding="utf-8")
     wrapped = tmp_path / "wrapped.json"
     wrapped.write_text(
-        json.dumps({"charter": charter.to_dict(), "signature": "x"}),
+        json.dumps({"charter": charter.encode(), "signature": "x"}),
         encoding="utf-8",
     )
     assert specification.peek(bare) == charter

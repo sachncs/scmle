@@ -112,7 +112,7 @@ class Reference(abc.ABC):
         """
 
     @abc.abstractmethod
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-serializable mapping.
 
         Returns:
@@ -245,7 +245,7 @@ class Deciles(Reference):
         """
         return numpy.asarray(self.fractions, dtype=float)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-serializable mapping.
 
         Returns:
@@ -268,7 +268,7 @@ class Frequencies(Reference):
     """Category frequency distribution.
 
     A category seen in fewer than `artifacts.FLOOR` reference rows is kept
-    under its `artifacts.token`, never by name, and new values are matched
+    under its `artifacts.Cloak.token`, never by name, and new values are matched
     to it through the same token.
 
     Attributes:
@@ -294,8 +294,8 @@ class Frequencies(Reference):
         """
         present = values.dropna().astype(str)
         counts = present.value_counts().head(MAX_CATEGORIES)
-        key = artifacts.derive({"": counts.to_dict()})
-        stored = artifacts.conceal(counts.to_dict(), key)
+        cloak = artifacts.Cloak.derive({"": counts.to_dict()})
+        stored = cloak.conceal(counts.to_dict())
         rows = max(len(present), 1)
         frequencies = {
             stored[str(k)]: float(v) / rows for k, v in counts.items()
@@ -306,7 +306,7 @@ class Frequencies(Reference):
             float(values.isna().mean()),
             len(present),
             frequencies,
-            key if hidden else "",
+            cloak.key if hidden else "",
         )
 
     def store(self, value: str) -> str:
@@ -322,7 +322,7 @@ class Frequencies(Reference):
         if value in self.frequencies and value != OTHER:
             return value
         if self.salt:
-            hidden = artifacts.token(value, self.salt)
+            hidden = artifacts.Cloak(key=self.salt).token(value)
             if hidden in self.frequencies:
                 return hidden
         return OTHER
@@ -374,7 +374,7 @@ class Frequencies(Reference):
             return 0.0
         return float((present.map(self.store) == OTHER).mean())
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-serializable mapping.
 
         Returns:
@@ -398,10 +398,10 @@ REFERENCE_KINDS: dict[str, type[Reference]] = {
 
 
 def rebuild(record: dict[str, Any]) -> Reference:
-    """Rebuilds a reference from `to_dict` output.
+    """Rebuilds a reference from `encode` output.
 
     Args:
-        record: A dict produced by `to_dict`; the version-1 spelling
+        record: A dict produced by `encode`; the version-1 spelling
             `missing_rate` is read too.
 
     Returns:
@@ -488,7 +488,7 @@ class Baseline:
         )
         return cls(references, output_reference, name, metrics)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-serializable mapping.
 
         Returns:
@@ -497,20 +497,20 @@ class Baseline:
         """
         return {
             records.KEY: records.ORIGIN + len(self.migrations),
-            "features": {k: v.to_dict() for k, v in self.features.items()},
-            "output": self.output.to_dict(),
+            "features": {k: v.encode() for k, v in self.features.items()},
+            "output": self.output.encode(),
             "name": self.name,
             "metrics": self.metrics,
         }
 
     @classmethod
-    def from_dict(cls, record: dict[str, Any]) -> Self:
-        """Rebuilds a profile from `to_dict` output.
+    def decode(cls, record: dict[str, Any]) -> Self:
+        """Rebuilds a profile from `encode` output.
 
         The bundle checks the stored file's checksum before this reads it.
 
         Args:
-            record: A dict produced by `to_dict`; one without a
+            record: A dict produced by `encode`; one without a
                 `schema_version` is version 1 and is migrated.
 
         Returns:
@@ -520,7 +520,7 @@ class Baseline:
             InputError: If the version is not a positive integer or is newer
                 than this build.
         """
-        values = records.load("baseline", cls.migrations, record)
+        values = records.History(cls.migrations, "baseline").load(record)
         return cls(
             {k: rebuild(v) for k, v in values["features"].items()},
             rebuild(values["output"]),

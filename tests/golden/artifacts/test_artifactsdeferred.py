@@ -40,6 +40,7 @@ import scmle.evaluation.conformal
 from scmle.monitoring import champion
 from scmle.monitoring import sequential_tests
 from scmle.monitoring import shadow
+from scmle.monitoring import spending
 from scmle.rehearsal.demo import command
 from scmle.rehearsal.faults import catalogue
 from scmle.rehearsal.faults import harness
@@ -248,25 +249,25 @@ class TestSequentialTests:
             confidence.update(value)
             tripwire.update(float(value) * 0.5)
             paired.update(float(value), float(value) * 0.8)
-        sequence = sequential_tests.Sequence("1/20")
+        sequence = spending.Sequence("1/20")
         sequence.register("a")
         sequence.register("b")
         golden.check(
             "deferredsequentialtests",
             {
                 "betting": [
-                    betting.to_dict(),
+                    betting.encode(),
                     betting.e_value,
                     betting.crossed,
                     betting.threshold,
                 ],
-                "roundtrip": sequential_tests.Betting.from_dict(
-                    betting.to_dict()
-                ).to_dict(),
-                "mixture": [mixture.to_dict(), mixture.e_value],
+                "roundtrip": sequential_tests.Betting.decode(
+                    betting.encode()
+                ).encode(),
+                "mixture": [mixture.encode(), mixture.e_value],
                 "confidence": confidence.interval,
-                "tripwire": tripwire.to_dict(),
-                "paired": [paired.to_dict(), paired.e_value],
+                "tripwire": tripwire.encode(),
+                "paired": [paired.encode(), paired.e_value],
                 "order": golden.outcome(sequence.decide, "b", 100.0),
                 "decide": sequence.decide("a", 1000.0),
                 "wealth": sequence.wealth,

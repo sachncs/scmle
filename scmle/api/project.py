@@ -8,7 +8,6 @@ from typing import Literal
 import pandas
 
 from scmle.api import curator
-from scmle.api import keywords
 from scmle.api.curator import Curator
 from scmle.api.estimation import declare
 from scmle.api.estimation import estimate
@@ -20,7 +19,6 @@ from scmle.artifacts import reproducibility
 from scmle.artifacts import results
 from scmle.contracts import errors
 from scmle.contracts import experiments
-from scmle.contracts import modalities
 from scmle.contracts import tasks
 import scmle.contracts.data
 from scmle.data.readers import interchange
@@ -402,8 +400,8 @@ def configure(
     )
 
 
-@dataclasses.dataclass(eq=False, repr=False, init=False)
-class Project(keywords.Compatibility, Definition):
+@dataclasses.dataclass(eq=False, repr=False)
+class Project(Definition):
     """A declarative ML project over a tabular dataset.
 
     The constructor takes the attributes of `Definition` as its arguments.
@@ -422,8 +420,8 @@ class Project(keywords.Compatibility, Definition):
                 given.
         """
         frame = (
-            interchange.frame(self.data)
-            if interchange.tablelike(self.data)
+            interchange.Table(self.data).frame()
+            if interchange.Table(self.data).tabular()
             else None
         )
         self.spec = configure(self, frame)
@@ -684,9 +682,7 @@ class Modality:
         """
         if not isinstance(adapter, prepared.Preparer):
             raise errors.KindError("adapter must be a Preparer")
-        prepared.consent(
-            experimental_opt_in, modalities.serialise(adapter.modality)
-        )
+        prepared.consent(experimental_opt_in, adapter.modality.value)
         prepared.vet(key, seed)
         self.adapter = adapter
         self.key = key
@@ -725,11 +721,11 @@ class Modality:
         if self.manifest is not None:
             curator.conform(
                 self.manifest,
-                modalities.serialise(self.adapter.modality),
+                self.adapter.modality.value,
                 self.adapter.digest,
                 len(self.adapter.samples),
             )
-        modality = prepared.resolve(modalities.serialise(self.adapter.modality))
+        modality = prepared.resolve(self.adapter.modality.value)
         prepared.screen(self.adapter)
         frame = prepared.tabulate(self.adapter)
         self.project = Project(
@@ -773,7 +769,7 @@ class Modality:
         if self.cancelled:
             raise errors.CancelledError(
                 "modality run cancelled before publication",
-                {"modality": modalities.serialise(self.adapter.modality)},
+                {"modality": self.adapter.modality.value},
             )
 
     def cancel(self) -> None:

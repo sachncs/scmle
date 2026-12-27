@@ -38,10 +38,10 @@ class Portrait(products.Derived):
             The identity of the portrait.
         """
         return {
-            "profile": self.profile.to_dict(),
+            "profile": self.profile.encode(),
             "curation": None
             if self.curation is None
-            else self.curation.to_dict(),
+            else self.curation.encode(),
         }
 
 
@@ -116,7 +116,7 @@ class Surveying(labelling.Labelling):
             profile,
             quality=(*profile.quality, finding),
         )
-        return profile, development, propensity.to_dict()
+        return profile, development, propensity.encode()
 
     def curate(
         self,
@@ -169,9 +169,9 @@ class Surveying(labelling.Labelling):
             dropped=profile.plan.dropped,
         )
         card = scmle.contracts.data.Datasheet.distill(curation)
-        board.journal.write("dataset_profile.json", profile.to_dict())
-        board.journal.write("curation_report.json", curation.to_dict())
-        board.journal.write("dataset_card.json", card.to_dict())
+        board.journal.write("dataset_profile.json", profile.encode())
+        board.journal.write("curation_report.json", curation.encode())
+        board.journal.write("dataset_card.json", card.encode())
         board.journal.emit(
             "curation.completed",
             "dataset curation findings and feature decisions recorded",
@@ -221,10 +221,11 @@ class Surveying(labelling.Labelling):
             tasks.Task.BINARY,
             tasks.Task.MULTICLASS,
         ):
-            observation = label_noise.inspect(
+            observation = label_noise.Check(
                 development[columns],
                 development[spec.data.target],
                 spec.validation.seed,
+            ).inspect(
                 allowance=spec.resources.budget * label_noise.SHARE,
                 threads=profiler.cap(spec.resources.cpu),
             )
@@ -232,12 +233,12 @@ class Surveying(labelling.Labelling):
                 notes.append(observation.note)
             evidence.append(observation.evidence)
         if spec.data.reference:
-            reference = tabular.read(spec.data.reference)
-            observation = representativeness.assess(
+            reference = tabular.Loader().load(spec.data.reference)
+            observation = representativeness.Comparison(
                 development[columns + categorical],
                 reference,
                 spec.validation.seed,
-            )
+            ).assess()
             if observation.note:
                 notes.append(observation.note)
             evidence.append(observation.evidence)

@@ -4,12 +4,12 @@ Pattern: classes carry behaviour, instances carry data. `Learner` holds the
 construction logic once and takes everything that merely describes a model
 (name, family, capabilities, estimator classes, fixed parameters, search
 space) as keyword arguments, so a model that only declares data is one
-configured instance, such as `RIDGE`, not a subclass. A model that really
-behaves differently stays a subclass that overrides a method (`Svm`
-overrides `build`, `Histogram` overrides `nominals`) and
-is configured the same way. Instances are registered like any adapter and
-must be treated as immutable. Adapters written as subclasses that declare
-class attributes, including user adapters registered through
+configured instance, such as `adapters.RIDGE`, not a subclass. A model
+that really behaves differently stays a subclass that overrides a method
+(`Svm` overrides `build`, `Histogram` overrides `nominals`) and is
+configured the same way. Instances (`adapters`) are registered like any
+adapter and must be treated as immutable. Adapters written as subclasses
+that declare class attributes, including user adapters registered through
 `custom.register`, keep working: `Learner` only sets an attribute when it
 is given, so class-level declarations are left alone.
 """
@@ -25,11 +25,7 @@ import numpy
 from sklearn import base
 from sklearn import dummy
 from sklearn import ensemble
-from sklearn import linear_model
-from sklearn import neighbors
-from sklearn import neural_network
 from sklearn import svm
-from sklearn import tree
 
 from scmle.contracts import errors
 from scmle.contracts import models
@@ -39,7 +35,6 @@ from scmle.data.splitting import inner_cv
 import scmle.models.multitarget.estimators
 import scmle.models.ordinal.estimators
 import scmle.models.ranking.estimators
-from scmle.models.sklearn import trees
 import scmle.models.survival.estimators
 import scmle.models.uplift.estimators
 from scmle.runtime import budget
@@ -100,8 +95,8 @@ COMMITTEE_ROWS = 10_000
 # 2,000 fold rows x 1,776 columns) a committee of four made the default
 # boosted trial four times a single fit. The `MEMBERS - 1` extra fits of
 # the `budget.FOLDS` folds of one default trial, priced at the upper-bound
-# rate `budget.grow`, may take at most `COMMITTEE_SECONDS`: a tenth of C4's
-# 60 s budget, the share `budget` gives each elastic part (bootstrap,
+# rate `budget.Shape.grow`, may take at most `COMMITTEE_SECONDS`: a tenth
+# of C4's 60 s budget, the share `budget` gives each elastic part (bootstrap,
 # explanations, refit). That is 0.4 s per extra fit, 100,000 rows x
 # columns x class factor; the four narrow binary validation tables the
 # committee was measured on hold 12,000 to 30,000 per fold fit and keep it.
@@ -496,9 +491,10 @@ def convene(rows: float, columns: int, classes: int) -> int:
     Returns:
         `MEMBERS` when the rows are at most `COMMITTEE_ROWS` and the extra
         fits of one trial (`MEMBERS - 1` per fold of `budget.FOLDS`, each
-        `budget.grow`) take at most `COMMITTEE_SECONDS`; else 1.
+        `budget.Shape.grow`) take at most `COMMITTEE_SECONDS`; else 1.
     """
-    extra = (MEMBERS - 1) * budget.FOLDS * budget.grow(rows, columns, classes)
+    shape = budget.Shape(rows=rows, columns=columns, classes=classes)
+    extra = (MEMBERS - 1) * budget.FOLDS * shape.grow()
     if rows <= COMMITTEE_ROWS and extra <= COMMITTEE_SECONDS:
         return MEMBERS
     return 1
@@ -577,238 +573,3 @@ class Svm(Learner):
                 cv=CALIBRATION_FOLDS,
             )
         return support
-
-
-TREE_ENSEMBLE_SPACE = search.Space(
-    (
-        search.Integer("n_estimators", 50, 300),
-        search.Integer("max_depth", 3, 25),
-        search.Integer("min_samples_leaf", 1, 20, log=True),
-        search.Choice("max_features", ("sqrt", 0.5, 1.0)),
-    )
-)
-
-LOGISTIC_REGRESSION = Learner(
-    name="logistic_regression",
-    family="linear",
-    capabilities=models.Capabilities(
-        CLASSIFICATION, sparse=True, scaling=True, factor=2.0
-    ),
-    classifier=linear_model.LogisticRegression,
-    fixed={"max_iter": 1000},
-    search_space=search.Space((search.Real("C", 1e-3, 1e2, log=True),)),
-)
-
-RIDGE = Learner(
-    name="ridge",
-    family="linear",
-    capabilities=models.Capabilities(
-        REGRESSION_ONLY,
-        sparse=True,
-        scaling=True,
-        factor=2.0,
-    ),
-    regressor=linear_model.Ridge,
-    search_space=search.Space((search.Real("alpha", 1e-3, 1e3, log=True),)),
-)
-
-SGD_LOGISTIC = Learner(
-    name="sgd_logistic",
-    family="linear",
-    capabilities=models.Capabilities(
-        CLASSIFICATION,
-        sparse=True,
-        scaling=True,
-        incremental=True,
-        streaming=True,
-        factor=1.5,
-    ),
-    classifier=linear_model.SGDClassifier,
-    fixed={"loss": "log_loss", "max_iter": 50, "tol": 1e-4},
-    search_space=search.Space((search.Real("alpha", 1e-7, 1e-1, log=True),)),
-)
-
-SGD_REGRESSION = Learner(
-    name="sgd_regression",
-    family="linear",
-    capabilities=models.Capabilities(
-        REGRESSION_ONLY,
-        sparse=True,
-        scaling=True,
-        incremental=True,
-        streaming=True,
-        factor=1.5,
-    ),
-    regressor=linear_model.SGDRegressor,
-    fixed={"max_iter": 50, "tol": 1e-4},
-    search_space=search.Space((search.Real("alpha", 1e-7, 1e-1, log=True),)),
-)
-
-ELASTIC_NET = Learner(
-    name="elastic_net",
-    family="linear",
-    capabilities=models.Capabilities(
-        REGRESSION_ONLY,
-        sparse=True,
-        scaling=True,
-        cost=2,
-        factor=2.0,
-    ),
-    regressor=linear_model.ElasticNet,
-    fixed={"alpha": 0.1, "max_iter": 5000},
-    search_space=search.Space(
-        (
-            search.Real("alpha", 1e-3, 10.0, log=True),
-            search.Real("l1_ratio", 0.05, 0.95),
-        )
-    ),
-)
-
-DECISION_TREE = Learner(
-    name="decision_tree",
-    family="tree",
-    capabilities=models.Capabilities(ALL_TASKS, missing=True, factor=2.0),
-    classifier=trees.Tree,
-    regressor=tree.DecisionTreeRegressor,
-    search_space=search.Space(
-        (
-            search.Integer("max_depth", 2, 20),
-            search.Integer("min_samples_leaf", 1, 30, log=True),
-        )
-    ),
-)
-
-RANDOM_FOREST = Learner(
-    name="random_forest",
-    family="tree",
-    capabilities=models.Capabilities(ALL_TASKS, cost=3, factor=6.0),
-    classifier=trees.Forest,
-    regressor=ensemble.RandomForestRegressor,
-    search_space=TREE_ENSEMBLE_SPACE,
-)
-
-EXTRA_TREES = Learner(
-    name="extra_trees",
-    family="tree",
-    capabilities=models.Capabilities(ALL_TASKS, cost=3, factor=6.0),
-    classifier=trees.Extra,
-    regressor=ensemble.ExtraTreesRegressor,
-    search_space=TREE_ENSEMBLE_SPACE,
-)
-
-HIST_GRADIENT_BOOSTING = Histogram(
-    name="hist_gradient_boosting",
-    family="boosting",
-    capabilities=models.Capabilities(
-        ALL_TASKS,
-        missing=True,
-        categorical=True,
-        early_stopping=True,
-        cost=3,
-        factor=3.0,
-    ),
-    classifier=Boosted,
-    regressor=ensemble.HistGradientBoostingRegressor,
-    fixed=STOPPING,
-    monotonic_param="monotonic_cst",
-    search_space=search.Space(
-        (
-            search.Real("learning_rate", 0.02, 0.3, log=True),
-            search.Integer("max_leaf_nodes", 8, 64),
-            search.Integer("min_samples_leaf", 5, 50),
-            search.Real("l2_regularization", 1e-4, 1.0, log=True),
-        )
-    ),
-)
-
-SUPPORT_VECTOR = Svm(
-    name="svm",
-    family="kernel",
-    capabilities=models.Capabilities(
-        ALL_TASKS,
-        sparse=True,
-        scaling=True,
-        scale=20_000,
-        cost=4,
-        factor=4.0,
-    ),
-    classifier=svm.SVC,
-    regressor=svm.SVR,
-    search_space=search.Space(
-        (
-            search.Real("C", 1e-2, 1e2, log=True),
-            search.Real("gamma", 1e-4, 1.0, log=True),
-        )
-    ),
-)
-
-KNN = Learner(
-    name="knn",
-    family="neighbors",
-    capabilities=models.Capabilities(
-        ALL_TASKS,
-        sparse=True,
-        scaling=True,
-        scale=50_000,
-        cost=2,
-        factor=3.0,
-    ),
-    classifier=neighbors.KNeighborsClassifier,
-    regressor=neighbors.KNeighborsRegressor,
-    search_space=search.Space(
-        (
-            search.Integer("n_neighbors", 3, 50),
-            search.Choice("weights", ("uniform", "distance")),
-        )
-    ),
-)
-
-# Multi-layer perceptron: the deep-learning family plugin. Deep architectures
-# register exactly like this: a `Model` with declared capabilities and a
-# search space. Larger frameworks (PyTorch, Keras) plug in through the same
-# contract and the `scmle.models` entry point.
-NEURAL_NETWORK = Learner(
-    name="neural_network",
-    family="neural",
-    capabilities=models.Capabilities(
-        ALL_TASKS,
-        scaling=True,
-        early_stopping=True,
-        scale=200_000,
-        cost=4,
-        factor=4.0,
-    ),
-    classifier=neural_network.MLPClassifier,
-    regressor=neural_network.MLPRegressor,
-    fixed={
-        "max_iter": 300,
-        "early_stopping": True,
-        "n_iter_no_change": 10,
-    },
-    search_space=search.Space(
-        (
-            search.Choice(
-                "hidden_layer_sizes", ((32,), (64,), (64, 32), (128, 64))
-            ),
-            search.Real("alpha", 1e-5, 1e-1, log=True),
-            search.Real("learning_rate_init", 1e-4, 1e-2, log=True),
-        )
-    ),
-)
-
-BUILTIN_ADAPTERS: tuple[models.Model, ...] = (
-    Dummy(),
-    LOGISTIC_REGRESSION,
-    RIDGE,
-    SGD_LOGISTIC,
-    SGD_REGRESSION,
-    ELASTIC_NET,
-    DECISION_TREE,
-    RANDOM_FOREST,
-    EXTRA_TREES,
-    HIST_GRADIENT_BOOSTING,
-    SUPPORT_VECTOR,
-    KNN,
-    NEURAL_NETWORK,
-)
-"""Built-in adapter instances, in registration order."""

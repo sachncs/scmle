@@ -163,8 +163,8 @@ class Embedder(base.TransformerMixin, estimators.NetworkEstimator):  # type: ign
             "scope": "tabular_numeric_representation",
             "input_width": self.state_["input_width_"],
             "embedding_size": self.embedding_size,
-            "inference": family.inference.to_dict(),
-            "explanation": family.explanation.to_dict()
+            "inference": family.inference.encode(),
+            "explanation": family.explanation.encode()
             if family.explanation is not None
             else None,
         }
@@ -195,9 +195,9 @@ class Embedder(base.TransformerMixin, estimators.NetworkEstimator):  # type: ign
         joblib.dump(
             {"format": self.CHECKPOINT_FORMAT, "estimator": self}, serialized
         )
-        return envelope.seal(
-            path, self.inventory(), serialized.getvalue(), signing_key
-        )
+        return envelope.Envelope(
+            meta=self.inventory(), payload=serialized.getvalue()
+        ).seal(path, signing_key)
 
     @classmethod
     def restore(
@@ -225,7 +225,7 @@ class Embedder(base.TransformerMixin, estimators.NetworkEstimator):  # type: ign
                 `trusted` is true and `$SCMLE_ENV` is `production`.
         """
         try:
-            meta, payload = envelope.read(path, signing_key, trusted)
+            meta, payload = envelope.Envelope.read(path, signing_key, trusted)
         except OSError as error:
             raise errors.InputError(
                 "could not read tabular JEPA checkpoint"

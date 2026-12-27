@@ -11,7 +11,7 @@ from scmle.governance.deployment_ledger import chain
 from scmle.governance.deployment_ledger import grants
 from scmle.governance.deployment_ledger import kinds
 from scmle.governance.deployment_ledger import rules
-from scmle.monitoring import sequential_tests
+from scmle.monitoring import spending
 
 KEY = "person-key"
 SYSTEM_KEY = "system-key"
@@ -130,7 +130,7 @@ def test_an_attestation_signs_and_verifies_with_its_key():
     assert reply.decision is kinds.Reply.APPROVE
     assert reply.verify(KEY) is True
     assert reply.verify("other") is False
-    forged = grants.Attestation.from_dict({**reply.to_dict(), "scope": "v4:a"})
+    forged = grants.Attestation.decode({**reply.encode(), "scope": "v4:a"})
     assert forged.verify(KEY) is False
     unsigned = grants.Attestation(
         key_id=reply.key_id,
@@ -141,20 +141,20 @@ def test_an_attestation_signs_and_verifies_with_its_key():
 
 def test_an_attestation_round_trips_its_stored_layout():
     reply = grants.Attestation.create(KEY, **reply_fields())
-    record = reply.to_dict()
+    record = reply.encode()
     assert record["schema_version"] == 2
     assert record["decision"] == "approve"
     assert "signature" not in reply.preimage()
-    assert grants.Attestation.from_dict(record) == reply
+    assert grants.Attestation.decode(record) == reply
 
 
 def test_a_version_one_attestation_still_verifies():
     reply = grants.Attestation.create(KEY, **reply_fields(), schema_version=1)
-    record = reply.to_dict()
+    record = reply.encode()
     assert "schema_version" not in record
     assert record["escalation_id"] == "esc-1"
     assert record["question_hash"] == "d" * 64
-    again = grants.Attestation.from_dict(record)
+    again = grants.Attestation.decode(record)
     assert again.schema_version == 1
     assert again.verify(KEY) is True
 
@@ -181,32 +181,32 @@ def test_an_attestation_expiring_on_its_date_is_accepted():
 def test_an_attestation_refuses_a_plain_text_decision_and_bad_records():
     with pytest.raises(kinds.MisuseError, match="decision must be a Reply"):
         grants.Attestation(key_id="k", **reply_fields())
-    record = grants.Attestation.create(KEY, **reply_fields()).to_dict()
+    record = grants.Attestation.create(KEY, **reply_fields()).encode()
     with pytest.raises(kinds.MisuseError, match="unexpected or missing reply"):
-        grants.Attestation.from_dict({**record, "extra": 1})
+        grants.Attestation.decode({**record, "extra": 1})
     with pytest.raises(kinds.MisuseError, match="unsupported record version 3"):
-        grants.Attestation.from_dict({**record, "schema_version": 3})
+        grants.Attestation.decode({**record, "schema_version": 3})
 
 
 def test_an_envelope_signs_and_round_trips():
     grant = grants.Envelope.create(KEY, **envelope_fields())
     assert grant.verify(KEY) is True
     assert grant.verify(SYSTEM_KEY) is False
-    record = grant.to_dict()
+    record = grant.encode()
     assert record["limits"] == {"train_challenger": 2}
-    assert grants.Envelope.from_dict(record) == grant
+    assert grants.Envelope.decode(record) == grant
     with pytest.raises(
         kinds.MisuseError, match="unexpected or missing envelope"
     ):
-        grants.Envelope.from_dict({**record, "extra": 1})
+        grants.Envelope.decode({**record, "extra": 1})
 
 
 def test_a_version_one_envelope_uses_the_old_keys():
     grant = grants.Envelope.create(KEY, **envelope_fields(), schema_version=1)
-    record = grant.to_dict()
+    record = grant.encode()
     assert record["envelope_id"] == "env-1"
     assert record["name_or_id"] == "A. Person"
-    assert grants.Envelope.from_dict(record).verify(KEY) is True
+    assert grants.Envelope.decode(record).verify(KEY) is True
 
 
 @pytest.mark.parametrize(
@@ -343,7 +343,7 @@ def test_challengers_register_then_replay_their_decision():
         book.commit(kinds.CHALLENGER_RESULT, {"name": "c1", "phase": "maybe"})
     with pytest.raises(kinds.MisuseError, match="was not registered"):
         book.commit(kinds.CHALLENGER_RESULT, {"name": "c9", "phase": "decided"})
-    twin = sequential_tests.Sequence("1/20")
+    twin = spending.Sequence("1/20")
     twin.register("c1")
     step = twin.decide("c1", 50.0)
     good = {
@@ -413,20 +413,20 @@ def test_an_attestation_closes_its_escalation_and_is_spent_once():
         book.commit(kinds.ATTESTATION_USED, {"escalation_id": identity})
     wrong = grants.Attestation.create(KEY, **reply_fields(identity, "x" * 64))
     with pytest.raises(kinds.MisuseError, match="different question"):
-        book.commit(kinds.ATTESTATION, wrong.to_dict())
+        book.commit(kinds.ATTESTATION, wrong.encode())
     system = grants.Attestation.create(
         SYSTEM_KEY, **reply_fields(identity, digest)
     )
     with pytest.raises(kinds.MisuseError, match="key the system holds"):
-        book.commit(kinds.ATTESTATION, system.to_dict())
+        book.commit(kinds.ATTESTATION, system.encode())
     orphan = grants.Attestation.create(KEY, **reply_fields("esc-9", digest))
     with pytest.raises(kinds.MisuseError, match="answers no escalation"):
-        book.commit(kinds.ATTESTATION, orphan.to_dict())
+        book.commit(kinds.ATTESTATION, orphan.encode())
     good = grants.Attestation.create(KEY, **reply_fields(identity, digest))
-    book.commit(kinds.ATTESTATION, good.to_dict())
+    book.commit(kinds.ATTESTATION, good.encode())
     assert book.closed[identity] == "attestation"
     with pytest.raises(kinds.MisuseError, match="already closed"):
-        book.commit(kinds.ATTESTATION, good.to_dict())
+        book.commit(kinds.ATTESTATION, good.encode())
     book.commit(kinds.ATTESTATION_USED, {"escalation_id": identity})
     with pytest.raises(kinds.MisuseError, match="already spent"):
         book.commit(kinds.ATTESTATION_USED, {"escalation_id": identity})
@@ -449,9 +449,9 @@ def test_a_halt_is_released_only_with_a_recalibration():
 def test_an_envelope_counts_uses_until_spent_or_revoked():
     book = make()
     grant = grants.Envelope.create(KEY, **envelope_fields())
-    book.commit(kinds.ENVELOPE, grant.to_dict())
+    book.commit(kinds.ENVELOPE, grant.encode())
     with pytest.raises(kinds.MisuseError, match="was already granted"):
-        book.commit(kinds.ENVELOPE, grant.to_dict())
+        book.commit(kinds.ENVELOPE, grant.encode())
     use = {
         "envelope_id": "env-1",
         "action": "train_challenger",
@@ -481,7 +481,7 @@ def test_an_envelope_under_a_system_key_is_refused():
     book = make()
     grant = grants.Envelope.create(SYSTEM_KEY, **envelope_fields())
     with pytest.raises(kinds.MisuseError, match="key the system holds"):
-        book.commit(kinds.ENVELOPE, grant.to_dict())
+        book.commit(kinds.ENVELOPE, grant.encode())
 
 
 def test_the_controller_journal_applies_each_input_once():

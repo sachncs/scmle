@@ -65,16 +65,16 @@ class Uncertainty:
         """
         if not isinstance(self.confirmatory, bool):
             raise errors.InputError("confirmatory must be a bool")
-        qualification.tupled(self.slices, "slices")
+        qualification.Field("slices").tupled(self.slices)
         columns: Iterable[object] = self.slices
         if len(set(self.slices)) != len(self.slices) or any(
             not isinstance(c, str) or not c.strip() for c in columns
         ):
             raise errors.InputError("slices are distinct, non-blank names")
         if self.limit is not None:
-            qualification.count(self.limit, "limit", minimum=1)
+            qualification.Field("limit").count(self.limit, minimum=1)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the block.
 
         Returns:
@@ -93,7 +93,7 @@ class Uncertainty:
         return record
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the block from a dict.
 
         Every field is optional and takes its default when absent. A record
@@ -101,7 +101,7 @@ class Uncertainty:
         keys, so a current layout passes unchanged.
 
         Args:
-            record: Field names to values, as produced by `to_dict`.
+            record: Field names to values, as produced by `encode`.
 
         Returns:
             The rebuilt block.
@@ -110,7 +110,7 @@ class Uncertainty:
             ValueError: If `record` has a key that is not a field, or a
                 value fails the validation of the constructor.
         """
-        record = records.load(cls.__name__, cls.migrations, record)
+        record = records.History(cls.migrations, cls.__name__).load(record)
         del record[records.KEY]
         unknown = set(record) - {"limit", "slices", "confirmatory"}
         if unknown:

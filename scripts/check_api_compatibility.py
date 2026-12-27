@@ -76,7 +76,6 @@ EXTENSION_SURFACES = {
             "Runtime",
             "Secret",
             "Source",
-            "audit",
         ),
     ),
     "scmle.deploy.control": (
@@ -153,7 +152,6 @@ EXTENSION_SURFACES = {
             "Retries",
             "RetryError",
             "TransientError",
-            "call",
         ),
     ),
     "scmle.storage.objectstore": (
@@ -243,7 +241,7 @@ EXTENSION_SURFACES = {
     "scmle.pipeline.kinds.image": (image, ("Image",)),
     "scmle.pipeline.kinds.raster": (raster, ("Raster",)),
     "scmle.pipeline.kinds.video": (video, ("Video",)),
-    "scmle.data.modalities.audio.wav": (wav, ("pcm",)),
+    "scmle.data.modalities.audio.wav": (wav, ("Wav",)),
     "scmle.data.store.processing": (
         processing,
         ("Checkpoint", "Processor", "Processing"),

@@ -65,7 +65,7 @@ class Observation:
             `observed`); `downgrade` restores version 1.
     """
 
-    KEYS: ClassVar[records.Migration] = records.nest(
+    KEYS: ClassVar[records.Migration] = records.Nested(
         {"observed_at": "observed"},
         groups={"digests": {"image_digest": "image"}},
     )
@@ -89,7 +89,9 @@ class Observation:
         """
         if REVISION_PATTERN.fullmatch(self.revision) is None:
             raise errors.ConfigError(f"bad revision {self.revision!r}")
-        contract.require(self.image_digest, "observation.image_digest")
+        contract.Field(
+            value=self.image_digest, name="observation.image_digest"
+        ).digest()
         if sum(item.percent for item in self.traffic) != FULL_TRAFFIC:
             raise errors.ConfigError("traffic shares must sum to 100")
 
@@ -119,7 +121,7 @@ class Observation:
         """
         return sum(t.percent for t in self.traffic if t.revision == revision)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds a JSON-ready record.
 
         Returns:

@@ -109,7 +109,7 @@ def test_the_signed_fields_are_exactly_the_documented_ones():
         "approved_at": "2026-01-01T00:00:00+00:00",
         "independent": True,
     }
-    assert "signature" not in approval.to_dict()
+    assert "signature" not in approval.encode()
     signed = approval.sign(KEY)
     written = {
         **approval.preimage(),
@@ -117,7 +117,7 @@ def test_the_signed_fields_are_exactly_the_documented_ones():
     }
     written["content"] = written.pop("content_id")
     written["approved"] = written.pop("approved_at")
-    assert signed.to_dict() == written
+    assert signed.encode() == written
     assert signed.signature and approval.signature is None
 
 
@@ -206,7 +206,7 @@ def test_a_new_store_creates_its_root_and_has_an_empty_index(tmp_path):
     store = registry.Registry(tmp_path / "a" / "b")
     assert store.root == tmp_path / "a" / "b" and store.root.is_dir()
     assert store.guard is None and store.scope == "stream"
-    assert store.lock is durability.latch(store.root)
+    assert store.lock is durability.disk.latch(store.root)
     assert store.read() == {"models": {}}
     assert not (store.root / registry.INDEX_FILE).exists()
 
@@ -441,7 +441,7 @@ def test_promoting_the_champion_records_the_previous_one_and_the_approval(
         (2, 1),
         (2, 2),
     ]
-    assert lines[1]["approval_record"] == sanction(2).to_dict()
+    assert lines[1]["approval_record"] == sanction(2).encode()
     assert lines[1]["alias"] == "champion"
 
 

@@ -8,7 +8,7 @@ resumed run restored the product instead of running the stage.
 There are two kinds, and every product is one of them:
 
 - `Kept`: saved next to the stage record as an authenticated envelope
-  (`envelope.seal`) of its pickled fields. Unpickling executes code, so a
+  (`Envelope.seal`) of its pickled fields. Unpickling executes code, so a
   kept product loads only when its envelope verifies with the signing key
   and its digest is the one the stage record names; anything else, an
   unsigned envelope included, is not loaded and its stage runs again
@@ -130,7 +130,7 @@ def describe(value: object) -> object:
         value: A field value.
 
     Returns:
-        JSON-ready data: `to_dict()` for a record type, the fields of a
+        JSON-ready data: `encode()` for a record type, the fields of a
         dataclass, containers element by element, plain values as they
         are.
 
@@ -144,7 +144,7 @@ def describe(value: object) -> object:
         return {str(key): describe(item) for key, item in value.items()}
     if isinstance(value, list | tuple):
         return [describe(item) for item in value]
-    convert = getattr(value, "to_dict", None)
+    convert = getattr(value, "encode", None)
     if callable(convert):
         return describe(convert())
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
@@ -402,9 +402,9 @@ class Kept(Product):
             The product's digest (`identify`), or None (and no file) when
             it must be pickled and a field cannot be.
         """
-        found = self.text() if signing.keying(None) is None else None
+        found = self.text() if signing.Signer.keying(None) is None else None
         if found is not None:
-            durability.write(path, found)
+            durability.disk.write(path, found)
             return self.identify(found)
         values = {
             field.name: getattr(self, field.name)
@@ -419,9 +419,10 @@ class Kept(Product):
             return None
         payload = buffer.getvalue()
         name = self.identify(payload)
-        envelope.seal(
-            path, {"product": type(self).__name__, "digest": name}, payload
-        )
+        envelope.Envelope(
+            meta={"product": type(self).__name__, "digest": name},
+            payload=payload,
+        ).seal(path)
         return name
 
     @classmethod
@@ -451,7 +452,7 @@ class Kept(Product):
         if start == JSON:
             return cls.revive(path, expected)
         try:
-            meta, payload = envelope.read(path)
+            meta, payload = envelope.Envelope.read(path)
         except (OSError, errors.InputError, errors.ArtifactError):
             # handled: returns None, so the stage runs again on resume
             return None
@@ -479,7 +480,7 @@ class Kept(Product):
             JSON or the rebuilt product does not digest to `expected`.
         """
         stored = None
-        if signing.keying(None) is None:
+        if signing.Signer.keying(None) is None:
             try:
                 stored = json.loads(path.read_bytes())
             except (OSError, UnicodeDecodeError, json.JSONDecodeError):

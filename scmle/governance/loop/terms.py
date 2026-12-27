@@ -66,7 +66,7 @@ class RefusalError(errors.ArtifactError):
 
 
 MIGRATIONS = (
-    records.nest(
+    records.Nested(
         {
             "reference_risk": "reference",
             "alpha_alarm": "alarm",
@@ -106,7 +106,7 @@ class Preregistration:
         alarm: Level of the L1 alarm.
         promotion: `alpha`, the probability of any false promotion over the
             loop's lifetime, spent across challengers in registration order
-            (`sequential_tests.Sequence`), as ``"p/q"``; `delta`, the margin
+            (`spending.Sequence`), as ``"p/q"``; `delta`, the margin
             the challenger must beat the champion by; and, optionally,
             `horizon`, the declared number of challengers, from which each
             gets ``alpha / horizon`` (absent or None: the open-ended
@@ -240,7 +240,7 @@ class Preregistration:
             ("horizon", self.horizon),
         ):
             if value is not None:
-                qualification.count(value, name, minimum=1)
+                qualification.Field(name).count(value, minimum=1)
 
     @property
     def alpha(self) -> float:
@@ -254,7 +254,7 @@ class Preregistration:
             return self.loss / self.epsilon
         return self.loss
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """JSON-ready record.
 
         Returns:
@@ -268,11 +268,11 @@ class Preregistration:
         return {records.KEY: VERSION, **record}
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> "Preregistration":
-        """Rebuilds a policy from `to_dict`, of this or the first version.
+    def decode(cls, record: Mapping[str, Any]) -> "Preregistration":
+        """Rebuilds a policy from `encode`, of this or the first version.
 
         Args:
-            record: A mapping as produced by `to_dict`; one without a
+            record: A mapping as produced by `encode`; one without a
                 `schema_version` is version 1 and is migrated.
 
         Returns:
@@ -307,7 +307,7 @@ def upgrade(record: Mapping[str, Any]) -> records.Layout:
         ValueError: If the version is not a positive integer or is newer
             than this build.
     """
-    values = records.load("policy", MIGRATIONS, record)
+    values = records.History(MIGRATIONS, "policy").load(record)
     for group in GROUPS:
         if not values.get(group, True):
             del values[group]

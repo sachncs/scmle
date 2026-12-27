@@ -201,7 +201,7 @@ class Estimate:
     balance: dict[str, dict[str, float]]
     sensitivity: dict[str, dict[str, float]]
 
-    KEYS: ClassVar[records.Migration] = records.nest(
+    KEYS: ClassVar[records.Migration] = records.Nested(
         {
             "bias_corrected": "corrected",
             "density_p": "density",
@@ -215,7 +215,7 @@ class Estimate:
     )
     """Version-1 keys to the written ones; `downgrade` restores version 1."""
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
 
         Returns:

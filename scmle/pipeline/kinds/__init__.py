@@ -30,6 +30,7 @@ import scmle.contracts.data
 from scmle.data.readers import streaming
 from scmle.data.readers import tabular
 from scmle.data.splitting import splitters
+from scmle.pipeline import pricing
 from scmle.pipeline import profiler
 from scmle.pipeline.kinds import audio
 from scmle.pipeline.kinds import document
@@ -428,7 +429,7 @@ class Tabular:
         """
         if data.memory is None:
             return False
-        size = streaming.locate(data.uri).footprint()
+        size = streaming.Feed.locate(data.uri).footprint()
         return size > data.memory * GIGABYTE
 
     def read(
@@ -450,20 +451,15 @@ class Tabular:
         """
         data = spec.data
         if not self.overflows(data):
-            return tabular.read(data.uri), None
-        source = streaming.locate(data.uri)
-        development, locked = streaming.budgets(
+            return tabular.Loader().load(data.uri), None
+        source = streaming.Feed.locate(data.uri)
+        sampler = streaming.Sampler.budget(
             source.shape()[1],
             data.memory or 1.0,
             spec.validation.test,
-        )
-        frame, totals = streaming.sweep(
-            source,
-            development,
-            locked,
-            spec.validation.test,
             spec.validation.seed,
         )
+        frame, totals = sampler.sweep(source)
         return frame, (source, totals)
 
     def survey(
@@ -550,9 +546,9 @@ class Tabular:
             budget: The run's time budget in seconds.
 
         Returns:
-            `profiler.estimate`.
+            `pricing.Price.estimate`.
         """
-        return profiler.estimate(rows, columns, classes, budget)
+        return pricing.Price.estimate(rows, columns, classes, budget)
 
     def declare(self) -> tuple[capabilities.Capability, ...]:
         """The supported and experimental tabular capabilities.

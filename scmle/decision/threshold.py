@@ -70,11 +70,11 @@ def breakeven(c_fp: float, c_fn: float) -> float:
 
     Raises:
         ValueError: If either cost is not positive. A cost that is not a
-            finite number is rejected by `qualification.finite` with a
+            finite number is rejected by `qualification.Field.finite` with a
             `ValueError`.
     """
-    fp = qualification.finite(c_fp, "c_fp")
-    fn = qualification.finite(c_fn, "c_fn")
+    fp = qualification.Field("c_fp").finite(c_fp)
+    fn = qualification.Field("c_fn").finite(c_fn)
     if fp <= 0 or fn <= 0:
         raise errors.InputError("c_fp and c_fn must both be positive")
     return fp / (fp + fn)
@@ -146,12 +146,12 @@ def hosmer(
         ValueError: If `level` is not strictly between 0 and 1, or there
             are fewer than `5 * bins` rows. Invalid `p` or `y`, or `bins`
             below 2, are also rejected with a `ValueError` by the helpers
-            `pair` and `qualification.count`.
+            `pair` and `qualification.Field.count`.
     """
     risk, labels = pair(p, y)
     if not 0.0 < level < 1.0:
         raise errors.InputError("level must be strictly between 0 and 1")
-    qualification.count(bins, "bins", minimum=2)
+    qualification.Field("bins").count(bins, minimum=2)
     if len(risk) < 5 * bins:
         raise errors.InputError("too few rows for the calibration check")
     order = numpy.argsort(risk, kind="stable")
@@ -248,7 +248,9 @@ def crossfit(p: ArrayLike, y: ArrayLike, seed: int) -> NDArray[numpy.float64]:
     `pair`.
     """
     risk, labels = pair(p, y)
-    rng = randomness.spawn(seed, "decision.threshold.folds", 0)
+    rng = randomness.Stream(
+        seed=seed, component="decision.threshold.folds", index=0
+    ).spawn()
     fold = rng.permutation(len(risk)) % FOLDS
     out = numpy.empty_like(risk)
     for k in range(FOLDS):
@@ -349,7 +351,7 @@ class Thresholding:
     )
     """Version-1 keys to the written ones; `downgrade` restores version 1."""
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the JSON-ready record.
 
         Returns:
@@ -413,7 +415,9 @@ def bound(
         numpy.where(y == 1.0, model.c_01, model.c_00),
     )
     groups = netbenefit.factorize(clusters)
-    rng = randomness.spawn(seed, "decision.threshold.cost", 0)
+    rng = randomness.Stream(
+        seed=seed, component="decision.threshold.cost", index=0
+    ).spawn()
     if groups is None:
         draws = rng.integers(0, len(cell), size=(replicates, len(cell)))
         means = cell[draws].mean(axis=1)
@@ -603,7 +607,7 @@ def freeze(
         "objective": "chartered_cost",
         "threshold": cut,
         "validation_rows": rows,
-        "f11": chosen.to_dict(),
+        "f11": chosen.encode(),
         "cost_model_hash": model.digest,
     }
     return thresholds.Classifier.around(fitted, cut), description

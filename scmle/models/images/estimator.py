@@ -77,8 +77,8 @@ class Estimator:
         if estimator is None:
             raise errors.OrderError("classifier is not fitted")
         state = {
-            "config": records.downgrade(
-                self.config.migrations, self.config.to_dict()
+            "config": records.History(self.config.migrations).downgrade(
+                self.config.encode()
             ),
             "feature_names": self.names,
             "classes": estimator.classes_.tolist(),

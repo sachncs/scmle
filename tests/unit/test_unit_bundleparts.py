@@ -33,7 +33,7 @@ import scmle.evaluation.conformal
 import scmle.models.registry
 from scmle.preparation import preprocessing
 
-PLAN = data.Blueprint(("num",), ("cat",))
+PLAN = data.Blueprint(numeric=("num",), categorical=("cat",))
 KEY = b"0123456789abcdef0123456789abcdef"
 
 
@@ -461,62 +461,49 @@ def manifest(binary, tmp_path):
 
 def test_admit_refuses_another_format(binary, tmp_path):
     document = manifest(binary, tmp_path)[1]
-    info, legacy = archive.admit(document, False, False)
-    assert legacy is False
+    info = archive.admit(document)
     assert info.model == "lr"
-    for value in (9, 11, None):
+    for value in (1, 9, 11, None):
         with pytest.raises(errors.ArtifactError, match=f"format {value}"):
-            archive.admit({**document, "format": value}, True, True)
-
-
-def test_admit_takes_a_trusted_legacy_bundle_only_when_allowed(
-    binary, tmp_path
-):
-    document = manifest(binary, tmp_path)[1]
-    legacy = {**document, "format": 1}
-    assert archive.admit(legacy, True, True)[1] is True
-    for trusted, allowed in ((False, True), (True, False)):
-        with pytest.raises(errors.ArtifactError, match="format 1"):
-            archive.admit(legacy, trusted, allowed)
+            archive.admit({**document, "format": value})
 
 
 def test_admit_refuses_a_bundle_without_a_schema_checksum(binary, tmp_path):
     document = manifest(binary, tmp_path)[1]
     files = {layout.MODEL_FILE: document["files"][layout.MODEL_FILE]}
     with pytest.raises(errors.ArtifactError, match="schema checksum"):
-        archive.admit({**document, "files": files}, True, False)
+        archive.admit({**document, "files": files})
 
 
 def test_authenticate_detects_a_modified_model_or_schema(binary, tmp_path):
     root, document = manifest(binary, tmp_path)
-    info, legacy = archive.admit(document, True, False)
+    info = archive.admit(document)
     snapshot = archive.unpack(root)
-    archive.authenticate(root, snapshot, info, legacy, True, None)
+    archive.authenticate(root, snapshot, info, True, None)
     shape = root / layout.SCHEMA_FILE
     shape.write_text(shape.read_text("utf-8") + " ", encoding="utf-8")
     changed = archive.unpack(root)
     with pytest.raises(errors.ArtifactError, match="schema file was modified"):
-        archive.authenticate(root, changed, info, False, True, None)
-    archive.authenticate(root, changed, info, True, True, None)
+        archive.authenticate(root, changed, info, True, None)
     (root / layout.MODEL_FILE).write_bytes(b"0")
     with pytest.raises(errors.ArtifactError, match="model file was modified"):
-        archive.authenticate(root, snapshot, info, legacy, True, None)
+        archive.authenticate(root, snapshot, info, True, None)
     (root / layout.MODEL_FILE).unlink()
     with pytest.raises(errors.ArtifactError, match=r"missing pipeline\.joblib"):
-        archive.authenticate(root, snapshot, info, legacy, True, None)
+        archive.authenticate(root, snapshot, info, True, None)
 
 
 def test_the_schema_checksum_covers_the_bytes_that_were_parsed(
     binary, tmp_path
 ):
     root, document = manifest(binary, tmp_path)
-    info, legacy = archive.admit(document, True, False)
+    info = archive.admit(document)
     snapshot = archive.unpack(root)
     forged = archive.Snapshot(
         snapshot.manifest, snapshot.schema, snapshot.text, b"{}"
     )
     with pytest.raises(errors.ArtifactError, match="schema file was modified"):
-        archive.authenticate(root, forged, info, legacy, True, None)
+        archive.authenticate(root, forged, info, True, None)
 
 
 def test_the_signature_covers_the_manifest_bytes_that_were_parsed(
@@ -544,7 +531,7 @@ def test_resolve_returns_listed_members_and_refuses_changed_ones(
     binary, tmp_path
 ):
     root, document = manifest(binary, tmp_path)
-    info = archive.admit(document, True, False)[0]
+    info = archive.admit(document)
     assert archive.resolve(root, info, layout.NOVELTY_FILE, "x") is None
     assert (
         archive.resolve(root, info, layout.MODEL_FILE, "x")

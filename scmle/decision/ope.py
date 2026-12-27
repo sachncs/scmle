@@ -162,7 +162,7 @@ class Estimate:
     )
     """Version-1 keys to the written ones; `downgrade` restores version 1."""
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the JSON-ready record.
 
         Returns:
@@ -340,7 +340,7 @@ def evaluate(
         raise errors.InputError(f"estimator must be one of {ESTIMATORS}")
     if not 0.0 < level < 1.0:
         raise errors.InputError("level must be strictly between 0 and 1")
-    qualification.finite(min_propensity, "min_propensity")
+    qualification.Field("min_propensity").finite(min_propensity)
     ess, reasons = screen(log, min_propensity, ess_floor)
     if reasons:
         return Estimate(

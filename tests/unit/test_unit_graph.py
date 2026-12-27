@@ -13,10 +13,7 @@ from scmle.data.modalities.graph import dataset
 from scmle.data.modalities.graph import elements
 from scmle.data.modalities.graph import evidence
 from scmle.data.modalities.graph import files
-from scmle.data.modalities.graph import identity
-from scmle.data.modalities.graph import preparation
 from scmle.data.modalities.graph import structure
-from scmle.data.modalities.graph import survey
 
 
 def edge(source, target, **kwargs):
@@ -94,15 +91,15 @@ def test_a_chronology_detects_lookahead():
 
 
 def test_normalize_parses_event_times():
-    assert elements.normalize("2020-01-01T00:00:00Z") == at(1)
-    assert elements.normalize("2020-01-01T01:00:00+01:00") == at(1)
-    assert elements.normalize(at(1)) is not None
+    assert elements.Edge.normalize("2020-01-01T00:00:00Z") == at(1)
+    assert elements.Edge.normalize("2020-01-01T01:00:00+01:00") == at(1)
+    assert elements.Edge.normalize(at(1)) is not None
     with pytest.raises(elements.TemporalError, match="invalid graph event"):
-        elements.normalize("x")
+        elements.Edge.normalize("x")
     with pytest.raises(elements.TemporalError, match="datetime or text"):
-        elements.normalize(5)
+        elements.Edge.normalize(5)
     with pytest.raises(elements.TemporalError, match="timezone-aware"):
-        elements.normalize("2020-01-01T00:00:00")
+        elements.Edge.normalize("2020-01-01T00:00:00")
 
 
 def test_a_validation_report_summarises_issues():
@@ -115,7 +112,7 @@ def test_a_validation_report_summarises_issues():
     )
     assert not report.valid
     assert report.codes == ("a", "b")
-    assert report.to_dict() == {
+    assert report.encode() == {
         "valid": False,
         "codes": ["a", "b"],
         "issues": [
@@ -132,18 +129,19 @@ def test_a_validation_report_summarises_issues():
 
 def test_graph_identity_ignores_order_and_direction_when_undirected():
     nodes = [elements.Node("a"), elements.Node("b")]
-    forward = identity.identify(nodes, [edge("a", "b")], directed=False)
-    backward = identity.identify(nodes[::-1], [edge("b", "a")], directed=False)
+    graph = dataset.Dataset
+    forward = graph(nodes, (edge("a", "b"),), directed=False).identity
+    backward = graph(nodes[::-1], (edge("b", "a"),), directed=False).identity
     assert forward == backward
     assert len(forward) == 64
-    directed = identity.identify(nodes, [edge("a", "b")])
-    assert directed != identity.identify(nodes, [edge("b", "a")])
-    assert identity.identify(nodes, [], feature_names=["y", "x"]) == (
-        identity.identify(nodes, [], feature_names=["x", "y"])
+    directed = graph(nodes, (edge("a", "b"),)).identity
+    assert directed != graph(nodes, (edge("b", "a"),)).identity
+    assert graph(nodes, features=("y", "x")).identity == (
+        graph(nodes, features=("x", "y")).identity
     )
-    timed = identity.identify(nodes, [edge("a", "b", time=at(1))])
+    timed = graph(nodes, (edge("a", "b", time=at(1)),)).identity
     assert timed != directed
-    weighted = identity.identify(nodes, [edge("a", "b", weight=2)])
+    weighted = graph(nodes, (edge("a", "b", weight=2),)).identity
     assert weighted != directed
 
 
@@ -238,28 +236,27 @@ def test_lines_reads_jsonl_objects(tmp_path):
     path.write_text(
         '{"source": "a", "target": "b"}\n\n{"source": "b", "target": "c"}\n'
     )
-    assert files.lines(path) == [
+    assert files.Edgelist.lines(path) == [
         {"source": "a", "target": "b"},
         {"source": "b", "target": "c"},
     ]
     path.write_text('{"a": 1}\n[1]\n')
     with pytest.raises(elements.ParseError, match="line 2 must be an object"):
-        files.lines(path)
+        files.Edgelist.lines(path)
     path.write_text("{bad\n")
     with pytest.raises(elements.ParseError, match="malformed JSONL at line 1"):
-        files.lines(path)
+        files.Edgelist.lines(path)
     with pytest.raises(elements.ParseError, match="failed to read"):
-        files.lines(tmp_path)
+        files.Edgelist.lines(tmp_path)
 
 
 def test_link_converts_records_with_defaults():
-    edges = files.link(
+    edges = files.Edgelist(time="t").link(
         [
             {"source": 1, "target": 2},
             {"source": "a", "target": "b", "weight": "2.5", "relation": None},
             {"source": "a", "target": "c", "t": "2020-01-01T00:00:00Z"},
-        ],
-        time_column="t",
+        ]
     )
     assert [(e.source, e.target, e.weight, e.relation) for e in edges] == [
         ("1", "2", 1.0, "default"),
@@ -286,32 +283,32 @@ def test_link_converts_records_with_defaults():
 )
 def test_link_rejects_bad_records(record, message):
     with pytest.raises(elements.ParseError, match=message):
-        files.link([record], time_column="t")
+        files.Edgelist(time="t").link([record])
 
 
 def test_edgelist_reads_csv_and_jsonl(tmp_path):
     csv = tmp_path / "e.CSV"
     csv.write_text("from,to,w\na,b,2\nb,c,3\n")
-    edges = files.edgelist(csv, "from", "to", "w")
+    edges = files.Edgelist(source="from", target="to", weight="w").read(csv)
     assert [(e.source, e.target, e.weight) for e in edges] == [
         ("a", "b", 2.0),
         ("b", "c", 3.0),
     ]
     ndjson = tmp_path / "e.ndjson"
     ndjson.write_text('{"source": "a", "target": "b"}\n')
-    assert len(files.edgelist(ndjson)) == 1
+    assert len(files.Edgelist().read(ndjson)) == 1
     with pytest.raises(elements.ParseError, match="not found"):
-        files.edgelist(tmp_path / "missing.csv")
+        files.Edgelist().read(tmp_path / "missing.csv")
     other = tmp_path / "e.txt"
     other.write_text("x")
     with pytest.raises(
         elements.ParseError, match=r"\.csv, \.jsonl, or \.ndjson"
     ):
-        files.edgelist(other)
+        files.Edgelist().read(other)
     bad = tmp_path / "bad.csv"
     bad.write_bytes(b"source,target\n\xff\xfe,b\n")
     with pytest.raises(elements.ParseError, match="failed to read CSV"):
-        files.edgelist(bad)
+        files.Edgelist().read(bad)
 
 
 def test_from_edge_file_validates_the_graph(tmp_path):
@@ -375,7 +372,7 @@ def test_profile_combines_identity_and_components():
     profile = graph.profile()
     assert profile.identity == graph.identity
     assert profile.components == 2
-    record = profile.to_dict()
+    record = profile.encode()
     assert record["digests"] == {"graph": graph.identity}
     assert record["components"] == 2
     assert record["node"]["degree"] == {"low": 1, "high": 1, "mean": 1.0}
@@ -383,20 +380,22 @@ def test_profile_combines_identity_and_components():
 
 
 def test_timeline_reports_temporal_completeness():
-    assert survey.timeline(
-        [edge("a", "b", time=at(2)), edge("b", "c", time=at(1))]
-    ) == {
+    assert dataset.Dataset(
+        edges=(edge("a", "b", time=at(2)), edge("b", "c", time=at(1)))
+    ).timeline() == {
         "status": "complete",
         "event_time_min": "2020-01-01T00:00:00+00:00",
         "event_time_max": "2020-01-02T00:00:00+00:00",
     }
-    assert survey.timeline([edge("a", "b", time=at(1)), edge("b", "c")]) == {
+    mixed = (edge("a", "b", time=at(1)), edge("b", "c"))
+    assert dataset.Dataset(edges=mixed).timeline() == {
         "status": "mixed",
         "timed_edge_count": 1,
         "untimed_edge_count": 1,
     }
-    assert survey.timeline([edge("a", "b")]) == {"status": "absent"}
-    assert survey.timeline([]) == {"status": "absent"}
+    absent = dataset.Dataset(edges=(edge("a", "b"),)).timeline()
+    assert absent == {"status": "absent"}
+    assert dataset.Dataset().timeline() == {"status": "absent"}
 
 
 def test_curate_reports_findings_in_order():
@@ -455,19 +454,19 @@ def test_curate_flags_duplicate_edges_and_stays_quiet_when_clean():
     ],
 )
 def test_apportion_divides_by_largest_remainder(fractions, count, expected):
-    assert preparation.apportion(fractions, count) == expected
+    assert dataset.Dataset.apportion(fractions, count) == expected
 
 
 @pytest.mark.parametrize(
     ("count", "expected"), [(10, [8, 1, 1]), (100, [80, 10, 10])]
 )
 def test_apportion_keeps_shares_proportional(count, expected):
-    assert preparation.apportion((0.8, 0.1, 0.1), count) == expected
+    assert dataset.Dataset.apportion((0.8, 0.1, 0.1), count) == expected
 
 
 def test_induct_withholds_edges_between_partitions():
     graph = chain(*[(f"n{i}", f"n{i + 1}") for i in range(9)])
-    partition = preparation.induct(graph, 0.8, 0.1, 0.1, seed=4)
+    partition = graph.induct(0.8, 0.1, 0.1, seed=4)
     sizes = [len(nodes) for nodes in partition.divisions]
     assert sizes == [8, 1, 1]
     assert partition.seed == 4
@@ -480,20 +479,20 @@ def test_induct_withholds_edges_between_partitions():
     for retained in partition.train_edges:
         assert retained.source in partition.train_nodes
         assert retained.target in partition.train_nodes
-    assert preparation.induct(graph, 0.8, 0.1, 0.1, seed=4) == partition
+    assert graph.induct(0.8, 0.1, 0.1, seed=4) == partition
     assert list(partition.train_nodes) == sorted(partition.train_nodes)
 
 
 def test_induct_rejects_bad_fractions_and_invalid_graphs():
     graph = chain(("a", "b"))
     with pytest.raises(errors.InputError, match="non-negative"):
-        preparation.induct(graph, 1.1, -0.1, 0.0)
+        graph.induct(1.1, -0.1, 0.0)
     with pytest.raises(errors.InputError, match="non-negative"):
-        preparation.induct(graph, float("nan"), 0.0, 0.0)
+        graph.induct(float("nan"), 0.0, 0.0)
     with pytest.raises(errors.InputError, match="sum to one"):
-        preparation.induct(graph, 0.5, 0.1, 0.1)
+        graph.induct(0.5, 0.1, 0.1)
     with pytest.raises(elements.ValidationError):
-        preparation.induct(chain(("a", "a")))
+        chain(("a", "a")).induct()
 
 
 def test_valence_counts_degrees_and_weights():
@@ -501,7 +500,7 @@ def test_valence_counts_degrees_and_weights():
         [edge("a", "b", weight=2), edge("b", "c", weight=3), edge("a", "z")],
         nodes=["a", "b", "c"],
     )
-    assert preparation.valence(graph) == {
+    assert graph.valence() == {
         "a": [2.0, 0.0, 3.0],
         "b": [1.0, 1.0, 5.0],
         "c": [0.0, 1.0, 3.0],
@@ -509,16 +508,16 @@ def test_valence_counts_degrees_and_weights():
 
 
 def test_featurize_standardizes_columns():
-    values = preparation.featurize(
+    values = dataset.Dataset.featurize(
         [[1.0, 5.0], [3.0, 5.0]], 2, standardize=True
     )
     assert values == ((-1.0, 0.0), (1.0, 0.0))
-    raw = preparation.featurize([[1.0], [3.0]], 1, standardize=False)
+    raw = dataset.Dataset.featurize([[1.0], [3.0]], 1, standardize=False)
     assert raw == ((1.0,), (3.0,))
-    assert preparation.featurize([[], []], 0, standardize=True) == ((), ())
-    assert preparation.featurize([], 3, standardize=True) == ()
+    assert dataset.Dataset.featurize([[], []], 0, standardize=True) == ((), ())
+    assert dataset.Dataset.featurize([], 3, standardize=True) == ()
     with pytest.raises(errors.InputError, match="finite"):
-        preparation.featurize([[numpy.inf]], 1, standardize=False)
+        dataset.Dataset.featurize([[numpy.inf]], 1, standardize=False)
 
 
 def test_prepare_features_appends_degrees_and_truncates():
@@ -526,7 +525,7 @@ def test_prepare_features_appends_degrees_and_truncates():
         nodes=(elements.Node("a", (1.0,)), elements.Node("b", (2.0,))),
         edges=(edge("a", "b", weight=4),),
     )
-    prepared = preparation.prepare(graph)
+    prepared = graph.prepare()
     assert prepared.names == (
         "feature_0",
         "out_degree",
@@ -536,19 +535,19 @@ def test_prepare_features_appends_degrees_and_truncates():
     assert prepared.values == ((1.0, 1.0, 0.0, 4.0), (2.0, 0.0, 1.0, 4.0))
     assert prepared.shape == (2, 4)
     assert not prepared.standardized
-    small = preparation.prepare(graph, max_nodes=1, max_features=2)
+    small = graph.prepare(nodes=1, columns=2)
     assert small.identifiers == ("a",)
     assert small.values == ((1.0, 1.0),)
     assert small.names == ("feature_0", "out_degree")
-    plain = preparation.prepare(graph, include_structural=False)
+    plain = graph.prepare(structural=False)
     assert plain.values == ((1.0,), (2.0,))
     matrix = plain.materialize()
     matrix[0, 0] = 9.0
     assert plain.values[0] == (1.0,)
-    bare = preparation.prepare(chain(("a", "b")), include_structural=False)
+    bare = chain(("a", "b")).prepare(structural=False)
     assert bare.values == ((), ())
     assert bare.names == ()
     with pytest.raises(errors.InputError, match="at least one"):
-        preparation.prepare(graph, max_nodes=0)
+        graph.prepare(nodes=0)
     with pytest.raises(errors.InputError, match="at least one"):
-        preparation.prepare(graph, max_features=0)
+        graph.prepare(columns=0)

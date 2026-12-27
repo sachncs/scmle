@@ -143,9 +143,7 @@ def test_l23_to_l39_decision_table(run):
     assert meta["requires-python"].startswith(">=3.11")  # Python 3.11+
     assert meta["license"] == "Apache-2.0" and (ROOT / "LICENSE").exists()
     assert issubclass(tasks.Config, pydantic.BaseModel)  # typed config
-    assert issubclass(models.Model, object) and hasattr(
-        project.spec, "config_hash"
-    )
+    assert issubclass(models.Model, object) and hasattr(project.spec, "digest")
     assert hasattr(project, "plan") and hasattr(
         project, "run"
     )  # declarative API
@@ -316,14 +314,11 @@ def test_l186_l194_explicit_versioned_serializable_hashable_saved_spec(run):
     spec = project.spec
     assert spec.version == tasks.CONFIG_VERSION
     assert tasks.Config.model_validate_json(spec.model_dump_json()) == spec
-    assert (
-        len(spec.config_hash()) == 16
-        and spec.config_hash() == spec.config_hash()
-    )
+    assert len(spec.digest()) == 16 and spec.digest() == spec.digest()
     saved = tasks.Config.model_validate_json(
         (result.directory / "config.json").read_text()
     )
-    assert saved.digest() == spec.config_hash()
+    assert saved.digest() == spec.digest()
 
 
 def test_l192_cross_field_validation():
@@ -370,9 +365,7 @@ def test_l198_l206_foundational_and_production_contracts(run):
         and errors.CancelledError.category == "cancelled"
     )
     assert {"size", "latency"} <= set(result.evaluation["resources"])
-    assert (
-        project.spec.config_hash() == project.spec.config_hash()
-    )  # deterministic hash
+    assert project.spec.digest() == project.spec.digest()  # deterministic hash
     assert {
         e.category
         for e in (
@@ -401,12 +394,12 @@ def test_l210_l224_module_io_matrix_invariants(run, tmp_path):
 
     frame = make_frame(200)
     before = frame.copy()
-    tabular.manifested(frame, "y")
+    tabular.Snapshot(frame=frame).manifest("y")
     pandas.testing.assert_frame_equal(
         frame, before
     )  # ingestion: input immutable
     spec = project.spec
-    manifest = tabular.manifested(frame, "y")
+    manifest = tabular.Snapshot(frame=frame).manifest("y")
     task = scmle.data.validation.target.Resolver(spec).resolve(frame["y"])
     profiler.Profiler(spec).profile(frame, manifest, task)
     pandas.testing.assert_frame_equal(
@@ -459,7 +452,7 @@ def test_l226_plugins_are_conformance_tested():
 def test_l232_executable_dag_of_ordered_dependent_stages():
     """The request compiles into an executable dependency-ordered graph."""
     states = [stage.state for stage in stages.sequence()]
-    order = state.FORWARD_ORDER
+    order = state.ORDER
     assert [order.index(s) for s in states] == sorted(
         order.index(s) for s in states
     )
@@ -515,7 +508,7 @@ def test_l268_l276_states_blocked_and_transition_events(run):
     assert transition["run_id"] == result.identifier  # run ID
     assert transition["timestamp"]  # timestamp
     assert (
-        transition["config_hash"] == project.spec.config_hash()
+        transition["config_hash"] == project.spec.digest()
     )  # configuration version
     assert (
         "reason" in transition and "artifacts" in transition
@@ -643,8 +636,7 @@ def test_l327_l345_stages_a_to_e(run):
     assert "dummy" in models_run  # A
     assert len(models_run) > 3  # B
     assert (
-        any(t.params for t in result.trials)
-        or project.spec.search.top_models == 0
+        any(t.params for t in result.trials) or project.spec.search.leaders == 0
     )  # C
     assert any(t.model == "stacking" for t in result.trials)  # D
     assert result.model and (result.directory / "model").exists()  # E
@@ -739,7 +731,7 @@ def test_l374_l393_balancing_and_augmentation(frame):
         {"x": numpy.arange(100.0), "y": numpy.arange(100.0) * 2}
     )
     profile = profiler.Profiler(spec).profile(
-        reg, tabular.manifested(reg, "y"), tasks.Task.REGRESSION
+        reg, tabular.Snapshot(frame=reg).manifest("y"), tasks.Task.REGRESSION
     )
     adapter = scmle.models.registry.Catalog.stock().get("ridge")
     reason = strategies.STRATEGIES["random_oversample"].applicability(
@@ -1016,7 +1008,7 @@ def test_core_deliverables_are_observable(frame, tmp_path):
     """Core lifecycle deliverables remain observable behaviours."""
     from scmle.data.readers import tabular
 
-    assert tabular.read
+    assert tabular.Loader.load
     result = support.make_project(frame, "y", directory=tmp_path).run()
     assert result.predict(frame.drop(columns="y")).shape[0] == len(frame)
     assert len({t.model for t in result.trials}) > 3
@@ -1136,7 +1128,7 @@ def test_l739_l747_first_sprint_outcomes(run):
     from scmle.pipeline import profiler
 
     frame = make_frame()
-    manifest = tabular.manifested(frame, "y", "<memory>")
+    manifest = tabular.Snapshot(frame=frame, uri="<memory>").manifest("y")
     assert manifest.rows == len(frame)  # 3 ingestion
     profile = profiler.Profiler(
         tasks.Config(data=tasks.Dataset(uri="x", target="y"))
@@ -1274,7 +1266,7 @@ def scmle_profile(frame):
     from scmle.data.readers import tabular
     from scmle.pipeline import profiler
 
-    manifest = tabular.manifested(frame, "y", "<memory>")
+    manifest = tabular.Snapshot(frame=frame, uri="<memory>").manifest("y")
     spec = tasks.Config(data=tasks.Dataset(uri="x", target="y"))
     return profiler.Profiler(spec).profile(frame, manifest, tasks.Task.BINARY)
 

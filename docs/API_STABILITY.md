@@ -47,8 +47,8 @@ like the other qualification modules.
 
 The profiler's fixed leakage cutoffs (`LEAK_ASSOCIATION`, `MISSINGNESS_LEAK`,
 the `leakage_findings` method and the `"leakage"` string match that drove
-`leakage_policy="block"`) are gone. `leakage_policy` keeps its values and its
-meaning at the top level (`Project(...)` and the snapshot in
+`leakage="block"`) are gone. `leakage` (once `leakage_policy`) keeps its
+values and meaning at the top level (`Project(...)` and the snapshot in
 `tests/fixtures/public_api.json` are unchanged); what blocks is now a typed
 result, `Portrait.blockers`, from the permutation screen in
 `scmle.assurance.admissibility.screen`. Behaviour changes that users may notice:
@@ -58,7 +58,7 @@ and decide nothing (an earlier version blocked only on a mechanism with a
 passing certificate, which was binary classification alone), the screen
 also reports a value recorded only for some outcomes
 when most rows are blank, and `Portrait` gained the optional field
-`leakage` (default empty) and its `to_dict` key. The fingerprint keeps its
+`leakage` (default empty) and its `encode` key. The fingerprint keeps its
 keys: `target_association` is still computed as a descriptive statistic with
 no cutoff, and `risk.leakage_hypotheses` now counts screen suspects instead of
 cutoff hits, so stored fingerprints of data that crossed a retired cutoff can
@@ -196,13 +196,13 @@ and, inside `decision`, `f11`. `scmle.assurance.ledger.budget` gained
 
 `scmle.deploy.contract` is an extension surface, not a top-level export. It
 holds the typed deployment spec (`Deployment` with `Image`,
-`Bundle`, `Secret`, `Resources`, `Probes`), `Runtime`,
-`audit` and the `Provider` base class that a runtime
+`Bundle`, `Secret`, `Resources`, `Probes`), `Runtime` (whose
+`audit` checks a `Deployment` against it) and the `Provider` base class that a runtime
 adapter written by a user implements.
 The snapshot's `surfaces` block pins the signature of each name above, and
 `scripts/check_api_compatibility.py` reports `surface added`, `surface
 removed` and `surface contract changed` for it. The spec format is
-versioned (`SPEC_FORMAT`); `from_dict` refuses any other format.
+versioned (`SPEC_FORMAT`); `Deployment.decode` refuses any other format.
 
 ## Security surface
 
@@ -290,7 +290,7 @@ Phase 6 lane `rest` renamed these pinned names, with no alias:
 | `contract.ImageRef` | `contract.Image` |
 | `contract.SecretRef` | `contract.Secret` |
 | `contract.SecretSource` | `contract.Source` |
-| `contract.conformance_problems` | `contract.audit` |
+| `contract.conformance_problems` | `contract.Runtime.audit` |
 | `control.ControlPlane` | `control.Platform` |
 | `control.RuntimeUnconfirmed` | `control.UnconfirmedError` |
 | `release_state.ReleaseRegistry` | `release_state.Registry` |
@@ -353,10 +353,10 @@ single-word names (`Config.data.time_column` is `Config.data.time`,
 `Project` keywords: `memory_limit_gb` is `limit`, `memory_budget_gb` is
 `memory` and `time_as_feature` is `temporal`.
 `tests/fixtures/public_api.json` was regenerated for the `Project` entry
-alone. Unlike the other renames, these keep their old names for one
-release: an old `Project` keyword or attribute (also those lane `rest`
-renamed, `scmle.api.keywords.FORMER`) and an old configuration field,
-keyword or attribute still work with a `DeprecationWarning`.
+alone. The old names are removed, with no alias: an old `Project` keyword
+or attribute (also those lane `rest` renamed) raises `TypeError` or
+`AttributeError`, and an old configuration field, CLI flag or `gates.toml`
+variable is refused; only the hash still reads the version-1 layout.
 
 ## Non-tabular opt-in
 
@@ -481,6 +481,5 @@ cannot be loaded or migrated: `Bundle.load` refuses it
 with an error that says to retrain and save again. A bundle whose pickled
 members name a module or class this build does not have is refused the same
 way, with `ArtifactError` (`tests/unit/test_unit_bundleparts.py::test_unpickle_explains_a_member_from_another_build`). The
-`allow_legacy_format` option remains in the loader but can only read a format 1
-bundle whose stored objects still carry the current class names, which no real
-earlier bundle does; it is a candidate for removal.
+loader has no option that reads an earlier format: `allow_legacy_format` was
+removed with the other backward-compatibility paths.

@@ -112,11 +112,11 @@ class Ingest(interface.Stage):
         if data.horizon:
             frame = forecasting.augment(frame, data)
         seconds = board.services.clock.monotonic() - started
-        manifest = tabular.manifested(
-            frame, data.target, data.uri, data.modality
+        manifest = tabular.Snapshot(frame=frame, uri=data.uri).manifest(
+            data.target, data.modality
         )
         self.enrol(board, manifest, frame)
-        frame, infinite = tabular.sanitize(frame)
+        frame, infinite = tabular.Snapshot(frame=frame).sanitize()
         notes = [
             f"column '{name}': {count} infinite value(s) treated as missing"
             for name, count in infinite.items()
@@ -129,7 +129,7 @@ class Ingest(interface.Stage):
             )
         frame = self.graph(board, frame)
         self.forbid(board, manifest)
-        board.journal.write("dataset_manifest.json", manifest.to_dict())
+        board.journal.write("dataset_manifest.json", manifest.encode())
         board.journal.track(
             dataset_id=manifest.identifier, data_hash=manifest.digests["data"]
         )
@@ -204,18 +204,15 @@ class Ingest(interface.Stage):
                     saved.read_text(encoding="utf-8")
                 )
         compatibility = registry.compatibility(snapshot)
-        if (
-            compatibility.previous_snapshot_id is not None
-            and not compatibility.compatible
-        ):
+        if compatibility.previous is not None and not compatibility.compatible:
             raise errors.ConfigError(
                 "source schema changed incompatibly while resuming: "
-                f"{compatibility.to_dict()}"
+                f"{compatibility.encode()}"
             )
         registry.register(snapshot)
-        record = registry.to_dict()
+        record = registry.encode()
         record["current_snapshot_id"] = snapshot.snapshot
-        record["schema_compatibility"] = compatibility.to_dict()
+        record["schema_compatibility"] = compatibility.encode()
         board.journal.write("source_registry.json", record)
         board.journal.emit(
             "source.snapshot",
@@ -248,7 +245,7 @@ class Ingest(interface.Stage):
         saved = board.services.store.path("dataset_manifest.json")
         if not saved.exists():
             return
-        previous = provenance.Manifest.from_dict(
+        previous = provenance.Manifest.decode(
             json.loads(saved.read_text(encoding="utf-8"))
         ).digests["data"]
         current = manifest.digests["data"]

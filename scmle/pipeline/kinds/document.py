@@ -211,7 +211,9 @@ class Document(rows.Rows):
                 samples.append(self.reader.load(path, identity or record[PATH]))
             elif isinstance(text, str):
                 samples.append(
-                    document.Sample(identity or f"row-{position}", text)
+                    document.Sample(
+                        identifier=identity or f"row-{position}", content=text
+                    )
                 )
             else:
                 raise errors.DataError(
@@ -279,7 +281,7 @@ class Document(rows.Rows):
             if target in extra.columns
             else [None] * len(samples)
         )
-        conflicts = curation.conflict(
+        conflicts = curation.Curation.conflict(
             (sample.content_hash, sample.identifier, label)
             for sample, label in zip(samples, labels, strict=True)
             if label is not None and not pandas.isna(label)
@@ -313,7 +315,7 @@ class Document(rows.Rows):
         """
         found = super().notice(frame)
         texts = frame[TEXT].astype(str).tolist() if TEXT in frame else []
-        holding = sum(bool(document.pii(text)) for text in texts)
+        holding = sum(bool(document.Text(content=text).pii()) for text in texts)
         if holding:
             found.append(
                 f"{holding} documents hold sensitive values (email, phone or "

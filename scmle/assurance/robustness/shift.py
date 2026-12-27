@@ -15,8 +15,9 @@ Three tests, each returning `Check` records:
   median heuristic on the pooled sample before any permutation (the pooled
   sample does not change when labels are permuted, so the heuristic keeps the
   permutation test exact), and a permutation p-value.
-* `compare`: Kolmogorov-Smirnov for numeric columns and chi-square for
-  categorical ones, with Benjamini-Hochberg adjustment over the family.
+* `columns.Drift.compare`: Kolmogorov-Smirnov for numeric columns and
+  chi-square for categorical ones, with Benjamini-Hochberg adjustment over
+  the family.
 
 Permutation p-values are ``(1 + #{T_b >= T}) / (B + 1)``, exact under
 exchangeability of the side labels. Where rows come in clusters or blocks,
@@ -33,6 +34,7 @@ passes, decisions are demoted to warnings.
 import dataclasses
 import enum
 import itertools
+import logging
 import math
 import operator
 import sys
@@ -47,9 +49,12 @@ from sklearn import metrics
 
 from scmle.assurance.detectors import certificates
 from scmle.assurance.ledger import controls
+from scmle.assurance.robustness import columns
 from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.runtime import randomness
+
+logger = logging.getLogger(__name__)
 
 C2ST_ID = "f6-shift-c2st"
 MMD_ID = "f6-shift-mmd"
@@ -62,9 +67,7 @@ MAX_ONE_HOT = 20
 HOLDOUT = 0.5
 CHUNK = 100
 TIE_TOLERANCE = 1e-12
-LOW_EXPECTED = 5.0
 MIN_CLASS_ROWS = 2
-MIN_CATEGORIES = 2
 
 
 class Status(enum.StrEnum):
@@ -275,10 +278,12 @@ def c2st(
     side: numpy.ndarray = numpy.r_[
         numpy.zeros(len(sample)), numpy.ones(len(reference))
     ]
-    rng = randomness.spawn(seed, C2ST_ID, 0)
+    rng = randomness.Stream(seed=seed, component=C2ST_ID, index=0).spawn()
     train, test = holdout(side, rng)
     model = ensemble.HistGradientBoostingClassifier(
-        random_state=randomness.narrow(seed, C2ST_ID, 1)
+        random_state=randomness.Stream(
+            seed=seed, component=C2ST_ID, index=1
+        ).narrow()
     )
     model.fit(both.iloc[train], side[train])
     scores = model.predict_proba(both.iloc[test])[:, 1]
@@ -300,7 +305,7 @@ def c2st(
         n=len(test),
         decision=decide(fires, on_shift, gate),
         subset=qualification.Subset.EXPLORATION,
-        seeds=randomness.seed(seed, C2ST_ID, 0),
+        seeds=randomness.Stream(seed=seed, component=C2ST_ID, index=0).path(),
         tier=qualification.Tier.UNVERIFIED,
     )
 
@@ -489,7 +494,7 @@ def distinguish(
         `align`).
     """
     align(sample, reference)
-    rng = randomness.spawn(seed, MMD_ID, 0)
+    rng = randomness.Stream(seed=seed, component=MMD_ID, index=0).spawn()
     first = numpy.sort(
         rng.choice(len(sample), min(len(sample), MAX_MMD_ROWS), replace=False)
     )
@@ -526,139 +531,8 @@ def distinguish(
         n=len(both),
         decision=decide(p_value <= alpha, on_shift, gate),
         subset=qualification.Subset.EXPLORATION,
-        seeds=randomness.seed(seed, MMD_ID, 0),
+        seeds=randomness.Stream(seed=seed, component=MMD_ID, index=0).path(),
         tier=qualification.Tier.UNVERIFIED,
-    )
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class Drift:
-    """One column compared between the sample and the reference.
-
-    Attributes:
-        column: Column name.
-        kind: `numeric` (Kolmogorov-Smirnov) or `categorical` (chi-square).
-        statistic: KS distance or chi-square statistic.
-        p_value: Unadjusted p-value.
-        adjusted_p_value: Benjamini-Hochberg adjusted over all columns.
-        effect: KS distance or Cramer's V.
-        rejected: Whether the adjusted p-value is at most the level.
-        sparse: True when a chi-square expected count is below 5, which
-            makes the approximation poor; written as `sparse`.
-    """
-
-    column: str
-    kind: str
-    statistic: float
-    p_value: float
-    adjusted_p_value: float
-    effect: float
-    rejected: bool
-    sparse: bool = False
-
-    def to_dict(self) -> dict[str, Any]:
-        """Converts the record to a JSON-ready dictionary.
-
-        Returns:
-            The fields by name; version 1 spelled `sparse` as `low_counts`.
-        """
-        return dataclasses.asdict(self)
-
-
-def contrast(
-    left: pandas.Series, right: pandas.Series
-) -> tuple[float, float, float, bool]:
-    """Tests whether two samples share one categorical distribution.
-
-    Args:
-        left: The sample values.
-        right: The reference values.
-
-    Returns:
-        (chi-square statistic, p-value, Cramer's V capped at 1, flag that is
-        True when an expected count is below `LOW_EXPECTED`). With fewer
-        than two distinct levels the result is (0, 1, 0, False).
-    """
-    table = pandas.concat(
-        [
-            left.astype(str).value_counts(),
-            right.astype(str).value_counts(),
-        ],
-        axis=1,
-        sort=True,
-    ).fillna(0.0)
-    counts = table.to_numpy(dtype=float).T
-    if counts.shape[1] < MIN_CATEGORIES:
-        return 0.0, 1.0, 0.0, False
-    result = stats.chi2_contingency(counts, correction=False)
-    total = float(counts.sum())
-    v = math.sqrt(float(result.statistic) / total) if total > 0 else 0.0  # pyright: ignore[reportAttributeAccessIssue]  # scipy.stats result types are untyped tuples
-    return (
-        float(result.statistic),  # pyright: ignore[reportAttributeAccessIssue]  # scipy.stats result types are untyped tuples
-        float(result.pvalue),  # pyright: ignore[reportAttributeAccessIssue]  # scipy.stats result types are untyped tuples
-        min(v, 1.0),
-        bool((result.expected_freq < LOW_EXPECTED).any()),  # pyright: ignore[reportAttributeAccessIssue]  # scipy.stats result types are untyped tuples
-    )
-
-
-def compare(
-    sample: pandas.DataFrame, reference: pandas.DataFrame, alpha: float = ALPHA
-) -> tuple[Drift, ...]:
-    """KS or chi-square per shared column, adjusted by Benjamini-Hochberg.
-
-    Args:
-        sample: Exploration rows.
-        reference: Deployment sample.
-        alpha: Level applied to the adjusted p-values.
-
-    Returns:
-        One record per shared column, in column order. Columns that are
-        empty on either side get p = 1.
-    """
-    rows = []
-    for name in sample.columns:
-        if name not in reference.columns:
-            continue
-        left, right = sample[name], reference[name]
-        numeric = pandas.api.types.is_numeric_dtype(
-            left
-        ) and not pandas.api.types.is_bool_dtype(left)
-        if numeric:
-            a, b = left.dropna(), right.dropna()
-            if len(a) == 0 or len(b) == 0:
-                rows.append((str(name), "numeric", 0.0, 1.0, 0.0, False))
-                continue
-            result = stats.ks_2samp(a, b)
-            rows.append(
-                (
-                    str(name),
-                    "numeric",
-                    float(result.statistic),  # pyright: ignore[reportAttributeAccessIssue]  # scipy.stats result types are untyped tuples
-                    float(result.pvalue),  # pyright: ignore[reportAttributeAccessIssue]  # scipy.stats result types are untyped tuples
-                    float(result.statistic),  # pyright: ignore[reportAttributeAccessIssue]  # scipy.stats result types are untyped tuples
-                    False,
-                )
-            )
-        else:
-            statistic, p, v, low = contrast(left, right)
-            rows.append((str(name), "categorical", statistic, p, v, low))
-    if not rows:
-        return ()
-    adjusted = stats.false_discovery_control([r[3] for r in rows], method="bh")
-    return tuple(
-        Drift(
-            column=name,
-            kind=kind,
-            statistic=statistic,
-            p_value=p,
-            adjusted_p_value=float(q),
-            effect=effect,
-            rejected=bool(q <= alpha),
-            sparse=low,
-        )
-        for (name, kind, statistic, p, effect, low), q in zip(
-            rows, adjusted, strict=True
-        )
     )
 
 
@@ -681,10 +555,10 @@ class Shift:
     reason: str
     c2st: qualification.Check | None
     mmd: qualification.Check | None
-    features: tuple[Drift, ...]
+    features: tuple[columns.Drift, ...]
     agreement: bool | None
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the record to a JSON-ready dictionary.
 
         Returns:
@@ -694,10 +568,10 @@ class Shift:
         return {
             "status": self.status.value,
             "reason": self.reason,
-            "c2st": None if self.c2st is None else self.c2st.to_dict(),
-            "mmd": None if self.mmd is None else self.mmd.to_dict(),
+            "c2st": None if self.c2st is None else self.c2st.encode(),
+            "mmd": None if self.mmd is None else self.mmd.encode(),
             "agreement": self.agreement,
-            "features": [f.to_dict() for f in self.features],
+            "features": [f.encode() for f in self.features],
         }
 
 
@@ -779,7 +653,7 @@ def assess(
         else "no shift detected (not evidence that none exists)",
         first,
         second,
-        compare(left, right, alpha),
+        columns.Drift.compare(left, right, alpha),
         agree,
     )
 

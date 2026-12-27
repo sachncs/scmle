@@ -263,7 +263,7 @@ def test_the_ledger_record_is_complete():
     assert check.seeds[0] == 11
     assert check.interval is not None and check.interval[0] == out.floor
     assert check.effect == pytest.approx(out.skill - out.null)
-    assert qualification.Check.from_dict(check.to_dict()) == check
+    assert qualification.Check.decode(check.encode()) == check
 
 
 def test_results_are_deterministic_and_seed_dependent():
@@ -436,7 +436,7 @@ def test_scan_reports_every_feature_and_never_claims_proof():
     leak = report.assessments[1]
     assert leak.escalated and leak.conditional is not None
     assert report.assessments[0].conditional is None
-    doc = report.to_dict()
+    doc = report.encode()
     assert "not proof" in doc["note"]
     assert doc["gate"] == "descriptive"
     assert [f["feature"] for f in doc["features"]] == ["noise", "leak"]
