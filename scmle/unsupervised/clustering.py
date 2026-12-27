@@ -137,6 +137,54 @@ class Clustering:
             "sizes": {str(k): v for k, v in self.sizes.items()},
         }
 
+    @staticmethod
+    def complete(
+        features: pandas.DataFrame, counts: range | tuple[int, ...]
+    ) -> pandas.DataFrame:
+        """The complete numeric rows `discover` clusters, once checked.
+
+        Args:
+            features: The feature frame `discover` was given.
+            counts: The cluster counts to try.
+
+        Returns:
+            The numeric columns, without rows that miss a value.
+
+        Raises:
+            InputError: If there are fewer than `MIN_ROWS` rows (or complete
+                numeric rows), no numeric column, or a count below 2 or not
+                below the number of complete rows.
+        """
+        if len(features) < MIN_ROWS:
+            logger.debug("clustering got %d rows", len(features))
+            raise errors.InputError(
+                f"clustering needs at least {MIN_ROWS} rows"
+            )
+        if min(counts) < MIN_CLUSTER_COUNT:
+            logger.debug("cluster counts start below %d", MIN_CLUSTER_COUNT)
+            raise errors.InputError("cluster counts start at 2")
+        numeric = features.select_dtypes("number")
+        if numeric.columns.empty:
+            logger.debug("clustering found no numeric column")
+            raise errors.InputError("clustering found no numeric column")
+        numeric = numeric.dropna()
+        if len(numeric) < MIN_ROWS:
+            logger.debug("clustering has %d complete rows", len(numeric))
+            raise errors.InputError(
+                f"clustering needs at least {MIN_ROWS} complete rows of the "
+                f"numeric columns; {len(numeric)} have no missing value"
+            )
+        if max(counts) >= len(numeric):
+            logger.debug(
+                "cluster count %d is not below %d rows",
+                max(counts),
+                len(numeric),
+            )
+            raise errors.InputError(
+                f"use fewer clusters than complete rows ({len(numeric)})"
+            )
+        return numeric
+
     @classmethod
     def discover(
         cls,
@@ -167,34 +215,7 @@ class Clustering:
                 numeric rows), no numeric column, a count below 2 or not below
                 the number of complete rows, or an unknown method.
         """
-        if len(features) < MIN_ROWS:
-            logger.debug("clustering got %d rows", len(features))
-            raise errors.InputError(
-                f"clustering needs at least {MIN_ROWS} rows"
-            )
-        if min(counts) < MIN_CLUSTER_COUNT:
-            logger.debug("cluster counts start below %d", MIN_CLUSTER_COUNT)
-            raise errors.InputError("cluster counts start at 2")
-        numeric = features.select_dtypes("number")
-        if numeric.columns.empty:
-            logger.debug("clustering found no numeric column")
-            raise errors.InputError("clustering found no numeric column")
-        numeric = numeric.dropna()
-        if len(numeric) < MIN_ROWS:
-            logger.debug("clustering has %d complete rows", len(numeric))
-            raise errors.InputError(
-                f"clustering needs at least {MIN_ROWS} complete rows of the "
-                f"numeric columns; {len(numeric)} have no missing value"
-            )
-        if max(counts) >= len(numeric):
-            logger.debug(
-                "cluster count %d is not below %d rows",
-                max(counts),
-                len(numeric),
-            )
-            raise errors.InputError(
-                f"use fewer clusters than complete rows ({len(numeric)})"
-            )
+        numeric = cls.complete(features, counts)
         matrix = preprocessing.StandardScaler().fit_transform(numeric)
         scored = []
         for name in methods:

@@ -66,26 +66,13 @@ logger = logging.getLogger(__name__)
 HEAD = "head.json"
 
 
-class Anchor:
-    """The anchored head of the chain of ledgers kept for a data identity.
+class Identity:
+    """The data identity that keys a ledger anchor.
 
-    Attributes:
-        path: The anchor file.
-        ledger: The ledger file the anchor belongs to, named in refusals.
-        segments: The earlier ledgers of the identity, oldest first, each
-            with its head, row count and charter.
+    A base without state of its own; `Anchor` holds the anchored ledger.
     """
 
-    def __init__(self, path: Path, ledger: Path) -> None:
-        """Binds the anchor file; use `place` to build one.
-
-        Args:
-            path: The anchor file.
-            ledger: The run's ledger file.
-        """
-        self.path = path
-        self.ledger = ledger
-        self.segments: list[dict[str, Any]] = []
+    __slots__ = ()
 
     @classmethod
     def identify(cls, data: str, target: str, task: str) -> str:
@@ -107,6 +94,17 @@ class Anchor:
         return signing.Signer.digest(
             {"data": data, "target": target, "task": task}
         )
+
+
+class Anchor(Identity):
+    """The anchored head of the chain of ledgers kept for a data identity.
+
+    Attributes:
+        path: The anchor file.
+        ledger: The ledger file the anchor belongs to, named in refusals.
+        segments: The earlier ledgers of the identity, oldest first, each
+            with its head, row count and charter.
+    """
 
     @classmethod
     def place(
@@ -151,6 +149,17 @@ class Anchor:
                 f"{run}, not in {folder}"
             )
         return cls(folder / HEAD, run / records.FILE_NAME)
+
+    def __init__(self, path: Path, ledger: Path) -> None:
+        """Binds the anchor file; use `place` to build one.
+
+        Args:
+            path: The anchor file.
+            ledger: The run's ledger file.
+        """
+        self.path = path
+        self.ledger = ledger
+        self.segments: list[dict[str, Any]] = []
 
     def read(self) -> dict[str, Any] | None:
         """Reads the anchored head.

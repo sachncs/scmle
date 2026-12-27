@@ -190,7 +190,78 @@ class Processing:
         return self.spelling.write(dataclasses.asdict(self))
 
 
-class Processor:
+class Keeper:
+    """The checkpoint store and the retry pacing a processor runs through.
+
+    A base without state of its own; `Processor` holds the store, the
+    checkpoint key and the retry policy.
+    """
+
+    __slots__ = ()
+
+    store: objectstore.Depot
+    state: str
+    guard: str
+    policy: retry.Retries
+    sleep: Callable[[float], None]
+    waits: list[float]
+
+    def restore(self) -> Checkpoint:
+        """Loads the stored checkpoint.
+
+        A damaged checkpoint is not replaced: `CorruptError`
+        from `Checkpoint.decode` propagates, as do errors from the
+        store.
+
+        Returns:
+            The stored checkpoint, or an empty one if none exists yet.
+        """
+        try:
+            data = self.retrying(lambda: self.store.get(self.state))[0]
+        except objectstore.AbsentError:
+            # handled: absent checkpoint returns documented empty checkpoint
+            return Checkpoint()
+        return Checkpoint.decode(data)
+
+    def stash(self, checkpoint: Checkpoint) -> None:
+        """Writes the checkpoint atomically.
+
+        Args:
+            checkpoint: The state to store under `state`.
+        """
+        self.store.put(self.state, checkpoint.encode())
+
+    def release(self) -> None:
+        """Removes a lock left by a crashed run (a human decision)."""
+        logger.info("releasing the lock %s", self.guard)
+        self.store.delete(self.guard)
+
+    def wait(self, seconds: float) -> None:
+        """Records a retry wait in `waits`, then sleeps for it.
+
+        Args:
+            seconds: Length of the wait.
+        """
+        self.waits.append(seconds)
+        self.sleep(seconds)
+
+    def retrying(self, operation: Callable[[], Any]) -> Any:
+        """Runs an operation, retrying transient errors and noting waits.
+
+        Each wait between attempts is appended to `waits`. Errors that are
+        not transient propagate at once, and `RetryError`
+        propagates when every attempt failed with a transient error.
+
+        Args:
+            operation: Zero-argument callable to run.
+
+        Returns:
+            Whatever the operation returned on the attempt that succeeded.
+        """
+        return self.policy.call(operation, sleep=self.wait)
+
+
+class Processor(Keeper):
     """Processes new input objects once each, resuming after a crash.
 
     Attributes:
@@ -267,60 +338,6 @@ class Processor:
         self.hook = hook
         self.waits: list[float] = []
 
-    def restore(self) -> Checkpoint:
-        """Loads the stored checkpoint.
-
-        A damaged checkpoint is not replaced: `CorruptError`
-        from `Checkpoint.decode` propagates, as do errors from the
-        store.
-
-        Returns:
-            The stored checkpoint, or an empty one if none exists yet.
-        """
-        try:
-            data = self.retrying(lambda: self.store.get(self.state))[0]
-        except objectstore.AbsentError:
-            # handled: absent checkpoint returns documented empty checkpoint
-            return Checkpoint()
-        return Checkpoint.decode(data)
-
-    def stash(self, checkpoint: Checkpoint) -> None:
-        """Writes the checkpoint atomically.
-
-        Args:
-            checkpoint: The state to store under `state`.
-        """
-        self.store.put(self.state, checkpoint.encode())
-
-    def release(self) -> None:
-        """Removes a lock left by a crashed run (a human decision)."""
-        logger.info("releasing the lock %s", self.guard)
-        self.store.delete(self.guard)
-
-    def wait(self, seconds: float) -> None:
-        """Records a retry wait in `waits`, then sleeps for it.
-
-        Args:
-            seconds: Length of the wait.
-        """
-        self.waits.append(seconds)
-        self.sleep(seconds)
-
-    def retrying(self, operation: Callable[[], Any]) -> Any:
-        """Runs an operation, retrying transient errors and noting waits.
-
-        Each wait between attempts is appended to `waits`. Errors that are
-        not transient propagate at once, and `RetryError`
-        propagates when every attempt failed with a transient error.
-
-        Args:
-            operation: Zero-argument callable to run.
-
-        Returns:
-            Whatever the operation returned on the attempt that succeeded.
-        """
-        return self.policy.call(operation, sleep=self.wait)
-
     def run(self, limit: int | None = None) -> Processing:
         """Processes the new input objects.
 
@@ -396,14 +413,9 @@ class Processor:
             if limit is not None and len(done) >= limit:
                 break
             if meta.sha256 in checkpoint.processed.values():
-                checkpoint.processed[meta.key] = meta.sha256
-                try:
-                    self.retrying(lambda: self.stash(checkpoint))
-                except retry.RetryError as error:
-                    logger.warning(
-                        "checkpoint save failed at %s", meta.key, exc_info=True
-                    )
-                    failed, problem = meta.key, errors.Failure.of(error).text
+                problem = self.repeat(meta, checkpoint)
+                if problem is not None:
+                    failed = meta.key
                     break
                 repeats.append(meta.key)
                 continue
@@ -435,6 +447,29 @@ class Processor:
             error=problem,
             retries=tuple(self.waits),
         )
+
+    def repeat(
+        self, meta: objectstore.Metadata, checkpoint: Checkpoint
+    ) -> str | None:
+        """Records a duplicate upload in the checkpoint and saves it.
+
+        Args:
+            meta: The input whose bytes equal a processed one's.
+            checkpoint: The checkpoint to record it in.
+
+        Returns:
+            None when the checkpoint was saved, otherwise the text of the
+            retry failure that stopped the save.
+        """
+        checkpoint.processed[meta.key] = meta.sha256
+        try:
+            self.retrying(lambda: self.stash(checkpoint))
+        except retry.RetryError as error:
+            logger.warning(
+                "checkpoint save failed at %s", meta.key, exc_info=True
+            )
+            return errors.Failure.of(error).text
+        return None
 
     def process(
         self, meta: objectstore.Metadata, checkpoint: Checkpoint

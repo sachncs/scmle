@@ -241,6 +241,34 @@ class Frame:
             method="pandas.DataFrame.duplicated(keep=False)",
         )
 
+    @staticmethod
+    def unobserved(
+        status: str, field: str | None, limitation: str, blocker: str
+    ) -> tuple[evidence.Labeling, tuple[str, ...], tuple[str, ...]]:
+        """The summary of a label that could not be read, with its reasons.
+
+        Args:
+            status: ``not_declared`` or ``not_observed``.
+            field: The declared label column, or None.
+            limitation: The limitation it records.
+            blocker: The blocker it records.
+
+        Returns:
+            The empty summary, the limitation and the blocker.
+        """
+        return (
+            evidence.Labeling(
+                status=status,
+                field=field,
+                observed=0,
+                missing=0,
+                distinct=0,
+                distribution={},
+            ),
+            (limitation,),
+            (blocker,),
+        )
+
     def summarize(
         self, label: str | None
     ) -> tuple[evidence.Labeling, tuple[str, ...], tuple[str, ...]]:
@@ -258,43 +286,25 @@ class Frame:
         """
         frame = self.frame
         if label is None:
-            return (
-                evidence.Labeling(
-                    status="not_declared",
-                    field=None,
-                    observed=0,
-                    missing=0,
-                    distinct=0,
-                    distribution={},
-                ),
-                ("label_was_not_declared",),
-                ("label_contract_not_declared_for_supervised_use",),
+            return self.unobserved(
+                "not_declared",
+                None,
+                "label_was_not_declared",
+                "label_contract_not_declared_for_supervised_use",
             )
         if label not in frame.columns:
-            return (
-                evidence.Labeling(
-                    status="not_observed",
-                    field=label,
-                    observed=0,
-                    missing=0,
-                    distinct=0,
-                    distribution={},
-                ),
-                ("declared_label_could_not_be_observed",),
-                ("declared_label_field_is_not_available",),
+            return self.unobserved(
+                "not_observed",
+                label,
+                "declared_label_could_not_be_observed",
+                "declared_label_field_is_not_available",
             )
         if list(frame.columns).count(label) != 1:
-            return (
-                evidence.Labeling(
-                    status="not_observed",
-                    field=label,
-                    observed=0,
-                    missing=0,
-                    distinct=0,
-                    distribution={},
-                ),
-                ("declared_label_field_is_ambiguous",),
-                ("declared_label_field_is_ambiguous",),
+            return self.unobserved(
+                "not_observed",
+                label,
+                "declared_label_field_is_ambiguous",
+                "declared_label_field_is_ambiguous",
             )
         series = frame[label]
         missing = int(series.isna().sum())

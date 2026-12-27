@@ -31,9 +31,8 @@ class Tracing(bracketing.Bracketing):
 
         Args:
             board: The run's board, supplying the manifest, split and trial.
-            store: The run store holding the artifacts that are hashed; the
-                curation report, pipeline, evaluation and bundle manifest
-                must exist.
+            store: The run store holding the hashed artifacts (curation
+                report, pipeline, evaluation, bundle manifest).
 
         Returns:
             The graph from the raw source through the snapshot, curation,
@@ -48,36 +47,32 @@ class Tracing(bracketing.Bracketing):
 
         split_parent = self.originate(board, store, graph)
 
-        graph.add(
+        self.extend(
+            graph,
             lineage.Node(
                 identifier="split",
                 kind=lineage.Kind.SPLIT,
                 digest=split.manifest.fingerprint,
                 attributes={"artifact": "validation_manifest.json"},
-            )
+            ),
+            (split_parent, "partitions"),
         )
-        graph.connect(
-            lineage.Edge(
-                source=split_parent, target="split", relationship="partitions"
-            )
-        )
-
         pipeline_path = store.path("model/pipeline.joblib")
         model_manifest_path = store.path(
             f"model/{scmle.artifacts.bundle.MANIFEST_FILE}"
         )
-        graph.add(
+        self.extend(
+            graph,
             lineage.Node(
                 identifier="model",
                 kind=lineage.Kind.MODEL,
                 digest=scmle.artifacts.bundle.shasum(pipeline_path),
                 attributes={"model_family": selected.model},
-            )
+            ),
+            ("split", "trains"),
         )
-        graph.connect(
-            lineage.Edge(source="split", target="model", relationship="trains")
-        )
-        graph.add(
+        self.extend(
+            graph,
             lineage.Node(
                 identifier="evaluation",
                 kind=lineage.Kind.EVALUATION,
@@ -85,17 +80,12 @@ class Tracing(bracketing.Bracketing):
                     store.path("evaluation.json")
                 ),
                 attributes={"artifact": "evaluation.json"},
-            )
+            ),
+            ("model", "evaluates"),
         )
-        graph.connect(
-            lineage.Edge(
-                source="model", target="evaluation", relationship="evaluates"
-            )
-        )
-
         explained = self.annotate(store, graph)
-
-        graph.add(
+        self.extend(
+            graph,
             lineage.Node(
                 identifier="bundle",
                 kind=lineage.Kind.BUNDLE,
@@ -103,28 +93,35 @@ class Tracing(bracketing.Bracketing):
                 attributes={
                     "artifact": "model/" + scmle.artifacts.bundle.MANIFEST_FILE
                 },
-            )
+            ),
+            ("model", "packages"),
+            ("evaluation", "gates"),
+            *([("explanations", "includes")] if explained else []),
         )
-        graph.connect(
-            lineage.Edge(
-                source="model", target="bundle", relationship="packages"
-            )
-        )
-        graph.connect(
-            lineage.Edge(
-                source="evaluation", target="bundle", relationship="gates"
-            )
-        )
-        if explained:
-            graph.connect(
-                lineage.Edge(
-                    source="explanations",
-                    target="bundle",
-                    relationship="includes",
-                )
-            )
         graph.validate()
         return graph
+
+    @staticmethod
+    def extend(
+        graph: lineage.Graph, node: lineage.Node, *edges: tuple[str, str]
+    ) -> None:
+        """Adds a node and, in order, an edge into it from each parent.
+
+        Args:
+            graph: The graph being built.
+            node: The node to add.
+            *edges: Each parent's identifier and the relationship of its
+                edge into the node.
+        """
+        graph.add(node)
+        for source, relationship in edges:
+            graph.connect(
+                lineage.Edge(
+                    source=source,
+                    target=node.identifier,
+                    relationship=relationship,
+                )
+            )
 
     def originate(
         self,
