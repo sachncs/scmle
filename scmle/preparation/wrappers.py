@@ -1,12 +1,17 @@
 """Estimator wrappers adapting third-party quirks to the framework."""
 
+import logging
 from typing import Any
 from typing import cast
+from typing import ClassVar
 from typing import Self
 
 import numpy
 from sklearn import base
 from sklearn import preprocessing
+from sklearn import utils
+
+logger = logging.getLogger(__name__)
 
 
 class Encoded(base.ClassifierMixin, base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
@@ -249,13 +254,14 @@ class Curried(base.RegressorMixin, base.BaseEstimator):  # type: ignore[misc]  #
         return numpy.asarray(self.estimator_.predict(features))
 
 
-class MonotoneEstimator(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
+class Monotone(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
     """Sets per-column monotonic signs once the input width is known.
 
     The preprocessing decides how many columns the model receives (one-hot
     encoding changes it), so the constraint vector can only be completed at
     fit time: the given signs cover the leading columns and every remaining
-    column is unconstrained.
+    column is unconstrained. Each subclass registers under the scikit-learn
+    estimator type it wraps; `wrap` picks the one for a given model.
 
     Attributes:
         estimator: Unfitted model whose `parameter` takes the sign vector.
@@ -263,7 +269,21 @@ class MonotoneEstimator(base.BaseEstimator):  # type: ignore[misc]  # scikit-lea
             beneath any wrappers).
         signs: Signs (+1, -1, 0) for the leading columns.
         estimator_: Fitted clone.
+        kind: The scikit-learn estimator type a subclass wraps.
+        members: Every registered subclass, by the estimator type it wraps.
     """
+
+    kind: ClassVar[str | None] = None
+    members: ClassVar[dict[str | None, type["Monotone"]]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a subclass under the estimator type it wraps.
+
+        Args:
+            **kwargs: Passed on to the scikit-learn base class.
+        """
+        super().__init_subclass__(**kwargs)
+        Monotone.members[cls.kind] = cls
 
     def __init__(
         self,
@@ -284,6 +304,29 @@ class MonotoneEstimator(base.BaseEstimator):  # type: ignore[misc]  # scikit-lea
         self.parameter = parameter
         self.signs = signs
 
+    @classmethod
+    def wrap(
+        cls,
+        estimator: base.BaseEstimator,
+        parameter: str,
+        signs: tuple[int, ...],
+    ) -> "Monotone":
+        """Constrains a model with the wrapper registered for its type.
+
+        Args:
+            estimator: Unfitted model whose `parameter` takes the sign
+                vector.
+            parameter: Name of that parameter.
+            signs: Signs (+1, -1, 0) for the leading columns.
+
+        Returns:
+            A `Classifier` for a scikit-learn classifier and a `Regressor`
+            for any other model.
+        """
+        kind = utils.get_tags(estimator).estimator_type
+        chosen = cls.members.get(kind, Regressor)
+        return chosen(estimator, parameter, signs)
+
     def fit(self, features: Any, target: Any) -> Self:
         """Completes the sign vector for this input width and fits.
 
@@ -303,6 +346,12 @@ class MonotoneEstimator(base.BaseEstimator):  # type: ignore[misc]  # scikit-lea
         while getattr(node, "estimator", None) is not None:
             path.append("estimator")
             node = node.estimator
+        logger.debug(
+            "constraining %d of %d columns through %s",
+            sum(1 for sign in vector if sign),
+            width,
+            "__".join([*path, self.parameter]),
+        )
         model.set_params(**{"__".join([*path, self.parameter]): vector})
         self.estimator_ = model.fit(features, target)
         return self
@@ -319,8 +368,10 @@ class MonotoneEstimator(base.BaseEstimator):  # type: ignore[misc]  # scikit-lea
         return numpy.asarray(self.estimator_.predict(features))
 
 
-class MonotoneClassifier(base.ClassifierMixin, MonotoneEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
+class Classifier(base.ClassifierMixin, Monotone):  # type: ignore[misc]  # scikit-learn ships no type information
     """Monotonically constrained classifier."""
+
+    kind = "classifier"
 
     @property
     def classes_(self) -> numpy.ndarray:
@@ -340,5 +391,7 @@ class MonotoneClassifier(base.ClassifierMixin, MonotoneEstimator):  # type: igno
         return numpy.asarray(self.estimator_.predict_proba(features))
 
 
-class MonotoneRegressor(base.RegressorMixin, MonotoneEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
+class Regressor(base.RegressorMixin, Monotone):  # type: ignore[misc]  # scikit-learn ships no type information
     """Monotonically constrained regressor."""
+
+    kind = "regressor"

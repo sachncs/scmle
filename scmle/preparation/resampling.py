@@ -6,6 +6,7 @@ original distribution; this is the only leakage-safe place to resample.
 """
 
 import abc
+import logging
 from typing import Any
 from typing import cast
 from typing import ClassVar
@@ -14,6 +15,8 @@ from typing import Self
 import numpy
 import pandas
 from sklearn import base
+
+logger = logging.getLogger(__name__)
 
 
 class Resampler(abc.ABC):
@@ -251,6 +254,9 @@ class Preprocessed(
         resampled, labels = cast("Any", base.clone(self.sampler)).fit_resample(
             encoded, numpy.asarray(target)
         )
+        logger.debug(
+            "resampled %d encoded rows to %d", encoded.shape[0], len(labels)
+        )
         self.estimator_ = cast("Any", base.clone(self.estimator)).fit(
             resampled, labels
         )
@@ -327,11 +333,14 @@ class Resampled(base.ClassifierMixin, base.BaseEstimator):  # type: ignore[misc]
         """
         labels = pandas.Series(numpy.asarray(target))
         frame = pandas.DataFrame(features).reset_index(drop=True)
-        resampled, resampled_target = self.resampler.resample(
+        resampled, outcome = self.resampler.resample(
             frame, labels, self.random_state
         )
+        logger.debug(
+            "resampled %d training rows to %d", len(frame), len(resampled)
+        )
         self.estimator_ = cast("Any", base.clone(self.estimator)).fit(
-            resampled, resampled_target
+            resampled, outcome
         )
         self.classes_ = self.estimator_.classes_
         return self

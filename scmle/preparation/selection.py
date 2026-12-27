@@ -5,7 +5,8 @@ on untouched validation folds, whether combining features or dropping
 redundant ones helps, instead of assuming it does.
 """
 
-from itertools import combinations
+import itertools
+import logging
 from typing import Any
 from typing import Self
 
@@ -15,6 +16,7 @@ from scipy import stats
 from sklearn import base
 from sklearn import linear_model
 
+logger = logging.getLogger(__name__)
 PREFIX = "auto__"
 DEFAULT_TOP_COLUMNS = 5
 EPSILON = 1e-9
@@ -86,7 +88,12 @@ class Constructor(base.TransformerMixin, base.BaseEstimator):  # type: ignore[mi
                 scored.append((abs(float(numpy.nan_to_num(rho))), column))
             scored.sort(key=lambda item: (-item[0], item[1]))
             chosen = [entry[1] for entry in scored[: self.top]]
-            self.pairs_ = list(combinations(sorted(chosen), 2))
+            self.pairs_ = list(itertools.combinations(sorted(chosen), 2))
+        logger.debug(
+            "constructing %d column pairs from %d eligible columns",
+            len(self.pairs_),
+            len(usable),
+        )
         self.feature_names_in_ = numpy.asarray(features.columns, dtype=object)
         return self
 
@@ -202,6 +209,9 @@ class Selector(base.TransformerMixin, base.BaseEstimator):  # type: ignore[misc]
         weight = numpy.abs(numpy.atleast_2d(model.coef_)).max(axis=0)
         self.support_ = weight > ZERO
         if not self.support_.any():
+            logger.debug(
+                "the sparse model kept no column; keeping the ridge maximum"
+            )
             fallback = linear_model.Ridge(alpha=1.0).fit(
                 features,
                 numpy.asarray(
@@ -214,6 +224,11 @@ class Selector(base.TransformerMixin, base.BaseEstimator):  # type: ignore[misc]
             )
             self.support_[int(numpy.argmax(numpy.abs(fallback.coef_)))] = True
         self.n_features_in_ = len(self.support_)
+        logger.debug(
+            "selected %d of %d columns",
+            int(self.support_.sum()),
+            self.n_features_in_,
+        )
         return self
 
     def transform(self, features: Any) -> Any:

@@ -57,7 +57,7 @@ def test_sampling_is_seeded():
 def test_oversampler_balances_classes_with_new_minority_rows_only():
     real = correlated_frame()
     target = pandas.Series(numpy.where(numpy.arange(len(real)) % 10 == 0, 1, 0))
-    features, labels = synthesis.CopulaOverSampler().resample(real, target, 0)
+    features, labels = synthesis.Generator().resample(real, target, 0)
     assert labels.value_counts().to_dict() == {0: 1350, 1: 1350}
     minority = features[labels == 1]
     assert len(minority) == 1350
@@ -66,7 +66,7 @@ def test_oversampler_balances_classes_with_new_minority_rows_only():
 def test_tiny_classes_are_left_alone():
     real = correlated_frame(rows=60)
     target = pandas.Series([1] * 3 + [0] * 57)
-    labels = synthesis.CopulaOverSampler().resample(real, target, 0)[1]
+    labels = synthesis.Generator().resample(real, target, 0)[1]
     assert labels.value_counts().to_dict() == {
         0: 57,
         1: 3,
@@ -85,7 +85,7 @@ def test_generators_are_pluggable():
             return pandas.concat([self.row] * rows, ignore_index=True)
 
     class ConstantOverSampler(synthesis.Generator):
-        generator_class = Constant
+        generator = Constant
 
     real = correlated_frame(rows=200)
     target = pandas.Series([1] * 20 + [0] * 180)

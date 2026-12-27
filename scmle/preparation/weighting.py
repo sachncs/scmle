@@ -1,6 +1,7 @@
 """Per-row sample weights taken from a column of the training data."""
 
 import inspect
+import logging
 from typing import Any
 from typing import cast
 from typing import Self
@@ -9,6 +10,8 @@ import numpy
 import pandas
 from sklearn import base
 from sklearn import pipeline
+
+logger = logging.getLogger(__name__)
 
 
 class Reweighter(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
@@ -46,6 +49,25 @@ class Reweighter(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ship
         self.estimator = estimator
         self.column = column
         self.random_state = random_state
+
+    @classmethod
+    def of(
+        cls, estimator: base.BaseEstimator, column: str, seed: int
+    ) -> "Reweighter":
+        """Wraps a candidate so rows are weighted by `column`.
+
+        Args:
+            estimator: Pipeline to wrap.
+            column: Name of the weight column in the training features.
+            seed: Seed for the weighted draw used when the model has no
+                `sample_weight` support.
+
+        Returns:
+            A weighted classifier if `estimator` is a classifier, otherwise a
+            weighted regressor.
+        """
+        kind = Classifier if base.is_classifier(estimator) else Regressor
+        return kind(estimator, column, seed)
 
     @property
     def event_column(self) -> str:
@@ -115,8 +137,13 @@ class Reweighter(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ship
         weights = frame[self.column].to_numpy(dtype=float)
         candidate = cast("Any", base.clone(self.estimator))
         if self.weightable(candidate):
+            logger.debug("passing %d row weights to the model", len(frame))
             candidate.fit(frame, labels, model__sample_weight=weights)
         else:
+            logger.debug(
+                "model takes no sample_weight; drawing %d rows by weight",
+                len(frame),
+            )
             generator = numpy.random.default_rng(self.random_state)
             drawn = generator.choice(
                 len(frame), size=len(frame), p=weights / weights.sum()
@@ -187,22 +214,3 @@ class Classifier(base.ClassifierMixin, Reweighter):  # type: ignore[misc]  # sci
 
 class Regressor(base.RegressorMixin, Reweighter):  # type: ignore[misc]  # scikit-learn ships no type information
     """Weighted fitting for regressors."""
-
-
-def weighted(
-    estimator: base.BaseEstimator, column: str, seed: int
-) -> Reweighter:
-    """Wraps a candidate so rows are weighted by `column`.
-
-    Args:
-        estimator: Pipeline to wrap.
-        column: Name of the weight column in the training features.
-        seed: Seed for the weighted draw used when the model has no
-            `sample_weight` support.
-
-    Returns:
-        A weighted classifier if `estimator` is a classifier, otherwise a
-        weighted regressor.
-    """
-    kind = Classifier if base.is_classifier(estimator) else Regressor
-    return kind(estimator, column, seed)

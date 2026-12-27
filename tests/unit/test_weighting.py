@@ -37,7 +37,7 @@ def regression_pipeline():
 
 def test_zero_weight_rows_do_not_influence_a_model_that_takes_weights():
     features, target = frame_with_conflict()
-    model = weighting.weighted(regression_pipeline(), "w", 0).fit(
+    model = weighting.Reweighter.of(regression_pipeline(), "w", 0).fit(
         features, target
     )
 
@@ -56,7 +56,7 @@ class NoWeights(linear_model.LinearRegression):
 def test_models_without_weight_support_are_fitted_on_a_weighted_draw():
     features, target = frame_with_conflict()
     plain = pipeline.Pipeline([("scale", scaler()), ("model", NoWeights())])
-    model = weighting.weighted(plain, "w", 0).fit(features, target)
+    model = weighting.Reweighter.of(plain, "w", 0).fit(features, target)
 
     assert not model.weightable(model.estimator_)
     assert model.estimator_.named_steps["model"].coef_[0] > 0
@@ -64,7 +64,7 @@ def test_models_without_weight_support_are_fitted_on_a_weighted_draw():
 
 def test_prediction_does_not_need_the_weight_column():
     features, target = frame_with_conflict()
-    model = weighting.weighted(regression_pipeline(), "w", 0).fit(
+    model = weighting.Reweighter.of(regression_pipeline(), "w", 0).fit(
         features, target
     )
 

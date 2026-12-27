@@ -88,7 +88,7 @@ def test_an_undersized_class_is_reported_as_degraded(caplog):
     rng = numpy.random.default_rng(0)
     features = pandas.DataFrame({"x": rng.normal(size=23)})
     target = pandas.Series(["a"] * 20 + ["b"] * 3)
-    sampler = synthesis.CopulaOverSampler()
+    sampler = synthesis.Generator()
     with (
         caplog.at_level(logging.WARNING, logger="scmle.preparation.synthesis"),
         pytest.warns(logs.Degraded, match="'b'"),

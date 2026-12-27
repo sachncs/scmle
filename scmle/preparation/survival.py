@@ -1,5 +1,6 @@
 """Carries the event indicator beside the features into a survival model."""
 
+import logging
 from typing import Any
 from typing import cast
 from typing import Self
@@ -8,6 +9,8 @@ import numpy
 import pandas
 from sklearn import base
 from sklearn import pipeline
+
+logger = logging.getLogger(__name__)
 
 
 class Estimator(base.RegressorMixin, base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
@@ -49,6 +52,11 @@ class Estimator(base.RegressorMixin, base.BaseEstimator):  # type: ignore[misc] 
         events = frame[self.event_column].to_numpy(dtype=float)
         steps = cast("Any", base.clone(self.estimator))
         self.preprocessing_ = steps[:-1]
+        logger.debug(
+            "fitting a survival model on %d rows, %d events",
+            len(frame),
+            int(numpy.nansum(events)),
+        )
         transformed = self.preprocessing_.fit_transform(
             frame, numpy.asarray(target)
         )

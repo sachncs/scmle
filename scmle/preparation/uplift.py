@@ -1,5 +1,6 @@
 """Carries the treatment column beside the features into an uplift model."""
 
+import logging
 from typing import Any
 from typing import cast
 from typing import Self
@@ -8,6 +9,8 @@ import numpy
 import pandas
 from sklearn import base
 from sklearn import pipeline
+
+logger = logging.getLogger(__name__)
 
 
 class Estimator(base.RegressorMixin, base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
@@ -51,6 +54,11 @@ class Estimator(base.RegressorMixin, base.BaseEstimator):  # type: ignore[misc] 
         arm = frame[self.treatment_column].to_numpy(dtype=int)
         steps = cast("Any", base.clone(self.estimator))
         self.preprocessing_ = steps[:-1]
+        logger.debug(
+            "fitting an uplift model on %d rows, %d treated",
+            len(frame),
+            int(arm.sum()),
+        )
         transformed = self.preprocessing_.fit_transform(
             frame, numpy.asarray(target)
         )

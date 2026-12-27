@@ -21,7 +21,7 @@ from scipy import special
 from scmle.preparation import resampling
 from scmle.runtime import logs
 
-LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 MIN_FIT_ROWS = 5
 RIDGE = 1e-6
 
@@ -192,10 +192,11 @@ class Generator(resampling.Resampler):
     """Oversamples minority classes with synthetic rows from a generator.
 
     Attributes:
-        generator_class: The `Synthesizer` fitted per minority class.
+        generator: The `Synthesizer` fitted per minority class; the Gaussian
+            copula by default.
     """
 
-    name = "generator_oversample"
+    name = "copula_oversample"
     generator: type[Synthesizer] = Copula
 
     def resample(
@@ -219,15 +220,14 @@ class Generator(resampling.Resampler):
         counts = target.value_counts()
         goal = int(counts.max())
         parts, labels = [features], [target]
-        for key, count in counts.items():
-            label = key
+        for label, count in counts.items():
             missing = goal - int(count)
             members = features[(target == label).to_numpy()]
             if missing <= 0:
                 continue
             if len(members) < MIN_FIT_ROWS:
                 logs.Degraded.warn(
-                    LOGGER,
+                    logger,
                     "class %r has %d rows, fewer than %d; not oversampled",
                     label,
                     len(members),
@@ -243,7 +243,7 @@ class Generator(resampling.Resampler):
             ]
             if kept:
                 logs.Degraded.warn(
-                    LOGGER,
+                    logger,
                     "synthetic columns %s of class %r kept their sampled "
                     "types; the original types did not fit",
                     kept,
@@ -252,15 +252,8 @@ class Generator(resampling.Resampler):
             parts.append(cast)
             labels.append(pandas.Series([label] * missing))
         combined = pandas.concat(parts, ignore_index=True)
-        combined_target = pandas.concat(labels, ignore_index=True)
+        outcome = pandas.concat(labels, ignore_index=True)
         order = rng.permutation(len(combined))
-        return combined.iloc[order].reset_index(
-            drop=True
-        ), combined_target.iloc[order].reset_index(drop=True)
-
-
-class CopulaOverSampler(Generator):
-    """Gaussian-copula oversampling of minority classes."""
-
-    name = "copula_oversample"
-    generator = Copula
+        return combined.iloc[order].reset_index(drop=True), outcome.iloc[
+            order
+        ].reset_index(drop=True)
