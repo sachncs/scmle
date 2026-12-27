@@ -37,7 +37,73 @@ EMPTY_PROFILE = Profile(
 )
 
 
-class Survey(Duplicates):
+class Risks(Duplicates):
+    """The risk findings an image curation reports.
+
+    A base without fields, so the dataset that extends `Survey` keeps its
+    slots.
+    """
+
+    __slots__ = ()
+
+    @staticmethod
+    def hazards(
+        conflicts: Sequence[Any],
+        sensitive: list[str],
+        labels: dict[str, int],
+    ) -> list[data.Finding]:
+        """Builds the risk findings of an image curation.
+
+        Args:
+            conflicts: Groups of identical content with conflicting labels.
+            sensitive: Sorted names of sensitive EXIF fields present.
+            labels: Label counts.
+
+        Returns:
+            Findings for conflicting labels, sensitive metadata and a mix of
+            labelled and unlabelled images, in that order.
+        """
+        findings = []
+        if conflicts:
+            findings.append(
+                Curation.flaw(
+                    "risk.image-conflicting-duplicate-labels",
+                    data.Severity.ERROR,
+                    {"dataset": "all_samples"},
+                    {"groups": list(conflicts)},
+                    "Resolve the label conflict or explicitly exclude the "
+                    "affected content.",
+                    blocking=True,
+                )
+            )
+        if sensitive:
+            findings.append(
+                Curation.flaw(
+                    "risk.image-sensitive-metadata",
+                    data.Severity.ERROR,
+                    {"dataset": "all_samples"},
+                    {"tags": sensitive},
+                    "Review, redact, or explicitly approve image metadata "
+                    "before training or distribution.",
+                    blocking=True,
+                )
+            )
+        if "unlabeled" in labels and len(labels) > 1:
+            findings.append(
+                Curation.flaw(
+                    "risk.image-mixed-label-state",
+                    data.Severity.WARNING,
+                    {"dataset": "all_samples"},
+                    {"label_counts": labels},
+                    "Declare whether unlabeled images are valid for the "
+                    "intended task before training.",
+                    blocking=False,
+                )
+            )
+        return findings
+
+
+class Survey(Risks):
     """Profiling and curation of an image collection.
 
     Attributes:
@@ -173,62 +239,6 @@ class Survey(Duplicates):
                     },
                     "Run a full-content audit before release or record the "
                     "sampling policy.",
-                    blocking=False,
-                )
-            )
-        return findings
-
-    @staticmethod
-    def hazards(
-        conflicts: Sequence[Any],
-        sensitive: list[str],
-        labels: dict[str, int],
-    ) -> list[data.Finding]:
-        """Builds the risk findings of an image curation.
-
-        Args:
-            conflicts: Groups of identical content with conflicting labels.
-            sensitive: Sorted names of sensitive EXIF fields present.
-            labels: Label counts.
-
-        Returns:
-            Findings for conflicting labels, sensitive metadata and a mix of
-            labelled and unlabelled images, in that order.
-        """
-        findings = []
-        if conflicts:
-            findings.append(
-                Curation.flaw(
-                    "risk.image-conflicting-duplicate-labels",
-                    data.Severity.ERROR,
-                    {"dataset": "all_samples"},
-                    {"groups": list(conflicts)},
-                    "Resolve the label conflict or explicitly exclude the "
-                    "affected content.",
-                    blocking=True,
-                )
-            )
-        if sensitive:
-            findings.append(
-                Curation.flaw(
-                    "risk.image-sensitive-metadata",
-                    data.Severity.ERROR,
-                    {"dataset": "all_samples"},
-                    {"tags": sensitive},
-                    "Review, redact, or explicitly approve image metadata "
-                    "before training or distribution.",
-                    blocking=True,
-                )
-            )
-        if "unlabeled" in labels and len(labels) > 1:
-            findings.append(
-                Curation.flaw(
-                    "risk.image-mixed-label-state",
-                    data.Severity.WARNING,
-                    {"dataset": "all_samples"},
-                    {"label_counts": labels},
-                    "Declare whether unlabeled images are valid for the "
-                    "intended task before training.",
                     blocking=False,
                 )
             )

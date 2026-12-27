@@ -184,8 +184,81 @@ Decoder = Callable[[bytes, int], numpy.ndarray]
 to the decoded frame."""
 
 
+class Stamp:
+    """The identity checks a video sample runs: source identifier and time.
+
+    A base without fields, so the slotted `Sample` keeps its slots.
+    """
+
+    __slots__ = ()
+
+    @staticmethod
+    def identify(source: str | pathlib.Path) -> str:
+        """Returns a stable source identifier for a path or URI-like value.
+
+        Args:
+            source: A filesystem path, a value containing ``://``, or empty.
+
+        Returns:
+            ``memory://`` for an empty value, the stripped value itself when
+            it contains ``://``, otherwise the absolute resolved path as a
+            file URI.
+        """
+        value = str(source).strip()
+        if not value:
+            return "memory://"
+        if "://" in value:
+            return value
+        return pathlib.Path(value).expanduser().resolve(strict=False).as_uri()
+
+    @staticmethod
+    def timestamp(value: datetime | str) -> datetime:
+        """Parses and normalizes a timezone-aware observation time to UTC.
+
+        Args:
+            value: A datetime, or ISO 8601 text; a trailing ``Z`` means UTC.
+
+        Returns:
+            The same instant as a UTC datetime.
+
+        Raises:
+            TemporalError: If the text is not ISO 8601, the value is
+                neither datetime nor text, or the time has no timezone.
+        """
+        if isinstance(value, str):
+            normalized = value.strip()
+            if normalized.endswith(("Z", "z")):
+                normalized = normalized[:-1] + "+00:00"
+            try:
+                parsed = datetime.fromisoformat(normalized)
+            except ValueError as error:
+                logger.debug("observation time is not ISO 8601", exc_info=True)
+                raise TemporalError(
+                    f"invalid observation time: {value!r}",
+                    {"code": "invalid_observation_time"},
+                ) from error
+        elif isinstance(value, datetime):
+            parsed = value
+        else:
+            logger.debug(
+                "observation time is a %s, not datetime or text",
+                type(value).__name__,
+            )
+            raise TemporalError(
+                "observation time must be datetime or text",
+                {"code": "invalid_observation_time"},
+            )
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            logger.debug("observation time has no timezone")
+            raise TemporalError(
+                "observation time must be timezone-aware",
+                {"code": "timezone_required"},
+            )
+        return parsed.astimezone(UTC)
+
+
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class Sample:
+class Sample(Stamp):
     """Immutable encoded video tied to metadata observed by a probe.
 
     Attributes:
@@ -312,70 +385,6 @@ class Sample:
             ),
         )
 
-    @staticmethod
-    def identify(source: str | pathlib.Path) -> str:
-        """Returns a stable source identifier for a path or URI-like value.
-
-        Args:
-            source: A filesystem path, a value containing ``://``, or empty.
-
-        Returns:
-            ``memory://`` for an empty value, the stripped value itself when
-            it contains ``://``, otherwise the absolute resolved path as a
-            file URI.
-        """
-        value = str(source).strip()
-        if not value:
-            return "memory://"
-        if "://" in value:
-            return value
-        return pathlib.Path(value).expanduser().resolve(strict=False).as_uri()
-
-    @staticmethod
-    def timestamp(value: datetime | str) -> datetime:
-        """Parses and normalizes a timezone-aware observation time to UTC.
-
-        Args:
-            value: A datetime, or ISO 8601 text; a trailing ``Z`` means UTC.
-
-        Returns:
-            The same instant as a UTC datetime.
-
-        Raises:
-            TemporalError: If the text is not ISO 8601, the value is
-                neither datetime nor text, or the time has no timezone.
-        """
-        if isinstance(value, str):
-            normalized = value.strip()
-            if normalized.endswith(("Z", "z")):
-                normalized = normalized[:-1] + "+00:00"
-            try:
-                parsed = datetime.fromisoformat(normalized)
-            except ValueError as error:
-                logger.debug("observation time is not ISO 8601", exc_info=True)
-                raise TemporalError(
-                    f"invalid observation time: {value!r}",
-                    {"code": "invalid_observation_time"},
-                ) from error
-        elif isinstance(value, datetime):
-            parsed = value
-        else:
-            logger.debug(
-                "observation time is a %s, not datetime or text",
-                type(value).__name__,
-            )
-            raise TemporalError(
-                "observation time must be datetime or text",
-                {"code": "invalid_observation_time"},
-            )
-        if parsed.tzinfo is None or parsed.utcoffset() is None:
-            logger.debug("observation time has no timezone")
-            raise TemporalError(
-                "observation time must be timezone-aware",
-                {"code": "timezone_required"},
-            )
-        return parsed.astimezone(UTC)
-
     def stride(self, count: int) -> tuple[int, ...]:
         """Returns deterministic, evenly spaced frame indices.
 
@@ -400,6 +409,37 @@ class Sample:
             )
         )
 
+    def read(self, decoder: Decoder, index: int) -> numpy.ndarray:
+        """Decodes one frame as it comes from the caller's decoder.
+
+        Args:
+            decoder: Caller-owned frame decoder.
+            index: Absolute index of the frame to decode.
+
+        Returns:
+            The decoded frame, unchecked.
+
+        Raises:
+            VideoError: If the decoder fails.
+        """
+        try:
+            return numpy.asarray(decoder(self.encoded, index))
+        except Exception as error:
+            logger.debug(
+                "frame %d did not decode: %s",
+                index,
+                type(error).__name__,
+                exc_info=True,
+            )
+            raise VideoError(
+                "video frame decoding failed",
+                {
+                    "code": "frame_decode_failed",
+                    "source": self.source,
+                    "frame_index": index,
+                },
+            ) from error
+
     def measure(
         self, decoder: Decoder, index: int, limit: int
     ) -> numpy.ndarray:
@@ -420,19 +460,7 @@ class Sample:
                 dimensions, or contains non-finite values.
         """
         where = {"source": self.source, "frame_index": index}
-        try:
-            frame = numpy.asarray(decoder(self.encoded, index))
-        except Exception as error:
-            logger.debug(
-                "frame %d did not decode: %s",
-                index,
-                type(error).__name__,
-                exc_info=True,
-            )
-            raise VideoError(
-                "video frame decoding failed",
-                {"code": "frame_decode_failed", **where},
-            ) from error
+        frame = self.read(decoder, index)
         if frame.ndim not in {2, 3}:
             logger.debug("frame %d has %d dimensions", index, frame.ndim)
             raise VideoError(

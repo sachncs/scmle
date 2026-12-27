@@ -126,100 +126,42 @@ class Augmentation:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class Sample(Pixels):
-    """An immutable, validated image snapshot.
+class Decoding(Pixels):
+    """Decoding checks a sample runs: limits, bounds, identity and content hash.
 
-    The encoded bytes are retained so a sample remains tied to the identities
-    and metadata that were validated at ingestion time. ``file_hash`` hashes
-    the encoded source bytes; ``content_hash`` hashes canonical decoded RGBA
-    pixels and therefore supports content-based deduplication across formats.
-
-    Attributes:
-        source: Non-empty source label or URI.
-        encoded_bytes: The encoded image payload.
-        file_hash: SHA-256 hex digest of the encoded bytes.
-        content_hash: SHA-256 hex digest of the canonical decoded pixels.
-        width: Width in pixels; positive.
-        height: Height in pixels; positive.
-        channels: Number of colour bands; positive.
-        mode: Pillow mode of the stored image.
-        format: Encoded format name, or ``unknown``.
-        size: Length of ``encoded``.
-        label: Optional task label.
-        group: Optional identity used to keep related samples in one
-            split.
-        tags: Sorted EXIF tag numbers present, as text.
-        metadata: Sorted names of sensitive EXIF fields present.
-        augmentation: Provenance if the sample is a transformed image.
+    A base without fields, so the slotted `Sample` keeps its slots.
     """
 
-    source: str
-    encoded: bytes = dataclasses.field(repr=False)
-    file_hash: str
-    content_hash: str
-    width: int
-    height: int
-    channels: int
-    mode: str
-    format: str
-    size: int
-    label: str | int | float | bool | None = None
-    group: str | None = None
-    tags: tuple[str, ...] = ()
-    metadata: tuple[str, ...] = ()
-    augmentation: Augmentation | None = None
+    __slots__ = ()
 
-    spelling: ClassVar[records.Spelling] = records.Spelling(
-        {
-            "byte_size": "size",
-            "group_id": "group",
-            "exif_tags": "exif",
-            "sensitive_metadata": "sensitive",
-        },
-        groups={"digests": {"file_hash": "file", "content_hash": "content"}},
-    )
-    """Field names to the stored keys; `read` gives the field names back."""
+    @staticmethod
+    def validate(
+        max_bytes: int | None,
+        max_pixels: int | None,
+    ) -> None:
+        """Validates optional resource limits before reading or decoding.
 
-    def __post_init__(self) -> None:
-        """Validates immutable identity and geometry metadata.
+        Args:
+            max_bytes: Encoded size limit, or None for no limit.
+            max_pixels: Decoded pixel-count limit, or None for no limit.
 
         Raises:
-            ValueError: If source is blank, group_id is blank, byte_size
-                differs from the payload length, a dimension or the channel
-                count is not positive, or a hash is not 64 characters.
-            TypeError: If augmentation is neither None nor an
-                Augmentation.
+            ValueError: If a limit is neither None nor a positive integer.
         """
-        object.__setattr__(self, "encoded", bytes(self.encoded))
-        if not self.source.strip():
-            logger.debug("source must not be empty")
-            raise errors.InputError("source must not be empty")
-        if self.group is not None and not self.group.strip():
-            logger.debug("group_id must not be empty when provided")
-            raise errors.InputError("group_id must not be empty when provided")
-        object.__setattr__(self, "tags", tuple(self.tags))
-        object.__setattr__(self, "metadata", tuple(self.metadata))
-        if self.augmentation is not None and not isinstance(
-            self.augmentation, Augmentation
+        for name, value in (
+            ("max_bytes", max_bytes),
+            ("max_pixels", max_pixels),
         ):
-            logger.debug("augmentation must be Augmentation or None")
-            raise errors.KindError("augmentation must be Augmentation or None")
-        if len(self.encoded) != self.size:
-            logger.debug("byte_size does not match encoded_bytes")
-            raise errors.InputError("byte_size does not match encoded_bytes")
-        if self.width <= 0 or self.height <= 0:
-            logger.debug("image dimensions must be positive")
-            raise errors.InputError("image dimensions must be positive")
-        if self.channels <= 0:
-            logger.debug("channels must be positive")
-            raise errors.InputError("channels must be positive")
-        if (
-            len(self.file_hash) != SHA256_HEX_LENGTH
-            or len(self.content_hash) != SHA256_HEX_LENGTH
-        ):
-            logger.debug("image hashes must be SHA-256 hex digests")
-            raise errors.InputError("image hashes must be SHA-256 hex digests")
+            candidate: object = value
+            if candidate is not None and (
+                not isinstance(candidate, int)
+                or isinstance(candidate, bool)
+                or candidate <= 0
+            ):
+                logger.debug("%s must be a positive integer or None", name)
+                raise errors.InputError(
+                    f"{name} must be a positive integer or None"
+                )
 
     @staticmethod
     def bounds(width: int, height: int, limit: int | None, source: str) -> None:
@@ -355,6 +297,102 @@ class Sample(Pixels):
             channels,
         )
         return (width, height, mode, channels, name, digest, tags, sensitive)
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Sample(Decoding):
+    """An immutable, validated image snapshot.
+
+    The encoded bytes are retained so a sample remains tied to the identities
+    and metadata that were validated at ingestion time. ``file_hash`` hashes
+    the encoded source bytes; ``content_hash`` hashes canonical decoded RGBA
+    pixels and therefore supports content-based deduplication across formats.
+
+    Attributes:
+        source: Non-empty source label or URI.
+        encoded_bytes: The encoded image payload.
+        file_hash: SHA-256 hex digest of the encoded bytes.
+        content_hash: SHA-256 hex digest of the canonical decoded pixels.
+        width: Width in pixels; positive.
+        height: Height in pixels; positive.
+        channels: Number of colour bands; positive.
+        mode: Pillow mode of the stored image.
+        format: Encoded format name, or ``unknown``.
+        size: Length of ``encoded``.
+        label: Optional task label.
+        group: Optional identity used to keep related samples in one
+            split.
+        tags: Sorted EXIF tag numbers present, as text.
+        metadata: Sorted names of sensitive EXIF fields present.
+        augmentation: Provenance if the sample is a transformed image.
+    """
+
+    source: str
+    encoded: bytes = dataclasses.field(repr=False)
+    file_hash: str
+    content_hash: str
+    width: int
+    height: int
+    channels: int
+    mode: str
+    format: str
+    size: int
+    label: str | int | float | bool | None = None
+    group: str | None = None
+    tags: tuple[str, ...] = ()
+    metadata: tuple[str, ...] = ()
+    augmentation: Augmentation | None = None
+
+    spelling: ClassVar[records.Spelling] = records.Spelling(
+        {
+            "byte_size": "size",
+            "group_id": "group",
+            "exif_tags": "exif",
+            "sensitive_metadata": "sensitive",
+        },
+        groups={"digests": {"file_hash": "file", "content_hash": "content"}},
+    )
+    """Field names to the stored keys; `read` gives the field names back."""
+
+    def __post_init__(self) -> None:
+        """Validates immutable identity and geometry metadata.
+
+        Raises:
+            ValueError: If source is blank, group_id is blank, byte_size
+                differs from the payload length, a dimension or the channel
+                count is not positive, or a hash is not 64 characters.
+            TypeError: If augmentation is neither None nor an
+                Augmentation.
+        """
+        object.__setattr__(self, "encoded", bytes(self.encoded))
+        if not self.source.strip():
+            logger.debug("source must not be empty")
+            raise errors.InputError("source must not be empty")
+        if self.group is not None and not self.group.strip():
+            logger.debug("group_id must not be empty when provided")
+            raise errors.InputError("group_id must not be empty when provided")
+        object.__setattr__(self, "tags", tuple(self.tags))
+        object.__setattr__(self, "metadata", tuple(self.metadata))
+        if self.augmentation is not None and not isinstance(
+            self.augmentation, Augmentation
+        ):
+            logger.debug("augmentation must be Augmentation or None")
+            raise errors.KindError("augmentation must be Augmentation or None")
+        if len(self.encoded) != self.size:
+            logger.debug("byte_size does not match encoded_bytes")
+            raise errors.InputError("byte_size does not match encoded_bytes")
+        if self.width <= 0 or self.height <= 0:
+            logger.debug("image dimensions must be positive")
+            raise errors.InputError("image dimensions must be positive")
+        if self.channels <= 0:
+            logger.debug("channels must be positive")
+            raise errors.InputError("channels must be positive")
+        if (
+            len(self.file_hash) != SHA256_HEX_LENGTH
+            or len(self.content_hash) != SHA256_HEX_LENGTH
+        ):
+            logger.debug("image hashes must be SHA-256 hex digests")
+            raise errors.InputError("image hashes must be SHA-256 hex digests")
 
     @classmethod
     def parse(
@@ -517,35 +555,6 @@ class Sample(Pixels):
             group_id,
             augmentation,
         )
-
-    @staticmethod
-    def validate(
-        max_bytes: int | None,
-        max_pixels: int | None,
-    ) -> None:
-        """Validates optional resource limits before reading or decoding.
-
-        Args:
-            max_bytes: Encoded size limit, or None for no limit.
-            max_pixels: Decoded pixel-count limit, or None for no limit.
-
-        Raises:
-            ValueError: If a limit is neither None nor a positive integer.
-        """
-        for name, value in (
-            ("max_bytes", max_bytes),
-            ("max_pixels", max_pixels),
-        ):
-            candidate: object = value
-            if candidate is not None and (
-                not isinstance(candidate, int)
-                or isinstance(candidate, bool)
-                or candidate <= 0
-            ):
-                logger.debug("%s must be a positive integer or None", name)
-                raise errors.InputError(
-                    f"{name} must be a positive integer or None"
-                )
 
     def encode(self) -> dict[str, Any]:
         """Returns JSON-compatible metadata without embedding image bytes.

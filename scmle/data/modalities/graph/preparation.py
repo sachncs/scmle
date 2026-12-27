@@ -16,10 +16,33 @@ from scmle.data.modalities.graph.structure import Structure
 logger = logging.getLogger(__name__)
 
 
-class Preparation(Structure):
-    """Leakage-safe node splits and bounded numeric features of a graph."""
+class Quota(Structure):
+    """How a node split's fractions are checked and turned into counts.
+
+    A base without fields, so `Preparation` keeps the slots of `Structure`.
+    """
 
     __slots__ = ()
+
+    @staticmethod
+    def screen(fractions: tuple[float, float, float]) -> None:
+        """Checks that split fractions are finite, non-negative, sum to one.
+
+        Args:
+            fractions: The train, validation and test shares.
+
+        Raises:
+            InputError: If a fraction is negative or not finite, or the
+                fractions do not sum to one.
+        """
+        if any(value < 0 or not math.isfinite(value) for value in fractions):
+            logger.debug("split fractions are negative or not finite")
+            raise errors.InputError(
+                "split fractions must be finite and non-negative"
+            )
+        if not math.isclose(sum(fractions), 1.0, rel_tol=0.0, abs_tol=1e-9):
+            logger.debug("split fractions sum to %s, not one", sum(fractions))
+            raise errors.InputError("split fractions must sum to one")
 
     @staticmethod
     def apportion(
@@ -75,6 +98,12 @@ class Preparation(Structure):
             for index in order[:count]:
                 counts[index] = 1
         return counts
+
+
+class Preparation(Quota):
+    """Leakage-safe node splits and bounded numeric features of a graph."""
+
+    __slots__ = ()
 
     def debut(self) -> dict[str, datetime]:
         """The time each node is first seen: its earliest timed edge.
@@ -175,14 +204,7 @@ class Preparation(Structure):
         """
         self.ensure()
         fractions = (train, validation, test)
-        if any(value < 0 or not math.isfinite(value) for value in fractions):
-            logger.debug("split fractions are negative or not finite")
-            raise errors.InputError(
-                "split fractions must be finite and non-negative"
-            )
-        if not math.isclose(sum(fractions), 1.0, rel_tol=0.0, abs_tol=1e-9):
-            logger.debug("split fractions sum to %s, not one", sum(fractions))
-            raise errors.InputError("split fractions must sum to one")
+        self.screen(fractions)
         shuffled = self.arrange(seed)
         counts = self.apportion(fractions, len(shuffled))
         first = counts[0]
