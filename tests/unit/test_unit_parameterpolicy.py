@@ -28,12 +28,20 @@ HIERARCHICAL = (
 
 def prior(size=2):
     return declaration.Prior(
-        (0.0,) * size,
-        tuple(
+        mean=(0.0,) * size,
+        precision=tuple(
             tuple(1.0 if i == j else 0.0 for j in range(size))
             for i in range(size)
         ),
     )
+
+
+PRIOR = ("mean", "precision", "shape", "scale")
+ESTIMATE = ("name", "estimate", "standard_error", "interval", "p_value")
+
+
+def estimate(*arguments):
+    return declaration.Estimate(**dict(zip(ESTIMATE, arguments, strict=True)))
 
 
 def estimand(**changes):
@@ -139,7 +147,7 @@ def test_an_estimand_writes_features():
 )
 def test_an_invalid_prior_is_rejected(arguments, message):
     with pytest.raises(errors.InputError, match=message):
-        declaration.Prior(*arguments)
+        declaration.Prior(**dict(zip(PRIOR, arguments, strict=False)))
 
 
 def test_a_prior_defaults_and_serialises():
@@ -179,11 +187,11 @@ def test_a_prior_defaults_and_serialises():
 )
 def test_an_invalid_parameter_estimate_is_rejected(arguments, message):
     with pytest.raises(errors.InputError, match=message):
-        declaration.Estimate(*arguments)
+        estimate(*arguments)
 
 
 def test_a_parameter_estimate_writes_se_and_accepts_bounds():
-    found = declaration.Estimate("b", 1.0, 0.0, (1.0, 1.0), 1.0)
+    found = estimate("b", 1.0, 0.0, (1.0, 1.0), 1.0)
     assert found.encode() == {
         "name": "b",
         "estimate": 1.0,
@@ -191,7 +199,7 @@ def test_a_parameter_estimate_writes_se_and_accepts_bounds():
         "interval": (1.0, 1.0),
         "p_value": 1.0,
     }
-    assert declaration.Estimate("b", 1.0, 0.1, (0.0, 2.0), 0.0).p_value == 0.0
+    assert estimate("b", 1.0, 0.1, (0.0, 2.0), 0.0).p_value == 0.0
 
 
 # rules and config

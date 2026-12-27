@@ -11,6 +11,7 @@ from scmle.contracts import tasks
 from scmle.evaluation.parameter_estimation import config
 from scmle.evaluation.parameter_estimation import continuous
 from scmle.evaluation.parameter_estimation import declaration
+from scmle.evaluation.parameter_estimation import inputs
 from scmle.models.deeplearning import networks
 from scmle.pipeline import rules
 
@@ -89,9 +90,21 @@ class TestContinuousRow:
             continuous_treatment_assumptions=self.assumptions,
         )
         estimand = declaration.Estimand(
-            "n", "y", "p", "gaussian", ("dose", "age"), ("x",)
+            name="n",
+            outcome="y",
+            population="p",
+            likelihood="gaussian",
+            features=("dose", "age"),
+            assumptions=("x",),
         )
-        return continuous.reweight(matrix, outcome, policy, estimand, None)
+        sample = inputs.Sample.ingest(
+            matrix,
+            outcome,
+            estimand,
+            continuous.Continuous(policy=policy),
+            None,
+        )
+        return continuous.Continuous(policy=policy).fit(sample)
 
     def test_the_propensity_model_is_propagated_with_a_t_reference(self):
         """Enforces website/src/pages/docs/modeling.astro:443."""

@@ -1,278 +1,292 @@
-"""The estimator dispatch and the public estimation entry point.
+"""The estimation entry point and the doubly robust dose response.
 
-Calls written `parameter_estimation.<name>(...)` look the function up on
-the package when they run, so a test that patches the package attribute
-reaches them as it did when the package was one module.
+`Estimator.infer` checks the inputs, fits the estimator class the policy
+names (`method.Method`) and reports the result with its covariance,
+sensitivity and reference evidence.
 """
 
 from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
+import logging
 from typing import Any
 
 import numpy
 
 from scmle.contracts import errors
-from scmle.evaluation import parameter_estimation
 from scmle.evaluation.envelope import Counts
-from scmle.evaluation.parameter_estimation.bayesian import bayes
-from scmle.evaluation.parameter_estimation.causal import balance
+from scmle.evaluation.parameter_estimation.bayesian import Bayesian
+from scmle.evaluation.parameter_estimation.bayesian import Effect
+from scmle.evaluation.parameter_estimation.causal import Augmented
+from scmle.evaluation.parameter_estimation.causal import Inverse
 from scmle.evaluation.parameter_estimation.config import Config
-from scmle.evaluation.parameter_estimation.continuous import reweight
+from scmle.evaluation.parameter_estimation.continuous import Continuous
 from scmle.evaluation.parameter_estimation.declaration import (
-    CONTINUOUS_ESTIMATORS,
+    COVARIANCE_CONDITION_THRESHOLD,
 )
 from scmle.evaluation.parameter_estimation.declaration import Estimand
 from scmle.evaluation.parameter_estimation.declaration import Estimate
-from scmle.evaluation.parameter_estimation.hierarchical import nest
-from scmle.evaluation.parameter_estimation.inputs import admit
-from scmle.evaluation.parameter_estimation.inputs import check
-from scmle.evaluation.parameter_estimation.inputs import clustering
-from scmle.evaluation.parameter_estimation.inputs import condition
-from scmle.evaluation.parameter_estimation.inputs import imprint
-from scmle.evaluation.parameter_estimation.inputs import prepare
-from scmle.evaluation.parameter_estimation.inputs import screen
-from scmle.evaluation.parameter_estimation.inputs import validate
-from scmle.evaluation.parameter_estimation.linear import logistic
-from scmle.evaluation.parameter_estimation.linear import ols
+from scmle.evaluation.parameter_estimation.hierarchical import Moments
+from scmle.evaluation.parameter_estimation.hierarchical import Restricted
+from scmle.evaluation.parameter_estimation.inputs import Sample
+from scmle.evaluation.parameter_estimation.linear import Linear
+from scmle.evaluation.parameter_estimation.linear import Logistic
+from scmle.evaluation.parameter_estimation.method import Method
 from scmle.evaluation.parameter_estimation.report import Estimation
 from scmle.evaluation.parameter_estimation.report import Fit
 from scmle.evaluation.parameter_estimation.robust import Robust
-from scmle.evaluation.parameter_estimation.sensitivity import perturb
+from scmle.evaluation.parameter_estimation.sensitivity import Perturbation
+
+logger = logging.getLogger(__name__)
 
 
-def compute(
-    matrix: numpy.ndarray,
-    design: numpy.ndarray,
-    values: numpy.ndarray,
-    estimand: Estimand,
-    policy: Config,
-    cluster_values: numpy.ndarray | None,
-) -> Fit:
-    """Fits the estimator the policy names.
+class Doubly(Continuous, kind="continuous_aipw_ate"):
+    """The doubly robust continuous-treatment dose response of `Robust`.
 
-    Args:
-        matrix: Feature matrix of the kept rows.
-        design: Design matrix with an intercept column.
-        values: Outcome vector.
-        estimand: Scientific estimand.
-        policy: Estimator policy.
-        cluster_values: Cluster labels of the kept rows, or None.
-
-    Returns:
-        The fitted quantities of the chosen estimator.
+    It accepts the policy and inputs of `Continuous` and fits Kennedy et
+    al.'s pseudo-outcome regression instead of the weighted one.
     """
-    names = ("intercept", *estimand.features)
-    if policy.estimator == "linear":
-        return ols(design, values, policy, cluster_values, names)
-    if policy.estimator == "logistic":
-        return logistic(design, values, policy, cluster_values, names)
-    if policy.estimator in {"bayesian_linear", "bayesian_ate"}:
-        return bayes(matrix, design, values, policy, estimand, names)
-    if policy.estimator in {"ipw_ate", "aipw_ate"}:
-        return balance(matrix, values, policy, cluster_values)
-    if policy.estimator in CONTINUOUS_ESTIMATORS:
-        method = (
-            Robust.fit
-            if policy.estimator == "continuous_aipw_ate"
-            else reweight
+
+    def fit(self, sample: Sample) -> Fit:
+        """Fits the doubly robust intercept and dose-response slope.
+
+        Args:
+            sample: The checked rows.
+
+        Returns:
+            The fitted quantities of `Robust.fit`.
+        """
+        return Robust.fit(
+            sample.matrix,
+            sample.values,
+            self.policy,
+            sample.estimand,
+            sample.clusters,
         )
-        return method(matrix, values, policy, estimand, cluster_values)
-    return nest(design, values, policy, cluster_values, names)
 
 
-def infer(
-    features: Any,
-    outcome: Any,
-    estimand: Estimand,
-    policy: Config,
-    clusters: Sequence[Any] | None = None,
-    shift_reference: Any | None = None,
-) -> Estimation:
-    """Estimates declared parameters with auditable uncertainty evidence.
+# Every estimator class, by the estimator name that selects it; importing
+# them here registers each with `Method` before a policy is checked.
+ESTIMATORS = (
+    Linear,
+    Logistic,
+    Bayesian,
+    Effect,
+    Inverse,
+    Augmented,
+    Continuous,
+    Doubly,
+    Moments,
+    Restricted,
+)
 
-    Args:
-        features: Numeric matrix with one column per ``estimand.feature_names``.
-        outcome: Numeric response, or binary labels for logistic estimation.
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Estimator:
+    """Estimates one declared estimand under one policy.
+
+    Attributes:
         estimand: Scientific definition and identification assumptions.
         policy: Estimator, covariance, missingness, and uncertainty policy.
-            ``bayesian_linear`` and ``bayesian_ate`` require an explicit
-            ``BayesianPrior`` and report posterior credible intervals.
-        clusters: Optional cluster labels, one per input row. Required for
-            clustered covariance and ``hierarchical_linear``; rejected by
-            the Bayesian estimators; for ``ipw_ate``, ``aipw_ate`` and
-            the continuous-treatment estimators allowed only with clustered
-            covariance.
-        shift_reference: Optional feature matrix from the target population,
-            with the same columns as `features`, for standardized mean-shift
-            diagnostics.
-
-    Returns:
-        A result containing estimates, covariance, intervals, diagnostics,
-        sensitivity records, and an independent reference calculation.
-
-    Raises:
-        ValueError: If the data, policy, or estimator assumptions are invalid.
     """
-    matrix, values, cluster_values, design, input_rows, dropped, fingerprint = (
-        ingest(features, outcome, estimand, policy, clusters)
-    )
-    fit = parameter_estimation.compute(  # type: ignore[attr-defined]
-        matrix, design, values, estimand, policy, cluster_values
-    )
-    diagnostics, parameters = summarise(fit, policy, cluster_values)
-    sensitivity = perturb(
-        matrix,
-        values,
-        policy,
-        design,
-        fit.coefficients,
-        shift_reference,
-        estimand,
-        cluster_values,
-        prior=(
-            policy.prior
-            if policy.estimator in {"bayesian_linear", "bayesian_ate"}
-            else None
-        ),
-    )
-    return Estimation(
-        estimand=dataclasses.replace(estimand, likelihood=fit.likelihood),
-        policy=policy,
-        parameters=parameters,
-        covariance=tuple(
-            tuple(float(value) for value in row) for row in fit.covariance
-        ),
-        rows=Counts(
-            received=int(input_rows), used=len(values), dropped=int(dropped)
-        ),
-        diagnostics=diagnostics,
-        sensitivity=sensitivity,
-        reference=fit.reference,
-        digests={"frame": fingerprint},
-    )
 
+    estimand: Estimand
+    policy: Config
 
-def ingest(
-    features: Any,
-    outcome: Any,
-    estimand: Estimand,
-    policy: Config,
-    clusters: Sequence[Any] | None,
-) -> tuple[
-    numpy.ndarray,
-    numpy.ndarray,
-    numpy.ndarray | None,
-    numpy.ndarray,
-    int,
-    int,
-    str,
-]:
-    """Checks the raw inputs, fingerprints them and keeps the usable rows.
+    @classmethod
+    def infer(
+        cls,
+        features: Any,
+        outcome: Any,
+        estimand: Estimand,
+        policy: Config,
+        clusters: Sequence[Any] | None = None,
+        shift_reference: Any | None = None,
+    ) -> Estimation:
+        """Estimates declared parameters with auditable uncertainty evidence.
 
-    Args:
-        features: Numeric matrix with one column per estimand feature.
-        outcome: Numeric response.
-        estimand: Scientific definition and identification assumptions.
-        policy: Estimator, covariance and missingness policy.
-        clusters: Optional cluster labels, one per input row.
+        Args:
+            features: Numeric matrix with one column per estimand feature.
+            outcome: Numeric response, or binary labels for logistic
+                estimation.
+            estimand: Scientific definition and identification assumptions.
+            policy: Estimator, covariance, missingness, and uncertainty
+                policy. ``bayesian_linear`` and ``bayesian_ate`` require an
+                explicit ``Prior`` and report posterior credible intervals.
+            clusters: Optional cluster labels, one per input row. Required
+                for clustered covariance and ``hierarchical_linear``;
+                rejected by the Bayesian estimators; for ``ipw_ate``,
+                ``aipw_ate`` and the continuous-treatment estimators allowed
+                only with clustered covariance.
+            shift_reference: Optional feature matrix from the target
+                population, with the same columns as `features`, for
+                standardized mean-shift diagnostics.
 
-    Returns:
-        The kept feature rows, the kept outcomes, the kept cluster labels
-        (None without clusters), the design matrix with an intercept column,
-        the number of input rows, the number of dropped rows, and the
-        fingerprint of the raw inputs.
+        Returns:
+            A result containing estimates, covariance, intervals,
+            diagnostics, sensitivity records, and an independent reference
+            calculation.
 
-    Raises:
-        ValueError: If the outcome is not one-dimensional; the matrix,
-            cluster, policy and missing-row checks raise their own errors.
-    """
-    matrix = numpy.asarray(features, dtype=float)
-    values = numpy.asarray(outcome, dtype=float)
-    check(matrix, len(estimand.features), "features")
-    if values.ndim != 1:
-        raise errors.InputError("outcome must have shape (rows,)")
-    input_clusters = validate(clusters, len(values))
-    fingerprint = imprint(matrix, values, input_clusters)
-    input_rows = matrix.shape[0]
-    admit(matrix, values, input_clusters, policy, estimand)
-    matrix, values, kept, dropped = prepare(
-        matrix, values, policy.missing, input_clusters
-    )
-    screen(matrix, values, clusters, policy)
-    cluster_values = kept if input_clusters is not None else None
-    design = numpy.column_stack((numpy.ones(matrix.shape[0]), matrix))
-    return (
-        matrix,
-        values,
-        cluster_values,
-        design,
-        input_rows,
-        dropped,
-        fingerprint,
-    )
-
-
-def summarise(
-    fit: Fit, policy: Config, cluster_values: numpy.ndarray | None
-) -> tuple[Mapping[str, Any], tuple[Estimate, ...]]:
-    """Adds the covariance evidence to a fit and builds its coefficients.
-
-    Args:
-        fit: The fitted quantities of the chosen estimator.
-        policy: Estimator policy; clustered covariance adds cluster evidence.
-        cluster_values: Cluster labels of the kept rows, or None.
-
-    Returns:
-        The diagnostics with covariance conditioning (and cluster
-        uncertainty for clustered covariance) and one estimate per
-        parameter, with intervals scaled by the fit's pivot.
-
-    Raises:
-        ValueError: If clustered covariance has no cluster labels; the
-            covariance and cluster checks raise their own errors.
-    """
-    covariance_conditioning = condition(fit.covariance, len(fit.names))
-    diagnostics = {
-        **fit.diagnostics,
-        "covariance_conditioning": covariance_conditioning,
-    }
-    if policy.covariance == "clustered":
-        if cluster_values is None:
-            raise errors.InputError(
-                "cluster labels are required for cluster diagnostics"
-            )
-        diagnostics["cluster_uncertainty"] = clustering(cluster_values)
-    if fit.standard_errors is None:
-        standard_errors = numpy.sqrt(
-            numpy.maximum(numpy.diag(fit.covariance), 0.0)
+        Raises:
+            ValueError: If the data, policy, or estimator assumptions are
+                invalid.
+        """
+        estimator = cls(estimand=estimand, policy=policy)
+        method = Method.create(policy)
+        sample = Sample.ingest(features, outcome, estimand, method, clusters)
+        logger.info(
+            "estimating %s with %s on %d rows",
+            estimand.name,
+            policy.estimator,
+            len(sample.values),
         )
-        interval_errors = standard_errors
-    else:
-        standard_errors = fit.standard_errors
-        interval_errors = (
-            standard_errors
-            if fit.interval_errors is None
-            else fit.interval_errors
-        )
-    parameters = tuple(
-        Estimate(
-            name,
-            float(value),
-            float(error),
-            (
-                float(value - fit.pivot * interval_error),
-                float(value + fit.pivot * interval_error),
+        fit = method.fit(sample)
+        diagnostics, parameters = estimator.summarise(fit, sample.clusters)
+        sensitivity = Perturbation(
+            matrix=sample.matrix,
+            values=sample.values,
+            design=sample.design,
+            coefficients=fit.coefficients,
+            policy=policy,
+            estimand=estimand,
+            clusters=sample.clusters,
+        ).perturb(shift_reference, prior=method.prior)
+        return Estimation(
+            estimand=dataclasses.replace(estimand, likelihood=fit.likelihood),
+            policy=policy,
+            parameters=parameters,
+            covariance=tuple(
+                tuple(float(value) for value in row) for row in fit.covariance
             ),
-            float(p_value),
+            rows=Counts(
+                received=sample.received,
+                used=len(sample.values),
+                dropped=sample.dropped,
+            ),
+            diagnostics=diagnostics,
+            sensitivity=sensitivity,
+            reference=fit.reference,
+            digests={"frame": sample.fingerprint},
         )
-        for name, value, error, interval_error, p_value in zip(
-            fit.names,
-            fit.coefficients,
-            standard_errors,
-            interval_errors,
-            fit.p_values,
-            strict=True,
+
+    def summarise(
+        self, fit: Fit, clusters: numpy.ndarray | None
+    ) -> tuple[Mapping[str, Any], tuple[Estimate, ...]]:
+        """Adds the covariance evidence to a fit and builds its coefficients.
+
+        Args:
+            fit: The fitted quantities of the chosen estimator.
+            clusters: Cluster labels of the kept rows, or None.
+
+        Returns:
+            The diagnostics with covariance conditioning (and cluster
+            uncertainty for clustered covariance) and one estimate per
+            parameter, with intervals scaled by the fit's pivot.
+
+        Raises:
+            ValueError: If clustered covariance has no cluster labels; the
+                covariance and cluster checks raise their own errors.
+        """
+        diagnostics = {
+            **fit.diagnostics,
+            "covariance_conditioning": self.condition(
+                fit.covariance, len(fit.names)
+            ),
+        }
+        if self.policy.covariance == "clustered":
+            if clusters is None:
+                raise errors.InputError(
+                    "cluster labels are required for cluster diagnostics"
+                )
+            diagnostics["cluster_uncertainty"] = Sample.clustering(clusters)
+        if fit.standard_errors is None:
+            standard_errors = numpy.sqrt(
+                numpy.maximum(numpy.diag(fit.covariance), 0.0)
+            )
+            interval_errors = standard_errors
+        else:
+            standard_errors = fit.standard_errors
+            interval_errors = (
+                standard_errors
+                if fit.interval_errors is None
+                else fit.interval_errors
+            )
+        parameters = tuple(
+            Estimate(
+                name=name,
+                estimate=float(value),
+                standard_error=float(error),
+                interval=(
+                    float(value - fit.pivot * interval_error),
+                    float(value + fit.pivot * interval_error),
+                ),
+                p_value=float(p_value),
+            )
+            for name, value, error, interval_error, p_value in zip(
+                fit.names,
+                fit.coefficients,
+                standard_errors,
+                interval_errors,
+                fit.p_values,
+                strict=True,
+            )
         )
-    )
-    return diagnostics, parameters
+        return diagnostics, parameters
+
+    @staticmethod
+    def condition(covariance: numpy.ndarray, dimension: int) -> dict[str, Any]:
+        """Validates covariance shape and reports rank and conditioning.
+
+        Args:
+            covariance: Coefficient covariance matrix.
+            dimension: Required number of rows and columns.
+
+        Returns:
+            A dictionary with the identification ``status``
+            (``identified``, ``ill_conditioned`` or ``rank_deficient``),
+            ``dimension``, numerical ``rank``, ``condition_number`` (None
+            when the smallest singular value is zero) and the
+            ``condition_number_threshold`` used.
+
+        Raises:
+            ValueError: If the matrix is not `dimension` by `dimension`, has a
+                non-finite entry, or is not symmetric.
+        """
+        matrix = numpy.asarray(covariance, dtype=float)
+        expected_shape = (dimension, dimension)
+        if matrix.shape != expected_shape:
+            raise errors.InputError(
+                f"covariance must have shape ({dimension}, {dimension})"
+            )
+        if not numpy.isfinite(matrix).all():
+            raise errors.InputError("covariance must contain finite values")
+        if not numpy.allclose(matrix, matrix.T, rtol=1e-10, atol=1e-12):
+            raise errors.InputError("covariance must be symmetric")
+        singular_values = numpy.linalg.svd(matrix, compute_uv=False)
+        scale = float(singular_values[0]) if singular_values.size else 0.0
+        rank_tolerance = numpy.finfo(float).eps * max(expected_shape) * scale
+        rank = int(numpy.sum(singular_values > rank_tolerance))
+        smallest_singular_value = (
+            float(singular_values[-1]) if singular_values.size else 0.0
+        )
+        condition_number = (
+            float(scale / smallest_singular_value)
+            if smallest_singular_value > 0.0
+            else None
+        )
+        if rank < dimension:
+            status = "rank_deficient"
+        elif (
+            condition_number is None
+            or condition_number > COVARIANCE_CONDITION_THRESHOLD
+        ):
+            status = "ill_conditioned"
+        else:
+            status = "identified"
+        return {
+            "status": status,
+            "dimension": dimension,
+            "rank": rank,
+            "condition_number": condition_number,
+            "condition_number_threshold": COVARIANCE_CONDITION_THRESHOLD,
+        }

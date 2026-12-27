@@ -7,6 +7,8 @@ from scipy import stats
 
 from scmle.contracts import errors
 from scmle.evaluation.parameter_estimation import config
+from scmle.evaluation.parameter_estimation import declaration
+from scmle.evaluation.parameter_estimation import inputs
 from scmle.evaluation.parameter_estimation import linear
 
 
@@ -28,9 +30,40 @@ def bernoulli(rows=300, seed=1):
     return design, y
 
 
+def sample(design, y, features, likelihood="gaussian"):
+    estimand = declaration.Estimand(
+        name="slope",
+        outcome="y",
+        population="simulated rows",
+        likelihood=likelihood,
+        features=features,
+        assumptions=("the rows are independent",),
+    )
+    return inputs.Sample(
+        estimand=estimand,
+        matrix=design[:, 1:],
+        values=y,
+        clusters=None,
+        design=design,
+        received=len(y),
+        dropped=0,
+        fingerprint="0" * 64,
+    )
+
+
+def method(kind, covariance="iid", confidence=0.95):
+    policy = config.Config(
+        estimator=kind,
+        covariance=covariance,
+        confidence=confidence,
+        cluster="site" if covariance == "clustered" else None,
+    )
+    return linear.Linear.named(kind)(policy=policy)
+
+
 def test_a_regression_solves_the_normal_equations():
     design, y = gaussian()
-    coefficients, diagnostics = linear.regress(design, y, 1, 1.0)
+    coefficients, diagnostics = linear.Linear.solve(design, y)
     numpy.testing.assert_allclose(
         coefficients, numpy.linalg.lstsq(design, y, rcond=None)[0]
     )
@@ -42,26 +75,28 @@ def test_a_rank_deficient_regression_is_rejected():
     with pytest.raises(
         errors.InputError, match="linear design matrix is rank deficient"
     ):
-        linear.regress(design, numpy.arange(5.0), 1, 1.0)
+        linear.Linear.solve(design, numpy.arange(5.0))
 
 
 def test_a_log_likelihood_is_clipped_bernoulli():
     values = numpy.array([1.0, 0.0, 1.0])
     probabilities = numpy.array([0.8, 0.3, 0.0])
     expected = numpy.log(0.8) + numpy.log(0.7) + numpy.log(1e-15)
-    assert linear.loglik(values, probabilities) == pytest.approx(expected)
+    assert linear.Logistic.loglik(values, probabilities) == pytest.approx(
+        expected
+    )
 
 
 def test_a_logit_converges_to_the_score_root():
     design, y = bernoulli()
-    coefficients, probabilities, diagnostics = linear.logit(
+    coefficients, probabilities, diagnostics = linear.Logistic.solve(
         design, y, 100, 1e-10
     )
     assert numpy.abs(design.T @ (y - probabilities)).max() < 1e-6
     assert diagnostics["converged"] is True
     assert 1 < diagnostics["iterations"] < 100
     assert diagnostics["log_likelihood"] == pytest.approx(
-        linear.loglik(y, probabilities)
+        linear.Logistic.loglik(y, probabilities)
     )
     numpy.testing.assert_allclose(
         probabilities, special.expit(design @ coefficients)
@@ -73,7 +108,7 @@ def test_a_logit_that_cannot_converge_raises():
     with pytest.raises(
         errors.InputError, match="logistic estimation did not converge"
     ):
-        linear.logit(design, y, 1, 1e-12)
+        linear.Logistic.solve(design, y, 1, 1e-12)
 
 
 def test_an_iid_linear_covariance_scales_the_bread():
@@ -83,7 +118,7 @@ def test_an_iid_linear_covariance_scales_the_bread():
     bread = numpy.linalg.inv(design.T @ design)
     scale = (residuals**2).sum() / (len(y) - 3)
     numpy.testing.assert_allclose(
-        linear.covariance(design, residuals, "iid", None, None),
+        method("linear").covariance(design, residuals, None),
         scale * bread,
     )
 
@@ -96,7 +131,7 @@ def test_an_hc3_linear_covariance_divides_by_one_minus_leverage():
     leverage = numpy.einsum("ij,jk,ik->i", design, bread, design)
     scores = design * (residuals / (1 - leverage))[:, None]
     numpy.testing.assert_allclose(
-        linear.covariance(design, residuals, "hc3", None, None),
+        method("linear", "hc3").covariance(design, residuals, None),
         bread @ scores.T @ scores @ bread,
     )
 
@@ -116,7 +151,7 @@ def test_a_clustered_covariance_applies_the_small_sample_correction():
     )
     correction = (6 / 5) * (59 / 57)
     numpy.testing.assert_allclose(
-        linear.covariance(design, residuals, "clustered", clusters, None),
+        method("linear", "clustered").covariance(design, residuals, clusters),
         correction * bread @ meat @ bread,
     )
 
@@ -124,28 +159,27 @@ def test_a_clustered_covariance_applies_the_small_sample_correction():
 def test_a_clustered_covariance_needs_two_labelled_clusters():
     design, y = gaussian(rows=20)
     with pytest.raises(errors.InputError, match="cluster labels are required"):
-        linear.covariance(design, y, "clustered", None, None)
+        method("linear", "clustered").covariance(design, y, None)
     with pytest.raises(errors.InputError, match="at least two clusters"):
-        linear.covariance(design, y, "clustered", numpy.zeros(20), None)
+        method("linear", "clustered").covariance(design, y, numpy.zeros(20))
 
 
 def test_a_logistic_iid_covariance_is_the_inverse_information():
     design, y = bernoulli()
-    ignored, p, ignored = linear.logit(design, y, 100, 1e-10)
+    ignored, p, ignored = linear.Logistic.solve(design, y, 100, 1e-10)
     information = design.T @ ((p * (1 - p))[:, None] * design)
     numpy.testing.assert_allclose(
-        linear.covariance(design, y - p, "iid", None, p),
+        method("logistic").covariance(design, y - p, None, p),
         numpy.linalg.inv(information),
     )
-    hc3 = linear.covariance(design, y - p, "hc3", None, p)
+    hc3 = method("logistic", "hc3").covariance(design, y - p, None, p)
     assert hc3.shape == (2, 2)
     assert numpy.allclose(hc3, hc3.T)
 
 
 def test_an_ols_fit_reports_t_intervals_and_the_reference():
     design, y = gaussian()
-    policy = config.Config(estimator="linear", covariance="iid", confidence=0.9)
-    fit = linear.ols(design, y, policy, None, ("intercept", "a", "b"))
+    fit = method("linear", confidence=0.9).fit(sample(design, y, ("a", "b")))
     assert fit.names == ("intercept", "a", "b")
     assert fit.likelihood == "gaussian"
     assert fit.pivot == pytest.approx(stats.t.ppf(0.95, 77))
@@ -168,8 +202,7 @@ def test_an_ols_fit_reports_t_intervals_and_the_reference():
 
 def test_a_logistic_fit_reports_normal_intervals_and_the_bfgs_reference():
     design, y = bernoulli()
-    policy = config.Config(estimator="logistic", covariance="iid")
-    fit = linear.logistic(design, y, policy, None, ("intercept", "x"))
+    fit = method("logistic").fit(sample(design, y, ("x",), "bernoulli"))
     assert fit.likelihood == "bernoulli"
     assert fit.diagnostics["likelihood"] == "bernoulli"
     assert fit.pivot == pytest.approx(stats.norm.ppf(0.975))
@@ -184,7 +217,6 @@ def test_a_logistic_fit_reports_normal_intervals_and_the_bfgs_reference():
 
 def test_a_corroboration_fails_for_coefficients_off_the_optimum():
     design, y = bernoulli()
-    policy = config.Config(estimator="logistic", covariance="iid")
-    found = linear.corroborate(design, y, numpy.array([2.0, -2.0]), policy)
+    found = method("logistic").corroborate(design, y, numpy.array([2.0, -2.0]))
     assert found["passed"] is False
     assert found["max_absolute_difference"] > 0.5

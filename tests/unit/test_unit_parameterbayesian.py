@@ -8,25 +8,60 @@ from scmle.contracts import errors
 from scmle.evaluation.parameter_estimation import bayesian
 from scmle.evaluation.parameter_estimation import config
 from scmle.evaluation.parameter_estimation import declaration
+from scmle.evaluation.parameter_estimation import inputs
 
 ATE = ("consistency", "conditional_exchangeability", "positivity", "linearity")
 
 
 def prior(size=3, precision=0.5, shape=2.0, scale=1.0):
     return declaration.Prior(
-        (0.0,) * size,
-        tuple(
+        mean=(0.0,) * size,
+        precision=tuple(
             tuple(precision if i == j else 0.0 for j in range(size))
             for i in range(size)
         ),
-        shape,
-        scale,
+        shape=shape,
+        scale=scale,
     )
 
 
 def linear_policy(**changes):
     return config.Config(
-        estimator="bayesian_linear", covariance="iid", prior=prior(), **changes
+        **{
+            "estimator": "bayesian_linear",
+            "covariance": "iid",
+            "prior": prior(),
+            **changes,
+        }
+    )
+
+
+def linear(**changes):
+    return bayesian.Bayesian(policy=linear_policy(**changes))
+
+
+def effect():
+    return bayesian.Effect(policy=ate_policy())
+
+
+def sample(matrix, design, y):
+    estimand = declaration.Estimand(
+        name="n",
+        outcome="y",
+        population="p",
+        likelihood="gaussian",
+        features=("t", "x"),
+        assumptions=("a",),
+    )
+    return inputs.Sample(
+        estimand=estimand,
+        matrix=matrix,
+        values=y,
+        clusters=None,
+        design=design,
+        received=len(y),
+        dropped=0,
+        fingerprint="0" * 64,
     )
 
 
@@ -52,7 +87,7 @@ def world(rows=60, seed=2):
 
 def test_a_posterior_is_the_conjugate_update():
     ignored, design, y = world()
-    mean, covariance, diagnostics = bayesian.update(design, y, prior())
+    mean, covariance, diagnostics = linear().update(design, y)
     precision = 0.5 * numpy.eye(3) + design.T @ design
     expected = numpy.linalg.solve(precision, design.T @ y)
     numpy.testing.assert_allclose(mean, expected)
@@ -76,24 +111,19 @@ def test_a_posterior_is_the_conjugate_update():
 def test_a_posterior_rejects_a_mismatched_prior_and_few_degrees():
     ignored, design, y = world()
     with pytest.raises(errors.InputError, match="prior dimension must match"):
-        bayesian.update(design, y, prior(size=2))
+        linear(prior=prior(size=2)).update(design, y)
     with pytest.raises(
         errors.InputError, match="more than two degrees of freedom"
     ):
-        bayesian.update(design[:1], y[:1], prior(shape=0.25))
-    bayesian.conform(prior(size=3), 3)
+        linear(prior=prior(shape=0.25)).update(design[:1], y[:1])
+    prior(size=3).conform(3)
 
 
 def test_credible_intervals_use_the_student_scale():
     ignored, design, y = world()
-    mean, covariance, diagnostics = bayesian.update(design, y, prior())
-    fit = bayesian.credible(
-        ("a", "b", "c"),
-        mean,
-        covariance,
-        diagnostics,
-        {},
-        linear_policy(confidence=0.9),
+    mean, covariance, diagnostics = linear().update(design, y)
+    fit = linear(confidence=0.9).credible(
+        ("a", "b", "c"), mean, covariance, diagnostics, {}
     )
     degrees = diagnostics["posterior_degrees_of_freedom"]
     scale = numpy.asarray(diagnostics["posterior_scale"])
@@ -116,31 +146,26 @@ def test_credible_intervals_use_the_student_scale():
 
 def test_a_dichotomous_check_counts_the_arms():
     matrix, ignored, ignored = world()
-    position, treated, control = bayesian.dichotomous(matrix, ate_policy())
+    position, treated, control = effect().dichotomous(matrix)
     assert position == 0
     assert treated == int(matrix[:, 0].sum())
     assert treated + control == 60
     with pytest.raises(
         errors.InputError, match="treatment must contain only 0 and 1"
     ):
-        bayesian.dichotomous(matrix * 2, ate_policy())
+        effect().dichotomous(matrix * 2)
     one = matrix.copy()
     one[:, 0] = 0.0
     one[0, 0] = 1.0
     with pytest.raises(
         errors.InputError, match="at least two rows per treatment arm"
     ):
-        bayesian.dichotomous(one, ate_policy())
+        effect().dichotomous(one)
 
 
 def test_a_bayesian_linear_fit_passes_its_reference():
     matrix, design, y = world()
-    estimand = declaration.Estimand(
-        "n", "y", "p", "gaussian", ("t", "x"), ("a",)
-    )
-    fit = bayesian.bayes(
-        matrix, design, y, linear_policy(), estimand, ("intercept", "t", "x")
-    )
+    fit = linear().fit(sample(matrix, design, y))
     assert fit.reference["method"] == "scipy.linalg.solve:positive_definite"
     assert fit.reference["passed"] is True
     assert "treatment_name" not in fit.diagnostics
@@ -148,12 +173,7 @@ def test_a_bayesian_linear_fit_passes_its_reference():
 
 def test_a_bayesian_ate_fit_names_the_treatment():
     matrix, design, y = world()
-    estimand = declaration.Estimand(
-        "n", "y", "p", "gaussian", ("t", "x"), ("a",)
-    )
-    fit = bayesian.bayes(
-        matrix, design, y, ate_policy(), estimand, ("intercept", "t", "x")
-    )
+    fit = effect().fit(sample(matrix, design, y))
     assert fit.diagnostics["treatment_name"] == "t"
     assert (
         fit.diagnostics["method"] == "normal_inverse_gamma_outcome_regression"
@@ -174,9 +194,9 @@ def test_a_bayesian_ate_fit_names_the_treatment():
 
 def test_the_references_fail_for_off_coefficients():
     ignored, design, y = world()
-    mean, ignored, ignored = bayesian.update(design, y, prior())
-    off = bayesian.conjugate(design, y, prior(), mean + 1e-3, linear_policy())
+    mean, ignored, ignored = linear().update(design, y)
+    off = linear().verify(design, y, mean + 1e-3)
     assert off["passed"] is False
     assert off["max_absolute_difference"] == pytest.approx(1e-3)
-    ate = bayesian.ate(design, y, prior(), mean + 1e-3, ate_policy())
+    ate = effect().verify(design, y, mean + 1e-3)
     assert ate["passed"] is False

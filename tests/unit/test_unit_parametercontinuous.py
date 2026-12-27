@@ -8,6 +8,7 @@ from scmle.contracts import errors
 from scmle.evaluation.parameter_estimation import config
 from scmle.evaluation.parameter_estimation import continuous
 from scmle.evaluation.parameter_estimation import declaration
+from scmle.evaluation.parameter_estimation import inputs
 
 ASSUMPTIONS = (
     "consistency",
@@ -27,6 +28,18 @@ def policy(cap=8.0, covariance="iid"):
         cap=cap,
         continuous_treatment_assumptions=ASSUMPTIONS,
     )
+
+
+def method(cap=8.0, covariance="iid"):
+    return continuous.Continuous(policy=policy(cap, covariance))
+
+
+def density(treatment, confounders):
+    return continuous.Density(treatment=treatment, confounders=confounders)
+
+
+def weigh(matrix, position):
+    return continuous.Density.split(matrix, position).weigh()
 
 
 def world(rows=400, seed=4, pull=0.4):
@@ -55,7 +68,7 @@ def test_the_capability_texts_are_fixed():
 
 def test_a_treatment_density_is_the_least_squares_fit():
     matrix, ignored = world()
-    mean, residuals, scale = continuous.density(matrix[:, 0], matrix[:, 1:])
+    mean, residuals, scale = density(matrix[:, 0], matrix[:, 1:]).fit()
     design = numpy.column_stack([numpy.ones(400), matrix[:, 1]])
     beta = numpy.linalg.lstsq(design, matrix[:, 0], rcond=None)[0]
     numpy.testing.assert_allclose(mean, design @ beta)
@@ -67,20 +80,20 @@ def test_a_treatment_density_rejects_degenerate_designs():
     with pytest.raises(
         errors.InputError, match="density design matrix is rank deficient"
     ):
-        continuous.density(numpy.arange(4.0), numpy.ones((4, 1)))
+        density(numpy.arange(4.0), numpy.ones((4, 1))).fit()
     with pytest.raises(
         errors.InputError, match="needs residual degrees of freedom"
     ):
-        continuous.density(numpy.array([1.0, 2.0]), numpy.array([[0.0], [1.0]]))
+        density(numpy.array([1.0, 2.0]), numpy.array([[0.0], [1.0]])).fit()
     exact = numpy.arange(6.0)
     with pytest.raises(errors.InputError, match="non-positive residual scale"):
-        continuous.density(2 * exact, exact[:, None])
+        density(2 * exact, exact[:, None]).fit()
 
 
 def test_weights_are_marginal_over_conditional_densities():
     matrix, ignored = world()
-    weights, overlap, degrees, scale = continuous.weigh(matrix, 0)
-    mean, ignored, ignored = continuous.density(matrix[:, 0], matrix[:, 1:])
+    weights, overlap, degrees, scale = weigh(matrix, 0)
+    mean, ignored, ignored = density(matrix[:, 0], matrix[:, 1:]).fit()
     expected = stats.norm.pdf(
         matrix[:, 0], matrix[:, 0].mean(), matrix[:, 0].std(ddof=1)
     ) / stats.norm.pdf(matrix[:, 0], mean, scale)
@@ -99,13 +112,13 @@ def test_weights_need_four_levels_and_variance():
     with pytest.raises(
         errors.InputError, match="at least four distinct treatment values"
     ):
-        continuous.weigh(matrix, 0)
+        weigh(matrix, 0)
 
 
 def test_a_cap_limits_weights_and_records_them():
     # Enforces website/src/pages/docs/modeling.astro:431.
     raw = numpy.array([0.5, 1.0, 10.0, 2.0])
-    weights, record = continuous.cap(raw, policy(cap=4.0))
+    weights, record = method(cap=4.0).cap(raw)
     assert weights.tolist() == [0.5, 1.0, 4.0, 2.0]
     assert record["raw_max"] == 10.0
     assert record["capped_max"] == 4.0
@@ -125,14 +138,14 @@ def test_a_cap_rejects_a_single_dominant_weight():
     with pytest.raises(
         errors.InputError, match="fewer than two effective observations"
     ):
-        continuous.cap(numpy.array([1e-9, 1e-9, 5.0]), policy(cap=8.0))
+        method(cap=8.0).cap(numpy.array([1e-9, 1e-9, 5.0]))
 
 
 def test_a_dose_regression_is_weighted_least_squares():
     treatment = numpy.array([0.0, 1.0, 2.0, 3.0, 4.0])
     values = numpy.array([1.0, 3.2, 4.9, 7.1, 9.0])
     weights = numpy.array([1.0, 2.0, 1.0, 0.5, 1.0])
-    coefficients = continuous.dose(treatment, values, weights)
+    coefficients = continuous.Continuous.dose(treatment, values, weights)
     design = numpy.column_stack([numpy.ones(5), treatment])
     expected = numpy.linalg.solve(
         design.T @ (weights[:, None] * design), design.T @ (weights * values)
@@ -142,15 +155,30 @@ def test_a_dose_regression_is_weighted_least_squares():
         errors.InputError,
         match="weighted dose-response design is rank deficient",
     ):
-        continuous.dose(numpy.ones(5), values, weights)
+        continuous.Continuous.dose(numpy.ones(5), values, weights)
 
 
 def test_a_continuous_fit_recovers_the_slope_and_agrees_with_its_reference():
     matrix, y = world()
     estimand = declaration.Estimand(
-        "n", "y", "p", "gaussian", ("dose", "age"), ("x",)
+        name="n",
+        outcome="y",
+        population="p",
+        likelihood="gaussian",
+        features=("dose", "age"),
+        assumptions=("x",),
     )
-    fit = continuous.reweight(matrix, y, policy(), estimand, None)
+    sample = inputs.Sample(
+        estimand=estimand,
+        matrix=matrix,
+        values=y,
+        clusters=None,
+        design=numpy.column_stack([numpy.ones(len(y)), matrix]),
+        received=len(y),
+        dropped=0,
+        fingerprint="0" * 64,
+    )
+    fit = method().fit(sample)
     assert fit.names == ("intercept", "dose_dose_response_slope")
     assert 1.6 < fit.coefficients[1] < 1.95
     assert fit.reference["passed"] is True
@@ -173,8 +201,8 @@ def test_a_continuous_fit_recovers_the_slope_and_agrees_with_its_reference():
 def test_a_clustered_continuous_fit_reports_cluster_uncertainty():
     matrix, y = world()
     clusters = numpy.repeat(numpy.arange(20), 20)
-    coefficients, ignored, diagnostics = continuous.dosage(
-        matrix, y, 0, policy(covariance="clustered"), clusters
+    coefficients, ignored, diagnostics = method(covariance="clustered").dosage(
+        matrix, y, clusters
     )
     assert (
         diagnostics["uncertainty_method"]
@@ -182,10 +210,11 @@ def test_a_clustered_continuous_fit_reports_cluster_uncertainty():
     )
     assert diagnostics["degrees_of_freedom"] <= 20
     assert diagnostics["cluster_uncertainty"]["cluster_count"] == 20
-    found = continuous.recompute(matrix, y, 0, policy(), coefficients, clusters)
+    split = continuous.Density.split(matrix, 0)
+    found = split.recompute(y, coefficients, policy(), clusters)
     assert found["clustered_reference"] is True
     assert found["passed"] is True
-    off = continuous.recompute(matrix, y, 0, policy(), coefficients + 1.0, None)
+    off = split.recompute(y, coefficients + 1.0, policy(), None)
     assert off["passed"] is False
     assert off["max_absolute_difference"] == pytest.approx(1.0, abs=1e-6)
 
@@ -207,8 +236,8 @@ class TestEquations:
     def fit(self, seed: int) -> tuple[float, float]:
         """The slope and its stacked standard error on one world."""
         matrix, y = world(seed=seed)
-        coefficients, covariance, ignored = continuous.dosage(
-            matrix, y, 0, policy(cap=20.0), None
+        coefficients, covariance, ignored = method(cap=20.0).dosage(
+            matrix, y, None
         )
         return float(coefficients[1]), float(numpy.sqrt(covariance[1, 1]))
 
@@ -233,7 +262,7 @@ class TestEquations:
     def test_heavy_tailed_weights_are_refused(self):
         matrix, ignored = world(pull=0.8)
         with pytest.raises(errors.InputError, match="fourth moment"):
-            continuous.weigh(matrix, 0)
+            weigh(matrix, 0)
 
 
 def test_the_overlap_record_keeps_each_field_it_is_given():

@@ -1,16 +1,12 @@
 """The numerical and uncertainty policy of an estimation run."""
 
 import dataclasses
+import logging
 from typing import Any
 from typing import ClassVar
 
-from scmle.contracts import errors
 from scmle.contracts import records
-from scmle.evaluation.parameter_estimation.declaration import CAUSAL_ESTIMATORS
 from scmle.evaluation.parameter_estimation.declaration import CausalAssumption
-from scmle.evaluation.parameter_estimation.declaration import (
-    CONTINUOUS_ESTIMATORS,
-)
 from scmle.evaluation.parameter_estimation.declaration import (
     ContinuousTreatmentAssumption,
 )
@@ -31,22 +27,11 @@ from scmle.evaluation.parameter_estimation.declaration import (
 from scmle.evaluation.parameter_estimation.declaration import HierarchicalMethod
 from scmle.evaluation.parameter_estimation.declaration import MissingPolicy
 from scmle.evaluation.parameter_estimation.declaration import Prior
-from scmle.evaluation.parameter_estimation.declaration import (
-    REQUIRED_BAYESIAN_ATE_ASSUMPTIONS,
-)
-from scmle.evaluation.parameter_estimation.declaration import (
-    REQUIRED_CAUSAL_ASSUMPTIONS,
-)
-from scmle.evaluation.parameter_estimation.declaration import (
-    REQUIRED_CONTINUOUS_TREATMENT_ASSUMPTIONS,
-)
-from scmle.evaluation.parameter_estimation.declaration import (
-    REQUIRED_HIERARCHICAL_ASSUMPTIONS,
-)
-from scmle.evaluation.parameter_estimation.declaration import (
-    REQUIRED_HIERARCHICAL_RANDOM_SLOPE_ASSUMPTIONS,
-)
+from scmle.evaluation.parameter_estimation.method import Method
+from scmle.evaluation.parameter_estimation.method import OPTIONAL
 from scmle.evaluation.parameter_estimation.rules import Rules
+
+logger = logging.getLogger(__name__)
 
 ASSUMPTIONS = {
     "assumptions": {
@@ -57,7 +42,7 @@ ASSUMPTIONS = {
 }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Config(Rules):
     """Numerical and uncertainty policy for an estimation run.
 
@@ -107,8 +92,6 @@ class Config(Rules):
     current: ClassVar[int] = 2
     spelling: ClassVar[records.Spelling] = records.Spelling(groups=ASSUMPTIONS)
 
-    __module__ = "scmle.evaluation.parameter_estimation"
-
     estimator: EstimatorKind
     covariance: CovarianceKind = "hc3"
     confidence: float = 0.95
@@ -146,192 +129,17 @@ class Config(Rules):
         self.check()
         self.fence()
         self.relevant()
-        if self.estimator in {"bayesian_linear", "bayesian_ate"}:
-            self.bayesian()
-        elif self.estimator in CAUSAL_ESTIMATORS:
-            self.causal()
-        elif self.estimator == "hierarchical_linear":
-            self.nesting()
-        elif self.prior is not None:
-            raise errors.InputError(
-                "a Bayesian prior is supported only by bayesian_linear or "
-                "bayesian_ate"
-            )
-        self.confine()
-
-    def bayesian(self) -> None:
-        """Validates the policy of a Bayesian estimator.
-
-        Raises:
-            ValueError: If the prior, covariance, bootstrap, treatment
-                position, assumptions or cluster name do not suit the
-                estimator.
-        """
-        if self.prior is None:
-            raise errors.InputError(
-                f"{self.estimator} estimation requires an explicit prior"
-            )
-        if self.covariance != "iid":
-            raise errors.InputError(
-                f"{self.estimator} estimation supports only iid covariance"
-            )
-        if self.replicates:
-            raise errors.InputError(
-                f"{self.estimator} bootstrap sensitivity is unsupported"
-            )
-        if self.estimator == "bayesian_ate":
-            if self.treatment is None:
-                raise errors.InputError(
-                    "bayesian_ate requires treatment_position"
-                )
-            if (
-                len(self.causal_assumptions)
-                != len(set(self.causal_assumptions))
-                or frozenset(self.causal_assumptions)
-                != REQUIRED_BAYESIAN_ATE_ASSUMPTIONS
-            ):
-                raise errors.InputError(
-                    "bayesian_ate requires consistency, "
-                    "conditional_exchangeability, positivity, and "
-                    "linearity assumptions"
-                )
-            if self.cluster is not None:
-                raise errors.InputError(
-                    "bayesian_ate does not support clustered data"
-                )
-
-    def causal(self) -> None:
-        """Validates the policy of a frequentist causal estimator.
-
-        Raises:
-            ValueError: If the prior, covariance, treatment position or
-                assumption set does not suit the estimator.
-        """
-        if self.prior is not None:
-            raise errors.InputError(
-                f"a Bayesian prior is not valid for {self.estimator}"
-            )
-        if self.covariance == "hc3":
-            raise errors.InputError(
-                f"{self.estimator} supports only iid or clustered "
-                "covariance; hc3 is unsupported"
-            )
-        if self.treatment is None:
-            raise errors.InputError(
-                f"{self.estimator} requires treatment_position"
-            )
-        if self.estimator in CONTINUOUS_ESTIMATORS:
-            if self.causal_assumptions:
-                raise errors.InputError(
-                    f"{self.estimator} requires "
-                    "continuous_treatment_assumptions"
-                )
-            if (
-                len(self.continuous_treatment_assumptions)
-                != len(set(self.continuous_treatment_assumptions))
-                or frozenset(self.continuous_treatment_assumptions)
-                != REQUIRED_CONTINUOUS_TREATMENT_ASSUMPTIONS
-            ):
-                raise errors.InputError(
-                    f"{self.estimator} requires consistency, "
-                    "conditional_exchangeability, "
-                    "continuous_treatment_positivity, "
-                    "linear_dose_response, and "
-                    "normal_conditional_treatment_density assumptions"
-                )
-        elif (
-            len(self.causal_assumptions) != len(set(self.causal_assumptions))
-            or frozenset(self.causal_assumptions) != REQUIRED_CAUSAL_ASSUMPTIONS
-        ):
-            raise errors.InputError(
-                f"{self.estimator} requires consistency, "
-                "conditional_exchangeability, "
-                "and positivity assumptions"
-            )
-
-    def nesting(self) -> None:
-        """Validates the policy of the hierarchical estimator.
-
-        Raises:
-            ValueError: If the prior, covariance, cluster name or assumption
-                set does not suit the estimator.
-        """
-        if self.prior is not None:
-            raise errors.InputError(
-                "a Bayesian prior is not valid for hierarchical_linear"
-            )
-        if self.covariance != "iid":
-            raise errors.InputError(
-                "hierarchical_linear supplies its own covariance model"
-            )
-        if not self.cluster:
-            raise errors.InputError("hierarchical_linear requires cluster_name")
-        required_hierarchical_assumptions = (
-            REQUIRED_HIERARCHICAL_RANDOM_SLOPE_ASSUMPTIONS
-            if self.slope is not None
-            else REQUIRED_HIERARCHICAL_ASSUMPTIONS
-        )
-        if (
-            len(self.hierarchical_assumptions)
-            != len(set(self.hierarchical_assumptions))
-            or frozenset(self.hierarchical_assumptions)
-            != required_hierarchical_assumptions
-        ):
-            raise errors.InputError(
-                "hierarchical_linear requires all assumptions for its "
-                "declared random-effects structure"
-            )
-
-    def confine(self) -> None:
-        """Rejects hierarchical-only fields set for another estimator.
-
-        Raises:
-            ValueError: If a hierarchical-only field is set for another
-                estimator.
-        """
-        if self.estimator != "hierarchical_linear":
-            if self.slope is not None:
-                raise errors.InputError(
-                    "random_slope_position is supported only by "
-                    "hierarchical_linear"
-                )
-            if self.hierarchy != "moment_gls":
-                raise errors.InputError(
-                    "hierarchical_method is supported only by "
-                    "hierarchical_linear"
-                )
-            if self.bounds != DEFAULT_REML_VARIANCE_BOUNDS:
-                raise errors.InputError(
-                    "reml_variance_bounds is supported only by "
-                    "hierarchical_linear"
-                )
+        Method.named(self.estimator).validate(self)
 
     def encode(self) -> dict[str, Any]:
         """Returns JSON-compatible policy metadata, in the current layout."""
         values = dataclasses.asdict(self)
         if self.prior is None:
             values.pop("prior")
-        if self.estimator not in {
-            "bayesian_ate",
-            "ipw_ate",
-            "aipw_ate",
-            *CONTINUOUS_ESTIMATORS,
-        }:
-            values.pop("treatment")
-        if self.estimator not in {"bayesian_ate", "ipw_ate", "aipw_ate"}:
-            values.pop("causal_assumptions")
-        if self.estimator not in CONTINUOUS_ESTIMATORS:
-            values.pop("continuous_treatment_assumptions")
-            values.pop("cap")
-        if self.estimator not in {"ipw_ate", "aipw_ate"}:
-            values.pop("clip")
-        if self.estimator != "aipw_ate":
-            values.pop("folds")
-        if self.estimator != "hierarchical_linear":
-            values.pop("hierarchical_assumptions")
-            values.pop("hierarchy")
-            values.pop("bounds")
-            values.pop("slope")
+        keeps = Method.named(self.estimator).keeps
+        for name in OPTIONAL:
+            if name not in keeps:
+                values.pop(name)
         if self.prior is not None:
             values["prior"] = self.prior.encode()
         layout = self.spelling.write(values)

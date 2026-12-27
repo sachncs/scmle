@@ -21,12 +21,12 @@ from scmle.causal.identification import rd
 from scmle.contracts import tasks
 from scmle.evaluation import confidence
 from scmle.evaluation import conformal
-from scmle.evaluation import parameter_estimation
 import scmle.evaluation.coverage
+from scmle.evaluation.parameter_estimation import declaration
 
 EVALUATION = "scmle/evaluation/"
 CONFORMAL = EVALUATION + "conformal.py:"
-ESTIMATION = EVALUATION + "parameter_estimation/estimate.py:infer"
+ESTIMATION = EVALUATION + "parameter_estimation/estimate.py:Estimator.infer"
 RD = "scmle/causal/identification/rd.py:estimate"
 SLICED = EVALUATION + "coverage.py:Coverage."
 IDENTIFICATION = "scmle/causal/identification/"
@@ -89,11 +89,11 @@ RULES = (
     ("saffron", "saffron", "Saffron"),
 )
 ANYTIME = 1 - worlds.ALPHA
-PROPENSITY: tuple[parameter_estimation.EstimatorKind, ...] = (
+PROPENSITY: tuple[declaration.EstimatorKind, ...] = (
     "ipw_ate",
     "aipw_ate",
 )
-REGRESSION: tuple[parameter_estimation.EstimatorKind, ...] = (
+REGRESSION: tuple[declaration.EstimatorKind, ...] = (
     "linear",
     "logistic",
 )
@@ -438,13 +438,13 @@ SCENARIOS: tuple[checks.Scenario, ...] = (
     ),
     checks.Scenario(
         "hierarchical.slopes",
-        ESTIMATION_ROOT + "hierarchical.py:nest",
+        ESTIMATION_ROOT + "hierarchical.py:Hierarchical.fit",
         worlds.nest,
         (checks.Rate("covered", checks.LEVEL, -1), *null(1 - checks.LEVEL)),
     ),
     checks.Scenario(
         "continuous.dose",
-        ESTIMATION_ROOT + "continuous.py:reweight",
+        ESTIMATION_ROOT + "continuous.py:Continuous.fit",
         worlds.dose,
         (checks.Rate("covered", checks.LEVEL, -1),),
     ),

@@ -204,7 +204,7 @@ def test_the_estimation_report_answers_the_acceptance_questions():
     policy = parameter_estimation.Config(
         estimator="linear", replicates=50, seed=3
     )
-    report = parameter_estimation.infer(
+    report = parameter_estimation.Estimator.infer(
         features, outcome, estimand, policy
     ).encode()
     # The estimand and its population; the assumptions; the estimator, its

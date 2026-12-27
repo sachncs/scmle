@@ -1,6 +1,7 @@
 """The estimand, prior and coefficient records and the shared limits."""
 
 import dataclasses
+import logging
 import math
 from typing import Any
 from typing import ClassVar
@@ -10,6 +11,8 @@ import numpy
 
 from scmle.contracts import errors
 from scmle.contracts import records
+
+logger = logging.getLogger(__name__)
 
 EstimatorKind = Literal[
     "linear",
@@ -169,7 +172,7 @@ INTERCEPT_LIMITS = (
 )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Estimand:
     """The scientific quantity and assumptions a result claims to estimate.
 
@@ -185,8 +188,6 @@ class Estimand:
     """
 
     current: ClassVar[int] = 2
-
-    __module__ = "scmle.evaluation.parameter_estimation"
 
     name: str
     outcome: str
@@ -223,8 +224,17 @@ class Estimand:
         """Returns JSON-compatible scientific metadata."""
         return dataclasses.asdict(self)
 
+    @property
+    def parameters(self) -> tuple[str, ...]:
+        """The coefficient names of a linear design: intercept, then features.
 
-@dataclasses.dataclass(frozen=True, slots=True)
+        Returns:
+            The parameter names.
+        """
+        return ("intercept", *self.features)
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Prior:
     """Conjugate normal-inverse-gamma prior for a Gaussian design.
 
@@ -240,8 +250,6 @@ class Prior:
         shape: Positive shape of the inverse-gamma prior on the variance.
         scale: Positive scale of the inverse-gamma prior on the variance.
     """
-
-    __module__ = "scmle.evaluation.parameter_estimation"
 
     mean: tuple[float, ...]
     precision: tuple[tuple[float, ...], ...]
@@ -292,8 +300,27 @@ class Prior:
         """Returns JSON-compatible prior metadata."""
         return dataclasses.asdict(self)
 
+    def conform(self, dimension: int) -> None:
+        """Validates the prior's mean and precision against a design width.
 
-@dataclasses.dataclass(frozen=True, slots=True)
+        Args:
+            dimension: Number of design columns, including the intercept.
+
+        Raises:
+            ValueError: If the prior mean is not of length `dimension` or the
+                precision is not `dimension` by `dimension`.
+        """
+        mean_shape = numpy.asarray(self.mean, dtype=float).shape
+        precision_shape = numpy.asarray(self.precision, dtype=float).shape
+        expected_shape = (dimension, dimension)
+        if mean_shape != (dimension,) or precision_shape != expected_shape:
+            logger.debug("refused prior: dimension does not match the design")
+            raise errors.InputError(
+                "Bayesian prior dimension must match intercept and features"
+            )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Estimate:
     """One coefficient estimate and its declared uncertainty.
 
@@ -313,8 +340,6 @@ class Estimate:
     spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={"standard_error": "se"}
     )
-
-    __module__ = "scmle.evaluation.parameter_estimation"
 
     name: str
     estimate: float
