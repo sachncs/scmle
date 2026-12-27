@@ -48,8 +48,11 @@ def grouped(frame, **options):
 
 
 def test_the_registry_offers_both_new_strategies():
-    assert splitter.STRATEGIES["grouped_temporal"] is temporal.Succession
-    assert splitter.STRATEGIES["spatial_block"] is spatial.Tiling
+    assert (
+        splitter.Partitioner.strategies["grouped_temporal"]
+        is temporal.Succession
+    )
+    assert splitter.Partitioner.strategies["spatial_block"] is spatial.Tiling
 
 
 def test_grouped_temporal_holds_out_the_latest_groups_whole():

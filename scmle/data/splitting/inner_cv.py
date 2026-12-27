@@ -12,6 +12,7 @@ fold count to what the rarest class allows instead of failing.
 
 from collections.abc import Iterator
 import copy
+import logging
 from typing import Any
 
 import numpy
@@ -21,6 +22,8 @@ from sklearn import model_selection
 
 from scmle.contracts import data
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 # Cross-fitting needs one fold to fit on and another to calibrate on, so two
 # folds is the fewest that still keeps every calibration row out of the fit.
@@ -45,9 +48,10 @@ class Splitter(model_selection.BaseCrossValidator):  # type: ignore[misc]  # sci
     the unstructured behaviour.
 
     Attributes:
-        n_splits: Number of inner folds.
-        group_column: Entity column, if any.
-        time_column: Ordering column, if any.
+        n_splits: Number of inner folds (the scikit-learn name, which
+            `Calibrated.shrink` sets on a copy).
+        group: Entity column, if any.
+        time: Ordering column, if any.
         classification: Whether to stratify by label.
         seed: Seed for shuffled folds.
     """
@@ -55,8 +59,8 @@ class Splitter(model_selection.BaseCrossValidator):  # type: ignore[misc]  # sci
     def __init__(
         self,
         n_splits: int,
-        group_column: str | None = None,
-        time_column: str | None = None,
+        group: str | None = None,
+        time: str | None = None,
         classification: bool = True,
         seed: int = 0,
     ) -> None:
@@ -64,16 +68,37 @@ class Splitter(model_selection.BaseCrossValidator):  # type: ignore[misc]  # sci
 
         Args:
             n_splits: Number of inner folds.
-            group_column: Entity column, if any.
-            time_column: Ordering column, if any.
+            group: Entity column, if any.
+            time: Ordering column, if any.
             classification: Whether to stratify by label.
             seed: Seed for shuffled folds.
         """
         self.n_splits = n_splits
-        self.group_column = group_column
-        self.time_column = time_column
+        self.group = group
+        self.time = time
         self.classification = classification
         self.seed = seed
+
+    @classmethod
+    def tailor(
+        cls,
+        plan: data.Blueprint,
+        classification: bool,
+        folds: int,
+        seed: int,
+    ) -> "Splitter":
+        """Builds the inner splitter matching a feature plan's structure.
+
+        Args:
+            plan: The feature plan whose group and time columns are used.
+            classification: Whether to stratify by label.
+            folds: Number of inner folds.
+            seed: Seed for shuffled folds.
+
+        Returns:
+            A splitter using the group and time columns of the feature plan.
+        """
+        return cls(folds, plan.group, plan.timestamp, classification, seed)
 
     def get_n_splits(  # pyright: ignore[reportIncompatibleMethodOverride]  # the base names this parameter X; scikit-learn passes it positionally
         self,
@@ -113,13 +138,13 @@ class Splitter(model_selection.BaseCrossValidator):  # type: ignore[misc]  # sci
             positions to validate on, one pair per inner fold.
         """
         frame = features if isinstance(features, pandas.DataFrame) else None
-        if frame is not None and self.group_column in frame.columns:
-            keys = frame[self.group_column].astype(str).to_numpy()
+        if frame is not None and self.group in frame.columns:
+            keys = frame[self.group].astype(str).to_numpy()
             yield from model_selection.GroupKFold(self.n_splits).split(
                 frame, y, keys
             )
-        elif frame is not None and self.time_column in frame.columns:
-            times = pandas.to_datetime(frame[self.time_column], errors="coerce")
+        elif frame is not None and self.time in frame.columns:
+            times = pandas.to_datetime(frame[self.time], errors="coerce")
             order = numpy.argsort(times.to_numpy(), kind="stable")
             blocks = numpy.array_split(order, self.n_splits)
             everyone = numpy.arange(len(frame))
@@ -133,27 +158,6 @@ class Splitter(model_selection.BaseCrossValidator):  # type: ignore[misc]  # sci
             yield from model_selection.KFold(
                 self.n_splits, shuffle=True, random_state=self.seed
             ).split(features)
-
-
-def tailor(
-    plan: data.Blueprint,
-    classification: bool,
-    folds: int,
-    seed: int,
-) -> Splitter:
-    """Builds the inner splitter matching a feature plan's structure.
-
-    Args:
-        plan: The feature plan whose group and time columns are used.
-        classification: Whether to stratify by label.
-        folds: Number of inner folds.
-        seed: Seed for shuffled folds.
-
-    Returns:
-        A splitter using the group and time columns of the
-        feature plan.
-    """
-    return Splitter(folds, plan.group, plan.timestamp, classification, seed)
 
 
 class Calibrated(calibration.CalibratedClassifierCV):  # type: ignore[misc]  # scikit-learn ships no type information, so its base class is Any
@@ -216,7 +220,12 @@ class Calibrated(calibration.CalibratedClassifierCV):  # type: ignore[misc]  # s
             super().fit(features, labels, sample_weight, **params)
             return self
         self.folds_ = max(MIN_FOLDS, rarest)
-        splitter = shrink(configured, self.folds_)
+        logger.debug(
+            "calibration folds lowered from %s to %d by the rarest class",
+            requested,
+            self.folds_,
+        )
+        splitter = self.shrink(self.folds_)
         ensembled: Any = self.ensemble
         self.cv = list(splitter.split(features, labels))
         if rarest < MIN_FOLDS:
@@ -228,20 +237,20 @@ class Calibrated(calibration.CalibratedClassifierCV):  # type: ignore[misc]  # s
             self.ensemble = ensembled
         return self
 
+    def shrink(self, folds: int) -> Any:
+        """A copy of the configured cross-validator with fewer folds.
 
-def shrink(cv: Any, folds: int) -> Any:
-    """A copy of a cross-validator with fewer folds.
+        Args:
+            folds: The fold count to use.
 
-    Args:
-        cv: An int, None, or a splitter with an `n_splits` attribute.
-        folds: The fold count to use.
-
-    Returns:
-        Stratified k-fold (what scikit-learn uses for an int or None on
-        labels) or a copy of `cv` with `n_splits` set to `folds`.
-    """
-    if cv is None or isinstance(cv, int):
-        return model_selection.StratifiedKFold(folds)
-    smaller = copy.copy(cv)
-    smaller.n_splits = folds
-    return smaller
+        Returns:
+            Stratified k-fold (what scikit-learn uses for an int or None on
+            labels) when `cv` is one of those, otherwise a copy of `cv` with
+            `n_splits` set to `folds`.
+        """
+        configured: Any = self.cv
+        if configured is None or isinstance(configured, int):
+            return model_selection.StratifiedKFold(folds)
+        smaller = copy.copy(configured)
+        smaller.n_splits = folds
+        return smaller

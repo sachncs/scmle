@@ -86,9 +86,9 @@ class Gpu(Refiner):
             )
         decisions.extend(
             experiments.Decision(
-                adapter.name,
-                experiments.Edict.REJECT,
-                "gpu required",
+                technique=adapter.name,
+                action=experiments.Edict.REJECT,
+                reason="gpu required",
             )
             for adapter in candidates
             if adapter not in capable
@@ -135,9 +135,9 @@ class Monotonicity(Refiner):
             else:
                 decisions.append(
                     experiments.Decision(
-                        adapter.name,
-                        experiments.Edict.REJECT,
-                        "cannot enforce monotonic constraints",
+                        technique=adapter.name,
+                        action=experiments.Edict.REJECT,
+                        reason="cannot enforce monotonic constraints",
                     )
                 )
         if not any(a.param for a in kept):
@@ -183,9 +183,9 @@ class Approval(Refiner):
             )
         decisions.extend(
             experiments.Decision(
-                adapter.name,
-                experiments.Edict.REJECT,
-                "not in approved plan",
+                technique=adapter.name,
+                action=experiments.Edict.REJECT,
+                reason="not in approved plan",
             )
             for adapter in candidates
             if adapter.name not in approved
@@ -235,18 +235,18 @@ class History(Refiner):
         if not preferred:
             decisions.append(
                 experiments.Decision(
-                    "meta_learning",
-                    experiments.Edict.DEFER,
-                    "no comparable history on other datasets",
+                    technique="meta_learning",
+                    action=experiments.Edict.DEFER,
+                    reason="no comparable history on other datasets",
                 )
             )
             return candidates
         rest = [a for a in candidates if a not in baselines + preferred]
         decisions.append(
             experiments.Decision(
-                "meta_learning",
-                experiments.Edict.INCLUDE,
-                "searched first, from similar past datasets: "
+                technique="meta_learning",
+                action=experiments.Edict.INCLUDE,
+                reason="searched first, from similar past datasets: "
                 + ", ".join(
                     f"{a.name} ({weights[a.name]:.2f})" for a in preferred
                 ),
@@ -285,9 +285,9 @@ class Strategy(Refiner):
             if applicable and spec.leaders > 0:
                 decisions.append(
                     experiments.Decision(
-                        name,
-                        experiments.Edict.INCLUDE,
-                        f"{strategy.description}; evaluated on the top "
+                        technique=name,
+                        action=experiments.Edict.INCLUDE,
+                        reason=f"{strategy.description}; evaluated on the top "
                         f"{spec.leaders} screened models where applicable "
                         f"(applies to: {', '.join(applicable)})",
                     )
@@ -309,9 +309,9 @@ class Strategy(Refiner):
                 )
                 decisions.append(
                     experiments.Decision(
-                        name,
-                        experiments.Edict.REJECT,
-                        f"not applicable: {why}",
+                        technique=name,
+                        action=experiments.Edict.REJECT,
+                        reason=f"not applicable: {why}",
                     )
                 )
         return candidates
@@ -341,17 +341,19 @@ class Tuning(Refiner):
         if search.leaders == 0 or not tunable:
             decisions.append(
                 experiments.Decision(
-                    "hyperparameter_tuning",
-                    experiments.Edict.DEFER,
-                    "disabled (search.top_models=0) or no tunable candidate",
+                    technique="hyperparameter_tuning",
+                    action=experiments.Edict.DEFER,
+                    reason=(
+                        "disabled (search.top_models=0) or no tunable candidate"
+                    ),
                 )
             )
         else:
             decisions.append(
                 experiments.Decision(
-                    "hyperparameter_tuning",
-                    experiments.Edict.INCLUDE,
-                    f"{search.optimizer} search on the top "
+                    technique="hyperparameter_tuning",
+                    action=experiments.Edict.INCLUDE,
+                    reason=f"{search.optimizer} search on the top "
                     f"{search.leaders} of {len(tunable)} tunable models, "
                     f"{search.configurations} configs each, "
                     f"{search.discard:.0%} pruned after the first rung",
@@ -397,8 +399,16 @@ class Ensemble(Refiner):
             )
             action = experiments.Edict.INCLUDE
         reason_blend = reason.replace("stack the best", "blend the best")
-        decisions.append(experiments.Decision("stacking", action, reason))
-        decisions.append(experiments.Decision("blending", action, reason_blend))
+        decisions.append(
+            experiments.Decision(
+                technique="stacking", action=action, reason=reason
+            )
+        )
+        decisions.append(
+            experiments.Decision(
+                technique="blending", action=action, reason=reason_blend
+            )
+        )
         return candidates
 
 
@@ -475,7 +485,9 @@ class Planner:
             tuple(spec.models.experimental),
         )
         decisions = [
-            experiments.Decision(name, experiments.Edict.REJECT, reason)
+            experiments.Decision(
+                technique=name, action=experiments.Edict.REJECT, reason=reason
+            )
             for name, reason in sorted(rejected.items())
         ]
         candidates = compatible
@@ -485,9 +497,9 @@ class Planner:
             raise errors.ConfigError("planner produced no candidate models")
         decisions += [
             experiments.Decision(
-                a.name,
-                experiments.Edict.INCLUDE,
-                (
+                technique=a.name,
+                action=experiments.Edict.INCLUDE,
+                reason=(
                     f"{'experimental-only ' if not a.candidate else ''}"
                     f"{a.family} candidate (cost {a.capabilities.cost})"
                 ),
@@ -497,13 +509,13 @@ class Planner:
         if profile.admonition:
             decisions.append(
                 experiments.Decision(
-                    "leakage_screen",
-                    experiments.Edict.DEFER,
-                    profile.admonition,
+                    technique="leakage_screen",
+                    action=experiments.Edict.DEFER,
+                    reason=profile.admonition,
                 )
             )
         names = tuple(a.name for a in candidates)
-        strategy = splitters.scheme(spec, task)
+        strategy = splitters.Splitter(spec, task).strategy
         resolved = tasks.Config.model_validate(
             spec.model_dump()
             | {

@@ -133,7 +133,10 @@ def test_the_split_constraints_are_the_splitter_of_the_spec():
     spec = config(group="g")
     splitter = kinds.Tabular().constrain(spec, tasks.Task.BINARY)
     assert isinstance(splitter, splitters.Splitter)
-    assert splitter.strategy == splitters.scheme(spec, tasks.Task.BINARY)
+    assert (
+        splitter.strategy
+        == splitters.Splitter(spec, tasks.Task.BINARY).scheme()
+    )
 
 
 def test_the_featuriser_drops_every_column_outside_the_plan():

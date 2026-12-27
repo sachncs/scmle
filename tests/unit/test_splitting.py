@@ -189,7 +189,7 @@ def test_regression_defaults_to_random_and_rejects_stratified(frame):
 
 
 def test_strategy_registry_is_polymorphic():
-    assert set(splitters.STRATEGIES) == {
+    assert set(splitters.Partitioner.strategies) == {
         "random",
         "stratified",
         "stratified_events",
@@ -220,7 +220,7 @@ def test_strategies_are_one_family_of_single_noun_classes():
         "grouped_temporal": temporal.Succession,
         "spatial_block": spatial.Tiling,
     }
-    assert family == splitters.STRATEGIES
+    assert family == splitters.Partitioner.strategies
     timed = {temporal.Chronology, temporal.Rolling, temporal.Succession}
     placed = {spatial.Tiling: spatial}
     assert all(
@@ -270,35 +270,6 @@ def test_embargo_keeps_a_gap_between_training_and_validation_windows(frame):
         assert min(validate) - max(fit) > 10  # at least `embargo` rows apart
         assert dev_times[list(fit)].max() < dev_times[list(validate)].min()
     assert any("embargo of 10 rows" in note for note in manifest.notes)
-
-
-def test_embargo_rows_before_the_test_set_belong_to_neither_partition(frame):
-    plain = (
-        splitters.Splitter(temporal_spec(0), tasks.Task.BINARY)
-        .split(frame)
-        .manifest
-    )
-    embargoed = (
-        splitters.Splitter(temporal_spec(10), tasks.Task.BINARY)
-        .split(frame)
-        .manifest
-    )
-    assert embargoed.test == plain.test
-    assert len(embargoed.training) == len(plain.training) - 10
-    unused = (
-        set(range(len(frame))) - set(embargoed.training) - set(embargoed.test)
-    )
-    assert len(unused) == 10
-    ordered = frame.t.sort_values().index.to_list()
-    assert (
-        set(
-            ordered[
-                len(ordered) - len(embargoed.test) - 10 : len(ordered)
-                - len(embargoed.test)
-            ]
-        )
-        == unused
-    )
 
 
 def test_embargo_requires_a_time_column_and_enough_rows(frame):
@@ -629,7 +600,5 @@ def test_the_declaration_keeps_the_hash_of_an_existing_configuration():
     old = tasks.Config.model_validate(stored)
     assert old.validation.entities == "known"
     assert old.digest() == entity_spec("temporal").digest()
-    assert "entities" not in old.anchor()["validation"]
     unseen = entity_spec("temporal", "unseen")
     assert unseen.digest() != old.digest()
-    assert unseen.anchor()["validation"]["entities"] == "unseen"

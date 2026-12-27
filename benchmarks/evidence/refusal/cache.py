@@ -23,7 +23,7 @@ ROWS = 4000
 # Rows of each class the row cap keeps when the table has them: twice
 # `partitions.MIN_SCORED_ROWS` (the fewest rows any split can score a class
 # on): the stratified split gives a class this size `MIN_TEST_CLASS_ROWS`
-# (5) test rows (`Splitter.reserve`), so its development rows (9) still
+# (5) test rows (`Stratified.reserve`), so its development rows (9) still
 # number `MIN_SCORED_ROWS` or more for the folds and the leakage screen.
 # The uniform draw alone left classes of 1-4 rows where the full tables
 # hold 5-492 (shuttle, helena, wine-quality-white, creditcard:

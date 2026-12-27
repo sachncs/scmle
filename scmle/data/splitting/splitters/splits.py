@@ -6,6 +6,7 @@ time-ordered strategies are in `temporal`. `Splitter` selects one by its
 configured `name`.
 """
 
+import logging
 import math
 
 import numpy
@@ -15,18 +16,29 @@ from sklearn import model_selection
 from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.data.readers import streaming
-from scmle.data.splitting import iterative
 from scmle.data.splitting.splitters.partitions import Fold
+from scmle.data.splitting.splitters.partitions import MIN_CLASS_ROWS
 from scmle.data.splitting.splitters.partitions import MIN_FOLDS
+from scmle.data.splitting.splitters.partitions import MIN_SCORED_ROWS
 from scmle.data.splitting.splitters.partitions import MIN_STRATUM_ROWS
+from scmle.data.splitting.splitters.partitions import MIN_TEST_CLASS_ROWS
 from scmle.data.splitting.splitters.partitions import Partition
 from scmle.data.splitting.splitters.partitions import Partitioner
+from scmle.data.splitting.splitters.partitions import THIN_TEST_ROWS
+
+logger = logging.getLogger(__name__)
 
 
 class Random(Partitioner):
-    """Shuffled holdout and K-fold; the default for regression."""
+    """Shuffled holdout and K-fold; the default for regression.
+
+    Rows are drawn as exchangeable, so the splitter counts the test rows
+    that repeat a development record; the subclasses that read a fixed or
+    multi-column structure do not.
+    """
 
     name = "random"
+    exchangeable = True
 
     def stratifier(self, frame: pandas.DataFrame) -> pandas.Series | None:  # noqa: ARG002 -- hook that subclasses override and read the frame in
         """Labels to stratify the holdout on; none for plain random.
@@ -119,7 +131,9 @@ class Random(Partitioner):
         dev_ids, test_ids = numpy.sort(dev_ids), numpy.sort(test_ids)
         notes: list[str] = []
         folds = self.fold(frame, dev_ids, notes)
-        return Partition(dev_ids, test_ids, folds, notes)
+        return Partition(
+            development=dev_ids, test=test_ids, folds=folds, notes=notes
+        )
 
 
 class Stratified(Random):
@@ -181,6 +195,67 @@ class Stratified(Random):
             n_splits=folds, shuffle=True, random_state=self.validation.seed
         )
         return list(splitter.split(numpy.arange(len(dev_ids)), labels))
+
+    def reserve(
+        self,
+        frame: pandas.DataFrame,
+        part: Partition,
+    ) -> Partition:
+        """Gives each class its test rows, keeping the rest for training.
+
+        A proportional holdout gives a class of `c` rows about
+        `c * test_fraction` test rows, none at all for a small class. Each
+        class of at least `MIN_SCORED_ROWS` rows gets at least
+        `MIN_TEST_CLASS_ROWS` test rows. A thinner class, whose score is not
+        evidence under any split, gets exactly `THIN_TEST_ROWS` test rows
+        and keeps the rest for its folds, so it is in the test rows and in
+        every fold; a class of fewer than `MIN_CLASS_ROWS` rows cannot be,
+        and is left as drawn for the fold and support gates to refuse. The
+        rows moved are drawn with the validation seed and the folds are
+        drawn again. `Splitter.support` then refuses or discloses what is
+        short.
+
+        Args:
+            frame: The full dataset including the target column.
+            part: The partition this strategy drew.
+
+        Returns:
+            `part` itself when no class needs rows; otherwise the partition
+            with the moved rows and new folds.
+        """
+        labels = frame[self.data.target].to_numpy()
+        rng = numpy.random.default_rng(self.validation.seed)
+        dev, test = part.development, part.test
+        taken, given = [], []
+        for label in sorted(set(labels.tolist()), key=str):
+            kept = dev[labels[dev] == label]
+            held = test[labels[test] == label]
+            rows = len(kept) + len(held)
+            wanted = min(MIN_TEST_CLASS_ROWS, rows - MIN_STRATUM_ROWS)
+            if MIN_CLASS_ROWS <= rows < MIN_SCORED_ROWS:
+                wanted = THIN_TEST_ROWS
+                if len(held) > wanted:
+                    given.append(
+                        rng.choice(held, len(held) - wanted, replace=False)
+                    )
+            if wanted > len(held):
+                taken.append(
+                    rng.choice(kept, wanted - len(held), replace=False)
+                )
+        if not taken and not given:
+            return part
+        moved = numpy.concatenate([*taken, numpy.array([], dtype=dev.dtype)])
+        back = numpy.concatenate([*given, numpy.array([], dtype=dev.dtype)])
+        dev = numpy.union1d(numpy.setdiff1d(dev, moved), back)
+        test = numpy.union1d(numpy.setdiff1d(test, back), moved)
+        notes: list[str] = []
+        folds = self.fold(frame, dev, notes)
+        logger.debug(
+            "stratified holdout moved %d rows to test and %d back",
+            len(moved),
+            len(back),
+        )
+        return Partition(development=dev, test=test, folds=folds, notes=notes)
 
 
 class Events(Random):
@@ -259,6 +334,65 @@ class Multilabel(Random):
 
     name = "multilabel_stratified"
     scope = frozenset({tasks.Task.MULTILABEL})
+    exchangeable = False
+
+    def assign(
+        self, labels: numpy.ndarray, proportions: list[float]
+    ) -> numpy.ndarray:
+        """Assigns each row to one of several subsets (Sechidis et al., 2011).
+
+        Plain stratified splitting looks at one label. With several labels,
+        rare ones can vanish from a fold. This handles the rarest label
+        first, repeatedly giving each example to the subset that still
+        wants most of that label, so every subset keeps roughly the label
+        proportions of the whole data. Ties are broken with the validation
+        seed.
+
+        Args:
+            labels: Binary matrix, one row per example and one column per
+                label.
+            proportions: Desired share of the rows for each subset (sums
+                to 1).
+
+        Returns:
+            The subset index of every row.
+        """
+        generator = numpy.random.default_rng(self.validation.seed)
+        matrix = numpy.asarray(labels).astype(int)
+        rows = matrix.shape[0]
+        shares = numpy.asarray(proportions, dtype=float)
+        want = shares * rows
+        wanted = shares[:, None] * matrix.sum(axis=0)[None, :]
+        assigned = numpy.full(rows, -1)
+        free = numpy.ones(rows, dtype=bool)
+        while free.any():
+            counts = matrix[free].sum(axis=0)
+            unfilled = numpy.flatnonzero(counts > 0)
+            if unfilled.size == 0:
+                chosen = numpy.flatnonzero(free)
+                for row in generator.permutation(chosen):
+                    subset = int(
+                        numpy.argmax(
+                            want + generator.random(len(shares)) * 1e-9
+                        )
+                    )
+                    assigned[row] = subset
+                    want[subset] -= 1
+                break
+            label = unfilled[numpy.argmin(counts[unfilled])]
+            candidates = numpy.flatnonzero(free & (matrix[:, label] == 1))
+            for row in generator.permutation(candidates):
+                need = wanted[:, label]
+                best = numpy.flatnonzero(need == need.max())
+                if len(best) > 1:
+                    ties = want[best]
+                    best = best[numpy.flatnonzero(ties == ties.max())]
+                subset = int(generator.choice(best))
+                assigned[row] = subset
+                free[row] = False
+                want[subset] -= 1
+                wanted[subset] -= matrix[row]
+        return assigned
 
     def stack(self, frame: pandas.DataFrame) -> numpy.ndarray:
         """Collects all label columns into one matrix.
@@ -284,14 +418,14 @@ class Multilabel(Random):
         """
         labels = self.stack(frame)
         share = self.validation.test
-        side = iterative.assign(
-            labels, [1.0 - share, share], self.validation.seed
-        )
+        side = self.assign(labels, [1.0 - share, share])
         dev_ids = numpy.flatnonzero(side == 0)
         test_ids = numpy.flatnonzero(side == 1)
         notes: list[str] = []
         folds = self.fold(frame, dev_ids, notes)
-        return Partition(dev_ids, test_ids, folds, notes)
+        return Partition(
+            development=dev_ids, test=test_ids, folds=folds, notes=notes
+        )
 
     def fold(
         self, frame: pandas.DataFrame, dev_ids: numpy.ndarray, notes: list[str]
@@ -309,10 +443,8 @@ class Multilabel(Random):
             for each configured fold.
         """
         count = self.validation.folds
-        assignment = iterative.assign(
-            self.stack(frame)[dev_ids],
-            [1.0 / count] * count,
-            self.validation.seed,
+        assignment = self.assign(
+            self.stack(frame)[dev_ids], [1.0 / count] * count
         )
         positions = numpy.arange(len(dev_ids))
         folds = [
@@ -339,6 +471,7 @@ class Treatment(Random):
 
     name = "treatment_stratified"
     scope = frozenset({tasks.Task.UPLIFT})
+    exchangeable = False
 
     def cells(self, frame: pandas.DataFrame) -> pandas.Series:
         """Combines the treatment arm with a binary outcome.
@@ -417,6 +550,7 @@ class Preset(Random):
     """
 
     name = "preset"
+    exchangeable = False
 
     def partition(self, frame: pandas.DataFrame) -> Partition:
         """Reads the sides from the column; folds over the development rows.
@@ -445,7 +579,9 @@ class Preset(Random):
             parts = list(splitter.split(numpy.arange(len(dev_ids)), labels))
         else:
             parts = self.fold(frame, dev_ids, notes)
-        return Partition(dev_ids, test_ids, parts, notes)
+        return Partition(
+            development=dev_ids, test=test_ids, folds=parts, notes=notes
+        )
 
 
 class Group(Partitioner):
@@ -494,18 +630,20 @@ class Group(Partitioner):
         if not self.task.classification:
             splitter = model_selection.GroupKFold(n_splits=folds)
             return Partition(
-                dev_ids,
-                test_ids,
-                list(
+                development=dev_ids,
+                test=test_ids,
+                folds=list(
                     splitter.split(
                         numpy.arange(len(dev_ids)), groups=dev_groups
                     )
                 ),
-                notes,
+                notes=notes,
             )
         labels = frame[self.data.target].to_numpy()[dev_ids]
         chosen = self.fold(labels, dev_groups, folds, notes)
-        return Partition(dev_ids, test_ids, chosen, notes)
+        return Partition(
+            development=dev_ids, test=test_ids, folds=chosen, notes=notes
+        )
 
     def fold(
         self,

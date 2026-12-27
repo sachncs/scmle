@@ -120,7 +120,13 @@ def test_v1_manifest_is_still_readable_and_verified():
 
 
 def test_v1_manifest_with_a_bad_fingerprint_is_refused():
-    v1 = splitters.Manifest("random", 3, (0, 1), (2,), (((0,), (1,)),))
+    v1 = splitters.Manifest(
+        strategy="random",
+        seed=3,
+        training=(0, 1),
+        test=(2,),
+        folds=(((0,), (1,)),),
+    )
     record = v1.encode()
     record["fingerprint"] = "0" * 16
     with pytest.raises(errors.ArtifactError, match="fingerprint"):

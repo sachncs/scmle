@@ -138,7 +138,13 @@ def test_a_record_without_a_version_or_ids_is_unsupported_not_a_key_error():
 
 
 def test_a_v1_record_without_notes_loads_and_a_bad_fingerprint_is_exact():
-    v1 = splitters.Manifest("random", 3, (0, 1), (2,), (((0,), (1,)),))
+    v1 = splitters.Manifest(
+        strategy="random",
+        seed=3,
+        training=(0, 1),
+        test=(2,),
+        folds=(((0,), (1,)),),
+    )
     record = v1.encode()
     record.pop("notes", None)
     assert scmle.assurance.custody.manifest.restore(record).notes == ()

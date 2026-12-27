@@ -7,6 +7,8 @@ into square blocks whose side is derived from the label's semivariogram
 every block wholly on one side of the test split and of every fold.
 """
 
+import logging
+
 import numpy
 import pandas
 
@@ -14,6 +16,8 @@ from scmle.contracts import errors
 from scmle.data.modalities.geospatial import blocks
 from scmle.data.splitting.splitters.partitions import Partition
 from scmle.data.splitting.splitters.partitions import Partitioner
+
+logger = logging.getLogger(__name__)
 
 NAMES = (
     ("x", "y"),
@@ -194,4 +198,6 @@ class Tiling(Partitioner):
                 "block's and scores may be optimistic; add data over a wider "
                 "area or use fewer folds"
             )
-        return Partition(dev_ids, test_ids, windows, notes)
+        return Partition(
+            development=dev_ids, test=test_ids, folds=windows, notes=notes
+        )

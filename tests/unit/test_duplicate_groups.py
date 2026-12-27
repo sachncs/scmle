@@ -30,7 +30,7 @@ def test_rows_with_the_same_features_share_a_group():
         {"a": [1.0, 1.0, 2.0, 3.0], "b": ["x", "x", "x", "y"]}
     )
 
-    groups = duplicates.group(frame, ["a", "b"])
+    groups = duplicates.Record(columns=["a", "b"]).group(frame)
 
     assert groups[0] == groups[1] != duplicates.NOT_DUPLICATED
     assert groups[2] == groups[3] == duplicates.NOT_DUPLICATED
@@ -39,7 +39,7 @@ def test_rows_with_the_same_features_share_a_group():
 def test_numbers_are_compared_to_six_decimals():
     frame = pandas.DataFrame({"a": [1.0000001, 1.0000002, 1.01]})
 
-    groups = duplicates.group(frame, ["a"])
+    groups = duplicates.Record(columns=["a"]).group(frame)
 
     assert groups[0] == groups[1] != duplicates.NOT_DUPLICATED
     assert groups[2] == duplicates.NOT_DUPLICATED
@@ -48,10 +48,10 @@ def test_numbers_are_compared_to_six_decimals():
 def test_repeats_are_exchangeable_draws_and_are_counted():
     frame = frame_with_copies()
     manager = splitters.Splitter(spec(), tasks.Task.BINARY)
-    plain = splitters.STRATEGIES[manager.strategy](
+    plain = splitters.Partitioner.strategies[manager.strategy](
         spec(), tasks.Task.BINARY
     ).partition(frame)
-    groups = duplicates.group(frame, ["a", "b"])
+    groups = duplicates.Record(columns=["a", "b"]).group(frame)
 
     split = manager.split(frame)
 
@@ -73,7 +73,7 @@ def test_data_without_copies_keeps_the_plain_split():
     frame = frame_with_copies(copies=0)
     manager = splitters.Splitter(spec(), tasks.Task.BINARY)
 
-    plain = splitters.STRATEGIES[manager.strategy](
+    plain = splitters.Partitioner.strategies[manager.strategy](
         spec(), tasks.Task.BINARY
     ).partition(frame)
     split = manager.split(frame)

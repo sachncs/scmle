@@ -45,7 +45,7 @@ def test_the_registry_names_every_strategy():
         "rolling": temporal.Rolling,
         "grouped_temporal": temporal.Succession,
         "spatial_block": spatial.Tiling,
-    } == splitter.STRATEGIES
+    } == partitions.Partitioner.strategies
     assert splitter.TASK_STRATEGIES == {
         tasks.Task.SURVIVAL: "stratified_events",
         tasks.Task.RANKING: "group",
@@ -71,13 +71,13 @@ def test_the_registry_names_every_strategy():
     ],
 )
 def test_scheme_chooses_by_data_structure(data, task, expected):
-    assert splitter.scheme(spec(**data), task) == expected
+    assert splitter.Splitter(spec(**data), task).strategy == expected
 
 
 def test_scheme_respects_an_explicit_strategy():
-    assert splitter.scheme(spec("random", time="t"), tasks.Task.BINARY) == (
-        "random"
-    )
+    assert splitter.Splitter(
+        spec("random", time="t"), tasks.Task.BINARY
+    ).strategy == ("random")
     built = splitter.Splitter(spec("group", group="g"), tasks.Task.BINARY)
     assert built.strategy == "group"
     assert built.task is tasks.Task.BINARY
@@ -137,7 +137,10 @@ def test_disclose_counts_test_rows_that_repeat_development():
     )
     built = splitter.Splitter(spec(), tasks.Task.BINARY)
     part = partitions.Partition(
-        numpy.array([0, 2, 3, 4]), numpy.array([1, 5]), [], ["n"]
+        development=numpy.array([0, 2, 3, 4]),
+        test=numpy.array([1, 5]),
+        folds=[],
+        notes=["n"],
     )
     told = built.disclose(data, part)
     assert told.development.tolist() == [0, 2, 3, 4]
@@ -147,14 +150,18 @@ def test_disclose_counts_test_rows_that_repeat_development():
         "1 of 2 test rows repeat a development record"
     )
     unique = pandas.DataFrame({"x": [1.0, 2.0], "y": [0, 1]})
-    plain = partitions.Partition(numpy.array([0]), numpy.array([1]), [], [])
+    plain = partitions.Partition(
+        development=numpy.array([0]), test=numpy.array([1]), folds=[]
+    )
     assert built.disclose(unique, plain) is plain
 
 
 def test_duplicates_are_ignored_by_identity_columns():
     data = pandas.DataFrame({"i": [1, 2], "x": [1.0, 1.0], "y": [0, 1]})
     built = splitter.Splitter(spec(identifiers=["i"]), tasks.Task.BINARY)
-    part = partitions.Partition(numpy.array([0]), numpy.array([1]), [], [])
+    part = partitions.Partition(
+        development=numpy.array([0]), test=numpy.array([1]), folds=[]
+    )
     assert built.disclose(data, part) is not part
     keyed = splitter.Splitter(spec(), tasks.Task.BINARY)
     assert keyed.disclose(data, part) is part

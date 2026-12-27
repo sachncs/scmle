@@ -3,6 +3,7 @@
 import abc
 import dataclasses
 import hashlib
+import logging
 import math
 from typing import Any
 from typing import ClassVar
@@ -14,6 +15,8 @@ from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.contracts import tasks
 from scmle.data.splitting.splitters.lockbox import Lockbox
+
+logger = logging.getLogger(__name__)
 
 MIN_STRATUM_ROWS = 2
 
@@ -76,15 +79,10 @@ Fold = tuple[numpy.ndarray, numpy.ndarray]
 MIN_ROLLING_TRAIN = 10
 
 
-# Strategies that draw rows as exchangeable; the splitter counts the test
-# rows that repeat a development record (`Splitter.disclose`).
-DUPLICATE_AWARE = frozenset({"random", "stratified", "stratified_events"})
-
-
 MIN_ROLLING_FOLDS = 2
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Manifest:
     """Immutable record of how rows were partitioned.
 
@@ -108,10 +106,44 @@ class Manifest:
     notes: tuple[str, ...] = ()
     entities: str | None = None
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={"train_ids": "training", "test_ids": "test"}
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
+
+    @classmethod
+    def draw(
+        cls,
+        part: "Partition",
+        *,
+        strategy: str,
+        seed: int,
+        entities: str | None = None,
+    ) -> "Manifest":
+        """Records a partition a strategy drew.
+
+        Args:
+            part: The partition, whose ids, folds and notes are recorded.
+            strategy: Name of the strategy that drew it.
+            seed: Random seed used.
+            entities: The declared `validation.entities` for a strategy
+                that records it; None otherwise.
+
+        Returns:
+            The manifest, with every id a plain Python int.
+        """
+        return cls(
+            strategy=strategy,
+            seed=seed,
+            training=tuple(int(v) for v in part.development),
+            test=tuple(int(v) for v in part.test),
+            folds=tuple(
+                (tuple(int(v) for v in fit), tuple(int(v) for v in held))
+                for fit, held in part.folds
+            ),
+            notes=tuple(part.notes),
+            entities=entities,
+        )
 
     @property
     def fingerprint(self) -> str:
@@ -142,7 +174,7 @@ class Manifest:
             `entities`.
         """
         declared = {} if self.entities is None else {"entities": self.entities}
-        return self.KEYS.upgrade(
+        return self.spelling.write(
             declared
             | {
                 "strategy": self.strategy,
@@ -161,7 +193,7 @@ class Manifest:
         )
 
 
-@dataclasses.dataclass(slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Partition:
     """Raw output of a split strategy.
 
@@ -176,6 +208,52 @@ class Partition:
     test: numpy.ndarray
     folds: list[Fold]
     notes: list[str] = dataclasses.field(default_factory=list)
+
+    def note(self, *added: str) -> "Partition":
+        """This partition with more notes.
+
+        Args:
+            *added: Notes to append.
+
+        Returns:
+            A copy with the same rows and folds and `added` after the notes.
+        """
+        return dataclasses.replace(self, notes=[*self.notes, *added])
+
+    def absent(
+        self, labels: numpy.ndarray, thin: dict[str, int]
+    ) -> dict[str, list[str]]:
+        """Names the scored parts too thin in each thin class.
+
+        A model fit where a class is present predicts it, and a probability
+        metric is undefined on scored rows that lack it, so every class must
+        be in the test rows and in the validation rows of every fold. A
+        fit's own holdouts (early stopping, calibration) stratify only
+        classes of `MIN_STRATUM_ROWS` rows and may otherwise drop one, so
+        every training fold must hold that many of each class.
+
+        Args:
+            labels: The class of each row of the table, as text.
+            thin: Each thin class and its rows.
+
+        Returns:
+            Each thin class short in some part, mapped to those parts
+            (`test`, `fold k training`, `fold k validation`).
+        """
+        dev = labels[self.development]
+        parts = {"test": (labels[self.test], THIN_TEST_ROWS)}
+        for k, (fit, check) in enumerate(self.folds):
+            parts[f"fold {k} training"] = (dev[fit], MIN_STRATUM_ROWS)
+            parts[f"fold {k} validation"] = (dev[check], 1)
+        missing = {
+            label: [
+                name
+                for name, (rows, least) in parts.items()
+                if int((rows == label).sum()) < least
+            ]
+            for label in sorted(thin)
+        }
+        return {label: names for label, names in missing.items() if names}
 
 
 @dataclasses.dataclass(slots=True)
@@ -195,24 +273,21 @@ class Split:
     test: Lockbox
 
 
-def tuplify(values: numpy.ndarray) -> tuple[int, ...]:
-    """Converts an index array to a tuple of Python ints.
-
-    Args:
-        values: Row ids or positions.
-
-    Returns:
-        The same values, in order, as plain Python ints.
-    """
-    return tuple(int(v) for v in values)
-
-
 class Partitioner(abc.ABC):
     """One validation protocol (holdout + cross-validation folds).
+
+    A subclass that sets its own `name` registers itself in `strategies`
+    under that name, so the splitter finds it by its configured name.
 
     Attributes:
         name: Strategy name used in configuration.
         scope: Task types the strategy can serve.
+        exchangeable: Whether the strategy draws rows as exchangeable, so
+            the splitter counts the test rows that repeat a development
+            record (`Splitter.disclose`).
+        declared: Whether the manifest records the declared
+            `validation.entities`.
+        strategies: Every registered strategy by name.
         data: The data section of the project specification.
         validation: The validation section of the project specification.
         task: The resolved task type.
@@ -220,6 +295,19 @@ class Partitioner(abc.ABC):
 
     name: ClassVar[str]
     scope: ClassVar[frozenset[tasks.Task]] = frozenset(tasks.Task)
+    exchangeable: ClassVar[bool] = False
+    declared: ClassVar[bool] = False
+    strategies: ClassVar[dict[str, type["Partitioner"]]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a subclass that names its own strategy.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        if "name" in vars(cls):
+            Partitioner.strategies[cls.name] = cls
 
     def __init__(self, spec: tasks.Config, task: tasks.Task) -> None:
         """Initializes the strategy.
@@ -260,3 +348,20 @@ class Partitioner(abc.ABC):
         Raises:
             BlockedError: If a leakage-free split is impossible.
         """
+
+    def reserve(
+        self,
+        frame: pandas.DataFrame,  # noqa: ARG002 -- hook that the stratified strategy overrides and reads the frame in
+        part: Partition,
+    ) -> Partition:
+        """Moves rows between the drawn parts; most strategies keep them.
+
+        Args:
+            frame: The full dataset including the target column.
+            part: The partition this strategy drew.
+
+        Returns:
+            `part` itself. The stratified strategy gives each class its test
+            rows instead.
+        """
+        return part

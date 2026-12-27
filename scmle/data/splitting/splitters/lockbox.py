@@ -7,11 +7,14 @@ separate process, is `scmle.assurance.custody.vault.Vault`.
 
 import abc
 import dataclasses
+import logging
 import secrets
 
 import pandas
 
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 
 class Lockbox(abc.ABC):

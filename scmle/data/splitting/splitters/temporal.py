@@ -8,6 +8,7 @@ side of the test split and of every fold.
 """
 
 from collections.abc import Hashable
+import logging
 
 import numpy
 import pandas
@@ -21,65 +22,7 @@ from scmle.data.splitting.splitters.partitions import MIN_ROLLING_TRAIN
 from scmle.data.splitting.splitters.partitions import Partition
 from scmle.data.splitting.splitters.partitions import Partitioner
 
-
-def untie(times: numpy.ndarray, folds: list[Fold], least: int) -> list[Fold]:
-    """Keeps every fold's training rows strictly before its validation rows.
-
-    A time-ordered fold cut by row count can put rows of one timestamp in
-    both its training and its validation part; those training rows are
-    dropped, so no timestamp sits on both sides.
-
-    Args:
-        times: Timestamp of each development position.
-        folds: `(train, validation)` position arrays.
-        least: Fewest training rows a fold may keep.
-
-    Returns:
-        The folds in order, each training part cut to rows earlier than its
-        validation part's first timestamp; a fold left with fewer than
-        `least` training rows is dropped.
-    """
-    kept = []
-    for fit, held in folds:
-        trimmed = fit[times[fit] < times[held].min()]
-        if len(trimmed) >= least:
-            kept.append((trimmed, held))
-    return kept
-
-
-def apart(
-    entities: numpy.ndarray, folds: list[Fold], least: int, seed: int
-) -> list[Fold]:
-    """Keeps every entity on one side of every fold.
-
-    The development entities are dealt at random into one team per fold;
-    fold `k` validates on team `k` alone and trains on the other teams, so
-    no entity is in both parts of a fold and each is validated in one fold.
-
-    Args:
-        entities: Entity of each development position.
-        folds: `(train, validation)` position arrays.
-        least: Fewest training rows a fold may keep.
-        seed: Seed of the deal.
-
-    Returns:
-        The folds in order, each cut to its team's validation rows and the
-        other teams' training rows; a fold left with fewer than `least`
-        training rows or no validation row is dropped.
-    """
-    if not folds:
-        return []
-    names = sorted(set(entities.tolist()), key=str)
-    order = numpy.random.default_rng(seed).permutation(len(names))
-    team = {names[i]: rank % len(folds) for rank, i in enumerate(order)}
-    labels = numpy.array([team[e] for e in entities.tolist()])
-    kept = []
-    for index, (fit, held) in enumerate(folds):
-        trimmed = fit[labels[fit] != index]
-        chosen = held[labels[held] == index]
-        if len(trimmed) >= least and len(chosen):
-            kept.append((trimmed, chosen))
-    return kept
+logger = logging.getLogger(__name__)
 
 
 class Chronology(Partitioner):
@@ -92,6 +35,69 @@ class Chronology(Partitioner):
     """
 
     name = "temporal"
+    declared = True
+
+    @staticmethod
+    def untie(
+        times: numpy.ndarray, folds: list[Fold], least: int
+    ) -> list[Fold]:
+        """Keeps every fold's training rows strictly before its validation rows.
+
+        A time-ordered fold cut by row count can put rows of one timestamp in
+        both its training and its validation part; those training rows are
+        dropped, so no timestamp sits on both sides.
+
+        Args:
+            times: Timestamp of each development position.
+            folds: `(train, validation)` position arrays.
+            least: Fewest training rows a fold may keep.
+
+        Returns:
+            The folds in order, each training part cut to rows earlier than its
+            validation part's first timestamp; a fold left with fewer than
+            `least` training rows is dropped.
+        """
+        kept = []
+        for fit, held in folds:
+            trimmed = fit[times[fit] < times[held].min()]
+            if len(trimmed) >= least:
+                kept.append((trimmed, held))
+        return kept
+
+    @staticmethod
+    def apart(
+        entities: numpy.ndarray, folds: list[Fold], least: int, seed: int
+    ) -> list[Fold]:
+        """Keeps every entity on one side of every fold.
+
+        The development entities are dealt at random into one team per fold;
+        fold `k` validates on team `k` alone and trains on the other teams, so
+        no entity is in both parts of a fold and each is validated in one fold.
+
+        Args:
+            entities: Entity of each development position.
+            folds: `(train, validation)` position arrays.
+            least: Fewest training rows a fold may keep.
+            seed: Seed of the deal.
+
+        Returns:
+            The folds in order, each cut to its team's validation rows and the
+            other teams' training rows; a fold left with fewer than `least`
+            training rows or no validation row is dropped.
+        """
+        if not folds:
+            return []
+        names = sorted(set(entities.tolist()), key=str)
+        order = numpy.random.default_rng(seed).permutation(len(names))
+        team = {names[i]: rank % len(folds) for rank, i in enumerate(order)}
+        labels = numpy.array([team[e] for e in entities.tolist()])
+        kept = []
+        for index, (fit, held) in enumerate(folds):
+            trimmed = fit[labels[fit] != index]
+            chosen = held[labels[held] == index]
+            if len(trimmed) >= least and len(chosen):
+                kept.append((trimmed, chosen))
+        return kept
 
     def embargo(self, frame: pandas.DataFrame) -> int:
         """Rows dropped between training and later windows.
@@ -284,21 +290,25 @@ class Chronology(Partitioner):
             "evaluations use the largest training window"
         )
         notes += self.remark()
-        windows = untie(
+        windows = self.untie(
             self.times(frame)[dev_ids],
             list(splitter.split(numpy.arange(len(dev_ids)))),
             1,
         )
         entities = self.entities(frame)
         if entities is not None:
-            windows = apart(entities[dev_ids], windows, 1, self.validation.seed)
+            windows = self.apart(
+                entities[dev_ids], windows, 1, self.validation.seed
+            )
         if len(windows) < MIN_FOLDS:
             raise errors.BlockedError(
                 f"only {len(windows)} temporal fold(s) keep tied timestamps "
                 "and declared unseen entities on one side; add data or use "
                 "fewer folds"
             )
-        return Partition(dev_ids, test_ids, windows[::-1], notes)
+        return Partition(
+            development=dev_ids, test=test_ids, folds=windows[::-1], notes=notes
+        )
 
 
 class Rolling(Chronology):
@@ -350,10 +360,12 @@ class Rolling(Chronology):
                     numpy.arange(held_start, held_end),
                 )
             )
-        windows = untie(self.times(frame)[dev_ids], windows, MIN_ROLLING_TRAIN)
+        windows = self.untie(
+            self.times(frame)[dev_ids], windows, MIN_ROLLING_TRAIN
+        )
         entities = self.entities(frame)
         if entities is not None:
-            windows = apart(
+            windows = self.apart(
                 entities[dev_ids],
                 windows,
                 MIN_ROLLING_TRAIN,
@@ -374,7 +386,9 @@ class Rolling(Chronology):
             "folds are listed latest window first",
             *self.remark(),
         ]
-        return Partition(dev_ids, test_ids, windows, notes)
+        return Partition(
+            development=dev_ids, test=test_ids, folds=windows, notes=notes
+        )
 
 
 class Succession(Chronology):
@@ -392,6 +406,7 @@ class Succession(Chronology):
     """
 
     name = "grouped_temporal"
+    declared = False
 
     def labels(self, frame: pandas.DataFrame) -> numpy.ndarray:
         """The group of each row.
@@ -409,8 +424,7 @@ class Succession(Chronology):
         column = self.data.group
         if not column or not self.data.time:
             raise errors.BlockedError(
-                "grouped_temporal validation needs data.group and "
-                "data.time"
+                "grouped_temporal validation needs data.group and data.time"
             )
         values = frame[column].to_numpy()
         if pandas.isna(values).any():
@@ -597,4 +611,6 @@ class Succession(Chronology):
                 f"embargo of {embargo} rows before the test window and before "
                 "each validation window"
             )
-        return Partition(dev_ids, test_ids, windows[::-1], notes)
+        return Partition(
+            development=dev_ids, test=test_ids, folds=windows[::-1], notes=notes
+        )
