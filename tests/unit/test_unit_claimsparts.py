@@ -58,12 +58,12 @@ def test_read_optional_returns_only_json_objects(tmp_path):
     assert files.read(tmp_path / "c.json") is None
 
 
-def test_migrate_moves_an_old_claim_row_to_the_current_keys():
-    row = files.migrate(qualification.Claim, {"claim_id": "h1", "tier": "x"})
+def test_admit_stamps_a_row_and_refuses_another_version():
+    row = files.admit(qualification.Claim, {"identifier": "h1", "tier": "x"})
     assert row["identifier"] == "h1"
-    assert "claim_id" not in row
-    check = files.migrate(qualification.Check, {"check_id": "h1:C"})
-    assert check["identifier"] == "h1:C"
+    assert row["schema_version"] == qualification.Claim.current
+    with pytest.raises(errors.InputError, match="schema version 1"):
+        files.admit(qualification.Check, {"schema_version": 1})
 
 
 def test_recall_refuses_a_missing_or_foreign_claims_file(tmp_path):
