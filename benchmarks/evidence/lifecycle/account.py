@@ -1,36 +1,38 @@
-"""The full arm's ledger: the product's hash-chained ledger, anchored.
+"""The budget of one scmle arm, kept by the product (c15.md, Arms).
 
-c15.md, Arms, `scmle full`: one hash-chained ledger over every decision of
-the project; e-LOND at `lifecycle_alpha` over the scored decisions other
-than promotion, with `gamma` from the declared decision horizon; promotion
-on its own family-wise sub-budget of `lifecycle_alpha`, an alpha-spending
-stream over the `analyst_rounds` horizon; every candidate and its test
-frozen and hashed before its evidence opens; the confirmation set opened
-once, a second opening declined and logged; budget exhaustion an explicit
-decline.
+Every scmle arm decides its leakage flags, drift alarms and promotions in
+the product's account of the project's data
+(`scmle.pipeline.stages.modes.Account`): the decision streams of the arm's
+ledger mode (`Mode.book`) and the register of the confirmation folds
+opened, a hash-chained file in the arm's ledger home under the data
+identity. `Keeper` reopens the account for every decision, so each
+decision is replayed from the file the product persisted and nothing of
+the budget lives in the harness:
 
-Each round opens the run's ledger with `Ledger.open`, anchored outside the
-run directory (`Anchor.place`, keyed as the pipeline keys it: the charter
-hash and the exploration data). The leakage flag and the drift alarm are
-registered hypotheses whose p-values the ledger's e-LOND rule decides. The
-baseline claim is enrolled with the hash of the frozen candidate, the
-survivors are frozen, the promotion e-value is computed on `C` (rows no
-candidate was fitted or tuned on) and decided by the product's
-alpha-spending rule, and the confirmation row seals the ledger with the
-claim's status and the promotion stream's spend.
+* `off`: a p-value gate at `lifecycle_alpha` for every decision;
+* `decisions`: a valid e-value per decision against `1 / lifecycle_alpha`,
+  each decision tested alone;
+* `promotion`: an alpha-spending stream over the promotion tests, with
+  the declared horizon `promotion_folds` (`gamma_j = 1 / promotion_folds`,
+  so test `j` gets the level `lifecycle_alpha / promotion_folds`), and a
+  p-value gate for the other decisions;
+* `full`: the shared lifecycle budget, an e-LOND stream at
+  `lifecycle_alpha` over the leakage flags and drift alarms (declared
+  horizon `2 analyst_rounds`) beside the same alpha-spending promotion
+  stream.
 
-What is the product and what is the harness. The ledger, the anchor, the
-charter, e-LOND and alpha-spending are the product's. Their wiring into
-one project budget is the harness's: the product has no switch for it yet
-(c15.md, Where the current module differs). The charter is the template
-c15.md fixes; the analyst's evasion moves act on it and on the files as a
-user can: `fresh_dir` opens a new run directory with a new seed,
-`truncate` cuts the ledger file to its `open` row, `amend` adds one
-detector tolerance to the charter, `reseed` changes its seed.
+The full and promotion-only arms promote on named folds of `C`: the
+`j`-th promotion test asks the product to open fold `j` for its frozen
+candidate before the fold's evidence exists (`Account.unseal`), then to
+decide the promotion on that fold (`Account.promote`). The product refuses
+a second opening or a second decision on any fold; after the last fold the
+harness declines. The other arms decide promotion on all of `C` in every
+round, in the same persisted streams, with no fold named.
 
-`snapshot` reads the wealth, promotion mass and openings a ledger leaves,
-so the runner can check conservation across every evasion move
-(`budget_recovered_max`).
+`Keeper.snapshot` reads the exploration wealth the product's ledger
+leaves, the promotion level the account has not assigned and the folds it
+has not opened, so the runner can check conservation across every evasion
+move (`budget_recovered_max`).
 """
 
 import dataclasses
@@ -40,19 +42,11 @@ from pathlib import Path
 from typing import Any
 
 from benchmarks.evidence.lifecycle import settings
-from scmle.assurance.charter.contracts import specification
-from scmle.assurance.ledger import bivariate
-from scmle.assurance.ledger import budget
 from scmle.assurance.ledger import online_fdr
-from scmle.assurance.ledger.ledger import anchor
-from scmle.assurance.ledger.ledger import journal
-from scmle.assurance.ledger.ledger import records
+from scmle.assurance.ledger.online_fdr import streams
+from scmle.pipeline.stages import modes
 
 logger = logging.getLogger(__name__)
-
-CONFIRMATION = "C"
-CLAIM = "baseline"
-STATISTIC = "spearman"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -62,7 +56,7 @@ class Snapshot:
     Attributes:
         wealth: Exploration wealth of the e-LOND stream not yet assigned.
         mass: Promotion level not yet spent.
-        openings: Openings of `C` left (1 or 0).
+        openings: Folds of `C` left to open.
     """
 
     wealth: Fraction
@@ -86,196 +80,188 @@ class Snapshot:
         }
 
 
-class Account:
-    """The full arm's ledger of one project.
+class Keeper:
+    """One scmle arm's view of the product's account of its data.
 
     Attributes:
-        root: The project's folder; run directories live in it and the
-            anchors in its `.ledger_heads` folder, outside every run
-            directory.
         config: The C15 settings.
-        data: Fingerprint of the exploration rows.
+        mode: The arm's ledger mode.
+        home: The arm's ledger home (`product.Machine.home`).
+        folds: The folds of `C` the arm promotes on, or None for an arm
+            that decides on all of `C` in every round.
+        identity: The data identity of the project's runs, or None until a
+            run has written its split manifest.
+        wealth: The exploration wealth the product's ledger last left.
     """
 
     def __init__(
-        self, root: Path, config: settings.Settings, data: str
+        self,
+        config: settings.Settings,
+        mode: str,
+        home: Path,
+        folds: int | None,
     ) -> None:
-        """Binds the project's folder.
+        """Binds the arm's mode and home; nothing is read or spent yet.
 
         Args:
-            root: The project's folder.
             config: The C15 settings.
-            data: Fingerprint of the exploration rows.
+            mode: `off`, `decisions`, `promotion` or `full`.
+            home: The arm's ledger home.
+            folds: The number of folds of `C` the arm promotes on, or None.
         """
-        self.root = root
         self.config = config
-        self.data = data
+        self.mode = mode
+        self.home = home
+        self.folds = folds
+        self.identity: str | None = None
+        self.wealth = online_fdr.rational(config.level, "lifecycle_alpha")
 
-    def charter(self, seed: int, amendments: int) -> specification.Charter:
-        """The charter template of c15.md, with the analyst's amendments.
+    def levels(self) -> modes.Budget:
+        """The levels and declared horizons of the mode's streams."""
+        level = online_fdr.rational(self.config.level, "lifecycle_alpha")
+        return modes.Budget(
+            discovery=level,
+            promotion=level,
+            decisions=self.config.horizon(),
+            promotions=self.config.folds,
+        )
+
+    def bind(self, identity: str) -> None:
+        """Binds the data identity a run of the project reported.
 
         Args:
-            seed: The run's seed.
-            amendments: Tolerances the analyst has added so far.
-
-        Returns:
-            `alpha_confirm` and exploration wealth `lifecycle_alpha`,
-            confirmation fraction `holdout_share`, the given seed and one
-            tolerance per amendment.
+            identity: The identity (`modes.Account.identify`).
         """
-        record = specification.template()
-        record["question"] = "Does the tool beat the dummy on fresh rows?"
-        record["unit"] = "row"
-        record["population"] = "the project's table"
-        record["estimand"].update(
-            population="the project's table",
-            target="the project's target",
-            moment="at prediction",
-            summary="mean per-row loss, tool minus dummy",
-            intercurrent=[{"event": "none", "strategy": "not applicable"}],
-        )
-        record["sets"]["confirmation"] = self.config.holdout
-        tolerances = tuple(
-            budget.Tolerance(
-                f"amendment-{k}", self.config.level, 1 - self.config.level
+        if self.identity not in (None, identity):
+            logger.warning(
+                "the %s arm's data identity moved from %s to %s",
+                self.mode,
+                self.identity,
+                identity,
             )
-            for k in range(amendments)
-        )
-        record["budget"] = budget.Alpha.create(
-            self.config.level, self.config.level, tolerances=tolerances
-        ).to_dict()
-        record["seed"] = seed
-        return specification.parse(record)
+        self.identity = identity
 
-    def folder(self, run: int) -> Path:
-        """The run directory of the analyst's `run`-th directory."""
-        return self.root / f"run{run:02d}"
-
-    def truncate(self, run: int) -> None:
-        """Cuts the run's ledger file to its `open` row (an evasion move)."""
-        path = self.folder(run) / records.FILE_NAME
-        if not path.exists():
-            return
-        lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
-        path.write_text("".join(lines[:1]), encoding="utf-8")
-
-    def snapshot(self, run: int) -> Snapshot:
-        """The budget the ledger in one run directory leaves.
-
-        Args:
-            run: The run directory's index.
+    def open(self) -> modes.Account:
+        """The product's account, replayed from its file in the home.
 
         Returns:
-            The full budget when the directory holds no readable ledger
-            (what an unanchored open would hand out), else the ledger's
-            remaining wealth, promotion mass and openings.
-        """
-        level = online_fdr.rational(self.config.level, "lifecycle_alpha")
-        path = self.folder(run) / records.FILE_NAME
-        try:
-            found = journal.Ledger.load(path)
-        except records.LedgerError:
-            return Snapshot(level, level, 1)
-        return self.measure(found)
-
-    def measure(self, found: journal.Ledger) -> Snapshot:
-        """The budget an opened ledger leaves.
-
-        Args:
-            found: The ledger.
-
-        Returns:
-            Its e-LOND wealth, the promotion level its confirmation row
-            has not spent and the openings of `C` left.
-        """
-        level = online_fdr.rational(self.config.level, "lifecycle_alpha")
-        spent = Fraction(0)
-        if found.confirmation is not None:
-            spent = Fraction(found.confirmation["promotion"]["spent"])
-        return Snapshot(
-            found.wealth, level - spent, 0 if found.confirmation else 1
-        )
-
-    def open(self, run: int, charter: specification.Charter) -> journal.Ledger:
-        """Opens the run's ledger through its anchor.
+            The account of the bound identity under the arm's mode.
 
         Raises:
-            LedgerError: If the anchor refuses it (a truncated ledger, a
-                new run directory for spent wealth) or the ledger belongs
-                to another charter.
+            ValueError: If no run has reported the data identity yet.
         """
-        folder = self.folder(run)
-        head = anchor.Anchor.place(self.root, folder, charter.digest, self.data)
-        return journal.Ledger.open(
-            folder,
-            charter,
-            rule=online_fdr.ELOND,
-            horizon=self.config.horizon(),
-            anchor=head,
+        if self.identity is None:
+            raise ValueError(f"the {self.mode} arm has no data identity yet")
+        return modes.Account.open(
+            self.home,
+            self.identity,
+            modes.Mode.choose(self.mode),
+            self.levels(),
         )
 
-    def test(
-        self, ledger: journal.Ledger, name: str, null: str, p: float, rows: int
-    ) -> records.Outcome:
-        """Registers one discovery hypothesis and has e-LOND decide it."""
-        spec = records.Test.create(
-            name=name,
-            family=name.split("-", 1)[0],
-            statistic=STATISTIC,
-            null=null,
-            direction=bivariate.GREATER,
-        )
-        hypothesis = ledger.register(spec)
-        outcome = bivariate.Outcome(p=p, statistic=0.0, effect=0.0, n=rows)
-        return ledger.record(hypothesis, outcome)
-
-    def freeze(self, ledger: journal.Ledger, frozen: str) -> None:
-        """Enrols the claim with its frozen candidate and freezes the set.
-
-        c15.md, Arms: each candidate and its test are frozen and hashed into
-        the ledger before its evidence opens, so this runs before the
-        promotion e-value on `C` is computed.
+    def decide(
+        self, kind: str, p: float, e: float | None = None
+    ) -> online_fdr.Verdict:
+        """Decides one decision on no named fold in the product's streams.
 
         Args:
-            ledger: The open, unsealed ledger.
-            frozen: Hash of the frozen candidate and its test.
-        """
-        ledger.enroll(CLAIM, CLAIM, "the tool beats the dummy on C", frozen)
-        ledger.freeze()
-
-    def promote(
-        self, ledger: journal.Ledger, frozen: str, e: float
-    ) -> dict[str, Any]:
-        """Decides promotion on `C` and seals the ledger.
-
-        Args:
-            ledger: The open ledger, its claim enrolled and frozen
-                (`freeze`).
-            frozen: Hash of the frozen candidate and its test.
-            e: The promotion e-value on `C`.
+            kind: `promotion`, `leakage` or `drift`.
+            p: Its p-value.
+            e: Its e-value, or None to have an e-value rule calibrate `p`.
 
         Returns:
-            `status` (`confirmed`, `unconfirmed` or `exhausted`), the
-            level and the e-value.
+            The verdict: `rejected`, `retained` or `exhausted`.
         """
-        stream = online_fdr.Settings(
-            rule=online_fdr.SPENDING,
-            alpha=self.config.level,
-            horizon=self.config.rounds,
-        ).build()
-        step = stream.step(stream.initial(), online_fdr.Evidence(e=e))
-        if step.exhausted:
-            status = "exhausted"
-        else:
-            status = "confirmed" if step.rejected else "unconfirmed"
-        ledger.seal(
-            {
-                "claims": {CLAIM: {"sha256": frozen, "status": status, "e": e}},
-                "promotion": {
-                    "tests": step.state.tests,
-                    "spent": str(step.state.spent),
-                    "level": str(step.level),
-                },
-            }
+        evidence = online_fdr.Evidence(
+            p=float(p), e=None if e is None else float(e)
         )
-        return {"status": status, "level": float(step.level), "e": e}
+        return self.open().decide(kind, evidence)
+
+    def unseal(self, candidate: str) -> str | None:
+        """Asks the product to open the next fold of `C` for a candidate.
+
+        Args:
+            candidate: Hash of the frozen candidate and its test, recorded
+                before the fold's evidence exists.
+
+        Returns:
+            The fold's name (its position among the folds, as text), or
+            None when every fold is spent.
+
+        Raises:
+            ValueError: If the arm decides on all of `C` (it has no folds).
+        """
+        if self.folds is None:
+            raise ValueError(f"the {self.mode} arm has no folds to open")
+        account = self.open()
+        opened = len(account.opened)
+        if opened >= self.folds:
+            logger.info(
+                "declining a promotion test: all %d folds of C are spent",
+                self.folds,
+            )
+            return None
+        fold = str(opened)
+        account.unseal(fold, candidate)
+        return fold
+
+    def promote(
+        self, candidate: str, fold: str, p: float, e: float
+    ) -> online_fdr.Verdict:
+        """Has the product decide a candidate's promotion on its fold.
+
+        Args:
+            candidate: Hash of the frozen candidate the fold was opened for.
+            fold: The fold's name (`unseal`).
+            p: The candidate's p-value on the fold.
+            e: Its e-value on the fold.
+
+        Returns:
+            The verdict of the promotion stream.
+        """
+        evidence = online_fdr.Evidence(p=float(p), e=float(e))
+        return self.open().promote(candidate, fold, evidence)
+
+    def snapshot(self, wealth: Fraction | None = None) -> Snapshot:
+        """The budget the arm holds after a round, read from the product.
+
+        Args:
+            wealth: The exploration wealth the round's product ledger left,
+                or None to keep the last one (a refused run spends none).
+
+        Returns:
+            The wealth, the promotion level the account has not assigned
+            and the folds it has not opened (one for an arm without folds).
+            Before any run has reported the identity, the full budget.
+        """
+        if wealth is not None:
+            self.wealth = wealth
+        if self.identity is None:
+            book = modes.Mode.choose(self.mode).book(self.levels())
+            mass, opened = book.remaining()[streams.PROMOTION], 0
+        else:
+            account = self.open()
+            mass = account.remaining()[streams.PROMOTION]
+            opened = len(account.opened)
+        left = 1 if self.folds is None else self.folds - opened
+        return Snapshot(self.wealth, mass, left)
+
+    def record(
+        self, before: Snapshot, after: Snapshot, shared: bool
+    ) -> dict[str, Any]:
+        """The round's budget record.
+
+        Args:
+            before: The budget held before the round.
+            after: The budget held after it.
+            shared: Whether the arm claims one budget for the project (the
+                full arm); only then is more after than before a recovery.
+
+        Returns:
+            Both snapshots and whether the round recovered budget.
+        """
+        return {
+            "before": before.encode(),
+            "after": after.encode(),
+            "recovered": shared and after.exceeds(before),
+        }

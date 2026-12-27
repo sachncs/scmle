@@ -151,25 +151,25 @@ class Tests:
             drawn += size
         return (1 + exceed) / (permutations + 1)
 
-    def precision(self, rounds: int, level: float) -> float:
+    def precision(self, folds: int, level: float) -> float:
         """The prior precision of `mixture`, per unit of `V`.
 
         The mixture is close to the best fixed `lambda` when the prior's
         scale matches the `lambda` at which the evidence just reaches the
-        smallest bar an arm uses, `1 / (lifecycle_alpha / analyst_rounds)`
-        (the full arm's per-round promotion level). At that bar the best
-        `lambda` is `S / V` with `S^2 / (2 V) = ln(rounds / level)`, so
-        the prior's variance `1 / rho` matches `(S / V)^2` at
-        `rho = V / (2 ln(rounds / level))`.
+        bar of a promotion test under the full arm's alpha-spending,
+        `1 / (lifecycle_alpha / promotion_folds)`, the largest bar an arm
+        uses. At that bar the best `lambda` is `S / V` with
+        `S^2 / (2 V) = ln(folds / level)`, so the prior's variance
+        `1 / rho` matches `(S / V)^2` at `rho = V / (2 ln(folds / level))`.
 
         Args:
-            rounds: `analyst_rounds`.
+            folds: `promotion_folds`.
             level: `lifecycle_alpha`.
 
         Returns:
-            `c` with `rho = c V`; 0.0944 at the registered values.
+            `c` with `rho = c V`; 0.1355 at the registered values.
         """
-        return 1.0 / (2.0 * math.log(rounds / level))
+        return 1.0 / (2.0 * math.log(folds / level))
 
     def mixture(self, gaps: numpy.ndarray, precision: float) -> float:
         """An e-value that the tool beats the dummy, valid under sign flips.

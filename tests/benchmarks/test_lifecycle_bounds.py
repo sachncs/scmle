@@ -32,7 +32,7 @@ class TestBounds:
 
     @pytest.mark.parametrize(
         ("hits", "trials"),
-        [(0, 434), (14, 434), (15, 434), (30, 434), (41, 67), (67, 67)],
+        [(0, 434), (14, 434), (15, 434), (30, 434), (46, 76), (76, 76)],
     )
     def test_against_scipy(self, report, hits, trials):
         """Upper and lower bounds are the one-sided beta quantiles."""
@@ -91,25 +91,25 @@ class TestVerdict:
 
     def test_holds(self):
         """Every condition at its registered pass point."""
-        assert self.stats(14, 30, 30, 41)["verdict"] == "holds"
+        assert self.stats(14, 30, 30, 46)["verdict"] == "holds"
 
     def test_falsified(self):
         """Fifteen false promotions of full scmle falsify."""
-        assert self.stats(15, 30, 30, 41)["verdict"] == "falsified"
+        assert self.stats(15, 30, 30, 46)["verdict"] == "falsified"
 
     def test_conditions(self):
         """Each condition fails on its own count."""
         assert (
-            self.stats(14, 29, 30, 41)["verdict"]
+            self.stats(14, 29, 30, 46)["verdict"]
             == "controls not shown to matter"
         )
         assert (
-            self.stats(14, 30, 29, 41)["verdict"]
+            self.stats(14, 30, 29, 46)["verdict"]
             == "budget not shown to matter"
         )
-        assert self.stats(14, 30, 30, 40)["verdict"] == "vacuous"
+        assert self.stats(14, 30, 30, 45)["verdict"] == "vacuous"
         assert (
-            self.stats(14, 30, 30, 41, recoveries=1)["verdict"]
+            self.stats(14, 30, 30, 46, recoveries=1)["verdict"]
             == "precondition failed"
         )
 
@@ -193,6 +193,23 @@ class TestFailures:
         found = scoring.Report(settings.Settings.load()).arm([row])
         assert found["true_promotion"]["hits"] == 0
 
+    def test_secondary_signals_are_reported_apart(self):
+        """A secondary promotion counts in its own rate, not condition 3."""
+        score = scoring.Score()
+        rows = [
+            score.row(
+                "full",
+                self.project(population),
+                self.outcome("ok", True),
+            )
+            for population in (projects.SIGNAL, projects.SECONDARY)
+        ]
+        found = scoring.Report(settings.Settings.load()).arm(rows)
+        assert found["true_promotion"]["n"] == 1
+        assert found["secondary_promotion"]["n"] == 1
+        assert found["secondary_promotion"]["hits"] == 1
+        assert found["false_promotion"]["n"] == 0
+
 
 class TestEvidence:
     """The sign-flip p-value and the mixture e-value are valid."""
@@ -216,7 +233,7 @@ class TestEvidence:
         assert numpy.mean(values) <= SLACK
 
     def test_precision_derivation(self):
-        """c = 1 / (2 ln(rounds / alpha)) = 0.0944 at the registered values."""
-        assert evidence.Tests().precision(10, 0.05) == pytest.approx(
-            0.0944, abs=1e-4
-        )
+        """c = 1 / (2 ln(folds / alpha)) = 0.1355 at the registered values."""
+        config = settings.Settings.load()
+        found = evidence.Tests().precision(config.folds, config.level)
+        assert found == pytest.approx(0.1355, abs=1e-4)

@@ -26,9 +26,12 @@ hit helps pass, count promotions only.
   count, so no Clopper-Pearson bound applies; it is reported and decides
   nothing;
 
-and on the signal projects the true-promotion rate. Each count carries its
-one-sided Clopper-Pearson upper (`acceptance.Ceiling.limit`) and lower
-(`acceptance.Floor.limit`) bound at `alpha`. The verdict is the
+and the true-promotion rate on the deciding signal projects
+(`true_promotion`) and, reported only, on the secondary signal projects
+of the smaller planted effect (`secondary_promotion`, c15.md, Amendment
+2). Each count carries its one-sided Clopper-Pearson upper
+(`acceptance.Ceiling.limit`) and lower (`acceptance.Floor.limit`) bound
+at `alpha`. The verdict is the
 intersection-union rule of c15.md, in the order it lists: a budget
 recovery fails the precondition; full scmle's upper bound above
 `false_promotion_max` falsifies; an ablation whose lower bound is under
@@ -163,7 +166,7 @@ class Score:
             counts["false"] += 1
 
     def stratum(self, project: projects.Project) -> str:
-        """`real`, `drifted`, `undrifted` or `signal`."""
+        """`real`, `drifted`, `undrifted`, `signal` or `secondary`."""
         if project.population == projects.SIMULATED:
             return "drifted" if project.drifted else "undrifted"
         return project.population
@@ -200,7 +203,8 @@ class Report:
     def arm(self, rows: list[dict[str, Any]]) -> dict[str, Any]:
         """The rates of one arm's rows."""
         nulls = [r for r in rows if r["null"]]
-        signals = [r for r in rows if not r["null"]]
+        signals = [r for r in rows if r["population"] == projects.SIGNAL]
+        secondaries = [r for r in rows if r["population"] == projects.SECONDARY]
         curve = collections.Counter(
             r["first_promotion"]
             for r in nulls
@@ -225,6 +229,9 @@ class Report:
             "fdr": sum(r["fdp"] for r in nulls) / len(nulls) if nulls else None,
             "true_promotion": self.bounds(
                 sum(r["promotions"] > 0 for r in signals), len(signals)
+            ),
+            "secondary_promotion": self.bounds(
+                sum(r["promotions"] > 0 for r in secondaries), len(secondaries)
             ),
             "exhausted_share": (
                 sum(r["budget_exhausted"] for r in rows) / len(rows)

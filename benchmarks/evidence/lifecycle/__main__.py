@@ -2,13 +2,15 @@
 
     python -m benchmarks.evidence.lifecycle --write
     python -m benchmarks.evidence.lifecycle --write --projects 20 --signals 4
+    python -m benchmarks.evidence.lifecycle --write --secondaries 0
     python -m benchmarks.evidence.lifecycle --write --arms full plain single
     python -m benchmarks.evidence.lifecycle --summary
 
 `--write` runs every arm on every project not yet in `lifecycle.jsonl`
 (the run resumes after an interruption) and then writes
-`lifecycle.json`. Without `--projects` and `--signals` the registered
-counts (`lifecycle_projects`, `signal_projects`) are run. `--stream`
+`lifecycle.json`. Without `--projects`, `--signals` and `--secondaries`
+the registered counts (`lifecycle_projects`, `signal_projects`,
+`secondary_projects`) are run. `--stream`
 names the seed stream; the default is the development stream, whose runs
 decide nothing.
 """
@@ -41,6 +43,12 @@ class Command:
         )
         found.add_argument(
             "--signals", type=int, default=None, help="signal projects"
+        )
+        found.add_argument(
+            "--secondaries",
+            type=int,
+            default=None,
+            help="secondary signal projects",
         )
         found.add_argument(
             "--arms",
@@ -79,8 +87,13 @@ class Command:
             signals = (
                 config.signals if options.signals is None else options.signals
             )
+            secondaries = (
+                config.secondaries
+                if options.secondaries is None
+                else options.secondaries
+            )
             catalog = projects.Catalog(config, options.stream)
-            chosen = catalog.build(count, signals)
+            chosen = catalog.build(count, signals, secondaries)
             names = tuple(options.arms)
             work = runner.Runner(config, options.stream)
             work.run(chosen, names)

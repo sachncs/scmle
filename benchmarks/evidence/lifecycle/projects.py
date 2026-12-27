@@ -18,7 +18,10 @@ table, target, seeds and analyst code.
 * `signal`: simulated tables in cell order with the planted feature `x0`
   moved by `positive_effect` times the standardised target (a class code
   for classification), so the classes differ by Cohen's d of
-  `positive_effect` on it.
+  `positive_effect` on it. These decide condition 3.
+* `secondary`: the same with `secondary_effect` (c15.md, Amendment 2),
+  from seeds of their own; their true-promotion rate is reported and
+  decides nothing.
 
 Exclusions are decided before any arm runs: a real table that fails its
 SHA-256 check or cannot be read, and a draw with fewer than 2 classes or
@@ -49,6 +52,9 @@ CUSTODY = Path(__file__).resolve().parents[1] / "custody.json"
 REAL = "real"
 SIMULATED = "simulated"
 SIGNAL = "signal"
+SECONDARY = "secondary"
+# The populations with a planted effect: every promotion on them is true.
+PLANTED = frozenset({SIGNAL, SECONDARY})
 VALIDATION = "validation"
 # The C4 set's name in the custody document.
 CORPUS = "quality"
@@ -65,7 +71,7 @@ class Project:
 
     Attributes:
         name: Unique name, stable across runs (the resume key).
-        population: `real`, `simulated` or `signal`.
+        population: `real`, `simulated`, `signal` or `secondary`.
         source: The OpenML task id of a real table, or the world.
         kind: `binary`, `multiclass` or `regression`.
         seed: The project's seed from the stream.
@@ -90,7 +96,7 @@ class Project:
     @property
     def null(self) -> bool:
         """Whether the target is independent of the features."""
-        return self.population != SIGNAL
+        return self.population not in PLANTED
 
     def task(self) -> nulls.Null:
         """The C3 task this project draws its table from.
@@ -241,16 +247,20 @@ class Catalog:
         key = f"{self.stream}:{population}:{index}:{attempt}".encode()
         return int(hashlib.sha256(key).hexdigest(), 16) % 2**31
 
-    def build(self, projects: int, signals: int) -> list[Project]:
-        """Every project of the run, nulls interleaved, signals after.
+    def build(
+        self, projects: int, signals: int, secondaries: int
+    ) -> list[Project]:
+        """Every project of the run: nulls interleaved, then the signals.
 
         Args:
             projects: Null projects.
-            signals: Signal projects.
+            signals: Deciding signal projects (`positive_effect`).
+            secondaries: Secondary signal projects (`secondary_effect`).
 
         Returns:
             The projects; real and simulated nulls alternate so that a
-            partial run holds both populations.
+            partial run holds both populations; the deciding signal
+            projects come before the secondary ones.
         """
         real = self.config.real(projects)
         reals = [self.real(i) for i in range(real)]
@@ -259,7 +269,8 @@ class Catalog:
         for index in range(max(len(reals), len(simulated))):
             ordered.extend(reals[index : index + 1])
             ordered.extend(simulated[index : index + 1])
-        ordered.extend(self.planted(i) for i in range(signals))
+        ordered.extend(self.planted(i, SIGNAL) for i in range(signals))
+        ordered.extend(self.planted(i, SECONDARY) for i in range(secondaries))
         return ordered
 
     def cells(self) -> list[tuple[str, str, int]]:
@@ -310,19 +321,29 @@ class Catalog:
                 return project
         raise errors.InputError(f"cell {world}/{kind}/{rows} is exhausted")
 
-    def planted(self, index: int) -> Project:
-        """The `index`-th signal project."""
+    def planted(self, index: int, population: str) -> Project:
+        """The `index`-th project of a planted population.
+
+        Args:
+            index: Its position in the population.
+            population: `signal` (`positive_effect`) or `secondary`
+                (`secondary_effect`).
+
+        Returns:
+            The project, replaced while excluded.
+        """
         cells = self.cells()
         world, kind, rows = cells[index % len(cells)]
+        effect = {SIGNAL: self.config.effect, SECONDARY: self.config.secondary}
         for attempt in range(ATTEMPTS):
             project = Project(
-                name=f"signal-{index:03d}",
-                population=SIGNAL,
+                name=f"{population}-{index:03d}",
+                population=population,
                 source=world,
                 kind=kind,
-                seed=self.seed(SIGNAL, index, attempt),
+                seed=self.seed(population, index, attempt),
                 rows=rows,
-                effect=self.config.effect,
+                effect=effect[population],
             )
             if self.usable(project):
                 return project

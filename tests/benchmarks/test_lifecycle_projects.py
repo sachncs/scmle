@@ -18,8 +18,9 @@ from scmle.contracts import errors
 DRAWS = 100
 LEVEL = 0.05
 MOST = int(stats.binom.ppf(0.999, DRAWS, LEVEL))
-# A planted standardised effect of 0.5 at 300 rows gives a rank
-# correlation near 0.2 (binary, d = 0.5); its p-value is far under LEVEL.
+# A planted standardised effect of 0.5 (`secondary_effect`) at 300 rows
+# gives a rank correlation near 0.2 (binary, d = 0.5), and 1.0
+# (`positive_effect`) one near 0.4; either p-value is far under LEVEL.
 PLANTED = 0.001
 
 
@@ -76,10 +77,13 @@ class TestNulls:
             found += stats.spearmanr(values[keep], codes[keep]).pvalue < LEVEL
         assert found <= MOST
 
-    def test_signal_carries_the_planted_effect(self, config):
-        """A signal project's x0 is associated with its target."""
+    @pytest.mark.parametrize(
+        "population", [projects.SIGNAL, projects.SECONDARY]
+    )
+    def test_signal_carries_the_planted_effect(self, config, population):
+        """A signal or secondary project's x0 is associated with its target."""
         catalog = projects.Catalog(config, settings.STREAM)
-        project = catalog.planted(0)
+        project = catalog.planted(0, population)
         frame = project.draw()
         codes = frame[nulls.TARGET].astype("category").cat.codes.to_numpy(float)
         values = frame["x0"].to_numpy(float)
@@ -119,6 +123,29 @@ class TestCatalog:
         shift = numpy.nanmean(batch[column]) - numpy.nanmean(table)
         assert len(batch) == config.batch
         assert shift > config.shift / 2
+
+    def test_the_planted_populations_carry_their_effects(self, config):
+        """Deciding signals carry positive_effect, secondaries the smaller.
+
+        The secondary projects come after the deciding ones, with seeds of
+        their own, and neither counts as null.
+        """
+        catalog = projects.Catalog(config, settings.STREAM)
+        chosen = catalog.build(1, 2, 2)
+        planted = [p for p in chosen if not p.null]
+        assert [p.population for p in planted] == [
+            projects.SIGNAL,
+            projects.SIGNAL,
+            projects.SECONDARY,
+            projects.SECONDARY,
+        ]
+        effects = {p.population: p.effect for p in planted}
+        assert effects == {
+            projects.SIGNAL: config.effect,
+            projects.SECONDARY: config.secondary,
+        }
+        assert config.secondary < config.effect
+        assert planted[0].seed != planted[2].seed
 
     def test_acceptance_tables_are_refused(self):
         """A table whose custody split is not validation is never read."""

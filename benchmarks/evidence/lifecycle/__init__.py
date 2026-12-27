@@ -14,13 +14,20 @@ Modules:
 * `projects`: the null generator (permuted validation tables and simulated
   worlds with monitoring batches) and the signal generator.
 * `analyst`: the adaptive analyst every arm shares.
-* `engine`: the carve, fits, evidence and gates the scmle arms share.
+* `engine`: the carve, folds, gates and promotion rule every arm shares.
 * `evidence`: the per-row losses and the tests.
-* `account`: the full arm's anchored product ledger.
+* `product`: one round of a scmle arm through `scmle.api.project.Project`
+  under the arm's ledger mode.
+* `account`: a scmle arm's view of the product's account of its data
+  (`scmle.pipeline.stages.modes.Account`: the mode's persisted decision
+  streams and the opened folds of the confirmation set) and its budget.
 * `arms`, `rivals`: the six arms; `competitor` runs AutoGluon and FLAML in
-  their own pinned environments.
+  their own environments, pinned by the lock files `autogluon.txt` and
+  `flaml.txt`.
 * `scoring`: rows, rates, Clopper-Pearson bounds and the verdict.
 * `runner`: the append-only, resumable run.
+* `power`: the simulated true-promotion chance of each confirmation design
+  (c15.md, Sample size).
 
     python -m benchmarks.evidence.lifecycle --write
     python -m benchmarks.evidence.lifecycle --write --projects 20 --arms full

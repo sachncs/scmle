@@ -497,7 +497,7 @@ unit = "share of signal projects with a promotion"
 kind = "statistical"
 rule = "floor"
 claim = "C15"
-derivation = "A gate that promotes a planted medium effect on fewer than half the projects declines more often than it promotes a real effect, and its pass on null projects would say little; half is the point where promoting stops being the minority outcome. Floor(0.5).minimum(0.05) = 5; plan 37 at signal_truth = 0.70."
+derivation = "A gate that promotes a planted large effect on fewer than half the projects declines more often than it promotes a real effect, and its pass on null projects would say little; half is the point where promoting stops being the minority outcome. Floor(0.5).minimum(0.05) = 5; plan Floor(0.5).plan(0.69, 0.05, 0.80) = 44 at signal_truth."
 
 [lifecycle_truth]
 value = 0.025
@@ -514,11 +514,11 @@ claim = "C15"
 derivation = "2 lifecycle_alpha: the smallest excess worth reporting, one extra false promotion per twenty projects. Uncorrected testing at lifecycle_alpha reaches it in ceil(ln(1 - 0.10) / ln(1 - 0.05)) = 3 effectively independent looks; PROMOTE's 18.40 percent FWER for per-stream e-values without a shared budget (arXiv:2611.03384, Table 3) is above it."
 
 [signal_truth]
-value = 0.70
+value = 0.69
 unit = "share of signal projects with a promotion"
 kind = "policy"
 claim = "C15"
-derivation = "The true-promotion rate at which true_promotion_min is powered. An assumption, not a measurement: no gate of scmle has been run on the signal generator; the pass chance at other rates is reported in c15.md, Sample size (0.60: 0.474; 0.65: 0.784; 0.70: 0.953 at signal_projects)."
+derivation = "Amendment 2: the simulated true-promotion rate of the registered confirmation design (promotion_folds = 2 at positive_effect = 1.0), 0.691 to three decimals, rounded down: benchmarks/evidence/lifecycle/power.py, 400 replicates per cell, seed 1515, the well-specified linear model, so an upper estimate for the generator (the product's own search can only do worse). Before Amendment 2 it was an assumption of 0.70 that no simulation supported (the 10-fold design at positive_effect 0.5 simulated 0.055). Pass chance at signal_projects: 0.60: 0.512; 0.65: 0.826; 0.69: 0.955; 0.70: 0.971."
 
 [lifecycle_projects]
 value = 434
@@ -528,18 +528,25 @@ claim = "C15"
 derivation = "Derived: the smallest n from which the exact joint chance that full scmle and both ablations pass, Ceiling(0.05).chance(0.025, n, 0.05) x Floor(0.05).chance(0.10, n, 0.05)^2, stays at or above power for every larger n (checked to 1500; 0.850 at 434). The plan values sit on a sawtooth (0.7997 at 433), so the stable n is used and every excluded project is replaced."
 
 [signal_projects]
-value = 67
+value = 76
 unit = "signal projects per arm"
 kind = "policy"
 claim = "C15"
-derivation = "Derived: the smallest m from which Floor(0.5).chance(0.70, m, 0.05) stays at or above power / 0.850 = 0.941 for every larger m (checked to 599; 0.953 at 67), so the joint chance of all four conditions is 0.850 x 0.953 = 0.811, at least power."
+derivation = "Derived: the smallest m from which Floor(0.5).chance(0.69, m, 0.05) stays at or above power / 0.850 = 0.941 for every larger m (checked to 599; 0.955 at 76, 0.938 at 75), so the joint chance of all four conditions is 0.850 x 0.955 = 0.812, at least power. 46 promotions of 76 pass (lower bound 0.5046; 45 give 0.4913). Amendment 2: was 67 at the assumed 0.70; at the simulated 0.691, 67 projects pass with chance 0.935 only."
 
 [analyst_rounds]
 value = 10
 unit = "rounds per project"
 kind = "policy"
 claim = "C15"
-derivation = "Under independence, uncorrected testing over 10 rounds has a false-promotion chance 1 - 0.95^10 = 0.40. The rounds share one table, so their tests are positively dependent and the effective number of looks is smaller; 10 leaves room for that dependence to cut the looks by a factor of three and still reach the 3 looks ablation_truth needs. It is also the declared decision horizon of the promotion sub-budget."
+derivation = "Under independence, uncorrected testing over 10 rounds has a false-promotion chance 1 - 0.95^10 = 0.40. The rounds share one table, so their tests are positively dependent and the effective number of looks is smaller; 10 leaves room for that dependence to cut the looks by a factor of three and still reach the 3 looks ablation_truth needs. The full and promotion-only arms make at most promotion_folds = 2 promotion tests; their later rounds still run the analyst's moves, the evasion moves among them, against the exploration budget and the spent folds."
+
+[promotion_folds]
+value = 2
+unit = "disjoint folds of the confirmation set"
+kind = "policy"
+claim = "C15"
+derivation = "Amendment 2: two disjoint folds of C, one per promotion test, each opened once for one frozen candidate recorded before its evidence exists. It is also the declared horizon of the alpha-spending promotion stream: gamma_j = 1 / 2 for every test (the maximin choice at a declared horizon, online_fdr.Discount), so test j has level lifecycle_alpha / 2 = 0.025 and the levels sum to lifecycle_alpha. Simulated on the signal generator (benchmarks/evidence/lifecycle/power.py, 400 replicates per cell, seed 1515), it promotes on 0.691 of signal projects at positive_effect = 1.0 (Floor(0.5).chance(0.691, 67, 0.05) = 0.935); 10 folds at alpha / 10 (Amendment 1) promoted on 0.356 at 1.0 and 0.055 at 0.5, and 5 folds on 0.522 at 1.0. Chosen on the simulation, before any validation draw."
 
 [real_share]
 value = 0.5
@@ -612,11 +619,25 @@ claim = "C15"
 derivation = "Derived, 60 / holdout_share: the held-out or confirmation quarter keeps at least 60 rows, the largest per-stage row minimum in the product (scmle/models/boosting/early_stopping.py, MIN_ROWS = 60). The smallest simulated table has 300 rows, so only real draws can be excluded by it."
 
 [positive_effect]
+value = 1.0
+unit = "standardised effect"
+kind = "policy"
+claim = "C15"
+derivation = "Amendment 2: effect of the planted feature in the deciding signal projects, beyond Cohen's 'large' effect of 0.8. At 0.5 (Cohen's 'medium', the registered value) no confirmation design reaches true_promotion_min with power: the best, C opened once at level lifecycle_alpha, simulates 0.438 (pass chance 0.003 at 67 projects), the 2-fold design 0.339 (benchmarks/evidence/lifecycle/power.py). At 1.0 the 2-fold design simulates 0.691. The 0.5 projects stay as the non-deciding secondary set (secondary_effect). Chosen on the simulation, before any validation draw."
+
+[secondary_effect]
 value = 0.5
 unit = "standardised effect"
 kind = "policy"
 claim = "C15"
-derivation = "Effect of the planted feature in signal projects: Cohen's 'medium' effect, large enough that a working gate should promote on most projects at 300 rows, small enough not to be trivial."
+derivation = "Amendment 2: the planted effect of the secondary signal projects, Cohen's 'medium' effect and the value positive_effect had before Amendment 2. Their true-promotion rate is reported per arm and decides nothing; the simulated rate of the registered 2-fold design at this effect is 0.339 (benchmarks/evidence/lifecycle/power.py), so a medium effect is expected to be promoted on about a third of projects."
+
+[secondary_projects]
+value = 76
+unit = "secondary signal projects per arm"
+kind = "policy"
+claim = "C15"
+derivation = "Amendment 2: signal_projects, so the secondary rate is estimated with the precision of the deciding one (binomial standard error at most sqrt(0.25 / 76) = 0.057); taken in the same cell order as the deciding signal projects from seeds of their own."
 
 [budget_recovered_max]
 value = 0

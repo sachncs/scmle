@@ -11,6 +11,8 @@ from benchmarks.evidence.lifecycle import projects
 from benchmarks.evidence.lifecycle import settings
 
 COLUMNS = tuple(f"x{i}" for i in range(8))
+# Rounds of the product-backed determinism check: a baseline and a move.
+TWO = 2
 
 
 class Scripted:
@@ -97,7 +99,12 @@ class TestAnalyst:
     def test_real_arm_is_deterministic_under_a_seed(
         self, config, project, tmp_path
     ):
-        """Two runs of an scmle arm on one project agree round by round."""
+        """Two runs of an scmle arm on one project agree round by round.
+
+        Two rounds keep the four product runs short; the second round's
+        configuration already depends on the first round's result.
+        """
+        config = dataclasses.replace(config, rounds=TWO)
         histories = []
         for attempt in ("first", "second"):
             shared = engine.Engine(project, config)

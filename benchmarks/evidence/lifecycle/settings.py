@@ -62,8 +62,10 @@ class Settings:
             (`true_promotion_min`).
         projects: Null projects per arm (`lifecycle_projects`).
         signals: Signal projects per arm (`signal_projects`).
-        rounds: Rounds of the analyst (`analyst_rounds`), also the declared
-            promotion horizon.
+        rounds: Rounds of the analyst (`analyst_rounds`).
+        folds: Disjoint folds of the confirmation set, one per promotion
+            test, and the declared horizon of the promotion stream
+            (`promotion_folds`).
         share: Share of null projects from real tables (`real_share`).
         drifting: Share of simulated null projects with planted drift
             (`drift_share`).
@@ -76,8 +78,12 @@ class Settings:
         wall: Seconds after which a run is killed (`wall_limit`).
         drop: Share of features the drop move removes (`drop_share`).
         rows: Fewest labelled rows of a usable draw (`rows_min`).
-        effect: Planted standardised effect of signal projects
-            (`positive_effect`).
+        effect: Planted standardised effect of the deciding signal
+            projects (`positive_effect`).
+        secondary: Planted standardised effect of the secondary signal
+            projects, reported and deciding nothing (`secondary_effect`).
+        secondaries: Secondary signal projects per arm
+            (`secondary_projects`).
         recovered: Most budget an evasion move may recover
             (`budget_recovered_max`).
     """
@@ -90,6 +96,7 @@ class Settings:
     projects: int
     signals: int
     rounds: int
+    folds: int
     share: float
     drifting: float
     shift: float
@@ -101,6 +108,8 @@ class Settings:
     drop: float
     rows: int
     effect: float
+    secondary: float
+    secondaries: int
     recovered: int
 
     NAMES = {
@@ -112,6 +121,7 @@ class Settings:
         "projects": "lifecycle_projects",
         "signals": "signal_projects",
         "rounds": "analyst_rounds",
+        "folds": "promotion_folds",
         "share": "real_share",
         "drifting": "drift_share",
         "shift": "drift_shift",
@@ -123,13 +133,17 @@ class Settings:
         "drop": "drop_share",
         "rows": "rows_min",
         "effect": "positive_effect",
+        "secondary": "secondary_effect",
+        "secondaries": "secondary_projects",
         "recovered": "budget_recovered_max",
     }
     COUNTS = frozenset(
         {
             "projects",
             "signals",
+            "secondaries",
             "rounds",
+            "folds",
             "batch",
             "permutations",
             "budget",

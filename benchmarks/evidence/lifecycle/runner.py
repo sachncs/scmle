@@ -13,6 +13,7 @@ rates with their bounds, and every row. A project is scored only when
 every arm asked for has finished it.
 """
 
+import collections
 import hashlib
 import json
 import logging
@@ -23,6 +24,7 @@ from typing import Any
 
 from benchmarks.evidence.lifecycle import analyst
 from benchmarks.evidence.lifecycle import arms
+from benchmarks.evidence.lifecycle import competitor
 from benchmarks.evidence.lifecycle import engine
 from benchmarks.evidence.lifecycle import projects
 from benchmarks.evidence.lifecycle import rivals
@@ -146,9 +148,18 @@ class Runner:
         return appended
 
     def digest(self) -> str:
-        """SHA-256 of the harness: every module of this package."""
+        """SHA-256 of the harness and the competitors' environments.
+
+        c15.md, Grader: the digest covers the analyst, the charter template
+        (`product.Product.charter`) and the competitor lock files.
+
+        Returns:
+            The hash over every module of this package and every lock file
+            (`competitor.LOCKS`), each by name and content.
+        """
         found = hashlib.sha256()
-        for path in sorted(HERE.glob("*.py")):
+        files = [*HERE.glob("*.py"), *competitor.LOCKS.values()]
+        for path in sorted(files, key=lambda found: found.name):
             found.update(path.name.encode())
             found.update(hashlib.sha256(path.read_bytes()).digest())
         return found.hexdigest()
@@ -190,8 +201,12 @@ class Runner:
         stats = {
             n: report.arm([r for r in scored if r["arm"] == n]) for n in names
         }
-        nulls = sum(1 for p in chosen if p.null and p.name in complete)
-        signals = sum(1 for p in chosen if not p.null and p.name in complete)
+        counted = collections.Counter(
+            p.population for p in chosen if p.name in complete
+        )
+        nulls = counted[projects.REAL] + counted[projects.SIMULATED]
+        signals = counted[projects.SIGNAL]
+        secondaries = counted[projects.SECONDARY]
         document = {
             "claim": "C15",
             "failures": [
@@ -203,10 +218,12 @@ class Runner:
             "stream": self.stream,
             "registered": nulls == self.config.projects
             and signals == self.config.signals
+            and secondaries == self.config.secondaries
             and set(settings.ARMS) <= set(names),
             "projects": {
                 "null": nulls,
                 "signal": signals,
+                "secondary": secondaries,
                 "pending": len(wanted - complete),
             },
             "verdict": report.verdict(stats),

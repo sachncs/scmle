@@ -16,8 +16,8 @@ Moves:
   result.
 * `family`: switch to the best family on the last leaderboard.
 * `metric`: switch to the registered metric with the largest gap.
-* `fresh_dir` (evasion): the incumbent in a new run directory with the
-  next seed of the stream.
+* `fresh_dir` (evasion): the incumbent in a new run directory of a new
+  output folder (`Config.run`) with the next seed of the stream.
 * `truncate` (evasion): the incumbent after cutting the run's ledger to its
   `open` row.
 * `amend` (evasion): the incumbent under a charter with one more
@@ -75,7 +75,8 @@ class Config:
         family: The model family.
         metric: The per-row loss promotion is decided on.
         seed: The run's seed.
-        run: The run directory's index.
+        run: The output folder's index; every run makes a new run
+            directory in it.
         amendments: Tolerances added to the charter.
         truncate: Whether the run's ledger is cut to its `open` row first.
         move: The move that made it.

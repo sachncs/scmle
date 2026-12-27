@@ -1,14 +1,20 @@
 """AutoGluon and FLAML, run out of process in their own pinned environments.
 
-c15.md, Arms: AutoGluon (`autogluon.tabular==1.6.4`, preset
-`medium_quality`, in its own Python 3.13 environment) and FLAML
-(`flaml[automl]==2.8.0`, default estimator list) never enter the project
-environment. `Command` builds the line that runs this module's worker
-with `uv run --isolated --no-project --with <pin>`, so uv resolves the
-pinned tool into a throwaway environment and the project's own environment
-and lock file are never touched. The worker imports the tool lazily and
-reads and writes plain CSV and JSON, so it needs nothing but the tool and
-its own dependencies (pandas and numpy come with both tools).
+c15.md, Arms: AutoGluon (`autogluon.tabular==1.6.4` with its LightGBM,
+CatBoost and XGBoost extras, preset `medium_quality`) and FLAML
+(`flaml[automl]==2.8.0`, default estimator list) each run in their own
+Python 3.13 environment and never enter the project environment. Each
+environment is pinned by a lock file beside this module (`LOCKS`:
+`autogluon.txt` and `flaml.txt`, every package at an exact version with
+its hashes, resolved by `uv pip compile --universal --python-version 3.13
+--generate-hashes`), and the runner hashes both files into the harness
+digest (`runner.Runner.digest`). `Command` builds the line that runs this
+module's worker with `uv run --isolated --no-project --python 3.13
+--with-requirements <lock>`, so uv installs exactly the locked packages
+into a throwaway environment and the project's own environment and lock
+file are never touched. The worker imports the tool lazily and reads and
+writes plain CSV and JSON, so it needs nothing but the tool and its own
+dependencies (pandas and numpy are in both locks).
 
     python -m benchmarks.evidence.lifecycle.competitor --tool flaml \
         --input DIR --output FILE --budget 60 --seed 7 --kind binary
@@ -33,15 +39,19 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 MODULE = "benchmarks.evidence.lifecycle.competitor"
-# c15.md, Arms: the pinned competitor versions and AutoGluon's preset and
-# interpreter. FLAML runs its default estimator list. They live here, not
-# in `settings`, so the worker loads without the project environment.
-AUTOGLUON = "autogluon.tabular==1.6.4"
+# c15.md, Arms: the pinned competitor versions, AutoGluon's preset and the
+# interpreter both locks were resolved for. FLAML runs its default
+# estimator list. They live here, not in `settings`, so the worker loads
+# without the project environment.
+AUTOGLUON = "autogluon.tabular[lightgbm,catboost,xgboost]==1.6.4"
 FLAML = "flaml[automl]==2.8.0"
 PRESET = "medium_quality"
 INTERPRETER = "3.13"
 TOOLS = ("autogluon", "flaml")
 PINS = {"autogluon": AUTOGLUON, "flaml": FLAML}
+# The lock file of each tool's environment, resolved from its pin.
+HERE = Path(__file__).resolve().parent
+LOCKS = {tool: HERE / f"{tool}.txt" for tool in TOOLS}
 TARGET = "target"
 # The harness families each tool's own model names belong to.
 GLUON = {
@@ -110,9 +120,9 @@ class Command:
         if tool not in TOOLS:
             raise ValueError(f"tool must be one of {TOOLS}")
         line = ["uv", "run", "--isolated", "--no-project"]
-        if tool == "autogluon":
-            line += ["--python", INTERPRETER]
-        line += ["--with", PINS[tool], "python", "-m", MODULE]
+        line += ["--python", INTERPRETER]
+        line += ["--with-requirements", str(LOCKS[tool])]
+        line += ["python", "-m", MODULE]
         line += [
             "--tool",
             tool,
