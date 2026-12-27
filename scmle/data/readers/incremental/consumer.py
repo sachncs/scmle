@@ -1,12 +1,15 @@
 """The consumer-group boundary with durable commits and acknowledgements."""
 
 from collections.abc import Callable
+import logging
 
 from scmle.contracts import errors
 from scmle.data.readers.incremental import evidence
 from scmle.data.readers.incremental import sources
 from scmle.data.readers.incremental import store
 from scmle.data.readers.incremental import timeline
+
+logger = logging.getLogger(__name__)
 
 
 class Ingestor:
@@ -33,7 +36,7 @@ class Ingestor:
         self,
         source: sources.Source,
         ledger: store.Ledger,
-        consumer_group: str,
+        group: str,
         writer: Callable[[tuple[timeline.Event, ...]], None],
         acknowledge: Callable[[evidence.Acknowledgement], None],
     ) -> None:
@@ -43,21 +46,23 @@ class Ingestor:
             source: The event source.
             ledger: The ledger holding the durable state; it must serve the
                 same source identity.
-            consumer_group: Non-blank name of the consumer group.
+            group: Non-blank name of the consumer group.
             writer: Callable receiving the tuple of unseen events.
             acknowledge: Callable that delivers an acknowledgement to the
                 transport.
 
         Raises:
-            ValueError: If `group` is blank.
+            InputError: If `group` is blank.
             IncrementalError: With code "source_mismatch" if the source and
                 ledger identities differ.
-            TypeError: If `writer` or `acknowledge` is not callable.
+            KindError: If `writer` or `acknowledge` is not callable.
         """
-        group = consumer_group.strip()
+        group = group.strip()
         if not group:
+            logger.debug("the consumer group is blank")
             raise errors.InputError("consumer_group must not be empty")
         if source.identity != ledger.identity:
+            logger.debug("the source does not match the consumer ledger")
             raise timeline.IncrementalError(
                 "source_mismatch",
                 "source does not match consumer ledger",
@@ -65,8 +70,10 @@ class Ingestor:
                 {"source_identity": source.identity},
             )
         if not callable(writer):
+            logger.debug("the sink writer is not callable")
             raise errors.KindError("writer must be callable")
         if not callable(acknowledge):
+            logger.debug("the acknowledge callback is not callable")
             raise errors.KindError("acknowledge must be callable")
         self.source = source
         self.ledger = ledger
@@ -90,6 +97,7 @@ class Ingestor:
         if pending is None:
             return ()
         if pending.consumer != self.group:
+            logger.debug("the pending acknowledgement is another group's")
             raise timeline.IncrementalError(
                 "consumer_group_mismatch",
                 "pending acknowledgement belongs to another consumer group",
@@ -99,6 +107,10 @@ class Ingestor:
         try:
             self.acknowledge(pending)
         except Exception as error:
+            logger.debug(
+                "transport acknowledgement failed; it stays staged",
+                exc_info=True,
+            )
             raise timeline.IncrementalError(
                 "acknowledgement_failed",
                 "transport acknowledgement failed; retry is required",
@@ -109,6 +121,9 @@ class Ingestor:
                 },
             ) from error
         self.ledger.retract()
+        logger.info(
+            "delivered an acknowledgement of %d events", len(pending.events)
+        )
         return pending.events
 
     def consume(self, limit: int = 1_000) -> evidence.Consumption:
@@ -126,7 +141,7 @@ class Ingestor:
         """
         self.handoff()
         batch = self.ledger.read(self.source, limit)
-        event_ids = tuple(
+        identities = tuple(
             sorted(
                 set(batch.identities) | set(batch.duplicates) | set(batch.late)
             )
@@ -134,7 +149,7 @@ class Ingestor:
         acknowledgement = evidence.Acknowledgement(
             source=self.source.identity,
             consumer=self.group,
-            events=event_ids,
+            events=identities,
             checkpoint=batch.checkpoint,
         )
         receipt = self.ledger.finalize(

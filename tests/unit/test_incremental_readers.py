@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+from scmle.data.readers import connectors
 from scmle.data.readers import incremental
 
 
@@ -118,7 +119,7 @@ def test_event_stream_source_polls_bounded_batches_with_retry_and_checkpoint():
     source = incremental.Stream(
         "kafka://cluster/orders",
         read,
-        budget=incremental.connectors.Retries(limit=1),
+        budget=connectors.Retries(limit=1),
     )
 
     first = source.read(limit=2)
@@ -211,7 +212,7 @@ def test_idempotent_sink_commit_filters_duplicates_and_persists_receipt(
     assert second.accepted == ()
     assert second.duplicates == ("a", "b")
     assert [item.identifier for item in written] == ["a", "b"]
-    assert first.to_dict()["checkpoint"]["sequence"] == 2
+    assert first.encode()["checkpoint"]["sequence"] == 2
 
 
 def test_idempotent_sink_keeps_state_unchanged_when_writer_fails(tmp_path):

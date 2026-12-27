@@ -89,7 +89,7 @@ class Interruptions(workspace.Workspace):
             # handled: expected bind rejection recorded as rejected=True
             # evidence
             rejected = True
-        self.write(self.root / "stale-checkpoint.json", checkpoint.to_dict())
+        self.write(self.root / "stale-checkpoint.json", checkpoint.encode())
         return (
             self.artifact(
                 scenario,

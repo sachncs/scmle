@@ -80,16 +80,16 @@ def test_encodings_are_detected_from_the_first_bytes(tmp_path):
     legacy.write_bytes("name,n\ncafé,1\nnaïve,2\n".encode("cp1252"))
     wide = tmp_path / "wide.csv"
     wide.write_bytes("name,n\nx,1\n".encode("utf-16"))
-    assert stream.detect(legacy.read_bytes()) == "cp1252"
-    assert stream.detect(wide.read_bytes()) == "utf-16"
-    assert stream.detect("é".encode()[:1]) == "utf-8"
+    assert stream.Chunks(legacy, 1).detect(legacy.read_bytes()) == "cp1252"
+    assert stream.Chunks(wide, 1).detect(wide.read_bytes()) == "utf-16"
+    assert stream.Chunks(legacy, 1).detect("é".encode()[:1]) == "utf-8"
     assert joined(tabular.Csv().chunks(legacy, 1))["name"].tolist() == [
         "café",
         "naïve",
     ]
     assert joined(tabular.Csv().chunks(wide, 5))["n"].tolist() == [1]
     with pytest.raises(errors.InputError, match="NUL bytes"):
-        stream.detect(b"a\x00b")
+        stream.Chunks(legacy, 1).detect(b"a\x00b")
 
 
 def test_streaming_refuses_what_loading_refuses(tmp_path):
@@ -108,7 +108,7 @@ def test_streaming_refuses_what_loading_refuses(tmp_path):
     with pytest.raises(errors.InputError, match="state the delimiter"):
         list(tabular.Csv().chunks(ambiguous, 10))
     with pytest.raises(errors.InputError, match="positive"):
-        list(stream.frames(ragged, 0))
+        list(stream.Chunks(ragged, 0).frames())
 
 
 def test_the_loader_streams_every_format_and_checks_like_load(tmp_path):

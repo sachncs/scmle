@@ -6,13 +6,14 @@ is the same on every run), and keeps a bounded random sample of the other
 rows for development. Each row's sampling priority is also a hash of its
 position, so the sample does not depend on the batch size.
 
-The package keeps every name the single module streaming.py had, so callers
-are unchanged. It splits by concern: `failure` (the error), `progress`
+The package splits by concern: `failure` (the error), `progress`
 (checkpoints, watermarks and batches), `feed` (the per-format readers),
 `transaction` (acknowledgements, receipts and durable state), `archive`
 (reading and checking that state), `journal` (the commits), `consumer` (the
 acknowledging consumer) and `sampling` (the one-pass split and sample).
 """
+
+import logging
 
 from scmle.data.readers.streaming.consumer import Consumer
 from scmle.data.readers.streaming.failure import StreamingError
@@ -22,29 +23,20 @@ from scmle.data.readers.streaming.feed import Chunked
 from scmle.data.readers.streaming.feed import Csv
 from scmle.data.readers.streaming.feed import CSV_EXPANSION
 from scmle.data.readers.streaming.feed import Feed
-from scmle.data.readers.streaming.feed import locate
 from scmle.data.readers.streaming.feed import Ndjson
-from scmle.data.readers.streaming.feed import SOURCES
 from scmle.data.readers.streaming.journal import Journal
-from scmle.data.readers.streaming.progress import advance
-from scmle.data.readers.streaming.progress import assay
 from scmle.data.readers.streaming.progress import Batch
 from scmle.data.readers.streaming.progress import Checkpoint
 from scmle.data.readers.streaming.progress import SHA256_HEX_LENGTH
-from scmle.data.readers.streaming.progress import validate
-from scmle.data.readers.streaming.sampling import allot
-from scmle.data.readers.streaming.sampling import budgets
 from scmle.data.readers.streaming.sampling import DEVELOPMENT
 from scmle.data.readers.streaming.sampling import LOCKED
 from scmle.data.readers.streaming.sampling import MIN_SAMPLE_ROWS
 from scmle.data.readers.streaming.sampling import MIX
 from scmle.data.readers.streaming.sampling import MIX_A
 from scmle.data.readers.streaming.sampling import MIX_B
-from scmle.data.readers.streaming.sampling import retain
 from scmle.data.readers.streaming.sampling import SAMPLE_SHARE
-from scmle.data.readers.streaming.sampling import scramble
+from scmle.data.readers.streaming.sampling import Sampler
 from scmle.data.readers.streaming.sampling import SPLIT_COLUMN
-from scmle.data.readers.streaming.sampling import sweep
 from scmle.data.readers.streaming.sampling import Totals
 from scmle.data.readers.streaming.transaction import Acknowledgement
 from scmle.data.readers.streaming.transaction import Commitment
@@ -58,6 +50,8 @@ from scmle.data.readers.streaming.transaction import STREAM_STATE_SCHEMA
 from scmle.data.readers.streaming.transaction import STREAM_TRANSACTION_SCHEMA
 from scmle.data.readers.streaming.transaction import Voucher
 
+logger = logging.getLogger(__name__)
+
 __all__ = [
     "BATCH_ROWS",
     "BYTES_PER_CELL",
@@ -70,7 +64,6 @@ __all__ = [
     "MIX_B",
     "SAMPLE_SHARE",
     "SHA256_HEX_LENGTH",
-    "SOURCES",
     "SPLIT_COLUMN",
     "STREAM_ACKNOWLEDGEMENT_SCHEMA",
     "STREAM_STATE_SCHEMA",
@@ -86,18 +79,10 @@ __all__ = [
     "Journal",
     "Ndjson",
     "Receipt",
+    "Sampler",
     "Settlement",
     "Sink",
     "StreamingError",
     "Totals",
     "Voucher",
-    "advance",
-    "allot",
-    "assay",
-    "budgets",
-    "locate",
-    "retain",
-    "scramble",
-    "sweep",
-    "validate",
 ]

@@ -2,10 +2,12 @@
 
 Internally the framework computes on pandas frames, but the public surface is
 Arrow-compatible: any object implementing the Arrow PyCapsule stream protocol
-(`pyarrow.Table`, `polars.DataFrame`, ...) or exposing `frame()` is
+(`pyarrow.Table`, `polars.DataFrame`, ...) or exposing `to_pandas()` is
 accepted wherever data is, and results can be exported as Arrow tables.
 """
 
+import dataclasses
+import logging
 import pathlib
 from typing import Any
 
@@ -14,54 +16,64 @@ import pyarrow
 
 from scmle.contracts import errors
 
+logger = logging.getLogger(__name__)
+
 ARROW_STREAM = "__arrow_c_stream__"
 
 
-def tablelike(data: Any) -> bool:
-    """Reports whether `data` looks like an in-memory table (not a path).
+@dataclasses.dataclass(frozen=True, slots=True)
+class Table:
+    """An object that may be an in-memory table of a supported library.
 
-    Args:
-        data: Any object.
-
-    Returns:
-        True if `data` is a pandas DataFrame or exposes the Arrow stream
-        protocol, `frame()` or `collect()`; False otherwise.
+    Attributes:
+        data: Any object: a pandas DataFrame, `pyarrow.Table`, Polars
+            DataFrame or LazyFrame, an object with the Arrow stream protocol,
+            or something that is not a table at all (such as a path).
     """
-    return (
-        isinstance(data, pandas.DataFrame)
-        or hasattr(data, ARROW_STREAM)
-        or hasattr(data, "to_pandas")
-        or hasattr(data, "collect")
-    )
 
+    data: Any
 
-def frame(data: Any) -> pandas.DataFrame:
-    """Converts any supported in-memory table to a pandas DataFrame.
+    def tabular(self) -> bool:
+        """Reports whether the data looks like an in-memory table (not a path).
 
-    Args:
-        data: A pandas DataFrame, `pyarrow.Table`, Polars DataFrame or
-            LazyFrame, or any object with the Arrow stream protocol.
+        Returns:
+            True if the data is a pandas DataFrame or exposes the Arrow stream
+            protocol, `to_pandas()` or `collect()`; False otherwise.
+        """
+        return (
+            isinstance(self.data, pandas.DataFrame)
+            or hasattr(self.data, ARROW_STREAM)
+            or hasattr(self.data, "to_pandas")
+            or hasattr(self.data, "collect")
+        )
 
-    Returns:
-        A pandas DataFrame (a copy for pandas input).
+    def frame(self) -> pandas.DataFrame:
+        """Converts the in-memory table to a pandas DataFrame.
 
-    Raises:
-        DataError: If the object is not tabular.
-    """
-    if isinstance(data, pandas.DataFrame):
-        return data.copy()
-    if hasattr(data, "collect"):  # Polars LazyFrame and similar.
-        data = data.collect()
-    frame: pandas.DataFrame
-    if isinstance(data, pyarrow.Table):
-        frame = data.to_pandas()
-        return frame
-    if hasattr(data, ARROW_STREAM):
-        frame = pyarrow.table(data).to_pandas()
-        return frame
-    if hasattr(data, "to_pandas"):
-        frame = data.to_pandas()
-        return frame
-    if isinstance(data, (str, pathlib.Path)):
-        raise errors.DataError("paths are read with the dataset loader")
-    raise errors.DataError(f"unsupported table type {type(data).__name__}")
+        Returns:
+            A pandas DataFrame (a copy for pandas input).
+
+        Raises:
+            DataError: If the data is not tabular.
+        """
+        data = self.data
+        if isinstance(data, pandas.DataFrame):
+            return data.copy()
+        if hasattr(data, "collect"):  # Polars LazyFrame and similar.
+            logger.debug("collecting a lazy table")
+            data = data.collect()
+        frame: pandas.DataFrame
+        if isinstance(data, pyarrow.Table):
+            frame = data.to_pandas()
+            return frame
+        if hasattr(data, ARROW_STREAM):
+            frame = pyarrow.table(data).to_pandas()
+            return frame
+        if hasattr(data, "to_pandas"):
+            frame = data.to_pandas()
+            return frame
+        if isinstance(data, (str, pathlib.Path)):
+            logger.debug("a path was given where an in-memory table is read")
+            raise errors.DataError("paths are read with the dataset loader")
+        logger.debug("type %s is not a table", type(data).__name__)
+        raise errors.DataError(f"unsupported table type {type(data).__name__}")

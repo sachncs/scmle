@@ -46,11 +46,11 @@ def test_registry_round_trips_and_repeats_are_idempotent():
     registry_value.register(source)
     registry_value.register(observed_again)
 
-    serialized = registry_value.to_json()
+    serialized = registry_value.canonical()
     restored = registry.Sources.parse(serialized)
 
     assert len(restored.snapshots[source.source]) == 1
-    assert json.loads(serialized) == json.loads(restored.to_json())
+    assert json.loads(serialized) == json.loads(restored.canonical())
 
 
 def test_schema_compatibility_allows_additive_and_rejects_breaking_changes():
@@ -66,8 +66,8 @@ def test_schema_compatibility_allows_additive_and_rejects_breaking_changes():
         {"value": "float64", "label": "int64"},
     )
 
-    additive_result = registry.diff(first, additive)
-    breaking_result = registry.diff(first, breaking)
+    additive_result = registry.Compatibility.diff(first, additive)
+    breaking_result = registry.Compatibility.diff(first, breaking)
 
     assert additive_result.compatible
     assert additive_result.status == "additive"

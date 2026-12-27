@@ -5,9 +5,8 @@ from collections.abc import Iterable
 from collections.abc import Mapping
 import dataclasses
 import json
-import os
+import logging
 import pathlib
-import tempfile
 from typing import Any
 
 from scmle import durability
@@ -17,65 +16,7 @@ from scmle.data.readers.incremental import evidence
 from scmle.data.readers.incremental import sources
 from scmle.data.readers.incremental import timeline
 
-
-def publish(target: pathlib.Path, record: Mapping[str, Any]) -> None:
-    """Replaces a JSON file through a durable temporary file.
-
-    If writing fails, the temporary file is removed and the error
-    propagates.
-
-    Args:
-        target: The file to replace; its directory is created if missing.
-        record: The JSON-compatible content, written with sorted keys and a
-            trailing newline.
-    """
-    target.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary_name = tempfile.mkstemp(
-        prefix=f".{target.name}.", dir=target.parent
-    )
-    try:
-        with os.fdopen(
-            descriptor, "w", encoding="utf-8", newline="\n"
-        ) as handle:
-            json.dump(record, handle, sort_keys=True)
-            handle.write("\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        pathlib.Path(temporary_name).replace(target)
-        durability.flush(target.parent)
-    except BaseException:
-        pathlib.Path(temporary_name).unlink(missing_ok=True)
-        raise
-
-
-def partition(
-    records: Iterable[timeline.Event], seen: Iterable[str]
-) -> tuple[list[timeline.Event], set[str]]:
-    """Separates unseen events from duplicates, in sequence then identity order.
-
-    Args:
-        records: Events to commit.
-        seen: Identities already committed.
-
-    Returns:
-        The unseen events, each identity once, and the identities skipped as
-        already committed. A repeat within `records` of an identity accepted
-        here is dropped, not reported as a duplicate, so the two results
-        stay disjoint.
-    """
-    committed = set(seen)
-    known = set(committed)
-    duplicates: set[str] = set()
-    accepted: list[timeline.Event] = []
-    for event in sorted(
-        records, key=lambda value: (value.sequence, value.identifier)
-    ):
-        if event.identifier in committed:
-            duplicates.add(event.identifier)
-        elif event.identifier not in known:
-            known.add(event.identifier)
-            accepted.append(event)
-    return accepted, duplicates
+logger = logging.getLogger(__name__)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -88,6 +29,22 @@ class Ledger(sidecar.Sidecar):
     """
 
     identity: str
+
+    @staticmethod
+    def publish(target: pathlib.Path, record: Mapping[str, Any]) -> None:
+        """Replaces a JSON file through a durable temporary file.
+
+        The record is serialized before anything is written, so a record
+        that is not JSON-compatible leaves the file and its directory as
+        they were.
+
+        Args:
+            target: The file to replace; its directory is created if missing.
+            record: The JSON-compatible content, written with sorted keys and
+                a trailing newline.
+        """
+        content = json.dumps(record, sort_keys=True) + "\n"
+        durability.disk.write(target, content.encode("utf-8"))
 
     def load(self) -> evidence.Settlement:
         """Loads committed state or initialize an empty source state.
@@ -106,8 +63,9 @@ class Ledger(sidecar.Sidecar):
         if not self.path.exists():
             return evidence.Settlement(timeline.Checkpoint(self.identity))
         record = json.loads(self.path.read_text(encoding="utf-8"))
-        state = evidence.Settlement.from_dict(record)
+        state = evidence.Settlement.decode(record)
         if state.checkpoint.source != self.identity:
+            logger.debug("the durable state belongs to another source")
             raise timeline.IncrementalError(
                 "state_source_mismatch",
                 "durable state belongs to another source",
@@ -134,6 +92,7 @@ class Ledger(sidecar.Sidecar):
                 identity differs from the ledger's.
         """
         if source.identity != self.identity:
+            logger.debug("the source does not match the ingestion ledger")
             raise timeline.IncrementalError(
                 "source_mismatch",
                 "source does not match ingestion ledger",
@@ -159,13 +118,14 @@ class Ledger(sidecar.Sidecar):
                 checkpoint belongs to another source.
         """
         if state.checkpoint.source != self.identity:
+            logger.debug("the state does not match the ingestion ledger")
             raise timeline.IncrementalError(
                 "state_source_mismatch",
                 "state does not match ingestion ledger",
                 self.identity,
                 {"state_source_identity": state.checkpoint.source},
             )
-        publish(self.path, state.to_dict())
+        self.publish(self.path, state.encode())
 
     def earmark(self, acknowledgement: evidence.Acknowledgement) -> None:
         """Stage an acknowledgement with durable atomic replacement.
@@ -181,13 +141,14 @@ class Ledger(sidecar.Sidecar):
                 the acknowledgement belongs to another source.
         """
         if acknowledgement.source != self.identity:
+            logger.debug("the acknowledgement does not match the ledger")
             raise timeline.IncrementalError(
                 "acknowledgement_source_mismatch",
                 "acknowledgement does not match ingestion ledger",
                 self.identity,
                 {"ack_source_identity": acknowledgement.source},
             )
-        publish(self.pending, acknowledgement.to_dict())
+        self.publish(self.pending, acknowledgement.encode())
 
     def reclaim(self) -> evidence.Acknowledgement | None:
         """Loads the acknowledgement that still needs transport delivery.
@@ -204,8 +165,11 @@ class Ledger(sidecar.Sidecar):
             return None
         try:
             record = json.loads(self.pending.read_text(encoding="utf-8"))
-            acknowledgement = evidence.Acknowledgement.from_dict(record)
+            acknowledgement = evidence.Acknowledgement.decode(record)
         except (OSError, TypeError, ValueError, json.JSONDecodeError) as error:
+            logger.debug(
+                "the pending acknowledgement is unreadable", exc_info=True
+            )
             raise timeline.IncrementalError(
                 "invalid_pending_acknowledgement",
                 "pending acknowledgement is not valid JSON evidence",
@@ -213,6 +177,9 @@ class Ledger(sidecar.Sidecar):
                 {"path": str(self.pending)},
             ) from error
         if acknowledgement.source != self.identity:
+            logger.debug(
+                "the pending acknowledgement belongs to another source"
+            )
             raise timeline.IncrementalError(
                 "acknowledgement_source_mismatch",
                 "pending acknowledgement belongs to another source",
@@ -227,7 +194,7 @@ class Ledger(sidecar.Sidecar):
         Nothing is removed if no acknowledgement is staged.
         """
         self.pending.unlink(missing_ok=True)
-        durability.flush(self.pending.parent)
+        durability.disk.flush(self.pending.parent)
 
     def commit(self, batch: timeline.Batch) -> evidence.Settlement:
         """Atomically publishes a processed batch's IDs and checkpoint.
@@ -247,6 +214,7 @@ class Ledger(sidecar.Sidecar):
                 stored state belongs to another source.
         """
         if batch.identity != self.identity:
+            logger.debug("the batch does not match the ingestion ledger")
             raise timeline.IncrementalError(
                 "batch_source_mismatch",
                 "batch does not match ingestion ledger",
@@ -255,21 +223,25 @@ class Ledger(sidecar.Sidecar):
             )
         with self.lock():
             current = self.load()
-            candidate_ids = set(batch.identities)
-            current_ids = set(current.seen)
             if (
-                candidate_ids <= current_ids
+                set(batch.identities) <= set(current.seen)
                 and batch.checkpoint.sequence <= current.checkpoint.sequence
             ):
+                logger.debug("the batch is already committed")
                 return current
             if batch.checkpoint.sequence < current.checkpoint.sequence:
+                logger.debug(
+                    "batch checkpoint %d is behind committed %d",
+                    batch.checkpoint.sequence,
+                    current.checkpoint.sequence,
+                )
                 raise timeline.IncrementalError(
                     "checkpoint_regression",
                     "batch checkpoint moves backwards",
                     self.identity,
                     {
-                        "current": current.checkpoint.to_dict(),
-                        "candidate": batch.checkpoint.to_dict(),
+                        "current": current.checkpoint.encode(),
+                        "candidate": batch.checkpoint.encode(),
                     },
                 )
             state = evidence.Settlement(
@@ -277,6 +249,11 @@ class Ledger(sidecar.Sidecar):
                 tuple(sorted(set(current.seen) | set(batch.identities))),
             )
             self.write(state)
+            logger.info(
+                "committed %d events through sequence %d",
+                len(batch.events),
+                state.checkpoint.sequence,
+            )
             return state
 
     def finalize(
@@ -319,13 +296,16 @@ class Ledger(sidecar.Sidecar):
         """
         records = tuple(events)
         if not all(isinstance(event, timeline.Event) for event in records):
+            logger.debug("a value to finalize is not an Event")
             raise errors.KindError("events must contain Event values")
         if not callable(writer):
+            logger.debug("the sink writer is not callable")
             raise errors.KindError("writer must be callable")
         if (
             acknowledgement is not None
             and acknowledgement.source != self.identity
         ):
+            logger.debug("the acknowledgement does not match the ledger")
             raise timeline.IncrementalError(
                 "acknowledgement_source_mismatch",
                 "acknowledgement does not match ingestion ledger",
@@ -334,21 +314,26 @@ class Ledger(sidecar.Sidecar):
             )
         with self.lock():
             current = self.load()
-            accepted, duplicates = partition(records, current.seen)
-            accepted_ids = tuple(event.identifier for event in accepted)
+            accepted, duplicates = current.partition(records)
+            identities = tuple(event.identifier for event in accepted)
             checkpoint = current.checkpoint
             if accepted:
                 writer(tuple(accepted))
-                checkpoint = timeline.forward(checkpoint, accepted)
-                seen = {*current.seen, *accepted_ids}
+                checkpoint = checkpoint.forward(accepted)
+                seen = {*current.seen, *identities}
                 self.write(evidence.Settlement(checkpoint, tuple(sorted(seen))))
+                logger.info(
+                    "finalized %d events through sequence %d",
+                    len(accepted),
+                    checkpoint.sequence,
+                )
             if acknowledgement is not None and acknowledgement.events:
                 self.earmark(
                     dataclasses.replace(acknowledgement, checkpoint=checkpoint)
                 )
             return evidence.Ack(
                 self.identity,
-                tuple(sorted(accepted_ids)),
+                tuple(sorted(identities)),
                 tuple(sorted(duplicates)),
                 checkpoint,
             )

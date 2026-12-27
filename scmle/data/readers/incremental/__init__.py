@@ -6,15 +6,14 @@ classification, and an atomic durable commit. It deliberately does not
 import a broker or warehouse SDK. A transport adapter supplies available
 events through ``Source``.
 
-The package keeps every name the single module incremental.py had, so callers
-are unchanged; `connectors` stays reachable here because tests name
-`incremental.connectors`. It splits by concern: `timeline` (events,
-checkpoints and batches), `evidence` (receipts, acknowledgements and state),
+The package splits by concern: `timeline` (events, checkpoints, late-data
+policies and batches), `evidence` (receipts, acknowledgements and state),
 `sources` (the source contract and its adapters), `store` (the durable
 `Ledger`) and `consumer` (the `Ingestor`).
 """
 
-from scmle.data.readers import connectors
+import logging
+
 from scmle.data.readers.incremental.consumer import Ingestor
 from scmle.data.readers.incremental.evidence import Ack
 from scmle.data.readers.incremental.evidence import Acknowledgement
@@ -29,7 +28,9 @@ from scmle.data.readers.incremental.timeline import Checkpoint
 from scmle.data.readers.incremental.timeline import Event
 from scmle.data.readers.incremental.timeline import IncrementalError
 from scmle.data.readers.incremental.timeline import Lateness
-from scmle.data.readers.incremental.timeline import parse
+from scmle.data.readers.incremental.timeline import Policy
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "Ack",
@@ -42,10 +43,9 @@ __all__ = [
     "Ingestor",
     "Lateness",
     "Ledger",
+    "Policy",
     "Replay",
     "Settlement",
     "Source",
     "Stream",
-    "connectors",
-    "parse",
 ]

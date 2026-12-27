@@ -2,6 +2,7 @@
 
 import dataclasses
 import json
+import logging
 
 from scmle import durability
 from scmle.data.readers import sidecar
@@ -10,38 +11,7 @@ from scmle.data.readers.streaming import feed
 from scmle.data.readers.streaming import progress
 from scmle.data.readers.streaming import transaction
 
-
-def confine(
-    source: feed.Feed,
-    identity: str,
-    snapshot: str,
-    code: str,
-    messages: tuple[str, str],
-) -> None:
-    """Rejects evidence taken from another source or source snapshot.
-
-    The snapshot is read only when the identity matches.
-
-    Args:
-        source: The source the ledger consumes.
-        identity: Source identity the evidence names.
-        snapshot: Snapshot digest the evidence names.
-        code: Failure code for evidence from another source.
-        messages: Failure messages for another source and for another
-            snapshot of the file.
-
-    Raises:
-        StreamingError: With `code` if `identity` is not the source's, or
-            with code "source_snapshot_changed" if `snapshot` is not the
-            digest of the file as it is now.
-    """
-    expected = source.identify()
-    if identity != expected:
-        raise failure.StreamingError(code, messages[0], expected, {})
-    if snapshot != source.digest():
-        raise failure.StreamingError(
-            "source_snapshot_changed", messages[1], expected, {}
-        )
+logger = logging.getLogger(__name__)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -59,6 +29,39 @@ class Archive(sidecar.Sidecar):
 
     source: feed.Feed
 
+    def confine(
+        self,
+        identity: str,
+        snapshot: str,
+        code: str,
+        messages: tuple[str, str],
+    ) -> None:
+        """Rejects evidence taken from another source or source snapshot.
+
+        The snapshot is read only when the identity matches.
+
+        Args:
+            identity: Source identity the evidence names.
+            snapshot: Snapshot digest the evidence names.
+            code: Failure code for evidence from another source.
+            messages: Failure messages for another source and for another
+                snapshot of the file.
+
+        Raises:
+            StreamingError: With `code` if `identity` is not the source's, or
+                with code "source_snapshot_changed" if `snapshot` is not the
+                digest of the file as it is now.
+        """
+        expected = self.source.identify()
+        if identity != expected:
+            logger.debug("streaming evidence is another source's: %s", code)
+            raise failure.StreamingError(code, messages[0], expected, {})
+        if snapshot != self.source.digest():
+            logger.debug("streaming evidence is another snapshot's")
+            raise failure.StreamingError(
+                "source_snapshot_changed", messages[1], expected, {}
+            )
+
     def load(self) -> transaction.Settlement:
         """Loads state, failing closed if the source snapshot changed.
 
@@ -75,13 +78,18 @@ class Archive(sidecar.Sidecar):
         identity = self.source.identify()
         if not self.path.exists():
             return transaction.Settlement(
-                progress.Checkpoint(identity, {"snapshot": snapshot})
+                checkpoint=progress.Checkpoint(
+                    source=identity, digests={"snapshot": snapshot}
+                )
             )
         try:
-            state = transaction.Settlement.from_dict(
+            state = transaction.Settlement.decode(
                 json.loads(self.path.read_text(encoding="utf-8"))
             )
         except (OSError, TypeError, ValueError, json.JSONDecodeError) as error:
+            logger.debug(
+                "the durable streaming state is unreadable", exc_info=True
+            )
             raise failure.StreamingError(
                 "invalid_state",
                 "durable streaming state is unreadable",
@@ -89,6 +97,7 @@ class Archive(sidecar.Sidecar):
                 {"path": str(self.path)},
             ) from error
         if state.checkpoint.source != identity:
+            logger.debug("the durable streaming state is another source's")
             raise failure.StreamingError(
                 "checkpoint_source_mismatch",
                 "durable streaming state belongs to another source",
@@ -96,6 +105,7 @@ class Archive(sidecar.Sidecar):
                 {"state_source_identity": state.checkpoint.source},
             )
         if state.checkpoint.digests["snapshot"] != snapshot:
+            logger.debug("the durable streaming state is another snapshot's")
             raise failure.StreamingError(
                 "source_snapshot_changed",
                 "durable streaming state belongs to another source snapshot",
@@ -113,6 +123,7 @@ class Archive(sidecar.Sidecar):
                 or evidence.acknowledgement.checkpoint.digests["snapshot"]
                 != snapshot
             ):
+                logger.debug("transaction evidence is another snapshot's")
                 raise failure.StreamingError(
                     "source_snapshot_changed",
                     "transaction evidence belongs to another source snapshot",
@@ -124,7 +135,7 @@ class Archive(sidecar.Sidecar):
     def read(
         self,
         rows: int = feed.BATCH_ROWS,
-        watermark_column: str | None = None,
+        column: str | None = None,
     ) -> progress.Batch:
         """Reads the next bounded batch from the durable checkpoint.
 
@@ -133,16 +144,14 @@ class Archive(sidecar.Sidecar):
 
         Args:
             rows: Maximum number of rows in the batch.
-            watermark_column: Column whose greatest timestamp is tracked as the
+            column: Column whose greatest timestamp is tracked as the
                 watermark.
 
         Returns:
             The next batch after the durable checkpoint.
         """
         state = self.load()
-        return self.source.read(
-            state.checkpoint, rows=rows, watermark_column=watermark_column
-        )
+        return self.source.read(state.checkpoint, rows=rows, column=column)
 
     def write(self, state: transaction.Settlement) -> None:
         """Publishes state with durable temporary-file replacement.
@@ -154,8 +163,7 @@ class Archive(sidecar.Sidecar):
             StreamingError: If the state's checkpoint belongs to another source
                 or another snapshot of the file.
         """
-        confine(
-            self.source,
+        self.confine(
             state.checkpoint.source,
             state.checkpoint.digests["snapshot"],
             "checkpoint_source_mismatch",
@@ -164,11 +172,12 @@ class Archive(sidecar.Sidecar):
                 "state does not belong to the current source snapshot",
             ),
         )
-        durability.write(
+        durability.disk.write(
             self.path,
-            (json.dumps(state.to_dict(), sort_keys=True) + "\n").encode(
-                "utf-8"
-            ),
+            (json.dumps(state.encode(), sort_keys=True) + "\n").encode("utf-8"),
+        )
+        logger.info(
+            "published streaming state at offset %d", state.checkpoint.offset
         )
 
     def earmark(self, acknowledgement: transaction.Acknowledgement) -> None:
@@ -181,8 +190,7 @@ class Archive(sidecar.Sidecar):
             StreamingError: If the acknowledgement belongs to another source or
                 another snapshot of the file.
         """
-        confine(
-            self.source,
+        self.confine(
             acknowledgement.source,
             acknowledgement.checkpoint.digests["snapshot"],
             "acknowledgement_source_mismatch",
@@ -191,10 +199,10 @@ class Archive(sidecar.Sidecar):
                 "acknowledgement belongs to another source snapshot",
             ),
         )
-        durability.write(
+        durability.disk.write(
             self.pending,
             (
-                json.dumps(acknowledgement.to_dict(), sort_keys=True) + "\n"
+                json.dumps(acknowledgement.encode(), sort_keys=True) + "\n"
             ).encode("utf-8"),
         )
 
@@ -211,18 +219,21 @@ class Archive(sidecar.Sidecar):
         if not self.pending.exists():
             return None
         try:
-            acknowledgement = transaction.Acknowledgement.from_dict(
+            acknowledgement = transaction.Acknowledgement.decode(
                 json.loads(self.pending.read_text(encoding="utf-8"))
             )
         except (OSError, TypeError, ValueError, json.JSONDecodeError) as error:
+            logger.debug(
+                "the pending streaming acknowledgement is unreadable",
+                exc_info=True,
+            )
             raise failure.StreamingError(
                 "invalid_acknowledgement",
                 "pending streaming acknowledgement is unreadable",
                 self.source.identify(),
                 {"path": str(self.pending)},
             ) from error
-        confine(
-            self.source,
+        self.confine(
             acknowledgement.source,
             acknowledgement.checkpoint.digests["snapshot"],
             "acknowledgement_source_mismatch",
@@ -240,7 +251,7 @@ class Archive(sidecar.Sidecar):
         """
         try:
             self.pending.unlink()
-            durability.flush(self.pending.parent)
+            durability.disk.flush(self.pending.parent)
         except FileNotFoundError:
             # handled: documented no-op when no acknowledgement staged
             return
@@ -255,8 +266,7 @@ class Archive(sidecar.Sidecar):
             StreamingError: If the batch belongs to another source or another
                 snapshot of the file.
         """
-        confine(
-            self.source,
+        self.confine(
             batch.identity,
             batch.snapshot,
             "batch_source_mismatch",
@@ -283,6 +293,7 @@ class Archive(sidecar.Sidecar):
         """
         identity = self.source.identify()
         if acknowledgement.source != batch.identity:
+            logger.debug("the acknowledgement does not match the batch source")
             raise failure.StreamingError(
                 "acknowledgement_source_mismatch",
                 "acknowledgement does not match the batch source",
@@ -290,6 +301,7 @@ class Archive(sidecar.Sidecar):
                 {},
             )
         if acknowledgement.batch != batch.key:
+            logger.debug("the acknowledgement does not match the batch")
             raise failure.StreamingError(
                 "acknowledgement_batch_mismatch",
                 "acknowledgement does not match the batch",
@@ -297,6 +309,7 @@ class Archive(sidecar.Sidecar):
                 {},
             )
         if acknowledgement.checkpoint != batch.checkpoint:
+            logger.debug("the acknowledgement does not match the checkpoint")
             raise failure.StreamingError(
                 "acknowledgement_checkpoint_mismatch",
                 "acknowledgement does not match the batch checkpoint",
@@ -319,6 +332,7 @@ class Archive(sidecar.Sidecar):
         """
         identity = self.source.identify()
         if receipt.source != batch.identity:
+            logger.debug("the sink receipt is another source's")
             raise failure.StreamingError(
                 "sink_receipt_source_mismatch",
                 "sink receipt belongs to another source",
@@ -326,6 +340,7 @@ class Archive(sidecar.Sidecar):
                 {"receipt_source_identity": receipt.source},
             )
         if receipt.batch != batch.key:
+            logger.debug("the sink receipt is another batch's")
             raise failure.StreamingError(
                 "sink_receipt_batch_mismatch",
                 "sink receipt belongs to another batch",
@@ -333,6 +348,7 @@ class Archive(sidecar.Sidecar):
                 {"receipt_batch_id": receipt.batch},
             )
         if receipt.checkpoint != batch.checkpoint:
+            logger.debug("the sink receipt is another checkpoint's")
             raise failure.StreamingError(
                 "sink_receipt_checkpoint_mismatch",
                 "sink receipt belongs to another checkpoint",

@@ -5,6 +5,7 @@ import json
 
 import pytest
 
+from scmle.data.readers import connectors
 from scmle.data.readers import incremental
 
 URI = "kafka://broker/topic"
@@ -40,18 +41,18 @@ def test_incremental_error_keeps_code_uri_and_ordered_details():
 
 
 def test_parse_timestamp_converts_to_utc_and_names_the_field():
-    parsed = incremental.parse("2026-01-01T05:30:00+05:30", "when")
+    parsed = incremental.Event.parse("2026-01-01T05:30:00+05:30", "when")
 
     assert parsed == datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
     assert parsed.utcoffset() == datetime.timedelta(0)
     with pytest.raises(ValueError, match=r"^when must not be empty$"):
-        incremental.parse("  ", "when")
+        incremental.Event.parse("  ", "when")
     with pytest.raises(ValueError, match=r"^when must not be empty$"):
-        incremental.parse(5, "when")
+        incremental.Event.parse(5, "when")
     with pytest.raises(ValueError, match=r"^when must be ISO-8601$"):
-        incremental.parse("yesterday", "when")
+        incremental.Event.parse("yesterday", "when")
     with pytest.raises(ValueError, match=r"^when must include a timezone$"):
-        incremental.parse("2026-01-01T00:00:00", "when")
+        incremental.Event.parse("2026-01-01T00:00:00", "when")
 
 
 def test_event_validation_messages_and_types():
@@ -82,7 +83,7 @@ def test_event_validation_messages_and_types():
 
 def test_event_dict_round_trip_includes_ingested_only_when_set():
     plain = make_event()
-    assert plain.to_dict() == {
+    assert plain.encode() == {
         "schema_version": 2,
         "identifier": "a",
         "sequence": 1,
@@ -90,10 +91,10 @@ def test_event_dict_round_trip_includes_ingested_only_when_set():
         "payload": {"v": 1},
     }
     stamped = make_event(ingested="2026-01-02T00:00:00Z")
-    assert stamped.to_dict()["ingested"] == "2026-01-02T00:00:00Z"
-    assert incremental.Event.from_dict(stamped.to_dict()) == stamped
-    assert incremental.Event.from_dict(plain.to_dict()).ingested == ""
-    rebuilt = incremental.Event.from_dict(
+    assert stamped.encode()["ingested"] == "2026-01-02T00:00:00Z"
+    assert incremental.Event.decode(stamped.encode()) == stamped
+    assert incremental.Event.decode(plain.encode()).ingested == ""
+    rebuilt = incremental.Event.decode(
         {
             "event_id": 7,
             "sequence": "3",
@@ -120,13 +121,13 @@ def test_checkpoint_validation_and_round_trip():
     assert incremental.Checkpoint("s", 0).sequence == 0
 
     point = incremental.Checkpoint("s", 4, "2026-01-01T00:00:00+00:00")
-    assert point.to_dict() == {
+    assert point.encode() == {
         "source": "s",
         "sequence": 4,
         "watermark": "2026-01-01T00:00:00+00:00",
     }
-    assert incremental.Checkpoint.from_dict(point.to_dict()) == point
-    loose = incremental.Checkpoint.from_dict({"source": 12, "sequence": "5"})
+    assert incremental.Checkpoint.decode(point.encode()) == point
+    loose = incremental.Checkpoint.decode({"source": 12, "sequence": "5"})
     assert loose == incremental.Checkpoint("12", 5, "")
     with pytest.raises(ValueError, match=r"different source"):
         point.bind("other")
@@ -151,15 +152,15 @@ def test_batch_validation_messages():
     assert batch.identities == ("z",)
 
 
-def test_receipt_to_dict_and_validation():
+def test_receipt_encode_and_validation():
     point = incremental.Checkpoint("s", 2)
     receipt = incremental.Ack("s", ("a",), ("b",), point)
-    assert receipt.to_dict() == {
+    assert receipt.encode() == {
         "schema_version": 3,
         "source": "s",
         "accepted": ["a"],
         "duplicates": ["b"],
-        "checkpoint": point.to_dict(),
+        "checkpoint": point.encode(),
     }
     with pytest.raises(
         ValueError, match=r"^source_identity must not be empty$"
@@ -182,21 +183,21 @@ def test_receipt_to_dict_and_validation():
 def test_acknowledgement_validation_and_round_trip():
     point = incremental.Checkpoint("s", 1)
     ack = incremental.Acknowledgement("s", "g", ("a", "b"), point)
-    assert ack.to_dict() == {
+    assert ack.encode() == {
         "schema_version": 2,
         "source": "s",
         "consumer": "g",
         "events": ["a", "b"],
-        "checkpoint": point.to_dict(),
+        "checkpoint": point.encode(),
     }
-    assert incremental.Acknowledgement.from_dict(ack.to_dict()) == ack
+    assert incremental.Acknowledgement.decode(ack.encode()) == ack
     for version in (3, None):
-        record = ack.to_dict()
+        record = ack.encode()
         record["schema_version"] = version
         with pytest.raises(
             ValueError, match=r"^(unsupported ack|Event.*newer)"
         ):
-            incremental.Acknowledgement.from_dict(record)
+            incremental.Acknowledgement.decode(record)
     with pytest.raises(ValueError, match=r"^source must not be empty$"):
         incremental.Acknowledgement(" ", "g", (), incremental.Checkpoint("x"))
     with pytest.raises(ValueError, match=r"^consumer must not be empty$"):
@@ -211,11 +212,11 @@ def test_consumption_validation_and_dict():
     point = incremental.Checkpoint("s", 1)
     receipt = incremental.Ack("s", ("a",), (), point)
     done = incremental.Consumption("s", "g", receipt, ("a",))
-    assert done.to_dict() == {
+    assert done.encode() == {
         "schema_version": 3,
         "source": "s",
         "consumer": "g",
-        "receipt": receipt.to_dict(),
+        "receipt": receipt.encode(),
         "acknowledged": ["a"],
     }
     with pytest.raises(ValueError, match=r"^result and receipt source"):
@@ -230,13 +231,13 @@ def test_consumption_validation_and_dict():
 
 def test_event_source_accepts_a_policy_string_and_rejects_unknown():
     source = incremental.Replay(URI, (), "drop")
-    assert source.lateness is incremental.Lateness.DROP
+    assert source.policy.lateness is incremental.Lateness.DROP
     explicit = make_source(policy=incremental.Lateness.ACCEPT)
-    assert explicit.lateness is incremental.Lateness.ACCEPT
+    assert explicit.policy.lateness is incremental.Lateness.ACCEPT
     with pytest.raises(ValueError, match=r"not a valid Lateness"):
         incremental.Replay(URI, (), "ignore")
     default = incremental.Replay(URI, ())
-    assert default.lateness is incremental.Lateness.REJECT
+    assert default.policy.lateness is incremental.Lateness.REJECT
     assert default.uri == "kafka://broker/topic"
 
 
@@ -246,7 +247,7 @@ def test_checkpoint_mismatch_reports_the_checkpoint():
     with pytest.raises(incremental.IncrementalError) as caught:
         source.rebind(foreign)
     assert caught.value.code == "checkpoint_mismatch"
-    assert caught.value.details["checkpoint"] == foreign.to_dict()
+    assert caught.value.details["checkpoint"] == foreign.encode()
     assert caught.value.uri == source.uri
     assert str(caught.value) == "checkpoint belongs to a different source"
     fresh = source.rebind(None)
@@ -261,7 +262,7 @@ def test_select_events_orders_deduplicates_and_limits():
         make_event("a", 1, "2026-01-01T00:00:00Z"),
     ]
     source = make_source()
-    batch = source.select(events, limit=2, seen_event_ids=["c"])
+    batch = source.select(events, limit=2, seen=["c"])
 
     assert batch.identities == ("a", "b")
     assert batch.duplicates == ("a", "c")
@@ -339,14 +340,14 @@ def test_stream_source_validation_and_polling():
         seen.append((uri, checkpoint, limit))
         return [make_event("a", 1), make_event("b", 2)]
 
-    with pytest.raises(incremental.connectors.SchemeError):
+    with pytest.raises(connectors.SchemeError):
         incremental.Stream("http://x/y", reader)
     with pytest.raises(TypeError, match=r"^event_reader must be callable$"):
         incremental.Stream(URI, "nope")
     stream = incremental.Stream("  KAFKA://broker/topic ", reader)
     assert stream.uri == "kafka://broker/topic"
-    assert isinstance(stream.budget, incremental.connectors.Retries)
-    budget = incremental.connectors.Retries()
+    assert isinstance(stream.budget, connectors.Retries)
+    budget = connectors.Retries()
     assert incremental.Stream(URI, reader, budget=budget).budget is budget
 
     with pytest.raises(incremental.IncrementalError) as caught:
@@ -372,19 +373,19 @@ def test_stream_source_validation_and_polling():
 def test_committed_state_round_trip_and_validation():
     point = incremental.Checkpoint("s", 2)
     state = incremental.Settlement(point, ("a", "b"))
-    assert state.to_dict() == {
+    assert state.encode() == {
         "schema_version": 2,
-        "checkpoint": point.to_dict(),
+        "checkpoint": point.encode(),
         "seen": ["a", "b"],
     }
-    assert incremental.Settlement.from_dict(state.to_dict()) == state
+    assert incremental.Settlement.decode(state.encode()) == state
     for version in (3, None):
-        record = state.to_dict()
+        record = state.encode()
         record["schema_version"] = version
         with pytest.raises(
             ValueError, match=r"^(unsupported inc|Settl.*newer)"
         ):
-            incremental.Settlement.from_dict(record)
+            incremental.Settlement.decode(record)
     with pytest.raises(ValueError, match=r"^seen must be sorted"):
         incremental.Settlement(point, ("b", "a"))
 
@@ -404,7 +405,7 @@ def test_ledger_paths_and_load_defaults(tmp_path):
     )
     ledger.path.write_text(
         json.dumps(
-            incremental.Settlement(incremental.Checkpoint("other")).to_dict()
+            incremental.Settlement(incremental.Checkpoint("other")).encode()
         ),
         encoding="utf-8",
     )
@@ -450,7 +451,7 @@ def test_write_atomically_persists_sorted_json_and_cleans_up(tmp_path):
     )
     ledger.write(state)
     text = ledger.path.read_text(encoding="utf-8")
-    assert text == json.dumps(state.to_dict(), sort_keys=True) + "\n"
+    assert text == json.dumps(state.encode(), sort_keys=True) + "\n"
     assert [p.name for p in ledger.path.parent.iterdir()] == ["state.json"]
 
 
@@ -549,7 +550,7 @@ def test_commit_with_writer_stages_the_acknowledgement_at_the_checkpoint(
     assert staged.checkpoint.sequence == 3
     assert staged.consumer == "g"
     text = ledger.pending.read_text(encoding="utf-8")
-    assert text == json.dumps(staged.to_dict(), sort_keys=True) + "\n"
+    assert text == json.dumps(staged.encode(), sort_keys=True) + "\n"
     ledger.retract()
     assert ledger.reclaim() is None
     ledger.retract()
@@ -571,7 +572,7 @@ def test_pending_acknowledgement_loading_errors(tmp_path):
     foreign = incremental.Acknowledgement(
         "other", "g", (), incremental.Checkpoint("other")
     )
-    ledger.pending.write_text(json.dumps(foreign.to_dict()), encoding="utf-8")
+    ledger.pending.write_text(json.dumps(foreign.encode()), encoding="utf-8")
     with pytest.raises(incremental.IncrementalError) as mismatch:
         ledger.reclaim()
     assert mismatch.value.code == "acknowledgement_source_mismatch"

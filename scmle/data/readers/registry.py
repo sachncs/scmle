@@ -1,12 +1,10 @@
 """Source snapshot registry and schema-evolution decisions."""
 
-from collections.abc import Callable
 from collections.abc import Mapping
 import dataclasses
 import json
-import os
+import logging
 import pathlib
-import tempfile
 from typing import Any
 from typing import ClassVar
 from typing import Self
@@ -17,46 +15,14 @@ from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.data.readers import connectors
 
+logger = logging.getLogger(__name__)
+
+# Version-1 snapshot hash keys and the names they have under ``digests``.
 DIGESTS = {
     "schema_hash": "schema",
     "data_hash": "data",
     "raw_source_hash": "raw",
 }
-
-
-def nest(layout: records.Layout) -> records.Layout:
-    """Moves a renamed version-1 snapshot's hashes under ``digests``.
-
-    Args:
-        layout: The snapshot after its other keys were renamed.
-
-    Returns:
-        The snapshot with ``schema_hash``, ``data_hash`` and
-        ``raw_source_hash`` nested as ``digests.schema``, ``digests.data``
-        and ``digests.raw``.
-    """
-    rest = {key: value for key, value in layout.items() if key not in DIGESTS}
-    rest["digests"] = {
-        new: layout[old] for old, new in DIGESTS.items() if old in layout
-    }
-    return rest
-
-
-def flatten(layout: records.Layout) -> records.Layout:
-    """Undoes `nest`.
-
-    Args:
-        layout: A version-2 snapshot.
-
-    Returns:
-        The snapshot with its digests as top-level version-1 keys.
-    """
-    rest = {key: value for key, value in layout.items() if key != "digests"}
-    digests = layout.get("digests", {})
-    rest.update(
-        {old: digests[new] for old, new in DIGESTS.items() if new in digests}
-    )
-    return rest
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -82,7 +48,7 @@ class Observation:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
+        records.Nested(
             renames={
                 "source_id": "source",
                 "source_uri": "uri",
@@ -91,8 +57,7 @@ class Observation:
                 "schema": "layout",
                 "captured_at": "captured",
             },
-            change=nest,
-            revert=flatten,
+            groups={"digests": DIGESTS},
         ),
     )
 
@@ -117,21 +82,27 @@ class Observation:
         """
         for name in ("source", "uri", "snapshot", "captured"):
             if not getattr(self, name).strip():
+                logger.debug("snapshot field %s is blank", name)
                 raise errors.InputError(f"{name} must not be empty")
         if set(self.digests) != {"schema", "data", "raw"}:
+            logger.debug("snapshot digests are not schema, data and raw")
             raise errors.InputError("digests must hold schema, data and raw")
         for name in ("schema", "data"):
             if not self.digests[name].strip():
+                logger.debug("snapshot %s digest is blank", name)
                 raise errors.InputError(f"{name} digest must not be empty")
         object.__setattr__(self, "digests", dict(self.digests))
         if self.rows < 0:
+            logger.debug("snapshot row count is negative")
             raise errors.InputError("rows must not be negative")
         if not self.layout:
+            logger.debug("snapshot layout is empty")
             raise errors.InputError("layout must not be empty")
         if any(
-            not name.strip() or not type_name.strip()
-            for name, type_name in self.layout.items()
+            not name.strip() or not kind.strip()
+            for name, kind in self.layout.items()
         ):
+            logger.debug("a snapshot layout name or type is blank")
             raise errors.InputError("layout names and types must not be empty")
 
     @classmethod
@@ -154,9 +125,10 @@ class Observation:
             manifest; the raw source hash is taken from the manifest's
             ``raw-source`` lineage hash, or is empty when absent.
         """
-        uri = connectors.canonicalize(manifest.uri or "memory://")
+        place = connectors.Locator.canonicalize(manifest.uri or "memory://")
+        uri = place.uri
         return cls(
-            source=connectors.identify(uri),
+            source=place.identify(),
             uri=uri,
             snapshot=manifest.snapshot,
             digests={
@@ -169,7 +141,7 @@ class Observation:
             captured=captured,
         )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the snapshot.
 
         Returns:
@@ -188,11 +160,11 @@ class Observation:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a source snapshot from serialized evidence.
 
         Args:
-            record: Mapping as produced by `to_dict`. The keys other than
+            record: Mapping as produced by `encode`. The keys other than
                 ``digests.raw`` and ``watermark`` are required; those two
                 default to an empty string.
 
@@ -211,8 +183,8 @@ class Observation:
             },
             rows=int(record["rows"]),
             layout={
-                str(name): str(type_name)
-                for name, type_name in dict(record["layout"]).items()
+                str(name): str(kind)
+                for name, kind in dict(record["layout"]).items()
             },
             captured=str(record["captured"]),
             watermark=str(record.get("watermark", "")),
@@ -224,9 +196,9 @@ class Compatibility:
     """Decision describing how one source schema changed from another.
 
     Attributes:
-        previous_snapshot_id: Snapshot compared against, or None for the
-            first snapshot of a source.
-        current_snapshot_id: Snapshot being judged.
+        previous: Snapshot compared against, or None for the first snapshot
+            of a source.
+        current: Snapshot being judged.
         added: Sorted names of columns present only in the current schema.
         removed: Sorted names of columns present only in the previous
             schema.
@@ -234,13 +206,13 @@ class Compatibility:
             differs.
     """
 
-    previous_snapshot_id: str | None
-    current_snapshot_id: str
+    previous: str | None
+    current: str
     added: tuple[str, ...]
     removed: tuple[str, ...]
     changed: tuple[str, ...]
 
-    KEYS: ClassVar[records.Migration] = records.nest(
+    KEYS: ClassVar[records.Migration] = records.Nested(
         {},
         groups={
             "snapshots": {
@@ -264,13 +236,47 @@ class Compatibility:
         was removed or changed), ``additive`` (columns only added) or
         ``unchanged``.
         """
-        if self.previous_snapshot_id is None:
+        if self.previous is None:
             return "initial"
         if self.removed or self.changed:
             return "breaking"
         return "additive" if self.added else "unchanged"
 
-    def to_dict(self) -> dict[str, Any]:
+    @classmethod
+    def diff(cls, previous: Observation | None, current: Observation) -> Self:
+        """Compares two snapshots without silently accepting breaking changes.
+
+        Args:
+            previous: The earlier snapshot of the source, or None if there is
+                none.
+            current: The snapshot being judged.
+
+        Returns:
+            The decision. With no previous snapshot all column lists are empty
+            and the status is ``initial``; otherwise the lists hold the sorted
+            names of added, removed and type-changed columns.
+        """
+        if previous is None:
+            return cls(None, current.snapshot, (), (), ())
+        before = set(previous.layout)
+        after = set(current.layout)
+        decision = cls(
+            previous.snapshot,
+            current.snapshot,
+            tuple(sorted(after - before)),
+            tuple(sorted(before - after)),
+            tuple(
+                sorted(
+                    name
+                    for name in before & after
+                    if previous.layout[name] != current.layout[name]
+                )
+            ),
+        )
+        logger.debug("schema evolution of a source is %s", decision.status)
+        return decision
+
+    def encode(self) -> dict[str, Any]:
         """Serializes the compatibility decision.
 
         Returns:
@@ -280,8 +286,8 @@ class Compatibility:
         """
         return self.KEYS.upgrade(
             {
-                "previous_snapshot_id": self.previous_snapshot_id,
-                "current_snapshot_id": self.current_snapshot_id,
+                "previous_snapshot_id": self.previous,
+                "current_snapshot_id": self.current,
                 "status": self.status,
                 "compatible": self.compatible,
                 "added": list(self.added),
@@ -289,101 +295,6 @@ class Compatibility:
                 "changed": list(self.changed),
             }
         )
-
-
-def diff(previous: Observation | None, current: Observation) -> Compatibility:
-    """Compares two snapshots without silently accepting breaking changes.
-
-    Args:
-        previous: The earlier snapshot of the source, or None if there is
-            none.
-        current: The snapshot being judged.
-
-    Returns:
-        The decision. With no previous snapshot all column lists are empty
-        and the status is ``initial``; otherwise the lists hold the sorted
-        names of added, removed and type-changed columns.
-    """
-    if previous is None:
-        return Compatibility(None, current.snapshot, (), (), ())
-    previous_names = set(previous.layout)
-    current_names = set(current.layout)
-    added = tuple(sorted(current_names - previous_names))
-    removed = tuple(sorted(previous_names - current_names))
-    changed = tuple(
-        sorted(
-            name
-            for name in previous_names & current_names
-            if previous.layout[name] != current.layout[name]
-        )
-    )
-    return Compatibility(
-        previous.snapshot,
-        current.snapshot,
-        added,
-        removed,
-        changed,
-    )
-
-
-def lift(layout: records.Layout) -> records.Layout:
-    """Moves every snapshot of a version-1 registry to version 2.
-
-    Args:
-        layout: A version-1 registry without its version key.
-
-    Returns:
-        The registry with each snapshot's keys renamed and its hashes
-        nested.
-    """
-    return shift(layout, Observation.migrations[0].upgrade)
-
-
-def lower(layout: records.Layout) -> records.Layout:
-    """Undoes `lift`.
-
-    Args:
-        layout: A version-2 registry without its version key.
-
-    Returns:
-        The registry with every snapshot in version-1 form.
-    """
-    return shift(layout, Observation.migrations[0].downgrade)
-
-
-def shift(
-    layout: records.Layout,
-    step: Callable[[records.Layout], records.Layout],
-) -> records.Layout:
-    """Applies a step to every snapshot of a stored registry.
-
-    Args:
-        layout: The stored registry.
-        step: Moves one stored snapshot.
-
-    Returns:
-        The registry with every snapshot moved; entries that are not the
-        expected lists or mappings are left for loading to reject.
-    """
-    sources = layout.get("sources")
-    if not isinstance(sources, list):
-        return layout
-    return {
-        **layout,
-        "sources": [
-            {
-                **source,
-                "snapshots": [
-                    step(dict(item)) if isinstance(item, Mapping) else item
-                    for item in source["snapshots"]
-                ],
-            }
-            if isinstance(source, Mapping)
-            and isinstance(source.get("snapshots"), list)
-            else source
-            for source in sources
-        ],
-    }
 
 
 @dataclasses.dataclass
@@ -398,7 +309,13 @@ class Sources:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(change=lift, revert=lower),
+        records.Nested(
+            parts={
+                "sources": records.Nested(
+                    parts={"snapshots": Observation.migrations[0]}
+                )
+            }
+        ),
     )
 
     snapshots: dict[str, tuple[Observation, ...]] = dataclasses.field(
@@ -421,7 +338,7 @@ class Sources:
         history = self.snapshots.get(snapshot.source, ())
         for existing in history:
             if existing.snapshot == snapshot.snapshot:
-                same_content = (
+                same = (
                     existing.source == snapshot.source
                     and existing.uri == snapshot.uri
                     and dict(existing.digests) == dict(snapshot.digests)
@@ -429,24 +346,28 @@ class Sources:
                     and dict(existing.layout) == dict(snapshot.layout)
                     and existing.watermark == snapshot.watermark
                 )
-                if not same_content:
+                if not same:
+                    logger.debug(
+                        "a snapshot id is registered with other evidence"
+                    )
                     raise errors.InputError(
                         "snapshot id is already registered with different "
                         "evidence"
                     )
                 return
         self.snapshots[snapshot.source] = (*history, snapshot)
+        logger.info("registered snapshot %d of a source", len(history) + 1)
 
-    def latest(self, source_id: str) -> Observation | None:
+    def latest(self, source: str) -> Observation | None:
         """Finds the most recently registered snapshot for a source.
 
         Args:
-            source_id: Identity of the source.
+            source: Identity of the source.
 
         Returns:
             The latest snapshot, or None if the source has none.
         """
-        history = self.snapshots.get(source_id, ())
+        history = self.snapshots.get(source, ())
         return history[-1] if history else None
 
     def compatibility(self, snapshot: Observation) -> Compatibility:
@@ -459,9 +380,9 @@ class Sources:
             The schema decision against the latest registered snapshot of
             the same source; ``initial`` if there is none.
         """
-        return diff(self.latest(snapshot.source), snapshot)
+        return Compatibility.diff(self.latest(snapshot.source), snapshot)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the registry.
 
         Returns:
@@ -473,28 +394,28 @@ class Sources:
             "schema_version": records.ORIGIN + len(self.migrations),
             "sources": [
                 {
-                    "source_id": source_id,
-                    "snapshots": [snapshot.to_dict() for snapshot in snapshots],
+                    "source_id": source,
+                    "snapshots": [snapshot.encode() for snapshot in snapshots],
                 }
-                for source_id, snapshots in sorted(self.snapshots.items())
+                for source, snapshots in sorted(self.snapshots.items())
             ],
         }
 
-    def to_json(self) -> str:
+    def canonical(self) -> str:
         """Serializes the registry with canonical JSON ordering.
 
         Returns:
-            Compact, ASCII-only JSON of `to_dict` with sorted keys.
+            Compact, ASCII-only JSON of `encode` with sorted keys.
         """
         return json.dumps(
-            self.to_dict(),
+            self.encode(),
             ensure_ascii=True,
             separators=(",", ":"),
             sort_keys=True,
         )
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a source registry from serialized evidence.
 
         Snapshots are re-registered, so conflicting duplicate snapshot ids
@@ -502,7 +423,7 @@ class Sources:
         version is migrated first.
 
         Args:
-            record: Mapping as produced by `to_dict`.
+            record: Mapping as produced by `encode`.
 
         Returns:
             The reconstructed registry.
@@ -515,24 +436,29 @@ class Sources:
             TypeError: If an entry of ``sources`` is not a mapping.
         """
         if not isinstance(record.get("schema_version"), int):
+            logger.debug("the source registry has no schema version")
             raise errors.InputError(
                 "unsupported source registry schema version"
             )
-        layout = records.load("Sources", cls.migrations, record)
+        layout = records.History(cls.migrations, "Sources").load(record)
         sources = layout.get("sources")
         if not isinstance(sources, list):
+            logger.debug("the source registry sources are not a list")
             raise errors.InputError("sources must be a list")
         registry = cls()
         for source in sources:
             if not isinstance(source, Mapping):
+                logger.debug("a source registry entry is not a mapping")
                 raise errors.KindError("each source must be a mapping")
-            source_id = str(source["source_id"])
+            identity = str(source["source_id"])
             snapshots = source.get("snapshots")
             if not isinstance(snapshots, list):
+                logger.debug("a source's snapshots are not a list")
                 raise errors.InputError("source snapshots must be a list")
             for item in snapshots:
-                snapshot = Observation.from_dict(item)
-                if snapshot.source != source_id:
+                snapshot = Observation.decode(item)
+                if snapshot.source != identity:
+                    logger.debug("a snapshot is listed under another source")
                     raise errors.InputError(
                         "snapshot source id does not match registry"
                     )
@@ -544,7 +470,7 @@ class Sources:
         """Rebuilds a source registry from canonical JSON.
 
         Args:
-            serialized: JSON text as produced by `to_json`.
+            serialized: JSON text as produced by `canonical`.
 
         Returns:
             The reconstructed registry.
@@ -554,8 +480,9 @@ class Sources:
         """
         record = json.loads(serialized)
         if not isinstance(record, Mapping):
+            logger.debug("the serialized registry is not an object")
             raise errors.KindError("serialized registry must contain an object")
-        return cls.from_dict(record)
+        return cls.decode(record)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -592,24 +519,11 @@ class Registry:
             TypeError: If `registry` is not a `Sources`.
         """
         if not isinstance(registry, Sources):
+            logger.debug("only a Sources registry can be saved")
             raise errors.KindError("registry must be Sources")
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        descriptor, temporary_name = tempfile.mkstemp(
-            prefix=f".{self.path.name}.", dir=self.path.parent
-        )
-        try:
-            with os.fdopen(
-                descriptor, "w", encoding="utf-8", newline="\n"
-            ) as handle:
-                handle.write(registry.to_json())
-                handle.write("\n")
-                handle.flush()
-                os.fsync(handle.fileno())
-            pathlib.Path(temporary_name).replace(self.path)
-            durability.flush(self.path.parent)
-        except BaseException:
-            pathlib.Path(temporary_name).unlink(missing_ok=True)
-            raise
+        content = registry.canonical() + "\n"
+        durability.disk.write(self.path, content.encode("utf-8"))
+        logger.info("saved the source registry")
 
     def register(self, snapshot: Observation) -> Compatibility:
         """Compares, registers, and durably publishes one source snapshot.

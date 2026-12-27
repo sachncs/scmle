@@ -1,16 +1,20 @@
 """Events, their committed checkpoint and the batches that advance it."""
 
+import abc
 from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
 import datetime
 import enum
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Self
 
 from scmle.contracts import errors
 from scmle.contracts import records
+
+logger = logging.getLogger(__name__)
 
 
 class IncrementalError(errors.DataError):
@@ -27,7 +31,7 @@ class IncrementalError(errors.DataError):
         self,
         code: str,
         message: str,
-        source_uri: str,
+        uri: str,
         details: Mapping[str, Any] | None = None,
     ) -> None:
         """Initializes a structured incremental-ingestion failure.
@@ -35,15 +39,15 @@ class IncrementalError(errors.DataError):
         Args:
             code: Short machine-readable failure code.
             message: Human-readable description of the failure.
-            source_uri: URI (or source identity) of the source involved.
+            uri: URI (or source identity) of the source involved.
             details: Extra evidence merged into `details` after the code and
                 source URI.
         """
         self.code = code
-        self.uri = source_uri
+        self.uri = uri
         self.details = {
             "code": code,
-            "source_uri": source_uri,
+            "source_uri": uri,
             **dict(details or {}),
         }
         super().__init__(message, self.details)
@@ -61,32 +65,6 @@ class Lateness(enum.StrEnum):
     ACCEPT = "accept"
     DROP = "drop"
     REJECT = "reject"
-
-
-def parse(value: str, field_name: str) -> datetime.datetime:
-    """Parses a timezone-aware ISO-8601 timestamp.
-
-    Args:
-        value: ISO-8601 timestamp; a trailing "Z" means UTC.
-        field_name: Name used in the error message.
-
-    Returns:
-        The timestamp converted to UTC.
-
-    Raises:
-        ValueError: If `value` is not a non-blank string, is not ISO-8601,
-            or carries no timezone.
-    """
-    candidate: object = value
-    if not isinstance(candidate, str) or not candidate.strip():
-        raise errors.InputError(f"{field_name} must not be empty")
-    try:
-        parsed = datetime.datetime.fromisoformat(value)
-    except ValueError as error:
-        raise errors.InputError(f"{field_name} must be ISO-8601") from error
-    if parsed.tzinfo is None:
-        raise errors.InputError(f"{field_name} must include a timezone")
-    return parsed.astimezone(datetime.UTC)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -138,21 +116,54 @@ class Event:
         """
         identifier: object = self.identifier
         if not isinstance(identifier, str) or not identifier.strip():
+            logger.debug("an event has no identifier")
             raise errors.InputError("identifier must not be empty")
         if isinstance(self.sequence, bool) or not isinstance(
             self.sequence, int
         ):
+            logger.debug("an event sequence is not an integer")
             raise errors.KindError("sequence must be an integer")
         if self.sequence < 1:
+            logger.debug("an event sequence is below one")
             raise errors.InputError("sequence must be a positive integer")
-        parse(self.occurred, "occurred")
+        self.parse(self.occurred, "occurred")
         if self.ingested:
-            parse(self.ingested, "ingested")
+            self.parse(self.ingested, "ingested")
         if not isinstance(self.payload, Mapping):
+            logger.debug("an event payload is not a mapping")
             raise errors.KindError("payload must be a mapping")
         object.__setattr__(self, "payload", dict(self.payload))
 
-    def to_dict(self) -> dict[str, Any]:
+    @staticmethod
+    def parse(value: str, field: str) -> datetime.datetime:
+        """Parses a timezone-aware ISO-8601 timestamp.
+
+        Args:
+            value: ISO-8601 timestamp; a trailing "Z" means UTC.
+            field: Name used in the error message.
+
+        Returns:
+            The timestamp converted to UTC.
+
+        Raises:
+            InputError: If `value` is not a non-blank string, is not
+                ISO-8601, or carries no timezone.
+        """
+        candidate: object = value
+        if not isinstance(candidate, str) or not candidate.strip():
+            logger.debug("timestamp %s is empty", field)
+            raise errors.InputError(f"{field} must not be empty")
+        try:
+            parsed = datetime.datetime.fromisoformat(value)
+        except ValueError as error:
+            logger.debug("timestamp %s is not ISO-8601", field, exc_info=True)
+            raise errors.InputError(f"{field} must be ISO-8601") from error
+        if parsed.tzinfo is None:
+            logger.debug("timestamp %s has no timezone", field)
+            raise errors.InputError(f"{field} must include a timezone")
+        return parsed.astimezone(datetime.UTC)
+
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-compatible event record.
 
         Returns:
@@ -171,19 +182,19 @@ class Event:
         return record
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds an event from a persisted record.
 
         A record without a schema version is a version-1 record and is
         migrated first.
 
         Args:
-            record: Mapping in the form produced by `to_dict`.
+            record: Mapping in the form produced by `encode`.
 
         Returns:
             The event described by `record`.
         """
-        layout = records.load("Event", cls.migrations, record)
+        layout = records.History(cls.migrations, "Event").load(record)
         return cls(
             identifier=str(layout["identifier"]),
             sequence=int(layout["sequence"]),
@@ -221,39 +232,79 @@ class Checkpoint:
         """Validates source identity, sequence, and optional watermark.
 
         Raises:
-            ValueError: If the source identity is blank, the sequence is
+            InputError: If the source identity is blank, the sequence is
                 negative, or the watermark is not timezone-aware ISO-8601.
-            TypeError: If the sequence is not an integer.
+            KindError: If the sequence is not an integer.
         """
         if not self.source.strip():
+            logger.debug("a checkpoint has no source")
             raise errors.InputError("source must not be empty")
         if isinstance(self.sequence, bool) or not isinstance(
             self.sequence, int
         ):
+            logger.debug("a checkpoint sequence is not an integer")
             raise errors.KindError("sequence must be an integer")
         if self.sequence < 0:
+            logger.debug("a checkpoint sequence is negative")
             raise errors.InputError("sequence must be a non-negative integer")
         if self.watermark:
-            parse(self.watermark, "watermark")
+            Event.parse(self.watermark, "watermark")
 
-    def bind(self, source_identity: str) -> "Checkpoint":
+    def bind(self, identity: str) -> "Checkpoint":
         """Binds an uninitialized checkpoint to exactly one source.
 
         Args:
-            source_identity: Identity of the source the checkpoint must belong
-                to.
+            identity: Identity of the source the checkpoint must belong to.
 
         Returns:
             This checkpoint, unchanged.
 
         Raises:
-            ValueError: If the checkpoint belongs to a different source.
+            InputError: If the checkpoint belongs to a different source.
         """
-        if self.source != source_identity:
+        if self.source != identity:
+            logger.debug("a checkpoint belongs to a different source")
             raise errors.InputError("checkpoint belongs to a different source")
         return self
 
-    def to_dict(self) -> dict[str, Any]:
+    def horizon(self, events: Sequence[Event]) -> str:
+        """Returns the latest of the events' times and this watermark.
+
+        The event times are parsed before the watermark.
+
+        Args:
+            events: Events whose times are compared.
+
+        Returns:
+            The latest time as an ISO-8601 UTC string, or empty when there are
+            no events and no watermark.
+        """
+        timestamps = [
+            Event.parse(event.occurred, "occurred") for event in events
+        ]
+        if self.watermark:
+            timestamps.append(Event.parse(self.watermark, "watermark"))
+        latest = max(timestamps, default=None)
+        return latest.isoformat() if latest else ""
+
+    def forward(self, events: Sequence[Event]) -> "Checkpoint":
+        """Returns the checkpoint after committing events.
+
+        Args:
+            events: The newly committed events; not empty.
+
+        Returns:
+            A checkpoint for the same source at the highest of its sequence and
+            the events' sequences, with the latest of its watermark and the
+            events' times.
+        """
+        return Checkpoint(
+            self.source,
+            max(self.sequence, *(event.sequence for event in events)),
+            self.horizon(events),
+        )
+
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-compatible checkpoint.
 
         Returns:
@@ -266,11 +317,11 @@ class Checkpoint:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a checkpoint from durable state.
 
         Args:
-            record: Mapping in the form produced by `to_dict`.
+            record: Mapping in the form produced by `encode`.
 
         Returns:
             The checkpoint described by `record`.
@@ -279,6 +330,143 @@ class Checkpoint:
             source=str(record["source"]),
             sequence=int(record["sequence"]),
             watermark=str(record.get("watermark", "")),
+        )
+
+
+class Policy(abc.ABC):
+    """What a source does with an event at or behind its checkpoint.
+
+    Each subclass handles one `Lateness` value and registers itself under
+    it, so `choose` finds the policy without a ladder over the values.
+
+    Attributes:
+        lateness: The late-data value the subclass handles.
+        kinds: Every registered subclass by the value it handles.
+    """
+
+    lateness: ClassVar[Lateness]
+    kinds: ClassVar[dict[Lateness, type["Policy"]]] = {}
+
+    def __init_subclass__(cls, **keywords: Any) -> None:
+        """Registers a subclass under the late-data value it handles.
+
+        Args:
+            **keywords: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**keywords)
+        Policy.kinds[cls.lateness] = cls
+
+    @classmethod
+    def choose(cls, lateness: Lateness | str) -> "Policy":
+        """Returns the policy for a late-data value.
+
+        Args:
+            lateness: A `Lateness` value or its plain string.
+
+        Returns:
+            A policy of the subclass registered for `lateness`.
+
+        Raises:
+            ValueError: If `lateness` names no `Lateness` value.
+        """
+        return cls.kinds[Lateness(lateness)]()
+
+    @abc.abstractmethod
+    def admit(self, event: Event, checkpoint: Checkpoint, uri: str) -> bool:
+        """Decides whether a late event is still selected.
+
+        Args:
+            event: An event at or behind the checkpoint's sequence.
+            checkpoint: The bound checkpoint.
+            uri: URI of the source, for the failure evidence.
+
+        Returns:
+            True when the event stays eligible, False when it is dropped.
+        """
+
+
+class Accept(Policy):
+    """Keeps a late event and selects it like any other."""
+
+    lateness = Lateness.ACCEPT
+
+    def admit(
+        self,
+        event: Event,  # noqa: ARG002 -- Policy.admit interface
+        checkpoint: Checkpoint,  # noqa: ARG002 -- Policy.admit interface
+        uri: str,  # noqa: ARG002 -- Policy.admit interface
+    ) -> bool:
+        """Keeps the late event.
+
+        Args:
+            event: The late event.
+            checkpoint: The bound checkpoint.
+            uri: URI of the source.
+
+        Returns:
+            True.
+        """
+        return True
+
+
+class Drop(Policy):
+    """Discards a late event, which is still reported as late."""
+
+    lateness = Lateness.DROP
+
+    def admit(
+        self,
+        event: Event,
+        checkpoint: Checkpoint,  # noqa: ARG002 -- Policy.admit interface
+        uri: str,  # noqa: ARG002 -- Policy.admit interface
+    ) -> bool:
+        """Drops the late event.
+
+        Args:
+            event: The late event.
+            checkpoint: The bound checkpoint.
+            uri: URI of the source.
+
+        Returns:
+            False.
+        """
+        logger.debug("dropping a late event at sequence %d", event.sequence)
+        return False
+
+
+class Reject(Policy):
+    """Fails the read when a late event is found."""
+
+    lateness = Lateness.REJECT
+
+    def admit(self, event: Event, checkpoint: Checkpoint, uri: str) -> bool:
+        """Refuses the late event.
+
+        Args:
+            event: The late event.
+            checkpoint: The bound checkpoint.
+            uri: URI of the source.
+
+        Returns:
+            Never; it always raises.
+
+        Raises:
+            IncrementalError: Always, with code "late_event".
+        """
+        logger.debug(
+            "an event at sequence %d is behind checkpoint %d",
+            event.sequence,
+            checkpoint.sequence,
+        )
+        raise IncrementalError(
+            "late_event",
+            f"event '{event.identifier}' is older than checkpoint",
+            uri,
+            {
+                "event_id": event.identifier,
+                "event_sequence": event.sequence,
+                "checkpoint_sequence": checkpoint.sequence,
+            },
         )
 
 
@@ -309,64 +497,29 @@ class Batch:
         """Validates batch identity and deterministic event collections.
 
         Raises:
-            ValueError: If the checkpoint belongs to another source, or the
+            InputError: If the checkpoint belongs to another source, or the
                 duplicate or late identities are not sorted and unique.
-            TypeError: If `events` holds something other than Event
+            KindError: If `events` holds something other than Event
                 values.
         """
         if self.checkpoint.source != self.identity:
+            logger.debug("a batch and its checkpoint name different sources")
             raise errors.InputError(
                 "batch and checkpoint source identities differ"
             )
         if any(not isinstance(event, Event) for event in self.events):
+            logger.debug("a batch holds a value that is not an Event")
             raise errors.KindError("events must contain Event values")
         if tuple(sorted(set(self.duplicates))) != (self.duplicates):
+            logger.debug("batch duplicates are not sorted and unique")
             raise errors.InputError(
                 "duplicate_event_ids must be sorted and unique"
             )
         if tuple(sorted(set(self.late))) != self.late:
+            logger.debug("batch late identities are not sorted and unique")
             raise errors.InputError("late_event_ids must be sorted and unique")
 
     @property
     def identities(self) -> tuple[str, ...]:
         """The identities of the selected events, in the order of `events`."""
         return tuple(event.identifier for event in self.events)
-
-
-def horizon(events: Sequence[Event], watermark: str) -> str:
-    """Returns the latest of the events' times and a watermark.
-
-    The event times are parsed before the watermark.
-
-    Args:
-        events: Events whose times are compared.
-        watermark: The current watermark as an ISO-8601 string, or empty.
-
-    Returns:
-        The latest time as an ISO-8601 UTC string, or empty when there are
-        no events and no watermark.
-    """
-    timestamps = [parse(event.occurred, "occurred") for event in events]
-    if watermark:
-        timestamps.append(parse(watermark, "watermark"))
-    latest = max(timestamps, default=None)
-    return latest.isoformat() if latest else ""
-
-
-def forward(checkpoint: Checkpoint, events: Sequence[Event]) -> Checkpoint:
-    """Returns the checkpoint after committing events.
-
-    Args:
-        checkpoint: The committed checkpoint.
-        events: The newly committed events; not empty.
-
-    Returns:
-        A checkpoint for the same source at the highest of its sequence and
-        the events' sequences, with the latest of its watermark and the
-        events' times.
-    """
-    return Checkpoint(
-        checkpoint.source,
-        max(checkpoint.sequence, *(event.sequence for event in events)),
-        horizon(events, checkpoint.watermark),
-    )

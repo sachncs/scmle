@@ -3,11 +3,14 @@
 import abc
 from collections.abc import Callable
 from collections.abc import Iterable
+import logging
 from urllib.parse import urlsplit
 
 from scmle.contracts import errors
 from scmle.data.readers import connectors
 from scmle.data.readers.incremental import timeline
+
+logger = logging.getLogger(__name__)
 
 
 class Source(abc.ABC):
@@ -16,27 +19,26 @@ class Source(abc.ABC):
     Attributes:
         uri: Canonical URI of the source.
         identity: Stable identity derived from the canonical URI.
-        lateness: Action taken for events at or behind the
-            checkpoint's sequence.
+        policy: Action taken for events at or behind the checkpoint's
+            sequence.
     """
 
     def __init__(
         self,
-        source_uri: str,
-        late_data_policy: timeline.Lateness | str = timeline.Lateness.REJECT,
+        uri: str,
+        lateness: timeline.Lateness | str = timeline.Lateness.REJECT,
     ) -> None:
         """Initializes source identity and late-data policy.
 
         Args:
-            source_uri: URI of the source; canonicalized on binding.
-            late_data_policy: Policy for late events; a plain string value of
+            uri: URI of the source; canonicalized on binding.
+            lateness: Policy for late events; a plain string value of
                 Lateness is accepted.
         """
-        if not isinstance(late_data_policy, timeline.Lateness):
-            late_data_policy = timeline.Lateness(late_data_policy)
-        self.uri = connectors.canonicalize(source_uri)
-        self.identity = connectors.identify(self.uri)
-        self.lateness = late_data_policy
+        place = connectors.Locator.canonicalize(uri)
+        self.uri = place.uri
+        self.identity = place.identify()
+        self.policy = timeline.Policy.choose(lateness)
 
     @abc.abstractmethod
     def unconsumed(self) -> Iterable[timeline.Event]:
@@ -66,11 +68,14 @@ class Source(abc.ABC):
         try:
             current.bind(self.identity)
         except ValueError as error:
+            logger.debug(
+                "a checkpoint belongs to another source", exc_info=True
+            )
             raise timeline.IncrementalError(
                 "checkpoint_mismatch",
                 str(error),
                 self.uri,
-                {"checkpoint": current.to_dict()},
+                {"checkpoint": current.encode()},
             ) from error
         return current
 
@@ -78,7 +83,7 @@ class Source(abc.ABC):
         self,
         records: Iterable[timeline.Event],
         checkpoint: timeline.Checkpoint | None = None,
-        seen_event_ids: Iterable[str] = (),
+        seen: Iterable[str] = (),
         limit: int = 1_000,
     ) -> timeline.Batch:
         """Selects a bounded, deduplicated batch from transport records.
@@ -92,7 +97,7 @@ class Source(abc.ABC):
         Args:
             records: Events returned by a transport boundary.
             checkpoint: Last committed sequence and watermark.
-            seen_event_ids: IDs already durably committed for deduplication.
+            seen: IDs already durably committed for deduplication.
             limit: Maximum number of new events to return.
 
         Returns:
@@ -113,30 +118,38 @@ class Source(abc.ABC):
                 IncrementalError, from `rebind`.
         """
         if limit <= 0:
+            logger.debug("the batch limit is not positive")
             raise errors.InputError("limit must be positive")
         current = self.rebind(checkpoint)
-        committed = frozenset(seen_event_ids)
+        committed = frozenset(seen)
         values = tuple(records)
         if any(not isinstance(event, timeline.Event) for event in values):
+            logger.debug("a transport record is not an Event")
             raise errors.KindError("transport records must yield Event values")
         ordered = tuple(
             sorted(values, key=lambda event: (event.sequence, event.identifier))
         )
         eligible, duplicates, late = self.sift(ordered, committed, current)
         selected = tuple(eligible[:limit])
-        next_sequence = max(
+        sequence = max(
             (event.sequence for event in selected), default=current.sequence
         )
-        next_sequence = max(next_sequence, current.sequence)
-        checkpoint_value = timeline.Checkpoint(
+        position = timeline.Checkpoint(
             self.identity,
-            next_sequence,
-            timeline.horizon(selected, current.watermark),
+            max(sequence, current.sequence),
+            current.horizon(selected),
+        )
+        logger.debug(
+            "selected %d of %d events, %d duplicate and %d late",
+            len(selected),
+            len(values),
+            len(duplicates),
+            len(late),
         )
         return timeline.Batch(
             self.identity,
             selected,
-            checkpoint_value,
+            position,
             tuple(sorted(duplicates)),
             tuple(sorted(late)),
             more=len(eligible) > len(selected),
@@ -157,7 +170,8 @@ class Source(abc.ABC):
 
         Returns:
             The eligible events in order, the duplicate identities and the
-            late identities. A late event stays eligible under ACCEPT.
+            late identities. Whether a late event stays eligible is decided
+            by the source's policy.
 
         Raises:
             IncrementalError: With code "late_event" if a late event is found
@@ -166,37 +180,23 @@ class Source(abc.ABC):
         duplicates: set[str] = set()
         late: set[str] = set()
         eligible: list[timeline.Event] = []
-        selected_ids: set[str] = set()
+        chosen: set[str] = set()
         for event in ordered:
-            if (
-                event.identifier in committed
-                or event.identifier in selected_ids
-            ):
+            if event.identifier in committed or event.identifier in chosen:
                 duplicates.add(event.identifier)
                 continue
             if event.sequence <= current.sequence:
                 late.add(event.identifier)
-                if self.lateness is timeline.Lateness.DROP:
+                if not self.policy.admit(event, current, self.uri):
                     continue
-                if self.lateness is timeline.Lateness.REJECT:
-                    raise timeline.IncrementalError(
-                        "late_event",
-                        f"event '{event.identifier}' is older than checkpoint",
-                        self.uri,
-                        {
-                            "event_id": event.identifier,
-                            "event_sequence": event.sequence,
-                            "checkpoint_sequence": current.sequence,
-                        },
-                    )
             eligible.append(event)
-            selected_ids.add(event.identifier)
+            chosen.add(event.identifier)
         return eligible, duplicates, late
 
     def read(
         self,
         checkpoint: timeline.Checkpoint | None = None,
-        seen_event_ids: Iterable[str] = (),
+        seen: Iterable[str] = (),
         limit: int = 1_000,
     ) -> timeline.Batch:
         """Selects a bounded batch without committing its side effects.
@@ -207,13 +207,13 @@ class Source(abc.ABC):
 
         Args:
             checkpoint: Last committed sequence and watermark.
-            seen_event_ids: IDs already durably committed for deduplication.
+            seen: IDs already durably committed for deduplication.
             limit: Maximum number of new events to return.
 
         Returns:
             The selected batch, as described for `select`.
         """
-        return self.select(self.unconsumed(), checkpoint, seen_event_ids, limit)
+        return self.select(self.unconsumed(), checkpoint, seen, limit)
 
 
 class Replay(Source):
@@ -221,21 +221,21 @@ class Replay(Source):
 
     def __init__(
         self,
-        source_uri: str,
+        uri: str,
         events: Iterable[timeline.Event]
         | Callable[[], Iterable[timeline.Event]],
-        late_data_policy: timeline.Lateness = timeline.Lateness.REJECT,
+        lateness: timeline.Lateness | str = timeline.Lateness.REJECT,
     ) -> None:
         """Initializes a source from a fixed sequence or event factory.
 
         Args:
-            source_uri: URI identifying the source.
+            uri: URI identifying the source.
             events: Either an iterable of events, captured once, or a
                 zero-argument callable returning the events each time they are
                 requested.
-            late_data_policy: Policy for events behind the checkpoint.
+            lateness: Policy for events behind the checkpoint.
         """
-        super().__init__(source_uri, late_data_policy)
+        super().__init__(uri, lateness)
         if callable(events):
             self.factory = events
         else:
@@ -277,35 +277,37 @@ class Stream(Source):
 
     def __init__(
         self,
-        source_uri: str,
-        event_reader: Callable[
+        uri: str,
+        reader: Callable[
             [str, timeline.Checkpoint, int], Iterable[timeline.Event]
         ],
-        late_data_policy: timeline.Lateness = timeline.Lateness.REJECT,
+        lateness: timeline.Lateness | str = timeline.Lateness.REJECT,
         budget: connectors.Retries | None = None,
     ) -> None:
         """Initializes a source around an injected broker poll callback.
 
         Args:
-            source_uri: Broker URI identifying topic, stream, or subscription.
-            event_reader: Callback receiving URI, checkpoint, and batch limit.
-            late_data_policy: Policy applied to events behind the checkpoint.
+            uri: Broker URI identifying topic, stream, or subscription.
+            reader: Callback receiving URI, checkpoint, and batch limit.
+            lateness: Policy applied to events behind the checkpoint.
             budget: Retry policy for transport polling; the default
                 budget is used when None.
 
         Raises:
             SchemeError: If the URI scheme is not one of
                 `schemes`.
-            TypeError: If `reader` is not callable.
+            KindError: If `reader` is not callable.
         """
-        value = source_uri.strip()
+        value = uri.strip()
         scheme = urlsplit(value).scheme.lower()
         if scheme not in self.schemes:
+            logger.debug("scheme %s is not an event stream", scheme)
             raise connectors.SchemeError(value, scheme, self.schemes)
-        if not callable(event_reader):
+        if not callable(reader):
+            logger.debug("the event reader is not callable")
             raise errors.KindError("event_reader must be callable")
-        super().__init__(value, late_data_policy)
-        self.reader = event_reader
+        super().__init__(value, lateness)
+        self.reader = reader
         self.budget = budget or connectors.Retries()
 
     def unconsumed(self) -> Iterable[timeline.Event]:
@@ -315,6 +317,9 @@ class Stream(Source):
             IncrementalError: Always, with code "bounded_poll_required";
                 callers must use `read`.
         """
+        logger.debug(
+            "an event stream was polled without a checkpoint and limit"
+        )
         raise timeline.IncrementalError(
             "bounded_poll_required",
             "event streams require read_events with a checkpoint and limit",
@@ -343,14 +348,19 @@ class Stream(Source):
                 returns more than `limit` events.
         """
         if limit <= 0:
+            logger.debug("limit must be positive")
             raise errors.InputError("limit must be positive")
-        records = connectors.persevere(
+        records = self.budget.persevere(
             lambda: tuple(self.reader(self.uri, checkpoint, limit)),
             "poll_events",
             self.uri,
-            self.budget,
         )
         if len(records) > limit:
+            logger.debug(
+                "the event reader returned %d events for limit %d",
+                len(records),
+                limit,
+            )
             raise timeline.IncrementalError(
                 "batch_limit_exceeded",
                 "event reader returned more events than requested",
@@ -362,20 +372,18 @@ class Stream(Source):
     def read(
         self,
         checkpoint: timeline.Checkpoint | None = None,
-        seen_event_ids: Iterable[str] = (),
+        seen: Iterable[str] = (),
         limit: int = 1_000,
     ) -> timeline.Batch:
         """Polls and selects one bounded event batch without acknowledging it.
 
         Args:
             checkpoint: Last committed sequence and watermark.
-            seen_event_ids: IDs already durably committed for deduplication.
+            seen: IDs already durably committed for deduplication.
             limit: Maximum number of events to poll and return.
 
         Returns:
-            The selected batch, as described for `select_events`.
+            The selected batch, as described for `select`.
         """
         current = self.rebind(checkpoint)
-        return self.select(
-            self.poll(current, limit), current, seen_event_ids, limit
-        )
+        return self.select(self.poll(current, limit), current, seen, limit)
