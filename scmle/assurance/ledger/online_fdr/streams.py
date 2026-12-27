@@ -41,7 +41,7 @@ EXHAUSTED = "exhausted"
 DISCOVERY_RULES = (tester.ELOND, tester.EBH)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Verdict:
     """The outcome of one routed decision.
 
@@ -100,7 +100,7 @@ class Allocation:
             PROMOTION: promotion.build(),
         }
         self.states: dict[str, tester.State] = {
-            name: rule.initial() for name, rule in self.rules.items()
+            name: tester.State() for name in self.rules
         }
 
     @classmethod
@@ -129,12 +129,16 @@ class Allocation:
         return cls(
             settings.Settings(
                 rule=rule,
-                alpha=tester.rational(alpha_discovery, "alpha_discovery"),
+                alpha=tester.Tester.rational(
+                    alpha_discovery, "alpha_discovery"
+                ),
                 horizon=decisions,
             ),
             settings.Settings(
                 rule=tester.SPENDING,
-                alpha=tester.rational(alpha_promotion, "alpha_promotion"),
+                alpha=tester.Tester.rational(
+                    alpha_promotion, "alpha_promotion"
+                ),
                 horizon=promotions,
             ),
         )
@@ -186,7 +190,13 @@ class Allocation:
             status,
             step.level,
         )
-        return Verdict(kind, stream, step.state.tests, status, step)
+        return Verdict(
+            kind=kind,
+            stream=stream,
+            index=step.state.tests,
+            status=status,
+            step=step,
+        )
 
     def remaining(self) -> dict[str, Fraction]:
         """Gives the budget left in each stream.

@@ -114,11 +114,13 @@ class Keeper:
         self.home = home
         self.folds = folds
         self.identity: str | None = None
-        self.wealth = online_fdr.rational(config.level, "lifecycle_alpha")
+        self.wealth = online_fdr.Tester.rational(
+            config.level, "lifecycle_alpha"
+        )
 
     def levels(self) -> modes.Budget:
         """The levels and declared horizons of the mode's streams."""
-        level = online_fdr.rational(self.config.level, "lifecycle_alpha")
+        level = online_fdr.Tester.rational(self.config.level, "lifecycle_alpha")
         return modes.Budget(
             discovery=level,
             promotion=level,

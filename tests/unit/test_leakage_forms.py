@@ -111,7 +111,9 @@ def test_the_measured_demand_counts_every_new_hypothesis(seed):
         rng.integers(0, 99, len(frame)), unit="D"
     )
     names = [c for c in frame.columns if c != "y"]
-    demand = screen.measure(frame, "y", CLS, FAST, names, None, None)
+    demand = screen.Workload(
+        frame=frame, target="y", task=CLS, cfg=FAST, names=names
+    ).measure()
     report = screen.screen(frame, "y", CLS, FAST, names)
     assert demand is not None
     assert demand.family == report.family
@@ -125,7 +127,9 @@ def test_the_smallest_reachable_p_value_passes_a_whole_number_threshold():
     family = 7
     draws = screen.resamples(family, alpha)
     p = 1 / (draws + 1)
-    assert Fraction(p) < alpha / (family * multiplicity.harmonics(family))
+    assert Fraction(p) < alpha / (
+        family * multiplicity.Yekutieli().factor(family)
+    )
 
 
 def test_the_run_screen_blocks_text_date_and_pair_leaks_together():

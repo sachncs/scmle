@@ -16,7 +16,7 @@ ALPHA = Fraction(1, 10)
 
 
 def run(rule, items):
-    state = rule.initial()
+    state = online_fdr.State()
     steps = []
     for item in items:
         step = rule.step(state, item)
@@ -58,24 +58,29 @@ def test_horizon_discount_is_uniform_then_zero():
 
 
 def test_calibrator_values_and_validity_bounds():
-    assert online_fdr.calibrate(0.25) == 1.0
-    assert online_fdr.calibrate(1.0) == 0.5
-    assert online_fdr.calibrate(0.01, kappa=0.25) == pytest.approx(
+    assert online_fdr.Calibrator().calibrate(0.25) == 1.0
+    assert online_fdr.Calibrator().calibrate(1.0) == 0.5
+    assert online_fdr.Calibrator(kappa=0.25).calibrate(0.01) == pytest.approx(
         0.25 * 0.01**-0.75
     )
-    assert online_fdr.calibrate(0.0) == 0.5 / math.sqrt(online_fdr.P_FLOOR)
+    assert online_fdr.Calibrator().calibrate(0.0) == 0.5 / math.sqrt(
+        online_fdr.P_FLOOR
+    )
     for bad in (0.0, 1.0, -0.5, float("nan")):
         with pytest.raises(ValueError, match="kappa"):
-            online_fdr.calibrate(0.5, kappa=bad)
+            online_fdr.Calibrator(kappa=bad).calibrate(0.5)
     with pytest.raises(ValueError, match="p"):
-        online_fdr.calibrate(1.5)
+        online_fdr.Calibrator().calibrate(1.5)
 
 
 def test_calibrated_values_have_unit_integral_numerically():
     # The calibrator integrates to one, so E f(U) = 1 for uniform U.
     n = 200_000
     midpoints = [(i + 0.5) / n for i in range(n)]
-    mean = sum(online_fdr.calibrate(x, 0.5) for x in midpoints) / n
+    mean = (
+        sum(online_fdr.Calibrator(kappa=0.5).calibrate(x) for x in midpoints)
+        / n
+    )
     assert mean == pytest.approx(1.0, abs=2e-3)
 
 
@@ -200,7 +205,7 @@ def test_saffron_candidate_boundary_is_inclusive_and_capped_by_lambda():
     big = online_fdr.Saffron(
         Fraction(9, 10), lam=Fraction(1, 100), w0=Fraction(9, 10)
     )
-    assert big.level(big.initial()) == Fraction(1, 100)
+    assert big.level(online_fdr.State()) == Fraction(1, 100)
 
 
 def test_saffron_lambda_is_validated():
@@ -242,8 +247,8 @@ def test_guarantees_state_their_dependence_assumption():
 
 def test_config_round_trips_and_rejects_bad_records():
     config = online_fdr.Settings(
-        online_fdr.SAFFRON,
-        ALPHA,
+        rule=online_fdr.SAFFRON,
+        alpha=ALPHA,
         horizon=7,
         w0=Fraction(1, 25),
         lam=Fraction(2, 5),
@@ -257,14 +262,14 @@ def test_config_round_trips_and_rejects_bad_records():
     with pytest.raises(ValueError, match="unexpected"):
         online_fdr.Settings.decode(record)
     with pytest.raises(ValueError, match="rule"):
-        online_fdr.Settings("bonferroni", ALPHA)
+        online_fdr.Settings(rule="bonferroni", alpha=ALPHA)
 
 
 def test_replay_matches_stepping():
-    config = online_fdr.Settings(online_fdr.LORD_PLUS_PLUS, ALPHA)
+    config = online_fdr.Settings(rule=online_fdr.LORD_PLUS_PLUS, alpha=ALPHA)
     items = [p(0.001), p(0.5), p(0.0001), p(0.2)]
     direct = run(config.build(), items)
-    assert online_fdr.replay(config, items) == direct
+    assert config.replay(items) == direct
 
 
 def brute_lord_level(alpha, w0, gamma, rejected, t):
@@ -324,7 +329,7 @@ def test_elond_equals_lond_levels_of_the_paper():
 
 def test_a_float_p_value_is_compared_exactly():
     rule = online_fdr.Lord(ALPHA)
-    level = rule.level(rule.initial())
+    level = rule.level(online_fdr.State())
     assert level == Fraction(1, 40)
     # The double nearest 0.025 lies a hair above 1/40, so it is not rejected.
     assert Fraction(0.025) > level

@@ -56,7 +56,7 @@ class Sequence:
         )
         self.config = config
         self.rule = config.build()
-        self.state = self.rule.initial()
+        self.state = online_fdr.State()
         self.names: list[str] = []
         self.decisions: dict[str, online_fdr.Step] = {}
 

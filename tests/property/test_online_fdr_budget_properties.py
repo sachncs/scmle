@@ -121,8 +121,10 @@ class TestNullMeanGivenHistory:
     ):
         projects = 3000
         generator = numpy.random.default_rng(seed)
-        tester = online_fdr.Settings(rule, alpha, horizon=horizon).build()
-        states = [tester.initial()] * projects
+        tester = online_fdr.Settings(
+            rule=rule, alpha=alpha, horizon=horizon
+        ).build()
+        states = [online_fdr.State()] * projects
         previous = numpy.zeros(projects, dtype=bool)
         cells: dict[tuple[int, int, bool], list[float]] = {}
         for time in range(1, horizon + 1):
@@ -171,9 +173,11 @@ class TestLifetimeFalsePromotion:
                 Fraction(1, 10), alpha, discoveries + horizon, horizon
             )
             pooled = online_fdr.Settings(
-                online_fdr.ELOND, alpha, horizon=discoveries + horizon
+                rule=online_fdr.ELOND,
+                alpha=alpha,
+                horizon=discoveries + horizon,
             ).build()
-            state = pooled.initial()
+            state = online_fdr.State()
             for ignored in range(discoveries):
                 verdict = allocation.decide(
                     "dataset", online_fdr.Evidence(e=1e9)

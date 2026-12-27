@@ -1,9 +1,9 @@
-"""Row kinds, the hash of a record and the hypothesis records."""
+"""Row kinds and the hypothesis records."""
 
 from collections.abc import Mapping
 import dataclasses
 from fractions import Fraction
-import hashlib
+import logging
 from typing import Any
 from typing import ClassVar
 
@@ -12,6 +12,8 @@ from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.contracts import records
 from scmle.contracts import signing
+
+logger = logging.getLogger(__name__)
 
 GENESIS = "0" * 64
 # Version 2 binds every result to the freeze hash of its registration, adds
@@ -47,19 +49,7 @@ class LedgerError(errors.ArtifactError):
     """The ledger was misused or its contents are inconsistent."""
 
 
-def digest(body: Mapping[str, Any]) -> str:
-    """Hashes the canonical JSON of a record.
-
-    Args:
-        body: The JSON-ready record.
-
-    Returns:
-        The SHA-256 hex digest of the canonical JSON form of `body`.
-    """
-    return hashlib.sha256(signing.Signer.canonicalise(body)).hexdigest()
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Digests:
     """Hashes a hypothesis specification binds.
 
@@ -70,19 +60,17 @@ class Digests:
     code: str
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Test:
     """What is tested, fixed before the data is touched.
 
-    The specification is stored at schema version 2; a version 1 record
-    (`set`, `code_hash`) loads through `migrations`. The survivor
-    fingerprint is computed on the version 1 layout (`anchor`), so a frozen
-    selection keeps its hash.
+    The specification is stored at schema version 2, the one version it
+    loads; the survivor fingerprint is computed on that stored layout.
 
     Attributes:
         name: Human-readable name, unique within the ledger.
         family: Family the hypothesis belongs to (for example `bivariate`).
-        statistic: Registered statistic (see `bivariate.STATISTICS`).
+        statistic: Registered statistic (see `bivariate.Statistic.members`).
         null: The null hypothesis, in words.
         direction: `two-sided`, `greater` or `less`.
         subset: Set the test reads; exploration tests read `X`.
@@ -90,12 +78,7 @@ class Test:
         digests: Hashes the specification binds (the statistic's code).
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={"set": "subset"},
-            groups={"digests": {"code_hash": "code"}},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     name: str
     family: str
@@ -124,7 +107,7 @@ class Test:
             ("null", self.null),
             ("digests.code", self.digests.code),
         ):
-            qualification.Field(field).require(value)
+            qualification.Field(name=field).require(value)
         if self.direction not in bivariate.DIRECTIONS:
             raise errors.InputError(
                 f"direction must be one of {bivariate.DIRECTIONS}"
@@ -150,7 +133,7 @@ class Test:
             name: Human-readable name, unique within the ledger.
             family: Family the hypothesis belongs to.
             statistic: Registered statistic; an unknown name is refused by
-                `bivariate.fingerprint` with a `ValueError`.
+                `bivariate.Statistic` with a `ValueError`.
             null: The null hypothesis, in words.
             column: Feature column the statistic reads, if any.
             direction: `two-sided`, `greater` or `less`.
@@ -167,7 +150,9 @@ class Test:
             direction=direction,
             subset=subset,
             column=column,
-            digests=Digests(code=bivariate.fingerprint(statistic)),
+            digests=Digests(
+                code=bivariate.Statistic.named(statistic).fingerprint()
+            ),
         )
 
     def freeze(self) -> str:
@@ -183,7 +168,9 @@ class Test:
             The digest of the candidate (`column`) and the full
             specification at the current schema version.
         """
-        return digest({"candidate": self.column, "test": self.encode()})
+        return signing.Signer.digest(
+            {"candidate": self.column, "test": self.encode()}
+        )
 
     def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record at the current schema version.
@@ -193,7 +180,7 @@ class Test:
             stored as its value and the digests as a nested mapping.
         """
         return {
-            records.KEY: records.ORIGIN + len(self.migrations),
+            records.KEY: self.current,
             "name": self.name,
             "family": self.family,
             "statistic": self.statistic,
@@ -204,24 +191,12 @@ class Test:
             "digests": {"code": self.digests.code},
         }
 
-    def anchor(self) -> records.Layout:
-        """Builds the record in its version 1 layout.
-
-        Returns:
-            The specification as version 1 stored it (`set`, `code_hash`),
-            without `schema_version`.
-        """
-        current = self.encode()
-        del current[records.KEY]
-        return records.History(self.migrations).downgrade(current)
-
     @classmethod
     def decode(cls, record: Mapping[str, Any]) -> "Test":
         """Rebuilds a specification, rejecting unknown or missing fields.
 
         Args:
-            record: A mapping as written by `encode`, at any schema
-                version.
+            record: A mapping as written by `encode`.
 
         Returns:
             The specification described by the record.
@@ -231,7 +206,7 @@ class Test:
                 newer schema version. An unknown set value or an invalid
                 field is also refused with a `ValueError`.
         """
-        record = records.History(cls.migrations, cls.__name__).load(record)
+        record = records.Version(cls.current, cls.__name__).load(record)
         del record[records.KEY]
         names = {
             "name",
@@ -262,7 +237,7 @@ class Test:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Hypothesis:
     """A registered hypothesis.
 
@@ -275,7 +250,7 @@ class Hypothesis:
     spec: Test
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Outcome:
     """The recorded outcome of one hypothesis.
 
@@ -339,7 +314,7 @@ class Outcome:
         return (RETAIN, NOT_TESTED)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Selection:
     """The frozen selection that goes to the confirmation set.
 
@@ -351,16 +326,24 @@ class Selection:
     hypotheses: tuple[str, ...]
     sha256: str
 
+    @classmethod
+    def create(
+        cls, ids: tuple[str, ...], specs: Mapping[str, Test]
+    ) -> "Selection":
+        """Freezes the survivor ids with the hash of their specifications.
 
-def fingerprint(ids: tuple[str, ...], specs: Mapping[str, Test]) -> str:
-    """Hashes the survivor ids together with their specifications.
+        Args:
+            ids: Survivor hypothesis ids, in registration order.
+            specs: Specification of every hypothesis, by id.
 
-    Args:
-        ids: Survivor hypothesis ids, in registration order.
-        specs: Specification of every hypothesis, by id.
-
-    Returns:
-        The digest that binds the ids to their specifications, computed on
-        the version 1 layout of each specification (`Test.anchor`).
-    """
-    return digest({"ids": list(ids), "specs": [specs[i].anchor() for i in ids]})
+        Returns:
+            The selection, whose hash binds the ids to their
+            specifications, computed on the stored layout of each
+            specification (`Test.encode`).
+        """
+        return cls(
+            hypotheses=ids,
+            sha256=signing.Signer.digest(
+                {"ids": list(ids), "specs": [specs[i].encode() for i in ids]}
+            ),
+        )

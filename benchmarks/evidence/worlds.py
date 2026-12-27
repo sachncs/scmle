@@ -36,7 +36,7 @@ from scmle.assurance.admissibility import leakage
 from scmle.assurance.admissibility.screen import association
 from scmle.assurance.admissibility.screen import fitting
 from scmle.assurance.admissibility.screen import settings
-from scmle.assurance.ledger.online_fdr import rules
+from scmle.assurance.ledger import online_fdr
 from scmle.assurance.ledger.online_fdr import tester
 from scmle.causal.identification import did
 from scmle.causal.identification import rd
@@ -387,9 +387,8 @@ def discover(rng: numpy.random.Generator, rule: str) -> dict[str, float]:
     real = rng.uniform(size=HYPOTHESES) < SIGNALS
     z = rng.standard_normal(HYPOTHESES) + SIGNAL * real
     p = stats.norm.sf(z)
-    steps = rules.replay(
-        rules.Settings(rule, RATE),
-        [tester.Evidence(p=float(value)) for value in p],
+    steps = online_fdr.Settings(rule=rule, alpha=RATE).replay(
+        [tester.Evidence(p=float(value)) for value in p]
     )
     rejected = numpy.array([s.rejected for s in steps])
     false = int((rejected & ~real).sum())

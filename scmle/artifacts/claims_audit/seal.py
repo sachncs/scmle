@@ -15,6 +15,7 @@ from scmle.assurance.ledger import multiplicity
 import scmle.assurance.ledger.ledger
 from scmle.contracts import errors
 from scmle.contracts import qualification
+from scmle.contracts import signing
 
 
 def anchor(
@@ -181,7 +182,7 @@ def crosscheck(
         return verdict.Finding(name, verdict.FAIL, "the ledger is not sealed")
     problems = compare(document, sealed_row, survivors)
     ids = [
-        files.migrate(qualification.Claim, c)["identifier"]
+        files.admit(qualification.Claim, c)["identifier"]
         for c in document["claims"]
     ]
     if document.get("outcome") == confirm.NO_SURVIVORS:
@@ -191,7 +192,7 @@ def crosscheck(
     if not ok_ids:
         problems.append("claim ids differ from the frozen survivors")
     confirmed = [
-        files.migrate(qualification.Claim, c)["identifier"]
+        files.admit(qualification.Claim, c)["identifier"]
         for c in document["claims"]
         if upheld(c)
     ]
@@ -242,20 +243,18 @@ def rederive(document: dict[str, Any]) -> verdict.Finding:
         checks = {
             c["identifier"]: c
             for c in (
-                files.migrate(qualification.Check, c)
-                for c in document["checks"]
+                files.admit(qualification.Check, c) for c in document["checks"]
             )
         }
         tested = [
             c
             for c in (
-                files.migrate(qualification.Claim, c)
-                for c in document["claims"]
+                files.admit(qualification.Claim, c) for c in document["claims"]
             )
             if f"{c['identifier']}:C" in checks
         ]
         values = [checks[f"{c['identifier']}:C"]["p_value"] for c in tested]
-        adjustment = multiplicity.adjust(
+        adjustment = multiplicity.Adjustment.compute(
             values,
             budget.Correction(document["rule"]),
             Fraction(document["alpha"]),
@@ -344,12 +343,12 @@ def tally(
         )
     withdrawn = set(record["withdrawn"])
     family = [i for i in survivors.hypotheses if i not in withdrawn]
-    expected = scmle.assurance.ledger.ledger.digest(
+    expected = signing.Signer.digest(
         {"survivors_sha256": survivors.sha256, "family": family}
     )
     problems = screen(record, survivors, withdrawn, family, expected)
     tested = {
-        files.migrate(qualification.Check, c)["identifier"].split(":")[0]
+        files.admit(qualification.Check, c)["identifier"].split(":")[0]
         for c in document["checks"]
     }
     if tested & withdrawn:
@@ -359,7 +358,7 @@ def tally(
     problems.extend(
         "a withdrawn survivor is confirmed"
         for claim in document["claims"]
-        if files.migrate(qualification.Claim, claim)["identifier"] in withdrawn
+        if files.admit(qualification.Claim, claim)["identifier"] in withdrawn
         and upheld(claim)
     )
     if problems:

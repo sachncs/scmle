@@ -1,6 +1,7 @@
 """e-LOND, online e-BH, alpha-spending, LORD++, SAFFRON, one-decision rules."""
 
 from fractions import Fraction
+import logging
 import math
 from typing import Any
 from typing import Self
@@ -8,7 +9,8 @@ from typing import Self
 from scmle.assurance.ledger import budget
 from scmle.assurance.ledger.online_fdr import tester
 from scmle.contracts import errors
-from scmle.contracts import qualification
+
+logger = logging.getLogger(__name__)
 
 
 class Calibrated(tester.Tester):
@@ -21,7 +23,7 @@ class Calibrated(tester.Tester):
     which is the remaining budget a caller may query.
 
     Attributes:
-        kappa: The p-to-e calibrator parameter.
+        calibrator: The p-to-e calibrator.
     """
 
     def __init__(
@@ -41,10 +43,7 @@ class Calibrated(tester.Tester):
             ValueError: If `kappa` is not strictly between 0 and 1.
         """
         super().__init__(alpha, discount)
-        level = qualification.Field("kappa").finite(kappa)
-        if not 0.0 < level < 1.0:
-            raise errors.InputError("kappa must be strictly between 0 and 1")
-        self.kappa = level
+        self.calibrator = tester.Calibrator(kappa=kappa)
 
     @classmethod
     def configure(cls, settings: Any, discount: tester.Discount) -> Self:
@@ -86,10 +85,25 @@ class Calibrated(tester.Tester):
         if evidence.e is not None:
             return evidence.e
         if evidence.p is not None:
-            return tester.calibrate(evidence.p, self.kappa)
+            return self.calibrator.calibrate(evidence.p)
         raise errors.InputError(  # pragma: no cover - Evidence forbids this
             "evidence needs a p-value or an e-value"
         )
+
+    def agrees(self, evidence: tester.Evidence) -> bool:
+        """Checks that a stored e-value is the calibrated p-value.
+
+        Args:
+            evidence: The stored evidence; it is checked only when it holds
+                both a p-value and an e-value.
+
+        Returns:
+            Whether the e-value is within ``TOLERANCE * max(1, f(p))`` of the
+            calibrated value ``f(p)``.
+        """
+        if evidence.p is None or evidence.e is None:
+            return True
+        return self.calibrator.agrees(evidence.p, evidence.e)
 
     def decide(
         self, level: Fraction, evidence: tester.Evidence
@@ -347,8 +361,12 @@ class Spending(Calibrated):
         return self.alpha * self.discount.weight(state.tests + 1)
 
 
-class PValueTester(tester.Tester):
-    """Shared parts of the p-value rules (initial wealth `w0`)."""
+class Credited(tester.Tester):
+    """Shared parts of the p-value rules: initial wealth `w0` and credit.
+
+    Attributes:
+        w0: The initial wealth.
+    """
 
     def __init__(
         self,
@@ -367,7 +385,7 @@ class PValueTester(tester.Tester):
             ValueError: If `w0` is outside [0, alpha].
         """
         super().__init__(alpha, discount)
-        start = self.alpha / 2 if w0 is None else tester.rational(w0, "w0")
+        start = self.alpha / 2 if w0 is None else self.rational(w0, "w0")
         if not 0 <= start <= self.alpha:
             raise errors.InputError("w0 must be within [0, alpha]")
         self.w0 = start
@@ -415,7 +433,7 @@ class PValueTester(tester.Tester):
         return Fraction(evidence.p)
 
 
-class Lord(PValueTester):
+class Lord(Credited):
     """LORD++: FDR control for independent p-values."""
 
     name = tester.LORD_PLUS_PLUS
@@ -483,7 +501,7 @@ class Lord(PValueTester):
         return self.read(evidence) <= level, False, None
 
 
-class Saffron(PValueTester):
+class Saffron(Credited):
     """SAFFRON: adaptive FDR control for independent p-values."""
 
     name = tester.SAFFRON
@@ -526,7 +544,7 @@ class Saffron(PValueTester):
             ValueError: If `lam` is not strictly between 0 and 1.
         """
         super().__init__(alpha, discount, w0)
-        threshold = budget.exact(lam, "lambda")
+        threshold = budget.Amount(name="lambda").exact(lam)
         if not 0 < threshold < 1:
             raise errors.InputError("lambda must be strictly between 0 and 1")
         self.lam = threshold
@@ -612,7 +630,7 @@ class Saffron(PValueTester):
         return state.spent if candidate else state.spent + level
 
 
-class Unadjusted(PValueTester):
+class Unadjusted(Credited):
     """No correction: every decision is a plain p-value test at alpha.
 
     The level never depends on earlier decisions and nothing is spent, so

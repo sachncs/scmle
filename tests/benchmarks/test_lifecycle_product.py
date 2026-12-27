@@ -108,7 +108,7 @@ class TestProduct:
         with runs.machine.scope():
             assert os.environ[home.VARIABLE] == str(runs.machine.home)
             assert home.Home.locate() == runs.machine.home
-            assert usage.store().parent == runs.root / product.STATE
+            assert usage.Register.store().parent == runs.root / product.STATE
         assert os.environ[usage.STATE] == "/the/user/state"
         assert os.environ[usage.STORE] == "/the/user/confirmations"
         assert home.VARIABLE not in os.environ

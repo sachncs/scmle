@@ -27,7 +27,7 @@ def resamples(family: int, alpha: Fraction) -> int:
     """
     if family <= 0:
         return 0
-    need = family * multiplicity.harmonics(family) / alpha
+    need = family * multiplicity.Yekutieli().factor(family) / alpha
     # floor, not ceil - 1: when `need` is a whole number (7 hypotheses at
     # 0.05 need 363) ceil - 1 puts 1 / (B + 1) exactly on the threshold, and
     # the float p-value the step reads rounds to just above it. One more
@@ -62,7 +62,7 @@ def draw(
         seed: Run seed of the permutation streams.
     """
     family = len(members(pending))
-    ceiling = alpha / multiplicity.harmonics(family)
+    ceiling = alpha / multiplicity.Yekutieli().factor(family)
     live = [h for h in pending if h.statistic is not None]
     done = 0
     batch = 0

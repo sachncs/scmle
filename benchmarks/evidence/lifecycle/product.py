@@ -169,8 +169,8 @@ class Machine:
         Returns:
             `$SCMLE_LEDGER_HOME` at the arm's ledger home, `$SCMLE_STATE` at
             its state directory and `$SCMLE_CONFIRMATIONS` (which takes
-            precedence over `$SCMLE_STATE`, `usage.store`) at the register
-            in that directory.
+            precedence over `$SCMLE_STATE`, `usage.Register.store`) at the
+            register in that directory.
         """
         state = self.root / STATE
         return {
@@ -266,7 +266,9 @@ class Product:
         record["sets"]["confirmation"] = self.config.holdout
         tolerances = tuple(
             budget.Tolerance(
-                f"amendment-{k}", self.config.level, 1 - self.config.level
+                detector=f"amendment-{k}",
+                alarms=self.config.level,
+                recall=1 - self.config.level,
             )
             for k in range(amendments)
         )

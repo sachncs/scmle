@@ -156,7 +156,7 @@ def test_required_permutations_reach_the_by_threshold():
     alpha = Fraction(1, 20)
     for family in (1, 2, 10, 30):
         need = screen.resamples(family, alpha)
-        h = multiplicity.harmonics(family)
+        h = multiplicity.Yekutieli().factor(family)
         assert Fraction(1, need + 1) <= alpha / (family * h)
         assert Fraction(1, need) >= alpha / (family * h)
     assert screen.resamples(0, alpha) == 0
@@ -324,7 +324,7 @@ def test_by_decisions_equal_the_exact_adjustment_of_the_reported_p_values():
     frame = world(3).assign(leak=lambda f: f.y + 0.0)
     report = run(frame)
     ps = [f.p_value if f.complete else 1.0 for f in report.findings]
-    adjustment = multiplicity.adjust(
+    adjustment = multiplicity.Adjustment.compute(
         ps, scmle.assurance.ledger.budget.Correction.BY, Fraction(1, 20)
     )
     assert [f.significant for f in report.findings] == list(adjustment.rejected)

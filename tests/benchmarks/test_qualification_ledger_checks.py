@@ -18,7 +18,7 @@ def test_the_vectorized_tester_matches_the_library_test():
     x[:, 4] = numpy.round(x[:, 4])  # ties are ranked by average rank
     y = rng.normal(size=80) + x[:, 0]
     fast = ledger_checks.RankTester(x).pvalues(y)
-    slow = [bivariate.spearman(x[:, j], y).p for j in range(5)]
+    slow = [bivariate.Spearman().calculate(x[:, j], y).p for j in range(5)]
     numpy.testing.assert_allclose(fast, slow, rtol=1e-10)
 
 
@@ -54,8 +54,8 @@ def test_the_elond_threshold_is_where_the_calibrated_e_value_hits_1_over_level()
     level = 0.025
     p = ledger_checks.elond_threshold(level)
     assert p == pytest.approx((0.5 * level) ** 2)
-    assert online_fdr.calibrate(p) == pytest.approx(1.0 / level)
-    assert online_fdr.calibrate(p * 1.01) < 1.0 / level
+    assert online_fdr.Calibrator().calibrate(p) == pytest.approx(1.0 / level)
+    assert online_fdr.Calibrator().calibrate(p * 1.01) < 1.0 / level
 
 
 def test_empirical_power_tracks_the_oracle_on_a_small_run():

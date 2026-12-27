@@ -130,12 +130,12 @@ class Gate:
     reason: str
     rows: int | None = None
 
-    KEYS: ClassVar[records.Migration] = records.Migration(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={
             "min_rows": "rows",
         }
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
@@ -143,7 +143,7 @@ class Gate:
         Returns:
             A mapping of the status, reason and minimum rows.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 def fingerprint(report: Any) -> str:
@@ -157,7 +157,12 @@ def fingerprint(report: Any) -> str:
         The code hash of the report function, the Wald test and the
         multiplicity adjustment.
     """
-    return certificates.fingerprint(report, battery.wald, multiplicity.adjust)
+    return certificates.fingerprint(
+        report,
+        battery.wald,
+        multiplicity.Adjustment.compute,
+        multiplicity.Holm,
+    )
 
 
 def gate(report: Any, path: Path | None = None) -> Gate:

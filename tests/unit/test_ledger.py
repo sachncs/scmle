@@ -12,6 +12,7 @@ from scmle.assurance.ledger import online_fdr
 import scmle.assurance.ledger.ledger
 from scmle.contracts import errors
 from scmle.contracts import qualification
+from scmle.contracts import signing
 from tests.unit.test_charter_contracts import make_charter
 
 
@@ -46,12 +47,12 @@ TEN_PERCENT = Fraction(1, 10)
 
 
 def fresh(path=None, rule=online_fdr.ELOND, alpha=TEN_PERCENT):
-    config = online_fdr.Settings(rule, alpha)
+    config = online_fdr.Settings(rule=rule, alpha=alpha)
     return scmle.assurance.ledger.ledger.Ledger.create(
         path,
         charter_hash="c" * 64,
         config=config,
-        alpha_confirm=Fraction(1, 20),
+        alpha=Fraction(1, 20),
         seed=7,
     )
 
@@ -96,7 +97,9 @@ def test_a_retained_hypothesis_passes():
 def test_evaluating_before_registering_is_refused_in_code():
     features, target = data()
     ledger = fresh()
-    ghost = scmle.assurance.ledger.ledger.Hypothesis("h000001", spec("signal"))
+    ghost = scmle.assurance.ledger.ledger.Hypothesis(
+        identifier="h000001", spec=spec("signal")
+    )
     with pytest.raises(
         scmle.assurance.ledger.ledger.LedgerError,
         match="registration must precede",
@@ -108,7 +111,7 @@ def test_evaluating_before_registering_is_refused_in_code():
         scmle.assurance.ledger.ledger.LedgerError, match="not registered"
     ):
         ledger.test(foreign, features, target)
-    outcome = bivariate.Outcome(0.01, 0.2, 0.2, 100)
+    outcome = bivariate.Outcome(p=0.01, statistic=0.2, effect=0.2, n=100)
     with pytest.raises(scmle.assurance.ledger.ledger.LedgerError):
         ledger.record(ghost, outcome)
     assert len(ledger.rows) == 1  # only the open row
@@ -262,7 +265,7 @@ def test_a_rechained_forgery_is_caught_by_replay(tmp_path):
     out = []
     for row in rows[target:]:
         row["prev"] = prev
-        row["hash"] = scmle.assurance.ledger.ledger.digest(
+        row["hash"] = signing.Signer.digest(
             {k: row[k] for k in ("seq", "kind", "body", "prev")}
         )
         prev = row["hash"]
@@ -285,7 +288,7 @@ def test_a_result_before_its_registration_is_rejected_on_load(tmp_path):
     for index, row in enumerate(rows[1:], start=1):
         row["seq"] = index
         row["prev"] = prev
-        row["hash"] = scmle.assurance.ledger.ledger.digest(
+        row["hash"] = signing.Signer.digest(
             {k: row[k] for k in ("seq", "kind", "body", "prev")}
         )
         prev = row["hash"]
@@ -424,7 +427,7 @@ def rechain(rows):
     for index, row in enumerate(rows):
         row["seq"] = index
         row["prev"] = previous
-        row["hash"] = scmle.assurance.ledger.ledger.digest(
+        row["hash"] = signing.Signer.digest(
             {k: row[k] for k in ("seq", "kind", "body", "prev")}
         )
         previous = row["hash"]

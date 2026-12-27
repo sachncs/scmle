@@ -3,33 +3,19 @@
 from collections.abc import Mapping
 import dataclasses
 from fractions import Fraction
+import logging
 from typing import Any
 from typing import Self
 
 from scmle.assurance.ledger import budget
-from scmle.assurance.ledger.online_fdr import rules
+from scmle.assurance.ledger.online_fdr import rules  # noqa: F401 -- defining the rules registers them in `Tester.kinds`
 from scmle.assurance.ledger.online_fdr import tester
 from scmle.contracts import errors
 
-# Every rule a configuration may name, by name: the online FDR and FWER rules
-# (`tester.RULE_NAMES`) and the rules of one decision at a time
-# (`tester.DECISION_RULES`). Each builds itself from the settings
-# (`configure`), so a new rule needs no new branch here.
-KINDS: Mapping[str, Any] = {
-    kind.name: kind
-    for kind in (
-        rules.Lond,
-        rules.Lord,
-        rules.Saffron,
-        rules.Ebh,
-        rules.Spending,
-        rules.Unadjusted,
-        rules.Separate,
-    )
-}
+logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Settings:
     """Serializable choice of rule and parameters.
 
@@ -72,10 +58,32 @@ class Settings:
         Raises:
             ValueError: On an unknown rule or invalid parameters.
         """
-        kind = KINDS.get(self.rule)
+        kind = tester.Tester.kinds.get(self.rule)
         if kind is None:
-            raise errors.InputError(f"rule must be one of {tuple(KINDS)}")
-        return kind.configure(self, tester.Discount(self.horizon))
+            logger.debug("unknown online rule %r", self.rule)
+            raise errors.InputError(
+                "rule must be one of "
+                f"{tester.RULE_NAMES + tester.DECISION_RULES}"
+            )
+        return kind.configure(self, tester.Discount(horizon=self.horizon))
+
+    def replay(self, evidence: list[tester.Evidence]) -> list[tester.Step]:
+        """Runs the rule over a fixed evidence sequence from the start.
+
+        Args:
+            evidence: One item per hypothesis, in order.
+
+        Returns:
+            One step per hypothesis.
+        """
+        rule = self.build()
+        state = tester.State()
+        steps: list[tester.Step] = []
+        for item in evidence:
+            step = rule.step(state, item)
+            steps.append(step)
+            state = step.state
+        return steps
 
     def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
@@ -116,31 +124,9 @@ class Settings:
         w0 = record["w0"]
         return cls(
             rule=record["rule"],
-            alpha=budget.parse(record["alpha"], "alpha"),
+            alpha=budget.Amount(name="alpha").parse(record["alpha"]),
             horizon=record["horizon"],
-            w0=None if w0 is None else budget.parse(w0, "w0"),
-            lam=budget.parse(record["lambda"], "lambda"),
+            w0=None if w0 is None else budget.Amount(name="w0").parse(w0),
+            lam=budget.Amount(name="lambda").parse(record["lambda"]),
             kappa=record["kappa"],
         )
-
-
-def replay(
-    config: Settings, evidence: list[tester.Evidence]
-) -> list[tester.Step]:
-    """Runs a rule over a fixed evidence sequence from the start.
-
-    Args:
-        config: The rule and its parameters.
-        evidence: One item per hypothesis, in order.
-
-    Returns:
-        One step per hypothesis.
-    """
-    rule = config.build()
-    state = rule.initial()
-    steps: list[tester.Step] = []
-    for item in evidence:
-        step = rule.step(state, item)
-        steps.append(step)
-        state = step.state
-    return steps

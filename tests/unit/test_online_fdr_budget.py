@@ -29,8 +29,8 @@ class TestEbh:
     @settings(max_examples=150, deadline=None)
     @given(evalues, horizons)
     def test_rejection_set_matches_the_definition(self, values, horizon):
-        rule = online_fdr.Ebh(ALPHA, online_fdr.Discount(horizon))
-        state = rule.initial()
+        rule = online_fdr.Ebh(ALPHA, online_fdr.Discount(horizon=horizon))
+        state = online_fdr.State()
         for time, value in enumerate(values, start=1):
             state = rule.step(state, online_fdr.Evidence(e=value)).state
             exact = [Fraction(v) for v in values[:time]]
@@ -53,20 +53,18 @@ class TestEbh:
     @given(evalues, horizons)
     def test_it_rejects_everything_e_lond_rejects(self, values, horizon):
         evidence = [online_fdr.Evidence(e=v) for v in values]
-        lond = online_fdr.replay(
-            online_fdr.Settings(online_fdr.ELOND, ALPHA, horizon=horizon),
-            evidence,
-        )
-        ebh = online_fdr.replay(
-            online_fdr.Settings(online_fdr.EBH, ALPHA, horizon=horizon),
-            evidence,
-        )
+        lond = online_fdr.Settings(
+            rule=online_fdr.ELOND, alpha=ALPHA, horizon=horizon
+        ).replay(evidence)
+        ebh = online_fdr.Settings(
+            rule=online_fdr.EBH, alpha=ALPHA, horizon=horizon
+        ).replay(evidence)
         for weak, strong in zip(lond, ebh, strict=True):
             assert set(weak.state.rejections) <= set(strong.state.rejections)
 
     def test_a_later_hypothesis_can_reject_an_earlier_one(self):
-        rule = online_fdr.Ebh(ALPHA, online_fdr.Discount(3))
-        first = rule.step(rule.initial(), online_fdr.Evidence(e=20.0))
+        rule = online_fdr.Ebh(ALPHA, online_fdr.Discount(horizon=3))
+        first = rule.step(online_fdr.State(), online_fdr.Evidence(e=20.0))
         second = rule.step(first.state, online_fdr.Evidence(e=20.0))
         assert not first.rejected
         assert second.rejected
@@ -74,7 +72,9 @@ class TestEbh:
         assert second.state.rejections == (1, 2)
 
     def test_settings_round_trip_rebuilds_it(self):
-        config = online_fdr.Settings(online_fdr.EBH, ALPHA, horizon=4)
+        config = online_fdr.Settings(
+            rule=online_fdr.EBH, alpha=ALPHA, horizon=4
+        )
         rebuilt = online_fdr.Settings.decode(config.encode())
         assert isinstance(rebuilt.build(), online_fdr.Ebh)
         assert isinstance(rebuilt.build(), online_fdr.Calibrated)
@@ -85,8 +85,8 @@ class TestSpending:
     """Alpha-spending levels never depend on earlier rejections."""
 
     def test_rejections_do_not_raise_later_levels(self):
-        rule = online_fdr.Spending(ALPHA, online_fdr.Discount(4))
-        state = rule.initial()
+        rule = online_fdr.Spending(ALPHA, online_fdr.Discount(horizon=4))
+        state = online_fdr.State()
         for ignored in range(4):
             assert rule.level(state) == ALPHA / 4
             state = rule.step(state, online_fdr.Evidence(e=1e6)).state
@@ -96,8 +96,8 @@ class TestSpending:
         # Risk 4.1: after three true discoveries a shared e-LOND stream
         # gives the next promotion four times the level; the sub-budget
         # does not move.
-        lond = online_fdr.Lond(ALPHA, online_fdr.Discount(4))
-        state = lond.initial()
+        lond = online_fdr.Lond(ALPHA, online_fdr.Discount(horizon=4))
+        state = online_fdr.State()
         for ignored in range(3):
             state = lond.step(state, online_fdr.Evidence(e=1e6)).state
         allocation = online_fdr.Allocation.declare(ALPHA, ALPHA, 4, 4)
@@ -148,10 +148,10 @@ class TestAllocation:
         assert allocation.remaining()[online_fdr.PROMOTION] == 0
 
     def test_the_promotion_stream_must_be_family_wise(self):
-        fdr = online_fdr.Settings(online_fdr.ELOND, ALPHA)
+        fdr = online_fdr.Settings(rule=online_fdr.ELOND, alpha=ALPHA)
         with pytest.raises(ValueError, match="promotion stream"):
             online_fdr.Allocation(fdr, fdr)
-        spending = online_fdr.Settings(online_fdr.SPENDING, ALPHA)
+        spending = online_fdr.Settings(rule=online_fdr.SPENDING, alpha=ALPHA)
         with pytest.raises(ValueError, match="discovery stream"):
             online_fdr.Allocation(spending, spending)
 
@@ -170,8 +170,8 @@ class TestExhaustion:
 
     @pytest.mark.parametrize("rule", online_fdr.EVALUE_RULES)
     def test_past_the_horizon_is_refused(self, rule, caplog):
-        tester = online_fdr.Settings(rule, ALPHA, horizon=2).build()
-        state = tester.initial()
+        tester = online_fdr.Settings(rule=rule, alpha=ALPHA, horizon=2).build()
+        state = online_fdr.State()
         for ignored in range(2):
             step = tester.step(state, online_fdr.Evidence(e=1.0))
             assert not step.exhausted
@@ -185,7 +185,7 @@ class TestExhaustion:
         assert "budget exhausted" in caplog.text
 
     def test_discount_describes_its_derivation(self):
-        assert online_fdr.Discount(4).describe() == {
+        assert online_fdr.Discount(horizon=4).describe() == {
             "horizon": 4,
             "gamma_1": "1/4",
             "derivation": "maximin 1/H over the declared horizon",

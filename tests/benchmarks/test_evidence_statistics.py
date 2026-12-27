@@ -197,7 +197,7 @@ def test_multiplicity_references_match_the_product_on_ties_and_extremes() -> (
         found = statistics.compare(one(name), case, 1e-8, deciding=deciding)
         assert found
         assert [c.key for c in found if not c.within] == []
-    adjusted = multiplicity.adjust(
+    adjusted = multiplicity.Adjustment.compute(
         values, budget.Correction.BY, statistics.ALPHA
     ).adjusted
     assert statistics.stepup(values, "by")[0] == pytest.approx(adjusted)

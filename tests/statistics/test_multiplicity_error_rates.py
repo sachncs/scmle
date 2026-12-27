@@ -53,7 +53,7 @@ def test_error_rates_under_the_global_null_with_independent_p_values():
     p_values = rng.uniform(size=(RUNS, FAMILY))
     for rule in (*FWER_RULES, *FDR_RULES):
         any_rejected = sum(
-            any(multiplicity.adjust(row, rule, LEVEL).rejected)
+            any(multiplicity.Adjustment.compute(row, rule, LEVEL).rejected)
             for row in p_values
         )
         support_statistics.assert_rate_at_most(
@@ -67,7 +67,7 @@ def test_error_rates_under_the_global_null_with_positive_dependence():
         p_values = correlated_p_values(rng, RUNS, rho)
         for rule in (*FWER_RULES, *FDR_RULES):
             any_rejected = sum(
-                any(multiplicity.adjust(row, rule, LEVEL).rejected)
+                any(multiplicity.Adjustment.compute(row, rule, LEVEL).rejected)
                 for row in p_values
             )
             support_statistics.assert_rate_at_most(
@@ -89,7 +89,7 @@ def test_false_discovery_rate_with_true_effects_is_below_alpha_times_m0_over_m()
             familywise = 0
             for row in p_values:
                 rejected = numpy.array(
-                    multiplicity.adjust(row, rule, LEVEL).rejected
+                    multiplicity.Adjustment.compute(row, rule, LEVEL).rejected
                 )
                 false = int(rejected[signals:].sum())
                 proportions.append(false / max(int(rejected.sum()), 1))
@@ -109,7 +109,7 @@ def test_holm_in_the_coverage_module_agrees_with_the_ledger_holm():
     rng = numpy.random.default_rng(3)
     for ignored in range(500):
         p_values = rng.beta(0.3, 1.0, size=FAMILY).tolist()
-        expected = multiplicity.adjust(
+        expected = multiplicity.Adjustment.compute(
             p_values, budget.Correction.HOLM, LEVEL
         ).rejected
         assert tuple(coverage.stepdown(p_values, ALPHA)) == expected
@@ -133,10 +133,8 @@ def online_run(rule, rng, signals):
     p_values = numpy.where(
         alternative, rng.beta(0.05, 1.0, length), rng.random(length)
     )
-    config = online_fdr.Settings(rule, LEVEL)
-    steps = online_fdr.replay(
-        config, [online_fdr.Evidence(p=float(p)) for p in p_values]
-    )
+    config = online_fdr.Settings(rule=rule, alpha=LEVEL)
+    steps = config.replay([online_fdr.Evidence(p=float(p)) for p in p_values])
     rejected = numpy.array([step.rejected for step in steps])
     return int((rejected & ~alternative).sum()), int(rejected.sum())
 
@@ -176,9 +174,8 @@ def test_e_lond_controls_the_error_rate_under_dependent_p_values():
     for ignored in range(runs):
         common = rng.normal()
         z = numpy.sqrt(0.7) * common + numpy.sqrt(0.3) * rng.normal(size=length)
-        steps = online_fdr.replay(
-            online_fdr.Settings(online_fdr.ELOND, LEVEL),
-            [online_fdr.Evidence(p=float(p)) for p in stats.norm.sf(z)],
+        steps = online_fdr.Settings(rule=online_fdr.ELOND, alpha=LEVEL).replay(
+            [online_fdr.Evidence(p=float(p)) for p in stats.norm.sf(z)]
         )
         any_false += any(step.rejected for step in steps)
     support_statistics.assert_rate_at_most(

@@ -526,7 +526,7 @@ def conclude(
     ]
     complete = [h.statistic is None or h.drawn == total for h in family]
     used = [p if done else 1.0 for p, done in zip(ps, complete, strict=True)]
-    adjustment = multiplicity.adjust(
+    adjustment = multiplicity.Adjustment.compute(
         used, scmle.assurance.ledger.budget.Correction.BY, alpha
     )
     findings = []

@@ -58,8 +58,12 @@ from scmle import durability
 from scmle.assurance.ledger import online_fdr
 from scmle.assurance.ledger.ledger import chain
 from scmle.assurance.ledger.ledger import records
+from scmle.contracts import signing
 
 logger = logging.getLogger(__name__)
+
+# The anchor file in the identity's folder of the ledger home.
+HEAD = "head.json"
 
 
 class Anchor:
@@ -71,8 +75,6 @@ class Anchor:
         segments: The earlier ledgers of the identity, oldest first, each
             with its head, row count and charter.
     """
-
-    HEAD = "head.json"
 
     def __init__(self, path: Path, ledger: Path) -> None:
         """Binds the anchor file; use `place` to build one.
@@ -102,7 +104,9 @@ class Anchor:
             The SHA-256 digest of the three, the same for every charter,
             seed, run directory and output folder that analyses this data.
         """
-        return records.digest({"data": data, "target": target, "task": task})
+        return signing.Signer.digest(
+            {"data": data, "target": target, "task": task}
+        )
 
     @classmethod
     def place(
@@ -146,15 +150,14 @@ class Anchor:
                 f"the ledger head must be anchored outside the run directory "
                 f"{run}, not in {folder}"
             )
-        return cls(folder / cls.HEAD, run / records.FILE_NAME)
+        return cls(folder / HEAD, run / records.FILE_NAME)
 
     def read(self) -> dict[str, Any] | None:
         """Reads the anchored head.
 
         Returns:
             The stored record (``head``, ``rows``, ``ledger``, ``charter``,
-            ``rule``, ``state`` and ``segments``), or None when nothing was
-            anchored yet.
+            ``rule``, ``state``, ``segments``), or None before any anchor.
 
         Raises:
             LedgerError: If the anchor file is unreadable or malformed; the
@@ -215,8 +218,7 @@ class Anchor:
         Returns:
             None when nothing is anchored yet (the ledger starts with the
             full budget), otherwise the anchored head's hash (``previous``)
-            and the rule's state there (``state``), for the new ledger's
-            ``open`` row.
+            and the rule's state there (``state``), for its ``open`` row.
 
         Raises:
             LedgerError: If the anchored ledger is this run's own, so its

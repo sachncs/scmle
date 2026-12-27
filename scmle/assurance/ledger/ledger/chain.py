@@ -5,6 +5,7 @@ from collections.abc import Mapping
 import dataclasses
 from fractions import Fraction
 import json
+import logging
 from pathlib import Path
 from typing import Any
 from typing import Protocol
@@ -12,15 +13,9 @@ from typing import Protocol
 from scmle.assurance.ledger import online_fdr
 from scmle.assurance.ledger.ledger import records
 from scmle.contracts import qualification
+from scmle.contracts import signing
 
-# Relative tolerance between a stored e-value and the calibrated p-value it
-# must equal. The writer computes it with the same calibrator and JSON keeps
-# a float's exact value (shortest repr round-trips), so the two agree to the
-# last bit unless the platforms' `pow` differ, by at most a few units in the
-# last place (about 2e-16 each). 1e-12 is some 4,500 of those units, wide
-# enough for any correctly rounded `pow`, and far below any change to an
-# e-value that could move a decision.
-TOLERANCE = 1e-12
+logger = logging.getLogger(__name__)
 
 
 class Keeper(Protocol):
@@ -144,7 +139,7 @@ class Chain:
                 f"invalid rule in the ledger: {error}"
             ) from error
         self.rule = self.config.build()
-        self.state = self.rule.initial()
+        self.state = online_fdr.State()
         carried = body.get("carried")
         if carried is not None:
             try:
@@ -189,7 +184,9 @@ class Chain:
                 f"registration {hypothesis_id} does not freeze its own "
                 "candidate and test"
             )
-        self.hypotheses[hypothesis_id] = records.Hypothesis(hypothesis_id, spec)
+        self.hypotheses[hypothesis_id] = records.Hypothesis(
+            identifier=hypothesis_id, spec=spec
+        )
         self.freezes[hypothesis_id] = frozen
 
 
@@ -216,14 +213,12 @@ class Tally(Chain):
         hypothesis_id = self.admit(body)
         evidence = body["evidence"]
         try:
-            step = rule.step(
-                self.state,
-                online_fdr.Evidence(p=evidence["p"], e=evidence["e"]),
-            )
+            stored = online_fdr.Evidence(p=evidence["p"], e=evidence["e"])
+            step = rule.step(self.state, stored)
         except ValueError as error:
             raise records.LedgerError(f"invalid evidence: {error}") from error
         late = self.late(step)
-        stored = (
+        written = (
             body["level"],
             body["rejected"],
             body["wealth_before"],
@@ -237,12 +232,13 @@ class Tally(Chain):
             str(step.wealth_after),
             list(late),
         )
-        if stored != replayed:
+        if written != replayed:
             raise records.LedgerError(
                 f"replay of {hypothesis_id} differs from the stored "
-                f"decision: stored {stored}, replayed {replayed}"
+                f"decision: stored {written}, replayed {replayed}"
             )
-        self.audit(rule, evidence)
+        if not rule.agrees(stored):
+            raise records.LedgerError("stored e-value is not the calibrated p")
         check = (
             None
             if body["check"] is None
@@ -327,33 +323,6 @@ class Tally(Chain):
             if time > self.offset
         )
 
-    def audit(
-        self, rule: online_fdr.Tester, evidence: Mapping[str, Any]
-    ) -> None:
-        """Checks that a stored e-value is the calibrated p-value.
-
-        Every e-value rule (`online_fdr.Calibrated`: e-LOND, online e-BH and
-        alpha-spending) given both a p-value and an e-value is checked.
-
-        Args:
-            rule: The online rule.
-            evidence: The stored evidence with its ``p`` and ``e`` entries.
-
-        Raises:
-            LedgerError: If the e-value differs from the calibrated p-value
-                by more than ``TOLERANCE * max(1, calibrated value)``.
-        """
-        if (
-            isinstance(rule, online_fdr.Calibrated)
-            and evidence["p"] is not None
-            and evidence["e"] is not None
-        ):
-            expected = online_fdr.calibrate(evidence["p"], rule.kappa)
-            if abs(evidence["e"] - expected) > TOLERANCE * max(1.0, expected):
-                raise records.LedgerError(
-                    "stored e-value is not the calibrated p"
-                )
-
 
 class Replay(Tally):
     """Chains rows and replays the control, claim and closing rows."""
@@ -399,7 +368,7 @@ class Replay(Tally):
                 already used by a claim or a hypothesis.
         """
         self.guard()
-        claim_id = qualification.Field("claim_id").require(
+        claim_id = qualification.Field(name="claim_id").require(
             str(body["claim_id"])
         )
         if claim_id in self.claims or claim_id in self.hypotheses:
@@ -408,11 +377,11 @@ class Replay(Tally):
             )
         self.claims[claim_id] = {
             "claim_id": claim_id,
-            "kind": qualification.Field("kind").require(str(body["kind"])),
-            "statement": qualification.Field("statement").require(
+            "kind": qualification.Field(name="kind").require(str(body["kind"])),
+            "statement": qualification.Field(name="statement").require(
                 str(body["statement"])
             ),
-            "sha256": qualification.Field("sha256").require(
+            "sha256": qualification.Field(name="sha256").require(
                 str(body["sha256"])
             ),
         }
@@ -438,9 +407,10 @@ class Replay(Tally):
             raise records.LedgerError(
                 "survivors differ from the rejected hypotheses"
             )
-        if body["sha256"] != records.fingerprint(ids, specs):
+        selection = records.Selection.create(ids, specs)
+        if body["sha256"] != selection.sha256:
             raise records.LedgerError("survivor hash does not match")
-        self.remaining = records.Selection(ids, str(body["sha256"]))
+        self.remaining = selection
 
     def conclude(self, body: Mapping[str, Any]) -> None:
         """Seals the ledger with the confirmation outcome.
@@ -491,7 +461,7 @@ class Replay(Tally):
             LedgerError: If the split is blank, no fingerprint is given or a
                 named candidate is neither a hypothesis nor a claim.
         """
-        split = qualification.Field("split").require(str(body["split"]))
+        split = qualification.Field(name="split").require(str(body["split"]))
         prints = [str(p) for p in body["fingerprints"]]
         if not prints:
             raise records.LedgerError("an exposure names at least one print")
@@ -519,10 +489,10 @@ class Replay(Tally):
         """
         self.refusals.append(
             {
-                "split": qualification.Field("split").require(
+                "split": qualification.Field(name="split").require(
                     str(body["split"])
                 ),
-                "reason": qualification.Field("reason").require(
+                "reason": qualification.Field(name="reason").require(
                     str(body["reason"])
                 ),
             }
@@ -551,7 +521,7 @@ class Replay(Tally):
             "body": body,
             "prev": self.head,
         }
-        row = {**content, "hash": records.digest(content)}
+        row = {**content, "hash": signing.Signer.digest(content)}
         self.ingest(row)
         if self.path is not None:
             self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -580,7 +550,7 @@ class Replay(Tally):
         if (
             row["seq"] != len(self.rows)
             or row["prev"] != self.head
-            or row["hash"] != records.digest(content)
+            or row["hash"] != signing.Signer.digest(content)
         ):
             raise records.LedgerError(
                 f"ledger chain broken at row {len(self.rows)}"

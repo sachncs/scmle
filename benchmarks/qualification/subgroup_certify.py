@@ -12,8 +12,8 @@ The method is `run.stratify`: for each declared (column, level) the
 strategy's estimator on the rows of `C` in the level, a Wald test of zero,
 Holm's step-down at the primary level `alpha = 0.05` over the whole declared
 family (a level that cannot be estimated stays in at p = 1). Its code hash
-(with `battery.wald` and `multiplicity.adjust`) is the certificate's
-`method_hash`.
+(with `battery.wald`, `multiplicity.Adjustment.compute` and
+`multiplicity.Holm`) is the certificate's `method_hash`.
 
 World. A randomized experiment (strategy `randomized_diff`, assignment
 probability 1/2) on `C` with a declared column `g` of `LEVELS = 8` levels

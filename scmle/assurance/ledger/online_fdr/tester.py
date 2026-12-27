@@ -7,6 +7,7 @@ import logging
 import math
 from typing import Any
 from typing import ClassVar
+from typing import Self
 
 from scmle.assurance.ledger import budget
 from scmle.contracts import errors
@@ -30,13 +31,21 @@ EVALUE_RULES = (ELOND, EBH, SPENDING)
 UNADJUSTED = "unadjusted"
 SEPARATE = "e-value"
 DECISION_RULES = (UNADJUSTED, SEPARATE)
+# Relative tolerance between a stored e-value and the calibrated p-value it
+# must equal. The writer computes it with the same calibrator and JSON keeps
+# a float's exact value (shortest repr round-trips), so the two agree to the
+# last bit unless the platforms' `pow` differ, by at most a few units in the
+# last place (about 2e-16 each). 1e-12 is some 4,500 of those units, wide
+# enough for any correctly rounded `pow`, and far below any change to an
+# e-value that could move a decision.
+TOLERANCE = 1e-12
 
 
 class InvariantError(RuntimeError):
     """Raised if a rule's own bookkeeping would break (a bug, never data)."""
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Guarantee:
     """What a rule promises and under which assumptions.
 
@@ -55,7 +64,7 @@ class Guarantee:
     dependence: str
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Discount:
     """Discount sequence `gamma_j`, nonincreasing, positive up to the horizon.
 
@@ -91,7 +100,7 @@ class Discount:
         `ValueError` by `qualification.Field.count`.
         """
         if self.horizon is not None:
-            qualification.Field("horizon").count(self.horizon, minimum=1)
+            qualification.Field(name="horizon").count(self.horizon, minimum=1)
 
     def weight(self, index: int) -> Fraction:
         """Computes `gamma_index` for ``index >= 1``.
@@ -125,7 +134,7 @@ class Discount:
         Returns:
             The partial sum of the first `count` weights.
         """
-        qualification.Field("count").count(count)
+        qualification.Field(name="count").count(count)
         if self.horizon is None:
             return Fraction(count, count + 1)
         return Fraction(min(count, self.horizon), self.horizon)
@@ -149,7 +158,7 @@ class Discount:
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Evidence:
     """What one test yields: a p-value, an e-value, or both.
 
@@ -173,14 +182,14 @@ class Evidence:
         if self.p is None and self.e is None:
             raise errors.InputError("evidence needs a p-value or an e-value")
         if self.p is not None:
-            qualification.Field("p").probability(self.p)
+            qualification.Field(name="p").probability(self.p)
         if self.e is not None:
-            value = qualification.Field("e").finite(self.e)
+            value = qualification.Field(name="e").finite(self.e)
             if value < 0.0:
                 raise errors.InputError("e must be non-negative")
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class State:
     """Everything a rule remembers.
 
@@ -233,17 +242,18 @@ class State:
         if not isinstance(record, dict) or set(record) != names:
             raise errors.InputError("unexpected or missing state fields")
         return cls(
-            tests=qualification.Field("tests").count(record["tests"]),
+            tests=qualification.Field(name="tests").count(record["tests"]),
             rejections=tuple(int(time) for time in record["rejections"]),
             candidates=tuple(int(time) for time in record["candidates"]),
-            spent=budget.parse(record["spent"], "spent"),
+            spent=budget.Amount(name="spent").parse(record["spent"]),
             evidence=tuple(
-                budget.parse(value, "evidence") for value in record["evidence"]
+                budget.Amount(name="evidence").parse(value)
+                for value in record["evidence"]
             ),
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Step:
     """The outcome of one test.
 
@@ -273,65 +283,92 @@ class Step:
     added: tuple[int, ...] = ()
 
 
-def calibrate(p: float, kappa: float = DEFAULT_KAPPA) -> float:
-    """Turns a p-value into an e-value with ``kappa * p ** (kappa - 1)``.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Calibrator:
+    """The p-to-e calibrator ``f_kappa(p) = kappa * p ** (kappa - 1)``.
 
-    Args:
-        p: A super-uniform p-value in [0, 1]. Values below 1e-300 are raised
-            to 1e-300, which only weakens the evidence.
+    Attributes:
         kappa: Calibrator parameter, strictly between 0 and 1.
-
-    Returns:
-        A finite e-value. ``kappa = 0.5`` uses only an exactly rounded square
-        root, so the result is identical on every platform.
-
-    Raises:
-        ValueError: If `p` is outside [0, 1] or `kappa` outside (0, 1).
     """
-    qualification.Field("p").probability(p)
-    level = qualification.Field("kappa").finite(kappa)
-    if not 0.0 < level < 1.0:
-        raise errors.InputError("kappa must be strictly between 0 and 1")
-    floored = max(p, P_FLOOR)
-    if level == DEFAULT_KAPPA:
-        return 0.5 / math.sqrt(floored)
-    result: float = level * floored ** (level - 1.0)
-    return result
 
+    kappa: float = DEFAULT_KAPPA
 
-def rational(value: Any, name: str) -> Fraction:
-    """Reads a level in [0, 1] as an exact fraction.
+    def __post_init__(self) -> None:
+        """Validates the parameter.
 
-    Args:
-        value: An int, float or `Fraction`; a float is read as its shortest
-            decimal (not its binary value) and a bool is refused.
-        name: Field name used in the error message.
+        Raises:
+            ValueError: If `kappa` is not strictly between 0 and 1. A
+                non-finite value is refused with a `ValueError` by
+                `qualification.Field.finite`.
+        """
+        level = qualification.Field(name="kappa").finite(self.kappa)
+        if not 0.0 < level < 1.0:
+            logger.debug("kappa %s is outside (0, 1)", level)
+            raise errors.InputError("kappa must be strictly between 0 and 1")
 
-    Returns:
-        The exact value.
+    def calibrate(self, p: float) -> float:
+        """Turns a p-value into an e-value with ``kappa * p ** (kappa - 1)``.
 
-    Raises:
-        ValueError: If the value is outside [0, 1]. A value that is not a
-            finite number is refused by `budget.exact`.
-    """
-    amount = budget.exact(value, name)
-    if not 0 <= amount <= 1:
-        raise errors.InputError(f"{name} must be within [0, 1]")
-    return amount
+        Args:
+            p: A super-uniform p-value in [0, 1]. Values below 1e-300 are
+                raised to 1e-300, which only weakens the evidence.
+
+        Returns:
+            A finite e-value. ``kappa = 0.5`` uses only an exactly rounded
+            square root, so the result is identical on every platform.
+
+        Raises:
+            ValueError: If `p` is outside [0, 1].
+        """
+        qualification.Field(name="p").probability(p)
+        floored = max(p, P_FLOOR)
+        if self.kappa == DEFAULT_KAPPA:
+            return 0.5 / math.sqrt(floored)
+        result: float = self.kappa * floored ** (self.kappa - 1.0)
+        return result
+
+    def agrees(self, p: float, e: float) -> bool:
+        """Checks that a stored e-value is the calibrated p-value.
+
+        Args:
+            p: The stored p-value.
+            e: The stored e-value.
+
+        Returns:
+            Whether `e` is within ``TOLERANCE * max(1, f(p))`` of ``f(p)``.
+        """
+        expected = self.calibrate(p)
+        return abs(e - expected) <= TOLERANCE * max(1.0, expected)
 
 
 class Tester(abc.ABC):
     """Base class: a level function plus a decision and wealth bookkeeping.
 
+    Every concrete rule (one that sets its own `name`) registers itself in
+    `kinds` when its class is defined, so `settings.Settings` builds any
+    rule by name without a branch per rule.
+
     Attributes:
+        kinds: Every concrete rule class, by name, in definition order.
         name: The rule's name.
         guarantee: What the rule promises and under which assumptions.
         alpha: Target FDR level, as an exact fraction.
         discount: The discount sequence.
     """
 
+    kinds: ClassVar[dict[str, type["Tester"]]] = {}
     name: ClassVar[str]
     guarantee: ClassVar[Guarantee]
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a concrete rule under its name.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        if "name" in vars(cls):
+            Tester.kinds[cls.name] = cls
 
     def __init__(self, alpha: Any, discount: Discount | None = None) -> None:
         """Creates the rule.
@@ -340,17 +377,56 @@ class Tester(abc.ABC):
             alpha: Target FDR level in [0, 1].
             discount: The discount sequence (default ``1 / (j (j + 1))``).
         """
-        self.alpha = rational(alpha, "alpha")
+        self.alpha = self.rational(alpha, "alpha")
         self.discount = discount if discount is not None else Discount()
 
-    def initial(self) -> State:
-        """Gives the state before any hypothesis.
+    @classmethod
+    @abc.abstractmethod
+    def configure(cls, settings: Any, discount: Discount) -> Self:
+        """Builds the rule from its settings (`settings.Settings`).
+
+        Args:
+            settings: The rule's settings.
+            discount: The discount sequence derived from their horizon.
 
         Returns:
-            A state with no tests, rejections or candidates and nothing
-            spent.
+            The rule.
         """
-        return State()
+
+    @staticmethod
+    def rational(value: Any, name: str) -> Fraction:
+        """Reads a level in [0, 1] as an exact fraction.
+
+        Args:
+            value: An int, float or `Fraction`; a float is read as its
+                shortest decimal (not its binary value) and a bool is
+                refused.
+            name: Field name used in the error message.
+
+        Returns:
+            The exact value.
+
+        Raises:
+            ValueError: If the value is outside [0, 1]. A value that is not
+                a finite number is refused by `budget.Amount.exact`.
+        """
+        amount = budget.Amount(name=name).exact(value)
+        if not 0 <= amount <= 1:
+            logger.debug("%s %s is outside [0, 1]", name, amount)
+            raise errors.InputError(f"{name} must be within [0, 1]")
+        return amount
+
+    def agrees(self, evidence: Evidence) -> bool:  # noqa: ARG002 -- a rule without a calibrator stores no e-value to check; `Calibrated` overrides it
+        """Checks that stored evidence is consistent with this rule.
+
+        Args:
+            evidence: The stored p-value and e-value of one hypothesis.
+
+        Returns:
+            True in the base class; the e-value rules check that a stored
+            e-value is the calibrated p-value.
+        """
+        return True
 
     @abc.abstractmethod
     def level(self, state: State) -> Fraction:

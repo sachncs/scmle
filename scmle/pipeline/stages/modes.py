@@ -48,6 +48,7 @@ from scmle.assurance.ledger.ledger import records
 from scmle.assurance.ledger.online_fdr import streams
 from scmle.assurance.ledger.online_fdr import tester
 from scmle.contracts import errors
+from scmle.contracts import signing
 
 logger = logging.getLogger(__name__)
 
@@ -90,8 +91,12 @@ class Budget:
             The four fields.
         """
         return {
-            "discovery": str(online_fdr.rational(self.discovery, "discovery")),
-            "promotion": str(online_fdr.rational(self.promotion, "promotion")),
+            "discovery": str(
+                online_fdr.Tester.rational(self.discovery, "discovery")
+            ),
+            "promotion": str(
+                online_fdr.Tester.rational(self.promotion, "promotion")
+            ),
             "decisions": self.decisions,
             "promotions": self.promotions,
         }
@@ -117,7 +122,7 @@ class Book:
         """
         self.mode = mode
         self.rules = dict(rules)
-        self.states = {name: rule.initial() for name, rule in rules.items()}
+        self.states = {name: online_fdr.State() for name in rules}
 
     def decide(
         self, kind: str, evidence: tester.Evidence
@@ -149,7 +154,13 @@ class Book:
             status,
             step.level,
         )
-        return online_fdr.Verdict(kind, stream, step.state.tests, status, step)
+        return online_fdr.Verdict(
+            kind=kind,
+            stream=stream,
+            index=step.state.tests,
+            status=status,
+            step=step,
+        )
 
     def remaining(self) -> dict[str, Fraction]:
         """Gives the level left in each stream.
@@ -315,7 +326,7 @@ class Promotion(Mode):
             {
                 streams.DISCOVERY: online_fdr.Unadjusted(budget.discovery),
                 streams.PROMOTION: online_fdr.Spending(
-                    budget.promotion, tester.Discount(budget.promotions)
+                    budget.promotion, tester.Discount(horizon=budget.promotions)
                 ),
             },
         )
@@ -474,7 +485,7 @@ class Account:
         head = self.rows[-1]["hash"] if self.rows else records.GENESIS
         content = {"seq": len(self.rows), "kind": kind}
         content.update(body=body, prev=head)
-        row = {**content, "hash": records.digest(content)}
+        row = {**content, "hash": signing.Signer.digest(content)}
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("a", encoding="utf-8", newline="\n") as handle:
             handle.write(json.dumps(row, sort_keys=True) + "\n")
@@ -498,7 +509,7 @@ class Account:
         if (
             content["seq"] != len(self.rows)
             or content["prev"] != head
-            or row.get("hash") != records.digest(content)
+            or row.get("hash") != signing.Signer.digest(content)
         ):
             raise records.LedgerError(
                 f"the account {self.path} is broken at row {len(self.rows)}"

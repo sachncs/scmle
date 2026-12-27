@@ -179,7 +179,7 @@ def stratify(
     ]
     adapter.design = saved
     alpha = Fraction(1.0 - level).limit_denominator(10**9)
-    adjusted = multiplicity.adjust(
+    adjusted = multiplicity.Adjustment.compute(
         [r["p_value"] for r in rows],
         scmle.assurance.ledger.budget.Correction.HOLM,
         alpha,

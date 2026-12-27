@@ -126,21 +126,22 @@ did. For e-LOND there is no spending: the wealth reported is
 assigned to any hypothesis.
 """
 
+import logging
+
 from scmle.assurance.ledger.online_fdr.rules import Calibrated
+from scmle.assurance.ledger.online_fdr.rules import Credited
 from scmle.assurance.ledger.online_fdr.rules import Ebh
 from scmle.assurance.ledger.online_fdr.rules import Lond
 from scmle.assurance.ledger.online_fdr.rules import Lord
-from scmle.assurance.ledger.online_fdr.rules import PValueTester
 from scmle.assurance.ledger.online_fdr.rules import Saffron
 from scmle.assurance.ledger.online_fdr.rules import Separate
 from scmle.assurance.ledger.online_fdr.rules import Spending
 from scmle.assurance.ledger.online_fdr.rules import Unadjusted
-from scmle.assurance.ledger.online_fdr.settings import replay
 from scmle.assurance.ledger.online_fdr.settings import Settings
 from scmle.assurance.ledger.online_fdr.streams import Allocation
 from scmle.assurance.ledger.online_fdr.streams import PROMOTION
 from scmle.assurance.ledger.online_fdr.streams import Verdict
-from scmle.assurance.ledger.online_fdr.tester import calibrate
+from scmle.assurance.ledger.online_fdr.tester import Calibrator
 from scmle.assurance.ledger.online_fdr.tester import DECISION_RULES
 from scmle.assurance.ledger.online_fdr.tester import DEFAULT_KAPPA
 from scmle.assurance.ledger.online_fdr.tester import DEFAULT_LAMBDA
@@ -153,7 +154,6 @@ from scmle.assurance.ledger.online_fdr.tester import Guarantee
 from scmle.assurance.ledger.online_fdr.tester import InvariantError
 from scmle.assurance.ledger.online_fdr.tester import LORD_PLUS_PLUS
 from scmle.assurance.ledger.online_fdr.tester import P_FLOOR
-from scmle.assurance.ledger.online_fdr.tester import rational
 from scmle.assurance.ledger.online_fdr.tester import RULE_NAMES
 from scmle.assurance.ledger.online_fdr.tester import SAFFRON
 from scmle.assurance.ledger.online_fdr.tester import SEPARATE
@@ -161,7 +161,10 @@ from scmle.assurance.ledger.online_fdr.tester import SPENDING
 from scmle.assurance.ledger.online_fdr.tester import State
 from scmle.assurance.ledger.online_fdr.tester import Step
 from scmle.assurance.ledger.online_fdr.tester import Tester
+from scmle.assurance.ledger.online_fdr.tester import TOLERANCE
 from scmle.assurance.ledger.online_fdr.tester import UNADJUSTED
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "DECISION_RULES",
@@ -177,9 +180,12 @@ __all__ = [
     "SAFFRON",
     "SEPARATE",
     "SPENDING",
+    "TOLERANCE",
     "UNADJUSTED",
     "Allocation",
     "Calibrated",
+    "Calibrator",
+    "Credited",
     "Discount",
     "Ebh",
     "Evidence",
@@ -187,7 +193,6 @@ __all__ = [
     "InvariantError",
     "Lond",
     "Lord",
-    "PValueTester",
     "Saffron",
     "Separate",
     "Settings",
@@ -197,7 +202,4 @@ __all__ = [
     "Tester",
     "Unadjusted",
     "Verdict",
-    "calibrate",
-    "rational",
-    "replay",
 ]

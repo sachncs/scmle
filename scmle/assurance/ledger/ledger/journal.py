@@ -16,6 +16,7 @@ from scmle.assurance.ledger.ledger import chain
 from scmle.assurance.ledger.ledger import records
 from scmle.contracts import errors
 from scmle.contracts import qualification
+from scmle.contracts import signing
 from scmle.runtime import randomness
 
 if TYPE_CHECKING:
@@ -145,8 +146,7 @@ class Journal(chain.Replay):
             )
         spec = hypothesis.spec
         column = features[spec.column] if spec.column else features.iloc[:, 0]
-        outcome = bivariate.calculate(
-            spec.statistic,
+        outcome = bivariate.Statistic.named(spec.statistic).calculate(
             column.to_numpy(dtype=float),
             target.to_numpy(dtype=float),
             spec.direction,
@@ -318,7 +318,7 @@ class Exposure(Journal):
         """
         self.commit(
             records.CONTROL,
-            {**summary, "sha256": records.digest(dict(summary))},
+            {**summary, "sha256": signing.Signer.digest(dict(summary))},
         )
 
     def expose(
@@ -449,7 +449,7 @@ class Ledger(Exposure):
         *,
         charter_hash: str,
         config: online_fdr.Settings,
-        alpha_confirm: Fraction,
+        alpha: Fraction,
         seed: int,
         carried: Mapping[str, Any] | None = None,
     ) -> "Ledger":
@@ -459,7 +459,7 @@ class Ledger(Exposure):
             path: File to persist to, or None for an in-memory ledger.
             charter_hash: Hash of the governing charter.
             config: The online rule and its parameters.
-            alpha_confirm: Level of the later confirmation.
+            alpha: Level of the later confirmation.
             seed: The run seed.
             carried: The anchored head and rule state this ledger continues
                 (`anchor.Anchor.carry`), written in the `open` row, or None
@@ -493,7 +493,7 @@ class Ledger(Exposure):
                     "verified": rule.guarantee.verified,
                     "dependence": rule.guarantee.dependence,
                 },
-                "alpha_confirm": str(alpha_confirm),
+                "alpha_confirm": str(alpha),
                 "seed": seed,
             },
         )
@@ -644,7 +644,7 @@ class Ledger(Exposure):
                 path,
                 charter_hash=charter.digest,
                 config=config,
-                alpha_confirm=charter.budget.confirmation.alpha,
+                alpha=charter.budget.confirmation.alpha,
                 seed=charter.seed,
                 carried=carried,
             )
@@ -672,9 +672,10 @@ class Ledger(Exposure):
         kept = self.survivors()
         ids = tuple(h.identifier for h in kept)
         specs = {h.identifier: h.spec for h in kept}
+        selection = records.Selection.create(ids, specs)
         self.commit(
             records.SURVIVORS,
-            {"ids": list(ids), "sha256": records.fingerprint(ids, specs)},
+            {"ids": list(ids), "sha256": selection.sha256},
         )
         if self.remaining is None:  # pragma: no cover - ingest sets it
             raise records.LedgerError("survivors were not frozen")

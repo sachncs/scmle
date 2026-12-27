@@ -33,13 +33,19 @@ using `X` only; because `C` is independent of `X`, the guarantee holds
 conditionally on that selection.
 """
 
+import abc
 from collections.abc import Sequence
 import dataclasses
 from fractions import Fraction
+import logging
+from typing import Any
+from typing import ClassVar
 
 from scmle.assurance.ledger import budget
 from scmle.contracts import errors
 from scmle.contracts import qualification
+
+logger = logging.getLogger(__name__)
 
 STATEMENTS = {
     budget.Correction.BH: (
@@ -52,7 +58,7 @@ STATEMENTS = {
 }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Adjustment:
     """Adjusted p-values and decisions, in the order of the input.
 
@@ -68,50 +74,136 @@ class Adjustment:
     adjusted: tuple[float, ...]
     rejected: tuple[bool, ...]
 
+    @classmethod
+    def compute(
+        cls,
+        pvalues: Sequence[float],
+        rule: budget.Correction,
+        alpha: Fraction,
+    ) -> "Adjustment":
+        """Adjusts a family of p-values and decides at level `alpha`.
 
-def harmonics(m: int) -> Fraction:
-    """Computes the harmonic number as an exact fraction.
+        Args:
+            pvalues: One p-value per hypothesis, each in [0, 1].
+            rule: `bh`, `by`, `holm` or `bonferroni`; the `Procedure`
+                registered for it computes the count and the scaling.
+            alpha: Level in (0, 1).
 
-    Args:
-        m: Number of terms.
+        Returns:
+            The adjusted p-values and exact rejection decisions, each in the
+            order of `pvalues`; an empty family gives empty tuples.
 
-    Returns:
-        ``sum_{i <= m} 1 / i``, exactly; zero when `m` is zero.
+        Raises:
+            ValueError: On an unknown rule, a level outside (0, 1) or a
+                p-value outside [0, 1].
+        """
+        if not isinstance(rule, budget.Correction):
+            logger.debug("multiplicity rule %r is not a Correction", rule)
+            raise errors.InputError("rule must be a Correction")
+        if not 0 < alpha < 1:
+            logger.debug("multiplicity level %s is outside (0, 1)", alpha)
+            raise errors.InputError("alpha must be strictly between 0 and 1")
+        values = [
+            qualification.Field(name="p-value").probability(p) for p in pvalues
+        ]
+        m = len(values)
+        if m == 0:
+            return cls(rule=rule, alpha=alpha, adjusted=(), rejected=())
+        procedure = Procedure.kinds[rule]()
+        order = sorted(range(m), key=lambda i: (values[i], i))
+        exact = [Fraction(values[i]) for i in order]
+        count = procedure.count(exact, alpha)
+        scaled = procedure.scale([values[i] for i in order])
+        adjusted = [0.0] * m
+        rejected = [False] * m
+        for rank, index in enumerate(order):
+            adjusted[index] = scaled[rank]
+            rejected[index] = rank < count
+        return cls(
+            rule=rule,
+            alpha=alpha,
+            adjusted=tuple(adjusted),
+            rejected=tuple(rejected),
+        )
+
+
+class Procedure(abc.ABC):
+    """One multiplicity procedure: how many to reject and how to adjust.
+
+    Each subclass names the `budget.Correction` it implements and registers
+    itself in `kinds` when its class is defined, so `Adjustment.compute`
+    picks the procedure without a branch per rule.
+
+    Attributes:
+        kinds: The procedure class of every correction.
+        correction: The correction this procedure implements.
     """
-    return sum((Fraction(1, i) for i in range(1, m + 1)), Fraction(0))
+
+    kinds: ClassVar[dict[budget.Correction, type["Procedure"]]] = {}
+    correction: ClassVar[budget.Correction]
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers the procedure under its correction.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        Procedure.kinds[cls.correction] = cls
+
+    @abc.abstractmethod
+    def count(self, exact: list[Fraction], alpha: Fraction) -> int:
+        """Counts the rejections, comparing exact values with thresholds.
+
+        Args:
+            exact: The p-values as exact fractions, sorted increasingly.
+            alpha: The level.
+
+        Returns:
+            The number of smallest p-values rejected.
+        """
+
+    @abc.abstractmethod
+    def scale(self, ordered: list[float]) -> list[float]:
+        """Computes the adjusted p-values.
+
+        Args:
+            ordered: The p-values, sorted increasingly.
+
+        Returns:
+            The adjusted p-values in the same order, each in [0, 1].
+        """
 
 
-def adjust(
-    pvalues: Sequence[float], rule: budget.Correction, alpha: Fraction
-) -> Adjustment:
-    """Adjusts a family of p-values and decides at level `alpha`.
+class Hochberg(Procedure):
+    """Benjamini-Hochberg step-up at ``k * alpha / (m * factor)``."""
 
-    Args:
-        pvalues: One p-value per hypothesis, each in [0, 1].
-        rule: `bh`, `by`, `holm` or `bonferroni`.
-        alpha: Level in (0, 1).
+    correction = budget.Correction.BH
 
-    Returns:
-        The adjusted p-values and exact rejection decisions, each in the
-        order of `pvalues`; an empty family gives empty tuples.
+    def factor(self, m: int) -> Fraction:  # noqa: ARG002 -- BH divides by one; `Yekutieli` overrides it with the harmonic number
+        """Gives the divisor of the step-up thresholds.
 
-    Raises:
-        ValueError: On an unknown rule, a level outside (0, 1) or a p-value
-            outside [0, 1].
-    """
-    if not isinstance(rule, budget.Correction):
-        raise errors.InputError("rule must be a Correction")
-    if not 0 < alpha < 1:
-        raise errors.InputError("alpha must be strictly between 0 and 1")
-    values = [qualification.Field("p-value").probability(p) for p in pvalues]
-    m = len(values)
-    if m == 0:
-        return Adjustment(rule, alpha, (), ())
-    order = sorted(range(m), key=lambda i: (values[i], i))
-    exact = [Fraction(values[i]) for i in order]
-    if rule in (budget.Correction.BH, budget.Correction.BY):
-        factor = harmonics(m) if rule is budget.Correction.BY else Fraction(1)
-        count = max(
+        Args:
+            m: Number of hypotheses.
+
+        Returns:
+            One for BH.
+        """
+        return Fraction(1)
+
+    def count(self, exact: list[Fraction], alpha: Fraction) -> int:
+        """Finds the largest ``k`` with ``p_(k) <= k * alpha / (m factor)``.
+
+        Args:
+            exact: The p-values as exact fractions, sorted increasingly.
+            alpha: The level.
+
+        Returns:
+            That ``k``, or zero when no p-value meets its threshold.
+        """
+        m = len(exact)
+        factor = self.factor(m)
+        return max(
             (
                 k
                 for k in range(1, m + 1)
@@ -119,55 +211,132 @@ def adjust(
             ),
             default=0,
         )
-        scale = float(m * factor)
-        adjusted_sorted = monotone(
-            [min(1.0, values[order[k]] * scale / (k + 1)) for k in range(m)]
+
+    def scale(self, ordered: list[float]) -> list[float]:
+        """Scales ``p_(k)`` by ``m * factor / k`` and makes it monotone.
+
+        Args:
+            ordered: The p-values, sorted increasingly.
+
+        Returns:
+            The step-up adjusted p-values.
+        """
+        m = len(ordered)
+        scale = float(m * self.factor(m))
+        return self.monotone(
+            [min(1.0, ordered[k] * scale / (k + 1)) for k in range(m)]
         )
-    elif rule is budget.Correction.HOLM:
+
+    @staticmethod
+    def monotone(scaled: list[float]) -> list[float]:
+        """Takes the running minimum from the largest rank down.
+
+        Args:
+            scaled: Scaled p-values sorted by increasing p-value.
+
+        Returns:
+            A new list in which each entry is the minimum of itself and
+            every later entry.
+        """
+        out = list(scaled)
+        for k in range(len(out) - 2, -1, -1):
+            out[k] = min(out[k], out[k + 1])
+        return out
+
+
+class Yekutieli(Hochberg):
+    """Benjamini-Yekutieli: BH at ``alpha / sum_{i <= m} 1 / i``."""
+
+    correction = budget.Correction.BY
+
+    def factor(self, m: int) -> Fraction:
+        """Computes the harmonic number as an exact fraction.
+
+        Args:
+            m: Number of terms.
+
+        Returns:
+            ``sum_{i <= m} 1 / i``, exactly; zero when `m` is zero.
+        """
+        return sum((Fraction(1, i) for i in range(1, m + 1)), Fraction(0))
+
+
+class Holm(Procedure):
+    """Holm step-down at ``alpha / (m - k + 1)``."""
+
+    correction = budget.Correction.HOLM
+
+    def count(self, exact: list[Fraction], alpha: Fraction) -> int:
+        """Rejects in order while ``p_(k+1) <= alpha / (m - k)``.
+
+        Args:
+            exact: The p-values as exact fractions, sorted increasingly.
+            alpha: The level.
+
+        Returns:
+            The number of p-values rejected before the first that fails.
+        """
+        m = len(exact)
         count = 0
         while count < m and exact[count] <= alpha / (m - count):
             count += 1
-        adjusted_sorted = ratchet(
-            [min(1.0, values[order[k]] * (m - k)) for k in range(m)]
-        )
-    else:
-        count = sum(1 for p in exact if p <= alpha / m)
-        adjusted_sorted = [min(1.0, values[order[k]] * m) for k in range(m)]
-    adjusted = [0.0] * m
-    rejected = [False] * m
-    for rank, index in enumerate(order):
-        adjusted[index] = adjusted_sorted[rank]
-        rejected[index] = rank < count
-    return Adjustment(rule, alpha, tuple(adjusted), tuple(rejected))
+        return count
+
+    def scale(self, ordered: list[float]) -> list[float]:
+        """Scales ``p_(k)`` by ``m - k + 1`` and makes it monotone.
+
+        Args:
+            ordered: The p-values, sorted increasingly.
+
+        Returns:
+            The step-down adjusted p-values.
+        """
+        m = len(ordered)
+        return self.ratchet([min(1.0, ordered[k] * (m - k)) for k in range(m)])
+
+    @staticmethod
+    def ratchet(scaled: list[float]) -> list[float]:
+        """Takes the running maximum from the smallest rank up.
+
+        Args:
+            scaled: Scaled p-values sorted by increasing p-value.
+
+        Returns:
+            A new list in which each entry is the maximum of itself and
+            every earlier entry.
+        """
+        out = list(scaled)
+        for k in range(1, len(out)):
+            out[k] = max(out[k], out[k - 1])
+        return out
 
 
-def monotone(scaled: list[float]) -> list[float]:
-    """Takes the running minimum from the largest rank down (BH and BY).
+class Bonferroni(Procedure):
+    """Bonferroni: reject when ``p <= alpha / m``."""
 
-    Args:
-        scaled: Scaled p-values sorted by increasing p-value.
+    correction = budget.Correction.BONFERRONI
 
-    Returns:
-        A new list in which each entry is the minimum of itself and every
-        later entry.
-    """
-    out = list(scaled)
-    for k in range(len(out) - 2, -1, -1):
-        out[k] = min(out[k], out[k + 1])
-    return out
+    def count(self, exact: list[Fraction], alpha: Fraction) -> int:
+        """Counts the p-values at most ``alpha / m``.
 
+        Args:
+            exact: The p-values as exact fractions, sorted increasingly.
+            alpha: The level.
 
-def ratchet(scaled: list[float]) -> list[float]:
-    """Takes the running maximum from the smallest rank up (Holm).
+        Returns:
+            The number of rejections.
+        """
+        m = len(exact)
+        return sum(1 for p in exact if p <= alpha / m)
 
-    Args:
-        scaled: Scaled p-values sorted by increasing p-value.
+    def scale(self, ordered: list[float]) -> list[float]:
+        """Scales every p-value by ``m``.
 
-    Returns:
-        A new list in which each entry is the maximum of itself and every
-        earlier entry.
-    """
-    out = list(scaled)
-    for k in range(1, len(out)):
-        out[k] = max(out[k], out[k - 1])
-    return out
+        Args:
+            ordered: The p-values, sorted increasingly.
+
+        Returns:
+            ``min(1, m p)`` for each.
+        """
+        m = len(ordered)
+        return [min(1.0, p * m) for p in ordered]
