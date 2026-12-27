@@ -1,36 +1,33 @@
 {
- "admit": [
-  {
-   "blas": "<masked>",
-   "calibration": "",
-   "commit": "<masked>",
-   "configuration": "",
-   "dataset": "",
-   "environment": "<masked>",
-   "files": {
-    "pipeline.joblib": "<masked>",
-    "schema.json": "46dcc4fd4ffde0f29062a30e5379e5d90cf1effde4c15337fa549a524db875e8"
-   },
-   "format": 10,
-   "libraries": "<masked>",
-   "metric": "roc_auc",
-   "model": "logistic_regression",
-   "pandas": "<masked>",
-   "params": {},
-   "platform": "<masked>",
-   "python": "<masked>",
-   "scmle": "<masked>",
-   "seed": 0,
-   "sklearn": "<masked>",
-   "split": "",
-   "strategy": "default",
-   "threads": "<masked>",
-   "threshold": null,
-   "tree": "<masked>",
-   "version": "v1"
+ "admit": {
+  "blas": "<masked>",
+  "calibration": "",
+  "commit": "<masked>",
+  "configuration": "",
+  "dataset": "",
+  "environment": "<masked>",
+  "files": {
+   "pipeline.joblib": "<masked>",
+   "schema.json": "46dcc4fd4ffde0f29062a30e5379e5d90cf1effde4c15337fa549a524db875e8"
   },
-  false
- ],
+  "format": 10,
+  "libraries": "<masked>",
+  "metric": "roc_auc",
+  "model": "logistic_regression",
+  "pandas": "<masked>",
+  "params": {},
+  "platform": "<masked>",
+  "python": "<masked>",
+  "scmle": "<masked>",
+  "seed": 0,
+  "sklearn": "<masked>",
+  "split": "",
+  "strategy": "default",
+  "threads": "<masked>",
+  "threshold": null,
+  "tree": "<masked>",
+  "version": "v1"
+ },
  "authenticate": null,
  "authenticateuntrusted": {
   "message": "refusing to load an unauthenticated bundle: it is pickle-based and loading executes code. Sign bundles with $SCMLE_SIGNING_KEY, or pass trusted=True if you trust its source.",
