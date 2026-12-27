@@ -230,9 +230,11 @@
      "reduction": "float",
      "trigger": "float"
     },
+    "home": "NoneType",
     "leakage": "str",
     "ledger": "str",
     "metric": "NoneType",
+    "mode": "str",
     "models": {
      "exclude": {
       "families": [
@@ -3732,9 +3734,11 @@
      "reduction": "float",
      "trigger": "float"
     },
+    "home": "NoneType",
     "leakage": "str",
     "ledger": "str",
     "metric": "NoneType",
+    "mode": "str",
     "models": {
      "exclude": {
       "families": [
@@ -7261,9 +7265,11 @@
      "reduction": "float",
      "trigger": "float"
     },
+    "home": "NoneType",
     "leakage": "str",
     "ledger": "str",
     "metric": "NoneType",
+    "mode": "str",
     "models": {
      "exclude": {
       "families": [
