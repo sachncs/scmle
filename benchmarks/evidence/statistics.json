@@ -1,6 +1,6 @@
 {
   "claim": "C3",
-  "code": "e32541c74a91025c132e5eadd51ea3b8a7ae3da6551f2b010edb4c42fc30d696",
+  "code": "7bcb0ae45a02a0d4dbc9d9da84ea1c5d61f9155c152473ec64372970f5c911b6",
   "comparisons": [
     {
       "case": "breast_cancer",
@@ -42960,16 +42960,30 @@
     {
       "case": "breast_cancer with plants",
       "deciding": true,
-      "error": Infinity,
-      "key": "copy|skill|statistic",
-      "product": NaN,
+      "error": 0.0,
+      "key": "copy|skill|cap",
+      "product": 0.94045167718366,
       "references": {
-        "scratch": 0.9365991364995018,
-        "sklearn": 0.9365991364995018
+        "scratch": 0.94045167718366,
+        "sklearn": 0.94045167718366
       },
       "source": "real",
       "statistic": "screen",
-      "within": false
+      "within": true
+    },
+    {
+      "case": "breast_cancer with plants",
+      "deciding": true,
+      "error": 0.0,
+      "key": "copy|skill|bounded",
+      "product": 1.0,
+      "references": {
+        "scratch": 1.0,
+        "sklearn": 1.0
+      },
+      "source": "real",
+      "statistic": "screen",
+      "within": true
     },
     {
       "case": "breast_cancer with plants",
@@ -45986,10 +46000,10 @@
       "deciding": true,
       "error": 0.0,
       "key": "p95",
-      "product": 0.276531238341704,
+      "product": 0.2628668546094559,
       "references": {
-        "scipy": 0.276531238341704,
-        "scratch": 0.276531238341704
+        "scipy": 0.2628668546094559,
+        "scratch": 0.2628668546094559
       },
       "source": "real",
       "statistic": "latency",

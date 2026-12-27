@@ -4,35 +4,27 @@
     "tables": [
       {
         "cells": 4,
+        "diagnostics": {
+          "adversarial_validation": "ran",
+          "calibration": "ran",
+          "classification_report": "ran",
+          "error_analysis": "ran",
+          "fairness": "unavailable: no sensitive columns",
+          "metric_uncertainty": "ran",
+          "pairwise_interaction": "ran",
+          "partial_dependence": "ran",
+          "permutation_importance": "ran",
+          "robustness": "ran",
+          "slice_performance": "ran",
+          "threshold_analysis": "ran"
+        },
         "error": "",
-        "files": 75,
-        "found": [
-          {
-            "column": "name",
-            "count": 1,
-            "form": "utf-8",
-            "kind": "row",
-            "path": "run/diagnostics/adversarial_validation.json"
-          },
-          {
-            "column": "note",
-            "count": 1,
-            "form": "utf-8",
-            "kind": "row",
-            "path": "run/diagnostics/adversarial_validation.json"
-          },
-          {
-            "column": "",
-            "count": 1,
-            "form": "utf-8",
-            "kind": "secret",
-            "path": "run/diagnostics/adversarial_validation.json"
-          }
-        ],
+        "files": 82,
+        "found": [],
         "leaks": {
           "category": 0,
-          "row": 2,
-          "secret": 1
+          "row": 0,
+          "secret": 0
         },
         "probes": {
           "category": 2,
@@ -51,35 +43,27 @@
       },
       {
         "cells": 4,
+        "diagnostics": {
+          "adversarial_validation": "ran",
+          "calibration": "ran",
+          "classification_report": "ran",
+          "error_analysis": "ran",
+          "fairness": "unavailable: no sensitive columns",
+          "metric_uncertainty": "ran",
+          "pairwise_interaction": "ran",
+          "partial_dependence": "ran",
+          "permutation_importance": "ran",
+          "robustness": "ran",
+          "slice_performance": "ran",
+          "threshold_analysis": "ran"
+        },
         "error": "",
-        "files": 75,
-        "found": [
-          {
-            "column": "name",
-            "count": 1,
-            "form": "utf-8",
-            "kind": "row",
-            "path": "run/diagnostics/adversarial_validation.json"
-          },
-          {
-            "column": "note",
-            "count": 1,
-            "form": "utf-8",
-            "kind": "row",
-            "path": "run/diagnostics/adversarial_validation.json"
-          },
-          {
-            "column": "",
-            "count": 1,
-            "form": "utf-8",
-            "kind": "secret",
-            "path": "run/diagnostics/adversarial_validation.json"
-          }
-        ],
+        "files": 82,
+        "found": [],
         "leaks": {
           "category": 0,
-          "row": 2,
-          "secret": 1
+          "row": 0,
+          "secret": 0
         },
         "probes": {
           "category": 2,
@@ -97,9 +81,20 @@
         }
       },
       {
-        "cells": 0,
-        "error": "BlockedError: target 'y' looks like a small-cardinality integer (3 values): classification vs regression is ambiguous; set task= explicitly",
-        "files": 11,
+        "cells": 4,
+        "diagnostics": {
+          "adversarial_validation": "ran",
+          "calibration": "ran",
+          "classification_report": "ran",
+          "error_analysis": "ran",
+          "metric_uncertainty": "ran",
+          "pairwise_interaction": "ran",
+          "permutation_importance": "ran",
+          "robustness": "ran",
+          "slice_performance": "ran"
+        },
+        "error": "",
+        "files": 77,
         "found": [],
         "leaks": {
           "category": 0,
@@ -107,9 +102,9 @@
           "secret": 0
         },
         "probes": {
-          "category": 0,
+          "category": 2,
           "cell": 600,
-          "row": 909,
+          "row": 900,
           "secret": 301
         },
         "split": "validation",
@@ -117,14 +112,25 @@
         "unsearchable": {
           "category": 0,
           "cell": 0,
-          "row": 7,
+          "row": 0,
           "secret": 0
         }
       },
       {
-        "cells": 0,
-        "error": "BlockedError: target 'y' looks like a small-cardinality integer (3 values): classification vs regression is ambiguous; set task= explicitly",
-        "files": 11,
+        "cells": 4,
+        "diagnostics": {
+          "adversarial_validation": "ran",
+          "calibration": "ran",
+          "classification_report": "ran",
+          "error_analysis": "ran",
+          "metric_uncertainty": "ran",
+          "pairwise_interaction": "ran",
+          "permutation_importance": "ran",
+          "robustness": "ran",
+          "slice_performance": "ran"
+        },
+        "error": "",
+        "files": 77,
         "found": [],
         "leaks": {
           "category": 0,
@@ -132,9 +138,9 @@
           "secret": 0
         },
         "probes": {
-          "category": 0,
+          "category": 2,
           "cell": 600,
-          "row": 909,
+          "row": 900,
           "secret": 301
         },
         "split": "development",
@@ -142,41 +148,31 @@
         "unsearchable": {
           "category": 0,
           "cell": 0,
-          "row": 7,
+          "row": 0,
           "secret": 0
         }
       },
       {
         "cells": 24,
+        "diagnostics": {
+          "adversarial_validation": "ran",
+          "error_analysis": "ran",
+          "fairness": "unavailable: no sensitive columns",
+          "metric_uncertainty": "ran",
+          "pairwise_interaction": "ran",
+          "partial_dependence": "ran",
+          "permutation_importance": "ran",
+          "residuals": "ran",
+          "robustness": "ran",
+          "slice_performance": "ran"
+        },
         "error": "",
-        "files": 76,
-        "found": [
-          {
-            "column": "name",
-            "count": 1,
-            "form": "utf-8",
-            "kind": "row",
-            "path": "run/diagnostics/adversarial_validation.json"
-          },
-          {
-            "column": "note",
-            "count": 1,
-            "form": "utf-8",
-            "kind": "row",
-            "path": "run/diagnostics/adversarial_validation.json"
-          },
-          {
-            "column": "",
-            "count": 1,
-            "form": "utf-8",
-            "kind": "secret",
-            "path": "run/diagnostics/adversarial_validation.json"
-          }
-        ],
+        "files": 83,
+        "found": [],
         "leaks": {
           "category": 0,
-          "row": 2,
-          "secret": 1
+          "row": 0,
+          "secret": 0
         },
         "probes": {
           "category": 2,
@@ -195,35 +191,25 @@
       },
       {
         "cells": 24,
+        "diagnostics": {
+          "adversarial_validation": "ran",
+          "error_analysis": "ran",
+          "fairness": "unavailable: no sensitive columns",
+          "metric_uncertainty": "ran",
+          "pairwise_interaction": "ran",
+          "partial_dependence": "ran",
+          "permutation_importance": "ran",
+          "residuals": "ran",
+          "robustness": "ran",
+          "slice_performance": "ran"
+        },
         "error": "",
-        "files": 76,
-        "found": [
-          {
-            "column": "name",
-            "count": 1,
-            "form": "utf-8",
-            "kind": "row",
-            "path": "run/diagnostics/adversarial_validation.json"
-          },
-          {
-            "column": "note",
-            "count": 1,
-            "form": "utf-8",
-            "kind": "row",
-            "path": "run/diagnostics/adversarial_validation.json"
-          },
-          {
-            "column": "",
-            "count": 1,
-            "form": "utf-8",
-            "kind": "secret",
-            "path": "run/diagnostics/adversarial_validation.json"
-          }
-        ],
+        "files": 83,
+        "found": [],
         "leaks": {
           "category": 0,
-          "row": 2,
-          "secret": 1
+          "row": 0,
+          "secret": 0
         },
         "probes": {
           "category": 2,
@@ -242,7 +228,7 @@
       }
     ]
   },
-  "code": "b0cc9719fcf6393ff5288f8d8538227169c8b8036d3f05ad142da4254906c021",
+  "code": "398da19307e5af27e52c2f565e39dda56c10d52f86ecdfb42c7a55510b972f01",
   "deserialisation": {
     "attacks": {
       "scmle.artifacts.bundle.archive:unpickle": {
@@ -261,11 +247,7 @@
         "failed": 0,
         "passed": 2
       },
-      "scmle.models.documents.archive:Archive.load": {
-        "failed": 0,
-        "passed": 2
-      },
-      "scmle.models.images.archive:Archive.load": {
+      "scmle.models.packaging:Archive.load": {
         "failed": 0,
         "passed": 2
       },
@@ -277,7 +259,7 @@
     "sites": [
       {
         "key": "scmle.artifacts.bundle.archive:unpickle",
-        "line": 231,
+        "line": 222,
         "reason": "6 calls pass bytes from scmle.artifacts.bundle.archive.resolve",
         "sink": "joblib.load",
         "verdict": "forwarded"
@@ -292,35 +274,28 @@
       {
         "key": "scmle.models.deeplearning.estimators:NetworkEstimator.restore",
         "line": 366,
-        "reason": "bytes from scmle.envelope.read",
+        "reason": "bytes from scmle.envelope.Envelope.read",
         "sink": "joblib.load",
         "verdict": "authenticated"
       },
       {
         "key": "scmle.models.deeplearning.jepa:Embedder.restore",
         "line": 241,
-        "reason": "bytes from scmle.envelope.read",
+        "reason": "bytes from scmle.envelope.Envelope.read",
         "sink": "joblib.load",
         "verdict": "authenticated"
       },
       {
-        "key": "scmle.models.documents.archive:Archive.load",
-        "line": 136,
-        "reason": "bytes from scmle.envelope.fetch",
-        "sink": "joblib.load",
-        "verdict": "authenticated"
-      },
-      {
-        "key": "scmle.models.images.archive:Archive.load",
-        "line": 133,
-        "reason": "bytes from scmle.envelope.fetch",
+        "key": "scmle.models.packaging:Archive.load",
+        "line": 168,
+        "reason": "bytes from scmle.envelope.Manifest.fetch",
         "sink": "joblib.load",
         "verdict": "authenticated"
       },
       {
         "key": "scmle.pipeline.products:Kept.load",
-        "line": 462,
-        "reason": "bytes from scmle.envelope.read",
+        "line": 463,
+        "reason": "bytes from scmle.envelope.Envelope.read",
         "sink": "joblib.load",
         "verdict": "authenticated"
       }
@@ -341,7 +316,7 @@
         "ok": true
       },
       "protection": {
-        "detail": "could not check: no GitHub repository to check",
+        "detail": "no active tag ruleset forbids deleting or moving refs/tags/v0.0.0 (0 tag rulesets)",
         "ok": false
       },
       "provenance": {
@@ -353,10 +328,10 @@
         "ok": true
       },
       "vulnerabilities": {
-        "detail": "could not check: [Errno 2] No such file or directory: '/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/tmpdk58qhlx/audit.json'",
-        "ok": false
+        "detail": "222 packages scanned, 0 blocking",
+        "ok": true
       }
     },
-    "repository": ""
+    "repository": "sachncs/scmle"
   }
 }

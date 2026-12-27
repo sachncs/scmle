@@ -1,6 +1,6 @@
 {
   "claim": "C6",
-  "code": "ec98f72af92dbf28b39dfcb2c04ee64188bb8ec17f2d97bd3b9774bb512e671a",
+  "code": "5b65ad6e8798a15730d16232d37a70be97c2ea4e5097fa4e3972b270d41d59ad",
   "not_measured": [
     "platforms other than those recorded here",
     "a clean-runner rebuild from the lock file",
@@ -27,7 +27,7 @@
         }
       },
       "rows": 600,
-      "seconds": 110.6,
+      "seconds": 79.5,
       "seed": 7,
       "tasks": {
         "binary": {
@@ -39,12 +39,12 @@
           "hashes": {
             "conformal.json": "0acdda4b2b8c5dbe0edd17b67714f67870510c27b6aa4b098e905a1ef2cbf5b4",
             "coverage_report.json": "e2282ae6f28ad23f8ff48bc314bb0475a6c0a9b34c454600dce0de57184d71db",
-            "model_manifest.json": "503f5dd1c73246f0ecf918043a4282e43f1c05c4c76b646ae9dd9a2f1fcd37ef",
+            "model_manifest.json": "1a7d7829ed633ccbfcfb60bb7841ffb99bec9302f09080585c2c4e16f16c7485",
             "novelty.joblib": "784c1b0b987ca93a7dce0e02647f18be237a8700c3c46bd2cbd938e7be2f868d",
             "pipeline.joblib": "f8c693e8b7e61c117d9d22f93c1dba1266629dbe8ed443a26dd5da99de809ec5",
             "reference.json": "f3a2b0a07b368a3db9d76bc84632627fa2e06ccfc5159d5d4cc54cd521e91b61",
             "schema.json": "9fea73004e37ef087f2199eeb784707cf50dbaec2b0bb1674ff92e1774e49b86",
-            "signature.json": "e6d28ea0a6e4679882b386e13f902667b48afb66b5331d61f4a3114f9d79ddf4"
+            "signature.json": "f8f0d20f2f6c3582cae454b66112a455825eb490338a54aa71778796e2ad7753"
           },
           "members": 8,
           "metrics": {
@@ -56,8 +56,8 @@
             "roc_auc": 0.9598997493734336
           },
           "seconds": [
-            22.3,
-            13.6
+            6.8,
+            6.7
           ],
           "selected": [
             "logistic_regression",
@@ -90,12 +90,12 @@
           "hashes": {
             "conformal.json": "8a97100747644726b7041f736619e5ae937d884cea87d442274ee2495cd4cd08",
             "coverage_report.json": "a1f799a5a19dbc3b374b7dc650e7207e8cae6f897de2f5816896f46698a523a7",
-            "model_manifest.json": "74dc9faaac57a2702640648757585b28d3b2c03a28cbe076601ad37c87f4b654",
+            "model_manifest.json": "d6ad7d7c765cf5a024524731c31489011cd16bf4fb2ac2401f66203134e4ef4e",
             "novelty.joblib": "eb2f4c6a603f0ea0936f3573baf0691965b31a2659accace08a36848bbf9ad22",
             "pipeline.joblib": "0aa78f353dab315cd7e8b35643227befa23af2e70b3c028f8f68551bc8facbdf",
             "reference.json": "5458eb7ca147bf273db1ca9b297ead6ecd27167c25a6915d8d47a8bda2d79ff0",
             "schema.json": "9fea73004e37ef087f2199eeb784707cf50dbaec2b0bb1674ff92e1774e49b86",
-            "signature.json": "18f2c059a200b8f4152d718801249abb646788761b0c6ae83a679a87ac91964b"
+            "signature.json": "58453a629497f6b46c3c73d496b3b5bd68d415a378911e743fa38793d94831ce"
           },
           "members": 8,
           "metrics": {
@@ -107,8 +107,8 @@
             "roc_auc": 0.8670745272525028
           },
           "seconds": [
-            8.4,
-            7.7
+            7.7,
+            7.9
           ],
           "selected": [
             "random_forest",
@@ -141,12 +141,12 @@
           "hashes": {
             "conformal.json": "fd926007ec8e2278e82be3604bf8682a74f60ddef350ff31a9e20e3377a6f383",
             "coverage_report.json": "bdb4439e624675bf0a25e9c96075efcad2f537198b39438234eb0e84c797f10d",
-            "model_manifest.json": "7550ea582d29a91f65f1d1644acb2cf8801de7a036b6267265f9a6fb9aae1822",
+            "model_manifest.json": "c61356cd586ee4e961f1bc55dd829c2b86fe30ae73cf49eadb24ffa80cbe9f47",
             "novelty.joblib": "e51989ca7f06972a602bc899b9bf76cdc0296d36169707aa7e1de1c83fe14df4",
             "pipeline.joblib": "8e766463716cad130644e3a38b3c397f64be8d27f084e1e1fbfa72338d4fde90",
             "reference.json": "09bb8ca652ed2976ce402c34ee1e2f2654b787e23e762cf06680eb54569a354e",
             "schema.json": "9328b9e7e7899e6e6b1d43ca3a12e7f80488bcaa10e8c94828b369f9bf5b8af0",
-            "signature.json": "54fc03018ab87ec9fe1f8f12efe7579b253264a255780bc2145c810363106978"
+            "signature.json": "45a90c0aaa369a92186223666b50d9932f309952fe0a7ae862fe8f13645c52c3"
           },
           "members": 8,
           "metrics": {
@@ -156,8 +156,8 @@
             "log_loss": 0.6388598548604971
           },
           "seconds": [
-            18.0,
-            11.4
+            11.1,
+            11.1
           ],
           "selected": [
             "logistic_regression",
@@ -191,13 +191,13 @@
             "conformal.json": "8fb2722c2938e9ae4ae988f90d1cc883e82fb68af215402e43a6379b757a6e65",
             "coverage_report.json": "986873f464b51707234a6f5db5134e2d04846051e5563b5b37ecb8d2a5c4fdde",
             "cv_plus.joblib": "b6ef9a70a1ed62b6032e1ccaee435710bd8a4b318ef7d4312c6bf2252d0ecaee",
-            "model_manifest.json": "abcbec0743b14a0a7b541aaf48dc888614d3fe450657be4de8760294e5965604",
+            "model_manifest.json": "bcb8ce7e22594cd482878e4e643da171a480b912e4cac985de1898764aeed94f",
             "novelty.joblib": "07fe56a1fb3c8cfe649f08b2e962da6e0a67162c9334347eaa27a5ef2a7fd271",
             "pipeline.joblib": "c6be8348719fbefb675242aa1ac1e621595f98cf62919149faf451a5b9831ab1",
             "quantile.joblib": "b51ec0749fbb9177fc75d1f86b75c3c91e93f908f2ea09f6567bfd6ef539be7c",
             "reference.json": "df3913ce339ff0d93403e28f4a9a3080dd5083de297d1ee92ee039ad2647df93",
             "schema.json": "26fb7bc1a1560ce271d432aedc31d2dfcb678bbb14221244681825785972337f",
-            "signature.json": "08b28fc523f2494c803c8f6b03f6bd1513f08da0b365d2f544f967ac2ad0877f"
+            "signature.json": "743163645ac02b870a8dcca7ed29557a9e1278fc0b9497e7b10b1ef8f522f056"
           },
           "members": 10,
           "metrics": {
@@ -206,8 +206,8 @@
             "rmse": 0.929535482795817
           },
           "seconds": [
-            7.3,
-            6.6
+            6.7,
+            6.7
           ],
           "selected": [
             "ridge",
