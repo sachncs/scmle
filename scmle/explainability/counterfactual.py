@@ -11,17 +11,83 @@ from collections.abc import Callable
 from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
+import logging
 from typing import Any
 
 import numpy
 import pandas
+
+logger = logging.getLogger(__name__)
 
 QUANTILE_STEPS = 21
 MAX_CATEGORIES = 30
 MIN_SCALE = 1e-9
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Lever:
+    """One actionable column: the values worth trying and its cost unit.
+
+    Attributes:
+        choices: Candidate replacement values, in the order they are tried.
+        scale: What one unit of numeric change costs: the column's spread
+            for numbers, 1.0 for categories.
+    """
+
+    choices: tuple[Any, ...]
+    scale: float
+
+    @classmethod
+    def read(cls, column: pandas.Series) -> "Lever":
+        """Surveys the background values of one actionable column.
+
+        Args:
+            column: Background values of the column; missing values are
+                ignored.
+
+        Returns:
+            For a numeric (non-boolean) column, the sorted distinct values
+            at `QUANTILE_STEPS` evenly spaced quantiles, priced by the
+            largest of the interquartile range, the standard deviation and
+            `MIN_SCALE`. Otherwise the up to `MAX_CATEGORIES` most frequent
+            values, most frequent first, each change priced at 1.0.
+        """
+        present = column.dropna()
+        if pandas.api.types.is_numeric_dtype(present) and not (
+            pandas.api.types.is_bool_dtype(present)
+        ):
+            grid = numpy.quantile(present, numpy.linspace(0, 1, QUANTILE_STEPS))
+            low, high = numpy.quantile(present, [0.25, 0.75])
+            return cls(
+                choices=tuple(sorted({float(v) for v in grid})),
+                scale=float(max(high - low, present.std(), MIN_SCALE)),
+            )
+        return cls(
+            choices=tuple(
+                present.value_counts().head(MAX_CATEGORIES).index.tolist()
+            ),
+            scale=1.0,
+        )
+
+    def cost(self, old: Any, new: Any) -> float:
+        """Price of changing the column from one value to another.
+
+        Args:
+            old: Original value.
+            new: Replacement value.
+
+        Returns:
+            The absolute numeric change divided by `scale` when `new` is a
+            number (booleans excluded), otherwise 1.0.
+        """
+        if isinstance(new, (int, float, numpy.number)) and not isinstance(
+            new, bool
+        ):
+            return abs(float(new) - float(old)) / self.scale
+        return 1.0
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Counterfactual:
     """The outcome of a counterfactual search.
 
@@ -75,67 +141,7 @@ class Recourse:
         self.predict = predict
         self.actionable = list(actionable)
         self.sparsity = sparsity
-        self.values = {c: self.propose(background[c]) for c in actionable}
-        self.scales = {c: self.measure(background[c]) for c in actionable}
-
-    @staticmethod
-    def propose(column: pandas.Series) -> list[Any]:
-        """Values worth trying: quantiles for numbers, common categories.
-
-        Args:
-            column: Background values of one actionable column.
-
-        Returns:
-            For a numeric (non-boolean) column, the sorted distinct values at
-            `QUANTILE_STEPS` evenly spaced quantiles; otherwise the up to
-            `MAX_CATEGORIES` most frequent values, most frequent first.
-            Missing values are ignored.
-        """
-        present = column.dropna()
-        if pandas.api.types.is_numeric_dtype(present) and not (
-            pandas.api.types.is_bool_dtype(present)
-        ):
-            grid = numpy.quantile(present, numpy.linspace(0, 1, QUANTILE_STEPS))
-            return sorted({float(v) for v in grid})
-        return present.value_counts().head(MAX_CATEGORIES).index.tolist()
-
-    @staticmethod
-    def measure(column: pandas.Series) -> float:
-        """Interquartile range of a numeric column (1 for categories).
-
-        Args:
-            column: Background values of one actionable column.
-
-        Returns:
-            For a numeric (non-boolean) column, the largest of its
-            interquartile range, its standard deviation and `MIN_SCALE`;
-            1.0 for any other column.
-        """
-        present = column.dropna()
-        if pandas.api.types.is_numeric_dtype(present) and not (
-            pandas.api.types.is_bool_dtype(present)
-        ):
-            low, high = numpy.quantile(present, [0.25, 0.75])
-            return float(max(high - low, present.std(), MIN_SCALE))
-        return 1.0
-
-    def cost(self, column: str, old: Any, new: Any) -> float:
-        """Price of changing one column.
-
-        Args:
-            column: Name of the changed column.
-            old: Original value.
-            new: Replacement value.
-
-        Returns:
-            The absolute numeric change divided by the column's scale when
-            `new` is a number (booleans excluded), otherwise 1.0.
-        """
-        if isinstance(new, (int, float, numpy.number)) and not isinstance(
-            new, bool
-        ):
-            return abs(float(new) - float(old)) / self.scales[column]
-        return 1.0
+        self.levers = {c: Lever.read(background[c]) for c in actionable}
 
     def distance(
         self, original: Mapping[str, Any], current: Mapping[str, Any]
@@ -147,12 +153,12 @@ class Recourse:
             current: The changed row.
 
         Returns:
-            The summed `cost` over the actionable columns whose values
+            The summed lever cost over the actionable columns whose values
             differ.
         """
         return float(
             sum(
-                self.cost(c, original[c], current[c])
+                self.levers[c].cost(original[c], current[c])
                 for c in self.actionable
                 if current[c] != original[c]
             )
@@ -175,7 +181,7 @@ class Recourse:
         for column in self.actionable:
             if column in locked:
                 continue
-            for value in self.values[column]:
+            for value in self.levers[column].choices:
                 if value != current[column]:
                     rows.append({**current, column: value})
                     moves.append((column, value))
@@ -214,6 +220,11 @@ class Recourse:
         if found:
             current, changed = self.prune(original, current, changed)
         frame = pandas.DataFrame([current])
+        logger.debug(
+            "counterfactual search %s after %d changes",
+            "succeeded" if found else "failed",
+            len(changed),
+        )
         return Counterfactual(
             found=found,
             original=original,
@@ -243,7 +254,7 @@ class Recourse:
         kept = dict(changed)
         order = sorted(
             kept,
-            key=lambda c: -self.cost(c, original[c], current[c]),
+            key=lambda c: -self.levers[c].cost(original[c], current[c]),
         )
         for column in order:
             trial = {**current, column: original[column]}

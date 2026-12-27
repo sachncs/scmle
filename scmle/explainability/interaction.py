@@ -1,5 +1,6 @@
 """Bounded pairwise interaction explanations."""
 
+import logging
 from typing import Any
 
 import numpy
@@ -7,32 +8,13 @@ import pandas
 
 from scmle.contracts import errors
 from scmle.evaluation import diagnostics
+from scmle.explainability import response
+
+logger = logging.getLogger(__name__)
 
 MAX_INTERACTION_FEATURES = 10
 MAX_INTERACTION_ROWS = 200
 MIN_NUMERIC_FEATURES = 2
-
-
-def rank(item: dict[str, object]) -> tuple[float, tuple[str, ...]]:
-    """Orders interaction terms by strength and feature names.
-
-    Args:
-        item: One interaction term with its feature pair and mean
-            absolute interaction.
-
-    Returns:
-        The negated strength followed by the feature names, so that
-        ascending sorting puts the strongest term first.
-
-    Raises:
-        errors.KindError: If the strength is not a number or the features
-            are not a list.
-    """
-    score = item["mean_absolute_interaction"]
-    features = item["features"]
-    if not isinstance(score, (int, float)) or not isinstance(features, list):
-        raise errors.KindError("interaction term has an invalid shape")
-    return (-float(score), tuple(str(value) for value in features))
 
 
 class Pairwise(diagnostics.Diagnostic):
@@ -46,6 +28,30 @@ class Pairwise(diagnostics.Diagnostic):
 
     name = "pairwise_interaction"
     tasks = diagnostics.CLASSIFICATION | diagnostics.REGRESSION_ONLY
+
+    @staticmethod
+    def rank(item: dict[str, object]) -> tuple[float, tuple[str, ...]]:
+        """Orders interaction terms by strength and feature names.
+
+        Args:
+            item: One interaction term with its feature pair and mean
+                absolute interaction.
+
+        Returns:
+            The negated strength followed by the feature names, so that
+            ascending sorting puts the strongest term first.
+
+        Raises:
+            errors.KindError: If the strength is not a number or the
+                features are not a list.
+        """
+        score = item["mean_absolute_interaction"]
+        features = item["features"]
+        if not isinstance(score, (int, float)) or not isinstance(
+            features, list
+        ):
+            raise errors.KindError("interaction term has an invalid shape")
+        return (-float(score), tuple(str(value) for value in features))
 
     def compute(self, inputs: diagnostics.Input) -> dict[str, Any]:
         """Returns deterministic interaction strengths for bounded pairs.
@@ -90,8 +96,8 @@ class Pairwise(diagnostics.Diagnostic):
         }
         terms: list[dict[str, object]] = []
         truncated = False
-        for left_index, left in enumerate(numeric[:-1]):
-            for right in numeric[left_index + 1 :]:
+        for position, left in enumerate(numeric[:-1]):
+            for right in numeric[position + 1 :]:
                 if inputs.expired():
                     truncated = True
                     break
@@ -109,7 +115,12 @@ class Pairwise(diagnostics.Diagnostic):
             if truncated:
                 break
 
-        terms.sort(key=rank)
+        terms.sort(key=self.rank)
+        if truncated:
+            logger.info(
+                "pairwise interaction stopped at its deadline after %d pairs",
+                len(terms),
+            )
         return {
             "features": terms,
             "features_considered": numeric,
@@ -145,33 +156,13 @@ class Pairwise(diagnostics.Diagnostic):
             rather than being truncated or refused by pandas.
         """
         left, right = pair
-        left_only = sample.assign(**{right: medians[right]})
-        right_only = sample.assign(**{left: medians[left]})
+        first = sample.assign(**{right: medians[right]})
+        second = sample.assign(**{left: medians[left]})
         neither = sample.assign(**{left: medians[left], right: medians[right]})
+        output = response.Response.registry[inputs.task]
         return numpy.asarray(
-            self.score(inputs, sample)
-            - self.score(inputs, left_only)
-            - self.score(inputs, right_only)
-            + self.score(inputs, neither)
+            output.score(inputs, sample)
+            - output.score(inputs, first)
+            - output.score(inputs, second)
+            + output.score(inputs, neither)
         )
-
-    @staticmethod
-    def score(
-        inputs: diagnostics.Input, frame: pandas.DataFrame
-    ) -> numpy.ndarray:
-        """Returns one comparable model-output score per row.
-
-        Args:
-            inputs: The diagnostic inputs holding the task and estimator.
-            frame: Rows to score.
-
-        Returns:
-            The regression prediction, the positive-class probability for
-            binary tasks, or the largest class probability otherwise.
-        """
-        if inputs.task in diagnostics.REGRESSION_ONLY:
-            return numpy.asarray(inputs.estimator.predict(frame), dtype=float)
-        probabilities = numpy.asarray(inputs.estimator.predict_proba(frame))
-        if inputs.task in diagnostics.BINARY_ONLY:
-            return probabilities[:, 1]
-        return numpy.asarray(probabilities.max(axis=1))

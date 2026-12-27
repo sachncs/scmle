@@ -1,12 +1,15 @@
 """Partial dependence: how the average prediction moves with one feature."""
 
+import logging
 from typing import Any
 
 import numpy
 import pandas
 
-from scmle.contracts import tasks
 from scmle.evaluation import diagnostics
+from scmle.explainability import response
+
+logger = logging.getLogger(__name__)
 
 MAX_FEATURES = 3
 MIN_DISTINCT_VALUES = 2
@@ -39,7 +42,11 @@ class Dependence(diagnostics.Diagnostic):
         columns = list(inputs.plan.sourced)
         numeric = [c for c in inputs.plan.numeric if c in columns]
         sample = inputs.features[columns].head(MAX_ROWS)
-        outcome = self.numerify(inputs).head(MAX_ROWS)
+        outcome = (
+            response.Response.registry[inputs.task]
+            .numerify(inputs)
+            .head(MAX_ROWS)
+        )
         ranked = sorted(
             numeric,
             key=lambda c: -self.association(sample, c, outcome),
@@ -48,6 +55,7 @@ class Dependence(diagnostics.Diagnostic):
         for column in ranked[:MAX_FEATURES]:
             values = sample[column].dropna()
             if values.nunique() < MIN_DISTINCT_VALUES:
+                logger.debug("partial dependence skipped a constant feature")
                 continue
             grid = numpy.unique(
                 numpy.quantile(
@@ -82,31 +90,6 @@ class Dependence(diagnostics.Diagnostic):
         return abs(values.corr(outcome, method="spearman") or 0.0)
 
     @staticmethod
-    def numerify(inputs: diagnostics.Input) -> pandas.Series:
-        """Returns the target as numbers (1 for the positive class if binary).
-
-        Args:
-            inputs: The diagnostic inputs holding the task, target and
-                positive label.
-
-        Returns:
-            The target with a fresh positional index: numeric values for
-            regression, otherwise 1.0 where the target equals the positive
-            label and 0.0 elsewhere.
-        """
-        if inputs.task is tasks.Task.REGRESSION:
-            numeric: pandas.Series = pandas.to_numeric(
-                inputs.target
-            ).reset_index(drop=True)
-            return numeric
-        indicator: pandas.Series = (
-            (inputs.target == inputs.positive)
-            .astype(float)
-            .reset_index(drop=True)
-        )
-        return indicator
-
-    @staticmethod
     def prediction(
         inputs: diagnostics.Input,
         sample: pandas.DataFrame,
@@ -123,9 +106,8 @@ class Dependence(diagnostics.Diagnostic):
 
         Returns:
             One prediction per row: the regression value, or the
-            positive-class probability for classification.
+            positive-class probability for binary classification.
         """
-        swept = sample.assign(**{column: value})
-        if inputs.task is tasks.Task.REGRESSION:
-            return numpy.asarray(inputs.estimator.predict(swept))
-        return numpy.asarray(inputs.estimator.predict_proba(swept))[:, 1]
+        return response.Response.registry[inputs.task].score(
+            inputs, sample.assign(**{column: value})
+        )

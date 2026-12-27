@@ -7,8 +7,8 @@ finite-difference slope of the predicted class's probability times the
 feature's deviation from the explained samples' mean (a first-order Taylor
 term around that mean). Stability repeats the attribution on copies of the
 sample nudged by a tiny step and measures how far the top features move
-(`quality.topk`); the score is the minimum over the explained samples, so
-one unstable sample fails the suite.
+(`quality.Ranking.overlap`); the score is the minimum over the explained
+samples, so one unstable sample fails the suite.
 
 Stability only means something for a sample whose attributions are not all
 zero: an all-zero report is a tie ranked by feature name, and its overlap
@@ -20,7 +20,8 @@ all-zero report is counted as `uninformative` and the suite does not pass.
 A preparer that holds independently authored references (`Witness`) gives
 each sample's expected top features; `explain(independent=True)` then fails
 unless every explained sample has one and every comparison passes
-(`quality.referee`), as the lifecycle's independent ground-truth option did.
+(`quality.Suite.referee`), as the lifecycle's independent ground-truth
+option did.
 Everything is measured in the preparer's feature space: it is not raw-input
 saliency and not causal.
 """
@@ -214,17 +215,17 @@ def explain(
     firsts = []
     for index, identity in enumerate(identities):
         reports = [
-            quality.decompose(
+            quality.Ranking.decompose(
                 identity,
                 model.names,
                 (stacked[index, repeat] - centre).tolist(),
                 gradients[index, repeat].tolist(),
-                top_k=top,
+                top=top,
             )
             for repeat in range(REPEATS + 1)
         ]
         firsts.append(reports[0])
-        stabilities.append(quality.topk(reports, top_k=top))
+        stabilities.append(quality.Ranking.overlap(reports, top=top))
     stability = float(min(stabilities))
     uninformative = int(
         numpy.count_nonzero(~screen(stacked, gradients, centre))
@@ -312,7 +313,7 @@ def corroborate(
         identities: The identity of each sample in its report.
 
     Returns:
-        The reference suite (`quality.referee`): unavailable when the
+        The reference suite (`quality.Suite.referee`): unavailable when the
         preparer holds no reference, failed when some samples lack one.
     """
     references = []
@@ -324,7 +325,7 @@ def corroborate(
             if truth is not None:
                 references.append((truth, report, identity))
     return {
-        **quality.referee(len(samples), references).encode(),
+        **quality.Suite.referee(len(samples), references).encode(),
         "feature_space_only": True,
     }
 

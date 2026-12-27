@@ -1,10 +1,13 @@
 """Model-agnostic global feature importance."""
 
+import logging
 from typing import Any
 
 import numpy
 
 from scmle.evaluation import diagnostics
+
+logger = logging.getLogger(__name__)
 
 IMPORTANCE_REPEATS = 5
 IMPORTANCE_ROWS = 1000
@@ -47,6 +50,10 @@ class Importance(diagnostics.Diagnostic):
             # A drop from an undefined score is undefined: ROC AUC on rows
             # of one class (both minority rows of a binary table kept for
             # development) has no value, so no importance does either.
+            logger.debug(
+                "permutation importance is unavailable: %s is undefined",
+                inputs.metric.name,
+            )
             return {
                 "available": False,
                 "metric": inputs.metric.name,
@@ -73,6 +80,12 @@ class Importance(diagnostics.Diagnostic):
                     baseline - scorer(inputs.estimator, shuffled, target)
                 )
             measured.append((columns[index], drops))
+        if len(measured) < len(columns):
+            logger.info(
+                "permutation importance measured %d of %d features",
+                len(measured),
+                len(columns),
+            )
         ranked = sorted(measured, key=lambda item: -float(numpy.mean(item[1])))
         return {
             "metric": inputs.metric.name,

@@ -18,6 +18,7 @@ from scmle.explainability import importance
 from scmle.explainability import interaction
 from scmle.explainability import local
 from scmle.explainability import quality
+from scmle.explainability import response
 from scmle.explainability import suite
 from scmle.models import registry
 from scmle.preparation import preprocessing
@@ -140,20 +141,26 @@ class TestCounterfactual:
                 "found_edits": found.edits,
                 "tight": tight,
                 "already": already,
-                "values": recourse.values,  # noqa: PD011 -- not pandas
-                "scales": recourse.scales,
-                "propose_flag": counterfactual.Recourse.propose(
-                    background["flag"]
+                "values": {
+                    column: list(lever.choices)
+                    for column, lever in recourse.levers.items()
+                },
+                "scales": {
+                    column: lever.scale
+                    for column, lever in recourse.levers.items()
+                },
+                "propose_flag": list(
+                    counterfactual.Lever.read(background["flag"]).choices
                 ),
-                "measure_flag": counterfactual.Recourse.measure(
+                "measure_flag": counterfactual.Lever.read(
                     background["flag"]
-                ),
-                "measure_constant": counterfactual.Recourse.measure(
+                ).scale,
+                "measure_constant": counterfactual.Lever.read(
                     pandas.Series([1.0, 1.0, numpy.nan])
-                ),
-                "cost_numeric": recourse.cost("a", 0.0, 1.5),
-                "cost_category": recourse.cost("colour", "blue", "red"),
-                "cost_bool": recourse.cost("a", False, True),
+                ).scale,
+                "cost_numeric": recourse.levers["a"].cost(0.0, 1.5),
+                "cost_category": recourse.levers["colour"].cost("blue", "red"),
+                "cost_bool": recourse.levers["a"].cost(False, True),
                 "distance": recourse.distance(
                     row, {**row, "a": 1.0, "colour": "red"}
                 ),
@@ -223,7 +230,7 @@ class TestDependence:
         inputs = Inputs.build(task)
         diagnostic = dependence.Dependence()
         sample = inputs.features.head(5)
-        outcome = dependence.Dependence.numerify(inputs)
+        outcome = response.Response.registry[inputs.task].numerify(inputs)
         golden.check(
             {
                 "applies": inputs.task in diagnostic.tasks,
@@ -276,7 +283,9 @@ class TestInteraction:
         golden.check(
             {
                 "compute": diagnostic.compute(inputs),
-                "score": interaction.Pairwise.score(inputs, sample),
+                "score": response.Response.registry[inputs.task].score(
+                    inputs, sample
+                ),
                 "interact": diagnostic.interact(
                     inputs, sample, medians, ("signal", "noise")
                 ),
@@ -304,14 +313,14 @@ class TestInteraction:
         ]
         golden.check(
             {
-                "keys": [interaction.rank(term) for term in terms],
-                "sorted": sorted(terms, key=interaction.rank),
+                "keys": [interaction.Pairwise.rank(term) for term in terms],
+                "sorted": sorted(terms, key=interaction.Pairwise.rank),
                 "bad_score": golden.attempt(
-                    interaction.rank,
+                    interaction.Pairwise.rank,
                     {"features": ["a"], "mean_absolute_interaction": "x"},
                 ),
                 "bad_features": golden.attempt(
-                    interaction.rank,
+                    interaction.Pairwise.rank,
                     {"features": ("a",), "mean_absolute_interaction": 1.0},
                 ),
             }
@@ -343,28 +352,26 @@ class TestSuite:
 
     def arguments(self):
         return {
-            "model_fingerprint": "model-1",
-            "bundle_digest": "sha256:bundle-1",
-            "input_fingerprint": "input-1",
-            "dataset_snapshot": explanations.Snapshot(
+            "model": "model-1",
+            "bundle": "sha256:bundle-1",
+            "inputs": "input-1",
+            "snapshot": explanations.Snapshot(
                 identifier="set", version="2026-01-01", digest="sha256:data"
             ),
-            "feature_graph": explanations.Lineage(
-                version=1, fingerprint="graph-1"
-            ),
-            "method_parameters": {"repeats": 5, "seed": 7},
+            "lineage": explanations.Lineage(version=1, fingerprint="graph-1"),
+            "parameters": {"repeats": 5, "seed": 7},
             "timestamp": datetime.datetime(
                 2026, 1, 2, 3, 4, 5, tzinfo=datetime.UTC
             ),
-            "software_version": "0.1.0b1",
+            "software": "0.1.0b1",
             "uncertainty": {"method": "bootstrap", "confidence": 0.95},
             "stability": {"method": "seed_repeat", "score": 0.98},
             "limitations": ("Associational only.",),
-            "causal_warning": "Not causal.",
-            "privacy_decision": explanations.Clearance(
+            "caveat": "Not causal.",
+            "clearance": explanations.Clearance(
                 decision="allowed", reason="No identifiers."
             ),
-            "evidence_links": (
+            "links": (
                 explanations.Link(
                     relation="evaluation", uri="artifact://run/e.json"
                 ),
@@ -373,33 +380,34 @@ class TestSuite:
 
     def test_substantiate(self, golden):
         golden.stamps = False
-        evidence = suite.substantiate(
-            Explanation(), {"features": [1, 2]}, **self.arguments()
+        evidence = suite.Provenance(**self.arguments()).substantiate(
+            Explanation(), {"features": [1, 2]}
         )
         arguments = self.arguments()
         golden.check(
             {
                 "evidence": evidence,
-                "validate": suite.validate(Explanation(), (), ()),
-                "nameless": golden.attempt(suite.validate, Nameless(), (), ()),
+                "validate": suite.Provenance.identify(Explanation()),
+                "nameless": golden.attempt(
+                    suite.Provenance.identify, Nameless()
+                ),
                 "string_limitations": golden.attempt(
-                    suite.validate, Explanation(), "text", ()
+                    suite.Provenance, **{**arguments, "limitations": "text"}
                 ),
                 "string_links": golden.attempt(
-                    suite.validate, Explanation(), (), "text"
+                    suite.Provenance, **{**arguments, "links": "text"}
                 ),
                 "naive_time": golden.attempt(
-                    suite.substantiate,
+                    suite.Provenance(
+                        **{
+                            **arguments,
+                            "timestamp": datetime.datetime(2026, 1, 2),  # noqa: DTZ001 -- the refused naive time
+                        }
+                    ).substantiate,
                     Explanation(),
                     {},
-                    **{
-                        **arguments,
-                        "timestamp": datetime.datetime(2026, 1, 2),  # noqa: DTZ001 -- the refused naive time
-                    },
                 ),
-                "panoply": [
-                    (type(d).__name__, d.name) for d in suite.panoply()
-                ],
+                "panoply": [(type(d).__name__, d.name) for d in suite.PANOPLY],
             }
         )
 
@@ -419,15 +427,23 @@ class TestQuality:
             overlap=0.5,
             limitations=("lim",),
         )
-        comparison = quality.truth(truth, self.report("a", "c", "b"), "s1")
-        failing = quality.truth(truth, self.report("c", "d", "a"), "s2")
+        comparison = quality.Comparison.judge(
+            truth, self.report("a", "c", "b"), "s1"
+        )
+        failing = quality.Comparison.judge(
+            truth, self.report("c", "d", "a"), "s2"
+        )
         golden.check(
             {
                 "thresholds": thresholds.encode(),
                 "stability_only": quality.Thresholds(stability=0.1).encode(),
                 "no_thresholds": golden.attempt(quality.Thresholds),
-                "bad_threshold": golden.attempt(quality.Thresholds, 1.5),
-                "bool_threshold": golden.attempt(quality.Thresholds, True),
+                "bad_threshold": golden.attempt(
+                    quality.Thresholds, stability=1.5
+                ),
+                "bool_threshold": golden.attempt(
+                    quality.Thresholds, stability=True
+                ),
                 "truth": truth.encode(),
                 "comparison": comparison.encode(),
                 "failing": failing.encode(),
@@ -441,17 +457,17 @@ class TestQuality:
                     features=("a", "a"),
                 ),
                 "not_truth": golden.attempt(
-                    quality.truth, "x", self.report("a"), "s"
+                    quality.Comparison.judge, "x", self.report("a"), "s"
                 ),
                 "blank_sample": golden.attempt(
-                    quality.truth, truth, self.report("a", "b"), " "
+                    quality.Comparison.judge, truth, self.report("a", "b"), " "
                 ),
                 "validate": [
-                    quality.validate(0, "f"),
-                    quality.validate(1.0, "f"),
-                    golden.attempt(quality.validate, float("nan"), "f"),
-                    golden.attempt(quality.validate, -0.1, "f"),
-                    golden.attempt(quality.validate, "0.5", "f"),
+                    quality.Thresholds.bound(0, "f"),
+                    quality.Thresholds.bound(1.0, "f"),
+                    golden.attempt(quality.Thresholds.bound, float("nan"), "f"),
+                    golden.attempt(quality.Thresholds.bound, -0.1, "f"),
+                    golden.attempt(quality.Thresholds.bound, "0.5", "f"),
                 ],
             }
         )
@@ -461,71 +477,91 @@ class TestQuality:
         good = (truth, self.report("a", "b"), "s1")
         bad = (truth, self.report("b", "a"), "s2")
         cases = {
-            "complete": quality.referee(2, [good, good]),
-            "failed": quality.referee(2, [good, bad]),
-            "partial": quality.referee(3, [good]),
-            "missing": quality.referee(1, []),
+            "complete": quality.Suite.referee(2, [good, good]),
+            "failed": quality.Suite.referee(2, [good, bad]),
+            "partial": quality.Suite.referee(3, [good]),
+            "missing": quality.Suite.referee(1, []),
         }
         result = {
             name: {"dict": suite.encode(), "status": suite.status}
             for name, suite in cases.items()
         }
-        result["zero"] = golden.attempt(quality.referee, 0, [])
-        result["excess"] = golden.attempt(quality.referee, 1, [good, good])
+        result["zero"] = golden.attempt(quality.Suite.referee, 0, [])
+        result["excess"] = golden.attempt(
+            quality.Suite.referee, 1, [good, good]
+        )
         golden.check(result)
 
     def test_rankings(self, golden):
         golden.check(
             {
-                "rank": quality.rank(
+                "rank": quality.Ranking.decode(
                     {"features": [{"feature": " a "}, {"feature": "b"}]}
+                ).features,
+                "rank_empty": golden.attempt(
+                    quality.Ranking.decode, {"features": []}
                 ),
-                "rank_empty": golden.attempt(quality.rank, {"features": []}),
-                "rank_missing": golden.attempt(quality.rank, {}),
-                "rank_item": golden.attempt(quality.rank, {"features": [3]}),
+                "rank_missing": golden.attempt(quality.Ranking.decode, {}),
+                "rank_item": golden.attempt(
+                    quality.Ranking.decode, {"features": [3]}
+                ),
                 "rank_repeat": golden.attempt(
-                    quality.rank, self.report("a", "a")
+                    quality.Ranking.decode, self.report("a", "a")
                 ),
-                "rank_blank": golden.attempt(quality.rank, self.report(" ")),
-                "decompose": quality.decompose(
+                "rank_blank": golden.attempt(
+                    quality.Ranking.decode, self.report(" ")
+                ),
+                "decompose": quality.Ranking.decompose(
                     "s",
                     ["x", "y", "z", "w"],
                     [1.0, -2.0, 0.5, 2.0],
                     [3.0, 1.5, 0.0, -1.5],
-                    top_k=3,
+                    top=3,
                 ),
                 "decompose_errors": [
-                    golden.attempt(quality.decompose, " ", ["x"], [1], [1]),
-                    golden.attempt(quality.decompose, "s", ["x"], [1], [1], 2),
                     golden.attempt(
-                        quality.decompose, "s", ["x", "y"], [1], [1, 2]
+                        quality.Ranking.decompose, " ", ["x"], [1], [1]
                     ),
                     golden.attempt(
-                        quality.decompose, "s", ["x", "x"], [1, 2], [1, 2]
+                        quality.Ranking.decompose, "s", ["x"], [1], [1], 2
                     ),
                     golden.attempt(
-                        quality.decompose, "s", ["x"], [float("inf")], [1]
+                        quality.Ranking.decompose, "s", ["x", "y"], [1], [1, 2]
+                    ),
+                    golden.attempt(
+                        quality.Ranking.decompose,
+                        "s",
+                        ["x", "x"],
+                        [1, 2],
+                        [1, 2],
+                    ),
+                    golden.attempt(
+                        quality.Ranking.decompose,
+                        "s",
+                        ["x"],
+                        [float("inf")],
+                        [1],
                     ),
                 ],
-                "topk": quality.topk(
+                "topk": quality.Ranking.overlap(
                     [
                         self.report("a", "b", "c"),
                         self.report("a", "c", "d"),
                         self.report("b", "a"),
                     ]
                 ),
-                "topk_one": quality.topk(
+                "topk_one": quality.Ranking.overlap(
                     [self.report("a", "b"), self.report("b", "a")], 1
                 ),
                 "topk_errors": [
-                    golden.attempt(quality.topk, [self.report("a")]),
+                    golden.attempt(quality.Ranking.overlap, [self.report("a")]),
                     golden.attempt(
-                        quality.topk,
+                        quality.Ranking.overlap,
                         [self.report("a"), self.report("b")],
                         -1,
                     ),
                     golden.attempt(
-                        quality.topk,
+                        quality.Ranking.overlap,
                         [self.report("a"), self.report("b")],
                         2,
                     ),
@@ -537,38 +573,54 @@ class TestQuality:
         thresholds = quality.Thresholds(stability=0.8, minimum=0.5)
         golden.check(
             {
-                "score": quality.score([1, 2, 3, 4], [1.1, 1.9, 3.2, 3.7]),
-                "score_bad": quality.score([1, 2, 3], [3, 2, 1]),
+                "score": quality.Evaluation.fidelity(
+                    [1, 2, 3, 4], [1.1, 1.9, 3.2, 3.7]
+                ),
+                "score_bad": quality.Evaluation.fidelity([1, 2, 3], [3, 2, 1]),
                 "score_constant": [
-                    quality.score([2, 2], [2, 2]),
-                    quality.score([2, 2], [2, 3]),
+                    quality.Evaluation.fidelity([2, 2], [2, 2]),
+                    quality.Evaluation.fidelity([2, 2], [2, 3]),
                 ],
                 "score_errors": [
-                    golden.attempt(quality.score, [], []),
-                    golden.attempt(quality.score, [1], [1, 2]),
-                    golden.attempt(quality.score, [1], [float("nan")]),
+                    golden.attempt(quality.Evaluation.fidelity, [], []),
+                    golden.attempt(quality.Evaluation.fidelity, [1], [1, 2]),
+                    golden.attempt(
+                        quality.Evaluation.fidelity, [1], [float("nan")]
+                    ),
                 ],
-                "evaluate_pass": quality.evaluate(
+                "evaluate_pass": quality.Evaluation.assess(
                     "m", 10, thresholds, stability=0.9, fidelity=0.6
                 ).encode(),
-                "evaluate_low": quality.evaluate(
+                "evaluate_low": quality.Evaluation.assess(
                     "m", 10, thresholds, stability=0.1, fidelity=0.2
                 ).encode(),
-                "evaluate_missing": quality.evaluate(
+                "evaluate_missing": quality.Evaluation.assess(
                     "m", 10, thresholds
                 ).encode(),
-                "evaluate_record": quality.evaluate(
+                "evaluate_record": quality.Evaluation.assess(
                     "m", 3, quality.Thresholds(minimum=0.5), fidelity=0.75
                 ),
                 "evaluate_errors": [
                     golden.attempt(
-                        quality.evaluate, "m", 10, thresholds, stability=2.0
+                        quality.Evaluation.assess,
+                        "m",
+                        10,
+                        thresholds,
+                        stability=2.0,
                     ),
                     golden.attempt(
-                        quality.evaluate, "m", 10, thresholds, fidelity=True
+                        quality.Evaluation.assess,
+                        "m",
+                        10,
+                        thresholds,
+                        fidelity=True,
                     ),
-                    golden.attempt(quality.evaluate, " ", 10, thresholds),
-                    golden.attempt(quality.evaluate, "m", 0, thresholds),
+                    golden.attempt(
+                        quality.Evaluation.assess, " ", 10, thresholds
+                    ),
+                    golden.attempt(
+                        quality.Evaluation.assess, "m", 0, thresholds
+                    ),
                 ],
             }
         )

@@ -56,7 +56,7 @@ def lineup() -> tuple[diagnostics.Diagnostic, ...]:
         fairness.Bias(),
         robustness.Robustness(),
         shift.Adversary(),
-        *suite.panoply(),
+        *suite.PANOPLY,
     )
 
 

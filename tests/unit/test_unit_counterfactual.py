@@ -40,8 +40,8 @@ def test_the_search_constants_are_fixed():
 
 
 def test_a_numeric_proposal_is_the_sorted_distinct_quantiles():
-    values = counterfactual.Recourse.propose(
-        pandas.Series([1.0, 1.0, 3.0, None])
+    values = list(
+        counterfactual.Lever.read(pandas.Series([1.0, 1.0, 3.0, None])).choices
     )
     grid = numpy.quantile([1.0, 1.0, 3.0], numpy.linspace(0, 1, 21))
     assert values == sorted({float(v) for v in grid})
@@ -50,39 +50,41 @@ def test_a_numeric_proposal_is_the_sorted_distinct_quantiles():
 
 def test_a_categorical_proposal_is_most_frequent_first_and_capped():
     column = pandas.Series(["b", "a", "a", None, "c", "a", "b"])
-    assert counterfactual.Recourse.propose(column) == ["a", "b", "c"]
+    assert list(counterfactual.Lever.read(column).choices) == ["a", "b", "c"]
     many = pandas.Series([f"v{i:02d}" for i in range(40)])
-    assert len(counterfactual.Recourse.propose(many)) == 30
+    assert len(list(counterfactual.Lever.read(many).choices)) == 30
     flags = pandas.Series([True, False, True])
-    assert counterfactual.Recourse.propose(flags) == [True, False]
+    assert list(counterfactual.Lever.read(flags).choices) == [True, False]
 
 
 def test_a_measure_is_the_larger_of_spread_and_iqr_or_one():
     column = pandas.Series([0.0, 0.0, 0.0, 10.0])
-    assert counterfactual.Recourse.measure(column) == pytest.approx(
+    assert counterfactual.Lever.read(column).scale == pytest.approx(
         column.std()
     )
     wide = pandas.Series([0.0, 10.0, 10.0, 10.0, 20.0] * 4)
-    assert counterfactual.Recourse.measure(wide) == pytest.approx(
+    assert counterfactual.Lever.read(wide).scale == pytest.approx(
         max(10.0 - 10.0, wide.std())
     )
     iqr = pandas.Series([0.0, 0.0, 10.0, 10.0])
     low, high = numpy.quantile(iqr, [0.25, 0.75])
-    assert counterfactual.Recourse.measure(iqr) == pytest.approx(
+    assert counterfactual.Lever.read(iqr).scale == pytest.approx(
         max(high - low, iqr.std())
     )
-    assert counterfactual.Recourse.measure(pandas.Series([5.0, 5.0])) == 1e-9
-    assert counterfactual.Recourse.measure(pandas.Series(["a", "b"])) == 1.0
-    assert counterfactual.Recourse.measure(pandas.Series([True, False])) == 1.0
+    assert counterfactual.Lever.read(pandas.Series([5.0, 5.0])).scale == 1e-9
+    assert counterfactual.Lever.read(pandas.Series(["a", "b"])).scale == 1.0
+    assert counterfactual.Lever.read(pandas.Series([True, False])).scale == 1.0
 
 
 def test_a_cost_is_scaled_for_numbers_and_one_otherwise():
     search = recourse()
-    scale = search.scales["income"]
-    assert search.cost("income", 10.0, 40.0) == pytest.approx(30.0 / scale)
-    assert search.cost("income", 40, 10) == pytest.approx(30.0 / scale)
-    assert search.cost("city", "north", "south") == 1.0
-    assert search.cost("income", 0, True) == 1.0
+    scale = search.levers["income"].scale
+    assert search.levers["income"].cost(10.0, 40.0) == pytest.approx(
+        30.0 / scale
+    )
+    assert search.levers["income"].cost(40, 10) == pytest.approx(30.0 / scale)
+    assert search.levers["city"].cost("north", "south") == 1.0
+    assert search.levers["income"].cost(0, True) == 1.0
 
 
 def test_a_distance_sums_the_costs_of_differing_columns():
@@ -90,7 +92,7 @@ def test_a_distance_sums_the_costs_of_differing_columns():
     original = {"income": 10.0, "age": 1.0, "city": "north"}
     current = {"income": 20.0, "age": 99.0, "city": "south"}
     assert search.distance(original, current) == pytest.approx(
-        10.0 / search.scales["income"] + 1.0
+        10.0 / search.levers["income"].scale + 1.0
     )
     assert search.distance(original, dict(original)) == 0.0
 
@@ -129,7 +131,7 @@ def test_a_search_takes_the_best_move_then_prunes_needless_changes():
     assert found.row == {"income": 100.0, "age": 30.0, "city": "north"}
     assert found.prediction == "yes"
     assert found.original == row
-    assert found.distance == pytest.approx(60.0 / search.scales["income"])
+    assert found.distance == pytest.approx(60.0 / search.levers["income"].scale)
 
 
 def test_a_pruning_reverts_the_most_costly_change_that_is_not_needed():

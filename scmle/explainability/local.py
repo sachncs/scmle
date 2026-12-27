@@ -2,9 +2,12 @@
 
 from collections.abc import Callable
 from collections.abc import Sequence
+import logging
 
 import numpy
 import pandas
+
+logger = logging.getLogger(__name__)
 
 MAX_BACKGROUND = 50
 
@@ -63,4 +66,9 @@ class Occlusion:
                 .mean(axis=1)
             )
             table[feature] = scores - baseline
+        logger.debug(
+            "occlusion explained %d rows against %d background rows",
+            count,
+            width,
+        )
         return pandas.DataFrame(table, index=rows.index)

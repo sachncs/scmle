@@ -16,21 +16,21 @@ def report(*features: str) -> dict[str, object]:
 
 
 def test_ranking_stability_measures_top_k_overlap():
-    score = quality.topk(
+    score = quality.Ranking.overlap(
         (report("signal", "age", "noise"), report("signal", "noise", "age")),
-        top_k=2,
+        top=2,
     )
 
     assert score == pytest.approx(1.0 / 3.0)
 
 
 def test_linear_contribution_report_is_ranked_and_json_native():
-    result = quality.decompose(
+    result = quality.Ranking.decompose(
         "sample-1",
         ("signal", "noise", "age"),
         (2.0, 10.0, -1.0),
         (0.5, 0.01, -2.0),
-        top_k=2,
+        top=2,
     )
 
     assert result == {
@@ -46,11 +46,13 @@ def test_linear_contribution_report_is_ranked_and_json_native():
 @pytest.mark.parametrize(
     "factory",
     [
-        lambda: quality.decompose("", ("signal",), (1.0,), (1.0,)),
-        lambda: quality.decompose(
-            "sample", ("signal",), (1.0,), (1.0,), top_k=2
+        lambda: quality.Ranking.decompose("", ("signal",), (1.0,), (1.0,)),
+        lambda: quality.Ranking.decompose(
+            "sample", ("signal",), (1.0,), (1.0,), top=2
         ),
-        lambda: quality.decompose("sample", ("signal",), (1.0,), (1.0, 2.0)),
+        lambda: quality.Ranking.decompose(
+            "sample", ("signal",), (1.0,), (1.0, 2.0)
+        ),
     ],
 )
 def test_linear_contribution_report_rejects_incomplete_contract(factory):
@@ -59,14 +61,14 @@ def test_linear_contribution_report_rejects_incomplete_contract(factory):
 
 
 def test_fidelity_scores_reconstruction_against_mean_baseline():
-    assert quality.score((0.0, 1.0, 2.0), (0.0, 1.0, 2.0)) == 1.0
-    assert quality.score((0.0, 1.0, 2.0), (1.0, 1.0, 1.0)) == 0.0
+    assert quality.Evaluation.fidelity((0.0, 1.0, 2.0), (0.0, 1.0, 2.0)) == 1.0
+    assert quality.Evaluation.fidelity((0.0, 1.0, 2.0), (1.0, 1.0, 1.0)) == 0.0
 
 
 def test_quality_evaluation_fails_closed_for_missing_required_measure():
-    result = quality.evaluate(
+    result = quality.Evaluation.assess(
         "permutation_importance",
-        sample_count=2,
+        samples=2,
         thresholds=quality.Thresholds(stability=0.8),
     )
 
@@ -75,9 +77,9 @@ def test_quality_evaluation_fails_closed_for_missing_required_measure():
 
 
 def test_quality_evaluation_passes_declared_measures():
-    result = quality.evaluate(
+    result = quality.Evaluation.assess(
         "permutation_importance",
-        sample_count=2,
+        samples=2,
         thresholds=quality.Thresholds(stability=0.8, minimum=0.9),
         stability=0.95,
         fidelity=0.92,
@@ -100,7 +102,7 @@ def test_independent_ground_truth_evaluation_is_explicit_and_deterministic():
         limitations=("The reference covers this synthetic fixture only.",),
     )
 
-    result = quality.truth(
+    result = quality.Comparison.judge(
         ground_truth,
         report("signal", "age", "noise"),
         "sample-1",
@@ -122,7 +124,7 @@ def test_independent_ground_truth_evaluation_fails_on_mismatched_ranking():
         features=("signal", "age"),
     )
 
-    result = quality.truth(
+    result = quality.Comparison.judge(
         ground_truth,
         report("noise", "age", "signal"),
         "sample-1",
@@ -143,8 +145,8 @@ def test_independent_ground_truth_suite_fails_closed_for_partial_references():
         features=("signal",),
     )
 
-    result = quality.referee(
-        sample_count=2,
+    result = quality.Suite.referee(
+        count=2,
         references=((ground_truth, report("signal", "noise"), "sample-1"),),
     )
 
@@ -157,8 +159,8 @@ def test_independent_ground_truth_suite_fails_closed_for_partial_references():
     "factory",
     [
         quality.Thresholds,
-        lambda: quality.score((1.0,), (1.0, 2.0)),
-        lambda: quality.topk((report("signal"),)),
+        lambda: quality.Evaluation.fidelity((1.0,), (1.0, 2.0)),
+        lambda: quality.Ranking.overlap((report("signal"),)),
     ],
 )
 def test_quality_contract_rejects_incomplete_evidence(factory):
