@@ -18,7 +18,7 @@ from scmle.evaluation import metrics
 from scmle.evaluation import selection
 import scmle.models.registry
 from scmle.pipeline import engine
-from scmle.pipeline import profiler
+from scmle.pipeline import pricing
 from scmle.pipeline import services
 from scmle.pipeline.stages import ingestion
 from scmle.pipeline.stages import reservation
@@ -44,15 +44,15 @@ class TestPoint:
     )
     @pytest.mark.parametrize("seconds", [10.0, SECONDS, 1800.0])
     def test_the_point_is_under_the_bound(self, shape, seconds):
-        point = profiler.Profiler.point(*shape, seconds)
-        assert 0.0 < point <= profiler.estimate(*shape, seconds)
+        point = pricing.Price.point(*shape, seconds)
+        assert 0.0 < point <= pricing.Price.estimate(*shape, seconds)
 
     def test_the_rest_is_the_fit_without_its_margin(self):
         rows, columns = BIORESPONSE[:2]
-        upper = profiler.estimate(*BIORESPONSE, SECONDS)
-        point = profiler.Profiler.point(*BIORESPONSE, SECONDS)
-        fit = profiler.rest(rows, columns) / profiler.REST_MARGIN
-        assert upper - point >= profiler.rest(rows, columns) - fit
+        upper = pricing.Price.estimate(*BIORESPONSE, SECONDS)
+        point = pricing.Price.point(*BIORESPONSE, SECONDS)
+        fit = pricing.Price.rest(rows, columns) / pricing.REST_MARGIN
+        assert upper - point >= pricing.Price.rest(rows, columns) - fit
 
 
 class TestAdmit:
@@ -60,26 +60,26 @@ class TestAdmit:
 
     def reserve(self, shape):
         made = budget.Reserve(SECONDS)
-        made.provision(*shape, profiler.estimate)
+        made.provision(*shape, pricing.Price.estimate)
         return made
 
     def test_bioresponse_is_refused_by_the_bound_alone(self, caplog):
         reserve = self.reserve(BIORESPONSE)
         with pytest.raises(errors.BlockedError):
             reserve.admit()
-        point = profiler.Profiler.point(*BIORESPONSE, SECONDS)
+        point = pricing.Price.point(*BIORESPONSE, SECONDS)
         with caplog.at_level(logging.INFO, logger=budget.__name__):
             reserve.admit(central=point)
         assert "point estimate" in caplog.text
 
     def test_arcene_overruns_even_at_the_point(self):
         reserve = self.reserve(ARCENE)
-        point = profiler.Profiler.point(*ARCENE, SECONDS)
+        point = pricing.Price.point(*ARCENE, SECONDS)
         assert reserve.minimum(point) > SECONDS
 
     def test_a_table_the_point_overruns_is_refused(self):
         reserve = self.reserve(LONG)
-        point = profiler.Profiler.point(*LONG, SECONDS)
+        point = pricing.Price.point(*LONG, SECONDS)
         with pytest.raises(errors.BlockedError) as caught:
             reserve.admit(central=point)
         details = caught.value.details

@@ -5,8 +5,8 @@ from typing import ClassVar
 
 from scmle.contracts import errors
 from scmle.pipeline import engine
+from scmle.pipeline import pricing
 from scmle.pipeline import products
-from scmle.pipeline import profiler
 from scmle.pipeline.stages import cost
 from scmle.pipeline.stages import ingestion
 from scmle.pipeline.stages import interface
@@ -87,7 +87,7 @@ class Reservation(interface.Stage):
         The kind's preparation cost is an upper prediction bound, so the
         run is refused here only when the minimum run at the point estimate
         does not fit: the kind's cost with the profiler's part at
-        `profiler.Profiler.point` instead of `profiler.estimate`. A run
+        `pricing.Price.point` instead of `pricing.Price.estimate`. A run
         only the bound refuses goes on to measured preparation; the reserve
         is refitted to it before the first trial, and the first-trial gate
         refuses a run whose preparation left no trial window.
@@ -115,7 +115,7 @@ class Reservation(interface.Stage):
             data={"reserve_seconds": parts},
         )
         upper = intake.kind.cost(*shape, reserve.budget)
-        bound = profiler.estimate(*shape, reserve.budget)
-        point = profiler.Profiler.point(*shape, reserve.budget)
+        bound = pricing.Price.estimate(*shape, reserve.budget)
+        point = pricing.Price.point(*shape, reserve.budget)
         reserve.admit(central=max(upper - (bound - point), 0.0))
         return Reserve(board.services.governor)
