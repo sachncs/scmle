@@ -7,9 +7,11 @@ or for a table of features at many. Windows (`Window.parse(
 "purchase.amount:total:7d")`) see only events at or before the cutoff.
 Out-of-order events within the declared lateness bound are placed where
 they belong; older ones are dropped, rejected or accepted as revisions by
-the policy, and `lateness.bound` estimates the bound from history.
+the policy, and `lateness.Bound` estimates the bound from history.
 `python -m scmle.data.events` is the command line.
 """
+
+import logging
 
 from scmle.data.events.event import Columns
 from scmle.data.events.event import Event
@@ -25,6 +27,8 @@ from scmle.data.events.store import Store
 from scmle.data.events.windows import Statistic
 from scmle.data.events.windows import Window
 from scmle.data.readers.incremental.timeline import Lateness
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "Arrival",

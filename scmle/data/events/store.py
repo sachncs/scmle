@@ -25,6 +25,7 @@ from collections.abc import Sequence
 import dataclasses
 import enum
 import itertools
+import logging
 
 import pandas
 
@@ -32,6 +33,8 @@ from scmle.data.events import event
 from scmle.data.events import windows
 from scmle.data.events.windows import ANY
 from scmle.data.readers.incremental.timeline import Lateness
+
+logger = logging.getLogger(__name__)
 
 # Highest arrival rank: a search key that sorts after every event at a time.
 LAST = 2**63
@@ -111,7 +114,7 @@ class Series:
         return self.values[position - 1] if position else None
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Snapshot:
     """An entity as known at a cutoff.
 
@@ -166,9 +169,11 @@ class Store:
             EventError: If the bound is negative or two windows share a name.
         """
         if lateness < 0:
+            logger.debug("store refused: negative lateness bound")
             raise event.EventError("the lateness bound must not be negative")
         names = Counter(w.name for w in windows)
         if repeated := sorted(n for n, c in names.items() if c > 1):
+            logger.debug("store refused: %d window names repeat", len(repeated))
             raise event.EventError(f"windows named twice: {repeated}")
         self.windows = tuple(windows)
         self.lateness = lateness
@@ -200,6 +205,27 @@ class Store:
         watermark = self.frontier - self.lateness
         return Arrival.DISORDERED if time >= watermark else Arrival.LATE
 
+    def summary(self, skipped: int) -> Mapping[str, object]:
+        """Describes what the store took in.
+
+        Args:
+            skipped: Malformed records the sources skipped.
+
+        Returns:
+            The arrival counts, lateness bound, watermark and skipped count.
+        """
+        watermark = self.watermark
+        return {
+            "arrivals": {a.value: self.tally[a] for a in Arrival},
+            "lateness_seconds": self.lateness / windows.NANOSECONDS,
+            "watermark": (
+                None
+                if watermark is None
+                else pandas.Timestamp(watermark, tz="UTC").isoformat()
+            ),
+            "skipped": skipped,
+        }
+
     def add(self, item: event.Event) -> Arrival:
         """Adds one event.
 
@@ -214,6 +240,7 @@ class Store:
         """
         arrival = self.classify(item.time)
         if arrival is Arrival.LATE and self.policy is Lateness.REJECT:
+            logger.debug("late event rejected by the reject policy")
             raise event.LatenessError(
                 f"event of {item.entity!r} at {pandas.Timestamp(item.time)} "
                 f"is older than the watermark "
@@ -301,7 +328,13 @@ class Store:
             features[window.name] = window.statistic.measure(
                 times, values, cutoff
             )
-        return Snapshot(entity, cutoff, state, features, self.final(cutoff))
+        return Snapshot(
+            entity=entity,
+            cutoff=cutoff,
+            state=state,
+            features=features,
+            final=self.final(cutoff),
+        )
 
     def frame(
         self,
@@ -331,7 +364,9 @@ class Store:
         for who, when in zip(
             queries[entity].tolist(), queries[cutoff].tolist(), strict=True
         ):
-            found = self.snapshot(event.identity(who), event.instant(when))
+            found = self.snapshot(
+                event.Event.identity(who), event.Event.instant(when)
+            )
             rows.append(
                 {
                     **found.features,
@@ -348,4 +383,7 @@ class Store:
                 f"answer columns would overwrite query columns: {clash}",
                 {"columns": clash},
             )
+        logger.info(
+            "answered %d queries with %d windows", len(rows), len(names)
+        )
         return pandas.concat([queries, ordered], axis=1)

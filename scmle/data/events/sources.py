@@ -10,13 +10,17 @@ import abc
 from collections.abc import Iterator
 from collections.abc import Mapping
 import json
+import logging
 import pathlib
+import sys
 from typing import TextIO
 
 import pandas
 
 from scmle.data.events import event
 from scmle.data.readers import tabular
+
+logger = logging.getLogger(__name__)
 
 
 class Source(abc.ABC):
@@ -61,8 +65,9 @@ class Source(abc.ABC):
         """
         for position, record in self.records():
             try:
-                found = event.parse(readable(record), self.columns)
+                found = event.Event.parse(self.readable(record), self.columns)
             except event.EventError as error:
+                logger.debug("record %d is not an event", position)
                 if self.strict:
                     raise event.EventError(
                         f"record {position}: {error}",
@@ -72,41 +77,59 @@ class Source(abc.ABC):
                 continue
             yield found
 
+    @classmethod
+    def supply(
+        cls, path: pathlib.Path, columns: event.Columns, *, strict: bool
+    ) -> "Source":
+        """Builds the source a command-line path names.
 
-def readable(record: Mapping[str, object] | str) -> Mapping[str, object]:
-    """Passes a record through, or raises the reason it could not be read.
+        Args:
+            path: An event file, or `-` for JSON lines on standard input.
+            columns: Where each record keeps each part of an event.
+            strict: Whether a malformed record raises.
 
-    Args:
-        record: A record, or the reason it could not be read.
+        Returns:
+            A `Lines` source over standard input for `-`, else a `File`.
+        """
+        if str(path) == "-":
+            return Lines(sys.stdin, columns, strict=strict)
+        return File(path, columns, strict=strict)
 
-    Returns:
-        The record.
+    @staticmethod
+    def readable(record: Mapping[str, object] | str) -> Mapping[str, object]:
+        """Passes a record through, or raises the reason it could not be read.
 
-    Raises:
-        EventError: If `record` is a reason.
-    """
-    if isinstance(record, str):
-        raise event.EventError(record)
-    return record
+        Args:
+            record: A record, or the reason it could not be read.
 
+        Returns:
+            The record.
 
-def decode(line: str) -> Mapping[str, object] | str:
-    """Reads one JSON object line.
+        Raises:
+            EventError: If `record` is a reason.
+        """
+        if isinstance(record, str):
+            raise event.EventError(record)
+        return record
 
-    Args:
-        line: The line, without its newline.
+    @staticmethod
+    def decode(line: str) -> Mapping[str, object] | str:
+        """Reads one JSON object line.
 
-    Returns:
-        The object, or the reason it is not one.
-    """
-    try:
-        found = json.loads(line)
-    except json.JSONDecodeError as error:
-        # handled: returned as the reason the line is not an event
-        return f"not JSON ({error.msg})"
-    if not isinstance(found, dict):
-        return "not a JSON object"
-    return found
+        Args:
+            line: The line, without its newline.
+
+        Returns:
+            The object, or the reason it is not one.
+        """
+        try:
+            found = json.loads(line)
+        except json.JSONDecodeError as error:
+            # handled: returned as the reason the line is not an event
+            return f"not JSON ({error.msg})"
+        if not isinstance(found, dict):
+            return "not a JSON object"
+        return found
 
 
 class File(Source):
@@ -186,7 +209,7 @@ class Lines(Source):
         """
         for number, line in enumerate(self.stream, start=1):
             if line.strip():
-                yield number, decode(line)
+                yield number, self.decode(line)
 
 
 class Tail(Source):
@@ -262,4 +285,4 @@ class Tail(Source):
                     yield self.line, "not UTF-8 text"
                     continue
                 if text.strip():
-                    yield self.line, decode(text)
+                    yield self.line, self.decode(text)

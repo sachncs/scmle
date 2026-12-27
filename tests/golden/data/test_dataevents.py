@@ -53,31 +53,31 @@ class TestEvent:
         columns = event.Columns()
         observed = {
             "instant": [
-                golden.capture(event.instant, value)
+                golden.capture(event.Event.instant, value)
                 for value in ("2026-01-01T00:00:00Z", "2026-01-01T01:00:00+01:00", 1_700_000_000,
                               pandas.Timestamp("2026-01-01", tz="UTC"), "2026-01-01", "nonsense", None, 1.5)
             ],
             "span": [
-                golden.capture(event.span, value)
+                golden.capture(event.Event.duration, value)
                 for value in ("7d", "3h", "15m", "10s", "0s", "1w", 5, "-1d", "bad", pandas.Timedelta("2h"))
             ],
-            "missing": [event.missing(value) for value in (None, float("nan"), pandas.NaT, 0, "", "x")],
+            "missing": [event.Event.missing(value) for value in (None, float("nan"), pandas.NaT, 0, "", "x")],
             "flatten": [
-                golden.capture(event.flatten, value)
+                golden.capture(event.Event.flatten, value)
                 for value in ({"a": 1, "b": {"c": "x", "d": {"e": 2.5}}}, {"flag": True}, {"list": [1, 2]}, {})
             ],
             "contents": [
-                golden.capture(event.contents, value)
+                golden.capture(event.Event.contents, value)
                 for value in ({"a": 1}, '{"a": 2}', "[1]", None, float("nan"), 3, "")
             ],
-            "identity": [golden.capture(event.identity, value) for value in ("a", 1, 1.0, 2.5, True, None)],
-            "parse": [golden.capture(event.parse, record, columns) for record in RECORDS]
+            "identity": [golden.capture(event.Event.identity, value) for value in ("a", 1, 1.0, 2.5, True, None)],
+            "parse": [golden.capture(event.Event.parse, record, columns) for record in RECORDS]
             + [
-                golden.capture(event.parse, {"entity": "a", "time": "2026-01-01", "type": "t", "x": 1}, columns),
-                golden.capture(event.parse, {"entity": None, "time": "2026-01-01", "type": "t"}, columns),
-                golden.capture(event.parse, {"entity": "a", "type": "t"}, columns),
-                golden.capture(event.parse, {"who": "a", "when": 5, "what": "t", "data": {}},
-                               event.Columns("who", "when", "what", "data")),
+                golden.capture(event.Event.parse, {"entity": "a", "time": "2026-01-01", "type": "t", "x": 1}, columns),
+                golden.capture(event.Event.parse, {"entity": None, "time": "2026-01-01", "type": "t"}, columns),
+                golden.capture(event.Event.parse, {"entity": "a", "type": "t"}, columns),
+                golden.capture(event.Event.parse, {"who": "a", "when": 5, "what": "t", "data": {}},
+                               event.Columns(entity="who", time="when", kind="what", payload="data")),
             ],
         }
         golden.check("event", observed)
@@ -89,12 +89,12 @@ class TestLateness:
     def testlateness(self, golden):
         times = [0, 10, 5, 20, 12, 30, 29, 40, 1, 50] * 60
         observed = {
-            "delays": lateness.delays([0, 10, 5, 20, 12, 30]),
-            "needed": [golden.capture(lateness.needed, c, k) for c, k in ((0.99, 0.95), (0.9, 0.9), (0.5, 0.5), (1.5, 0.9))],
+            "delays": lateness.Bound.delays([0, 10, 5, 20, 12, 30]),
+            "needed": [golden.capture(lambda c, k: lateness.Bound(coverage=c, confidence=k).needed(), c, k) for c, k in ((0.99, 0.95), (0.9, 0.9), (0.5, 0.5), (1.5, 0.9))],
             "bound": [
-                golden.capture(lateness.bound, times),
-                golden.capture(lateness.bound, times, 0.9, 0.9),
-                golden.capture(lateness.bound, [1, 2, 3]),
+                golden.capture(lateness.Bound().estimate, times),
+                golden.capture(lateness.Bound(coverage=0.9, confidence=0.9).estimate, times),
+                golden.capture(lateness.Bound().estimate, [1, 2, 3]),
             ],
             "constants": [lateness.COVERAGE, lateness.CONFIDENCE],
         }
@@ -108,17 +108,17 @@ class TestWindows:
         times = [10**9, 2 * 10**9, 3 * 10**9]
         values = [1, "x", 2.5]
         observed = {
-            "numbers": windows.numbers([1, 2.5, True, "x", None, float("nan")]),
-            "every": [cls.__name__ for cls in windows.every(windows.Statistic)],
+            "numbers": windows.Statistic.numbers([1, 2.5, True, "x", None, float("nan")]),
+            "every": [cls.__name__ for cls in windows.Statistic.every()],
             "named": [golden.capture(lambda n: type(windows.Statistic.named(n)).__name__, n)
                       for n in ("count", "total", "mean", "min", "max", "last", "distinct", "recency", "bogus")],
             "measure": {
                 cls.__name__: golden.capture(cls().measure, times, values, 4 * 10**9)
-                for cls in windows.every(windows.Statistic)
+                for cls in windows.Statistic.every()
             },
             "empty": {
                 cls.__name__: golden.capture(cls().measure, [], [], 4 * 10**9)
-                for cls in windows.every(windows.Statistic)
+                for cls in windows.Statistic.every()
             },
             "parse": [
                 golden.capture(lambda t: (windows.Window.parse(t).name, windows.Window.parse(t).span), text)
@@ -132,10 +132,10 @@ class TestStore:
     """`store`: arrivals, snapshots and query tables."""
 
     def testpolicies(self, golden):
-        parsed = [event.parse(record, event.Columns()) for record in RECORDS]
+        parsed = [event.Event.parse(record, event.Columns()) for record in RECORDS]
         observed = {}
         for policy in Lateness:
-            for bound in (0, event.span("1h")):
+            for bound in (0, event.Event.duration("1h")):
                 found = store.Store([windows.Window.parse(text) for text in WINDOWS], bound, policy)
                 arrivals = [golden.capture(lambda item: found.add(item).value, item) for item in parsed]
                 queries = pandas.read_csv(io.StringIO(QUERIES))
@@ -144,9 +144,9 @@ class TestStore:
                     "watermark": found.watermark,
                     "frontier": found.frontier,
                     "tally": {key.value: value for key, value in found.tally.items()},
-                    "classify": found.classify(event.instant("2026-01-01T00:00:00Z")).value,
-                    "final": found.final(event.instant("2026-01-01T01:00:00Z")),
-                    "snapshot": found.snapshot("a", event.instant("2026-01-01T02:00:00Z")),
+                    "classify": found.classify(event.Event.instant("2026-01-01T00:00:00Z")).value,
+                    "final": found.final(event.Event.instant("2026-01-01T01:00:00Z")),
+                    "snapshot": found.snapshot("a", event.Event.instant("2026-01-01T02:00:00Z")),
                     "frame": found.frame(queries),
                 }
         observed["errors"] = [
@@ -170,8 +170,8 @@ class TestSources:
     def testsources(self, golden, tmp_path):
         log, clean, queries = Log.files(tmp_path)
         observed = {
-            "decode": [sources.decode(line) for line in ('{"a": 1}', "[1]", "nope", "")],
-            "readable": [golden.capture(sources.readable, value) for value in ({"a": 1}, "broken")],
+            "decode": [sources.Source.decode(line) for line in ('{"a": 1}', "[1]", "nope", "")],
+            "readable": [golden.capture(sources.Source.readable, value) for value in ({"a": 1}, "broken")],
             "file": [golden.capture(lambda: list(sources.File(clean).events()))],
             "filestrict": golden.capture(lambda: list(sources.File(log).events())),
             "filelenient": golden.capture(lambda: list(sources.File(log, strict=False).events())),
@@ -190,34 +190,34 @@ class TestCommand:
 
     def testhelpers(self, golden, tmp_path, capsys):
         log, clean, queries = Log.files(tmp_path)
-        parsed = [event.parse(record, event.Columns()) for record in RECORDS]
-        options = scmle.data.events.__main__.parser().parse_args(
+        parsed = [event.Event.parse(record, event.Columns()) for record in RECORDS]
+        options = scmle.data.events.__main__.Command.parser().parse_args(
             ["features", str(clean), "--queries", "q.csv", "--window", "buy.amount:total:3h", "--lateness", "1h"]
         )
-        found = scmle.data.events.__main__.bounded(options, parsed)
-        scmle.data.events.__main__.emit("hello")
-        scmle.data.events.__main__.emit("oops", error=True)
-        scmle.data.events.__main__.report(found, 2)
-        scmle.data.events.__main__.write(pandas.DataFrame({"a": [1.5], "b": ["x"]}), None)
+        found = scmle.data.events.__main__.Features(options).bounded(parsed)
+        scmle.data.events.__main__.Command.emit("hello")
+        scmle.data.events.__main__.Command.emit("oops", error=True)
+        scmle.data.events.__main__.Features(options).report(found, 2)
+        scmle.data.events.__main__.Writer.at(None).write(pandas.DataFrame({"a": [1.5], "b": ["x"]}))
         for suffix in (".csv", ".jsonl"):
-            scmle.data.events.__main__.write(pandas.DataFrame({"a": [1.5], "b": ["x"]}), tmp_path / f"out{suffix}")
+            scmle.data.events.__main__.Writer.at(tmp_path / f"out{suffix}").write(pandas.DataFrame({"a": [1.5], "b": ["x"]}))
         written = {suffix: (tmp_path / f"out{suffix}").read_text() for suffix in (".csv", ".jsonl")}
-        written["json"] = golden.capture(scmle.data.events.__main__.write, pandas.DataFrame({"a": [1]}), tmp_path / "out.json")
+        written["json"] = golden.capture(lambda: scmle.data.events.__main__.Writer.at(tmp_path / "out.json").write(pandas.DataFrame({"a": [1]})))
         streams = capsys.readouterr()
         observed = {
             "parser": {
-                action: vars(scmle.data.events.__main__.parser().parse_args(arguments))
+                action: vars(scmle.data.events.__main__.Command.parser().parse_args(arguments))
                 for action, arguments in (
                     ("features", ["features", "e.jsonl", "--queries", "q.csv", "--window", "a:count:1h"]),
                     ("follow", ["follow", "e.jsonl", "--queries", "q.csv", "--window", "a:count:1h"]),
                     ("lateness", ["lateness", "e.jsonl", "f.jsonl"]),
                 )
             },
-            "plain": [scmle.data.events.__main__.plain(value) for value in (1, 2.5, float("nan"), "x", None, True)],
-            "summary": scmle.data.events.__main__.summary(found, 3),
-            "answer": scmle.data.events.__main__.answer(found, "a", "2026-01-01T02:00:00Z"),
-            "supply": type(scmle.data.events.__main__.supply(clean, event.Columns(), strict=True)).__name__,
-            "supplylines": type(scmle.data.events.__main__.supply(tmp_path / "x.jsonl", event.Columns(), strict=False)).__name__,
+            "plain": [scmle.data.events.__main__.Follow.plain(value) for value in (1, 2.5, float("nan"), "x", None, True)],
+            "summary": found.summary(3),
+            "answer": scmle.data.events.__main__.Follow.answer(found, "a", "2026-01-01T02:00:00Z"),
+            "supply": type(sources.Source.supply(clean, event.Columns(), strict=True)).__name__,
+            "supplylines": type(sources.Source.supply(tmp_path / "x.jsonl", event.Columns(), strict=False)).__name__,
             "stdout": streams.out,
             "stderr": streams.err,
             "written": written,
@@ -244,7 +244,7 @@ class TestCommand:
         }
         observed = {}
         for name, arguments in runs.items():
-            code = golden.capture(scmle.data.events.__main__.main, arguments)
+            code = golden.capture(scmle.data.events.__main__.Command.main, arguments)
             streams = capsys.readouterr()
             observed[name] = {"code": code, "stdout": streams.out, "stderr": streams.err}
         observed["output"] = output.read_text()
@@ -252,19 +252,18 @@ class TestCommand:
 
     def testactions(self, golden, tmp_path, capsys):
         log, clean, queries = Log.files(tmp_path)
-        columns = event.Columns()
         namespace = argparse.Namespace(
             events=[clean], entity="entity", time="time", type="type", payload="payload", lenient=False,
             coverage=0.9, confidence=0.9,
         )
-        estimated = golden.capture(scmle.data.events.__main__.estimate, namespace, columns)
+        estimated = golden.capture(lambda: scmle.data.events.__main__.Estimate(namespace).run())
         estimates = capsys.readouterr()
-        parsed = scmle.data.events.__main__.parser().parse_args(["features", str(clean), "--queries", str(queries), "--window", "buy:count:1d"])
-        featured = golden.capture(scmle.data.events.__main__.features, parsed, columns)
+        parsed = scmle.data.events.__main__.Command.parser().parse_args(["features", str(clean), "--queries", str(queries), "--window", "buy:count:1d"])
+        featured = golden.capture(scmle.data.events.__main__.Features(parsed).run)
         features = capsys.readouterr()
-        parsed = scmle.data.events.__main__.parser().parse_args(["follow", str(clean), "--queries", str(queries), "--window", "buy:count:1d",
+        parsed = scmle.data.events.__main__.Command.parser().parse_args(["follow", str(clean), "--queries", str(queries), "--window", "buy:count:1d",
                                           "--poll", "0.01", "--idle", "0.05"])
-        followed = golden.capture(scmle.data.events.__main__.follow, parsed, columns)
+        followed = golden.capture(scmle.data.events.__main__.Follow(parsed).run)
         follows = capsys.readouterr()
         golden.check("actions", {
             "estimate": [estimated, estimates.out, estimates.err],

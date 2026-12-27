@@ -167,7 +167,7 @@ def test_frame_matches_snapshots_and_orders_columns():
     for row, (who, when) in enumerate(
         zip(queries["entity"], queries["cutoff"], strict=True)
     ):
-        snapshot = store.snapshot(str(who), event.instant(when))
+        snapshot = store.snapshot(str(who), event.Event.instant(when))
         for name in names:
             assert same(found[name].iloc[row], snapshot.features[name])
     assert found["purchase.amount:total:6h"].iloc[3] == 0.0
@@ -177,7 +177,14 @@ def test_frame_matches_snapshots_and_orders_columns():
 def test_window_bounds_are_open_below_and_closed_at_the_cutoff():
     store = events.Store([windows.Window.parse("buy.amount:total:1h")])
     for offset, amount in ((0, 1), (HOUR // 2, 10), (HOUR, 100)):
-        store.add(events.Event("a", START + offset, "buy", {"amount": amount}))
+        store.add(
+            events.Event(
+                entity="a",
+                time=START + offset,
+                kind="buy",
+                payload={"amount": amount},
+            )
+        )
     total = "buy.amount:total:1h"
     assert store.snapshot("a", START + HOUR).features[total] == 110.0
     assert store.snapshot("a", START + HOUR - 1).features[total] == 11.0
@@ -188,8 +195,16 @@ def test_window_bounds_are_open_below_and_closed_at_the_cutoff():
 
 def test_equal_times_order_by_arrival():
     store = events.Store([windows.Window.parse("buy.sku:last:1h")])
-    store.add(events.Event("a", START, "buy", {"sku": "first"}))
-    store.add(events.Event("a", START, "buy", {"sku": "second"}))
+    store.add(
+        events.Event(
+            entity="a", time=START, kind="buy", payload={"sku": "first"}
+        )
+    )
+    store.add(
+        events.Event(
+            entity="a", time=START, kind="buy", payload={"sku": "second"}
+        )
+    )
     snapshot = store.snapshot("a", START)
     assert snapshot.features["buy.sku:last:1h"] == "second"
     assert snapshot.state == {"buy.sku": "second"}
@@ -199,23 +214,23 @@ def primed(policy):
     store = events.Store(
         [windows.Window.parse("buy:count:10h")], lateness=HOUR, policy=policy
     )
-    store.add(events.Event("a", START + 5 * HOUR, "buy"))
+    store.add(events.Event(entity="a", time=START + 5 * HOUR, kind="buy"))
     return store
 
 
 def test_lateness_classifies_each_arrival():
     store = primed(events.Lateness.DROP)
     assert store.watermark == START + 4 * HOUR
-    assert store.add(events.Event("a", START + 6 * HOUR, "buy")) is (
-        events.Arrival.TIMELY
-    )
+    assert store.add(
+        events.Event(entity="a", time=START + 6 * HOUR, kind="buy")
+    ) is (events.Arrival.TIMELY)
     assert store.watermark == START + 5 * HOUR
-    assert store.add(events.Event("a", START + 5 * HOUR, "buy")) is (
-        events.Arrival.DISORDERED
-    )
-    assert store.add(events.Event("a", START + 5 * HOUR - 1, "buy")) is (
-        events.Arrival.DROPPED
-    )
+    assert store.add(
+        events.Event(entity="a", time=START + 5 * HOUR, kind="buy")
+    ) is (events.Arrival.DISORDERED)
+    assert store.add(
+        events.Event(entity="a", time=START + 5 * HOUR - 1, kind="buy")
+    ) is (events.Arrival.DROPPED)
     assert store.snapshot("a", START + 6 * HOUR).features["buy:count:10h"] == 3
     assert dict(store.tally) == {
         events.Arrival.TIMELY: 2,
@@ -227,7 +242,7 @@ def test_lateness_classifies_each_arrival():
 def test_reject_policy_raises_and_keeps_the_store_unchanged():
     store = primed(events.Lateness.REJECT)
     with pytest.raises(events.LatenessError) as caught:
-        store.add(events.Event("a", START + 3 * HOUR, "buy"))
+        store.add(events.Event(entity="a", time=START + 3 * HOUR, kind="buy"))
     assert caught.value.details == {"entity": "a", "time": START + 3 * HOUR}
     assert store.snapshot("a", START + 6 * HOUR).features["buy:count:10h"] == 1
     assert sum(store.tally.values()) == 1
@@ -235,7 +250,10 @@ def test_reject_policy_raises_and_keeps_the_store_unchanged():
 
 def test_accept_policy_keeps_late_events_and_counts_them():
     store = primed(events.Lateness.ACCEPT)
-    assert store.add(events.Event("a", START, "buy")) is events.Arrival.LATE
+    assert (
+        store.add(events.Event(entity="a", time=START, kind="buy"))
+        is events.Arrival.LATE
+    )
     assert store.snapshot("a", START + 6 * HOUR).features["buy:count:10h"] == 2
     assert store.tally[events.Arrival.LATE] == 1
 
@@ -288,7 +306,7 @@ def test_accept_policy_never_marks_a_snapshot_final():
     before = store.snapshot("a", START + 2 * HOUR)
     assert before.final is False
     assert before.features["buy:count:10h"] == 0
-    store.add(events.Event("a", START + HOUR, "buy"))
+    store.add(events.Event(entity="a", time=START + HOUR, kind="buy"))
     after = store.snapshot("a", START + 2 * HOUR)
     assert after.final is False
     assert after.features["buy:count:10h"] == 1
@@ -307,10 +325,12 @@ def test_store_refuses_bad_configuration():
 
 def test_wildcard_series_are_kept_only_when_a_window_reads_them():
     narrow = events.Store([windows.Window.parse("buy:count:1h")])
-    narrow.add(events.Event("a", START, "buy", {"x": 1}))
+    narrow.add(
+        events.Event(entity="a", time=START, kind="buy", payload={"x": 1})
+    )
     assert set(narrow.entities["a"]) == {("buy", None), ("buy", "x")}
     wide = events.Store([windows.Window.parse("*:count:1h")])
-    wide.add(events.Event("a", START, "buy", {"x": 1}))
+    wide.add(events.Event(entity="a", time=START, kind="buy", payload={"x": 1}))
     assert set(wide.entities["a"]) == {
         ("buy", None),
         ("buy", "x"),
@@ -355,22 +375,29 @@ def test_new_statistic_subclass_is_found_by_name():
         name = "spread"
 
         def measure(self, times, values, cutoff):
-            found = windows.numbers(values)
+            found = windows.Statistic.numbers(values)
             return max(found) - min(found) if found else math.nan
 
     store = events.Store([windows.Window.parse("buy.amount:spread:1d")])
     for amount in (4, 9, 1):
-        store.add(events.Event("a", START, "buy", {"amount": amount}))
+        store.add(
+            events.Event(
+                entity="a", time=START, kind="buy", payload={"amount": amount}
+            )
+        )
     assert store.snapshot("a", START).features["buy.amount:spread:1d"] == 8.0
 
 
 def test_numbers_drop_bools_text_and_nan():
-    assert windows.numbers([1, 2.5, True, "3", math.nan, None]) == [1.0, 2.5]
+    assert windows.Statistic.numbers([1, 2.5, True, "3", math.nan, None]) == [
+        1.0,
+        2.5,
+    ]
 
 
 def test_parse_reads_payload_objects_text_and_columns():
     columns = events.Columns()
-    nested = event.parse(
+    nested = event.Event.parse(
         {
             "entity": 7.0,
             "time": "2026-01-01T01:00:00+01:00",
@@ -380,10 +407,13 @@ def test_parse_reads_payload_objects_text_and_columns():
         columns,
     )
     assert nested == events.Event(
-        "7", START, "buy", {"card.type": "visa", "amount": 3}
+        entity="7",
+        time=START,
+        kind="buy",
+        payload={"card.type": "visa", "amount": 3},
     )
     assert type(nested.payload["amount"]) is int
-    text = event.parse(
+    text = event.Event.parse(
         {
             "entity": "a",
             "time": "2026-01-01",
@@ -393,7 +423,7 @@ def test_parse_reads_payload_objects_text_and_columns():
         columns,
     )
     assert text.payload == {"k": 1}
-    wide = event.parse(
+    wide = event.Event.parse(
         {"who": "a", "at": "2026-01-01", "what": "x", "k": 2, "gone": None},
         events.Columns(entity="who", time="at", kind="what"),
     )
@@ -441,36 +471,36 @@ def test_parse_reads_payload_objects_text_and_columns():
 )
 def test_parse_rejects(record, message):
     with pytest.raises(events.EventError, match=message):
-        event.parse(record, events.Columns())
+        event.Event.parse(record, events.Columns())
 
 
 def test_instant_reads_naive_times_as_utc():
-    assert event.instant("2026-01-01 00:00") == START
-    assert event.instant(pandas.Timestamp("2026-01-01")) == START
-    assert event.instant(pandas.Timestamp("2026-01-01").to_pydatetime()) == (
-        START
-    )
+    assert event.Event.instant("2026-01-01 00:00") == START
+    assert event.Event.instant(pandas.Timestamp("2026-01-01")) == START
+    assert event.Event.instant(
+        pandas.Timestamp("2026-01-01").to_pydatetime()
+    ) == (START)
 
 
 def test_needed_is_the_smallest_sufficient_history():
-    least = lateness.needed()
+    least = lateness.Bound().needed()
     assert least == 299
     assert 1 - 0.99**least >= 0.95 > 1 - 0.99 ** (least - 1)
 
 
 def test_delays_measure_lag_behind_the_frontier():
-    assert lateness.delays([5, 3, 9, 9, 1, 10]) == [0, 2, 0, 0, 8, 0]
+    assert lateness.Bound.delays([5, 3, 9, 9, 1, 10]) == [0, 2, 0, 0, 8, 0]
 
 
 def test_bound_is_the_binomial_order_statistic():
     generator = random.Random(3)
     times = list(range(1000))
     generator.shuffle(times)
-    ordered = sorted(lateness.delays(times))
+    ordered = sorted(lateness.Bound.delays(times))
     rank = next(
         k for k in range(1, 1001) if stats.binom.cdf(k - 1, 1000, 0.99) >= 0.95
     )
-    assert lateness.bound(times) == ordered[rank - 1]
+    assert lateness.Bound().estimate(times) == ordered[rank - 1]
     assert stats.binom.cdf(rank - 2, 1000, 0.99) < 0.95
 
 
@@ -490,8 +520,8 @@ def test_bound_covers_the_quantile_at_the_stated_rate():
             for pair, delay in enumerate(drawn.tolist())
             for time in ((pair + 1) * gap, (pair + 1) * gap - delay)
         ]
-        assert sorted(lateness.delays(times))[200:] == sorted(drawn), run
-        misses += lateness.bound(times) < true
+        assert sorted(lateness.Bound.delays(times))[200:] == sorted(drawn), run
+        misses += lateness.Bound().estimate(times) < true
     # At most 5% of runs may miss: 30 of 300 lies 3.9 standard deviations
     # above the 15 a 5% rate gives.
     assert misses <= 30
@@ -499,9 +529,9 @@ def test_bound_covers_the_quantile_at_the_stated_rate():
 
 def test_bound_refuses_short_history_and_bad_levels():
     with pytest.raises(events.EventError, match="at least 299 events, got 10"):
-        lateness.bound(range(10))
+        lateness.Bound().estimate(range(10))
     with pytest.raises(events.EventError, match="strictly between"):
-        lateness.bound(range(400), coverage=1.0)
+        lateness.Bound(coverage=1.0).estimate(range(400))
 
 
 def test_file_source_reads_csv_and_jsonl(tmp_path):
@@ -514,8 +544,10 @@ def test_file_source_reads_csv_and_jsonl(tmp_path):
     )
     found = list(events.File(csv).events())
     assert found == [
-        events.Event("1", START, "buy", {"amount": 3.5}),
-        events.Event("2", START + HOUR, "buy", {}),
+        events.Event(
+            entity="1", time=START, kind="buy", payload={"amount": 3.5}
+        ),
+        events.Event(entity="2", time=START + HOUR, kind="buy", payload={}),
     ]
     lines = tmp_path / "events.jsonl"
     lines.write_text(
@@ -531,7 +563,9 @@ def test_file_source_reads_csv_and_jsonl(tmp_path):
         encoding="utf-8",
     )
     assert list(events.File(lines).events()) == [
-        events.Event("a", START, "buy", {"card.type": "visa"})
+        events.Event(
+            entity="a", time=START, kind="buy", payload={"card.type": "visa"}
+        )
     ]
 
 
@@ -630,7 +664,9 @@ def test_late_events_match_naive_recompute_over_what_was_kept(seed, policy):
 
 def test_frame_refuses_answers_that_collide_with_query_columns():
     store = events.Store([windows.Window.parse("buy:count:1h")])
-    store.add(events.Event("a", START, "label", {"x": 1}))
+    store.add(
+        events.Event(entity="a", time=START, kind="label", payload={"x": 1})
+    )
     queries = pandas.DataFrame(
         {"entity": ["a"], "cutoff": ["2026-01-01"], "label.x": [0]}
     )

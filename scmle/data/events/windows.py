@@ -11,10 +11,13 @@ window and to the command line, with no registry to edit.
 import abc
 from collections.abc import Sequence
 import dataclasses
+import logging
 import math
 from typing import ClassVar
 
 from scmle.data.events import event
+
+logger = logging.getLogger(__name__)
 
 # The kind that matches events of every kind.
 ANY = "*"
@@ -23,32 +26,17 @@ NANOSECONDS = 1_000_000_000
 PARTS = 3
 
 
-def numbers(values: Sequence[object]) -> list[float]:
-    """Keeps the numeric values (int or float, not bool) of a slice.
-
-    Args:
-        values: Field values, in time order.
-
-    Returns:
-        The numeric values as floats, NaN left out.
-    """
-    return [
-        float(v)
-        for v in values
-        if isinstance(v, int | float)
-        and not isinstance(v, bool)
-        and not math.isnan(v)
-    ]
-
-
 class Statistic(abc.ABC):
     """A summary of the values a window holds.
 
     Attributes:
         name: The statistic's name in a window specification.
+        reads: Whether it summarizes field values, so a window must name a
+            field; a statistic of event presence alone does not.
     """
 
     name: ClassVar[str]
+    reads: ClassVar[bool] = True
 
     @abc.abstractmethod
     def measure(
@@ -78,35 +66,51 @@ class Statistic(abc.ABC):
         Raises:
             EventError: If no statistic has that name.
         """
-        found = {kind.name: kind for kind in every(cls)}
+        found = {kind.name: kind for kind in cls.every()}
         if name not in found:
             raise event.EventError(
                 f"unknown statistic {name!r}; known: {sorted(found)}"
             )
         return found[name]()
 
+    @classmethod
+    def every(cls) -> list[type["Statistic"]]:
+        """Lists the concrete statistics below this class.
 
-def every(root: type[Statistic]) -> list[type[Statistic]]:
-    """Lists the concrete statistics below a class.
+        Returns:
+            Every subclass, at any depth, that defines a `name`.
+        """
+        found: list[type[Statistic]] = []
+        for kind in cls.__subclasses__():
+            if "name" in vars(kind):
+                found.append(kind)
+            found.extend(kind.every())
+        return found
 
-    Args:
-        root: The class to search below.
+    @staticmethod
+    def numbers(values: Sequence[object]) -> list[float]:
+        """Keeps the numeric values (int or float, not bool) of a slice.
 
-    Returns:
-        Every subclass, at any depth, that defines a `name`.
-    """
-    found = []
-    for kind in root.__subclasses__():
-        if "name" in vars(kind):
-            found.append(kind)
-        found.extend(every(kind))
-    return found
+        Args:
+            values: Field values, in time order.
+
+        Returns:
+            The numeric values as floats, NaN left out.
+        """
+        return [
+            float(v)
+            for v in values
+            if isinstance(v, int | float)
+            and not isinstance(v, bool)
+            and not math.isnan(v)
+        ]
 
 
 class Count(Statistic):
     """Number of events in the window (carrying the field, if one is named)."""
 
     name = "count"
+    reads = False
 
     def measure(
         self,
@@ -148,7 +152,7 @@ class Total(Statistic):
         Returns:
             The sum.
         """
-        return math.fsum(numbers(values))
+        return math.fsum(self.numbers(values))
 
 
 class Mean(Statistic):
@@ -172,7 +176,7 @@ class Mean(Statistic):
         Returns:
             The exactly rounded sum over the count, or NaN.
         """
-        found = numbers(values)
+        found = self.numbers(values)
         return math.fsum(found) / len(found) if found else math.nan
 
 
@@ -197,7 +201,7 @@ class Least(Statistic):
         Returns:
             The minimum, or NaN.
         """
-        return min(numbers(values), default=math.nan)
+        return min(self.numbers(values), default=math.nan)
 
 
 class Most(Statistic):
@@ -221,7 +225,7 @@ class Most(Statistic):
         Returns:
             The maximum, or NaN.
         """
-        return max(numbers(values), default=math.nan)
+        return max(self.numbers(values), default=math.nan)
 
 
 class Latest(Statistic):
@@ -280,6 +284,7 @@ class Recency(Statistic):
     """Seconds from the newest event to the cutoff; NaN for an empty window."""
 
     name = "recency"
+    reads = False
 
     def measure(
         self,
@@ -300,7 +305,7 @@ class Recency(Statistic):
         return (cutoff - times[-1]) / NANOSECONDS if times else math.nan
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Window:
     """A statistic of one field of one kind over a span before a cutoff.
 
@@ -356,14 +361,20 @@ class Window:
             raise event.EventError(
                 f"a window is KIND[.FIELD]:STATISTIC:SPAN, got {text!r}"
             )
-        length = event.span(label)
+        length = event.Event.duration(label)
         if length == 0:
             raise event.EventError(
                 f"a window's span must be positive: {text!r}"
             )
         statistic = Statistic.named(name)
-        if not dot and not isinstance(statistic, Count | Recency):
+        if not dot and statistic.reads:
             raise event.EventError(
                 f"{name!r} needs a field: write KIND.FIELD:{name}:{label}"
             )
-        return cls(kind, field if dot else None, statistic, length, label)
+        return cls(
+            kind=kind,
+            field=field if dot else None,
+            statistic=statistic,
+            span=length,
+            label=label,
+        )

@@ -54,7 +54,7 @@ def test_features_drops_late_events_and_writes_the_table(
     log, queries, tmp_path, capsys
 ):
     output = tmp_path / "features.csv"
-    code = __main__.main(
+    code = __main__.Command.main(
         [
             "features",
             str(log),
@@ -87,7 +87,7 @@ def test_features_drops_late_events_and_writes_the_table(
 
 
 def test_features_accept_policy_keeps_late_events(log, queries, capsys):
-    code = __main__.main(
+    code = __main__.Command.main(
         [
             "features",
             str(log),
@@ -112,7 +112,7 @@ def test_features_accept_policy_keeps_late_events(log, queries, capsys):
 
 
 def test_features_reports_input_errors(log, queries, capsys):
-    code = __main__.main(
+    code = __main__.Command.main(
         [
             "features",
             str(log),
@@ -137,7 +137,7 @@ def test_follow_answers_queries_as_the_watermark_passes(log, queries, capsys):
     timer = threading.Timer(0.3, append)
     timer.start()
     try:
-        code = __main__.main(
+        code = __main__.Command.main(
             [
                 "follow",
                 str(log),
@@ -169,7 +169,7 @@ def test_follow_answers_queries_as_the_watermark_passes(log, queries, capsys):
 
 
 def test_follow_flushes_open_queries_when_idle(log, queries, capsys):
-    code = __main__.main(
+    code = __main__.Command.main(
         [
             "follow",
             str(log),
@@ -205,7 +205,7 @@ def test_lateness_estimates_a_bound(tmp_path, capsys):
         )
         rows.append(f"a,{stamp.isoformat()},x")
     path.write_text("\n".join(rows) + "\n", encoding="utf-8")
-    assert __main__.main(["lateness", str(path)]) == 0
+    assert __main__.Command.main(["lateness", str(path)]) == 0
     assert json.loads(capsys.readouterr().out) == {
         "lateness": "0 days 00:05:00",
         "lateness_seconds": 300.0,
@@ -214,12 +214,15 @@ def test_lateness_estimates_a_bound(tmp_path, capsys):
         "events": 400,
         "skipped": 0,
     }
-    assert __main__.main(["lateness", str(path), "--coverage", "0.999"]) == 2
+    assert (
+        __main__.Command.main(["lateness", str(path), "--coverage", "0.999"])
+        == 2
+    )
     assert "needs at least 2995 events" in capsys.readouterr().err
 
 
 def test_auto_lateness_uses_the_backlog(log, queries, capsys):
-    code = __main__.main(
+    code = __main__.Command.main(
         [
             "features",
             str(log),
@@ -240,7 +243,7 @@ def test_features_reads_events_piped_on_stdin(
 ):
     piped = log.read_text(encoding="utf-8") + "not json\n"
     monkeypatch.setattr("sys.stdin", io.StringIO(piped))
-    code = __main__.main(
+    code = __main__.Command.main(
         [
             "features",
             "-",
@@ -261,7 +264,7 @@ def test_features_reads_events_piped_on_stdin(
 
 
 def features(log, queries, *extra):
-    return __main__.main(
+    return __main__.Command.main(
         [
             "features",
             str(log),
@@ -329,7 +332,7 @@ def test_queries_without_a_cutoff_column_exit_2(log, tmp_path, capsys, action):
     queries.write_text(
         "entity,when\na,2026-01-01T02:00:00Z\n", encoding="utf-8"
     )
-    code = __main__.main(
+    code = __main__.Command.main(
         [
             action,
             str(log),
@@ -354,7 +357,7 @@ def test_features_reject_policy_exits_2_on_a_late_event(log, queries, capsys):
 
 
 def test_follow_accept_policy_answers_only_at_idle(log, queries, capsys):
-    code = __main__.main(
+    code = __main__.Command.main(
         [
             "follow",
             str(log),
