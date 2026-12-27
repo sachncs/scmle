@@ -14,6 +14,7 @@ import numpy
 import pandas
 from scipy import stats
 from sklearn import base
+from sklearn import impute
 from sklearn import linear_model
 
 logger = logging.getLogger(__name__)
@@ -152,6 +153,12 @@ class Selector(base.TransformerMixin, base.BaseEstimator):  # type: ignore[misc]
     column with the largest absolute coefficient of a ridge fit with
     `alpha=1` (class labels coded as integers) is kept.
 
+    Missing values (NaN) are filled with each column's training-fold median
+    for the linear models only, which cannot fit them; `transform` passes
+    the columns on unchanged, so a model that takes missing values natively
+    (histogram gradient boosting) still sees them. A column with no value in
+    the fold is filled with 0 and so gets no weight.
+
     Attributes:
         classification: Whether the target is a class label.
         strength: Inverse penalty for classification (larger keeps more).
@@ -185,12 +192,15 @@ class Selector(base.TransformerMixin, base.BaseEstimator):  # type: ignore[misc]
         """Fits the sparse model and records which columns it keeps.
 
         Args:
-            features: Scaled feature matrix.
+            features: Scaled feature matrix; it may hold missing values.
             target: Training target; class labels when `classification`.
 
         Returns:
             The fitted selector, with at least one column kept.
         """
+        filled = impute.SimpleImputer(
+            strategy="median", keep_empty_features=True
+        ).fit_transform(features)
         model: Any
         if self.classification:
             # liblinear is fast but cannot fit three or more classes.
@@ -205,7 +215,7 @@ class Selector(base.TransformerMixin, base.BaseEstimator):  # type: ignore[misc]
             model = linear_model.Lasso(
                 alpha=self.alpha, random_state=self.random_state
             )
-        model.fit(features, target)
+        model.fit(filled, target)
         weight = numpy.abs(numpy.atleast_2d(model.coef_)).max(axis=0)
         self.support_ = weight > ZERO
         if not self.support_.any():
@@ -213,7 +223,7 @@ class Selector(base.TransformerMixin, base.BaseEstimator):  # type: ignore[misc]
                 "the sparse model kept no column; keeping the ridge maximum"
             )
             fallback = linear_model.Ridge(alpha=1.0).fit(
-                features,
+                filled,
                 numpy.asarray(
                     pandas.Series(numpy.asarray(target))
                     .astype("category")

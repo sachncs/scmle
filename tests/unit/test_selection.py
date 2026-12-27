@@ -113,3 +113,28 @@ def test_the_sparse_selector_handles_more_than_two_classes():
     assert set(numpy.unique(target)) == {0, 1, 2}
     assert chooser.support_[0]
     assert chooser.transform(matrix).shape[0] == 300
+
+
+def test_the_sparse_selector_scores_data_with_missing_values():
+    """A model that takes NaN natively (histogram gradient boosting) gets
+    an unimputed matrix; the selector's linear model failed the whole
+    select_features trial on it ("does not accept missing values encoded
+    as NaN natively")."""
+    rng = numpy.random.default_rng(4)
+    signal = rng.normal(size=(600, 2))
+    noise = rng.normal(size=(600, 4))
+    matrix = numpy.hstack([signal, noise])
+    target = (signal[:, 0] + signal[:, 1] > 0).astype(int)
+    holed = matrix.copy()
+    holed[rng.random(holed.shape) < 0.2] = numpy.nan
+    holed[:, 5] = numpy.nan
+
+    for classification, outcome in ((True, target), (False, signal[:, 0])):
+        chooser = selection.Selector(classification=classification).fit(
+            holed, outcome
+        )
+        assert chooser.support_[0] and not chooser.support_[5]
+        kept = chooser.transform(holed)
+        numpy.testing.assert_array_equal(
+            numpy.isnan(kept), numpy.isnan(holed[:, chooser.support_])
+        )
