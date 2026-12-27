@@ -322,8 +322,12 @@ class Golden:
         clock and the run is the same on every machine load. Every optional
         extra is hidden while it plans and runs, so its decisions are those
         of a core-only install whichever extras are installed.
+
+        The folder is unnumbered: a numbered `trained` folder takes the next
+        free suffix, so its path, which the goldens record, would depend on
+        how many other tests asked for one earlier in the session.
         """
-        base = tmp_path_factory.mktemp("trained")
+        base = tmp_path_factory.mktemp("trainedsession", numbered=False)
         frame = Trainer.people()
         frame.to_csv(base / "people.csv", index=False)
         with pytest.MonkeyPatch.context() as patch:

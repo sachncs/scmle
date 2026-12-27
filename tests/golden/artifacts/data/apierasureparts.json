@@ -624,7 +624,7 @@
   },
   "target": "y",
   "task": "",
-  "uri": "<tmp>/trained0/people.csv"
+  "uri": "<tmp>/trainedsession/people.csv"
  },
  "survey": {
   "bundles": 1,
