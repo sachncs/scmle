@@ -54,7 +54,7 @@ def shift(status="unverifiable"):
         "mmd": None,
         "features": [],
         "coverage": [],
-        "periods": {"status": "not_run", "reason": "x"},
+        "periods": {"status": "unverifiable", "reason": "x"},
         "forward": {"status": "skipped", "reason": "F is the final test set"},
         "certificate": {"gates": {}, "note": None},
         "assumptions": ["Selection into the deployment sample is assumed."],
