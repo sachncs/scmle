@@ -7,9 +7,12 @@ class, so every supported combination is declared here.
 
 from collections.abc import Mapping
 import enum
+import logging
 
 from scmle.contracts import errors
 from scmle.contracts import tasks
+
+logger = logging.getLogger(__name__)
 
 
 class Orientation(enum.StrEnum):

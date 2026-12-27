@@ -71,44 +71,44 @@ def invalid(message, build, **values):
 
 
 def test_sanitize_refuses_blank_or_padded_text():
-    assert parts.sanitize("a b", "f") == "a b"
+    assert parts.Canonical("f").exact("a b") == "a b"
     with pytest.raises(errors.InputError, match="f must not be empty"):
-        parts.sanitize("  ", "f")
+        parts.Canonical("f").exact("  ")
     with pytest.raises(errors.InputError, match="surrounding whitespace"):
-        parts.sanitize(" a", "f")
+        parts.Canonical("f").exact(" a")
 
 
 def test_vet_refuses_duplicates_and_blank_entries():
-    assert parts.vet(("a", "b"), "f") == ("a", "b")
-    assert parts.vet((), "f") == ()
+    assert parts.Canonical("f").distinct(("a", "b")) == ("a", "b")
+    assert parts.Canonical("f").distinct(()) == ()
     with pytest.raises(
         errors.InputError, match="f must not contain duplicates"
     ):
-        parts.vet(("a", "a"), "f")
+        parts.Canonical("f").distinct(("a", "a"))
     with pytest.raises(errors.InputError, match="must not be empty"):
-        parts.vet(("",), "f")
+        parts.Canonical("f").distinct(("",))
 
 
 @pytest.mark.parametrize("value", [0.0, 1.0, -0.1, 1.5])
 def test_confine_needs_an_open_unit_interval(value):
     with pytest.raises(errors.InputError, match="f must be between 0 and 1"):
-        parts.confine(value, "f")
+        parts.Canonical("f").fraction(value)
 
 
 def test_confine_accepts_the_inside():
-    assert parts.confine(0.5, "f") is None
-    assert parts.confine(1e-9, "f") is None
+    assert parts.Canonical("f").fraction(0.5) is None
+    assert parts.Canonical("f").fraction(1e-9) is None
 
 
 def test_qualify_needs_a_unit_threshold_and_its_flag():
-    assert parts.qualify(0.0, "t", True, "r") is None
-    assert parts.qualify(1.0, "t", True, "r") is None
+    assert parts.Explanations.qualify(0.0, "t", True, "r") is None
+    assert parts.Explanations.qualify(1.0, "t", True, "r") is None
     with pytest.raises(
         errors.InputError, match=r"explanation\.t must be between"
     ):
-        parts.qualify(1.01, "t", True, "r")
+        parts.Explanations.qualify(1.01, "t", True, "r")
     with pytest.raises(errors.InputError, match="t requires r"):
-        parts.qualify(0.5, "t", False, "r")
+        parts.Explanations.qualify(0.5, "t", False, "r")
 
 
 # ---- parts records ---------------------------------------------------------
@@ -779,7 +779,7 @@ def test_a_registry_fails_closed_for_undeclared_tasks():
 
 def test_a_registry_dumps_deterministically():
     registry = policy.Registry([criteria()])
-    record = registry.to_dict()
+    record = registry.encode()
     assert record["schema_version"] == policy.Criteria.latest()
     assert len(record["policies"]) == 1
     text = registry.canonize()

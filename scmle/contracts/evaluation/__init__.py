@@ -12,6 +12,8 @@ policy with `Criteria.model_validate` and write one with
 `model_dump(mode="json")`.
 """
 
+import logging
+
 from scmle.contracts.evaluation.parts import Calibration
 from scmle.contracts.evaluation.parts import Declaration
 from scmle.contracts.evaluation.parts import Equity
@@ -33,6 +35,8 @@ from scmle.contracts.evaluation.support import Remedy
 from scmle.contracts.evaluation.support import Technique
 from scmle.contracts.evaluation.support import UndeclaredError
 from scmle.contracts.evaluation.support import UnsupportedError
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "METRIC_DIRECTIONS",

@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable
 import json
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Self
@@ -13,6 +14,8 @@ from scmle.contracts import records
 from scmle.contracts import tasks
 from scmle.contracts.evaluation import parts
 from scmle.contracts.evaluation import support
+
+logger = logging.getLogger(__name__)
 
 
 class Criteria(records.Spelled, records.Record):
@@ -28,7 +31,7 @@ class Criteria(records.Spelled, records.Record):
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames={"primary_metric": "metric", "small_groups": "small"},
             parts={
                 "uncertainty": parts.Uncertainty.former,
@@ -36,7 +39,7 @@ class Criteria(records.Spelled, records.Record):
                 "fairness": parts.Fairness.former,
                 "small": parts.Subgroups.former,
                 "explanations": parts.Explanations.former,
-                "release": records.nest(
+                "release": records.Nested(
                     renames=dict(parts.Gates.former.renames),
                     parts={
                         "diagnostics": parts.Requirement.former,
@@ -73,30 +76,45 @@ class Criteria(records.Spelled, records.Record):
                 metric has the wrong direction, or a release gate is
                 inconsistent with the declarations.
         """
-        parts.sanitize(self.metric, "policy.primary_metric")
+        parts.Canonical("policy.primary_metric").exact(self.metric)
         if not self.metrics:
+            logger.debug("evaluation policy requires metrics")
             raise errors.InputError("evaluation policy requires metrics")
-        metric_names = [metric.name for metric in self.metrics]
-        if len(metric_names) != len(set(metric_names)):
+        names = [metric.name for metric in self.metrics]
+        if len(names) != len(set(names)):
+            logger.debug("evaluation metrics must be unique")
             raise errors.InputError("evaluation metrics must be unique")
-        if self.metric not in metric_names:
+        if self.metric not in names:
+            logger.debug("primary_metric must be one of metrics")
             raise errors.InputError("primary_metric must be one of metrics")
         primary = next(
             metric for metric in self.metrics if metric.name == self.metric
         )
         if not primary.required:
+            logger.debug("primary_metric must be required")
             raise errors.InputError("primary_metric must be required")
-        supported_metrics = support.SUPPORTED_METRICS[self.task]
+        supported = support.SUPPORTED_METRICS[self.task]
         for metric in self.metrics:
             if metric.custom:
                 continue
-            if metric.name not in supported_metrics:
+            if metric.name not in supported:
+                logger.debug(
+                    "metric '%s' is unsupported for task '%s'",
+                    metric.name,
+                    self.task.value,
+                )
                 raise support.UnsupportedError(
                     f"metric '{metric.name}' is unsupported for task "
                     f"'{self.task.value}'"
                 )
             expected = support.METRIC_DIRECTIONS[metric.name]
             if expected is not metric.direction:
+                logger.debug(
+                    "metric '%s' has direction %s, not %s",
+                    metric.name,
+                    expected.value,
+                    metric.direction.value,
+                )
                 raise errors.InputError(
                     f"metric '{metric.name}' has direction "
                     f"{expected.value}, not {metric.direction.value}"
@@ -132,6 +150,12 @@ class Criteria(records.Spelled, records.Record):
             ),
         ):
             if choice not in supported[self.task]:
+                logger.debug(
+                    "%s '%s' is unsupported for task '%s'",
+                    kind,
+                    choice.value,
+                    self.task.value,
+                )
                 raise support.UnsupportedError(
                     f"{kind} '{choice.value}' is unsupported for task "
                     f"'{self.task.value}'"
@@ -146,13 +170,23 @@ class Criteria(records.Spelled, records.Record):
         """
         method = self.fairness.method
         if method not in support.SUPPORTED_FAIRNESS[self.task]:
+            logger.debug(
+                "fairness method '%s' is unsupported for task '%s'",
+                method.value,
+                self.task.value,
+            )
             raise support.UnsupportedError(
                 f"fairness method '{method.value}' is unsupported for task "
                 f"'{self.task.value}'"
             )
-        supported_metrics = support.FAIRNESS_METRICS.get(self.task, frozenset())
+        allowed = support.FAIRNESS_METRICS.get(self.task, frozenset())
         for metric in self.fairness.metrics:
-            if metric not in supported_metrics:
+            if metric not in allowed:
+                logger.debug(
+                    "fairness metric '%s' is unsupported for task '%s'",
+                    metric,
+                    self.task.value,
+                )
                 raise support.UnsupportedError(
                     f"fairness metric '{metric}' is unsupported for task "
                     f"'{self.task.value}'"
@@ -167,19 +201,31 @@ class Criteria(records.Spelled, records.Record):
             InputError: If a gate names an undeclared supported metric or has
                 a direction that differs from the declaration.
         """
-        declared_metrics = {metric.name: metric for metric in self.metrics}
+        declared = {metric.name: metric for metric in self.metrics}
         for gate in self.release.metrics:
-            declaration = declared_metrics.get(gate.metric)
+            declaration = declared.get(gate.metric)
             if declaration is None:
                 if gate.metric not in support.SUPPORTED_METRICS[self.task]:
+                    logger.debug(
+                        "metric '%s' is unsupported for task '%s'",
+                        gate.metric,
+                        self.task.value,
+                    )
                     raise support.UnsupportedError(
                         f"metric '{gate.metric}' is unsupported for task "
                         f"'{self.task.value}'"
                     )
+                logger.debug(
+                    "release metric gate '%s' is undeclared", gate.metric
+                )
                 raise errors.InputError(
                     f"release metric gate '{gate.metric}' is undeclared"
                 )
             if declaration.direction is not gate.direction:
+                logger.debug(
+                    "release metric gate '%s' has a mismatched direction",
+                    gate.metric,
+                )
                 raise errors.InputError(
                     f"release metric gate '{gate.metric}' has a mismatched "
                     "direction"
@@ -199,25 +245,35 @@ class Criteria(records.Spelled, records.Record):
                 method or a fairness method has no gates.
         """
         self.gatekeep()
-        for fairness_gate in self.release.fairness:
-            if fairness_gate.metric not in self.fairness.metrics:
-                raise errors.InputError(
-                    f"release fairness gate '{fairness_gate.metric}' is "
-                    "undeclared"
+        for gate in self.release.fairness:
+            if gate.metric not in self.fairness.metrics:
+                logger.debug(
+                    "release fairness gate '%s' is undeclared",
+                    gate.metric,
                 )
-        supported_diagnostics = support.SUPPORTED_DIAGNOSTICS[self.task]
-        for diagnostic_gate in self.release.diagnostics:
-            if diagnostic_gate.name not in supported_diagnostics:
+                raise errors.InputError(
+                    f"release fairness gate '{gate.metric}' is undeclared"
+                )
+        diagnostics = support.SUPPORTED_DIAGNOSTICS[self.task]
+        for gate in self.release.diagnostics:
+            if gate.name not in diagnostics:
+                logger.debug(
+                    "diagnostic '%s' is unsupported for task '%s'",
+                    gate.name,
+                    self.task.value,
+                )
                 raise support.UnsupportedError(
-                    f"diagnostic '{diagnostic_gate.name}' is unsupported for "
+                    f"diagnostic '{gate.name}' is unsupported for "
                     f"task '{self.task.value}'"
                 )
         declared = self.fairness.method is not support.Technique.NONE
         if not declared and self.release.fairness:
+            logger.debug("fairness release gates need a fairness declaration")
             raise errors.InputError(
                 "fairness release gates need a fairness declaration"
             )
         if declared and not self.release.fairness:
+            logger.debug("fairness declaration needs release fairness gates")
             raise errors.InputError(
                 "fairness declaration needs release fairness gates"
             )
@@ -225,11 +281,14 @@ class Criteria(records.Spelled, records.Record):
     def canonize(self) -> str:
         """Returns stable JSON suitable for hashing and evidence storage.
 
-        The JSON is the policy at version 1 (`records.anchor`), so a digest
-        of it does not change when a stored key is renamed.
+        The JSON is the policy at version 1 (`records.Record.anchor`), so a
+        digest of it does not change when a stored key is renamed.
+
+        Returns:
+            The version-1 policy as sorted, compact JSON.
         """
         return json.dumps(
-            records.anchor(self),
+            self.anchor(),
             allow_nan=False,
             ensure_ascii=True,
             separators=(",", ":"),
@@ -262,11 +321,18 @@ class Registry:
             ConfigError: If the task already has a policy.
         """
         if policy.task in self.records:
+            logger.debug(
+                "evaluation policy already registered for task '%s'",
+                policy.task.value,
+            )
             raise errors.ConfigError(
                 f"evaluation policy already registered for task "
                 f"'{policy.task.value}'"
             )
         self.records[policy.task] = policy
+        logger.debug(
+            "registered the evaluation policy of %s", policy.task.value
+        )
 
     def require(self, task: tasks.Task) -> Criteria:
         """Returns a task policy or rejects an undeclared task explicitly.
@@ -283,23 +349,35 @@ class Registry:
                 task.
         """
         if not isinstance(task, tasks.Task):
+            logger.debug("task must be Task")
             raise errors.KindError("task must be Task")
         policy = self.records.get(task)
         if policy is None:
+            logger.debug(
+                "no evaluation policy declared for task '%s'", task.value
+            )
             raise support.UndeclaredError(
                 f"no evaluation policy declared for task '{task.value}'"
             )
         return policy
 
     def tabulate(self) -> tuple[Criteria, ...]:
-        """Returns policies in deterministic task order."""
+        """Returns policies in deterministic task order.
+
+        Returns:
+            The registered policies, sorted by task value.
+        """
         return tuple(
             self.records[task]
             for task in sorted(self.records, key=lambda item: item.value)
         )
 
-    def to_dict(self) -> dict[str, Any]:
-        """Returns a deterministic JSON-compatible registry record."""
+    def encode(self) -> dict[str, Any]:
+        """Returns a deterministic JSON-compatible registry record.
+
+        Returns:
+            The schema version and the policies in task order.
+        """
         return {
             "schema_version": Criteria.latest(),
             "policies": [
@@ -308,9 +386,13 @@ class Registry:
         }
 
     def canonize(self) -> str:
-        """Returns stable JSON for the complete policy registry."""
+        """Returns stable JSON for the complete policy registry.
+
+        Returns:
+            The encoded registry as sorted, compact JSON.
+        """
         return json.dumps(
-            self.to_dict(),
+            self.encode(),
             allow_nan=False,
             ensure_ascii=True,
             separators=(",", ":"),
