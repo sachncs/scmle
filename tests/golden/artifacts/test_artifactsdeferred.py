@@ -19,6 +19,7 @@ whose output is a replay of one:
 from fractions import Fraction
 import json
 import pathlib
+import sys
 
 import numpy
 import pandas
@@ -392,7 +393,10 @@ class TestServing:
             },
         )
 
-    def test_command(self, golden, capsys):
+    def test_command(self, golden, capsys, monkeypatch):
+        # argparse names the program after argv[0]; fix it so the usage line
+        # does not depend on the launcher (pytest or python -m pytest).
+        monkeypatch.setattr(sys, "argv", ["pytest", "--help"])
         with pytest.raises(SystemExit) as stopped:
             command.main(["--help"])
         golden.check(
