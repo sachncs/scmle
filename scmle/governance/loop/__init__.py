@@ -23,7 +23,7 @@ What the loop does by itself, and how each rule behaves:
 * L2. Each challenger is registered in the ledger before it is scored, scored
   by an e-process on paired losses, and decided in registration order by
   alpha-spending over the declared number of challengers
-  (`sequential_tests.Sequence`), so the probability of any false promotion
+  (`spending.Sequence`), so the probability of any false promotion
   over the loop's lifetime is at most the promotion ``alpha``. A crossing
   becomes a `promotion_proposal`; the signed approval of the registry is
   still needed to move the champion alias.

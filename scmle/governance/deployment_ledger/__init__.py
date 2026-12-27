@@ -20,7 +20,7 @@ Row kinds (``open`` first and only once):
     A challenger's registration (``phase = "registered"``, before it is
     scored) and its decision (``phase = "decided"``) with the e-value, the
     alpha-spending level and the unspent level. Replay re-runs the
-    alpha-spending sequence (`sequential_tests.Sequence`, over the declared
+    alpha-spending sequence (`spending.Sequence`, over the declared
     horizon) over the decided rows and compares level, decision and unspent
     level exactly.
 ``promotion_proposal``, ``rollback_proposal``
@@ -120,7 +120,7 @@ from scmle.governance.deployment_ledger.kinds import ROLLOUT_DECISION
 from scmle.governance.deployment_ledger.kinds import ROLLOUT_EXPERIMENT
 from scmle.governance.deployment_ledger.kinds import thumbprint
 from scmle.governance.deployment_ledger.kinds import TICK
-from scmle.monitoring import sequential_tests
+from scmle.monitoring import spending
 
 __all__ = [
     "ALARM",
@@ -167,6 +167,6 @@ __all__ = [
     "Reply",
     "mapped",
     "parse",
-    "sequential_tests",
+    "spending",
     "thumbprint",
 ]

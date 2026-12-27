@@ -171,7 +171,7 @@ class Contest(risk.Risk):
         """Decides challengers in registration order by alpha-spending.
 
         Decides the first queued challenger once its evidence reaches its
-        alpha-spending level (`sequential_tests.Sequence`, fixed before it
+        alpha-spending level (`spending.Sequence`, fixed before it
         was scored) or it has used ``budget`` matured batches, then the
         next, and stops at the first that is neither. A rejection writes a
         promotion proposal. A challenger past the declared horizon has level

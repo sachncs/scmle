@@ -37,7 +37,7 @@ class Ledger(rules.Automation):
             policy: The loop policy as a JSON-ready mapping.
             alpha_promo: Probability of any false promotion over the
                 ledger's lifetime, spent across challengers in registration
-                order (`sequential_tests.Sequence`), as ``"p/q"``.
+                order (`spending.Sequence`), as ``"p/q"``.
             system_keys: Fingerprints of keys the system holds; attestations
                 signed with them are refused.
             horizon: Declared number of challengers; each gets

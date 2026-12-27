@@ -84,6 +84,7 @@ import scmle.governance.loop
 import scmle.governance.loop.warrant
 from scmle.monitoring import labels
 from scmle.monitoring import sequential_tests
+from scmle.monitoring import spending
 import scmle.monitoring.monitor
 
 STORE_PATH = scmle.certificates.DIRECTORY / "loop_certificates.json"
@@ -409,7 +410,7 @@ def elond_decisions(paths: numpy.ndarray, horizon: int) -> numpy.ndarray:
     Returns:
         A boolean array, True for each promoted challenger.
     """
-    sequence = sequential_tests.Sequence("1/20")
+    sequence = spending.Sequence("1/20")
     rejected = numpy.zeros(paths.shape[0], dtype=bool)
     pointer = 0
     for index in range(paths.shape[0]):
@@ -939,7 +940,7 @@ def sources() -> dict[str, list[Any]]:
         "H3": [sequential_tests.Mixture, streams.simulate, gate_h3],
         "H4": [
             sequential_tests.Mixture,
-            sequential_tests.Sequence,
+            spending.Sequence,
             sequence_gaps,
             eprocess_paths,
             elond_decisions,
