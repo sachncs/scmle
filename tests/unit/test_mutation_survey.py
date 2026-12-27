@@ -38,7 +38,7 @@ def text():
 def test_confidence_remediation_is_exact():
     first = clip("mem://a", transcript=text())
 
-    (finding,) = survey.confidence([first], [text()])
+    (finding,) = dataset.Dataset((first,)).confidence([text()])
 
     assert finding.remediation == (
         "Obtain confidence from the transcript provider or record why "
@@ -47,9 +47,9 @@ def test_confidence_remediation_is_exact():
 
 
 def test_drift_remediations_are_exact():
-    profiles = [clip("mem://a").profile()]
+    single = dataset.Dataset((clip("mem://a"),))
 
-    formats, shapes = survey.drift(profiles, ["a", "b"], [8, 16], [1])
+    formats, shapes = single.drift(["a", "b"], [8, 16], [1])
 
     assert formats.remediation == (
         "Select an explicit codec normalization policy before training."
@@ -62,7 +62,7 @@ def test_drift_remediations_are_exact():
 def test_conflicting_labels_carry_their_groups_as_evidence():
     groups = [{"hash": "h", "labels": ["x", "y"]}]
 
-    (finding,) = survey.risks("h", {"str:x": 1}, groups)
+    (finding,) = survey.Survey.risks("h", {"str:x": 1}, groups)
 
     assert finding.evidence == {"groups": groups}
 

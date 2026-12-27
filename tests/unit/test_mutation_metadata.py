@@ -21,7 +21,7 @@ def transcript(**changes) -> metadata.Transcript:
 
 
 def segment(start: float, end: float) -> metadata.Segment:
-    return metadata.Segment(start, end, "word")
+    return metadata.Segment(start_seconds=start, end_seconds=end, text="word")
 
 
 def test_a_blank_text_is_refused_by_its_lower_case_name() -> None:

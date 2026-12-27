@@ -60,34 +60,38 @@ def text(confidence=None, segments=()):
 
 
 def test_parse_reads_wav_metadata():
-    metadata = wav.parse(tone([0, 1, 2, 3], rate=4))
-    assert metadata == Metadata("wav", 4, 1, 4, 2)
+    metadata = wav.Wav(payload=tone([0, 1, 2, 3], rate=4)).parse()
+    assert metadata == Metadata(
+        format="wav", sample_rate=4, channels=1, frame_count=4, sample_width=2
+    )
     with pytest.raises(ValidationError, match="not a readable WAV"):
-        wav.parse(b"nonsense")
+        wav.Wav(payload=b"nonsense").parse()
 
 
 def test_scaled_decodes_every_supported_width():
-    samples, scale = wav.scaled(bytes([0, 128, 255]), 1)
+    samples, scale = wav.Width.of(1).decode(bytes([0, 128, 255]))
     assert samples.tolist() == [-1.0, 0.0, 127 / 128]
     assert scale == 1.0
-    samples, scale = wav.scaled(
-        numpy.array([16384, -32768], "<i2").tobytes(), 2
+    samples, scale = wav.Width.of(2).decode(
+        numpy.array([16384, -32768], "<i2").tobytes()
     )
     assert samples.tolist() == [0.5, -1.0]
     assert scale == 32768.0
-    samples, scale = wav.scaled(numpy.array([2**30], "<i4").tobytes(), 4)
+    samples, scale = wav.Width.of(4).decode(
+        numpy.array([2**30], "<i4").tobytes()
+    )
     assert samples.tolist() == [0.5]
     assert scale == 2.0**31
-    samples, scale = wav.scaled(bytes([0, 0, 0x40, 0, 0, 0x80]), 3)
+    samples, scale = wav.Width.of(3).decode(bytes([0, 0, 0x40, 0, 0, 0x80]))
     assert samples.tolist() == [0.5, -1.0]
     assert scale == 2.0**23
     with pytest.raises(ValidationError, match="sample width is unsupported"):
-        wav.scaled(b"\x00" * 5, 5)
+        wav.Width.of(5).decode(b"\x00" * 5)
 
 
 def test_statistics_measure_a_window_exactly():
     samples = numpy.array([1.0, -1.0, 0.0, 0.5])
-    values = wav.statistics(samples, 2, 4, 2, 32768.0)
+    values = wav.Wav.statistics(samples, 2, 4, 2, 32768.0)
     assert values == (
         0.125,
         0.625,
@@ -100,48 +104,48 @@ def test_statistics_measure_a_window_exactly():
         32768.0,
     )
     with pytest.raises(ValidationError, match="must be finite"):
-        wav.statistics(numpy.array([numpy.nan]), 1, 1, 1, 1.0)
+        wav.Wav.statistics(numpy.array([numpy.nan]), 1, 1, 1, 1.0)
 
 
 def test_statistics_thresholds_are_inclusive():
     edge = numpy.array([wav.CLIPPING_LEVEL, wav.SILENCE_LEVEL])
-    values = wav.statistics(edge, 1, 1, 2, 1.0)
+    values = wav.Wav.statistics(edge, 1, 1, 2, 1.0)
     assert values[4] == 0.5
     assert values[5] == 0.5
 
 
 def test_extract_reads_a_bounded_window():
     payload = tone([0, 16384, -16384, 32767], rate=4)
-    values, observed = wav.extract(payload, 2, start_frame=1)
+    values, observed = wav.Wav(payload=payload).extract(2, start=1)
     assert observed == 2
     assert values[0] == 0.0
     assert values[3] == 0.5
     assert values[6] == 0.5
     assert values[7] == 2.0
-    observed = wav.extract(payload, 100)[1]
+    observed = wav.Wav(payload=payload).extract(100)[1]
     assert observed == 4
-    observed = wav.extract(payload, 1, start_frame=3)[1]
+    observed = wav.Wav(payload=payload).extract(1, start=3)[1]
     assert observed == 1
 
 
 def test_extract_rejects_bad_windows():
     payload = tone([0, 1])
     with pytest.raises(errors.InputError, match="max_frames"):
-        wav.extract(payload, 0)
+        wav.Wav(payload=payload).extract(0)
     with pytest.raises(errors.InputError, match="start_frame"):
-        wav.extract(payload, 1, start_frame=-1)
+        wav.Wav(payload=payload).extract(1, start=-1)
     with pytest.raises(ValidationError, match="beyond the available"):
-        wav.extract(payload, 1, start_frame=2)
+        wav.Wav(payload=payload).extract(1, start=2)
     with pytest.raises(ValidationError, match="not a readable"):
-        wav.extract(b"junk", 1)
+        wav.Wav(payload=b"junk").extract(1)
 
 
 def test_pcm_round_trips_through_the_encoder():
     for width in (1, 2, 3, 4):
         parameters = (1, width, 8, 3, "NONE", "not compressed")
         values = numpy.array([[0.5], [-0.5], [0.0]])
-        payload = wav.encode(parameters, values)
-        decoded_parameters, decoded = wav.pcm(payload)
+        payload = wav.Wav.encode(parameters, values)
+        decoded_parameters, decoded = payload.pcm()
         assert decoded_parameters[:3] == (1, width, 8)
         assert decoded_parameters[3] == 3
         assert decoded == pytest.approx(values, abs=1 / 127)
@@ -149,31 +153,31 @@ def test_pcm_round_trips_through_the_encoder():
 
 def test_the_encoder_clips_and_rounds_to_the_width():
     parameters = (2, 2, 8, 1, "NONE", "not compressed")
-    payload = wav.encode(parameters, numpy.array([[2.0, -2.0]]))
-    decoded = wav.pcm(payload)[1]
+    payload = wav.Wav.encode(parameters, numpy.array([[2.0, -2.0]]))
+    decoded = payload.pcm()[1]
     assert decoded.tolist() == [[32767 / 32768, -32767 / 32768]]
-    one = wav.encode(
+    one = wav.Wav.encode(
         (1, 1, 8, 1, "NONE", "not compressed"), numpy.array([[1.0]])
     )
-    assert wav.pcm(one)[1].tolist() == [[127 / 128]]
+    assert one.pcm()[1].tolist() == [[127 / 128]]
 
 
 def test_the_encoder_rejects_bad_matrices_and_widths():
     parameters = (1, 2, 8, 1, "NONE", "not compressed")
     with pytest.raises(errors.InputError, match="frame-by-channel"):
-        wav.encode(parameters, numpy.array([0.0]))
+        wav.Wav.encode(parameters, numpy.array([0.0]))
     with pytest.raises(errors.InputError, match="frame-by-channel"):
-        wav.encode(parameters, numpy.array([[numpy.inf]]))
+        wav.Wav.encode(parameters, numpy.array([[numpy.inf]]))
     with pytest.raises(ValidationError, match="unsupported"):
-        wav.encode((1, 5, 8, 1, "NONE", "x"), numpy.array([[0.0]]))
+        wav.Wav.encode((1, 5, 8, 1, "NONE", "x"), numpy.array([[0.0]]))
     with pytest.raises(ValidationError, match="not a readable"):
-        wav.pcm(b"junk")
+        wav.Wav(payload=b"junk").pcm()
 
 
 def test_canonical_source_normalises_paths_and_uris():
-    assert sample.identify("  ") == "memory://"
-    assert sample.identify(" s3://b/k ") == "s3://b/k"
-    assert sample.identify("a.wav") == (
+    assert sample.Sample.identify("  ") == "memory://"
+    assert sample.Sample.identify(" s3://b/k ") == "s3://b/k"
+    assert sample.Sample.identify("a.wav") == (
         pathlib.Path("a.wav").resolve().as_uri()
     )
 
@@ -220,7 +224,10 @@ def test_from_bytes_needs_a_probe_for_other_containers():
     with pytest.raises(ValidationError, match="bad"):
         sample.Sample.decode(b"OggS", probe=refusing)
     built = sample.Sample.decode(
-        b"OggS", probe=lambda raw: Metadata("ogg", 10, 1, 5)
+        b"OggS",
+        probe=lambda raw: Metadata(
+            format="ogg", sample_rate=10, channels=1, frame_count=5
+        ),
     )
     assert built.metadata.format == "ogg"
 
@@ -228,34 +235,64 @@ def test_from_bytes_needs_a_probe_for_other_containers():
 def test_a_sample_validates_its_identity():
     payload = tone([0])
     digest = hashlib.sha256(payload).hexdigest()
-    metadata = wav.parse(payload)
+    metadata = wav.Wav(payload=payload).parse()
     with pytest.raises(errors.InputError, match="source"):
-        sample.Sample(" ", payload, digest, metadata)
+        sample.Sample(
+            source=" ", encoded=payload, file_hash=digest, metadata=metadata
+        )
     with pytest.raises(errors.InputError, match="group_id"):
-        sample.Sample("s", payload, digest, metadata, group=" ")
+        sample.Sample(
+            source="s",
+            encoded=payload,
+            file_hash=digest,
+            metadata=metadata,
+            group=" ",
+        )
     with pytest.raises(errors.InputError, match="SHA-256 hex digest"):
-        sample.Sample("s", payload, digest.upper(), metadata)
+        sample.Sample(
+            source="s",
+            encoded=payload,
+            file_hash=digest.upper(),
+            metadata=metadata,
+        )
     with pytest.raises(errors.InputError, match="SHA-256 hex digest"):
-        sample.Sample("s", payload, digest[:-1], metadata)
+        sample.Sample(
+            source="s",
+            encoded=payload,
+            file_hash=digest[:-1],
+            metadata=metadata,
+        )
     with pytest.raises(errors.InputError, match="does not match"):
-        sample.Sample("s", payload, "0" * 64, metadata)
+        sample.Sample(
+            source="s", encoded=payload, file_hash="0" * 64, metadata=metadata
+        )
     with pytest.raises(ValidationError, match="empty"):
-        sample.Sample("s", b"", digest, metadata)
+        sample.Sample(
+            source="s", encoded=b"", file_hash=digest, metadata=metadata
+        )
 
 
 def test_a_transcript_may_end_exactly_at_the_audio_end():
-    within = text(segments=(Segment(0.0, 0.5, "a"),))
+    within = text(
+        segments=(Segment(start_seconds=0.0, end_seconds=0.5, text="a"),)
+    )
     built = clip([0, 1, 2, 3], "mem://a", transcript=within)
     assert built.profile().transcript_segment_count == 1
     assert built.profile().transcript_present
-    beyond = text(segments=(Segment(0.0, 0.6, "a"),))
+    beyond = text(
+        segments=(Segment(start_seconds=0.0, end_seconds=0.6, text="a"),)
+    )
     with pytest.raises(ValidationError, match="exceeds audio duration"):
         clip([0, 1, 2, 3], "mem://a", transcript=beyond)
 
 
 def test_features_report_their_shape_and_a_writable_copy():
     features = evidence.Features(
-        ("a",), ("x", "y"), ((1.0, 2.0),), (1,), (False,)
+        sources=("a",),
+        names=("x", "y"),
+        values=((1.0, 2.0),),
+        observed=(1,),
+        truncated=(False,),
     )
     assert features.shape == (1, 2)
     matrix = features.materialize()
@@ -314,7 +351,11 @@ def test_prepare_features_appends_metadata_and_truncation():
 
 def test_prepare_features_needs_wav():
     other = sample.Sample.decode(
-        b"OggS", source="mem://o", probe=lambda raw: Metadata("ogg", 1, 1, 1)
+        b"OggS",
+        source="mem://o",
+        probe=lambda raw: Metadata(
+            format="ogg", sample_rate=1, channels=1, frame_count=1
+        ),
     )
     with pytest.raises(DecoderError, match="mem://o"):
         dataset.Dataset((other,)).prepare()
@@ -369,10 +410,17 @@ def test_curate_blocks_conflicting_labels_on_identical_audio():
 
 def test_confidence_warns_only_without_any_confidence():
     first = clip([0], "mem://a", transcript=text())
-    assert survey.confidence([first], [text(confidence=0.5)]) == []
-    scored = text(segments=(Segment(0.0, 0.1, "a", 0.4),))
-    assert survey.confidence([first], [scored]) == []
-    findings = survey.confidence([first], [text(), text()])
+    single = dataset.Dataset((first,))
+    assert single.confidence([text(confidence=0.5)]) == []
+    scored = text(
+        segments=(
+            Segment(
+                start_seconds=0.0, end_seconds=0.1, text="a", confidence=0.4
+            ),
+        )
+    )
+    assert single.confidence([scored]) == []
+    findings = single.confidence([text(), text()])
     assert (
         findings[0].identifier == "quality.audio-transcript-confidence-missing"
     )
@@ -381,26 +429,31 @@ def test_confidence_warns_only_without_any_confidence():
 
 
 def test_drift_flags_formats_rates_and_channels():
-    profiles = [clip([0], "mem://a").profile()]
-    assert survey.drift(profiles, ["wav"], [8], [1]) == []
-    names = [
-        f.identifier for f in survey.drift(profiles, ["a", "b"], [8], [1, 2])
-    ]
+    single = dataset.Dataset((clip([0], "mem://a"),))
+    assert single.drift(["wav"], [8], [1]) == []
+    names = [f.identifier for f in single.drift(["a", "b"], [8], [1, 2])]
     assert names == ["quality.audio-format-drift", "quality.audio-shape-drift"]
-    rate = survey.drift(profiles, ["wav"], [8, 16], [1])
+    rate = single.drift(["wav"], [8, 16], [1])
     assert rate[0].evidence == {"sample_rates": [8, 16], "channels": [1]}
 
 
 def test_risks_need_both_labelled_and_unlabelled_clips():
-    assert survey.risks("h", {"unlabeled": 2}, ()) == []
-    assert survey.risks("h", {"str:a": 2}, ()) == []
-    mixed = survey.risks("h", {"str:a": 1, "unlabeled": 1}, ())
+    assert survey.Survey.risks("h", {"unlabeled": 2}, ()) == []
+    assert survey.Survey.risks("h", {"str:a": 2}, ()) == []
+    mixed = survey.Survey.risks("h", {"str:a": 1, "unlabeled": 1}, ())
     assert mixed[0].scope == {"dataset": "h"}
 
 
 def test_transcription_summarises_coverage_and_confidence():
-    first = text(confidence=0.9, segments=(Segment(0.0, 0.1, "a", 0.2),))
-    summary = survey.transcription([first, text()], 4)
+    first = text(
+        confidence=0.9,
+        segments=(
+            Segment(
+                start_seconds=0.0, end_seconds=0.1, text="a", confidence=0.2
+            ),
+        ),
+    )
+    summary = survey.Survey.transcription([first, text()], 4)
     assert summary == {
         "transcript_coverage": 0.5,
         "transcript_sources": ["s"],

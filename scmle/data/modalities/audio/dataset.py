@@ -2,6 +2,7 @@
 
 import dataclasses
 import hashlib
+import logging
 
 from scmle.contracts import errors
 from scmle.data.modalities.audio.evidence import Features
@@ -10,9 +11,28 @@ from scmle.data.modalities.audio.metadata import DecoderError
 from scmle.data.modalities.audio.metadata import ValidationError
 from scmle.data.modalities.audio.sample import Sample
 from scmle.data.modalities.audio.survey import Survey
-from scmle.data.modalities.audio.wav import extract
-from scmle.data.modalities.curation import allocate
-from scmle.data.modalities.curation import proportions
+from scmle.data.modalities.audio.wav import Wav
+from scmle.data.modalities.curation import Holdout
+
+logger = logging.getLogger(__name__)
+
+# The columns `Dataset.prepare` writes: the nine signal statistics of
+# `Wav.extract`, then the metadata features.
+FEATURES = (
+    "mean_amplitude",
+    "mean_absolute_amplitude",
+    "rms_amplitude",
+    "peak_amplitude",
+    "clipping_fraction",
+    "silence_fraction",
+    "observed_duration_seconds",
+    "frames_observed",
+    "pcm_scale",
+    "duration_seconds",
+    "sample_rate",
+    "channels",
+    "sample_width",
+)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -37,12 +57,14 @@ class Dataset(Survey):
         """
         normalized = tuple(self.samples)
         if not normalized:
+            logger.debug("an audio dataset holds no sample")
             raise ValidationError(
                 "audio dataset must contain at least one sample",
                 {"code": "empty_dataset"},
             )
         sources = [sample.source for sample in normalized]
         if len(sources) != len(set(sources)):
+            logger.debug("an audio dataset holds duplicate sources")
             raise ValidationError(
                 "audio dataset contains duplicate sources",
                 {"code": "duplicate_source"},
@@ -74,62 +96,57 @@ class Dataset(Survey):
 
         Returns:
             Thirteen features per sample: nine signal statistics (see
-            `extract`), then duration in seconds, sample rate,
+            `Wav.extract`), then duration in seconds, sample rate,
             channel count and sample width (0 when unknown).
 
         Raises:
-            ValueError: If ``max_frames`` is below one or ``start_frame`` is
+            InputError: If ``max_frames`` is below one or ``start_frame`` is
                 negative.
             DecoderError: If a sample is not in WAV format.
         """
         if max_frames < 1:
+            logger.debug("max_frames %d is below one", max_frames)
             raise errors.InputError("max_frames must be at least one")
         if start_frame < 0:
+            logger.debug("start_frame %d is negative", start_frame)
             raise errors.InputError("start_frame must not be negative")
-        feature_names = (
-            "mean_amplitude",
-            "mean_absolute_amplitude",
-            "rms_amplitude",
-            "peak_amplitude",
-            "clipping_fraction",
-            "silence_fraction",
-            "observed_duration_seconds",
-            "frames_observed",
-            "pcm_scale",
-            "duration_seconds",
-            "sample_rate",
-            "channels",
-            "sample_width",
-        )
         rows = []
-        frames_observed = []
-        frames_truncated = []
+        seen = []
+        truncated = []
         for sample in self.samples:
             if sample.metadata.format.lower() != "wav":
+                logger.debug(
+                    "an audio sample is not WAV; features need a decoder"
+                )
                 raise DecoderError(
                     "audio signal features require a WAV decoder for "
                     f"'{sample.source}'"
                 )
-            signal_values, observed = extract(
-                sample.encoded, max_frames, start_frame
+            values, observed = Wav(payload=sample.encoded).extract(
+                max_frames, start_frame
             )
             rows.append(
                 (
-                    *signal_values,
+                    *values,
                     sample.metadata.seconds,
                     float(sample.metadata.sample_rate),
                     float(sample.metadata.channels),
                     float(sample.metadata.sample_width or 0),
                 )
             )
-            frames_observed.append(observed)
-            frames_truncated.append(observed < sample.metadata.frame_count)
+            seen.append(observed)
+            truncated.append(observed < sample.metadata.frame_count)
+        logger.debug(
+            "prepared %d audio feature rows, %d truncated",
+            len(rows),
+            sum(truncated),
+        )
         return Features(
             sources=tuple(sample.source for sample in self.samples),
-            names=feature_names,
+            names=FEATURES,
             values=tuple(rows),
-            observed=tuple(frames_observed),
-            truncated=tuple(frames_truncated),
+            observed=tuple(seen),
+            truncated=tuple(truncated),
         )
 
     def split(
@@ -155,36 +172,34 @@ class Dataset(Survey):
             remaining groups form the training set.
 
         Raises:
-            ValueError: If a fraction is outside [0, 1) or the fractions sum
+            InputError: If a fraction is outside [0, 1) or the fractions sum
                 to 1 or more.
         """
-        proportions(validation_fraction, test_fraction)
-        grouped: dict[str, list[Sample]] = {}
-        for sample in self.samples:
-            grouped.setdefault(sample.group or sample.source, []).append(sample)
-        validation_groups, test_groups = allocate(
-            grouped, validation_fraction, test_fraction, seed
+        holdout = Holdout(
+            validation=validation_fraction, test=test_fraction, seed=seed
         )
-
-        def sieve(excluded: set[str]) -> tuple[Sample, ...]:
-            return tuple(
-                sample
-                for sample in self.samples
-                if (sample.group or sample.source) not in excluded
-            )
-
-        validation = tuple(
-            sample
-            for sample in self.samples
-            if (sample.group or sample.source) in validation_groups
-        )
-        test = tuple(
-            sample
-            for sample in self.samples
-            if (sample.group or sample.source) in test_groups
+        groups = {sample.group or sample.source for sample in self.samples}
+        validation, test = holdout.allocate(groups)
+        logger.info(
+            "split %d audio groups: %d validation, %d test",
+            len(groups),
+            len(validation),
+            len(test),
         )
         return Split(
-            train=sieve(test_groups | validation_groups),
-            validation=validation,
-            test=test,
+            train=tuple(
+                sample
+                for sample in self.samples
+                if (sample.group or sample.source) not in test | validation
+            ),
+            validation=tuple(
+                sample
+                for sample in self.samples
+                if (sample.group or sample.source) in validation
+            ),
+            test=tuple(
+                sample
+                for sample in self.samples
+                if (sample.group or sample.source) in test
+            ),
         )

@@ -3,7 +3,7 @@
 A data block with `modality: audio` names a manifest table with a `path`
 column next to the target and any other columns, or a directory whose
 subdirectories name the labels of the clips inside them. Each clip is
-described in bounded chunks (`spectrum.describe`) into numeric features.
+described in bounded chunks (`spectrum.Trace.describe`) into numeric features.
 Clips that are copies or near-copies of each other (their band envelopes
 within `spectrum.RADIUS` over the bands above the floor) share a cohort,
 which the shared splitter keeps on one side of every split (MM-10).
@@ -28,7 +28,7 @@ PAIR = 2e-8
 
 
 class Audio(media.Media):
-    """Labelled audio clips, described by `spectrum.describe`."""
+    """Labelled audio clips, described by `spectrum.Trace.describe`."""
 
     name = "audio"
     suffixes = frozenset(
@@ -66,9 +66,9 @@ class Audio(media.Media):
             row: Its manifest row; not consulted.
 
         Returns:
-            Its features, digest and envelope (`spectrum.describe`).
+            Its features, digest and envelope (`spectrum.Trace.describe`).
         """
-        return spectrum.describe(path)
+        return spectrum.Trace.describe(path)
 
     def mask(self, envelopes: numpy.ndarray) -> numpy.ndarray:
         """Marks the cells above the floor.

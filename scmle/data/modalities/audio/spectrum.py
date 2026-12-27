@@ -1,6 +1,6 @@
 """Whole-clip audio description, read in bounded chunks.
 
-`describe` reads a clip once, `CHUNK` frames at a time, so the memory it
+`Trace.describe` reads a clip once, `CHUNK` frames at a time, so the memory it
 holds is bounded by the chunk whatever the clip's length (register row
 MM-6), and every frame of the clip counts towards every statistic (MM-13:
 nothing stops at a prefix). It returns the clip's features, the digest of
@@ -13,10 +13,12 @@ the optional `soundfile` library; without it such a clip raises
 `DecoderError` naming the library.
 """
 
+import abc
 from collections.abc import Iterator
 import dataclasses
 import hashlib
 import importlib
+import logging
 import math
 import pathlib
 from typing import Any
@@ -27,8 +29,10 @@ import numpy
 from scmle.data.modalities.audio.metadata import DecoderError
 from scmle.data.modalities.audio.metadata import ValidationError
 from scmle.data.modalities.audio.wav import CLIPPING_LEVEL
-from scmle.data.modalities.audio.wav import scaled
 from scmle.data.modalities.audio.wav import SILENCE_LEVEL
+from scmle.data.modalities.audio.wav import Width
+
+logger = logging.getLogger(__name__)
 
 CHUNK = 65_536
 """Frames decoded per step. 64 Ki frames of 8 channels as float64 is 4 MiB,
@@ -72,7 +76,7 @@ TINY = 1e-12
 """Power floor that keeps logarithms of silent frames finite."""
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Header:
     """What a clip's container says about its samples.
 
@@ -89,8 +93,11 @@ class Header:
     frames: int
 
 
-class Wave:
-    """A WAV clip read with the standard library.
+class Container(abc.ABC):
+    """A clip's container, read through the reader that recognises it.
+
+    Each subclass recognises its own file header; `open` picks the first
+    subclass, in definition order, that recognises a file.
 
     Attributes:
         path: The clip's file.
@@ -104,6 +111,76 @@ class Wave:
         """
         self.path = path
 
+    @classmethod
+    def open(cls, path: pathlib.Path) -> "Container":
+        """The reader of a clip's container.
+
+        Args:
+            path: The clip's file.
+
+        Returns:
+            `Wave` for a RIFF/WAVE file, else `Codec`.
+
+        Raises:
+            DecoderError: If the clip is not WAV and `soundfile` is missing.
+        """
+        with path.open("rb") as handle:
+            head = handle.read(12)
+        kind = next(
+            kind for kind in cls.__subclasses__() if kind.recognises(head)
+        )
+        logger.debug("reading an audio clip as %s", kind.__name__)
+        return kind(path)
+
+    @staticmethod
+    @abc.abstractmethod
+    def recognises(head: bytes) -> bool:
+        """Whether this reader handles a file starting with `head`.
+
+        Args:
+            head: The first twelve bytes of the file.
+
+        Returns:
+            True when this reader handles the file.
+        """
+
+    @abc.abstractmethod
+    def header(self) -> Header:
+        """Reads the header.
+
+        Returns:
+            The rate, channels, sample width and frame count.
+        """
+
+    @abc.abstractmethod
+    def blocks(self) -> Iterator[tuple[bytes, numpy.ndarray]]:
+        """Decodes the clip `CHUNK` frames at a time.
+
+        Yields:
+            The bytes of each chunk and its samples in [-1, 1], shaped
+            frames by channels.
+        """
+
+
+class Wave(Container):
+    """A WAV clip read with the standard library.
+
+    Attributes:
+        path: The clip's file.
+    """
+
+    @staticmethod
+    def recognises(head: bytes) -> bool:
+        """Whether the file is RIFF/WAVE.
+
+        Args:
+            head: The first twelve bytes of the file.
+
+        Returns:
+            True for a RIFF/WAVE header.
+        """
+        return head[:4] == b"RIFF" and head[8:12] == b"WAVE"
+
     def header(self) -> Header:
         """Reads the header.
 
@@ -116,12 +193,15 @@ class Wave:
         try:
             with wave.open(str(self.path), "rb") as opened:
                 return Header(
-                    opened.getframerate(),
-                    opened.getnchannels(),
-                    opened.getsampwidth(),
-                    opened.getnframes(),
+                    rate=opened.getframerate(),
+                    channels=opened.getnchannels(),
+                    width=opened.getsampwidth(),
+                    frames=opened.getnframes(),
                 )
         except (EOFError, wave.Error) as error:
+            logger.debug(
+                "an audio clip is not a readable WAV file", exc_info=True
+            )
             raise ValidationError(
                 f"'{self.path}' is not a readable WAV file",
                 {"code": "invalid_wav", "source": str(self.path)},
@@ -146,16 +226,19 @@ class Wave:
                     whole = len(raw) - len(raw) % (width * channels)
                     if not whole:
                         return
-                    samples = scaled(raw[:whole], width)[0]
+                    samples = Width.of(width).decode(raw[:whole])[0]
                     yield raw[:whole], samples.reshape(-1, channels)
         except (EOFError, wave.Error) as error:
+            logger.debug(
+                "an audio clip is not a readable WAV file", exc_info=True
+            )
             raise ValidationError(
                 f"'{self.path}' is not a readable WAV file",
                 {"code": "invalid_wav", "source": str(self.path)},
             ) from error
 
 
-class Codec:
+class Codec(Container):
     """A compressed clip read through the optional `soundfile` library.
 
     Attributes:
@@ -172,15 +255,31 @@ class Codec:
         Raises:
             DecoderError: If `soundfile` is not installed.
         """
-        self.path = path
+        super().__init__(path)
         try:
             self.library: Any = importlib.import_module("soundfile")
         except ImportError as error:
+            logger.debug(
+                "the optional soundfile library is not installed", exc_info=True
+            )
             raise DecoderError(
                 f"'{path.name}' is not WAV; reading it needs the optional "
                 "soundfile library (pip install soundfile)",
                 {"code": "decoder_missing", "source": str(path)},
             ) from error
+
+    @staticmethod
+    def recognises(head: bytes) -> bool:  # noqa: ARG004 -- Container.recognises; the fallback reads no header
+        """Whether this reader handles the file: any file `Wave` does not.
+
+        Args:
+            head: The first twelve bytes of the file.
+
+        Returns:
+            Always True; `Codec` is defined after `Wave`, so it is the
+            fallback.
+        """
+        return True
 
     def header(self) -> Header:
         """Reads the header.
@@ -194,11 +293,19 @@ class Codec:
         try:
             found = self.library.info(str(self.path))
         except RuntimeError as error:
+            logger.debug(
+                "an audio clip is not readable by soundfile", exc_info=True
+            )
             raise ValidationError(
                 f"'{self.path}' is not a readable audio file",
                 {"code": "invalid_audio", "source": str(self.path)},
             ) from error
-        return Header(found.samplerate, found.channels, 0, found.frames)
+        return Header(
+            rate=found.samplerate,
+            channels=found.channels,
+            width=0,
+            frames=found.frames,
+        )
 
     def blocks(self) -> Iterator[tuple[bytes, numpy.ndarray]]:
         """Decodes the clip `CHUNK` frames at a time.
@@ -212,37 +319,6 @@ class Codec:
         ):
             values = numpy.ascontiguousarray(block)
             yield values.tobytes(), values
-
-
-def reader(path: pathlib.Path) -> Wave | Codec:
-    """The reader of a clip's container.
-
-    Args:
-        path: The clip's file.
-
-    Returns:
-        `Wave` for a RIFF/WAVE file, else `Codec`.
-    """
-    with path.open("rb") as handle:
-        head = handle.read(12)
-    if head[:4] == b"RIFF" and head[8:12] == b"WAVE":
-        return Wave(path)
-    return Codec(path)
-
-
-def masks(rate: int, edges: tuple[float, ...]) -> numpy.ndarray:
-    """Assigns each frequency bin of an analysis frame to its band.
-
-    Args:
-        rate: Frames per second.
-        edges: Band edges in Hz.
-
-    Returns:
-        A bins by bands 0/1 matrix.
-    """
-    frequencies = numpy.fft.rfftfreq(WINDOW, 1.0 / rate)
-    band = numpy.searchsorted(numpy.asarray(edges), frequencies, side="right")
-    return numpy.eye(len(edges) + 1)[band]
 
 
 class Tally:
@@ -300,11 +376,28 @@ class Tally:
         self.spread = 0.0
         self.frames = 0
         self.segments = numpy.zeros((SEGMENTS, len(PRINT) + 1))
-        self.octaves = masks(header.rate, EDGES)
-        self.coarse = masks(header.rate, PRINT)
+        self.octaves = self.masks(header.rate, EDGES)
+        self.coarse = self.masks(header.rate, PRINT)
         self.hasher = hashlib.sha256(
             f"{header.rate}:{header.channels}:{header.width}".encode()
         )
+
+    @staticmethod
+    def masks(rate: int, edges: tuple[float, ...]) -> numpy.ndarray:
+        """Assigns each frequency bin of an analysis frame to its band.
+
+        Args:
+            rate: Frames per second.
+            edges: Band edges in Hz.
+
+        Returns:
+            A bins by bands 0/1 matrix.
+        """
+        frequencies = numpy.fft.rfftfreq(WINDOW, 1.0 / rate)
+        band = numpy.searchsorted(
+            numpy.asarray(edges), frequencies, side="right"
+        )
+        return numpy.eye(len(edges) + 1)[band]
 
     def add(self, raw: bytes, samples: numpy.ndarray) -> None:
         """Adds one chunk.
@@ -411,31 +504,33 @@ class Tally:
             "audio_channels": float(header.channels),
             "audio_width": float(header.width),
         }
-        return Trace(features, self.hasher.hexdigest(), envelope(self))
+        return Trace(
+            features=features,
+            digest=self.hasher.hexdigest(),
+            envelope=self.envelope(),
+        )
+
+    def envelope(self) -> tuple[float, ...]:
+        """The clip's band energy per time segment, in dB below its loudest.
+
+        Each cell is the energy of one fingerprint band in one time segment
+        (a band-energy fingerprint after Haitsma and Kalker, 2002), in dB
+        relative to the loudest cell and floored `FLOOR` dB below it.
+        Relative levels do not change with gain, and segments are fractions
+        of the clip, so a louder or quieter copy keeps its envelope; noise
+        `NOISE` dB below the signal moves no cell by more than `RADIUS` dB.
+
+        Returns:
+            `CELLS` levels in dB, segment by segment.
+        """
+        levels = 10.0 * numpy.log10(self.segments + TINY)
+        levels -= float(numpy.max(levels))
+        return tuple(
+            float(value) for value in numpy.maximum(levels, -FLOOR).flat
+        )
 
 
-def envelope(tally: Tally) -> tuple[float, ...]:
-    """The clip's band energy per time segment, in dB below its loudest.
-
-    Each cell is the energy of one fingerprint band in one time segment
-    (a band-energy fingerprint after Haitsma and Kalker, 2002), in dB
-    relative to the loudest cell and floored `FLOOR` dB below it. Relative
-    levels do not change with gain, and segments are fractions of the clip,
-    so a louder or quieter copy keeps its envelope; noise `NOISE` dB below
-    the signal moves no cell by more than `RADIUS` dB.
-
-    Args:
-        tally: The closed sums of a clip.
-
-    Returns:
-        `CELLS` levels in dB, segment by segment.
-    """
-    levels = 10.0 * numpy.log10(tally.segments + TINY)
-    levels -= float(numpy.max(levels))
-    return tuple(float(value) for value in numpy.maximum(levels, -FLOOR).flat)
-
-
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Trace:
     """What one clip yields.
 
@@ -449,40 +544,44 @@ class Trace:
     digest: str
     envelope: tuple[float, ...]
 
+    @classmethod
+    def describe(cls, path: pathlib.Path) -> "Trace":
+        """Reads a whole clip in bounded chunks and describes it.
 
-def describe(path: pathlib.Path) -> Trace:
-    """Reads a whole clip in bounded chunks and describes it.
+        Args:
+            path: The clip's file.
 
-    Args:
-        path: The clip's file.
+        Returns:
+            Its features, content digest and envelope.
 
-    Returns:
-        Its features, content digest and envelope.
-
-    Raises:
-        ValidationError: If the clip is unreadable, holds no frame, or a
-            feature is not finite.
-        DecoderError: If the clip is not WAV and `soundfile` is missing.
-    """
-    source = reader(path)
-    header = source.header()
-    if header.frames < 1 or header.rate < 1 or header.channels < 1:
-        raise ValidationError(
-            f"audio clip '{path}' holds no frames",
-            {"code": "empty_audio_frames", "source": str(path)},
-        )
-    tally = Tally(header)
-    for raw, samples in source.blocks():
-        tally.add(raw, samples)
-    if not tally.count:
-        raise ValidationError(
-            f"audio clip '{path}' holds no complete frame",
-            {"code": "empty_audio_frames", "source": str(path)},
-        )
-    trace = tally.finish()
-    if not numpy.isfinite(list(trace.features.values())).all():
-        raise ValidationError(
-            f"audio clip '{path}' gave a non-finite feature",
-            {"code": "non_finite_features", "source": str(path)},
-        )
-    return trace
+        Raises:
+            ValidationError: If the clip is unreadable, holds no frame, or a
+                feature is not finite.
+            DecoderError: If the clip is not WAV and `soundfile` is missing.
+        """
+        source = Container.open(path)
+        header = source.header()
+        if header.frames < 1 or header.rate < 1 or header.channels < 1:
+            logger.debug("an audio clip holds no frames")
+            raise ValidationError(
+                f"audio clip '{path}' holds no frames",
+                {"code": "empty_audio_frames", "source": str(path)},
+            )
+        tally = Tally(header)
+        for raw, samples in source.blocks():
+            tally.add(raw, samples)
+        if not tally.count:
+            logger.debug("an audio clip holds no complete frame")
+            raise ValidationError(
+                f"audio clip '{path}' holds no complete frame",
+                {"code": "empty_audio_frames", "source": str(path)},
+            )
+        trace = tally.finish()
+        if not numpy.isfinite(list(trace.features.values())).all():
+            logger.debug("an audio clip gave a non-finite feature")
+            raise ValidationError(
+                f"audio clip '{path}' gave a non-finite feature",
+                {"code": "non_finite_features", "source": str(path)},
+            )
+        logger.debug("described an audio clip of %d frames", header.frames)
+        return trace

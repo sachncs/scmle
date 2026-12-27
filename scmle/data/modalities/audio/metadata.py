@@ -1,11 +1,14 @@
 """Audio metadata, transcripts, profiles and their errors."""
 
 import dataclasses
+import logging
 import math
 from typing import ClassVar
 
 from scmle.contracts import errors
 from scmle.contracts import records
+
+logger = logging.getLogger(__name__)
 
 SHA256_HEX_LENGTH = 64
 
@@ -22,7 +25,7 @@ class DecoderError(errors.DataError):
     category = "audio_dependency"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Metadata:
     """Decoded metadata required to identify an audio sample.
 
@@ -49,14 +52,19 @@ class Metadata:
                 frame_count or a given sample_width is below one.
         """
         if not self.format.strip():
+            logger.debug("format must not be empty")
             raise errors.InputError("format must not be empty")
         if self.sample_rate < 1:
+            logger.debug("sample_rate must be positive")
             raise errors.InputError("sample_rate must be positive")
         if self.channels < 1:
+            logger.debug("channels must be positive")
             raise errors.InputError("channels must be positive")
         if self.frame_count < 1:
+            logger.debug("frame_count must be positive")
             raise errors.InputError("frame_count must be positive")
         if self.sample_width is not None and self.sample_width < 1:
+            logger.debug("sample_width must be positive when provided")
             raise errors.InputError(
                 "sample_width must be positive when provided"
             )
@@ -67,7 +75,7 @@ class Metadata:
         return self.frame_count / self.sample_rate
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Segment:
     """One time-local transcript segment with provenance and confidence.
 
@@ -97,20 +105,23 @@ class Segment:
             or self.start_seconds < 0
             or self.end_seconds <= self.start_seconds
         ):
+            logger.debug("transcript segment time bounds are invalid")
             raise errors.InputError(
                 "transcript segment time bounds are invalid"
             )
         if not self.text.strip():
+            logger.debug("transcript segment text must not be empty")
             raise errors.InputError("transcript segment text must not be empty")
         if self.confidence is not None and (
             isinstance(self.confidence, bool)
             or not math.isfinite(self.confidence)
             or not 0.0 <= self.confidence <= 1.0
         ):
+            logger.debug("transcript confidence must be in [0, 1]")
             raise errors.InputError("transcript confidence must be in [0, 1]")
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Transcript:
     """Immutable transcript output tied to its extraction provenance.
 
@@ -147,7 +158,7 @@ class Transcript:
             TypeError: If segments is not a tuple of
                 Segment.
         """
-        for field_name, value in (
+        for name, value in (
             ("text", self.text),
             ("source", self.source),
             ("provider", self.provider),
@@ -155,18 +166,20 @@ class Transcript:
             ("language", self.language),
         ):
             if not value.strip():
-                raise errors.InputError(
-                    f"transcript {field_name} must not be empty"
-                )
+                logger.debug("transcript %s must not be empty", name)
+                raise errors.InputError(f"transcript {name} must not be empty")
         if self.confidence is not None and (
             isinstance(self.confidence, bool)
             or not math.isfinite(self.confidence)
             or not 0.0 <= self.confidence <= 1.0
         ):
+            logger.debug("transcript confidence must be in [0, 1]")
             raise errors.InputError("transcript confidence must be in [0, 1]")
         if not isinstance(self.segments, tuple):
+            logger.debug("segments must be a tuple")
             raise errors.KindError("segments must be a tuple")
         if not all(isinstance(segment, Segment) for segment in self.segments):
+            logger.debug("segments must contain transcript segments")
             raise errors.KindError("segments must contain transcript segments")
         if any(
             current.start_seconds < previous.start_seconds
@@ -174,11 +187,12 @@ class Transcript:
                 self.segments, self.segments[1:], strict=False
             )
         ):
+            logger.debug("transcript segments must be ordered by start time")
             raise errors.InputError(
                 "transcript segments must be ordered by start time"
             )
 
-    def to_dict(self) -> dict[str, object]:
+    def encode(self) -> dict[str, object]:
         """Returns JSON-native transcript provenance.
 
         Returns:
@@ -188,7 +202,7 @@ class Transcript:
         return self.KEYS.upgrade(dataclasses.asdict(self))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Profile:
     """Bounded data-understanding summary for one audio sample.
 

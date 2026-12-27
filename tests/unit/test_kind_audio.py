@@ -70,10 +70,10 @@ def write(path, values, rate=RATE):
     matrix = values[:, None] if values.ndim == 1 else values
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(
-        modalities.audio.encode(
+        modalities.audio.Wav.encode(
             (matrix.shape[1], 2, rate, len(matrix), "NONE", "not compressed"),
             matrix,
-        )
+        ).payload
     )
     return path
 
@@ -156,7 +156,7 @@ def test_describing_a_long_clip_holds_a_bounded_working_set(tmp_path):
 
     tracemalloc.start()
     try:
-        trace = spectrum.describe(path)
+        trace = spectrum.Trace.describe(path)
         peak = tracemalloc.get_traced_memory()[1]
     finally:
         tracemalloc.stop()
@@ -169,7 +169,7 @@ def test_a_clip_without_frames_is_a_validation_error(tmp_path):
     """MM-16: a zero-frame WAV is bad data, not a missing dependency."""
     path = write(tmp_path / "empty.wav", numpy.zeros((0, 1)))
     with pytest.raises(modalities.audio.ValidationError) as caught:
-        spectrum.describe(path)
+        spectrum.Trace.describe(path)
     assert caught.value.details["code"] == "empty_audio_frames"
 
 
@@ -190,7 +190,7 @@ def test_a_compressed_clip_without_soundfile_names_the_library(tmp_path):
     path = tmp_path / "clip.flac"
     path.write_bytes(b"fLaC" + bytes(64))
     with pytest.raises(modalities.audio.DecoderError, match="soundfile"):
-        spectrum.describe(path)
+        spectrum.Trace.describe(path)
 
 
 def test_a_missing_file_or_path_column_is_a_data_error(tmp_path):
@@ -511,8 +511,8 @@ def test_a_flac_clip_is_described_through_soundfile(tmp_path):
     soundfile.write(tmp_path / "clip.flac", values, RATE)
     write(tmp_path / "clip.wav", values)
 
-    flac = spectrum.describe(tmp_path / "clip.flac")
-    wave = spectrum.describe(tmp_path / "clip.wav")
+    flac = spectrum.Trace.describe(tmp_path / "clip.flac")
+    wave = spectrum.Trace.describe(tmp_path / "clip.wav")
 
     assert flac.features["audio_duration"] == wave.features["audio_duration"]
     assert flac.features["audio_centroid"] == pytest.approx(

@@ -3,6 +3,7 @@
 from collections.abc import Callable
 import dataclasses
 import hashlib
+import logging
 import pathlib
 from typing import Self
 
@@ -13,30 +14,15 @@ from scmle.data.modalities.audio.metadata import Profile
 from scmle.data.modalities.audio.metadata import SHA256_HEX_LENGTH
 from scmle.data.modalities.audio.metadata import Transcript
 from scmle.data.modalities.audio.metadata import ValidationError
-from scmle.data.modalities.audio.wav import parse
+from scmle.data.modalities.audio.wav import Wav
 
-AudioProbe = Callable[[bytes], Metadata]
+logger = logging.getLogger(__name__)
 
-
-def identify(source: str | pathlib.Path) -> str:
-    """Returns a stable source identifier for a path or URI-like value.
-
-    Args:
-        source: A filesystem path, a value containing ``://``, or empty.
-
-    Returns:
-        ``memory://`` for an empty value, the stripped value itself when it
-        contains ``://``, otherwise the absolute resolved path as a file URI.
-    """
-    value = str(source).strip()
-    if not value:
-        return "memory://"
-    if "://" in value:
-        return value
-    return pathlib.Path(value).expanduser().resolve(strict=False).as_uri()
+Probe = Callable[[bytes], Metadata]
+"""A caller-owned codec probe: reads metadata from an encoded payload."""
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Sample:
     """Immutable encoded audio plus the metadata observed at ingestion.
 
@@ -72,35 +58,60 @@ class Sample:
         raw = bytes(self.encoded)
         object.__setattr__(self, "encoded", raw)
         if not self.source.strip():
+            logger.debug("source must not be empty")
             raise errors.InputError("source must not be empty")
         if self.group is not None and not self.group.strip():
+            logger.debug("group_id must not be empty when provided")
             raise errors.InputError("group_id must not be empty when provided")
         if self.transcript is not None and any(
             segment.end_seconds > self.metadata.seconds + 1e-9
             for segment in self.transcript.segments
         ):
+            logger.debug("transcript segment exceeds audio duration")
             raise ValidationError(
                 "transcript segment exceeds audio duration",
                 {"code": "transcript_out_of_range", "source": self.source},
             )
         if not raw:
+            logger.debug("audio payload is empty")
             raise ValidationError(
                 "audio payload is empty", {"code": "empty_payload"}
             )
         if len(self.file_hash) != SHA256_HEX_LENGTH or any(
             character not in "0123456789abcdef" for character in self.file_hash
         ):
+            logger.debug("file_hash must be a SHA-256 hex digest")
             raise errors.InputError("file_hash must be a SHA-256 hex digest")
         if hashlib.sha256(raw).hexdigest() != self.file_hash:
+            logger.debug("file_hash does not match encoded_bytes")
             raise errors.InputError("file_hash does not match encoded_bytes")
         object.__setattr__(self, "size", len(raw))
+
+    @staticmethod
+    def identify(source: str | pathlib.Path) -> str:
+        """Returns a stable source identifier for a path or URI-like value.
+
+        Args:
+            source: A filesystem path, a value containing ``://``, or empty.
+
+        Returns:
+            ``memory://`` for an empty value, the stripped value itself when
+            it contains ``://``, otherwise the absolute resolved path as a
+            file URI.
+        """
+        value = str(source).strip()
+        if not value:
+            return "memory://"
+        if "://" in value:
+            return value
+        return pathlib.Path(value).expanduser().resolve(strict=False).as_uri()
 
     @classmethod
     def decode(
         cls,
         encoded_bytes: bytes,
         source: str = "memory://",
-        probe: AudioProbe | None = None,
+        probe: Probe | None = None,
         max_bytes: int | None = 500 * 1024 * 1024,
         label: str | float | bool | None = None,
         group_id: str | None = None,
@@ -134,10 +145,16 @@ class Sample:
         """
         raw = bytes(encoded_bytes)
         if not raw:
+            logger.debug("audio payload is empty")
             raise ValidationError(
                 "audio payload is empty", {"code": "empty_payload"}
             )
         if max_bytes is not None and (max_bytes < 1 or len(raw) > max_bytes):
+            logger.debug(
+                "audio payload of %d bytes exceeds the limit %s",
+                len(raw),
+                max_bytes,
+            )
             raise ValidationError(
                 "audio payload exceeds the configured byte limit",
                 {
@@ -146,21 +163,10 @@ class Sample:
                     "max_bytes": max_bytes,
                 },
             )
-        if probe is None and not (raw[:4] == b"RIFF" and raw[8:12] == b"WAVE"):
-            raise DecoderError(
-                "this audio container requires an explicit codec probe"
-            )
-        try:
-            metadata = (probe or parse)(raw)
-        except ValidationError:
-            raise
-        except Exception as error:
-            raise DecoderError(
-                "the supplied audio probe could not decode the payload"
-            ) from error
-        stable_source = identify(source)
+        metadata = cls.examine(raw, probe)
+        logger.debug("decoded a %d-byte audio payload", len(raw))
         return cls(
-            source=stable_source,
+            source=cls.identify(source),
             encoded=raw,
             file_hash=hashlib.sha256(raw).hexdigest(),
             metadata=metadata,
@@ -168,6 +174,42 @@ class Sample:
             group=group_id,
             transcript=transcript,
         )
+
+    @staticmethod
+    def examine(raw: bytes, probe: Probe | None) -> Metadata:
+        """Reads the metadata of a payload through its codec probe.
+
+        Args:
+            raw: The encoded audio payload.
+            probe: Function that reads metadata from the payload. When None
+                the payload must be WAV.
+
+        Returns:
+            The payload's metadata.
+
+        Raises:
+            ValidationError: If the probe raises it.
+            DecoderError: If no probe is given for a payload that is
+                not WAV, or the probe fails with any other exception.
+        """
+        if probe is None and not (raw[:4] == b"RIFF" and raw[8:12] == b"WAVE"):
+            logger.debug("a non-WAV audio payload came without a codec probe")
+            raise DecoderError(
+                "this audio container requires an explicit codec probe"
+            )
+        try:
+            return Wav(payload=raw).parse() if probe is None else probe(raw)
+        except ValidationError:
+            raise
+        except Exception as error:
+            logger.debug(
+                "the audio probe failed: %s",
+                type(error).__name__,
+                exc_info=True,
+            )
+            raise DecoderError(
+                "the supplied audio probe could not decode the payload"
+            ) from error
 
     def profile(self) -> Profile:
         """Returns bounded metadata suitable for curation and data cards.

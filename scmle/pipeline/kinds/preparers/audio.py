@@ -297,7 +297,7 @@ class Audio(prepared.Preparer):
             raise errors.InputError(
                 "snr_db values must be finite and in [0, 120]"
             )
-        parameters, values = audio.pcm(sample.encoded, PROBED)
+        parameters, values = audio.Wav(payload=sample.encoded).pcm(PROBED)
         signal_rms = float(numpy.sqrt(numpy.mean(numpy.square(values))))
         if signal_rms <= 0.0:
             return prepared.unavailable(
@@ -463,7 +463,7 @@ def scenario(
     noise_rms = signal_rms / (10.0 ** (requested_snr / 20.0))
     mixed = values + randomizer.normal(0.0, noise_rms, size=values.shape)
     clipping_fraction = float(numpy.mean(numpy.abs(mixed) > 1.0))
-    payload = audio.encode(parameters, mixed)
+    payload = audio.Wav.encode(parameters, mixed).payload
     perturbed = audio.Sample.decode(
         payload,
         source=f"{sample.source}#noise-{requested_snr:g}",

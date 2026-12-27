@@ -1,13 +1,16 @@
 """Feature matrices and splits produced from an audio collection."""
 
 import dataclasses
+import logging
 
 import numpy
 
 from scmle.data.modalities.audio.sample import Sample
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True, slots=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Features:
     """Bounded numeric signal features with their observation boundary.
 
@@ -40,7 +43,7 @@ class Features:
         return numpy.asarray(self.values, dtype=numpy.float64).copy()
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Split:
     """Group-aware audio split that keeps related clips together.
 
