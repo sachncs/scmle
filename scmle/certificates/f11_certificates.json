@@ -2,11 +2,11 @@
   "dev_seed_base": 10000,
   "gates": {
     "A1": {
-      "code_hash": "0583c4a9f7e09f905b346e0237b3ff88a73fc114a37e147d42270eb8175984cd",
-      "method_hash": "c8bfe2900145e31c4a2e233a8ff878a77bcad88363decc190b44d29f9c92daa5",
+      "code_hash": "e26deb4506ed5343fcbffc716db19844ce04a3ba2533ab4ed82903fa7d6cf0b6",
+      "method_hash": "e19822ee01be3d9f5c4845289a3c767ff17d91cf9860ac05aefe62cac4ce41b0",
       "passed": true,
       "replicates": 200,
-      "seconds": 8.8,
+      "seconds": 9.7,
       "seeds": [
         0,
         200
@@ -76,7 +76,7 @@
         "1.6": 1.0
       },
       "replicates": 2000,
-      "seconds": 2.7,
+      "seconds": 2.8,
       "seeds": [
         0,
         2000
@@ -102,7 +102,7 @@
       "code_hash": "a207c64cc39084a10cc13ebac991e528840498d05f7adcfdaefe60ab692ff098",
       "passed": false,
       "replicates": 2000,
-      "seconds": 102.8,
+      "seconds": 109.1,
       "seeds": [
         0,
         2000
@@ -173,7 +173,7 @@
           0.02
         ]
       },
-      "code_hash": "5d9ac9ccd59b7b2d4302ffbff445001a9d971fdb97e3edfd651cf516fb5fef22",
+      "code_hash": "8dd71ff47e1cf5fc0af9117404b453f3c02cbd8917755f79ddb1e1d84ade7bb7",
       "minimum": 34,
       "null": {
         "treat_all/2000": {
@@ -213,7 +213,7 @@
         "1.5": 0.9133333333333333
       },
       "replicates": 2000,
-      "seconds": 70.4,
+      "seconds": 79.2,
       "seeds": [
         0,
         2000
@@ -311,7 +311,7 @@
         }
       },
       "replicates": 2000,
-      "seconds": 2.4,
+      "seconds": 2.5,
       "seeds": [
         0,
         2000
@@ -399,7 +399,7 @@
       },
       "passed": true,
       "replicates": 2000,
-      "seconds": 11.9,
+      "seconds": 12.7,
       "seeds": [
         0,
         2000
@@ -418,7 +418,7 @@
         "q95": 0.004483527626684906
       },
       "replicates": 20,
-      "seconds": 56.9,
+      "seconds": 58.7,
       "seeds": [
         0,
         20
@@ -468,7 +468,7 @@
       "passed": true,
       "rate": 0.0037,
       "replicates": 10000,
-      "seconds": 164.0,
+      "seconds": 169.6,
       "seeds": [
         0,
         10000
@@ -501,7 +501,7 @@
       "promotions": 6,
       "rate": 0.0012,
       "replicates": 5000,
-      "seconds": 11.5,
+      "seconds": 11.9,
       "seeds": [
         0,
         5000
@@ -530,7 +530,7 @@
       "floor": "none: reported",
       "passed": true,
       "replicates": 500,
-      "seconds": 4.0,
+      "seconds": 4.2,
       "seeds": [
         0,
         500
@@ -559,7 +559,7 @@
       "passed": true,
       "rate": 0.0019,
       "replicates": 10000,
-      "seconds": 15.0,
+      "seconds": 15.7,
       "seeds": [
         0,
         10000
@@ -594,7 +594,7 @@
         ]
       },
       "replicates": 1000,
-      "seconds": 5.8,
+      "seconds": 5.9,
       "seeds": [
         0,
         1000
@@ -641,7 +641,7 @@
         "rate": 0.001,
         "upper": 0.0031445178378896837
       },
-      "code_hash": "4793acd9d83dd643679c50f74295aa9f57759a497e710fd93e5e590ee5d9f5b4",
+      "code_hash": "9691f5bb39afc0ea0f5303de19154b1a762ae0b4b6022a88a104bf250ad0fa54",
       "false_rollback": {
         "rate": 0.0005,
         "rollbacks": 1,
@@ -667,7 +667,7 @@
       "promote_bound": 0.0338,
       "replicates": 2000,
       "rollback_bound": 0.0169,
-      "seconds": 89.4,
+      "seconds": 86.5,
       "seeds": [
         0,
         2000

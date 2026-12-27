@@ -3,7 +3,7 @@
   "gates": {
     "subgroup_holm": {
       "alpha": 0.05,
-      "code_hash": "ccbacf325e52525b4152292798d478f455c458f58e95c1f6838e39015245663b",
+      "code_hash": "cbca366c54d268984cce1e9f0155ccd06033b405135cd6416ef4f647d033ce55",
       "familywise_ceiling": 0.08450000000000008,
       "familywise_error_null": {
         "exact": [
@@ -118,7 +118,7 @@
       },
       "power_replicates": 500,
       "replicates": 2000,
-      "seconds": 19.9,
+      "seconds": 21.5,
       "seeds": [
         0,
         2000
