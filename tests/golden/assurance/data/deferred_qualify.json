@@ -2110,7 +2110,7 @@
     "skill": "Authority.GATING"
    },
    "notes": [
-    "published certificate for binary targets: stale",
+    "published certificate for binary targets: current",
     "on these rows the screen did not find the planted leak_threshold: a leak of that kind may remain undetected"
    ],
    "permutations": 199,
@@ -2129,7 +2129,7 @@
    "unchecked": []
   },
   "notes": [
-   "published certificate for binary targets: stale",
+   "published certificate for binary targets: current",
    "on these rows the screen did not find the planted leak_threshold: a leak of that kind may remain undetected"
   ],
   "store": {
@@ -4895,7 +4895,7 @@
     "skill": "Authority.GATING"
    },
    "notes": [
-    "published certificate for binary targets: stale",
+    "published certificate for binary targets: current",
     "on these rows the screen did not find the planted leak_threshold: a leak of that kind may remain undetected"
    ],
    "permutations": 199,
@@ -4914,7 +4914,7 @@
    "unchecked": []
   },
   "notes": [
-   "published certificate for binary targets: stale",
+   "published certificate for binary targets: current",
    "on these rows the screen did not find the planted leak_threshold: a leak of that kind may remain undetected"
   ],
   "store": {

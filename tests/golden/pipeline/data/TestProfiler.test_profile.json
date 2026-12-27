@@ -23,7 +23,7 @@
   },
   "note": "statistical suspicion only; not proof of leakage",
   "notes": [
-   "published certificate for binary targets: stale"
+   "published certificate for binary targets: current"
   ],
   "permutations": 294,
   "probe": {
@@ -206,7 +206,7 @@
  },
  "quality": [
   "column 'c' dropped: constant",
-  "leakage screen: published certificate for binary targets: stale"
+  "leakage screen: published certificate for binary targets: current"
  ],
  "risks": [],
  "statistics": {
