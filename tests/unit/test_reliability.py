@@ -20,7 +20,9 @@ from scmle.preparation import preprocessing
 def test_a_perfectly_confident_correct_model_has_no_error():
     probabilities = numpy.array([[1.0, 0.0], [0.0, 1.0]])
 
-    error, curve = reliability.topclass(probabilities, [0, 1], [0, 1])
+    error, curve = reliability.Confidence(
+        probabilities=probabilities, labels=[0, 1], classes=[0, 1]
+    ).topclass()
 
     assert error == 0.0
     assert curve[0]["accuracy"] == 1.0
@@ -30,7 +32,9 @@ def test_overconfidence_is_measured_as_the_gap_to_accuracy():
     probabilities = numpy.tile([0.9, 0.1], (10, 1))
     labels = [0] * 5 + [1] * 5  # right half the time at 0.9 confidence
 
-    error = reliability.topclass(probabilities, labels, [0, 1])[0]
+    error = reliability.Confidence(
+        probabilities=probabilities, labels=labels, classes=[0, 1]
+    ).topclass()[0]
 
     assert error == pytest.approx(0.4)
 

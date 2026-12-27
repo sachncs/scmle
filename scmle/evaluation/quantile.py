@@ -15,6 +15,7 @@ checked by `benchmarks.qualification.uncertainty_certify.gate_g3`. Compare
 
 from collections.abc import Sequence
 import dataclasses
+import logging
 from typing import Any
 
 import numpy
@@ -23,32 +24,45 @@ import pandas
 from scmle.contracts import errors
 from scmle.evaluation import conformal
 
+logger = logging.getLogger(__name__)
+
 LOWER_LEVEL = 0.05
 UPPER_LEVEL = 0.95
 
 
-def corridor(
-    lower_model: Any, upper_model: Any, features: pandas.DataFrame
-) -> tuple[numpy.ndarray, numpy.ndarray]:
-    """Uncalibrated band with the lower edge never above the upper.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Quantiles:
+    """Fitted low and high quantile models.
 
-    Separately fitted quantile models can cross; the edges are swapped back.
-
-    Args:
-        lower_model: Fitted model of the low quantile.
-        upper_model: Fitted model of the high quantile.
-        features: Rows to predict for.
-
-    Returns:
-        The lower and upper edges: the elementwise minimum and maximum of
-        the two predictions.
+    Attributes:
+        lower: Model predicting the low conditional quantile.
+        upper: Model predicting the high conditional quantile.
     """
-    low = numpy.asarray(lower_model.predict(features), dtype=float)
-    high = numpy.asarray(upper_model.predict(features), dtype=float)
-    return numpy.minimum(low, high), numpy.maximum(low, high)
+
+    lower: Any
+    upper: Any
+
+    def corridor(
+        self, features: pandas.DataFrame
+    ) -> tuple[numpy.ndarray, numpy.ndarray]:
+        """Uncalibrated band with the lower edge never above the upper.
+
+        Separately fitted quantile models can cross; the edges are swapped
+        back.
+
+        Args:
+            features: Rows to predict for.
+
+        Returns:
+            The lower and upper edges: the elementwise minimum and maximum
+            of the two predictions.
+        """
+        low = numpy.asarray(self.lower.predict(features), dtype=float)
+        high = numpy.asarray(self.upper.predict(features), dtype=float)
+        return numpy.minimum(low, high), numpy.maximum(low, high)
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Band:
     """Out-of-fold misses of the quantile band.
 
@@ -79,14 +93,14 @@ class Band:
             value and value minus upper.
 
         Raises:
-            ValueError: If there are fewer rows than
+            InputError: If there are fewer rows than
                 `conformal.Calibrator.checked` requires.
         """
         values = numpy.asarray(observed, dtype=float)
         low = numpy.asarray(lower, dtype=float)
         high = numpy.asarray(upper, dtype=float)
         misses = numpy.maximum(low - values, values - high)
-        return cls(conformal.Calibrator.checked(misses))
+        return cls(scores=conformal.Calibrator.checked(misses))
 
     def margin(self, coverage: float) -> float:
         """Widening (or tightening, when negative) that gives `coverage`.
@@ -99,27 +113,24 @@ class Band:
             too few rows for `coverage`.
 
         Raises:
-            ValueError: If `coverage` is not strictly between 0 and 1.
+            InputError: If `coverage` is not strictly between 0 and 1.
         """
         if not 0.0 < coverage < 1.0:
+            logger.debug("margin refused: coverage outside (0, 1)")
             raise errors.InputError(
                 "coverage must lie strictly between 0 and 1"
             )
-        return conformal.cutoff(numpy.asarray(self.scores), coverage)
+        return conformal.Calibrator.cutoff(numpy.asarray(self.scores), coverage)
 
 
-@dataclasses.dataclass(frozen=True)
-class Intervals:
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Intervals(Quantiles):
     """Fitted low and high quantile models plus their calibration.
 
     Attributes:
-        lower: Pipeline predicting the low conditional quantile.
-        upper: Pipeline predicting the high conditional quantile.
         band: Calibration misses.
     """
 
-    lower: Any
-    upper: Any
     band: Band
 
     def interval(
@@ -130,13 +141,12 @@ class Intervals:
         Args:
             features: Rows to predict for.
             coverage: Desired coverage, strictly between 0 and 1; an invalid
-                value is rejected by `Band.margin` with a
-                `ValueError`.
+                value is rejected by `Band.margin` with an `InputError`.
 
         Returns:
             The raw band widened by the margin on each side.
         """
-        low, high = self.native(features)
+        low, high = self.corridor(features)
         margin = self.band.margin(coverage)
         return low - margin, high + margin
 
@@ -170,16 +180,3 @@ class Intervals:
                 }
             )
         return curve
-
-    def native(
-        self, features: pandas.DataFrame
-    ) -> tuple[numpy.ndarray, numpy.ndarray]:
-        """The model band before calibration.
-
-        Args:
-            features: Rows to predict for.
-
-        Returns:
-            The lower and upper edges from `corridor`.
-        """
-        return corridor(self.lower, self.upper, features)

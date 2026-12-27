@@ -6,6 +6,7 @@ numbers are only meaningful for that hardware, which is recorded alongside.
 
 import dataclasses
 import io
+import logging
 import platform
 import time
 from typing import Any
@@ -15,11 +16,13 @@ import joblib
 import numpy
 import pandas
 
+logger = logging.getLogger(__name__)
+
 BYTES_PER_MB = 1024 * 1024
 LATENCY_ROWS = 30
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Usage:
     """Measured serving cost of a fitted candidate.
 
@@ -47,28 +50,64 @@ class Usage:
         """
         return dataclasses.asdict(self)
 
+    @classmethod
+    def measure(
+        cls,
+        estimator: Any,
+        features: pandas.DataFrame,
+        rows: int = LATENCY_ROWS,
+    ) -> "Usage":
+        """Measures serialized size and single-row prediction latency.
 
-@dataclasses.dataclass(frozen=True)
+        Args:
+            estimator: Fitted candidate.
+            features: Rows to time predictions on; only the first `rows`
+                are used.
+            rows: Maximum number of single-row predictions to time, after
+                one untimed warm-up prediction.
+
+        Returns:
+            The measured usage.
+        """
+        buffer = io.BytesIO()
+        joblib.dump(estimator, buffer)
+        sample = features.head(rows)
+        estimator.predict(sample.head(1))  # Warm-up, excluded from timing.
+        timings = []
+        for position in range(len(sample)):
+            started = time.perf_counter()
+            estimator.predict(sample.iloc[[position]])
+            timings.append((time.perf_counter() - started) * 1000.0)
+        usage = cls(
+            size=buffer.getbuffer().nbytes / BYTES_PER_MB,
+            latency=float(numpy.percentile(timings, 95)),
+            timed=len(timings),
+            machine=f"{platform.machine()} {platform.system()} "
+            f"python {platform.python_version()}",
+        )
+        logger.debug("serving cost measured over %d predictions", usage.timed)
+        return usage
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Constraints:
     """Serving constraints a candidate must satisfy.
 
     Attributes:
-        max_model_mb: Largest allowed serialized size.
-        max_p95_latency_ms: Largest allowed p95 single-row latency.
-        latency_safety_factor: Multiplier on the measured latency, for
-            serving hardware slower than this machine.
+        size: Largest allowed serialized size, in megabytes.
+        latency: Largest allowed p95 single-row latency, in milliseconds.
+        headroom: Multiplier on the measured latency, for serving hardware
+            slower than this machine.
     """
 
-    max_model_mb: float | None = None
-    max_p95_latency_ms: float | None = None
-    latency_safety_factor: float = 1.0
+    size: float | None = None
+    latency: float | None = None
+    headroom: float = 1.0
 
     @property
     def active(self) -> bool:
         """Whether any limit is set."""
-        return self.max_model_mb is not None or (
-            self.max_p95_latency_ms is not None
-        )
+        return self.size is not None or self.latency is not None
 
     def violations(self, usage: Usage) -> list[str]:
         """Lists the limits a measurement breaks.
@@ -78,54 +117,17 @@ class Constraints:
 
         Returns:
             One message per broken limit; empty when none is broken. Latency
-            is compared after multiplying by `latency_safety_factor`.
+            is compared after multiplying by `headroom`.
         """
         broken = []
-        if self.max_model_mb is not None and usage.size > self.max_model_mb:
-            broken.append(
-                f"model size {usage.size:.2f} MB > {self.max_model_mb} MB"
-            )
-        scaled = usage.latency * self.latency_safety_factor
-        if self.max_p95_latency_ms is not None and (
-            scaled > self.max_p95_latency_ms
-        ):
+        if self.size is not None and usage.size > self.size:
+            broken.append(f"model size {usage.size:.2f} MB > {self.size} MB")
+        scaled = usage.latency * self.headroom
+        if self.latency is not None and scaled > self.latency:
             broken.append(
                 f"p95 latency {scaled:.1f} ms (measured "
                 f"{usage.latency:.1f} ms x safety factor "
-                f"{self.latency_safety_factor:g}) > "
-                f"{self.max_p95_latency_ms} ms"
+                f"{self.headroom:g}) > "
+                f"{self.latency} ms"
             )
         return broken
-
-
-def measure(
-    estimator: Any, features: pandas.DataFrame, rows: int = LATENCY_ROWS
-) -> Usage:
-    """Measures serialized size and single-row prediction latency.
-
-    Args:
-        estimator: Fitted candidate.
-        features: Rows to time predictions on; only the first `rows` are
-            used.
-        rows: Maximum number of single-row predictions to time, after one
-            untimed warm-up prediction.
-
-    Returns:
-        The measured usage.
-    """
-    buffer = io.BytesIO()
-    joblib.dump(estimator, buffer)
-    sample = features.head(rows)
-    estimator.predict(sample.head(1))  # Warm-up, excluded from timing.
-    timings = []
-    for position in range(len(sample)):
-        started = time.perf_counter()
-        estimator.predict(sample.iloc[[position]])
-        timings.append((time.perf_counter() - started) * 1000.0)
-    return Usage(
-        size=buffer.getbuffer().nbytes / BYTES_PER_MB,
-        latency=float(numpy.percentile(timings, 95)),
-        timed=len(timings),
-        machine=f"{platform.machine()} {platform.system()} "
-        f"python {platform.python_version()}",
-    )

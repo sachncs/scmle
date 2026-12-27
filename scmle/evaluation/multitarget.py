@@ -1,6 +1,8 @@
 """Metrics over several targets, read off a multi-target estimator."""
 
+import abc
 import dataclasses
+import logging
 from typing import Any
 
 import numpy
@@ -9,124 +11,29 @@ from sklearn import metrics
 
 import scmle.contracts.metrics
 
-
-def f1_macro_labels(truth: numpy.ndarray, guess: numpy.ndarray) -> float:
-    """F-measure averaged over labels, each label counting equally.
-
-    Args:
-        truth: Observed 0/1 label matrix, `(rows, labels)`.
-        guess: Predicted 0/1 label matrix, same shape.
-
-    Returns:
-        The macro-averaged F-measure; undefined cases count as 0.
-    """
-    return float(
-        metrics.f1_score(
-            truth,
-            guess,
-            average="macro",
-            zero_division=0,  # pyright: ignore[reportArgumentType]  # scikit-learn infers zero_division as str from its "warn" default
-        )
-    )
+logger = logging.getLogger(__name__)
 
 
-def f1_micro_labels(truth: numpy.ndarray, guess: numpy.ndarray) -> float:
-    """F-measure over all label decisions pooled.
-
-    Args:
-        truth: Observed 0/1 label matrix, `(rows, labels)`.
-        guess: Predicted 0/1 label matrix, same shape.
-
-    Returns:
-        The micro-averaged F-measure; undefined cases count as 0.
-    """
-    return float(
-        metrics.f1_score(
-            truth,
-            guess,
-            average="micro",
-            zero_division=0,  # pyright: ignore[reportArgumentType]  # scikit-learn infers zero_division as str from its "warn" default
-        )
-    )
-
-
-def hamming(truth: numpy.ndarray, guess: numpy.ndarray) -> float:
-    """Share of label decisions that are wrong (lower is better).
-
-    Args:
-        truth: Observed 0/1 label matrix, `(rows, labels)`.
-        guess: Predicted 0/1 label matrix, same shape.
-
-    Returns:
-        The Hamming loss.
-    """
-    return float(metrics.hamming_loss(truth, guess))
-
-
-def subset_accuracy(truth: numpy.ndarray, guess: numpy.ndarray) -> float:
-    """Share of rows where every label is right.
-
-    Args:
-        truth: Observed label matrix, `(rows, labels)`.
-        guess: Predicted label matrix, same shape.
-
-    Returns:
-        The share of rows that match in every column.
-    """
-    return float(
-        (numpy.asarray(truth) == numpy.asarray(guess)).all(axis=1).mean()
-    )
-
-
-def r2(truth: numpy.ndarray, guess: numpy.ndarray) -> float:
-    """R-squared averaged over the target columns.
-
-    Args:
-        truth: Observed values.
-        guess: Predicted values, same shape as `truth`.
-
-    Returns:
-        The uniformly averaged R-squared.
-    """
-    return float(metrics.r2_score(truth, guess, multioutput="uniform_average"))
-
-
-def mae_mean_scaled(truth: numpy.ndarray, guess: numpy.ndarray) -> float:
-    """Mean absolute error with each column scaled by its spread.
-
-    Args:
-        truth: Observed values.
-        guess: Predicted values, same shape as `truth`.
-
-    Returns:
-        The mean over all entries of the absolute error divided by the
-        (population) standard deviation of the observed column, which is
-        taken as 1 if the column is constant.
-    """
-    truth = numpy.asarray(truth, dtype=float)
-    spread = numpy.where(truth.std(axis=0) > 0, truth.std(axis=0), 1.0)
-    return float((numpy.abs(truth - numpy.asarray(guess)) / spread).mean())
-
-
-FUNCTIONS = {
-    "f1_macro_labels": f1_macro_labels,
-    "f1_micro_labels": f1_micro_labels,
-    "hamming": hamming,
-    "subset_accuracy": subset_accuracy,
-    "r2_mean": r2,
-    "mae_scaled": mae_mean_scaled,
-}
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class Joint(scmle.contracts.metrics.Metric):
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Joint(scmle.contracts.metrics.Metric, abc.ABC):
     """A metric over all target columns.
 
-    Attributes:
-        kind: Key into `FUNCTIONS`.
+    Each subclass names one way of scoring the stacked target matrix by
+    overriding `measure`.
     """
 
-    kind: str = "f1_macro_labels"
+    @staticmethod
+    @abc.abstractmethod
+    def measure(truth: numpy.ndarray, guess: numpy.ndarray) -> float:
+        """Scores a predicted target matrix against the observed one.
+
+        Args:
+            truth: Observed target matrix, `(rows, targets)`.
+            guess: Predicted target matrix, same shape.
+
+        Returns:
+            The metric in its natural units and direction.
+        """
 
     def weightable(self) -> bool:
         """These scores are unweighted.
@@ -149,7 +56,7 @@ class Joint(scmle.contracts.metrics.Metric):
             lower is better, so higher is always better. Sample weights are
             ignored.
         """
-        function = FUNCTIONS[self.kind]
+        measure = self.measure
         sign = 1.0 if self.maximize else -1.0
 
         def score(
@@ -165,6 +72,136 @@ class Joint(scmle.contracts.metrics.Metric):
                 ]
             )
             guess = numpy.asarray(estimator.predict(features))
-            return sign * function(truth, guess)
+            return sign * measure(truth, guess)
 
         return score
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Macro(Joint):
+    """F-measure averaged over labels, each label counting equally."""
+
+    @staticmethod
+    def measure(truth: numpy.ndarray, guess: numpy.ndarray) -> float:
+        """Scores the macro-averaged F-measure.
+
+        Args:
+            truth: Observed 0/1 label matrix, `(rows, labels)`.
+            guess: Predicted 0/1 label matrix, same shape.
+
+        Returns:
+            The macro-averaged F-measure; undefined cases count as 0.
+        """
+        return float(
+            metrics.f1_score(
+                truth,
+                guess,
+                average="macro",
+                zero_division=0,  # pyright: ignore[reportArgumentType]  # scikit-learn infers zero_division as str from its "warn" default
+            )
+        )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Micro(Joint):
+    """F-measure over all label decisions pooled."""
+
+    @staticmethod
+    def measure(truth: numpy.ndarray, guess: numpy.ndarray) -> float:
+        """Scores the micro-averaged F-measure.
+
+        Args:
+            truth: Observed 0/1 label matrix, `(rows, labels)`.
+            guess: Predicted 0/1 label matrix, same shape.
+
+        Returns:
+            The micro-averaged F-measure; undefined cases count as 0.
+        """
+        return float(
+            metrics.f1_score(
+                truth,
+                guess,
+                average="micro",
+                zero_division=0,  # pyright: ignore[reportArgumentType]  # scikit-learn infers zero_division as str from its "warn" default
+            )
+        )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Hamming(Joint):
+    """Share of label decisions that are wrong (lower is better)."""
+
+    @staticmethod
+    def measure(truth: numpy.ndarray, guess: numpy.ndarray) -> float:
+        """Scores the Hamming loss.
+
+        Args:
+            truth: Observed 0/1 label matrix, `(rows, labels)`.
+            guess: Predicted 0/1 label matrix, same shape.
+
+        Returns:
+            The Hamming loss.
+        """
+        return float(metrics.hamming_loss(truth, guess))
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Subset(Joint):
+    """Share of rows where every label is right."""
+
+    @staticmethod
+    def measure(truth: numpy.ndarray, guess: numpy.ndarray) -> float:
+        """Scores the subset accuracy.
+
+        Args:
+            truth: Observed label matrix, `(rows, labels)`.
+            guess: Predicted label matrix, same shape.
+
+        Returns:
+            The share of rows that match in every column.
+        """
+        return float(
+            (numpy.asarray(truth) == numpy.asarray(guess)).all(axis=1).mean()
+        )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Rsquared(Joint):
+    """R-squared averaged over the target columns."""
+
+    @staticmethod
+    def measure(truth: numpy.ndarray, guess: numpy.ndarray) -> float:
+        """Scores the uniformly averaged R-squared.
+
+        Args:
+            truth: Observed values.
+            guess: Predicted values, same shape as `truth`.
+
+        Returns:
+            The uniformly averaged R-squared.
+        """
+        return float(
+            metrics.r2_score(truth, guess, multioutput="uniform_average")
+        )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Relative(Joint):
+    """Mean absolute error with each column scaled by its spread."""
+
+    @staticmethod
+    def measure(truth: numpy.ndarray, guess: numpy.ndarray) -> float:
+        """Scores the spread-scaled mean absolute error.
+
+        Args:
+            truth: Observed values.
+            guess: Predicted values, same shape as `truth`.
+
+        Returns:
+            The mean over all entries of the absolute error divided by the
+            (population) standard deviation of the observed column, which
+            is taken as 1 if the column is constant.
+        """
+        truth = numpy.asarray(truth, dtype=float)
+        spread = numpy.where(truth.std(axis=0) > 0, truth.std(axis=0), 1.0)
+        return float((numpy.abs(truth - numpy.asarray(guess)) / spread).mean())

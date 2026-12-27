@@ -180,7 +180,7 @@ def test_meter_times_every_row_when_time_allows(monkeypatch):
     board = context(seconds=1000.0)
     measured = []
     monkeypatch.setattr(
-        cost.resources,
+        cost.resources.Usage,
         "measure",
         lambda pipeline, features, rows: measured.append(rows) or "usage",
     )
@@ -196,7 +196,7 @@ def test_meter_times_fewer_rows_when_time_is_short(monkeypatch):
     ticks = iter([0.0, 1.0])
     board.services.clock = types.SimpleNamespace(monotonic=lambda: next(ticks))
     monkeypatch.setattr(
-        cost.resources,
+        cost.resources.Usage,
         "measure",
         lambda pipeline, features, rows: measured.append(rows) or "usage",
     )
@@ -219,7 +219,7 @@ def test_meter_times_at_least_one_row(monkeypatch):
     ticks = iter([0.0, 1.0])
     board.services.clock = types.SimpleNamespace(monotonic=lambda: next(ticks))
     monkeypatch.setattr(
-        cost.resources,
+        cost.resources.Usage,
         "measure",
         lambda pipeline, features, rows: measured.append(rows),
     )

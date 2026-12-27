@@ -24,8 +24,8 @@ def test_bigger_models_are_larger_and_slower():
     large = fitted(
         ensemble.RandomForestClassifier(n_estimators=300, random_state=0)
     )[0]
-    tiny = resources.measure(small, features)
-    big = resources.measure(large, features)
+    tiny = resources.Usage.measure(small, features)
+    big = resources.Usage.measure(large, features)
     assert big.size > 10 * tiny.size
     assert big.latency > tiny.latency
     assert tiny.timed == resources.LATENCY_ROWS and "python" in tiny.machine
@@ -34,23 +34,23 @@ def test_bigger_models_are_larger_and_slower():
 def test_measurement_does_not_modify_the_model_or_data():
     model, features = fitted(dummy.DummyClassifier())
     before = features.copy()
-    resources.measure(model, features)
+    resources.Usage.measure(model, features)
     pandas.testing.assert_frame_equal(features, before)
 
 
 def test_limits_report_each_violation():
-    usage = resources.Usage(5.0, 20.0, 30, "m")
+    usage = resources.Usage(size=5.0, latency=20.0, timed=30, machine="m")
     assert resources.Constraints().violations(usage) == []
     assert not resources.Constraints().active
-    limits = resources.Constraints(max_model_mb=1.0, max_p95_latency_ms=10.0)
+    limits = resources.Constraints(size=1.0, latency=10.0)
     broken = limits.violations(usage)
     assert limits.active and len(broken) == 2
     assert "size" in broken[0] and "latency" in broken[1]
-    assert resources.Constraints(max_model_mb=10.0).violations(usage) == []
+    assert resources.Constraints(size=10.0).violations(usage) == []
 
 
 def test_usage_serializes():
-    usage = resources.Usage(1.5, 2.5, 30, "m")
+    usage = resources.Usage(size=1.5, latency=2.5, timed=30, machine="m")
     assert usage.encode() == {
         "size": 1.5,
         "latency": 2.5,

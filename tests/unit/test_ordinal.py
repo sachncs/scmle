@@ -44,9 +44,9 @@ def test_predictions_are_valid_ranks_and_beat_a_constant_guess():
 
     assert set(numpy.unique(guess)) <= {0, 1, 2, 3}
     constant = numpy.full_like(guess, numpy.median(ranks[:600]))
-    assert ordinal.distance(ranks[600:], guess) < ordinal.distance(
-        ranks[600:], constant
-    )
+    assert ordinal.Distance.measure(
+        ranks[600:], guess
+    ) < ordinal.Distance.measure(ranks[600:], constant)
 
 
 def test_a_missing_top_level_still_gives_a_full_probability_row():
@@ -65,11 +65,13 @@ def test_quadratic_kappa_punishes_far_misses_more_than_near_ones():
     near = numpy.array([1, 1, 2, 3, 0, 1, 2, 2])
     far = numpy.array([3, 1, 2, 0, 0, 1, 2, 3])
 
-    assert ordinal.kappa(truth, near) > (ordinal.kappa(truth, far))
-    assert ordinal.kappa(truth, truth) == pytest.approx(1.0)
+    assert ordinal.Kappa.measure(truth, near) > (
+        ordinal.Kappa.measure(truth, far)
+    )
+    assert ordinal.Kappa.measure(truth, truth) == pytest.approx(1.0)
 
 
 def test_mean_absolute_class_error_counts_levels():
-    assert ordinal.distance(
+    assert ordinal.Distance.measure(
         numpy.array([0, 2, 3]), numpy.array([1, 2, 1])
     ) == pytest.approx(1.0)

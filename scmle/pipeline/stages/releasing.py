@@ -167,12 +167,12 @@ class Releasing(interface.Stage):
         partition = board.get(profiling.Partition)
         task = partition.task
         metric = partition.metric
-        policy = policies.derive(
-            task,
-            metric.name,
-            metric.maximize,
-            board.services.spec.problem.criteria,
-        )
+        policy = policies.Policy(
+            task=task,
+            metric=metric.name,
+            greater=metric.maximize,
+            criteria=board.services.spec.problem.criteria,
+        ).derive()
         if policy is None:
             return self.abstain(store)
 

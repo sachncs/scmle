@@ -276,7 +276,7 @@ class Explanation(core.Core):
                 raise errors.ArtifactError(
                     "this bundle has no quantile models to rank by"
                 )
-            lower, upper = self.quantile.native(frame)
+            lower, upper = self.quantile.corridor(frame)
             uncertainty = upper - lower
         order = numpy.argsort(-uncertainty, kind="stable")[:count]
         return pandas.DataFrame(

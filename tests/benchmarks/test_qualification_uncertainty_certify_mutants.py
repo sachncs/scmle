@@ -833,13 +833,13 @@ def test_g6_passes_only_when_the_weighted_floor_holds_and_beats_plain(
 def test_g9_passes_on_a_negative_upper_limit_and_a_small_residual(
     monkeypatch,
 ):
-    real_mint = uncertainty_certify.reconcile.mint
+    real_mint = uncertainty_certify.reconcile.Hierarchy.mint
 
     def residual(value):
         monkeypatch.setattr(
-            uncertainty_certify.reconcile,
-            "measure",
-            lambda matrix, summing: value,
+            uncertainty_certify.reconcile.Hierarchy,
+            "incoherence",
+            lambda self, matrix: value,
         )
 
     residual(0.0)
@@ -851,9 +851,9 @@ def test_g9_passes_on_a_negative_upper_limit_and_a_small_residual(
 
     residual(0.0)
     monkeypatch.setattr(
-        uncertainty_certify.reconcile,
+        uncertainty_certify.reconcile.Hierarchy,
         "mint",
-        lambda base_f, summing, w: real_mint(base_f, summing, w) + 1.9,
+        lambda self, base_f, w: real_mint(self, base_f, w) + 1.9,
     )
     worse = uncertainty_certify.gate_g9(4, 10_000)
     assert 0 < worse["upper_95"] < 1

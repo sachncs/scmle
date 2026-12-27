@@ -8,6 +8,7 @@ scmle/storage/objectstore.py MismatchError named by the Depot.get contract for b
 scmle/deploy/mocks.py do_PUT http.server calls do_<METHOD> on a request handler by name
 scmle/deploy/mocks.py do_HEAD http.server calls do_<METHOD> on a request handler by name
 scmle/serving/server/handler.py version_string http.server reads version_string on a request handler by name
+scmle/evaluation/influence.py [A-Z]* Influence.__init_subclass__ registers each subclass in Influence.registry, which bootstrap.Sample reads by metric name
 
 # Reviewed extension surfaces: referenced only by tests inside scmle/, but documented
 # or pinned elsewhere (named per symbol; the reason says where).
@@ -90,13 +91,13 @@ scmle/evaluation/conformal.py scarce documented extension surface: docs/API_STAB
 scmle/evaluation/ipcw.py reweight documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
 scmle/evaluation/ipcw.py uno documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
 scmle/evaluation/metrics.py register_metric documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
-scmle/evaluation/proper_scores.py weighted_interval_score documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
+scmle/evaluation/proper_scores.py interval documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
 scmle/evaluation/proper_scores.py crps documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
 scmle/evaluation/ranking.py cumulate documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
-scmle/evaluation/reconcile.py bottom_up documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
-scmle/evaluation/reconcile.py shrunk_covariance documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
+scmle/evaluation/reconcile.py aggregate documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
+scmle/evaluation/reconcile.py shrink documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
 scmle/evaluation/reconcile.py mint documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
-scmle/evaluation/reconcile.py coherence_residual documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
+scmle/evaluation/reconcile.py incoherence documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
 scmle/governance/escalation.py adjudicate documented extension surface: docs/API_STABILITY.md (closed loop, F13)
 scmle/governance/keyring.py retire documented: website/src/pages/docs/security.astro, docs/OPERATIONS_REHEARSAL.md (key retirement)
 scmle/governance/loop/contest.py surveil documented extension surface: docs/API_STABILITY.md (closed loop, F13); a never-list gate action

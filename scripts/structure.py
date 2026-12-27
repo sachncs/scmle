@@ -58,9 +58,8 @@ CAPITALS = re.compile(r"[A-Z][a-z0-9]*")
 BARE = frozenset({"ValueError", "TypeError", "RuntimeError"})
 LAYERS = pathlib.Path(__file__).with_name("layers.toml")
 # Multi-word names no count includes, each with the reason it must keep its
-# spelling: another library calls the first eighteen by name, the survival
-# scorers call `predict_survival` on any estimator by name, and a
-# certificate hashes the source of the last.
+# spelling: another library calls the first eighteen by name, and the
+# survival scorers call `predict_survival` on any estimator by name.
 SERVER = "http.server: BaseHTTPRequestHandler calls it by name"
 SOCKET = "socketserver: BaseServer calls it by name for each request"
 ESTIMATOR = "scikit-learn: the estimator API calls it by name"
@@ -86,10 +85,6 @@ EXEMPT = {
     "predict_survival": (
         "survival scorers (survival.Metric ibs) call estimator.predict_survival"
         " by name"
-    ),
-    "shrunk_covariance": (
-        "the uncertainty certificate hashes reconcile.shrunk_covariance;"
-        " renaming it invalidates the certificate"
     ),
 }
 

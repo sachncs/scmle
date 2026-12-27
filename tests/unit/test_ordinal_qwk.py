@@ -31,10 +31,12 @@ def test_qwk_matches_sklearn_on_the_declared_levels(absent: int | None) -> None:
     expected = metrics.cohen_kappa_score(
         truth, guess, weights="quadratic", labels=list(range(5))
     )
-    assert ordinal.kappa(truth, guess) == pytest.approx(expected, abs=TOLERANCE)
-    assert ordinal.kappa(truth, guess, levels=range(5)) == pytest.approx(
+    assert ordinal.Kappa.measure(truth, guess) == pytest.approx(
         expected, abs=TOLERANCE
     )
+    assert ordinal.Kappa.measure(
+        truth, guess, levels=range(5)
+    ) == pytest.approx(expected, abs=TOLERANCE)
 
 
 def test_qwk_keeps_an_absent_middle_level_as_a_gap() -> None:
@@ -45,16 +47,18 @@ def test_qwk_keeps_an_absent_middle_level_as_a_gap() -> None:
     )
     observed = metrics.cohen_kappa_score(truth, guess, weights="quadratic")
     assert abs(expected - observed) > TOLERANCE
-    assert ordinal.kappa(truth, guess) == pytest.approx(expected, abs=TOLERANCE)
+    assert ordinal.Kappa.measure(truth, guess) == pytest.approx(
+        expected, abs=TOLERANCE
+    )
 
 
 def test_qwk_refuses_ranks_outside_the_declared_levels() -> None:
     with pytest.raises(errors.InputError, match="outside the declared levels"):
-        ordinal.kappa(
+        ordinal.Kappa.measure(
             numpy.array([0, 1, 5]), numpy.array([0, 1, 2]), levels=range(3)
         )
 
 
 def test_qwk_refuses_empty_ranks() -> None:
     with pytest.raises(errors.InputError, match="at least one level rank"):
-        ordinal.kappa(numpy.array([]), numpy.array([]))
+        ordinal.Kappa.measure(numpy.array([]), numpy.array([]))

@@ -8,16 +8,21 @@ from scmle.evaluation import policies
 
 
 def test_empty_criteria_do_not_invent_release_thresholds():
-    assert policies.derive(tasks.Task.BINARY, "roc_auc", True, {}) is None
+    assert (
+        policies.Policy(
+            task=tasks.Task.BINARY, metric="roc_auc", greater=True, criteria={}
+        ).derive()
+        is None
+    )
 
 
 def test_criteria_become_directional_metric_and_evidence_gates():
-    policy = policies.derive(
-        tasks.Task.BINARY,
-        "roc_auc",
-        True,
-        {"roc_auc": 0.8, "log_loss": 0.4},
-    )
+    policy = policies.Policy(
+        task=tasks.Task.BINARY,
+        metric="roc_auc",
+        greater=True,
+        criteria={"roc_auc": 0.8, "log_loss": 0.4},
+    ).derive()
 
     assert policy is not None
     assert policy.metric == "roc_auc"
@@ -36,4 +41,9 @@ def test_unknown_metric_direction_fails_closed():
         evaluation.UnsupportedError,
         match="no declared release direction",
     ):
-        policies.derive(tasks.Task.BINARY, "roc_auc", True, {"unknown": 0.8})
+        policies.Policy(
+            task=tasks.Task.BINARY,
+            metric="roc_auc",
+            greater=True,
+            criteria={"unknown": 0.8},
+        ).derive()

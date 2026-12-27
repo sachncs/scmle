@@ -386,8 +386,12 @@ class Bundle(
         return {
             "brier_before": brier(before, labels, classes),
             "brier_after": brier(after, labels, classes),
-            "ece_before": reliability.topclass(before, labels, classes)[0],
-            "ece_after": reliability.topclass(after, labels, classes)[0],
+            "ece_before": reliability.Confidence(
+                probabilities=before, labels=labels, classes=classes
+            ).topclass()[0],
+            "ece_after": reliability.Confidence(
+                probabilities=after, labels=labels, classes=classes
+            ).topclass()[0],
         }
 
     def roundtrip(

@@ -117,8 +117,8 @@ def gain(
 ) -> verdict.Interval:
     """Mean NDCG gain of the scores' order over a random order.
 
-    Each scorable query (as `ranking.ndcgs` counts them: two rows or more,
-    something relevant) gives NDCG minus its `chance`; queries are the
+    Each scorable query (as `ranking.Queries.ndcgs` counts them: two rows or
+    more, something relevant) gives NDCG minus its `chance`; queries are the
     resampling unit of the percentile interval, since rows of one query are
     not independent.
 
@@ -133,11 +133,13 @@ def gain(
         The `gain` interval, null zero; NaN throughout when no query is
         scorable, which never supports the claim.
     """
-    values = scmle.evaluation.ranking.ndcgs(grades, points, labels)[0]
+    values = scmle.evaluation.ranking.Queries(
+        relevance=grades, scores=points, labels=labels
+    ).ndcgs()[0]
     baseline = numpy.asarray(
         [
             chance(grades[rows])
-            for rows in scmle.evaluation.ranking.group(labels)
+            for rows in scmle.evaluation.ranking.Queries.group(labels)
             if len(rows) >= scmle.evaluation.ranking.MIN_DOCUMENTS
             and grades[rows].max() > 0
         ]

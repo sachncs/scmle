@@ -22,108 +22,120 @@ covariance.
 Not implemented: top-down, ensembles of reconcilers, non-negativity.
 """
 
+import dataclasses
+import logging
+
 import numpy
+
+logger = logging.getLogger(__name__)
 
 DIAGONAL_FLOOR = 1e-12
 
 
-def aggregate(
-    bottom_forecasts: numpy.ndarray, summing: numpy.ndarray
-) -> numpy.ndarray:
-    """Coherent forecasts by summing the bottom-level forecasts.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Hierarchy:
+    """A hierarchy of series, given by its summing matrix.
 
-    Args:
-        bottom_forecasts: `(steps, m)` forecasts of the bottom series.
-        summing: `(n, m)` summing matrix.
-
-    Returns:
-        `(steps, n)` coherent forecasts of all series.
+    Attributes:
+        summing: `(n, m)` summing matrix `S` (all series by bottom series).
     """
-    coherent: numpy.ndarray = (
-        numpy.asarray(bottom_forecasts, dtype=float) @ numpy.asarray(summing).T
-    )
-    return coherent
 
+    summing: numpy.ndarray
 
-def shrunk_covariance(residuals: numpy.ndarray) -> numpy.ndarray:
-    """Covariance of residuals with off-diagonals shrunk toward zero.
+    def aggregate(self, bottom: numpy.ndarray) -> numpy.ndarray:
+        """Coherent forecasts by summing the bottom-level forecasts.
 
-    Args:
-        residuals: `(rows, n)` in-sample one-step errors of the base
-            forecasts of all `n` series.
+        Args:
+            bottom: `(steps, m)` forecasts of the bottom series.
 
-    Returns:
-        An `(n, n)` matrix with the sample variances (floored at
-        `DIAGONAL_FLOOR`) on the diagonal and the sample correlations
-        shrunk toward zero off the diagonal by the plug-in intensity
-        (clipped to [0, 1]). It is diagonal when the intensity is 1; it is
-        positive definite only if the shrunk correlation matrix is, which
-        is not guaranteed for little shrinkage with fewer rows than series.
-    """
-    values = numpy.asarray(residuals, dtype=float)
-    rows, count = values.shape
-    centred = values - values.mean(axis=0)
-    variance = (centred**2).sum(axis=0) / max(rows - 1, 1)
-    scale = numpy.sqrt(numpy.maximum(variance, DIAGONAL_FLOOR))
-    standard = centred / scale
-    correlation = standard.T @ standard / max(rows - 1, 1)
-    products = standard[:, :, None] * standard[:, None, :]
-    spread = products.var(axis=0, ddof=1) * rows / max(rows - 1, 1) ** 2
-    off = ~numpy.eye(count, dtype=bool)
-    squared = float((correlation[off] ** 2).sum())
-    intensity = (
-        1.0
-        if squared <= 0
-        else min(1.0, max(0.0, float(spread[off].sum()) / squared))
-    )
-    shrunk = numpy.where(off, (1.0 - intensity) * correlation, 1.0)
-    covariance: numpy.ndarray = shrunk * scale[:, None] * scale[None, :]
-    return covariance
+        Returns:
+            `(steps, n)` coherent forecasts of all series.
+        """
+        coherent: numpy.ndarray = (
+            numpy.asarray(bottom, dtype=float) @ numpy.asarray(self.summing).T
+        )
+        return coherent
 
+    @staticmethod
+    def shrink(residuals: numpy.ndarray) -> numpy.ndarray:
+        """Covariance of residuals with off-diagonals shrunk toward zero.
 
-def mint(
-    base_forecasts: numpy.ndarray,
-    summing: numpy.ndarray,
-    covariance: numpy.ndarray,
-) -> numpy.ndarray:
-    """Coherent forecasts by trace minimisation.
+        Args:
+            residuals: `(rows, n)` in-sample one-step errors of the base
+                forecasts of all `n` series.
 
-    Args:
-        base_forecasts: `(steps, n)` base forecasts of all series.
-        summing: `(n, m)` summing matrix.
-        covariance: `(n, n)` base-forecast error covariance `W`.
+        Returns:
+            An `(n, n)` matrix with the sample variances (floored at
+            `DIAGONAL_FLOOR`) on the diagonal and the sample correlations
+            shrunk toward zero off the diagonal by the plug-in intensity
+            (clipped to [0, 1]). It is diagonal when the intensity is 1; it
+            is positive definite only if the shrunk correlation matrix is,
+            which is not guaranteed for little shrinkage with fewer rows
+            than series.
+        """
+        values = numpy.asarray(residuals, dtype=float)
+        rows, count = values.shape
+        centred = values - values.mean(axis=0)
+        variance = (centred**2).sum(axis=0) / max(rows - 1, 1)
+        scale = numpy.sqrt(numpy.maximum(variance, DIAGONAL_FLOOR))
+        standard = centred / scale
+        correlation = standard.T @ standard / max(rows - 1, 1)
+        products = standard[:, :, None] * standard[:, None, :]
+        spread = products.var(axis=0, ddof=1) * rows / max(rows - 1, 1) ** 2
+        off = ~numpy.eye(count, dtype=bool)
+        squared = float((correlation[off] ** 2).sum())
+        intensity = (
+            1.0
+            if squared <= 0
+            else min(1.0, max(0.0, float(spread[off].sum()) / squared))
+        )
+        logger.debug("covariance shrinkage intensity %.3f", intensity)
+        shrunk = numpy.where(off, (1.0 - intensity) * correlation, 1.0)
+        covariance: numpy.ndarray = shrunk * scale[:, None] * scale[None, :]
+        return covariance
 
-    Returns:
-        `(steps, n)` reconciled forecasts `S G y_hat`.
+    def mint(
+        self, base: numpy.ndarray, covariance: numpy.ndarray
+    ) -> numpy.ndarray:
+        """Coherent forecasts by trace minimisation.
 
-    Raises:
-        numpy.linalg.LinAlgError: If `covariance` or `S' W^-1 S` is singular.
-    """
-    s = numpy.asarray(summing, dtype=float)
-    inverse = numpy.linalg.inv(numpy.asarray(covariance, dtype=float))
-    gain = numpy.linalg.solve(s.T @ inverse @ s, s.T @ inverse)
-    reconciled: numpy.ndarray = (
-        numpy.asarray(base_forecasts, dtype=float) @ (s @ gain).T
-    )
-    return reconciled
+        Args:
+            base: `(steps, n)` base forecasts of all series.
+            covariance: `(n, n)` base-forecast error covariance `W`.
 
+        Returns:
+            `(steps, n)` reconciled forecasts `S G y_hat`.
 
-def measure(forecasts: numpy.ndarray, summing: numpy.ndarray) -> float:
-    """Largest gap between each series and the sum of its bottom series.
+        Raises:
+            numpy.linalg.LinAlgError: If `covariance` or `S' W^-1 S` is
+                singular.
+        """
+        matrix = numpy.asarray(self.summing, dtype=float)
+        inverse = numpy.linalg.inv(numpy.asarray(covariance, dtype=float))
+        gain = numpy.linalg.solve(
+            matrix.T @ inverse @ matrix, matrix.T @ inverse
+        )
+        reconciled: numpy.ndarray = (
+            numpy.asarray(base, dtype=float) @ (matrix @ gain).T
+        )
+        return reconciled
 
-    The bottom series are taken to be the last `m` columns of `forecasts`
-    (`m` being the number of columns of `summing`); the row order of
-    `summing` is not checked against that assumption.
+    def incoherence(self, forecasts: numpy.ndarray) -> float:
+        """Largest gap between each series and the sum of its bottom series.
 
-    Args:
-        forecasts: `(steps, n)` forecasts of all series.
-        summing: `(n, m)` summing matrix.
+        The bottom series are taken to be the last `m` columns of
+        `forecasts` (`m` being the number of columns of `summing`); the row
+        order of `summing` is not checked against that assumption.
 
-    Returns:
-        The largest absolute difference between a forecast and the sum of
-        the bottom forecasts that make it up, over all steps and series.
-    """
-    s = numpy.asarray(summing, dtype=float)
-    values = numpy.asarray(forecasts, dtype=float)
-    bottom = values[:, -s.shape[1] :]
-    return float(numpy.abs(values - bottom @ s.T).max())
+        Args:
+            forecasts: `(steps, n)` forecasts of all series.
+
+        Returns:
+            The largest absolute difference between a forecast and the sum
+            of the bottom forecasts that make it up, over all steps and
+            series.
+        """
+        matrix = numpy.asarray(self.summing, dtype=float)
+        values = numpy.asarray(forecasts, dtype=float)
+        bottom = values[:, -matrix.shape[1] :]
+        return float(numpy.abs(values - bottom @ matrix.T).max())

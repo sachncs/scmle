@@ -5,12 +5,15 @@ batch and only the predictions are kept. These estimators hand the stored
 predictions back, so every metric works unchanged.
 """
 
+import logging
 from typing import Any
 
 import numpy
 from sklearn import base
 
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 
 class Replay(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn is untyped
@@ -60,9 +63,10 @@ class Replay(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn is untyp
             The probabilities given at construction.
 
         Raises:
-            ValueError: If no probabilities were stored.
+            InputError: If no probabilities were stored.
         """
         if self.probabilities is None:
+            logger.debug("replay refused: no probabilities were stored")
             raise errors.InputError("no probabilities were stored")
         return self.probabilities
 

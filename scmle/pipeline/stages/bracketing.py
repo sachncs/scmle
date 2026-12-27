@@ -155,20 +155,19 @@ class Bracketing(diagnosis.Diagnosis):
             evaluate = numpy.asarray(evaluate_positions)
             train_x = split.features.iloc[fit]
             train_y = split.target.iloc[fit]
-            low, high = quantile.corridor(
-                build(quantile.LOWER_LEVEL).fit(train_x, train_y),
-                build(quantile.UPPER_LEVEL).fit(train_x, train_y),
-                split.features.iloc[evaluate],
-            )
+            low, high = quantile.Quantiles(
+                lower=build(quantile.LOWER_LEVEL).fit(train_x, train_y),
+                upper=build(quantile.UPPER_LEVEL).fit(train_x, train_y),
+            ).corridor(split.features.iloc[evaluate])
             observed.extend(split.target.iloc[evaluate])
             lows.extend(low)
             highs.extend(high)
         if len(observed) < conformal.MIN_CALIBRATION_ROWS:
             return None
         return quantile.Intervals(
-            build(quantile.LOWER_LEVEL).fit(split.features, split.target),
-            build(quantile.UPPER_LEVEL).fit(split.features, split.target),
-            quantile.Band.calibrate(observed, lows, highs),
+            lower=build(quantile.LOWER_LEVEL).fit(split.features, split.target),
+            upper=build(quantile.UPPER_LEVEL).fit(split.features, split.target),
+            band=quantile.Band.calibrate(observed, lows, highs),
         )
 
     def gauge(

@@ -29,7 +29,11 @@ def test_ndcg_matches_scikit_learn_on_one_query():
     truth = numpy.array([3, 2, 3, 0, 1, 2])
     scores = numpy.array([0.1, 0.9, 0.8, 0.2, 0.3, 0.7])
 
-    ours = ranking.ndcg(truth, scores, numpy.zeros(6), cutoff=5)
+    ours = ranking.Ndcg.measure(
+        ranking.Queries(
+            relevance=truth, scores=scores, labels=numpy.zeros(6), cutoff=5
+        )
+    )
 
     expected = metrics.ndcg_score(truth[None], scores[None], k=5)
     assert ours == pytest.approx(expected)
@@ -39,8 +43,16 @@ def test_a_perfect_order_scores_one_and_a_reversed_one_less():
     truth = numpy.array([3, 2, 1, 0, 3, 2, 1, 0])
     queries = numpy.array([0] * 4 + [1] * 4)
 
-    perfect = ranking.ndcg(truth, truth.astype(float), queries)
-    reversed_order = ranking.ndcg(truth, -truth.astype(float), queries)
+    perfect = ranking.Ndcg.measure(
+        ranking.Queries(
+            relevance=truth, scores=truth.astype(float), labels=queries
+        )
+    )
+    reversed_order = ranking.Ndcg.measure(
+        ranking.Queries(
+            relevance=truth, scores=-truth.astype(float), labels=queries
+        )
+    )
 
     assert perfect == pytest.approx(1.0) and reversed_order < perfect
 
@@ -50,14 +62,18 @@ def test_queries_with_nothing_relevant_are_skipped():
     scores = numpy.array([1.0, 2.0, 3.0, 5.0, 1.0, 2.0])
     queries = numpy.array([0, 0, 0, 1, 1, 1])
 
-    assert ranking.ndcg(truth, scores, queries) == pytest.approx(1.0)
+    assert ranking.Ndcg.measure(
+        ranking.Queries(relevance=truth, scores=scores, labels=queries)
+    ) == pytest.approx(1.0)
 
 
 def test_average_precision_counts_hits_by_position():
     truth = numpy.array([1, 0, 1, 0])
     scores = numpy.array([4.0, 3.0, 2.0, 1.0])
 
-    value = ranking.mean_average_precision(truth, scores, numpy.zeros(4))
+    value = ranking.Precision.measure(
+        ranking.Queries(relevance=truth, scores=scores, labels=numpy.zeros(4))
+    )
 
     assert value == pytest.approx((1 / 1 + 2 / 3) / 2)
 
@@ -109,14 +125,21 @@ def test_library_rankers_learn_the_ordering(library, learner):
 
     model = learner().fit(features, grade, group=sizes)
 
-    value = ranking.ndcg(
-        grade, model.predict(features), frame["query"], cutoff=3
+    value = ranking.Ndcg.measure(
+        ranking.Queries(
+            relevance=grade,
+            scores=model.predict(features),
+            labels=frame["query"],
+            cutoff=3,
+        )
     )
-    chance = ranking.ndcg(
-        grade,
-        numpy.random.default_rng(0).normal(size=len(grade)),
-        frame["query"],
-        cutoff=3,
+    chance = ranking.Ndcg.measure(
+        ranking.Queries(
+            relevance=grade,
+            scores=numpy.random.default_rng(0).normal(size=len(grade)),
+            labels=frame["query"],
+            cutoff=3,
+        )
     )
     assert value > chance + 0.05
 
@@ -126,7 +149,9 @@ def test_reciprocal_rank_is_one_over_the_first_relevant_position():
     scores = numpy.array([4.0, 3.0, 2.0, 1.0, 4.0, 3.0, 2.0, 1.0])
     queries = numpy.array([0] * 4 + [1] * 4)
 
-    value = ranking.mrr(truth, scores, queries)
+    value = ranking.Reciprocal.measure(
+        ranking.Queries(relevance=truth, scores=scores, labels=queries)
+    )
 
     assert value == pytest.approx((1 / 3 + 1 / 1) / 2)
 
@@ -136,7 +161,16 @@ def test_precision_and_recall_at_k_count_hits_in_the_top():
     scores = numpy.array([5.0, 4.0, 3.0, 2.0, 1.0])
     queries = numpy.zeros(5)
 
-    assert ranking.topk(truth, scores, queries, cutoff=2) == 0.5
-    assert ranking.recall(truth, scores, queries, cutoff=3) == pytest.approx(
-        2 / 3
+    assert (
+        ranking.Topk.measure(
+            ranking.Queries(
+                relevance=truth, scores=scores, labels=queries, cutoff=2
+            )
+        )
+        == 0.5
     )
+    assert ranking.Recall.measure(
+        ranking.Queries(
+            relevance=truth, scores=scores, labels=queries, cutoff=3
+        )
+    ) == pytest.approx(2 / 3)

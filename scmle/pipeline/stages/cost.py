@@ -273,7 +273,7 @@ def meter(
             f"timed {rows} of {resources.LATENCY_ROWS} rows: one prediction "
             f"takes about {single:.2f} s and {max(left, 0.0):.1f} s remain",
         )
-    return resources.measure(pipeline, features, rows)
+    return resources.Usage.measure(pipeline, features, rows)
 
 
 def dimensions(
