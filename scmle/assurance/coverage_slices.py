@@ -6,8 +6,8 @@ read. For each level of a slice the report gives the number of rows, the
 share covered with its Clopper-Pearson interval and the mean width (regression)
 or set size (classification).
 
-The per-slice flag (`coverage.undercovered`) replaces the Holm flag of
-`coverage.stratify`, whose measured familywise false-flag rate was
+The per-slice flag (`coverage.Coverage.undercovered`) replaces the Holm flag
+of `coverage.Coverage.stratify`, whose measured familywise false-flag rate was
 0.0755 against a bound of 0.0597: each slice is tested against the nominal
 level less a margin fixed in advance (0.05) and Holm is applied over the
 family. It gates only if the slice-flag entry of
@@ -92,7 +92,7 @@ class Gate:
             sizes: Interval width or set size, per row of the slice.
             level: Confidence level of the coverage interval.
             verdict: The slice's `flagged` and `p_value` from
-                `coverage.undercovered`.
+                `coverage.Coverage.undercovered`.
 
         Returns:
             Its counts, coverage with interval, mean size (None if any size
@@ -101,7 +101,9 @@ class Gate:
         """
         rows = len(held)
         hits = int(held.sum())
-        lower, upper = coverage.clopper_pearson(hits, rows, level)
+        lower, upper = coverage.Binomial(covered=hits, rows=rows).interval(
+            level=level
+        )
         gating = self.status == GATING
         return {
             "slice": name,
@@ -125,13 +127,13 @@ def fingerprint() -> str:
     """Hash of the package code the slice-flag certificate measured.
 
     Returns:
-        The code hash of `coverage.undercovered`, `coverage.stepdown`
-        and `coverage.deficit`.
+        The code hash of `coverage.Coverage.undercovered`,
+        `coverage.Holm.rejected` and `coverage.Binomial.deficit`.
     """
     return certificates.fingerprint(
-        coverage.undercovered,
-        coverage.stepdown,
-        coverage.deficit,
+        coverage.Coverage.undercovered,
+        coverage.Holm.rejected,
+        coverage.Binomial.deficit,
     )
 
 
@@ -225,8 +227,8 @@ def summary(
     """Coverage, mean size and the margin flag of each slice level.
 
     With `calibration`, the flag's null is the beta-binomial of a shared
-    conformal quantile of that many scores (`coverage.deficit`); without
-    it, the binomial of independent rows. A shared quantile makes every
+    conformal quantile of that many scores (`coverage.Binomial.deficit`);
+    without it, the binomial of independent rows. A shared quantile makes every
     row's coverage move together, so the binomial flags too often.
 
     Args:
@@ -249,9 +251,9 @@ def summary(
         is gating.
     """
     gate = flag() if gate is None else gate
-    flags_found = coverage.undercovered(
-        inside, labels, nominal, calibration=calibration
-    )
+    flags_found = coverage.Coverage(
+        covered=inside, nominal=nominal
+    ).undercovered(labels=labels, calibration=calibration)
     gating = gate.status == GATING
     flags = numpy.asarray(inside, dtype=bool)
     widths = numpy.asarray(sizes, dtype=float)

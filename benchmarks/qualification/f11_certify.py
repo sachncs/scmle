@@ -697,7 +697,9 @@ def gate_a4(runs: int, base: int = 0) -> dict[str, Any]:
                 "useful": hits,
                 "runs": runs,
                 "useful_rate": hits / runs,
-                "upper": coverage.clopper_pearson(hits, runs, 1 - 2 * alpha)[1],
+                "upper": coverage.Binomial(covered=hits, rows=runs).interval(
+                    level=1 - 2 * alpha
+                )[1],
                 "meets_floor": meets,
             }
     power = {}
@@ -2062,7 +2064,9 @@ def agreement(through: dict[str, dict[str, Any]]) -> dict[str, Any]:
     assert isinstance(rule, acceptance.Floor)
     deciding = sum(int(v["deciding"]) for v in through.values())
     agree = sum(int(v["agree"]) for v in through.values())
-    lower = coverage.clopper_pearson(agree, deciding, 1 - 2 * alpha)[0]
+    lower = coverage.Binomial(covered=agree, rows=deciding).interval(
+        level=1 - 2 * alpha
+    )[0]
     return {
         "deciding": deciding,
         "agree": agree,

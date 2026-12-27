@@ -34,7 +34,7 @@ def test_rank_matches_roc_auc_and_the_clustered_delong_error():
     truth = rng.uniform(size=120) < 1 / (1 + numpy.exp(-2 * values))
     units = numpy.repeat(numpy.arange(30), 4)
 
-    area, error = bootstrap.studentize("roc_auc", values, truth, units)
+    area, error = bootstrap.Sample.studentize("roc_auc", values, truth, units)
 
     expected, spread = pairwise(values, truth, units)
     assert numpy.isclose(area, sklearn.metrics.roc_auc_score(truth, values))
@@ -46,7 +46,7 @@ def test_square_matches_rmse_and_the_delta_method_error():
     values, truth = rng.normal(size=200), rng.normal(size=200)
     units = numpy.arange(200)
 
-    rmse, error = bootstrap.studentize("rmse", values, truth, units)
+    rmse, error = bootstrap.Sample.studentize("rmse", values, truth, units)
 
     squares = (truth - values) ** 2
     expected = numpy.sqrt(squares.mean())
@@ -58,16 +58,22 @@ def test_square_matches_rmse_and_the_delta_method_error():
 def test_studentize_declines_a_single_class_or_an_unknown_metric():
     values, units = numpy.arange(4.0), numpy.arange(4)
     assert (
-        bootstrap.studentize("roc_auc", values, numpy.ones(4, bool), units)
+        bootstrap.Sample.studentize(
+            "roc_auc", values, numpy.ones(4, bool), units
+        )
         is None
     )
-    assert bootstrap.studentize("mae", values, values, units) is None
+    assert bootstrap.Sample.studentize("mae", values, values, units) is None
 
 
 def test_draw_labels_each_drawn_group_copy_as_its_own_unit():
     groups = pandas.Series(numpy.repeat(numpy.arange(10), 5))
-    rows, units = bootstrap.draw(50, groups, False, numpy.random.default_rng(3))
-    again = bootstrap.redraw(50, groups, False, numpy.random.default_rng(3))
+    rows, units = bootstrap.Resampler(
+        rows=50, groups=groups, temporal=False, rng=numpy.random.default_rng(3)
+    ).draw()
+    again = bootstrap.Resampler(
+        rows=50, groups=groups, temporal=False, rng=numpy.random.default_rng(3)
+    ).draw()[0]
     assert numpy.array_equal(rows, again)
     assert len(numpy.unique(units)) == 10
     for unit in numpy.unique(units):
@@ -76,7 +82,9 @@ def test_draw_labels_each_drawn_group_copy_as_its_own_unit():
 
 
 def test_draw_makes_each_row_a_unit_without_groups():
-    rows, units = bootstrap.draw(40, None, False, numpy.random.default_rng(4))
+    rows, units = bootstrap.Resampler(
+        rows=40, groups=None, temporal=False, rng=numpy.random.default_rng(4)
+    ).draw()
     assert len(rows) == 40 and numpy.array_equal(units, numpy.arange(40))
 
 
@@ -85,13 +93,15 @@ def manual(inputs, groups):
     values = inputs.estimator.predict_proba(inputs.features)[:, 1]
     truth = inputs.target.to_numpy() == 1
     units = numpy.arange(len(truth)) if groups is None else groups.to_numpy()
-    centre, error = bootstrap.studentize("roc_auc", values, truth, units)
+    centre, error = bootstrap.Sample.studentize("roc_auc", values, truth, units)
     rng = numpy.random.default_rng(inputs.seed)
     ratios = []
     count = bootstrap.Uncertainty().replicates(len(truth))
     for replicate in range(count):  # noqa: B007
-        rows, drawn = bootstrap.draw(len(truth), groups, False, rng)
-        found = bootstrap.studentize(
+        rows, drawn = bootstrap.Resampler(
+            rows=len(truth), groups=groups, temporal=False, rng=rng
+        ).draw()
+        found = bootstrap.Sample.studentize(
             "roc_auc", values[rows], truth[rows], drawn
         )
         if found is not None:

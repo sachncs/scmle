@@ -1,7 +1,7 @@
 """Family-wise error and false discovery rate of the repository's rules.
 
 `scmle.assurance.ledger.multiplicity` (Holm, Bonferroni, Benjamini-Hochberg,
-Benjamini-Yekutieli), `scmle.evaluation.coverage.stepdown` and the
+Benjamini-Yekutieli), `scmle.evaluation.coverage.Holm.rejected` and the
 online rules in `scmle.assurance.ledger.online_fdr` (e-LOND, LORD++, SAFFRON) are
 run on p-values simulated from a known truth. Under the global null the
 family-wise error and the false discovery rate both equal the probability of
@@ -112,17 +112,20 @@ def test_holm_in_the_coverage_module_agrees_with_the_ledger_holm():
         expected = multiplicity.Adjustment.compute(
             p_values, budget.Correction.HOLM, LEVEL
         ).rejected
-        assert tuple(coverage.stepdown(p_values, ALPHA)) == expected
+        assert (
+            tuple(coverage.Holm(pvalues=p_values).rejected(alpha=ALPHA))
+            == expected
+        )
 
 
 def test_the_coverage_module_holm_controls_the_family_wise_error():
     rng = numpy.random.default_rng(4)
     any_rejected = sum(
-        any(coverage.stepdown(row.tolist(), ALPHA))
+        any(coverage.Holm(pvalues=row.tolist()).rejected(alpha=ALPHA))
         for row in rng.uniform(size=(RUNS, FAMILY))
     )
     support_statistics.assert_rate_at_most(
-        any_rejected / RUNS, ALPHA, RUNS, "coverage.stepdown"
+        any_rejected / RUNS, ALPHA, RUNS, "coverage.Holm.rejected"
     )
 
 

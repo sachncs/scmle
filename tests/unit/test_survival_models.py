@@ -24,16 +24,16 @@ def test_concordance_is_one_for_a_perfect_ordering_and_half_for_ties():
     time = numpy.array([1.0, 2.0, 3.0, 4.0])
     event = numpy.ones(4)
 
-    assert concordance.harrell(time, event, -time) == 1.0
-    assert concordance.harrell(time, event, time) == 0.0
-    assert concordance.harrell(time, event, numpy.zeros(4)) == 0.5
+    assert concordance.Cindex.harrell(time, event, -time) == 1.0
+    assert concordance.Cindex.harrell(time, event, time) == 0.0
+    assert concordance.Cindex.harrell(time, event, numpy.zeros(4)) == 0.5
 
 
 def test_pairs_whose_earlier_row_was_censored_are_not_comparable():
     time = numpy.array([1.0, 2.0])
     event = numpy.array([0, 1])
 
-    value = concordance.harrell(time, event, numpy.array([1.0, 0.0]))
+    value = concordance.Cindex.harrell(time, event, numpy.array([1.0, 0.0]))
 
     assert numpy.isnan(value)
 
@@ -59,7 +59,7 @@ def test_models_order_held_out_risk_and_give_falling_curves(model):
     risk = model.predict(features[900:])
     curves = model.predict_survival(features[900:910], [0.1, 0.5, 1.0, 3.0])
 
-    assert concordance.harrell(time[900:], event[900:], risk) > 0.7
+    assert concordance.Cindex.harrell(time[900:], event[900:], risk) > 0.7
     assert curves.shape == (10, 4)
     assert (numpy.diff(curves, axis=1) <= 1e-9).all()
     assert ((curves >= 0) & (curves <= 1)).all()
@@ -80,4 +80,6 @@ def test_the_marginal_model_cannot_rank_rows():
 
     model = estimators.Marginal().fit(features, time, event)
 
-    assert concordance.harrell(time, event, model.predict(features)) == 0.5
+    assert (
+        concordance.Cindex.harrell(time, event, model.predict(features)) == 0.5
+    )

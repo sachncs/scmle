@@ -76,11 +76,11 @@ def clopper(given: Mapping[str, Any]) -> Any:
         given: Case inputs `successes`, `n` and `confidence`.
 
     Returns:
-        The lower and upper bounds from `coverage.clopper_pearson`.
+        The lower and upper bounds from `coverage.Binomial.interval`.
     """
-    low, high = coverage.clopper_pearson(
-        given["successes"], given["n"], given["confidence"]
-    )
+    low, high = coverage.Binomial(
+        covered=given["successes"], rows=given["n"]
+    ).interval(level=given["confidence"])
     return {"low": low, "high": high}
 
 
@@ -152,7 +152,7 @@ WIRED: Mapping[str, Wired] = {
         "scmle.assurance.detectors.certificates.bound", wilson
     ),
     "clopper_pearson": Wired(
-        "scmle.evaluation.coverage.clopper_pearson", clopper
+        "scmle.evaluation.coverage.Binomial.interval", clopper
     ),
     "spearmanr": Wired(
         "scmle.assurance.ledger.bivariate.Spearman.calculate", spearman

@@ -205,7 +205,9 @@ def test_multiplicity_references_match_the_product_on_ties_and_extremes() -> (
 
 def test_clopper_pearson_scratch_bisection_matches_the_product() -> None:
     for covered, rows in [(0, 5), (5, 5), (212, 569), (816, 882)]:
-        low, high = coverage.clopper_pearson(covered, rows, 0.9)
+        low, high = coverage.Binomial(covered=covered, rows=rows).interval(
+            level=0.9
+        )
         assert statistics.exact(covered, rows, 0.9) == pytest.approx(
             (low, high), abs=1e-11
         )

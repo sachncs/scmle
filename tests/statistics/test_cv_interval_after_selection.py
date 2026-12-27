@@ -48,9 +48,14 @@ def test_the_estimated_optimism_follows_the_true_optimism():
         true, estimated = [], []
         for ignored in range(runs):
             chosen, every, held = winner_scores(rng, candidates)
-            report = confidence.bound(
-                chosen, TRAINING, held, "random", every, False
-            )
+            report = confidence.Folds(
+                scores=chosen,
+                training=TRAINING,
+                validation=held,
+                strategy="random",
+                candidates=every,
+                greater=False,
+            ).bound()
             true.append(TRUTH - report["mean"])
             estimated.append(report["selection_optimism"])
         rows.append((numpy.mean(true), numpy.mean(estimated)))
@@ -68,8 +73,20 @@ def test_moving_the_interval_by_the_optimism_helps_and_never_hurts_much():
     gained = lost = covered = 0
     for ignored in range(runs):
         chosen, every, held = winner_scores(rng, 30)
-        plain = confidence.bound(chosen, TRAINING, held, "random")
-        moved = confidence.bound(chosen, TRAINING, held, "random", every, False)
+        plain = confidence.Folds(
+            scores=chosen,
+            training=TRAINING,
+            validation=held,
+            strategy="random",
+        ).bound()
+        moved = confidence.Folds(
+            scores=chosen,
+            training=TRAINING,
+            validation=held,
+            strategy="random",
+            candidates=every,
+            greater=False,
+        ).bound()
         before = plain["interval"][0] <= TRUTH <= plain["interval"][1]
         after = moved["interval"][0] <= TRUTH <= moved["interval"][1]
         gained += after and not before

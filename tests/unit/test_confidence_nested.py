@@ -29,15 +29,17 @@ class TestNested:
 
     def test_too_few_folds_or_rows_are_unavailable(self) -> None:
         rng = numpy.random.default_rng(0)
-        two = confidence.Nested(2).interval(40, self.constant, rng)
+        two = confidence.Nested(folds=2).interval(40, self.constant, rng)
         assert two["available"] is False
-        few = confidence.Nested(5).interval(9, self.constant, rng)
+        few = confidence.Nested(folds=5).interval(9, self.constant, rng)
         assert few["available"] is False
 
     def test_inner_fits_leave_out_two_folds_and_outer_fits_one(self) -> None:
         self.seen: list[tuple[int, int]] = []
         rng = numpy.random.default_rng(1)
-        found = confidence.Nested(4, repeats=2).interval(40, self.record, rng)
+        found = confidence.Nested(folds=4, repeats=2).interval(
+            40, self.record, rng
+        )
         assert found["available"] is True
         # Per repeat: 4 outer folds, each 3 inner fits and 1 outer fit.
         assert len(self.seen) == 2 * 4 * 4
@@ -46,7 +48,7 @@ class TestNested:
     def test_losses_that_ignore_the_fit_give_no_bias(self) -> None:
         rng = numpy.random.default_rng(2)
         losses = rng.uniform(size=50)
-        found = confidence.Nested(5, repeats=3).interval(
+        found = confidence.Nested(folds=5, repeats=3).interval(
             50, lambda train, test: losses[test], rng
         )
         assert found["mean"] == pytest.approx(losses.mean())
@@ -62,7 +64,7 @@ class TestNested:
         # at 50 rows and 5 folds, and equation 15 of Bates, Hastie and
         # Tibshirani lands exactly on the full-sample error 1 + 1/50.
         rng = numpy.random.default_rng(4)
-        found = confidence.Nested(5, repeats=2).interval(
+        found = confidence.Nested(folds=5, repeats=2).interval(
             50,
             lambda train, test: numpy.full(test.size, 1 + 1 / train.size),
             rng,
@@ -81,7 +83,7 @@ class TestNested:
         for draw in rng.standard_normal((trials, 100, 4)):
             x = draw[:, :3]
             y = x @ WEIGHTS + draw[:, 3]
-            found = confidence.Nested(5, repeats=20).interval(
+            found = confidence.Nested(folds=5, repeats=20).interval(
                 100,
                 lambda train, test, x=x, y=y: (
                     (

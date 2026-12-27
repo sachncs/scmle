@@ -234,13 +234,13 @@ def test_comparison_resamples_whole_groups_and_time_blocks(
     from scmle.evaluation import bootstrap
 
     seen = []
-    real = bootstrap.redraw
+    real = bootstrap.Resampler.draw
 
-    def spy(rows, groups, temporal, rng):
-        seen.append((groups is not None, temporal))
-        return real(rows, groups, temporal, rng)
+    def spy(resampler):
+        seen.append((resampler.groups is not None, resampler.temporal))
+        return real(resampler)
 
-    monkeypatch.setattr(bootstrap, "redraw", spy)
+    monkeypatch.setattr(bootstrap.Resampler, "draw", spy)
     holdout = make_frame(300, 12)
     holdout["entity"] = numpy.arange(300) % 20
     holdout["when"] = pandas.date_range("2024-01-01", periods=300, freq="D")

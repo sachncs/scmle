@@ -165,9 +165,11 @@ class TestIntervals:
                 for method in ("quantile", "cv_plus", "box")
             ],
             "sets": golden.outcome(binary.predict_set, bfeatures),
-            "require": golden.outcome(regressor.require, "regression"),
+            "require": golden.outcome(
+                regressor.require, scmle.evaluation.conformal.Regression
+            ),
         }
-        regressor.conformal = scmle.evaluation.conformal.Calibrator.calibrate(
+        regressor.conformal = scmle.evaluation.conformal.Regression.calibrate(
             numpy.zeros(99), numpy.ones(99)
         )
         found["residual"] = regressor.predict_interval(

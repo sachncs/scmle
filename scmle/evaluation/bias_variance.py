@@ -28,6 +28,7 @@ rather than trusting one absolute split.
 from collections.abc import Callable
 import dataclasses
 import itertools
+import logging
 import operator
 from typing import Any
 from typing import ClassVar
@@ -37,6 +38,8 @@ import pandas
 from sklearn import neighbors
 
 from scmle.contracts import models
+
+logger = logging.getLogger(__name__)
 
 MIN_PREDICTIONS = 3
 MIN_NOISE_ROWS = 50
@@ -55,7 +58,7 @@ ADVICE = {
 }
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Decomposition:
     """Estimated components of the error.
 
@@ -94,6 +97,27 @@ class Decomposition:
     verdict: str
     advice: str
 
+    @staticmethod
+    def arbitrate(variance: float, bias: float) -> str:
+        """Names the dominant source of error.
+
+        Args:
+            variance: The variance term.
+            bias: The reducible bias term.
+
+        Returns:
+            `variance-dominated` when variance is at least
+            `VARIANCE_DOMINATED` of their sum, `bias-dominated` when at most
+            `BIAS_DOMINATED`, otherwise `balanced` (also when the sum is not
+            positive).
+        """
+        share = variance / (variance + bias) if variance + bias > 0 else 0.5
+        if share >= VARIANCE_DOMINATED:
+            return "variance-dominated"
+        if share <= BIAS_DOMINATED:
+            return "bias-dominated"
+        return "balanced"
+
     def encode(self) -> dict[str, Any]:
         """Returns the JSON-ready record.
 
@@ -104,201 +128,161 @@ class Decomposition:
         return dataclasses.asdict(self)
 
 
-def estimate(
-    features: pandas.DataFrame, target: pandas.Series, classification: bool
-) -> float | None:
-    """Estimates the irreducible error from nearest neighbours.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Refits:
+    """Bootstrap refits of one model on the development rows.
 
-    Two rows with almost the same features differ in the target only by
-    noise (for a smooth relationship), so half the mean squared difference to
-    the nearest neighbour estimates the noise variance. For classes, the
-    1-nearest-neighbour error `e` bounds the Bayes error `b` through
-    `e = 2b(1-b)` (Cover and Hart). Only numeric columns are used; with high
-    dimension the estimate is biased upward, so treat it as a rough guide.
-
-    Args:
-        features: Candidate feature columns; only numeric ones are used.
-        target: Target aligned with `features`.
-        classification: Whether the target is a class label.
-
-    Returns:
-        The estimated noise (the Bayes error for classes, the noise variance
-        otherwise), or None when there are no numeric features or fewer than
-        `MIN_NOISE_ROWS` rows.
-    """
-    numeric = features.select_dtypes("number")
-    if numeric.shape[1] == 0 or len(numeric) < MIN_NOISE_ROWS:
-        return None
-    matrix = numeric.fillna(numeric.median()).to_numpy(dtype=float)
-    spread = numpy.where(matrix.std(axis=0) > 0, matrix.std(axis=0), 1.0)
-    scaled = (matrix - matrix.mean(axis=0)) / spread
-    neighbours = neighbors.NearestNeighbors(n_neighbors=2).fit(scaled)
-    nearest = neighbours.kneighbors(scaled, return_distance=False)[:, 1]
-    truth = target.to_numpy()
-    if classification:
-        error = float(numpy.mean(truth != truth[nearest]))
-        return float((1.0 - numpy.sqrt(max(1.0 - 2.0 * error, 0.0))) / 2.0)
-    gap = truth.astype(float) - truth[nearest].astype(float)
-    return float(numpy.mean(gap**2) / 2.0)
-
-
-def arbitrate(variance: float, bias: float) -> str:
-    """Names the dominant source of error.
-
-    Args:
-        variance: The variance term.
-        bias: The reducible bias term.
-
-    Returns:
-        `variance-dominated` when variance is at least `VARIANCE_DOMINATED`
-        of their sum, `bias-dominated` when at most `BIAS_DOMINATED`,
-        otherwise `balanced` (also when the sum is not positive).
-    """
-    share = variance / (variance + bias) if variance + bias > 0 else 0.5
-    if share >= VARIANCE_DOMINATED:
-        return "variance-dominated"
-    if share <= BIAS_DOMINATED:
-        return "bias-dominated"
-    return "balanced"
-
-
-def collect(
-    build: Callable[[], models.Estimator],
-    features: pandas.DataFrame,
-    target: pandas.Series,
-    replicates: int,
-    seed: int,
-    should_stop: Callable[[], bool],
-) -> list[list[Any]] | None:
-    """Out-of-bag predictions per row from bootstrap refits.
-
-    Args:
+    Attributes:
         build: Creates a fresh unfitted estimator.
         features: Development rows.
         target: Target aligned with `features`.
+        classification: Whether to use 0-1 error rather than squared error.
         replicates: Number of bootstrap refits.
         seed: Seed of the resampling.
-        should_stop: Polled before each refit; True ends the work.
-
-    Returns:
-        For each row, the predictions made by the refits that did not train
-        on it, or None when `should_stop` returned True.
+        stop: Polled before each refit; True ends the work.
     """
-    rows = len(features)
-    predictions: list[list[Any]] = list(
-        map(operator.call, itertools.repeat(list, rows))
-    )
-    for draw in range(replicates):
-        if should_stop():
+
+    build: Callable[[], models.Estimator]
+    features: pandas.DataFrame
+    target: pandas.Series
+    classification: bool
+    replicates: int = 20
+    seed: int = 0
+    stop: Callable[[], bool] = lambda: False
+
+    def estimate(self) -> float | None:
+        """Estimates the irreducible error from nearest neighbours.
+
+        Two rows with almost the same features differ in the target only by
+        noise (for a smooth relationship), so half the mean squared
+        difference to the nearest neighbour estimates the noise variance.
+        For classes, the 1-nearest-neighbour error `e` bounds the Bayes
+        error `b` through `e = 2b(1-b)` (Cover and Hart). Only numeric
+        columns are used; with high dimension the estimate is biased
+        upward, so treat it as a rough guide.
+
+        Returns:
+            The estimated noise (the Bayes error for classes, the noise
+            variance otherwise), or None when there are no numeric features
+            or fewer than `MIN_NOISE_ROWS` rows.
+        """
+        numeric = self.features.select_dtypes("number")
+        if numeric.shape[1] == 0 or len(numeric) < MIN_NOISE_ROWS:
             return None
-        drawn = numpy.random.default_rng([seed, draw]).integers(0, rows, rows)
-        held = numpy.setdiff1d(numpy.arange(rows), drawn)
-        if len(held) == 0:
-            continue
-        model = build().fit(features.iloc[drawn], target.iloc[drawn])
-        guesses = numpy.asarray(model.predict(features.iloc[held]))
-        for position, guess in zip(held, guesses, strict=True):
-            predictions[position].append(guess)
-    return predictions
+        matrix = numeric.fillna(numeric.median()).to_numpy(dtype=float)
+        spread = numpy.where(matrix.std(axis=0) > 0, matrix.std(axis=0), 1.0)
+        scaled = (matrix - matrix.mean(axis=0)) / spread
+        neighbours = neighbors.NearestNeighbors(n_neighbors=2).fit(scaled)
+        nearest = neighbours.kneighbors(scaled, return_distance=False)[:, 1]
+        truth = self.target.to_numpy()
+        if self.classification:
+            error = float(numpy.mean(truth != truth[nearest]))
+            return float((1.0 - numpy.sqrt(max(1.0 - 2.0 * error, 0.0))) / 2.0)
+        gap = truth.astype(float) - truth[nearest].astype(float)
+        return float(numpy.mean(gap**2) / 2.0)
 
+    def collect(self) -> list[list[Any]] | None:
+        """Out-of-bag predictions per row from bootstrap refits.
 
-def partition(
-    guesses: list[Any], truth: Any, classification: bool
-) -> tuple[float, float, float]:
-    """Bias, variance and total error of one row's out-of-bag predictions.
-
-    Args:
-        guesses: The row's predictions by the refits that held it out.
-        truth: The row's target.
-        classification: Whether to use 0-1 error rather than squared error.
-
-    Returns:
-        The bias, variance and mean error of the predictions: against the
-        majority label under 0-1 error, against the mean under squared
-        error (whose bias drops the finite-replicate excess).
-    """
-    if classification:
-        labels, counts = numpy.unique(
-            numpy.asarray(guesses), return_counts=True
+        Returns:
+            For each row, the predictions made by the refits that did not
+            train on it, or None when `stop` returned True.
+        """
+        features, target = self.features, self.target
+        rows = len(features)
+        predictions: list[list[Any]] = list(
+            map(operator.call, itertools.repeat(list, rows))
         )
-        consensus = labels[int(numpy.argmax(counts))]
+        for draw in range(self.replicates):
+            if self.stop():
+                return None
+            drawn = numpy.random.default_rng([self.seed, draw]).integers(
+                0, rows, rows
+            )
+            held = numpy.setdiff1d(numpy.arange(rows), drawn)
+            if len(held) == 0:
+                continue
+            model = self.build().fit(features.iloc[drawn], target.iloc[drawn])
+            guesses = numpy.asarray(model.predict(features.iloc[held]))
+            for position, guess in zip(held, guesses, strict=True):
+                predictions[position].append(guess)
+        return predictions
+
+    def partition(
+        self, guesses: list[Any], truth: Any
+    ) -> tuple[float, float, float]:
+        """Bias, variance and total error of one row's out-of-bag predictions.
+
+        Args:
+            guesses: The row's predictions by the refits that held it out.
+            truth: The row's target.
+
+        Returns:
+            The bias, variance and mean error of the predictions: against
+            the majority label under 0-1 error, against the mean under
+            squared error (whose bias drops the finite-replicate excess).
+        """
+        if self.classification:
+            labels, counts = numpy.unique(
+                numpy.asarray(guesses), return_counts=True
+            )
+            consensus = labels[int(numpy.argmax(counts))]
+            return (
+                float(consensus != truth),
+                float(numpy.mean(numpy.asarray(guesses) != consensus)),
+                float(numpy.mean(numpy.asarray(guesses) != truth)),
+            )
+        values = numpy.asarray(guesses, dtype=float)
+        # The mean of m noisy refits overstates the squared distance to the
+        # truth by var / m; remove that finite-replicate excess.
+        excess = float(values.var(ddof=1)) / len(values)
+        gap = (values.mean() - float(truth)) ** 2
         return (
-            float(consensus != truth),
-            float(numpy.mean(numpy.asarray(guesses) != consensus)),
-            float(numpy.mean(numpy.asarray(guesses) != truth)),
+            float(gap - excess),
+            float(values.var()),
+            float(numpy.mean((values - float(truth)) ** 2)),
         )
-    values = numpy.asarray(guesses, dtype=float)
-    # The mean of m noisy refits overstates the squared distance to the
-    # truth by var / m; remove that finite-replicate excess.
-    excess = float(values.var(ddof=1)) / len(values)
-    gap = (values.mean() - float(truth)) ** 2
-    return (
-        float(gap - excess),
-        float(values.var()),
-        float(numpy.mean((values - float(truth)) ** 2)),
-    )
 
+    def decompose(self) -> Decomposition | None:
+        """Estimates bias and variance of the model on the rows.
 
-def decompose(
-    build: Callable[[], models.Estimator],
-    features: pandas.DataFrame,
-    target: pandas.Series,
-    classification: bool,
-    replicates: int = 20,
-    seed: int = 0,
-    should_stop: Callable[[], bool] = lambda: False,
-) -> Decomposition | None:
-    """Estimates bias and variance of a model on the given rows.
-
-    Args:
-        build: Creates a fresh unfitted estimator.
-        features: Development rows.
-        target: Target aligned with `features`.
-        classification: Whether to use 0-1 error rather than squared error.
-        replicates: Number of bootstrap refits.
-        seed: Seed of the resampling.
-        should_stop: Polled before each refit; True ends the work.
-
-    Returns:
-        The decomposition, or None when time ran out or too few rows were
-        predicted by enough refits.
-    """
-    predictions = collect(
-        build, features, target, replicates, seed, should_stop
-    )
-    if predictions is None:
-        return None
-    truth = target.to_numpy()
-    bias, variance, total, used = [], [], [], 0
-    for position, guesses in enumerate(predictions):
-        if len(guesses) < MIN_PREDICTIONS:
-            continue
-        used += 1
-        terms = partition(guesses, truth[position], classification)
-        bias.append(terms[0])
-        variance.append(terms[1])
-        total.append(terms[2])
-    if used == 0:
-        return None
-    raw_bias, mean_variance = (
-        float(numpy.mean(bias)),
-        float(numpy.mean(variance)),
-    )
-    noise = estimate(features, target, classification)
-    mean_bias = raw_bias if noise is None else max(raw_bias - noise, 0.0)
-    verdict = arbitrate(mean_variance, mean_bias)
-    return Decomposition(
-        "zero_one" if classification else "squared_error",
-        replicates,
-        used,
-        raw_bias,
-        noise,
-        mean_bias,
-        mean_variance,
-        float(numpy.mean(total)),
-        mean_variance / (mean_variance + mean_bias)
-        if mean_variance + mean_bias > 0
-        else 0.5,
-        verdict,
-        ADVICE[verdict],
-    )
+        Returns:
+            The decomposition, or None when time ran out or too few rows
+            were predicted by enough refits.
+        """
+        predictions = self.collect()
+        if predictions is None:
+            logger.info("bias-variance estimate stopped before its refits")
+            return None
+        truth = self.target.to_numpy()
+        bias, variance, total, used = [], [], [], 0
+        for position, guesses in enumerate(predictions):
+            if len(guesses) < MIN_PREDICTIONS:
+                continue
+            used += 1
+            terms = self.partition(guesses, truth[position])
+            bias.append(terms[0])
+            variance.append(terms[1])
+            total.append(terms[2])
+        if used == 0:
+            logger.info("no row had %d out-of-bag predictions", MIN_PREDICTIONS)
+            return None
+        raw, spread = float(numpy.mean(bias)), float(numpy.mean(variance))
+        noise = self.estimate()
+        reducible = raw if noise is None else max(raw - noise, 0.0)
+        verdict = Decomposition.arbitrate(spread, reducible)
+        return Decomposition(
+            kind="zero_one" if self.classification else "squared_error",
+            replicates=self.replicates,
+            rows=used,
+            confounded=raw,
+            noise=noise,
+            bias=reducible,
+            variance=spread,
+            total=float(numpy.mean(total)),
+            share=spread / (spread + reducible)
+            if spread + reducible > 0
+            else 0.5,
+            verdict=verdict,
+            advice=ADVICE[verdict],
+        )

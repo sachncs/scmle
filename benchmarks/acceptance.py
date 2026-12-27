@@ -127,7 +127,9 @@ class Ceiling:
         Returns:
             `BetaInv(1 - alpha; hits + 1, trials - hits)`; 1 with no trials.
         """
-        return coverage.clopper_pearson(hits, trials, 1 - 2 * alpha)[1]
+        return coverage.Binomial(covered=hits, rows=trials).interval(
+            level=1 - 2 * alpha
+        )[1]
 
     def minimum(self, alpha: float) -> int:
         """Smallest number of trials that can pass, with no event at all.

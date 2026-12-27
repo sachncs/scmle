@@ -89,7 +89,9 @@ def test_mutation_is_a_floor_at_alpha_and_no_crash_is_a_kill():
     assert floor == variables["mutation_score_min"].rule
     assert isinstance(floor, acceptance.Floor)
     assert variables["mutation_score_min"].value == 0.85
-    lower = scmle.evaluation.coverage.clopper_pearson(50, 59, 1 - 2 * alpha)
+    lower = scmle.evaluation.coverage.Binomial(covered=50, rows=59).interval(
+        level=1 - 2 * alpha
+    )
     assert mutation.bound(50, 59) == pytest.approx(float(lower[0]))
     # No exit code is classified as a correct refusal: a crash stays a
     # crash and the pooled score counts it as not killed.

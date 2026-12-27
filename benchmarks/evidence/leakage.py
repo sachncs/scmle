@@ -727,9 +727,9 @@ def bound(hits: int, trials: int, alpha: float, lower: bool) -> float | None:
     """
     if trials == 0:
         return None
-    pair = scmle.evaluation.coverage.clopper_pearson(
-        hits, trials, 1 - 2 * alpha
-    )
+    pair = scmle.evaluation.coverage.Binomial(
+        covered=hits, rows=trials
+    ).interval(level=1 - 2 * alpha)
     return float(pair[0] if lower else pair[1])
 
 

@@ -7,7 +7,12 @@ from scmle.evaluation import confidence
 
 def test_corrected_error_is_wider_than_the_naive_one():
     scores = [0.80, 0.82, 0.78, 0.81, 0.79]
-    result = confidence.bound(scores, 400, 100, "random")
+    result = confidence.Folds(
+        scores=scores,
+        training=400,
+        validation=100,
+        strategy="random",
+    ).bound()
     assert result["corrected_standard_error"] > result["naive_standard_error"]
     low, high = result["interval"]
     assert low < result["mean"] < high
@@ -18,12 +23,25 @@ def test_corrected_error_is_wider_than_the_naive_one():
 
 def test_temporal_validation_is_flagged_as_optimistic():
     scores = [0.7, 0.72, 0.69]
-    note = confidence.bound(scores, 300, 100, "temporal")["note"]
+    note = confidence.Folds(
+        scores=scores,
+        training=300,
+        validation=100,
+        strategy="temporal",
+    ).bound()["note"]
     assert "optimistic" in note
 
 
 def test_a_single_fold_has_no_interval():
-    assert confidence.bound([0.9], 100, 10, "random")["available"] is False
+    assert (
+        confidence.Folds(
+            scores=[0.9],
+            training=100,
+            validation=10,
+            strategy="random",
+        ).bound()["available"]
+        is False
+    )
 
 
 LEADER = [0.80, 0.82, 0.78, 0.81, 0.79]
@@ -31,11 +49,32 @@ RIVALS = [[0.70, 0.90, 0.72, 0.88, 0.71], [0.90, 0.69, 0.91, 0.70, 0.89]]
 
 
 def test_one_candidate_leaves_the_interval_centred_on_the_mean():
-    plain = confidence.bound(LEADER, 400, 100, "random")
-    alone = confidence.bound(LEADER, 400, 100, "random", [LEADER])
+    plain = confidence.Folds(
+        scores=LEADER,
+        training=400,
+        validation=100,
+        strategy="random",
+    ).bound()
+    alone = confidence.Folds(
+        scores=LEADER,
+        training=400,
+        validation=100,
+        strategy="random",
+        candidates=[LEADER],
+    ).bound()
     assert plain["interval"] == alone["interval"]
     assert alone["selection_optimism"] == 0.0 and alone["candidates"] == 1
-    assert confidence.inflation(LEADER, [], True) == 0.0
+    assert (
+        confidence.Folds(
+            scores=LEADER,
+            training=400,
+            validation=100,
+            strategy="random",
+            candidates=[],
+            greater=True,
+        ).inflation()
+        == 0.0
+    )
 
 
 def test_the_optimism_is_the_gap_to_choosing_without_the_scored_fold():
@@ -51,15 +90,32 @@ def test_the_optimism_is_the_gap_to_choosing_without_the_scored_fold():
         honest.append(every[others.index(max(others))][fold])
     expected = max(sum(LEADER) / 5 - sum(honest) / 5, 0.0)
     assert expected > 0
-    assert confidence.inflation(LEADER, every, True) == (
-        pytest.approx(expected)
-    )
+    assert confidence.Folds(
+        scores=LEADER,
+        training=400,
+        validation=100,
+        strategy="random",
+        candidates=every,
+        greater=True,
+    ).inflation() == pytest.approx(expected)
 
 
 def test_the_interval_moves_by_the_optimism_and_keeps_its_width():
     every = [LEADER, *RIVALS]
-    plain = confidence.bound(LEADER, 400, 100, "random")
-    moved = confidence.bound(LEADER, 400, 100, "random", every, True)
+    plain = confidence.Folds(
+        scores=LEADER,
+        training=400,
+        validation=100,
+        strategy="random",
+    ).bound()
+    moved = confidence.Folds(
+        scores=LEADER,
+        training=400,
+        validation=100,
+        strategy="random",
+        candidates=every,
+        greater=True,
+    ).bound()
     shift = moved["selection_optimism"]
     assert shift > 0 and moved["candidates"] == 3
     assert moved["interval"][0] == pytest.approx(plain["interval"][0] - shift)
@@ -72,9 +128,28 @@ def test_a_loss_is_moved_the_other_way():
     losses = [0.20, 0.18, 0.22, 0.19, 0.21]
     rivals = [[1 - s for s in scores] for scores in RIVALS]
     every = [losses, *rivals]
-    gain = confidence.bound(LEADER, 400, 100, "random", [LEADER, *RIVALS], True)
-    loss = confidence.bound(losses, 400, 100, "random", every, False)
-    plain = confidence.bound(losses, 400, 100, "random")
+    gain = confidence.Folds(
+        scores=LEADER,
+        training=400,
+        validation=100,
+        strategy="random",
+        candidates=[LEADER, *RIVALS],
+        greater=True,
+    ).bound()
+    loss = confidence.Folds(
+        scores=losses,
+        training=400,
+        validation=100,
+        strategy="random",
+        candidates=every,
+        greater=False,
+    ).bound()
+    plain = confidence.Folds(
+        scores=losses,
+        training=400,
+        validation=100,
+        strategy="random",
+    ).bound()
     assert gain["selection_optimism"] > 0
     assert loss["selection_optimism"] > 0
     assert loss["interval"][0] > plain["interval"][0]
@@ -82,7 +157,17 @@ def test_a_loss_is_moved_the_other_way():
 
 def test_candidates_with_another_number_of_folds_are_ignored():
     odd = [0.5, 0.9, 0.5]
-    assert confidence.inflation(LEADER, [LEADER, odd], True) == 0.0
+    assert (
+        confidence.Folds(
+            scores=LEADER,
+            training=400,
+            validation=100,
+            strategy="random",
+            candidates=[LEADER, odd],
+            greater=True,
+        ).inflation()
+        == 0.0
+    )
 
 
 def test_runs_report_the_interval(binary_frame, tmp_path):

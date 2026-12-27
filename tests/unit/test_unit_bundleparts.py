@@ -564,7 +564,7 @@ def test_unpickle_explains_a_member_from_another_build(monkeypatch):
 
 def test_every_optional_member_round_trips(regressor, tmp_path):
     bundle = regressor[0]
-    bundle.conformal = scmle.evaluation.conformal.Calibrator.calibrate(
+    bundle.conformal = scmle.evaluation.conformal.Regression.calibrate(
         numpy.arange(40.0), numpy.arange(40.0) + 1.0
     )
     bundle.report = {"b": 2, "a": 1}
@@ -716,7 +716,7 @@ def test_residual_intervals_add_the_conformal_margin(regressor):
     bundle, features = regressor[0], regressor[1]
     with pytest.raises(errors.ArtifactError, match="no regression conformal"):
         bundle.predict_interval(features)
-    bundle.conformal = scmle.evaluation.conformal.Calibrator.calibrate(
+    bundle.conformal = scmle.evaluation.conformal.Regression.calibrate(
         numpy.zeros(99), numpy.ones(99)
     )
     frame = bundle.predict_interval(features.head(3), coverage=0.9)
@@ -756,7 +756,7 @@ def test_prediction_sets_need_a_classification_calibrator(binary):
     bundle, features = binary[0], binary[1]
     with pytest.raises(errors.ArtifactError, match="no classification"):
         bundle.predict_set(features)
-    bundle.conformal = scmle.evaluation.conformal.Calibrator.calibrate(
+    bundle.conformal = scmle.evaluation.conformal.Regression.calibrate(
         numpy.zeros(30), numpy.ones(30)
     )
     with pytest.raises(errors.ArtifactError, match="no classification"):

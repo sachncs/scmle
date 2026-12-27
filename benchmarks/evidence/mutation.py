@@ -820,9 +820,9 @@ def bound(hits: int, trials: int) -> float | None:
         return None
     alpha = acceptance.load()["alpha"].value
     return float(
-        scmle.evaluation.coverage.clopper_pearson(hits, trials, 1 - 2 * alpha)[
-            0
-        ]
+        scmle.evaluation.coverage.Binomial(covered=hits, rows=trials).interval(
+            level=1 - 2 * alpha
+        )[0]
     )
 
 

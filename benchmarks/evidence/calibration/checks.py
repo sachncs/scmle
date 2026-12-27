@@ -136,9 +136,9 @@ class Rate(Check):
         against = 1.0 if self.liberal > 0 else 0.0
         flags = [against if v is None else v for v in values]
         count, trials = int(sum(flags)), len(flags)
-        low, high = scmle.evaluation.coverage.clopper_pearson(
-            count, trials, 1 - level
-        )
+        low, high = scmle.evaluation.coverage.Binomial(
+            covered=count, rows=trials
+        ).interval(level=1 - level)
         state = "nominal"
         if high < self.nominal:
             state = "liberal" if self.liberal < 0 else "conservative"
@@ -227,9 +227,9 @@ class Uniform(Check):
         bounds = [(0.0, 1.0)] * self.bins
         if ranks:
             bounds = [
-                scmle.evaluation.coverage.clopper_pearson(
-                    c, len(ranks), 1 - level / self.bins
-                )
+                scmle.evaluation.coverage.Binomial(
+                    covered=c, rows=len(ranks)
+                ).interval(level=1 - level / self.bins)
                 for c in counts
             ]
             worst = max(

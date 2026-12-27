@@ -36,7 +36,7 @@ class TestDeclarations:
 
     def test_both_validation_intervals_are_calibrated(self) -> None:
         assert self.find("validation.interval").location.endswith(
-            "confidence.py:bound"
+            "confidence.py:Folds.bound"
         )
         assert self.find("validation.nested").location.endswith(
             "confidence.py:Nested.interval"

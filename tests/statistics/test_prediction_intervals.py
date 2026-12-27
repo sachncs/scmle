@@ -43,7 +43,7 @@ def test_split_conformal_hits_the_exact_finite_sample_rate():
         hits = 0
         for ignored in range(runs):
             scores = numpy.abs(rng.normal(size=rows))
-            margin = conformal.cutoff(scores, COVERAGE)
+            margin = conformal.Calibrator.cutoff(scores, COVERAGE)
             hits += abs(rng.normal()) <= margin
         support_statistics.assert_rate_near(
             hits / runs, exact_rate(rows), runs, f"split conformal n={rows}"
@@ -57,7 +57,7 @@ def test_regression_calibrator_covers_a_new_row_with_heavy_tails():
     for ignored in range(runs):
         predicted = rng.uniform(0, 10, rows)
         observed = predicted + rng.standard_t(3, rows)
-        calibrator = conformal.Calibrator.calibrate(observed, predicted)
+        calibrator = conformal.Regression.calibrate(observed, predicted)
         new_prediction = rng.uniform(0, 10)
         new_observed = new_prediction + rng.standard_t(3)
         low, high = calibrator.interval([new_prediction], COVERAGE)
@@ -77,7 +77,7 @@ def test_class_conditional_sets_cover_inside_each_class():
         posterior = 1.0 / (1.0 + numpy.exp(-2.0 * x))
         label = (rng.random(rows + 1) < posterior).astype(int)
         probabilities = numpy.c_[1.0 - posterior, posterior]
-        calibrator = conformal.Calibrator.classify(
+        calibrator = conformal.Classification.classify(
             label[:rows].tolist(), probabilities[:rows], classes
         )
         chosen = calibrator.sets(
@@ -99,9 +99,9 @@ def test_one_row_per_entity_covers_a_new_entity_with_a_random_effect():
     for ignored in range(runs):
         effect = rng.normal(scale=2.0, size=entities)
         rows = effect[:, None] + rng.normal(size=(entities, per_entity))
-        chosen = conformal.representatives(labels_of_rows, rng)
+        chosen = conformal.Calibrator.representatives(labels_of_rows, rng)
         scores = numpy.abs(rows.ravel()[chosen])
-        margin = conformal.cutoff(scores, COVERAGE)
+        margin = conformal.Calibrator.cutoff(scores, COVERAGE)
         new = rng.normal(scale=2.0) + rng.normal()
         hits += abs(new) <= margin
     support_statistics.assert_rate_near(
@@ -123,9 +123,9 @@ def test_weighted_conformal_covers_under_a_known_covariate_shift():
         weights = numpy.exp(x - 0.5)
         new_x = rng.normal(loc=1.0)
         new_score = abs(rng.normal() * (0.5 + 0.5 * abs(new_x)))
-        margin = conformal.quantile(
-            scores, weights, float(numpy.exp(new_x - 0.5)), COVERAGE
-        )
+        margin = conformal.Weighted(
+            scores=scores, weights=weights, coverage=COVERAGE
+        ).quantile(ratio=float(numpy.exp(new_x - 0.5)))
         hits += new_score <= margin
     support_statistics.assert_rate_at_least(
         hits / runs, COVERAGE, runs, "weighted conformal, covariate shift"
@@ -154,8 +154,8 @@ def test_cv_plus_is_near_nominal_and_above_its_theoretical_bound():
             rest = design[:rows][~train]
             fit = beta[0] + rest @ beta[1:]
             residuals[~train] = numpy.abs(target[:rows][~train] - fit)
-        low, high = conformal.cvplus(
-            predictions[None, :], held_out, residuals, COVERAGE
+        low, high = conformal.Plus(folds=held_out, residuals=residuals).bounds(
+            predictions=predictions[None, :], coverage=COVERAGE
         )
         hits += low[0] <= target[rows] <= high[0]
     observed = hits / runs

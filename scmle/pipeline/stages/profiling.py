@@ -245,14 +245,13 @@ class Profiling(impounding.Impounding):
         if task is tasks.Task.FORECAST and data.period:
             # Computed now: under hard isolation the frame held afterwards has
             # no locked rows, but the seasonal baseline needs their history.
-            seasonal = backtest.repeat(
-                frame,
-                numpy.asarray(split.manifest.test),
-                data.value or "",
-                data.group,
-                len(data.targets),
-                data.period,
-            )
+            seasonal = backtest.Seasonal(
+                frame=frame,
+                value=data.value or "",
+                group=data.group,
+                steps=len(data.targets),
+                period=data.period,
+            ).repeat(numpy.asarray(split.manifest.test))
         chartered = bool(board.services.spec.charter)
         if chartered:
             custody = self.sequester(board, task, frame, split)

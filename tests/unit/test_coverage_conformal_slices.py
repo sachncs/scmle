@@ -11,39 +11,54 @@ from scmle.evaluation import coverage
 
 
 class TestDeficit:
-    """`coverage.deficit` with and without the calibration size."""
+    """`coverage.Binomial.deficit` with and without the calibration size."""
 
     def test_independent_rows_keep_the_binomial(self) -> None:
-        assert coverage.deficit(85, 100, 0.9) == pytest.approx(
-            stats.binom.cdf(85, 100, 0.9)
-        )
+        assert coverage.Binomial(covered=85, rows=100).deficit(
+            nominal=0.9
+        ) == pytest.approx(stats.binom.cdf(85, 100, 0.9))
 
     def test_conformal_rows_are_beta_binomial(self) -> None:
         # n = 199, c = 0.9: k = ceil(200 * 0.9) = 180, Beta(180, 20).
-        assert coverage.deficit(85, 100, 0.9, 199) == pytest.approx(
-            stats.betabinom.cdf(85, 100, 180, 20)
-        )
+        assert coverage.Binomial(covered=85, rows=100).deficit(
+            nominal=0.9, calibration=199
+        ) == pytest.approx(stats.betabinom.cdf(85, 100, 180, 20))
 
     def test_the_rank_follows_the_conformal_quantile(self) -> None:
         rank = math.ceil((49 + 1) * 0.85)
-        assert coverage.deficit(30, 40, 0.85, 49) == pytest.approx(
-            stats.betabinom.cdf(30, 40, rank, 50 - rank)
-        )
+        assert coverage.Binomial(covered=30, rows=40).deficit(
+            nominal=0.85, calibration=49
+        ) == pytest.approx(stats.betabinom.cdf(30, 40, rank, 50 - rank))
 
     def test_the_shared_quantile_widens_the_null(self) -> None:
         # The mixture has the same mean and a wider spread, so a low count
         # is less surprising than under the binomial.
-        assert coverage.deficit(82, 100, 0.9, 199) > coverage.deficit(
-            82, 100, 0.9
-        )
+        assert coverage.Binomial(covered=82, rows=100).deficit(
+            nominal=0.9, calibration=199
+        ) > coverage.Binomial(covered=82, rows=100).deficit(nominal=0.9)
 
     def test_an_infinite_margin_covers_every_row(self) -> None:
         # ceil(10 * 0.95) = 10 > 9 scores: the margin is infinite.
-        assert coverage.deficit(30, 30, 0.95, 9) == 1.0
-        assert coverage.deficit(29, 30, 0.95, 9) == 0.0
+        assert (
+            coverage.Binomial(covered=30, rows=30).deficit(
+                nominal=0.95, calibration=9
+            )
+            == 1.0
+        )
+        assert (
+            coverage.Binomial(covered=29, rows=30).deficit(
+                nominal=0.95, calibration=9
+            )
+            == 0.0
+        )
 
     def test_no_rows_is_no_evidence(self) -> None:
-        assert coverage.deficit(0, 0, 0.9, 199) == 1.0
+        assert (
+            coverage.Binomial(covered=0, rows=0).deficit(
+                nominal=0.9, calibration=199
+            )
+            == 1.0
+        )
 
 
 class TestFlags:
@@ -58,12 +73,16 @@ class TestFlags:
         rng = numpy.random.default_rng(3)
         covered = self.draw(rng)
         labels = numpy.repeat(numpy.arange(4), 100).tolist()
-        found = coverage.stratify(covered, labels, 0.9, calibration=199)
+        found = coverage.Coverage(covered=covered, nominal=0.9).stratify(
+            labels=labels, calibration=199
+        )
         for item in found["slices"]:
             assert item["p_value"] == pytest.approx(
                 stats.betabinom.cdf(item["covered"], item["rows"], 180, 20)
             )
-        margin = coverage.undercovered(covered, labels, 0.9, calibration=199)
+        margin = coverage.Coverage(covered=covered, nominal=0.9).undercovered(
+            labels=labels, calibration=199
+        )
         rank = math.ceil(200 * margin["floor"])
         for name, item in margin["slices"].items():
             hits = int(covered[numpy.asarray(labels) == int(name)].sum())
@@ -80,9 +99,9 @@ class TestFlags:
         trials = 4000
         flagged = sum(
             bool(
-                coverage.stratify(
-                    self.draw(draw), labels, 0.9, calibration=199
-                )["flagged"]
+                coverage.Coverage(
+                    covered=self.draw(draw), nominal=0.9
+                ).stratify(labels=labels, calibration=199)["flagged"]
             )
             for draw in itertools.repeat(rng, trials)
         )

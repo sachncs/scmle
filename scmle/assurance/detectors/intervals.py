@@ -68,7 +68,9 @@ def interval(
     """
     if method == "exact":
         qualification.Field(name="n").count(n, minimum=1)
-        return coverage.clopper_pearson(successes, n, confidence)
+        return coverage.Binomial(covered=successes, rows=n).interval(
+            level=confidence
+        )
     if method != "wilson":
         raise errors.InputError(f"method must be one of {METHODS}")
     return bound(successes, n, confidence)

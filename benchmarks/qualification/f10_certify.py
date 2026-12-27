@@ -204,7 +204,9 @@ def rate(hits: int, n: int) -> dict[str, Any]:
         one-sided Clopper-Pearson lower and upper bounds at `ALPHA` (the
         two-sided interval at `1 - 2 ALPHA`).
     """
-    low, high = coverage.clopper_pearson(hits, n, 1 - 2 * ALPHA)
+    low, high = coverage.Binomial(covered=hits, rows=n).interval(
+        level=1 - 2 * ALPHA
+    )
     return {
         "hits": int(hits),
         "n": int(n),

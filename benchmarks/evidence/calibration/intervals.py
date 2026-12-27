@@ -88,9 +88,9 @@ def holm(
     """Exact familywise rate of the slice flags when every slice is at null.
 
     Holm rejects any slice exactly when the smallest one-sided p-value
-    (`coverage.deficit`) is at most `familywise / tests`, that is when some
-    slice's count is at most the largest count `h` whose p-value reaches
-    the cut. Independent rows give independent slices. Rows of one
+    (`coverage.Binomial.deficit`) is at most `familywise / tests`, that is
+    when some slice's count is at most the largest count `h` whose p-value
+    reaches the cut. Independent rows give independent slices. Rows of one
     split-conformal interval share its coverage `t ~ Beta(k, n + 1 - k)`,
     `k = ceil((n + 1) null)`, and are independent only given `t`.
 
@@ -111,7 +111,9 @@ def holm(
     counts = numpy.arange(rows + 1)
     tail = numpy.array(
         [
-            scmle.evaluation.coverage.deficit(int(h), rows, null, calibration)
+            scmle.evaluation.coverage.Binomial(
+                covered=int(h), rows=rows
+            ).deficit(nominal=null, calibration=calibration)
             for h in counts
         ]
     )
@@ -176,7 +178,7 @@ def calibrate(
     coef = numpy.linalg.lstsq(x[:TRAIN], y[:TRAIN], rcond=None)[0]
     pred = x @ coef
     split = TRAIN + CALIBRATION
-    calibrator = conformal.Calibrator.calibrate(
+    calibrator = conformal.Regression.calibrate(
         y[TRAIN:split].tolist(), pred[TRAIN:split].tolist()
     )
     return calibrator, y[split:], pred[split:]
@@ -202,7 +204,7 @@ def classify(rng: numpy.random.Generator) -> dict[str, float]:
     density = numpy.exp(-gaps / 2) * numpy.asarray(SHARES)
     chances = density / density.sum(axis=1, keepdims=True)
     classes = tuple(range(len(SHARES)))
-    calibrator = conformal.Calibrator.classify(
+    calibrator = conformal.Classification.classify(
         labels[:-1].tolist(), chances[:-1], classes
     )
     truth = int(labels[-1])
@@ -225,7 +227,7 @@ def reweight(rng: numpy.random.Generator) -> dict[str, float]:
     y = x + (0.5 + numpy.abs(x)) * rng.standard_normal(CALIBRATION)
     new = SHIFT + rng.standard_normal()
     outcome = new + (0.5 + abs(new)) * rng.standard_normal()
-    calibrator = conformal.Calibrator.calibrate(y.tolist(), x.tolist())
+    calibrator = conformal.Regression.calibrate(y.tolist(), x.tolist())
     low, high = calibrator.reweight(
         [new],
         numpy.exp(SHIFT * x - SHIFT**2 / 2),
@@ -256,7 +258,9 @@ def crossfit(rng: numpy.random.Generator) -> dict[str, float]:
         model.fit(frame.iloc[kept], y[kept])
         residuals[held] = numpy.abs(y[held] - model.predict(frame.iloc[held]))
         models.append(model)
-    ensemble = cv_plus.Ensemble(tuple(models), fold, residuals)
+    ensemble = cv_plus.Ensemble(
+        models=tuple(models), folds=fold, residuals=residuals
+    )
     low, high = ensemble.interval(
         frame.iloc[[TRAIN]], conformal.DEFAULT_COVERAGE
     )
@@ -270,7 +274,7 @@ def validate(rng: numpy.random.Generator, nested: bool) -> dict[str, float]:
         rng: Source of the rows and the folds.
         nested: The nested cross-validation interval (`confidence.Nested`)
             when True, else the Nadeau-Bengio interval of the five fold
-            scores (`confidence.bound`) the pipeline reports.
+            scores (`confidence.Folds.bound`) the pipeline reports.
 
     Returns:
         Whether the interval held its target (`risk`).
@@ -285,17 +289,16 @@ def validate(rng: numpy.random.Generator, nested: bool) -> dict[str, float]:
             coef = numpy.linalg.lstsq(x[kept], y[kept], rcond=None)[0]
             scores.append(float(((y[held] - x[held] @ coef) ** 2).mean()))
         share = VALIDATION_ROWS / FOLDS
-        found = confidence.bound(
-            scores,
-            VALIDATION_ROWS - share,
-            share,
-            "random",
-            candidate_scores=None,
-            greater_is_better=False,
-        )
+        found = confidence.Folds(
+            scores=scores,
+            training=VALIDATION_ROWS - share,
+            validation=share,
+            strategy="random",
+            greater=False,
+        ).bound()
         low, high = found["interval"]
         return {"covered": float(low <= risk() <= high)}
-    found = confidence.Nested(FOLDS).interval(
+    found = confidence.Nested(folds=FOLDS).interval(
         VALIDATION_ROWS,
         lambda train, test: (
             (
@@ -395,12 +398,12 @@ def partition(rng: numpy.random.Generator, conformed: bool) -> dict[str, float]:
         second = rng.uniform(size=labels.size) < floor
     names = labels.tolist()
     calibration = CALIBRATION if conformed else None
-    nominal = scmle.evaluation.coverage.stratify(
-        first, names, conformal.DEFAULT_COVERAGE, calibration=calibration
-    )
-    margin = scmle.evaluation.coverage.undercovered(
-        second, names, conformal.DEFAULT_COVERAGE, calibration=calibration
-    )
+    nominal = scmle.evaluation.coverage.Coverage(
+        covered=first, nominal=conformal.DEFAULT_COVERAGE
+    ).stratify(labels=names, calibration=calibration)
+    margin = scmle.evaluation.coverage.Coverage(
+        covered=second, nominal=conformal.DEFAULT_COVERAGE
+    ).undercovered(labels=names, calibration=calibration)
     return {
         "coverage.flagged": float(bool(nominal["flagged"])),
         "floor.flagged": float(bool(margin["flagged"])),

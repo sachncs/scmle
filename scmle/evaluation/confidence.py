@@ -9,8 +9,8 @@ the interval is flagged as optimistic.
 
 The winner of a search was picked because its mean score was the best of
 several, so its mean flatters it, and the more candidates were tried, the
-more it does. `inflation` estimates that flattery from the fold
-scores already at hand, and `bound` moves the interval by it.
+more it does. `Folds.inflation` estimates that flattery from the fold
+scores already at hand, and `Folds.bound` moves the interval by it.
 
 Nadeau and Bengio derived their factor for repeated random subsampling,
 whose test sets overlap; disjoint K-fold test folds are far less
@@ -23,6 +23,7 @@ error of the cross-validation estimate directly from refits.
 """
 
 from collections.abc import Callable
+from collections.abc import Sequence
 import dataclasses
 import itertools
 import logging
@@ -54,128 +55,130 @@ FOLD_ROWS = 2
 REPEATS = 50
 
 
-def inflation(
-    selected_scores: list[float],
-    candidate_scores: list[list[float]],
-    greater_is_better: bool,
-) -> float:
-    """Estimates how much choosing the best candidate flatters its mean score.
-
-    For each fold the candidate with the best mean over the other folds is
-    picked, as the search would have picked it without that fold, and scored
-    on the fold. The mean of those scores is what choosing a winner delivers
-    on rows it did not choose on. The optimism is how far the selected
-    candidate's own mean lies above it (below it for a loss), and never
-    negative. The pick uses the plain best mean, not the run's tie-breaking
-    rules, and the folds are not independent, so this is an estimate.
-
-    Args:
-        selected_scores: Per-fold scores of the selected candidate.
-        candidate_scores: Per-fold scores of every finished candidate,
-            including the selected one, over the same folds.
-        greater_is_better: Whether a higher score is better.
-
-    Returns:
-        The optimism in score units; 0 for a single candidate.
-    """
-    folds = len(selected_scores)
-    comparable = numpy.asarray(
-        [scores for scores in candidate_scores if len(scores) == folds],
-        dtype=float,
-    )
-    if len(comparable) < MIN_CANDIDATES:
-        return 0.0
-    sign = 1.0 if greater_is_better else -1.0
-    comparable = sign * comparable
-    honest = [
-        comparable[
-            numpy.argmax(numpy.delete(comparable, fold, axis=1).mean(axis=1)),
-            fold,
-        ]
-        for fold in range(folds)
-    ]
-    apparent = sign * float(numpy.mean(selected_scores))
-    return max(apparent - float(numpy.mean(honest)), 0.0)
+TIMED = (
+    "; time-ordered windows are more dependent still, so the "
+    "interval is optimistic"
+)
+CAVEATS = {
+    **dict.fromkeys(splitter.TIMED, TIMED),
+    "group": "; folds are group-disjoint, so entities are independent units",
+}
 
 
-def bound(
-    fold_scores: list[float],
-    training_rows: float,
-    validation_rows: float,
-    strategy: str,
-    candidate_scores: list[list[float]] | None = None,
-    greater_is_better: bool = True,
-) -> dict[str, Any]:
-    """Confidence interval for the mean cross-validation score.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Folds:
+    """Fold scores of a selected candidate and the candidates it beat.
 
-    Args:
-        fold_scores: Per-fold scores of the selected candidate.
-        training_rows: Mean training rows per fold.
-        validation_rows: Mean validation rows per fold.
+    Attributes:
+        scores: Per-fold scores of the selected candidate.
+        training: Mean training rows per fold.
+        validation: Mean validation rows per fold.
         strategy: Validation strategy name (stratified, random, group,
             temporal, rolling, grouped_temporal); the time-ordered ones
             (`splitter.TIMED`) and `group` add their own remark to the note.
-        candidate_scores: Per-fold scores of every finished candidate the
-            winner was chosen among, including the winner; None or a single
+        candidates: Per-fold scores of every finished candidate the winner
+            was chosen among, including the winner; empty or a single
             candidate leaves the interval centred on the mean.
-        greater_is_better: Whether a higher score is better; it sets the
-            direction the selection optimism is removed in.
-
-    Returns:
-        With at least two folds, a mapping with `available` (True), `level`
-        (0.95), the `mean`, the `candidates` compared, the
-        `selection_optimism` removed, the `naive_standard_error`, the
-        `corrected_standard_error`, the t-based `interval` (centred on the mean
-        less the optimism) as a two-item list, `folds` and a `note` on how far
-        to trust it. With fewer folds, only `available` (False) and a
-        `reason`.
+        greater: Whether a higher score is better; it sets the direction
+            the selection optimism is removed in.
     """
-    scores = numpy.asarray(fold_scores, dtype=float)
-    folds = len(scores)
-    if folds < MIN_FOLDS:
-        return {"available": False, "reason": "needs at least two folds"}
-    mean = float(scores.mean())
-    variance = float(scores.var(ddof=1))
-    naive = math.sqrt(variance / folds)
-    corrected = math.sqrt(
-        (1.0 / folds + validation_rows / max(training_rows, 1.0)) * variance
-    )
-    margin = float(stats.t.ppf(0.5 + LEVEL / 2, folds - 1)) * corrected
-    optimism = inflation(fold_scores, candidate_scores or [], greater_is_better)
-    centre = mean - optimism if greater_is_better else mean + optimism
-    note = (
-        "overlapping training sets make fold scores dependent; the "
-        "Nadeau-Bengio corrected error is reported, which overstates the "
-        "variance for disjoint K-fold folds (see `Nested`)"
-    )
-    if optimism > 0:
-        note += (
-            f"; the winner was chosen among {len(candidate_scores or [])} "
-            f"candidates and the interval is moved by {optimism:.4f} for "
-            "that, an estimate that assumes the winner is the best mean"
+
+    scores: Sequence[float]
+    training: float
+    validation: float
+    strategy: str
+    candidates: Sequence[Sequence[float]] = ()
+    greater: bool = True
+
+    def inflation(self) -> float:
+        """Estimates how much choosing the best candidate flatters its mean.
+
+        For each fold the candidate with the best mean over the other folds
+        is picked, as the search would have picked it without that fold, and
+        scored on the fold. The mean of those scores is what choosing a
+        winner delivers on rows it did not choose on. The optimism is how
+        far the selected candidate's own mean lies above it (below it for a
+        loss), and never negative. The pick uses the plain best mean, not
+        the run's tie-breaking rules, and the folds are not independent, so
+        this is an estimate.
+
+        Returns:
+            The optimism in score units; 0 for a single candidate.
+        """
+        folds = len(self.scores)
+        comparable = numpy.asarray(
+            [scores for scores in self.candidates if len(scores) == folds],
+            dtype=float,
         )
-    if strategy in splitter.TIMED:
-        note += (
-            "; time-ordered windows are more dependent still, so the "
-            "interval is optimistic"
+        if len(comparable) < MIN_CANDIDATES:
+            return 0.0
+        sign = 1.0 if self.greater else -1.0
+        comparable = sign * comparable
+        honest = [
+            comparable[
+                numpy.argmax(
+                    numpy.delete(comparable, fold, axis=1).mean(axis=1)
+                ),
+                fold,
+            ]
+            for fold in range(folds)
+        ]
+        apparent = sign * float(numpy.mean(self.scores))
+        return max(apparent - float(numpy.mean(honest)), 0.0)
+
+    def bound(self) -> dict[str, Any]:
+        """Confidence interval for the mean cross-validation score.
+
+        Returns:
+            With at least two folds, a mapping with `available` (True),
+            `level` (0.95), the `mean`, the `candidates` compared, the
+            `selection_optimism` removed, the `naive_standard_error`, the
+            `corrected_standard_error`, the t-based `interval` (centred on
+            the mean less the optimism) as a two-item list, `folds` and a
+            `note` on how far to trust it. With fewer folds, only
+            `available` (False) and a `reason`.
+        """
+        scores = numpy.asarray(self.scores, dtype=float)
+        folds = len(scores)
+        if folds < MIN_FOLDS:
+            logger.info("no score interval: %d fold", folds)
+            return {"available": False, "reason": "needs at least two folds"}
+        mean = float(scores.mean())
+        variance = float(scores.var(ddof=1))
+        naive = math.sqrt(variance / folds)
+        corrected = math.sqrt(
+            (1.0 / folds + self.validation / max(self.training, 1.0)) * variance
         )
-    elif strategy == "group":
-        note += "; folds are group-disjoint, so entities are independent units"
-    return {
-        "available": True,
-        "level": LEVEL,
-        "mean": mean,
-        "candidates": len(candidate_scores or []),
-        "selection_optimism": optimism,
-        "naive_standard_error": naive,
-        "corrected_standard_error": corrected,
-        "interval": [centre - margin, centre + margin],
-        "folds": folds,
-        "note": note,
-    }
+        margin = float(stats.t.ppf(0.5 + LEVEL / 2, folds - 1)) * corrected
+        optimism = self.inflation()
+        centre = mean - optimism if self.greater else mean + optimism
+        note = (
+            "overlapping training sets make fold scores dependent; the "
+            "Nadeau-Bengio corrected error is reported, which overstates the "
+            "variance for disjoint K-fold folds (see `Nested`)"
+        )
+        if optimism > 0:
+            note += (
+                f"; the winner was chosen among {len(self.candidates)} "
+                f"candidates and the interval is moved by {optimism:.4f} for "
+                "that, an estimate that assumes the winner is the best mean"
+            )
+        note += CAVEATS.get(self.strategy, "")
+        return {
+            "available": True,
+            "level": LEVEL,
+            "mean": mean,
+            "candidates": len(self.candidates),
+            "selection_optimism": optimism,
+            "naive_standard_error": naive,
+            "corrected_standard_error": corrected,
+            "interval": [centre - margin, centre + margin],
+            "folds": folds,
+            "note": note,
+        }
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Nested:
     """Nested cross-validation interval for a model's prediction error.
 
@@ -220,6 +223,47 @@ class Nested:
         rng.shuffle(found)
         return found
 
+    def losses(
+        self,
+        fold: numpy.ndarray,
+        outer: int,
+        errors: Callable[[numpy.ndarray, numpy.ndarray], numpy.ndarray],
+    ) -> tuple[numpy.ndarray, numpy.ndarray]:
+        """The inner and outer errors of one outer fold.
+
+        Args:
+            fold: The fold index of each row in this repetition.
+            outer: The outer fold `k`.
+            errors: Given training and test row positions, fits the model on
+                the training rows and returns one loss per test row.
+
+        Returns:
+            The errors `e_in` of the inner cross-validation over the other
+            folds (fits on all folds but `k` and `j`, errors on `j`), and
+            the errors `e_out` on fold `k` of the fit on all folds but `k`.
+        """
+        inside = numpy.concatenate(
+            [
+                numpy.asarray(
+                    errors(
+                        numpy.flatnonzero((fold != outer) & (fold != j)),
+                        numpy.flatnonzero(fold == j),
+                    ),
+                    dtype=float,
+                )
+                for j in range(self.folds)
+                if j != outer
+            ]
+        )
+        outside = numpy.asarray(
+            errors(
+                numpy.flatnonzero(fold != outer),
+                numpy.flatnonzero(fold == outer),
+            ),
+            dtype=float,
+        )
+        return inside, outside
+
     def interval(
         self,
         rows: int,
@@ -261,26 +305,7 @@ class Nested:
         for fold in map(self.assign, sizes, itertools.repeat(rng)):
             held: list[numpy.ndarray] = []
             for k in range(self.folds):
-                inside = numpy.concatenate(
-                    [
-                        numpy.asarray(
-                            errors(
-                                numpy.flatnonzero((fold != k) & (fold != j)),
-                                numpy.flatnonzero(fold == j),
-                            ),
-                            dtype=float,
-                        )
-                        for j in range(self.folds)
-                        if j != k
-                    ]
-                )
-                outside = numpy.asarray(
-                    errors(
-                        numpy.flatnonzero(fold != k),
-                        numpy.flatnonzero(fold == k),
-                    ),
-                    dtype=float,
-                )
+                inside, outside = self.losses(fold, k, errors)
                 gaps.append(float((inside.mean() - outside.mean()) ** 2))
                 spreads.append(float(outside.var(ddof=1) / outside.size))
                 inner.append(inside)

@@ -7,17 +7,21 @@ direction, and the outcome is reported beside the scores themselves.
 """
 
 import dataclasses
+import logging
 from typing import Any
 from typing import ClassVar
+from typing import Self
 
 from scmle.contracts import errors
 from scmle.evaluation import metrics
+
+logger = logging.getLogger(__name__)
 
 HIGHER = "higher"
 LOWER = "lower"
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Criterion:
     """One success criterion against the achieved score.
 
@@ -49,39 +53,47 @@ class Criterion:
         record["direction"] = HIGHER if self.direction else LOWER
         return record
 
+    @classmethod
+    def check(
+        cls,
+        criteria: dict[str, float],
+        scores: dict[str, float],
+        catalog: metrics.Repertoire = metrics.CATALOG,
+    ) -> list[Self]:
+        """Compares each criterion with the achieved score.
 
-def check(
-    criteria: dict[str, float],
-    test_metrics: dict[str, float],
-    catalog: metrics.Repertoire = metrics.CATALOG,
-) -> list[Criterion]:
-    """Compares each criterion with the achieved score.
+        Args:
+            criteria: Required score per metric name.
+            scores: Achieved score per metric name.
+            catalog: Metric catalog giving each metric's direction.
 
-    Args:
-        criteria: Required score per metric name.
-        test_metrics: Achieved score per metric name.
-        catalog: Metric catalog giving each metric's direction.
+        Returns:
+            One result per criterion, in the order of `criteria`. A criterion is
+            met when the score is at least (higher-is-better metrics) or at most
+            (otherwise) the required value.
 
-    Returns:
-        One result per criterion, in the order of `criteria`. A criterion is
-        met when the score is at least (higher-is-better metrics) or at most
-        (otherwise) the required value.
-
-    Raises:
-        ConfigError: If a criterion names a metric that was not reported
-            for this task.
-    """
-    results = []
-    for name, required in criteria.items():
-        if name not in test_metrics:
-            raise errors.ConfigError(
-                f"success criterion '{name}' is not a metric of this task; "
-                f"reported: {sorted(test_metrics)}"
+        Raises:
+            ConfigError: If a criterion names a metric that was not reported
+                for this task.
+        """
+        results = []
+        for name, required in criteria.items():
+            if name not in scores:
+                logger.debug("refused: criterion names an unreported metric")
+                raise errors.ConfigError(
+                    f"success criterion '{name}' is not a metric of this task; "
+                    f"reported: {sorted(scores)}"
+                )
+            achieved = float(scores[name])
+            higher = catalog.metrics[name].maximize
+            met = achieved >= required if higher else achieved <= required
+            results.append(
+                cls(
+                    metric=name,
+                    required=float(required),
+                    achieved=achieved,
+                    direction=higher,
+                    met=bool(met),
+                )
             )
-        achieved = float(test_metrics[name])
-        higher = catalog.metrics[name].maximize
-        met = achieved >= required if higher else achieved <= required
-        results.append(
-            Criterion(name, float(required), achieved, higher, bool(met))
-        )
-    return results
+        return results

@@ -143,7 +143,7 @@ def lower_bound(hits: int, runs: int) -> float:
         The lower limit of the Clopper-Pearson interval computed at
         confidence 0.90 (a one-sided 95 percent limit).
     """
-    return coverage.clopper_pearson(hits, runs, 0.90)[0]
+    return coverage.Binomial(covered=hits, rows=runs).interval(level=0.90)[0]
 
 
 def batch_means(

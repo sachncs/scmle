@@ -146,7 +146,9 @@ def correct(tests: list[Test], alpha: float) -> Battery:
     if not 0 < alpha < 1:
         raise errors.InputError("alpha must be within (0, 1)")
     flags = (
-        coverage.stepdown([t.p_value for t in tests], alpha) if tests else []
+        coverage.Holm(pvalues=[t.p_value for t in tests]).rejected(alpha=alpha)
+        if tests
+        else []
     )
     rejected = tuple(t.name for t, f in zip(tests, flags, strict=True) if f)
     return Battery(

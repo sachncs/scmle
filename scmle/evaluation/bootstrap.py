@@ -1,31 +1,36 @@
 """The bootstrap interval of the primary test metric.
 
 `Uncertainty` resamples the evaluation rows (whole groups, time blocks or
-rows) and re-scores cached predictions (`Cache`), so a bootstrap of
+rows) and re-scores cached predictions (`caching.Cache`), so a bootstrap of
 thousands of resamples predicts once. ROC AUC, PR AUC, RMSE, the label
 metrics (accuracy, balanced accuracy, F1, macro F1) and, over whole
 queries, the ranking metrics get a studentized (bootstrap-t) interval with
-a standard error clustered by unit (`studentize`); other metrics get the
+a standard error clustered by unit (`Sample.studentize`); other metrics get the
 percentile interval. A series is resampled in circular blocks of the
 Politis-White length of the metric's influence series, with the block
 shrinkage of the variance undone (`resampling`). Its cost model sizes the
-resamples to the time left (`Uncertainty.cost`).
+resamples to the time left (`Cost`).
 """
 
 import dataclasses
+import logging
 import math
 from typing import Any
 from typing import cast
+from typing import ClassVar
+from typing import Self
 
 import numpy
 import pandas
-from sklearn import base
 
-from scmle.contracts import errors
 from scmle.contracts import models
 from scmle.contracts import tasks
+from scmle.evaluation import caching
 from scmle.evaluation import diagnostics
+from scmle.evaluation import influence
 from scmle.evaluation import resampling
+
+logger = logging.getLogger(__name__)
 
 # Share of the planned resamples that must be scorable for an interval.
 # Policy: below half, the percentiles come from a selected set of resamples
@@ -47,213 +52,59 @@ REGRESSION_RESAMPLE_SECONDS = 3.6e-4
 REGRESSION_RESAMPLE_ROW_SECONDS = 3.5e-8
 
 
-# The role attributes the scorers of the non-tabular tasks read from the
-# model: the survival event, the ranking query, the uplift treatment, the
-# multi-target and forecast target columns and the forecast's current
-# value. The cache copies those its model has, so a resample is scored by
-# the same columns as the full evaluation set.
-ROLES = (
-    "event_column",
-    "query_column",
-    "treatment_column",
-    "target_columns",
-    "value_column",
-)
-
-
-def columns(estimator: Any) -> tuple[str, ...]:
-    """The feature columns a model's role attributes name.
-
-    Args:
-        estimator: Fitted model.
-
-    Returns:
-        Every column name held by one of its `ROLES` attributes (a name or
-        a tuple of names), in `ROLES` order, without repeats.
-    """
-    found: list[str] = []
-    for role in ROLES:
-        value = getattr(estimator, role, None)
-        if isinstance(value, str):
-            found.append(value)
-        elif isinstance(value, (tuple, list)):
-            found.extend(str(name) for name in value)
-    return tuple(dict.fromkeys(found))
-
-
-class Cache(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn is untyped
-    """Replays a fitted model's predictions by row label.
-
-    Lets a bootstrap re-score thousands of resamples without re-predicting:
-    the wrapped estimator runs once, and every later call is a lookup on the
-    (unique) index of the rows it is handed. Survival curves are the one
-    exception: the times they are asked at depend on each resample's event
-    times, so `predict_survival` asks the wrapped model, once per distinct
-    row.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Resampler:
+    """Draws bootstrap resamples that respect the data's dependence.
 
     Attributes:
-        predictions: Predicted labels / values by row label; a frame, one
-            column per output, for a model with several outputs
-            (multilabel, multioutput, forecast).
-        probabilities: Class probabilities by row label (classifiers).
-        classes_: Class labels of the wrapped model, if any.
-        estimator: The wrapped model when it has `predict_survival`, else
-            None.
-
-    `probabilities` is None unless the wrapped model has both `classes_` and
-    `predict_proba`. Each of the wrapped model's `ROLES` attributes is
-    copied, so the scorers that read them score the replay as the model.
-    """
-
-    def __init__(self, estimator: Any, features: pandas.DataFrame) -> None:
-        """Predicts every row once.
-
-        Args:
-            estimator: Fitted model.
-            features: Rows with a unique index.
-        """
-        self.classes_ = getattr(estimator, "classes_", None)
-        for role in ROLES:
-            if hasattr(estimator, role):
-                setattr(self, role, getattr(estimator, role))
-        found = numpy.asarray(estimator.predict(features))
-        self.predictions: pandas.Series | pandas.DataFrame = (
-            pandas.DataFrame(found, index=features.index)
-            if found.ndim > 1
-            else pandas.Series(found, index=features.index)
-        )
-        self.probabilities = (
-            pandas.DataFrame(
-                estimator.predict_proba(features), index=features.index
-            )
-            if self.classes_ is not None and hasattr(estimator, "predict_proba")
-            else None
-        )
-        self.estimator = (
-            estimator if hasattr(estimator, "predict_survival") else None
-        )
-
-    def predict(self, features: pandas.DataFrame) -> numpy.ndarray:
-        """Looks up predictions for the given rows.
-
-        Args:
-            features: Rows whose index labels were seen at construction.
-
-        Returns:
-            The cached predictions, in the order of `features`: a vector,
-            or rows by outputs for a model with several outputs.
-        """
-        return self.predictions.loc[features.index].to_numpy()
-
-    def predict_proba(self, features: pandas.DataFrame) -> numpy.ndarray:
-        """Looks up probabilities for the given rows.
-
-        Args:
-            features: Rows whose index labels were seen at construction.
-
-        Returns:
-            The cached class probabilities, in the order of `features`.
-
-        Raises:
-            errors.ArtifactError: If no probabilities were cached, because the
-                wrapped model lacks `classes_` or `predict_proba`.
-        """
-        if self.probabilities is None:
-            raise errors.ArtifactError("the model has no probabilities")
-        return self.probabilities.loc[features.index].to_numpy()
-
-    def predict_survival(
-        self, features: pandas.DataFrame, times: numpy.ndarray
-    ) -> numpy.ndarray:
-        """The wrapped model's survival curves of the given rows.
-
-        Args:
-            features: Rows, possibly repeated (a resample).
-            times: Times at which to evaluate survival.
-
-        Returns:
-            Survival probabilities, rows of `features` by `times`; each
-            distinct row is predicted once.
-
-        Raises:
-            errors.ArtifactError: If the wrapped model has no
-                `predict_survival`.
-        """
-        if self.estimator is None:
-            raise errors.ArtifactError("the model has no survival curves")
-        distinct = features[~features.index.duplicated()]
-        found = numpy.asarray(self.estimator.predict_survival(distinct, times))
-        return found[distinct.index.get_indexer(features.index)]
-
-
-class Replay(base.ClassifierMixin, Cache):  # type: ignore[misc]  # scikit-learn is untyped
-    """Cached predictions that scikit-learn treats as a classifier."""
-
-
-class RegressorReplay(base.RegressorMixin, Cache):  # type: ignore[misc]  # scikit-learn is untyped
-    """Cached predictions that scikit-learn treats as a regressor."""
-
-
-def draw(
-    rows: int,
-    groups: pandas.Series | None,
-    temporal: bool,
-    rng: numpy.random.Generator,
-    block: int | None = None,
-) -> tuple[numpy.ndarray, numpy.ndarray]:
-    """Draws one bootstrap resample that respects the data's dependence.
-
-    Args:
         rows: Number of evaluation rows.
         groups: Entity labels, if rows are clustered by entity.
         temporal: Whether to draw contiguous blocks; ignored when `groups`
             is given.
         rng: Source of randomness.
-        block: Rows per block; None for `resampling.fixed(rows)`.
-
-    Returns:
-        Row positions of the resample: whole groups drawn with replacement
-        (its length varies with the group sizes), or circular blocks
-        (`resampling.circle`) truncated to `rows`, or `rows` positions
-        drawn with replacement. Beside them, the independent unit of each
-        position: each drawn copy of a group or block is its own unit, and
-        each drawn row is its own unit.
+        block: Rows per block; None for `resampling.Block.fixed(rows)`.
     """
-    if groups is not None:
-        members = (
-            groups.reset_index(drop=True).groupby(groups.to_numpy()).indices
-        )
-        labels = list(members)
-        drawn = rng.integers(0, len(labels), len(labels))
-        parts = [members[labels[i]] for i in drawn]
-    elif temporal:
-        size = resampling.fixed(rows) if block is None else block
-        return resampling.circle(rows, min(size, rows), rng)
-    else:
-        return rng.integers(0, rows, rows), numpy.arange(rows)
-    positions = numpy.concatenate(parts)
-    units = numpy.repeat(numpy.arange(len(parts)), [len(p) for p in parts])
-    return positions, units
 
+    rows: int
+    groups: pandas.Series | None
+    temporal: bool
+    rng: numpy.random.Generator
+    block: int | None = None
 
-def redraw(
-    rows: int,
-    groups: pandas.Series | None,
-    temporal: bool,
-    rng: numpy.random.Generator,
-) -> numpy.ndarray:
-    """Draws the row positions of one resample (`draw` without the units).
+    def draw(self) -> tuple[numpy.ndarray, numpy.ndarray]:
+        """Draws one bootstrap resample.
 
-    Args:
-        rows: Number of evaluation rows.
-        groups: Entity labels, if rows are clustered by entity.
-        temporal: Whether to draw contiguous blocks.
-        rng: Source of randomness.
-
-    Returns:
-        The positions `draw` returns.
-    """
-    return draw(rows, groups, temporal, rng)[0]
+        Returns:
+            Row positions of the resample: whole groups drawn with
+            replacement (its length varies with the group sizes), or
+            circular blocks (`resampling.Blocks.circle`) truncated to
+            `rows`, or `rows` positions drawn with replacement. Beside them,
+            the independent unit of each position: each drawn copy of a
+            group or block is its own unit, and each drawn row is its own
+            unit.
+        """
+        rows, groups, rng = self.rows, self.groups, self.rng
+        if groups is not None:
+            members = (
+                groups.reset_index(drop=True).groupby(groups.to_numpy()).indices
+            )
+            labels = list(members)
+            drawn = rng.integers(0, len(labels), len(labels))
+            parts = [members[labels[i]] for i in drawn]
+        elif self.temporal:
+            size = (
+                resampling.Block.fixed(rows)
+                if self.block is None
+                else self.block
+            )
+            return resampling.Blocks(rows=rows, block=min(size, rows)).circle(
+                rng
+            )
+        else:
+            return rng.integers(0, rows, rows), numpy.arange(rows)
+        positions = numpy.concatenate(parts)
+        units = numpy.repeat(numpy.arange(len(parts)), [len(p) for p in parts])
+        return positions, units
 
 
 # Metrics with a closed-form influence, so the interval is studentized.
@@ -262,269 +113,385 @@ def redraw(
 # on 300 rows 281 -> 286, ROC AUC on 300 rows 284 -> 281; over 882 trials
 # 816 -> 836, 818 -> 827 and 848 -> 845. The percentile interval missed
 # because its spread moves with the estimate; dividing each resample by its
-# own standard error removes that. The label metrics: `resampling.LABELS`.
-# The ranking metrics, means of per-query scores, when whole queries are
-# resampled: `resampling.Queries`.
-LINEAR = {
-    "roc_auc": resampling.rank,
-    "rmse": resampling.square,
-    "f1": resampling.harmonize,
-    "f1_macro": resampling.average,
-    "accuracy": resampling.match,
-    "balanced_accuracy": resampling.balance,
-    "pr_auc": resampling.Precision.average,
-    **dict.fromkeys(resampling.Queries.names, resampling.Queries.pool),
-}
+# own standard error removes that. Each such metric is an
+# `influence.Influence` subclass, registered in `influence.Influence.registry`
+# by name; the ranking metrics, means of per-query scores, are studentized
+# when whole queries are resampled (`influence.Queries`).
 
 
-def studentize(
-    name: str,
-    values: numpy.ndarray,
-    truth: numpy.ndarray,
-    units: numpy.ndarray,
-) -> tuple[float, float] | None:
-    """A metric and its standard error clustered by independent unit.
-
-    Args:
-        name: Metric name; only those in `LINEAR` are supported.
-        values: The first array of `expose`: positive-class scores (ROC
-            AUC), predictions (RMSE, the label metrics) or query scores
-            (ranking).
-        truth: Its second: positive flags (ROC AUC), observed values or
-            labels, or row weights (ranking).
-        units: Independent unit of each row.
-
-    Returns:
-        The metric and `sqrt(K / (K - 1) * sum_k (sum of influences in unit
-        k)^2)` over K units; None for an unsupported metric, a metric the
-        rows cannot score, or fewer than two units.
-    """
-    found = LINEAR[name](values, truth) if name in LINEAR else None
-    labels, codes = numpy.unique(units, return_inverse=True)
-    if found is None or len(labels) < 2:  # noqa: PLR2004 -- K - 1 divides
-        return None
-    count = len(labels)
-    sums = numpy.bincount(codes, weights=found[1])
-    return found[0], float(numpy.sqrt(count / (count - 1) * (sums**2).sum()))
-
-
-def divide(difference: float, error: float) -> float:
-    """A resample's studentized difference.
-
-    Args:
-        difference: Resample metric minus the full-sample metric.
-        error: The resample's standard error.
-
-    Returns:
-        `difference / error`; with a zero error, 0.0 for no difference and
-        a signed infinity otherwise (which leaves the percentile interval).
-    """
-    if error > 0:
-        return difference / error
-    return (
-        0.0 if difference == 0 else float(numpy.copysign(numpy.inf, difference))
-    )
-
-
-def expose(
-    replay: Cache, target: pandas.Series, name: str, positive: Any = None
-) -> tuple[numpy.ndarray, numpy.ndarray] | None:
-    """The cached responses and truth a studentized metric reads.
-
-    Args:
-        replay: Cached predictions of the evaluation rows.
-        target: Their labels, in the same order.
-        name: Metric name.
-        positive: The positive class of `f1` and `pr_auc`; None for
-            `classes_[1]`.
-
-    Returns:
-        Predictions and values for `rmse`; a classifier's predicted and
-        true labels for `f1_macro`, `accuracy` and `balanced_accuracy`, and
-        its predicted and true positive flags for a binary `f1`;
-        positive-class probabilities and positive flags for binary
-        `roc_auc` and `pr_auc`; None otherwise (a ranking metric's arrays
-        come from `resampling.Queries.gather`).
-    """
-    if name == "rmse":
-        return replay.predictions.to_numpy(float), target.to_numpy(float)
-    classes = replay.classes_
-    binary = classes is not None and len(classes) == 2  # noqa: PLR2004 -- two classes
-    if classes is None or replay.predictions.ndim > 1 or name not in LINEAR:
-        return None
-    if name in ("roc_auc", "pr_auc"):
-        if replay.probabilities is None or not binary:
-            return None
-        chosen = (
-            classes[1] if positive is None or name == "roc_auc" else positive
-        )
-        column = list(classes).index(chosen)
-        return (
-            replay.probabilities.to_numpy()[:, column],
-            (target == chosen).to_numpy(),
-        )
-    if name == "f1" and binary:
-        chosen = classes[1] if positive is None else positive
-        return (
-            (replay.predictions == chosen).to_numpy(),
-            (target == chosen).to_numpy(),
-        )
-    return replay.predictions.to_numpy(), target.to_numpy()
-
-
-def align(
-    inputs: diagnostics.Input,
-) -> tuple[Cache, pandas.DataFrame, pandas.Series, pandas.Series | None]:
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Sample:
     """The evaluation rows indexed from zero, with their cached predictions.
 
-    Args:
-        inputs: The fitted candidate and evaluation data.
-
-    Returns:
-        The replay of the candidate's predictions, the sourced features
-        with the role columns the scorers read (`columns`), the target and
-        the groups (None without groups).
+    Attributes:
+        inputs: The fitted candidate and evaluation data, with the seed and
+            the deadline.
+        cache: The replay of the candidate's predictions.
+        features: The sourced features with the role columns the scorers
+            read (`caching.Cache.columns`).
+        target: The evaluation target.
+        groups: The evaluation groups, None without groups.
     """
-    present = [
-        name
-        for name in columns(inputs.estimator)
-        if name in inputs.features.columns
-    ]
-    kept = list(dict.fromkeys([*inputs.plan.sourced, *present]))
-    features = inputs.features[kept].reset_index(drop=True)
-    target = inputs.target.reset_index(drop=True)
-    replay_class = (
-        RegressorReplay if inputs.task is tasks.Task.REGRESSION else Replay
-    )
-    cache = replay_class(inputs.estimator, features)
-    groups = (
-        inputs.groups.reset_index(drop=True)
-        if inputs.groups is not None
-        else None
-    )
-    return cache, features, target, groups
 
+    inputs: diagnostics.Input
+    cache: caching.Cache
+    features: pandas.DataFrame
+    target: pandas.Series
+    groups: pandas.Series | None
 
-def pivot(
-    inputs: diagnostics.Input,
-    cache: Cache,
-    target: pandas.Series,
-    groups: pandas.Series | None,
-) -> tuple[
-    tuple[numpy.ndarray, numpy.ndarray] | None, tuple[float, float] | None
-]:
-    """The closed-form inputs and full-sample statistic of a bootstrap-t.
+    @classmethod
+    def align(cls, inputs: diagnostics.Input) -> Self:
+        """Indexes the evaluation rows from zero and caches the predictions.
 
-    Blocks overlap and the full sample has no blocks to cluster by, so a
-    temporal bootstrap keeps the percentile interval (both are None). A
-    ranking metric has a closed form only when groups are resampled and
-    every query lies within one group (`resampling.Queries.nested`), so
-    that whole queries are drawn; a bootstrap of rows splits queries.
+        Args:
+            inputs: The fitted candidate and evaluation data.
 
-    Args:
-        inputs: The evaluation data.
-        cache: The cached predictions of the candidate.
-        target: The evaluation target, indexed from zero.
-        groups: The evaluation groups, indexed from zero, if any.
-
-    Returns:
-        `expose`'s arrays (`resampling.Queries.gather`'s for a ranking
-        metric; None when the metric has no closed form) and
-        `studentize`'s full-sample estimate and standard error.
-    """
-    name, positive = inputs.metric.name, inputs.positive
-    exposed = (
-        None
-        if inputs.temporal
-        else resampling.Queries.gather(
-            inputs, cache.predictions, target, groups
+        Returns:
+            The sample of the candidate's evaluation rows.
+        """
+        present = [
+            name
+            for name in caching.Cache.columns(inputs.estimator)
+            if name in inputs.features.columns
+        ]
+        kept = list(dict.fromkeys([*inputs.plan.sourced, *present]))
+        features = inputs.features[kept].reset_index(drop=True)
+        replay = (
+            caching.Regressor
+            if inputs.task is tasks.Task.REGRESSION
+            else caching.Replay
         )
-        if name in resampling.Queries.names
-        else expose(cache, target, name, positive)
-    )
-    centre = (
-        None
-        if exposed is None
-        else studentize(
-            name,
-            *exposed,
-            numpy.arange(len(target)) if groups is None else groups.to_numpy(),
+        return cls(
+            inputs=inputs,
+            cache=replay(inputs.estimator, features),
+            features=features,
+            target=inputs.target.reset_index(drop=True),
+            groups=None
+            if inputs.groups is None
+            else inputs.groups.reset_index(drop=True),
         )
-    )
-    return exposed, centre
 
+    def replay(self) -> models.Estimator:
+        """The cache typed as the estimator the scorers expect.
 
-def resample(
-    inputs: diagnostics.Input,
-    rows: tuple[
-        models.Estimator, pandas.DataFrame, pandas.Series, pandas.Series | None
-    ],
-    exposed: tuple[numpy.ndarray, numpy.ndarray] | None,
-    centre: tuple[float, float] | None,
-    planned: int,
-    block: int | None = None,
-) -> tuple[list[float], list[float], int]:
-    """Scores up to `planned` resamples of the evaluation rows.
+        Returns:
+            The cache; scorers only call predict and predict_proba on it.
+        """
+        return cast("models.Estimator", self.cache)
 
-    The deadline is checked before each resample. A resample with a closed
-    form (`exposed`) is studentized; any other is scored by the metric
-    (`attempt`), and one the metric cannot score is skipped.
+    @staticmethod
+    def studentize(
+        name: str,
+        values: numpy.ndarray,
+        truth: numpy.ndarray,
+        units: numpy.ndarray,
+    ) -> tuple[float, float] | None:
+        """A metric and its standard error clustered by independent unit.
 
-    Args:
-        inputs: The evaluation data, with its seed and deadline.
-        rows: The cached predictions (typed as an estimator), features,
-            target and groups (None without groups) of the evaluation
-            rows, indexed from zero.
-        exposed: `pivot`'s closed-form arrays, or None.
-        centre: `pivot`'s full-sample statistic, or None.
-        planned: The most resamples to draw.
-        block: Rows per block of a temporal resample (`draw`).
+        Args:
+            name: Metric name; only those in `influence.Influence.registry`
+                are supported.
+            values: The first array of `expose`: positive-class scores (ROC
+                AUC), predictions (RMSE, the label metrics) or query scores
+                (ranking).
+            truth: Its second: positive flags (ROC AUC), observed values or
+                labels, or row weights (ranking).
+            units: Independent unit of each row.
 
-    Returns:
-        The metric of each scored resample, the pivot of each studentized
-        one, and the number of resamples attempted.
-    """
-    replay, features, target, groups = rows
-    metric = inputs.metric
-    query = getattr(replay, "query_column", None)
-    scores: list[float] = []
-    ratios: list[float] = []
-    rng = numpy.random.default_rng(inputs.seed)
-    attempted = 0
-    for replicate in range(planned):  # noqa: B007
-        if inputs.expired():
-            break
-        picked, units = draw(len(target), groups, inputs.temporal, rng, block)
-        attempted += 1
-        if exposed is not None and centre is not None:
-            found = studentize(
-                metric.name, exposed[0][picked], exposed[1][picked], units
+        Returns:
+            The metric and `sqrt(K / (K - 1) * sum_k (sum of influences in
+            unit k)^2)` over K units; None for an unsupported metric, a
+            metric the rows cannot score, or fewer than two units.
+        """
+        kinds = influence.Influence.registry
+        found = kinds[name].measure(values, truth) if name in kinds else None
+        labels, codes = numpy.unique(units, return_inverse=True)
+        if found is None or len(labels) < 2:  # noqa: PLR2004 -- K - 1 divides
+            return None
+        count = len(labels)
+        sums = numpy.bincount(codes, weights=found[1])
+        error = float(numpy.sqrt(count / (count - 1) * (sums**2).sum()))
+        return found[0], error
+
+    @staticmethod
+    def divide(difference: float, error: float) -> float:
+        """A resample's studentized difference.
+
+        Args:
+            difference: Resample metric minus the full-sample metric.
+            error: The resample's standard error.
+
+        Returns:
+            `difference / error`; with a zero error, 0.0 for no difference
+            and a signed infinity otherwise (which leaves the percentile
+            interval).
+        """
+        if error > 0:
+            return difference / error
+        if difference == 0:
+            return 0.0
+        return float(numpy.copysign(numpy.inf, difference))
+
+    @staticmethod
+    def expose(
+        replay: caching.Cache,
+        target: pandas.Series,
+        name: str,
+        positive: Any = None,
+    ) -> tuple[numpy.ndarray, numpy.ndarray] | None:
+        """The cached responses and truth a studentized metric reads.
+
+        Args:
+            replay: Cached predictions of the evaluation rows.
+            target: Their labels, in the same order.
+            name: Metric name.
+            positive: The positive class of `f1` and `pr_auc`; None for
+                `classes_[1]`.
+
+        Returns:
+            Predictions and values for `rmse`; a classifier's predicted and
+            true labels for `f1_macro`, `accuracy` and `balanced_accuracy`,
+            and its predicted and true positive flags for a binary `f1`;
+            positive-class probabilities and positive flags for binary
+            `roc_auc` and `pr_auc`; None otherwise (a ranking metric's
+            arrays come from `influence.Queries.gather`).
+        """
+        if name == "rmse":
+            return replay.predictions.to_numpy(float), target.to_numpy(float)
+        classes = replay.classes_
+        binary = classes is not None and len(classes) == 2  # noqa: PLR2004 -- two classes
+        if (
+            classes is None
+            or replay.predictions.ndim > 1
+            or name not in influence.Influence.registry
+        ):
+            return None
+        if name in ("roc_auc", "pr_auc"):
+            if replay.probabilities is None or not binary:
+                return None
+            chosen = (
+                classes[1]
+                if positive is None or name == "roc_auc"
+                else positive
             )
-            if found is not None:
-                scores.append(found[0])
-                ratios.append(divide(found[0] - centre[0], found[1]))
-            continue
-        frame = features.iloc[picked]
-        if groups is not None:
-            frame = resampling.separate(frame, query, units)
-        score = resampling.attempt(inputs, replay, frame, target.iloc[picked])
-        if score is not None:
-            scores.append(score)
-    return scores, ratios, attempted
+            column = list(classes).index(chosen)
+            return (
+                replay.probabilities.to_numpy()[:, column],
+                (target == chosen).to_numpy(),
+            )
+        if name == "f1" and binary:
+            chosen = classes[1] if positive is None else positive
+            return (
+                (replay.predictions == chosen).to_numpy(),
+                (target == chosen).to_numpy(),
+            )
+        return replay.predictions.to_numpy(), target.to_numpy()
+
+    def anchor(
+        self,
+    ) -> tuple[
+        tuple[numpy.ndarray, numpy.ndarray] | None, tuple[float, float] | None
+    ]:
+        """The closed-form inputs and full-sample statistic of a bootstrap-t.
+
+        Blocks overlap and the full sample has no blocks to cluster by, so a
+        temporal bootstrap keeps the percentile interval (both are None). A
+        ranking metric has a closed form only when groups are resampled and
+        every query lies within one group (`influence.Queries.nested`), so
+        that whole queries are drawn; a bootstrap of rows splits queries.
+
+        Returns:
+            `expose`'s arrays (`influence.Queries.gather`'s for a ranking
+            metric; None when the metric has no closed form) and
+            `studentize`'s full-sample estimate and standard error.
+        """
+        inputs, target, groups = self.inputs, self.target, self.groups
+        name = inputs.metric.name
+        exposed = (
+            None
+            if inputs.temporal
+            else influence.Queries.gather(
+                inputs, self.cache.predictions, target, groups
+            )
+            if name in influence.Queries.names
+            else self.expose(self.cache, target, name, inputs.positive)
+        )
+        units = (
+            numpy.arange(len(target)) if groups is None else groups.to_numpy()
+        )
+        centre = (
+            None if exposed is None else self.studentize(name, *exposed, units)
+        )
+        return exposed, centre
+
+    def resample(
+        self,
+        exposed: tuple[numpy.ndarray, numpy.ndarray] | None,
+        centre: tuple[float, float] | None,
+        planned: int,
+        block: int | None = None,
+    ) -> tuple[list[float], list[float], int]:
+        """Scores up to `planned` resamples of the evaluation rows.
+
+        The deadline is checked before each resample. A resample with a
+        closed form (`exposed`) is studentized; any other is scored by the
+        metric (`attempt`), and one the metric cannot score is skipped.
+
+        Args:
+            exposed: `anchor`'s closed-form arrays, or None.
+            centre: `anchor`'s full-sample statistic, or None.
+            planned: The most resamples to draw.
+            block: Rows per block of a temporal resample (`Resampler`).
+
+        Returns:
+            The metric of each scored resample, the pivot of each
+            studentized one, and the number of resamples attempted.
+        """
+        inputs, target, groups = self.inputs, self.target, self.groups
+        replay = self.replay()
+        query = getattr(self.cache, "query_column", None)
+        scores: list[float] = []
+        ratios: list[float] = []
+        resampler = Resampler(
+            rows=len(target),
+            groups=groups,
+            temporal=inputs.temporal,
+            rng=numpy.random.default_rng(inputs.seed),
+            block=block,
+        )
+        attempted = 0
+        for replicate in range(planned):  # noqa: B007
+            if inputs.expired():
+                break
+            picked, units = resampler.draw()
+            attempted += 1
+            if exposed is not None and centre is not None:
+                found = self.studentize(
+                    inputs.metric.name,
+                    exposed[0][picked],
+                    exposed[1][picked],
+                    units,
+                )
+                if found is not None:
+                    scores.append(found[0])
+                    ratios.append(self.divide(found[0] - centre[0], found[1]))
+                continue
+            frame = self.features.iloc[picked]
+            if groups is not None:
+                frame = influence.Queries.separate(frame, query, units)
+            score = resampling.Block(inputs=inputs, replay=replay).attempt(
+                frame, target.iloc[picked]
+            )
+            if score is not None:
+                scores.append(score)
+        return scores, ratios, attempted
+
+    def unit(self) -> str:
+        """The resampling unit of the evaluation rows.
+
+        Returns:
+            `groups` with groups, else `blocks` for a series, else `rows`.
+        """
+        if self.groups is not None:
+            return "groups"
+        return "blocks" if self.inputs.temporal else "rows"
 
 
-def classify(inputs: diagnostics.Input) -> str:
-    """The resampling unit of the evaluation rows.
+class Cost:
+    """Seconds of one bootstrap resample, by task family.
 
-    Args:
-        inputs: The evaluation data.
+    The base prices a classifier; a subclass registers the tasks it prices
+    through `__init_subclass__`, and `of` picks it for an input.
 
-    Returns:
-        `groups` with groups, else `blocks` for a series, else `rows`.
+    Attributes:
+        inputs: The evaluation data and task.
+        kinds: The tasks a subclass prices.
+        registry: The subclass of each registered task.
     """
-    if inputs.groups is not None:
-        return "groups"
-    return "blocks" if inputs.temporal else "rows"
+
+    kinds: ClassVar[tuple[tasks.Task, ...]] = ()
+    registry: ClassVar[dict[tasks.Task, type["Cost"]]] = {}
+
+    def __init__(self, inputs: diagnostics.Input) -> None:
+        """Keeps the evaluation data.
+
+        Args:
+            inputs: The evaluation data and task.
+        """
+        self.inputs = inputs
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers the subclass under each of its tasks.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        for task in cls.kinds:
+            Cost.registry[task] = cls
+
+    @classmethod
+    def of(cls, inputs: diagnostics.Input) -> "Cost":
+        """The cost model of an input's task.
+
+        Args:
+            inputs: The evaluation data and task.
+
+        Returns:
+            The registered model of the task, else the classifier's.
+        """
+        return Cost.registry.get(inputs.task, Cost)(inputs)
+
+    def seconds(self) -> float:
+        """Predicts the seconds of one resample (upper envelope).
+
+        Returns:
+            `diagnostics.MARGIN` times the fitted per-resample cost of a
+            classifier for the number of evaluation rows and classes.
+        """
+        rows = len(self.inputs.features)
+        labels = getattr(self.inputs.estimator, "classes_", None)
+        classes = 0 if labels is None else len(labels)
+        return diagnostics.MARGIN * (
+            RESAMPLE_SECONDS
+            + RESAMPLE_ROW_SECONDS * rows
+            + RESAMPLE_CLASS_ROW_SECONDS * rows * max(classes - 2, 0)
+        )
+
+
+class Regression(Cost):
+    """The regression cost model."""
+
+    kinds = (tasks.Task.REGRESSION,)
+
+    def seconds(self) -> float:
+        """Predicts the seconds of one resample (upper envelope).
+
+        Returns:
+            `diagnostics.MARGIN` times the fitted regression cost for the
+            number of evaluation rows.
+        """
+        return diagnostics.MARGIN * (
+            REGRESSION_RESAMPLE_SECONDS
+            + REGRESSION_RESAMPLE_ROW_SECONDS * len(self.inputs.features)
+        )
+
+
+class Survival(Cost):
+    """The survival cost model: a classifier's plus one timed prediction."""
+
+    kinds = (tasks.Task.SURVIVAL,)
+
+    def seconds(self) -> float:
+        """Predicts the seconds of one resample (upper envelope).
+
+        Returns:
+            The classifier's cost plus `diagnostics.MARGIN` times one timed
+            prediction (`pace`), since survival curves are predicted per
+            resample (`caching.Cache`).
+        """
+        pace = diagnostics.MARGIN * (self.inputs.pace or 0.0)
+        return pace + super().seconds()
 
 
 class Uncertainty(diagnostics.Diagnostic):
@@ -534,10 +501,10 @@ class Uncertainty(diagnostics.Diagnostic):
     for clustered data, contiguous blocks for temporal data, and rows
     otherwise, so intervals are not falsely narrow. A series is drawn in
     circular blocks of the Politis-White length of the metric's influence
-    series (`resampling.choose`), and the interval's half-widths are scaled
-    by `resampling.widen` and `resampling.student`; a percentile interval
-    of rows or groups is scaled by the small-sample factor of its units
-    (`correct`).
+    series (`resampling.Block.choose`), and the interval's half-widths are
+    scaled by `resampling.Blocks.widen` and `resampling.Blocks.student`; a
+    percentile interval of rows or groups is scaled by the small-sample
+    factor of its units (`correct`).
     """
 
     name = "metric_uncertainty"
@@ -564,36 +531,6 @@ class Uncertainty(diagnostics.Diagnostic):
         affordable = self.budget // max(rows, 1)
         return min(self.resamples, max(self.floor, affordable))
 
-    def cost(self, inputs: diagnostics.Input) -> float:
-        """Predicts the seconds of one resample (upper envelope).
-
-        Args:
-            inputs: The evaluation data and task.
-
-        Returns:
-            `diagnostics.MARGIN` times the fitted per-resample cost for the
-            task, the number of evaluation rows and, for classification, the
-            classes; for survival, plus one timed prediction (`pace`), since
-            survival curves are predicted per resample (`Cache`).
-        """
-        rows = len(inputs.features)
-        if inputs.task is tasks.Task.SURVIVAL:
-            return diagnostics.MARGIN * (inputs.pace or 0.0) + self.cost(
-                dataclasses.replace(inputs, task=tasks.Task.BINARY)
-            )
-        if inputs.task is tasks.Task.REGRESSION:
-            return diagnostics.MARGIN * (
-                REGRESSION_RESAMPLE_SECONDS
-                + REGRESSION_RESAMPLE_ROW_SECONDS * rows
-            )
-        labels = getattr(inputs.estimator, "classes_", None)
-        classes = 0 if labels is None else len(labels)
-        return diagnostics.MARGIN * (
-            RESAMPLE_SECONDS
-            + RESAMPLE_ROW_SECONDS * rows
-            + RESAMPLE_CLASS_ROW_SECONDS * rows * max(classes - 2, 0)
-        )
-
     def estimate(self, inputs: diagnostics.Input) -> float:
         """Predicts the seconds of the full bootstrap.
 
@@ -607,7 +544,7 @@ class Uncertainty(diagnostics.Diagnostic):
         return (
             diagnostics.MARGIN * 2 * (inputs.pace or 0.0)
             + self.lead(inputs)
-            + self.replicates(len(inputs.features)) * self.cost(inputs)
+            + self.replicates(len(inputs.features)) * Cost.of(inputs).seconds()
         )
 
     def lead(self, inputs: diagnostics.Input) -> float:
@@ -624,7 +561,7 @@ class Uncertainty(diagnostics.Diagnostic):
         if not inputs.temporal or inputs.groups is not None:
             return 0.0
         rows = min(len(inputs.features), resampling.STRETCH)
-        return rows * self.cost(inputs)
+        return rows * Cost.of(inputs).seconds()
 
     def least(self, inputs: diagnostics.Input) -> float:
         """Predicts the seconds of a bootstrap of `floor`.
@@ -638,21 +575,21 @@ class Uncertainty(diagnostics.Diagnostic):
         return (
             diagnostics.MARGIN * 2 * (inputs.pace or 0.0)
             + self.lead(inputs)
-            + self.floor * self.cost(inputs)
+            + self.floor * Cost.of(inputs).seconds()
         )
 
     def compute(self, inputs: diagnostics.Input) -> dict[str, Any]:
         """Bootstraps the primary metric on the evaluation rows.
 
         ROC AUC and PR AUC (binary), RMSE, the label metrics and, over
-        whole queries, the ranking metrics (`LINEAR`), resampled by rows
-        or groups, get the studentized (bootstrap-t) interval: each
-        resample is scored in closed form (`studentize`) together with its
-        standard error, which is also cheaper than the scorer. Other
+        whole queries, the ranking metrics (`influence.Influence`), resampled
+        by rows or groups, get the studentized (bootstrap-t) interval: each
+        resample is scored in closed form (`Sample.studentize`) together
+        with its standard error, which is also cheaper than the scorer. Other
         metrics, and temporal blocks, get the percentile interval of the
         scorer's values.
 
-        The number of resamples is `replicates`, cut to what `cost` says
+        The number of resamples is `replicates`, cut to what `Cost` says
         fits before the deadline; below `floor` (too few for an interval
         that is not too narrow) the bootstrap is skipped, and the deadline
         is checked again before each resample.
@@ -662,33 +599,30 @@ class Uncertainty(diagnostics.Diagnostic):
 
         Returns:
             The metric name, its point estimate, the interval of `bound`
-            widened by `resampling.expand` and `resampling.edge` (key `ci_`
-            plus the confidence; None when every resample
-            failed or too few ran), the resampling unit, the number of
-            resamples `planned`, the number kept (one that fails with a
-            `ValueError`, such as one missing a class, counts in
-            `dropped`), the number of evaluation rows and of independent
+            widened by `resampling.Blocks.expand` and
+            `resampling.Blocks.edge` (key `ci_` plus the confidence; None
+            when every resample failed or too few ran), the resampling unit,
+            the number of resamples `planned`, the number kept (one that
+            fails with a `ValueError`, such as one missing a class, counts
+            in `dropped`), the number of evaluation rows and of independent
             units (groups, else rows); for an ungrouped series, its
             `block_length`. Too little time for `floor` gives `skipped`.
         """
-        cache, features, target, groups = align(inputs)
-        # Scorers only call predict and predict_proba on the replay.
-        replay = cast("models.Estimator", cache)
+        sample = Sample.align(inputs)
+        features, target, groups = sample.features, sample.target, sample.groups
+        replay = sample.replay()
         metric, positive = inputs.metric, inputs.positive
         estimate = metric.score(replay, features, target, positive)
-        exposed, centre = pivot(inputs, cache, target, groups)
-        block = resampling.choose(inputs, replay, features, target)
-        each = self.cost(inputs)
+        exposed, centre = sample.anchor()
+        block = resampling.Block(inputs=inputs, replay=replay).choose(
+            features, target
+        )
+        each = Cost.of(inputs).seconds()
         planned = self.replicates(len(target))
         if inputs.deadline is not None:
             planned = min(planned, max(int(inputs.left() // each), 0))
-        scores, ratios, attempted = resample(
-            inputs,
-            (replay, features, target, groups),
-            exposed,
-            centre,
-            planned if planned >= self.floor else 0,
-            block,
+        scores, ratios, attempted = sample.resample(
+            exposed, centre, planned if planned >= self.floor else 0, block
         )
         units = int(groups.nunique()) if groups is not None else len(target)
         interval = self.finish(
@@ -702,7 +636,7 @@ class Uncertainty(diagnostics.Diagnostic):
             "metric": metric.name,
             "estimate": float(estimate),
             f"ci_{self.confidence}": interval,
-            "resampling_unit": classify(inputs),
+            "resampling_unit": sample.unit(),
             "planned": planned,
             "resamples": len(scores),
             "dropped": attempted - len(scores),
@@ -715,7 +649,10 @@ class Uncertainty(diagnostics.Diagnostic):
                 f"time for {attempted} of the minimum {self.floor} resamples"
                 f" (about {each:.4f} s each) before the deadline"
             )
-            return {**report, **diagnostics.skipped(reason)}
+            logger.info(
+                "bootstrap skipped: %d of %d resamples", attempted, self.floor
+            )
+            return {**report, **diagnostics.Diagnostic.skipped(reason)}
         return report
 
     def finish(
@@ -729,8 +666,8 @@ class Uncertainty(diagnostics.Diagnostic):
         """The reported interval from the resamples.
 
         Args:
-            found: `resample`'s scores, pivots and resamples attempted.
-            centre: `pivot`'s full-sample statistic, or None.
+            found: `Sample.resample`'s scores, pivots and resamples attempted.
+            centre: `Sample.anchor`'s full-sample statistic, or None.
             estimate: The full-sample metric.
             sizes: Evaluation rows, independent units (groups, else rows)
                 and rows per block (None unless a series).
@@ -739,9 +676,9 @@ class Uncertainty(diagnostics.Diagnostic):
         Returns:
             None unless `floor` resamples were attempted and a `KEPT`
             share of them scored; else `bound`, widened for a series
-            (`resampling.expand`), for a percentile interval of rows or
+            (`resampling.Blocks.expand`), for a percentile interval of rows or
             groups (`correct`) and at a bound of the metric's range
-            (`resampling.edge`).
+            (`resampling.Blocks.edge`).
         """
         scores, ratios, attempted = found
         rows, units, block = sizes
@@ -749,12 +686,14 @@ class Uncertainty(diagnostics.Diagnostic):
             return None
         level = self.confidence
         interval = self.bound(scores, ratios, centre, name)
-        interval = resampling.expand(
-            interval, estimate, rows, block, level, name
+        interval = resampling.Blocks(rows=rows, block=block).expand(
+            interval, estimate, level, name
         )
         if block is None and not self.studentized(ratios, centre):
             interval = self.correct(interval, estimate, units, name)
-        return resampling.edge(interval, estimate, (units, block), level, name)
+        return resampling.Blocks(rows=units, block=block).edge(
+            interval, estimate, level, name
+        )
 
     def studentized(
         self, ratios: list[float], centre: tuple[float, float] | None
@@ -762,7 +701,7 @@ class Uncertainty(diagnostics.Diagnostic):
         """Whether `bound` gives the bootstrap-t interval.
 
         Args:
-            ratios: The studentized resamples (`resample`).
+            ratios: The studentized resamples (`Sample.resample`).
             centre: The full-sample metric and its standard error, or None.
 
         Returns:
@@ -785,7 +724,7 @@ class Uncertainty(diagnostics.Diagnostic):
         unbiased standard error, and is read against `z` rather than
         `t_(K-1)`; for a smooth metric the same holds to first order. So
         its half-widths are scaled by `sqrt(K / (K - 1)) t_(K-1) / z`
-        (`resampling.student`). For `K = 15` the unscaled interval covers
+        (`resampling.Blocks.student`). For `K = 15` the unscaled interval covers
         about `P(|t_14| < 1.96 sqrt(14 / 15)) = 0.921`; on the mean of 15
         Beta(5, 2) units (2,000 trials, 1,000 resamples each) it covered
         0.918 unscaled and 0.947 scaled. At `K = 60` groups the factor is
@@ -807,7 +746,7 @@ class Uncertainty(diagnostics.Diagnostic):
         """
         if units < resampling.LEAST:
             return interval
-        scale = math.sqrt(units / (units - 1)) * resampling.student(
+        scale = math.sqrt(units / (units - 1)) * resampling.Blocks.student(
             units, self.confidence
         )
         low, high = interval

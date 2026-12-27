@@ -107,7 +107,7 @@ def replicate(index: int, base: int, trees: int, depth: int) -> list[float]:
     inside = (yt >= numpy.minimum(a, b) - margin) & (
         yt <= numpy.maximum(a, b) + margin
     )
-    resid = conformal.cutoff(
+    resid = conformal.Calibrator.cutoff(
         numpy.abs(yc - mean.predict(xc)), uncertainty_certify.LEVEL
     )
     plain = numpy.abs(yt - mean.predict(xt)) <= resid

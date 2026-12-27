@@ -83,8 +83,8 @@ def test_intersection_union_size_in_dev_worlds():
         )
         # 400 dev replicates cannot certify a size; they only catch a
         # gross excess (the exact lower bound above the level)
-        lower = coverage.clopper_pearson(
-            rejected, runs, 1 - 2 * framing_certify.RISK
+        lower = coverage.Binomial(covered=rejected, rows=runs).interval(
+            level=1 - 2 * framing_certify.RISK
         )[0]
         assert lower <= framing_certify.ALPHA
 

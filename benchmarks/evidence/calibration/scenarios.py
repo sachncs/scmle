@@ -25,10 +25,10 @@ from scmle.evaluation import parameter_estimation
 import scmle.evaluation.coverage
 
 EVALUATION = "scmle/evaluation/"
-CONFORMAL = EVALUATION + "conformal.py:Calibrator."
+CONFORMAL = EVALUATION + "conformal.py:"
 ESTIMATION = EVALUATION + "parameter_estimation/estimate.py:infer"
 RD = "scmle/causal/identification/rd.py:estimate"
-SLICED = EVALUATION + "coverage.py:"
+SLICED = EVALUATION + "coverage.py:Coverage."
 IDENTIFICATION = "scmle/causal/identification/"
 OVERID = IDENTIFICATION + "overid.py:"
 LEAKAGE = "scmle/assurance/admissibility/leakage/"
@@ -126,7 +126,7 @@ SCENARIOS: tuple[checks.Scenario, ...] = (
     ),
     checks.Scenario(
         "conformal.regression",
-        CONFORMAL + "interval",
+        CONFORMAL + "Regression.interval",
         intervals.conform,
         (
             checks.Rate(
@@ -141,7 +141,7 @@ SCENARIOS: tuple[checks.Scenario, ...] = (
     ),
     checks.Scenario(
         "conformal.sets",
-        CONFORMAL + "sets",
+        CONFORMAL + "Classification.sets",
         intervals.classify,
         (
             checks.Rate(
@@ -155,14 +155,14 @@ SCENARIOS: tuple[checks.Scenario, ...] = (
                 "conditional",
                 intervals.mondrian(),
                 -1,
-                CONFORMAL + "margins",
+                CONFORMAL + "Classification.margins",
             ),
             checks.Uniform("rank"),
         ),
     ),
     checks.Scenario(
         "conformal.weighted",
-        CONFORMAL + "reweight",
+        CONFORMAL + "Regression.reweight",
         intervals.reweight,
         (checks.Rate("covered", conformal.DEFAULT_COVERAGE, -1),),
     ),
@@ -174,7 +174,7 @@ SCENARIOS: tuple[checks.Scenario, ...] = (
     ),
     checks.Scenario(
         "validation.interval",
-        EVALUATION + "confidence.py:bound",
+        EVALUATION + "confidence.py:Folds.bound",
         functools.partial(intervals.validate, nested=False),
         (checks.Rate("covered", confidence.LEVEL, -1),),
     ),

@@ -55,7 +55,9 @@ def test_wilson_half_width_matches_scipy(successes, trials):
 def test_clopper_pearson_endpoints_match_scipy(successes, trials):
     expected = reference(successes, trials, "exact")
     found = {
-        "coverage": coverage.clopper_pearson(successes, trials, LEVEL),
+        "coverage": coverage.Binomial(covered=successes, rows=trials).interval(
+            level=LEVEL
+        ),
         "duplicates": duplicates.clopper_pearson(successes, trials, LEVEL),
     }
     for name, (low, high) in found.items():
@@ -90,7 +92,7 @@ def exact_coverage(interval, trials, proportion):
 def test_clopper_pearson_never_covers_below_nominal(trials):
     # Clopper-Pearson is exact: coverage is at least 0.95 at every p.
     def interval(count, size):
-        return coverage.clopper_pearson(count, size, LEVEL)
+        return coverage.Binomial(covered=count, rows=size).interval(level=LEVEL)
 
     for proportion in numpy.linspace(0.02, 0.98, 49):
         found = exact_coverage(interval, trials, float(proportion))
@@ -144,7 +146,9 @@ def test_clopper_pearson_coverage_is_at_least_nominal_in_simulation(
     trials, proportion
 ):
     for name, interval in {
-        "coverage": lambda k, n: coverage.clopper_pearson(k, n, LEVEL),
+        "coverage": lambda k, n: coverage.Binomial(covered=k, rows=n).interval(
+            level=LEVEL
+        ),
         "duplicates": lambda k, n: duplicates.clopper_pearson(k, n, LEVEL),
     }.items():
         observed = simulated_coverage(interval, trials, proportion, seed=12)

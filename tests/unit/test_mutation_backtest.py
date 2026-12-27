@@ -41,7 +41,9 @@ def frame() -> tuple[Forecaster, pandas.DataFrame, pandas.Series]:
 
 def test_seasonal_naive_repeats_the_value_whole_seasons_back() -> None:
     values = pandas.DataFrame({"value": numpy.arange(10.0)})
-    found = backtest.repeat(values, numpy.array([6, 7]), "value", None, 4, 3)
+    found = backtest.Seasonal(
+        frame=values, value="value", group=None, steps=4, period=3
+    ).repeat(numpy.array([6, 7]))
     expected = numpy.array([[4.0, 5.0, 6.0, 4.0], [5.0, 6.0, 7.0, 5.0]])
     numpy.testing.assert_array_equal(found, expected)
 
@@ -50,18 +52,18 @@ def test_seasonal_naive_shifts_within_each_entity() -> None:
     values = pandas.DataFrame(
         {"entity": ["a", "b"] * 4, "value": numpy.arange(8.0)}
     )
-    found = backtest.repeat(
-        values, numpy.array([2, 7]), "value", "entity", 2, 2
-    )
+    found = backtest.Seasonal(
+        frame=values, value="value", group="entity", steps=2, period=2
+    ).repeat(numpy.array([2, 7]))
     expected = numpy.array([[0.0, 2.0], [5.0, 7.0]])
     numpy.testing.assert_array_equal(found, expected)
 
 
 def test_seasonal_naive_is_nan_before_the_entity_starts() -> None:
     values = pandas.DataFrame({"entity": ["a", "b"], "value": [1.0, 2.0]})
-    found = backtest.repeat(
-        values, numpy.array([0, 1]), "value", "entity", 1, 2
-    )
+    found = backtest.Seasonal(
+        frame=values, value="value", group="entity", steps=1, period=2
+    ).repeat(numpy.array([0, 1]))
     assert numpy.isnan(found).all()
     assert found.shape == (2, 1)
 
@@ -69,13 +71,15 @@ def test_seasonal_naive_is_nan_before_the_entity_starts() -> None:
 def test_score_is_the_mean_absolute_error_per_step() -> None:
     truth = numpy.array([[1.0, 2.0], [3.0, 4.0]])
     guess = numpy.array([[2.0, 0.0], [1.0, 4.0]])
-    assert backtest.score(truth, guess) == [1.5, 1.0]
+    assert backtest.Origin.errors(truth, guess) == [1.5, 1.0]
 
 
 def test_report_compares_model_and_baselines_per_step() -> None:
     estimator, features, primary = frame()
     seasonal = numpy.array([[3.0, 5.0], [0.0, 9.0]])
-    found = backtest.report(estimator, features, primary, seasonal)
+    found = backtest.Origin(
+        estimator=estimator, features=features, primary=primary
+    ).report(seasonal)
     assert found == [
         {
             "step": 1,
@@ -94,14 +98,16 @@ def test_report_compares_model_and_baselines_per_step() -> None:
 
 def test_report_without_a_season_has_no_seasonal_error() -> None:
     estimator, features, primary = frame()
-    found = backtest.report(estimator, features, primary, None)
+    found = backtest.Origin(
+        estimator=estimator, features=features, primary=primary
+    ).report(None)
     assert [r["seasonal_naive_mae"] for r in found] == [None, None]
     assert [r["step"] for r in found] == [1, 2]
 
 
 def test_origins_number_each_fold_from_one() -> None:
     estimator, features, primary = frame()
-    found = backtest.origins(
+    found = backtest.Origin.table(
         [(estimator, features, primary), (estimator, features[:1], primary[:1])]
     )
     assert found == [
@@ -121,11 +127,13 @@ def test_origins_number_each_fold_from_one() -> None:
 
 
 def test_origins_of_no_fold_is_empty() -> None:
-    assert backtest.origins([]) == []
+    assert backtest.Origin.table([]) == []
 
 
 @pytest.mark.parametrize("period", [1, 2, 5])
 def test_seasonal_naive_has_one_column_per_step(period: int) -> None:
     values = pandas.DataFrame({"value": numpy.arange(12.0)})
-    found = backtest.repeat(values, numpy.array([11]), "value", None, 3, period)
+    found = backtest.Seasonal(
+        frame=values, value="value", group=None, steps=3, period=period
+    ).repeat(numpy.array([11]))
     assert found.shape == (1, 3)
