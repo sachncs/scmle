@@ -66,10 +66,12 @@ def test_empirical_power_tracks_the_oracle_on_a_small_run():
 
 def test_fdr_is_within_the_band_for_each_rule_on_a_small_run():
     findings = ledger_checks.check_fdr(300, 2)
-    assert len(findings) == 12
+    assert len(findings) == len(online_fdr.RULE_NAMES) * 4
     assert all(f.ok for f in findings), [f.detail for f in findings if not f.ok]
-    elond = [f for f in findings if f.numbers["rule"] == "e-lond"]
-    assert all(f.numbers["enforced"] for f in elond)
+    evalue = [
+        f for f in findings if f.numbers["rule"] in online_fdr.EVALUE_RULES
+    ]
+    assert evalue and all(f.numbers["enforced"] for f in evalue)
     dependent_lord = [
         f
         for f in findings

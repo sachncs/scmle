@@ -4,9 +4,10 @@ What is measured, on worlds with known truth:
 
 * Empirical FDR of the exploration rules on independent and on dependent
   hypotheses, against ``alpha + 2 * sqrt(alpha * (1 - alpha) / R)``.
-  e-LOND is held to the bound in every world. LORD++ and SAFFRON are held to
-  it only where their independence assumption holds: their guarantee does
-  not cover dependence and a failure there is not a bug.
+  The e-value rules (e-LOND, online e-BH and alpha-spending) are held to the
+  bound in every world: their guarantee covers arbitrary dependence. LORD++
+  and SAFFRON are held to it only where their independence assumption holds:
+  their guarantee does not cover dependence and a failure there is not a bug.
 * Power on a planted effect against a closed-form oracle for the Spearman
   test (Fieller, Hartley and Pearson variance ``1.06 / (n - 3)`` on the
   Fisher scale) evaluated at the e-LOND rejection threshold.
@@ -378,8 +379,9 @@ def empirical_fdr(
 def check_fdr(runs: int, seed: int) -> list[Finding]:
     """Empirical FDR of each rule in each world against the binomial band.
 
-    The e-LOND rule is held to the band in every world; the others only in
-    worlds with independent nulls.
+    The e-value rules (`online_fdr.EVALUE_RULES`) are held to the band in
+    every world, since their guarantee covers arbitrary dependence; the
+    others only in worlds with independent nulls.
 
     Args:
         runs: Number of worlds per rule and world.
@@ -400,7 +402,7 @@ def check_fdr(runs: int, seed: int) -> list[Finding]:
         config = online_fdr.Settings(rule=rule, alpha=FRACTION_ALPHA)
         for world in worlds:
             mean, ignored, rejected = empirical_fdr(config, world, runs)
-            held = rule == online_fdr.ELOND or world.independent
+            held = rule in online_fdr.EVALUE_RULES or world.independent
             ok = mean <= limit if held else True
             status = (
                 "enforced"
