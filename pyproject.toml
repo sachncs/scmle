@@ -211,8 +211,9 @@ indent-width = 4
 target-version = "py311"
 src = ["."]
 # mutmut's generated copy of the tree is not source; website/ holds the
-# static site and its one-off page generator, not the package
-extend-exclude = ["mutants", "website"]
+# static site and its one-off page generator, not the package; the
+# preregistrations are frozen records, kept byte for byte as registered
+extend-exclude = ["mutants", "website", "docs/preregistration"]
 
 [tool.ruff.lint]
 # Every rule, plus the preview rules DOC (documented arguments, returns and
