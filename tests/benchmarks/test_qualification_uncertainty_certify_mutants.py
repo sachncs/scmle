@@ -723,13 +723,15 @@ def test_g5_certifies_from_the_smallest_size_at_the_recall_floor(monkeypatch):
     def run(flagged_worlds):
         calls = []
 
-        def fake(covered, labels, nominal=0.9):
+        def fake(self, labels, **options):
             calls.append(len(labels))
             if len(calls) <= 4:
                 return {"flagged": [1] if len(calls) <= flagged_worlds else []}
             return {"flagged": ["0"]}
 
-        monkeypatch.setattr(uncertainty_certify.coverage, "stratify", fake)
+        monkeypatch.setattr(
+            uncertainty_certify.coverage.Coverage, "stratify", fake
+        )
         scripted_wilson(monkeypatch, [0.5, 0.5, 0.8, 0.9, 0.9])
         return uncertainty_certify.gate_g5(4, 10_000)
 
@@ -747,9 +749,9 @@ def test_g5_certifies_from_the_smallest_size_at_the_recall_floor(monkeypatch):
 
 def test_g5_without_a_certified_size_does_not_pass(monkeypatch):
     monkeypatch.setattr(
-        uncertainty_certify.coverage,
+        uncertainty_certify.coverage.Coverage,
         "stratify",
-        lambda covered, labels, nominal=0.9: {"flagged": []},
+        lambda self, labels, **options: {"flagged": []},
     )
     monkeypatch.setattr(uncertainty_certify, "wilson_lower", lambda h, r: 0.1)
 
@@ -765,13 +767,15 @@ def test_g5b_certifies_at_three_times_noise_and_counts_false_flags(
     def run(flagged_worlds):
         calls = []
 
-        def fake(covered, labels, nominal=0.9):
+        def fake(self, labels, **options):
             calls.append(len(labels))
             if len(calls) <= 4:
                 return {"flagged": [1] if len(calls) <= flagged_worlds else []}
             return {"flagged": ["0"]}
 
-        monkeypatch.setattr(uncertainty_certify.coverage, "undercovered", fake)
+        monkeypatch.setattr(
+            uncertainty_certify.coverage.Coverage, "undercovered", fake
+        )
         scripted_wilson(monkeypatch, [0.5, 0.5, 0.8, 0.9, 0.9])
         return uncertainty_certify.gate_g5b(4, 10_000)
 
@@ -791,9 +795,9 @@ def test_g5b_certifies_at_three_times_noise_and_counts_false_flags(
 
 def test_g5b_without_a_certified_size_does_not_pass(monkeypatch):
     monkeypatch.setattr(
-        uncertainty_certify.coverage,
+        uncertainty_certify.coverage.Coverage,
         "undercovered",
-        lambda covered, labels, nominal=0.9: {"flagged": []},
+        lambda self, labels, **options: {"flagged": []},
     )
     monkeypatch.setattr(uncertainty_certify, "wilson_lower", lambda h, r: 0.1)
 
@@ -870,7 +874,7 @@ def test_g11i_passes_when_only_the_covariate_estimate_is_unbiased(
     def passed(cox_bias, marginal_bias):
         calls = []
 
-        def fake(time, event, risk, tau, weights):
+        def fake(self, time, event, risk, tau):
             calls.append(1)
             if len(calls) == 1:
                 return truth
@@ -878,7 +882,7 @@ def test_g11i_passes_when_only_the_covariate_estimate_is_unbiased(
             bias = cox_bias if len(calls) % 2 == 0 else marginal_bias
             return truth + bias + float(pattern[index])
 
-        monkeypatch.setattr(uncertainty_certify.ipcw, "uno", fake)
+        monkeypatch.setattr(uncertainty_certify.ipcw.Censoring, "uno", fake)
         return uncertainty_certify.gate_g11i(4, 10_000)["passed"]
 
     assert passed(0.0, 0.5) is True

@@ -196,7 +196,7 @@ def test_a_failed_attestation_check_keeps_its_reason(monkeypatch, caplog):
     index = types.SimpleNamespace(
         sign=lambda key: None, verify=lambda key: False, encode=dict
     )
-    monkeypatch.setattr(policies, "derive", lambda *args: policy)
+    monkeypatch.setattr(policies.Policy, "derive", lambda self: policy)
     monkeypatch.setattr(stages.Packaging, "index", lambda *args: index)
     outcome = types.SimpleNamespace(encode=dict)
     monkeypatch.setattr(verdict.Verdict, "assess", lambda *args: outcome)

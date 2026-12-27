@@ -447,7 +447,7 @@ def test_the_deserialisation_clause_measures_the_real_package():
     }
     assert len(record["sites"]) == 6
     verdicts = {s["key"]: s["verdict"] for s in record["sites"]}
-    assert verdicts["scmle.models.conformance:smoke"] == "roundtrip"
+    assert verdicts["scmle.models.conformance:Audit.smoke"] == "roundtrip"
     assert {
         key: tried["passed"] for key, tried in record["attacks"].items()
     } == {
