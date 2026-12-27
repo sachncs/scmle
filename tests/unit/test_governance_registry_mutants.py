@@ -138,7 +138,7 @@ def test_a_signature_verifies_only_with_the_same_key_and_content(monkeypatch):
 
 
 def test_each_signed_field_is_covered_by_the_signature():
-    # Enforces website/src/pages/docs/operations.astro:236.
+    # Enforces website/src/pages/docs/operations.astro:235.
     signed = review().sign(KEY)
     for change in (
         {"model": "n"},
@@ -157,8 +157,8 @@ def test_each_signed_field_is_covered_by_the_signature():
 def test_validate_target_checks_identity_decision_independence_and_signature():
     # Enforces docs/WHEN_THINGS_GO_WRONG.md:545.
     # Enforces website/src/learn/when-things-go-wrong.html:229.
-    # Enforces website/src/pages/docs/operations.astro:207.
-    # Enforces website/src/pages/docs/operations.astro:236.
+    # Enforces website/src/pages/docs/operations.astro:206.
+    # Enforces website/src/pages/docs/operations.astro:235.
     good = review().sign(KEY)
     good.validate("m", 1, "c" * 64, KEY)
     for args in (("x", 1, "c" * 64), ("m", 2, "c" * 64), ("m", 1, "d" * 64)):
@@ -363,8 +363,8 @@ def test_the_champion_needs_an_approval_that_names_the_exact_bundle(tmp_path):
     # Enforces docs/START_HERE.md:749.
     # Enforces website/src/learn/start-here.html:380.
     # Enforces website/src/learn/when-things-go-wrong.html:229.
-    # Enforces website/src/pages/docs/operations.astro:207.
-    # Enforces website/src/pages/docs/operations.astro:236.
+    # Enforces website/src/pages/docs/operations.astro:206.
+    # Enforces website/src/pages/docs/operations.astro:235.
     store = make_registry(tmp_path / "reg")
     with pytest.raises(
         errors.ArtifactError,

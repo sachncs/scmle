@@ -9,7 +9,7 @@ from scmle.governance import registry
 
 
 def test_the_champion_alias_does_not_move_without_a_signed_approval(tmp_path):
-    # Enforces website/src/pages/docs/operations.astro:207.
+    # Enforces website/src/pages/docs/operations.astro:206.
     store = registry.Registry(tmp_path / "registry")
     with pytest.raises(errors.ArtifactError):
         store.promote("model", 1)
