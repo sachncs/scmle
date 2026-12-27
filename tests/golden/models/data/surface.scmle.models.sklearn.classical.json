@@ -11,6 +11,29 @@
   "kind": "constant",
   "value": 2
  },
+ "Baseline": {
+  "bases": [
+   "builtins.object"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, seed: int, params: collections.abc.Mapping[str, typing.Any]) -> scmle.contracts.models.Estimator"
+   },
+   "of": {
+    "kind": "classmethod",
+    "signature": "(cls, task: scmle.contracts.tasks.kinds.Task) -> 'Baseline'"
+   },
+   "registry": {
+    "kind": "dict"
+   },
+   "served": {
+    "kind": "frozenset"
+   }
+  },
+  "signature": "(task: scmle.contracts.tasks.kinds.Task) -> None"
+ },
  "Boosted": {
   "bases": [
    "sklearn.ensemble._hist_gradient_boosting.gradient_boosting.HistGradientBoostingClassifier"
@@ -24,6 +47,10 @@
    "committee": {
     "kind": "method",
     "signature": "(self) -> list['Boosted']"
+   },
+   "convene": {
+    "kind": "staticmethod",
+    "signature": "(rows: float, columns: int, classes: int) -> int"
    },
    "decision_function": {
     "kind": "method",
@@ -67,6 +94,10 @@
    },
    "set_score_request": {
     "kind": "RequestMethod"
+   },
+   "shift": {
+    "kind": "staticmethod",
+    "signature": "(state: Any, offset: int) -> Any"
    }
   },
   "signature": "(loss='log_loss', *, learning_rate=0.1, max_iter=100, max_leaf_nodes=31, max_depth=None, min_samples_leaf=20, l2_regularization=0.0, max_features=1.0, max_bins=255, categorical_features='from_dtype', monotonic_cst=None, interaction_cst=None, warm_start=False, early_stopping='auto', scoring='loss', validation_fraction=0.1, n_iter_no_change=10, tol=1e-07, verbose=0, random_state=None, class_weight=None)"
@@ -114,6 +145,22 @@
   },
   "signature": "()"
  },
+ "Effect": {
+  "bases": [
+   "scmle.models.sklearn.classical.Baseline"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, seed: int, params: collections.abc.Mapping[str, typing.Any]) -> scmle.contracts.models.Estimator"
+   },
+   "served": {
+    "kind": "frozenset"
+   }
+  },
+  "signature": "(task: scmle.contracts.tasks.kinds.Task) -> None"
+ },
  "FLOOR": {
   "kind": "constant",
   "value": 2.22507385851e-308
@@ -133,7 +180,23 @@
     "signature": "(self, indices: list[int]) -> dict[str, typing.Any]"
    }
   },
-  "signature": "(*, name: str | None = None, family: str | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, classifier: type | None = None, regressor: type | None = None, fixed: collections.abc.Mapping[str, Any] | None = None, search_space: scmle.contracts.search.Space | None = None, monotonic_param: str | None = None) -> None"
+  "signature": "(*, name: str | None = None, family: str | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, classifier: type | None = None, regressor: type | None = None, fixed: collections.abc.Mapping[str, Any] | None = None, space: scmle.contracts.search.Space | None = None, param: str | None = None) -> None"
+ },
+ "Labels": {
+  "bases": [
+   "scmle.models.sklearn.classical.Baseline"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, seed: int, params: collections.abc.Mapping[str, typing.Any]) -> scmle.contracts.models.Estimator"
+   },
+   "served": {
+    "kind": "frozenset"
+   }
+  },
+  "signature": "(task: scmle.contracts.tasks.kinds.Task) -> None"
  },
  "Learner": {
   "bases": [
@@ -157,7 +220,39 @@
     "value": null
    }
   },
-  "signature": "(*, name: str | None = None, family: str | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, classifier: type | None = None, regressor: type | None = None, fixed: collections.abc.Mapping[str, Any] | None = None, search_space: scmle.contracts.search.Space | None = None, monotonic_param: str | None = None) -> None"
+  "signature": "(*, name: str | None = None, family: str | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, classifier: type | None = None, regressor: type | None = None, fixed: collections.abc.Mapping[str, Any] | None = None, space: scmle.contracts.search.Space | None = None, param: str | None = None) -> None"
+ },
+ "Levels": {
+  "bases": [
+   "scmle.models.sklearn.classical.Baseline"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, seed: int, params: collections.abc.Mapping[str, typing.Any]) -> scmle.contracts.models.Estimator"
+   },
+   "served": {
+    "kind": "frozenset"
+   }
+  },
+  "signature": "(task: scmle.contracts.tasks.kinds.Task) -> None"
+ },
+ "Lifetime": {
+  "bases": [
+   "scmle.models.sklearn.classical.Baseline"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, seed: int, params: collections.abc.Mapping[str, typing.Any]) -> scmle.contracts.models.Estimator"
+   },
+   "served": {
+    "kind": "frozenset"
+   }
+  },
+  "signature": "(task: scmle.contracts.tasks.kinds.Task) -> None"
  },
  "MEMBERS": {
   "kind": "constant",
@@ -179,6 +274,22 @@
  "ROUNDS": {
   "kind": "constant",
   "value": 500
+ },
+ "Ranking": {
+  "bases": [
+   "scmle.models.sklearn.classical.Baseline"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, seed: int, params: collections.abc.Mapping[str, typing.Any]) -> scmle.contracts.models.Estimator"
+   },
+   "served": {
+    "kind": "frozenset"
+   }
+  },
+  "signature": "(task: scmle.contracts.tasks.kinds.Task) -> None"
  },
  "SEEDS": {
   "kind": "constant",
@@ -206,14 +317,22 @@
     "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator"
    }
   },
-  "signature": "(*, name: str | None = None, family: str | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, classifier: type | None = None, regressor: type | None = None, fixed: collections.abc.Mapping[str, Any] | None = None, search_space: scmle.contracts.search.Space | None = None, monotonic_param: str | None = None) -> None"
+  "signature": "(*, name: str | None = None, family: str | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, classifier: type | None = None, regressor: type | None = None, fixed: collections.abc.Mapping[str, Any] | None = None, space: scmle.contracts.search.Space | None = None, param: str | None = None) -> None"
  },
- "convene": {
-  "kind": "function",
-  "signature": "(rows: float, columns: int, classes: int) -> int"
- },
- "shift": {
-  "kind": "function",
-  "signature": "(state: Any, offset: int) -> Any"
+ "Targets": {
+  "bases": [
+   "scmle.models.sklearn.classical.Baseline"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, seed: int, params: collections.abc.Mapping[str, typing.Any]) -> scmle.contracts.models.Estimator"
+   },
+   "served": {
+    "kind": "frozenset"
+   }
+  },
+  "signature": "(task: scmle.contracts.tasks.kinds.Task) -> None"
  }
 }

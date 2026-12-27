@@ -79,13 +79,13 @@ def test_clone_pickle_and_stock_keep_the_predictions(kind, stock):
     assert type(twin) is kind
     assert twin.get_params() == grown.get_params()
     restored = pickle.loads(pickle.dumps(grown))
-    plain = trees.stock(grown)
+    plain = grown.plain()
     assert type(plain) is stock
     for other in (twin.fit(features, labels), restored, plain):
         numpy.testing.assert_array_equal(
             other.predict_proba(features), grown.predict_proba(features)
         )
-    assert trees.stock(plain) is plain
+    assert not isinstance(plain, trees.Symmetric)
 
 
 def test_class_weights_and_row_weights_reach_the_split_search():

@@ -7,6 +7,7 @@ ordered, so the model is judged by how far its guesses fall from the truth,
 not only by whether they are exact.
 """
 
+import logging
 from typing import Any
 from typing import cast
 from typing import Self
@@ -16,6 +17,7 @@ from scipy import special
 from sklearn import base
 from sklearn import model_selection
 
+logger = logging.getLogger(__name__)
 MIN_ROWS_FOR_HONEST_SCORES = 30
 CROSS_FITS = 3
 SCALE_GRID = numpy.geomspace(0.05, 5.0, 40)
@@ -81,6 +83,9 @@ class Threshold(base.RegressorMixin, base.BaseEstimator):  # type: ignore[misc] 
                 base.clone(self.regressor), features, ranks, cv=folds
             )
         else:
+            logger.debug(
+                "placing thresholds on in-sample scores of %d rows", len(ranks)
+            )
             scores = self.regressor_.predict(features)
         scores = numpy.asarray(scores, dtype=float)
         cumulative = numpy.cumsum(numpy.bincount(ranks, minlength=count))[:-1]
@@ -121,15 +126,15 @@ class Threshold(base.RegressorMixin, base.BaseEstimator):  # type: ignore[misc] 
             the highest mean log-likelihood of the true levels.
         """
         spread = float(numpy.std(scores)) or 1.0
-        best, best_value = spread, -numpy.inf
+        best, peak = spread, -numpy.inf
         for factor in SCALE_GRID:
             scale = factor * spread
             probabilities = self.apportion(scores, scale)
             value = float(
                 numpy.log(probabilities[numpy.arange(len(ranks)), ranks]).mean()
             )
-            if value > best_value:
-                best, best_value = scale, value
+            if value > peak:
+                best, peak = scale, value
         return best
 
     def predict_proba(self, features: Any) -> numpy.ndarray:

@@ -21,6 +21,7 @@ export see ordinary scikit-learn trees.
 """
 
 import copy
+import logging
 from typing import Any
 
 import numpy
@@ -30,110 +31,12 @@ from sklearn.utils import class_weight
 
 from scmle.contracts import errors
 
+logger = logging.getLogger(__name__)
+
 # Options whose meaning the regression twin cannot reproduce: out-of-bag
 # scores would be the indicators' R^2, warm starts would mix the two kinds of
 # tree, and per-bootstrap class weights are drawn inside the twin's fit.
 REFUSED = ("oob_score", "warm_start")
-
-
-def indicators(labels: Any) -> tuple[numpy.ndarray, numpy.ndarray]:
-    """The classes and one 0/1 column per class.
-
-    Args:
-        labels: One label per row.
-
-    Returns:
-        The sorted classes and the row-by-class indicator matrix.
-
-    Raises:
-        InputError: If the labels are not one column.
-    """
-    values = numpy.asarray(labels)
-    if values.ndim != 1:
-        raise errors.InputError(
-            f"labels must be one column, not shape {values.shape}"
-        )
-    classes, codes = numpy.unique(values, return_inverse=True)
-    return classes, numpy.eye(len(classes))[codes]
-
-
-def reshape(grown: Any, count: int) -> Any:
-    """A regression tree on `count` indicators as a classification tree.
-
-    Args:
-        grown: The fitted low-level tree (`tree_`) of the regression twin.
-        count: Number of classes.
-
-    Returns:
-        A low-level tree with one output of `count` classes, the same
-        nodes, the class shares as leaf values and the Gini impurity (the
-        regression impurity is averaged over the `count` outputs).
-    """
-    state = grown.__getstate__()
-    state["values"] = numpy.ascontiguousarray(
-        state["values"].transpose(0, 2, 1)
-    )
-    # A node record has seven padding bytes after `missing_go_to_left`,
-    # which pickling writes out. `copy` (and `zeros_like`) leave them as
-    # whatever the allocator returned, so the bundle bytes would differ
-    # between processes (claim C6). `zeros` clears every byte; the fields
-    # are then copied one by one, leaving the padding zero.
-    source = state["nodes"]
-    nodes = numpy.zeros(source.shape, dtype=source.dtype)
-    for name in source.dtype.names:
-        nodes[name] = source[name]
-    nodes["impurity"] *= count
-    state["nodes"] = nodes
-    shaped = type(grown)(
-        grown.n_features, numpy.array([count], dtype=numpy.intp), 1
-    )
-    shaped.__setstate__(state)
-    return shaped
-
-
-def adopt(target: Any, grown: Any, classes: numpy.ndarray) -> None:
-    """Moves the fitted state of a regression tree onto a classifier.
-
-    Args:
-        target: The classifier (a tree or a forest) to fill.
-        grown: The fitted regression twin.
-        classes: The sorted classes.
-    """
-    params = grown.get_params()
-    vars(target).update(
-        {key: value for key, value in vars(grown).items() if key not in params}
-    )
-    target.classes_ = classes
-    target.n_classes_ = len(classes)
-    target.n_outputs_ = 1
-
-
-def classify(
-    kind: type, grown: Any, classes: numpy.ndarray, own: dict[str, Any]
-) -> Any:
-    """One fitted regression member as a stock classification tree.
-
-    Args:
-        kind: The stock classification tree class.
-        grown: A fitted member of the regression twin.
-        classes: The sorted classes.
-        own: The forest's parameters, whose criterion and impurity
-            thresholds the member reports.
-
-    Returns:
-        The member as a fitted `kind`.
-    """
-    params = {
-        key: value
-        for key, value in grown.get_params().items()
-        if key in kind().get_params()
-    }
-    for key in ("criterion", "min_impurity_decrease", "ccp_alpha"):
-        params[key] = own[key]
-    member = kind(**params)
-    adopt(member, grown, classes)
-    member.tree_ = reshape(grown.tree_, len(classes))
-    return member
 
 
 class Symmetric:
@@ -172,10 +75,11 @@ class Symmetric:
         if own["class_weight"] == "balanced_subsample":
             refused.append("class_weight='balanced_subsample'")
         if refused:
+            logger.debug("%s refuses %s", type(self).__name__, refused)
             raise errors.InputError(
                 f"{type(self).__name__} cannot reproduce {refused}"
             )
-        classes, targets = indicators(labels)
+        classes, targets = self.indicators(labels)
         weights = sample_weight
         if own["class_weight"] is not None:
             weights = class_weight.compute_sample_weight(
@@ -197,16 +101,134 @@ class Symmetric:
         grown = self.twin(**params).fit(
             features, targets, sample_weight=weights
         )
-        adopt(self, grown, classes)
+        self.adopt(self, grown, classes)
         if self.member is None:
-            self.tree_ = reshape(grown.tree_, len(classes))
+            self.tree_ = self.reshape(grown.tree_, len(classes))
         else:
             self.estimator_ = self.member(criterion=own["criterion"])
             self.estimators_ = [
-                classify(self.member, part, classes, own)
+                self.classify(self.member, part, classes, own)
                 for part in grown.estimators_
             ]
         return self
+
+    def plain(self) -> Any:
+        """This fit as its stock scikit-learn classifier.
+
+        Converters that look estimators up by their exact type (ONNX export)
+        see the scikit-learn class; prediction is unchanged.
+
+        Returns:
+            A shallow copy of this estimator whose class is `stock`.
+        """
+        copied = copy.copy(self)
+        copied.__class__ = self.stock
+        return copied
+
+    @staticmethod
+    def indicators(labels: Any) -> tuple[numpy.ndarray, numpy.ndarray]:
+        """The classes and one 0/1 column per class.
+
+        Args:
+            labels: One label per row.
+
+        Returns:
+            The sorted classes and the row-by-class indicator matrix.
+
+        Raises:
+            InputError: If the labels are not one column.
+        """
+        values = numpy.asarray(labels)
+        if values.ndim != 1:
+            logger.debug("labels of shape %s are not one column", values.shape)
+            raise errors.InputError(
+                f"labels must be one column, not shape {values.shape}"
+            )
+        classes, codes = numpy.unique(values, return_inverse=True)
+        return classes, numpy.eye(len(classes))[codes]
+
+    @staticmethod
+    def reshape(grown: Any, count: int) -> Any:
+        """A regression tree on `count` indicators as a classification tree.
+
+        Args:
+            grown: The fitted low-level tree (`tree_`) of the regression twin.
+            count: Number of classes.
+
+        Returns:
+            A low-level tree with one output of `count` classes, the same
+            nodes, the class shares as leaf values and the Gini impurity (the
+            regression impurity is averaged over the `count` outputs).
+        """
+        state = grown.__getstate__()
+        state["values"] = numpy.ascontiguousarray(
+            state["values"].transpose(0, 2, 1)
+        )
+        # A node record has seven padding bytes after `missing_go_to_left`,
+        # which pickling writes out. `copy` (and `zeros_like`) leave them as
+        # whatever the allocator returned, so the bundle bytes would differ
+        # between processes (claim C6). `zeros` clears every byte; the fields
+        # are then copied one by one, leaving the padding zero.
+        source = state["nodes"]
+        nodes = numpy.zeros(source.shape, dtype=source.dtype)
+        for name in source.dtype.names:
+            nodes[name] = source[name]
+        nodes["impurity"] *= count
+        state["nodes"] = nodes
+        shaped = type(grown)(
+            grown.n_features, numpy.array([count], dtype=numpy.intp), 1
+        )
+        shaped.__setstate__(state)
+        return shaped
+
+    @staticmethod
+    def adopt(target: Any, grown: Any, classes: numpy.ndarray) -> None:
+        """Moves the fitted state of a regression tree onto a classifier.
+
+        Args:
+            target: The classifier (a tree or a forest) to fill.
+            grown: The fitted regression twin.
+            classes: The sorted classes.
+        """
+        params = grown.get_params()
+        vars(target).update(
+            {
+                key: value
+                for key, value in vars(grown).items()
+                if key not in params
+            }
+        )
+        target.classes_ = classes
+        target.n_classes_ = len(classes)
+        target.n_outputs_ = 1
+
+    @classmethod
+    def classify(
+        cls, kind: type, grown: Any, classes: numpy.ndarray, own: dict[str, Any]
+    ) -> Any:
+        """One fitted regression member as a stock classification tree.
+
+        Args:
+            kind: The stock classification tree class.
+            grown: A fitted member of the regression twin.
+            classes: The sorted classes.
+            own: The forest's parameters, whose criterion and impurity
+                thresholds the member reports.
+
+        Returns:
+            The member as a fitted `kind`.
+        """
+        params = {
+            key: value
+            for key, value in grown.get_params().items()
+            if key in kind().get_params()
+        }
+        for key in ("criterion", "min_impurity_decrease", "ccp_alpha"):
+            params[key] = own[key]
+        member = kind(**params)
+        cls.adopt(member, grown, classes)
+        member.tree_ = cls.reshape(grown.tree_, len(classes))
+        return member
 
 
 class Tree(Symmetric, tree.DecisionTreeClassifier):  # type: ignore[misc]  # scikit-learn ships no type information
@@ -230,23 +252,3 @@ class Extra(Symmetric, ensemble.ExtraTreesClassifier):  # type: ignore[misc]  # 
     twin = ensemble.ExtraTreesRegressor
     stock = ensemble.ExtraTreesClassifier
     member = tree.ExtraTreeClassifier
-
-
-def stock(estimator: Any) -> Any:
-    """The stock scikit-learn classifier holding a symmetric fit.
-
-    Converters that look estimators up by their exact type (ONNX export)
-    see the scikit-learn class; prediction is unchanged.
-
-    Args:
-        estimator: Any estimator.
-
-    Returns:
-        A shallow copy of a `Symmetric` estimator as its `stock` class, or
-        `estimator` itself otherwise.
-    """
-    if not isinstance(estimator, Symmetric):
-        return estimator
-    plain = copy.copy(estimator)
-    plain.__class__ = estimator.stock
-    return plain

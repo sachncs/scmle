@@ -57,8 +57,8 @@ def test_the_committee_limit_follows_the_extra_seconds_of_a_trial():
         / extra
         / budget.Shape(rows=rows, columns=1, classes=2).grow()
     )
-    assert classical.convene(rows, widest, 2) == classical.MEMBERS
-    assert classical.convene(rows, widest + 1, 2) == 1
+    assert classical.Boosted.convene(rows, widest, 2) == classical.MEMBERS
+    assert classical.Boosted.convene(rows, widest + 1, 2) == 1
 
 
 def test_a_multiclass_table_counts_a_tree_per_class():
@@ -69,8 +69,8 @@ def test_a_multiclass_table_counts_a_tree_per_class():
         / extra
         / budget.Shape(rows=rows, columns=1, classes=2).grow()
     )
-    assert classical.convene(rows, widest, 2) == classical.MEMBERS
-    assert classical.convene(rows, widest, 5) == 1
+    assert classical.Boosted.convene(rows, widest, 2) == classical.MEMBERS
+    assert classical.Boosted.convene(rows, widest, 5) == 1
 
 
 def test_a_wide_table_fits_one_model():

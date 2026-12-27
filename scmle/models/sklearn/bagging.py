@@ -8,6 +8,7 @@ trees and nearest neighbours.
 
 from collections.abc import Mapping
 import dataclasses
+import logging
 from typing import Any
 
 from sklearn import ensemble
@@ -17,6 +18,7 @@ from scmle.contracts import search
 from scmle.contracts import tasks
 from scmle.models.sklearn import adapters
 
+logger = logging.getLogger(__name__)
 BAG_PARAMS = ("n_estimators", "max_samples", "max_features", "bootstrap")
 DEFAULT_MEMBERS = 25
 MAX_COST = 5
@@ -33,10 +35,10 @@ class Bagging(models.Model):
     family = "bagging"
     base: models.Model
     space = search.Space(
-        (
-            search.Integer("n_estimators", 10, 60),
-            search.Real("max_samples", 0.5, 1.0),
-            search.Real("max_features", 0.5, 1.0),
+        parameters=(
+            search.Integer(name="n_estimators", low=10, high=60),
+            search.Real(name="max_samples", low=0.5, high=1.0),
+            search.Real(name="max_features", low=0.5, high=1.0),
         )
     )
 

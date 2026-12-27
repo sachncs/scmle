@@ -91,7 +91,7 @@ def window(context: Situation) -> float:
 def committee(rows: int, columns: int, classes: int) -> int:
     """Fits per default boosted model on a table of `rows` x `columns`.
 
-    `classical.Boosted` averages `classical.convene` fits of the labels it
+    `classical.Boosted` averages `Boosted.convene` fits of the labels it
     trains on; a cross-validated trial trains on the `(FOLDS - 1) / FOLDS`
     of the rows outside one fold. The regressor fits once.
 
@@ -101,12 +101,12 @@ def committee(rows: int, columns: int, classes: int) -> int:
         classes: Target classes (0 for regression).
 
     Returns:
-        `classical.convene` of a fold's fit for a classifier, else 1.
+        `classical.Boosted.convene` of a fold's fit for a classifier, else 1.
     """
     if not classes:
         return 1
     fold = rows * (budget.FOLDS - 1) // budget.FOLDS
-    return classical.convene(fold, columns, classes)
+    return classical.Boosted.convene(fold, columns, classes)
 
 
 def outlasts(context: Situation, adapter: models.Model) -> bool:
@@ -192,10 +192,12 @@ class Memory(Refiner):
             if estimate > limit:
                 decisions.append(
                     experiments.Decision(
-                        adapter.name,
-                        experiments.Edict.REJECT,
-                        f"estimated training memory {estimate:.2f} GB exceeds "
-                        f"the {limit:g} GB limit",
+                        technique=adapter.name,
+                        action=experiments.Edict.REJECT,
+                        reason=(
+                            f"estimated training memory {estimate:.2f} GB "
+                            f"exceeds the {limit:g} GB limit"
+                        ),
                     )
                 )
             else:
@@ -235,13 +237,14 @@ class Budget(Refiner):
         search = context.spec.budgeted()
         decisions.append(
             experiments.Decision(
-                "reduce_search_complexity",
-                experiments.Edict.INCLUDE,
-                f"time budget < {tasks.FAST_BUDGET_SECONDS}s: tune at most "
-                f"{search.leaders} model(s) with "
-                f"{search.configurations} config(s) each and try strategies "
-                f"on at most {context.spec.effective().leaders} "
-                "model(s)",
+                technique="reduce_search_complexity",
+                action=experiments.Edict.INCLUDE,
+                reason=(
+                    f"time budget < {tasks.FAST_BUDGET_SECONDS}s: tune at most "
+                    f"{search.leaders} model(s) with {search.configurations} "
+                    "config(s) each and try strategies on at most "
+                    f"{context.spec.effective().leaders} model(s)"
+                ),
             )
         )
         kept = []
@@ -250,9 +253,9 @@ class Budget(Refiner):
             if expensive and adapter.name not in FAST_EXCEPTIONS:
                 decisions.append(
                     experiments.Decision(
-                        adapter.name,
-                        experiments.Edict.REJECT,
-                        f"time budget < {tasks.FAST_BUDGET_SECONDS}s: "
+                        technique=adapter.name,
+                        action=experiments.Edict.REJECT,
+                        reason=f"time budget < {tasks.FAST_BUDGET_SECONDS}s: "
                         "fast models only",
                     )
                 )
@@ -268,12 +271,14 @@ class Budget(Refiner):
             rest.sort(key=lambda a: (a.family != "linear", a.capabilities.cost))
             decisions.append(
                 experiments.Decision(
-                    "cheapest_learner_first",
-                    experiments.Edict.INCLUDE,
-                    f"{', '.join(a.name for a in late)} would outlast the "
-                    f"{window(context):.1f} s trial window on "
-                    f"{len(context.profile.plan.features)} columns; "
-                    "the cheaper learners run first",
+                    technique="cheapest_learner_first",
+                    action=experiments.Edict.INCLUDE,
+                    reason=(
+                        f"{', '.join(a.name for a in late)} would outlast the "
+                        f"{window(context):.1f} s trial window on "
+                        f"{len(context.profile.plan.features)} columns; the "
+                        "cheaper learners run first"
+                    ),
                 )
             )
         return first + rest + late
@@ -308,9 +313,9 @@ class Streaming(Refiner):
                 if adapter.capabilities.streaming:
                     decisions.append(
                         experiments.Decision(
-                            adapter.name,
-                            experiments.Edict.REJECT,
-                            "built for data larger than memory; set "
+                            technique=adapter.name,
+                            action=experiments.Edict.REJECT,
+                            reason="built for data larger than memory; set "
                             "data.memory with training='stream'",
                         )
                     )
@@ -324,10 +329,12 @@ class Streaming(Refiner):
             else:
                 decisions.append(
                     experiments.Decision(
-                        adapter.name,
-                        experiments.Edict.REJECT,
-                        "cannot learn incrementally, so it cannot train on "
-                        "a stream larger than memory",
+                        technique=adapter.name,
+                        action=experiments.Edict.REJECT,
+                        reason=(
+                            "cannot learn incrementally, so it cannot train "
+                            "on a stream larger than memory"
+                        ),
                     )
                 )
         return kept
@@ -360,9 +367,9 @@ class Persistence(Refiner):
             else:
                 decisions.append(
                     experiments.Decision(
-                        adapter.name,
-                        experiments.Edict.REJECT,
-                        "model cannot be serialized into a bundle",
+                        technique=adapter.name,
+                        action=experiments.Edict.REJECT,
+                        reason="model cannot be serialized into a bundle",
                     )
                 )
         return kept
@@ -408,19 +415,22 @@ class Cardinality(Refiner):
         if native:
             decisions.append(
                 experiments.Decision(
-                    "native_categorical_boosting",
-                    experiments.Edict.INCLUDE,
-                    f"{len(wide)} high-cardinality categorical feature(s) "
-                    f"({', '.join(wide)}); searched first: "
-                    + ", ".join(a.name for a in native),
+                    technique="native_categorical_boosting",
+                    action=experiments.Edict.INCLUDE,
+                    reason=(
+                        f"{len(wide)} high-cardinality categorical feature(s) "
+                        ""
+                        f"({', '.join(wide)}); searched first: "
+                        + ", ".join(a.name for a in native)
+                    ),
                 )
             )
         else:
             decisions.append(
                 experiments.Decision(
-                    "native_categorical_boosting",
-                    experiments.Edict.DEFER,
-                    "no compatible model handles categoricals natively",
+                    technique="native_categorical_boosting",
+                    action=experiments.Edict.DEFER,
+                    reason="no compatible model handles categoricals natively",
                 )
             )
         strategies_spec = context.spec.effective()
@@ -430,14 +440,17 @@ class Cardinality(Refiner):
         )
         decisions.append(
             experiments.Decision(
-                "regularized_target_encoding",
-                experiments.Edict.INCLUDE
+                technique="regularized_target_encoding",
+                action=experiments.Edict.INCLUDE
                 if enabled
                 else experiments.Edict.DEFER,
-                "evaluated as the 'target_encoding' strategy on the original "
-                "validation folds"
-                if enabled
-                else "strategy search disabled or 'target_encoding' not listed",
+                reason=(
+                    "evaluated as the 'target_encoding' strategy on the "
+                    "original validation folds"
+                    if enabled
+                    else "strategy search disabled or 'target_encoding' not "
+                    "listed"
+                ),
             )
         )
         baselines = [a for a in candidates if a.family == "baseline"]
@@ -477,7 +490,9 @@ class Exclusion(Refiner):
                 continue
             decisions.append(
                 experiments.Decision(
-                    adapter.name, experiments.Edict.REJECT, reason
+                    technique=adapter.name,
+                    action=experiments.Edict.REJECT,
+                    reason=reason,
                 )
             )
         return kept

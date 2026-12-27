@@ -20,6 +20,7 @@ import logging
 import math
 import types
 from typing import Any
+from typing import ClassVar
 
 import numpy
 from sklearn import base
@@ -140,8 +141,8 @@ class Learner(models.Model):
         classifier: type | None = None,
         regressor: type | None = None,
         fixed: Mapping[str, Any] | None = None,
-        search_space: search.Space | None = None,
-        monotonic_param: str | None = None,
+        space: search.Space | None = None,
+        param: str | None = None,
     ) -> None:
         """Sets the declared data on this instance.
 
@@ -152,9 +153,9 @@ class Learner(models.Model):
             classifier: Estimator class used for classification tasks.
             regressor: Estimator class used for regression tasks.
             fixed: Constructor parameters applied to every build.
-            search_space: Tunable hyperparameters.
-            monotonic_param: Name of the estimator parameter that takes one
-                monotonic sign per input column.
+            space: Tunable hyperparameters.
+            param: Name of the estimator parameter that takes one monotonic
+                sign per input column.
         """
         given: dict[str, Any] = {
             "name": name,
@@ -163,8 +164,8 @@ class Learner(models.Model):
             "classifier": classifier,
             "regressor": regressor,
             "fixed": fixed,
-            "space": search_space,
-            "param": monotonic_param,
+            "space": space,
+            "param": param,
         }
         for attribute, value in given.items():
             if value is not None:
@@ -189,18 +190,200 @@ class Learner(models.Model):
         Raises:
             ConfigError: If the adapter declares no class for the task.
         """
-        estimator_class = (
-            self.classifier if task.classification else self.regressor
-        )
-        if estimator_class is None:
+        kind = self.classifier if task.classification else self.regressor
+        if kind is None:
+            logger.debug("%s declares no class for %s", self.name, task.value)
             raise errors.ConfigError(
                 f"{self.name}: no estimator class for {task.value}"
             )
         kwargs: dict[str, Any] = {**self.fixed, **(params or {})}
-        if "random_state" in inspect.signature(estimator_class).parameters:
+        if "random_state" in inspect.signature(kind).parameters:
             kwargs["random_state"] = seed
-        built: models.Estimator = estimator_class(**kwargs)
+        built: models.Estimator = kind(**kwargs)
         return built
+
+
+class Baseline:
+    """The baseline estimator of one task: a prior classifier or mean regressor.
+
+    Tasks that need another baseline have a subclass that declares them in
+    `served` and overrides `build`; each subclass registers itself under its
+    tasks, so `Baseline.of` finds it.
+
+    Attributes:
+        served: The tasks a subclass builds the baseline for.
+        registry: Every registered baseline class, keyed by task.
+        task: The resolved task.
+    """
+
+    served: ClassVar[frozenset[tasks.Task]] = frozenset()
+    registry: ClassVar[dict[tasks.Task, type["Baseline"]]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a subclass under each task it serves.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        for task in cls.served:
+            Baseline.registry[task] = cls
+
+    def __init__(self, task: tasks.Task) -> None:
+        """Initializes the baseline.
+
+        Args:
+            task: The resolved task.
+        """
+        self.task = task
+
+    @classmethod
+    def of(cls, task: tasks.Task) -> "Baseline":
+        """The baseline registered for `task`, else the prior or mean one.
+
+        Args:
+            task: The resolved task.
+
+        Returns:
+            The baseline for the task.
+        """
+        return cls.registry.get(task, Baseline)(task)
+
+    def build(
+        self,
+        seed: int,  # noqa: ARG002 -- the ordinal baseline reads it
+        params: Mapping[str, Any],  # noqa: ARG002 -- the ordinal baseline reads it
+    ) -> models.Estimator:
+        """A prior classifier or a mean regressor.
+
+        Args:
+            seed: Random seed.
+            params: Search-space parameters of the dummy adapter.
+
+        Returns:
+            An unfitted baseline estimator.
+        """
+        baseline: models.Estimator = (
+            dummy.DummyClassifier(strategy="prior")
+            if self.task.classification
+            else dummy.DummyRegressor(strategy="mean")
+        )
+        return baseline
+
+
+class Lifetime(Baseline):
+    """The survival baseline: the marginal survival curve."""
+
+    served = frozenset({tasks.Task.SURVIVAL})
+
+    def build(self, seed: int, params: Mapping[str, Any]) -> models.Estimator:  # noqa: ARG002 -- the ordinal baseline reads them
+        """The marginal survival curve.
+
+        Args:
+            seed: Random seed.
+            params: Search-space parameters of the dummy adapter.
+
+        Returns:
+            An unfitted marginal survival estimator.
+        """
+        return scmle.models.survival.estimators.Marginal()
+
+
+class Effect(Baseline):
+    """The uplift baseline: zero treatment effect."""
+
+    served = frozenset({tasks.Task.UPLIFT})
+
+    def build(self, seed: int, params: Mapping[str, Any]) -> models.Estimator:  # noqa: ARG002 -- the ordinal baseline reads them
+        """A model of zero treatment effect.
+
+        Args:
+            seed: Random seed.
+            params: Search-space parameters of the dummy adapter.
+
+        Returns:
+            An unfitted inert uplift estimator.
+        """
+        return scmle.models.uplift.estimators.Inert()
+
+
+class Labels(Baseline):
+    """The multilabel baseline: one prior classifier per label."""
+
+    served = frozenset({tasks.Task.MULTILABEL})
+
+    def build(self, seed: int, params: Mapping[str, Any]) -> models.Estimator:  # noqa: ARG002 -- the ordinal baseline reads them
+        """A panel of prior classifiers.
+
+        Args:
+            seed: Random seed.
+            params: Search-space parameters of the dummy adapter.
+
+        Returns:
+            An unfitted panel of one prior classifier per label.
+        """
+        return scmle.models.multitarget.estimators.Panel(
+            dummy.DummyClassifier(strategy="prior"), classify=True
+        )
+
+
+class Targets(Baseline):
+    """The multioutput and forecast baseline: one mean per target."""
+
+    served = frozenset({tasks.Task.MULTIOUTPUT, tasks.Task.FORECAST})
+
+    def build(self, seed: int, params: Mapping[str, Any]) -> models.Estimator:  # noqa: ARG002 -- the ordinal baseline reads them
+        """A panel of mean regressors.
+
+        Args:
+            seed: Random seed.
+            params: Search-space parameters of the dummy adapter.
+
+        Returns:
+            An unfitted panel of one mean regressor per target.
+        """
+        return scmle.models.multitarget.estimators.Panel(
+            dummy.DummyRegressor(strategy="mean"), classify=False
+        )
+
+
+class Ranking(Baseline):
+    """The ranking baseline: one constant score."""
+
+    served = frozenset({tasks.Task.RANKING})
+
+    def build(self, seed: int, params: Mapping[str, Any]) -> models.Estimator:  # noqa: ARG002 -- the ordinal baseline reads them
+        """A constant ranking score.
+
+        Args:
+            seed: Random seed.
+            params: Search-space parameters of the dummy adapter.
+
+        Returns:
+            An unfitted constant ranker.
+        """
+        return scmle.models.ranking.estimators.Constant()
+
+
+class Levels(Baseline):
+    """The ordinal baseline: a median regressor behind thresholds."""
+
+    served = frozenset({tasks.Task.ORDINAL})
+
+    def build(self, seed: int, params: Mapping[str, Any]) -> models.Estimator:
+        """A median regressor behind learned thresholds.
+
+        Args:
+            seed: Seed of the cross-fitting that places the thresholds.
+            params: Search-space parameters; only `levels`, the number of
+                ordered levels, is read.
+
+        Returns:
+            An unfitted ordinal estimator.
+        """
+        return scmle.models.ordinal.estimators.Threshold(
+            dummy.DummyRegressor(strategy="median"), params.get("levels"), seed
+        )
 
 
 class Dummy(models.Model):
@@ -209,18 +392,7 @@ class Dummy(models.Model):
     name = "dummy"
     family = "baseline"
     capabilities = models.Capabilities(
-        ALL_TASKS
-        | frozenset(
-            {
-                tasks.Task.SURVIVAL,
-                tasks.Task.ORDINAL,
-                tasks.Task.RANKING,
-                tasks.Task.MULTILABEL,
-                tasks.Task.MULTIOUTPUT,
-                tasks.Task.FORECAST,
-                tasks.Task.UPLIFT,
-            }
-        ),
+        tasks=ALL_TASKS | frozenset(Baseline.registry),
         sparse=True,
         missing=True,
     )
@@ -231,11 +403,12 @@ class Dummy(models.Model):
         seed: int,
         params: Mapping[str, Any] | None = None,
     ) -> models.Estimator:
-        """Returns a prior classifier, a mean regressor or a marginal curve.
+        """Returns the `Baseline` of `task`.
 
-        Other tasks get their matching baseline: zero effect for uplift, a
-        constant score for ranking, per-target priors or means for multi-target
-        tasks, and a median regressor behind thresholds for ordinal.
+        A prior classifier or a mean regressor, or the task's own baseline:
+        a marginal curve for survival, zero effect for uplift, a constant
+        score for ranking, per-target priors or means for multi-target tasks,
+        and a median regressor behind thresholds for ordinal.
 
         Args:
             task: Resolved task type, which selects the baseline.
@@ -245,36 +418,7 @@ class Dummy(models.Model):
         Returns:
             An unfitted baseline estimator for the task.
         """
-        if task is tasks.Task.SURVIVAL:
-            return scmle.models.survival.estimators.Marginal()
-        if task is tasks.Task.UPLIFT:
-            return scmle.models.uplift.estimators.Inert()
-        if task in (
-            tasks.Task.MULTILABEL,
-            tasks.Task.MULTIOUTPUT,
-            tasks.Task.FORECAST,
-        ):
-            classify = task is tasks.Task.MULTILABEL
-            return scmle.models.multitarget.estimators.Panel(
-                dummy.DummyClassifier(strategy="prior")
-                if classify
-                else dummy.DummyRegressor(strategy="mean"),
-                classify,
-            )
-        if task is tasks.Task.RANKING:
-            return scmle.models.ranking.estimators.Constant()
-        if task is tasks.Task.ORDINAL:
-            return scmle.models.ordinal.estimators.Threshold(
-                dummy.DummyRegressor(strategy="median"),
-                (params or {}).get("levels"),
-                seed,
-            )
-        baseline: models.Estimator = (
-            dummy.DummyClassifier(strategy="prior")
-            if task.classification
-            else dummy.DummyRegressor(strategy="mean")
-        )
-        return baseline
+        return Baseline.of(task).build(seed, params or {})
 
 
 class Boosted(ensemble.HistGradientBoostingClassifier):  # type: ignore[misc]  # scikit-learn ships no type information, so its base class is Any
@@ -331,12 +475,13 @@ class Boosted(ensemble.HistGradientBoostingClassifier):  # type: ignore[misc]  #
         self.grow(features, labels, sample_weight, **params)
         self.members_ = []
         rows, columns = numpy.shape(features)[:2]
-        size = convene(rows, columns, len(self.classes_))
+        size = self.convene(rows, columns, len(self.classes_))
         if not self.stopped_ or size == 1:
             return self
         for offset in range(1, size):
             member = base.clone(self)
-            member.set_params(random_state=shift(self.random_state, offset))
+            seed = self.shift(self.random_state, offset)
+            member.set_params(random_state=seed)
             member.grow(features, labels, sample_weight, **params)
             member.members_ = []
             self.members_.append(member)
@@ -479,44 +624,44 @@ class Boosted(ensemble.HistGradientBoostingClassifier):  # type: ignore[misc]  #
             held = int(fraction)
         return held >= classes and rows - held >= classes
 
+    @staticmethod
+    def convene(rows: float, columns: int, classes: int) -> int:
+        """The fits a default boosted classifier averages.
 
-def convene(rows: float, columns: int, classes: int) -> int:
-    """The fits a default boosted classifier averages.
+        Args:
+            rows: The fit's training rows.
+            columns: Feature columns.
+            classes: Target classes.
 
-    Args:
-        rows: The fit's training rows.
-        columns: Feature columns.
-        classes: Target classes.
+        Returns:
+            `MEMBERS` when the rows are at most `COMMITTEE_ROWS` and the extra
+            fits of one trial (`MEMBERS - 1` per fold of `budget.FOLDS`, each
+            `budget.Shape.grow`) take at most `COMMITTEE_SECONDS`; else 1.
+        """
+        shape = budget.Shape(rows=rows, columns=columns, classes=classes)
+        extra = (MEMBERS - 1) * budget.FOLDS * shape.grow()
+        if rows <= COMMITTEE_ROWS and extra <= COMMITTEE_SECONDS:
+            return MEMBERS
+        return 1
 
-    Returns:
-        `MEMBERS` when the rows are at most `COMMITTEE_ROWS` and the extra
-        fits of one trial (`MEMBERS - 1` per fold of `budget.FOLDS`, each
-        `budget.Shape.grow`) take at most `COMMITTEE_SECONDS`; else 1.
-    """
-    shape = budget.Shape(rows=rows, columns=columns, classes=classes)
-    extra = (MEMBERS - 1) * budget.FOLDS * shape.grow()
-    if rows <= COMMITTEE_ROWS and extra <= COMMITTEE_SECONDS:
-        return MEMBERS
-    return 1
+    @staticmethod
+    def shift(state: Any, offset: int) -> Any:
+        """The seed of a committee member.
 
+        Args:
+            state: The first fit's `random_state`: None, an integer or a NumPy
+                `RandomState`.
+            offset: The member's position in the committee, from 1.
 
-def shift(state: Any, offset: int) -> Any:
-    """The seed of a committee member.
-
-    Args:
-        state: The first fit's `random_state`: None, an integer or a NumPy
-            `RandomState`.
-        offset: The member's position in the committee, from 1.
-
-    Returns:
-        None for None (fresh randomness, as the first fit has); otherwise
-        an integer seed, `offset` past an integer seed, modulo `SEEDS`.
-    """
-    if state is None:
-        return None
-    if isinstance(state, numpy.random.RandomState):
-        return int(state.randint(SEEDS))
-    return (int(state) + offset) % SEEDS
+        Returns:
+            None for None (fresh randomness, as the first fit has); otherwise
+            an integer seed, `offset` past an integer seed, modulo `SEEDS`.
+        """
+        if state is None:
+            return None
+        if isinstance(state, numpy.random.RandomState):
+            return int(state.randint(SEEDS))
+        return (int(state) + offset) % SEEDS
 
 
 class Histogram(Learner):

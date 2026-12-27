@@ -22,11 +22,11 @@ logger = logging.getLogger(__name__)
 
 
 TREE_ENSEMBLE_SPACE = search.Space(
-    (
-        search.Integer("n_estimators", 50, 300),
-        search.Integer("max_depth", 3, 25),
-        search.Integer("min_samples_leaf", 1, 20, log=True),
-        search.Choice("max_features", ("sqrt", 0.5, 1.0)),
+    parameters=(
+        search.Integer(name="n_estimators", low=50, high=300),
+        search.Integer(name="max_depth", low=3, high=25),
+        search.Integer(name="min_samples_leaf", low=1, high=20, log=True),
+        search.Choice(name="max_features", choices=("sqrt", 0.5, 1.0)),
     )
 )
 
@@ -34,31 +34,35 @@ LOGISTIC_REGRESSION = classical.Learner(
     name="logistic_regression",
     family="linear",
     capabilities=models.Capabilities(
-        classical.CLASSIFICATION, sparse=True, scaling=True, factor=2.0
+        tasks=classical.CLASSIFICATION, sparse=True, scaling=True, factor=2.0
     ),
     classifier=linear_model.LogisticRegression,
     fixed={"max_iter": 1000},
-    search_space=search.Space((search.Real("C", 1e-3, 1e2, log=True),)),
+    space=search.Space(
+        parameters=(search.Real(name="C", low=1e-3, high=1e2, log=True),)
+    ),
 )
 
 RIDGE = classical.Learner(
     name="ridge",
     family="linear",
     capabilities=models.Capabilities(
-        classical.REGRESSION_ONLY,
+        tasks=classical.REGRESSION_ONLY,
         sparse=True,
         scaling=True,
         factor=2.0,
     ),
     regressor=linear_model.Ridge,
-    search_space=search.Space((search.Real("alpha", 1e-3, 1e3, log=True),)),
+    space=search.Space(
+        parameters=(search.Real(name="alpha", low=1e-3, high=1e3, log=True),)
+    ),
 )
 
 SGD_LOGISTIC = classical.Learner(
     name="sgd_logistic",
     family="linear",
     capabilities=models.Capabilities(
-        classical.CLASSIFICATION,
+        tasks=classical.CLASSIFICATION,
         sparse=True,
         scaling=True,
         incremental=True,
@@ -67,14 +71,16 @@ SGD_LOGISTIC = classical.Learner(
     ),
     classifier=linear_model.SGDClassifier,
     fixed={"loss": "log_loss", "max_iter": 50, "tol": 1e-4},
-    search_space=search.Space((search.Real("alpha", 1e-7, 1e-1, log=True),)),
+    space=search.Space(
+        parameters=(search.Real(name="alpha", low=1e-7, high=1e-1, log=True),)
+    ),
 )
 
 SGD_REGRESSION = classical.Learner(
     name="sgd_regression",
     family="linear",
     capabilities=models.Capabilities(
-        classical.REGRESSION_ONLY,
+        tasks=classical.REGRESSION_ONLY,
         sparse=True,
         scaling=True,
         incremental=True,
@@ -83,14 +89,16 @@ SGD_REGRESSION = classical.Learner(
     ),
     regressor=linear_model.SGDRegressor,
     fixed={"max_iter": 50, "tol": 1e-4},
-    search_space=search.Space((search.Real("alpha", 1e-7, 1e-1, log=True),)),
+    space=search.Space(
+        parameters=(search.Real(name="alpha", low=1e-7, high=1e-1, log=True),)
+    ),
 )
 
 ELASTIC_NET = classical.Learner(
     name="elastic_net",
     family="linear",
     capabilities=models.Capabilities(
-        classical.REGRESSION_ONLY,
+        tasks=classical.REGRESSION_ONLY,
         sparse=True,
         scaling=True,
         cost=2,
@@ -98,10 +106,10 @@ ELASTIC_NET = classical.Learner(
     ),
     regressor=linear_model.ElasticNet,
     fixed={"alpha": 0.1, "max_iter": 5000},
-    search_space=search.Space(
-        (
-            search.Real("alpha", 1e-3, 10.0, log=True),
-            search.Real("l1_ratio", 0.05, 0.95),
+    space=search.Space(
+        parameters=(
+            search.Real(name="alpha", low=1e-3, high=10.0, log=True),
+            search.Real(name="l1_ratio", low=0.05, high=0.95),
         )
     ),
 )
@@ -110,14 +118,14 @@ DECISION_TREE = classical.Learner(
     name="decision_tree",
     family="tree",
     capabilities=models.Capabilities(
-        classical.ALL_TASKS, missing=True, factor=2.0
+        tasks=classical.ALL_TASKS, missing=True, factor=2.0
     ),
     classifier=trees.Tree,
     regressor=tree.DecisionTreeRegressor,
-    search_space=search.Space(
-        (
-            search.Integer("max_depth", 2, 20),
-            search.Integer("min_samples_leaf", 1, 30, log=True),
+    space=search.Space(
+        parameters=(
+            search.Integer(name="max_depth", low=2, high=20),
+            search.Integer(name="min_samples_leaf", low=1, high=30, log=True),
         )
     ),
 )
@@ -125,26 +133,30 @@ DECISION_TREE = classical.Learner(
 RANDOM_FOREST = classical.Learner(
     name="random_forest",
     family="tree",
-    capabilities=models.Capabilities(classical.ALL_TASKS, cost=3, factor=6.0),
+    capabilities=models.Capabilities(
+        tasks=classical.ALL_TASKS, cost=3, factor=6.0
+    ),
     classifier=trees.Forest,
     regressor=ensemble.RandomForestRegressor,
-    search_space=TREE_ENSEMBLE_SPACE,
+    space=TREE_ENSEMBLE_SPACE,
 )
 
 EXTRA_TREES = classical.Learner(
     name="extra_trees",
     family="tree",
-    capabilities=models.Capabilities(classical.ALL_TASKS, cost=3, factor=6.0),
+    capabilities=models.Capabilities(
+        tasks=classical.ALL_TASKS, cost=3, factor=6.0
+    ),
     classifier=trees.Extra,
     regressor=ensemble.ExtraTreesRegressor,
-    search_space=TREE_ENSEMBLE_SPACE,
+    space=TREE_ENSEMBLE_SPACE,
 )
 
 HIST_GRADIENT_BOOSTING = classical.Histogram(
     name="hist_gradient_boosting",
     family="boosting",
     capabilities=models.Capabilities(
-        classical.ALL_TASKS,
+        tasks=classical.ALL_TASKS,
         missing=True,
         categorical=True,
         early_stopping=True,
@@ -154,13 +166,13 @@ HIST_GRADIENT_BOOSTING = classical.Histogram(
     classifier=classical.Boosted,
     regressor=ensemble.HistGradientBoostingRegressor,
     fixed=classical.STOPPING,
-    monotonic_param="monotonic_cst",
-    search_space=search.Space(
-        (
-            search.Real("learning_rate", 0.02, 0.3, log=True),
-            search.Integer("max_leaf_nodes", 8, 64),
-            search.Integer("min_samples_leaf", 5, 50),
-            search.Real("l2_regularization", 1e-4, 1.0, log=True),
+    param="monotonic_cst",
+    space=search.Space(
+        parameters=(
+            search.Real(name="learning_rate", low=0.02, high=0.3, log=True),
+            search.Integer(name="max_leaf_nodes", low=8, high=64),
+            search.Integer(name="min_samples_leaf", low=5, high=50),
+            search.Real(name="l2_regularization", low=1e-4, high=1.0, log=True),
         )
     ),
 )
@@ -169,7 +181,7 @@ SUPPORT_VECTOR = classical.Svm(
     name="svm",
     family="kernel",
     capabilities=models.Capabilities(
-        classical.ALL_TASKS,
+        tasks=classical.ALL_TASKS,
         sparse=True,
         scaling=True,
         scale=20_000,
@@ -178,10 +190,10 @@ SUPPORT_VECTOR = classical.Svm(
     ),
     classifier=svm.SVC,
     regressor=svm.SVR,
-    search_space=search.Space(
-        (
-            search.Real("C", 1e-2, 1e2, log=True),
-            search.Real("gamma", 1e-4, 1.0, log=True),
+    space=search.Space(
+        parameters=(
+            search.Real(name="C", low=1e-2, high=1e2, log=True),
+            search.Real(name="gamma", low=1e-4, high=1.0, log=True),
         )
     ),
 )
@@ -190,7 +202,7 @@ KNN = classical.Learner(
     name="knn",
     family="neighbors",
     capabilities=models.Capabilities(
-        classical.ALL_TASKS,
+        tasks=classical.ALL_TASKS,
         sparse=True,
         scaling=True,
         scale=50_000,
@@ -199,10 +211,10 @@ KNN = classical.Learner(
     ),
     classifier=neighbors.KNeighborsClassifier,
     regressor=neighbors.KNeighborsRegressor,
-    search_space=search.Space(
-        (
-            search.Integer("n_neighbors", 3, 50),
-            search.Choice("weights", ("uniform", "distance")),
+    space=search.Space(
+        parameters=(
+            search.Integer(name="n_neighbors", low=3, high=50),
+            search.Choice(name="weights", choices=("uniform", "distance")),
         )
     ),
 )
@@ -215,7 +227,7 @@ NEURAL_NETWORK = classical.Learner(
     name="neural_network",
     family="neural",
     capabilities=models.Capabilities(
-        classical.ALL_TASKS,
+        tasks=classical.ALL_TASKS,
         scaling=True,
         early_stopping=True,
         scale=200_000,
@@ -229,13 +241,16 @@ NEURAL_NETWORK = classical.Learner(
         "early_stopping": True,
         "n_iter_no_change": 10,
     },
-    search_space=search.Space(
-        (
+    space=search.Space(
+        parameters=(
             search.Choice(
-                "hidden_layer_sizes", ((32,), (64,), (64, 32), (128, 64))
+                name="hidden_layer_sizes",
+                choices=((32,), (64,), (64, 32), (128, 64)),
             ),
-            search.Real("alpha", 1e-5, 1e-1, log=True),
-            search.Real("learning_rate_init", 1e-4, 1e-2, log=True),
+            search.Real(name="alpha", low=1e-5, high=1e-1, log=True),
+            search.Real(
+                name="learning_rate_init", low=1e-4, high=1e-2, log=True
+            ),
         )
     ),
 )

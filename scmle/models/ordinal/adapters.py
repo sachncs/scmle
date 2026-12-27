@@ -1,6 +1,7 @@
 """Ordinal model adapters: regressors wrapped with learned thresholds."""
 
 from collections.abc import Mapping
+import logging
 import types
 from typing import Any
 from typing import cast
@@ -15,6 +16,7 @@ from scmle.contracts import tasks
 from scmle.models.ordinal import estimators
 from scmle.models.sklearn import classical
 
+logger = logging.getLogger(__name__)
 ORDINAL = frozenset({tasks.Task.ORDINAL})
 LEVELS = "levels"
 
@@ -58,23 +60,25 @@ ORDINAL_RIDGE = Ordinal(
     name="ordinal_ridge",
     family="linear",
     capabilities=models.Capabilities(
-        ORDINAL, scaling=True, cost=2, probabilities=True
+        tasks=ORDINAL, scaling=True, cost=2, probabilities=True
     ),
     regressor=linear_model.Ridge,
-    search_space=search.Space((search.Real("alpha", 1e-3, 100.0, log=True),)),
+    space=search.Space(
+        parameters=(search.Real(name="alpha", low=1e-3, high=100.0, log=True),)
+    ),
 )
 
 ORDINAL_FOREST = Ordinal(
     name="ordinal_random_forest",
     family="tree",
     capabilities=models.Capabilities(
-        ORDINAL, cost=3, factor=6.0, probabilities=True
+        tasks=ORDINAL, cost=3, factor=6.0, probabilities=True
     ),
     regressor=ensemble.RandomForestRegressor,
-    search_space=search.Space(
-        (
-            search.Integer("n_estimators", 50, 300),
-            search.Integer("min_samples_leaf", 1, 20, log=True),
+    space=search.Space(
+        parameters=(
+            search.Integer(name="n_estimators", low=50, high=300),
+            search.Integer(name="min_samples_leaf", low=1, high=20, log=True),
         )
     ),
 )
@@ -83,17 +87,17 @@ ORDINAL_BOOSTING = Ordinal(
     name="ordinal_hist_gradient_boosting",
     family="boosting",
     capabilities=models.Capabilities(
-        ORDINAL,
+        tasks=ORDINAL,
         missing=True,
         cost=3,
         factor=3.0,
         probabilities=True,
     ),
     regressor=ensemble.HistGradientBoostingRegressor,
-    search_space=search.Space(
-        (
-            search.Real("learning_rate", 0.02, 0.3, log=True),
-            search.Integer("max_leaf_nodes", 8, 64),
+    space=search.Space(
+        parameters=(
+            search.Real(name="learning_rate", low=0.02, high=0.3, log=True),
+            search.Integer(name="max_leaf_nodes", low=8, high=64),
         )
     ),
 )
