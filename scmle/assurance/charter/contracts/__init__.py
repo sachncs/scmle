@@ -20,7 +20,6 @@ from scmle.assurance.charter.contracts.parts import FORMAT_VERSION
 from scmle.assurance.charter.contracts.parts import KNOWN_ENTITY_FUTURE
 from scmle.assurance.charter.contracts.parts import MAX_CONFIRMATION_FRACTION
 from scmle.assurance.charter.contracts.parts import NEW_ENTITY
-from scmle.assurance.charter.contracts.parts import OLDEST_READABLE_FORMAT
 from scmle.assurance.charter.contracts.parts import positive
 from scmle.assurance.charter.contracts.parts import Sizes
 from scmle.assurance.charter.contracts.parts import texts
@@ -38,7 +37,6 @@ __all__ = [
     "KNOWN_ENTITY_FUTURE",
     "MAX_CONFIRMATION_FRACTION",
     "NEW_ENTITY",
-    "OLDEST_READABLE_FORMAT",
     "UNITS_OF_PREDICTION",
     "Charter",
     "Choice",

@@ -4,7 +4,8 @@
    "value": null
   },
   {
-   "value": null
+   "message": "charter <tmp>/signed.json has format None; this version reads formats up to 12",
+   "raises": "ConfigError"
   }
  ],
  "envelope_plain": {
