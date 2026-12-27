@@ -1,11 +1,11 @@
 """The image kind: picture files on the shared stages (`media.Media`).
 
 Each picture is validated, decoded with Pillow and described
-(`descriptor.describe`: thumbnail, colour, edges and shape) into one row,
-without any fitted state; every fitted step runs inside the folds. Two
-pictures are near-copies when their average hashes differ in at most
-`linkage.DISTANCE` bits (`linkage.edges`), so copies, near-copies and
-declared groups stay on one side of every split (MM-10).
+(`descriptor.Descriptor.describe`: thumbnail, colour, edges and shape) into
+one row, without any fitted state; every fitted step runs inside the folds.
+Two pictures are near-copies when their average hashes differ in at most
+`linkage.DISTANCE` bits (`linkage.Linkage.edges`), so copies, near-copies
+and declared groups stay on one side of every split (MM-10).
 """
 
 from collections.abc import Callable
@@ -28,8 +28,8 @@ sixteenth of the picture, as the 4 x 4 grid of the modality lifecycle."""
 
 PAIR = 1e-8
 """Seconds per squared row to compare average hashes, an upper bound set
-by observation: `linkage.edges` linked 10,000 random rows in 0.31 s here
-(3.1e-9 s per squared row); 1e-8 allows three times that."""
+by observation: `linkage.Linkage.edges` linked 10,000 random rows in
+0.31 s here (3.1e-9 s per squared row); 1e-8 allows three times that."""
 
 
 class Image(media.Media):
@@ -71,7 +71,7 @@ class Image(media.Media):
 
     def ready(self) -> None:
         """Raises `DependencyError` when Pillow is missing."""
-        image.pillow("image ingestion")
+        image.pillow.require("image ingestion")
 
     def trace(
         self,
@@ -85,14 +85,17 @@ class Image(media.Media):
             row: Its manifest row; not consulted.
 
         Returns:
-            The `descriptor.describe` features of its RGB pixels and the
-            file's digest.
+            The `descriptor.Descriptor.describe` features of its RGB pixels
+            and the file's digest.
         """
         sample = image.Sample.load(path)
         pixels = sample.decode("RGB", (descriptor.WORK, descriptor.WORK))
-        values = descriptor.describe(pixels, sample.width, sample.height)
+        values = descriptor.Descriptor(
+            pixels=pixels, width=sample.width, height=sample.height
+        ).describe()
+        names = descriptor.Descriptor.names()
         return media.Description(
-            dict(zip(descriptor.names(), values.tolist(), strict=True)),
+            dict(zip(names, values.tolist(), strict=True)),
             media.digest(path),
         )
 
@@ -108,9 +111,9 @@ class Image(media.Media):
             features: The descriptor rows.
 
         Returns:
-            The linked pairs (`linkage.edges`).
+            The linked pairs (`linkage.Linkage.edges`).
         """
-        left, right = linkage.edges(features)
+        left, right = linkage.Linkage(frame=features).edges()
         return zip(left.tolist(), right.tolist(), strict=True)
 
     def occlude(
@@ -136,7 +139,7 @@ class Image(media.Media):
             with the tracked score of the unmasked picture minus that of
             the masked one, largest change first and ties by region.
         """
-        pillow = image.pillow("image explanation")
+        pillow = image.pillow.require("image explanation")
         sample = image.Sample.load(path)
         source = sample.decode("RGB")
         height, width = source.shape[:2]
@@ -152,19 +155,20 @@ class Image(media.Media):
             pictures.append(masked)
         side = (descriptor.WORK, descriptor.WORK)
         rows = [
-            descriptor.describe(
-                numpy.asarray(
+            descriptor.Descriptor(
+                pixels=numpy.asarray(
                     pillow.fromarray(picture).resize(
                         side, pillow.Resampling.BILINEAR
                     )
                 ),
-                width,
-                height,
-            )
+                width=width,
+                height=height,
+            ).describe()
             for picture in pictures
         ]
+        names = list(descriptor.Descriptor.names())
         values = numpy.asarray(
-            score(pandas.DataFrame(rows, columns=list(descriptor.names()))),
+            score(pandas.DataFrame(rows, columns=names)),
             dtype=float,
         )
         if values.ndim > 1:

@@ -1,18 +1,20 @@
 """The immutable image collection."""
 
 import dataclasses
+import logging
 from typing import Self
 
 import numpy
 
 from scmle.contracts import errors
-from scmle.data.modalities.curation import allocate
-from scmle.data.modalities.curation import digest
-from scmle.data.modalities.curation import proportions
+from scmle.data.modalities.curation import Curation
+from scmle.data.modalities.curation import Holdout
 from scmle.data.modalities.image.evidence import Split
-from scmle.data.modalities.image.pixels import configure
+from scmle.data.modalities.image.pixels import Pixels
 from scmle.data.modalities.image.sample import Sample
 from scmle.data.modalities.image.survey import Survey
+
+logger = logging.getLogger(__name__)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -36,6 +38,7 @@ class Dataset(Survey):
         """
         normalized = tuple(self.samples)
         if any(not isinstance(sample, Sample) for sample in normalized):
+            logger.debug("an image dataset holds a non-Sample element")
             raise errors.KindError("samples must contain only Sample objects")
         object.__setattr__(self, "samples", normalized)
         identities = (
@@ -47,7 +50,7 @@ class Dataset(Survey):
             )
             for sample in normalized
         )
-        object.__setattr__(self, "digest", digest(identities))
+        object.__setattr__(self, "digest", Curation.digest(identities))
 
     @property
     def size(self) -> int:
@@ -87,7 +90,7 @@ class Dataset(Survey):
 
     def flatten(
         self,
-        target_size: tuple[int, int] = (16, 16),
+        size: tuple[int, int] = (16, 16),
         mode: str = "RGB",
         normalize: bool = True,
     ) -> numpy.ndarray:
@@ -97,7 +100,7 @@ class Dataset(Survey):
         row-major order, with channels in the selected mode's order.
 
         Args:
-            target_size: ``(width, height)`` each image is resized to.
+            size: ``(width, height)`` each image is resized to.
             mode: Pillow mode; one of ``L``, ``RGB`` or ``RGBA``.
             normalize: Whether to scale values to ``[0, 1]`` as float32;
                 otherwise they are ``uint8`` in ``[0, 255]``.
@@ -105,18 +108,17 @@ class Dataset(Survey):
         Returns:
             Array of shape ``(sample_count, width * height * channels)``;
             with no samples, shape ``(0, width * height * channels)``. An
-            invalid ``target_size`` or ``mode`` raises ValueError from
-            `configure`.
+            invalid ``size`` or ``mode`` raises ValueError from
+            `Pixels.configure`.
         """
-        configure(target_size, mode)
+        Pixels.configure(size, mode)
         channels = 1 if mode == "L" else len(mode)
-        feature_count = target_size[0] * target_size[1] * channels
+        columns = size[0] * size[1] * channels
         if not self.samples:
             dtype = numpy.float32 if normalize else numpy.uint8
-            return numpy.empty((0, feature_count), dtype=dtype)
+            return numpy.empty((0, columns), dtype=dtype)
         rows = [
-            sample.decode(mode, target_size).reshape(-1)
-            for sample in self.samples
+            sample.decode(mode, size).reshape(-1) for sample in self.samples
         ]
         features = numpy.stack(rows)
         if normalize:
@@ -149,34 +151,37 @@ class Dataset(Survey):
                 [0, 1), or the fractions sum to 1 or more.
         """
         if not self.samples:
+            logger.debug("cannot split an empty image dataset")
             raise errors.InputError("cannot split an empty image dataset")
-        proportions(validation_fraction, test_fraction)
+        holdout = Holdout(
+            validation=validation_fraction, test=test_fraction, seed=seed
+        )
         grouped: dict[str, list[Sample]] = {}
         for sample in self.samples:
             grouped.setdefault(sample.group or sample.source, []).append(sample)
-        validation_groups, test_groups = allocate(
-            grouped, validation_fraction, test_fraction, seed
+        validations, tests = holdout.allocate(grouped)
+        held = tests | validations
+        train = tuple(
+            sample
+            for sample in self.samples
+            if (sample.group or sample.source) not in held
         )
-
-        def sieve(excluded: set[str]) -> tuple[Sample, ...]:
-            return tuple(
-                sample
-                for sample in self.samples
-                if (sample.group or sample.source) not in excluded
-            )
-
         validation = tuple(
             sample
             for sample in self.samples
-            if (sample.group or sample.source) in validation_groups
+            if (sample.group or sample.source) in validations
         )
         test = tuple(
             sample
             for sample in self.samples
-            if (sample.group or sample.source) in test_groups
+            if (sample.group or sample.source) in tests
         )
-        return Split(
-            train=sieve(test_groups | validation_groups),
-            validation=validation,
-            test=test,
+        logger.info(
+            "split %d image groups into %d train, %d validation and %d test "
+            "samples",
+            len(grouped),
+            len(train),
+            len(validation),
+            len(test),
         )
+        return Split(train=train, validation=validation, test=test)

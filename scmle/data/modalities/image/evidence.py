@@ -1,14 +1,17 @@
 """The profile and split produced from an image collection."""
 
 import dataclasses
+import logging
 from typing import Any
 from typing import ClassVar
 
 from scmle.contracts import records
 from scmle.data.modalities.image.sample import Sample
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True, slots=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Profile:
     """Bounded, deterministic summary of an image dataset.
 
@@ -50,7 +53,7 @@ class Profile:
     mean_pixel: tuple[float, ...]
     pixel_std: tuple[float, ...]
 
-    KEYS: ClassVar[records.Migration] = records.nest(
+    KEYS: ClassVar[records.Migration] = records.Nested(
         {
             "dataset_count": "samples",
             "profiled_count": "profiled",
@@ -74,7 +77,7 @@ class Profile:
     )
     """Version-1 keys to the written ones; `downgrade` restores version 1."""
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-compatible profile data.
 
         Returns:
@@ -84,7 +87,7 @@ class Profile:
         return self.KEYS.upgrade(dataclasses.asdict(self))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Split:
     """Group-aware image split that keeps related samples together.
 

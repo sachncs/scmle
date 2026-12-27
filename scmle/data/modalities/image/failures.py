@@ -1,8 +1,11 @@
 """Errors raised by image ingestion and feature preparation."""
 
+import logging
 from typing import Any
 
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 
 class ImageError(errors.DataError):

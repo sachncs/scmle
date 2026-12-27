@@ -1,6 +1,7 @@
 """Deterministic pixel decoding and the feature configuration it accepts."""
 
 import io
+import logging
 from typing import TYPE_CHECKING
 
 import numpy
@@ -20,34 +21,7 @@ MATRIX_DIMENSIONS = 2
 
 SUPPORTED_FEATURE_MODES = ("L", "RGB", "RGBA")
 
-
-def configure(target_size: tuple[int, int], mode: str) -> tuple[int, int]:
-    """Validates the deterministic baseline feature configuration.
-
-    Args:
-        target_size: ``(width, height)`` of the resized image.
-        mode: Pillow mode; one of ``SUPPORTED_FEATURE_MODES``.
-
-    Returns:
-        ``target_size`` unchanged.
-
-    Raises:
-        ValueError: If ``target_size`` is not two positive integers, or
-            ``mode`` is not a supported mode.
-    """
-    sizes: Iterable[object] = target_size
-    if len(target_size) != IMAGE_SIZE_DIMENSIONS or any(
-        not isinstance(value, int) or isinstance(value, bool) or value <= 0
-        for value in sizes
-    ):
-        raise errors.InputError(
-            "target_size must contain two positive integers"
-        )
-    if mode not in SUPPORTED_FEATURE_MODES:
-        raise errors.InputError(
-            f"mode must be one of {SUPPORTED_FEATURE_MODES}, got {mode!r}"
-        )
-    return target_size
+logger = logging.getLogger(__name__)
 
 
 class Pixels:
@@ -65,69 +39,101 @@ class Pixels:
     encoded: bytes
     mode: str
 
-    def fingerprint(self, hash_size: int = 8) -> str:
+    @staticmethod
+    def configure(size: tuple[int, int], mode: str) -> tuple[int, int]:
+        """Validates the deterministic baseline feature configuration.
+
+        Args:
+            size: ``(width, height)`` of the resized image.
+            mode: Pillow mode; one of ``SUPPORTED_FEATURE_MODES``.
+
+        Returns:
+            ``size`` unchanged.
+
+        Raises:
+            ValueError: If ``size`` is not two positive integers, or
+                ``mode`` is not a supported mode.
+        """
+        sides: Iterable[object] = size
+        if len(size) != IMAGE_SIZE_DIMENSIONS or any(
+            not isinstance(value, int) or isinstance(value, bool) or value <= 0
+            for value in sides
+        ):
+            logger.debug("image target size is not two positive integers")
+            raise errors.InputError(
+                "target_size must contain two positive integers"
+            )
+        if mode not in SUPPORTED_FEATURE_MODES:
+            logger.debug("image mode %r is not supported", mode)
+            raise errors.InputError(
+                f"mode must be one of {SUPPORTED_FEATURE_MODES}, got {mode!r}"
+            )
+        return size
+
+    def fingerprint(self, side: int = 8) -> str:
         """Returns a bounded luminance signature for near-duplicate review.
 
         Args:
-            hash_size: Side length of the square luminance thumbnail.
+            side: Side length of the square luminance thumbnail.
 
         Returns:
-            A hex string of ``hash_size ** 2`` digits, one per pixel of the
+            A hex string of ``side ** 2`` digits, one per pixel of the
             grayscale thumbnail in row-major order, each the pixel value
             divided by 16.
 
         Raises:
-            ValueError: If ``hash_size`` is not an integer from 2 to 32.
+            ValueError: If ``side`` is not an integer from 2 to 32.
         """
-        candidate: object = hash_size
+        candidate: object = side
         if (
             not isinstance(candidate, int)
             or isinstance(candidate, bool)
             or not MIN_HASH_SIZE <= candidate <= MAX_HASH_SIZE
         ):
-            raise errors.InputError(
-                "hash_size must be an integer between 2 and 32"
-            )
-        pixels = self.decode("L", (hash_size, hash_size))[..., 0]
+            logger.debug("image hash size is out of range")
+            raise errors.InputError("side must be an integer between 2 and 32")
+        pixels = self.decode("L", (side, side))[..., 0]
         quantized = numpy.asarray(pixels, dtype=numpy.uint8) // 16
         return "".join(f"{int(value):x}" for value in quantized.flat)
 
     def decode(
         self,
         mode: str | None = None,
-        target_size: tuple[int, int] | None = None,
+        size: tuple[int, int] | None = None,
     ) -> numpy.ndarray:
         """Decodes pixels into a deterministic ``uint8`` NumPy array.
 
         Args:
             mode: Optional Pillow mode, limited to ``L``, ``RGB`` or ``RGBA``.
-            target_size: Optional ``(width, height)`` resize target.
+            size: Optional ``(width, height)`` resize target.
 
         Returns:
             Array shaped ``(height, width, channels)``.
 
         Raises:
-            ValueError: If the mode is unsupported or ``target_size`` is not
+            ValueError: If the mode is unsupported or ``size`` is not
                 two positive integers.
             ViolationError: If the stored bytes cannot be decoded.
         """
-        image_library = image.pillow("image decoding")
-        selected_mode = mode or self.mode
-        if selected_mode not in SUPPORTED_FEATURE_MODES:
+        library = image.pillow.require("image decoding")
+        selected = mode or self.mode
+        if selected not in SUPPORTED_FEATURE_MODES:
+            logger.debug("image mode %r is not supported", selected)
             raise errors.InputError(
                 f"mode must be one of {SUPPORTED_FEATURE_MODES}, got "
-                f"{selected_mode!r}"
+                f"{selected!r}"
             )
-        if target_size is not None:
-            configure(target_size, selected_mode)
+        if size is not None:
+            self.configure(size, selected)
         try:
-            with image_library.open(io.BytesIO(self.encoded)) as opened:
-                converted = opened.convert(selected_mode)
-                if target_size is not None:
-                    resampling = image_library.Resampling.BILINEAR
-                    converted = converted.resize(target_size, resampling)
+            with library.open(io.BytesIO(self.encoded)) as opened:
+                converted = opened.convert(selected)
+                if size is not None:
+                    resampling = library.Resampling.BILINEAR
+                    converted = converted.resize(size, resampling)
                 pixels = numpy.asarray(converted, dtype=numpy.uint8)
         except Exception as error:
+            logger.debug("could not decode a validated image", exc_info=True)
             raise ViolationError(
                 f"could not decode validated image: {error}",
                 code="decode_failure",

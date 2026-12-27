@@ -6,29 +6,27 @@ from scmle.data.modalities import image
 
 
 def test_the_default_operation_is_image_data(monkeypatch) -> None:
-    monkeypatch.setattr(image, "PILLOW_AVAILABLE", False)
+    monkeypatch.setattr(image.pillow, "module", None)
     with pytest.raises(image.DependencyError) as raised:
-        image.pillow()
+        image.pillow.require()
     assert raised.value.details["operation"] == "image data"
 
 
-def test_a_flag_without_a_module_still_refuses(monkeypatch) -> None:
-    monkeypatch.setattr(image, "PILLOW_AVAILABLE", True)
-    monkeypatch.setattr(image, "PillowModule", None)
+def test_a_missing_module_refuses_the_named_operation(monkeypatch) -> None:
+    monkeypatch.setattr(image.pillow, "module", None)
     with pytest.raises(image.DependencyError) as raised:
-        image.pillow("decode")
+        image.pillow.require("decode")
     assert raised.value.details["operation"] == "decode"
 
 
-def test_a_module_without_the_flag_still_refuses(monkeypatch) -> None:
-    monkeypatch.setattr(image, "PILLOW_AVAILABLE", False)
-    monkeypatch.setattr(image, "PillowModule", object())
-    with pytest.raises(image.DependencyError):
-        image.pillow("decode")
+def test_availability_follows_the_module(monkeypatch) -> None:
+    monkeypatch.setattr(image.pillow, "module", None)
+    assert not image.pillow.available
+    monkeypatch.setattr(image.pillow, "module", object())
+    assert image.pillow.available
 
 
 def test_an_available_module_is_returned(monkeypatch) -> None:
     module = object()
-    monkeypatch.setattr(image, "PILLOW_AVAILABLE", True)
-    monkeypatch.setattr(image, "PillowModule", module)
-    assert image.pillow("decode") is module
+    monkeypatch.setattr(image.pillow, "module", module)
+    assert image.pillow.require("decode") is module

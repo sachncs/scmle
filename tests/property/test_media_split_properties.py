@@ -20,7 +20,9 @@ from scmle.data.modalities.image import descriptor
 from scmle.pipeline.kinds import image
 from scmle.pipeline.kinds import rows
 
-NAMES = [name for name in descriptor.names() if name.startswith("thumb_")]
+NAMES = [
+    name for name in descriptor.Descriptor.names() if name.startswith("thumb_")
+]
 
 
 def draw(seed: int, pictures: int, copies: int, groups: int):

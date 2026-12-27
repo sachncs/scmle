@@ -1,14 +1,19 @@
 """Identity, validation and components of a graph."""
 
 from collections import defaultdict
+import hashlib
+import json
+import logging
 import math
+from typing import Any
 
 from scmle.data.modalities.graph.elements import Edge
 from scmle.data.modalities.graph.elements import Issue
 from scmle.data.modalities.graph.elements import Node
 from scmle.data.modalities.graph.elements import Validation
 from scmle.data.modalities.graph.elements import ValidationError
-from scmle.data.modalities.graph.identity import identify
+
+logger = logging.getLogger(__name__)
 
 
 class Structure:
@@ -18,7 +23,7 @@ class Structure:
         nodes: Nodes, sorted by identifier.
         edges: Edges, in canonical order.
         directed: Whether edges are directed.
-        feature_names: Names of the node feature columns.
+        features: Names of the node feature columns.
     """
 
     __slots__ = ()
@@ -35,13 +40,59 @@ class Structure:
 
     @property
     def identity(self) -> str:
-        """The full SHA-256 hex identity of the graph content."""
-        return identify(
-            self.nodes,
-            self.edges,
-            directed=self.directed,
-            feature_names=self.features,
-        )
+        """The canonical SHA-256 identity, independent of input ordering.
+
+        For an undirected graph the endpoints of each edge are sorted before
+        hashing; feature names are hashed in sorted order.
+
+        Returns:
+            The SHA-256 hex digest of the canonical JSON of the content.
+        """
+        nodes: list[dict[str, Any]] = [
+            {
+                "node_id": node.identifier,
+                "features": list(node.features),
+                "label": node.label,
+            }
+            for node in self.nodes
+        ]
+        edges: list[dict[str, Any]] = [
+            {
+                "source": edge.source,
+                "target": edge.target,
+                "weight": edge.weight,
+                "relation": edge.relation,
+                "event_time": (edge.time.isoformat() if edge.time else None),
+            }
+            for edge in self.edges
+        ]
+        if not self.directed:
+            for record in edges:
+                source = str(record["source"])
+                target = str(record["target"])
+                record["source"], record["target"] = sorted((source, target))
+        payload = {
+            "directed": self.directed,
+            "feature_names": sorted(str(name) for name in self.features),
+            "nodes": sorted(nodes, key=lambda record: str(record["node_id"])),
+            "edges": sorted(
+                edges,
+                key=lambda record: (
+                    str(record["source"]),
+                    str(record["target"]),
+                    str(record["relation"]),
+                    float(record["weight"]),
+                    str(record["event_time"]),
+                ),
+            ),
+        }
+        encoded = json.dumps(
+            payload,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+        return hashlib.sha256(encoded).hexdigest()
 
     def validate(self) -> Validation:
         """Finds missing endpoints, duplicates, self-loops, and bad weights.
@@ -51,13 +102,11 @@ class Structure:
             duplicates. Codes are `missing_endpoint`, `self_loop`,
             `invalid_weight` and `duplicate_edge`.
         """
-        node_ids = set(self.identifiers)
+        declared = set(self.identifiers)
         issues: list[Issue] = []
-        duplicate_counts: defaultdict[tuple[str, str, str, str], int] = (
-            defaultdict(int)
-        )
+        counts: defaultdict[tuple[str, str, str, str], int] = defaultdict(int)
         for edge in self.edges:
-            if edge.source not in node_ids:
+            if edge.source not in declared:
                 issues.append(
                     Issue(
                         "missing_endpoint",
@@ -65,7 +114,7 @@ class Structure:
                         (edge.source,),
                     )
                 )
-            if edge.target not in node_ids:
+            if edge.target not in declared:
                 issues.append(
                     Issue(
                         "missing_endpoint",
@@ -91,8 +140,8 @@ class Structure:
                     )
                 )
             key = self.canonicalize(edge)
-            duplicate_counts[key] += 1
-        for key, count in sorted(duplicate_counts.items()):
+            counts[key] += 1
+        for key, count in sorted(counts.items()):
             if count > 1:
                 issues.append(
                     Issue(
@@ -112,6 +161,7 @@ class Structure:
         """
         report = self.validate()
         if not report.valid:
+            logger.debug("graph failed validation with codes %s", report.codes)
             raise ValidationError(report)
 
     def canonicalize(self, edge: Edge) -> tuple[str, str, str, str]:
@@ -128,8 +178,8 @@ class Structure:
         endpoints = (edge.source, edge.target)
         if not self.directed:
             endpoints = tuple(sorted(endpoints))  # type: ignore[assignment]
-        event_time = edge.time.isoformat() if edge.time else ""
-        return (endpoints[0], endpoints[1], edge.relation, event_time)
+        moment = edge.time.isoformat() if edge.time else ""
+        return (endpoints[0], endpoints[1], edge.relation, moment)
 
     def components(self) -> tuple[frozenset[str], ...]:
         """Returns deterministic weakly connected components.
@@ -142,7 +192,7 @@ class Structure:
             their smallest identifier.
         """
         adjacency: dict[str, set[str]] = {
-            node_id: set() for node_id in self.identifiers
+            identifier: set() for identifier in self.identifiers
         }
         for edge in self.edges:
             if edge.source in adjacency and edge.target in adjacency:
@@ -155,11 +205,11 @@ class Structure:
             pending = [root]
             component: set[str] = set()
             while pending:
-                node_id = pending.pop()
-                if node_id not in remaining:
+                identifier = pending.pop()
+                if identifier not in remaining:
                     continue
-                remaining.remove(node_id)
-                component.add(node_id)
-                pending.extend(sorted(adjacency[node_id] & remaining))
+                remaining.remove(identifier)
+                component.add(identifier)
+                pending.extend(sorted(adjacency[identifier] & remaining))
             components.append(frozenset(component))
         return tuple(sorted(components, key=min))
