@@ -289,7 +289,7 @@ def test_a_failed_activation_is_audited(tmp_path):
 
 
 def test_no_unauthenticated_server_can_listen_beyond_loopback(reference):
-    # Enforces docs/TENANT_ISOLATION.md:118.
+    # Enforces docs/TENANT_ISOLATION.md:108.
     # Enforces docs/API_STABILITY.md:213.
     # Enforces docs/WHAT_SCMLE_CANNOT_DO.md:192.
     # Enforces README.md:293.
@@ -311,7 +311,7 @@ def test_no_unauthenticated_server_can_listen_beyond_loopback(reference):
 
 
 def test_the_runtime_default_host_needs_authentication():
-    # Enforces docs/TENANT_ISOLATION.md:118.
+    # Enforces docs/TENANT_ISOLATION.md:108.
     # Enforces website/src/pages/docs/tenant-isolation.astro:55.
     plain = runtime.settings({})
     assert plain["host"] == "0.0.0.0" and plain["gateway"] is None  # nosec B104
@@ -338,7 +338,7 @@ def test_authentication_settings_need_an_issuer_and_audience():
 
 
 def test_the_shipped_compose_file_publishes_no_port_and_secures_the_apis():
-    # Enforces docs/TENANT_ISOLATION.md:118.
+    # Enforces docs/TENANT_ISOLATION.md:108.
     # Enforces website/src/pages/docs/tenant-isolation.astro:42.
     text = (ROOT / "compose.yaml").read_text(encoding="utf-8")
     assert not re.search(r"^\s*ports:", text, re.MULTILINE)

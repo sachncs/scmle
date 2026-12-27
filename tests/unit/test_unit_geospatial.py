@@ -633,7 +633,7 @@ def test_envelop_and_straddle_count_blocks():
 
 def test_tile_keeps_each_block_in_one_partition():
     # Enforces website/src/pages/docs/api.astro:453.
-    # Enforces website/src/pages/docs/data.astro:354.
+    # Enforces website/src/pages/docs/data.astro:355.
     features = tuple(mark(str(i), float(i), 0.0) for i in range(10))
     data = dataset.Dataset(features=features, crs="X")
     partition = data.tile(2.0, 0.2, 0.2, seed=0)
@@ -682,7 +682,7 @@ def payload_tile(**kwargs):
 
 
 def test_a_tile_validates_its_metadata():
-    # Enforces website/src/pages/docs/data.astro:354.
+    # Enforces website/src/pages/docs/data.astro:355.
     tile = payload_tile(sentinel=0)
     assert tile.size == 6
     assert tile.sentinel == 0.0

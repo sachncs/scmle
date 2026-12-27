@@ -40,7 +40,7 @@ def options(parser):
 
 
 def test_deploy_commands_take_keys_only_as_files():
-    """Enforces docs/CLI.md:244.
+    """Enforces docs/CLI.md:246.
 
     Also enforces website/src/pages/docs/cli.astro:141.
     """
@@ -63,7 +63,7 @@ def briefly(adapter, *unused):
 def test_serve_needs_authentication_beyond_loopback(
     tmp_path, monkeypatch, caplog
 ):
-    """Enforces docs/CLI.md:277.
+    """Enforces docs/CLI.md:279.
 
     Also enforces website/src/pages/docs/cli.astro:145.
     """
@@ -166,9 +166,9 @@ def gapped():
 def test_a_declaration_the_data_cannot_support_is_refused_on_record(
     tmp_path, table, options
 ):
-    """Enforces docs/CLI.md:392-396.
+    """Enforces docs/CLI.md:380-384.
 
-    Also enforces docs/ARTIFACTS.md:162.
+    Also enforces docs/ARTIFACTS.md:165.
     """
     code, out = estimation(tmp_path, table(), **options)
     assert code == cli.EXIT_BLOCKED == 2
@@ -203,9 +203,9 @@ def blobs(rows=240):
 
 
 def test_cluster_searches_each_method_and_count_and_writes_a_bundle(tmp_path):
-    """Enforces docs/CLI.md:418-423.
+    """Enforces docs/CLI.md:406-411.
 
-    Also enforces docs/CLI.md:423-425.
+    Also enforces docs/CLI.md:411-413.
     """
     data = tmp_path / "rows.csv"
     blobs().to_csv(data, index=False)
@@ -241,9 +241,9 @@ def test_cluster_searches_each_method_and_count_and_writes_a_bundle(tmp_path):
 def test_retire_refuses_a_bundle_and_retires_a_registered_version(
     tmp_path, monkeypatch
 ):
-    """Enforces docs/CLI.md:462-465.
+    """Enforces docs/CLI.md:450-453.
 
-    Also enforces docs/ARTIFACTS.md:183.
+    Also enforces docs/ARTIFACTS.md:186.
     """
     monkeypatch.setenv("SCMLE_SIGNING_KEY", "cli-doc-retire-key")
     folder = tmp_path / "model"
@@ -292,7 +292,7 @@ def test_retire_refuses_a_bundle_and_retires_a_registered_version(
 def test_run_estimation_is_kept_beside_selection_and_never_read_by_it(
     tmp_path, monkeypatch
 ):
-    """Enforces docs/CLI.md:396-397."""
+    """Enforces docs/CLI.md:384-385."""
     seen = []
     run = orchestrator.Orchestrator.run
 
@@ -334,9 +334,9 @@ def test_run_estimation_is_kept_beside_selection_and_never_read_by_it(
 def test_a_completed_run_is_refused_by_resume_with_exit_one(
     tmp_path, binary_frame, caplog
 ):
-    """Enforces docs/CLI.md:261-262.
+    """Enforces docs/CLI.md:263-264.
 
-    Also enforces docs/TUTORIAL.md:195-196,
+    Also enforces docs/TUTORIAL.md:197-198,
     website/src/pages/docs/cli.astro:80,
     website/src/pages/docs/operations.astro:40 and
     website/src/pages/docs/workflows.astro:68.

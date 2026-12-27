@@ -273,7 +273,7 @@ def test_the_chain_catches_edits_gaps_and_reordering_but_not_a_cut_tail(
 def test_the_revocation_file_named_by_the_environment_is_read_per_request(
     tmp_path,
 ):
-    """Enforces docs/TENANT_ISOLATION.md:115 and docs/TENANT_ISOLATION.md:81.
+    """Enforces docs/TENANT_ISOLATION.md:105 and docs/TENANT_ISOLATION.md:81.
 
     Also enforces website/src/pages/docs/tenant-isolation.astro:10.
     Also enforces website/src/pages/docs/tenant-isolation.astro:44.

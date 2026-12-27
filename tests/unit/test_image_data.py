@@ -275,8 +275,8 @@ def test_curation_blocks_sensitive_exif_metadata():
 
     Also enforces website/src/pages/docs/api.astro:167.
     Also enforces website/src/pages/docs/api.astro:343.
-    Also enforces website/src/pages/docs/data.astro:279.
-    Also enforces website/src/pages/docs/data.astro:363.
+    Also enforces website/src/pages/docs/data.astro:280.
+    Also enforces website/src/pages/docs/data.astro:364.
     """
     canvas = Image.new("RGB", (4, 3), (10, 20, 30))
     exif = Image.Exif()

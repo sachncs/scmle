@@ -202,7 +202,7 @@ def test_a_dataset_hash_binds_time_and_order():
 
 
 def test_numerize_lists_metadata_features():
-    # Enforces website/src/pages/docs/data.astro:360.
+    # Enforces website/src/pages/docs/data.astro:361.
     data = dataset.Dataset(samples=(clip("mem://a", b"x" * 20),))
     features = data.numerize()
     assert features.values == (
@@ -414,7 +414,7 @@ def test_drift_flags_encoding_and_dimensions():
 
 def test_timeline_reports_temporal_completeness():
     # Enforces website/src/pages/docs/api.astro:401.
-    # Enforces website/src/pages/docs/data.astro:361.
+    # Enforces website/src/pages/docs/data.astro:362.
     first = clip("mem://a", observation_time=at(2))
     second = clip("mem://b", observation_time=at(1))
     assert dataset.Dataset(samples=(first, second)).timeline() == {

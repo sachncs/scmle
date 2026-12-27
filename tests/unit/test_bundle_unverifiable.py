@@ -55,7 +55,7 @@ def rehashed(tmp_path, monkeypatch):
 
 
 def test_trusted_load_refuses_a_signature_it_cannot_check(rehashed):
-    # Enforces docs/CLI.md:273.
+    # Enforces docs/CLI.md:275.
     # Enforces docs/GLOSSARY.md:614.
     # Enforces website/src/learn/glossary.html:306.
     # Enforces website/src/pages/docs/quickstart.astro:122.
