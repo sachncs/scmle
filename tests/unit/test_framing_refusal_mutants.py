@@ -313,7 +313,7 @@ def test_clopper_pearson_upper_edges_and_level():
 
 def test_the_calibration_record_lists_its_curve_as_lists():
     calibration = refusal.Calibration(0.2, 0.05, 40, ((0.1, 0.5, 0.0, 0.1),))
-    assert calibration.to_dict() == {
+    assert calibration.encode() == {
         "tau": 0.2,
         "epsilon": 0.05,
         "calibration": 40,

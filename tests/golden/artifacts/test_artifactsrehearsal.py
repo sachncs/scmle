@@ -155,7 +155,7 @@ class TestDemo:
             "rehearsaldemo",
             {
                 "empty": empty,
-                "transcript": transcript.to_dict(),
+                "transcript": transcript.encode(),
                 "passed": transcript.passed,
                 "sanction": fixture.sanction(release, "fine", "report.json"),
                 "headers": [

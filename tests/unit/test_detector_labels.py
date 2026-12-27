@@ -186,7 +186,7 @@ def test_detect_requires_agreement_and_reports_overlap():
     assert len(set(report.suspects) - set(numpy.flatnonzero(wrong))) < 10
     assert report.rate.method == "detector_only" and report.bound == 0.0
     assert report.checked == report.received == len(x)
-    assert report.to_dict()["checked"] == len(x)
+    assert report.encode()["checked"] == len(x)
     assert labels.detect(x, y, seed=0) == report
 
 

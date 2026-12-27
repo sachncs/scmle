@@ -133,7 +133,7 @@ class Slo:
         if self.samples < 1:
             raise errors.InputError("minimum_samples must be at least 1")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns deterministic SLO policy metadata.
 
         Returns:
@@ -235,7 +235,7 @@ class Assessment:
             Status.INVALID,
         }
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns an operator-facing evaluation record.
 
         Returns:
@@ -245,7 +245,7 @@ class Assessment:
         """
         return self.KEYS.upgrade(
             {
-                "target": self.target.to_dict(),
+                "target": self.target.encode(),
                 "observed_at": self.observed,
                 "status": self.status.value,
                 "sample_count": self.samples,

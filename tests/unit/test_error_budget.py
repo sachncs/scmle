@@ -175,14 +175,14 @@ def test_json_round_trip_is_exact():
         ),
         0.0123,
     )
-    record = json.loads(json.dumps(budget.to_dict()))
-    assert scmle.assurance.ledger.budget.Alpha.from_dict(record) == budget
+    record = json.loads(json.dumps(budget.encode()))
+    assert scmle.assurance.ledger.budget.Alpha.decode(record) == budget
 
 
 def test_loading_rejects_unknown_fields_and_bad_fractions():
-    record = make_budget().to_dict()
+    record = make_budget().encode()
     with pytest.raises(ValueError, match="unexpected"):
-        scmle.assurance.ledger.budget.Alpha.from_dict({**record, "extra": 1})
+        scmle.assurance.ledger.budget.Alpha.decode({**record, "extra": 1})
     record["confirmation"]["alpha_confirm"] = "not-a-fraction"
     with pytest.raises(ValueError, match="alpha_confirm"):
-        scmle.assurance.ledger.budget.Alpha.from_dict(record)
+        scmle.assurance.ledger.budget.Alpha.decode(record)

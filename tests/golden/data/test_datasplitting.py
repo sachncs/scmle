@@ -54,7 +54,7 @@ class Rows:
     def summary(split):
         """The token-free content of a split."""
         return {
-            "manifest": split.manifest.to_dict(),
+            "manifest": split.manifest.encode(),
             "fingerprint": split.manifest.fingerprint,
             "features": list(split.features.columns),
             "rows": len(split.features),

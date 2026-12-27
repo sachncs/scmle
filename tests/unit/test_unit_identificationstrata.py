@@ -73,7 +73,7 @@ def test_a_replication_tests_every_usable_stratum():
     out = strata.replication(found, frame(a=50, b=70), 0.9, 1.0, 0.05)
     expected = battery.replicate(
         {"region=a": (1.0, 0.1), "region=b": (1.0, 0.1)}, 1.0, 0.05
-    ).to_dict()
+    ).encode()
     assert out == {"by_column": {"region": expected}, "passed": True}
     assert found.calls == [(50, 0.9), (70, 0.9)]
 
@@ -246,7 +246,7 @@ def test_a_certification_from_the_shipped_store_follows_that_store():
     found = stratified()
     strata.certify(found, None)
     gate = certified.gate(strata.stratify)
-    assert found["gate"] == gate.to_dict()
+    assert found["gate"] == gate.encode()
     gating = gate.status == "gating"
     assert found["statement_gate"].startswith(
         "gating:" if gating else "descriptive:"

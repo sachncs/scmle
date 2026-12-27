@@ -101,7 +101,7 @@ class QuarantineEntry:
             < datetime.datetime.now().astimezone().date()
         )
 
-    def to_dict(self) -> dict[str, str]:
+    def encode(self) -> dict[str, str]:
         """Returns JSON-native quarantine evidence.
 
         Returns:
@@ -114,7 +114,7 @@ class QuarantineEntry:
         }
 
     @classmethod
-    def from_dict(cls, test_id: str, record: Mapping[str, Any]) -> Self:
+    def decode(cls, test_id: str, record: Mapping[str, Any]) -> Self:
         """Builds a quarantine entry from policy JSON.
 
         Args:
@@ -166,7 +166,7 @@ class StabilityRun:
             raise ValueError("stability run must contain test results")
         object.__setattr__(self, "tests", normalized)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-native run evidence.
 
         Returns:
@@ -217,7 +217,7 @@ class StabilityReport:
         """
         return not self.unquarantined_failures and not self.expired_quarantines
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns deterministic JSON-native stability evidence.
 
         Returns:
@@ -227,7 +227,7 @@ class StabilityReport:
             "schema_version": 1,
             "status": self.status,
             "passed": self.passed,
-            "runs": [run.to_dict() for run in self.runs],
+            "runs": [run.encode() for run in self.runs],
             "unquarantined_failures": list(self.unquarantined_failures),
             "quarantined_failures": list(self.quarantined_failures),
             "expired_quarantines": list(self.expired_quarantines),
@@ -338,7 +338,7 @@ def load_policy(path: Path) -> StabilityPolicy:
     if not isinstance(tests, dict):
         raise ValueError("quarantine policy tests must be an object")
     entries = {
-        str(test_id): QuarantineEntry.from_dict(str(test_id), value)
+        str(test_id): QuarantineEntry.decode(str(test_id), value)
         for test_id, value in tests.items()
     }
     return StabilityPolicy(entries)
@@ -454,10 +454,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
     report = policy.evaluate(runs)
     Path(arguments.output).write_text(
-        json.dumps(report.to_dict(), indent=2, sort_keys=True) + "\n",
+        json.dumps(report.encode(), indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
-    print(json.dumps(report.to_dict(), indent=2, sort_keys=True))
+    print(json.dumps(report.encode(), indent=2, sort_keys=True))
     return 0 if report.passed else 1
 
 

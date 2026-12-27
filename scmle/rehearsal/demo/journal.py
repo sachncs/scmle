@@ -58,7 +58,7 @@ class Transcript:
         """Whether at least one step was recorded and every step held."""
         return bool(self.steps) and all(step.ok for step in self.steps)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds a JSON-compatible record.
 
         Returns:

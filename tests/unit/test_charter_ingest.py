@@ -18,10 +18,10 @@ PINNED_HASH = "df685532bd1c21ef568e17997220f2b97da7c38d0a7a9752b9dcfecea49fa158"
 def test_a_charter_without_the_block_keeps_its_hash_and_format():
     charter = make_charter()
     assert charter.digest == PINNED_HASH
-    assert "ingest" not in charter.to_dict()
+    assert "ingest" not in charter.encode()
     assert charter.edition == 2
-    record = json.loads(json.dumps(charter.to_dict()))
-    assert contracts.Charter.from_dict(record).digest == PINNED_HASH
+    record = json.loads(json.dumps(charter.encode()))
+    assert contracts.Charter.decode(record).digest == PINNED_HASH
 
 
 def test_a_signed_older_charter_still_verifies(tmp_path):
@@ -34,8 +34,8 @@ def test_the_block_changes_the_hash_round_trips_and_needs_format_seven():
     charter = make_charter(ingest=ingest.Ingestion(features=50, lag=1.0))
     assert charter.digest != PINNED_HASH
     assert charter.edition == 7
-    record = json.loads(json.dumps(charter.to_dict()))
-    assert contracts.Charter.from_dict(record) == charter
+    record = json.loads(json.dumps(charter.encode()))
+    assert contracts.Charter.decode(record) == charter
 
 
 def test_the_block_in_an_older_format_is_refused(tmp_path):
@@ -96,7 +96,7 @@ def test_a_format_seven_ingest_charter_keeps_hash_and_signature():
     charter = make_charter(ingest=ingest.Ingestion(features=50, lag=1.0))
     assert charter.digest == FORMAT_SEVEN_HASH
     assert charter.edition == 7
-    assert "entity" not in charter.to_dict()["ingest"]
+    assert "entity" not in charter.encode()["ingest"]
     assert sealing.envelope(charter, "k")["signature"] == FORMAT_SEVEN_SIGNATURE
 
 
@@ -107,8 +107,8 @@ def test_the_entity_block_needs_format_eight_and_round_trips():
     charter = make_charter(ingest=spec)
     assert charter.edition == 8
     assert charter.digest != FORMAT_SEVEN_HASH
-    record = json.loads(json.dumps(charter.to_dict()))
-    assert contracts.Charter.from_dict(record) == charter
+    record = json.loads(json.dumps(charter.encode()))
+    assert contracts.Charter.decode(record) == charter
 
 
 def test_the_entity_block_in_format_seven_is_refused(tmp_path):
@@ -163,10 +163,10 @@ def test_the_reconcile_block_needs_format_eight_and_round_trips():
     charter = make_charter(ingest=spec)
     assert charter.edition == 8
     assert charter.digest != FORMAT_SEVEN_HASH
-    record = json.loads(json.dumps(charter.to_dict()))
-    assert contracts.Charter.from_dict(record) == charter
+    record = json.loads(json.dumps(charter.encode()))
+    assert contracts.Charter.decode(record) == charter
     plain = make_charter(ingest=ingest.Ingestion(features=50, lag=1.0))
-    assert "reconcile" not in plain.to_dict()["ingest"]
+    assert "reconcile" not in plain.encode()["ingest"]
     assert plain.digest == FORMAT_SEVEN_HASH
 
 

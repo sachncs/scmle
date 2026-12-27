@@ -41,7 +41,7 @@ def test_the_evaluation_copies_the_cross_validation_summary() -> None:
 
 def test_the_record_holds_every_field_under_its_name() -> None:
     card = build({"release_evaluation": {"blocked": False}})
-    record = card.to_dict()
+    record = card.encode()
     assert record == {
         "schema_version": 2,
         "model": "m",

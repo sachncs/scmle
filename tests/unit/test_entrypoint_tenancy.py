@@ -47,7 +47,7 @@ def store(depot: objectstore.Depot, spec: base.Job) -> None:
         depot: The runner's store, confined or not.
         spec: The job.
     """
-    body = json.dumps(spec.to_dict(), sort_keys=True).encode("utf-8")
+    body = json.dumps(spec.encode(), sort_keys=True).encode("utf-8")
     depot.put(f"runs/{spec.identifier}/spec.json", body)
 
 

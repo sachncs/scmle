@@ -107,7 +107,7 @@ class Decision:
     )
     """Version-1 keys to the written ones; `downgrade` restores version 1."""
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the JSON-ready record.
 
         Returns:

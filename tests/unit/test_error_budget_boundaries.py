@@ -162,12 +162,12 @@ def test_from_dict_names_the_unparseable_field():
         ("exploration", "initial"),
         ("exploration", "wealth"),
     ):
-        record = make_budget().to_dict()
+        record = make_budget().encode()
         record[section][key] = "oops"
         with pytest.raises(
             ValueError, match=f"^{key}: invalid fraction 'oops'$"
         ):
-            scmle.assurance.ledger.budget.Alpha.from_dict(record)
+            scmle.assurance.ledger.budget.Alpha.decode(record)
 
 
 # --- spend ----------------------------------------------------------------

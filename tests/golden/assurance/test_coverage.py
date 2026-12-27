@@ -90,7 +90,7 @@ class TestSlices:
                 "flag_missing": coverage_slices.flag(tmp_path / "absent.json"),
                 "flag_empty": coverage_slices.flag(empty),
                 "flag_stale": coverage_slices.flag(store),
-                "gate": coverage_slices.Gate("gating", "r", 30).to_dict(),
+                "gate": coverage_slices.Gate("gating", "r", 30).encode(),
                 "bucket": coverage_slices.bucket(values),
                 "bucket_reference": coverage_slices.bucket(
                     values.iloc[:10], values

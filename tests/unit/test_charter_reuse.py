@@ -31,7 +31,7 @@ class TestEdition:
         plain = make_charter()
         assert plain.edition == 2
         assert plain.digest == PINNED_HASH
-        assert "reuse" not in plain.to_dict()["budget"]
+        assert "reuse" not in plain.encode()["budget"]
 
     def test_the_wrapper_round_trips_at_format_twelve(self, tmp_path):
         charter = make_charter(

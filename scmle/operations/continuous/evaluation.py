@@ -36,7 +36,7 @@ class Replacement:
     reasons: tuple[str, ...]
     outcome: release_state.Outcome | None = None
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """A JSON-ready record.
 
         Returns:
@@ -46,7 +46,7 @@ class Replacement:
         return {
             "done": self.done,
             "reasons": list(self.reasons),
-            "outcome": None if self.outcome is None else self.outcome.to_dict(),
+            "outcome": None if self.outcome is None else self.outcome.encode(),
         }
 
 
@@ -158,7 +158,7 @@ class Evaluation(retraining.Retraining):
             self.clock(),
             challenger=challenger,
             environment=candidate.environment,
-            outcome=outcome.to_dict(),
+            outcome=outcome.encode(),
         )
         return Replacement(outcome.done, outcome.reasons, outcome)
 

@@ -17,7 +17,7 @@ def test_wald_tests_and_holm_rejections():
     report = battery.correct(tests, 0.05)
     assert report.rejected == ("b",) and not report.passed and report.ran
     clean = battery.correct(tests[:1], 0.05)
-    assert clean.passed and clean.to_dict()["rejected"] == []
+    assert clean.passed and clean.encode()["rejected"] == []
 
 
 def test_a_wald_test_with_degrees_of_freedom_uses_the_t_reference():
@@ -54,7 +54,7 @@ def test_replication_needs_agreement_in_sign_and_homogeneity():
     spread = battery.replicate({"a": (1.0, 0.05), "b": (2.0, 0.05)}, 1.5)
     assert spread.agreeing and spread.heterogeneity < 0.001
     assert not spread.passed
-    assert spread.to_dict()["strata"]["a"] == [1.0, 0.05]
+    assert spread.encode()["strata"]["a"] == [1.0, 0.05]
 
 
 def test_bad_inputs_are_refused():

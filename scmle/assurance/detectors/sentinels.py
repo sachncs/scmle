@@ -88,7 +88,7 @@ class Sentinels:
     rows: int
     tier: str = "unverified"
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the report as a JSON-ready record.
 
         Returns:

@@ -44,17 +44,14 @@ def test_the_full_block_round_trips_through_its_record():
         rollout=plan(),
     )
     assert (
-        scmle.assurance.charter.decision.Layer.from_dict(layer.to_dict())
-        == layer
+        scmle.assurance.charter.decision.Layer.decode(layer.encode()) == layer
     )
-    assert "rollout" in layer.to_dict()
+    assert "rollout" in layer.encode()
     bare = scmle.assurance.charter.decision.Layer(
         scmle.assurance.charter.decision.Policy("EUR")
     )
-    assert "rollout" not in bare.to_dict()
-    assert (
-        scmle.assurance.charter.decision.Layer.from_dict(bare.to_dict()) == bare
-    )
+    assert "rollout" not in bare.encode()
+    assert scmle.assurance.charter.decision.Layer.decode(bare.encode()) == bare
 
 
 def test_group_thresholds_need_an_attestation():
@@ -119,13 +116,11 @@ def test_the_plan_builds_its_budget_and_rejects_unknown_fields():
     rollout = plan(horizon=5)
     budget = rollout.budget()
     assert budget.promotion == Fraction(1, 50) and budget.horizon == 5
-    record = rollout.to_dict()
+    record = rollout.encode()
     with pytest.raises(ValueError, match="unexpected"):
-        scmle.assurance.charter.decision.Experiment.from_dict(
-            {**record, "x": 1}
-        )
+        scmle.assurance.charter.decision.Experiment.decode({**record, "x": 1})
     with pytest.raises(ValueError, match="missing"):
-        scmle.assurance.charter.decision.Experiment.from_dict(
+        scmle.assurance.charter.decision.Experiment.decode(
             {k: v for k, v in record.items() if k != "salt"}
         )
 
@@ -164,7 +159,7 @@ def test_a_charter_without_the_layer_keeps_its_hash_and_format():
     charter = make_charter()
     assert charter.decision is None
     assert charter.digest == FROZEN_HASH
-    assert "decision" not in charter.to_dict()
+    assert "decision" not in charter.encode()
     assert charter.edition == 2
 
 
@@ -180,8 +175,8 @@ def test_the_layer_changes_the_hash_round_trips_and_needs_format_five():
     charter = make_charter(costs=with_cost_model(), decision=layer())
     assert charter.digest != base.digest
     assert charter.edition == 5
-    record = json.loads(json.dumps(charter.to_dict()))
-    assert contracts.Charter.from_dict(record) == charter
+    record = json.loads(json.dumps(charter.encode()))
+    assert contracts.Charter.decode(record) == charter
     other = make_charter(
         costs=with_cost_model(),
         decision=scmle.assurance.charter.decision.Layer(

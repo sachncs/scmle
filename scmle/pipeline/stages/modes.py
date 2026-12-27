@@ -453,7 +453,7 @@ class Account:
                 (not a charter run) raises `FileNotFoundError`.
         """
         record = json.loads((Path(directory) / MANIFEST).read_text("utf-8"))
-        split = manifest.Manifest.from_dict(record)
+        split = manifest.Manifest.decode(record)
         return anchor.Anchor.identify(split.digests.data, target, task)
 
     def header(self) -> dict[str, Any]:

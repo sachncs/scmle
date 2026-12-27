@@ -131,7 +131,7 @@ class Operation(command.Command):
             else None
         )
         result = cls.open(args.deploy_dir, keys).tick(args.inbox)
-        print(json.dumps(result.to_dict()))
+        print(json.dumps(result.encode()))
         return command.EXIT_OK
 
     @classmethod
@@ -164,7 +164,7 @@ class Operation(command.Command):
                 the envelope is refused.
         """
         key = Deployment.read(args.key_file)
-        envelope = deployment_ledger.Envelope.from_dict(
+        envelope = deployment_ledger.Envelope.decode(
             json.loads(pathlib.Path(args.envelope).read_text(encoding="utf-8"))
         )
         controller = cls.open(
@@ -273,7 +273,7 @@ class Deployment(command.Command):
         reconcile.add_argument(
             "--observation",
             required=True,
-            help="observation JSON (Observation.to_dict)",
+            help="observation JSON (Observation.encode)",
         )
         reconcile.add_argument(
             "--ledger", help="deployment ledger file (deployment_ledger.jsonl)"
@@ -362,7 +362,7 @@ class Deployment(command.Command):
             golden,
             expected,
         )
-        payload = [item.to_dict() for item in results]
+        payload = [item.encode() for item in results]
         pathlib.Path(args.output).write_text(
             json.dumps(payload, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
@@ -394,7 +394,7 @@ class Deployment(command.Command):
             decision = gate.admit(candidate, key)
         else:
             decision = gate.certify(candidate, key)
-        print(json.dumps(decision.to_dict(), indent=2, sort_keys=True))
+        print(json.dumps(decision.encode(), indent=2, sort_keys=True))
         if not decision.allowed:
             return command.EXIT_BLOCKED
         if decision.record is not None and args.output:
@@ -421,7 +421,7 @@ class Deployment(command.Command):
         report = release_state.Registry(store, ledger).reconcile(
             args.model, args.environment, seen
         )
-        text = json.dumps(report.to_dict(), indent=2, sort_keys=True)
+        text = json.dumps(report.encode(), indent=2, sort_keys=True)
         if args.output:
             pathlib.Path(args.output).write_text(
                 text + "\n", encoding="utf-8", newline="\n"

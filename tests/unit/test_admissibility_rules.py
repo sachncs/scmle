@@ -218,7 +218,7 @@ def test_causal_table_records_the_graph_hash_and_set():
     assert out.dag_hash == GRAPH.digest()
     assert out.adjustment == GRAPH.deconfound("T", "Y")
     assert out.names(Q) == ("K", "M")
-    assert out.to_dict()["kind"] == "causal"
+    assert out.encode()["kind"] == "causal"
 
 
 def test_arguments_of_the_table_are_validated():
@@ -236,9 +236,9 @@ def test_arguments_of_the_table_are_validated():
 
 def test_decisions_round_trip():
     d = rules.forecastable(make_field(), today=DAY, suspect=True)
-    assert rules.Decision.from_dict(d.to_dict()) == d
+    assert rules.Decision.decode(d.encode()) == d
     with pytest.raises(ValueError, match="unexpected"):
-        rules.Decision.from_dict({**d.to_dict(), "x": 1})
+        rules.Decision.decode({**d.encode(), "x": 1})
 
 
 def test_a_gate_per_field_blocks_only_the_field_it_names():

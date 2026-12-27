@@ -54,7 +54,7 @@ class Test:
     estimate: float | None = None
     se: float | None = None
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
 
         Returns:
@@ -113,7 +113,7 @@ class Battery:
     passed: bool
     ran: bool
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
 
         Returns:
@@ -122,7 +122,7 @@ class Battery:
         """
         return {
             "alpha": self.alpha,
-            "tests": [t.to_dict() for t in self.tests],
+            "tests": [t.encode() for t in self.tests],
             "rejected": list(self.rejected),
             "passed": self.passed,
             "ran": self.ran,
@@ -185,7 +185,7 @@ class Replication:
     )
     """Version-1 keys to the written ones; `downgrade` restores version 1."""
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
 
         Returns:

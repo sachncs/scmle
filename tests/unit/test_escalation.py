@@ -62,7 +62,7 @@ def test_too_few_cases_escalate_everything():
     data = streams.draw_calibration(20, 0.05, seed=2)
     result = escalation.select(data["score"], data["loss"], 0.05, 0.1)
     assert result.saturated
-    assert result.to_dict()["tau"] is None
+    assert result.encode()["tau"] is None
 
 
 def test_weighted_selection_is_flagged_as_approximate():
@@ -94,7 +94,7 @@ def test_risk_coverage_curve_and_area():
     assert curve.coverage[0] < curve.coverage[-1] == pytest.approx(1.0)
     assert curve.risk[-1] == pytest.approx(0.1, abs=0.01)
     assert 0.0 < curve.aurc < 0.1
-    assert set(curve.to_dict()) == {"tau", "coverage", "risk", "aurc"}
+    assert set(curve.encode()) == {"tau", "coverage", "risk", "aurc"}
 
 
 def test_chow_check_reports_disagreement():

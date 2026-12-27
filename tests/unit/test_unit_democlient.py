@@ -115,7 +115,7 @@ def reap(processes):
 def test_an_empty_transcript_has_not_passed():
     log = journal.Transcript()
     assert log.passed is False
-    assert log.to_dict() == {"passed": False, "steps": []}
+    assert log.encode() == {"passed": False, "steps": []}
 
 
 def test_a_transcript_records_and_prints_each_step(capsys):
@@ -127,7 +127,7 @@ def test_a_transcript_records_and_prints_each_step(capsys):
     log.record("second", 0.0, False)
     assert "[FAIL] second" in capsys.readouterr().out
     assert log.passed is False
-    record = log.to_dict()
+    record = log.encode()
     assert [s["name"] for s in record["steps"]] == ["first", "second"]
     assert record["steps"][0]["detail"] == {"rows": 3}
     assert record["steps"][1]["ok"] is False

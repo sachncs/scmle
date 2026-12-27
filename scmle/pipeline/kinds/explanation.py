@@ -324,7 +324,7 @@ def corroborate(
             if truth is not None:
                 references.append((truth, report, identity))
     return {
-        **quality.referee(len(samples), references).to_dict(),
+        **quality.referee(len(samples), references).encode(),
         "feature_space_only": True,
     }
 

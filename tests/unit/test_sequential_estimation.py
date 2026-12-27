@@ -101,7 +101,7 @@ def test_sequential_ipw_is_deterministic_and_auditable() -> None:
     first = estimator.fit(make_frame())
     second = estimator.fit(make_frame())
 
-    assert first.to_dict() == second.to_dict()
+    assert first.encode() == second.encode()
     assert len(first.periods) == 3
     assert [item.period for item in first.periods] == ["0", "1", "2"]
     assert {item.regime for item in first.regimes} == {
@@ -112,7 +112,7 @@ def test_sequential_ipw_is_deterministic_and_auditable() -> None:
     assert first.diagnostics["method"] == "cross_fitted_sequential_aipw"
     assert first.diagnostics["weight_truncation"]["maximum_weight"] == 12.0
     assert "Dynamic regimes" in first.limitations["unsupported"]
-    json.dumps(first.to_dict())
+    json.dumps(first.encode())
 
 
 def test_sequential_report_round_trip_is_digest_bound(tmp_path) -> None:
@@ -124,7 +124,7 @@ def test_sequential_report_round_trip_is_digest_bound(tmp_path) -> None:
     restored = Estimation.read(destination)
 
     assert digest == result.digest() == restored.digest()
-    assert restored.to_dict() == result.to_dict()
+    assert restored.encode() == result.encode()
     envelope = json.loads(destination.read_text(encoding="utf-8"))
     envelope["report"]["rows"]["used"] += 1
     destination.write_text(json.dumps(envelope), encoding="utf-8")

@@ -204,10 +204,10 @@ class Impounding(exploration.Exploration):
             "analysis_charter.json", contracts.deserialize(path)
         )
         board.journal.write(
-            "error_budget.json", verified.charter.budget.to_dict()
+            "error_budget.json", verified.charter.budget.encode()
         )
-        board.journal.write("feasibility.json", outcome.feasibility.to_dict())
-        board.journal.write("split_manifest.json", outcome.manifest.to_dict())
+        board.journal.write("feasibility.json", outcome.feasibility.encode())
+        board.journal.write("split_manifest.json", outcome.manifest.encode())
         board.journal.emit(
             "custody.sealed",
             outcome.feasibility.reason,

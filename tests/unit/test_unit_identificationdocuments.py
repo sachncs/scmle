@@ -184,7 +184,7 @@ def test_an_assembly_writes_the_claim_file_over_the_hashed_documents():
     assert out.hashes["causal_claims.json"] == documents.digest(claims)
     assert list(out.documents) == list(documents.DOCUMENTS)
     assert out.documents["identification_plan.json"]["causal_spec"] == (
-        spec.to_dict()
+        spec.encode()
     )
     assert out.decision == assignment()
 

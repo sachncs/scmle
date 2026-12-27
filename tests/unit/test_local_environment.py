@@ -285,7 +285,7 @@ def test_the_transcript_passes_only_when_every_step_does(capsys):
     assert transcript.passed
     transcript.record("two", 0.0, ok=False)
     assert not transcript.passed
-    assert transcript.to_dict()["steps"][1]["ok"] is False
+    assert transcript.encode()["steps"][1]["ok"] is False
     assert "[FAIL] two" in capsys.readouterr().out
 
 

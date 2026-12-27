@@ -375,7 +375,7 @@ def confirm(
     notes.extend(caveats(spec, trial.strategy, checked=checked))
     report = chronicle(trial, notes, dag_checks, subgroup_found)
     falsification = {
-        **report_battery.to_dict(),
+        **report_battery.encode(),
         "replication": rep,
         "gate": BATTERY_GATES[trial.strategy],
     }
@@ -428,7 +428,7 @@ def identify(
             adjustment members the graph rules refused); copied into the
             identification report.
         attestation_report: What `attest.apply` decided about the signed
-            attestations (`Applied.to_dict()`), copied into the claim file.
+            attestations (`Applied.encode()`), copied into the claim file.
 
     Returns:
         The five documents, their hashes and the tier decision. A

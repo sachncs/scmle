@@ -86,7 +86,7 @@ class TestErasure:
             "apiforgetting",
             {
                 "request": job.request(),
-                "preview": [step.to_dict() for step in preview],
+                "preview": [step.encode() for step in preview],
                 "receipt": receipt,
                 "verify": [receipt.verify(KEY), receipt.verify("other")],
                 "tally": receipt.tally(),
@@ -214,7 +214,7 @@ class TestErasure:
             ],
             "survey": {
                 "runs": survey.runs,
-                "plan": [step.to_dict() for step in survey.plan],
+                "plan": [step.encode() for step in survey.plan],
                 "bundles": len(survey.bundles),
                 "logs": survey.logs,
             },
@@ -224,8 +224,8 @@ class TestErasure:
             "identities": len(
                 holdings.identities(world.run / "dataset_manifest.json")
             ),
-            "model": [s.to_dict() for s in holdings.model(world.run / "model")],
-            "dossier": [s.to_dict() for s in holdings.dossier(world.run)],
+            "model": [s.encode() for s in holdings.model(world.run / "model")],
+            "dossier": [s.encode() for s in holdings.dossier(world.run)],
             "fingerprint": [steps.fingerprint("a1"), steps.fingerprint(3)],
             "inventory": steps.inventory(world.base / "people.csv"),
             "matches": steps.matches(frame, "id", [steps.fingerprint("a1")]),
@@ -233,7 +233,7 @@ class TestErasure:
                 steps.Step.load(
                     steps.Mark(
                         "/b", {"content": "c"}, "/r", "churn", 3
-                    ).to_dict()
+                    ).encode()
                 ),
                 golden.outcome(
                     steps.Step.load, {"action": "shred", "target": "/x"}
@@ -288,12 +288,12 @@ class TestErasure:
                     signed.verify("another"),
                     receipts.Receipt(**fields).verify(KEY),
                     receipts.Receipt.load(
-                        {**signed.to_dict(), "reason": "changed"}
+                        {**signed.encode(), "reason": "changed"}
                     ).verify(KEY),
                 ],
                 "tally": signed.tally(),
                 "format": golden.outcome(
-                    receipts.Receipt.load, {**signed.to_dict(), "format": 2}
+                    receipts.Receipt.load, {**signed.encode(), "format": 2}
                 ),
                 "bad": golden.outcome(
                     receipts.Receipt.read, tmp_path / "bad.json"

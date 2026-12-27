@@ -65,7 +65,7 @@ def replication(
             results[column] = {"skipped": "fewer than two usable strata"}
             continue
         rep = battery.replicate(values, pooled, alpha)
-        results[column] = rep.to_dict()
+        results[column] = rep.encode()
         passed = rep.passed if passed is None else (passed and rep.passed)
     adapter.design = saved_design
     adapter.weak = saved_weak
@@ -234,7 +234,7 @@ def certify(found: dict[str, Any], named: tuple[str, ...] | None) -> None:
             else "the caller named the certified gates and this is not one",
             gate.rows,
         )
-    found["gate"] = gate.to_dict()
+    found["gate"] = gate.encode()
     gating = gate.status == scmle.causal.identification.certified.GATING
     for row in found["hypotheses"]:
         size = row.get("n")

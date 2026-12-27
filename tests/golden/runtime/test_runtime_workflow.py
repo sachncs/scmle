@@ -132,17 +132,17 @@ class TestDefinition:
         )
         golden.check(
             {
-                "dict": flow.to_dict(),
+                "dict": flow.encode(),
                 "anchor": flow.anchor(),
                 "digest": flow.digest(),
-                "scheduled": scheduled.to_dict(),
+                "scheduled": scheduled.encode(),
                 "scheduleddigest": scheduled.digest(),
                 "order": flow.order(),
                 "layers": flow.layers(),
                 "ancestors": flow.ancestors("batch_predict"),
                 "gated": {s.name: flow.gated(s.name) for s in flow.steps},
                 "quota": [flow.quota("train"), flow.quota("none")],
-                "step": flow.step("train").to_dict(),
+                "step": flow.step("train").encode(),
                 "stepanchor": flow.step("train").anchor(),
                 "missing": golden.attempt(flow.step, "nope"),
                 "kinds": [k.value for k in definition.Kind],
@@ -287,9 +287,9 @@ class TestScheduler:
             clock.now += 3600.0
             out[policy.value] = {
                 "due": scheduler.due(clock.now),
-                "first": first.to_dict(),
-                "second": second.to_dict(),
-                "third": scheduler.tick(executor).to_dict(),
+                "first": first.encode(),
+                "second": second.encode(),
+                "third": scheduler.tick(executor).encode(),
                 "load": scheduler.load(),
             }
         out["noschedule"] = golden.attempt(

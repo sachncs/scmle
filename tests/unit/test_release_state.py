@@ -515,7 +515,7 @@ def test_registry_and_runtime_reconcile_after_a_success_and_a_failure(
     fake.runs = support_runtime.OTHER
     assert not promote(release, plane, 2, support_runtime.NEW).done
     after = release.reconcile(MODEL, PRODUCTION, plane.observe())
-    assert after.consistent, [f.to_dict() for f in after.findings]
+    assert after.consistent, [f.encode() for f in after.findings]
     assert plane.observe().image_digest == support_runtime.OLD
 
 
@@ -527,7 +527,7 @@ def test_reconcile_command(tmp_path, capsys):
     assert promote(release, plane, 1, support_runtime.OLD).done
     seen = plane.observe()
     observed = tmp_path / "observed.json"
-    observed.write_text(json.dumps(seen.to_dict()), encoding="utf-8")
+    observed.write_text(json.dumps(seen.encode()), encoding="utf-8")
     base = [
         "deploy",
         "reconcile",

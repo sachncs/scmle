@@ -427,7 +427,7 @@ class Measurement:
             found.append(f"{self.component}: {self.lost} {goal.rpo_unit} lost")
         return found
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """A JSON-ready record.
 
         Returns:
@@ -498,7 +498,7 @@ class Outcome:
         self.problems = found
         self.status = FAILED if found else PASSED
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """A JSON-ready record.
 
         Returns:
@@ -513,7 +513,7 @@ class Outcome:
                 "environment": self.environment,
                 "seconds": round(self.seconds, 2),
                 "checks": dict(self.checks),
-                "measurements": [m.to_dict() for m in self.measurements],
+                "measurements": [m.encode() for m in self.measurements],
                 "detail": self.detail,
                 "problems": list(self.problems),
             }
@@ -644,7 +644,7 @@ class Runner:
                 }
                 for f in self.catalogue
             ],
-            "results": [r.to_dict() for r in results],
+            "results": [r.encode() for r in results],
             "summary": {
                 "faults": len(results),
                 "ran_locally": len(ran),

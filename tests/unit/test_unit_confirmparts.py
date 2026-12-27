@@ -48,7 +48,7 @@ def explored(effect=0.8, control=True, exceeds=True):
         summary = controls.summarize(
             "permuted_target", "strata", observed, (0,) * 20
         )
-        ledger.negatives(summary.to_dict())
+        ledger.negatives(summary.encode())
     return ledger
 
 
@@ -167,7 +167,7 @@ def test_a_confirmation_lists_confirmed_claims_and_serializes(tmp_path):
         documents={"d.json": {"x": 1}},
     )
     assert [c.identifier for c in result.confirmed] == ["h2"]
-    record = result.to_dict()
+    record = result.encode()
     assert record["schema_version"] == 2
     assert record["alpha"] == "1/20"
     assert record["digests"] == {"survivors": "s" * 64}

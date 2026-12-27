@@ -53,7 +53,7 @@ def make_review() -> review.Signoff:
 def test_review_round_trips_and_accepts_exact_signed_proof():
     """A signed independent review passes only for the exact commit."""
     original = make_review().sign("release-key")
-    restored = review.Signoff.from_dict(original.to_dict())
+    restored = review.Signoff.decode(original.encode())
 
     assert restored == original
     assert restored.verify("release-key")
@@ -118,19 +118,19 @@ def test_review_fails_closed_for_blocked_or_failed_claims():
 
     Also enforces website/src/pages/docs/evidence.astro:86.
     """
-    blocked_record = {**make_review().to_dict(), "decision": "blocked"}
-    blocked = review.Signoff.from_dict(blocked_record).sign("release-key")
+    blocked_record = {**make_review().encode(), "decision": "blocked"}
+    blocked = review.Signoff.decode(blocked_record).sign("release-key")
     assert not blocked.accepted("abc1234", (review.Kind.METRIC,), "release-key")
 
     failed_claim = claim(review.Kind.METRIC, "metric.roc_auc")
     failed_claim = review.Recomputation(
-        **{**failed_claim.to_dict(), "passed": False}
+        **{**failed_claim.encode(), "passed": False}
     )
     failed_record = {
-        **make_review().to_dict(),
-        "claims": [failed_claim.to_dict()],
+        **make_review().encode(),
+        "claims": [failed_claim.encode()],
     }
-    failed = review.Signoff.from_dict(failed_record).sign("release-key")
+    failed = review.Signoff.decode(failed_record).sign("release-key")
     assert not failed.accepted("abc1234", (review.Kind.METRIC,), "release-key")
 
 
@@ -167,23 +167,23 @@ def test_review_rejects_conflicted_identity_and_incomplete_evidence():
     Also enforces website/src/pages/docs/evidence.astro:86.
     """
     with pytest.raises(ValueError, match="independent"):
-        review.Signoff.from_dict(
+        review.Signoff.decode(
             {
-                **make_review().to_dict(),
+                **make_review().encode(),
                 "implementers": ["reviewer@example.com"],
             }
         )
     with pytest.raises(ValueError, match="timezone"):
-        review.Signoff.from_dict(
-            {**make_review().to_dict(), "observed": "2026-10-20T12:00:00"}
+        review.Signoff.decode(
+            {**make_review().encode(), "observed": "2026-10-20T12:00:00"}
         )
     with pytest.raises(ValueError, match="duplicate"):
-        review.Signoff.from_dict(
+        review.Signoff.decode(
             {
-                **make_review().to_dict(),
+                **make_review().encode(),
                 "claims": [
-                    claim(review.Kind.METRIC, "metric.roc_auc").to_dict(),
-                    claim(review.Kind.METRIC, "metric.roc_auc").to_dict(),
+                    claim(review.Kind.METRIC, "metric.roc_auc").encode(),
+                    claim(review.Kind.METRIC, "metric.roc_auc").encode(),
                 ],
             }
         )

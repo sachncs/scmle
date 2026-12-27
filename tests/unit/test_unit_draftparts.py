@@ -72,11 +72,11 @@ def test_the_causal_pattern_matches_whole_words_only():
 
 
 def test_an_offer_reads_both_layouts():
-    current = records.Offer.from_dict(
+    current = records.Offer.decode(
         {"uri": 3, "columns": ["a", "b"], "key": ["a"], "time": "b"}
     )
     assert current == records.Offer("3", ("a", "b"), ("a",), "b")
-    old = records.Offer.from_dict(
+    old = records.Offer.decode(
         {
             "uri": "u",
             "columns": ["a"],
@@ -85,15 +85,15 @@ def test_an_offer_reads_both_layouts():
         }
     )
     assert (old.key, old.time) == (("a",), "a")
-    bare = records.Offer.from_dict({"uri": "u", "columns": []})
+    bare = records.Offer.decode({"uri": "u", "columns": []})
     assert (bare.key, bare.time) == ((), None)
     with pytest.raises(KeyError):
-        records.Offer.from_dict({"uri": "u"})
+        records.Offer.decode({"uri": "u"})
 
 
 def test_a_probe_serialises_every_field():
     probe = records.Probe("name", ok=True, blocking=False, detail="d")
-    assert probe.to_dict() == {
+    assert probe.encode() == {
         "name": "name",
         "ok": True,
         "blocking": False,
@@ -103,7 +103,7 @@ def test_a_probe_serialises_every_field():
 
 def test_a_refused_draft_document_has_no_charter():
     draft = framer.refused("why", {"x": 1}, discarded=("a",))
-    document = draft.to_dict()
+    document = draft.encode()
     assert document["schema_version"] == 2
     assert document["status"] == "refused"
     assert document["charter"] is None and document["charter_hash"] is None
@@ -120,7 +120,7 @@ def test_a_refused_draft_document_has_no_charter():
 def test_the_draft_digest_covers_the_charter_anchor():
     draft = framer.frame(request(), sample())
     assert draft.charter is not None
-    document = draft.to_dict()
+    document = draft.encode()
     assert document["charter_hash"] == draft.charter.digest
     assert document["fields"] == dict(sorted(document["fields"].items()))
     other = framer.frame(request("Predict `churned` per customer"), sample())

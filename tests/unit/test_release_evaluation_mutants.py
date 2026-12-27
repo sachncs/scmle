@@ -134,7 +134,7 @@ def test_finding_names_the_measure_field_that_is_wrong():
 
 def test_finding_to_dict_lists_every_field_and_skips_none_measures():
     bare = make_finding(evidence=("e1", "e2"))
-    assert bare.to_dict() == {
+    assert bare.encode() == {
         "kind": "metric",
         "name": "m",
         "passed": True,
@@ -143,7 +143,7 @@ def test_finding_to_dict_lists_every_field_and_skips_none_measures():
         "evidence": ["e1", "e2"],
     }
     full = make_finding(observed=0.0, expected="text")
-    assert full.to_dict() == {
+    assert full.encode() == {
         "kind": "metric",
         "name": "m",
         "passed": True,
@@ -154,13 +154,13 @@ def test_finding_to_dict_lists_every_field_and_skips_none_measures():
         "expected": "text",
     }
     only_expected = make_finding(expected=0)
-    assert "observed" not in only_expected.to_dict()
-    assert only_expected.to_dict()["expected"] == 0.0
+    assert "observed" not in only_expected.encode()
+    assert only_expected.encode()["expected"] == 0.0
 
 
 def test_counts_serialize_and_name_the_bad_field():
     counts = make_counts(total=5, passed=3, failed=2, blocking=4, failures=1)
-    assert counts.to_dict() == {
+    assert counts.encode() == {
         "total": 5,
         "passed": 3,
         "failed": 2,
@@ -267,9 +267,9 @@ def test_summary_validation_messages():
 def test_summary_serializes_exactly():
     summary = sample_summary()
     expected_kinds = {
-        kind.value: summary.kinds[kind.value].to_dict() for kind in release.Kind
+        kind.value: summary.kinds[kind.value].encode() for kind in release.Kind
     }
-    assert summary.to_dict() == {
+    assert summary.encode() == {
         "task": "binary",
         "policy": 3,
         "status": "blocked",
@@ -278,7 +278,7 @@ def test_summary_serializes_exactly():
         "warnings": 1,
         "kinds": expected_kinds,
     }
-    assert list(summary.to_dict()["kinds"]) == sorted(expected_kinds)
+    assert list(summary.encode()["kinds"]) == sorted(expected_kinds)
     text = summary.canonize()
     assert text.startswith('{"blockers":1,"findings":{"blocking":2,')
     assert text.endswith('"task":"binary","warnings":1}')
@@ -293,14 +293,14 @@ def test_evaluation_validation_and_exact_serialization():
     )
     outcome = make_outcome((first, second))
     assert outcome.blocked is True
-    assert outcome.to_dict() == {
+    assert outcome.encode() == {
         "task": "binary",
         "policy": 3,
         "passed": False,
         "blocked": True,
         "blockers": ["badé"],
-        "findings": [item.to_dict() for item in outcome.findings],
-        "readiness": outcome.tally().to_dict(),
+        "findings": [item.encode() for item in outcome.findings],
+        "readiness": outcome.tally().encode(),
     }
     text = outcome.canonize()
     assert text.startswith('{"blocked":true,"blockers":["bad\\u00e9"]')
@@ -341,7 +341,7 @@ def test_reliability_gate_finding_is_exact():
         "fault_injection",
         "zzz",
     ]
-    assert blocked.findings[0].to_dict() == {
+    assert blocked.findings[0].encode() == {
         "kind": "reliability",
         "name": "fault_injection",
         "passed": False,
@@ -402,7 +402,7 @@ def test_attestation_gate_finding_is_exact():
         "release_attestation",
         "zzz",
     ]
-    assert blocked.findings[0].to_dict() == {
+    assert blocked.findings[0].encode() == {
         "kind": "security",
         "name": "release_attestation",
         "passed": False,
@@ -458,7 +458,7 @@ def test_evidence_index_gate_observed_states_and_exact_finding():
         "release_evidence",
         "zzz",
     ]
-    assert blocked.findings[0].to_dict() == {
+    assert blocked.findings[0].encode() == {
         "kind": "security",
         "name": "release_evidence",
         "passed": False,
@@ -483,7 +483,7 @@ def test_evidence_index_gate_observed_states_and_exact_finding():
 
 def test_blocked_input_finding_is_a_failed_blocking_input():
     finding = release.unreadable("n", "why")
-    assert finding.to_dict() == {
+    assert finding.encode() == {
         "kind": "input",
         "name": "n",
         "passed": False,
@@ -539,7 +539,7 @@ def test_metric_gate_finding_outcomes():
     def run(gate, value, names=declared):
         return release.judge(gate, names, {gate.metric: value})
 
-    at_bound = run(maximize, 0.5).to_dict()
+    at_bound = run(maximize, 0.5).encode()
     assert at_bound == {
         "kind": "metric",
         "name": "auc",
@@ -550,7 +550,7 @@ def test_metric_gate_finding_outcomes():
         "observed": 0.5,
         "expected": 0.5,
     }
-    assert run(maximize, 0.25).to_dict()["reason"] == (
+    assert run(maximize, 0.25).encode()["reason"] == (
         "metric 'auc' failed: 0.25 >= 0.5"
     )
     assert run(minimize, 0.5).passed is True
@@ -610,7 +610,7 @@ def diagnose(report, action=evaluation.Remedy.BLOCK):
 def test_diagnostic_gate_missing_and_unsupported_reports():
     warn = evaluation.Remedy.WARN
     missing = diagnose(None, warn)
-    assert missing.to_dict() == {
+    assert missing.encode() == {
         "kind": "diagnostic",
         "name": "diag",
         "passed": False,
@@ -621,7 +621,7 @@ def test_diagnostic_gate_missing_and_unsupported_reports():
     }
     for report in ({}, [1], "text", 0):
         finding = diagnose(report, warn)
-        assert finding.to_dict() == {
+        assert finding.encode() == {
             "kind": "diagnostic",
             "name": "diag",
             "passed": False,
@@ -635,7 +635,7 @@ def test_diagnostic_gate_missing_and_unsupported_reports():
 def test_diagnostic_gate_judges_errors_availability_and_verdicts():
     warn = evaluation.Remedy.WARN
     present = diagnose({"note": 1}, warn)
-    assert present.to_dict() == {
+    assert present.encode() == {
         "kind": "diagnostic",
         "name": "diag",
         "passed": True,
@@ -693,7 +693,7 @@ def test_explanation_findings_report_each_required_quality():
     reports = {"shap": {"quality": {"stability_score": 0.5}}}
     found = release.explain(policy, reports)
     assert [item.name for item in found] == ["shap.stability", "shap.fidelity"]
-    assert found[0].to_dict() == {
+    assert found[0].encode() == {
         "kind": "explanation",
         "name": "shap.stability",
         "passed": True,
@@ -703,7 +703,7 @@ def test_explanation_findings_report_each_required_quality():
         "observed": 0.5,
         "expected": 0.5,
     }
-    assert found[1].to_dict() == {
+    assert found[1].encode() == {
         "kind": "explanation",
         "name": "shap.fidelity",
         "passed": False,
@@ -758,7 +758,7 @@ def test_fairness_gate_maximum_uses_the_worst_value():
     gate = fairness_gate(maximum=0.5)
     reports = {"a": {"gap": 0.25}, "b": {"x": {"gap": 0.5}}}
     finding = release.audit(gate, reports)
-    assert finding.to_dict() == {
+    assert finding.encode() == {
         "kind": "fairness",
         "name": "gap",
         "passed": True,
@@ -802,7 +802,7 @@ def test_fairness_gate_reads_a_direct_report_and_mixed_report_keys():
 
 def test_fairness_gate_without_values_or_bound_fails_closed():
     maximum = release.audit(fairness_gate(maximum=0.5), {})
-    assert maximum.to_dict() == {
+    assert maximum.encode() == {
         "kind": "fairness",
         "name": "gap",
         "passed": False,
@@ -817,7 +817,7 @@ def test_fairness_gate_without_values_or_bound_fails_closed():
         metric="gap", maximum=None, minimum=None, evidence=("fe",)
     )
     finding = release.audit(unbounded, {"a": {"gap": 1.0}})
-    assert finding.to_dict() == {
+    assert finding.encode() == {
         "kind": "fairness",
         "name": "gap",
         "passed": False,
@@ -837,7 +837,7 @@ def test_evidence_reference_finding_states():
         ]
     )
     good = release.referenced("good", index)
-    assert good.to_dict() == {
+    assert good.encode() == {
         "kind": "evidence",
         "name": "good",
         "passed": True,
@@ -859,7 +859,7 @@ def test_evidence_reference_finding_states():
     assert release.referenced("waived", index).observed == ("waived:accepted")
     for lookup in (index, None, "text"):
         absent = release.referenced("nope", lookup)
-        assert absent.to_dict() == {
+        assert absent.encode() == {
             "kind": "evidence",
             "name": "nope",
             "passed": False,
@@ -926,13 +926,13 @@ def test_gate_findings_for_unusable_metrics_are_failed_and_blocking():
         "expected": 0.5,
     }
     undeclared = release.judge(gate, set(), {"auc": 1.0})
-    assert undeclared.to_dict() == dict(
+    assert undeclared.encode() == dict(
         expected, reason="metric 'auc' is unsupported or undeclared"
     )
     missing = release.judge(gate, {"auc"}, {})
-    assert missing.to_dict() == dict(expected, reason="metric 'auc' is missing")
+    assert missing.encode() == dict(expected, reason="metric 'auc' is missing")
     odd = release.judge(gate, {"auc"}, {"auc": "x"})
-    assert odd.to_dict() == dict(
+    assert odd.encode() == dict(
         expected, reason="metric 'auc' has an unsupported value"
     )
     with pytest.raises(ValueError, match=r"^observed must be finite$"):

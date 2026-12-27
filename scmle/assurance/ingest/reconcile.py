@@ -104,7 +104,7 @@ class Report:
         """Whether there is no unexplained gap and nothing unreconciled."""
         return self.result.passed and not self.unreconciled
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the reconciliation, for `reconciliation.json`.
 
         Returns:
@@ -112,7 +112,7 @@ class Report:
             the overall `passed`.
         """
         return {
-            **self.result.to_dict(),
+            **self.result.encode(),
             "unreconciled": list(self.unreconciled),
             "passed": self.passed,
         }

@@ -55,7 +55,7 @@ def test_missing_values_are_their_own_level_and_input_is_validated():
         coverage.represent(pandas.Series([], dtype=object), None)
     with pytest.raises(ValueError, match="alpha"):
         coverage.represent(sample, None, alpha=1.0)
-    record = coverage.represent(sample, {"a": 0.5})[0].to_dict()
+    record = coverage.represent(sample, {"a": 0.5})[0].encode()
     assert record["status"] in {"pass", "fail"}
 
 
@@ -135,7 +135,7 @@ def test_a_finding_whose_column_is_absent_is_inconclusive():
     )
     assert result.findings[0].label == forward.INCONCLUSIVE
     assert result.findings[0].check is None
-    assert result.to_dict()["findings"][0]["effects"]["forward"] is None
+    assert result.encode()["findings"][0]["effects"]["forward"] is None
 
 
 def test_labels_follow_the_interval_and_the_sign_on_x():

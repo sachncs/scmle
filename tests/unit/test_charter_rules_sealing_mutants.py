@@ -123,7 +123,7 @@ def test_read_verified_reports_signed_or_not_with_the_recomputed_hash(
     monkeypatch.delenv("SCMLE_SIGNING_KEY", raising=False)
     charter = make_charter()
     bare = tmp_path / "bare.json"
-    bare.write_text(json.dumps(charter.to_dict()))
+    bare.write_text(json.dumps(charter.encode()))
     plain = sealing.read(bare)
     assert plain.charter == charter
     assert plain.digest == charter.digest
@@ -201,7 +201,7 @@ def test_read_charter_unwraps_a_signed_file_and_reads_a_bare_one(tmp_path):
     wrapped = sealing.inscribe(tmp_path / "w.json", charter, "k")
     assert contracts.peek(wrapped) == charter
     bare = tmp_path / "bare.json"
-    bare.write_text(json.dumps(charter.to_dict()))
+    bare.write_text(json.dumps(charter.encode()))
     assert contracts.peek(bare) == charter
 
 

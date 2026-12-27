@@ -93,7 +93,7 @@ def test_the_charter_run_uses_the_same_screen_as_a_run_without_one():
     )
 
     assert found.leakage is not None
-    assert found.leakage.to_dict() == direct.to_dict()
+    assert found.leakage.encode() == direct.encode()
     assert [f.feature for f in found.leakage.suspects] == [
         f.feature for f in direct.suspects
     ]

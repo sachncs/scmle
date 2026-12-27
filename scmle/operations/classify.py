@@ -90,7 +90,7 @@ class Classification:
     severity: str
     response: str
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-ready record.
 
         Returns:

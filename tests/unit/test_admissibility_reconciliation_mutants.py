@@ -37,14 +37,14 @@ def test_constants_and_mechanism_values_are_the_filed_names():
 
 def test_explanation_round_trips_and_names_each_rejected_field():
     original = explanation()
-    record = original.to_dict()
+    record = original.encode()
     assert record == {
         "mechanism": "filter",
         "detail": "cut-off",
         "amount": -100.0,
         "attestor": "j.doe",
     }
-    assert reconciliation.Explanation.from_dict(record) == original
+    assert reconciliation.Explanation.decode(record) == original
     with pytest.raises(ValueError, match=r"^mechanism must be a Mechanism$"):
         reconciliation.Explanation("filter", "d", 1.0)
     with pytest.raises(ValueError, match=r"^detail must not be empty$"):
@@ -57,15 +57,15 @@ def test_explanation_round_trips_and_names_each_rejected_field():
 
 
 def test_explanation_from_dict_rejects_unknown_and_missing_fields():
-    record = explanation().to_dict()
+    record = explanation().encode()
     with pytest.raises(ValueError, match="unexpected field"):
-        reconciliation.Explanation.from_dict({**record, "extra": 1})
+        reconciliation.Explanation.decode({**record, "extra": 1})
     del record["detail"]
     with pytest.raises(ValueError, match="missing field"):
-        reconciliation.Explanation.from_dict(record)
+        reconciliation.Explanation.decode(record)
     with pytest.raises(ValueError):
-        reconciliation.Explanation.from_dict(
-            {**explanation().to_dict(), "mechanism": "magic"}
+        reconciliation.Explanation.decode(
+            {**explanation().encode(), "mechanism": "magic"}
         )
 
 
@@ -90,7 +90,7 @@ def test_item_names_the_field_it_rejects():
 def test_an_explained_verdict_serialises_every_field():
     item = make_item(explanations=(explanation(),))
     verdict = reconciliation.settle(item, 0.0)
-    assert verdict.to_dict() == {
+    assert verdict.encode() == {
         "name": "rows",
         "extract": 900.0,
         "source": 1000.0,
@@ -99,7 +99,7 @@ def test_an_explained_verdict_serialises_every_field():
         "residual": 0.0,
         "status": "explained",
         "tier": "attested",
-        "explanations": [explanation().to_dict()],
+        "explanations": [explanation().encode()],
     }
 
 
@@ -209,7 +209,7 @@ def test_reconcile_numbers_the_seed_paths_and_reports_the_document():
         (0, "f4-reconciliation", 1),
     ]
     assert result.passed is False
-    document = result.to_dict()
+    document = result.encode()
     assert document["format_version"] == 3
     assert document["tolerance"] == 0.05
     assert document["passed"] is False
@@ -220,7 +220,7 @@ def test_reconcile_numbers_the_seed_paths_and_reports_the_document():
     ]
     ok = reconciliation.reconcile([make_item(1000.0)])
     assert ok.passed is True
-    assert ok.to_dict()["passed"] is True
+    assert ok.encode()["passed"] is True
 
 
 def test_reconcile_rejects_empty_and_duplicate_input_with_its_reason():

@@ -94,7 +94,7 @@ def test_range_must_contain_the_implied_threshold():
 
 def test_round_trip_and_unverified_entries():
     m = model()
-    assert costs.Tariff.from_dict(m.to_dict()) == m
+    assert costs.Tariff.decode(m.encode()) == m
     assert m.unreviewed == ()
     data = costs.Tariff(
         0,
@@ -109,7 +109,7 @@ def test_round_trip_and_unverified_entries():
     assert data.unreviewed == ("c_00",)
     assert data.digest != m.digest
     with pytest.raises(ValueError):
-        costs.Tariff.from_dict({**m.to_dict(), "extra": 1})
+        costs.Tariff.decode({**m.encode(), "extra": 1})
 
 
 @pytest.mark.parametrize("bad", [[0, 2], [], [[0, 1]]])
@@ -135,13 +135,13 @@ def test_charter_cost_model_round_trip_and_old_charters_keep_their_hash():
     )
     record["unit"] = "u"
     record["population"] = "d"
-    old = contracts.Charter.from_dict(record)
-    assert "costs" not in old.to_dict()
+    old = contracts.Charter.decode(record)
+    assert "costs" not in old.encode()
     assert old.costs is None
-    new = contracts.Charter.from_dict({**record, "costs": model().to_dict()})
+    new = contracts.Charter.decode({**record, "costs": model().encode()})
     assert new.costs == model()
     assert new.digest != old.digest
-    again = contracts.Charter.from_dict(new.to_dict())
+    again = contracts.Charter.decode(new.encode())
     assert again.digest == new.digest
     with pytest.raises(ValueError):
-        contracts.Charter.from_dict({**record, "bogus": 1})
+        contracts.Charter.decode({**record, "bogus": 1})

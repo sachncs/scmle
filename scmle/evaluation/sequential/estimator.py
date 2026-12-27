@@ -523,7 +523,7 @@ def summarize(
             "maximum_weight": policy.weight,
             "fraction_truncated_final": period_diagnostics[-1].truncated,
         },
-        "periods": [item.to_dict() for item in period_diagnostics],
+        "periods": [item.encode() for item in period_diagnostics],
         "fit_iterations_final_period": iterations,
         "time_ordering": "strictly_increasing_with_complete_follow_up",
     }

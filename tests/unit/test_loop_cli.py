@@ -25,7 +25,7 @@ def policy_file(tmp_path):
         scope="m:s",
     )
     path = tmp_path / "policy.json"
-    path.write_text(json.dumps(policy.to_dict()))
+    path.write_text(json.dumps(policy.encode()))
     return path
 
 
@@ -87,7 +87,7 @@ def test_the_cli_runs_a_batch_through_step_and_a_reply(tmp_path, capsys):
         scope="m:s",
         expires="2099-01-01",
     )
-    (tmp_path / "answer.json").write_text(json.dumps(answer.to_dict()))
+    (tmp_path / "answer.json").write_text(json.dumps(answer.encode()))
     (tmp_path / "key.txt").write_text(KEY)
     assert (
         run(
@@ -132,7 +132,7 @@ def test_a_refused_reply_and_a_broken_ledger_fail(tmp_path, capsys):
         scope="m:s",
         expires="2099-01-01",
     )
-    (tmp_path / "a.json").write_text(json.dumps(answer.to_dict()))
+    (tmp_path / "a.json").write_text(json.dumps(answer.encode()))
     (tmp_path / "k.txt").write_text(KEY)
     code = run(
         "loop",
@@ -152,7 +152,7 @@ def test_a_refused_reply_and_a_broken_ledger_fail(tmp_path, capsys):
 
 
 def test_a_policy_file_needs_only_the_reference_risk():
-    policy = loop.Preregistration.from_dict({"reference": 0.1})
+    policy = loop.Preregistration.decode({"reference": 0.1})
     assert policy.critical == ()
     assert policy.reference == 0.1
-    assert loop.Preregistration.from_dict({"reference_risk": 0.1}) == policy
+    assert loop.Preregistration.decode({"reference_risk": 0.1}) == policy

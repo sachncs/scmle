@@ -217,7 +217,7 @@ def test_a_threshold_without_a_certificate_is_unverified(shelf):
     decision = threshold.operate(p, y, tariff(), seed=1)
     assert decision.rule.path == "bayes"
     assert decision.tier == "unverified"
-    record = decision.to_dict()["certificate"]
+    record = decision.encode()["certificate"]
     assert record["status"] == "descriptive"
     assert threshold.STORE in record["reason"]
 
@@ -241,7 +241,7 @@ def test_a_stale_or_failed_threshold_certificate_is_unverified(
     p, y = calibrated()
     decision = threshold.operate(p, y, tariff(), seed=1)
     assert decision.tier == "unverified"
-    assert word in decision.to_dict()["certificate"]["reason"]
+    assert word in decision.encode()["certificate"]["reason"]
 
 
 def test_a_current_threshold_certificate_keeps_the_tier(shelf):
@@ -254,7 +254,7 @@ def test_a_current_threshold_certificate_keeps_the_tier(shelf):
     p, y = calibrated()
     decision = threshold.operate(p, y, tariff(), seed=1)
     assert decision.tier == "attested"
-    assert decision.to_dict()["certificate"]["status"] == "gating"
+    assert decision.encode()["certificate"]["status"] == "gating"
 
 
 # ---- loop: an L1 alarm may retrain only when certified ---------------------
@@ -282,7 +282,7 @@ def loop(tmp_path, retrained):
         today=lambda: datetime.date(2026, 11, 4),
     )
     opened.alarm = types.SimpleNamespace(
-        test=types.SimpleNamespace(crossed=True, e_value=40.0), to_dict=dict
+        test=types.SimpleNamespace(crossed=True, e_value=40.0), encode=dict
     )
     return opened
 

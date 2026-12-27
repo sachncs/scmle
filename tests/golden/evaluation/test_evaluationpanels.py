@@ -158,12 +158,12 @@ class TestLongitudinal:
                 "digest": "hash:" + result.digest(),
                 "written": written == result.digest(),
                 "read": longitudinal.Estimation.read(path) == result,
-                "fromdict": longitudinal.Estimation.from_dict(
-                    result.to_dict()
-                ).to_dict()
-                == result.to_dict(),
-                "estimand": estimand.to_dict(),
-                "policy": longitudinal.Config().to_dict(),
+                "fromdict": longitudinal.Estimation.decode(
+                    result.encode()
+                ).encode()
+                == result.encode(),
+                "estimand": estimand.encode(),
+                "policy": longitudinal.Config().encode(),
                 "noassumptions": golden.attempt(
                     dataclasses.replace, estimand, assumptions=("consistency",)
                 ),
@@ -217,7 +217,7 @@ class TestSequential:
             "sequential",
             {
                 "result": result,
-                "shuffled": shuffled.to_dict() == result.to_dict(),
+                "shuffled": shuffled.encode() == result.encode(),
                 "crump": crump,
                 "dropped": dropped,
                 "small": golden.attempt(
@@ -227,8 +227,8 @@ class TestSequential:
                 "digest": "hash:" + result.digest(),
                 "written": written == result.digest(),
                 "read": sequential.Estimation.read(path) == result,
-                "estimand": estimand.to_dict(),
-                "policy": Panels.policy().to_dict(),
+                "estimand": estimand.encode(),
+                "policy": Panels.policy().encode(),
                 "badpolicy": golden.attempt(Panels.policy, trimming="nope"),
             },
         )

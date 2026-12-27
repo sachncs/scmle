@@ -443,7 +443,7 @@ def test_an_l1_alarm_with_retrain_asks_for_a_challenger(tmp_path):
         make_policy(retrain=True),
         hooks=terms.Hooks(retrain=lambda: "c9"),
     )
-    loop.alarm = types.SimpleNamespace(test=crossed(), to_dict=dict)
+    loop.alarm = types.SimpleNamespace(test=crossed(), encode=dict)
     assert loop.alert(2, verified=True) is None
     assert loop.queue == ["c9"]
 

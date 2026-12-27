@@ -71,7 +71,7 @@ def test_period_specific_ipw_is_deterministic_and_auditable() -> None:
     first = estimator.fit(make_frame())
     second = estimator.fit(make_frame())
 
-    assert first.to_dict() == second.to_dict()
+    assert first.encode() == second.encode()
     assert len(first.periods) == 3
     assert [period.period for period in first.periods] == ["0", "1", "2"]
     assert numpy.asarray(first.covariance).shape == (3, 3)
@@ -80,7 +80,7 @@ def test_period_specific_ipw_is_deterministic_and_auditable() -> None:
         "period_specific_covariate_adjusted_hajek_ipw"
     )
     assert "not a full sequential" in first.limitations["longitudinal_scope"]
-    json.dumps(first.to_dict())
+    json.dumps(first.encode())
 
 
 def test_report_round_trip_is_digest_bound_and_atomic(tmp_path) -> None:
@@ -92,7 +92,7 @@ def test_report_round_trip_is_digest_bound_and_atomic(tmp_path) -> None:
     restored = Estimation.read(destination)
 
     assert digest == result.digest() == restored.digest()
-    assert restored.to_dict() == result.to_dict()
+    assert restored.encode() == result.encode()
     envelope = json.loads(destination.read_text(encoding="utf-8"))
     envelope["report"]["rows"]["used"] += 1
     destination.write_text(json.dumps(envelope), encoding="utf-8")

@@ -109,7 +109,7 @@ def test_predecessor_needs_a_previous_revision():
 
 def test_outcomes_and_reconciliations_dump_their_fields():
     outcome = status.Outcome(True, (), version=2, revision="r2")
-    assert outcome.to_dict() == {
+    assert outcome.encode() == {
         "done": True,
         "reasons": [],
         "restored": None,
@@ -120,7 +120,7 @@ def test_outcomes_and_reconciliations_dump_their_fields():
         "m", "prod", (status.Finding("not_ready", "x"),)
     )
     assert not report.consistent
-    assert report.to_dict() == {
+    assert report.encode() == {
         "model": "m",
         "environment": "prod",
         "consistent": False,
@@ -603,5 +603,5 @@ def test_a_ledger_naming_another_revision_disagrees(release, plane):
     release.write(state)
     report = release.reconcile(MODEL, "production", plane.observe())
     assert "ledger_disagrees" in [f.kind for f in report.findings]
-    assert report.to_dict()["consistent"] is False
-    assert json.dumps(report.to_dict())
+    assert report.encode()["consistent"] is False
+    assert json.dumps(report.encode())

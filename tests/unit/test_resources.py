@@ -51,7 +51,7 @@ def test_limits_report_each_violation():
 
 def test_usage_serializes():
     usage = resources.Usage(1.5, 2.5, 30, "m")
-    assert usage.to_dict() == {
+    assert usage.encode() == {
         "size": 1.5,
         "latency": 2.5,
         "timed": 30,

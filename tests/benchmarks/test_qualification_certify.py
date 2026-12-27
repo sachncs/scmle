@@ -182,9 +182,9 @@ def test_the_committed_sample_is_current_for_the_standin_code():
 
 def test_a_sample_with_an_old_code_hash_is_reported():
     store = certificates.Store.load(standins.SAMPLE_PATH)
-    document = store.to_dict()
+    document = store.encode()
     document["certificates"][0]["digests"]["code"] = "0" * 64
-    stale = certificates.Store.from_dict(document)
+    stale = certificates.Store.decode(document)
     assert standins.sample_problems(stale)
 
 

@@ -150,7 +150,7 @@ def appraise(
     )
     tier = "unverified" if model.unreviewed else "attested"
     return {
-        **report.to_dict(),
+        **report.encode(),
         "tier": "unverified"
         if decision["f11"]["tier"] == "unverified"
         else tier,

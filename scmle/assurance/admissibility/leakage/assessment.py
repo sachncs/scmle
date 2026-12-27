@@ -60,7 +60,7 @@ class Assessments:
         """Every ledger record."""
         return tuple(c for a in self.assessments for c in a.checks)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the report to a JSON-ready document.
 
         A suspicion is not a finding, and the document says so.

@@ -300,7 +300,7 @@ def decode(record: dict[str, Any], spec: ingest.Ingestion) -> asof_view.Timing:
         record["mode"],
         record.get("known_column"),
         None if record["mode"] == asof_view.NON_VERSIONED else float(delay),
-        None if note is None else provenance.Attestation.from_dict(note),
+        None if note is None else provenance.Attestation.decode(note),
     )
 
 
@@ -612,8 +612,8 @@ def deliver(
         The ingest output.
     """
     documents = {
-        MANIFEST: found.to_dict(),
-        PROVENANCE: table.to_dict(),
+        MANIFEST: found.encode(),
+        PROVENANCE: table.encode(),
     }
     if report is not None:
         documents[declared.FILE] = report
@@ -770,4 +770,4 @@ def resolve(
         [entities.Pass(p.field, p.kind, p.size) for p in spec.passes],
     )
     groups = pandas.Series(found.groups, index=frame.index, name=spec.column)
-    return groups, {**found.to_dict(), "group_column": spec.column}
+    return groups, {**found.encode(), "group_column": spec.column}

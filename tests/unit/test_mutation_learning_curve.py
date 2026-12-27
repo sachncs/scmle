@@ -23,7 +23,7 @@ def test_a_loss_of_exactly_the_tolerance_is_a_plateau() -> None:
 
 def test_a_curve_record_lists_its_points() -> None:
     curve = learning_curve.Curve((10, 20), (0.5, 0.6), "plateau", 0.1, 0.1)
-    assert curve.to_dict() == {
+    assert curve.encode() == {
         "sizes": [10, 20],
         "scores": [0.5, 0.6],
         "verdict": "plateau",

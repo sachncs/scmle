@@ -128,7 +128,7 @@ def test_the_policy_needs_positive_limits():
 
 def test_the_tick_report_is_json_ready(world):
     world.deliver(0)
-    report = world.controller().tick(world.inbox).to_dict()
+    report = world.controller().tick(world.inbox).encode()
     assert json.loads(json.dumps(report)) == report
     assert report["status"] in {"ok", "insufficient_labels"}
 
@@ -163,7 +163,7 @@ def test_the_operate_command_ticks_grants_revokes_and_halts(
 
     envelope = tmp_path / "envelope.json"
     envelope.write_text(
-        json.dumps(tests.simulation.world.envelope(limit=2).to_dict())
+        json.dumps(tests.simulation.world.envelope(limit=2).encode())
     )
     key = tmp_path / "person.key"
     key.write_text(tests.simulation.world.PERSON_KEY)
@@ -218,7 +218,7 @@ def test_a_missing_deployment_is_a_clean_error(tmp_path):
 
 def test_a_missing_key_file_is_a_config_error_not_a_defect(world, tmp_path):
     envelope = tmp_path / "envelope.json"
-    envelope.write_text(json.dumps(tests.simulation.world.envelope().to_dict()))
+    envelope.write_text(json.dumps(tests.simulation.world.envelope().encode()))
     missing = tmp_path / "person.key"
     code = run(
         "operate",

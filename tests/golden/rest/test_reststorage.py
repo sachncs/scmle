@@ -615,7 +615,7 @@ class TestConformance:
         golden.place(tmp_path / "root", "<root>")
         store = objectstore.Disk(tmp_path / "root")
         report = conformance.certify(store, run_id="golden")
-        record = report.to_dict()
+        record = report.encode()
         for check in record["checks"]:
             check["seconds"] = "<seconds>"
         golden.check(
@@ -641,7 +641,7 @@ class TestConformance:
 
         store = Liar(tmp_path / "root")
         report = conformance.certify(store, run_id="liar")
-        record = report.to_dict()
+        record = report.encode()
         for check in record["checks"]:
             check["seconds"] = "<seconds>"
         golden.check(

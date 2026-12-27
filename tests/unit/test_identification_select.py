@@ -65,7 +65,7 @@ def test_a_missing_assumption_or_design_field_makes_a_strategy_ineligible():
     assert report["estimate"] is None
     assert report["action"] == "refuse_claim"
     assert "associational" in report["note"]
-    assert plan.to_dict()["estimate"] is None
+    assert plan.encode()["estimate"] is None
 
 
 def test_unconfoundedness_without_covariates_is_missing():
@@ -84,7 +84,7 @@ def test_no_chartered_order_uses_the_registry_order_and_says_so():
     plan = select.select(block())
     assert not plan.chartered
     assert plan.order == tuple(select.STRATEGIES)
-    assert plan.to_dict()["chartered"] is False
+    assert plan.encode()["chartered"] is False
 
 
 def test_a_declared_dag_checks_the_adjustment_set():
@@ -151,7 +151,7 @@ def test_ineligible_charters_all_refuse_and_eligible_ones_do_not():
         rng = numpy.random.default_rng(trial)
         plan = select.select(random_spec(rng, eligible=False))
         assert plan.status == select.NOT_IDENTIFIED
-        assert plan.to_dict()["estimate"] is None
+        assert plan.encode()["estimate"] is None
     for trial in range(200):
         rng = numpy.random.default_rng(1000 + trial)
         plan = select.select(random_spec(rng, eligible=True))

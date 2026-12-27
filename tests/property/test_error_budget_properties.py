@@ -154,7 +154,4 @@ def test_serialization_round_trips_exactly(alpha, wealth, attempts):
     for amount in attempts:
         if amount <= budget.exploration.wealth:
             budget = scmle.assurance.ledger.budget.spend(budget, amount)
-    assert (
-        scmle.assurance.ledger.budget.Alpha.from_dict(budget.to_dict())
-        == budget
-    )
+    assert scmle.assurance.ledger.budget.Alpha.decode(budget.encode()) == budget

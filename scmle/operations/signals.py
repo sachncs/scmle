@@ -88,7 +88,7 @@ class Signal:
         """Whether the signal crossed its limit."""
         return self.status is Status.BREACHED
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """A JSON-ready record.
 
         Returns:

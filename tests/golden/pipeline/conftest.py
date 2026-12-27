@@ -31,6 +31,7 @@ import support
 import threadpoolctl
 
 from scmle.contracts import tasks
+from tests.golden import codec
 from tests.golden import extras
 
 DATA = pathlib.Path(__file__).parent / "data"
@@ -158,8 +159,8 @@ class Canon:
             )
         if isinstance(value, list | tuple):
             return [self.convert(item) for item in value]
-        if hasattr(value, "to_dict"):
-            return self.convert(value.to_dict())
+        if codec.Codec.encodes(value):
+            return self.convert(value.encode())
         if hasattr(value, "model_dump"):
             return self.convert(value.model_dump(mode="json"))
         if isinstance(value, type):

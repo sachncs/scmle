@@ -84,7 +84,7 @@ def test_quality_evaluation_passes_declared_measures():
     )
 
     assert result.passed is True
-    assert result.to_dict()["thresholds"] == {
+    assert result.encode()["thresholds"] == {
         "stability": 0.8,
         "fidelity": 0.9,
     }
@@ -108,8 +108,8 @@ def test_independent_ground_truth_evaluation_is_explicit_and_deterministic():
 
     assert result.passed is True
     assert result.score == 1.0
-    assert result.to_dict()["status"] == "available"
-    assert result.to_dict()["reference"] == (
+    assert result.encode()["status"] == "available"
+    assert result.encode()["reference"] == (
         "tests/fixtures/explanation-reference-v1.json"
     )
 
@@ -150,7 +150,7 @@ def test_independent_ground_truth_suite_fails_closed_for_partial_references():
 
     assert result.status == "partial"
     assert result.passed is False
-    assert result.to_dict()["minimum_overlap_score"] == 1.0
+    assert result.encode()["minimum_overlap_score"] == 1.0
 
 
 @pytest.mark.parametrize(

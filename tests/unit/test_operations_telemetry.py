@@ -164,7 +164,7 @@ def test_healthy_traffic_and_data_breach_nothing():
     watch.sense(support_ops.START, support_ops.frame(300, seed=1))
     watch.observe(support_ops.START, [0.0] * 90 + [1.0] * 10)
     rows = watch.evaluate(support_ops.START + 20)
-    assert not [r for r in rows if r.breached], [r.to_dict() for r in rows]
+    assert not [r for r in rows if r.breached], [r.encode() for r in rows]
     assert classify.classify(rows).verdict is classify.Verdict.NONE
 
 
@@ -338,7 +338,7 @@ def test_a_delivery_is_signed_and_the_receiver_can_verify_it():
     )
     assert not notify.verify("shared-secret", {}, request.body, 1000.0)
     assert json.loads(request.body)["kind"] == "pager"
-    assert "shared-secret" not in json.dumps(result.to_dict())
+    assert "shared-secret" not in json.dumps(result.encode())
 
 
 def test_server_errors_and_timeouts_are_retried_with_one_idempotency_key():
@@ -526,9 +526,7 @@ def test_the_notification_carries_trace_version_and_digest():
     )
     assert body["verdict"] == "infrastructure" and body["trace_id"] == "t" * 32
     assert body["model_version"] == "v1" and body["severity"] == "warning"
-    assert (
-        json.loads(json.dumps(found.to_dict()))["verdict"] == "infrastructure"
-    )
+    assert json.loads(json.dumps(found.encode()))["verdict"] == "infrastructure"
 
 
 # ---- cost --------------------------------------------------------------

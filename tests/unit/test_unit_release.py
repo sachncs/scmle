@@ -77,7 +77,7 @@ def test_a_quantify_rejects_bools_infinities_and_other_types():
 def test_a_finding_serialises_only_present_values():
     item = make(observed=1, expected="x", evidence=("e1", "e2"))
     assert item.observed == 1.0
-    assert item.to_dict() == {
+    assert item.encode() == {
         "kind": "metric",
         "name": "auc",
         "passed": True,
@@ -87,8 +87,8 @@ def test_a_finding_serialises_only_present_values():
         "observed": 1.0,
         "expected": "x",
     }
-    assert "observed" not in make().to_dict()
-    assert "expected" not in make().to_dict()
+    assert "observed" not in make().encode()
+    assert "expected" not in make().encode()
 
 
 @pytest.mark.parametrize(
@@ -152,7 +152,7 @@ def test_a_finding_rejects_malformed_evidence():
 
 
 def test_a_tally_serialises_blocking_failures_as_blockers():
-    assert finding.Tally(3, 2, 1, 2, 1).to_dict() == {
+    assert finding.Tally(3, 2, 1, 2, 1).encode() == {
         "total": 3,
         "passed": 2,
         "failed": 1,
@@ -255,7 +255,7 @@ def mixed():
 
 
 def test_a_verdict_serialises_to_the_current_layout():
-    record = mixed().to_dict()
+    record = mixed().encode()
     assert record["task"] == "binary"
     assert record["policy"] == 2
     assert record["passed"] is False
@@ -299,13 +299,13 @@ def test_a_verdict_serialises_to_the_current_layout():
 def test_a_verdict_canonical_form_is_compact_sorted_json():
     outcome = mixed()
     text = outcome.canonize()
-    assert json.loads(text) == outcome.to_dict()
+    assert json.loads(text) == outcome.encode()
     assert ", " not in text and ": " not in text
     assert text == json.dumps(
-        outcome.to_dict(), sort_keys=True, separators=(",", ":")
+        outcome.encode(), sort_keys=True, separators=(",", ":")
     )
     card = outcome.tally()
-    assert json.loads(card.canonize()) == card.to_dict()
+    assert json.loads(card.canonize()) == card.encode()
     assert card.canonize().startswith('{"blockers":1,')
 
 

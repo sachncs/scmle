@@ -379,14 +379,14 @@ def emit(draft: records.Draft, directory: str | Path) -> list[str]:
     """
     target = Path(directory)
     target.mkdir(parents=True, exist_ok=True)
-    documents: dict[str, Any] = {"framing_draft.json": draft.to_dict()}
+    documents: dict[str, Any] = {"framing_draft.json": draft.encode()}
     documents["framing_questions.json"] = {
-        "questions": [q.to_dict() for q in draft.questions],
+        "questions": [q.encode() for q in draft.questions],
         "robust": list(draft.robust),
         "open_items": list(draft.pending),
     }
     if draft.charter is not None and draft.charter.costs is not None:
-        documents["decision_cost_model.json"] = draft.charter.costs.to_dict()
+        documents["decision_cost_model.json"] = draft.charter.costs.encode()
     if draft.baseline is not None:
         documents["baseline_report.json"] = draft.baseline
     if draft.refusal is not None:

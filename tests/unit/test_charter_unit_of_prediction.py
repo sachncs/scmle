@@ -13,10 +13,10 @@ from tests.unit.test_charter_contracts import make_charter
 def test_a_charter_without_the_field_serialises_and_hashes_as_before():
     charter = make_charter()
     assert charter.purpose is None
-    assert "purpose" not in charter.to_dict()
+    assert "purpose" not in charter.encode()
     assert charter.edition == 2
-    record = json.loads(json.dumps(charter.to_dict()))
-    again = contracts.Charter.from_dict(record)
+    record = json.loads(json.dumps(charter.encode()))
+    again = contracts.Charter.decode(record)
     assert again.digest == charter.digest
 
 
@@ -25,8 +25,8 @@ def test_the_field_changes_the_hash_round_trips_and_needs_format_six():
     charter = make_charter(purpose=contracts.NEW_ENTITY)
     assert charter.digest != base.digest
     assert charter.edition == 6
-    record = json.loads(json.dumps(charter.to_dict()))
-    assert contracts.Charter.from_dict(record) == charter
+    record = json.loads(json.dumps(charter.encode()))
+    assert contracts.Charter.decode(record) == charter
     other = make_charter(purpose=contracts.KNOWN_ENTITY_FUTURE)
     assert other.digest != charter.digest
 

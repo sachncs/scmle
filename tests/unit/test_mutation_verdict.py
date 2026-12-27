@@ -10,7 +10,7 @@ def test_a_verification_writes_every_key():
         verdict.Finding("score", verdict.FAIL, "differs"),
     )
 
-    record = verdict.Verification("runs/a", findings).to_dict()
+    record = verdict.Verification("runs/a", findings).encode()
 
     assert record == {
         "directory": "runs/a",
@@ -27,7 +27,7 @@ def test_a_verification_writes_every_key():
 def test_a_verification_without_failures_is_ok():
     findings = (verdict.Finding("hash", verdict.PASS, "matches"),)
 
-    record = verdict.Verification("runs/b", findings).to_dict()
+    record = verdict.Verification("runs/b", findings).encode()
 
     assert record["ok"] is True
     assert record["passed"] == 1

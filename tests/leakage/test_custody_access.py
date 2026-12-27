@@ -137,7 +137,7 @@ def test_the_open_log_and_manifest_hold_ids_but_never_values():
     held = vault.sets["C"]
     held.commit("claims-1", "ledger-1")
     held.open(held.mint(), "confirmation", "claims-1", "ledger-1")
-    text = json.dumps(log.entries) + json.dumps(outcome.manifest.to_dict())
+    text = json.dumps(log.entries) + json.dumps(outcome.manifest.encode())
     for value in frame[SENTINEL].iloc[list(held.ids)].head(50):
         assert repr(float(value)) not in text
     vault.close()

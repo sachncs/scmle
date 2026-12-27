@@ -62,7 +62,7 @@ class Finding:
     kind: str
     detail: str
 
-    def to_dict(self) -> dict[str, str]:
+    def encode(self) -> dict[str, str]:
         """Returns a JSON-ready record."""
         return dataclasses.asdict(self)
 
@@ -80,13 +80,13 @@ class Reconciliation:
         """Whether registry, ledger and runtime agree."""
         return not self.findings
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-ready record."""
         return {
             "model": self.model,
             "environment": self.environment,
             "consistent": self.consistent,
-            "findings": [item.to_dict() for item in self.findings],
+            "findings": [item.encode() for item in self.findings],
         }
 
 
@@ -146,7 +146,7 @@ class Outcome:
     version: int | None = None
     revision: str | None = None
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-ready record."""
         return {
             "done": self.done,

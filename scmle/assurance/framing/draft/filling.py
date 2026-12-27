@@ -286,10 +286,10 @@ def assemble(
     )
     open_items.append("intercurrent_events")
     if cost_model is not None:
-        record["costs"] = cost_model.to_dict()
+        record["costs"] = cost_model.encode()
     else:
         open_items.append("cost_model")
-    return contracts.Charter.from_dict(record), open_items
+    return contracts.Charter.decode(record), open_items
 
 
 def linkage(

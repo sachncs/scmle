@@ -196,9 +196,7 @@ def test_records_round_trip_through_json():
         provenance.undeclared("c"),
     ]
     table = provenance.Dictionary(tuple(records))
-    again = provenance.Dictionary.from_dict(
-        json.loads(json.dumps(table.to_dict()))
-    )
+    again = provenance.Dictionary.decode(json.loads(json.dumps(table.encode())))
     assert again == table
     assert again.digest() == table.digest()
 
@@ -210,17 +208,17 @@ def test_digest_changes_with_any_edit():
 
 
 def test_from_dict_rejects_unknown_versions_and_fields():
-    table = provenance.Dictionary((make_field("a"),)).to_dict()
+    table = provenance.Dictionary((make_field("a"),)).encode()
     with pytest.raises(ValueError, match="schema version 9, newer"):
-        provenance.Dictionary.from_dict({**table, "schema_version": 9})
+        provenance.Dictionary.decode({**table, "schema_version": 9})
     with pytest.raises(ValueError, match="no schema_version"):
-        provenance.Dictionary.from_dict({"fields": table["fields"]})
+        provenance.Dictionary.decode({"fields": table["fields"]})
     with pytest.raises(ValueError, match="unexpected"):
-        provenance.Dictionary.from_dict({**table, "extra": 1})
+        provenance.Dictionary.decode({**table, "extra": 1})
     record = dict(table["fields"][0])
     record["surprise"] = 1
     with pytest.raises(ValueError, match="unexpected"):
-        provenance.Pedigree.from_dict(record)
+        provenance.Pedigree.decode(record)
 
 
 def test_covering_adds_unverified_records_for_undeclared_columns():
@@ -257,7 +255,7 @@ def test_no_field_is_confirmed_without_a_log():
 
 def test_a_table_without_fields_is_a_value_error():
     with pytest.raises(ValueError, match="fields"):
-        provenance.Dictionary.from_dict({"format_version": 1})
+        provenance.Dictionary.decode({"format_version": 1})
 
 
 @pytest.mark.parametrize("value", [None, 5, ["x"]])

@@ -73,7 +73,7 @@ def test_exit_statuses_map_to_attempt_states():
 
 def test_a_job_spec_reads_back_from_either_layout():
     spec = job("read-1", {"steps": 2}, budget=base.Budget(5.0, base.Rate(1.0)))
-    assert base.Job.read(spec.to_dict()) == spec
+    assert base.Job.read(spec.encode()) == spec
     assert base.Job.read(spec.anchor()) == spec
     with pytest.raises(errors.ConfigError, match="malformed job spec"):
         base.Job.read({"name": "x"})
@@ -270,7 +270,7 @@ def test_the_command_line_runs_a_spec_in_a_process(
     monkeypatch.delenv(tenancy.VARIABLE, raising=False)
     spec = job("cli-1", {"steps": 2})
     path = tmp_path / "job.json"
-    path.write_text(json.dumps(spec.to_dict()))
+    path.write_text(json.dumps(spec.encode()))
     data = tmp_path / "train.csv"
     data.write_bytes(b"a,y\n1,0\n")
     arguments = [
@@ -331,7 +331,7 @@ def test_the_command_line_confines_the_store_to_its_tenant(
     monkeypatch.setenv(tenancy.VARIABLE, "acme")
     spec = job("cli-tenant-1", {"steps": 1})
     path = tmp_path / "job.json"
-    path.write_text(json.dumps(spec.to_dict()))
+    path.write_text(json.dumps(spec.encode()))
     data = tmp_path / "train.csv"
     data.write_bytes(b"a,y\n1,0\n")
     arguments = [

@@ -73,7 +73,7 @@ def test_placebo_cutoffs_and_balance_and_sensitivity_are_reported():
     assert out.balance["z"]["p"] > 0.001
     assert set(out.sensitivity) == {"0.5", "0.75", "1.25", "1.5"}
     assert out.n_left > 0 and out.n_right > 0
-    assert out.to_dict()["bandwidth"] == out.bandwidth
+    assert out.encode()["bandwidth"] == out.bandwidth
 
 
 def test_small_or_missing_data_is_refused():

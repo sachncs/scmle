@@ -102,7 +102,7 @@ def test_the_digest_is_anchored_at_the_version_one_layout():
 
 
 def test_the_stored_form_uses_the_current_keys():
-    stored = spec().to_dict()
+    stored = spec().encode()
     assert stored["identifier"] == "run-1"
     assert stored["timeout"] == 3600.0
     assert stored["digests"]["project"] == spec().fingerprint

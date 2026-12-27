@@ -178,25 +178,25 @@ def test_store_rejects_tampered_pass_flags_and_unknown_fields(tmp_path):
     store = certificates.Store(
         [certified(results=[measured(planted=10, detected=8, fa=0)])]
     )
-    document = store.to_dict()
+    document = store.encode()
     document["certificates"][0]["outcomes"][0]["passed"] = True
     with pytest.raises(certificates.CertificateError, match="passed"):
-        certificates.Store.from_dict(document)
+        certificates.Store.decode(document)
 
-    document = store.to_dict()
+    document = store.encode()
     document["certificates"][0]["outcomes"][0]["recall"] = [0.9, 1.0]
     with pytest.raises(certificates.CertificateError, match="interval"):
-        certificates.Store.from_dict(document)
+        certificates.Store.decode(document)
 
-    document = store.to_dict()
+    document = store.encode()
     document["certificates"][0]["extra"] = 1
     with pytest.raises(ValueError, match="unexpected"):
-        certificates.Store.from_dict(document)
+        certificates.Store.decode(document)
 
-    document = store.to_dict()
+    document = store.encode()
     document["schema_version"] = 99
     with pytest.raises(certificates.CertificateError, match="schema"):
-        certificates.Store.from_dict(document)
+        certificates.Store.decode(document)
 
 
 def test_a_current_certified_detector_may_gate_for_that_defect_only():
@@ -413,8 +413,8 @@ def test_an_exact_policy_round_trips_and_an_old_policy_reads_as_wilson(
     path = tmp_path / "store.json"
     store.save(path)
     assert certificates.Store.load(path).certificates == store.certificates
-    old = POLICY.to_dict()
+    old = POLICY.encode()
     del old["method"]
     old["schema_version"] = 2
-    assert certificates.Standard.from_dict(old) == POLICY
+    assert certificates.Standard.decode(old) == POLICY
     assert POLICY.method == "wilson"

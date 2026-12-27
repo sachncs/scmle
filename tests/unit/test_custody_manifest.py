@@ -67,13 +67,13 @@ def test_every_field_changes_the_hash(change):
 
 def test_round_trip_through_json():
     manifest = make()
-    record = json.loads(json.dumps(manifest.to_dict()))
+    record = json.loads(json.dumps(manifest.encode()))
     assert record["manifest_version"] == 2
     assert scmle.assurance.custody.manifest.restore(record) == manifest
 
 
 def test_corrupting_any_id_fails_the_hash_check():
-    record = make().to_dict()
+    record = make().encode()
     record["sets"]["confirmation"][0] = 99
     with pytest.raises(errors.ArtifactError, match="hash"):
         scmle.assurance.custody.manifest.restore(record)
@@ -89,14 +89,14 @@ def test_overlapping_sets_are_rejected():
 
 
 def test_unknown_version_is_refused():
-    record = make().to_dict()
+    record = make().encode()
     record["manifest_version"] = 3
     with pytest.raises(errors.ArtifactError, match="version"):
         scmle.assurance.custody.manifest.restore(record)
 
 
 def test_unknown_field_is_refused():
-    record = make().to_dict()
+    record = make().encode()
     record["extra"] = 1
     with pytest.raises((errors.ArtifactError, ValueError)):
         scmle.assurance.custody.manifest.restore(record)
@@ -112,7 +112,7 @@ def test_v1_manifest_is_still_readable_and_verified():
         notes=("n",),
     )
     loaded = scmle.assurance.custody.manifest.restore(
-        json.loads(json.dumps(v1.to_dict()))
+        json.loads(json.dumps(v1.encode()))
     )
     assert isinstance(loaded, splitters.Manifest)
     assert loaded == v1
@@ -121,7 +121,7 @@ def test_v1_manifest_is_still_readable_and_verified():
 
 def test_v1_manifest_with_a_bad_fingerprint_is_refused():
     v1 = splitters.Manifest("random", 3, (0, 1), (2,), (((0,), (1,)),))
-    record = v1.to_dict()
+    record = v1.encode()
     record["fingerprint"] = "0" * 16
     with pytest.raises(errors.ArtifactError, match="fingerprint"):
         scmle.assurance.custody.manifest.restore(record)
@@ -161,7 +161,7 @@ def test_a_manifest_without_roots_keeps_its_hash_and_body():
 def test_the_roots_are_hashed_and_round_trip():
     manifest = rooted()
     assert manifest.sha256 != make().sha256
-    record = json.loads(json.dumps(manifest.to_dict()))
+    record = json.loads(json.dumps(manifest.encode()))
     assert scmle.assurance.custody.manifest.restore(record) == manifest
     record["roots"][0][1] = "0" * 64
     with pytest.raises(errors.ArtifactError, match="hash"):

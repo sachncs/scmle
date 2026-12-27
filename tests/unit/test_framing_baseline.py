@@ -130,9 +130,7 @@ def test_claim_is_issued_with_a_real_gain_and_only_once():
     assert {c.subset for c in report.checks} == {
         qualification.Subset.CONFIRMATION
     }
-    assert report.to_dict()["digests"]["registration"] == (
-        g.registration.digest
-    )
+    assert report.encode()["digests"]["registration"] == (g.registration.digest)
     with pytest.raises(baseline.BaselineError, match="already evaluated"):
         g.evaluate(y, a, b, group, rule=RULE, model=MODEL)
 

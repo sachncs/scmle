@@ -27,7 +27,7 @@ class Finding:
     status: str
     detail: str
 
-    def to_dict(self) -> dict[str, str]:
+    def encode(self) -> dict[str, str]:
         """Builds a JSON-ready record.
 
         Returns:
@@ -64,7 +64,7 @@ class Verification:
         """The number of steps that passed."""
         return sum(1 for f in self.findings if f.status == PASS)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds a JSON-ready record.
 
         Returns:
@@ -76,6 +76,6 @@ class Verification:
                 "run_dir": self.directory,
                 "ok": self.ok,
                 "passed": self.verified,
-                "findings": [f.to_dict() for f in self.findings],
+                "findings": [f.encode() for f in self.findings],
             }
         )

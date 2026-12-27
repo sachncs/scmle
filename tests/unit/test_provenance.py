@@ -76,18 +76,18 @@ def test_the_running_source_state_is_one_of_three():
 def test_a_new_manifest_records_the_source_state():
     manifest = provenance.Manifest("m", "v1", "f1")
     assert manifest.tree == environment.state()
-    assert manifest.to_dict()["tree"] == manifest.tree
+    assert manifest.encode()["tree"] == manifest.tree
 
 
 def test_an_old_manifest_reads_as_unknown_never_the_running_state():
-    stored = provenance.Manifest("m", "v1", "f1").to_dict()
+    stored = provenance.Manifest("m", "v1", "f1").encode()
     del stored["tree"]
     assert provenance.Manifest.read(stored).tree == environment.UNKNOWN
 
 
 def test_a_manifest_round_trips_its_state():
     manifest = provenance.Manifest("m", "v1", "f1", tree=environment.DIRTY)
-    assert provenance.Manifest.read(manifest.to_dict()) == manifest
+    assert provenance.Manifest.read(manifest.encode()) == manifest
 
 
 @pytest.mark.parametrize(
@@ -124,4 +124,4 @@ def test_the_manifest_states_its_own_obstacles():
     manifest = provenance.Manifest(
         "m", "v1", "f1", commit="a" * 40, tree=environment.CLEAN
     )
-    assert provenance.obstacles(manifest.to_dict()) == []
+    assert provenance.obstacles(manifest.encode()) == []

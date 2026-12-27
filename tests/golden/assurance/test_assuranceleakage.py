@@ -113,7 +113,7 @@ class TestLeakage:
                 "scan": report,
                 "suspects": report.suspects,
                 "checks": report.checks,
-                "to_dict": report.to_dict(),
+                "to_dict": report.encode(),
                 "assessment_checks": [a.checks for a in report.assessments],
                 "only": leakage.scan(
                     frame, "y", CLS, FAST, features=["noise"]

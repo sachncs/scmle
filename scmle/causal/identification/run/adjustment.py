@@ -237,7 +237,7 @@ class Backdoor(Estimator):
             spec.sensitivity.strength,
             level,
         )
-        out = report.to_dict()
+        out = report.encode()
         out["scale"] = (
             "linear-model coefficient of the treatment on the rows of C; a "
             "description of how fragile that summary is, not of the AIPW "

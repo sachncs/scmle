@@ -46,7 +46,7 @@ def test_slo_passes_and_records_owner_runbook_and_budget():
     assert result.status is slo.Status.PASS
     assert result.required is False
     assert result.remaining == pytest.approx(0.2)
-    assert result.to_dict()["owner"] == "ml-on-call"
+    assert result.encode()["owner"] == "ml-on-call"
 
 
 def test_slo_breach_preserves_incident_path_and_uses_worst_sample():

@@ -143,8 +143,8 @@ def assemble(
     """
     documents = {
         "identification_plan.json": {
-            **plan.to_dict(),
-            "causal_spec": spec.to_dict(),
+            **plan.encode(),
+            "causal_spec": spec.encode(),
         },
         "identification_report.json": report,
         "falsification_report.json": falsification,

@@ -372,7 +372,7 @@ def survey(
         seed=charter.seed,
         strata=strata,
     )
-    ledger.negatives(control.to_dict())
+    ledger.negatives(control.encode())
     return ledger, control
 
 
@@ -565,7 +565,7 @@ def finalise(
         folder = Path(explored.directory)
         confirmation.write(folder / confirm.CLAIMS_FILE)
         (folder / CONTROL_FILE).write_text(
-            json.dumps(explored.control.to_dict(), indent=2, sort_keys=True)
+            json.dumps(explored.control.encode(), indent=2, sort_keys=True)
             + "\n",
             encoding="utf-8",
             newline="\n",

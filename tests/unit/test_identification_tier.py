@@ -45,7 +45,7 @@ def test_not_identified_has_no_tier_and_refuses():
     out = tier.decide(facts(identified=False))
     assert out.tier is None and out.status == tier.NOT_IDENTIFIED
     assert out.action == "refuse_claim"
-    assert out.to_dict()["tier"] is None
+    assert out.encode()["tier"] is None
 
 
 @pytest.mark.parametrize(

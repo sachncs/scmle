@@ -182,9 +182,9 @@ def test_a_logistic_estimation_rejects_non_binary_outcomes():
 
 
 def test_a_report_round_trips(fitted):
-    record = fitted.to_dict()
+    record = fitted.encode()
     json.dumps(record)
-    assert report.Estimation.from_dict(record) == fitted
+    assert report.Estimation.decode(record) == fitted
     assert record["rows"] == {"received": 120, "used": 120, "dropped": 0}
     assert report.NESTED["digests"] == {"raw_input_fingerprint": "frame"}
 

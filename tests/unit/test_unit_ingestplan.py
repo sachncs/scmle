@@ -159,4 +159,4 @@ def test_an_unprofiled_target_gets_an_unknown_verdict(source, tmp_path):
     )
     report = json.loads((tmp_path / "run" / plan.GRAIN).read_text())
     assert report["partial"] is True
-    assert report["verdict"] == stages.verdict.to_dict()
+    assert report["verdict"] == stages.verdict.encode()

@@ -60,7 +60,7 @@ def policy(tmp_path):
         scope="m:s",
     )
     path = tmp_path / "policy.json"
-    path.write_text(json.dumps(settings.to_dict()))
+    path.write_text(json.dumps(settings.encode()))
     return path
 
 
@@ -232,7 +232,7 @@ def test_a_second_reply_to_the_same_escalation_is_refused(tmp_path, caplog):
         scope="m:s",
         expires="2099-01-01",
     )
-    (tmp_path / "answer.json").write_text(json.dumps(answer.to_dict()))
+    (tmp_path / "answer.json").write_text(json.dumps(answer.encode()))
     (tmp_path / "key.txt").write_text(KEY)
     reply = (
         "loop",

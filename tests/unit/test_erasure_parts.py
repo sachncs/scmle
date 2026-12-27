@@ -39,14 +39,14 @@ def test_a_receipt_verifies_only_unchanged_and_under_its_key(tmp_path):
     assert not read.verify("another-key")
     assert not receipt().verify(KEY)
     assert not erasure.Receipt.load(
-        {**signed.to_dict(), "reason": "changed"}
+        {**signed.encode(), "reason": "changed"}
     ).verify(KEY)
     assert read.tally() == {"remove": 1}
 
 
 def test_a_receipt_of_another_format_is_refused(tmp_path):
     with pytest.raises(errors.ArtifactError, match="format 2"):
-        erasure.Receipt.load({**receipt().to_dict(), "format": 2})
+        erasure.Receipt.load({**receipt().encode(), "format": 2})
     (tmp_path / "bad.json").write_text("[1]", encoding="utf-8")
     with pytest.raises(errors.ArtifactError, match="not an erasure receipt"):
         erasure.Receipt.read(tmp_path / "bad.json")
@@ -68,7 +68,7 @@ def test_the_journal_survives_a_torn_last_line(tmp_path):
 def test_a_step_round_trips_and_an_unknown_one_is_refused():
     step = steps.Mark("/b", {"content": "c"}, "/r", "churn", 3)
 
-    assert steps.Step.load(step.to_dict()) == step
+    assert steps.Step.load(step.encode()) == step
     with pytest.raises(errors.ArtifactError, match="unknown erasure step"):
         steps.Step.load({"action": "shred", "target": "/x"})
 

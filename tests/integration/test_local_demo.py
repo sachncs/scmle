@@ -63,7 +63,7 @@ def test_the_native_demo_passes_every_step(tmp_path, capsys, monkeypatch):
     capsys.readouterr()
     names = [step.name for step in transcript.steps]
 
-    assert transcript.passed, json.dumps(transcript.to_dict(), default=str)
+    assert transcript.passed, json.dumps(transcript.encode(), default=str)
     assert names == [
         "train and evaluate",
         "register and package",

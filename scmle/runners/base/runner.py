@@ -124,7 +124,7 @@ class Runner(abc.ABC):
         Args:
             manifest: The manifest to store.
         """
-        body = json.dumps(manifest.to_dict(), indent=2, sort_keys=True)
+        body = json.dumps(manifest.encode(), indent=2, sort_keys=True)
         self.store.put(self.locate(manifest.identifier), body.encode())
 
     def load(self, run_id: str) -> ledger.Manifest | None:
@@ -141,7 +141,7 @@ class Runner(abc.ABC):
         except objectstore.AbsentError:
             # handled: documented None when run has no manifest
             return None
-        return ledger.Manifest.from_dict(json.loads(data))
+        return ledger.Manifest.decode(json.loads(data))
 
     def register(self, spec: job.Job) -> ledger.Manifest:
         """Stores the spec, or recognises the same run, or refuses a clash.
@@ -159,7 +159,7 @@ class Runner(abc.ABC):
             ConflictError: If the id exists with a different spec.
         """
         roles.check(spec.identity, self.identity)
-        body = json.dumps(spec.to_dict(), indent=2, sort_keys=True).encode()
+        body = json.dumps(spec.encode(), indent=2, sort_keys=True).encode()
         try:
             self.store.put(self.spec_key(spec.identifier), body, if_absent=True)
         except objectstore.ExistsError:

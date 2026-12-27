@@ -42,10 +42,10 @@ def test_experiment_names_the_field_it_rejects(changes, message):
 
 
 def test_experiment_from_dict_names_a_bad_promotion_level():
-    record = experiment().to_dict() | {"promotion": "one/two"}
+    record = experiment().encode() | {"promotion": "one/two"}
 
     with pytest.raises(errors.InputError) as caught:
-        decision.Experiment.from_dict(record)
+        decision.Experiment.decode(record)
 
     assert str(caught.value) == "promotion: invalid fraction 'one/two'"
 
@@ -78,7 +78,7 @@ def test_policy_names_a_blank_unit():
 def test_policy_from_dict_keeps_the_declared_baselines():
     policy = decision.Policy(unit="EUR", baselines=("treat_none",))
 
-    rebuilt = decision.Policy.from_dict(policy.to_dict())
+    rebuilt = decision.Policy.decode(policy.encode())
 
     assert rebuilt.baselines == ("treat_none",)
     assert dataclasses.asdict(rebuilt) == dataclasses.asdict(policy)

@@ -179,7 +179,7 @@ class TestAttestations:
         ]
         document = {
             "schema_version": 2,
-            "attestations": [a.to_dict() for a in items],
+            "attestations": [a.encode() for a in items],
         }
         path = tmp_path / "attest.json"
         path.write_text(json.dumps(document), encoding="utf-8")
@@ -206,7 +206,7 @@ class TestAttestations:
             json.dumps(
                 {
                     "schema_version": 2,
-                    "attestations": [items[0].to_dict(), items[0].to_dict()],
+                    "attestations": [items[0].encode(), items[0].encode()],
                 }
             ),
             encoding="utf-8",
@@ -215,10 +215,8 @@ class TestAttestations:
             "admissibility_attestations",
             {
                 "field": items[0].field(),
-                "to_dict": items[0].to_dict(),
-                "from_dict": attestations.Affidavit.from_dict(
-                    items[0].to_dict()
-                ),
+                "to_dict": items[0].encode(),
+                "from_dict": attestations.Affidavit.decode(items[0].encode()),
                 "forward": attestations.forward(
                     {"attestations": legacy["attestations"]}
                 ),
@@ -269,7 +267,7 @@ class TestDag:
                 "candidates": graph.candidates("T", "Y"),
                 "deconfound": graph.deconfound("T", "Y"),
                 "require": golden.outcome(graph.require, ["T", "nope"]),
-                "to_dict": graph.to_dict(),
+                "to_dict": graph.encode(),
                 "digest": graph.digest(),
                 "artifact": graph.artifact(),
                 "restore": dag.Dag.restore(graph.artifact()),
@@ -371,7 +369,7 @@ class TestProvenance:
         table = provenance.Dictionary.covering(
             ["T", "Z", "M", "C", "X"], records
         )
-        layout = records[1].to_dict()
+        layout = records[1].encode()
         golden.check(
             "admissibility_provenance",
             {
@@ -380,25 +378,23 @@ class TestProvenance:
                 "lead": [
                     provenance.Lead.unknown(),
                     records[1].lead.given,
-                    records[1].lead.to_dict(),
-                    provenance.Lead.from_dict({"kind": "lag", "seconds": 2}),
+                    records[1].lead.encode(),
+                    provenance.Lead.decode({"kind": "lag", "seconds": 2}),
                 ],
                 "attestation": [
                     World.attestation().effective(TODAY),
                     World.attestation().effective(datetime.date(2027, 1, 1)),
-                    provenance.Attestation.from_dict(
-                        World.attestation().to_dict()
-                    ),
+                    provenance.Attestation.decode(World.attestation().encode()),
                 ],
                 "reconstruction": [
                     records[3].reconstruction.rate,
                     records[3].reconstruction.passed,
-                    records[3].reconstruction.to_dict(),
+                    records[3].reconstruction.encode(),
                 ],
                 "tier": {r.name: r.tier(TODAY) for r in records},
-                "to_dict": [r.to_dict() for r in records],
+                "to_dict": [r.encode() for r in records],
                 "from_dict": [
-                    provenance.Pedigree.from_dict(r.to_dict()) for r in records
+                    provenance.Pedigree.decode(r.encode()) for r in records
                 ],
                 "promote": provenance.promote(dict(layout)),
                 "demote": provenance.demote(dict(layout)),
@@ -409,8 +405,8 @@ class TestProvenance:
                 "covering_get": table.get("X"),
                 "get_missing": golden.outcome(table.get, "nope"),
                 "tiers": table.tiers(TODAY),
-                "dictionary": table.to_dict(),
-                "roundtrip": provenance.Dictionary.from_dict(table.to_dict()),
+                "dictionary": table.encode(),
+                "roundtrip": provenance.Dictionary.decode(table.encode()),
                 "digest": table.digest(),
             },
         )
@@ -454,11 +450,11 @@ class TestReconciliation:
                 "reconcile": result,
                 "passed": result.passed,
                 "checks": result.checks,
-                "to_dict": result.to_dict(),
-                "verdict": result.results[1].to_dict(),
+                "to_dict": result.encode(),
+                "verdict": result.results[1].encode(),
                 "explanation": [
-                    explanation.to_dict(),
-                    reconciliation.Explanation.from_dict(explanation.to_dict()),
+                    explanation.encode(),
+                    reconciliation.Explanation.decode(explanation.encode()),
                 ],
             },
         )
@@ -528,9 +524,9 @@ class TestRules:
                 "names": {
                     a.value: predictive.names(a) for a in rules.Admission
                 },
-                "to_dict": [predictive.to_dict(), causal.to_dict()],
-                "decision": rules.Decision.from_dict(
-                    predictive.decisions[0].to_dict()
+                "to_dict": [predictive.encode(), causal.encode()],
+                "decision": rules.Decision.decode(
+                    predictive.decisions[0].encode()
                 ),
                 "bad_kind": golden.outcome(rules.build, table, "nonsense"),
             }

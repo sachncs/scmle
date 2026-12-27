@@ -281,7 +281,7 @@ def write_attestations(tmp_path, key=KEY, skip=()):
             "2099-01-01",
             scope,
         ).signed(key)
-        items.append(item.to_dict())
+        items.append(item.encode())
     signed.write_text(json.dumps({"format_version": 1, "attestations": items}))
     return signed
 

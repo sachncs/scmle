@@ -67,7 +67,7 @@ def test_a_calibrated_score_passes_and_takes_the_bayes_path():
     assert decision.tier == "attested"
     low, high = decision.interval
     assert low <= decision.cost <= high
-    assert decision.to_dict()["rule_hash"] == decision.rule.digest
+    assert decision.encode()["rule_hash"] == decision.rule.digest
 
 
 def test_a_miscalibrated_score_is_recalibrated_or_falls_back():

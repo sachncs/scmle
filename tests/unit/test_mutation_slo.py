@@ -39,7 +39,7 @@ def test_require_text_refuses_a_non_string_and_a_blank() -> None:
 def test_a_target_reads_its_kind_from_text_and_records_every_field() -> None:
     found = dataclasses.replace(target(), kind="latency", maximum=0.0)
     assert found.kind is observability.Indicator.LATENCY
-    assert found.to_dict() == {
+    assert found.encode() == {
         "name": "prediction-latency",
         "metric": "p95_latency_ms",
         "kind": "latency",
@@ -113,7 +113,7 @@ def test_an_assessment_reads_its_status_from_text() -> None:
 
 
 def test_an_assessment_record_names_its_observed_maximum() -> None:
-    record = assessment().to_dict()
+    record = assessment().encode()
     assert record["maximum"] == 100.0
     assert record["remaining"] == 0.5
 

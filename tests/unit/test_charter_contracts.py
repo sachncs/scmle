@@ -50,8 +50,8 @@ def make_charter(**overrides):
 
 def test_valid_charter_round_trips_through_json():
     charter = make_charter()
-    record = json.loads(json.dumps(charter.to_dict()))
-    assert contracts.Charter.from_dict(record) == charter
+    record = json.loads(json.dumps(charter.encode()))
+    assert contracts.Charter.decode(record) == charter
 
 
 def test_hash_is_stable_and_sensitive_to_a_single_change():
@@ -63,9 +63,9 @@ def test_hash_is_stable_and_sensitive_to_a_single_change():
 
 
 def test_hash_ignores_dict_key_order():
-    record = make_charter().to_dict()
+    record = make_charter().encode()
     reordered = dict(reversed(list(record.items())))
-    rebuilt = contracts.Charter.from_dict(reordered)
+    rebuilt = contracts.Charter.decode(reordered)
     assert rebuilt.digest == make_charter().digest
 
 
@@ -154,12 +154,12 @@ def test_confirmation_fraction_must_leave_room_for_exploration(fraction):
 
 
 def test_from_dict_rejects_unknown_and_missing_fields():
-    record = make_charter().to_dict()
+    record = make_charter().encode()
     with pytest.raises(ValueError, match="unexpected"):
-        contracts.Charter.from_dict({**record, "extra": 1})
+        contracts.Charter.decode({**record, "extra": 1})
     del record["seed"]
     with pytest.raises(ValueError, match="missing"):
-        contracts.Charter.from_dict(record)
+        contracts.Charter.decode(record)
 
 
 def test_multiverse_default_must_be_one_of_the_options():

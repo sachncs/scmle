@@ -92,7 +92,7 @@ def test_a_run_blocks_a_column_declared_known_after_the_outcome():
     assert report.gates[settings.DECLARED] is certificates.Authority.GATING
     assert report.ceilings[settings.DECLARED] == settings.LATE
     assert any("after the outcome" in s for s in report.sentences())
-    assert report.to_dict()["blocking"] == ["duration"]
+    assert report.encode()["blocking"] == ["duration"]
     plain = screen.vet(frame, "y", "classification", names, 0)
     assert settings.DECLARED not in plain.gates
     assert plain.blocking == ()

@@ -380,7 +380,7 @@ class Summary(reporting.Reporting):
                 "strategy": selected.strategy,
             },
             "success_criteria": [
-                r.to_dict()
+                r.encode()
                 for r in criteria.check(
                     board.services.spec.problem.criteria,
                     test_metrics,

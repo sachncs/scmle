@@ -82,7 +82,7 @@ def test_the_report_names_the_dominant_source_and_serializes():
     )
 
     assert report.dominant() in {"seed", "resample", "split"}
-    assert set(report.to_dict()) == {
+    assert set(report.encode()) == {
         "seed",
         "resample",
         "split",

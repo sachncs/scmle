@@ -85,7 +85,7 @@ def test_a_rolling_restart_never_routes_to_an_unready_copy():
 def test_a_wrong_key_leaves_the_service_unready_without_leaking_it():
     result = service.impersonate()
     passed(result)
-    assert harness.WRONG_KEY not in str(result.to_dict())
+    assert harness.WRONG_KEY not in str(result.encode())
     assert result.measurements[0].component == "secrets"
     assert harness.unready(result.detail["with_wrong_key"])
 
@@ -95,7 +95,7 @@ def test_a_rotated_key_serves_and_is_audited():
     passed(result)
     assert result.fault == "secret_rotation_recovery"
     assert result.measurements[0].component == "secrets"
-    assert harness.ROTATED_KEY not in str(result.to_dict())
+    assert harness.ROTATED_KEY not in str(result.encode())
 
 
 def test_a_corrupted_bundle_is_refused_and_restored():

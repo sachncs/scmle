@@ -146,11 +146,11 @@ class Estimation:
         observed_fingerprint = sequential.imprint(frame)
         if observed_fingerprint != persisted.digests["frame"]:
             reasons.append("input fingerprint differs from persisted evidence")
-        if persisted.estimand.to_dict() != self.estimand.to_dict():
+        if persisted.estimand.encode() != self.estimand.encode():
             reasons.append(
                 "estimand declaration differs from persisted evidence"
             )
-        if persisted.policy.to_dict() != self.policy.to_dict():
+        if persisted.policy.encode() != self.policy.encode():
             reasons.append("estimation policy differs from persisted evidence")
         replayed = sequential.Estimator(self.estimand, self.policy).fit(frame)
         if replayed.digest() != persisted.digest():

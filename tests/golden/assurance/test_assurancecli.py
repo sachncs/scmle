@@ -49,9 +49,7 @@ class TestCharter:
         monkeypatch.delenv("SCMLE_SIGNING_KEY", raising=False)
         template = tmp_path / "template.json"
         good = tmp_path / "charter.json"
-        good.write_text(
-            json.dumps(Worlds.charter().to_dict()), encoding="utf-8"
-        )
+        good.write_text(json.dumps(Worlds.charter().encode()), encoding="utf-8")
         key = tmp_path / "key.txt"
         key.write_text("golden-key", encoding="utf-8")
         steps = {}

@@ -93,7 +93,7 @@ def test_cli_init_writes_a_template_that_fails_check(tmp_path):
 
 def test_cli_check_and_sign_a_valid_charter(tmp_path, monkeypatch):
     path = tmp_path / "charter.json"
-    path.write_text(json.dumps(make_charter().to_dict()))
+    path.write_text(json.dumps(make_charter().encode()))
     monkeypatch.setenv("SCMLE_SIGNING_KEY", KEY)
     assert cli.main(["charter", "check", str(path)]) == cli.EXIT_OK
     signed = tmp_path / "signed.json"
@@ -111,7 +111,7 @@ def test_cli_check_and_sign_a_valid_charter(tmp_path, monkeypatch):
 def test_cli_sign_without_a_key_fails(tmp_path, monkeypatch):
     monkeypatch.delenv("SCMLE_SIGNING_KEY", raising=False)
     path = tmp_path / "charter.json"
-    path.write_text(json.dumps(make_charter().to_dict()))
+    path.write_text(json.dumps(make_charter().encode()))
     assert cli.main(["charter", "sign", str(path)]) == cli.EXIT_FAILED
 
 
@@ -121,7 +121,7 @@ def test_charter_is_a_plain_dict_when_unsigned(tmp_path):
     record = json.loads(path.read_text())
     assert record["charter_hash"] == make_charter().digest
     assert "signature" not in record or record["signature"] is None
-    assert contracts.Charter.from_dict(record["charter"]) == make_charter()
+    assert contracts.Charter.decode(record["charter"]) == make_charter()
 
 
 def test_run_and_plan_accept_a_charter_option():

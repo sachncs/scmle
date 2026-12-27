@@ -51,7 +51,7 @@ class Finding:
     step: str
     detail: str
 
-    def to_dict(self) -> dict[str, str]:
+    def encode(self) -> dict[str, str]:
         """Builds a JSON-ready record.
 
         Returns:

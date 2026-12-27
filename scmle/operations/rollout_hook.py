@@ -356,7 +356,7 @@ class Hook(Sentinel):
                 "model": self.manager.model,
                 "challenger_version": challenger.version,
                 "level": str(level),
-                "budget": budget.to_dict(),
+                "budget": budget.encode(),
             },
         )
         self.log.append(
@@ -427,10 +427,10 @@ class Hook(Sentinel):
         body = {
             "experiment_id": self.study,
             "stage": "promotion",
-            **decision.to_dict(),
+            **decision.encode(),
         }
         self.ledger.commit(deployment_ledger.ROLLOUT_DECISION, body)
-        self.log.append("decision", decision.to_dict())
+        self.log.append("decision", decision.encode())
         if decision.status == rollout.PROMOTE:
             self.ledger.commit(
                 deployment_ledger.PROMOTION_PROPOSAL,

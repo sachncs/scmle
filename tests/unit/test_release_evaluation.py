@@ -430,9 +430,9 @@ def test_readiness_summary_counts_findings_and_serializes_deterministically():
         total=2, passed=1, failed=1, blocking=1, failures=0
     )
     assert set(summary.kinds) == {kind.value for kind in release.Kind}
-    assert json.loads(summary.canonize()) == summary.to_dict()
+    assert json.loads(summary.canonize()) == summary.encode()
     assert summary.canonize() == result.tally().canonize()
-    assert result.to_dict()["readiness"] == summary.to_dict()
+    assert result.encode()["readiness"] == summary.encode()
 
 
 def test_blocked_readiness_summary_distinguishes_blocking_failures():

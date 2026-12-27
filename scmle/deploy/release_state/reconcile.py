@@ -38,7 +38,7 @@ class Registry(promotion.Promotion, rollback.Rollback):
         if recorded is None or not report.consistent:
             raise status.DisagreementError(
                 f"{model} is not confirmed deployed in {environment}",
-                {"findings": [f.to_dict() for f in report.findings]},
+                {"findings": [f.encode() for f in report.findings]},
             )
         return int(recorded["version"])
 

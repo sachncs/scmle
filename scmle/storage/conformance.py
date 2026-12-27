@@ -65,7 +65,7 @@ class Conformance:
         """Whether every check passed."""
         return all(result.passed for result in self.results)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the report to plain data.
 
         Returns:

@@ -30,7 +30,7 @@ def release(tmp_path):
     )
     digest = provenance.digest(bundle)
     (root / "approval.json").write_text(
-        json.dumps(support_release.approval().to_dict()), encoding="utf-8"
+        json.dumps(support_release.approval().encode()), encoding="utf-8"
     )
     (root / "scan.json").write_text(
         json.dumps(
@@ -42,10 +42,10 @@ def release(tmp_path):
         support_release.recorded(digest), model_digest=digest
     )
     (root / "checks.json").write_text(
-        json.dumps([c.to_dict() for c in checks]), encoding="utf-8"
+        json.dumps([c.encode() for c in checks]), encoding="utf-8"
     )
     (root / "observation.json").write_text(
-        json.dumps(support_release.seen().to_dict()), encoding="utf-8"
+        json.dumps(support_release.seen().encode()), encoding="utf-8"
     )
     (root / "key").write_text(support_release.KEY + "\n", encoding="utf-8")
     manifest = {
@@ -224,7 +224,7 @@ def test_production_with_the_staging_record_is_certified(release, capsys):
         model_digest=digest,
     )
     (root / "checks.json").write_text(
-        json.dumps([c.to_dict() for c in production]), encoding="utf-8"
+        json.dumps([c.encode() for c in production]), encoding="utf-8"
     )
     manifest.update(
         environment="production", staging_record="staging-record.json"

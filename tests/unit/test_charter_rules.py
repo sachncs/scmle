@@ -32,7 +32,7 @@ def test_a_charter_without_rules_keeps_its_hash_and_signature():
     charter = make_charter()
     assert charter.rules is None
     assert charter.digest == FROZEN_HASH
-    assert "rules" not in charter.to_dict()
+    assert "rules" not in charter.encode()
     wrapper = sealing.envelope(charter, KEY)
     assert wrapper["format"] == 2
     assert sealing.envelope(charter, "k")["signature"] == FROZEN_SIGNATURE
@@ -47,9 +47,15 @@ def test_an_old_signed_file_still_loads_and_verifies(tmp_path):
     loaded = sealing.read(path, signing_key=KEY)
     assert loaded.signed and loaded.charter.rules is None
     assert loaded.digest == FROZEN_HASH
+
+
+def test_a_file_without_a_format_is_refused(tmp_path):
+    path = tmp_path / "unversioned.json"
+    wrapper = sealing.envelope(make_charter(), KEY)
     del wrapper["format"]
     path.write_text(json.dumps(wrapper))
-    assert sealing.read(path, signing_key=KEY).signed
+    with pytest.raises(errors.ConfigError, match="has format None"):
+        sealing.read(path, signing_key=KEY)
 
 
 @pytest.mark.parametrize(
@@ -127,20 +133,18 @@ def test_invalid_rules_are_rejected(changes):
 def test_the_thresholdout_failure_policy_is_accepted_and_round_trips():
     rules = scmle.assurance.charter.rules.Procedure(failure="thresholdout")
     assert rules.failure == confirm.THRESHOLDOUT
-    again = scmle.assurance.charter.rules.Procedure.from_dict(rules.to_dict())
+    again = scmle.assurance.charter.rules.Procedure.decode(rules.encode())
     assert again == rules
     assert again != scmle.assurance.charter.rules.Procedure()
 
 
 def test_rules_reject_unknown_and_missing_fields():
-    record = scmle.assurance.charter.rules.Procedure().to_dict()
+    record = scmle.assurance.charter.rules.Procedure().encode()
     with pytest.raises(ValueError, match="unexpected"):
-        scmle.assurance.charter.rules.Procedure.from_dict(
-            {**record, "extra": 1}
-        )
+        scmle.assurance.charter.rules.Procedure.decode({**record, "extra": 1})
     del record["band"]
     with pytest.raises(ValueError, match="missing"):
-        scmle.assurance.charter.rules.Procedure.from_dict(record)
+        scmle.assurance.charter.rules.Procedure.decode(record)
 
 
 def test_defaults_match_the_shipped_stability_rule():

@@ -36,11 +36,11 @@ class TestTrail:
         nokeys = chain.verify(folder, {})
         golden.check(
             {
-                "verification": result.to_dict(),
+                "verification": result.encode(),
                 "ok": result.ok,
                 "kinds": result.kinds(),
-                "nokeys": nokeys.to_dict(),
-                "absent": chain.verify(tmp_path / "none", keys).to_dict(),
+                "nokeys": nokeys.encode(),
+                "absent": chain.verify(tmp_path / "none", keys).encode(),
             }
         )
 
@@ -59,20 +59,20 @@ class TestTrail:
         outcomes = {}
         broken = Sample.copy(tmp_path / "broken")
         (broken / "trail.json").write_text("{not json")
-        outcomes["badjson"] = chain.verify(broken, keys).to_dict()
+        outcomes["badjson"] = chain.verify(broken, keys).encode()
         edited = Sample.copy(tmp_path / "edited")
         target = edited / "retained" / "registry" / "registry.json"
         document = json.loads(target.read_text())
         document["tampered"] = True
         target.write_text(json.dumps(document))
-        outcomes["edited"] = chain.verify(edited, keys).to_dict()
+        outcomes["edited"] = chain.verify(edited, keys).encode()
         removed = Sample.copy(tmp_path / "removed")
         (removed / "retained" / "framing" / "framing_draft.json").unlink()
-        outcomes["removed"] = chain.verify(removed, keys).to_dict()
+        outcomes["removed"] = chain.verify(removed, keys).encode()
         wrongkey = Sample.copy(tmp_path / "wrongkey")
         outcomes["wrongkey"] = chain.verify(
             wrongkey, {**keys, "analyst": "another-key"}
-        ).to_dict()
+        ).encode()
         for name in outcomes:
             golden.place(tmp_path / name, f"<{name}>")
         golden.check(outcomes)
@@ -85,13 +85,13 @@ class TestTrail:
         golden.place(folder, "<trail>")
         golden.check(
             {
-                "verification": resealed.to_dict(),
+                "verification": resealed.encode(),
                 "same": document == original,
                 "head": document["head"],
                 "inventory": chain.inventory(folder),
                 "unsigned": chain.seal(
                     Sample.copy(tmp_path / "unsigned"), {}
-                ).to_dict()["findings"],
+                ).encode()["findings"],
             }
         )
 
@@ -113,7 +113,7 @@ class TestTrail:
         )
         golden.check(
             {
-                "verification": result.to_dict(),
+                "verification": result.encode(),
                 "files": files,
                 "trail": json.loads((output / "trail.json").read_text())[
                     "head"
@@ -125,7 +125,7 @@ class TestTrail:
         finding = trace.Finding(trace.MISSING_LINK, "where", "what")
         golden.check(
             {
-                "finding": finding.to_dict(),
+                "finding": finding.encode(),
                 "kinds": sorted(
                     value
                     for name, value in vars(trace).items()

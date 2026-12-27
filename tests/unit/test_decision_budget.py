@@ -87,10 +87,10 @@ def test_invalid_budgets_are_refused(overrides):
 def test_floats_are_read_as_written_and_records_reject_extras():
     budget = scmle.assurance.ledger.budget.Decision.create(0.02, 0.01)
     assert budget.promotion == Fraction(1, 50)
-    record = budget.to_dict()
-    assert scmle.assurance.ledger.budget.Decision.from_dict(record) == budget
+    record = budget.encode()
+    assert scmle.assurance.ledger.budget.Decision.decode(record) == budget
     with pytest.raises(ValueError, match="unexpected"):
-        scmle.assurance.ledger.budget.Decision.from_dict({**record, "extra": 1})
+        scmle.assurance.ledger.budget.Decision.decode({**record, "extra": 1})
 
 
 def test_discount_weights():

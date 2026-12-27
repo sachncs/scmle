@@ -265,7 +265,7 @@ def test_settings_refuse_an_unknown_rule():
 
 def test_settings_round_trip_through_a_record():
     config = settings.Settings("saffron", ALPHA, horizon=3, w0=Fraction(1, 30))
-    record = config.to_dict()
+    record = config.encode()
     assert record == {
         "rule": "saffron",
         "alpha": "1/10",
@@ -274,19 +274,19 @@ def test_settings_round_trip_through_a_record():
         "lambda": "1/2",
         "kappa": 0.5,
     }
-    assert settings.Settings.from_dict(record) == config
+    assert settings.Settings.decode(record) == config
     plain = settings.Settings("e-lond", ALPHA)
-    assert plain.to_dict()["w0"] is None
-    assert settings.Settings.from_dict(plain.to_dict()) == plain
+    assert plain.encode()["w0"] is None
+    assert settings.Settings.decode(plain.encode()) == plain
 
 
 def test_settings_refuse_a_record_with_wrong_fields():
-    record = settings.Settings("e-lond", ALPHA).to_dict()
+    record = settings.Settings("e-lond", ALPHA).encode()
     with pytest.raises(errors.InputError, match="unexpected or missing"):
-        settings.Settings.from_dict({**record, "extra": 1})
+        settings.Settings.decode({**record, "extra": 1})
     del record["kappa"]
     with pytest.raises(errors.InputError, match="unexpected or missing"):
-        settings.Settings.from_dict(record)
+        settings.Settings.decode(record)
 
 
 def test_replay_runs_the_rule_from_the_start():

@@ -719,7 +719,7 @@ def test_assessments_report_suspects_checks_and_a_document():
     )
     assert report.suspects == {"a": True, "b": True}
     assert [c.identifier for c in report.checks] == ["s.a", "s.b", "c.b", "m.b"]
-    doc = report.to_dict()
+    doc = report.encode()
     assert doc["note"] == "statistical suspicion only; not proof of leakage"
     assert doc["gate"] == "descriptive"
     first, second = doc["features"]

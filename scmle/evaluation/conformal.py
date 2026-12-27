@@ -555,7 +555,7 @@ class Calibrator(Margins):
             for row in keep
         ]
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-serializable mapping at the current version.
 
         Returns:
@@ -571,8 +571,8 @@ class Calibrator(Margins):
         }
 
     @classmethod
-    def from_dict(cls, record: dict[str, Any]) -> Self:
-        """Rebuilds a calibrator from `to_dict` output of any version.
+    def decode(cls, record: dict[str, Any]) -> Self:
+        """Rebuilds a calibrator from `encode` output of any version.
 
         A record without `schema_version` is version 1 and is migrated.
 

@@ -36,7 +36,7 @@ def obstacles(record: Mapping[str, Any]) -> list[str]:
     held code the commit lacks; an unknown one may have.
 
     Args:
-        record: A stored manifest, as written by `Manifest.to_dict`.
+        record: A stored manifest, as written by `Manifest.encode`.
 
     Returns:
         One message for a commit that is not a full commit id and one for a
@@ -157,7 +157,7 @@ class Manifest:
         ]
         return "\n".join([*header, *pins]) + "\n"
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-serializable mapping.
 
         Returns:

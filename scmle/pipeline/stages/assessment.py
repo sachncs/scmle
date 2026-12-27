@@ -642,7 +642,7 @@ def stamp(
         The entries from `resources` to `reproducibility`, in order.
     """
     return {
-        "resources": usage.to_dict(),
+        "resources": usage.encode(),
         "resource_limits": board.services.governor.report(),
         "skipped_for_time": board.journal.skipped,
         "test_set_opened": locked.opened,

@@ -231,7 +231,7 @@ def test_the_record_of_a_verdict_names_its_verdict_and_nulls_non_finite():
         k_max=3,
         power=0.8,
     )
-    record = report.to_dict()
+    record = report.encode()
     assert type(record["verdict"]) is str
     assert record["verdict"] == "infeasible"
     assert "VERDICT" not in record
@@ -239,5 +239,5 @@ def test_the_record_of_a_verdict_names_its_verdict_and_nulls_non_finite():
     assert record["mde"] is None or math.isfinite(record["mde"])
     nan = feasibility.Feasibility(
         feasibility.Verdict.FEASIBLE, "s", 1, 1, math.nan, math.inf, "r"
-    ).to_dict()
+    ).encode()
     assert nan["mde"] is None and nan["power"] is None

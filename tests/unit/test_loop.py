@@ -576,10 +576,10 @@ def test_signature_key_and_system_key_checks(tmp_path):
         scmle.governance.loop.RefusalError, match="no verification key"
     ):
         loop.reply(esc.id, reply_to(esc, key="unknown-person-key"))
-    forged = reply_to(esc).to_dict()
+    forged = reply_to(esc).encode()
     forged["statement"] = "changed after signing"
     with pytest.raises(scmle.governance.loop.RefusalError, match="signature"):
-        loop.reply(esc.id, deployment_ledger.Attestation.from_dict(forged))
+        loop.reply(esc.id, deployment_ledger.Attestation.decode(forged))
     with pytest.raises(
         scmle.governance.loop.RefusalError, match="not a pending"
     ):

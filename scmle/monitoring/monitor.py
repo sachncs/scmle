@@ -157,7 +157,7 @@ class Assessment:
     performance: Performance | None
     recommendation: Recommendation
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-serializable mapping.
 
         Returns:

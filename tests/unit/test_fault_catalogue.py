@@ -260,7 +260,7 @@ def test_a_scaled_run_widens_the_limit_but_not_the_declared_objective(
     monkeypatch.setenv(recovery.TIME_SCALE_ENV, "2")
     assert slow.problems() == []
     assert recovery.Measurement("service", 61.0, 0, "t").problems()
-    record = slow.to_dict()
+    record = slow.encode()
     assert record["time_scale"] == 2.0
     assert record["rto_objective_seconds"] == 30.0
     assert recovery.OBJECTIVE_OF["service"].rto_seconds == 30.0

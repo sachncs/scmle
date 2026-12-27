@@ -200,9 +200,9 @@ def test_the_template_is_pinned():
 def test_a_charter_with_and_without_a_cost_model_round_trips():
     plain = make_charter()
     assert plain.costs is None
-    assert contracts.Charter.from_dict(plain.to_dict()).costs is None
+    assert contracts.Charter.decode(plain.encode()).costs is None
     priced = make_charter(costs=cost_model())
-    again = contracts.Charter.from_dict(priced.to_dict())
+    again = contracts.Charter.decode(priced.encode())
     assert again.costs == cost_model()
     assert again == priced
 
@@ -242,9 +242,9 @@ def test_the_provenance_record_of_an_attestation_is_exact():
 
 
 def test_a_missing_own_field_is_reported_by_name():
-    record = attest().to_dict()
+    record = attest().encode()
     del record["seconds"]
-    assert message(partial(attestations.Affidavit.from_dict, record)) == (
+    assert message(partial(attestations.Affidavit.decode, record)) == (
         "missing field(s): ['seconds']"
     )
 
@@ -272,7 +272,7 @@ def test_load_errors_are_whole_messages(tmp_path):
     assert message(partial(attestations.load, path)) == (
         "attestations must hold a list under 'attestations'"
     )
-    one = attest("a").to_dict()
+    one = attest("a").encode()
     path.write_text(
         json.dumps({"schema_version": 2, "attestations": [one, one]})
     )

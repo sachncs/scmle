@@ -308,7 +308,7 @@ class TestEnvelope:
         path = tmp_path / "nested" / "estimation.json"
         written = result.write(path)
         read = Estimation.read(path)
-        rebuilt = Estimation.from_dict(result.to_dict())
+        rebuilt = Estimation.decode(result.encode())
         golden.check(
             "parametersenvelope",
             {
@@ -322,8 +322,8 @@ class TestEnvelope:
                 "invertible": result.invertible()
                 if callable(getattr(result, "invertible", None))
                 else result.invertible,
-                "policy": Config(estimator="linear").to_dict(),
-                "estimand": Data.estimand(("x1",)).to_dict(),
+                "policy": Config(estimator="linear").encode(),
+                "estimand": Data.estimand(("x1",)).encode(),
             },
         )
 

@@ -434,7 +434,7 @@ class TestLeaks:
         )
         (folder / "clean.txt").write_text("nothing here")
         report = leaks.scan(folder, found)
-        summary = report.to_dict()
+        summary = report.encode()
         for finding in summary.get("findings", []):
             finding.pop("label", None)
         data = tmp_path / "data.csv"

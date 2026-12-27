@@ -66,7 +66,7 @@ def case_conformal():
         "thin": classification.scarce(0.99),
         "sets": classification.sets(probabilities[:30], 0.8),
         "sets_mondrian": classification.sets(probabilities[:30], 0.8, "class"),
-        "record": regression.to_dict() | {"scores": []},
+        "record": regression.encode() | {"scores": []},
     }
 
 

@@ -164,10 +164,10 @@ def test_to_dict_writes_non_finite_numbers_as_none():
         None,
         None,
     )
-    out = verdict.to_dict()
+    out = verdict.encode()
     assert out["numbers"] == {"median": None, "sign_share": 0.5, "ratio": None}
     assert out["skipped"] == [["h", "budget"]]
-    assert out["specs"] == [variant(0.1, 0.0, 0.2).to_dict()]
+    assert out["specs"] == [variant(0.1, 0.0, 0.2).encode()]
     assert out["curve"] is None
     assert out["check"] is None
     assert (out["name"], out["status"], out["reason"]) == (

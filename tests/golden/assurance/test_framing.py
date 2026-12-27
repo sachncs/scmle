@@ -77,8 +77,8 @@ class TestCosts:
         golden.check(
             "framing_costs",
             {
-                "tariff": MODEL.to_dict(),
-                "roundtrip": costs.Tariff.from_dict(MODEL.to_dict()) == MODEL,
+                "tariff": MODEL.encode(),
+                "roundtrip": costs.Tariff.decode(MODEL.encode()) == MODEL,
                 "alarm": MODEL.alarm,
                 "miss": MODEL.miss,
                 "threshold": MODEL.threshold,
@@ -123,7 +123,7 @@ class TestFeasibility:
                 ),
                 "verdict": feasibility.assess(
                     d, clusters, delta_min=0.1, n_confirmation=500, **common
-                ).to_dict(),
+                ).encode(),
             },
         )
 
@@ -236,12 +236,12 @@ class TestDraft:
         golden.check(
             "framing_draft",
             {
-                "deterministic": result.to_dict(),
+                "deterministic": result.encode(),
                 "deterministic_sha": result.sha,
                 "anchor": result.anchor(),
-                "refused": refused.to_dict(),
-                "llm": llm.to_dict(),
-                "piloted": piloted.to_dict(),
+                "refused": refused.encode(),
+                "llm": llm.encode(),
+                "piloted": piloted.encode(),
                 "emit": sorted(written),
                 "emit_refused": sorted(draft.emit(refused, tmp_path / "r")),
                 "linkage": [
@@ -280,7 +280,7 @@ class TestDraft:
                     },
                     ["unit"],
                 ),
-                "framer_refused": framer.refused("reason", {"x": 1}).to_dict(),
+                "framer_refused": framer.refused("reason", {"x": 1}).encode(),
                 "interview": framer.interview(
                     frame,
                     "churn",
@@ -363,10 +363,10 @@ class TestClaim:
         signal = features["x1"] + rng.normal(size=n)
         target = pandas.Series((signal > 0.5).astype(int))
         observed = numpy.ones(n, dtype=bool)
-        selection = baseline.screen(observed, features["base"]).to_dict()
+        selection = baseline.screen(observed, features["base"]).encode()
         biased = baseline.screen(
             features["base"].to_numpy() > 0, features["base"]
-        ).to_dict()
+        ).encode()
         rule = claim.solidify(
             features,
             list(target.astype(float)),

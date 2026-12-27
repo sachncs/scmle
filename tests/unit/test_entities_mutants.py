@@ -448,7 +448,7 @@ def test_geometric_bands_cover_the_order_without_overlap():
 
 def test_band_and_estimate_serialize_their_fields():
     band = entities.Band(-1.0, 2.0, 10, 4, 3)
-    assert band.to_dict() == {
+    assert band.encode() == {
         "low": -1.0,
         "high": 2.0,
         "pairs": 10,
@@ -458,10 +458,10 @@ def test_band_and_estimate_serialize_their_fields():
     estimate = entities.Estimate(
         (0.5, 0.1, 0.9), (0.6, 0.2, 1.0), (band,), "rv"
     )
-    assert estimate.to_dict() == {
+    assert estimate.encode() == {
         "precision": [0.5, 0.1, 0.9],
         "recall": [0.6, 0.2, 1.0],
-        "bands": [band.to_dict()],
+        "bands": [band.encode()],
         "reviewer": "rv",
     }
 
@@ -702,7 +702,7 @@ def test_to_dict_of_a_labelled_resolution_has_every_field():
         per_band=2,
         seed=1,
     )
-    document = result.to_dict()
+    document = result.encode()
     assert set(document) == {
         "tier",
         "thresholds",
@@ -729,12 +729,12 @@ def test_to_dict_of_a_labelled_resolution_has_every_field():
     assert document["model"]["m"] == result.model.m.tolist()
     assert document["model"]["u"] == result.model.u.tolist()
     assert document["model"]["iterations"] == result.model.iterations
-    assert document["estimate"] == result.estimate.to_dict()
+    assert document["estimate"] == result.estimate.encode()
 
 
 def test_to_dict_of_an_unlabelled_resolution_has_no_estimate():
     result = entities.resolve(SMALL, SMALL_FIELDS, SMALL_PASSES)
-    document = result.to_dict()
+    document = result.encode()
     assert document["estimate"] is None
     assert document["tier"] == "unverified"
     assert document["links"] == 3
@@ -774,7 +774,7 @@ def test_without_blocked_pairs_every_record_is_alone_with_an_empty_model():
     assert result.model.iterations == 0
     assert result.model.m.tolist() == [[1.0, 1.0, 1.0]] * 3
     assert result.model.u.tolist() == [[1.0, 1.0, 1.0]] * 3
-    assert result.to_dict()["groups"] == 8
+    assert result.encode()["groups"] == 8
 
 
 def test_one_block_compares_every_pair_inside_it():
@@ -826,7 +826,7 @@ def world():
 
 def test_unlabelled_thresholds_come_from_the_posterior(world):
     result = entities.resolve(world, FIELDS, PASSES)
-    document = result.to_dict()
+    document = result.encode()
     assert document["tier"] == "unverified"
     assert result.group == pytest.approx(8.609669212785187)
     assert result.t_match == pytest.approx(9.651041949752166)
@@ -866,7 +866,7 @@ def test_labelled_resolution_of_a_world_is_pinned(world):
         seed=2,
         per_band=20,
     )
-    document = result.to_dict()
+    document = result.encode()
     assert document["tier"] == "attested"
     assert result.group == pytest.approx(28.54123776491317)
     assert result.t_match == pytest.approx(28.54123776491317)

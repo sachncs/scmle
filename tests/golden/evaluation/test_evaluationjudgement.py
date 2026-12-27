@@ -313,7 +313,7 @@ class TestResources:
             {
                 "timed": usage.timed,
                 "positive": [usage.size > 0, usage.latency >= 0],
-                "keys": sorted(usage.to_dict()),
+                "keys": sorted(usage.encode()),
             },
         )
 

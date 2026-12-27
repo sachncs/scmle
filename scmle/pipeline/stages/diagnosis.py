@@ -197,7 +197,7 @@ class Diagnosis(calibration.Calibration):
             metric.maximize,
             lambda: bool(cost.halt(board, selected, "learning curve")),
         )
-        return None if curve is None else curve.to_dict()
+        return None if curve is None else curve.encode()
 
     def decompose(
         self,
@@ -239,7 +239,7 @@ class Diagnosis(calibration.Calibration):
         )
         if found is None:
             return {"skipped": "time budget spent or too few predictions"}
-        return found.to_dict()
+        return found.encode()
 
     def sensitivity(
         self,
@@ -290,7 +290,7 @@ class Diagnosis(calibration.Calibration):
             repeats,
             board.services.spec.validation.seed,
         )
-        return {**report.to_dict(), "dominant": report.dominant()}
+        return {**report.encode(), "dominant": report.dominant()}
 
     def revalidate(
         self,
@@ -342,7 +342,7 @@ class Diagnosis(calibration.Calibration):
         if result is None:
             return {"skipped": "time budget spent or too few rows"}
         sign = 1.0 if metric.maximize else -1.0
-        record = result.to_dict()
+        record = result.encode()
         record["mean_natural"] = sign * result.mean
         record["optimism_natural"] = sign * result.optimism
         return record

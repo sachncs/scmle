@@ -65,11 +65,11 @@ def test_causal_words_and_backticks_are_found():
 
 
 def test_an_offer_reads_current_and_old_layouts():
-    current = records.Offer.from_dict(
+    current = records.Offer.decode(
         {"uri": "u", "columns": ["a"], "key": ["a"], "time": "t"}
     )
     assert current == records.Offer("u", ("a",), ("a",), "t")
-    old = records.Offer.from_dict(
+    old = records.Offer.decode(
         {
             "uri": 5,
             "columns": ["a"],
@@ -78,15 +78,15 @@ def test_an_offer_reads_current_and_old_layouts():
         }
     )
     assert old == records.Offer("5", ("a",), ("a",), "t")
-    bare = records.Offer.from_dict({"uri": "u", "columns": []})
+    bare = records.Offer.decode({"uri": "u", "columns": []})
     assert (bare.key, bare.time) == ((), None)
     with pytest.raises(KeyError):
-        records.Offer.from_dict({"columns": []})
+        records.Offer.decode({"columns": []})
 
 
 def test_a_probe_serializes_every_field():
     probe = records.Probe("n", ok=True, blocking=False, detail="d")
-    assert probe.to_dict() == {
+    assert probe.encode() == {
         "name": "n",
         "ok": True,
         "blocking": False,
@@ -96,7 +96,7 @@ def test_a_probe_serializes_every_field():
 
 def test_a_refused_draft_document_and_digest():
     draft = framer.refused("why", {"x": 1}, discarded=("gone",))
-    document = draft.to_dict()
+    document = draft.encode()
     assert document["schema_version"] == 2
     assert document["status"] == "refused"
     assert document["charter"] is None

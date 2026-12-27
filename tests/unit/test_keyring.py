@@ -39,8 +39,8 @@ def test_active_key_signs_and_verifies_without_persisting_secret():
         {"release-2026-10": "secret"},
         OBSERVED,
     )
-    assert "secret" not in registry.to_json()
-    assert envelope.to_dict()["key_id"] == "release-2026-10"
+    assert "secret" not in registry.canonize()
+    assert envelope.encode()["key_id"] == "release-2026-10"
 
 
 def test_retirement_stops_signing_but_allows_explicit_historical_verification():
@@ -133,7 +133,7 @@ def test_registry_round_trip_is_deterministic_and_atomic(tmp_path):
     registry.write(path)
     restored = keyring.Keyring.read(path)
 
-    assert restored.to_json() == registry.to_json()
+    assert restored.canonize() == registry.canonize()
     assert restored.get("release-2026-10") == record()
     assert not list(tmp_path.glob(".signing-keys.json.*.tmp"))
 

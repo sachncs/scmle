@@ -47,7 +47,7 @@ class Evaluation:
     future: tuple[str, ...]
     breaches: tuple[dict[str, Any], ...]
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a deterministic JSON-compatible evaluation.
 
         Returns:

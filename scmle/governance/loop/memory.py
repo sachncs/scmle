@@ -127,7 +127,7 @@ class Memory:
         """Writes the running state with the ledger head it belongs to."""
         challengers = {
             name: {
-                "process": item["process"].to_dict(),
+                "process": item["process"].encode(),
                 "batches": item["batches"],
             }
             for name, item in self.active.items()
@@ -146,20 +146,20 @@ class Memory:
             "escalation_batch": self.escalation,
             "queue": self.queue,
             "stopped": self.stopped,
-            "alarm": self.alarm.to_dict(),
-            "naive_alarm": self.naive_alarm.to_dict(),
-            "selective": self.selective.to_dict(),
+            "alarm": self.alarm.encode(),
+            "naive_alarm": self.naive_alarm.encode(),
+            "selective": self.selective.encode(),
             "coverage_test": (
-                None if self.test is None else self.test.to_dict()
+                None if self.test is None else self.test.encode()
             ),
-            "novelty_test": self.novelty.to_dict(),
+            "novelty_test": self.novelty.encode(),
             "active": challengers,
             "rollback_watch": (
                 None
                 if self.watch is None
                 else {
                     "previous": self.watch["previous"],
-                    "process": self.watch["process"].to_dict(),
+                    "process": self.watch["process"].encode(),
                 }
             ),
             "pending_batches": self.batches,
@@ -193,21 +193,17 @@ class Memory:
         self.escalation = dict(state["escalation_batch"])
         self.queue = list(state["queue"])
         self.stopped = dict(state["stopped"])
-        self.alarm = sequential_tests.Tripwire.from_dict(state["alarm"])
-        self.naive_alarm = sequential_tests.Tripwire.from_dict(
+        self.alarm = sequential_tests.Tripwire.decode(state["alarm"])
+        self.naive_alarm = sequential_tests.Tripwire.decode(
             state["naive_alarm"]
         )
-        self.selective = sequential_tests.Tripwire.from_dict(state["selective"])
+        self.selective = sequential_tests.Tripwire.decode(state["selective"])
         if state["coverage_test"] is not None:
-            self.test = sequential_tests.Mixture.from_dict(
-                state["coverage_test"]
-            )
-        self.novelty = sequential_tests.Mixture.from_dict(state["novelty_test"])
+            self.test = sequential_tests.Mixture.decode(state["coverage_test"])
+        self.novelty = sequential_tests.Mixture.decode(state["novelty_test"])
         self.active = {
             name: {
-                "process": sequential_tests.Comparison.from_dict(
-                    item["process"]
-                ),
+                "process": sequential_tests.Comparison.decode(item["process"]),
                 "batches": item["batches"],
             }
             for name, item in state["active"].items()
@@ -216,9 +212,7 @@ class Memory:
         if watch is not None:
             self.watch = {
                 "previous": watch["previous"],
-                "process": sequential_tests.Comparison.from_dict(
-                    watch["process"]
-                ),
+                "process": sequential_tests.Comparison.decode(watch["process"]),
             }
         self.batches = state["pending_batches"]
         self.frozen = self.ledger.halted

@@ -214,14 +214,14 @@ class TestManifest:
                 "body": record.body(),
                 "anchor": record.anchor(),
                 "sha256": record.sha256,
-                "to_dict": record.to_dict(),
+                "to_dict": record.encode(),
                 "rowids": record.rowids(),
                 "verify": golden.outcome(record.verify, frame),
                 "verify_changed": golden.outcome(
                     record.verify, frame.assign(x=frame["x"] + 1)
                 ),
-                "restore": manifest.restore(record.to_dict()) == record,
-                "from_dict": manifest.Manifest.from_dict(record.to_dict()),
+                "restore": manifest.restore(record.encode()) == record,
+                "from_dict": manifest.Manifest.decode(record.encode()),
             },
         )
 
@@ -315,7 +315,7 @@ class TestPipeline:
             golden.check(
                 "custody_pipeline",
                 {
-                    "manifest": outcome.manifest.to_dict(),
+                    "manifest": outcome.manifest.encode(),
                     "feasibility": outcome.feasibility,
                     "view": outcome.view,
                     "split": outcome.split.manifest,

@@ -44,7 +44,7 @@ def test_an_oriented_error_metric_works_the_same_way():
     )
 
     assert result.verdict == "overfit"
-    assert result.to_dict()["verdict"] == "overfit"
+    assert result.encode()["verdict"] == "overfit"
 
 
 def make_trial(name, scores, train, strategy="default"):

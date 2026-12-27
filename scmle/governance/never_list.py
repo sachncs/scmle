@@ -152,7 +152,7 @@ class Guard:
             body = self.ledger.attestations.get(identity)
             if body is None or identity in self.ledger.used:
                 continue
-            reply = deployment_ledger.Attestation.from_dict(body)
+            reply = deployment_ledger.Attestation.decode(body)
             if self.accepts(reply, question["scope"]):
                 return reply
         return None

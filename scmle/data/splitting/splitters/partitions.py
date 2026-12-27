@@ -131,7 +131,7 @@ class Manifest:
         )
         return hashlib.sha256(payload.encode()).hexdigest()[:16]
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the manifest to a JSON-serializable mapping.
 
         Returns:

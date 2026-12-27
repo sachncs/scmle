@@ -572,7 +572,7 @@ def test_the_monitor_follows_the_reference_of_the_bundle_served(
     assert monitor.profile is first.reference
     adapter.reload(runtime.fetch(folder, trusted=True))
     assert adapter.loaded.info.version == "golden-2"
-    assert monitor.profile.to_dict() == second.reference.to_dict()
+    assert monitor.profile.encode() == second.reference.encode()
     monitor.sense(support_ops.START, support_ops.frame(400, seed=3, shift=25))
     names = {item.name for item in monitor.evaluate(support_ops.START + 1)}
     assert "feature_psi_max" in names
@@ -591,7 +591,7 @@ def test_a_lazily_loaded_bundle_gives_the_monitor_its_reference(
     assert monitor.profile is None
     adapter.boot()
     assert adapter.health()["ready"] is True
-    assert monitor.profile.to_dict() == model.reference.to_dict()
+    assert monitor.profile.encode() == model.reference.encode()
 
 
 def test_a_monitor_failing_on_a_new_bundle_is_logged(bundle, caplog):

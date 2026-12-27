@@ -40,7 +40,7 @@ class Settings:
         alpha: Target error level (the exploration wealth of the budget).
         horizon: The declared decision horizon ``H`` from which ``gamma`` is
             derived (``gamma_j = 1 / H``, see `tester.Discount`), or None
-            for ``1 / (j (j + 1))``. `to_dict` writes it, so the ledger's
+            for ``1 / (j (j + 1))``. `encode` writes it, so the ledger's
             `open` row records it.
         w0: Initial wealth of LORD++/SAFFRON (None means ``alpha / 2``).
         lam: SAFFRON candidate threshold.
@@ -77,7 +77,7 @@ class Settings:
             raise errors.InputError(f"rule must be one of {tuple(KINDS)}")
         return kind.configure(self, tester.Discount(self.horizon))
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
 
         Returns:
@@ -96,11 +96,11 @@ class Settings:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the configuration, rejecting unknown or missing fields.
 
         Args:
-            record: A mapping as written by `to_dict`.
+            record: A mapping as written by `encode`.
 
         Returns:
             The configuration described by the record.

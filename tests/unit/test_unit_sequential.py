@@ -78,7 +78,7 @@ def test_an_invalid_estimand_is_rejected(changes, message):
 
 
 def test_an_estimand_serialises_grouped_keys():
-    record = make_estimand().to_dict()
+    record = make_estimand().encode()
     assert record["covariates"] == {
         "baseline": ("baseline_score",),
         "varying": ("state",),
@@ -88,7 +88,7 @@ def test_an_estimand_serialises_grouped_keys():
 
 
 def test_a_default_config_has_the_documented_policy():
-    assert declaration.Config().to_dict() == {
+    assert declaration.Config().encode() == {
         "confidence": 0.95,
         "clip": 0.01,
         "weight": 20.0,
@@ -550,7 +550,7 @@ def test_the_limitations_name_the_bounded_contract():
 
 
 def test_a_report_round_trips(fitted):
-    assert report.Estimation.from_dict(fitted.to_dict()) == fitted
+    assert report.Estimation.decode(fitted.encode()) == fitted
 
 
 def period(**changes):

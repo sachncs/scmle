@@ -101,7 +101,7 @@ class TestAttestation:
         }
         made = attestation.Attestation.assemble(provenance, {"c": [1]}, KEY)
         unsigned = attestation.Attestation.assemble(provenance, {}, None)
-        record = made.to_dict()
+        record = made.encode()
         golden.check(
             "governance_attestation",
             {
@@ -112,14 +112,14 @@ class TestAttestation:
                 ]
                 + [golden.attempt(attestation.mandatory, {"a": " "}, "a")],
                 "signed": record,
-                "unsigned": unsigned.to_dict(),
+                "unsigned": unsigned.encode(),
                 "preimage": made.preimage(),
                 "verify": [
                     made.verify(provenance, {"c": [1]}, KEY),
                     made.verify(provenance, {"c": [1]}, "other"),
                     made.verify(provenance, {"c": [2]}, KEY),
                 ],
-                "roundtrip": attestation.Attestation.from_dict(record) == made,
+                "roundtrip": attestation.Attestation.decode(record) == made,
                 "bad": golden.attempt(
                     attestation.Attestation.assemble, {"run_id": "r"}, {}, KEY
                 ),
@@ -158,10 +158,10 @@ class TestDeploymentLedger:
         golden.check(
             "governance_ledger_grants",
             {
-                "reply": reply.to_dict(),
+                "reply": reply.encode(),
                 "replyverify": [reply.verify(KEY), reply.verify("x")],
-                "old": old.to_dict(),
-                "grant": grant.to_dict(),
+                "old": old.encode(),
+                "grant": grant.encode(),
                 "grantverify": [grant.verify(KEY), grant.verify(SYSTEM_KEY)],
                 "store": [grants.store(layout, grants.GRANT), stored],
                 "load": grants.load(stored, grants.GRANT),
@@ -195,10 +195,10 @@ class TestDeploymentLedger:
         pending = [row["id"] for row in book.pending()]
         book.commit(
             kinds.ATTESTATION,
-            helper.reply(digests={"question": digest}).to_dict(),
+            helper.reply(digests={"question": digest}).encode(),
         )
         book.commit(kinds.ATTESTATION_USED, {"escalation_id": "esc-1"})
-        book.commit(kinds.ENVELOPE, helper.grant().to_dict())
+        book.commit(kinds.ENVELOPE, helper.grant().encode())
         use = {
             "envelope_id": "e1",
             "action": "train_challenger",
@@ -306,7 +306,7 @@ class TestNeverList:
         digest = scmle.assurance.ledger.ledger.digest(question)
         reply = helper.reply(escalation=waiting, digests={"question": digest})
         accepted = guard.accepts(reply, "v1:s")
-        book.commit(kinds.ATTESTATION, reply.to_dict())
+        book.commit(kinds.ATTESTATION, reply.encode())
         performed = golden.attempt(
             guard.perform, action, detail, "v1:s", lambda: "moved"
         )
@@ -363,11 +363,11 @@ class TestEscalation:
         golden.check(
             "governance_escalation_select",
             {
-                "chosen": chosen.to_dict(),
-                "weighted": weighted.to_dict(),
+                "chosen": chosen.encode(),
+                "weighted": weighted.encode(),
                 "saturated": escalation.select(
                     few["score"], few["loss"], 0.05, 0.1
-                ).to_dict(),
+                ).encode(),
                 "probe": escalation.probe(0.7, g, losses, w, 10, 0.05, 0.1),
                 "invalid": golden.attempt(
                     escalation.select, [0.1, 0.9], [0, 1], 0.0, 0.1
@@ -381,7 +381,7 @@ class TestEscalation:
         golden.check(
             "governance_escalation_sweep",
             {
-                "curve": curve.to_dict(),
+                "curve": curve.encode(),
                 "adjudicate": escalation.adjudicate(
                     data["score"], data["score"], 0.6, 1.0, 5.0
                 ),
@@ -439,15 +439,14 @@ class TestKeyring:
             "governance_keyring",
             {
                 "states": [s.value for s in keyring.State],
-                "wrapped": wrapped.to_dict(),
+                "wrapped": wrapped.encode(),
                 "fresh": fresh,
                 "retired": retired,
                 "revoked": revoked,
-                "dict": ring.to_dict(),
-                "json": ring.to_json(),
+                "dict": ring.encode(),
+                "json": ring.canonize(),
                 "file": path.read_text(),
-                "reread": keyring.Keyring.read(path).to_dict()
-                == ring.to_dict(),
+                "reread": keyring.Keyring.read(path).encode() == ring.encode(),
                 "require": [
                     golden.attempt(keyring.require, v, "f")
                     for v in ["a", " ", 3]
@@ -510,14 +509,14 @@ class TestTerms:
 
     def test_terms(self, golden):
         policy = terms.Preregistration(reference=0.1, scope="v1:s", tau=0.5)
-        record = policy.to_dict()
+        record = policy.encode()
         golden.check(
             "governance_loop_terms",
             {
                 "policy": record,
                 "alpha": policy.alpha,
                 "scale": policy.scale,
-                "roundtrip": terms.Preregistration.from_dict(record) == policy,
+                "roundtrip": terms.Preregistration.decode(record) == policy,
                 "upgrade": terms.upgrade(record),
                 "jsonify": terms.jsonify(
                     {"a": numpy.float64(0.5), "b": (1, 2), "c": numpy.arange(3)}
@@ -633,10 +632,10 @@ class TestRegistry:
             "governance_registry_sanction",
             {
                 "verdicts": [v.value for v in registry.Verdict],
-                "dict": signed.to_dict(),
+                "dict": signed.encode(),
                 "preimage": signed.preimage(),
                 "verify": [signed.verify(KEY), signed.verify("x")],
-                "load": registry.Sanction.load(signed.to_dict()) == signed,
+                "load": registry.Sanction.load(signed.encode()) == signed,
                 "rejected": golden.attempt(
                     self.sanction, decision=registry.Verdict.REJECTED
                 ),
@@ -706,7 +705,7 @@ class TestReview:
             {
                 "verdicts": [v.value for v in review.Verdict],
                 "kinds": [k.value for k in review.Kind],
-                "dict": signed.to_dict(),
+                "dict": signed.encode(),
                 "canonize": signed.canonize(),
                 "file": path.read_text(),
                 "verify": [signed.verify("release-key"), signed.verify("x")],
@@ -794,7 +793,7 @@ class TestCard:
         golden.check(
             "governance_modelcard_card",
             {
-                "dict": card.to_dict(),
+                "dict": card.encode(),
                 "empty": golden.attempt(dataclasses.replace, card, model=""),
             },
         )

@@ -78,10 +78,10 @@ def revive(record: Mapping[str, Any]) -> registry.Sanction:
 
 
 def rebuild(record: Mapping[str, Any]) -> observation.Observation:
-    """Rebuilds an observation from `Observation.to_dict`.
+    """Rebuilds an observation from `Observation.encode`.
 
     Args:
-        record: A record produced by `Observation.to_dict`, in the written
+        record: A record produced by `Observation.encode`, in the written
             layout (`digests.image`, `observed`) or version 1
             (`image_digest`, `observed_at`).
 
@@ -214,7 +214,7 @@ def gather(manifest_path: str | pathlib.Path) -> gate.Candidate:
             ()
             if checks_path is None
             else tuple(
-                livetests.Check.from_dict(item) for item in read(checks_path)
+                livetests.Check.decode(item) for item in read(checks_path)
             )
         ),
         observation=(None if seen_path is None else rebuild(read(seen_path))),

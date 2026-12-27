@@ -86,7 +86,7 @@ def test_a_registration_hashes_the_frozen_claim():
     found = claim.registration(spec, plan, graph(), BUDGET, 120)
     body = {
         "hypothesis": "ATE of t on y = 0",
-        "causal": spec.to_dict(),
+        "causal": spec.encode(),
         "strategy": "backdoor_aipw",
         "dag": graph().digest(),
         "alpha_confirm": str(BUDGET.confirmation.alpha),
@@ -151,7 +151,7 @@ def signed(assumption):
             scope=SCOPE,
         )
         .signed(KEY)
-        .to_dict()
+        .encode()
     )
 
 

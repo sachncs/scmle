@@ -249,7 +249,7 @@ class Report:
         counted = collections.Counter(f.kind for f in self.leaks())
         return {kind: counted[kind] for kind in LEAKS}
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """The report as JSON-ready data; no value is included.
 
         Returns:
@@ -717,7 +717,7 @@ def main(arguments: list[str] | None = None) -> int:
     levels = declared(options.schema) if options.schema else {}
     secrets = [*options.secret, *environment(options.secret_env)]
     report = scan(options.folder, probes(frame, levels, secrets, options.floor))
-    print(json.dumps(report.to_dict(), indent=2))  # noqa: T201 - the report is the output
+    print(json.dumps(report.encode(), indent=2))  # noqa: T201 - the report is the output
     return int(any(report.counts().values()))
 
 

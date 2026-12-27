@@ -424,14 +424,14 @@ def test_retraining_builds_on_feeding():
 
 def test_a_replacement_dumps_its_outcome():
     plain = evaluation.Replacement(False, ("no",))
-    assert plain.to_dict() == {
+    assert plain.encode() == {
         "done": False,
         "reasons": ["no"],
         "outcome": None,
     }
     outcome = release_state.Outcome(True, (), version=2, revision="r")
     made = evaluation.Replacement(True, (), outcome)
-    assert made.to_dict()["outcome"] == outcome.to_dict()
+    assert made.encode()["outcome"] == outcome.encode()
 
 
 def test_a_replacement_without_a_proposal_is_refused_and_recorded(tmp_path):

@@ -29,17 +29,17 @@ def test_a_charter_without_the_block_keeps_its_hash_and_format():
     # Enforces docs/API_STABILITY.md:102.
     charter = make_charter()
     assert charter.digest == PINNED_HASH
-    assert "uncertainty" not in charter.to_dict()
+    assert "uncertainty" not in charter.encode()
     assert charter.edition == 2
     assert contracts.FORMAT_VERSION == 12
 
 
 def test_an_empty_block_is_an_empty_record_and_still_format_ten():
     charter = make_charter(uncertainty=uncertainty.Uncertainty())
-    record = json.loads(json.dumps(charter.to_dict()))
+    record = json.loads(json.dumps(charter.encode()))
     assert record["uncertainty"] == {}
     assert charter.edition == 10
-    assert contracts.Charter.from_dict(record) == charter
+    assert contracts.Charter.decode(record) == charter
 
 
 def test_the_block_changes_the_hash_round_trips_and_needs_format_ten():
@@ -48,9 +48,9 @@ def test_the_block_changes_the_hash_round_trips_and_needs_format_ten():
     charter = with_cap()
     assert charter.digest != PINNED_HASH
     assert charter.edition == 10
-    record = json.loads(json.dumps(charter.to_dict()))
+    record = json.loads(json.dumps(charter.encode()))
     assert record["uncertainty"] == {"limit": 5_000_000}
-    assert contracts.Charter.from_dict(record) == charter
+    assert contracts.Charter.decode(record) == charter
 
 
 def test_a_format_ten_charter_keeps_its_hash_and_signature():
@@ -81,7 +81,7 @@ def test_a_cap_must_be_a_positive_integer(bad):
 
 def test_unknown_fields_are_refused():
     with pytest.raises(ValueError, match="unknown"):
-        uncertainty.Uncertainty.from_dict({"limit": 5, "x": 1})
+        uncertainty.Uncertainty.decode({"limit": 5, "x": 1})
 
 
 def stage_context(path):
@@ -110,11 +110,11 @@ def test_the_stage_reads_the_cap_from_the_charter(tmp_path):
 def test_slice_columns_round_trip_and_leave_a_cap_only_charter_alone():
     spec = uncertainty.Uncertainty(5_000_000, ("grp", "region"))
     charter = make_charter(uncertainty=spec)
-    record = json.loads(json.dumps(charter.to_dict()))
+    record = json.loads(json.dumps(charter.encode()))
     assert record["uncertainty"]["slices"] == ["grp", "region"]
-    assert contracts.Charter.from_dict(record) == charter
+    assert contracts.Charter.decode(record) == charter
     assert charter.digest != FORMAT_TEN_HASH
-    assert "slices" not in with_cap().to_dict()["uncertainty"]
+    assert "slices" not in with_cap().encode()["uncertainty"]
     assert with_cap().digest == FORMAT_TEN_HASH
 
 
@@ -130,9 +130,9 @@ def test_the_confirmation_coverage_flag_needs_format_eleven_and_round_trips():
     spec = uncertainty.Uncertainty(None, (), True)
     charter = make_charter(uncertainty=spec)
     assert charter.edition == 11
-    record = json.loads(json.dumps(charter.to_dict()))
+    record = json.loads(json.dumps(charter.encode()))
     assert record["uncertainty"] == {"confirmatory": True}
-    assert contracts.Charter.from_dict(record) == charter
+    assert contracts.Charter.decode(record) == charter
     assert (
         charter.digest
         != make_charter(uncertainty=uncertainty.Uncertainty()).digest
@@ -146,7 +146,7 @@ def test_without_the_flag_a_format_ten_charter_keeps_its_hash():
     charter = make_charter(uncertainty=off)
     assert charter.edition == 10
     assert charter.digest == FORMAT_TEN_HASH
-    assert "confirmatory" not in charter.to_dict()["uncertainty"]
+    assert "confirmatory" not in charter.encode()["uncertainty"]
 
 
 def test_the_flag_in_an_older_format_is_refused(tmp_path):

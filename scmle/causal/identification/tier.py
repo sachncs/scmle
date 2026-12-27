@@ -106,7 +106,7 @@ class Assignment:
     reasons: tuple[str, ...]
     action: str
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
 
         Returns:

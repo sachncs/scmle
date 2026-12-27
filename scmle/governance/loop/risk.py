@@ -121,7 +121,7 @@ class Risk(desk.Desk):
         (self.directory / terms.RISK_COVERAGE_FILE).write_text(
             json.dumps(
                 terms.jsonify(
-                    {"curve": curve.to_dict(), "threshold": result.to_dict()}
+                    {"curve": curve.encode(), "threshold": result.encode()}
                 )
             ),
             encoding="utf-8",
@@ -133,7 +133,7 @@ class Risk(desk.Desk):
                 deployment_ledger.HALT,
                 {
                     "phase": deployment_ledger.RELEASE,
-                    "recalibration": terms.jsonify(result.to_dict()),
+                    "recalibration": terms.jsonify(result.encode()),
                     "batch": self.batch,
                 },
             )
@@ -149,7 +149,7 @@ class Risk(desk.Desk):
             self.ledger.commit(
                 deployment_ledger.OBSERVE_SUMMARY,
                 {
-                    "calibration": terms.jsonify(result.to_dict()),
+                    "calibration": terms.jsonify(result.encode()),
                     "batch": self.batch,
                 },
             )

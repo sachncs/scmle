@@ -68,7 +68,7 @@ class Selection:
         """
         return [m for m in self.manifest if m["kept"]]
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Serializes the set, for `feature_manifest.json`.
 
         Returns:

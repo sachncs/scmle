@@ -20,7 +20,7 @@ def choices():
 def test_the_full_grid_is_the_product_with_the_default_first():
     grid = multiverse.universe(choices(), seed=0, max_specs=100)
     assert grid.total == 6 and len(grid.specs) == 6 and not grid.subset
-    assert grid.default.to_dict() == {
+    assert grid.default.encode() == {
         "imputation": "median",
         "outlier_rule": "none",
     }

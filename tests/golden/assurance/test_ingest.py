@@ -220,7 +220,7 @@ class TestProfile:
                     )
                 ],
                 "survey": profile.survey(source, "orders"),
-                "inventory": catalog.to_dict(),
+                "inventory": catalog.encode(),
                 "fingerprint": catalog.fingerprint,
                 "table": catalog.table("customers"),
                 "column": catalog.table("orders").column("amount"),
@@ -264,7 +264,7 @@ class TestGrainJoins:
                     grain.tokenize(n) for n in ("customerId", "order_line_no")
                 ],
                 "grains": [grain.grains(u) for u in ("customer", "order line")],
-                "scans": {t: s.to_dict() for t, s in scans.items()},
+                "scans": {t: s.encode() for t, s in scans.items()},
                 "ties": {t: s.ties() for t, s in scans.items()},
                 "identifying": grain.identifying(1.0, 0.0, scans["orders"]),
                 "measure": grain.measure(source, "orders", ["order_id"], 120),
@@ -290,7 +290,7 @@ class TestGrainJoins:
                     ),
                     grain.judge(source, orders, "invoice", scans["orders"]),
                 ],
-                "joins": graph.to_dict(),
+                "joins": graph.encode(),
                 "accepted": graph.accepted(),
                 "questions": graph.questions(),
                 "corroborated": [
@@ -386,9 +386,9 @@ class TestReconcile:
         golden.check(
             "ingest_reconcile",
             {
-                "crosscheck": report.to_dict(),
+                "crosscheck": report.encode(),
                 "passed": [report.passed, broken.passed],
-                "broken": broken.to_dict(),
+                "broken": broken.encode(),
                 "blocks": [reconcile.blocks(report), reconcile.blocks(broken)],
                 "authority": reconcile.authority(tmp_path),
                 "fingerprint_shape": len(shape),
@@ -467,10 +467,10 @@ class TestViews:
                     events.evidence(TODAY),
                 ],
                 "bad_timing": golden.outcome(asof_view.Timing, "magic"),
-                "budget": budget.Budget(queries=3).to_dict(),
-                "stop": budget.Stop("profile", "t", "out of queries").to_dict(),
+                "budget": budget.Budget(queries=3).encode(),
+                "stop": budget.Stop("profile", "t", "out of queries").encode(),
                 "admitted": admitted,
-                "meter": meter.to_dict(),
+                "meter": meter.encode(),
                 "shortfall": [
                     meter.shortfall(10),
                     budget.Meter(
@@ -566,7 +566,7 @@ class TestEntities:
                 "components": fitting.components(6, [(0, 1), (1, 2), (4, 5)]),
                 "isolate": resolution.isolate(10, 3, 0.5, 2),
                 "resolve": result,
-                "resolution": result.to_dict(),
+                "resolution": result.encode(),
                 "grade": resolution.grade(
                     [0, 0, 1, 1, 2, 2, 3, 4], result, sorted(truth)
                 ),
@@ -672,10 +672,10 @@ class TestSynthesize:
                     specs[0], [source, parent], nests, 1.0
                 ),
                 "fingerprint": selection.fingerprint(pandas.Series([1.0, 2.0])),
-                "synthesize": found.to_dict(),
+                "synthesize": found.encode(),
                 "frame": found.frame,
                 "kept": found.kept(),
-                "lineage": table.to_dict(),
+                "lineage": table.encode(),
                 "tiers": table.tiers(TODAY),
                 "strict": golden.outcome(
                     synthesize.synthesize,

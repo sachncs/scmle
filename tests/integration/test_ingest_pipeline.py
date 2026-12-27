@@ -175,7 +175,7 @@ def test_pipeline_is_reproducible(tmp_path):
     first = run_pipeline(build(), tmp_path / "a")[2]
     second = run_pipeline(build(), tmp_path / "b")[2]
     pandas.testing.assert_frame_equal(first.frame, second.frame)
-    assert first.to_dict() == second.to_dict()
+    assert first.encode() == second.encode()
 
 
 def test_features_count_only_orders_recorded_before_the_cutoff(tmp_path):

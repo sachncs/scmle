@@ -14,7 +14,7 @@ class Dumped:
     def __init__(self, payload):
         self.payload = payload
 
-    def to_dict(self):
+    def encode(self):
         return self.payload
 
 
@@ -37,7 +37,7 @@ def found_stability(**overrides):
 
 def make_finding(name, status):
     return types.SimpleNamespace(
-        name=name, status=status, to_dict=lambda: {"name": name}
+        name=name, status=status, encode=lambda: {"name": name}
     )
 
 

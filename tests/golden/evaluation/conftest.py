@@ -22,6 +22,8 @@ import pandas
 import pytest
 import threadpoolctl
 
+from tests.golden import codec
+
 DATA = pathlib.Path(__file__).parent / "data"
 DIGITS = 12
 DIGEST = re.compile(r"^(sha256:)?[0-9a-f]{32,128}$")
@@ -78,8 +80,8 @@ class Golden:
             return sorted((self.plain(v) for v in value), key=json.dumps)
         if hasattr(value, "model_dump"):
             return self.plain(value.model_dump(mode="json"))
-        if hasattr(value, "to_dict"):
-            return self.plain(value.to_dict())
+        if codec.Codec.encodes(value):
+            return self.plain(value.encode())
         if dataclasses.is_dataclass(value):
             return self.plain(
                 {

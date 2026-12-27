@@ -398,7 +398,7 @@ def rig(
             (each row is then its own cluster).
         classes: The target's classes in coding order; the last is positive.
         selection: Selective-label finding on `X` and the unlabeled rows
-            (`baseline.Selectivity.to_dict()`), with the `flagged` key.
+            (`baseline.Selectivity.encode()`), with the `flagged` key.
         ceiling: Highest tier the inputs allow.
         seed: The run seed.
 
@@ -495,7 +495,7 @@ def judge(
             input_tier=ceiling,
             seed=seed,
         )
-        document = report.to_dict()
+        document = report.encode()
     document["rule"] = description
     if reference is not None:
         document["reference_rule"] = reference.describe()

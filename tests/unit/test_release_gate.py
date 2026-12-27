@@ -166,9 +166,9 @@ def test_a_plain_http_url_fails_the_security_check_unless_loopback():
 
 def test_check_results_round_trip_and_refuse_unknown_fields():
     result = support_release.run_live()[0]
-    assert livetests.Check.from_dict(result.to_dict()) == result
+    assert livetests.Check.decode(result.encode()) == result
     with pytest.raises(errors.ConfigError):
-        livetests.Check.from_dict({**result.to_dict(), "extra": 1})
+        livetests.Check.decode({**result.encode(), "extra": 1})
 
 
 def test_http_fetch_refuses_a_relative_url():
@@ -220,8 +220,8 @@ def test_a_record_refuses_malformed_fields():
     with pytest.raises(errors.ConfigError):
         dataclasses.replace(record, environment="local")
     with pytest.raises(errors.ConfigError):
-        scmle.deploy.record.Record.from_dict(
-            {**record.to_dict(), "schema_version": 9}
+        scmle.deploy.record.Record.decode(
+            {**record.encode(), "schema_version": 9}
         )
 
 
@@ -486,7 +486,7 @@ def test_every_reason_is_reported_not_only_the_first():
     assert (
         gate.admit(
             support_release.candidate("staging"), support_release.KEY
-        ).to_dict()["allowed"]
+        ).encode()["allowed"]
         is True
     )
 

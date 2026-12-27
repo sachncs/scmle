@@ -391,7 +391,7 @@ def reshape() -> recovery.Outcome:
             )
         ]
         result.detail = {
-            "classification": verdict.to_dict(),
+            "classification": verdict.encode(),
             "statuses": {
                 "expected_schema_digest": wrong_digest,
                 "schema_version": wrong_version,

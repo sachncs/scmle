@@ -21,6 +21,8 @@ import pandas
 import pytest
 import threadpoolctl
 
+from tests.golden import codec
+
 DATA = pathlib.Path(__file__).parent / "data"
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 DIGITS = 12
@@ -166,10 +168,10 @@ class Golden:
                 "__type__": type(value).__name__,
                 "params": self.plain(value.get_params(deep=False)),
             }
-        if hasattr(value, "to_dict"):
+        if codec.Codec.encodes(value):
             return {
                 "__type__": type(value).__name__,
-                **self.plain(value.to_dict()),
+                **self.plain(value.encode()),
             }
         if callable(value):
             return f"<callable {getattr(value, '__name__', type(value))}>"

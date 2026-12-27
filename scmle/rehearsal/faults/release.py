@@ -446,8 +446,8 @@ def restore() -> recovery.Outcome:
         ]
         result.detail = {
             "detected_after_labelled_cases": detected_after,
-            "rollback": rolled.to_dict(),
-            "unready_release": unready.to_dict(),
+            "rollback": rolled.encode(),
+            "unready_release": unready.encode(),
             "control_plane": "Processes: revisions are local processes",
         }
     return result

@@ -48,8 +48,8 @@ def test_the_declaration_needs_both_or_neither():
     }
     declared = estimation.declare(estimand(), policy())
     assert declared["enabled"] is True
-    assert declared["estimand"] == estimand().to_dict()
-    assert declared["policy"] == policy().to_dict()
+    assert declared["estimand"] == estimand().encode()
+    assert declared["policy"] == policy().encode()
     for half in ((estimand(), None), (None, policy())):
         with pytest.raises(errors.ConfigError, match="requires both"):
             estimation.declare(*half)
@@ -207,8 +207,8 @@ def test_refuse_records_the_reason_and_removes_an_old_report(tmp_path):
         "reason": "too few rows",
         "category": error.category,
         "details": {"rows": 3},
-        "estimand": json.loads(json.dumps(estimand().to_dict())),
-        "policy": json.loads(json.dumps(policy().to_dict())),
+        "estimand": json.loads(json.dumps(estimand().encode())),
+        "policy": json.loads(json.dumps(policy().encode())),
     }
     (tmp_path / "out" / estimation.REPORT).write_text("{}")
     estimation.refuse(tmp_path / "out", estimand(), policy(), error)

@@ -119,7 +119,7 @@ def test_a_strong_and_robust_effect_is_stable():
         next(
             s.effect
             for s in result.specs
-            if s.choices == grid().default.to_dict()
+            if s.choices == grid().default.encode()
         )
     )
 
@@ -205,7 +205,7 @@ def test_the_same_seed_gives_the_same_verdict_and_a_cache_resumes_it():
     first = stability.assess("x", x, y, grid(), 7, bootstrap=20, cache=cache)
     again = stability.assess("x", x, y, grid(), 7, bootstrap=20, cache=cache)
     plain = stability.assess("x", x, y, grid(), 7, bootstrap=20)
-    assert first.to_dict() == again.to_dict() == plain.to_dict()
+    assert first.encode() == again.encode() == plain.encode()
     assert len(cache.items) == 18
 
 

@@ -189,7 +189,7 @@ def test_stratify_thins_bands_toward_the_top():
 
 def test_band_and_estimate_serialise():
     band = sampling.Band(0.0, 1.0, 10, 5, 2)
-    assert band.to_dict() == {
+    assert band.encode() == {
         "low": 0.0,
         "high": 1.0,
         "pairs": 10,
@@ -199,10 +199,10 @@ def test_band_and_estimate_serialise():
     estimate = sampling.Estimate(
         (0.9, 0.8, 1.0), (0.5, 0.4, 0.6), (band,), "ann"
     )
-    assert estimate.to_dict() == {
+    assert estimate.encode() == {
         "precision": [0.9, 0.8, 1.0],
         "recall": [0.5, 0.4, 0.6],
-        "bands": [band.to_dict()],
+        "bands": [band.encode()],
         "reviewer": "ann",
     }
 

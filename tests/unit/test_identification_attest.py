@@ -62,7 +62,7 @@ def test_valid_signed_attestations_name_every_assumption():
     ("mutate", "reason"),
     [
         (
-            lambda r: attest.Attestation(**{**r.to_dict(), "statement": "x"}),
+            lambda r: attest.Attestation(**{**r.encode(), "statement": "x"}),
             "signature",
         ),
         (lambda r: record(r.assumption, scope="cd" * 32), "scope"),
@@ -100,7 +100,7 @@ def test_the_file_round_trips_and_refuses_duplicates(tmp_path):
         json.dumps(
             {
                 "format_version": 1,
-                "attestations": [i.to_dict() for i in items],
+                "attestations": [i.encode() for i in items],
             }
         )
     )
@@ -109,7 +109,7 @@ def test_the_file_round_trips_and_refuses_duplicates(tmp_path):
         json.dumps(
             {
                 "format_version": 1,
-                "attestations": [items[0].to_dict(), items[0].to_dict()],
+                "attestations": [items[0].encode(), items[0].encode()],
             }
         )
     )
@@ -137,8 +137,8 @@ def test_the_tier_rises_above_unverified_only_with_verified_attestations():
     spec = block()
     verified = apply(everything())
     rejected = apply(everything(), key="other")
-    up = go(spec, verified.accepted, verified.to_dict())
-    down = go(spec, rejected.accepted, rejected.to_dict())
+    up = go(spec, verified.accepted, verified.encode())
+    down = go(spec, rejected.accepted, rejected.encode())
     assert up.documents["causal_claims.json"]["tier"] in (
         "attested",
         "confirmed",

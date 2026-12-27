@@ -24,7 +24,7 @@ def test_model_card_requires_review_and_preserves_evaluation_context():
         support="tabular_beta_library_inference",
     )
 
-    record = card.to_dict()
+    record = card.encode()
 
     assert record["review"] == "machine_generated_unreviewed"
     assert record["evaluation"]["test_metrics"]["roc_auc"] == 0.91

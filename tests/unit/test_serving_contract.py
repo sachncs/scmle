@@ -172,7 +172,7 @@ def test_the_artifact_digest_names_the_saved_manifest(bundle, tmp_path):
     folder = bundle.save(tmp_path / "saved")
     loaded = scmle.artifacts.bundle.Bundle.load(folder, trusted=True)
     assert provenance.digest(folder) == provenance.identify(
-        loaded.info.to_dict()
+        loaded.info.encode()
     )
     assert scmle.serving.server.Service(loaded).digest == (
         provenance.digest(folder)

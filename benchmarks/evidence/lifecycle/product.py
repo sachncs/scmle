@@ -272,7 +272,7 @@ class Product:
         )
         record["budget"] = budget.Alpha.create(
             self.config.level, self.config.level, tolerances=tolerances
-        ).to_dict()
+        ).encode()
         record["seed"] = seed
         sealing.inscribe(path, specification.parse(record))
         return path

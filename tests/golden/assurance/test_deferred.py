@@ -74,7 +74,7 @@ class TestBudget:
         golden.check(
             "deferred_budget",
             {
-                "alpha": alpha.to_dict(),
+                "alpha": alpha.encode(),
                 "parse": [
                     budget.parse("1/20", "a"),
                     golden.outcome(budget.parse, "x", "a"),

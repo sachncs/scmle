@@ -96,7 +96,7 @@ def test_assess_duplicates_report_and_exact_interval():
     ref = stats.binomtest(6, 106).proportion_ci(0.95)
     assert report.exact_interval == pytest.approx((ref.low, ref.high))
     assert report.near == 0 and report.cut == duplicates.DEFAULT_CUT
-    assert report.to_dict()["groups"] == 6
+    assert report.encode()["groups"] == 6
     plain = duplicates.assess(both)
     assert plain.conflicts == 0
 

@@ -67,7 +67,7 @@ def test_validation_messages_are_exact():
     with raises(ValueError, "lambda must be strictly between 0 and 1"):
         online_fdr.Saffron(ALPHA, lam=1)
     with raises(ValueError, "unexpected or missing rule fields"):
-        online_fdr.Settings.from_dict({"rule": "e-lond"})
+        online_fdr.Settings.decode({"rule": "e-lond"})
     with raises(
         ValueError,
         "rule must be one of ('e-lond', 'lord++', 'saffron', 'e-bh', "
@@ -83,7 +83,7 @@ def test_validation_messages_are_exact():
 def test_config_parse_errors_name_the_field():
     good = online_fdr.Settings(
         online_fdr.SAFFRON, ALPHA, w0=Fraction(1, 25)
-    ).to_dict()
+    ).encode()
     for field, label in (
         ("alpha", "alpha"),
         ("w0", "w0"),
@@ -91,7 +91,7 @@ def test_config_parse_errors_name_the_field():
     ):
         bad = {**good, field: "not-a-fraction"}
         with raises(ValueError, f"{label}: invalid fraction 'not-a-fraction'"):
-            online_fdr.Settings.from_dict(bad)
+            online_fdr.Settings.decode(bad)
 
 
 def test_alpha_one_is_a_valid_level():
@@ -335,7 +335,7 @@ def test_control_messages_are_exact():
 
 def test_result_dictionary_keys_and_round_trip_with_exceeds_true():
     result = controls.summarize("permuted_target", "strata", 4, (0,) * 20)
-    record = result.to_dict()
+    record = result.encode()
     assert set(record) == {
         "schema_version",
         "kind",
@@ -354,8 +354,8 @@ def test_result_dictionary_keys_and_round_trip_with_exceeds_true():
     }
     assert record["b"] == 20 and record["p95_interval_confidence"] == 0.9
     assert record["note"].startswith("The 95th percentile is estimated from B")
-    assert controls.Control.from_dict(record) == result
-    assert controls.Control.from_dict(record).exceeds is True
+    assert controls.Control.decode(record) == result
+    assert controls.Control.decode(record).exceeds is True
 
 
 def test_default_random_streams_are_the_documented_ones():

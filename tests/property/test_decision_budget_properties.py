@@ -66,8 +66,7 @@ def test_a_round_trip_keeps_every_level_bit_for_bit(alpha, count):
         )
     budget, ignored = scmle.assurance.ledger.budget.watch(budget, "champion")
     assert (
-        scmle.assurance.ledger.budget.Decision.from_dict(budget.to_dict())
-        == budget
+        scmle.assurance.ledger.budget.Decision.decode(budget.encode()) == budget
     )
 
 

@@ -98,11 +98,11 @@ def test_class_conditional_sets_keep_thin_classes_whole() -> None:
 
 def test_class_scores_survive_a_round_trip_and_old_records_load() -> None:
     calibrator = class_calibrator()
-    again = conformal.Calibrator.from_dict(calibrator.to_dict())
+    again = conformal.Calibrator.decode(calibrator.encode())
     assert again == calibrator
-    old = calibrator.to_dict()
+    old = calibrator.encode()
     del old["conditional"]
-    legacy = conformal.Calibrator.from_dict(old)
+    legacy = conformal.Calibrator.decode(old)
     assert legacy.sets(numpy.array([[0.5, 0.5]]), 0.9) == calibrator.sets(
         numpy.array([[0.5, 0.5]]), 0.9
     )

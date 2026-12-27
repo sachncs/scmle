@@ -629,7 +629,7 @@ def test_the_report_is_json_ready_and_says_it_is_not_proof():
     import json
 
     frame = world(21).assign(leak=lambda f: f.y + 0.0)
-    document = run(frame).to_dict()
+    document = run(frame).encode()
     assert "not proof" in document["note"]
     assert document["rule"] == "benjamini-yekutieli"
     assert document["suspects"] == ["leak"]

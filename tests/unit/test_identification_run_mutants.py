@@ -278,8 +278,8 @@ def test_the_claim_file_records_the_decision_and_hashes_the_others():
         "causal_claims.json",
     ]
     assert out.documents["identification_plan.json"] == {
-        **plan.to_dict(),
-        "causal_spec": spec.to_dict(),
+        **plan.encode(),
+        "causal_spec": spec.encode(),
     }
     assert out.documents["identification_report.json"] == {"r": 1}
     assert out.documents["falsification_report.json"] == {"f": 2}
@@ -630,7 +630,7 @@ def test_the_minimum_rows_come_from_the_shipped_certificate():
     shipped = certified.gate(run.stratify)
     assert found["gate"]["rows"] == shipped.rows
     unnamed = label(None)
-    assert unnamed["gate"] == shipped.to_dict()
+    assert unnamed["gate"] == shipped.encode()
     if shipped.status == "descriptive":
         assert unnamed["statement_gate"].endswith(shipped.reason)
 
@@ -942,7 +942,7 @@ def test_the_backdoor_sensitivity_is_the_linear_summary_on_c():
     frame["y"] = c["y"].to_numpy(dtype=float)
     expected = sensitivity.assess(
         frame, "t", "y", tuple(names), "fixed", 0.3, 0.9
-    ).to_dict()
+    ).encode()
     expected["scale"] = (
         "linear-model coefficient of the treatment on the rows of C; a "
         "description of how fragile that summary is, not of the AIPW "

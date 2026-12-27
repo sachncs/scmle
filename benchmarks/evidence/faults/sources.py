@@ -228,7 +228,7 @@ def ingesting(
     )
     bare = lab.folder / "charter.json"
     bare.write_text(
-        json.dumps({**bypass.CHARTER, "ingest": block.to_dict()}),
+        json.dumps({**bypass.CHARTER, "ingest": block.encode()}),
         encoding="utf-8",
     )
     key = lab.folder / "key.txt"

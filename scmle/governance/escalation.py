@@ -167,7 +167,7 @@ class Threshold:
         """Whether no threshold passed (``tau = +inf``)."""
         return math.isinf(self.tau)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """JSON-ready record (``+inf`` and NaN are written as ``null``).
 
         Returns:
@@ -399,7 +399,7 @@ class Curve:
     risk: numpy.ndarray
     aurc: float
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the curve to plain lists and a float.
 
         Returns:

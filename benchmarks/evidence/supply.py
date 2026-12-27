@@ -563,7 +563,7 @@ class Artifacts(Clause):
                 report = leaks.scan(
                     store, leaks.probes(frame, levels, made["secrets"])
                 )
-                summary = report.to_dict()
+                summary = report.encode()
                 records.append(
                     {
                         "table": name,

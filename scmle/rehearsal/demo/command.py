@@ -212,7 +212,7 @@ def main(arguments: list[str] | None = None) -> int:
         )
     options.workdir.mkdir(parents=True, exist_ok=True)
     (options.workdir / f"transcript-{options.action}.json").write_text(
-        json.dumps(transcript.to_dict(), indent=2, sort_keys=True, default=str),
+        json.dumps(transcript.encode(), indent=2, sort_keys=True, default=str),
         encoding="utf-8",
         newline="\n",
     )

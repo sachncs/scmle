@@ -88,7 +88,7 @@ class Relabelling(remedy.Remedy):
         record: records.Layout = {
             "unlabeled_rows": len(unlabeled),
             "confidence": data.confidence,
-            "outcome": None if outcome is None else outcome.to_dict(),
+            "outcome": None if outcome is None else outcome.encode(),
             "used": False,
         }
         if outcome is None or not outcome.accepted:

@@ -77,7 +77,7 @@ def test_round_trip_and_wrong_kind_errors():
     predicted, observed = noisy_regression(200, rng)
     calibrator = conformal.Calibrator.calibrate(observed, predicted)
 
-    restored = conformal.Calibrator.from_dict(calibrator.to_dict())
+    restored = conformal.Calibrator.decode(calibrator.encode())
 
     assert restored == calibrator
     with pytest.raises(ValueError, match="classification"):

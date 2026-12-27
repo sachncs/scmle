@@ -151,7 +151,7 @@ def test_only_exploration_hypotheses_can_be_registered():
 
 def test_spec_validation_and_round_trip():
     s = spec("signal")
-    assert scmle.assurance.ledger.ledger.Test.from_dict(s.to_dict()) == s
+    assert scmle.assurance.ledger.ledger.Test.decode(s.encode()) == s
     assert len(s.digests.code) == 64
     with pytest.raises(ValueError, match="direction"):
         scmle.assurance.ledger.ledger.Test.create(
@@ -161,10 +161,10 @@ def test_spec_validation_and_round_trip():
         scmle.assurance.ledger.ledger.Test.create(
             name=" ", family="f", statistic="spearman", null="x"
         )
-    record = s.to_dict()
+    record = s.encode()
     record["extra"] = 1
     with pytest.raises(ValueError, match="unexpected"):
-        scmle.assurance.ledger.ledger.Test.from_dict(record)
+        scmle.assurance.ledger.ledger.Test.decode(record)
 
 
 def test_the_file_reloads_replays_and_continues(tmp_path):

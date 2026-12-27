@@ -297,7 +297,7 @@ def main(arguments: list[str] | None = None) -> int:
     options = parse_options(arguments)
     if options.smoke:
         report = smoke.run_smoke(options.runs, options.seed, options.full)
-        print(json.dumps(report.to_dict(), indent=2))
+        print(json.dumps(report.encode(), indent=2))
         return 0 if report.ok else 1
     if options.check:
         return run_check(options)

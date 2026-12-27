@@ -59,7 +59,7 @@ def test_replay_is_deterministic_and_matches_the_dict_round_trip(
     rule, alpha, horizon, values
 ):
     first = config(rule, alpha, horizon)
-    second = online_fdr.Settings.from_dict(first.to_dict())
+    second = online_fdr.Settings.decode(first.encode())
     assert online_fdr.replay(first, evidence(values)) == online_fdr.replay(
         second, evidence(values)
     )

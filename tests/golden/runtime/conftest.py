@@ -19,6 +19,8 @@ from typing import Any
 
 import pytest
 
+from tests.golden import codec
+
 FOLDER = pathlib.Path(__file__).parent / "data"
 REPOSITORY = pathlib.Path(__file__).resolve().parents[3]
 SWITCH = "SCMLE_GOLDEN_RECORD"
@@ -120,10 +122,9 @@ class Golden:
 
     def inspect(self, value: Any) -> Any:
         """Returns an object's type and public attributes, cleaned."""
-        mapping = getattr(value, "to_dict", None)
-        if callable(mapping):
+        if codec.Codec.encodes(value):
             try:
-                return self.clean(mapping())
+                return self.clean(value.encode())
             except Exception as error:  # noqa: BLE001 -- recorded as output
                 return self.clean(error)
         fields = getattr(value, "__dict__", None)

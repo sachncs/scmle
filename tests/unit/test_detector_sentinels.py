@@ -122,5 +122,5 @@ def test_alpha_is_validated():
 
 def test_report_serialises():
     frame = pandas.DataFrame({"t": ["N/A"] * 3 + ["a"] * 10})
-    record = sentinels.hunt(frame).to_dict()
+    record = sentinels.hunt(frame).encode()
     assert record["findings"][0]["kind"] == "dictionary"

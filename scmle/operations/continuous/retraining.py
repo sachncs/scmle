@@ -60,7 +60,7 @@ class Retraining(feeding.Feeding):
                 "retrain_review",
                 self.clock(),
                 batch=batch,
-                **decision.to_dict(),
+                **decision.encode(),
             )
             return decision
         self.alarms = alarms
@@ -79,7 +79,7 @@ class Retraining(feeding.Feeding):
         )
         self.proposed = batch
         self.history.record(
-            "retrain_decision", self.clock(), batch=batch, **decision.to_dict()
+            "retrain_decision", self.clock(), batch=batch, **decision.encode()
         )
         return decision
 
@@ -141,7 +141,7 @@ class Retraining(feeding.Feeding):
         for row in self.loop.ledger.rows:
             if row["kind"] != deployment_ledger.ATTESTATION:
                 continue
-            reply = deployment_ledger.Attestation.from_dict(row["body"])
+            reply = deployment_ledger.Attestation.decode(row["body"])
             if (
                 reply.escalation == escalation_id
                 and reply.decision in never_list.ALLOWING

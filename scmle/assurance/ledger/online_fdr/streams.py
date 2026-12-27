@@ -227,12 +227,12 @@ class Allocation:
         """Builds the JSON-ready settings of both streams.
 
         Returns:
-            The `Settings.to_dict` record of each stream, which carries its
+            The `Settings.encode` record of each stream, which carries its
             declared horizon.
         """
         return {
-            DISCOVERY: self.discovery.to_dict(),
-            PROMOTION: self.promotion.to_dict(),
+            DISCOVERY: self.discovery.encode(),
+            PROMOTION: self.promotion.encode(),
         }
 
     @classmethod
@@ -251,6 +251,6 @@ class Allocation:
         if set(record) != {DISCOVERY, PROMOTION}:
             raise errors.InputError("unexpected or missing streams")
         return cls(
-            settings.Settings.from_dict(record[DISCOVERY]),
-            settings.Settings.from_dict(record[PROMOTION]),
+            settings.Settings.decode(record[DISCOVERY]),
+            settings.Settings.decode(record[PROMOTION]),
         )

@@ -130,12 +130,12 @@ class TestSignals:
         golden.check(
             "operations_signals_monitor",
             {
-                "healthy": [r.to_dict() for r in healthy.evaluate(start + 20)],
-                "scarce": [r.to_dict() for r in scarce.evaluate(start + 5)],
-                "drifted": [r.to_dict() for r in drifted.evaluate(start + 1)],
-                "missing": [r.to_dict() for r in missing.evaluate(start + 1)],
-                "failing": [r.to_dict() for r in failing.evaluate(start + 20)],
-                "expired": [r.to_dict() for r in failing.evaluate(start + 500)],
+                "healthy": [r.encode() for r in healthy.evaluate(start + 20)],
+                "scarce": [r.encode() for r in scarce.evaluate(start + 5)],
+                "drifted": [r.encode() for r in drifted.evaluate(start + 1)],
+                "missing": [r.encode() for r in missing.evaluate(start + 1)],
+                "failing": [r.encode() for r in failing.evaluate(start + 20)],
+                "expired": [r.encode() for r in failing.evaluate(start + 500)],
             },
         )
 
@@ -182,7 +182,7 @@ class TestSignals:
                 ],
                 "measure": signals.measure(profile, frames[0]),
                 "quality": [
-                    r.to_dict()
+                    r.encode()
                     for r in signals.quality(
                         profile, frames, signals.Thresholds(), 30
                     )
@@ -216,7 +216,7 @@ class TestClassify:
             "blind": {name: "unseen" for name, *rest in window.names},
         }
         found = {
-            name: classify.classify(window.rows(**states)).to_dict()
+            name: classify.classify(window.rows(**states)).encode()
             for name, states in cases.items()
         }
         breach = classify.classify(window.rows(server_error_rate="breach"))
@@ -382,7 +382,7 @@ class TestNotify:
         golden.check(
             "operations_notify",
             {
-                "delivered": delivered.to_dict(),
+                "delivered": delivered.encode(),
                 "request": {
                     "url": request.url,
                     "headers": dict(request.headers),
@@ -401,21 +401,21 @@ class TestNotify:
                     notify.verify("shared-secret", {}, request.body, 1000.0),
                 ],
                 "sign": notify.sign("k", "1000", b"{}"),
-                "retried": retried.to_dict(),
+                "retried": retried.encode(),
                 "retrywaits": flaky.waits,
-                "refused": refused.to_dict(),
+                "refused": refused.encode(),
                 "routed": [
-                    d.to_dict()
+                    d.encode()
                     for d in notify.Notifier(pager, ticket).notify(note)
                 ],
                 "warning": [
-                    d.to_dict()
+                    d.encode()
                     for d in notify.Notifier(pager, ticket).notify(
                         dict(note, severity="warning")
                     )
                 ],
                 "missing": [
-                    d.to_dict()
+                    d.encode()
                     for d in notify.Notifier(None, ticket).notify(note)
                 ],
                 "bad": [
@@ -448,8 +448,8 @@ class TestRespond:
         golden.check(
             "operations_respond",
             {
-                "breach": breach.to_dict(),
-                "quiet": quiet.to_dict(),
+                "breach": breach.encode(),
+                "quiet": quiet.encode(),
                 "retained": desk.retained(),
                 "unknown": golden.attempt(
                     desk.act, "inc-x", "op", "acknowledged", "n"
@@ -698,14 +698,14 @@ class TestEvaluation:
         golden.check(
             "operations_continuous_evaluation",
             {
-                "decision": decision.to_dict(),
+                "decision": decision.encode(),
                 "found": evaluation.find(),
                 "trained": trained,
                 "called": called,
                 "nominations": evaluation.nominations(),
                 "history": evaluation.history.rows(),
                 "kinds": [r["kind"] for r in loop.ledger.rows],
-                "refused": refused.to_dict(),
+                "refused": refused.encode(),
                 "calls": plane.calls,
             },
         )
@@ -729,9 +729,9 @@ class TestController:
         golden.check(
             "operations_controller",
             {
-                "first": first.to_dict(),
-                "again": again.to_dict(),
-                "idle": idle.to_dict(),
+                "first": first.encode(),
+                "again": again.encode(),
+                "idle": idle.encode(),
                 "status": machine.status(),
                 "rows": [
                     {"kind": r["kind"], "body": r["body"]}

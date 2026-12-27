@@ -99,7 +99,7 @@ def test_a_verdict_is_recorded_under_exact_keys():
     verdict = select.Verdict(
         "iv", False, ("a",), ("b", "c"), ("because",), checked=True
     )
-    assert verdict.to_dict() == {
+    assert verdict.encode() == {
         "strategy": "iv",
         "eligible": False,
         "missing": {"assumptions": ["a"], "design": ["b", "c"]},
@@ -115,7 +115,7 @@ def test_a_verdict_is_recorded_under_exact_keys():
 
 def test_the_plan_record_of_an_identified_run_has_no_refusal_fields():
     plan = select.select(block())
-    record = plan.to_dict()
+    record = plan.encode()
     assert set(record) == {
         "status",
         "primary",
@@ -129,7 +129,7 @@ def test_the_plan_record_of_an_identified_run_has_no_refusal_fields():
     assert record["multiverse"] == []
     assert record["order"] == list(select.STRATEGIES)
     assert record["chartered"] is False
-    assert record["strategies"] == [v.to_dict() for v in plan.verdicts]
+    assert record["strategies"] == [v.encode() for v in plan.verdicts]
     assert [s["strategy"] for s in record["strategies"]] == list(
         select.STRATEGIES
     )
@@ -137,7 +137,7 @@ def test_the_plan_record_of_an_identified_run_has_no_refusal_fields():
 
 def test_the_plan_record_of_a_refusal_adds_the_estimate_action_and_note():
     plan = select.select(block(assumptions=("positivity",)))
-    record = plan.to_dict()
+    record = plan.encode()
     assert record["status"] == "not_identified"
     assert record["primary"] is None
     assert record["estimate"] is None
@@ -263,7 +263,7 @@ def test_a_valid_adjustment_set_is_verified():
     plan = select.select(block(), good)
     assert plan.primary == "backdoor_aipw"
     assert plan.verdict("backdoor_aipw").reasons == ()
-    assert plan.to_dict()["strategies"][1]["adjustment_checked_by_dag"] is True
+    assert plan.encode()["strategies"][1]["adjustment_checked_by_dag"] is True
 
 
 def test_a_graph_that_cannot_judge_the_set_gives_its_error_as_the_reason():
@@ -322,8 +322,8 @@ def test_a_chartered_order_is_kept_and_the_first_eligible_leads():
     assert plan.multiverse == ("backdoor_aipw",)
     assert [v.strategy for v in plan.verdicts] == list(plan.order)
     assert plan.status == "identified"
-    assert plan.to_dict()["chartered"] is True
-    assert plan.to_dict()["multiverse"] == ["backdoor_aipw"]
+    assert plan.encode()["chartered"] is True
+    assert plan.encode()["multiverse"] == ["backdoor_aipw"]
 
 
 def test_the_refusal_report_lists_what_each_strategy_lacks():

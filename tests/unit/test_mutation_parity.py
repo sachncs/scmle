@@ -32,7 +32,7 @@ def test_a_differing_label_is_named_by_record() -> None:
     expected = {"labels": [1], "probability_of_class_1": [0.9]}
     tolerance = parity.Tolerance(probability=0.01)
     found = parity.compare(expected, [0], [[0.1, 0.9]], tolerance)
-    assert found.to_dict() == {
+    assert found.encode() == {
         "passed": False,
         "records": 1,
         "error": 0.0,

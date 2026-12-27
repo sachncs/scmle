@@ -108,8 +108,8 @@ def test_the_default_report_has_no_trimming_record() -> None:
 
 
 def test_a_default_policy_record_has_no_trimming_key() -> None:
-    assert "trimming" not in sequential.Config().to_dict()
-    assert sequential.Config(trimming="crump").to_dict()["trimming"] == "crump"
+    assert "trimming" not in sequential.Config().encode()
+    assert sequential.Config(trimming="crump").encode()["trimming"] == "crump"
 
 
 def test_a_trimmed_estimation_reads_back_from_its_record(

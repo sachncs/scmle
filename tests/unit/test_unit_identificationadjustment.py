@@ -174,7 +174,7 @@ def test_backdoor_sensitivity_assesses_the_linear_summary_on_c():
     frame["y"] = c["y"].to_numpy(dtype=float)
     expected = sensitivity.assess(
         frame, "t", "y", names, "strongest_observed", 1.0, 0.9
-    ).to_dict()
+    ).encode()
     scale = out.pop("scale")
     assert out == expected
     assert scale.startswith("linear-model coefficient of the treatment")

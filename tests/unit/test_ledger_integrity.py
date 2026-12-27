@@ -567,13 +567,13 @@ class TestReuse:
 
     def test_the_limits_round_trip_and_stay_out_of_an_unset_budget(self):
         plain = budget.Alpha.create(0.05, 0.1)
-        assert "reuse" not in plain.to_dict()
-        assert budget.Alpha.from_dict(plain.to_dict()) == plain
+        assert "reuse" not in plain.encode()
+        assert budget.Alpha.decode(plain.encode()) == plain
         limited = budget.Alpha.create(0.05, 0.1, reuse=budget.Reuse(3, 2))
-        assert limited.to_dict()["reuse"] == {"queries": 3, "budget": 2}
-        assert budget.Alpha.from_dict(limited.to_dict()) == limited
+        assert limited.encode()["reuse"] == {"queries": 3, "budget": 2}
+        assert budget.Alpha.decode(limited.encode()) == limited
         charter = make_charter(budget=limited)
-        assert type(charter).from_dict(charter.to_dict()) == charter
+        assert type(charter).decode(charter.encode()) == charter
         assert make_charter().digest != charter.digest
 
     @pytest.mark.parametrize(

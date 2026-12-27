@@ -421,7 +421,7 @@ def test_unmapped_words_give_a_complete_unknown_verdict():
     assert verdict.questions == (
         "which column is 'warehouse'? found no column",
     )
-    assert verdict.to_dict()["blocks"] is True
+    assert verdict.encode()["blocks"] is True
 
 
 def test_a_matching_unit_reports_its_columns_and_reason():
@@ -579,7 +579,7 @@ def test_match_columns_follow_the_table_order_not_the_alphabet():
 
 def test_a_verdict_serializes_every_field_and_whether_it_blocks():
     verdict = grain.Verdict(grain.UNKNOWN, "u", ("a", "b"), "why", ("q1", "q2"))
-    assert verdict.to_dict() == {
+    assert verdict.encode() == {
         "verdict": "unknown",
         "unit": "u",
         "columns": ["a", "b"],
@@ -588,15 +588,15 @@ def test_a_verdict_serializes_every_field_and_whether_it_blocks():
         "blocks": True,
     }
     match = grain.Verdict(grain.MATCH, "u", ("a",), "ok")
-    assert match.to_dict()["questions"] == []
-    assert match.to_dict()["blocks"] is False
+    assert match.encode()["questions"] == []
+    assert match.encode()["blocks"] is False
     assert grain.Verdict(grain.FINER, "u", (), "r").blocks is False
     assert grain.Verdict(grain.COARSER, "u", (), "r").blocks is True
 
 
 def test_a_scan_serializes_keys_ties_and_state():
     scan = empty_scan(keys=[candidate(("a",)), candidate(("b",))], done=2)
-    document = scan.to_dict()
+    document = scan.encode()
     assert document["table"] == "t"
     assert document["rows"] == 10
     assert document["keys"][0] == {

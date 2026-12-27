@@ -89,7 +89,7 @@ def test_an_invalid_estimand_is_rejected(changes, message):
 
 
 def test_an_estimand_serialises_with_short_column_keys():
-    record = make_estimand().to_dict()
+    record = make_estimand().encode()
     assert record["subject"] == "subject_id"
     assert record["time"] == "time"
     assert record["treatment"] == "treatment"
@@ -97,7 +97,7 @@ def test_an_estimand_serialises_with_short_column_keys():
 
 
 def test_a_default_config_has_the_documented_policy():
-    assert declaration.Config().to_dict() == {
+    assert declaration.Config().encode() == {
         "confidence": 0.95,
         "clip": 0.01,
         "missingness": "reject",
@@ -207,7 +207,7 @@ def test_a_period_accepts_boundary_values_and_serialises_nested():
         propensity_max=1.0,
         iterations=1,
     )
-    assert edge.to_dict() == {
+    assert edge.encode() == {
         "period": "0",
         "estimate": 1.0,
         "se": 0.0,
@@ -671,9 +671,9 @@ def fitted():
 
 
 def test_a_report_round_trips_through_its_dictionary(fitted):
-    record = fitted.to_dict()
+    record = fitted.encode()
     assert record["rows"] == {"received": 180, "used": 180, "dropped": 0}
-    assert report.Estimation.from_dict(record) == fitted
+    assert report.Estimation.decode(record) == fitted
     assert report.NESTED["digests"] == {"raw_input_fingerprint": "frame"}
 
 

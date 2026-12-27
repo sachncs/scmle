@@ -121,7 +121,7 @@ def test_policy_and_junit_parser_are_deterministic(tmp_path: Path):
         json.dumps(
             {
                 "schema_version": 1,
-                "tests": {quarantine.test_id: quarantine.to_dict()},
+                "tests": {quarantine.test_id: quarantine.encode()},
             }
         ),
         encoding="utf-8",

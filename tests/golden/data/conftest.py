@@ -20,6 +20,8 @@ import pandas
 import pytest
 import threadpoolctl
 
+from tests.golden import codec
+
 DIRECTORY = pathlib.Path(__file__).parent / "data"
 DIGITS = 12
 ADDRESS = re.compile(r" at 0x[0-9a-fA-F]+")
@@ -135,8 +137,8 @@ class Golden:
             return f"{value.__module__}.{value.__qualname__}"
         if inspect.ismethod(value) or inspect.isfunction(value):
             raise TypeError(f"a callable is not an observation: {value!r}")
-        if callable(getattr(value, "to_dict", None)):
-            return {"class": type(value).__name__, "dict": self.plain(value.to_dict())}
+        if codec.Codec.encodes(value):
+            return {"class": type(value).__name__, "dict": self.plain(value.encode())}
         return {"class": type(value).__name__, "repr": self.scrub(repr(value))}
 
     def check(self, label, value):

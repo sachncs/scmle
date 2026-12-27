@@ -249,13 +249,13 @@ def test_config_round_trips_and_rejects_bad_records():
         lam=Fraction(2, 5),
         kappa=0.3,
     )
-    again = online_fdr.Settings.from_dict(config.to_dict())
+    again = online_fdr.Settings.decode(config.encode())
     assert again == config
     assert isinstance(again.build(), online_fdr.Saffron)
-    record = config.to_dict()
+    record = config.encode()
     record["extra"] = 1
     with pytest.raises(ValueError, match="unexpected"):
-        online_fdr.Settings.from_dict(record)
+        online_fdr.Settings.decode(record)
     with pytest.raises(ValueError, match="rule"):
         online_fdr.Settings("bonferroni", ALPHA)
 

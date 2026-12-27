@@ -48,7 +48,7 @@ class Tick:
     missed: tuple[float, ...]
     deferred: tuple[float, ...]
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds a JSON-ready form.
 
         Returns:

@@ -105,7 +105,7 @@ def test_a_fragile_planted_effect_is_not_tested_on_c(tmp_path):
     stage_two = result.confirmation.second
     assert set(stage_two["withdrawn"]) == {fragile_id}
     assert stage_two["rule"]["applied"] is True
-    assert stage_two["rule"]["thresholds"] == stability.DEFAULT_RULE.to_dict()
+    assert stage_two["rule"]["thresholds"] == stability.DEFAULT_RULE.encode()
     assert stage.applied and stage.note.startswith("applied before C")
     claims = json.loads((tmp_path / confirm.CLAIMS_FILE).read_text())
     assert claims["second"]["family_sha256"] == stage_two["family_sha256"]
@@ -194,9 +194,9 @@ def test_thresholds_other_than_the_certified_rule_never_withdraw():
     assert not stage.applied
     assert stage.note.startswith("requested but not applied")
     assert result.confirmation.second["withdrawn"] == {}
-    assert result.confirmation.second["rule"]["thresholds"] == loose.to_dict()
+    assert result.confirmation.second["rule"]["thresholds"] == loose.encode()
     document = report.stability_report(stage.found, stage.note)
-    assert document["rule"] == loose.to_dict()
+    assert document["rule"] == loose.encode()
     assert document["certificate"]["note"] == stage.found.note
 
 

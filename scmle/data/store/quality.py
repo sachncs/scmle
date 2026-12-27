@@ -105,7 +105,7 @@ class Finding:
     rows: tuple[int, ...]
     detail: str
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the finding to plain data.
 
         Returns:
@@ -141,12 +141,12 @@ class Assessment:
     rows_in: int
     rows_out: int
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Converts the report to plain data.
 
         Returns:
             A dict with the stage, `snapshot`, dataset, decision, row counts
-            as `rows.{received, used}` and the `Finding.to_dict` results.
+            as `rows.{received, used}` and the `Finding.encode` results.
         """
         return {
             "stage": self.stage,
@@ -154,7 +154,7 @@ class Assessment:
             "dataset": self.dataset,
             "decision": self.decision,
             "rows": {"received": self.rows_in, "used": self.rows_out},
-            "findings": [finding.to_dict() for finding in self.findings],
+            "findings": [finding.encode() for finding in self.findings],
         }
 
 
@@ -773,7 +773,7 @@ class Gate:
         """
         if self.store is None:
             return
-        body = json.dumps(report.to_dict(), indent=2, sort_keys=True).encode()
+        body = json.dumps(report.encode(), indent=2, sort_keys=True).encode()
         self.store.put(
             f"{QUALITY_PREFIX}/{record.identifier}-{report.stage}.json", body
         )

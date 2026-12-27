@@ -205,7 +205,7 @@ class TestRobust:
         assert found.diagnostics["degrees_of_freedom"] > 1
 
     def test_the_policy_record_keeps_the_continuous_fields(self):
-        record = Worlds.policy().to_dict()
+        record = Worlds.policy().encode()
         assert record["estimator"] == "continuous_aipw_ate"
         assert record["treatment"] == 0
         assert record["assumptions"]["continuous"] == ASSUMPTIONS

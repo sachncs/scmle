@@ -62,7 +62,7 @@ class TestSnapshot:
                                   "t": pandas.to_datetime(["2026-01-01"]), "o": [object()]})
         observed = {
             "frame": frame,
-            "record": record.to_dict(),
+            "record": record.encode(),
             "child": child.lineage == (record.identifier,),
             "stale": [stale.freshness, stale.age],
             "drifted": [drifted.conforms, drifted.schema_digest == CONTRACT.digest],
@@ -93,7 +93,7 @@ class TestQuality:
         observed = {}
         frame, record = Store.prepared(store)
         gate = quality.Gate([quality.Schema(), quality.Freshness(), quality.Rows(3), quality.Keys()], store)
-        observed["clean"] = {stage.value: gate.run(frame, record, CONTRACT, stage).report.to_dict() for stage in quality.Stage}
+        observed["clean"] = {stage.value: gate.run(frame, record, CONTRACT, stage).report.encode() for stage in quality.Stage}
         frame, record = Store.prepared(store, hours=9)
         observed["stale"] = golden.capture(
             quality.Gate([quality.Freshness(policy=quality.Severity.FAIL)], store).run, frame, record, CONTRACT, quality.Stage.TRAIN
@@ -104,7 +104,7 @@ class TestQuality:
         result = rows.run(frame, record, CONTRACT, quality.Stage.INFERENCE)
         observed["quarantine"] = {
             "frame": result.frame,
-            "report": result.report.to_dict(),
+            "report": result.report.encode(),
             "held": store.get(f"quarantine/{record.identifier}/rows-inference.csv")[0],
         }
         frame, record = Store.prepared(store, "id,amount,region\n1,1.0,north\n")
@@ -115,15 +115,15 @@ class TestQuality:
             "blocked": golden.capture(permissive.run, frame, record, CONTRACT, quality.Stage.TRAIN),
             "locate": permissive.locate(record.identifier),
             "release": golden.capture(permissive.release, record.identifier),
-            "after": permissive.run(frame, record, CONTRACT, quality.Stage.TRAIN).report.to_dict(),
+            "after": permissive.run(frame, record, CONTRACT, quality.Stage.TRAIN).report.encode(),
         }
         frame, record = Store.prepared(store, "id,amount,region\n1,,north\n2,2.0,south\n")
         warned = quality.Gate([quality.Nulls("amount", 0.1, policy=quality.Severity.WARN),
                                quality.Complete("amount", policy=quality.Severity.WARN)], store)
-        observed["warn"] = warned.run(frame, record, CONTRACT, quality.Stage.TRAIN).report.to_dict()
+        observed["warn"] = warned.run(frame, record, CONTRACT, quality.Stage.TRAIN).report.encode()
         frame, record = Store.prepared(store, CSV + "6,1.0,mars\n")
         member = quality.Gate([quality.Membership("region", ["north", "south"], policy=quality.Severity.QUARANTINE)], store)
-        observed["membership"] = member.run(frame, record, CONTRACT, quality.Stage.TRAIN).report.to_dict()
+        observed["membership"] = member.run(frame, record, CONTRACT, quality.Stage.TRAIN).report.encode()
         observed["stages"] = golden.capture(
             quality.Gate([quality.Rows(10, stages=[quality.Stage.TRAIN])], store).run,
             frame, record, CONTRACT, quality.Stage.INFERENCE,
@@ -160,7 +160,7 @@ class TestProcessing:
         checkpoint = make().restore()
         store.put("input/a.csv", (CSV + "7,1.0,south\n").encode())
         observed = {
-            "runs": [item.to_dict() for item in (first, second, third, fourth, copied)],
+            "runs": [item.encode() for item in (first, second, third, fourth, copied)],
             "outputs": outputs,
             "checkpoint": checkpoint,
             "encoded": processing.Checkpoint.decode(checkpoint.encode()) == checkpoint,

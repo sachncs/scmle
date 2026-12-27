@@ -108,7 +108,7 @@ def registration(
     body = {
         "hypothesis": f"{spec.estimand} of {spec.treatment} on "
         f"{spec.outcome} = 0",
-        "causal": spec.to_dict(),
+        "causal": spec.encode(),
         "strategy": plan.primary,
         "dag": None if dag is None else dag.digest(),
         "alpha_confirm": str(error_budget.confirmation.alpha),
@@ -232,7 +232,7 @@ def rig(
             raise errors.ConfigError("attestors need the charter hash")
         applied = credit(spec, plan, charter_hash, signing_key)
         attestors = applied.accepted
-        attestation_report = applied.to_dict()
+        attestation_report = applied.encode()
 
     def evaluate(
         features: pandas.DataFrame, target: pandas.Series

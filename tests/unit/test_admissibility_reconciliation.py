@@ -66,7 +66,7 @@ def test_an_explained_gap_passes_with_the_explanation_recorded():
     assert result.residual == pytest.approx(0.0)
     assert result.tier is Tier.ATTESTED
     assert result.check.decision is Decision.PASS
-    assert result.to_dict()["explanations"][0]["mechanism"] == "filter"
+    assert result.encode()["explanations"][0]["mechanism"] == "filter"
 
 
 def test_an_explanation_must_cover_the_gap_within_the_tolerance():
@@ -152,6 +152,6 @@ def test_the_dataset_gate_fails_on_any_unexplained_item():
         [item(1000.0, name="a"), item(800.0, name="b")]
     )
     assert not bad.passed
-    assert bad.to_dict()["passed"] is False
+    assert bad.encode()["passed"] is False
     assert len(bad.checks) == 2
     assert {c.seeds[2] for c in bad.checks} == {0, 1}

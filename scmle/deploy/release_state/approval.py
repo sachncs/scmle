@@ -97,7 +97,7 @@ class Approval(records.Records):
                 "approved",
                 current,
             )
-            entry["versions"][str(version)]["approval"] = approval.to_dict()
+            entry["versions"][str(version)]["approval"] = approval.encode()
             self.write(state)
             self.store.audit(
                 "release_state",

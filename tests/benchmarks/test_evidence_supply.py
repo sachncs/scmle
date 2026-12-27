@@ -672,7 +672,7 @@ def test_a_real_run_on_a_planted_table_is_scanned(tmp_path):
     assert report.probes["row"] >= 2 * supply.ROWS
     grouped = supply.tally(report)
     assert all(not g["path"].startswith("run_") for g in grouped)
-    assert "SCMLE_SIGNING_KEY" not in json.dumps(report.to_dict())
+    assert "SCMLE_SIGNING_KEY" not in json.dumps(report.encode())
     found = report.leaks()
     # A rare training level is kept only as its keyed token: no artifact
     # that once held one by name (the model schema, the drift reference,

@@ -121,7 +121,7 @@ def test_a_file_round_trips(tmp_path):
     item = attest()
     path = tmp_path / "attestations.json"
     path.write_text(
-        json.dumps({"schema_version": 2, "attestations": [item.to_dict()]})
+        json.dumps({"schema_version": 2, "attestations": [item.encode()]})
     )
 
     assert attestations.load(path) == (item,)
@@ -145,7 +145,7 @@ def test_a_malformed_file_is_refused(tmp_path, document):
 
 
 def test_two_attestations_for_one_column_are_refused(tmp_path):
-    record = attest().to_dict()
+    record = attest().encode()
     path = tmp_path / "a.json"
     path.write_text(
         json.dumps({"schema_version": 2, "attestations": [record, record]})
@@ -156,10 +156,10 @@ def test_two_attestations_for_one_column_are_refused(tmp_path):
 
 
 def test_a_record_with_an_unknown_field_is_refused():
-    record = {**attest().to_dict(), "extra": 1}
+    record = {**attest().encode(), "extra": 1}
 
     with pytest.raises(ValueError):
-        attestations.Affidavit.from_dict(record)
+        attestations.Affidavit.decode(record)
 
 
 def test_a_missing_file_is_a_value_error(tmp_path):
@@ -169,10 +169,10 @@ def test_a_missing_file_is_a_value_error(tmp_path):
 
 @pytest.mark.parametrize("lead", [True, "5", None])
 def test_a_lead_that_is_not_a_number_is_a_value_error(lead):
-    record = {**attest().to_dict(), "seconds": lead}
+    record = {**attest().encode(), "seconds": lead}
 
     with pytest.raises(ValueError, match="seconds"):
-        attestations.Affidavit.from_dict(record)
+        attestations.Affidavit.decode(record)
 
 
 def test_an_attestation_check_ignores_a_non_finite_statistic():

@@ -130,7 +130,7 @@ class Guard:
             raise RefusedError(
                 "grant", "the signature does not verify under a known key"
             )
-        row = self.ledger.commit(deployment_ledger.ENVELOPE, envelope.to_dict())
+        row = self.ledger.commit(deployment_ledger.ENVELOPE, envelope.encode())
         self.wrote()
         return row
 
@@ -188,7 +188,7 @@ class Guard:
         expires = deployment_ledger.parse(grant["expires"], "expires")
         if not issued <= today <= expires:
             return "not valid today"
-        if not self.verifies(deployment_ledger.Envelope.from_dict(grant)):
+        if not self.verifies(deployment_ledger.Envelope.decode(grant)):
             return "its signature does not verify"
         return None
 

@@ -214,7 +214,7 @@ def test_minority_count_can_make_a_large_set_underpowered():
 def test_report_is_json_serialisable():
     import json
 
-    payload = feasibility(500).to_dict()
+    payload = feasibility(500).encode()
     assert json.loads(json.dumps(payload))["verdict"] in {
         "feasible",
         "downgrade",

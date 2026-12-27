@@ -185,7 +185,7 @@ class Desk(memory.Memory):
             raise terms.RefusalError(
                 "the reply is expired or dated in the future"
             )
-        self.ledger.commit(deployment_ledger.ATTESTATION, attestation.to_dict())
+        self.ledger.commit(deployment_ledger.ATTESTATION, attestation.encode())
         self.save()
         allowed = attestation.decision in never_list.ALLOWING
         return terms.Consequence(

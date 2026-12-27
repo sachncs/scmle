@@ -127,4 +127,4 @@ def test_excludes_follows_the_headline_set():
     assert out.excludes(0.0) and not out.excludes(2.0)
     weak = iv.estimate(world(300, 7, 0.0), "d", "y", "z")
     assert weak.headline == "anderson_rubin" and not weak.excludes(2.0)
-    assert set(weak.to_dict()) >= {"low", "high"}
+    assert set(weak.encode()) >= {"low", "high"}

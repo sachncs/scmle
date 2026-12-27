@@ -52,7 +52,7 @@ class Spread:
     std: float
     range: float
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the JSON-ready record.
 
         Returns:
@@ -80,7 +80,7 @@ class Sensitivity:
     noise: dict[float, float]
     decay: float
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the JSON-ready record.
 
         Returns:
@@ -88,9 +88,9 @@ class Sensitivity:
             keyed by the level as text, and the decay.
         """
         return {
-            "seed": self.seed.to_dict(),
-            "resample": self.resample.to_dict(),
-            "split": self.split.to_dict(),
+            "seed": self.seed.encode(),
+            "resample": self.resample.encode(),
+            "split": self.split.encode(),
             "noise": {str(k): v for k, v in self.noise.items()},
             "decay": self.decay,
         }
