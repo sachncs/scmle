@@ -8,11 +8,11 @@ folder is absent (ERR-1).
 
 Two layouts exist. A detector store (`certificates.Store`) holds one
 certificate per detector, keyed by the hash of the detector's code
-(`review` reads it). A gate store holds, under `gates`, one measurement per
-gate key with `passed` and a `method_hash` over the package functions the
-gate rests on (`examine` reads it); its `code_hash` also covers harness code
-the package cannot hash, so only `method_hash` can tell an installed copy
-whether the certificate is current.
+(`Shelf.review` reads it). A gate store holds, under `gates`, one
+measurement per gate key with `passed` and a `method_hash` over the package
+functions the gate rests on (`Shelf.examine` reads it); its `code_hash`
+also covers harness code the package cannot hash, so only `method_hash` can
+tell an installed copy whether the certificate is current.
 
 Either reader returns a `Warrant`. It is `gating` only when every required
 certificate is on file, was measured on the current code and passed its
@@ -26,11 +26,14 @@ from collections.abc import Sequence
 import dataclasses
 import importlib.resources
 import json
+import logging
 import pathlib
 import typing
 
 from scmle.assurance.detectors import certificates
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 DIRECTORY = pathlib.Path(str(importlib.resources.files(__name__)))
 
@@ -60,7 +63,7 @@ class Document(typing.TypedDict, total=False):
     charter_inputs: dict[str, float]
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Warrant:
     """Whether a gate's certificate lets it act, and why.
 
@@ -78,178 +81,177 @@ class Warrant:
         """Whether the gate may act on its certified result."""
         return self.status is certificates.Authority.GATING
 
+    @classmethod
+    def descriptive(cls, reason: str) -> "Warrant":
+        """Builds a warrant that refuses the certified action.
 
-def descriptive(reason: str) -> Warrant:
-    """Builds a warrant that refuses the certified action.
+        Args:
+            reason: Why the certificate cannot be used.
 
-    Args:
-        reason: Why the certificate cannot be used.
-
-    Returns:
-        A `descriptive` warrant.
-    """
-    return Warrant(certificates.Authority.DESCRIPTIVE, reason)
+        Returns:
+            A `descriptive` warrant.
+        """
+        logger.info("certificate refuses its action: %s", reason)
+        return cls(status=certificates.Authority.DESCRIPTIVE, reason=reason)
 
 
-def locate(name: str, directory: pathlib.Path | None) -> pathlib.Path:
-    """The path of a store, read from `DIRECTORY` at call time.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Shelf:
+    """One certificate store file and the gate checks that read it.
 
-    Args:
+    Attributes:
         name: File name of the store.
-        directory: Folder holding it, or None for the shipped stores.
-
-    Returns:
-        The path.
+        directory: Folder holding it, or None for the shipped stores, read
+            from `DIRECTORY` at call time.
     """
-    return (DIRECTORY if directory is None else directory) / name
 
+    name: str
+    directory: pathlib.Path | None = None
 
-def read(path: pathlib.Path) -> Document:
-    """Reads a gate store as a JSON object.
+    @property
+    def path(self) -> pathlib.Path:
+        """The path of the store, read from `DIRECTORY` at call time."""
+        return (DIRECTORY if self.directory is None else self.directory) / (
+            self.name
+        )
 
-    Args:
-        path: The store file.
+    def read(self) -> Document:
+        """Reads the store as a JSON object.
 
-    Returns:
-        The document.
+        Returns:
+            The document.
 
-    Raises:
-        InputError: If the file is not JSON or not an object.
-    """
-    try:
-        document = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as error:
-        raise errors.InputError(f"{path.name} is not JSON: {error}") from error
-    if not isinstance(document, dict):
-        raise errors.InputError(f"{path.name} is not a JSON object")
-    return typing.cast("Document", document)
+        Raises:
+            InputError: If the file is not JSON or not an object.
+        """
+        path = self.path
+        try:
+            document = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as error:
+            logger.debug("certificate store %s is not JSON", path.name)
+            raise errors.InputError(
+                f"{path.name} is not JSON: {error}"
+            ) from error
+        if not isinstance(document, dict):
+            logger.debug("certificate store %s is not an object", path.name)
+            raise errors.InputError(f"{path.name} is not a JSON object")
+        return typing.cast("Document", document)
 
+    def inputs(self) -> dict[str, float]:
+        """The charter inputs the store was measured under.
 
-def inputs(
-    name: str, directory: pathlib.Path | None = None
-) -> dict[str, float]:
-    """The charter inputs a gate store was measured under.
+        Returns:
+            The numeric entries of the `charter_inputs` object, empty when
+            the store has none or the file is missing. A non-numeric entry
+            is left out, so a gate comparing it finds no match and refuses.
+        """
+        if not self.path.is_file():
+            return {}
+        found = self.read().get("charter_inputs")
+        if not isinstance(found, dict):
+            return {}
+        return {
+            key: float(value)
+            for key, value in found.items()
+            if isinstance(value, int | float) and not isinstance(value, bool)
+        }
 
-    Args:
-        name: File name of the store.
-        directory: Folder holding it; the shipped stores when None.
+    def examine(self, gates: Mapping[str, str]) -> Warrant:
+        """Reads the store as a gate store and checks the named gates.
 
-    Returns:
-        The numeric entries of the `charter_inputs` object, empty when the
-        store has none or the file is missing. A non-numeric entry is left
-        out, so a gate comparing it finds no match and refuses.
-    """
-    path = locate(name, directory)
-    if not path.is_file():
-        return {}
-    found = read(path).get("charter_inputs")
-    if not isinstance(found, dict):
-        return {}
-    return {
-        key: float(value)
-        for key, value in found.items()
-        if isinstance(value, int | float) and not isinstance(value, bool)
-    }
+        Args:
+            gates: Gate key to the current hash of the package functions the
+                gate rests on.
 
+        Returns:
+            `gating` when the file exists and every key has an entry whose
+            `method_hash` equals the given hash and which passed; otherwise
+            a `descriptive` warrant whose reason names the first problem.
 
-def examine(
-    name: str,
-    gates: Mapping[str, str],
-    directory: pathlib.Path | None = None,
-) -> Warrant:
-    """Reads a gate store and checks the named gates.
-
-    Args:
-        name: File name of the store.
-        gates: Gate key to the current hash of the package functions the
-            gate rests on.
-        directory: Folder holding the store; the shipped stores when None.
-
-    Returns:
-        `gating` when the file exists and every key has an entry whose
-        `method_hash` equals the given hash and which passed; otherwise a
-        `descriptive` warrant whose reason names the first problem.
-
-    Raises:
-        InputError: If the file is not a JSON object with a `gates` object.
-    """
-    path = locate(name, directory)
-    if not path.is_file():
-        return descriptive(f"{name} not found at {path}")
-    entries = read(path).get("gates")
-    if not isinstance(entries, dict):
-        raise errors.InputError(f"{name} has no gates object")
-    for key, current in gates.items():
-        entry = entries.get(key)
-        if not isinstance(entry, dict):
-            return descriptive(f"{name} has no certificate for gate {key}")
-        if "method_hash" not in entry:
-            return descriptive(
-                f"{name} gate {key} is stale: it records no method hash of "
-                "the package code it measured"
-            )
-        if entry["method_hash"] != current:
-            return descriptive(
-                f"{name} gate {key} is stale: the code changed since it was "
-                "measured"
-            )
-        if entry.get("passed") is not True:
-            return descriptive(
-                f"{name} gate {key} missed its pre-registered floor"
-            )
-    return Warrant(
-        certificates.Authority.GATING,
-        f"{name} gates {', '.join(gates)} passed on the current code",
-    )
-
-
-def review(
-    name: str,
-    detectors: Mapping[str, tuple[str, Sequence[str]]],
-    directory: pathlib.Path | None = None,
-) -> Warrant:
-    """Reads a detector store and checks the named detectors.
-
-    Args:
-        name: File name of the store.
-        detectors: Detector id to its current code hash and the defect types
-            it must be certified for.
-        directory: Folder holding the store; the shipped stores when None.
-
-    Returns:
-        `gating` when the store loads and every detector has a current
-        certificate that passed for every listed defect type; otherwise a
-        `descriptive` warrant whose reason names the first problem.
-    """
-    path = locate(name, directory)
-    if not path.is_file():
-        return descriptive(f"{name} not found at {path}")
-    try:
-        store = certificates.Store.load(path)
-    except (
-        certificates.CertificateError,
-        errors.InputError,
-        json.JSONDecodeError,
-        KeyError,
-        OSError,
-    ) as error:
-        # handled: an unreadable store makes the gate descriptive, and the
-        # reason names the error
-        return descriptive(f"{name} is unreadable ({error})")
-    for detector, (digest, defects) in detectors.items():
-        state = store.state(detector, digest)
-        if state is not certificates.Freshness.CURRENT:
-            return descriptive(f"{name} certificate for {detector} is {state}")
-        for defect in defects:
-            if store.status(detector, digest, defect) is not (
-                certificates.Authority.GATING
-            ):
-                return descriptive(
-                    f"{name} certificate for {detector} did not pass for "
-                    f"{defect}"
+        Raises:
+            InputError: If the file is not a JSON object with a `gates`
+                object.
+        """
+        name, path = self.name, self.path
+        if not path.is_file():
+            return Warrant.descriptive(f"{name} not found at {path}")
+        entries = self.read().get("gates")
+        if not isinstance(entries, dict):
+            logger.debug("certificate store %s has no gates object", name)
+            raise errors.InputError(f"{name} has no gates object")
+        for key, current in gates.items():
+            entry = entries.get(key)
+            if not isinstance(entry, dict):
+                return Warrant.descriptive(
+                    f"{name} has no certificate for gate {key}"
                 )
-    return Warrant(
-        certificates.Authority.GATING,
-        f"{name} certificates for {', '.join(detectors)} are current and "
-        "passed",
-    )
+            if "method_hash" not in entry:
+                return Warrant.descriptive(
+                    f"{name} gate {key} is stale: it records no method hash "
+                    "of the package code it measured"
+                )
+            if entry["method_hash"] != current:
+                return Warrant.descriptive(
+                    f"{name} gate {key} is stale: the code changed since it "
+                    "was measured"
+                )
+            if entry.get("passed") is not True:
+                return Warrant.descriptive(
+                    f"{name} gate {key} missed its pre-registered floor"
+                )
+        logger.info("certificate store %s gates its action", name)
+        return Warrant(
+            status=certificates.Authority.GATING,
+            reason=f"{name} gates {', '.join(gates)} passed on the current "
+            "code",
+        )
+
+    def review(
+        self, detectors: Mapping[str, tuple[str, Sequence[str]]]
+    ) -> Warrant:
+        """Reads the store as a detector store and checks the detectors.
+
+        Args:
+            detectors: Detector id to its current code hash and the defect
+                types it must be certified for.
+
+        Returns:
+            `gating` when the store loads and every detector has a current
+            certificate that passed for every listed defect type; otherwise
+            a `descriptive` warrant whose reason names the first problem.
+        """
+        name, path = self.name, self.path
+        if not path.is_file():
+            return Warrant.descriptive(f"{name} not found at {path}")
+        try:
+            store = certificates.Store.load(path)
+        except (
+            certificates.CertificateError,
+            errors.InputError,
+            json.JSONDecodeError,
+            KeyError,
+            OSError,
+        ) as error:
+            # handled: an unreadable store makes the gate descriptive, and
+            # the reason names the error
+            return Warrant.descriptive(f"{name} is unreadable ({error})")
+        for detector, (digest, defects) in detectors.items():
+            state = store.state(detector, digest)
+            if state is not certificates.Freshness.CURRENT:
+                return Warrant.descriptive(
+                    f"{name} certificate for {detector} is {state}"
+                )
+            for defect in defects:
+                if store.status(detector, digest, defect) is not (
+                    certificates.Authority.GATING
+                ):
+                    return Warrant.descriptive(
+                        f"{name} certificate for {detector} did not pass "
+                        f"for {defect}"
+                    )
+        logger.info("certificate store %s gates its action", name)
+        return Warrant(
+            status=certificates.Authority.GATING,
+            reason=f"{name} certificates for {', '.join(detectors)} are "
+            "current and passed",
+        )
