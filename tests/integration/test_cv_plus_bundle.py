@@ -35,20 +35,18 @@ def test_a_small_regression_run_stores_the_fold_models(result):
 
 def test_cv_plus_intervals_cover_new_rows(result):
     fresh = world(2000, 1)
-    band = result.bundle.predict_interval(
-        fresh[["x"]], coverage=0.9, method="cv_plus"
-    )
+    band = result.bundle.interval(fresh[["x"]], coverage=0.9, method="cv_plus")
     covered = ((fresh.y >= band.lower) & (fresh.y <= band.upper)).mean()
     assert covered >= 0.86
 
 
 def test_cv_plus_survives_saving_and_loading(result, tmp_path):
     grid = pandas.DataFrame({"x": [1.0, 5.0, 9.0]})
-    expected = result.bundle.predict_interval(grid, method="cv_plus")
+    expected = result.bundle.interval(grid, method="cv_plus")
     result.bundle.save(tmp_path / "copy")
     loaded = scmle.artifacts.bundle.Bundle.load(tmp_path / "copy", trusted=True)
     pandas.testing.assert_frame_equal(
-        loaded.predict_interval(grid, method="cv_plus"), expected
+        loaded.interval(grid, method="cv_plus"), expected
     )
 
 
@@ -67,4 +65,4 @@ def test_a_bundle_without_the_models_says_so(result):
         result.bundle.pipeline, result.bundle.schema, result.bundle.info
     )
     with pytest.raises(errors.ArtifactError, match="no CV\\+ fold models"):
-        plain.predict_interval(pandas.DataFrame({"x": [1.0]}), method="cv_plus")
+        plain.interval(pandas.DataFrame({"x": [1.0]}), method="cv_plus")

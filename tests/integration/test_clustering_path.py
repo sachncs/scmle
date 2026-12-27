@@ -86,7 +86,7 @@ def test_a_bundle_of_another_task_is_refused(tmp_path):
     schema.write_text(text, "utf-8")
     manifest = folder / bundle.MANIFEST_FILE
     record = json.loads(manifest.read_text("utf-8"))
-    record["files"][bundle.SCHEMA_FILE] = bundle.shasum(schema)
+    record["files"][bundle.SCHEMA_FILE] = bundle.Manifest.checksum(schema)
     manifest.write_text(json.dumps(record), "utf-8")
 
     with pytest.raises(errors.ArtifactError, match="not a clustering"):

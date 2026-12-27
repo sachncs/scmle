@@ -822,7 +822,7 @@ class StubBundle:
 
     novelty = None
 
-    def predict_set(self, features, coverage):
+    def sets(self, features, coverage):
         return [["a", "b"] if w else ["a"] for w in features["wide"]]
 
 

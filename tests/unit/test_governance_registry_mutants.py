@@ -195,7 +195,7 @@ def test_a_version_record_defaults_to_an_unsigned_unaddressed_one():
 
 def test_the_content_id_is_the_hash_of_the_manifest(trained, tmp_path):
     root = trained.save(tmp_path / "b", signing_key=KEY)
-    expected = bundle.shasum(root / bundle.MANIFEST_FILE)
+    expected = bundle.Manifest.checksum(root / bundle.MANIFEST_FILE)
     assert registry.identify(root) == expected
     assert registry.identify(str(root)) == expected
 

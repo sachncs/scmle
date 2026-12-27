@@ -267,7 +267,6 @@ def test_verification_happens_before_anything_is_deserialized(
         raise AssertionError("deserialization before verification")
 
     monkeypatch.setattr(joblib, "load", forbidden)
-    monkeypatch.setattr(bundle.joblib, "load", forbidden)
     corrupted = copy_of(signed_service, tmp_path)
     with (corrupted / "model" / "pipeline.joblib").open("ab") as handle:
         handle.write(b"x")

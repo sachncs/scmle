@@ -42,10 +42,10 @@ def test_weighted_intervals_need_attached_weights(result):
         result.bundle.pipeline, result.bundle.schema, result.bundle.info
     )
     with pytest.raises(errors.ArtifactError, match="conformal"):
-        plain.predict_interval(world(5, 3)[["x"]], shift=True)
+        plain.interval(world(5, 3)[["x"]], shift=True)
     result.bundle.weights = None
     with pytest.raises(errors.ArtifactError, match="no shift weights"):
-        result.bundle.predict_interval(world(5, 3)[["x"]], shift=True)
+        result.bundle.interval(world(5, 3)[["x"]], shift=True)
 
 
 def test_a_mild_shift_gives_weighted_intervals_that_round_trip(
@@ -55,15 +55,13 @@ def test_a_mild_shift_gives_weighted_intervals_that_round_trip(
     stored = result.bundle.tilt(rows[["x"]], world(400, 6, centre=0.3)[["x"]])
     assert stored.columns == ("x",)
     fresh = world(1500, 7, centre=0.3)
-    band = result.bundle.predict_interval(
-        fresh[["x"]], coverage=0.9, shift=True
-    )
+    band = result.bundle.interval(fresh[["x"]], coverage=0.9, shift=True)
     covered = ((fresh.y >= band.lower) & (fresh.y <= band.upper)).mean()
     assert covered >= 0.85
     result.bundle.save(tmp_path / "copy")
     loaded = scmle.artifacts.bundle.Bundle.load(tmp_path / "copy", trusted=True)
     pandas.testing.assert_frame_equal(
-        loaded.predict_interval(fresh[["x"]], coverage=0.9, shift=True), band
+        loaded.interval(fresh[["x"]], coverage=0.9, shift=True), band
     )
 
 
@@ -89,6 +87,6 @@ def test_an_extreme_shift_is_refused_and_nothing_is_stored(result):
 
 def test_residual_is_the_only_method_with_weights(result):
     with pytest.raises(errors.ArtifactError, match="residual"):
-        result.bundle.predict_interval(
+        result.bundle.interval(
             world(5, 3)[["x"]], method="quantile", shift=True
         )

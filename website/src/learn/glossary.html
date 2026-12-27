@@ -215,7 +215,7 @@
 <p><strong>Why it matters.</strong> Descriptive output is information, not a promise.</p>
 <h3 id="conformal-prediction-sets-and-intervals">conformal (prediction sets and intervals)</h3>
 <p><strong>Meaning.</strong> A method that wraps any model's predictions in an interval or a set that is right at a promised rate, such as 90 percent.</p>
-<p><strong>Example.</strong> <code>bundle.predict_interval(rows, coverage=0.9)</code> for a number; <code>bundle.predict_set(rows, coverage=0.9)</code> for a category.</p>
+<p><strong>Example.</strong> <code>bundle.interval(rows, coverage=0.9)</code> for a number; <code>bundle.sets(rows, coverage=0.9)</code> for a category.</p>
 <p><strong>Why it matters.</strong> It tells you how unsure each single answer is. The promise holds when new data looks like the data used for calibration.</p>
 <h3 id="shift-drift">shift, drift</h3>
 <p><strong>Meaning.</strong> Shift: the new data differs from the training data. Drift: the same thing happening over time in production.</p>

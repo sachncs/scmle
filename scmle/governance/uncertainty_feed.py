@@ -78,7 +78,7 @@ class Feed:
         the bundle has a `novelty` detector that marks it out of
         distribution; without one no row is novel. The set of every row is
         stored by case id for `mature`. A bundle that cannot produce
-        classification sets fails in `predict_set` (an `ArtifactError`).
+        classification sets fails in `sets` (an `ArtifactError`).
 
         Args:
             features: The served rows.
@@ -94,7 +94,7 @@ class Feed:
         """
         if len(case_ids) != len(features):
             raise errors.InputError("one case id per row")
-        found = self.bundle.predict_set(features, self.nominal)
+        found = self.bundle.sets(features, self.nominal)
         sizes = [max(len(item), 1) for item in found]
         novelty = getattr(self.bundle, "novelty", None)
         novel = (

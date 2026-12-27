@@ -96,7 +96,7 @@ def test_project_run_persists_separate_estimation_evidence(tmp_path):
     parameter_node = graph.nodes["parameter-estimation"]
     assert parameter_node.digest == restored.digest()
     assert parameter_node.attributes["artifact"] == "parameter_estimation.json"
-    assert graph.nodes["evaluation"].digest == bundle.shasum(
+    assert graph.nodes["evaluation"].digest == bundle.Manifest.checksum(
         result.directory / "evaluation.json"
     )
     assert graph.reachable("snapshot", "parameter-estimation")

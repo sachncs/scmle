@@ -260,7 +260,7 @@ def identify(bundle_directory: str | pathlib.Path) -> str:
         The SHA-256 of the bundle's manifest file.
     """
     manifest = pathlib.Path(bundle_directory) / bundle.MANIFEST_FILE
-    return bundle.shasum(manifest)
+    return bundle.Manifest.checksum(manifest)
 
 
 class Store:
@@ -356,7 +356,9 @@ class Store:
         bundle.Bundle.load(
             bundle_directory, trusted=trusted, signing_key=signing_key
         )
-        signed = bundle.verify(pathlib.Path(bundle_directory), signing_key)
+        signed = bundle.Signature.verify(
+            pathlib.Path(bundle_directory), signing_key
+        )
         content_id = identify(bundle_directory)
         with self.lock:
             return self.enroll(

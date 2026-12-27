@@ -95,7 +95,7 @@ def audit(model_directory: pathlib.Path) -> None:
         path = model_directory / name
         if not path.is_file():
             raise errors.ArtifactError(f"missing {name}")
-        if bundle.shasum(path) != recorded:
+        if bundle.Manifest.checksum(path) != recorded:
             raise errors.ArtifactError(
                 f"checksum mismatch: {name} was modified or corrupted"
             )
@@ -134,7 +134,7 @@ def inspect(folder: str | pathlib.Path, environ: Mapping[str, str]) -> Verified:
     key = signing.Signer.lookup(environ)
     refuse(key, production, environ.get(ALLOW_PUBLISHED_KEY) == "1")
     digest = provenance.digest(model_directory)
-    signed = bundle.verify(model_directory, key)
+    signed = bundle.Signature.verify(model_directory, key)
     if not signed and (production or not trusted):
         raise errors.ArtifactError(
             "refusing to load an unauthenticated bundle: it is pickle-based "

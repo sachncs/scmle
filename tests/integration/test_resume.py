@@ -199,7 +199,7 @@ def test_tracking_database_records_runs_trials_and_lineage(
     } <= set(lineage)
 
     for name, digest in lineage.items():
-        assert bundle.shasum(first.directory / name) == digest
+        assert bundle.Manifest.checksum(first.directory / name) == digest
 
 
 def test_custom_tracker_is_honoured(binary_frame, tmp_path):

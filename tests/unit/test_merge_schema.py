@@ -21,9 +21,9 @@ def features():
 
 def schema():
     pipeline = types.SimpleNamespace(classes_=[0, 1])
-    return model.describe(
-        pipeline, PLAN, features(), "y", "binary", None, "", None, None
-    )
+    return model.Training(
+        plan=PLAN, features=features(), target="y", task="binary"
+    ).describe(pipeline)
 
 
 def test_a_rare_level_is_stored_as_its_token():
@@ -40,9 +40,9 @@ def test_a_rare_level_is_stored_as_its_token():
 def test_a_schema_with_no_rare_level_has_no_salt():
     pipeline = types.SimpleNamespace(classes_=[0, 1])
     frame = features().iloc[:-1]
-    found = model.describe(
-        pipeline, PLAN, frame, "y", "binary", None, "", None, None
-    )
+    found = model.Training(
+        plan=PLAN, features=frame, target="y", task="binary"
+    ).describe(pipeline)
     assert found.categories == {"cat": ["a", "b"]}
     assert found.salt == ""
 

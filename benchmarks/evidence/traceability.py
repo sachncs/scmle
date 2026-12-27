@@ -98,7 +98,9 @@ def resign(bundle: pathlib.Path, manifest: dict[str, Any]) -> None:
     path = bundle / layout.MANIFEST_FILE
     path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     signature = json.loads((bundle / seal.SIGNATURE_FILE).read_text("utf-8"))
-    signature["signature"] = seal.sign(path.read_bytes(), SIGNING_KEY.encode())
+    signature["signature"] = seal.Signature(key=SIGNING_KEY.encode()).sign(
+        path.read_bytes()
+    )
     (bundle / seal.SIGNATURE_FILE).write_text(
         json.dumps(signature), encoding="utf-8"
     )

@@ -66,7 +66,7 @@ class Tracing(bracketing.Bracketing):
             lineage.Node(
                 identifier="model",
                 kind=lineage.Kind.MODEL,
-                digest=scmle.artifacts.bundle.shasum(pipeline_path),
+                digest=scmle.artifacts.bundle.Manifest.checksum(pipeline_path),
                 attributes={"model_family": selected.model},
             ),
             ("split", "trains"),
@@ -76,7 +76,7 @@ class Tracing(bracketing.Bracketing):
             lineage.Node(
                 identifier="evaluation",
                 kind=lineage.Kind.EVALUATION,
-                digest=scmle.artifacts.bundle.shasum(
+                digest=scmle.artifacts.bundle.Manifest.checksum(
                     store.path("evaluation.json")
                 ),
                 attributes={"artifact": "evaluation.json"},
@@ -89,7 +89,9 @@ class Tracing(bracketing.Bracketing):
             lineage.Node(
                 identifier="bundle",
                 kind=lineage.Kind.BUNDLE,
-                digest=scmle.artifacts.bundle.shasum(model_manifest_path),
+                digest=scmle.artifacts.bundle.Manifest.checksum(
+                    model_manifest_path
+                ),
                 attributes={
                     "artifact": "model/" + scmle.artifacts.bundle.MANIFEST_FILE
                 },
@@ -171,7 +173,7 @@ class Tracing(bracketing.Bracketing):
             lineage.Node(
                 identifier="curation",
                 kind=lineage.Kind.CURATION,
-                digest=scmle.artifacts.bundle.shasum(
+                digest=scmle.artifacts.bundle.Manifest.checksum(
                     store.path("curation_report.json")
                 ),
                 attributes={"artifact": "curation_report.json"},
@@ -222,7 +224,8 @@ class Tracing(bracketing.Bracketing):
         if explanation_paths:
             explanation_identity = hashlib.sha256(
                 "\n".join(
-                    f"{path.name}:{scmle.artifacts.bundle.shasum(path)}"
+                    f"{path.name}:"
+                    f"{scmle.artifacts.bundle.Manifest.checksum(path)}"
                     for path in explanation_paths
                 ).encode("utf-8")
             ).hexdigest()
@@ -281,7 +284,7 @@ class Tracing(bracketing.Bracketing):
             "explanations/pairwise_interaction.html",
         )
         return {
-            name: scmle.artifacts.bundle.shasum(store.path(name))
+            name: scmle.artifacts.bundle.Manifest.checksum(store.path(name))
             for name in names
             if store.path(name).exists()
         }

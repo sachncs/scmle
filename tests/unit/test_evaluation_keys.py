@@ -195,9 +195,9 @@ def test_scope_writes_single_word_keys():
 
 def manifest() -> provenance.Manifest:
     return provenance.Manifest(
-        "logistic",
-        "v1",
-        "roc_auc",
+        model="logistic",
+        version="v1",
+        metric="roc_auc",
         params={"C": 1.0},
         threshold=0.4,
     )

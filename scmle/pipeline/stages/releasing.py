@@ -106,7 +106,9 @@ class Releasing(interface.Stage):
                     command=("scmle automated release evidence collector"),
                     artifact={
                         "path": reference,
-                        "sha256": scmle.artifacts.bundle.shasum(path),
+                        "sha256": scmle.artifacts.bundle.Manifest.checksum(
+                            path
+                        ),
                     },
                     result=scmle.contracts.evidence.Outcome.PASS,
                     reviewer="scmle.automation",

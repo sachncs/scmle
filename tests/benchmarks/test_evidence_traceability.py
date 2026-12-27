@@ -32,8 +32,8 @@ def trained(tmp_path_factory):
     """A trained run whose manifest records a clean tree.
 
     The suite may run in a dirty tree, and a bundle traces only when it was
-    built from a clean one (`provenance.obstacles`); the measurement itself
-    trains only in a clean tree (`traceability.build`).
+    built from a clean one (`provenance.Manifest.obstacles`); the
+    measurement itself trains only in a clean tree (`traceability.build`).
     """
     folder = test_trail_origin.train(tmp_path_factory.mktemp("trained"))
     bundle = test_trail_origin.bundle(folder)

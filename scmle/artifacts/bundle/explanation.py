@@ -1,7 +1,10 @@
 """Explaining predictions, recourse and what to label next."""
 
+import functools
+import logging
 import pathlib
 from typing import Any
+from typing import TYPE_CHECKING
 
 import numpy
 import pandas
@@ -12,7 +15,12 @@ from scmle.explainability import local
 import scmle.explainability.counterfactual
 import scmle.inference.mapping
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
 BINARY_CLASSES = 2
+
+logger = logging.getLogger(__name__)
 
 
 class Label:
@@ -145,6 +153,7 @@ class Explanation(core.Core):
         """
         rows = self.prepare(data, mapping)
         reference = self.prepare(background, mapping)
+        score: Callable[[pandas.DataFrame], numpy.ndarray]
         if self.schema.task == "regression":
             score = self.pipeline.predict
         else:
@@ -155,24 +164,26 @@ class Explanation(core.Core):
                         "a multiclass model needs class_label to explain"
                     )
                 class_label = classes[1]
-            column = classes.index(class_label)
-            estimator = self.calibrator or self.pipeline
-
-            def score(frame: pandas.DataFrame) -> numpy.ndarray:
-                """Scores rows for the explained output.
-
-                Args:
-                    frame: Rows to score.
-
-                Returns:
-                    The probability of the explained class (calibrated if a
-                    calibrator is attached).
-                """
-                return numpy.asarray(estimator.predict_proba(frame))[:, column]
-
+            score = functools.partial(
+                self.chance, column=classes.index(class_label)
+            )
         return local.Occlusion(score, self.schema.features).explain(
             rows, reference
         )
+
+    def chance(self, frame: pandas.DataFrame, column: int) -> numpy.ndarray:
+        """Scores prepared rows for one class, the output `explain` explains.
+
+        Args:
+            frame: Prepared rows to score.
+            column: The class's probability column.
+
+        Returns:
+            The probability of the class (calibrated if a calibrator is
+            attached).
+        """
+        estimator = self.calibrator or self.pipeline
+        return numpy.asarray(estimator.predict_proba(frame))[:, column]
 
     def counterfactual(
         self,

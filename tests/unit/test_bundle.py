@@ -550,7 +550,9 @@ def test_calibration_rejects_unknown_methods_and_regression(trained):
 
 
 def test_compatibility_checks_every_recorded_library():
-    info = scmle.artifacts.bundle.Manifest("m", "v1", "roc_auc")
+    info = scmle.artifacts.bundle.Manifest(
+        model="m", version="v1", metric="roc_auc"
+    )
     assert info.incompatibilities() == []
     older = dataclasses.replace(
         info, libraries={**info.libraries, "numpy": "1.0.0"}

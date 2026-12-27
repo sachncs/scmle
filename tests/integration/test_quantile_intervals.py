@@ -31,9 +31,7 @@ def result(tmp_path_factory):
 def test_quantile_intervals_reach_the_requested_coverage(result):
     fresh = heteroscedastic(2000, 1)
 
-    band = result.bundle.predict_interval(
-        fresh[["x"]], coverage=0.9, method="quantile"
-    )
+    band = result.bundle.interval(fresh[["x"]], coverage=0.9, method="quantile")
 
     covered = ((fresh.y >= band.lower) & (fresh.y <= band.upper)).mean()
     assert covered >= 0.86
@@ -42,7 +40,7 @@ def test_quantile_intervals_reach_the_requested_coverage(result):
 def test_quantile_intervals_are_wider_where_the_noise_is(result):
     grid = pandas.DataFrame({"x": [0.5, 9.5]})
 
-    band = result.bundle.predict_interval(grid, coverage=0.9, method="quantile")
+    band = result.bundle.interval(grid, coverage=0.9, method="quantile")
     width = (band.upper - band.lower).to_numpy()
 
     assert width[1] > 2 * width[0]
@@ -51,7 +49,7 @@ def test_quantile_intervals_are_wider_where_the_noise_is(result):
 def test_the_default_method_keeps_one_width_everywhere(result):
     grid = pandas.DataFrame({"x": [0.5, 9.5]})
 
-    band = result.bundle.predict_interval(grid, coverage=0.9)
+    band = result.bundle.interval(grid, coverage=0.9)
     width = (band.upper - band.lower).to_numpy()
 
     assert width[0] == pytest.approx(width[1])
@@ -59,18 +57,18 @@ def test_the_default_method_keeps_one_width_everywhere(result):
 
 def test_quantile_intervals_survive_saving_and_loading(result, tmp_path):
     grid = pandas.DataFrame({"x": [1.0, 5.0, 9.0]})
-    expected = result.bundle.predict_interval(grid, method="quantile")
+    expected = result.bundle.interval(grid, method="quantile")
 
     result.bundle.save(tmp_path / "copy")
     loaded = scmle.artifacts.bundle.Bundle.load(tmp_path / "copy", trusted=True)
 
     pandas.testing.assert_frame_equal(
-        loaded.predict_interval(grid, method="quantile"), expected
+        loaded.interval(grid, method="quantile"), expected
     )
 
 
 def test_unknown_methods_are_refused(result):
     with pytest.raises(errors.ArtifactError, match="unknown interval method"):
-        result.bundle.predict_interval(
+        result.bundle.interval(
             pandas.DataFrame({"x": [1.0]}), method="bootstrap"
         )

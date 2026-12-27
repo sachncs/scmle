@@ -105,12 +105,7 @@ def bundle(folder: pathlib.Path, key: str | None) -> None:
     (folder / layout.MANIFEST_FILE).write_text(text, encoding="utf-8")
     if key is not None:
         (folder / seal.SIGNATURE_FILE).write_text(
-            json.dumps(
-                {
-                    "algorithm": seal.SIGNATURE_ALGORITHM,
-                    "signature": seal.sign(text.encode(), key.encode()),
-                }
-            ),
+            json.dumps(seal.Signature(key=key.encode()).encode(text.encode())),
             encoding="utf-8",
         )
 
@@ -221,7 +216,7 @@ def roundtrip(tmp_path: pathlib.Path, key: str | None) -> Callable[[], object]:
 
 
 ATTACKS = {
-    "scmle.artifacts.bundle.archive:unpickle": Attack(bundled),
+    "scmle.artifacts.bundle.archive:Members.unpickle": Attack(bundled),
     "scmle.models.conformance:Audit.smoke": Attack(roundtrip, None),
     "scmle.models.deeplearning.estimators:Estimator.restore": Attack(
         checkpointed(torch.Classifier)

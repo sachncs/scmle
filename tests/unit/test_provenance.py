@@ -35,26 +35,28 @@ def repository(tmp_path):
 
 
 def test_a_committed_tree_is_clean(repository):
-    assert environment.state(repository) == environment.CLEAN
+    assert environment.Environment(root=repository).state() == environment.CLEAN
 
 
 def test_an_edited_tree_is_dirty(repository):
     (repository / "a.py").write_text("x = 2\n", encoding="utf-8")
-    assert environment.state(repository) == environment.DIRTY
+    assert environment.Environment(root=repository).state() == environment.DIRTY
 
 
 def test_an_untracked_file_makes_the_tree_dirty(repository):
     (repository / "b.py").write_text("y = 1\n", encoding="utf-8")
-    assert environment.state(repository) == environment.DIRTY
+    assert environment.Environment(root=repository).state() == environment.DIRTY
 
 
 def test_a_tree_outside_git_is_unknown(tmp_path):
-    assert environment.state(tmp_path) == environment.UNKNOWN
+    assert environment.Environment(root=tmp_path).state() == environment.UNKNOWN
 
 
 def test_absent_git_is_unknown_not_guessed(repository, monkeypatch):
     monkeypatch.setattr(environment.shutil, "which", lambda name: None)
-    assert environment.state(repository) == environment.UNKNOWN
+    assert (
+        environment.Environment(root=repository).state() == environment.UNKNOWN
+    )
 
 
 def test_a_failing_git_is_unknown(repository, monkeypatch):
@@ -62,11 +64,13 @@ def test_a_failing_git_is_unknown(repository, monkeypatch):
         raise subprocess.TimeoutExpired("git", environment.GIT_SECONDS)
 
     monkeypatch.setattr(environment.subprocess, "run", hang)
-    assert environment.state(repository) == environment.UNKNOWN
+    assert (
+        environment.Environment(root=repository).state() == environment.UNKNOWN
+    )
 
 
 def test_the_running_source_state_is_one_of_three():
-    assert environment.state() in {
+    assert environment.Environment.current().state() in {
         environment.CLEAN,
         environment.DIRTY,
         environment.UNKNOWN,
@@ -74,19 +78,21 @@ def test_the_running_source_state_is_one_of_three():
 
 
 def test_a_new_manifest_records_the_source_state():
-    manifest = provenance.Manifest("m", "v1", "f1")
-    assert manifest.tree == environment.state()
+    manifest = provenance.Manifest(model="m", version="v1", metric="f1")
+    assert manifest.tree == environment.Environment.current().state()
     assert manifest.encode()["tree"] == manifest.tree
 
 
 def test_an_old_manifest_reads_as_unknown_never_the_running_state():
-    stored = provenance.Manifest("m", "v1", "f1").encode()
+    stored = provenance.Manifest(model="m", version="v1", metric="f1").encode()
     del stored["tree"]
     assert provenance.Manifest.read(stored).tree == environment.UNKNOWN
 
 
 def test_a_manifest_round_trips_its_state():
-    manifest = provenance.Manifest("m", "v1", "f1", tree=environment.DIRTY)
+    manifest = provenance.Manifest(
+        model="m", version="v1", metric="f1", tree=environment.DIRTY
+    )
     assert provenance.Manifest.read(manifest.encode()) == manifest
 
 
@@ -101,27 +107,33 @@ def test_a_manifest_round_trips_its_state():
 )
 def test_a_dirty_or_unknown_build_is_not_rebuildable(tree, fragment):
     record = {"commit": "a" * environment.COMMIT_LENGTH, "tree": tree}
-    problems = provenance.obstacles(record)
+    problems = provenance.Manifest.obstacles(record)
     assert problems
     assert fragment in problems[0]
 
 
 def test_a_manifest_without_a_tree_is_not_rebuildable():
-    assert provenance.obstacles({"commit": "a" * 40})
+    assert provenance.Manifest.obstacles({"commit": "a" * 40})
 
 
 def test_a_missing_commit_is_not_rebuildable():
-    problems = provenance.obstacles({"commit": "", "tree": environment.CLEAN})
+    problems = provenance.Manifest.obstacles(
+        {"commit": "", "tree": environment.CLEAN}
+    )
     assert problems == ["the commit that built the bundle is unknown"]
 
 
 def test_a_clean_build_with_a_commit_is_rebuildable():
     record = {"commit": "a" * 40, "tree": environment.CLEAN}
-    assert provenance.obstacles(record) == []
+    assert provenance.Manifest.obstacles(record) == []
 
 
 def test_the_manifest_states_its_own_obstacles():
     manifest = provenance.Manifest(
-        "m", "v1", "f1", commit="a" * 40, tree=environment.CLEAN
+        model="m",
+        version="v1",
+        metric="f1",
+        commit="a" * 40,
+        tree=environment.CLEAN,
     )
-    assert provenance.obstacles(manifest.encode()) == []
+    assert provenance.Manifest.obstacles(manifest.encode()) == []

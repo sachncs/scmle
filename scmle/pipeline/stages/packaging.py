@@ -326,7 +326,7 @@ class Packaging(tracing.Tracing):
             profile,
             bundle,
             evaluation,
-            scmle.artifacts.bundle.shasum(
+            scmle.artifacts.bundle.Manifest.checksum(
                 store.path(f"model/{scmle.artifacts.bundle.MANIFEST_FILE}")
             ),
         )

@@ -539,7 +539,7 @@ class Regression(Calibrator):
         Returns:
             One absolute error per row.
         """
-        band = bundle.predict_interval(
+        band = bundle.interval(
             features, coverage=DEFAULT_COVERAGE, method="residual"
         )
         residuals: numpy.ndarray = numpy.abs(

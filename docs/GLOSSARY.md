@@ -446,8 +446,8 @@ whose error rates are known.
 
 **Meaning.** A method that wraps any model's predictions in an interval or a
 set that is right at a promised rate, such as 90 percent.
-**Example.** `bundle.predict_interval(rows, coverage=0.9)` for a number;
-`bundle.predict_set(rows, coverage=0.9)` for a category.
+**Example.** `bundle.interval(rows, coverage=0.9)` for a number;
+`bundle.sets(rows, coverage=0.9)` for a category.
 **Why it matters.** It tells you how unsure each single answer is. The promise
 holds when new data looks like the data used for calibration.
 

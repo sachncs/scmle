@@ -1,9 +1,11 @@
 """`Bundle`, a fitted pipeline with the schema and metadata to serve it."""
 
+import abc
 import dataclasses
+import logging
 import pathlib
-import platform
 from typing import Any
+from typing import ClassVar
 from typing import Self
 
 import numpy
@@ -12,11 +14,11 @@ from sklearn import calibration
 from sklearn import frozen
 
 from scmle.artifacts.bundle import archive
-from scmle.artifacts.bundle import environment
 from scmle.artifacts.bundle import explanation
 from scmle.artifacts.bundle import intervals
 from scmle.artifacts.bundle import outputs
 from scmle.artifacts.bundle import provenance
+from scmle.artifacts.bundle import special
 from scmle.contracts import artifacts
 from scmle.contracts import errors
 from scmle.contracts import tasks
@@ -30,186 +32,266 @@ PARITY_TOLERANCE = 1e-9
 DIRICHLET_MIN_CLASSES = 3
 MAX_KNOWN_CATEGORIES = 200
 
-
-def brier(
-    probabilities: numpy.ndarray,
-    labels: numpy.ndarray,
-    classes: tuple[Any, ...],
-) -> float:
-    """Computes the multiclass Brier score of predicted probabilities.
-
-    Args:
-        probabilities: Predicted class probabilities, one row per sample.
-        labels: True labels.
-        classes: Class labels in probability-column order.
-
-    Returns:
-        The mean over samples of the squared differences to the one-hot truth,
-        summed over classes (0 is perfect).
-    """
-    truth = (labels[:, None] == numpy.asarray(classes)[None, :]).astype(float)
-    return float(numpy.mean(numpy.sum((probabilities - truth) ** 2, axis=1)))
+logger = logging.getLogger(__name__)
 
 
-def levels(
-    frame: pandas.DataFrame, categorical: tuple[str, ...]
-) -> tuple[dict[str, list[str]], str]:
-    """The training categories a schema may store, rare ones as tokens.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Training:
+    """The training data a bundle's input contract is read from.
 
-    Args:
-        frame: Training features.
-        categorical: The categorical columns.
-
-    Returns:
-        Per column, at most `MAX_KNOWN_CATEGORIES` sorted levels, each level
-        seen fewer than `artifacts.FLOOR` times replaced by its keyed token
-        (`artifacts.Cloak.conceal`); and the token key, empty when no level was
-        replaced.
-    """
-    counts = {
-        column: frame[column].dropna().astype(str).value_counts().to_dict()
-        for column in categorical
-    }
-    cloak = artifacts.Cloak.derive(counts)
-    known = {
-        column: sorted(cloak.conceal(counts[column]).values())[
-            :MAX_KNOWN_CATEGORIES
-        ]
-        for column in categorical
-    }
-    tokened = any(
-        value.startswith(artifacts.MARK)
-        for stored in known.values()
-        for value in stored
-    )
-    return known, cloak.key if tokened else ""
-
-
-def describe(
-    pipeline: Any,
-    plan: scmle.contracts.data.Blueprint,
-    dev_features: pandas.DataFrame,
-    target: str,
-    task: str,
-    class_labels: tuple[Any, ...] | None,
-    graph_fingerprint: str,
-    group_column: str | None,
-    time_column: str | None,
-) -> artifacts.Interface:
-    """Builds the input contract of a fitted pipeline from its training data.
-
-    Args:
-        pipeline: Fitted pipeline.
+    Attributes:
         plan: Feature columns used.
-        dev_features: Training features (for dtypes and categories).
+        features: Training features (for dtypes and categories).
         target: Target column name.
         task: Task type value.
-        class_labels: Labels of the classes in probability-column order
-            when the pipeline works on codes (ordinal tasks), else None.
-        graph_fingerprint: Hash of the feature graph, if one was used.
-        group_column: Entity column for series features.
-        time_column: Ordering column for series features.
-
-    Returns:
-        The schema. A categorical column keeps at most
-        `MAX_KNOWN_CATEGORIES` of its sorted training categories; a level
-        seen fewer than `artifacts.FLOOR` times is kept as its keyed token
-        (`artifacts.Cloak.conceal`), and the schema's `salt` is the key when any
-        token is kept.
+        labels: Labels of the classes in probability-column order when the
+            pipeline works on codes (ordinal tasks), else None.
+        graph: Hash of the feature graph, if one was used.
+        group: Entity column for series features.
+        time: Ordering column for series features.
     """
-    computed = plan.engineered
-    series_names = {n.name for n in plan.series}
-    numeric = tuple(c for c in plan.numeric if c not in computed)
-    categorical = tuple(c for c in plan.categorical if c not in computed)
-    extra = tuple(
-        c
-        for c in plan.extras
-        if c not in computed and c not in numeric + categorical
-    )
-    series_columns = tuple(
-        c for c in (*plan.features, *plan.extras) if c in series_names
-    )
-    known, salt = levels(dev_features, categorical)
-    classes = getattr(pipeline, "classes_", None)
-    return artifacts.Interface(
-        target=target,
-        task=task,
-        numeric=numeric,
-        categorical=categorical,
-        dtypes={
-            c: str(dev_features[c].dtype) for c in (*numeric, *categorical)
-        },
-        categories=known,
-        classes=class_labels
-        if class_labels is not None
-        else None
-        if classes is None
-        else tuple(numpy.asarray(classes).tolist()),
-        extras=extra,
-        series=tuple(n.model_dump(mode="json") for n in plan.series),
-        derived=series_columns,
-        digests={"graph": graph_fingerprint} if graph_fingerprint else {},
-        group=group_column,
-        time=time_column,
-        targets=tuple(getattr(pipeline, "target_columns", ())),
-        optional=(
-            (pipeline.column,)
-            if isinstance(pipeline, thresholds.Segmenter)
-            else ()
-        ),
-        salt=salt,
-    )
+
+    plan: scmle.contracts.data.Blueprint
+    features: pandas.DataFrame
+    target: str
+    task: str
+    labels: tuple[Any, ...] | None = None
+    graph: str = ""
+    group: str | None = None
+    time: str | None = None
+
+    def levels(
+        self, categorical: tuple[str, ...]
+    ) -> tuple[dict[str, list[str]], str]:
+        """The training categories a schema may store, rare ones as tokens.
+
+        Args:
+            categorical: The categorical columns.
+
+        Returns:
+            Per column, at most `MAX_KNOWN_CATEGORIES` sorted levels, each
+            level seen fewer than `artifacts.FLOOR` times replaced by its
+            keyed token (`artifacts.Cloak.conceal`); and the token key, empty
+            when no level was replaced.
+        """
+        counts = {
+            column: self.features[column]
+            .dropna()
+            .astype(str)
+            .value_counts()
+            .to_dict()
+            for column in categorical
+        }
+        cloak = artifacts.Cloak.derive(counts)
+        known = {
+            column: sorted(cloak.conceal(counts[column]).values())[
+                :MAX_KNOWN_CATEGORIES
+            ]
+            for column in categorical
+        }
+        tokened = any(
+            value.startswith(artifacts.MARK)
+            for stored in known.values()
+            for value in stored
+        )
+        return known, cloak.key if tokened else ""
+
+    def describe(self, pipeline: Any) -> artifacts.Interface:
+        """Builds the input contract of a pipeline fitted on this data.
+
+        Args:
+            pipeline: Fitted pipeline.
+
+        Returns:
+            The schema. A categorical column keeps at most
+            `MAX_KNOWN_CATEGORIES` of its sorted training categories; a level
+            seen fewer than `artifacts.FLOOR` times is kept as its keyed token
+            (`artifacts.Cloak.conceal`), and the schema's `salt` is the key
+            when any token is kept.
+        """
+        plan = self.plan
+        computed = plan.engineered
+        names = {n.name for n in plan.series}
+        numeric = tuple(c for c in plan.numeric if c not in computed)
+        categorical = tuple(c for c in plan.categorical if c not in computed)
+        extra = tuple(
+            c
+            for c in plan.extras
+            if c not in computed and c not in numeric + categorical
+        )
+        derived = tuple(c for c in (*plan.features, *plan.extras) if c in names)
+        known, salt = self.levels(categorical)
+        classes = getattr(pipeline, "classes_", None)
+        return artifacts.Interface(
+            target=self.target,
+            task=self.task,
+            numeric=numeric,
+            categorical=categorical,
+            dtypes={
+                c: str(self.features[c].dtype) for c in (*numeric, *categorical)
+            },
+            categories=known,
+            classes=self.labels
+            if self.labels is not None
+            else None
+            if classes is None
+            else tuple(numpy.asarray(classes).tolist()),
+            extras=extra,
+            series=tuple(n.model_dump(mode="json") for n in plan.series),
+            derived=derived,
+            digests={"graph": self.graph} if self.graph else {},
+            group=self.group,
+            time=self.time,
+            targets=tuple(getattr(pipeline, "target_columns", ())),
+            optional=(
+                (pipeline.column,)
+                if isinstance(pipeline, thresholds.Segmenter)
+                else ()
+            ),
+            salt=salt,
+        )
 
 
-def stamp(
-    model_name: str,
-    model_version: str,
-    metric: str,
-    model_params: dict[str, Any] | None,
-    strategy: str,
-    decision_threshold: float | None,
-    seed: int | None,
-    configuration: str,
-    dataset: str,
-    split: str,
-) -> provenance.Manifest:
-    """Builds the manifest of a new bundle, with its build environment.
+class Calibration(abc.ABC):
+    """A probability calibrator fitted over a frozen pipeline.
 
-    Args:
-        model_name: Selected model family.
-        model_version: Bundle version label.
-        metric: Optimized metric name.
-        model_params: Hyperparameter overrides of the selected model.
-        strategy: Data strategy of the selected candidate.
-        decision_threshold: Optimized binary decision threshold, if any.
-        seed: Random seed of the run.
-        configuration: Hash of the run configuration.
-        dataset: Hash of the training data.
-        split: Fingerprint of the train and test split.
+    Each subclass registers under its `name`, the `method` argument of
+    `Bundle.calibrate` that selects it.
 
-    Returns:
-        The manifest. It also records every installed distribution, the
-        platform, the scmle commit and the math-library threads and BLAS in
-        use (ML-10), read before the tracked libraries are imported.
+    Attributes:
+        pipeline: The fitted pipeline whose probabilities are calibrated.
     """
-    threads, blas = environment.pools()
-    return provenance.Manifest(
-        model_name,
-        model_version,
-        metric,
-        params=model_params or {},
-        strategy=strategy,
-        threshold=decision_threshold,
-        environment=environment.inventory(),
-        platform=platform.platform(),
-        seed=seed,
-        configuration=configuration,
-        dataset=dataset,
-        split=split,
-        commit=environment.revision(),
-        threads=threads,
-        blas=blas,
-    )
+
+    registry: ClassVar[dict[str, type["Calibration"]]] = {}
+    name: ClassVar[str] = ""
+    # The fewest classes the method fits, and the refusal below that.
+    minimum: ClassVar[int] = 0
+    shortage: ClassVar[str] = ""
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a method under its name.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        Calibration.registry[cls.name] = cls
+
+    def __init__(self, pipeline: Any) -> None:
+        """Binds the pipeline.
+
+        Args:
+            pipeline: The fitted pipeline whose probabilities are calibrated.
+        """
+        self.pipeline = pipeline
+
+    @classmethod
+    def choose(cls, name: str, classes: tuple[Any, ...]) -> type["Calibration"]:
+        """Finds the method a name selects, for a model with these classes.
+
+        Args:
+            name: The method's name.
+            classes: The model's classes.
+
+        Returns:
+            The method's class.
+
+        Raises:
+            ConfigError: For an unknown method, or one that needs more
+                classes than the model has.
+        """
+        found = cls.registry.get(name)
+        if found is None:
+            logger.debug("refused the unknown calibration method %s", name)
+            raise errors.ConfigError(
+                f"unknown calibration method '{name}'; use sigmoid, "
+                "isotonic or dirichlet"
+            )
+        if len(classes) < found.minimum:
+            raise errors.ConfigError(found.shortage)
+        return found
+
+    @abc.abstractmethod
+    def fit(self, frame: pandas.DataFrame, labels: numpy.ndarray) -> Any:
+        """Fits the calibrator on labeled rows.
+
+        Args:
+            frame: The prepared rows.
+            labels: Their true labels.
+
+        Returns:
+            The fitted calibrator, with `predict_proba`.
+        """
+
+    @staticmethod
+    def brier(
+        probabilities: numpy.ndarray,
+        labels: numpy.ndarray,
+        classes: tuple[Any, ...],
+    ) -> float:
+        """Computes the multiclass Brier score of predicted probabilities.
+
+        Args:
+            probabilities: Predicted class probabilities, one row per sample.
+            labels: True labels.
+            classes: Class labels in probability-column order.
+
+        Returns:
+            The mean over samples of the squared differences to the one-hot
+            truth, summed over classes (0 is perfect).
+        """
+        truth = (labels[:, None] == numpy.asarray(classes)[None, :]).astype(
+            float
+        )
+        return float(
+            numpy.mean(numpy.sum((probabilities - truth) ** 2, axis=1))
+        )
+
+
+class Platt(Calibration):
+    """Platt scaling: a logistic map of the pipeline's probabilities."""
+
+    name = "sigmoid"
+
+    def fit(self, frame: pandas.DataFrame, labels: numpy.ndarray) -> Any:
+        """Fits scikit-learn's calibrator over the frozen pipeline.
+
+        Args:
+            frame: The prepared rows.
+            labels: Their true labels.
+
+        Returns:
+            The fitted `CalibratedClassifierCV`.
+        """
+        return calibration.CalibratedClassifierCV(
+            frozen.FrozenEstimator(self.pipeline), method=self.name
+        ).fit(frame, labels)
+
+
+class Isotonic(Platt):
+    """Isotonic regression of the pipeline's probabilities."""
+
+    name = "isotonic"
+
+
+class Dirichlet(Calibration):
+    """A full map over all class probabilities (multiclass only)."""
+
+    name = "dirichlet"
+    minimum = DIRICHLET_MIN_CLASSES
+    shortage = "dirichlet calibration needs three or more classes"
+
+    def fit(self, frame: pandas.DataFrame, labels: numpy.ndarray) -> Any:
+        """Fits the Dirichlet calibrator over the pipeline.
+
+        Args:
+            frame: The prepared rows.
+            labels: Their true labels.
+
+        Returns:
+            The fitted `dirichlet.Dirichlet`.
+        """
+        return dirichlet.Dirichlet(self.pipeline).fit(frame, labels)
 
 
 class Bundle(
@@ -217,6 +299,7 @@ class Bundle(
     intervals.Intervals,
     explanation.Explanation,
     outputs.Outputs,
+    special.Special,
 ):
     """A fitted pipeline plus the schema and metadata needed to serve it.
 
@@ -230,11 +313,11 @@ class Bundle(
         conformal: Conformal calibrator, if any.
         novelty: Novelty detector, if any.
         quantile: Quantile interval models, if any.
-        cv_plus: CV+ fold models, if any.
-        shift_weights: Covariate-shift weights, if attached.
-        coverage_report: Measured coverage of the stored intervals or sets on
-            the final test rows, if any.
-        history_lock: Serializes updates of the history.
+        plus: CV+ fold models, if any.
+        weights: Covariate-shift weights, if attached.
+        report: Measured coverage of the stored intervals or sets on the
+            final test rows, if any.
+        lock: Serializes updates of the history.
     """
 
     @classmethod
@@ -289,30 +372,29 @@ class Bundle(
             split: Fingerprint of the train and test split.
 
         Returns:
-            The bundle, with the manifest `stamp` writes.
+            The bundle, with the manifest `Manifest.stamp` writes.
         """
-        schema = describe(
-            pipeline,
-            plan,
-            dev_features,
-            target,
-            task,
-            class_labels,
-            graph_fingerprint,
-            group_column,
-            time_column,
-        )
-        info = stamp(
+        schema = Training(
+            plan=plan,
+            features=dev_features,
+            target=target,
+            task=task,
+            labels=class_labels,
+            graph=graph_fingerprint,
+            group=group_column,
+            time=time_column,
+        ).describe(pipeline)
+        info = provenance.Manifest.stamp(
             model_name,
             model_version,
             metric,
-            model_params,
-            strategy,
-            decision_threshold,
-            seed,
-            configuration,
-            dataset,
-            split,
+            params=model_params or {},
+            strategy=strategy,
+            threshold=decision_threshold,
+            seed=seed,
+            configuration=configuration,
+            dataset=dataset,
+            split=split,
         )
         bundle = cls(pipeline, schema, info, reference)
         if schema.series and history_source is not None:
@@ -354,38 +436,21 @@ class Bundle(
             or self.schema.task == tasks.Task.ORDINAL.value
         ):
             raise errors.ArtifactError("only classifiers can be calibrated")
-        if method not in ("sigmoid", "isotonic", "dirichlet"):
-            raise errors.ConfigError(
-                f"unknown calibration method '{method}'; use sigmoid, "
-                "isotonic or dirichlet"
-            )
-        if (
-            method == "dirichlet"
-            and len(self.schema.classes) < DIRICHLET_MIN_CLASSES
-        ):
-            raise errors.ConfigError(
-                "dirichlet calibration needs three or more classes"
-            )
+        kind = Calibration.choose(method, self.schema.classes)
         frame = self.prepare(data)
         labels = numpy.asarray(target)
         before = self.pipeline.predict_proba(frame)
-        if method == "dirichlet":
-            calibrator: Any = dirichlet.Dirichlet(self.pipeline).fit(
-                frame, labels
-            )
-        else:
-            calibrator = calibration.CalibratedClassifierCV(
-                frozen.FrozenEstimator(self.pipeline), method=method
-            ).fit(frame, labels)
+        calibrator = kind(self.pipeline).fit(frame, labels)
         after = calibrator.predict_proba(frame)
         self.calibrator = calibrator
         self.info = dataclasses.replace(
             self.info, calibration=f"{method} on {len(frame)} rows"
         )
+        logger.info("calibrated the bundle with %s", method)
         classes = self.schema.classes
         return {
-            "brier_before": brier(before, labels, classes),
-            "brier_after": brier(after, labels, classes),
+            "brier_before": Calibration.brier(before, labels, classes),
+            "brier_after": Calibration.brier(after, labels, classes),
             "ece_before": reliability.Confidence(
                 probabilities=before, labels=labels, classes=classes
             ).topclass()[0],

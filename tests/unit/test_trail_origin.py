@@ -128,7 +128,9 @@ def resign(path, manifest):
     target = path / layout.MANIFEST_FILE
     target.write_text(json.dumps(manifest), encoding="utf-8")
     signature = json.loads((path / seal.SIGNATURE_FILE).read_text("utf-8"))
-    signature["signature"] = seal.sign(target.read_bytes(), KEY.encode())
+    signature["signature"] = seal.Signature(key=KEY.encode()).sign(
+        target.read_bytes()
+    )
     (path / seal.SIGNATURE_FILE).write_text(json.dumps(signature), "utf-8")
 
 
@@ -234,7 +236,9 @@ def test_a_dirty_or_unknown_tree_fails_only_the_commit(folder, tree):
     report = check(folder)
     assert failed(report) == ["commit"]
     assert not report.traced
-    assert report.checks[2].problems == tuple(provenance.obstacles(manifest))
+    assert report.checks[2].problems == tuple(
+        provenance.Manifest.obstacles(manifest)
+    )
     assert "source tree" in report.checks[2].problems[0]
 
 

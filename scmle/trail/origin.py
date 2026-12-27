@@ -12,7 +12,7 @@ can be verified against something other than the manifest itself:
   configuration hash (and to the run provenance's);
 * commit: a full commit id that exists in the repository, whose
   ``pyproject.toml`` names the scmle version the bundle records, built from
-  a source tree recorded clean (`provenance.obstacles`);
+  a source tree recorded clean (`provenance.Manifest.obstacles`);
 * environment: the pins name scmle, scikit-learn, pandas and the tracked
   libraries at the versions the manifest records separately, and equal the
   lock the run's provenance kept.
@@ -377,7 +377,7 @@ class Commit(Link):
         built = records.manifest.get("scmle", "")
         if declared != built:
             return [f"commit {commit} declares {declared}, the bundle {built}"]
-        return provenance.obstacles(records.manifest)
+        return provenance.Manifest.obstacles(records.manifest)
 
 
 class Environment(Link):
@@ -560,7 +560,7 @@ def inspect(
         elif checksum(path) != digest:
             problems.append(f"{name} does not match its manifest digest")
     try:
-        signed = seal.verify(bundle, key)
+        signed = seal.Signature.verify(bundle, key)
     except errors.ArtifactError as error:
         # handled: recorded as an integrity problem; the bundle is unsigned
         problems.append(str(error))

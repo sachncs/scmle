@@ -24,7 +24,8 @@ from tests.unit import test_trail_origin
 
 def dirty():
     """Whether the tree is not clean as a build records it (`state`)."""
-    return environment.state(test_trail_origin.ROOT) != environment.CLEAN
+    tree = environment.Environment(root=test_trail_origin.ROOT).state()
+    return tree != environment.CLEAN
 
 
 def repository(folder):

@@ -1,5 +1,6 @@
-"""Scoring reports, exports and the task-specific predictions."""
+"""Scoring reports, exports, the scored history and novelty flags."""
 
+import logging
 import pathlib
 from typing import Any
 
@@ -8,39 +9,14 @@ import pandas
 
 from scmle.artifacts.bundle import core
 from scmle.contracts import errors
-from scmle.contracts import tasks
 from scmle.inference import export
 import scmle.inference.mapping
 
-
-def newest(
-    frame: pandas.DataFrame, entity: str | None, order: numpy.ndarray
-) -> numpy.ndarray:
-    """Finds the latest row of every series.
-
-    Args:
-        frame: The history rows.
-        entity: The entity column, or None for a single series.
-        order: The time of each row, in a sortable form.
-
-    Returns:
-        The positions of each series' latest row (the last in row order
-        among rows at the same time), ascending.
-    """
-    positions = numpy.arange(len(frame))
-    by_entity = (
-        frame[entity].astype(str).to_numpy()
-        if entity
-        else numpy.zeros(len(frame), dtype=int)
-    )
-    latest = {}
-    for position in positions[numpy.argsort(order, kind="stable")]:
-        latest[by_entity[position]] = position
-    return numpy.array(sorted(latest.values()))
+logger = logging.getLogger(__name__)
 
 
 class Outputs(core.Core):
-    """Scored reports, exports and the predictions of particular tasks."""
+    """Scored reports, exports, the history scored rows feed, novelty."""
 
     def score(
         self,
@@ -167,144 +143,50 @@ class Outputs(core.Core):
         gate.record(written, report, tolerance)
         return written
 
-    def predict_survival(
+    def remember(self, data: str | pathlib.Path | pandas.DataFrame) -> None:
+        """Adds scored rows to the history later records will look back on.
+
+        Call this after scoring when the rows are real, ordered observations
+        (as the serving adapters do). Rows with the same entity and time as
+        stored ones replace them. Nothing happens for models without series
+        features.
+
+        Args:
+            data: The rows that were scored.
+        """
+        if not self.schema.series:
+            return
+        with self.lock:  # Read-modify-write of `history`.
+            builder = self.assemble()
+            frame = self.read(data)
+            columns = builder.historical
+            parts = [frame[columns]]
+            if self.history is not None:
+                parts.insert(0, self.history)
+            combined = pandas.concat(parts, ignore_index=True)
+            key = [c for c in (self.schema.group, self.schema.time) if c]
+            combined = combined.drop_duplicates(subset=key, keep="last")
+            self.history = builder.retain(combined)
+
+    def atypical(
         self,
         data: str | pathlib.Path | pandas.DataFrame,
-        times: Any,
         mapping: scmle.inference.mapping.Mapper | None = None,
-    ) -> numpy.ndarray:
-        """Returns the probability of no event yet at each time (survival).
+    ) -> pandas.DataFrame:
+        """Flags rows that look unlike the training data.
 
         Args:
             data: DataFrame or path to a supported tabular dataset.
-            times: Times (in the duration column's unit) to read the curve at.
             mapping: Explicit column-name policy; exact names if omitted.
 
         Returns:
-            Survival probabilities as an array of shape `(rows, len(times))`.
+            A frame with `novelty_score`, `out_of_range_features` and
+            `out_of_distribution` per row.
 
         Raises:
-            ArtifactError: For models that are not survival models.
+            ArtifactError: If the bundle has no novelty detector.
         """
-        if self.schema.task != tasks.Task.SURVIVAL.value:
-            raise errors.ArtifactError("this bundle is not a survival model")
+        if self.novelty is None:
+            raise errors.ArtifactError("this bundle has no novelty detector")
         frame = self.prepare(data, mapping)
-        return numpy.asarray(
-            self.pipeline.predict_survival(
-                frame, numpy.asarray(times, dtype=float)
-            )
-        )
-
-    def forecast(
-        self,
-        history: str | pathlib.Path | pandas.DataFrame,
-        steps: int | None = None,
-        mapping: scmle.inference.mapping.Mapper | None = None,
-    ) -> pandas.DataFrame:
-        """Forecasts the next values of every series in `history`.
-
-        The history supplies each series' recent values (the lag and rolling
-        features are computed from it), so the series need not have been
-        seen in training. Each series is forecast from its latest row. The
-        forecast time is that row's time plus the step count times the
-        median gap between distinct times in `history` (the latest time
-        itself when there is only one distinct time).
-
-        Args:
-            history: Past rows with the value, time and (if used) entity
-                columns.
-            steps: How many steps ahead, from 1 to the trained horizon; all
-                of the trained horizon if omitted.
-            mapping: Explicit column-name policy; exact names if omitted.
-
-        Returns:
-            One row per series and step: the entity column (if any), `step`,
-            the forecast time (named like the time column) and `forecast`.
-
-        Raises:
-            ArtifactError: For models that are not forecasters or a `steps`
-                outside 1 to the trained horizon.
-        """
-        if self.schema.task != tasks.Task.FORECAST.value:
-            raise errors.ArtifactError("this bundle is not a forecaster")
-        horizon = len(self.schema.targets)
-        wanted = horizon if steps is None else steps
-        if not 1 <= wanted <= horizon:
-            raise errors.ArtifactError(
-                f"this model forecasts 1 to {horizon} steps ahead"
-            )
-        frame = self.read(history)
-        if mapping is not None:
-            frame = mapping.apply(frame, self.features)
-        clock, entity = self.schema.time, self.schema.group
-        time_name = clock or "time"
-        prepared = self.prepare(frame)
-        stamps = pandas.to_datetime(frame[clock], errors="coerce")
-        numeric_clock = stamps.isna().any()
-        order = frame[clock].to_numpy() if numeric_clock else stamps.to_numpy()
-        chosen = newest(frame, entity, order)
-        predicted = numpy.asarray(self.pipeline.predict(prepared.iloc[chosen]))[
-            :, :wanted
-        ]
-        distinct = numpy.unique(order)
-        gaps = numpy.sort(numpy.diff(distinct))
-        step_size = gaps[len(gaps) // 2] if len(gaps) else None
-        rows = []
-        for row, position in enumerate(chosen):
-            for step in range(wanted):
-                stamp = order[position]
-                if step_size is not None:
-                    stamp = stamp + step_size * (step + 1)
-                record: dict[str, Any] = (
-                    {}
-                    if entity is None
-                    else {entity: frame[entity].iloc[position]}
-                )
-                rows.append(
-                    {
-                        **record,
-                        "step": step + 1,
-                        time_name: stamp,
-                        "forecast": float(predicted[row, step]),
-                    }
-                )
-        return pandas.DataFrame(rows)
-
-    def rank(
-        self,
-        data: str | pathlib.Path | pandas.DataFrame,
-        query_column: str,
-        mapping: scmle.inference.mapping.Mapper | None = None,
-    ) -> pandas.DataFrame:
-        """Scores rows and orders them within each query (ranking tasks).
-
-        Args:
-            data: Rows to rank (DataFrame or supported tabular path).
-            query_column: Column naming each row's query.
-            mapping: Explicit column-name policy; exact names if omitted.
-
-        Returns:
-            The input rows with `score` and `rank` (1 = best within its
-            query, ties broken by row order), sorted by query, then rank, with
-            a fresh index.
-
-        Raises:
-            ArtifactError: For models that are not ranking models, or when
-                `query_column` is missing from the data.
-        """
-        if self.schema.task != tasks.Task.RANKING.value:
-            raise errors.ArtifactError("this bundle is not a ranking model")
-        frame = self.read(data)
-        if query_column not in frame.columns:
-            raise errors.ArtifactError(
-                f"query column '{query_column}' is not in the data"
-            )
-        ranked = frame.assign(score=self.predict(frame, mapping))
-        ranked["rank"] = (
-            ranked.groupby(query_column, sort=False)["score"]
-            .rank(method="first", ascending=False)
-            .astype(int)
-        )
-        return ranked.sort_values(
-            [query_column, "rank"], kind="stable"
-        ).reset_index(drop=True)
+        return self.novelty.score(frame)

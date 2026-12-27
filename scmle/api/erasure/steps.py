@@ -242,8 +242,8 @@ class Mark(Step):
         Returns:
             `marked` and the registry `state` (empty when not registered).
         """
-        root = pathlib.Path(self.target)
-        if tombstone.read(root) is None:
+        mark = tombstone.Tombstone(directory=pathlib.Path(self.target))
+        if mark.read() is None:
             record = {
                 "reason": order.reason,
                 "retired": events.Event.stamp(),
@@ -251,7 +251,7 @@ class Mark(Step):
                 "content": self.evidence.get("content", ""),
             }
             record["signature"] = signing.Signer(key=order.key).mac(record)
-            tombstone.mark(root, record)
+            mark.mark(record)
         state = ""
         if self.registry:
             store = registry.Registry(self.registry)

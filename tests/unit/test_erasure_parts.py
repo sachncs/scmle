@@ -74,14 +74,15 @@ def test_a_step_round_trips_and_an_unknown_one_is_refused():
 
 
 def test_a_retirement_mark_refuses_and_a_damaged_one_still_refuses(tmp_path):
-    tombstone.mark(tmp_path, {"reason": "drift", "retired": "2026-11-19"})
+    mark = tombstone.Tombstone(directory=tmp_path)
+    mark.mark({"reason": "drift", "retired": "2026-11-19"})
 
     with pytest.raises(tombstone.RetiredError, match=r"2026-11-19.*drift"):
-        tombstone.enforce(tmp_path)
+        mark.enforce()
     (tmp_path / tombstone.FILE).write_text("{", encoding="utf-8")
     with pytest.raises(tombstone.RetiredError, match="unreadable"):
-        tombstone.enforce(tmp_path)
-    assert tombstone.read(tmp_path / "missing") is None
+        mark.enforce()
+    assert tombstone.Tombstone(directory=tmp_path / "missing").read() is None
 
 
 @pytest.mark.parametrize("suffix", [".csv", ".tsv", ".parquet", ".jsonl"])

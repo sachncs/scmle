@@ -1,7 +1,8 @@
-"""The files of a bundle directory, its format and file checksums."""
+"""The files of a bundle directory and its format."""
 
-import hashlib
-import pathlib
+import logging
+
+logger = logging.getLogger(__name__)
 
 # Format 2 signs and checksums the schema alongside every serialized model
 # component. Format 1 bundles did not authenticate schema.json and are refused
@@ -35,19 +36,3 @@ COVERAGE_FILE = "coverage_report.json"
 NOVELTY_FILE = "novelty.joblib"
 HISTORY_FILE = "series_history.parquet"
 MANIFEST_FILE = "model_manifest.json"
-
-
-def shasum(path: pathlib.Path) -> str:
-    """Returns the SHA-256 of a file, streamed.
-
-    Args:
-        path: The file.
-
-    Returns:
-        The hex digest.
-    """
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()

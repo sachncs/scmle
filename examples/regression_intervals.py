@@ -38,7 +38,7 @@ def main() -> None:
     LOGGER.info(result.summary())
 
     fresh = make_dataset(1000, 1)
-    intervals = result.bundle.predict_interval(
+    intervals = result.bundle.interval(
         fresh.drop(columns="price"), coverage=0.9
     )
     inside = (fresh.price >= intervals["lower"]) & (
