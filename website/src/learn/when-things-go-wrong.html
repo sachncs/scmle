@@ -326,7 +326,7 @@ reply = dl.Attestation.create(
     scope="stream",
     expires="2026-12-05",
 )
-json.dump(reply.to_dict(), open("reply.json", "w"), indent=2)</code></pre>
+json.dump(reply.encode(), open("reply.json", "w"), indent=2)</code></pre>
 <p>Put your key in a file and send the reply:</p>
 <pre><code class="language-bash">printf 'alices-own-secret' &gt; alice.key
 scmle loop reply deploy_c esc-5 --attestation reply.json --key-file alice.key</code></pre>

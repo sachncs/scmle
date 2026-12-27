@@ -108,7 +108,7 @@ alert = Alert.assemble(
     severity="high",
     title="prediction latency SLO breached",
     details={"run_id": "run-42", "rollback_target": "model-previous"},
-    evidence=evaluation.to_dict(),
+    evidence=evaluation.encode(),
     created_at=now,
 )
 delivery = Dispatcher(

@@ -724,7 +724,7 @@ reply = dl.Attestation.create(
     scope="stream",
     expires="2026-12-05",
 )
-json.dump(reply.to_dict(), open("reply.json", "w"), indent=2)
+json.dump(reply.encode(), open("reply.json", "w"), indent=2)
 ```
 
 Put your key in a file and send the reply:

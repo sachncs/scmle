@@ -83,7 +83,7 @@ envelope = deployment_ledger.Envelope.create(
     scope="stream",
     expires=(today + datetime.timedelta(days=30)).isoformat(),
 )
-pathlib.Path("envelope.json").write_text(json.dumps(envelope.to_dict()))
+pathlib.Path("envelope.json").write_text(json.dumps(envelope.encode()))
 pathlib.Path("person.key").write_text(key)
 ```
 
