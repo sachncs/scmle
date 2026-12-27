@@ -5,38 +5,40 @@
 `one_to_many`) and holds the data to them; `engine` joins and aggregates
 them as of each target row's cutoff, never reading a row from its future.
 
-    store = stores.locate("warehouse/")            # any of the three kinds
-    declared = schema.parse(json.loads(text))
+    store = Store.locate("warehouse/")             # any of the three kinds
+    declared = Schema.parse(json.loads(text))
     engine = Engine.open(declared, store)
-    frame = engine.features(targets, "moment", grid("orders", ["amount"]))
+    frame = engine.features(
+        targets, "moment", Aggregate.grid("orders", ["amount"])
+    )
 """
+
+import logging
 
 from scmle.data.relational.engine import Aggregate
 from scmle.data.relational.engine import Engine
-from scmle.data.relational.engine import grid
 from scmle.data.relational.engine import PRIMITIVES
 from scmle.data.relational.engine import WINDOWS
+from scmle.data.relational.schema import Gather
 from scmle.data.relational.schema import Link
-from scmle.data.relational.schema import parse
+from scmle.data.relational.schema import Lookup
 from scmle.data.relational.schema import Schema
 from scmle.data.relational.schema import Table
 from scmle.data.relational.stores import Database
-from scmle.data.relational.stores import KINDS
-from scmle.data.relational.stores import locate
 from scmle.data.relational.stores import Store
 
+logger = logging.getLogger(__name__)
+
 __all__ = [
-    "KINDS",
     "PRIMITIVES",
     "WINDOWS",
     "Aggregate",
     "Database",
     "Engine",
+    "Gather",
     "Link",
+    "Lookup",
     "Schema",
     "Store",
     "Table",
-    "grid",
-    "locate",
-    "parse",
 ]

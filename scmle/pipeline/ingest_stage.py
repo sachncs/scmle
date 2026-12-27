@@ -177,7 +177,7 @@ def locate(plan_document: records.Layout) -> stores.Store:
     Args:
         plan_document: The loaded ingest plan: a `database` path, or a
             `store` object with a `path` and an optional `kind` (one of
-            `stores.KINDS`; recognised from the path when absent).
+            `stores.Store.kinds`; recognised from the path when absent).
 
     Returns:
         The store.
@@ -191,7 +191,7 @@ def locate(plan_document: records.Layout) -> stores.Store:
     entry = plan_document.get("store")
     if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
         raise errors.ConfigError("ingest plan store needs a `path`")
-    return stores.locate(entry["path"], entry.get("kind"))
+    return stores.Store.locate(entry["path"], entry.get("kind"))
 
 
 def role(entry: records.Layout) -> str:
@@ -244,19 +244,19 @@ def hold(
         rule = entry.get("rule", {})
         timed = rule.get("mode") != asof_view.NON_VERSIONED
         layout = schema.Schema(
-            (
+            tables=(
                 schema.Table(
-                    name,
-                    entry.get("event_time") if timed else None,
-                    rule.get("known_column") if timed else None,
+                    name=name,
+                    event=entry.get("event_time") if timed else None,
+                    known=rule.get("known_column") if timed else None,
                 ),
             ),
-            (
-                schema.Link(
-                    name,
-                    entry["key"],
-                    str(entry.get("target_key", entry["key"])),
-                    str(entry["cardinality"]),
+            links=(
+                schema.Link.declare(
+                    table=name,
+                    key=entry["key"],
+                    target=str(entry.get("target_key", entry["key"])),
+                    cardinality=str(entry["cardinality"]),
                 ),
             ),
         )
@@ -498,11 +498,13 @@ def timing(view: asof_view.View) -> schema.Table | None:
     """
     rule = view.rule
     if rule.mode == asof_view.NON_VERSIONED:
-        return None if view.time else schema.Table(view.name)
+        return None if view.time else schema.Table(name=view.name)
     if rule.delay is None:
         return None
     known = rule.recorded if rule.mode == asof_view.TRANSACTION else None
-    return schema.Table(view.name, view.time, known, rule.delay)
+    return schema.Table(
+        name=view.name, event=view.time, known=known, delay=rule.delay
+    )
 
 
 def reason(
@@ -565,25 +567,30 @@ def confirm(
     checked = [f for f in kept if f.name not in unchecked]
     aggregates = [
         engine.Aggregate(
-            sources[f.source].view.name,
-            PRIMITIVES[f.primitive],
-            f.value,
-            f.window,
+            link=sources[f.source].view.name,
+            primitive=PRIMITIVES[f.primitive],
+            value=f.value,
+            window=f.window,
         )
         for f in checked
     ]
     named = zip(tables, sources, extracts, strict=True)
     known = [(t, s, x) for t, s, x in named if t is not None]
     layout = schema.Schema(
-        tuple(t for t, s, x in known),
-        tuple(schema.Link(t.name, s.view.key, s.anchor) for t, s, x in known),
+        tables=tuple(t for t, s, x in known),
+        links=tuple(
+            schema.Link.declare(table=t.name, key=s.view.key, target=s.anchor)
+            for t, s, x in known
+        ),
     )
     built = engine.Engine(layout, {t.name: x for t, s, x in known})
     computed = built.features(targets, moment, aggregates, spec.lag)
     differ = [
         f.name
         for f, a in zip(checked, aggregates, strict=True)
-        if not engine.agree(found.frame[f.name], computed[a.name], AGREEMENT)
+        if not engine.Engine.agree(
+            found.frame[f.name], computed[a.name], AGREEMENT
+        )
     ]
     if differ:
         raise errors.DataError(

@@ -175,7 +175,7 @@ class ProcessorMachine(RuleBasedStateMachine):
     def resume(self):
         with pytest.raises(processing.LockError):
             self.make_processor().run()
-        self.make_processor().lock()
+        self.make_processor().release()
         self.stale_lock = False
         result = self.make_processor().run()
         self.check_after_success(result)

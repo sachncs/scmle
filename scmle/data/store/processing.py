@@ -26,7 +26,7 @@ objects, once each, in sorted key order:
   must be idempotent itself.
 * **One writer.** A lock object created with a conditional put keeps two
   runs from sharing a checkpoint; a crashed run leaves the lock, which a
-  person removes with `break_lock`.
+  person removes with `Processor.release`.
 
 The seen-key set grows with the data and lives in one JSON object, which is
 adequate for millions of keys and not beyond.
@@ -50,27 +50,10 @@ from scmle.data.store import snapshot
 from scmle.runtime import retry
 from scmle.storage import objectstore
 
-LOGGER = logging.getLogger(__name__)
-
+logger = logging.getLogger(__name__)
 
 FORMAT = 1
 SEPARATOR = "\x1f"
-
-
-def matches(digest: str, expected: str, document: dict[str, Any]) -> None:
-    """Checks a checkpoint's digest and format.
-
-    Args:
-        digest: The digest stored in the checkpoint.
-        expected: The digest recomputed from the document.
-        document: The decoded checkpoint without its digest; its format is
-            read only when the digests agree.
-
-    Raises:
-        ValueError: If the digest differs or the format is not `FORMAT`.
-    """
-    if digest != expected or document["format"] != FORMAT:
-        raise errors.InputError("digest or format mismatch")
 
 
 class CorruptError(errors.DataError):
@@ -121,6 +104,22 @@ class Checkpoint:
         ).hexdigest()
         return json.dumps({**body, "digest": digest}, sort_keys=True).encode()
 
+    @staticmethod
+    def matches(digest: str, expected: str, document: dict[str, Any]) -> None:
+        """Checks a checkpoint's digest and format.
+
+        Args:
+            digest: The digest stored in the checkpoint.
+            expected: The digest recomputed from the document.
+            document: The decoded checkpoint without its digest; its format
+                is read only when the digests agree.
+
+        Raises:
+            InputError: If the digest differs or the format is not `FORMAT`.
+        """
+        if digest != expected or document["format"] != FORMAT:
+            raise errors.InputError("digest or format mismatch")
+
     @classmethod
     def decode(cls, data: bytes) -> "Checkpoint":
         """Parses and verifies a stored checkpoint.
@@ -132,8 +131,6 @@ class Checkpoint:
             The checkpoint they describe.
 
         Raises:
-            ValueError: Raised internally on a digest or format mismatch and
-                converted to the error below.
             CorruptError: If the bytes are not valid JSON, lack a
                 field, or have a wrong digest or format.
         """
@@ -143,13 +140,14 @@ class Checkpoint:
             expected = hashlib.sha256(
                 json.dumps(document, sort_keys=True).encode()
             ).hexdigest()
-            matches(digest, expected, document)
+            cls.matches(digest, expected, document)
             return cls(dict(document["processed"]), set(document["seen"]))
         except (ValueError, KeyError, TypeError, AttributeError) as error:
+            logger.debug("refused a corrupt checkpoint: %s", error)
             raise CorruptError(f"checkpoint is corrupt: {error}") from error
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Processing:
     """What one run did.
 
@@ -175,11 +173,11 @@ class Processing:
     error: str | None
     retries: tuple[float, ...]
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         {"duplicate_objects": "duplicates"},
         groups={"rows": {"duplicate_rows": "dropped", "rows_out": "used"}},
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1."""
+    """Field names to the stored keys; `read` gives the field names back."""
 
     def encode(self) -> dict[str, Any]:
         """Converts the result to plain data.
@@ -189,7 +187,7 @@ class Processing:
             under `rows.{dropped, used}`; the tuples stay tuples, which
             JSON writes as arrays.
         """
-        return self.KEYS.upgrade(dataclasses.asdict(self))
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 class Processor:
@@ -220,16 +218,16 @@ class Processor:
         contract: snapshot.Contract,
         transform: Callable[[pandas.DataFrame], pandas.DataFrame],
         *,
-        input_prefix: str = "input/",
-        output_prefix: str = "output/",
-        state_key: str = "state/checkpoint.json",
-        lock_key: str = "state/lock",
+        prefix: str = "input/",
+        destination: str = "output/",
+        state: str = "state/checkpoint.json",
+        guard: str = "state/lock",
         gate: quality.Gate | None = None,
         stage: quality.Stage = quality.Stage.TRAIN,
         policy: retry.Retries | None = None,
         sleep: Callable[[float], None] = time.sleep,
         reader: snapshot.Reader | None = None,
-        before_commit: Callable[[str], None] | None = None,
+        hook: Callable[[str], None] | None = None,
     ) -> None:
         """Initializes the processor.
 
@@ -237,16 +235,16 @@ class Processor:
             store: Holds inputs, outputs, the checkpoint and the lock.
             contract: Declares the schema and the row key columns.
             transform: Maps a clean input frame to an output frame.
-            input_prefix: Where inputs are listed.
-            output_prefix: Where outputs are written.
-            state_key: The checkpoint object.
-            lock_key: The lock object.
+            prefix: Where inputs are listed.
+            destination: Where outputs are written.
+            state: The checkpoint object.
+            guard: The lock object.
             gate: Quality gate applied to each input before transforming.
             stage: The gate stage.
             policy: Retry policy for transient errors.
             sleep: Waits between retries.
             reader: Snapshot reader to record reads with.
-            before_commit: Called after an output is written and before the
+            hook: Called after an output is written and before the
                 checkpoint is; lets a test inject a crash there.
 
         Raises:
@@ -257,16 +255,16 @@ class Processor:
         self.store = store
         self.contract = contract
         self.transform = transform
-        self.prefix = input_prefix
-        self.destination = output_prefix
-        self.state = state_key
-        self.guard = lock_key
+        self.prefix = prefix
+        self.destination = destination
+        self.state = state
+        self.guard = guard
         self.gate = gate
         self.stage = stage
         self.policy = policy or retry.Retries()
         self.sleep = sleep
         self.reader = reader or snapshot.Reader(store)
-        self.hook = before_commit
+        self.hook = hook
         self.waits: list[float] = []
 
     def restore(self) -> Checkpoint:
@@ -294,9 +292,19 @@ class Processor:
         """
         self.store.put(self.state, checkpoint.encode())
 
-    def lock(self) -> None:
+    def release(self) -> None:
         """Removes a lock left by a crashed run (a human decision)."""
+        logger.info("releasing the lock %s", self.guard)
         self.store.delete(self.guard)
+
+    def wait(self, seconds: float) -> None:
+        """Records a retry wait in `waits`, then sleeps for it.
+
+        Args:
+            seconds: Length of the wait.
+        """
+        self.waits.append(seconds)
+        self.sleep(seconds)
 
     def retrying(self, operation: Callable[[], Any]) -> Any:
         """Runs an operation, retrying transient errors and noting waits.
@@ -311,23 +319,13 @@ class Processor:
         Returns:
             Whatever the operation returned on the attempt that succeeded.
         """
+        return self.policy.call(operation, sleep=self.wait)
 
-        def sleeper(seconds: float) -> None:
-            """Records a retry wait, then sleeps for it.
-
-            Args:
-                seconds: Length of the wait.
-            """
-            self.waits.append(seconds)
-            self.sleep(seconds)
-
-        return self.policy.call(operation, sleep=sleeper)
-
-    def run(self, max_objects: int | None = None) -> Processing:
+    def run(self, limit: int | None = None) -> Processing:
         """Processes the new input objects.
 
         Args:
-            max_objects: Stop after this many objects (to bound a run).
+            limit: Stop after this many objects (to bound a run).
 
         Returns:
             What happened. A failure on one object is in the result, with
@@ -347,15 +345,15 @@ class Processor:
         as the `ValueError` it was before ERR-20 did.
         """
         try:
-            self.store.put(self.guard, b"locked", if_absent=True)
+            self.store.put(self.guard, b"locked", exclusive=True)
         except objectstore.ExistsError as error:
             raise LockError("another run holds the lock") from error
         try:
-            return self.sweep(max_objects)
+            return self.sweep(limit)
         finally:
             self.retrying(lambda: self.store.delete(self.guard))
 
-    def sweep(self, max_objects: int | None) -> Processing:
+    def sweep(self, limit: int | None) -> Processing:
         """Runs with the lock held.
 
         Lists the inputs in key order. An input already in the checkpoint
@@ -365,7 +363,7 @@ class Processor:
         framework or retry error, and records it in the result.
 
         Args:
-            max_objects: Stop after processing this many new objects, or
+            limit: Stop after processing this many new objects, or
                 None for no limit. Skipped and duplicate objects do not
                 count.
 
@@ -379,10 +377,10 @@ class Processor:
         checkpoint = self.restore()
         done: list[str] = []
         skipped: list[str] = []
-        duplicate_objects: list[str] = []
+        repeats: list[str] = []
         outputs: list[str] = []
-        duplicate_rows = 0
-        rows_out = 0
+        dropped = 0
+        used = 0
         failed: str | None = None
         problem: str | None = None
         listing = self.retrying(lambda: self.store.catalog(self.prefix))
@@ -395,42 +393,47 @@ class Processor:
                     )
                 skipped.append(meta.key)
                 continue
-            if max_objects is not None and len(done) >= max_objects:
+            if limit is not None and len(done) >= limit:
                 break
             if meta.sha256 in checkpoint.processed.values():
                 checkpoint.processed[meta.key] = meta.sha256
                 try:
                     self.retrying(lambda: self.stash(checkpoint))
                 except retry.RetryError as error:
-                    LOGGER.exception("checkpoint save failed at %s", meta.key)
+                    logger.warning(
+                        "checkpoint save failed at %s", meta.key, exc_info=True
+                    )
                     failed, problem = meta.key, errors.Failure.of(error).text
                     break
-                duplicate_objects.append(meta.key)
+                repeats.append(meta.key)
                 continue
             try:
-                dropped, written, output_key = self.process(meta, checkpoint)
+                lost, written, output = self.process(meta, checkpoint)
             except errors.InputError:
                 # ERR-20: an InputError was a bare ValueError (or TypeError,
                 # RuntimeError) that propagated out of the run; it still does.
                 raise
             except (errors.ScmleError, retry.RetryError) as error:
-                LOGGER.exception("processing failed at %s", meta.key)
+                logger.warning(
+                    "processing failed at %s", meta.key, exc_info=True
+                )
                 failed, problem = meta.key, errors.Failure.of(error).text
                 break
             done.append(meta.key)
-            duplicate_rows += dropped
-            rows_out += written
-            outputs.append(output_key)
+            dropped += lost
+            used += written
+            outputs.append(output)
+        logger.info("processed %d objects, skipped %d", len(done), len(skipped))
         return Processing(
-            tuple(done),
-            tuple(skipped),
-            tuple(duplicate_objects),
-            duplicate_rows,
-            rows_out,
-            tuple(outputs),
-            failed,
-            problem,
-            tuple(self.waits),
+            processed=tuple(done),
+            skipped=tuple(skipped),
+            duplicates=tuple(repeats),
+            duplicate_rows=dropped,
+            rows_out=used,
+            outputs=tuple(outputs),
+            failed=failed,
+            error=problem,
+            retries=tuple(self.waits),
         )
 
     def process(
@@ -469,12 +472,12 @@ class Processor:
         dropped = int((~fresh).sum())
         result = self.retrying(lambda: self.transform(frame[fresh.to_numpy()]))
         name = meta.key.removeprefix(self.prefix).rsplit(".", 1)[0]
-        output_key = f"{self.destination}{name}.csv"
+        output = f"{self.destination}{name}.csv"
         payload = result.to_csv(index=False, lineterminator="\n").encode()
-        self.retrying(lambda: self.store.put(output_key, payload))
+        self.retrying(lambda: self.store.put(output, payload))
         if self.hook is not None:
             self.hook(meta.key)
         checkpoint.processed[meta.key] = meta.sha256
         checkpoint.seen.update(keys[fresh].tolist())
         self.retrying(lambda: self.stash(checkpoint))
-        return dropped, len(result), output_key
+        return dropped, len(result), output

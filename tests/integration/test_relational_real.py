@@ -87,10 +87,15 @@ def targets(dataset, keys, cutoffs, lag):
 def declared(dataset, name, known, delay, key, cardinality):
     child = dataset.child
     table = schema.Table(
-        name, child.event, child.known if known else None, delay
+        name=name,
+        event=child.event,
+        known=child.known if known else None,
+        delay=delay,
     )
-    link = schema.Link(name, key, "key", cardinality, "rows")
-    return schema.Schema((table,), (link,))
+    link = schema.Link.declare(
+        table=name, key=key, target="key", cardinality=cardinality, name="rows"
+    )
+    return schema.Schema(tables=(table,), links=(link,))
 
 
 def synthesizer(dataset, frame, name, known, delay):
@@ -127,7 +132,7 @@ def test_aggregates_equal_the_naive_reference(name, tmp_path):
         for key in keys
         for cut in relational.cutoffs(rows.loc[rows["key"] == key], window)
     ]
-    aggregates = engine.grid("rows", list(dataset.child.measures))
+    aggregates = engine.Aggregate.grid("rows", list(dataset.child.measures))
     unequal, compared, synthesized = [], 0, 0
     rules = [r for r in RULES if dataset.child.known or not r[0]]
     for known, delay in rules:
@@ -285,13 +290,13 @@ def test_a_database_table_gives_the_same_features_from_parquet_and_csv(
     ]
     cases = targets(dataset, owners, cuts, 0.0)
     layout = declared(dataset, table, True, 0.0, dataset.child.key, schema.MANY)
-    aggregates = engine.grid("rows", list(dataset.child.measures))
+    aggregates = engine.Aggregate.grid("rows", list(dataset.child.measures))
     found = [
         engine.Engine.open(layout, s).features(cases, "moment", aggregates)
         for s in (
             store,
-            stores.locate(tmp_path / "parquet"),
-            stores.locate(tmp_path / "csv"),
+            stores.Store.locate(tmp_path / "parquet"),
+            stores.Store.locate(tmp_path / "csv"),
         )
     ]
     assert found[0]["rows__count__*__all"].sum() > 0

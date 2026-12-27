@@ -67,7 +67,7 @@ def test_a_transient_failure_recording_a_repeated_upload_is_retried(tmp_path):
 def test_a_transient_failure_reading_the_checkpoint_is_retried(tmp_path):
     local = objectstore.Disk(tmp_path / "root")
     failpoints.seed(local)
-    failpoints.processor(local).run(max_objects=2)
+    failpoints.processor(local).run(limit=2)
     faulty = faulty_store.FaultyStore(
         local, 1, operations=("get",), prefix=failpoints.STATE_KEY
     )

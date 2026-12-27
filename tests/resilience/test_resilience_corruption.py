@@ -1,4 +1,4 @@
-"""A damaged checkpoint stops the run; a stale lock needs `break_lock`.
+"""A damaged checkpoint stops the run; a stale lock needs `release`.
 
 Also: two processors cannot hold the lock together, within one process or
 across processes.
@@ -126,7 +126,7 @@ def test_a_damaged_checkpoint_stops_a_bounded_run_too(finished):
     store = finished
     store.put(failpoints.STATE_KEY, b"{")
     with pytest.raises(processing.CorruptError):
-        failpoints.processor(store).run(max_objects=1)
+        failpoints.processor(store).run(limit=1)
     assert store.get(failpoints.STATE_KEY)[0] == b"{"
 
 
@@ -150,7 +150,7 @@ def test_a_deleted_checkpoint_rewrites_the_same_outputs(finished):
     assert store.get(failpoints.STATE_KEY)[0] == checkpoint
 
 
-def test_a_stale_lock_from_a_dead_process_is_released_only_by_break_lock(
+def test_a_stale_lock_from_a_dead_process_is_released_only_by_release(
     tmp_path,
 ):
     root = tmp_path / "root"
@@ -183,8 +183,8 @@ def test_a_stale_lock_from_a_dead_process_is_released_only_by_break_lock(
     # Waiting does not release it, and neither does a run that bounds itself.
     time.sleep(0.2)
     with pytest.raises(processing.LockError):
-        failpoints.processor(store).run(max_objects=1)
-    failpoints.processor(store).lock()
+        failpoints.processor(store).run(limit=1)
+    failpoints.processor(store).release()
     assert not store.exists(failpoints.LOCK_KEY)
     result = failpoints.processor(store).run()
     assert result.failed is None and len(result.processed) == 4
@@ -193,7 +193,7 @@ def test_a_stale_lock_from_a_dead_process_is_released_only_by_break_lock(
 
 def test_breaking_a_lock_that_is_not_there_is_harmless(tmp_path):
     store = objectstore.Disk(tmp_path / "root")
-    failpoints.processor(store).lock()
+    failpoints.processor(store).release()
     failpoints.seed(store)
     assert failpoints.processor(store).run().failed is None
 
@@ -216,7 +216,7 @@ def race_for_lock(store, racers):
     def race(number):
         barrier.wait()
         try:
-            store.put(failpoints.LOCK_KEY, str(number).encode(), if_absent=True)
+            store.put(failpoints.LOCK_KEY, str(number).encode(), exclusive=True)
         except objectstore.ExistsError:
             losers.append(number)
         else:

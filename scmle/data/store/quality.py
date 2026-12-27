@@ -7,12 +7,12 @@ what a violation means:
     The run stops: `GateError`, carrying the report.
 ``quarantine``
     The offending rows are removed from the data that continues, and written
-    with the report under ``quarantine/<snapshot id>/`` in the store. A
-    rule that is about the whole dataset (schema, freshness, row count,
-    null fraction) has no rows to remove, so its quarantine holds the whole
-    snapshot: a marker is written, the run stops with
-    `GateError(quarantined=True)` and a later run of the same
-    snapshot is refused without evaluation until the marker is removed.
+    with the report under ``quarantine/<snapshot id>/`` in the store. A rule
+    that is about the whole dataset (schema, freshness, row count, null
+    fraction) has no rows to remove, so its quarantine holds the whole snapshot:
+    a marker is written, the run stops with `GateError(quarantined=True)` and a
+    later run of the same snapshot is refused without evaluation until the
+    marker is removed.
 ``warn``
     The finding is recorded in the report and the data continues unchanged.
 
@@ -27,6 +27,7 @@ from collections.abc import Sequence
 import dataclasses
 import enum
 import json
+import logging
 from typing import Any
 
 import pandas
@@ -35,8 +36,10 @@ from scmle.contracts import errors
 from scmle.data.store import snapshot
 from scmle.storage import objectstore
 
-QUARANTINE_PREFIX = "quarantine"
-QUALITY_PREFIX = "quality"
+logger = logging.getLogger(__name__)
+
+QUARANTINE = "quarantine"
+QUALITY = "quality"
 MARKER = "DATASET.json"
 
 
@@ -83,7 +86,7 @@ class GateError(errors.DataError):
         self.quarantined = quarantined
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Finding:
     """What one rule found.
 
@@ -118,7 +121,7 @@ class Finding:
         return record
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Assessment:
     """The outcome of one gate run.
 
@@ -158,7 +161,7 @@ class Assessment:
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Screening:
     """The data that may continue, what was held back, and the report.
 
@@ -327,7 +330,7 @@ class Rows(Check):
 
         Args:
             minimum: Fewest acceptable rows.
-            **options: `policy` and `stages` (see `Rule`).
+            **options: `policy` and `stages` (see `Check`).
         """
         super().__init__(**options)
         self.minimum = minimum
@@ -366,7 +369,7 @@ class Nulls(Check):
         Args:
             column: Column to check.
             maximum: Largest acceptable fraction of nulls (0 to 1).
-            **options: `policy` and `stages` (see `Rule`).
+            **options: `policy` and `stages` (see `Check`).
         """
         super().__init__(**options)
         self.column = column
@@ -411,7 +414,7 @@ class Complete(Check):
 
         Args:
             column: Column that must be complete.
-            **options: `policy` and `stages` (see `Rule`).
+            **options: `policy` and `stages` (see `Check`).
         """
         super().__init__(**options)
         self.column = column
@@ -492,7 +495,7 @@ class Range(Check):
             column: Numeric column.
             minimum: Smallest acceptable value, if any.
             maximum: Largest acceptable value, if any.
-            **options: `policy` and `stages` (see `Rule`).
+            **options: `policy` and `stages` (see `Check`).
         """
         super().__init__(**options)
         self.column = column
@@ -547,7 +550,7 @@ class Membership(Check):
         Args:
             column: Column to check.
             allowed: The acceptable values.
-            **options: `policy` and `stages` (see `Rule`).
+            **options: `policy` and `stages` (see `Check`).
         """
         super().__init__(**options)
         self.column = column
@@ -613,27 +616,28 @@ class Gate:
         self.rules = tuple(rules)
         self.store = store
 
-    def locate(self, snapshot_id: str) -> str:
+    def locate(self, identifier: str) -> str:
         """Names the object that records a whole-snapshot quarantine.
 
         Args:
-            snapshot_id: The quarantined snapshot.
+            identifier: The quarantined snapshot.
 
         Returns:
             The store key of the marker.
         """
-        return f"{QUARANTINE_PREFIX}/{snapshot_id}/{MARKER}"
+        return f"{QUARANTINE}/{identifier}/{MARKER}"
 
-    def release(self, snapshot_id: str) -> None:
+    def release(self, identifier: str) -> None:
         """Lifts a whole-snapshot quarantine (an explicit human decision).
 
         Does nothing if the gate has no store.
 
         Args:
-            snapshot_id: The snapshot whose marker is removed.
+            identifier: The snapshot whose marker is removed.
         """
         if self.store is not None:
-            self.store.delete(self.locate(snapshot_id))
+            logger.info("releasing the quarantine of %s", identifier)
+            self.store.delete(self.locate(identifier))
 
     def run(
         self,
@@ -666,14 +670,15 @@ class Gate:
             self.locate(record.identifier)
         ):
             report = Assessment(
-                stage.value,
-                record.identifier,
-                record.dataset,
-                (),
-                "quarantined",
-                len(frame),
-                0,
+                stage=stage.value,
+                snapshot=record.identifier,
+                dataset=record.dataset,
+                findings=(),
+                decision="quarantined",
+                rows_in=len(frame),
+                rows_out=0,
             )
+            logger.info("gate on %s: quarantined before", record.identifier)
             raise GateError(
                 f"snapshot {record.identifier} is quarantined",
                 report,
@@ -687,15 +692,16 @@ class Gate:
         kept = frame.reset_index(drop=True).drop(index=removed)
         held = frame.reset_index(drop=True).iloc[removed]
         report = Assessment(
-            stage.value,
-            record.identifier,
-            record.dataset,
-            findings,
-            decision,
-            len(frame),
-            0 if stops or holds else len(kept),
+            stage=stage.value,
+            snapshot=record.identifier,
+            dataset=record.dataset,
+            findings=findings,
+            decision=decision,
+            rows_in=len(frame),
+            rows_out=0 if stops or holds else len(kept),
         )
-        self.persist(report, held, record, bool(holds))
+        logger.info("gate on %s: %s", record.identifier, decision)
+        self.persist(report, held, whole=bool(holds))
         if stops:
             raise GateError(
                 "; ".join(f"{f.rule}: {f.detail}" for f in stops), report
@@ -707,7 +713,7 @@ class Gate:
                 report,
                 quarantined=True,
             )
-        return Screening(kept, held, report)
+        return Screening(frame=kept, quarantined=held, report=report)
 
     def decide(
         self, findings: tuple[Finding, ...]
@@ -755,8 +761,7 @@ class Gate:
         self,
         report: Assessment,
         held: pandas.DataFrame,
-        record: snapshot.Record,
-        whole_snapshot: bool,
+        whole: bool,
     ) -> None:
         """Writes the report, quarantined rows and the snapshot marker.
 
@@ -768,23 +773,20 @@ class Gate:
         Args:
             report: The gate report.
             held: The rows removed from the data.
-            record: The snapshot checked.
-            whole_snapshot: Whether to write the whole-snapshot marker.
+            whole: Whether to write the whole-snapshot marker.
         """
         if self.store is None:
             return
         body = json.dumps(report.encode(), indent=2, sort_keys=True).encode()
-        self.store.put(
-            f"{QUALITY_PREFIX}/{record.identifier}-{report.stage}.json", body
-        )
+        self.store.put(f"{QUALITY}/{report.snapshot}-{report.stage}.json", body)
         if len(held):
             self.store.put(
-                f"{QUARANTINE_PREFIX}/{record.identifier}/rows-{report.stage}.csv",
+                f"{QUARANTINE}/{report.snapshot}/rows-{report.stage}.csv",
                 held.to_csv(index=False).encode(),
             )
-        if whole_snapshot:
-            marker = {"snapshot_id": record.identifier, "stage": report.stage}
+        if whole:
+            marker = {"snapshot_id": report.snapshot, "stage": report.stage}
             self.store.put(
-                self.locate(record.identifier),
+                self.locate(report.snapshot),
                 json.dumps(marker, sort_keys=True).encode(),
             )

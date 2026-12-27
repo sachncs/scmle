@@ -4,7 +4,7 @@ A child process runs `IncrementalProcessor` over a generated input prefix
 and kills itself with SIGKILL (no cleanup, no `finally`, like a lost machine)
 before or after each lock, output, checkpoint and quality-report write, for
 each object. The parent then removes the dead process's lock, as the
-documented `break_lock` decision, runs a fresh processor and compares with an
+documented `release` decision, runs a fresh processor and compares with an
 uninterrupted run.
 """
 
@@ -132,7 +132,7 @@ def check_resume(root, references, label, phase, index, gated):
     if lock_remains(label, phase):
         with pytest.raises(processing.LockError):
             failpoints.processor(store, gated).run()
-        failpoints.processor(store, gated).lock()
+        failpoints.processor(store, gated).release()
     committed = committed_before(label, phase, index)
     stored = (
         processing.Checkpoint.decode(store.get(failpoints.STATE_KEY)[0])

@@ -19,19 +19,23 @@ order.
 from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
+import logging
 import math
 from typing import Any
+from typing import ClassVar
 
 import pandas
 
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 ONE = "many_to_one"
 MANY = "one_to_many"
 CARDINALITIES = (ONE, MANY)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Table:
     """A table and how its rows are timed.
 
@@ -77,60 +81,169 @@ class Table:
         """
         return tuple(c for c in (self.event, self.known) if c is not None)
 
+    def duplicates(self, frame: pandas.DataFrame, key: str) -> int:
+        """Rows a `many_to_one` join could not tell apart.
 
-@dataclasses.dataclass(frozen=True, slots=True)
+        Args:
+            frame: The table's rows.
+            key: The link's key column.
+
+        Returns:
+            Rows beyond the first sharing a key, event time and recorded time
+            (a key alone, for a static table); rows with no key are ignored.
+        """
+        columns = [key, *self.columns()]
+        keyed = frame.loc[frame[key].notna(), columns]
+        return int(keyed.duplicated(keep="first").sum())
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Link:
     """How the target rows reach a table.
+
+    Each subclass is one cardinality and registers itself under it;
+    `declare` builds the link of a named cardinality.
 
     Attributes:
         table: The related table's name.
         key: Column of the related table.
         target: Column of the target rows (or of an earlier
             `many_to_one` join) whose value `key` matches.
-        cardinality: `many_to_one` or `one_to_many`.
         name: The link's name, which prefixes its columns; the table's name
             when empty.
+        cardinality: `many_to_one` or `one_to_many`, the subclass's `kind`.
+        kind: The cardinality a subclass stands for.
+        joins: Whether the link adds the related row's columns to each
+            target row.
+        gathers: Whether the link gathers rows for aggregates.
+        members: Every link class, by cardinality.
     """
 
     table: str
     key: str
     target: str
-    cardinality: str = MANY
     name: str = ""
+    cardinality: str = dataclasses.field(default="", init=False)
+    kind: ClassVar[str] = ""
+    joins: ClassVar[bool] = False
+    gathers: ClassVar[bool] = False
+    members: ClassVar[dict[str, type["Link"]]] = {}
+
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        """Registers a cardinality's link class.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        Link.members[cls.kind] = cls
 
     def __post_init__(self) -> None:
-        """Defaults the name and validates the cardinality.
+        """Sets the cardinality and defaults the name to the table's.
+
+        Raises:
+            ConfigError: If the class stands for no cardinality, as the
+                base `Link` does; `declare` picks the class.
+        """
+        if self.kind not in CARDINALITIES:
+            logger.debug("refused a link of no cardinality to %r", self.table)
+            raise errors.ConfigError(
+                f"link to {self.table!r} has no cardinality; build it with "
+                "Link.declare"
+            )
+        object.__setattr__(self, "cardinality", self.kind)
+        if not self.name:
+            object.__setattr__(self, "name", self.table)
+
+    @classmethod
+    def declare(
+        cls,
+        *,
+        table: str,
+        key: str,
+        target: str,
+        cardinality: str = MANY,
+        name: str = "",
+    ) -> "Link":
+        """Builds the link of a declared cardinality.
+
+        Args:
+            table: The related table's name.
+            key: Column of the related table.
+            target: Column of the target rows whose value `key` matches.
+            cardinality: `many_to_one` or `one_to_many`.
+            name: The link's name; the table's name when empty.
+
+        Returns:
+            A `Lookup` for `many_to_one` and a `Gather` for `one_to_many`.
 
         Raises:
             ConfigError: If the cardinality is not one of `CARDINALITIES`.
         """
-        if self.cardinality not in CARDINALITIES:
+        if cardinality not in cls.members:
+            logger.debug("refused the cardinality %r", cardinality)
             raise errors.ConfigError(
-                f"link to {self.table!r} has cardinality "
-                f"{self.cardinality!r}; use one of {CARDINALITIES}"
+                f"link to {table!r} has cardinality "
+                f"{cardinality!r}; use one of {CARDINALITIES}"
             )
-        if not self.name:
-            object.__setattr__(self, "name", self.table)
+        return cls.members[cardinality](
+            table=table, key=key, target=target, name=name
+        )
+
+    def hold(
+        self,
+        table: Table,
+        frame: pandas.DataFrame,
+    ) -> None:  # handled: a one_to_many link places no limit on its rows
+        """Holds the related rows to the link's cardinality.
+
+        Args:
+            table: The related table's declaration.
+            frame: The related table's rows.
+        """
 
 
-def duplicates(frame: pandas.DataFrame, table: Table, key: str) -> int:
-    """Rows a `many_to_one` join could not tell apart.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Lookup(Link):
+    """A `many_to_one` link: each target row joins the one row its key names.
 
-    Args:
-        frame: The related table.
-        table: Its declaration.
-        key: The link's key column.
-
-    Returns:
-        Rows beyond the first sharing a key, event time and recorded time
-        (a key alone, for a static table); rows with no key are ignored.
+    The joined row is the latest version visible at the target row's
+    cutoff.
     """
-    columns = [key, *table.columns()]
-    keyed = frame.loc[frame[key].notna(), columns]
-    return int(keyed.duplicated(keep="first").sum())
+
+    kind: ClassVar[str] = ONE
+    joins: ClassVar[bool] = True
+
+    def hold(self, table: Table, frame: pandas.DataFrame) -> None:
+        """Refuses rows no as-of rule could order.
+
+        Args:
+            table: The related table's declaration.
+            frame: The related table's rows.
+
+        Raises:
+            SchemaError: If rows share a key, event time and recorded time.
+        """
+        twice = table.duplicates(frame, self.key)
+        if twice:
+            needed = [self.key, *table.columns()]
+            logger.debug("link %r repeats %d rows", self.name, twice)
+            raise errors.SchemaError(
+                f"link {self.name!r} is declared many_to_one but "
+                f"{self.table!r} holds {twice} rows that repeat a "
+                f"({', '.join(needed)}) value"
+            )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Gather(Link):
+    """A `one_to_many` link: each target row gathers every visible row."""
+
+    kind: ClassVar[str] = MANY
+    gathers: ClassVar[bool] = True
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Schema:
     """The declared tables and links.
 
@@ -219,96 +332,97 @@ class Schema:
                 raise errors.SchemaError(
                     f"table {link.table!r} lacks declared columns {absent}"
                 )
-            if link.cardinality != ONE:
-                continue
-            twice = duplicates(frame, table, link.key)
-            if twice:
-                raise errors.SchemaError(
-                    f"link {link.name!r} is declared many_to_one but "
-                    f"{link.table!r} holds {twice} rows that repeat a "
-                    f"({', '.join(needed)}) value"
+            link.hold(table, frame)
+
+    @staticmethod
+    def text(value: Any, what: str) -> str:
+        """A required non-empty string of a schema document.
+
+        Args:
+            value: The entry.
+            what: What it is, for the message.
+
+        Returns:
+            `value`.
+
+        Raises:
+            ConfigError: If `value` is not a non-empty string.
+        """
+        if not isinstance(value, str) or not value:
+            raise errors.ConfigError(
+                f"schema {what} must be a non-empty string"
+            )
+        return value
+
+    @classmethod
+    def optional(cls, value: Any, what: str) -> str | None:
+        """An optional non-empty string of a schema document.
+
+        Args:
+            value: The entry, or None when absent.
+            what: What it is, for the message.
+
+        Returns:
+            `value`, or None.
+
+        Raises:
+            ConfigError: If `value` is neither None nor a non-empty string.
+        """
+        return None if value is None else cls.text(value, what)
+
+    @classmethod
+    def parse(cls, document: Mapping[str, Any]) -> "Schema":
+        """Builds a schema from its JSON form.
+
+            {"tables": [{"name": "orders", "event": "created",
+                         "known": "recorded", "delay": 0.0}],
+             "links": [{"table": "orders", "key": "customer_id",
+                        "target": "customer_id",
+                        "cardinality": "one_to_many", "name": "orders"}]}
+
+        Args:
+            document: The mapping.
+
+        Returns:
+            The schema.
+
+        Raises:
+            ConfigError: If an entry is missing or of the wrong type.
+        """
+        tables: Sequence[Any] = document.get("tables", [])
+        links: Sequence[Any] = document.get("links", [])
+        if not isinstance(tables, list) or not isinstance(links, list):
+            raise errors.ConfigError("schema tables and links must be lists")
+        if not all(isinstance(e, dict) for e in [*tables, *links]):
+            raise errors.ConfigError("schema entries must be objects")
+        delays = [e.get("delay", 0.0) for e in tables]
+        if not all(isinstance(d, int | float) for d in delays):
+            raise errors.ConfigError("schema table delay must be a number")
+        logger.debug(
+            "parsing a schema of %d tables and %d links",
+            len(tables),
+            len(links),
+        )
+        return cls(
+            tables=tuple(
+                Table(
+                    name=cls.text(e.get("name"), "table name"),
+                    event=cls.optional(e.get("event"), "table event"),
+                    known=cls.optional(e.get("known"), "table known"),
+                    delay=float(delay),
                 )
-
-
-def text(value: Any, what: str) -> str:
-    """A required non-empty string of a schema document.
-
-    Args:
-        value: The entry.
-        what: What it is, for the message.
-
-    Returns:
-        `value`.
-
-    Raises:
-        ConfigError: If `value` is not a non-empty string.
-    """
-    if not isinstance(value, str) or not value:
-        raise errors.ConfigError(f"schema {what} must be a non-empty string")
-    return value
-
-
-def optional(value: Any, what: str) -> str | None:
-    """An optional non-empty string of a schema document.
-
-    Args:
-        value: The entry, or None when absent.
-        what: What it is, for the message.
-
-    Returns:
-        `value`, or None.
-
-    Raises:
-        ConfigError: If `value` is neither None nor a non-empty string.
-    """
-    return None if value is None else text(value, what)
-
-
-def parse(document: Mapping[str, Any]) -> Schema:
-    """Builds a schema from its JSON form.
-
-        {"tables": [{"name": "orders", "event": "created",
-                     "known": "recorded", "delay": 0.0}],
-         "links": [{"table": "orders", "key": "customer_id",
-                    "target": "customer_id",
-                    "cardinality": "one_to_many", "name": "orders"}]}
-
-    Args:
-        document: The mapping.
-
-    Returns:
-        The schema.
-
-    Raises:
-        ConfigError: If an entry is missing or of the wrong type.
-    """
-    tables: Sequence[Any] = document.get("tables", [])
-    links: Sequence[Any] = document.get("links", [])
-    if not isinstance(tables, list) or not isinstance(links, list):
-        raise errors.ConfigError("schema tables and links must be lists")
-    if not all(isinstance(e, dict) for e in [*tables, *links]):
-        raise errors.ConfigError("schema entries must be objects")
-    delays = [e.get("delay", 0.0) for e in tables]
-    if not all(isinstance(d, int | float) for d in delays):
-        raise errors.ConfigError("schema table delay must be a number")
-    return Schema(
-        tuple(
-            Table(
-                text(e.get("name"), "table name"),
-                optional(e.get("event"), "table event"),
-                optional(e.get("known"), "table known"),
-                float(delay),
-            )
-            for e, delay in zip(tables, delays, strict=True)
-        ),
-        tuple(
-            Link(
-                text(e.get("table"), "link table"),
-                text(e.get("key"), "link key"),
-                text(e.get("target"), "link target"),
-                text(e.get("cardinality", MANY), "link cardinality"),
-                optional(e.get("name"), "link name") or "",
-            )
-            for e in links
-        ),
-    )
+                for e, delay in zip(tables, delays, strict=True)
+            ),
+            links=tuple(
+                Link.declare(
+                    table=cls.text(e.get("table"), "link table"),
+                    key=cls.text(e.get("key"), "link key"),
+                    target=cls.text(e.get("target"), "link target"),
+                    cardinality=cls.text(
+                        e.get("cardinality", MANY), "link cardinality"
+                    ),
+                    name=cls.optional(e.get("name"), "link name") or "",
+                )
+                for e in links
+            ),
+        )

@@ -10,7 +10,7 @@ from scmle.data.store import snapshot
 from scmle.storage import objectstore
 
 CONTRACT = snapshot.Contract(
-    "orders", "2", {"id": "int", "amount": "float", "region": "string"}, max_age_seconds=7200, keys=("id",)
+    name="orders", schema_version="2", columns={"id": "int", "amount": "float", "region": "string"}, max_age_seconds=7200, keys=("id",)
 )
 CSV = "id,amount,region\n1,10.5,north\n2,20.0,south\n3,5.25,north\n"
 TIMES = r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?([+-]\d{2}:\d{2}|Z)?"
@@ -22,7 +22,7 @@ class Store:
     @staticmethod
     def reader(store, key, hours=0.0):
         """A reader whose clock is `hours` after the object was modified."""
-        now = snapshot.parse(store.head(key).modified) + datetime.timedelta(hours=hours)
+        now = snapshot.Reader.parse(store.head(key).modified) + datetime.timedelta(hours=hours)
         return snapshot.Reader(store, clock=lambda: now)
 
     @staticmethod
@@ -46,7 +46,7 @@ class TestSnapshot:
         stale = Store.reader(store, "o.csv", hours=5).read("o.csv", CONTRACT)[1]
         store.put("d.csv", b"id,amount\n1,2.0\n")
         drifted = Store.reader(store, "d.csv").read("d.csv", CONTRACT)[1]
-        free = Store.reader(store, "d.csv").read("d.csv", snapshot.Contract("x", "1", {"id": "int"}))[1]
+        free = Store.reader(store, "d.csv").read("d.csv", snapshot.Contract(name="x", schema_version="1", columns={"id": "int"}))[1]
         store.put("x.bin", b"\x00\x01")
         log = snapshot.Log(tmp_path / "reads.jsonl")
         logged = snapshot.Reader(store, log)
@@ -74,11 +74,11 @@ class TestSnapshot:
             "logged": len((tmp_path / "reads.jsonl").read_text().splitlines()),
             "contract": [CONTRACT.digest, CONTRACT.mismatches(frame), CONTRACT.mismatches(frame.drop(columns="region"))],
             "badcontracts": [golden.capture(lambda b: snapshot.Contract(**b), item) for item in bad],
-            "categorize": {name: snapshot.categorize(mixed[name]) for name in mixed.columns},
-            "dtypes": snapshot.dtypes(mixed),
-            "fingerprint": [snapshot.fingerprint({"a": "int", "b": "float"}), snapshot.fingerprint({"b": "float", "a": "int"})],
-            "parse": [golden.capture(snapshot.parse, text) for text in ("2026-01-01T00:00:00Z", "2026-01-01T00:00:00+02:00", "nope")],
-            "adapt": snapshot.adapt(store)(store.uri("in/orders.csv")),
+            "categorize": {name: snapshot.Contract.categorize(mixed[name]) for name in mixed.columns},
+            "dtypes": snapshot.Contract.dtypes(mixed),
+            "fingerprint": [snapshot.Contract.fingerprint({"a": "int", "b": "float"}), snapshot.Contract.fingerprint({"b": "float", "a": "int"})],
+            "parse": [golden.capture(snapshot.Reader.parse, text) for text in ("2026-01-01T00:00:00Z", "2026-01-01T00:00:00+02:00", "nope")],
+            "adapt": snapshot.Fetcher(store)(store.uri("in/orders.csv")),
         }
         golden.check("snapshot", observed)
 
@@ -152,7 +152,7 @@ class TestProcessing:
         first = make().run()
         second = make().run()
         store.put("input/c.csv", b"id,amount,region\n6,2.0,south\n1,10.5,north\n")
-        third = make().run(max_objects=1)
+        third = make().run(limit=1)
         fourth = make().run()
         store.put("input/a-copy.csv", CSV.encode())
         copied = make().run()
@@ -166,7 +166,7 @@ class TestProcessing:
             "encoded": processing.Checkpoint.decode(checkpoint.encode()) == checkpoint,
             "changed": golden.capture(make().run),
             "decodebad": golden.capture(processing.Checkpoint.decode, b"{}"),
-            "matches": [golden.capture(processing.matches, "a", "a", {"format": 1}),
-                        golden.capture(processing.matches, "a", "b", {})],
+            "matches": [golden.capture(processing.Checkpoint.matches, "a", "a", {"format": 1}),
+                        golden.capture(processing.Checkpoint.matches, "a", "b", {})],
         }
         golden.check("processing", observed)

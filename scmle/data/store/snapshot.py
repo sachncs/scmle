@@ -10,7 +10,7 @@ the same contract always give the same id, and a changed object gives a new
 one. Every read is appended to a `Log` (and to a JSON-lines file when one
 is given), which is what a later training run is traced back through.
 
-`adapt` adapts a store to the `read_bytes` callable of
+`Fetcher` adapts a store to the `read_bytes` callable of
 `Bucket`, and decoding uses the same `unpack` as the
 source connectors.
 """
@@ -22,6 +22,7 @@ import dataclasses
 import datetime
 import hashlib
 import json
+import logging
 import pathlib
 from typing import Any
 from typing import ClassVar
@@ -35,6 +36,8 @@ from scmle.contracts import records
 from scmle.data.readers import connectors
 from scmle.storage import objectstore
 
+logger = logging.getLogger(__name__)
+
 FRESH = "fresh"
 STALE = "stale"
 UNKNOWN = "unknown"
@@ -47,57 +50,7 @@ class SnapshotError(errors.DataError):
     category = "snapshot"
 
 
-def categorize(series: pandas.Series) -> str:
-    """The storage-independent kind of a column.
-
-    `int`, `float`, `bool`, `datetime` or `string`, so a contract does not
-    depend on how a particular reader or pandas version names a dtype.
-
-    Args:
-        series: The column.
-
-    Returns:
-        One of `KINDS`: `bool`, `int`, `float` or `datetime` by the
-        series' dtype, tested in that order, and `string` for anything else.
-    """
-    if pandas.api.types.is_bool_dtype(series):
-        return "bool"
-    if pandas.api.types.is_integer_dtype(series):
-        return "int"
-    if pandas.api.types.is_float_dtype(series):
-        return "float"
-    if pandas.api.types.is_datetime64_any_dtype(series):
-        return "datetime"
-    return "string"
-
-
-def dtypes(frame: pandas.DataFrame) -> dict[str, str]:
-    """Reads the schema a frame actually has.
-
-    Args:
-        frame: The data.
-
-    Returns:
-        Column name (as a string) to kind, in column order.
-    """
-    return {str(name): categorize(frame[name]) for name in frame.columns}
-
-
-def fingerprint(schema: Mapping[str, str]) -> str:
-    """Hashes a schema, independent of column order.
-
-    Args:
-        schema: Column name to kind.
-
-    Returns:
-        `sha256:` followed by the hex SHA-256 of the sorted name and kind
-        pairs.
-    """
-    text = json.dumps(sorted(schema.items()), separators=(",", ":"))
-    return "sha256:" + hashlib.sha256(text.encode()).hexdigest()
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Contract:
     """What a consumer expects of a dataset.
 
@@ -141,7 +94,61 @@ class Contract:
     @property
     def digest(self) -> str:
         """Hash of the declared schema."""
-        return fingerprint(self.columns)
+        return self.fingerprint(self.columns)
+
+    @staticmethod
+    def categorize(series: pandas.Series) -> str:
+        """The storage-independent kind of a column.
+
+        `int`, `float`, `bool`, `datetime` or `string`, so a contract does
+        not depend on how a particular reader or pandas version names a
+        dtype.
+
+        Args:
+            series: The column.
+
+        Returns:
+            One of `KINDS`: `bool`, `int`, `float` or `datetime` by the
+            series' dtype, tested in that order, and `string` for anything
+            else.
+        """
+        if pandas.api.types.is_bool_dtype(series):
+            return "bool"
+        if pandas.api.types.is_integer_dtype(series):
+            return "int"
+        if pandas.api.types.is_float_dtype(series):
+            return "float"
+        if pandas.api.types.is_datetime64_any_dtype(series):
+            return "datetime"
+        return "string"
+
+    @classmethod
+    def dtypes(cls, frame: pandas.DataFrame) -> dict[str, str]:
+        """Reads the schema a frame actually has.
+
+        Args:
+            frame: The data.
+
+        Returns:
+            Column name (as a string) to kind, in column order.
+        """
+        return {
+            str(name): cls.categorize(frame[name]) for name in frame.columns
+        }
+
+    @staticmethod
+    def fingerprint(schema: Mapping[str, str]) -> str:
+        """Hashes a schema, independent of column order.
+
+        Args:
+            schema: Column name to kind.
+
+        Returns:
+            `sha256:` followed by the hex SHA-256 of the sorted name and kind
+            pairs.
+        """
+        text = json.dumps(sorted(schema.items()), separators=(",", ":"))
+        return "sha256:" + hashlib.sha256(text.encode()).hexdigest()
 
     def mismatches(self, frame: pandas.DataFrame) -> list[str]:
         """Lists how the frame differs from the declared schema.
@@ -153,7 +160,7 @@ class Contract:
             One message per missing column, unexpected column and column of
             the wrong kind, in that order; empty if the schemas are equal.
         """
-        seen = dtypes(frame)
+        seen = self.dtypes(frame)
         problems = [
             f"missing column {c}" for c in self.columns if c not in seen
         ]
@@ -168,7 +175,7 @@ class Contract:
         return problems
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Record:
     """Everything recorded about one read.
 
@@ -208,20 +215,13 @@ class Record:
     freshness: str
     lineage: tuple[str, ...]
 
-    KEYS: ClassVar[records.Migration] = records.Nested(
-        {
-            "snapshot_id": "identifier",
-            "schema_matches": "conforms",
-            "read_at": "read",
-            "age_seconds": "age",
-            "max_age_seconds": "staleness",
-        },
+    spelling: ClassVar[records.Spelling] = records.Spelling(
         groups={"digests": {"schema_digest": "schema"}},
     )
-    """Version-1 keys to the written ones; `downgrade` restores version 1.
+    """Field names to the stored keys: the schema digest under `digests`.
 
-    `schema_version` stays: it is the declared data schema's version, not
-    this record's layout version.
+    `schema_version` is the declared data schema's version, not this
+    record's layout version.
     """
 
     def encode(self) -> dict[str, Any]:
@@ -234,7 +234,7 @@ class Record:
         """
         record = dataclasses.asdict(self)
         record["lineage"] = list(self.lineage)
-        return self.KEYS.upgrade(record)
+        return self.spelling.write(record)
 
 
 class Log:
@@ -265,11 +265,11 @@ class Log:
             line = json.dumps(record.encode(), sort_keys=True) + "\n"
             durability.disk.append(self.path, line)
 
-    def trace(self, snapshot_id: str) -> list[Record]:
+    def trace(self, identifier: str) -> list[Record]:
         """Follows a snapshot back through the snapshots it derives from.
 
         Args:
-            snapshot_id: The snapshot to start from.
+            identifier: The snapshot to start from.
 
         Returns:
             The snapshot and then each ancestor once, breadth first, so the
@@ -280,7 +280,7 @@ class Log:
         """
         by_id = {record.identifier: record for record in self.records}
         order: list[Record] = []
-        pending = [snapshot_id]
+        pending = [identifier]
         while pending:
             current = pending.pop(0)
             if current in {record.identifier for record in order}:
@@ -291,21 +291,6 @@ class Log:
             order.append(found)
             pending.extend(found.lineage)
         return order
-
-
-def parse(text: str) -> datetime.datetime:
-    """Parses an ISO 8601 time.
-
-    Text that is not ISO 8601 raises ValueError, from
-    `datetime.datetime.fromisoformat`.
-
-    Args:
-        text: The time; a value without an offset is taken to be local time.
-
-    Returns:
-        The same moment as an aware datetime in UTC.
-    """
-    return datetime.datetime.fromisoformat(text).astimezone(datetime.UTC)
 
 
 class Reader:
@@ -333,6 +318,23 @@ class Reader:
         self.store = store
         self.log = log or Log()
         self.clock = clock or (lambda: datetime.datetime.now(datetime.UTC))
+
+    @staticmethod
+    def parse(text: str) -> datetime.datetime:
+        """Parses an ISO 8601 time.
+
+        Args:
+            text: The time; a value without an offset is taken to be local
+                time.
+
+        Returns:
+            The same moment as an aware datetime in UTC.
+
+        Raises:
+            ValueError: If the text is not ISO 8601, from
+                `datetime.datetime.fromisoformat`.
+        """
+        return datetime.datetime.fromisoformat(text).astimezone(datetime.UTC)
 
     def read(
         self,
@@ -363,11 +365,11 @@ class Reader:
         try:
             frame = connectors.Bucket.unpack(uri, payload)
         except (ValueError, errors.ScmleError) as error:
+            logger.debug("refused undecodable object %s", uri)
             raise SnapshotError(f"cannot decode {uri}: {error}") from error
-        observed = dtypes(frame)
-        digest = fingerprint(observed)
+        digest = contract.fingerprint(contract.dtypes(frame))
         now = self.clock().astimezone(datetime.UTC)
-        age = max(0.0, (now - parse(meta.modified)).total_seconds())
+        age = max(0.0, (now - self.parse(meta.modified)).total_seconds())
         limit = contract.max_age_seconds
         if limit is None:
             freshness = UNKNOWN
@@ -388,7 +390,7 @@ class Reader:
             schema_digest=digest,
             conforms=not contract.mismatches(frame),
             rows=len(frame),
-            read=objectstore.iso(now),
+            read=objectstore.Metadata.stamp(now),
             age=round(age, 3),
             staleness=limit,
             freshness=freshness,
@@ -396,37 +398,43 @@ class Reader:
                 p if isinstance(p, str) else p.identifier for p in parents
             ),
         )
+        logger.debug("read snapshot %s (%s)", record.identifier, freshness)
         self.log.append(record)
         return frame, record
 
 
-def adapt(store: objectstore.Depot) -> Callable[[str], bytes]:
-    """Adapts a store to the `read_bytes` callable of `Bucket`.
+class Fetcher:
+    """A store as the `read_bytes` callable of `Bucket`.
 
     The URI's path (after the store's own prefix) is the object key, so a
     connector constructed with `store.uri(key)` reads through the store.
 
-    Args:
+    Attributes:
         store: The store to read from.
-
-    Returns:
-        A function from a source URI to the bytes of the object whose key is
-        the URI's path without the store's own prefix. It raises whatever
-        `store.get` raises, such as `AbsentError`.
+        root: The path of the store's own location, without slashes at
+            either end.
     """
-    root = urlsplit(store.location).path.strip("/")
 
-    def fetch(source_uri: str) -> bytes:
+    def __init__(self, store: objectstore.Depot) -> None:
+        """Initializes the fetcher.
+
+        Args:
+            store: The store to read from.
+        """
+        self.store = store
+        self.root = urlsplit(store.location).path.strip("/")
+
+    def __call__(self, uri: str) -> bytes:
         """Reads the object that a URI under the store names.
 
         Args:
-            source_uri: A URI whose path ends in an object key.
+            uri: A URI whose path ends in an object key.
 
         Returns:
-            The object's content.
+            The content of the object whose key is the URI's path without the
+            store's own prefix. Whatever `store.get` raises, such as
+            `AbsentError`, propagates.
         """
-        path = urlsplit(source_uri).path.strip("/")
-        key = path.removeprefix(root + "/") if root else path
-        return store.get(key)[0]
-
-    return fetch
+        path = urlsplit(uri).path.strip("/")
+        key = path.removeprefix(self.root + "/") if self.root else path
+        return self.store.get(key)[0]

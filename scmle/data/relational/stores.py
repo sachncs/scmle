@@ -15,11 +15,13 @@ A folder holds a table either as one file (`orders.parquet`) or as a
 directory of part files (`orders/part-0.parquet`, ..., or the Spark and
 pyarrow layout `orders.parquet/part-0.parquet`), read in name order and
 stacked; a table held by two entries is refused. A new kind of store is one
-subclass added to `KINDS`.
+subclass naming its `kind`, which registers it in `Store.kinds`.
 """
 
 import abc
 from collections.abc import Callable
+import functools
+import logging
 import pathlib
 import sqlite3
 from typing import ClassVar
@@ -29,46 +31,36 @@ import pandas
 from scmle.contracts import errors
 from scmle.data.readers import tabular
 
+logger = logging.getLogger(__name__)
+
 # The first sixteen bytes of every SQLite 3 database file.
 HEADER = b"SQLite format 3\x00"
 MIRROR = "mirror.sqlite"
-
-
-def quote(name: str) -> str:
-    """Quotes a table name for SQLite.
-
-    Args:
-        name: The table name.
-
-    Returns:
-        The name in double quotes, inner double quotes doubled.
-    """
-    return '"' + name.replace('"', '""') + '"'
-
-
-def opener(path: pathlib.Path) -> Callable[[], sqlite3.Connection]:
-    """A factory of read-only connections to a SQLite file.
-
-    Args:
-        path: The database file.
-
-    Returns:
-        A callable that opens a new read-only connection on each call.
-    """
-    address = f"file:{path.resolve()}?mode=ro"
-
-    def connect() -> sqlite3.Connection:
-        return sqlite3.connect(address, uri=True)
-
-    return connect
 
 
 class Store(abc.ABC):
     """Named tables, read whole.
 
     Attributes:
+        kinds: Every store class that names its kind, by kind, in definition
+            order.
+        kind: The name a caller states for this kind of store, empty for a
+            class that is not one.
         path: Where the tables live.
     """
+
+    kinds: ClassVar[dict[str, type["Store"]]] = {}
+    kind: ClassVar[str] = ""
+
+    def __init_subclass__(cls, **options: object) -> None:
+        """Registers a subclass that names its kind.
+
+        Args:
+            **options: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**options)
+        if cls.kind:
+            Store.kinds[cls.kind] = cls
 
     def __init__(self, path: str | pathlib.Path) -> None:
         """Opens a store.
@@ -82,6 +74,86 @@ class Store(abc.ABC):
         self.path = pathlib.Path(path)
         if not self.path.exists():
             raise errors.ConfigError(f"no table store at {self.path}")
+
+    @classmethod
+    def locate(
+        cls, path: str | pathlib.Path, kind: str | None = None
+    ) -> "Store":
+        """Opens the store at `path`, of a stated or recognised kind.
+
+        Without `kind`, a file that starts with the SQLite header is a
+        database, and a folder is a Parquet folder or a CSV set by the tables
+        it holds.
+
+        Args:
+            path: The database file or the folder.
+            kind: One of `kinds`, or None to recognise it.
+
+        Returns:
+            The store.
+
+        Raises:
+            ConfigError: If `kind` is unknown, nothing is at `path`, or the
+                kind cannot be recognised (a file that is not SQLite, a folder
+                with tables of both or neither format).
+        """
+        if kind is not None:
+            if kind not in cls.kinds:
+                raise errors.ConfigError(
+                    f"unknown store kind {kind!r}; use one of "
+                    f"{sorted(cls.kinds)}"
+                )
+            return cls.kinds[kind](path)
+        where = pathlib.Path(path)
+        found = [k for k in cls.kinds.values() if k.recognises(where)]
+        if where.is_file() and not found:
+            raise errors.ConfigError(f"{where} is not a SQLite database")
+        if not (where.is_file() or where.is_dir()):
+            raise errors.ConfigError(f"no table store at {where}")
+        if len(found) != 1:
+            raise errors.ConfigError(
+                f"{where} holds {'both' if found else 'neither'} Parquet "
+                "and CSV tables; state the store kind"
+            )
+        logger.debug("recognised %s as a %s store", where, found[0].kind)
+        return found[0](where)
+
+    @classmethod
+    @abc.abstractmethod
+    def recognises(cls, path: pathlib.Path) -> bool:
+        """Whether `path` holds a store of this kind.
+
+        Args:
+            path: A file or folder, which may not exist.
+
+        Returns:
+            True when `locate` should open `path` as this kind.
+        """
+
+    @staticmethod
+    def quote(name: str) -> str:
+        """Quotes a table name for SQLite.
+
+        Args:
+            name: The table name.
+
+        Returns:
+            The name in double quotes, inner double quotes doubled.
+        """
+        return '"' + name.replace('"', '""') + '"'
+
+    @staticmethod
+    def opener(path: pathlib.Path) -> Callable[[], sqlite3.Connection]:
+        """A factory of read-only connections to a SQLite file.
+
+        Args:
+            path: The database file.
+
+        Returns:
+            A callable that opens a new read-only connection on each call.
+        """
+        address = f"file:{path.resolve()}?mode=ro"
+        return functools.partial(sqlite3.connect, address, uri=True)
 
     @abc.abstractmethod
     def names(self) -> tuple[str, ...]:
@@ -145,7 +217,7 @@ class Store(abc.ABC):
             for name in self.names():
                 frame = self.read(name)
                 frame.to_sql(name, connection, index=False)
-                query = f"SELECT COUNT(*) FROM {quote(name)}"  # noqa: S608 -- quoted name of a table this store lists # nosec B608
+                query = f"SELECT COUNT(*) FROM {self.quote(name)}"  # noqa: S608 -- quoted name of a table this store lists # nosec B608
                 stored = connection.execute(query).fetchone()[0]
                 if stored != len(frame):
                     raise errors.DataError(
@@ -153,7 +225,7 @@ class Store(abc.ABC):
                         f"not the {len(frame)} read"
                     )
         connection.close()
-        return opener(target)
+        return self.opener(target)
 
 
 class Database(Store):
@@ -163,6 +235,23 @@ class Database(Store):
     consistent snapshot, in rowid order (key order for a table without
     rowids).
     """
+
+    kind = "sqlite"
+
+    @classmethod
+    def recognises(cls, path: pathlib.Path) -> bool:
+        """Whether `path` is a file that starts with the SQLite header.
+
+        Args:
+            path: A file or folder, which may not exist.
+
+        Returns:
+            True for a SQLite 3 database file.
+        """
+        if not path.is_file():
+            return False
+        with path.open("rb") as handle:
+            return handle.read(len(HEADER)) == HEADER
 
     def names(self) -> tuple[str, ...]:
         """Lists the tables.
@@ -174,7 +263,7 @@ class Database(Store):
             "SELECT name FROM sqlite_master WHERE type = 'table' "
             "AND name NOT LIKE 'sqlite_%' ORDER BY name"
         )
-        connection = opener(self.path)()
+        connection = self.opener(self.path)()
         try:
             return tuple(row[0] for row in connection.execute(query))
         finally:
@@ -189,14 +278,14 @@ class Database(Store):
         Returns:
             The rows in rowid order.
         """
-        connection = opener(self.path)()
+        connection = self.opener(self.path)()
         try:
             flags = connection.execute(
                 "SELECT sql FROM sqlite_master WHERE name = ?", (name,)
             ).fetchone()[0]
             plain = "WITHOUT ROWID" not in str(flags).upper()
             order = " ORDER BY rowid" if plain else ""
-            query = f"SELECT * FROM {quote(name)}{order}"  # noqa: S608 -- quoted name of a table this store lists # nosec B608
+            query = f"SELECT * FROM {self.quote(name)}{order}"  # noqa: S608 -- quoted name of a table this store lists # nosec B608
             return pandas.read_sql_query(query, connection)
         finally:
             connection.close()
@@ -213,7 +302,7 @@ class Database(Store):
             A callable that opens a new read-only connection on each call.
         """
         del folder
-        return opener(self.path)
+        return self.opener(self.path)
 
 
 class Folder(Store):
@@ -237,6 +326,18 @@ class Folder(Store):
         super().__init__(path)
         if not self.path.is_dir():
             raise errors.ConfigError(f"{self.path} is not a folder")
+
+    @classmethod
+    def recognises(cls, path: pathlib.Path) -> bool:
+        """Whether `path` is a folder holding a table of this format.
+
+        Args:
+            path: A file or folder, which may not exist.
+
+        Returns:
+            True for a folder with at least one table of the format.
+        """
+        return path.is_dir() and bool(cls(path).names())
 
     def stem(self, path: pathlib.Path) -> str | None:
         """The table name a file holds, if it has this format.
@@ -351,58 +452,12 @@ class Folder(Store):
 class Parquet(Folder):
     """A folder of Parquet tables."""
 
+    kind = "parquet"
     suffixes = tabular.Parquet.suffixes
 
 
 class Csv(Folder):
     """A folder of CSV tables (a CSV set)."""
 
+    kind = "csv"
     suffixes = tabular.Csv.suffixes
-
-
-KINDS: dict[str, type[Store]] = {
-    "sqlite": Database,
-    "parquet": Parquet,
-    "csv": Csv,
-}
-
-
-def locate(path: str | pathlib.Path, kind: str | None = None) -> Store:
-    """Opens the store at `path`, of a stated or recognised kind.
-
-    Without `kind`, a file that starts with the SQLite header is a database,
-    and a folder is a Parquet folder or a CSV set by the tables it holds.
-
-    Args:
-        path: The database file or the folder.
-        kind: One of `KINDS`, or None to recognise it.
-
-    Returns:
-        The store.
-
-    Raises:
-        ConfigError: If `kind` is unknown, nothing is at `path`, or the kind
-            cannot be recognised (a file that is not SQLite, a folder with
-            tables of both or neither format).
-    """
-    if kind is not None:
-        if kind not in KINDS:
-            raise errors.ConfigError(
-                f"unknown store kind {kind!r}; use one of {sorted(KINDS)}"
-            )
-        return KINDS[kind](path)
-    where = pathlib.Path(path)
-    if where.is_file():
-        with where.open("rb") as handle:
-            if handle.read(len(HEADER)) == HEADER:
-                return Database(where)
-        raise errors.ConfigError(f"{where} is not a SQLite database")
-    if not where.is_dir():
-        raise errors.ConfigError(f"no table store at {where}")
-    found = [store for store in (Parquet(where), Csv(where)) if store.names()]
-    if len(found) != 1:
-        raise errors.ConfigError(
-            f"{where} holds {'both' if found else 'neither'} Parquet "
-            "and CSV tables; state the store kind"
-        )
-    return found[0]

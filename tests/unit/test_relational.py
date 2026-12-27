@@ -37,13 +37,22 @@ CUSTOMERS = pandas.DataFrame(
 
 def declared(delay=0.5):
     return schema.Schema(
-        (
-            schema.Table("orders", "created", "recorded", delay),
-            schema.Table("customers", "since"),
+        tables=(
+            schema.Table(
+                name="orders", event="created", known="recorded", delay=delay
+            ),
+            schema.Table(name="customers", event="since"),
         ),
-        (
-            schema.Link("orders", "customer_id", "customer_id"),
-            schema.Link("customers", "customer_id", "customer_id", schema.ONE),
+        links=(
+            schema.Link.declare(
+                table="orders", key="customer_id", target="customer_id"
+            ),
+            schema.Link.declare(
+                table="customers",
+                key="customer_id",
+                target="customer_id",
+                cardinality=schema.ONE,
+            ),
         ),
     )
 
@@ -64,7 +73,7 @@ def asked(*pairs):
 
 
 def test_a_row_recorded_after_the_cutoff_is_not_visible():
-    aggregates = relational.grid(
+    aggregates = relational.Aggregate.grid(
         "orders", ["amount"], windows=(None,), primitives=engine.PRIMITIVES
     )
     frame = built().features(asked((1, 10)), "moment", aggregates)
@@ -82,7 +91,9 @@ def test_a_row_recorded_after_the_cutoff_is_not_visible():
 
 
 def test_every_row_is_visible_once_recorded():
-    aggregates = relational.grid("orders", ["amount"], windows=(None,))
+    aggregates = relational.Aggregate.grid(
+        "orders", ["amount"], windows=(None,)
+    )
     row = built().features(asked((1, 12)), "moment", aggregates).iloc[0]
     assert row["orders__count__*__all"] == 3.0
     assert row["orders__last__amount__all"] == 30.0
@@ -91,10 +102,18 @@ def test_every_row_is_visible_once_recorded():
 
 def test_a_window_keeps_events_after_its_open_edge():
     aggregates = (
-        relational.Aggregate("orders", "count", None, 5.0),
-        relational.Aggregate("orders", "count", None, 5.5),
-        relational.Aggregate("orders", "trend", "amount", 9.5),
-        relational.Aggregate("orders", "trend", "amount", 5.0),
+        relational.Aggregate(
+            link="orders", primitive="count", value=None, window=5.0
+        ),
+        relational.Aggregate(
+            link="orders", primitive="count", value=None, window=5.5
+        ),
+        relational.Aggregate(
+            link="orders", primitive="trend", value="amount", window=9.5
+        ),
+        relational.Aggregate(
+            link="orders", primitive="trend", value="amount", window=5.0
+        ),
     )
     row = built().features(asked((1, 10)), "moment", aggregates).iloc[0]
     assert row["orders__count__*__5d"] == 0.0
@@ -104,7 +123,7 @@ def test_a_window_keeps_events_after_its_open_edge():
 
 
 def test_the_lag_moves_the_cutoff_back():
-    count = (relational.Aggregate("orders", "count"),)
+    count = (relational.Aggregate(link="orders", primitive="count"),)
     late = built().features(asked((1, 13)), "moment", count, lag=1.0)
     assert late.iloc[0]["orders__count__*__all"] == 3.0
     early = built().features(asked((1, 13)), "moment", count, lag=1.5)
@@ -112,7 +131,7 @@ def test_the_lag_moves_the_cutoff_back():
 
 
 def test_the_delay_stands_in_for_a_missing_recorded_time():
-    count = (relational.Aggregate("orders", "count"),)
+    count = (relational.Aggregate(link="orders", primitive="count"),)
     frame = built(delay=0.5).features(
         asked((2, 3.4), (2, 3.5)), "moment", count
     )
@@ -120,7 +139,7 @@ def test_the_delay_stands_in_for_a_missing_recorded_time():
 
 
 def test_targets_without_rows_get_zero_counts_and_missing_statistics():
-    aggregates = relational.grid(
+    aggregates = relational.Aggregate.grid(
         "orders", ["amount"], primitives=("count", "sum", "mean", "last")
     )[:4]
     frame = built().features(asked((2, 2), (9, 50)), "moment", aggregates)
@@ -131,7 +150,7 @@ def test_targets_without_rows_get_zero_counts_and_missing_statistics():
 
 
 def test_a_target_without_a_moment_is_refused():
-    count = (relational.Aggregate("orders", "count"),)
+    count = (relational.Aggregate(link="orders", primitive="count"),)
     targets = pandas.DataFrame(
         {"customer_id": [1, 1, 2], "moment": [10.0, None, None]}
     )
@@ -143,13 +162,13 @@ def test_a_target_without_a_moment_is_refused():
 
 def test_columns_agree_within_the_tolerance_and_on_missing_values():
     numbers = pandas.Series([1.0, numpy.nan, 3.0])
-    assert engine.agree(numbers, numbers * (1 + 1e-10), 1e-8)
-    assert not engine.agree(numbers, numbers * (1 + 1e-6), 1e-8)
-    assert not engine.agree(numbers, numbers.fillna(0.0), 1e-8)
+    assert engine.Engine.agree(numbers, numbers * (1 + 1e-10), 1e-8)
+    assert not engine.Engine.agree(numbers, numbers * (1 + 1e-6), 1e-8)
+    assert not engine.Engine.agree(numbers, numbers.fillna(0.0), 1e-8)
     words = pandas.Series(["a", None, "c"], dtype=object)
-    assert engine.agree(words, words.copy(), 1e-8)
-    assert not engine.agree(words, pandas.Series(["a", None, "d"]), 1e-8)
-    assert not engine.agree(words, pandas.Series(["a", "b", "c"]), 1e-8)
+    assert engine.Engine.agree(words, words.copy(), 1e-8)
+    assert not engine.Engine.agree(words, pandas.Series(["a", None, "d"]), 1e-8)
+    assert not engine.Engine.agree(words, pandas.Series(["a", "b", "c"]), 1e-8)
 
 
 def test_a_many_to_one_join_takes_the_version_visible_at_the_cutoff():
@@ -161,7 +180,7 @@ def test_a_many_to_one_join_takes_the_version_visible_at_the_cutoff():
 
 def test_the_output_keeps_the_index_of_the_targets():
     targets = asked((1, 10), (2, 9)).set_axis([30, 10])
-    count = (relational.Aggregate("orders", "count"),)
+    count = (relational.Aggregate(link="orders", primitive="count"),)
     frame = built().features(targets, "moment", count)
     assert frame.index.tolist() == [30, 10]
     assert frame["orders__count__*__all"].tolist() == [2.0, 1.0]
@@ -170,17 +189,22 @@ def test_the_output_keeps_the_index_of_the_targets():
 def test_joins_chain_through_an_earlier_join():
     lines = pandas.DataFrame({"order_id": [3, 4, 4], "units": [1, 2, 5]})
     chained = schema.Schema(
-        (
-            schema.Table("orders", "created", "recorded"),
-            schema.Table("customers", "since"),
+        tables=(
+            schema.Table(name="orders", event="created", known="recorded"),
+            schema.Table(name="customers", event="since"),
         ),
-        (
-            schema.Link("orders", "order_id", "order_id", schema.ONE),
-            schema.Link(
-                "customers",
-                "customer_id",
-                "orders__customer_id",
-                schema.ONE,
+        links=(
+            schema.Link.declare(
+                table="orders",
+                key="order_id",
+                target="order_id",
+                cardinality=schema.ONE,
+            ),
+            schema.Link.declare(
+                table="customers",
+                key="customer_id",
+                target="orders__customer_id",
+                cardinality=schema.ONE,
             ),
         ),
     )
@@ -197,9 +221,10 @@ def test_a_tie_goes_to_the_later_stored_row():
         {"k": [1, 1, 1], "t": [2.0, 2.0, 1.0], "v": [5.0, 6.0, 9.0]}
     )
     layout = schema.Schema(
-        (schema.Table("r", "t"),), (schema.Link("r", "k", "k"),)
+        tables=(schema.Table(name="r", event="t"),),
+        links=(schema.Link.declare(table="r", key="k", target="k"),),
     )
-    last = (relational.Aggregate("r", "last", "v"),)
+    last = (relational.Aggregate(link="r", primitive="last", value="v"),)
     frame = relational.Engine(layout, {"r": rows}).features(
         pandas.DataFrame({"k": [1], "m": [3.0]}), "m", last
     )
@@ -209,9 +234,10 @@ def test_a_tie_goes_to_the_later_stored_row():
 def test_a_row_without_an_event_time_is_never_visible():
     rows = pandas.DataFrame({"k": [1, 1], "t": [numpy.nan, 1.0], "v": [1, 2]})
     layout = schema.Schema(
-        (schema.Table("r", "t"),), (schema.Link("r", "k", "k"),)
+        tables=(schema.Table(name="r", event="t"),),
+        links=(schema.Link.declare(table="r", key="k", target="k"),),
     )
-    count = (relational.Aggregate("r", "count"),)
+    count = (relational.Aggregate(link="r", primitive="count"),)
     frame = relational.Engine(layout, {"r": rows}).features(
         pandas.DataFrame({"k": [1], "m": [1e9]}), "m", count
     )
@@ -223,9 +249,10 @@ def test_text_and_datetime_times_agree():
         {"k": [1, 1], "t": ["2024-01-01", "2024-01-03 12:00:00"], "v": [1, 2]}
     )
     layout = schema.Schema(
-        (schema.Table("r", "t"),), (schema.Link("r", "k", "k"),)
+        tables=(schema.Table(name="r", event="t"),),
+        links=(schema.Link.declare(table="r", key="k", target="k"),),
     )
-    count = (relational.Aggregate("r", "count"),)
+    count = (relational.Aggregate(link="r", primitive="count"),)
     moments = pandas.to_datetime(["2024-01-03 11:59:59", "2024-01-03 12:00:00"])
     frame = relational.Engine(layout, {"r": rows}).features(
         pandas.DataFrame({"k": [1, 1], "m": moments}), "m", count
@@ -235,7 +262,7 @@ def test_text_and_datetime_times_agree():
 
 def test_unreadable_time_text_is_refused():
     with pytest.raises(errors.InputError, match="not a time"):
-        engine.days(pandas.Series(["2024-01-01", "soon"], name="t"))
+        engine.Engine.days(pandas.Series(["2024-01-01", "soon"], name="t"))
 
 
 def test_a_declared_many_to_one_table_must_not_repeat_a_version():
@@ -253,19 +280,23 @@ def test_a_declared_column_must_exist():
 
 
 def test_an_aggregate_needs_a_one_to_many_link():
-    wrong = (relational.Aggregate("customers", "count"),)
+    wrong = (relational.Aggregate(link="customers", primitive="count"),)
     with pytest.raises(errors.ConfigError, match="one_to_many"):
         built().features(asked((1, 1)), "moment", wrong)
 
 
 def test_a_statistic_of_text_is_refused():
-    wrong = (relational.Aggregate("orders", "mean", "channel"),)
+    wrong = (
+        relational.Aggregate(link="orders", primitive="mean", value="channel"),
+    )
     with pytest.raises(errors.InputError, match="needs numbers"):
         built().features(asked((1, 20)), "moment", wrong)
 
 
 def test_last_of_text_is_the_text():
-    last = (relational.Aggregate("orders", "last", "channel"),)
+    last = (
+        relational.Aggregate(link="orders", primitive="last", value="channel"),
+    )
     frame = built().features(asked((1, 20)), "moment", last)
     assert frame["orders__last__channel__all"].tolist() == ["web"]
 
@@ -293,7 +324,15 @@ def test_a_reserved_column_is_refused():
 )
 def test_a_malformed_aggregate_is_refused(arguments, message):
     with pytest.raises(errors.ConfigError, match=message):
-        relational.Aggregate(*arguments)
+        relational.Aggregate(
+            **dict(
+                zip(
+                    ("link", "primitive", "value", "window"),
+                    arguments,
+                    strict=False,
+                )
+            )
+        )
 
 
 @pytest.mark.parametrize(
@@ -343,11 +382,11 @@ def test_a_malformed_aggregate_is_refused(arguments, message):
 )
 def test_a_malformed_schema_is_refused(document, message):
     with pytest.raises(errors.ConfigError, match=message):
-        relational.parse(document)
+        relational.Schema.parse(document)
 
 
 def test_a_schema_document_round_trips_its_declarations():
-    found = relational.parse(
+    found = relational.Schema.parse(
         {
             "tables": [{"name": "orders", "event": "created", "delay": 2}],
             "links": [
@@ -362,8 +401,18 @@ def test_a_schema_document_round_trips_its_declarations():
         }
     )
     assert found == schema.Schema(
-        (schema.Table("orders", "created", None, 2.0),),
-        (schema.Link("orders", "customer_id", "id", schema.ONE, "latest"),),
+        tables=(
+            schema.Table(name="orders", event="created", known=None, delay=2.0),
+        ),
+        links=(
+            schema.Link.declare(
+                table="orders",
+                key="customer_id",
+                target="id",
+                cardinality=schema.ONE,
+                name="latest",
+            ),
+        ),
     )
 
 
@@ -401,9 +450,12 @@ def test_every_primitive_matches_the_naive_reference_and_the_synthesizer(
     delay, lag = 1.0, 0.5
     value = None if primitive == "count" else "v"
     layout = schema.Schema(
-        (schema.Table("r", "t", "r", delay),), (schema.Link("r", "k", "k"),)
+        tables=(schema.Table(name="r", event="t", known="r", delay=delay),),
+        links=(schema.Link.declare(table="r", key="k", target="k"),),
     )
-    aggregate = relational.Aggregate("r", primitive, value, window)
+    aggregate = relational.Aggregate(
+        link="r", primitive=primitive, value=value, window=window
+    )
     got = (
         relational.Engine(layout, {"r": rows})
         .features(targets, "m", (aggregate,), lag)[aggregate.name]
@@ -448,7 +500,7 @@ def folders(tmp_path):
 
 
 def test_each_kind_of_store_is_recognised_and_reads_the_same_tables(tmp_path):
-    found = [stores.locate(p) for p in folders(tmp_path)]
+    found = [stores.Store.locate(p) for p in folders(tmp_path)]
     assert [type(s) for s in found] == [
         stores.Database,
         stores.Parquet,
@@ -462,10 +514,12 @@ def test_each_kind_of_store_is_recognised_and_reads_the_same_tables(tmp_path):
 
 
 def test_each_store_gives_the_same_features(tmp_path):
-    aggregates = relational.grid("orders", ["amount"], windows=(None, 7.0))
+    aggregates = relational.Aggregate.grid(
+        "orders", ["amount"], windows=(None, 7.0)
+    )
     targets = asked((1, 10), (1, 12), (2, 4), (3, 4))
     frames = [
-        relational.Engine.open(declared(), stores.locate(p)).features(
+        relational.Engine.open(declared(), stores.Store.locate(p)).features(
             targets, "moment", aggregates
         )
         for p in folders(tmp_path)
@@ -478,7 +532,7 @@ def test_each_store_gives_the_same_features(tmp_path):
 def test_a_folder_is_mirrored_into_sqlite_with_every_row(tmp_path):
     ignored, parquet, csv = folders(tmp_path)
     for folder in (parquet, csv):
-        connect = stores.locate(folder).factory(
+        connect = stores.Store.locate(folder).factory(
             tmp_path / "mirrors" / folder.name
         )
         connection = connect()
@@ -510,7 +564,7 @@ def test_a_directory_named_with_the_format_suffix_holds_one_table(tmp_path):
     ORDERS.iloc[:2].to_parquet(folder / "orders.parquet" / "part-0.parquet")
     ORDERS.iloc[2:].to_parquet(folder / "orders.parquet" / "part-1.parquet")
     CUSTOMERS.to_parquet(folder / "customers.parquet")
-    store = stores.locate(folder)
+    store = stores.Store.locate(folder)
     assert type(store) is stores.Parquet
     assert store.names() == ("customers", "orders")
     pandas.testing.assert_frame_equal(store.read("orders"), ORDERS)
@@ -538,19 +592,19 @@ def test_parts_with_different_columns_are_refused(tmp_path):
 def test_stores_refuse_what_they_cannot_read(tmp_path):
     base, parquet, csv = folders(tmp_path)
     with pytest.raises(errors.ConfigError, match="holds no table 'items'"):
-        stores.locate(base).read("items")
+        stores.Store.locate(base).read("items")
     with pytest.raises(errors.ConfigError, match="unknown store kind"):
-        stores.locate(base, "xml")
+        stores.Store.locate(base, "xml")
     with pytest.raises(errors.ConfigError, match="no table store"):
-        stores.locate(tmp_path / "absent")
+        stores.Store.locate(tmp_path / "absent")
     with pytest.raises(errors.ConfigError, match="not a SQLite database"):
-        stores.locate(csv / "orders.csv")
+        stores.Store.locate(csv / "orders.csv")
     with pytest.raises(errors.ConfigError, match="not a folder"):
         stores.Csv(base)
     ORDERS.to_csv(parquet / "extra.csv", index=False)
     with pytest.raises(errors.ConfigError, match="both"):
-        stores.locate(parquet)
+        stores.Store.locate(parquet)
     (tmp_path / "empty").mkdir()
     with pytest.raises(errors.ConfigError, match="neither"):
-        stores.locate(tmp_path / "empty")
-    assert stores.locate(parquet, "csv").names() == ("extra",)
+        stores.Store.locate(tmp_path / "empty")
+    assert stores.Store.locate(parquet, "csv").names() == ("extra",)

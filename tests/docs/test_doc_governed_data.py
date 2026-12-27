@@ -119,8 +119,8 @@ def test_after_a_crash_the_transform_runs_again_on_that_object(store):
         )
 
     with pytest.raises(Crash):
-        build(before_commit=crash_on_b).run()
-    build().lock()
+        build(hook=crash_on_b).run()
+    build().release()
     assert build().run().processed == ("input/b.csv",)
     b_rows = [ids for ids in seen if 5 in ids]
     assert len(b_rows) == 2

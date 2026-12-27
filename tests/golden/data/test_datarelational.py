@@ -33,7 +33,7 @@ class Declared:
     @staticmethod
     def schema():
         """The declared schema."""
-        return schema.parse(DOCUMENT)
+        return schema.Schema.parse(DOCUMENT)
 
     @staticmethod
     def asked():
@@ -62,10 +62,10 @@ class TestSchema:
             "checkmissing": golden.capture(declared.check, {"orders": ORDERS}),
             "checkcolumn": golden.capture(declared.check, {"orders": ORDERS.drop(columns="amount"),
                                                           "customers": CUSTOMERS.drop(columns="since")}),
-            "duplicates": schema.duplicates(CUSTOMERS, declared.table("customers"), "customer_id"),
-            "text": [golden.capture(schema.text, value, "what") for value in ("x", "", None, 3)],
-            "optional": [golden.capture(schema.optional, value, "what") for value in ("x", None, "", 3)],
-            "bad": {name: golden.capture(schema.parse, document) for name, document in bad.items()},
+            "duplicates": declared.table("customers").duplicates(CUSTOMERS, "customer_id"),
+            "text": [golden.capture(schema.Schema.text, value, "what") for value in ("x", "", None, 3)],
+            "optional": [golden.capture(schema.Schema.optional, value, "what") for value in ("x", None, "", 3)],
+            "bad": {name: golden.capture(schema.Schema.parse, document) for name, document in bad.items()},
         }
         golden.check("schema", observed)
 
@@ -76,26 +76,26 @@ class TestEngine:
     def testengine(self, golden):
         declared = Declared.schema()
         built = relational.Engine(declared, {"orders": ORDERS, "customers": CUSTOMERS})
-        everything = relational.grid("orders", ["amount"], primitives=engine.PRIMITIVES)
-        prepared = engine.prepare(ORDERS, declared.table("orders"))
-        asked = engine.ask(Declared.asked(), "moment", 0.0)
-        pairs = engine.visible(asked, prepared, declared.link("orders"))
+        everything = relational.Aggregate.grid("orders", ["amount"], primitives=engine.PRIMITIVES)
+        prepared = engine.Engine.prepare(ORDERS, declared.table("orders"))
+        asked = engine.Engine.ask(Declared.asked(), "moment", 0.0)
+        pairs = engine.Pairs.join(asked, prepared, declared.link("orders"))
         observed = {
-            "days": [engine.days(pandas.Series(values)) for values in
+            "days": [engine.Engine.days(pandas.Series(values)) for values in
                      ([1.0, 2.5], pandas.to_datetime(["1970-01-02 00:00", "2026-01-01 12:00"]), [None, 3])],
             "grid": [item.name for item in everything],
-            "gridsmall": relational.grid("orders", ["amount", "x"], primitives=("sum",), windows=(7.0,)),
+            "gridsmall": relational.Aggregate.grid("orders", ["amount", "x"], primitives=("sum",), windows=(7.0,)),
             "prepare": prepared,
             "ask": asked,
-            "visible": pairs,
-            "latest": engine.latest(pairs),
-            "trend": engine.trend(pairs, "amount"),
-            "compute": {item.name: engine.compute(pairs, item, len(asked)) for item in everything[:7]},
-            "agree": [engine.agree(pandas.Series([1.0, numpy.nan]), pandas.Series([1.0 + 1e-12, numpy.nan]), 1e-9),
-                      engine.agree(pandas.Series([1.0]), pandas.Series([2.0]), 1e-9)],
+            "visible": pairs.frame,
+            "latest": pairs.latest(),
+            "trend": engine.Trend().fold(pairs, "amount"),
+            "compute": {item.name: item.compute(pairs, len(asked)) for item in everything[:7]},
+            "agree": [engine.Engine.agree(pandas.Series([1.0, numpy.nan]), pandas.Series([1.0 + 1e-12, numpy.nan]), 1e-9),
+                      engine.Engine.agree(pandas.Series([1.0]), pandas.Series([2.0]), 1e-9)],
             "features": built.features(Declared.asked(), "moment", everything),
-            "lagged": built.features(Declared.asked(), "moment", (relational.Aggregate("orders", "count"),), lag=1.5),
-            "badaggregate": golden.capture(relational.Aggregate, "orders", "median", "amount"),
+            "lagged": built.features(Declared.asked(), "moment", (relational.Aggregate(link="orders", primitive="count"),), lag=1.5),
+            "badaggregate": golden.capture(relational.Aggregate, link="orders", primitive="median", value="amount"),
             "missingmoment": golden.capture(built.features, Declared.asked().drop(columns="moment"), "moment"),
         }
         golden.check("engine", observed)
@@ -120,9 +120,9 @@ class TestStores:
         csv.mkdir()
         ORDERS.to_csv(csv / "orders.csv", index=False)
         CUSTOMERS.to_csv(csv / "customers.csv", index=False)
-        observed = {"quote": [stores.quote(name) for name in ("orders", 'we"ird', "two words")]}
+        observed = {"quote": [stores.Store.quote(name) for name in ("orders", 'we"ird', "two words")]}
         for name, path in (("sqlite", base), ("parquet", parquet), ("csv", csv)):
-            found = stores.locate(path)
+            found = stores.Store.locate(path)
             observed[name] = {
                 "kind": type(found).__name__,
                 "names": found.names(),
@@ -130,17 +130,17 @@ class TestStores:
                 "customers": found.read("customers").sort_values(["customer_id", "since"]).reset_index(drop=True),
                 "absent": golden.capture(found.read, "items"),
                 "features": relational.Engine.open(Declared.schema(), found).features(
-                    Declared.asked(), "moment", (relational.Aggregate("orders", "sum", "amount"),)
+                    Declared.asked(), "moment", (relational.Aggregate(link="orders", primitive="sum", value="amount"),)
                 ),
             }
-        connect = stores.opener(base)
+        connect = stores.Store.opener(base)
         with connect() as connection:
             observed["opener"] = connection.execute("select count(*) from orders").fetchone()
             observed["readonly"] = golden.capture(connection.execute, "create table x (a int)")
         observed["errors"] = {
-            "kind": golden.capture(stores.locate, base, "xml"),
-            "absent": golden.capture(stores.locate, tmp_path / "absent"),
-            "file": golden.capture(stores.locate, csv / "orders.csv"),
-            "stated": type(stores.locate(csv, "csv")).__name__,
+            "kind": golden.capture(stores.Store.locate, base, "xml"),
+            "absent": golden.capture(stores.Store.locate, tmp_path / "absent"),
+            "file": golden.capture(stores.Store.locate, csv / "orders.csv"),
+            "stated": type(stores.Store.locate(csv, "csv")).__name__,
         }
         golden.check("stores", observed)
