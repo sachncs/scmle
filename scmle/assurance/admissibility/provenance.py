@@ -247,8 +247,7 @@ class Attestation:
         """Rebuilds the record, rejecting unknown or missing fields.
 
         Args:
-            record: A mapping holding exactly the record's fields (version
-                1: `name_or_id` for `attestor`).
+            record: A mapping holding exactly the record's fields.
 
         Returns:
             The record. Unexpected or missing fields, empty text and invalid

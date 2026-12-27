@@ -108,7 +108,7 @@ class Tuner(hyperband.Hyperband):
         board, search = self.board, self.search
         space = products.require(
             board.services.registry.get(name).space,
-            f"{name}.search_space",
+            f"{name}.space",
         )
         optimizer = optimizers.Optimizer.create(
             search.optimizer,
