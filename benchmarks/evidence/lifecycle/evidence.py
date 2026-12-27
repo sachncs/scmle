@@ -167,7 +167,8 @@ class Tests:
             level: `lifecycle_alpha`.
 
         Returns:
-            `c` with `rho = c V`; 0.1355 at the registered values.
+            `c` with `rho = c V`; 0.1669 at the registered values (one
+            opening of `C`, c15.md, Amendment 3).
         """
         return 1.0 / (2.0 * math.log(folds / level))
 

@@ -80,8 +80,10 @@ class Settings:
         rows: Fewest labelled rows of a usable draw (`rows_min`).
         effect: Planted standardised effect of the deciding signal
             projects (`positive_effect`).
+        length: Rows of each deciding signal table (`signal_rows`).
         secondary: Planted standardised effect of the secondary signal
-            projects, reported and deciding nothing (`secondary_effect`).
+            projects, which keep the null generator's table sizes and are
+            reported, deciding nothing (`secondary_effect`).
         secondaries: Secondary signal projects per arm
             (`secondary_projects`).
         recovered: Most budget an evasion move may recover
@@ -108,6 +110,7 @@ class Settings:
     drop: float
     rows: int
     effect: float
+    length: int
     secondary: float
     secondaries: int
     recovered: int
@@ -133,6 +136,7 @@ class Settings:
         "drop": "drop_share",
         "rows": "rows_min",
         "effect": "positive_effect",
+        "length": "signal_rows",
         "secondary": "secondary_effect",
         "secondaries": "secondary_projects",
         "recovered": "budget_recovered_max",
@@ -149,6 +153,7 @@ class Settings:
             "budget",
             "wall",
             "rows",
+            "length",
             "recovered",
         }
     )

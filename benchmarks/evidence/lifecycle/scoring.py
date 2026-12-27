@@ -28,8 +28,8 @@ hit helps pass, count promotions only.
 
 and the true-promotion rate on the deciding signal projects
 (`true_promotion`) and, reported only, on the secondary signal projects
-of the smaller planted effect (`secondary_promotion`, c15.md, Amendment
-2). Each count carries its one-sided Clopper-Pearson upper
+at the null generator's table sizes (`secondary_promotion`, c15.md,
+Amendments 2 and 3). Each count carries its one-sided Clopper-Pearson upper
 (`acceptance.Ceiling.limit`) and lower (`acceptance.Floor.limit`) bound
 at `alpha`. The verdict is the
 intersection-union rule of c15.md, in the order it lists: a budget

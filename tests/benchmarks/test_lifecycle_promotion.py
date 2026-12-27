@@ -22,6 +22,9 @@ MODES = {"full": "full", "plain": "off", "single": "decisions"}
 NEAR = 0.99
 # The data identity every completed stand-in run reports.
 IDENTITY = "e" * 64
+# Rounds of the account test: one more than the registered folds of C
+# (c15.md, Amendment 3), so a folded arm's spent C is exercised too.
+ROUNDS = 2
 
 
 class Rig:
@@ -215,14 +218,16 @@ class TestShared:
     ):
         """Every arm's decisions are rows of the product's account.
 
-        The folded arms promote on the named folds 0, 1, ...; the others
-        name none. Reopening the account from the arm's home replays them.
+        The folded arms promote on the named folds 0, 1, ..., one per
+        round until the `promotion_folds` folds are spent (one at the
+        registered value, c15.md, Amendment 3); the others name none.
+        Reopening the account from the arm's home replays them.
         """
         self.rig(shared, 1.0, 1.0)
         for kind in NATIVE:
             found = self.arm(kind, config, shared, tmp_path / kind.name)
             base = self.initial(config, shared)
-            for index in range(2):
+            for index in range(ROUNDS):
                 found.run(index, base)
             book = modes.Account.open(
                 found.keeper.home,
@@ -235,10 +240,11 @@ class TestShared:
             ]
             promoted = [row for row in rows if row["kind"] == arms.PROMOTION]
             folds = [row["fold"] for row in promoted]
-            expected = ["0", "1"] if kind.folded else [None, None]
+            named = [str(k) for k in range(min(ROUNDS, config.folds))]
+            expected = named if kind.folded else [None] * ROUNDS
             assert folds == expected, kind.name
-            assert len(rows) == 4, kind.name
-            assert sorted(book.opened) == (["0", "1"] if kind.folded else [])
+            assert len(rows) == ROUNDS + len(expected), kind.name
+            assert sorted(book.opened) == (named if kind.folded else [])
 
     def test_competitor_rule_is_the_plain_rule(self, config, shared):
         """The holdout rule on a tool's predictions is the plain arm's test."""

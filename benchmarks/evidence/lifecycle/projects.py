@@ -15,13 +15,16 @@ table, target, seeds and analyst code.
   monitoring batch of `batch_rows` rows from the same world; in alternate
   projects of each cell (`drift_share`) one numeric feature of the batch
   is shifted by `drift_shift` of its standard deviation.
-* `signal`: simulated tables in cell order with the planted feature `x0`
-  moved by `positive_effect` times the standardised target (a class code
-  for classification), so the classes differ by Cohen's d of
-  `positive_effect` on it. These decide condition 3.
-* `secondary`: the same with `secondary_effect` (c15.md, Amendment 2),
-  from seeds of their own; their true-promotion rate is reported and
-  decides nothing.
+* `signal`: simulated tables of `signal_rows` rows, in the order of the
+  cells `nulls.WORLDS x nulls.KINDS`, with the planted feature `x0` moved
+  by `positive_effect` times the standardised target (a class code for
+  classification), so the classes differ by Cohen's d of
+  `positive_effect` on it. These decide condition 3 (c15.md, Amendment 3:
+  the table size powers it).
+* `secondary`: the same with `secondary_effect` at the null generator's
+  table sizes (`nulls.ROWS`, the registration's signal population), from
+  seeds of their own; their true-promotion rate is reported and decides
+  nothing.
 
 Exclusions are decided before any arm runs: a real table that fails its
 SHA-256 check or cannot be read, and a draw with fewer than 2 classes or
@@ -326,14 +329,20 @@ class Catalog:
 
         Args:
             index: Its position in the population.
-            population: `signal` (`positive_effect`) or `secondary`
-                (`secondary_effect`).
+            population: `signal` (`positive_effect`, tables of
+                `signal_rows` rows in the cells of `pairs`) or `secondary`
+                (`secondary_effect`, the null generator's cells).
 
         Returns:
             The project, replaced while excluded.
         """
-        cells = self.cells()
-        world, kind, rows = cells[index % len(cells)]
+        if population == SIGNAL:
+            pairs = self.pairs()
+            world, kind = pairs[index % len(pairs)]
+            rows = self.config.length
+        else:
+            cells = self.cells()
+            world, kind, rows = cells[index % len(cells)]
         effect = {SIGNAL: self.config.effect, SECONDARY: self.config.secondary}
         for attempt in range(ATTEMPTS):
             project = Project(
@@ -348,6 +357,10 @@ class Catalog:
             if self.usable(project):
                 return project
         raise errors.InputError(f"cell {world}/{kind}/{rows} is exhausted")
+
+    def pairs(self) -> list[tuple[str, str]]:
+        """The worlds and kinds of the deciding signal tables, in order."""
+        return [(world, kind) for world in nulls.WORLDS for kind in nulls.KINDS]
 
     def usable(self, project: Project) -> bool:
         """Checks a draw against the registered exclusions.

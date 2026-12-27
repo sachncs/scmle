@@ -6,6 +6,7 @@ import numpy
 import pytest
 from scipy import stats
 
+from benchmarks import acceptance
 from benchmarks.evidence import nulls
 from benchmarks.evidence.lifecycle import projects
 from benchmarks.evidence.lifecycle import settings
@@ -18,9 +19,10 @@ from scmle.contracts import errors
 DRAWS = 100
 LEVEL = 0.05
 MOST = int(stats.binom.ppf(0.999, DRAWS, LEVEL))
-# A planted standardised effect of 0.5 (`secondary_effect`) at 300 rows
-# gives a rank correlation near 0.2 (binary, d = 0.5), and 1.0
-# (`positive_effect`) one near 0.4; either p-value is far under LEVEL.
+# A planted standardised effect of 0.5 (`positive_effect` and
+# `secondary_effect`) gives a rank correlation near 0.2 (binary, d = 0.5):
+# a p-value near 5e-4 at the secondary projects' 300 rows and far smaller
+# at the deciding projects' `signal_rows` = 2000.
 PLANTED = 0.001
 
 
@@ -125,8 +127,11 @@ class TestCatalog:
         assert shift > config.shift / 2
 
     def test_the_planted_populations_carry_their_effects(self, config):
-        """Deciding signals carry positive_effect, secondaries the smaller.
+        """Deciding signals and secondaries carry their registered designs.
 
+        c15.md, Amendment 3: the deciding signal projects carry
+        `positive_effect` on tables of `signal_rows` rows; the secondary
+        projects carry `secondary_effect` at the null generator's sizes.
         The secondary projects come after the deciding ones, with seeds of
         their own, and neither counts as null.
         """
@@ -144,8 +149,36 @@ class TestCatalog:
             projects.SIGNAL: config.effect,
             projects.SECONDARY: config.secondary,
         }
-        assert config.secondary < config.effect
         assert planted[0].seed != planted[2].seed
+        assert [p.rows for p in planted[:2]] == [config.length] * 2
+        assert {p.rows for p in planted[2:]} <= set(nulls.ROWS)
+        assert len(planted[0].draw()) == config.length
+
+    def test_deciding_signals_cover_every_world_and_kind(self, config):
+        """The deciding signal projects cycle the worlds and kinds."""
+        catalog = projects.Catalog(config, settings.STREAM)
+        pairs = catalog.pairs()
+        found = {
+            (p.source, p.kind)
+            for p in (
+                catalog.planted(i, projects.SIGNAL) for i in range(len(pairs))
+            )
+        }
+        assert found == set(pairs)
+        assert len(pairs) == len(nulls.WORLDS) * len(nulls.KINDS)
+
+    def test_registered_signal_design(self, config):
+        """The deciding design is the registered effect, powered by rows.
+
+        c15.md, Amendment 3: `positive_effect` is back at 0.5 with
+        `signal_truth` at 0.70; power comes from `signal_rows`, not from a
+        larger effect.
+        """
+        variables = acceptance.load()
+        assert config.effect == 0.5
+        assert variables["signal_truth"].value == 0.70
+        assert config.length == 2000
+        assert config.signals == config.secondaries
 
     def test_acceptance_tables_are_refused(self):
         """A table whose custody split is not validation is never read."""

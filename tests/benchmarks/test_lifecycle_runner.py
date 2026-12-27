@@ -15,10 +15,11 @@ from benchmarks.evidence.lifecycle import settings
 
 # The smoke test: one round of 1 null and 1 signal project on the four
 # scmle arms, 8 product runs. A charter run of a 300-row table took about
-# 7 s on one thread (measured 2026-12-27), so the bound is 5 times that
-# per run (`SMOKE`), as `wall_limit` is 5 `run_budget`. The full smoke
-# run (3 null and 1 signal project, every round) runs outside the test
-# suite (c15.md, Where the current module differs).
+# 7 s on one thread (measured 2026-12-27), and one of the 2000-row
+# deciding signal table (`signal_rows`, c15.md, Amendment 3) 8.7 to 9.6 s,
+# so the bound is 5 times the former per run (`SMOKE`), as `wall_limit`
+# is 5 `run_budget`. The full smoke runs (every round) run outside the
+# test suite (c15.md, Where the current module differs).
 RUN = 7
 SMOKE = 5 * RUN
 NULLS = 1
