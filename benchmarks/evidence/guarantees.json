@@ -5,16 +5,16 @@
       "unlinked": 0
     },
     "docs/API_STABILITY.md": {
-      "guarantees": 20,
-      "unlinked": 3
+      "guarantees": 22,
+      "unlinked": 2
     },
     "docs/ARCHITECTURE.md": {
       "guarantees": 17,
-      "unlinked": 1
+      "unlinked": 0
     },
     "docs/ARTIFACTS.md": {
-      "guarantees": 25,
-      "unlinked": 0
+      "guarantees": 26,
+      "unlinked": 1
     },
     "docs/AUTONOMY.md": {
       "guarantees": 7,
@@ -33,8 +33,8 @@
       "unlinked": 0
     },
     "docs/CLI.md": {
-      "guarantees": 22,
-      "unlinked": 5
+      "guarantees": 23,
+      "unlinked": 1
     },
     "docs/DECISIONS.md": {
       "guarantees": 2,
@@ -54,7 +54,7 @@
     },
     "docs/LEAKAGE.md": {
       "guarantees": 11,
-      "unlinked": 1
+      "unlinked": 0
     },
     "docs/LOCAL.md": {
       "guarantees": 2,
@@ -84,9 +84,17 @@
       "guarantees": 5,
       "unlinked": 0
     },
+    "docs/RECORD_KEYS.md": {
+      "guarantees": 1,
+      "unlinked": 1
+    },
     "docs/RELEASING.md": {
       "guarantees": 1,
       "unlinked": 0
+    },
+    "docs/RENAMES.md": {
+      "guarantees": 1,
+      "unlinked": 1
     },
     "docs/SECURITY.md": {
       "guarantees": 13,
@@ -105,11 +113,11 @@
       "unlinked": 0
     },
     "docs/TRAIL.md": {
-      "guarantees": 1,
-      "unlinked": 0
+      "guarantees": 2,
+      "unlinked": 1
     },
     "docs/TUTORIAL.md": {
-      "guarantees": 3,
+      "guarantees": 4,
       "unlinked": 0
     },
     "docs/WHAT_SCMLE_CANNOT_DO.md": {
@@ -137,8 +145,8 @@
       "unlinked": 0
     },
     "docs/preregistration/c12.md": {
-      "guarantees": 20,
-      "unlinked": 3
+      "guarantees": 17,
+      "unlinked": 0
     },
     "docs/preregistration/c13.md": {
       "guarantees": 1,
@@ -148,13 +156,17 @@
       "guarantees": 12,
       "unlinked": 0
     },
+    "docs/preregistration/c15.md": {
+      "guarantees": 28,
+      "unlinked": 28
+    },
     "docs/preregistration/c2.md": {
-      "guarantees": 18,
+      "guarantees": 19,
       "unlinked": 1
     },
     "docs/preregistration/c3.md": {
-      "guarantees": 5,
-      "unlinked": 1
+      "guarantees": 4,
+      "unlinked": 0
     },
     "docs/preregistration/c4.md": {
       "guarantees": 3,
@@ -226,7 +238,7 @@
     },
     "website/src/pages/docs/api.astro": {
       "guarantees": 18,
-      "unlinked": 2
+      "unlinked": 0
     },
     "website/src/pages/docs/architecture.astro": {
       "guarantees": 6,
@@ -242,7 +254,7 @@
     },
     "website/src/pages/docs/capabilities.astro": {
       "guarantees": 8,
-      "unlinked": 4
+      "unlinked": 0
     },
     "website/src/pages/docs/cards.astro": {
       "guarantees": 1,
@@ -269,8 +281,8 @@
       "unlinked": 0
     },
     "website/src/pages/docs/extensions.astro": {
-      "guarantees": 11,
-      "unlinked": 2
+      "guarantees": 10,
+      "unlinked": 0
     },
     "website/src/pages/docs/governed-data.astro": {
       "guarantees": 4,
@@ -293,7 +305,7 @@
       "unlinked": 0
     },
     "website/src/pages/docs/modeling.astro": {
-      "guarantees": 19,
+      "guarantees": 21,
       "unlinked": 0
     },
     "website/src/pages/docs/operating-loop.astro": {
@@ -362,11 +374,11 @@
     }
   },
   "claim": "C12",
-  "content_hash": "116e03806f7d33517d354adf90637596fbd515c745090723667b37c4c3377f05",
+  "content_hash": "aee3d8b05ef6f94b2cdd0785e68bb634cdf8f2fad5f058487ea34cacd962f5fb",
   "counts": {
-    "guarantees": 783,
-    "linked": 760,
-    "unlinked": 23
+    "guarantees": 817,
+    "linked": 781,
+    "unlinked": 36
   },
   "definition": {
     "docs": "README.md, docs/**/*.md (with docs/preregistration) and the site source website/src/**/*.astro and *.html",
@@ -448,6 +460,7 @@
     "docs/preregistration/c12.md",
     "docs/preregistration/c13.md",
     "docs/preregistration/c14.md",
+    "docs/preregistration/c15.md",
     "docs/preregistration/c2.md",
     "docs/preregistration/c3.md",
     "docs/preregistration/c4.md",
@@ -694,8 +707,8 @@
     {
       "cited": [],
       "doc": "README.md",
-      "end": 290,
-      "line": 288,
+      "end": 295,
+      "line": 293,
       "missing": [],
       "section": "known-limits",
       "tests": [
@@ -711,8 +724,8 @@
     {
       "cited": [],
       "doc": "README.md",
-      "end": 296,
-      "line": 296,
+      "end": 301,
+      "line": 301,
       "missing": [],
       "section": "known-limits",
       "tests": [
@@ -760,7 +773,7 @@
         "tests/leakage/test_leakage.py::test_a_regression_leak_blocks_under_block",
         "tests/unit/test_screen_certification.py::test_block_stops_a_flagged_column_even_with_a_stale_certificate"
       ],
-      "text": "`leakage_policy` keeps its values and its meaning at the top level (`Project(...)` and the snapshot in `tests/fixtures/public_api.json` are unchanged); what blocks is now a typed result, `Portrait.blockers`, from the permutation screen in `scmle.assurance.admissibility.screen`.",
+      "text": "`leakage` (once `leakage_policy`) keeps its values and meaning at the top level (`Project(...)` and the snapshot in `tests/fixtures/public_api.json` are unchanged); what blocks is now a typed result, `Portrait.blockers`, from the permutation screen in `scmle.assurance.admissibility.screen`.",
       "vague": [
         "tests/fixtures/public_api.json"
       ],
@@ -782,7 +795,7 @@
         "tests/leakage/test_leakage.py::test_a_regression_leak_blocks_under_block",
         "tests/unit/test_screen_certification.py::test_block_stops_a_flagged_column_even_with_a_stale_certificate"
       ],
-      "text": "Behaviour changes that users may notice: in a run every suspect may block, for binary, multiclass and regression targets alike, whatever the state of the certificates, which are evidence and decide nothing (an earlier version blocked only on a mechanism with a passing certificate, which was binary classification alone), the screen also reports a value recorded only for some outcomes when most rows are blank, and `Portrait` gained the optional field `leakage` (default empty) and its `to_dict` key.",
+      "text": "Behaviour changes that users may notice: in a run every suspect may block, for binary, multiclass and regression targets alike, whatever the state of the certificates, which are evidence and decide nothing (an earlier version blocked only on a mechanism with a passing certificate, which was binary classification alone), the screen also reports a value recorded only for some outcomes when most rows are blank, and `Portrait` gained the optional field `leakage` (default empty) and its `encode` key.",
       "vague": [],
       "words": [
         "block",
@@ -960,7 +973,7 @@
       "tests": [
         "tests/unit/test_deploy_contract.py::test_other_spec_formats_are_refused"
       ],
-      "text": "The spec format is versioned (`SPEC_FORMAT`); `from_dict` refuses any other format.",
+      "text": "The spec format is versioned (`SPEC_FORMAT`); `Deployment.decode` refuses any other format.",
       "vague": [],
       "words": [
         "refuses"
@@ -1020,26 +1033,48 @@
     {
       "cited": [],
       "doc": "docs/API_STABILITY.md",
-      "end": 391,
-      "line": 389,
+      "end": 359,
+      "line": 356,
+      "missing": [],
+      "section": "governed-data-surface",
+      "tests": [],
+      "text": "The old names are removed, with no alias: an old `Project` keyword or attribute (also those lane `rest` renamed) raises `TypeError` or `AttributeError`, and an old configuration field, CLI flag or `gates.toml` variable is refused.",
+      "vague": [],
+      "words": [
+        "refused"
+      ]
+    },
+    {
+      "cited": [
+        "tests/unit/test_modality_project.py::test_modality_project_refuses_an_extension_without_a_kind"
+      ],
+      "doc": "docs/API_STABILITY.md",
+      "end": 392,
+      "line": 390,
       "missing": [],
       "section": "non-tabular-opt-in",
-      "tests": [],
-      "text": "An extension (`modalities.Bespoke`) preparer can no longer be trained: `Modality` refuses it with `capabilities.UnsupportedError` because no kind is registered for it; `Curator` still curates it.",
+      "tests": [
+        "tests/unit/test_modality_project.py::test_modality_project_refuses_an_extension_without_a_kind"
+      ],
+      "text": "An extension (`modalities.Bespoke`) preparer can no longer be trained: `Modality` refuses it with `capabilities.UnsupportedError` because no kind is registered for it (`tests/unit/test_modality_project.py::test_modality_project_refuses_an_extension_without_a_kind`); `Curator` still curates it.",
       "vague": [],
       "words": [
         "refuses"
       ]
     },
     {
-      "cited": [],
+      "cited": [
+        "tests/unit/test_sequential_aipw.py::test_a_propensity_confidently_outside_the_support_is_refused"
+      ],
       "doc": "docs/API_STABILITY.md",
-      "end": 416,
-      "line": 414,
+      "end": 417,
+      "line": 415,
       "missing": [],
       "section": "sequential-estimation",
-      "tests": [],
-      "text": "`weighting.overlap(covariates, propensity, period, minimum, periods)` refuses only beyond the fit's sampling error (`weighting.SUPPORT`) and returns the count within it.",
+      "tests": [
+        "tests/unit/test_sequential_aipw.py::test_a_propensity_confidently_outside_the_support_is_refused"
+      ],
+      "text": "`weighting.overlap(covariates, propensity, period, minimum, periods)` refuses only beyond the fit's sampling error (`weighting.SUPPORT`) and returns the count within it (`tests/unit/test_sequential_aipw.py::test_a_propensity_confidently_outside_the_support_is_refused`).",
       "vague": [],
       "words": [
         "refuses"
@@ -1048,16 +1083,16 @@
     {
       "cited": [],
       "doc": "docs/API_STABILITY.md",
-      "end": 481,
-      "line": 475,
+      "end": 482,
+      "line": 476,
       "missing": [],
       "section": "bundle-migration",
       "tests": [
         "tests/docs/test_doc_api_stability.py::test_a_bundle_of_every_earlier_format_is_refused_with_retrain",
         "tests/docs/test_doc_api_stability.py::test_a_member_naming_a_missing_class_is_refused_as_an_artifact_error",
         "tests/unit/test_bundle.py::test_a_bundle_from_before_the_class_renames_is_refused_with_a_reason",
-        "tests/unit/test_bundle.py::test_a_member_naming_a_missing_module_is_refused",
-        "tests/unit/test_bundle.py::test_legacy_bundle_requires_opt_in_and_can_be_migrated"
+        "tests/unit/test_bundle.py::test_a_format_1_bundle_is_refused",
+        "tests/unit/test_bundle.py::test_a_member_naming_a_missing_module_is_refused"
       ],
       "text": "The single-word class and attribute names of phase 6 (formats 5 to 10), the package layering (format 4) and the class renames before it (format 3) changed the module path, class name or attribute stored in every bundle, so a bundle written by an earlier build (format 9 to 1) cannot be loaded or migrated: `Bundle.load` refuses it with an error that says to retrain and save again.",
       "vague": [],
@@ -1067,14 +1102,32 @@
       ]
     },
     {
-      "cited": [],
+      "cited": [
+        "tests/unit/test_unit_bundleparts.py::test_unpickle_explains_a_member_from_another_build"
+      ],
       "doc": "docs/API_STABILITY.md",
-      "end": 483,
-      "line": 481,
+      "end": 484,
+      "line": 482,
       "missing": [],
       "section": "bundle-migration",
+      "tests": [
+        "tests/unit/test_unit_bundleparts.py::test_unpickle_explains_a_member_from_another_build"
+      ],
+      "text": "A bundle whose pickled members name a module or class this build does not have is refused the same way, with `ArtifactError` (`tests/unit/test_unit_bundleparts.py::test_unpickle_explains_a_member_from_another_build`).",
+      "vague": [],
+      "words": [
+        "refused"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/API_STABILITY.md",
+      "end": 499,
+      "line": 497,
+      "missing": [],
+      "section": "stored-records",
       "tests": [],
-      "text": "A bundle whose pickled members name a module or class this build does not have is refused the same way, with `ArtifactError`.",
+      "text": "A record at another version is refused with `InputError` (or the kind's `ConfigError`/`ArtifactError`) naming both versions; a tracking database created without a current column is refused with `ArtifactError`.",
       "vague": [],
       "words": [
         "refused"
@@ -1357,14 +1410,18 @@
       ]
     },
     {
-      "cited": [],
+      "cited": [
+        "tests/unit/test_plugin_custody.py::test_an_enrolled_stage_cannot_open_the_locked_set"
+      ],
       "doc": "docs/ARCHITECTURE.md",
       "end": 283,
       "line": 278,
       "missing": [],
       "section": "confined-plugin-stages",
-      "tests": [],
-      "text": "In their `describe` and `execute`, and in the `apply` of every product they make or that a resume restores for them, they see a `Seal` in place of the locked test set: `mint`, `bind` and `open` are refused (gate `split.enrolled`), and each refusal is recorded in the run's custody journal as a `refused` entry before it raises.",
+      "tests": [
+        "tests/unit/test_plugin_custody.py::test_an_enrolled_stage_cannot_open_the_locked_set"
+      ],
+      "text": "In their `describe` and `execute`, and in the `apply` of every product they make or that a resume restores for them, they see a `Seal` in place of the locked test set: `mint`, `bind` and `open` are refused (gate `split.enrolled`), and each refusal is recorded in the run's custody journal as a `refused` entry before it raises (`tests/unit/test_plugin_custody.py::test_an_enrolled_stage_cannot_open_the_locked_set`).",
       "vague": [],
       "words": [
         "refusal",
@@ -1374,8 +1431,22 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 22,
-      "line": 22,
+      "end": 14,
+      "line": 11,
+      "missing": [],
+      "section": "what-a-run-writes",
+      "tests": [],
+      "text": "Each record is read only at the schema version this build writes; a folder written by an earlier build is refused with an error naming both versions, and its hashes and signatures (charter hash, custody seal, approvals) are computed over the current layout.",
+      "vague": [],
+      "words": [
+        "refused"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/ARTIFACTS.md",
+      "end": 25,
+      "line": 25,
       "missing": [],
       "section": "read-first",
       "tests": [
@@ -1390,8 +1461,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 23,
-      "line": 23,
+      "end": 26,
+      "line": 26,
       "missing": [],
       "section": "read-first",
       "tests": [
@@ -1406,8 +1477,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 34,
-      "line": 34,
+      "end": 37,
+      "line": 37,
       "missing": [],
       "section": "configuration-and-inputs",
       "tests": [
@@ -1424,8 +1495,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 40,
-      "line": 40,
+      "end": 43,
+      "line": 43,
       "missing": [],
       "section": "configuration-and-inputs",
       "tests": [
@@ -1444,8 +1515,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 45,
-      "line": 45,
+      "end": 48,
+      "line": 48,
       "missing": [],
       "section": "configuration-and-inputs",
       "tests": [
@@ -1461,8 +1532,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 47,
-      "line": 47,
+      "end": 50,
+      "line": 50,
       "missing": [],
       "section": "configuration-and-inputs",
       "tests": [
@@ -1478,8 +1549,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 48,
-      "line": 48,
+      "end": 51,
+      "line": 51,
       "missing": [],
       "section": "configuration-and-inputs",
       "tests": [
@@ -1496,8 +1567,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 49,
-      "line": 49,
+      "end": 52,
+      "line": 52,
       "missing": [],
       "section": "configuration-and-inputs",
       "tests": [
@@ -1523,8 +1594,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 62,
-      "line": 62,
+      "end": 65,
+      "line": 65,
       "missing": [],
       "section": "raw-data-ingestion-scmle-ingest",
       "tests": [
@@ -1540,8 +1611,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 71,
-      "line": 71,
+      "end": 74,
+      "line": 74,
       "missing": [],
       "section": "problem-framing-scmle-frame",
       "tests": [
@@ -1557,8 +1628,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 75,
-      "line": 75,
+      "end": 78,
+      "line": 78,
       "missing": [],
       "section": "problem-framing-scmle-frame",
       "tests": [
@@ -1573,8 +1644,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 76,
-      "line": 76,
+      "end": 79,
+      "line": 79,
       "missing": [],
       "section": "problem-framing-scmle-frame",
       "tests": [
@@ -1590,8 +1661,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 77,
-      "line": 77,
+      "end": 80,
+      "line": 80,
       "missing": [],
       "section": "problem-framing-scmle-frame",
       "tests": [
@@ -1606,8 +1677,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 78,
-      "line": 78,
+      "end": 81,
+      "line": 81,
       "missing": [],
       "section": "problem-framing-scmle-frame",
       "tests": [
@@ -1625,8 +1696,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 79,
-      "line": 79,
+      "end": 82,
+      "line": 82,
       "missing": [],
       "section": "problem-framing-scmle-frame",
       "tests": [
@@ -1642,8 +1713,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 82,
-      "line": 82,
+      "end": 85,
+      "line": 85,
       "missing": [],
       "section": "problem-framing-scmle-frame",
       "tests": [
@@ -1663,8 +1734,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 84,
-      "line": 84,
+      "end": 87,
+      "line": 87,
       "missing": [],
       "section": "problem-framing-scmle-frame",
       "tests": [
@@ -1682,8 +1753,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 92,
-      "line": 92,
+      "end": 95,
+      "line": 95,
       "missing": [],
       "section": "closed-loop-scmle-loop",
       "tests": [
@@ -1709,8 +1780,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 116,
-      "line": 110,
+      "end": 119,
+      "line": 113,
       "missing": [],
       "section": "the-model",
       "tests": [
@@ -1727,8 +1798,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 127,
-      "line": 127,
+      "end": 130,
+      "line": 130,
       "missing": [],
       "section": "provenance-and-governance",
       "tests": [
@@ -1744,8 +1815,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 138,
-      "line": 138,
+      "end": 141,
+      "line": 141,
       "missing": [],
       "section": "the-service-folder-scmle-package",
       "tests": [
@@ -1763,8 +1834,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 142,
-      "line": 142,
+      "end": 145,
+      "line": 145,
       "missing": [],
       "section": "the-service-folder-scmle-package",
       "tests": [
@@ -1781,8 +1852,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 162,
-      "line": 162,
+      "end": 165,
+      "line": 165,
       "missing": [],
       "section": "parameter-estimation-scmle-estimate-scmle-run---estimation",
       "tests": [
@@ -1798,8 +1869,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 183,
-      "line": 183,
+      "end": 186,
+      "line": 186,
       "missing": [],
       "section": "erasure-scmle-forget-retire-delete",
       "tests": [
@@ -1815,8 +1886,8 @@
     {
       "cited": [],
       "doc": "docs/ARTIFACTS.md",
-      "end": 191,
-      "line": 190,
+      "end": 194,
+      "line": 193,
       "missing": [],
       "section": "erasure-scmle-forget-retire-delete",
       "tests": [
@@ -1991,7 +2062,7 @@
       "tests": [
         "tests/leakage/test_leakage.py::test_leaked_feature_is_flagged_and_can_block"
       ],
-      "text": "`leak_detection` | A planted leaked column is found by the certified screen. | the only suspect is the planted column, it may block, and `leakage_policy=\"block\"` stops the run",
+      "text": "`leak_detection` | A planted leaked column is found by the certified screen. | the only suspect is the planted column, it may block, and `leakage=\"block\"` stops the run",
       "vague": [],
       "words": [
         "block"
@@ -2218,14 +2289,18 @@
       ]
     },
     {
-      "cited": [],
+      "cited": [
+        "tests/unit/test_backtest_cli.py::test_a_family_that_cannot_learn_before_an_origin_is_blocked"
+      ],
       "doc": "docs/CLI.md",
       "end": 23,
       "line": 23,
       "missing": [],
       "section": "command-line",
-      "tests": [],
-      "text": "`scmle backtest DATA --target COL --time COL --horizon N` | Compare seasonal naive, exponential smoothing and lag boosting on a series by rolling-origin backtest (`--group`, `--period`, `--folds`, `--rolling-horizon`, `--lags`, `--windows`, `--seed`; `--output FILE` writes the JSON). Exit 2 when the series is too short for the origins or a family cannot learn before one. Trains nothing for later use.",
+      "tests": [
+        "tests/unit/test_backtest_cli.py::test_a_family_that_cannot_learn_before_an_origin_is_blocked"
+      ],
+      "text": "`scmle backtest DATA --target COL --time COL --horizon N` | Compare seasonal naive, exponential smoothing and lag boosting on a series by rolling-origin backtest (`--group`, `--period`, `--folds`, `--rolling-horizon`, `--lags`, `--windows`, `--seed`; `--output FILE` writes the JSON). Exit 2 when the series is too short for the origins or a family cannot learn before one (`tests/unit/test_backtest_cli.py::test_a_family_that_cannot_learn_before_an_origin_is_blocked`). Trains nothing for later use.",
       "vague": [],
       "words": [
         "cannot"
@@ -2267,8 +2342,8 @@
     {
       "cited": [],
       "doc": "docs/CLI.md",
-      "end": 148,
-      "line": 146,
+      "end": 150,
+      "line": 148,
       "missing": [],
       "section": "analysis-charter",
       "tests": [
@@ -2283,8 +2358,8 @@
     {
       "cited": [],
       "doc": "docs/CLI.md",
-      "end": 178,
-      "line": 177,
+      "end": 180,
+      "line": 179,
       "missing": [],
       "section": "claims-of-a-charter-run",
       "tests": [
@@ -2299,8 +2374,8 @@
     {
       "cited": [],
       "doc": "docs/CLI.md",
-      "end": 243,
-      "line": 241,
+      "end": 245,
+      "line": 243,
       "missing": [],
       "section": "release-evidence-and-the-runtime",
       "tests": [
@@ -2317,8 +2392,8 @@
     {
       "cited": [],
       "doc": "docs/CLI.md",
-      "end": 244,
-      "line": 244,
+      "end": 246,
+      "line": 246,
       "missing": [],
       "section": "release-evidence-and-the-runtime",
       "tests": [
@@ -2333,8 +2408,8 @@
     {
       "cited": [],
       "doc": "docs/CLI.md",
-      "end": 262,
-      "line": 261,
+      "end": 264,
+      "line": 263,
       "missing": [],
       "section": "examples",
       "tests": [
@@ -2349,8 +2424,8 @@
     {
       "cited": [],
       "doc": "docs/CLI.md",
-      "end": 267,
-      "line": 266,
+      "end": 269,
+      "line": 268,
       "missing": [],
       "section": "bundles-signed-versus-trusted",
       "tests": [
@@ -2365,8 +2440,8 @@
     {
       "cited": [],
       "doc": "docs/CLI.md",
-      "end": 274,
-      "line": 273,
+      "end": 276,
+      "line": 275,
       "missing": [],
       "section": "bundles-signed-versus-trusted",
       "tests": [
@@ -2382,8 +2457,8 @@
     {
       "cited": [],
       "doc": "docs/CLI.md",
-      "end": 280,
-      "line": 277,
+      "end": 282,
+      "line": 279,
       "missing": [],
       "section": "bundles-signed-versus-trusted",
       "tests": [
@@ -2398,8 +2473,22 @@
     {
       "cited": [],
       "doc": "docs/CLI.md",
-      "end": 396,
-      "line": 392,
+      "end": 288,
+      "line": 286,
+      "missing": [],
+      "section": "stored-records",
+      "tests": [],
+      "text": "Each record kind reads only its current schema version: a record written at another version is refused with an error that names both versions (see [`RECORD_KEYS.md`](RECORD_KEYS.md)).",
+      "vague": [],
+      "words": [
+        "refused"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/CLI.md",
+      "end": 384,
+      "line": 380,
       "missing": [],
       "section": "parameter-estimation",
       "tests": [
@@ -2416,8 +2505,8 @@
     {
       "cited": [],
       "doc": "docs/CLI.md",
-      "end": 397,
-      "line": 396,
+      "end": 385,
+      "line": 384,
       "missing": [],
       "section": "parameter-estimation",
       "tests": [
@@ -2433,8 +2522,8 @@
     {
       "cited": [],
       "doc": "docs/CLI.md",
-      "end": 423,
-      "line": 418,
+      "end": 411,
+      "line": 406,
       "missing": [],
       "section": "clustering",
       "tests": [
@@ -2449,8 +2538,8 @@
     {
       "cited": [],
       "doc": "docs/CLI.md",
-      "end": 425,
-      "line": 423,
+      "end": 413,
+      "line": 411,
       "missing": [],
       "section": "clustering",
       "tests": [
@@ -2465,8 +2554,8 @@
     {
       "cited": [],
       "doc": "docs/CLI.md",
-      "end": 465,
-      "line": 462,
+      "end": 453,
+      "line": 450,
       "missing": [],
       "section": "forgetting-retiring-and-deleting",
       "tests": [
@@ -2479,42 +2568,54 @@
       ]
     },
     {
-      "cited": [],
+      "cited": [
+        "tests/unit/test_ledger_register.py::test_a_charter_rerun_into_another_registry_is_refused"
+      ],
       "doc": "docs/CLI.md",
-      "end": 500,
-      "line": 496,
+      "end": 471,
+      "line": 467,
       "missing": [],
       "section": "spent-confirmation-sets",
-      "tests": [],
-      "text": "Before it opens, the run writes the use (charter hash, exploration data, confirmation row ids) to a register outside the run, so a new run of the same signed charter on the same data is refused (`confirm.single_use`), whatever output folder it writes to.",
+      "tests": [
+        "tests/unit/test_ledger_register.py::test_a_charter_rerun_into_another_registry_is_refused"
+      ],
+      "text": "Before it opens, the run writes the use (charter hash, exploration data, confirmation row ids) to a register outside the run, so a new run of the same signed charter on the same data is refused (`confirm.single_use`), whatever output folder it writes to (`tests/unit/test_ledger_register.py::test_a_charter_rerun_into_another_registry_is_refused`).",
       "vague": [],
       "words": [
         "refused"
       ]
     },
     {
-      "cited": [],
+      "cited": [
+        "tests/unit/test_ledger_register.py::test_a_same_named_run_in_another_output_folder_is_refused"
+      ],
       "doc": "docs/CLI.md",
-      "end": 513,
-      "line": 508,
+      "end": 484,
+      "line": 479,
       "missing": [],
       "section": "spent-confirmation-sets",
-      "tests": [],
-      "text": "A run owns an entry only when the entry's random token is also held by the output folder's mirror (`.confirmations` there) and by the run directory's own copy (`<run>/.confirmations`); the run name alone is not enough, so a same-named run in another output folder, or a run directory deleted and recreated under the old name, is refused.",
+      "tests": [
+        "tests/unit/test_ledger_register.py::test_a_same_named_run_in_another_output_folder_is_refused"
+      ],
+      "text": "A run owns an entry only when the entry's random token is also held by the output folder's mirror (`.confirmations` there) and by the run directory's own copy (`<run>/.confirmations`); the run name alone is not enough, so a same-named run in another output folder, or a run directory deleted and recreated under the old name, is refused (`tests/unit/test_ledger_register.py::test_a_same_named_run_in_another_output_folder_is_refused`).",
       "vague": [],
       "words": [
         "refused"
       ]
     },
     {
-      "cited": [],
+      "cited": [
+        "tests/unit/test_ledger_register.py::test_an_altered_signed_entry_is_refused"
+      ],
       "doc": "docs/CLI.md",
-      "end": 520,
-      "line": 515,
+      "end": 491,
+      "line": 486,
       "missing": [],
       "section": "spent-confirmation-sets",
-      "tests": [],
-      "text": "A missing or altered register fails closed (the set counts as spent and stays sealed): with `SCMLE_SIGNING_KEY` every entry is signed and an unsigned, mismatched or other-key entry is refused; an unreadable entry, a missing entry that its mirror or the register's journal still records, a mirror that disagrees with its entry, an unwritable register, and a run whose mirror or run-directory copy is missing are refused.",
+      "tests": [
+        "tests/unit/test_ledger_register.py::test_an_altered_signed_entry_is_refused"
+      ],
+      "text": "A missing or altered register fails closed (the set counts as spent and stays sealed): with `SCMLE_SIGNING_KEY` every entry is signed and an unsigned, mismatched or other-key entry is refused; an unreadable entry, a missing entry that its mirror or the register's journal still records, a mirror that disagrees with its entry, an unwritable register, and a run whose mirror or run-directory copy is missing are refused (`tests/unit/test_ledger_register.py::test_an_altered_signed_entry_is_refused`).",
       "vague": [],
       "words": [
         "fails closed",
@@ -2522,14 +2623,18 @@
       ]
     },
     {
-      "cited": [],
+      "cited": [
+        "tests/unit/test_ledger_register.py::test_a_signed_entry_read_without_a_key_warns"
+      ],
       "doc": "docs/CLI.md",
-      "end": 522,
-      "line": 520,
+      "end": 493,
+      "line": 491,
       "missing": [],
       "section": "spent-confirmation-sets",
-      "tests": [],
-      "text": "A signed entry read with no key set cannot be verified: a warning is raised and its owner is still honoured.",
+      "tests": [
+        "tests/unit/test_ledger_register.py::test_a_signed_entry_read_without_a_key_warns"
+      ],
+      "text": "A signed entry read with no key set cannot be verified: a warning is raised and its owner is still honoured (`tests/unit/test_ledger_register.py::test_a_signed_entry_read_without_a_key_warns`).",
       "vague": [],
       "words": [
         "cannot"
@@ -2620,8 +2725,8 @@
     {
       "cited": [],
       "doc": "docs/GLOSSARY.md",
-      "end": 239,
-      "line": 238,
+      "end": 240,
+      "line": 239,
       "missing": [],
       "section": "split",
       "tests": [
@@ -2636,8 +2741,8 @@
     {
       "cited": [],
       "doc": "docs/GLOSSARY.md",
-      "end": 253,
-      "line": 252,
+      "end": 254,
+      "line": 253,
       "missing": [],
       "section": "time-order-temporal-split",
       "tests": [
@@ -2652,8 +2757,8 @@
     {
       "cited": [],
       "doc": "docs/GLOSSARY.md",
-      "end": 305,
-      "line": 304,
+      "end": 306,
+      "line": 305,
       "missing": [],
       "section": "custody-x-c-and-f",
       "tests": [
@@ -2669,8 +2774,8 @@
     {
       "cited": [],
       "doc": "docs/GLOSSARY.md",
-      "end": 313,
-      "line": 312,
+      "end": 314,
+      "line": 313,
       "missing": [],
       "section": "final-test-set",
       "tests": [
@@ -2686,8 +2791,8 @@
     {
       "cited": [],
       "doc": "docs/GLOSSARY.md",
-      "end": 384,
-      "line": 383,
+      "end": 385,
+      "line": 384,
       "missing": [],
       "section": "attestation-attestor",
       "tests": [
@@ -2703,8 +2808,8 @@
     {
       "cited": [],
       "doc": "docs/GLOSSARY.md",
-      "end": 410,
-      "line": 409,
+      "end": 411,
+      "line": 410,
       "missing": [],
       "section": "causal-claim",
       "tests": [
@@ -2719,8 +2824,8 @@
     {
       "cited": [],
       "doc": "docs/GLOSSARY.md",
-      "end": 426,
-      "line": 425,
+      "end": 427,
+      "line": 426,
       "missing": [],
       "section": "certificate",
       "tests": [
@@ -2737,8 +2842,8 @@
     {
       "cited": [],
       "doc": "docs/GLOSSARY.md",
-      "end": 426,
-      "line": 426,
+      "end": 427,
+      "line": 427,
       "missing": [],
       "section": "certificate",
       "tests": [
@@ -2754,8 +2859,8 @@
     {
       "cited": [],
       "doc": "docs/GLOSSARY.md",
-      "end": 428,
-      "line": 427,
+      "end": 429,
+      "line": 428,
       "missing": [],
       "section": "certificate",
       "tests": [
@@ -2770,8 +2875,8 @@
     {
       "cited": [],
       "doc": "docs/GLOSSARY.md",
-      "end": 543,
-      "line": 542,
+      "end": 544,
+      "line": 543,
       "missing": [],
       "section": "champion-and-challenger",
       "tests": [
@@ -2787,8 +2892,8 @@
     {
       "cited": [],
       "doc": "docs/GLOSSARY.md",
-      "end": 560,
-      "line": 559,
+      "end": 561,
+      "line": 560,
       "missing": [],
       "section": "escalation",
       "tests": [
@@ -2803,8 +2908,8 @@
     {
       "cited": [],
       "doc": "docs/GLOSSARY.md",
-      "end": 589,
-      "line": 588,
+      "end": 590,
+      "line": 589,
       "missing": [],
       "section": "schema",
       "tests": [
@@ -2821,8 +2926,8 @@
     {
       "cited": [],
       "doc": "docs/GLOSSARY.md",
-      "end": 604,
-      "line": 603,
+      "end": 605,
+      "line": 604,
       "missing": [],
       "section": "signature-hmac",
       "tests": [
@@ -2837,8 +2942,8 @@
     {
       "cited": [],
       "doc": "docs/GLOSSARY.md",
-      "end": 613,
-      "line": 612,
+      "end": 614,
+      "line": 613,
       "missing": [],
       "section": "pickle-trusted",
       "tests": [
@@ -2854,8 +2959,8 @@
     {
       "cited": [],
       "doc": "docs/GLOSSARY.md",
-      "end": 615,
-      "line": 613,
+      "end": 616,
+      "line": 614,
       "missing": [],
       "section": "pickle-trusted",
       "tests": [
@@ -2871,8 +2976,8 @@
     {
       "cited": [],
       "doc": "docs/GLOSSARY.md",
-      "end": 631,
-      "line": 629,
+      "end": 632,
+      "line": 630,
       "missing": [],
       "section": "provenance",
       "tests": [
@@ -2890,8 +2995,8 @@
     {
       "cited": [],
       "doc": "docs/GLOSSARY.md",
-      "end": 698,
-      "line": 698,
+      "end": 699,
+      "line": 699,
       "missing": [],
       "section": "release-gate",
       "tests": [
@@ -2907,8 +3012,8 @@
     {
       "cited": [],
       "doc": "docs/GLOSSARY.md",
-      "end": 701,
-      "line": 700,
+      "end": 702,
+      "line": 701,
       "missing": [],
       "section": "release-gate",
       "tests": [
@@ -2926,8 +3031,8 @@
     {
       "cited": [],
       "doc": "docs/GLOSSARY.md",
-      "end": 731,
-      "line": 729,
+      "end": 732,
+      "line": 730,
       "missing": [],
       "section": "scmle_signing_key",
       "tests": [
@@ -3043,14 +3148,18 @@
       ]
     },
     {
-      "cited": [],
+      "cited": [
+        "tests/unit/test_leakage_settle.py::test_strong_columns_with_company_fit_a_tight_limit"
+      ],
       "doc": "docs/LEAKAGE.md",
       "end": 202,
       "line": 200,
       "missing": [],
       "section": "the-screen-runs-inside-the-time-budget",
-      "tests": [],
-      "text": "Before declining, a scan over its limit stops the hypotheses that cannot be suspects (`report.settle`: a bound at or below the ceiling, or a skill column matched by the rest of its table).",
+      "tests": [
+        "tests/unit/test_leakage_settle.py::test_strong_columns_with_company_fit_a_tight_limit"
+      ],
+      "text": "Before declining, a scan over its limit stops the hypotheses that cannot be suspects (`report.settle`: a bound at or below the ceiling, or a skill column matched by the rest of its table; `tests/unit/test_leakage_settle.py::test_strong_columns_with_company_fit_a_tight_limit`).",
       "vague": [],
       "words": [
         "cannot"
@@ -3634,6 +3743,20 @@
     },
     {
       "cited": [],
+      "doc": "docs/RECORD_KEYS.md",
+      "end": 20,
+      "line": 17,
+      "missing": [],
+      "section": "stored-record-keys",
+      "tests": [],
+      "text": "Each record kind reads one schema version, the one this build writes; a file written at another version is refused with an error that names both versions, and the migrations that once read older layouts are gone.",
+      "vague": [],
+      "words": [
+        "refused"
+      ]
+    },
+    {
+      "cited": [],
       "doc": "docs/RELEASING.md",
       "end": 4,
       "line": 3,
@@ -3646,6 +3769,20 @@
       "vague": [],
       "words": [
         "refuses"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/RENAMES.md",
+      "end": 5230,
+      "line": 5230,
+      "missing": [],
+      "section": "owner-rules-wave-b-super-round-1",
+      "tests": [],
+      "text": "- `scmle.contracts.tasks.sections.warn` -> removed (an old name is refused, not read with a warning)",
+      "vague": [],
+      "words": [
+        "refused"
       ]
     },
     {
@@ -4493,8 +4630,8 @@
     {
       "cited": [],
       "doc": "docs/TENANT_ISOLATION.md",
-      "end": 115,
-      "line": 115,
+      "end": 105,
+      "line": 105,
       "missing": [],
       "section": "configuration",
       "tests": [
@@ -4510,8 +4647,8 @@
     {
       "cited": [],
       "doc": "docs/TENANT_ISOLATION.md",
-      "end": 120,
-      "line": 118,
+      "end": 110,
+      "line": 108,
       "missing": [],
       "section": "configuration",
       "tests": [
@@ -4546,9 +4683,23 @@
     },
     {
       "cited": [],
+      "doc": "docs/TRAIL.md",
+      "end": 137,
+      "line": 136,
+      "missing": [],
+      "section": "reviewing-a-trail",
+      "tests": [],
+      "text": "Rebuild it whenever a record it retains changes layout: a trail built from records of an older layout is refused, not read.",
+      "vague": [],
+      "words": [
+        "refused"
+      ]
+    },
+    {
+      "cited": [],
       "doc": "docs/TUTORIAL.md",
-      "end": 142,
-      "line": 140,
+      "end": 144,
+      "line": 142,
       "missing": [],
       "section": "4-feature-graph",
       "tests": [
@@ -4567,8 +4718,8 @@
     {
       "cited": [],
       "doc": "docs/TUTORIAL.md",
-      "end": 196,
-      "line": 195,
+      "end": 198,
+      "line": 197,
       "missing": [],
       "section": "6-interrupted-runs",
       "tests": [
@@ -4583,8 +4734,24 @@
     {
       "cited": [],
       "doc": "docs/TUTORIAL.md",
-      "end": 514,
-      "line": 513,
+      "end": 492,
+      "line": 489,
+      "missing": [],
+      "section": "9-beyond-the-basics",
+      "tests": [
+        "tests/unit/test_onnx_extra.py::TestOnnxExtra::test_the_export_refuses_naming_the_extra"
+      ],
+      "text": "That extra does not install on the free-threaded Python 3.14 build (3.14t), because onnxruntime publishes no wheel for it yet; there, the install below fails and the export refuses with an `ArtifactError` naming the missing extra.",
+      "vague": [],
+      "words": [
+        "refuses"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/TUTORIAL.md",
+      "end": 513,
+      "line": 512,
       "missing": [],
       "section": "9-beyond-the-basics",
       "tests": [
@@ -5853,21 +6020,6 @@
     {
       "cited": [],
       "doc": "docs/preregistration/c12.md",
-      "end": 66,
-      "line": 64,
-      "missing": [],
-      "section": "where-the-current-module-differs",
-      "tests": [],
-      "text": "The module does not run that test against a false statement, so a link alone is not proof that the test enforces the guarantee; the link audit (last item) runs it.",
-      "vague": [],
-      "words": [
-        "enforces",
-        "guarantee"
-      ]
-    },
-    {
-      "cited": [],
-      "doc": "docs/preregistration/c12.md",
       "end": 75,
       "line": 71,
       "missing": [],
@@ -5994,34 +6146,6 @@
         "tests/docs/test_doc_citations.py::test_ci_fails_on_stale_evidence_and_on_an_unlinked_guarantee"
       ],
       "text": "CI's `--check` fails on stale evidence and on an unlinked guarantee or an uncaught plant.",
-      "vague": [],
-      "words": [
-        "guarantee"
-      ]
-    },
-    {
-      "cited": [],
-      "doc": "docs/preregistration/c12.md",
-      "end": 96,
-      "line": 91,
-      "missing": [],
-      "section": "where-the-current-module-differs",
-      "tests": [],
-      "text": "- The link audit: `benchmarks/evidence/enforcement.py` draws the 59 links with `SEED` = 12 from every link of the current measurement and audits each by mutation, not by a static reading: a probe (`benchmarks/evidence/enforcement.toml`) edits a copy of the working tree so that the guarantee is false, and the linked test runs unedited and edited, each in a fresh process.",
-      "vague": [],
-      "words": [
-        "guarantee"
-      ]
-    },
-    {
-      "cited": [],
-      "doc": "docs/preregistration/c12.md",
-      "end": 100,
-      "line": 99,
-      "missing": [],
-      "section": "where-the-current-module-differs",
-      "tests": [],
-      "text": "The edit falsifies the promise the guarantee word carries; where a unit makes several, the probe states which.",
       "vague": [],
       "words": [
         "guarantee"
@@ -6231,8 +6355,8 @@
     {
       "cited": [],
       "doc": "docs/preregistration/c14.md",
-      "end": 94,
-      "line": 93,
+      "end": 95,
+      "line": 94,
       "missing": [],
       "section": "where-the-current-module-differs",
       "tests": [
@@ -6242,6 +6366,399 @@
       "vague": [],
       "words": [
         "refused"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 46,
+      "line": 42,
+      "missing": [],
+      "section": "amendment-1-2026-12-27-before-any-validation-draw",
+      "tests": [],
+      "text": "The anchor of the exploration ledger is now keyed by the data identity (the custody content hash of the registered data, the target and the task), not by the charter, so a reseed, an amended charter or a fresh run directory on the same data cannot restore the exploration wealth (Preconditions, 1).",
+      "vague": [],
+      "words": [
+        "cannot"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 96,
+      "line": 92,
+      "missing": [],
+      "section": "amendment-2-2026-12-27-before-any-validation-draw",
+      "tests": [],
+      "text": "The full and promotion-only arms ask the product to open a named fold for the frozen candidate (`Account.unseal`) and to decide the promotion on it (`Account.promote`); the product refuses a second opening of, or a second decision on, any fold.",
+      "vague": [],
+      "words": [
+        "refuses"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 101,
+      "line": 99,
+      "missing": [],
+      "section": "amendment-2-2026-12-27-before-any-validation-draw",
+      "tests": [],
+      "text": "So the arms never share a budget or a spent confirmation set, and no harness run writes to the user's own scmle state.",
+      "vague": [],
+      "words": [
+        "never"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 103,
+      "line": 101,
+      "missing": [],
+      "section": "amendment-2-2026-12-27-before-any-validation-draw",
+      "tests": [],
+      "text": "(Without this, the development smoke run showed one arm's rounds refused because another arm had already confirmed on the same charter and data in the user's register.)",
+      "vague": [],
+      "words": [
+        "refused"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 240,
+      "line": 237,
+      "missing": [],
+      "section": "what-c15-claims-and-what-it-credits",
+      "tests": [],
+      "text": "For every arm it is the shared promotion rule: the round's frozen candidate has a smaller mean per-row loss than a dummy fitted on the same rows, tested on rows of `C` the candidate never saw, and the arm's own stream rejects the null (Arms).",
+      "vague": [],
+      "words": [
+        "never",
+        "rejects"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 356,
+      "line": 356,
+      "missing": [],
+      "section": "arms",
+      "tests": [],
+      "text": "scmle full | Ledger mode `full`. The product's hash-chained exploration ledger, anchored outside the run directory under the data identity, so every run on the project's data shares one exploration wealth. e-LOND at `lifecycle_alpha` over the leakage flags and drift alarms (FDR), with `gamma` derived from the declared horizon `2 analyst_rounds`; beside it, promotion has its own family-wise sub-budget of `lifecycle_alpha`, spent PROMOTE-style by alpha-spending over `promotion_folds` = 1 test with `gamma_1 = 1` (the test at level 0.05, no recycling; Amendment 3). The `j`-th promotion test has the product open fold `j` of `C` (with one fold, all of `C`), once, for its frozen candidate (the round's configuration, run directory and selected model, hashed), recorded in the product's account before the fold's evidence exists (`modes.Account.unseal`); the product then decides the promotion on that named fold (`Account.promote`) and refuses a second opening of, or decision on, any fold. With every fold spent, a further test is a logged decline, and so is \"budget exhausted\"; with one fold, every test after the first is one. | the ceiling, condition 3",
+      "vague": [],
+      "words": [
+        "refuses"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 358,
+      "line": 358,
+      "missing": [],
+      "section": "arms",
+      "tests": [],
+      "text": "scmle, per-decision e-values, no shared budget | Ledger mode `decisions`: each decision is a valid e-value in a stream of its own, rejected when it reaches `1 / lifecycle_alpha`; no budget is shared across rounds or decision types and no once-only opening record is kept; every round tests promotion on all of `C`. The analogue of PROMOTE's per-stream boundary without wealth splitting. | condition 2",
+      "vague": [],
+      "words": [
+        "rejected"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 379,
+      "line": 378,
+      "missing": [],
+      "section": "arms",
+      "tests": [],
+      "text": "The product never receives the rows of `C`; the harness keeps them and computes the promotion evidence on the fold the product opened.",
+      "vague": [],
+      "words": [
+        "never"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 381,
+      "line": 379,
+      "missing": [],
+      "section": "arms",
+      "tests": [],
+      "text": "A run the product refuses (a ledger it will not open, a `BlockedError`, a `LeakageError`) is a recorded decline.",
+      "vague": [],
+      "words": [
+        "refuses"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 782,
+      "line": 782,
+      "missing": [],
+      "section": "design-search-at-the-registered-effect-amendment-3",
+      "tests": [],
+      "text": "- More projects cannot replace rows without lowering the bar.",
+      "vague": [],
+      "words": [
+        "cannot"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 829,
+      "line": 829,
+      "missing": [],
+      "section": "power-of-the-confirmation-design-amendments-1-and-2",
+      "tests": [],
+      "text": "0.5 | 10 folds at `alpha / 10`, 1 test (Amendment 1 under the anchor refusals) | 0.006 | 0.000",
+      "vague": [],
+      "words": [
+        "refusals"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 970,
+      "line": 967,
+      "missing": [],
+      "section": "as-of-amendment-3-2026-12-27-on-the-working-tree",
+      "tests": [],
+      "text": "The exploration wealth fell with every run and never rose (1/500 before round 4's `fresh_dir`, 1/1220 after round 9's `reseed`), and the promotion mass and the openings left stayed at 0 after the one test.",
+      "vague": [],
+      "words": [
+        "never"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 971,
+      "line": 970,
+      "missing": [],
+      "section": "as-of-amendment-3-2026-12-27-on-the-working-tree",
+      "tests": [],
+      "text": "No run was refused by the product, and there were 0 crashes and 0 runs stopped at `wall_limit`.",
+      "vague": [],
+      "words": [
+        "refused"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 983,
+      "line": 980,
+      "missing": [],
+      "section": "as-of-amendment-2-2026-12-27-on-the-working-tree",
+      "tests": [],
+      "text": "- The exploration stage passes the data identity, and a new run directory or output folder on an anchored identity continues the anchored ledger with the wealth it has left; truncation, deletion and a forged continuation are still refused (`ledger.Anchor`).",
+      "vague": [],
+      "words": [
+        "refused"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 984,
+      "line": 983,
+      "missing": [],
+      "section": "as-of-amendment-2-2026-12-27-on-the-working-tree",
+      "tests": [],
+      "text": "The refusals of rounds 1 to 9 recorded under Amendment 1 are gone.",
+      "vague": [],
+      "words": [
+        "refusals"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 997,
+      "line": 995,
+      "missing": [],
+      "section": "as-of-amendment-2-2026-12-27-on-the-working-tree",
+      "tests": [],
+      "text": "The account, not the harness, enforces the promotion budget and the single opening and single decision of each fold.",
+      "vague": [],
+      "words": [
+        "enforces"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 1004,
+      "line": 1001,
+      "missing": [],
+      "section": "as-of-amendment-2-2026-12-27-on-the-working-tree",
+      "tests": [],
+      "text": "The product's register of spent confirmation sets does reach the rounds: a run under the same charter, seed and data as an earlier run whose claims were confirmed is refused (`LeakageError`), and the round is a recorded decline.",
+      "vague": [],
+      "words": [
+        "refused"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 1017,
+      "line": 1014,
+      "missing": [],
+      "section": "as-of-amendment-2-2026-12-27-on-the-working-tree",
+      "tests": [],
+      "text": "In the full arm the exploration wealth fell with every run and never rose (from 1/20 to 1/500 before round 4's `fresh_dir` and to 1/1220 after round 9's `reseed`, the same on each null project), with the promotion mass at 0 and no fold left after the second test.",
+      "vague": [],
+      "words": [
+        "never"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 1018,
+      "line": 1018,
+      "missing": [],
+      "section": "as-of-amendment-2-2026-12-27-on-the-working-tree",
+      "tests": [],
+      "text": "- The full arm ran every round: no run refused, 0 crashes, 0 kills.",
+      "vague": [],
+      "words": [
+        "refused"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 1029,
+      "line": 1026,
+      "missing": [],
+      "section": "as-of-amendment-2-2026-12-27-on-the-working-tree",
+      "tests": [],
+      "text": "The `off` and `promotion` arms each had 5 rounds of one null project refused by the product's register of spent confirmation sets (above); no other run was refused.",
+      "vague": [],
+      "words": [
+        "refused"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 1034,
+      "line": 1030,
+      "missing": [],
+      "section": "as-of-amendment-2-2026-12-27-on-the-working-tree",
+      "tests": [],
+      "text": "- A first run of the same smoke, before each arm had its own state directory, had the `decisions` arm's rounds 0 to 3 on the signal project refused, because another arm's runs had registered the same charter and data in the user's register (`~/.local/state/scmle/confirmations`).",
+      "vague": [],
+      "words": [
+        "refused"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 1046,
+      "line": 1044,
+      "missing": [],
+      "section": "as-of-amendment-1-2026-12-27-on-e3ed260a-and-the-working-tree",
+      "tests": [],
+      "text": "Until it does, every `full` run with a store is refused before it explores (\"anchoring the ledger head needs the data identity\"), so the full arm runs nothing and promotes nothing.",
+      "vague": [],
+      "words": [
+        "refused"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 1048,
+      "line": 1047,
+      "missing": [],
+      "section": "as-of-amendment-1-2026-12-27-on-e3ed260a-and-the-working-tree",
+      "tests": [],
+      "text": "- With the identity passed, the anchor refuses every chain shorter than the anchored head, and every `Project.run` starts a new run directory.",
+      "vague": [],
+      "words": [
+        "refuses"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 1050,
+      "line": 1049,
+      "missing": [],
+      "section": "as-of-amendment-1-2026-12-27-on-e3ed260a-and-the-working-tree",
+      "tests": [],
+      "text": "In mode `full` the product therefore explores once per data identity: the full arm's round 0 runs, and rounds 1 to 9 are refused (a decline).",
+      "vague": [],
+      "words": [
+        "refused"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 1055,
+      "line": 1053,
+      "missing": [],
+      "section": "as-of-amendment-1-2026-12-27-on-e3ed260a-and-the-working-tree",
+      "tests": [],
+      "text": "The folds can be used only if a new run directory on an anchored identity continues the anchored ledger with the wealth it has left, instead of being refused.",
+      "vague": [],
+      "words": [
+        "refused"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 1082,
+      "line": 1080,
+      "missing": [],
+      "section": "as-of-amendment-1-2026-12-27-on-e3ed260a-and-the-working-tree",
+      "tests": [],
+      "text": "The full arm ran nothing: all 40 of its rounds were refused for the missing data identity.",
+      "vague": [],
+      "words": [
+        "refused"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 1086,
+      "line": 1082,
+      "missing": [],
+      "section": "as-of-amendment-1-2026-12-27-on-e3ed260a-and-the-working-tree",
+      "tests": [],
+      "text": "A second run, with the pending identity change applied in memory only, refused rounds 1 to 9 of every project after round 0 had explored (wealth 1/140, mass 9/200 and 9 folds held unchanged through `fresh_dir`, `truncate`, `amend` and `reseed`), so the full arm made one promotion test per project.",
+      "vague": [],
+      "words": [
+        "refused"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c15.md",
+      "end": 1088,
+      "line": 1086,
+      "missing": [],
+      "section": "as-of-amendment-1-2026-12-27-on-e3ed260a-and-the-working-tree",
+      "tests": [],
+      "text": "The promotion-only arm, whose runs the product does not refuse, opened folds 1 to 10 in rounds 0 to 9, its promotion mass falling by 1/200 per test from 1/20 to 0.",
+      "vague": [],
+      "words": [
+        "refuse"
       ]
     },
     {
@@ -6496,14 +7013,18 @@
       ]
     },
     {
-      "cited": [],
+      "cited": [
+        "tests/unit/test_leakage_settle.py::test_strong_columns_with_company_fit_a_tight_limit"
+      ],
       "doc": "docs/preregistration/c2.md",
       "end": 137,
       "line": 134,
       "missing": [],
       "section": "where-the-current-module-differs",
-      "tests": [],
-      "text": "- APSFailure (OpenML 41138), declined whole in the last recorded result (every column unchecked, counted as blocked), is now screened in full: a scan over its limit first stops the hypotheses that cannot be suspects (`report.settle`).",
+      "tests": [
+        "tests/unit/test_leakage_settle.py::test_strong_columns_with_company_fit_a_tight_limit"
+      ],
+      "text": "- APSFailure (OpenML 41138), declined whole in the last recorded result (every column unchecked, counted as blocked), is now screened in full: a scan over its limit first stops the hypotheses that cannot be suspects (`report.settle`, `tests/unit/test_leakage_settle.py::test_strong_columns_with_company_fit_a_tight_limit`).",
       "vague": [],
       "words": [
         "blocked",
@@ -6533,12 +7054,29 @@
       "line": 150,
       "missing": [],
       "section": "where-the-current-module-differs",
-      "tests": [
-        "tests/docs/test_doc_preregistration.py::test_the_last_recorded_result_fails_both_rows"
-      ],
-      "text": "- Its last recorded result, recall 66/70 (lower bound 0.847 against 0.90) and false blocks 7/167 (2 blocked by the screen, 5 refused by the split gate; upper bound 0.088 against 0.05), fails both rows.",
+      "tests": [],
+      "text": "- Its last recorded result, recall 67/70 (lower bound 0.867 against 0.90) and false blocks 5/159 (1 blocked by the screen, 4 refused by the split gate; upper bound 0.076 against 0.05), fails both rows.",
       "vague": [],
       "words": [
+        "blocked",
+        "blocks",
+        "refused"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "docs/preregistration/c2.md",
+      "end": 159,
+      "line": 156,
+      "missing": [],
+      "section": "where-the-current-module-differs",
+      "tests": [
+        "tests/docs/test_doc_preregistration.py::test_the_last_recorded_result_is_the_store_and_fails_the_false_blocks"
+      ],
+      "text": "- Recorded results, 2026-12-27: recall 70/70 (lower bound 0.939 against 0.90) passes, and false blocks 3/159 (3 blocked by the screen, none refused by the split gate; upper bound 0.0576 against 0.05) fails, so C2 still fails, now on the false-block row only.",
+      "vague": [],
+      "words": [
+        "block",
         "blocked",
         "blocks",
         "refused"
@@ -6607,20 +7145,6 @@
       "vague": [],
       "words": [
         "must"
-      ]
-    },
-    {
-      "cited": [],
-      "doc": "docs/preregistration/c3.md",
-      "end": 108,
-      "line": 107,
-      "missing": [],
-      "section": "where-the-current-module-differs",
-      "tests": [],
-      "text": "Block resampling is calibrated only for rmse and binary roc_auc.",
-      "vague": [],
-      "words": [
-        "block"
       ]
     },
     {
@@ -6861,7 +7385,7 @@
       "missing": [],
       "section": "statistic",
       "tests": [
-        "tests/docs/test_doc_protocols.py::test_each_registered_c9_count_is_a_clause_not_yet_counted"
+        "tests/docs/test_doc_protocols.py::test_each_registered_c9_count_is_a_clause"
       ],
       "text": "Counts: unauthenticated deserialisation sites; planted values found in any artifact; forget requests that leave a row or cannot prove absence; the OpenSSF Scorecard total; known high vulnerabilities.",
       "vague": [],
@@ -8750,7 +9274,7 @@
         "tests/unit/test_deploy_contract.py::test_other_spec_formats_are_refused",
         "tests/unit/test_unit_deploycontract.py::test_a_newer_spec_format_is_refused"
       ],
-      "text": "The deployment spec format is versioned and `from_dict` refuses any other format.",
+      "text": "The deployment spec format is versioned and `Deployment.decode` refuses any other format.",
       "vague": [],
       "words": [
         "refuses"
@@ -8987,9 +9511,9 @@
       "missing": [],
       "section": "bundle-migration",
       "tests": [
-        "tests/unit/test_bundle.py::test_legacy_bundle_requires_opt_in_and_can_be_migrated"
+        "tests/unit/test_bundle.py::test_a_format_1_bundle_is_refused"
       ],
-      "text": "Format 1 bundles are refused by default.",
+      "text": "A bundle of an earlier format is refused, and no loader option reads one: retrain and save it again.",
       "vague": [],
       "words": [
         "refused"
@@ -9012,28 +9536,36 @@
       ]
     },
     {
-      "cited": [],
+      "cited": [
+        "tests/unit/test_modality_project.py::test_modality_project_refuses_an_extension_without_a_kind"
+      ],
       "doc": "website/src/pages/docs/api.astro",
       "end": 59,
       "line": 59,
       "missing": [],
       "section": "train-a-non-tabular-preparer-explicitly",
-      "tests": [],
-      "text": "A caller-defined `Bespoke` family has no registered kind, so `Modality` refuses it with `UnsupportedError`.",
+      "tests": [
+        "tests/unit/test_modality_project.py::test_modality_project_refuses_an_extension_without_a_kind"
+      ],
+      "text": "A caller-defined `Bespoke` family has no registered kind, so `Modality` refuses it with `UnsupportedError` (`tests/unit/test_modality_project.py::test_modality_project_refuses_an_extension_without_a_kind`).",
       "vague": [],
       "words": [
         "refuses"
       ]
     },
     {
-      "cited": [],
+      "cited": [
+        "tests/unit/test_modality_project.py::test_modality_project_refuses_an_extension_without_a_kind"
+      ],
       "doc": "website/src/pages/docs/api.astro",
-      "end": 112,
-      "line": 112,
+      "end": 114,
+      "line": 114,
       "missing": [],
       "section": "bring-a-new-dataset-family",
-      "tests": [],
-      "text": "Such a family can be curated but not yet trained: no kind is registered for it, so `Modality` refuses it with `UnsupportedError` before curation runs.",
+      "tests": [
+        "tests/unit/test_modality_project.py::test_modality_project_refuses_an_extension_without_a_kind"
+      ],
+      "text": "Such a family can be curated but not yet trained: no kind is registered for it, so `Modality` refuses it with `UnsupportedError` before curation runs (`tests/unit/test_modality_project.py::test_modality_project_refuses_an_extension_without_a_kind`).",
       "vague": [],
       "words": [
         "refuses"
@@ -9042,8 +9574,8 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/api.astro",
-      "end": 135,
-      "line": 135,
+      "end": 137,
+      "line": 137,
       "missing": [],
       "section": "connect-a-warehouse-without-hiding-its-boundary",
       "tests": [
@@ -9058,8 +9590,8 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/api.astro",
-      "end": 163,
-      "line": 163,
+      "end": 167,
+      "line": 167,
       "missing": [],
       "section": "curation-is-a-release-input",
       "tests": [
@@ -9079,8 +9611,8 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/api.astro",
-      "end": 163,
-      "line": 163,
+      "end": 167,
+      "line": 167,
       "missing": [],
       "section": "curation-is-a-release-input",
       "tests": [
@@ -9100,8 +9632,8 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/api.astro",
-      "end": 210,
-      "line": 210,
+      "end": 247,
+      "line": 247,
       "missing": [],
       "section": "attach-source-backed-citations",
       "tests": [
@@ -9119,8 +9651,8 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/api.astro",
-      "end": 304,
-      "line": 304,
+      "end": 343,
+      "line": 343,
       "missing": [],
       "section": "image-metadata-review",
       "tests": [
@@ -9137,8 +9669,8 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/api.astro",
-      "end": 360,
-      "line": 360,
+      "end": 399,
+      "line": 399,
       "missing": [],
       "section": "experimental-video-metadata-features",
       "tests": [
@@ -9156,8 +9688,8 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/api.astro",
-      "end": 362,
-      "line": 362,
+      "end": 401,
+      "line": 401,
       "missing": [],
       "section": "video-temporal-boundaries",
       "tests": [
@@ -9174,8 +9706,8 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/api.astro",
-      "end": 378,
-      "line": 378,
+      "end": 417,
+      "line": 417,
       "missing": [],
       "section": "experimental-spatial-splitting",
       "tests": [
@@ -9190,8 +9722,8 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/api.astro",
-      "end": 414,
-      "line": 414,
+      "end": 453,
+      "line": 453,
       "missing": [],
       "section": "experimental-spatial-splitting",
       "tests": [
@@ -9209,8 +9741,8 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/api.astro",
-      "end": 414,
-      "line": 414,
+      "end": 453,
+      "line": 453,
       "missing": [],
       "section": "experimental-spatial-splitting",
       "tests": [
@@ -9228,8 +9760,8 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/api.astro",
-      "end": 414,
-      "line": 414,
+      "end": 453,
+      "line": 453,
       "missing": [],
       "section": "experimental-spatial-splitting",
       "tests": [
@@ -9247,8 +9779,8 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/api.astro",
-      "end": 426,
-      "line": 426,
+      "end": 465,
+      "line": 465,
       "missing": [],
       "section": "experimental-spatial-splitting",
       "tests": [
@@ -9264,8 +9796,8 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/api.astro",
-      "end": 490,
-      "line": 490,
+      "end": 529,
+      "line": 529,
       "missing": [],
       "section": "experimental-spatial-splitting",
       "tests": [
@@ -9282,8 +9814,8 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/api.astro",
-      "end": 491,
-      "line": 491,
+      "end": 530,
+      "line": 530,
       "missing": [],
       "section": "experimental-spatial-splitting",
       "tests": [
@@ -9299,14 +9831,14 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/api.astro",
-      "end": 495,
-      "line": 495,
+      "end": 534,
+      "line": 534,
       "missing": [],
       "section": "extending-without-forking",
       "tests": [
-        "tests/unit/test_bundle.py::test_legacy_bundle_requires_opt_in_and_can_be_migrated"
+        "tests/unit/test_bundle.py::test_a_format_1_bundle_is_refused"
       ],
-      "text": "Legacy format 1 bundles are refused by default and should only be migrated from a source you explicitly trust.",
+      "text": "A bundle of an earlier format is refused; retrain and save it again.",
       "vague": [],
       "words": [
         "refused"
@@ -9942,14 +10474,18 @@
       ]
     },
     {
-      "cited": [],
+      "cited": [
+        "tests/unit/test_modality_project.py::test_modality_project_refuses_an_extension_without_a_kind"
+      ],
       "doc": "website/src/pages/docs/capabilities.astro",
       "end": 25,
       "line": 25,
       "missing": [],
       "section": "current-beta-matrix",
-      "tests": [],
-      "text": "Caller-defined dataset families | Extension-only | `Bespoke` gives namespaced families a stable identity and lets a polymorphic adapter produce signed curation evidence (`Curator`). It cannot yet be trained: no kind is registered for it, so `Modality` refuses it with `UnsupportedError`. | Domain decoder and representation policy, independent quality and explanation evidence, external fault rehearsal, serving ownership, and review before any supported claim.",
+      "tests": [
+        "tests/unit/test_modality_project.py::test_modality_project_refuses_an_extension_without_a_kind"
+      ],
+      "text": "Caller-defined dataset families | Extension-only | `Bespoke` gives namespaced families a stable identity and lets a polymorphic adapter produce signed curation evidence (`Curator`). It cannot yet be trained: no kind is registered for it, so `Modality` refuses it with `UnsupportedError` (`tests/unit/test_modality_project.py::test_modality_project_refuses_an_extension_without_a_kind`). | Domain decoder and representation policy, independent quality and explanation evidence, external fault rehearsal, serving ownership, and review before any supported claim.",
       "vague": [],
       "words": [
         "cannot",
@@ -9957,42 +10493,54 @@
       ]
     },
     {
-      "cited": [],
+      "cited": [
+        "tests/unit/test_modality_project.py::test_built_in_modality_stays_experimental"
+      ],
       "doc": "website/src/pages/docs/capabilities.astro",
       "end": 67,
       "line": 67,
       "missing": [],
       "section": "every-modality-gets-the-same-safety-checkpoints",
-      "tests": [],
-      "text": "An in-memory preparer (`scmle.pipeline.kinds.preparers`) trains through `project.Modality` on the same shared engine as a table, under its kind's `experimental` capability records, never the supported tabular label.",
+      "tests": [
+        "tests/unit/test_modality_project.py::test_built_in_modality_stays_experimental"
+      ],
+      "text": "An in-memory preparer (`scmle.pipeline.kinds.preparers`) trains through `project.Modality` on the same shared engine as a table, under its kind's `experimental` capability records, never the supported tabular label (`tests/unit/test_modality_project.py::test_built_in_modality_stays_experimental`).",
       "vague": [],
       "words": [
         "never"
       ]
     },
     {
-      "cited": [],
+      "cited": [
+        "tests/unit/test_preparer_evidence.py::test_blocking_geospatial_curation_stops_before_packaging"
+      ],
       "doc": "website/src/pages/docs/capabilities.astro",
       "end": 67,
       "line": 67,
       "missing": [],
       "section": "every-modality-gets-the-same-safety-checkpoints",
-      "tests": [],
-      "text": "A blocking curation finding stops it before the engine runs (`kinds.prepared.screen`); its rows then cross the shared ingestion, profiling, leakage-aware splitting, search, evaluation and explanation stages, and the run is sealed as a signed `kinds.package` that is loaded back verified.",
+      "tests": [
+        "tests/unit/test_preparer_evidence.py::test_blocking_geospatial_curation_stops_before_packaging"
+      ],
+      "text": "A blocking curation finding stops it before the engine runs (`kinds.prepared.screen`, `tests/unit/test_preparer_evidence.py::test_blocking_geospatial_curation_stops_before_packaging`); its rows then cross the shared ingestion, profiling, leakage-aware splitting, search, evaluation and explanation stages, and the run is sealed as a signed `kinds.package` that is loaded back verified.",
       "vague": [],
       "words": [
         "blocking"
       ]
     },
     {
-      "cited": [],
+      "cited": [
+        "tests/unit/test_modality_serving.py::test_release_bound_serving_rejects_unbound_predictor"
+      ],
       "doc": "website/src/pages/docs/capabilities.astro",
-      "end": 117,
-      "line": 117,
+      "end": 122,
+      "line": 122,
       "missing": [],
       "section": "bring-the-decoder-keep-the-boundary-visible",
-      "tests": [],
-      "text": "A release-bound serving process (`audited=True`) needs a verified run report bound to the package; no `kinds.package.Model` carries one yet, so audited serving refuses every package for now.",
+      "tests": [
+        "tests/unit/test_modality_serving.py::test_release_bound_serving_rejects_unbound_predictor"
+      ],
+      "text": "A release-bound serving process (`audited=True`) needs a verified run report bound to the package; no `kinds.package.Model` carries one yet, so audited serving refuses every package for now (`tests/unit/test_modality_serving.py::test_release_bound_serving_rejects_unbound_predictor`).",
       "vague": [],
       "words": [
         "refuses"
@@ -10001,8 +10549,8 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/capabilities.astro",
-      "end": 134,
-      "line": 134,
+      "end": 139,
+      "line": 139,
       "missing": [],
       "section": "the-lifecycle-gate",
       "tests": [
@@ -10603,8 +11151,8 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/data.astro",
-      "end": 74,
-      "line": 74,
+      "end": 72,
+      "line": 72,
       "missing": [],
       "section": "catalog-any-data",
       "tests": [
@@ -10621,8 +11169,8 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/data.astro",
-      "end": 117,
-      "line": 117,
+      "end": 116,
+      "line": 116,
       "missing": [],
       "section": "read-a-large-local-snapshot-with-a-durable-ledger",
       "tests": [
@@ -10639,8 +11187,8 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/data.astro",
-      "end": 118,
-      "line": 118,
+      "end": 117,
+      "line": 117,
       "missing": [],
       "section": "read-a-large-local-snapshot-with-a-durable-ledger",
       "tests": [
@@ -10656,8 +11204,8 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/data.astro",
-      "end": 152,
-      "line": 152,
+      "end": 151,
+      "line": 151,
       "missing": [],
       "section": "read-a-large-local-snapshot-with-a-durable-ledger",
       "tests": [
@@ -10673,8 +11221,8 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/data.astro",
-      "end": 185,
-      "line": 185,
+      "end": 184,
+      "line": 184,
       "missing": [],
       "section": "decode-an-object-format-you-own",
       "tests": [
@@ -10690,8 +11238,8 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/data.astro",
-      "end": 185,
-      "line": 185,
+      "end": 184,
+      "line": 184,
       "missing": [],
       "section": "decode-an-object-format-you-own",
       "tests": [
@@ -10707,8 +11255,8 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/data.astro",
-      "end": 188,
-      "line": 188,
+      "end": 187,
+      "line": 187,
       "missing": [],
       "section": "what-to-review-before-modelling",
       "tests": [
@@ -10724,8 +11272,8 @@
     {
       "cited": [],
       "doc": "website/src/pages/docs/data.astro",
-      "end": 199,
-      "line": 199,
+      "end": 198,
+      "line": 198,
       "missing": [],
       "section": "bind-non-tabular-governance-before-modelling",
       "tests": [
@@ -11242,32 +11790,22 @@
       ]
     },
     {
-      "cited": [],
+      "cited": [
+        "tests/unit/test_modality_project.py::test_modality_project_refuses_an_extension_without_a_kind"
+      ],
       "doc": "website/src/pages/docs/extensions.astro",
       "end": 137,
       "line": 137,
       "missing": [],
       "section": "an-extension-can-be-curated-not-yet-trained",
-      "tests": [],
-      "text": "An extension family has no registered data kind, so `Modality` cannot train or package it: it refuses the adapter by name with `UnsupportedError`, before curation runs, rather than training it under another kind's records.",
+      "tests": [
+        "tests/unit/test_modality_project.py::test_modality_project_refuses_an_extension_without_a_kind"
+      ],
+      "text": "An extension family has no registered data kind, so `Modality` cannot train or package it: it refuses the adapter by name with `UnsupportedError`, before curation runs, rather than training it under another kind's records (`tests/unit/test_modality_project.py::test_modality_project_refuses_an_extension_without_a_kind`).",
       "vague": [],
       "words": [
         "cannot",
         "refuses"
-      ]
-    },
-    {
-      "cited": [],
-      "doc": "website/src/pages/docs/extensions.astro",
-      "end": 137,
-      "line": 137,
-      "missing": [],
-      "section": "an-extension-can-be-curated-not-yet-trained",
-      "tests": [],
-      "text": "Save this as `train.py` next to the adapter and run `python train.py` to see the refusal.",
-      "vague": [],
-      "words": [
-        "refusal"
       ]
     },
     {
@@ -11504,7 +12042,7 @@
       "tests": [
         "tests/unit/test_escalation.py::test_chow_check_reports_disagreement"
       ],
-      "text": "Chow's rule | Described in El-Yaniv and Wiener; Chow 1957 and 1970 not retrieved | That it is the Bayes-optimal reject rule under 0-1 loss with a known distribution. | The reading of the cut as the ratio of two costs is this project's own, not checked against Chow.",
+      "text": "Chow's rule | Chow 1957, eqs. 22-27 (scan of the journal pages); Chow 1970 not retrieved | The minimum-risk reject rule abstains when the largest posterior is below (w_m - w_r)/(w_m - w_c); with no cost for a correct answer, c_h for an abstention and c_e for a misread, that is abstaining when 1 - max p > c_h / c_e, the module's cut. Chow assumes c_h < c_e and known posteriors. | A docstring that said Chow was not available was corrected; with estimated posteriors the rule need not be optimal.",
       "vague": [],
       "words": [
         "reject"
@@ -11896,7 +12434,7 @@
       "missing": [],
       "section": "transformers",
       "tests": [
-        "tests/docs/test_site_modeling.py::test_under_300_seconds_the_plan_rejects_both_opt_ins_as_slow"
+        "tests/docs/test_site_modeling.py::TestFastBudget::test_under_300_seconds_the_plan_rejects_both_opt_ins_as_slow"
       ],
       "text": "Give the run at least 300 seconds: a smaller budget keeps fast models only, and the plan records both opt-ins as rejected.",
       "vague": [],
@@ -11979,6 +12517,7 @@
       "missing": [],
       "section": "project-integration",
       "tests": [
+        "tests/docs/test_doc_merge.py::test_project_attribute",
         "tests/integration/test_parameter_estimation_project.py::test_incompatible_likelihood_fails_before_model_selection",
         "tests/integration/test_parameter_estimation_project.py::test_project_run_persists_separate_estimation_evidence"
       ],
@@ -12030,6 +12569,7 @@
       "missing": [],
       "section": "continuous-treatment",
       "tests": [
+        "tests/docs/test_site_modeling.py::TestContinuousRow::test_weights_without_a_fourth_moment_are_refused",
         "tests/unit/test_unit_parametercontinuous.py::test_a_cap_limits_weights_and_records_them",
         "tests/unit/test_unit_parametercontinuous.py::test_the_capability_texts_are_fixed"
       ],
@@ -12037,6 +12577,24 @@
       "vague": [],
       "words": [
         "cannot"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "website/src/pages/docs/modeling.astro",
+      "end": 431,
+      "line": 431,
+      "missing": [],
+      "section": "continuous-treatment",
+      "tests": [
+        "tests/docs/test_site_modeling.py::TestContinuousRow::test_weights_without_a_fourth_moment_are_refused",
+        "tests/unit/test_unit_parametercontinuous.py::test_a_cap_limits_weights_and_records_them",
+        "tests/unit/test_unit_parametercontinuous.py::test_the_capability_texts_are_fixed"
+      ],
+      "text": "The generalized-propensity model's own estimation uncertainty is propagated into the slope's interval by stacked estimating equations, with a Satterthwaite t reference, and a fit whose estimated `Var(a) / Var(a | x)` reaches 4/3, where the weights have no finite fourth moment, is refused.",
+      "vague": [],
+      "words": [
+        "refused"
       ]
     },
     {
@@ -12054,6 +12612,23 @@
       "vague": [],
       "words": [
         "fail closed"
+      ]
+    },
+    {
+      "cited": [],
+      "doc": "website/src/pages/docs/modeling.astro",
+      "end": 443,
+      "line": 443,
+      "missing": [],
+      "section": "estimator-matrix",
+      "tests": [
+        "tests/docs/test_site_modeling.py::TestContinuousRow::test_the_propensity_model_is_propagated_with_a_t_reference",
+        "tests/docs/test_site_modeling.py::TestContinuousRow::test_weights_without_a_fourth_moment_are_refused"
+      ],
+      "text": "`continuous_ipw_ate` | A one-unit marginal dose-response slope for a continuous treatment under a Gaussian generalized propensity density. | Stabilized density-ratio weights, raw/capped weight diagnostics, overlap status, effective sample size, an explicit capability declaration, and an independent dense reference. The Gaussian generalized propensity model is propagated by stacked estimating equations (IID or declared-cluster sandwich) with a Satterthwaite t reference, and weights with `Var(a) / Var(a | x)` at or above 4/3, which have no finite fourth moment, are refused. Nonlinear dose-response and continuous-treatment AIPW remain unsupported.",
+      "vague": [],
+      "words": [
+        "refused"
       ]
     },
     {
@@ -12990,7 +13565,6 @@
       "missing": [],
       "section": "when-it-failskeep-the-evidence",
       "tests": [
-        "tests/unit/test_governed_records.py::test_an_edited_manifest_is_refused",
         "tests/unit/test_unit_localfaults.py::test_a_changed_snapshot_is_rejected",
         "tests/unit/test_unit_localfaults.py::test_a_partial_write_never_reaches_the_public_path",
         "tests/unit/test_unit_localfaults.py::test_a_stale_checkpoint_is_rejected",
@@ -13010,7 +13584,6 @@
       "missing": [],
       "section": "when-it-failskeep-the-evidence",
       "tests": [
-        "tests/unit/test_governed_records.py::test_an_edited_manifest_is_refused",
         "tests/unit/test_unit_localfaults.py::test_a_changed_snapshot_is_rejected",
         "tests/unit/test_unit_localfaults.py::test_a_partial_write_never_reaches_the_public_path",
         "tests/unit/test_unit_localfaults.py::test_a_stale_checkpoint_is_rejected",
@@ -14055,17 +14628,17 @@
     }
   ],
   "planted": {
-    "caught": 90,
+    "caught": 93,
     "missed": [],
-    "planted": 90,
+    "planted": 93,
     "statements": [
       "The default time budget is always 5 seconds.",
       "A bundle without a signature is never refused.",
       "The service must accept requests of up to 1 TB."
     ]
   },
-  "seconds": 9.8,
-  "test_links": 1342,
+  "seconds": 11.0,
+  "test_links": 1351,
   "vague": 0,
   "version": 2
 }
