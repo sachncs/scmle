@@ -13,12 +13,14 @@ LEVEL = 0.05
 def expected(arm: list[int], prob: float) -> numpy.ndarray:
     """The log Bayes factor after each unit when every outcome is missing."""
     units = numpy.arange(1, len(arm) + 1)
-    return design.weigh(numpy.cumsum(arm), units, prob)
+    return design.Allocation(probability=prob).weigh(numpy.cumsum(arm), units)
 
 
 def test_the_crossing_unit_is_the_first_one_beyond_the_bound() -> None:
     arm = [1] * 12 + [0, 1]
-    found = missing.contrast(arm, [False] * len(arm), 0.5, LEVEL)
+    found = missing.Attrition(probability=0.5, level=LEVEL).contrast(
+        arm, [False] * len(arm)
+    )
     trace = expected(arm, 0.5)
     crossed = numpy.flatnonzero(trace >= -numpy.log(LEVEL))
     assert found["first_unit"] == int(crossed[0]) + 1
@@ -28,7 +30,9 @@ def test_the_crossing_unit_is_the_first_one_beyond_the_bound() -> None:
 
 
 def test_no_missing_outcome_reads_a_zero_log_factor() -> None:
-    found = missing.contrast([1, 0, 1], [True, True, True], 0.5, LEVEL)
+    found = missing.Attrition(probability=0.5, level=LEVEL).contrast(
+        [1, 0, 1], [True, True, True]
+    )
     assert found["log_bayes_factor"] == 0.0
     assert found["first_unit"] is None
 
@@ -38,12 +42,14 @@ def test_unequal_shapes_are_refused() -> None:
         errors.InputError,
         match=r"^arm and observed must be one-dimensional and equal$",
     ):
-        missing.contrast([1, 0], [True], 0.5, LEVEL)
+        missing.Attrition(probability=0.5, level=LEVEL).contrast([1, 0], [True])
 
 
 def test_an_arm_other_than_zero_or_one_is_refused() -> None:
     with pytest.raises(errors.InputError, match=r"^arm must be 0 or 1$"):
-        missing.contrast([2, 0], [True, False], 0.5, LEVEL)
+        missing.Attrition(probability=0.5, level=LEVEL).contrast(
+            [2, 0], [True, False]
+        )
 
 
 @pytest.mark.parametrize(
@@ -54,4 +60,6 @@ def test_probabilities_on_the_boundary_are_refused(prob, level) -> None:
         errors.InputError,
         match=r"^assignment_prob and level must lie in \(0, 1\)$",
     ):
-        missing.contrast([1, 0], [True, False], prob, level)
+        missing.Attrition(probability=prob, level=level).contrast(
+            [1, 0], [True, False]
+        )

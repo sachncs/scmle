@@ -41,35 +41,43 @@ def traffic(n, seed, lift=0.04, bounce_lift=0.0, base=0.10):
 
 def test_assignment_is_reproducible_and_close_to_the_probability():
     ids = [f"user-{i}" for i in range(20000)]
-    first = design.assign(ids, "salt", 0.3)
-    assert (first == design.assign(ids, "salt", 0.3)).all()
-    assert not (first == design.assign(ids, "other", 0.3)).all()
+    first = design.Allocation(probability=0.3).assign(ids, "salt")
+    assert (
+        first == design.Allocation(probability=0.3).assign(ids, "salt")
+    ).all()
+    assert not (
+        first == design.Allocation(probability=0.3).assign(ids, "other")
+    ).all()
     assert first.mean() == pytest.approx(0.3, abs=0.01)
-    one = design.assign(["u1"], "s", 0.5)
+    one = design.Allocation(probability=0.5).assign(["u1"], "s")
     assert one[0] in (0.0, 1.0)
     with pytest.raises(ValueError):
-        design.assign(ids, " ", 0.3)
+        design.Allocation(probability=0.3).assign(ids, " ")
     with pytest.raises(ValueError):
-        design.assign(ids, "s", 1.0)
+        design.Allocation(probability=1.0).assign(ids, "s")
 
 
 def test_the_fixed_horizon_size_uses_the_closed_form_and_the_design_effect():
-    base = design.size(0.10, 0.02, alpha=0.05, power=0.8)
+    base = design.Control(rate=0.10).size(0.02, alpha=0.05, power=0.8)
     assert base == 2 * 3841 or abs(base - 7682) < 400
-    assert design.size(
-        0.10, 0.02, alpha=0.05, power=0.8, design_effect=2.0
+    assert design.Control(rate=0.10).size(
+        0.02, alpha=0.05, power=0.8, design_effect=2.0
     ) == pytest.approx(2 * base, abs=2)
     with pytest.raises(ValueError):
-        design.size(0.1, 0.02, alpha=0.05, power=0.8, design_effect=0.5)
+        design.Control(rate=0.1).size(
+            0.02, alpha=0.05, power=0.8, design_effect=0.5
+        )
 
 
 def test_the_exact_binomial_check_and_the_anytime_check_agree_on_a_bad_split():
-    assert design.mismatch(500, 1000, 0.5) == pytest.approx(1.0)
-    assert design.mismatch(560, 1000, 0.5) < 0.001
-    assert design.srm(5200, 10000, 0.5, 0.001) is False
-    assert design.srm(5600, 10000, 0.5, 0.001) is True
+    assert design.Allocation(probability=0.5).mismatch(
+        500, 1000
+    ) == pytest.approx(1.0)
+    assert design.Allocation(probability=0.5).mismatch(560, 1000) < 0.001
+    assert design.Allocation(probability=0.5).srm(5200, 10000, 0.001) is False
+    assert design.Allocation(probability=0.5).srm(5600, 10000, 0.001) is True
     with pytest.raises(ValueError):
-        design.mismatch(11, 10, 0.5)
+        design.Allocation(probability=0.5).mismatch(11, 10)
 
 
 def test_the_srm_bayes_factor_is_a_martingale_under_correct_assignment():
@@ -77,7 +85,9 @@ def test_the_srm_bayes_factor_is_a_martingale_under_correct_assignment():
     total = 0.0
     for k in range(n + 1):
         weight = math.comb(n, k) * 0.3**k * 0.7 ** (n - k)
-        total += weight * math.exp(design.weigh(k, n, 0.3))
+        total += weight * math.exp(
+            design.Allocation(probability=0.3).weigh(k, n)
+        )
     assert total == pytest.approx(1.0, abs=1e-9)
 
 
@@ -213,8 +223,8 @@ def test_the_decision_log_chain_detects_edits_and_round_trips(tmp_path):
 
 def test_the_simulated_stopping_time_is_reported_with_its_crossed_share():
     plan = make_plan(guardrails=(), limit=4000, delta=0.02)
-    found = design.simulate(plan, 0.10, 0.08, runs=200, seed=1)
+    found = design.Control(rate=0.10).simulate(plan, 0.08, runs=200, seed=1)
     assert found["crossed_share"] > 0.9
     assert 0 < found["median_units"] < 4000
-    none = design.simulate(plan, 0.10, 0.0, runs=100, seed=1)
+    none = design.Control(rate=0.10).simulate(plan, 0.0, runs=100, seed=1)
     assert none["crossed_share"] == 0.0 and none["mean_units"] is None

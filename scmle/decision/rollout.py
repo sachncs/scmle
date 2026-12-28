@@ -29,7 +29,7 @@ over the monitoring lifetime. The converse error is described by the
 detection delay, which the certificates measure.
 
 The pseudo-outcomes are centred by the running mean of earlier outcomes
-(`anytime.centers`), which leaves their mean unchanged and cuts the
+(`design.Allocation.centers`), which leaves their mean unchanged and cuts the
 variance the e-process has to overcome.
 
 Assumptions, stated in every record: randomized assignment with the recorded
@@ -39,14 +39,17 @@ promotion is a recommendation: the independent signed approval of
 `Maintainer` is unchanged and still required.
 """
 
+import abc
 from collections.abc import Mapping
 import dataclasses
 import hashlib
 import json
+import logging
 import math
 from pathlib import Path
 from typing import Any
 from typing import ClassVar
+from typing import Self
 
 import numpy
 from numpy.typing import ArrayLike
@@ -57,6 +60,8 @@ from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.decision import anytime
 from scmle.decision import design
+
+logger = logging.getLogger(__name__)
 
 HOLD = "hold"
 PROMOTE = "promote"
@@ -71,7 +76,7 @@ ASSUMPTIONS = (
 )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Decision:
     """The state of a rollout after the latest observations.
 
@@ -116,69 +121,201 @@ class Decision:
         return self.spelling.write(dataclasses.asdict(self))
 
 
-def feed(
-    plan: scmle.assurance.charter.decision.Experiment,
-    guard: scmle.assurance.charter.decision.Guardrail | None,
-) -> anytime.Stream:
-    """The centred pseudo-outcome stream and null of the primary or a guardrail.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Metric(abc.ABC):
+    """One metric a rollout runs an e-process on.
 
-    A higher-is-worse guardrail tests whether the harm reaches its margin (a
-    `less` test); a lower-is-worse one negates its values and does the same.
-
-    Args:
+    Attributes:
         plan: The rollout plan giving the assignment probability, the
             primary metric range and the smallest worthwhile improvement.
-        guard: The guardrail, or None for the primary metric.
-
-    Returns:
-        The stream on which the e-process for that metric is run, with its
-        null in rescaled units.
     """
-    q = plan.assignment
-    if guard is None:
-        return anytime.deviations(q, plan.delta / (plan.high - plan.low))
-    margin = guard.margin / (guard.high - guard.low)
-    return anytime.deviations(q, margin, "less")
+
+    plan: scmle.assurance.charter.decision.Experiment
+
+    @property
+    @abc.abstractmethod
+    def name(self) -> str:
+        """The metric's name in the decision record."""
+
+    @property
+    @abc.abstractmethod
+    def span(self) -> tuple[float, float]:
+        """The smallest and largest value of the metric."""
+
+    @abc.abstractmethod
+    def feed(self) -> anytime.Stream:
+        """The centred pseudo-outcome stream and null of the metric.
+
+        Returns:
+            The stream on which the e-process for the metric is run, with its
+            null in rescaled units.
+        """
+
+    @abc.abstractmethod
+    def orient(self, values: NDArray[numpy.float64]) -> NDArray[numpy.float64]:
+        """Turns pseudo-outcomes so that the tested direction is larger.
+
+        Args:
+            values: Pseudo-outcomes of the metric.
+
+        Returns:
+            The values, negated where the metric is lower-is-worse.
+        """
+
+    @abc.abstractmethod
+    def pick(
+        self, primary: ArrayLike, guardrails: Mapping[str, ArrayLike]
+    ) -> ArrayLike:
+        """The raw values of this metric in a batch.
+
+        Args:
+            primary: Raw primary metric value per unit.
+            guardrails: Raw value per unit for each guardrail, by name.
+
+        Returns:
+            The values of this metric.
+        """
+
+    def centre(
+        self,
+        arm: NDArray[numpy.float64],
+        outcome: ArrayLike,
+        carry: tuple[float, int] = (0.0, 0),
+    ) -> tuple[NDArray[numpy.float64], tuple[float, int]]:
+        """Centred pseudo-outcomes of the metric and the updated centre state.
+
+        The centre of each unit is the shrunken mean of the outcomes seen
+        before it, so the values stay a valid stream however the batches are
+        cut.
+
+        Args:
+            arm: 1 for the challenger, 0 for the champion, per unit.
+            outcome: Raw metric value per unit, aligned with `arm`.
+            carry: The `(sum, count)` of rescaled outcomes seen in earlier
+                batches.
+
+        Returns:
+            The pseudo-outcomes (negated for a lower-is-worse guardrail), and
+            the updated `(sum, count)` that includes this batch.
+        """
+        low, high = self.span
+        y = (numpy.asarray(outcome, dtype=float) - low) / (high - low)
+        allocation = design.Allocation(probability=self.plan.assignment)
+        z = allocation.transform(arm, y, allocation.centers(y, carry=carry))
+        return self.orient(z), (carry[0] + float(y.sum()), carry[1] + len(y))
 
 
-def centre(
-    plan: scmle.assurance.charter.decision.Experiment,
-    guard: scmle.assurance.charter.decision.Guardrail | None,
-    arm: NDArray[numpy.float64],
-    outcome: ArrayLike,
-    carry: tuple[float, int] = (0.0, 0),
-) -> tuple[NDArray[numpy.float64], tuple[float, int]]:
-    """Centred pseudo-outcomes of one metric and the updated centre state.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Primary(Metric):
+    """The primary metric: is the challenger worth `delta_min`?"""
 
-    The centre of each unit is the shrunken mean of the outcomes seen before
-    it, so the values stay a valid stream however the batches are cut.
+    @property
+    def name(self) -> str:
+        """The primary metric's name."""
+        return self.plan.primary
 
-    Args:
-        plan: The rollout plan giving the assignment probability and the
-            primary metric range.
-        guard: The guardrail, or None for the primary metric.
-        arm: 1 for the challenger, 0 for the champion, per unit.
-        outcome: Raw metric value per unit, aligned with `arm`.
-        carry: The `(sum, count)` of rescaled outcomes seen in earlier
-            batches.
+    @property
+    def span(self) -> tuple[float, float]:
+        """The primary metric's range."""
+        return self.plan.low, self.plan.high
 
-    Returns:
-        The pseudo-outcomes (negated for a lower-is-worse guardrail), and
-        the updated `(sum, count)` that includes this batch.
+    def feed(self) -> anytime.Stream:
+        """The stream testing `Delta <= delta_min`.
+
+        Returns:
+            An upper stream with null `delta_min` in rescaled units.
+        """
+        return anytime.Upper.deviations(
+            self.plan.assignment,
+            self.plan.delta / (self.plan.high - self.plan.low),
+        )
+
+    def orient(self, values: NDArray[numpy.float64]) -> NDArray[numpy.float64]:
+        """Keeps the pseudo-outcomes.
+
+        Args:
+            values: Pseudo-outcomes of the primary metric.
+
+        Returns:
+            `values`.
+        """
+        return values
+
+    def pick(
+        self, primary: ArrayLike, guardrails: Mapping[str, ArrayLike]
+    ) -> ArrayLike:
+        """The primary values of a batch.
+
+        Args:
+            primary: Raw primary metric value per unit.
+            guardrails: Unused; the guardrails' values.
+
+        Returns:
+            `primary`.
+        """
+        del guardrails
+        return primary
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Guard(Metric):
+    """A guardrail: does the challenger's harm reach its margin?
+
+    A higher-is-worse guardrail tests whether the harm reaches its margin (a
+    lower stream); a lower-is-worse one negates its values and does the same.
+
+    Attributes:
+        guard: The guardrail.
     """
-    low, high = (
-        (plan.low, plan.high) if guard is None else (guard.low, guard.high)
-    )
-    y = (numpy.asarray(outcome, dtype=float) - low) / (high - low)
-    z = anytime.transform(
-        arm, y, plan.assignment, anytime.centers(y, carry=carry)
-    )
-    if (
-        guard is not None
-        and guard.direction == scmle.assurance.charter.decision.LOWER
-    ):
-        z = -z
-    return z, (carry[0] + float(y.sum()), carry[1] + len(y))
+
+    guard: scmle.assurance.charter.decision.Guardrail
+
+    @property
+    def name(self) -> str:
+        """The guardrail's name."""
+        return self.guard.name
+
+    @property
+    def span(self) -> tuple[float, float]:
+        """The guardrail's range."""
+        return self.guard.low, self.guard.high
+
+    def feed(self) -> anytime.Stream:
+        """The stream testing `harm >= margin`.
+
+        Returns:
+            A lower stream with null `margin` in rescaled units.
+        """
+        margin = self.guard.margin / (self.guard.high - self.guard.low)
+        return anytime.Lower.deviations(self.plan.assignment, margin)
+
+    def orient(self, values: NDArray[numpy.float64]) -> NDArray[numpy.float64]:
+        """Negates the pseudo-outcomes of a lower-is-worse guardrail.
+
+        Args:
+            values: Pseudo-outcomes of the guardrail.
+
+        Returns:
+            `-values` for a lower-is-worse guardrail, else `values`.
+        """
+        if self.guard.direction == scmle.assurance.charter.decision.LOWER:
+            return -values
+        return values
+
+    def pick(
+        self, primary: ArrayLike, guardrails: Mapping[str, ArrayLike]
+    ) -> ArrayLike:
+        """The guardrail's values of a batch.
+
+        Args:
+            primary: Unused; the primary values.
+            guardrails: Raw value per unit for each guardrail, by name.
+
+        Returns:
+            The values supplied under the guardrail's name.
+        """
+        del primary
+        return guardrails[self.guard.name]
 
 
 class Rollout:
@@ -221,19 +358,17 @@ class Rollout:
         self.experiment = experiment
         self.level = level
         self.target = -math.log(level)
-        names = [plan.primary, *(g.name for g in plan.guardrails)]
-        self.names = names
-        self.guards: list[scmle.assurance.charter.decision.Guardrail | None] = [
-            None,
-            *plan.guardrails,
+        self.primary = Primary(plan=plan)
+        self.metrics: list[Metric] = [
+            self.primary,
+            *(Guard(plan=plan, guard=g) for g in plan.guardrails),
         ]
         self.processes = {
-            name: anytime.Martingale(feed(plan, guard))
-            for name, guard in zip(names, self.guards, strict=True)
+            m.name: anytime.Martingale(stream=m.feed()) for m in self.metrics
         }
-        self.carry: dict[str, tuple[float, int]] = dict.fromkeys(
-            names, (0.0, 0)
-        )
+        self.carry: dict[str, tuple[float, int]] = {
+            m.name: (0.0, 0) for m in self.metrics
+        }
         self.zscores: list[NDArray[numpy.float64]] = []
         self.units = 0
         self.assigned = 0
@@ -265,7 +400,7 @@ class Rollout:
         Raises:
             ValueError: If a guardrail of the rollout plan has no values in
                 `guardrails`. Invalid arms or outcomes are rejected with a
-                `ValueError` by `anytime.transform`.
+                `ValueError` by `design.Allocation.transform`.
         """
         if self.status != HOLD:
             return self.decision()
@@ -279,37 +414,40 @@ class Rollout:
         if missing:
             raise errors.InputError(f"missing guardrail outcomes: {missing}")
         paths = []
-        for name, guard in zip(self.names, self.guards, strict=True):
-            raw = primary if guard is None else supplied[name]
-            values, self.carry[name] = centre(
-                self.plan,
-                guard,
+        for metric in self.metrics:
+            raw = metric.pick(primary, supplied)
+            values, self.carry[metric.name] = metric.centre(
                 a,
                 numpy.asarray(raw, dtype=float)[:room],
-                self.carry[name],
+                self.carry[metric.name],
             )
-            self.processes[name].update(values)
-            paths.append(self.processes[name].path)
-            if guard is None:
+            self.processes[metric.name].update(values)
+            paths.append(self.processes[metric.name].path)
+            if metric is self.primary:
                 self.zscores.append(values)
         counts = self.assigned + numpy.cumsum(a)
         totals = self.units + numpy.arange(1, len(a) + 1)
-        invalid = design.weigh(
-            counts, totals, self.plan.assignment
+        invalid = design.Allocation(probability=self.plan.assignment).weigh(
+            counts, totals
         ) >= -math.log(self.plan.srm)
         crossed = (numpy.vstack(paths) >= self.target).all(axis=0)
-        first_bad = int(numpy.argmax(invalid)) if invalid.any() else None
-        first_win = int(numpy.argmax(crossed)) if crossed.any() else None
-        if first_bad is not None and (
-            first_win is None or first_bad <= first_win
-        ):
-            self.status, self.stopped = HOLD_INVALID, self.units + first_bad + 1
-        elif first_win is not None:
-            self.status, self.stopped = PROMOTE, self.units + first_win + 1
+        bad = int(numpy.argmax(invalid)) if invalid.any() else None
+        win = int(numpy.argmax(crossed)) if crossed.any() else None
+        if bad is not None and (win is None or bad <= win):
+            self.status, self.stopped = HOLD_INVALID, self.units + bad + 1
+        elif win is not None:
+            self.status, self.stopped = PROMOTE, self.units + win + 1
         self.units += len(a)
         self.assigned += int(a.sum())
         if self.status == HOLD and self.units >= self.plan.limit:
             self.status, self.stopped = HOLD_FINAL, self.units
+        if self.status != HOLD:
+            logger.info(
+                "experiment %s stopped: %s at unit %d",
+                self.experiment,
+                self.status,
+                self.stopped,
+            )
         return self.decision()
 
     def decision(self) -> Decision:
@@ -322,13 +460,11 @@ class Rollout:
             invalid hold, the bound uses only the units up to the decision.
         """
         scale = self.plan.high - self.plan.low
-        stream = feed(self.plan, None)
+        stream = self.primary.feed()
         z = numpy.concatenate(self.zscores) if self.zscores else numpy.zeros(0)
         if self.stopped and self.status in (PROMOTE, HOLD_INVALID):
             z = z[: self.stopped]
-        bound = (
-            anytime.bound(z, stream, self.level) * scale if z.size else -scale
-        )
+        bound = stream.bound(z, self.level) * scale if z.size else -scale
         return Decision(
             status=self.status,
             units=self.stopped or self.units,
@@ -343,9 +479,9 @@ class Rollout:
 class Watchdog:
     """Monitors a promoted champion on fresh randomized traffic.
 
-    The previous champion is held out at probability `1 - new_prob`. The
+    The previous champion is held out at probability `1 - probability`. The
     monitor rolls back at the first observation where the e-process of
-    `H_0: Delta_new_vs_old >= -tolerance` reaches `1 / alpha_rollback`.
+    `H_0: Delta_new_vs_old >= -tolerance` reaches `1 / alpha`.
 
     Attributes:
         status: `hold` or `rollback`.
@@ -356,8 +492,8 @@ class Watchdog:
     def __init__(
         self,
         tolerance: float,
-        alpha_rollback: float,
-        prob: float = 0.5,
+        alpha: float,
+        probability: float = 0.5,
         low: float = 0.0,
         high: float = 1.0,
     ) -> None:
@@ -366,22 +502,22 @@ class Watchdog:
         Args:
             tolerance: Largest drop of the new champion against the old one
                 that is accepted, in metric units.
-            alpha_rollback: Level of the monitor: the e-process triggers a
-                rollback once it reaches `1 / alpha_rollback`, and a champion
-                no worse than `tolerance` is rolled back with probability at
-                most this value.
-            prob: Probability that a unit is served the new champion.
+            alpha: Level of the monitor (the charter's `alpha_rollback`):
+                the e-process triggers a rollback once it reaches
+                `1 / alpha`, and a champion no worse than `tolerance` is
+                rolled back with probability at most this value.
+            probability: Probability that a unit is served the new champion.
             low: Smallest value of the metric.
             high: Largest value of the metric.
         """
         scale = high - low
         self.low, self.high = low, high
-        self.prob = prob
-        self.target = -math.log(alpha_rollback)
-        self.stream = anytime.deviations(prob, -tolerance / scale, "less")
+        self.allocation = design.Allocation(probability=probability)
+        self.target = -math.log(alpha)
+        self.stream = anytime.Lower.deviations(probability, -tolerance / scale)
         self.carry = (0.0, 0)
-        self.process = anytime.Martingale(self.stream)
-        self.alpha = alpha_rollback
+        self.process = anytime.Martingale(stream=self.stream)
+        self.alpha = alpha
         self.units = 0
         self.status = HOLD
         self.stopped = 0
@@ -395,7 +531,7 @@ class Watchdog:
 
         Returns:
             `hold`, or `rollback` once the e-process has reached
-            `1 / alpha_rollback`; a rolled-back monitor ignores further
+            `1 / alpha`; a rolled-back monitor ignores further
             batches.
         """
         if self.status != HOLD:
@@ -403,11 +539,10 @@ class Watchdog:
         y = (numpy.asarray(outcome, dtype=float) - self.low) / (
             self.high - self.low
         )
-        z = anytime.transform(
+        z = self.allocation.transform(
             numpy.asarray(arm, dtype=float),
             y,
-            self.prob,
-            anytime.centers(y, carry=self.carry),
+            self.allocation.centers(y, carry=self.carry),
         )
         self.carry = (self.carry[0] + float(y.sum()), self.carry[1] + len(y))
         self.process.update(z)
@@ -415,6 +550,7 @@ class Watchdog:
         if hit.any():
             self.status = ROLLBACK
             self.stopped = self.units + int(numpy.argmax(hit)) + 1
+            logger.info("rollback at unit %d", self.stopped)
         self.units += len(z)
         return self.status
 
@@ -436,6 +572,21 @@ class Journal:
         """Starts an empty chain."""
         self.rows: list[dict[str, Any]] = []
 
+    @staticmethod
+    def digest(record: Mapping[str, Any]) -> str:
+        """SHA-256 of a row without its own hash.
+
+        Args:
+            record: A row; its `hash` entry, if any, is left out.
+
+        Returns:
+            The hexadecimal digest of the canonical JSON of the rest of the
+            row.
+        """
+        body = {k: v for k, v in record.items() if k != "hash"}
+        text = json.dumps(body, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
     def append(self, kind: str, body: Mapping[str, Any]) -> dict[str, Any]:
         """Adds a row linked to the previous one.
 
@@ -454,7 +605,7 @@ class Journal:
             "body": dict(body),
             "previous": previous,
         }
-        record["hash"] = digest(record)
+        record["hash"] = self.digest(record)
         self.rows.append(record)
         return record
 
@@ -469,7 +620,7 @@ class Journal:
         for index, row in enumerate(self.rows):
             if row["seq"] != index or row["previous"] != previous:
                 return False
-            if row["hash"] != digest(row):
+            if row["hash"] != self.digest(row):
                 return False
             previous = row["hash"]
         return True
@@ -487,7 +638,7 @@ class Journal:
         Path(path).write_text(text, encoding="utf-8", newline="\n")
 
     @classmethod
-    def read(cls, path: str | Path) -> "Journal":
+    def read(cls, path: str | Path) -> Self:
         """Reads rows back without verifying the chain; see `verify`.
 
         Args:
@@ -500,17 +651,3 @@ class Journal:
         for line in Path(path).read_text(encoding="utf-8").splitlines():
             log.rows.append(json.loads(line))
         return log
-
-
-def digest(record: Mapping[str, Any]) -> str:
-    """SHA-256 of a row without its own hash.
-
-    Args:
-        record: A row; its `hash` entry, if any, is left out.
-
-    Returns:
-        The hexadecimal digest of the canonical JSON of the rest of the row.
-    """
-    body = {k: v for k, v in record.items() if k != "hash"}
-    text = json.dumps(body, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()

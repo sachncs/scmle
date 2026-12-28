@@ -37,8 +37,10 @@ that did not pass its own declared gates.
 """
 
 from collections.abc import Mapping
+import dataclasses
 import hashlib
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -49,10 +51,12 @@ from scmle.assurance.charter import contracts
 import scmle.assurance.charter.decision
 from scmle.contracts import errors
 from scmle.contracts import signing
-from scmle.decision import constraints
 from scmle.decision import design
 from scmle.decision import ope
 from scmle.decision import rollout
+from scmle.decision.constraints import satisfaction
+
+logger = logging.getLogger(__name__)
 
 NOT_ASSESSABLE = "not_assessable"
 ESTIMATOR = "snips"
@@ -70,257 +74,284 @@ the net benefit (`everyone`, `useful`) and satisfaction (`gap`, `estimate`,
 REGISTRATION_EVENT = "decision_files"
 
 
-def digest(path: Path) -> str | None:
-    """Hash of a JSON file's canonical content, None if absent.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Folder:
+    """The directory holding a run's decision files.
 
-    The same SHA-256 of the canonical JSON as the claim ledger's `digest`;
-    the decision package does not import the ledger (f11 gate B10).
-
-    Args:
-        path: The JSON file.
-
-    Returns:
-        The content digest, or None if the file does not exist.
-
-    Raises:
-        ValueError: If the file is not a JSON object.
+    Attributes:
+        path: The directory.
     """
-    if not path.exists():
-        return None
-    body = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(body, dict):
-        raise errors.InputError(f"{path.name} is not a JSON object")
-    return hashlib.sha256(signing.Signer.canonicalise(body)).hexdigest()
+
+    path: Path
+
+    def digest(self, name: str) -> str | None:
+        """Hash of a JSON file's canonical content, None if absent.
+
+        The same SHA-256 of the canonical JSON as the claim ledger's `digest`;
+        the decision package does not import the ledger (f11 gate B10).
+
+        Args:
+            name: The JSON file's name in the folder.
+
+        Returns:
+            The content digest, or None if the file does not exist.
+
+        Raises:
+            ValueError: If the file is not a JSON object.
+        """
+        path = Path(self.path) / name
+        if not path.exists():
+            return None
+        body = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(body, dict):
+            raise errors.InputError(f"{path.name} is not a JSON object")
+        return hashlib.sha256(signing.Signer.canonicalise(body)).hexdigest()
+
+    def hashsums(self) -> dict[str, str | None]:
+        """The hash of each of the four decision files, None where absent.
+
+        Returns:
+            A mapping from decision file name to its content digest, or None
+            for a file that does not exist.
+        """
+        return {name: self.digest(name) for name in DECISION_FILES}
 
 
-def hashsums(folder: str | Path) -> dict[str, str | None]:
-    """The hash of each of the four decision files, None where absent.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Analysis:
+    """The one-shot tests of a charter's decision layer on the test rows.
 
-    Args:
-        folder: The directory holding the decision files.
-
-    Returns:
-        A mapping from decision file name to its content digest, or None
-        for a file that does not exist.
+    Attributes:
+        layer: The charter's decision layer, whose off-policy rules and
+            fairness constraints apply.
     """
-    return {name: digest(Path(folder) / name) for name in DECISION_FILES}
 
+    layer: scmle.assurance.charter.decision.Layer
 
-def value(
-    layer: scmle.assurance.charter.decision.Layer,
-    actions: numpy.ndarray,
-    outcome: numpy.ndarray,
-    logged: numpy.ndarray | None,
-    propensity: numpy.ndarray | None,
-) -> dict[str, Any]:
-    """Off-policy value of the frozen rule, or why there is none.
+    def value(
+        self,
+        actions: numpy.ndarray,
+        outcome: numpy.ndarray,
+        logged: numpy.ndarray | None,
+        propensity: numpy.ndarray | None,
+    ) -> dict[str, Any]:
+        """Off-policy value of the frozen rule, or why there is none.
 
-    Args:
-        layer: The charter's decision layer, whose off-policy rules apply.
-        actions: The probability that the rule takes action 1, one per row.
-        outcome: The observed outcome, one per row.
-        logged: The action taken in the log (0 or 1), or None if there is no
-            randomized log.
-        propensity: The probability with which the logged action was taken,
-            or None.
+        Args:
+            actions: The probability that the rule takes action 1, one per
+                row.
+            outcome: The observed outcome, one per row.
+            logged: The action taken in the log (0 or 1), or None if there is
+                no randomized log.
+            propensity: The probability with which the logged action was
+                taken, or None.
 
-    Returns:
-        The estimate (a refused one, without value or interval, when the
-        support or effective-sample-size gate fails) with its row count,
-        reward definition and assumptions, or a record whose status is not
-        assessable and says why when the log is missing or its propensities
-        and actions are invalid.
-    """
-    if logged is None or propensity is None:
+        Returns:
+            The estimate (a refused one, without value or interval, when the
+            support or effective-sample-size gate fails) with its row count,
+            reward definition and assumptions, or a record whose status is
+            not assessable and says why when the log is missing or its
+            propensities and actions are invalid.
+        """
+        if logged is None or propensity is None:
+            return {
+                "status": NOT_ASSESSABLE,
+                "reason": "no randomized log: data.action and "
+                "data.propensity are both needed; propensities are never "
+                "estimated here",
+            }
+        p = numpy.asarray(propensity, dtype=float)
+        a = numpy.asarray(logged, dtype=float)
+        if (
+            not numpy.isfinite(p).all()
+            or ((p <= 0) | (p >= 1)).any()
+            or not numpy.isin(a, (0.0, 1.0)).all()
+        ):
+            return {
+                "status": NOT_ASSESSABLE,
+                "reason": "propensities must lie strictly between 0 and 1 "
+                "and the logged action must be 0 or 1",
+            }
+        log = ope.Bandits(
+            actions=a.astype(numpy.intp),
+            rewards=numpy.asarray(outcome, dtype=float),
+            behaviour=numpy.column_stack([1.0 - p, p]),
+            target=numpy.column_stack([1.0 - actions, actions]),
+        )
+        rules = self.layer.model.gates
+        found = log.evaluate(
+            ESTIMATOR,
+            clip=rules.clip,
+            propensity=rules.propensity,
+            ess=rules.ess,
+        )
+        logger.info("policy value %s", found.status)
         return {
-            "status": NOT_ASSESSABLE,
-            "reason": "no randomized log: data.action and "
-            "data.propensity are both needed; propensities are never "
-            "estimated here",
+            **found.encode(),
+            "rows": len(log.actions),
+            "reward": "1 if the positive class occurred",
+            "assumptions": [
+                "the log was randomized with the recorded probabilities",
+                "the rule was frozen before these outcomes were read",
+            ],
         }
-    p = numpy.asarray(propensity, dtype=float)
-    a = numpy.asarray(logged, dtype=float)
-    if (
-        not numpy.isfinite(p).all()
-        or ((p <= 0) | (p >= 1)).any()
-        or not numpy.isin(a, (0.0, 1.0)).all()
-    ):
-        return {
-            "status": NOT_ASSESSABLE,
-            "reason": "propensities must lie strictly between 0 and 1 and the "
-            "logged action must be 0 or 1",
-        }
-    behaviour = numpy.column_stack([1.0 - p, p])
-    target = numpy.column_stack([1.0 - actions, actions])
-    log = ope.Bandits(
-        a.astype(numpy.intp),
-        numpy.asarray(outcome, dtype=float),
-        behaviour,
-        target,
-    )
-    rules = layer.model.gates
-    found = ope.evaluate(
-        log,
-        ESTIMATOR,
-        clip=rules.clip,
-        min_propensity=rules.propensity,
-        ess_floor=rules.ess,
-    )
-    return {
-        **found.encode(),
-        "rows": log.rows,
-        "reward": "1 if the positive class occurred",
-        "assumptions": [
-            "the log was randomized with the recorded probabilities",
-            "the rule was frozen before these outcomes were read",
-        ],
-    }
 
+    def fairness(
+        self,
+        features: pandas.DataFrame,
+        outcome: numpy.ndarray,
+        actions: numpy.ndarray,
+        alpha: float,
+    ) -> list[dict[str, Any]]:
+        """The satisfaction test for each declared constraint.
 
-def fairness(
-    layer: scmle.assurance.charter.decision.Layer,
-    features: pandas.DataFrame,
-    outcome: numpy.ndarray,
-    actions: numpy.ndarray,
-    alpha: float,
-) -> list[dict[str, Any]]:
-    """The satisfaction test for each declared constraint.
+        Args:
+            features: The test rows, holding each constrained attribute.
+            outcome: The observed outcome, one per row.
+            actions: The rule's actions (0 or 1), one per row.
+            alpha: Significance level of each satisfaction test.
 
-    Args:
-        layer: The charter's decision layer, listing the constraints.
-        features: The test rows, holding each constrained attribute.
-        outcome: The observed outcome, one per row.
-        actions: The rule's actions (0 or 1), one per row.
-        alpha: Significance level of each satisfaction test.
-
-    Returns:
-        One record per constraint, in declaration order: the test result, or
-        a not-assessable status if the attribute is not a column.
-    """
-    out = []
-    for item in layer.fairness:
-        if item.attribute not in features.columns:
-            out.append(
-                {
-                    "attribute": item.attribute,
-                    "status": NOT_ASSESSABLE,
-                    "reason": "the attribute is not a column of the test rows",
-                }
+        Returns:
+            One record per constraint, in declaration order: the test result,
+            or a not-assessable status if the attribute is not a column.
+        """
+        out = []
+        for item in self.layer.fairness:
+            if item.attribute not in features.columns:
+                out.append(
+                    {
+                        "attribute": item.attribute,
+                        "status": NOT_ASSESSABLE,
+                        "reason": "the attribute is not a column of the test "
+                        "rows",
+                    }
+                )
+                continue
+            found = satisfaction.Satisfaction.satisfy(
+                outcome,
+                actions,
+                features[item.attribute].to_numpy(),
+                item,
+                alpha,
             )
-            continue
-        found = constraints.satisfy(
-            outcome, actions, features[item.attribute].to_numpy(), item, alpha
-        )
-        out.append({"attribute": item.attribute, **found.encode()})
-    return out
+            out.append({"attribute": item.attribute, **found.encode()})
+        return out
 
 
-def plan(
-    charter: contracts.Charter, base_rate: float
-) -> tuple[dict[str, Any], rollout.Journal] | None:
-    """The rollout plan's design record and its one-row decision log.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Summary:
+    """The rollout design and the summary file of a charter run.
 
-    Args:
-        charter: The charter, which may declare a rollout plan.
-        base_rate: The baseline rate of the positive outcome.
-
-    Returns:
-        The design record (plan hash, first experiment level, budget and,
-        where the base rate leaves room for the minimum effect, the fixed
-        horizon and expected sample number) with a decision log holding the
-        registration, or None if the charter has no rollout plan.
-    """
-    layer = charter.decision
-    plan = layer.rollout if layer is not None else None
-    if layer is None or plan is None:
-        return None
-    plan_hash = hashlib.sha256(
-        signing.Signer.canonicalise(plan.encode())
-    ).hexdigest()
-    budget = plan.budget()
-    level = float(plan.promotion) / 2.0
-    record: dict[str, Any] = {
-        "plan": plan.encode(),
-        "plan_hash": plan_hash,
-        "base_rate": base_rate,
-        "first_experiment_level": level,
-        "budget": budget.encode(),
-        "ran": False,
-        "note": "design only: no experiment has run, so there is no "
-        "assignment or decision; the first level shown is illustrative",
-    }
-    if base_rate > 0.0 and base_rate + plan.delta < 1.0:
-        record["fixed_horizon_rows"] = design.size(
-            base_rate,
-            plan.delta,
-            alpha=float(plan.promotion),
-            power=charter.power,
-        )
-        record["expected_sample_number"] = design.simulate(
-            plan, base_rate, plan.delta, SIMULATION_RUNS, charter.seed
-        )
-    else:
-        record["fixed_horizon_rows"] = None
-        record["expected_sample_number"] = None
-        record["note"] += (
-            "; the base rate leaves no room for delta_min, so no sample size "
-            "was computed"
-        )
-    log = rollout.Journal()
-    log.append(
-        "registered",
-        {"plan_hash": plan_hash, "charter_hash": charter.digest},
-    )
-    return record, log
-
-
-def report(
-    charter: contracts.Charter,
-    decision: Mapping[str, Any] | None,
-    net_benefit: Mapping[str, Any] | None,
-    value: Mapping[str, Any],
-    satisfaction: list[dict[str, Any]],
-    design_record: Mapping[str, Any] | None,
-) -> dict[str, Any]:
-    """The summary file.
-
-    Args:
+    Attributes:
         charter: The charter, supplying the cost model, unit and plan.
-        decision: The decision record, or None.
-        net_benefit: The net-benefit record, or None.
-        value: The off-policy value record.
-        satisfaction: The fairness records.
-        design_record: The rollout design record, or None.
-
-    Returns:
-        The summary document: the cost model hash, unit, threshold, the net
-        benefit record, the status of the policy value (with its file name),
-        the fairness records, the rollout plan hash (marked as not run) and
-        the limits of the analysis.
     """
-    model = charter.costs
-    return {
-        "schema_version": REPORT_VERSION,
-        "cost_model_hash": None if model is None else model.digest,
-        "unit": None
-        if charter.decision is None
-        else charter.decision.model.unit,
-        "threshold": None if decision is None else decision.get("threshold"),
-        "net_benefit": None if net_benefit is None else dict(net_benefit),
-        "policy_value": {
-            "status": value.get("status"),
-            "file": "policy_value.json",
-        },
-        "fairness": satisfaction,
-        "rollout": None
-        if design_record is None
-        else {"plan_hash": design_record["plan_hash"], "ran": False},
-        "limits": [
-            "costs, margins and propensities are inputs, not findings",
-            (
-                "the rule and the fairness bounds were fixed before these "
-                "rows were read; each test ran once"
-            ),
-            "legal admissibility of group thresholds is an attestation",
-        ],
-    }
+
+    charter: contracts.Charter
+
+    def plan(
+        self, rate: float
+    ) -> tuple[dict[str, Any], rollout.Journal] | None:
+        """The rollout plan's design record and its one-row decision log.
+
+        Args:
+            rate: The baseline rate of the positive outcome.
+
+        Returns:
+            The design record (plan hash, first experiment level, budget and,
+            where the base rate leaves room for the minimum effect, the fixed
+            horizon and expected sample number) with a decision log holding
+            the registration, or None if the charter has no rollout plan.
+        """
+        layer = self.charter.decision
+        plan = layer.rollout if layer is not None else None
+        if layer is None or plan is None:
+            return None
+        digest = hashlib.sha256(
+            signing.Signer.canonicalise(plan.encode())
+        ).hexdigest()
+        record: dict[str, Any] = {
+            "plan": plan.encode(),
+            "plan_hash": digest,
+            "base_rate": rate,
+            "first_experiment_level": float(plan.promotion) / 2.0,
+            "budget": plan.budget().encode(),
+            "ran": False,
+            "note": "design only: no experiment has run, so there is no "
+            "assignment or decision; the first level shown is illustrative",
+        }
+        if rate > 0.0 and rate + plan.delta < 1.0:
+            control = design.Control(rate=rate)
+            record["fixed_horizon_rows"] = control.size(
+                plan.delta,
+                alpha=float(plan.promotion),
+                power=self.charter.power,
+            )
+            record["expected_sample_number"] = control.simulate(
+                plan, plan.delta, SIMULATION_RUNS, self.charter.seed
+            )
+        else:
+            record["fixed_horizon_rows"] = None
+            record["expected_sample_number"] = None
+            record["note"] += (
+                "; the base rate leaves no room for delta_min, so no sample "
+                "size was computed"
+            )
+        log = rollout.Journal()
+        log.append(
+            "registered",
+            {"plan_hash": digest, "charter_hash": self.charter.digest},
+        )
+        return record, log
+
+    def report(
+        self,
+        decision: Mapping[str, Any] | None,
+        benefit: Mapping[str, Any] | None,
+        value: Mapping[str, Any],
+        fairness: list[dict[str, Any]],
+        plan: Mapping[str, Any] | None,
+    ) -> dict[str, Any]:
+        """The summary file.
+
+        Args:
+            decision: The decision record, or None.
+            benefit: The net-benefit record, or None.
+            value: The off-policy value record.
+            fairness: The fairness records.
+            plan: The rollout design record, or None.
+
+        Returns:
+            The summary document: the cost model hash, unit, threshold, the
+            net benefit record, the status of the policy value (with its file
+            name), the fairness records, the rollout plan hash (marked as not
+            run) and the limits of the analysis.
+        """
+        charter = self.charter
+        model = charter.costs
+        return {
+            "schema_version": REPORT_VERSION,
+            "cost_model_hash": None if model is None else model.digest,
+            "unit": None
+            if charter.decision is None
+            else charter.decision.model.unit,
+            "threshold": None
+            if decision is None
+            else decision.get("threshold"),
+            "net_benefit": None if benefit is None else dict(benefit),
+            "policy_value": {
+                "status": value.get("status"),
+                "file": "policy_value.json",
+            },
+            "fairness": fairness,
+            "rollout": None
+            if plan is None
+            else {"plan_hash": plan["plan_hash"], "ran": False},
+            "limits": [
+                "costs, margins and propensities are inputs, not findings",
+                (
+                    "the rule and the fairness bounds were fixed before these "
+                    "rows were read; each test ran once"
+                ),
+                "legal admissibility of group thresholds is an attestation",
+            ],
+        }

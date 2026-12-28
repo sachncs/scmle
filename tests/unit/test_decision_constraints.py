@@ -4,7 +4,9 @@ import numpy
 import pytest
 
 from scmle.assurance.charter import decision
-from scmle.decision import constraints
+from scmle.decision.constraints import cuts
+from scmle.decision.constraints import rates
+from scmle.decision.constraints import satisfaction
 
 
 def constraint(criterion="equal_opportunity", gap=0.05, **kwargs):
@@ -29,7 +31,9 @@ def binormal(n, seed, shift=0.6, rates=(0.3, 0.3)):
 
 
 def test_newcombe_matches_a_hand_computed_interval():
-    lo, hi = constraints.newcombe(40, 100, 20, 100, 0.95)
+    lo, hi = rates.Proportion(count=40, total=100).newcombe(
+        rates.Proportion(count=20, total=100), 0.95
+    )
     # Wilson limits (40/100: .3094,.4973; 20/100: .1334,.2889), then
     # d -/+ sqrt of the summed squared distances (Newcombe 1998, method 10)
     assert lo == pytest.approx(0.07312, abs=1e-4)
@@ -41,13 +45,17 @@ def test_equal_rates_are_satisfied_and_unequal_rates_are_not():
     groups = rng.integers(0, 2, 20000)
     y = (rng.random(20000) < 0.4).astype(float)
     fair = (rng.random(20000) < 0.2 + 0.5 * y).astype(float)
-    ok = constraints.satisfy(y, fair, groups, constraint(gap=0.08))
-    assert ok.status == constraints.SATISFIED and ok.upper <= 0.08
+    ok = satisfaction.Satisfaction.satisfy(
+        y, fair, groups, constraint(gap=0.08)
+    )
+    assert ok.status == satisfaction.SATISFIED and ok.upper <= 0.08
     unfair = (rng.random(20000) < 0.2 + 0.5 * y - 0.15 * groups * y).astype(
         float
     )
-    bad = constraints.satisfy(y, unfair, groups, constraint(gap=0.08))
-    assert bad.status == constraints.NOT_SATISFIED
+    bad = satisfaction.Satisfaction.satisfy(
+        y, unfair, groups, constraint(gap=0.08)
+    )
+    assert bad.status == satisfaction.NOT_SATISFIED
     assert bad.estimate == pytest.approx(0.15 / 0.7 * 0.7, abs=0.05)
 
 
@@ -56,9 +64,11 @@ def test_a_point_estimate_below_the_bound_is_not_satisfaction():
     groups = rng.integers(0, 2, 400)
     y = (rng.random(400) < 0.5).astype(float)
     acts = (rng.random(400) < 0.3 + 0.4 * y).astype(float)
-    result = constraints.satisfy(y, acts, groups, constraint(gap=0.1))
+    result = satisfaction.Satisfaction.satisfy(
+        y, acts, groups, constraint(gap=0.1)
+    )
     assert result.estimate < 0.1 < result.upper
-    assert result.status == constraints.NOT_SATISFIED
+    assert result.status == satisfaction.NOT_SATISFIED
 
 
 def test_small_groups_are_not_assessable_never_passing():
@@ -66,8 +76,10 @@ def test_small_groups_are_not_assessable_never_passing():
     groups = numpy.array([0] * 300 + [1] * 10)
     y = numpy.tile([1.0, 0.0], 155)
     acts = y.copy()
-    result = constraints.satisfy(y, acts, groups, constraint(minimum=30))
-    assert result.status == constraints.NOT_ASSESSABLE
+    result = satisfaction.Satisfaction.satisfy(
+        y, acts, groups, constraint(minimum=30)
+    )
+    assert result.status == satisfaction.NOT_ASSESSABLE
     assert result.small == ("1",)
     assert result.estimate is None
 
@@ -76,11 +88,31 @@ def test_each_criterion_reads_its_own_rate():
     y = numpy.array([1.0, 1.0, 0.0, 0.0] * 50)
     groups = numpy.array([0, 1] * 100)
     acts = numpy.array([1.0, 0.0, 1.0, 0.0] * 50)
-    assert constraints.contrast(y, acts, groups, "demographic_parity") == 1.0
-    assert constraints.contrast(y, acts, groups, "equal_opportunity") == 1.0
-    assert constraints.contrast(y, acts, groups, "equalized_odds") == 1.0
+    assert (
+        rates.Cohort(outcomes=y, actions=acts, groups=groups).contrast(
+            "demographic_parity"
+        )
+        == 1.0
+    )
+    assert (
+        rates.Cohort(outcomes=y, actions=acts, groups=groups).contrast(
+            "equal_opportunity"
+        )
+        == 1.0
+    )
+    assert (
+        rates.Cohort(outcomes=y, actions=acts, groups=groups).contrast(
+            "equalized_odds"
+        )
+        == 1.0
+    )
     # group 1 selects nobody, so its precision is read as zero; group 0 has 0.5
-    assert constraints.contrast(y, acts, groups, "predictive_parity") == 0.5
+    assert (
+        rates.Cohort(outcomes=y, actions=acts, groups=groups).contrast(
+            "predictive_parity"
+        )
+        == 0.5
+    )
 
 
 def test_group_thresholds_close_a_gap_and_the_price_is_reported():
@@ -88,26 +120,35 @@ def test_group_thresholds_close_a_gap_and_the_price_is_reported():
     score, y, groups = binormal(30000, 2)
     t = 0.3
     free = (score >= t).astype(float)
-    assert constraints.contrast(y, free, groups, "equal_opportunity") > 0.1
-    fitted = constraints.equalize(score, y, groups, constraint(gap=0.06), t)
+    assert (
+        rates.Cohort(outcomes=y, actions=free, groups=groups).contrast(
+            "equal_opportunity"
+        )
+        > 0.1
+    )
+    fitted = cuts.Thresholds.equalize(score, y, groups, constraint(gap=0.06), t)
     assert fitted.constrained and fitted.gap <= 0.03
     acts = fitted.act(score, groups)
-    result = constraints.satisfy(y, acts, groups, constraint(gap=0.06))
-    assert result.status == constraints.SATISFIED
-    price = constraints.toll(y, free, acts, t, replicates=200)
+    result = satisfaction.Satisfaction.satisfy(
+        y, acts, groups, constraint(gap=0.06)
+    )
+    assert result.status == satisfaction.SATISFIED
+    price = cuts.Toll(threshold=t).measure(y, free, acts, replicates=200)
     assert price["lower"] <= price["price"] <= price["upper"]
     assert numpy.isfinite(price["price"])
 
 
 def test_an_already_fair_rule_keeps_the_common_threshold():
     score, y, groups = binormal(20000, 3, shift=0.0)
-    fitted = constraints.equalize(score, y, groups, constraint(gap=0.2), 0.3)
+    fitted = cuts.Thresholds.equalize(
+        score, y, groups, constraint(gap=0.2), 0.3
+    )
     assert not fitted.constrained and fitted.cuts == {"0": 0.3, "1": 0.3}
 
 
 def test_frontier_marks_unreachable_points():
     score, y, groups = binormal(10000, 4)
-    rows = constraints.frontier(
+    rows = cuts.Thresholds.frontier(
         score, y, groups, constraint(), 0.3, [0.001, 0.05, 0.3]
     )
     assert [r["max_gap"] for r in rows] == [0.001, 0.05, 0.3]
@@ -118,7 +159,7 @@ def test_frontier_marks_unreachable_points():
 def test_predictive_parity_cannot_be_reached_by_group_thresholds():
     score, y, groups = binormal(5000, 5)
     with pytest.raises(ValueError, match="predictive parity"):
-        constraints.equalize(
+        cuts.Thresholds.equalize(
             score, y, groups, constraint("predictive_parity"), 0.3
         )
 
@@ -130,20 +171,22 @@ def test_incompatible_criteria_are_refused_only_when_base_rates_differ():
         constraint("equalized_odds"),
     )
     ignored, y, groups = binormal(20000, 6, rates=(0.2, 0.5))
-    with pytest.raises(constraints.InfeasibleError, match="cannot both hold"):
-        constraints.check(pair, y, groups)
+    with pytest.raises(rates.InfeasibleError, match="cannot both hold"):
+        rates.Prevalence.measure(y, groups).check(pair)
     ignored, y_equal, groups_equal = binormal(20000, 7, rates=(0.3, 0.3))
-    report = constraints.check(pair, y_equal, groups_equal)
+    report = rates.Prevalence.measure(y_equal, groups_equal).check(pair)
     assert report["differ"] is False and report["conflicts"]
-    single = constraints.check(pair[:1], y, groups)
+    single = rates.Prevalence.measure(y, groups).check(pair[:1])
     assert single["conflicts"] == []
 
 
 def test_inputs_are_validated():
     with pytest.raises(ValueError):
-        constraints.satisfy([1.0, 0.0], [1.0, 0.0], [0], constraint())
+        satisfaction.Satisfaction.satisfy(
+            [1.0, 0.0], [1.0, 0.0], [0], constraint()
+        )
     with pytest.raises(ValueError):
-        constraints.satisfy(
+        satisfaction.Satisfaction.satisfy(
             [1.0, 0.0], [1.0, 0.0], [0, 1], constraint(), alpha=1.0
         )
 
@@ -175,46 +218,42 @@ def test_clustered_rows_are_not_declared_satisfied_more_often_than_alpha():
     rows = cluster_aware = 0
     for seed in range(worlds):
         y, acts, groups, cluster = clustered_world(seed)
-        rows += constraints.satisfy(y, acts, groups, rule).status == (
-            constraints.SATISFIED
-        )
-        cluster_aware += constraints.resample(
+        rows += satisfaction.Satisfaction.satisfy(
+            y, acts, groups, rule
+        ).status == (satisfaction.SATISFIED)
+        cluster_aware += satisfaction.Satisfaction.resample(
             y, acts, groups, cluster, rule, draws=400, seed=seed
-        ).status == (constraints.SATISFIED)
+        ).status == (satisfaction.SATISFIED)
     assert cluster_aware / worlds <= 0.07
     assert rows / worlds >= cluster_aware / worlds + 0.03
 
 
 def test_a_clearly_fair_clustered_rule_is_satisfied():
     y, acts, groups, cluster = clustered_world(1, gap=0.0, spread=0.02)
-    result = constraints.resample(
+    result = satisfaction.Satisfaction.resample(
         y, acts, groups, cluster, constraint("demographic_parity", gap=0.2)
     )
-    assert result.status == constraints.SATISFIED
+    assert result.status == satisfaction.SATISFIED
     assert result.estimate is not None and result.upper is not None
     assert result.upper >= result.estimate
 
 
 def test_cluster_aware_small_groups_and_bad_inputs():
     y, acts, groups, cluster = clustered_world(2)
-    small = constraints.resample(
-        y,
-        acts,
-        groups,
-        cluster,
-        constraint("demographic_parity", minimum=5000),
+    small = satisfaction.Satisfaction.resample(
+        y, acts, groups, cluster, constraint("demographic_parity", minimum=5000)
     )
-    assert small.status == constraints.NOT_ASSESSABLE
+    assert small.status == satisfaction.NOT_ASSESSABLE
     with pytest.raises(ValueError):
-        constraints.resample(
+        satisfaction.Satisfaction.resample(
             y, acts, groups, cluster[:-1], constraint("demographic_parity")
         )
     with pytest.raises(ValueError):
-        constraints.resample(
+        satisfaction.Satisfaction.resample(
             y, acts, groups, cluster, constraint("demographic_parity"), alpha=2
         )
     with pytest.raises(ValueError):
-        constraints.resample(
+        satisfaction.Satisfaction.resample(
             y, acts, groups, cluster, constraint("demographic_parity"), draws=0
         )
 
@@ -228,10 +267,10 @@ def test_the_cluster_test_is_reproducible_and_reads_every_criterion():
         "predictive_parity",
     ):
         rule = constraint(criterion, gap=0.5, minimum=30)
-        first = constraints.resample(
+        first = satisfaction.Satisfaction.resample(
             y, acts, groups, cluster, rule, draws=200, seed=4
         )
-        again = constraints.resample(
+        again = satisfaction.Satisfaction.resample(
             y, acts, groups, cluster, rule, draws=200, seed=4
         )
         assert first == again
@@ -240,4 +279,6 @@ def test_the_cluster_test_is_reproducible_and_reads_every_criterion():
 
 def test_base_rates_refuse_groups_and_outcomes_of_different_length():
     with pytest.raises(ValueError, match="same length"):
-        constraints.count(numpy.array([1, 0, 1]), numpy.array(["a", "b"]))
+        rates.Prevalence.measure(
+            numpy.array([1, 0, 1]), numpy.array(["a", "b"])
+        ).count()

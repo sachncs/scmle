@@ -958,7 +958,7 @@
     8.685245352
    ]
   ],
-  "model": "'function'",
+  "model": "'Ridge'",
   "policy": {
    "cut": -0.347532126,
    "objective": 0.081375324,

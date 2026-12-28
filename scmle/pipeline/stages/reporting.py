@@ -95,7 +95,11 @@ class Reporting(relabelling.Relabelling):
             "final_test",
             reports.REGISTRATION_EVENT,
             "scmle.decision",
-            {"files": reports.hashsums(board.services.store.directory)},
+            {
+                "files": reports.Folder(
+                    path=board.services.store.directory
+                ).hashsums()
+            },
         )
 
     def decide(
@@ -136,19 +140,19 @@ class Reporting(relabelling.Relabelling):
         ).astype(float)
         logged = self.column(features, data.action)
         propensity = self.column(features, data.propensity)
-        value = reports.value(layer, actions, outcome, logged, propensity)
-        satisfaction = reports.fairness(
-            layer,
+        analysis = reports.Analysis(layer=layer)
+        value = analysis.value(actions, outcome, logged, propensity)
+        satisfaction = analysis.fairness(
             features,
             outcome,
             actions,
             float(charter.budget.confirmation.alpha),
         )
-        built = reports.plan(
-            charter, float(numpy.mean(outcome)) if len(outcome) else 0.0
+        summary = reports.Summary(charter=charter)
+        built = summary.plan(
+            float(numpy.mean(outcome)) if len(outcome) else 0.0
         )
-        report = reports.report(
-            charter,
+        report = summary.report(
             decision.threshold,
             decision.benefit,
             value,

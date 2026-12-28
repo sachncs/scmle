@@ -70,7 +70,7 @@ class Projects:
             Log e-values, shape ``(count, LENGTH)``, for the null mean 1/2.
         """
         draws = (generator.random((count, LENGTH)) < mean).astype(float)
-        return anytime.grow(draws, 0.5)
+        return anytime.Mixture(null=0.5).grow(draws)
 
     @classmethod
     def stop(

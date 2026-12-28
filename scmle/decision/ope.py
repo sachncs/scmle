@@ -24,9 +24,12 @@ gets a value, labelled `attested` with a statement from an eligible
 identification strategy and `unverified` without one.
 """
 
+import abc
 import dataclasses
+import logging
 from typing import Any
 from typing import ClassVar
+from typing import Self
 
 import numpy
 from numpy.typing import ArrayLike
@@ -38,14 +41,15 @@ from scmle.contracts import qualification
 from scmle.contracts import records
 from scmle.evaluation.sequential import weighting
 
-ESTIMATORS = ("ipw", "snips", "dr")
+logger = logging.getLogger(__name__)
+
 MATRIX_NDIM = 2
 BINARY_ACTIONS = 2
 ISSUED = "issued"
 REFUSED = "refused"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Bandits:
     """A logged decision problem on `n` rows and `K` actions.
 
@@ -97,18 +101,10 @@ class Bandits:
             raise errors.InputError("behaviour and target need the same K")
         if ((self.actions < 0) | (self.actions >= k)).any():
             raise errors.InputError("an action index is out of range")
-        if self.booster is not None and self.booster.shape != (
-            n,
-            k,
-        ):
+        if self.booster is not None and self.booster.shape != (n, k):
             raise errors.InputError("outcome_model must have shape (n, K)")
         if self.clusters is not None and self.clusters.shape != (n,):
             raise errors.InputError("clusters must align with actions")
-
-    @property
-    def rows(self) -> int:
-        """The number of logged rows."""
-        return len(self.actions)
 
     def taken(self, matrix: NDArray[numpy.float64]) -> NDArray[numpy.float64]:
         """The entry of `matrix` at each row's logged action.
@@ -121,12 +117,367 @@ class Bandits:
             column of the action logged for that row.
         """
         result: NDArray[numpy.float64] = matrix[
-            numpy.arange(self.rows), self.actions
+            numpy.arange(len(self.actions)), self.actions
         ]
         return result
 
+    def weights(
+        self, clip: float | None
+    ) -> tuple[NDArray[numpy.float64], float]:
+        """Importance weights at the logged actions and the clipped share.
 
-@dataclasses.dataclass(frozen=True, slots=True)
+        Args:
+            clip: Largest weight allowed, or None for no clipping.
+
+        Returns:
+            The weights `pi / mu` at the logged action of each row, clipped at
+            `clip` when given, and the share of rows whose raw weight exceeded
+            `clip` (0.0 when `clip` is None).
+        """
+        ratio = self.taken(self.target) / self.taken(self.behaviour)
+        if clip is None:
+            return ratio, 0.0
+        return numpy.minimum(ratio, clip), float(numpy.mean(ratio > clip))
+
+    def unsupported(self, floor: float) -> int:
+        """Counts rows where the target puts mass on an action with `mu < eps`.
+
+        Args:
+            floor: The support floor `eps`.
+
+        Returns:
+            The number of rows with at least one action that has positive
+            target probability and behaviour probability below `floor`.
+        """
+        bad = (self.target > 0) & (self.behaviour < floor)
+        return int(bad.any(axis=1).sum())
+
+    def screen(self, floor: float, minimum: float) -> tuple[float, list[str]]:
+        """Runs the support and effective-sample-size gates of an estimate.
+
+        Args:
+            floor: Declared support floor.
+            minimum: Declared floor for the effective sample size ratio,
+                computed from the unclipped weights.
+
+        Returns:
+            The effective sample size ratio and the reason of each failed gate
+            (empty when both pass).
+        """
+        raw = self.weights(None)[0]
+        ess = weighting.Weights(values=raw).kish() / len(self.actions)
+        reasons = []
+        violations = self.unsupported(floor)
+        if violations:
+            reasons.append(
+                f"support: {violations} rows put target mass where the logged "
+                f"probability is below {floor}"
+            )
+        if ess < minimum:
+            reasons.append(
+                f"effective sample size ratio {ess:.3f} is below {minimum}"
+            )
+        return ess, reasons
+
+    def evaluate(
+        self,
+        estimator: str = "dr",
+        *,
+        clip: float | None = None,
+        propensity: float = 0.01,
+        ess: float = 0.2,
+        level: float = 0.95,
+        eligible: bool = False,
+    ) -> "Estimate":
+        """Estimates `V(pi)` for a frozen target policy, or refuses.
+
+        Args:
+            estimator: `ipw`, `snips` or `dr`.
+            clip: Declared weight clip, or None.
+            propensity: Declared support floor.
+            ess: Declared floor for the effective sample size ratio, which
+                is computed from the unclipped weights.
+            level: Confidence level of the interval.
+            eligible: For a non-randomized log, whether an eligible
+                identification strategy supports the propensities.
+
+        Returns:
+            The estimate; refused (no value or interval, tier `unverified`)
+            when the support or ESS gate fails. A randomized log has tier
+            `confirmed`; otherwise `attested` with an eligible strategy and
+            `unverified` without.
+
+        Raises:
+            ValueError: If `estimator` is not one of `ESTIMATORS` or `level`
+                is not strictly between 0 and 1. A `propensity` that is
+                not a finite number is also rejected with a `ValueError`, as
+                is `dr` without an outcome model when neither gate refuses.
+        """
+        method = Estimator.named(estimator)
+        if not 0.0 < level < 1.0:
+            raise errors.InputError("level must be strictly between 0 and 1")
+        qualification.Field(name="min_propensity").finite(propensity)
+        ratio, reasons = self.screen(propensity, ess)
+        if reasons:
+            logger.info(
+                "off-policy value refused: %d gates failed", len(reasons)
+            )
+            return Estimate(
+                status=REFUSED,
+                estimator=estimator,
+                value=None,
+                interval=None,
+                ess=ratio,
+                truncation=0.0,
+                reasons=tuple(reasons),
+                tier=qualification.Tier.UNVERIFIED.value,
+                clipped=clip is not None,
+            )
+        terms, share = method.terms(self, clip)
+        centre, interval = Influence(
+            values=terms, clusters=self.clusters
+        ).interval(level)
+        notes = []
+        if clip is not None:
+            notes.append(f"weights clipped at {clip}: {share:.1%} of rows")
+        if self.randomized:
+            tier = qualification.Tier.CONFIRMED.value
+        elif eligible:
+            tier = qualification.Tier.ATTESTED.value
+            notes.append("propensities estimated; tier inherits the F10 tier")
+        else:
+            tier = qualification.Tier.UNVERIFIED.value
+            notes.append("propensities estimated and no eligible F10 strategy")
+        return Estimate(
+            status=ISSUED,
+            estimator=estimator,
+            value=centre,
+            interval=interval,
+            ess=ratio,
+            truncation=share,
+            reasons=tuple(notes),
+            tier=tier,
+            clipped=clip is not None,
+        )
+
+    def contrast(
+        self, baseline: ArrayLike, estimator: str = "dr", **gates: Any
+    ) -> "Estimate":
+        """`V(pi) - V(pi0)` for a baseline policy given as a `(n, K)` matrix.
+
+        The two policies are evaluated on the same rows, so the interval comes
+        from the influence function of the paired difference.
+
+        Args:
+            baseline: Probabilities `pi0(a | x)` of the baseline policy, shape
+                `(n, K)`.
+            estimator: `ipw`, `snips` or `dr`.
+            **gates: The keyword arguments of `evaluate` (`clip`,
+                `propensity`, `ess`, `level`, `eligible`).
+
+        Returns:
+            The refused estimate of the target or of the baseline if either is
+            refused; otherwise the target's estimate with the value and
+            interval of the difference and the smaller of the two effective
+            sample size ratios. Invalid estimator, level or support floor are
+            rejected with a `ValueError` by `evaluate`, and a `baseline` that
+            is not an `(n, K)` matrix of probabilities by `Bandits`.
+        """
+        other = dataclasses.replace(
+            self, target=numpy.asarray(baseline, dtype=float)
+        )
+        main = self.evaluate(estimator, **gates)
+        base = other.evaluate(estimator, **gates)
+        if main.status == REFUSED:
+            return main
+        if base.status == REFUSED:
+            return base
+        method = Estimator.named(estimator)
+        clip = gates.get("clip")
+        first = method.terms(self, clip)[0]
+        second = method.terms(other, clip)[0]
+        centre, interval = Influence(
+            values=first - second, clusters=self.clusters
+        ).interval(gates.get("level", 0.95))
+        return dataclasses.replace(
+            main,
+            value=centre,
+            interval=interval,
+            ess=min(main.ess, base.ess),
+        )
+
+
+class Estimator(abc.ABC):
+    """An off-policy estimator, registered by its `name`.
+
+    Attributes:
+        name: The estimator's name in a charter and an estimate.
+        registry: Every estimator, by name, in registration order.
+    """
+
+    name: ClassVar[str] = ""
+    registry: ClassVar[dict[str, type["Estimator"]]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a subclass under its `name`.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        Estimator.registry[cls.name] = cls
+
+    @classmethod
+    def named(cls, name: str) -> "Estimator":
+        """The estimator registered under `name`.
+
+        Args:
+            name: `ipw`, `snips` or `dr`.
+
+        Returns:
+            An instance of the registered estimator.
+
+        Raises:
+            ValueError: If no estimator has that name.
+        """
+        if name not in cls.registry:
+            raise errors.InputError(
+                f"estimator must be one of {tuple(cls.registry)}"
+            )
+        return cls.registry[name]()
+
+    @abc.abstractmethod
+    def terms(
+        self, log: Bandits, clip: float | None
+    ) -> tuple[NDArray[numpy.float64], float]:
+        """Per-row influence terms whose mean is the estimate.
+
+        Args:
+            log: The logged data, target policy and, for `dr`, the outcome
+                model.
+            clip: Largest importance weight allowed, or None.
+
+        Returns:
+            The term for each row, and the share of rows whose raw weight
+            exceeded `clip` (0.0 when `clip` is None).
+        """
+
+
+class Ipw(Estimator):
+    """Inverse propensity weighting: `mean(w y)`."""
+
+    name = "ipw"
+
+    def terms(
+        self, log: Bandits, clip: float | None
+    ) -> tuple[NDArray[numpy.float64], float]:
+        """Per-row weighted rewards.
+
+        Args:
+            log: The logged data and target policy.
+            clip: Largest importance weight allowed, or None.
+
+        Returns:
+            `w y` for each row and the clipped share.
+        """
+        w, share = log.weights(clip)
+        return w * log.rewards, share
+
+
+class Snips(Estimator):
+    """Self-normalised inverse propensity weighting: `sum(w y) / sum(w)`."""
+
+    name = "snips"
+
+    def terms(
+        self, log: Bandits, clip: float | None
+    ) -> tuple[NDArray[numpy.float64], float]:
+        """Per-row linearised terms of the ratio estimate.
+
+        Args:
+            log: The logged data and target policy.
+            clip: Largest importance weight allowed, or None.
+
+        Returns:
+            The influence terms around the ratio and the clipped share.
+        """
+        w, share = log.weights(clip)
+        value = float(numpy.sum(w * log.rewards) / numpy.sum(w))
+        return w * (log.rewards - value) / float(numpy.mean(w)) + value, share
+
+
+class Doubly(Estimator):
+    """Doubly robust: the outcome model plus weighted residuals."""
+
+    name = "dr"
+
+    def terms(
+        self, log: Bandits, clip: float | None
+    ) -> tuple[NDArray[numpy.float64], float]:
+        """Per-row direct value plus weighted residual.
+
+        Args:
+            log: The logged data, target policy and outcome model.
+            clip: Largest importance weight allowed, or None.
+
+        Returns:
+            The doubly robust term for each row and the clipped share.
+
+        Raises:
+            ValueError: If the log has no outcome model.
+        """
+        w, share = log.weights(clip)
+        if log.booster is None:
+            raise errors.InputError("dr needs an outcome model")
+        direct = (log.target * log.booster).sum(axis=1)
+        resid = log.rewards - log.taken(log.booster)
+        return direct + w * resid, share
+
+
+ESTIMATORS = tuple(Estimator.registry)
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Influence:
+    """Per-row influence terms and the clusters that share them.
+
+    Attributes:
+        values: Per-row influence terms.
+        clusters: Cluster label per row, or None to treat rows as
+            independent.
+    """
+
+    values: NDArray[numpy.float64]
+    clusters: NDArray[Any] | None = None
+
+    def interval(self, level: float) -> tuple[float, tuple[float, float]]:
+        """Mean and normal interval from the (cluster-)influence variance.
+
+        Needs at least two rows, or at least two clusters when `clusters` is
+        given; fewer fail with a division error.
+
+        Args:
+            level: Two-sided confidence level of the interval.
+
+        Returns:
+            The mean of `values` and the lower and upper ends of the normal
+            interval around it.
+        """
+        values = self.values
+        n = len(values)
+        centre = float(values.mean())
+        if self.clusters is None:
+            se = float(values.std(ddof=1) / numpy.sqrt(n))
+        else:
+            labels = numpy.unique(self.clusters, return_inverse=True)[1]
+            g = int(numpy.max(labels)) + 1
+            sums = numpy.bincount(labels, weights=values - centre, minlength=g)
+            se = float(numpy.sqrt(g / (g - 1) * numpy.sum(sums**2)) / n)
+        z = float(stats.norm.ppf(1 - (1 - level) / 2))
+        return centre, (centre - z * se, centre + z * se)
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Estimate:
     """One estimate of a policy value, or the reason there is none.
 
@@ -171,354 +522,81 @@ class Estimate:
         return self.spelling.write(dataclasses.asdict(self))
 
 
-def weights(
-    log: Bandits, clip: float | None
-) -> tuple[NDArray[numpy.float64], float]:
-    """Importance weights at the logged actions and the clipped share.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Ridge:
+    """A per-action ridge regression of the reward, fitted and frozen.
 
-    Args:
-        log: The logged data and target policy.
-        clip: Largest weight allowed, or None for no clipping.
-
-    Returns:
-        The weights `pi / mu` at the logged action of each row, clipped at
-        `clip` when given, and the share of rows whose raw weight exceeded
-        `clip` (0.0 when `clip` is None).
+    Attributes:
+        coefficients: Intercept and slopes per action, shape `(1 + p, K)`.
     """
-    ratio = log.taken(log.target) / log.taken(log.behaviour)
-    if clip is None:
-        return ratio, 0.0
-    return numpy.minimum(ratio, clip), float(numpy.mean(ratio > clip))
 
+    coefficients: NDArray[numpy.float64]
 
-def unsupported(log: Bandits, min_propensity: float) -> int:
-    """Counts rows where the target puts mass on an action with `mu < eps`.
+    @classmethod
+    def fit(
+        cls,
+        features: ArrayLike,
+        actions: ArrayLike,
+        rewards: ArrayLike,
+        count: int,
+        ridge: float = 1.0,
+    ) -> Self:
+        """Fits the reward of each action on development data.
 
-    Args:
-        log: The logged data and target policy.
-        min_propensity: The support floor `eps`.
+        Fit it on development rows only and freeze it before the evaluation
+        log is read.
 
-    Returns:
-        The number of rows with at least one action that has positive target
-        probability and behaviour probability below `min_propensity`.
-    """
-    bad = (log.target > 0) & (log.behaviour < min_propensity)
-    return int(bad.any(axis=1).sum())
+        Args:
+            features: Feature matrix of the development rows.
+            actions: Logged action index of each row, in `0 .. count-1`.
+            rewards: Logged reward of each row.
+            count: Number of actions `K`.
+            ridge: Ridge penalty on the feature coefficients (the intercept is
+                not penalised). Rows whose action lies outside
+                `0 .. count-1` are ignored.
 
+        Returns:
+            The fitted model.
 
-def terms(
-    log: Bandits, estimator: str, clip: float | None
-) -> tuple[NDArray[numpy.float64], float]:
-    """Per-row influence terms whose mean is the estimate.
-
-    Args:
-        log: The logged data, target policy and, for `dr`, the outcome model.
-        estimator: `ipw` or `snips`; any other value is treated as `dr`
-            (callers validate it against `ESTIMATORS`).
-        clip: Largest importance weight allowed, or None.
-
-    Returns:
-        The term for each row, and the share of rows whose raw weight
-        exceeded `clip` (0.0 when `clip` is None).
-
-    Raises:
-        ValueError: If `estimator` is `dr` and the log has no outcome model.
-    """
-    w, share = weights(log, clip)
-    if estimator == "ipw":
-        return w * log.rewards, share
-    if estimator == "snips":
-        value = float(numpy.sum(w * log.rewards) / numpy.sum(w))
-        return w * (log.rewards - value) / float(numpy.mean(w)) + value, share
-    if log.booster is None:
-        raise errors.InputError("dr needs an outcome model")
-    direct = (log.target * log.booster).sum(axis=1)
-    resid = log.rewards - log.taken(log.booster)
-    return direct + w * resid, share
-
-
-def wald(
-    values: NDArray[numpy.float64],
-    clusters: NDArray[Any] | None,
-    level: float,
-) -> tuple[float, tuple[float, float]]:
-    """Mean and normal interval from the (cluster-)influence variance.
-
-    Needs at least two rows, or at least two clusters when `clusters` is
-    given; fewer fail with a division error.
-
-    Args:
-        values: Per-row influence terms.
-        clusters: Cluster label per row, or None to treat rows as
-            independent.
-        level: Two-sided confidence level of the interval.
-
-    Returns:
-        The mean of `values` and the lower and upper ends of the normal
-        interval around it.
-    """
-    n = len(values)
-    centre = float(values.mean())
-    if clusters is None:
-        se = float(values.std(ddof=1) / numpy.sqrt(n))
-    else:
-        labels = numpy.unique(clusters, return_inverse=True)[1]
-        g = int(numpy.max(labels)) + 1
-        sums = numpy.bincount(labels, weights=values - centre, minlength=g)
-        se = float(numpy.sqrt(g / (g - 1) * numpy.sum(sums**2)) / n)
-    z = float(stats.norm.ppf(1 - (1 - level) / 2))
-    return centre, (centre - z * se, centre + z * se)
-
-
-def screen(
-    log: Bandits, min_propensity: float, ess_floor: float
-) -> tuple[float, list[str]]:
-    """Runs the support and effective-sample-size gates of an estimate.
-
-    Args:
-        log: The logged data and target policy.
-        min_propensity: Declared support floor.
-        ess_floor: Declared floor for the effective sample size ratio,
-            computed from the unclipped weights.
-
-    Returns:
-        The effective sample size ratio and the reason of each failed gate
-        (empty when both pass).
-    """
-    raw = weights(log, None)[0]
-    ess = weighting.Weights(values=raw).kish() / log.rows
-    reasons = []
-    violations = unsupported(log, min_propensity)
-    if violations:
-        reasons.append(
-            f"support: {violations} rows put target mass where the logged "
-            f"probability is below {min_propensity}"
-        )
-    if ess < ess_floor:
-        reasons.append(
-            f"effective sample size ratio {ess:.3f} is below {ess_floor}"
-        )
-    return ess, reasons
-
-
-def evaluate(
-    log: Bandits,
-    estimator: str = "dr",
-    *,
-    clip: float | None = None,
-    min_propensity: float = 0.01,
-    ess_floor: float = 0.2,
-    level: float = 0.95,
-    eligible_strategy: bool = False,
-) -> Estimate:
-    """Estimates `V(pi)` for a frozen target policy, or refuses.
-
-    Args:
-        log: The logged data, target and frozen outcome model.
-        estimator: `ipw`, `snips` or `dr`.
-        clip: Declared weight clip, or None.
-        min_propensity: Declared support floor.
-        ess_floor: Declared floor for the effective sample size ratio,
-            which is computed from the unclipped weights.
-        level: Confidence level of the interval.
-        eligible_strategy: For a non-randomized log, whether an eligible
-            identification strategy supports the propensities.
-
-    Returns:
-        The estimate; refused (no value or interval, tier `unverified`)
-        when the support or ESS gate fails. A randomized log has tier
-        `confirmed`; otherwise `attested` with an eligible strategy and
-        `unverified` without.
-
-    Raises:
-        ValueError: If `estimator` is not one of `ESTIMATORS` or `level` is
-            not strictly between 0 and 1. A `min_propensity` that is not a
-            finite number is also rejected with a `ValueError`, as is `dr`
-            without an outcome model when neither gate refuses.
-    """
-    if estimator not in ESTIMATORS:
-        raise errors.InputError(f"estimator must be one of {ESTIMATORS}")
-    if not 0.0 < level < 1.0:
-        raise errors.InputError("level must be strictly between 0 and 1")
-    qualification.Field(name="min_propensity").finite(min_propensity)
-    ess, reasons = screen(log, min_propensity, ess_floor)
-    if reasons:
-        return Estimate(
-            REFUSED,
-            estimator,
-            None,
-            None,
-            ess,
-            0.0,
-            tuple(reasons),
-            qualification.Tier.UNVERIFIED.value,
-            clip is not None,
-        )
-    row_terms, share = terms(log, estimator, clip)
-    centre, interval = wald(row_terms, log.clusters, level)
-    notes = []
-    if clip is not None:
-        notes.append(f"weights clipped at {clip}: {share:.1%} of rows")
-    if log.randomized:
-        tier = qualification.Tier.CONFIRMED.value
-    elif eligible_strategy:
-        tier = qualification.Tier.ATTESTED.value
-        notes.append("propensities estimated; tier inherits the F10 tier")
-    else:
-        tier = qualification.Tier.UNVERIFIED.value
-        notes.append("propensities estimated and no eligible F10 strategy")
-    return Estimate(
-        ISSUED,
-        estimator,
-        centre,
-        interval,
-        ess,
-        share,
-        tuple(notes),
-        tier,
-        clip is not None,
-    )
-
-
-def contrast(
-    log: Bandits,
-    baseline: ArrayLike,
-    estimator: str = "dr",
-    *,
-    clip: float | None = None,
-    min_propensity: float = 0.01,
-    ess_floor: float = 0.2,
-    level: float = 0.95,
-    eligible_strategy: bool = False,
-) -> Estimate:
-    """`V(pi) - V(pi0)` for a baseline policy given as a `(n, K)` matrix.
-
-    The two policies are evaluated on the same rows, so the interval comes
-    from the influence function of the paired difference.
-
-    Args:
-        log: The logged data and the target policy `pi`.
-        baseline: Probabilities `pi0(a | x)` of the baseline policy, shape
-            `(n, K)`.
-        estimator: `ipw`, `snips` or `dr`.
-        clip: Declared weight clip, or None.
-        min_propensity: Declared support floor.
-        ess_floor: Declared floor for the effective sample size ratio.
-        level: Confidence level of the interval.
-        eligible_strategy: For a non-randomized log, whether an eligible
-            identification strategy supports the propensities.
-
-    Returns:
-        The refused estimate of the target or of the baseline if either is
-        refused; otherwise the target's estimate with the value and interval
-        of the difference and the smaller of the two effective sample size
-        ratios. Invalid estimator, level or support floor are rejected with
-        a `ValueError` by `evaluate`, and a `baseline` that is not an
-        `(n, K)` matrix of probabilities by `Bandits`.
-    """
-    other = dataclasses.replace(
-        log, target=numpy.asarray(baseline, dtype=float)
-    )
-    main = evaluate(
-        log,
-        estimator,
-        clip=clip,
-        min_propensity=min_propensity,
-        ess_floor=ess_floor,
-        level=level,
-        eligible_strategy=eligible_strategy,
-    )
-    base = evaluate(
-        other,
-        estimator,
-        clip=clip,
-        min_propensity=min_propensity,
-        ess_floor=ess_floor,
-        level=level,
-        eligible_strategy=eligible_strategy,
-    )
-    if main.status == REFUSED:
-        return main
-    if base.status == REFUSED:
-        return base
-    first = terms(log, estimator, clip)[0]
-    second = terms(other, estimator, clip)[0]
-    centre, interval = wald(first - second, log.clusters, level)
-    return dataclasses.replace(
-        main,
-        value=centre,
-        interval=interval,
-        ess=min(main.ess, base.ess),
-    )
-
-
-def regress(
-    features: ArrayLike,
-    actions: ArrayLike,
-    rewards: ArrayLike,
-    n_actions: int,
-    ridge: float = 1.0,
-) -> Any:
-    """Per-action ridge regression of the reward, fitted on development data.
-
-    Returns a function mapping a feature matrix to `q(x, a)` of shape
-    `(n, K)`. Fit it on development rows only and freeze it before the
-    evaluation log is read.
-
-    Args:
-        features: Feature matrix of the development rows.
-        actions: Logged action index of each row, in `0 .. n_actions-1`.
-        rewards: Logged reward of each row.
-        n_actions: Number of actions `K`.
-        ridge: Ridge penalty on the feature coefficients (the intercept is
-            not penalised). Rows whose action lies outside `0 .. n_actions-1`
-            are ignored.
-
-    Returns:
-        The fitted function, mapping a feature matrix to an `(n, K)` matrix
-        of predicted rewards.
-
-    Raises:
-        ValueError: If some action never appears in the fitting log.
-    """
-    x = numpy.asarray(features, dtype=float)
-    a = numpy.asarray(actions)
-    r = numpy.asarray(rewards, dtype=float)
-    design = numpy.column_stack([numpy.ones(len(x)), x])
-    penalty = ridge * numpy.eye(design.shape[1])
-    penalty[0, 0] = 0.0
-    coefficients = []
-    for k in range(n_actions):
-        rows = a == k
-        if not rows.any():
-            raise errors.InputError(
-                f"action {k} never appears in the fitting log"
+        Raises:
+            ValueError: If some action never appears in the fitting log.
+        """
+        x = numpy.asarray(features, dtype=float)
+        a = numpy.asarray(actions)
+        r = numpy.asarray(rewards, dtype=float)
+        design = numpy.column_stack([numpy.ones(len(x)), x])
+        penalty = ridge * numpy.eye(design.shape[1])
+        penalty[0, 0] = 0.0
+        coefficients = []
+        for k in range(count):
+            rows = a == k
+            if not rows.any():
+                raise errors.InputError(
+                    f"action {k} never appears in the fitting log"
+                )
+            d = design[rows]
+            coefficients.append(
+                numpy.linalg.solve(d.T @ d + penalty, d.T @ r[rows])
             )
-        d = design[rows]
-        coefficients.append(
-            numpy.linalg.solve(d.T @ d + penalty, d.T @ r[rows])
-        )
-    fitted = numpy.stack(coefficients, axis=1)
+        return cls(coefficients=numpy.stack(coefficients, axis=1))
 
-    def predict(new: ArrayLike) -> NDArray[numpy.float64]:
+    def predict(self, features: ArrayLike) -> NDArray[numpy.float64]:
         """Predicts the reward of every action.
 
         Args:
-            new: Feature matrix of the rows to predict.
+            features: Feature matrix of the rows to predict.
 
         Returns:
             Predicted rewards, shape `(n, K)`.
         """
-        z = numpy.asarray(new, dtype=float)
+        z = numpy.asarray(features, dtype=float)
         result: NDArray[numpy.float64] = (
-            numpy.column_stack([numpy.ones(len(z)), z]) @ fitted
+            numpy.column_stack([numpy.ones(len(z)), z]) @ self.coefficients
         )
         return result
 
-    return predict
 
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Cutoff:
     """Treat iff the estimated effect exceeds `cut` (a one-parameter class).
 
@@ -533,6 +611,66 @@ class Cutoff:
     objective: float
     penalty: float
 
+    @classmethod
+    def tune(
+        cls,
+        log: Bandits,
+        tau: ArrayLike,
+        *,
+        penalty: float = 0.0,
+        clip: float | None = None,
+    ) -> Self:
+        """Chooses the cut on development data by penalised DR value.
+
+        The class has one parameter, so the complexity penalty is the declared
+        per-treated-row cost `penalty` (treatment cost plus any charter
+        penalty). The held-out value, not this objective, is the evidence.
+
+        Args:
+            log: Development log with a binary action and an outcome model.
+            tau: Estimated effect `tau_hat(x)` for each row.
+            penalty: Cost charged for each treated row.
+            clip: Largest inverse-propensity weight allowed, or None.
+
+        Returns:
+            The policy with the cut that maximises the mean penalised gain
+            over the quantile grid of `tau`, or a policy that treats no row
+            (its cut is the largest effect) when no cut has a positive
+            objective.
+
+        Raises:
+            ValueError: If the log has no outcome model or does not have
+                exactly two actions.
+            ScmleError: If there is no candidate cut.
+        """
+        effect = numpy.asarray(tau, dtype=float)
+        if log.booster is None or log.behaviour.shape[1] != BINARY_ACTIONS:
+            raise errors.InputError(
+                "policy fitting needs a binary action and a q model"
+            )
+        ratio = 1.0 / log.taken(log.behaviour)
+        if clip is not None:
+            ratio = numpy.minimum(ratio, clip)
+        resid = log.rewards - log.taken(log.booster)
+        gain = (log.booster[:, 1] - log.booster[:, 0]) + ratio * resid * (
+            2.0 * (log.actions == 1) - 1.0
+        )
+        best: Self | None = None
+        for cut in numpy.unique(
+            numpy.quantile(effect, numpy.linspace(0, 1, 101))
+        ):
+            treat = effect > cut
+            objective = float(
+                numpy.mean(numpy.where(treat, gain - penalty, 0.0))
+            )
+            if best is None or objective > best.objective:
+                best = cls(cut=float(cut), objective=objective, penalty=penalty)
+        if best is None:
+            logger.error("no candidate threshold")
+            raise errors.ScmleError("no candidate threshold")
+        none = cls(cut=float(numpy.max(effect)), objective=0.0, penalty=penalty)
+        return best if best.objective > none.objective else none
+
     def probabilities(self, tau: ArrayLike) -> NDArray[numpy.float64]:
         """`pi(a | x)` for actions (0, 1) as an `(n, 2)` matrix.
 
@@ -545,56 +683,3 @@ class Cutoff:
         """
         treat = (numpy.asarray(tau, dtype=float) > self.cut).astype(float)
         return numpy.column_stack([1.0 - treat, treat])
-
-
-def tune(
-    log: Bandits,
-    tau: ArrayLike,
-    *,
-    penalty: float = 0.0,
-    clip: float | None = None,
-) -> Cutoff:
-    """Chooses the cut on development data by penalised DR value.
-
-    The class has one parameter, so the complexity penalty is the declared
-    per-treated-row cost `penalty` (treatment cost plus any charter
-    penalty). The held-out value, not this objective, is the evidence.
-
-    Args:
-        log: Development log with a binary action and an outcome model.
-        tau: Estimated effect `tau_hat(x)` for each row.
-        penalty: Cost charged for each treated row.
-        clip: Largest inverse-propensity weight allowed, or None.
-
-    Returns:
-        The policy with the cut that maximises the mean penalised gain over
-        the quantile grid of `tau`, or a policy that treats no row (its cut
-        is the largest effect) when no cut has a positive objective.
-
-    Raises:
-        ValueError: If the log has no outcome model or does not have exactly
-            two actions.
-        ScmleError: If there is no candidate cut.
-    """
-    effect = numpy.asarray(tau, dtype=float)
-    if log.booster is None or log.behaviour.shape[1] != BINARY_ACTIONS:
-        raise errors.InputError(
-            "policy fitting needs a binary action and a q model"
-        )
-    ratio = 1.0 / log.taken(log.behaviour)
-    if clip is not None:
-        ratio = numpy.minimum(ratio, clip)
-    resid = log.rewards - log.taken(log.booster)
-    gain = (log.booster[:, 1] - log.booster[:, 0]) + ratio * resid * (
-        2.0 * (log.actions == 1) - 1.0
-    )
-    best: Cutoff | None = None
-    for cut in numpy.unique(numpy.quantile(effect, numpy.linspace(0, 1, 101))):
-        treat = effect > cut
-        objective = float(numpy.mean(numpy.where(treat, gain - penalty, 0.0)))
-        if best is None or objective > best.objective:
-            best = Cutoff(float(cut), objective, penalty)
-    if best is None:
-        raise errors.ScmleError("no candidate threshold")
-    none = Cutoff(float(numpy.max(effect)), 0.0, penalty)
-    return best if best.objective > none.objective else none

@@ -11,7 +11,7 @@ def test_an_incumbent_of_another_length_is_refused_by_name() -> None:
     with pytest.raises(
         errors.InputError, match=r"^incumbent must have the length of y$"
     ):
-        netbenefit.lowerband(
+        netbenefit.Benefit.lowerband(
             [0, 1, 0, 1], [1, 1, 0, 0], (0.1, 0.3), incumbent=[1, 0]
         )
 
@@ -19,7 +19,7 @@ def test_an_incumbent_of_another_length_is_refused_by_name() -> None:
 def test_the_longest_run_wins_over_an_earlier_shorter_one() -> None:
     grid = numpy.arange(6, dtype=float)
     positive = numpy.array([False, True, False, False, True, True])
-    assert netbenefit.stretch(grid, positive) == (4.0, 5.0)
+    assert netbenefit.Grid(thresholds=grid).stretch(positive) == (4.0, 5.0)
 
 
 def test_a_second_look_is_refused_word_for_word() -> None:

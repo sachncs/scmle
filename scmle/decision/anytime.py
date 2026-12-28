@@ -43,12 +43,20 @@ centre `c_i` that is fixed before unit `i`'s outcome (for example the running
 mean of earlier outcomes) leaves the mean unchanged, because
 `E[a c / q - (1 - a) c / (1 - q)] = c - c = 0` when `a` is Bernoulli(`q`)
 independent of the past, and with `y` and `c` in `[0, 1]` the centred value
-lies in `[-M, M]`, `M = max(1/q, 1/(1 - q))`. `centers` and
-`deviations` implement it; the uncentred pair stays for comparison.
+lies in `[-M, M]`, `M = max(1/q, 1/(1 - q))`. `design.Allocation.centers` and
+`Stream.deviations` implement it; the uncentred pair stays for comparison.
+
+`Upper` rejects `mean <= null` and `Lower` rejects `mean >= null`; the two
+differ only in how they reflect the unit interval and which end of a bound
+they search from.
 """
 
+import abc
 import dataclasses
+import logging
 import math
+from typing import Self
+from typing import TypeVar
 
 import numpy
 from numpy.typing import ArrayLike
@@ -59,37 +67,97 @@ from scmle.assurance.ledger import online_fdr
 from scmle.contracts import errors
 from scmle.contracts import qualification
 
+logger = logging.getLogger(__name__)
+
 GRID_SIZE = 14
 GRID_TOP = 0.9
 MAX_LOG = 700.0
-DIRECTIONS = ("greater", "less")
+
+Unit = TypeVar("Unit", float, NDArray[numpy.float64])
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
-class Stream:
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Mixture:
+    """The fixed grid of bets and the mixture e-process it defines.
+
+    Attributes:
+        null: The rescaled null, strictly between 0 and 1.
+        size: Number of bet sizes; at least 1.
+    """
+
+    null: float
+    size: int = GRID_SIZE
+
+    def bets(self) -> NDArray[numpy.float64]:
+        """Builds the fixed bet sizes `GRID_TOP / null * 2 ** -k`, `k < size`.
+
+        Returns:
+            The bet sizes, largest first.
+
+        Raises:
+            ValueError: If `null` is not strictly between 0 and 1. A `size`
+                below 1 is rejected with a `ValueError` by
+                `qualification.Field.count`.
+        """
+        if not 0.0 < self.null < 1.0:
+            raise errors.InputError(
+                "null_unit must be strictly between 0 and 1"
+            )
+        qualification.Field(name="size").count(self.size, minimum=1)
+        grid: NDArray[numpy.float64] = (
+            GRID_TOP / self.null
+        ) * 0.5 ** numpy.arange(self.size, dtype=float)
+        return grid
+
+    def grow(self, unit: NDArray[numpy.float64]) -> NDArray[numpy.float64]:
+        """Computes the log of the mixture e-process after every observation.
+
+        Args:
+            unit: Rescaled observations, shape `(T,)` or `(R, T)`; larger
+                values are evidence against the null.
+
+        Returns:
+            An array of the same shape as `unit`. A `null` outside `(0, 1)` or
+            a `size` below 1 is rejected by `bets` with a `ValueError`.
+
+        Raises:
+            ScmleError: If the bet grid is empty, which `bets` already
+                prevents.
+        """
+        grid = self.bets()
+        centred = unit - self.null
+        total: NDArray[numpy.float64] | None = None
+        for lam in grid:
+            path = numpy.cumsum(numpy.log1p(lam * centred), axis=-1)
+            total = path if total is None else numpy.logaddexp(total, path)
+        if total is None:
+            logger.error("the bet grid is empty")
+            raise errors.ScmleError("the bet grid is empty")
+        result: NDArray[numpy.float64] = total - math.log(len(grid))
+        return result
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Stream(abc.ABC):
     """A bounded stream and the null it is tested against.
 
     Attributes:
         low: Smallest value the stream can take.
         high: Largest value it can take.
         null: The null mean, strictly inside `(low, high)`.
-        direction: `greater` rejects `mean <= null`; `less` rejects
-            `mean >= null`.
     """
 
     low: float
     high: float
     null: float
-    direction: str = "greater"
 
     def __post_init__(self) -> None:
         """Validates the stream.
 
         Raises:
-            ValueError: If `low` is not below `high`, `null` does not lie
-                strictly inside `(low, high)`, or `direction` is not
-                `greater` or `less`. A bound or null that is not a finite
-                number is rejected with a `ValueError` by
+            ValueError: If `low` is not below `high` or `null` does not lie
+                strictly inside `(low, high)`. A bound or null that is not a
+                finite number is rejected with a `ValueError` by
                 `qualification.Field.finite`.
         """
         low = qualification.Field(name="low").finite(self.low)
@@ -99,18 +167,119 @@ class Stream:
             raise errors.InputError("low must be below high")
         if not low < null < high:
             raise errors.InputError("null must lie strictly inside (low, high)")
-        if self.direction not in DIRECTIONS:
-            raise errors.InputError("direction must be 'greater' or 'less'")
+
+    @classmethod
+    def deviations(cls, probability: float, null: float) -> Self:
+        """Builds the stream of centred pseudo-outcomes, bounded in `[-M, M]`.
+
+        Args:
+            probability: The recorded probability `q` of the challenger,
+                expected strictly between 0 and 1 (not validated here; a
+                Python float of exactly 0 or 1 raises `ZeroDivisionError`).
+            null: The null mean of the centred difference; a `null` outside
+                `(-M, M)` is rejected with a `ValueError`.
+
+        Returns:
+            The stream on `[-M, M]` with `M = max(1/q, 1/(1 - q))`.
+        """
+        q = probability
+        bound = max(1.0 / q, 1.0 / (1.0 - q))
+        return cls(low=-bound, high=bound, null=null)
+
+    @classmethod
+    def contrasts(cls, probability: float, null: float) -> Self:
+        """Builds the stream of pseudo-outcomes for a `[0, 1]` metric.
+
+        Args:
+            probability: The recorded probability `q` of the challenger,
+                strictly between 0 and 1.
+            null: The null mean difference.
+
+        Returns:
+            The stream on `[-1/(1 - q), 1/q]`.
+
+        Raises:
+            ValueError: If `probability` is not strictly between 0 and 1.
+        """
+        q = probability
+        if not 0.0 < q < 1.0:
+            raise errors.InputError(
+                "assignment_prob must be strictly between 0 and 1"
+            )
+        return cls(low=-1.0 / (1.0 - q), high=1.0 / q, null=null)
+
+    @classmethod
+    def clamped(cls, bound: float, null: float = 0.0) -> Self:
+        """Builds the stream of paired differences bounded in `[-bound, bound]`.
+
+        Args:
+            bound: Largest absolute difference; positive.
+            null: The null mean difference.
+
+        Returns:
+            The stream on `[-bound, bound]`.
+
+        Raises:
+            ValueError: If `bound` is not positive. A `bound` that is not a
+                finite number is rejected with a `ValueError` by
+                `qualification.Field.finite`.
+        """
+        b = qualification.Field(name="bound").finite(bound)
+        if b <= 0:
+            raise errors.InputError("bound must be positive")
+        return cls(low=-b, high=b, null=null)
+
+    @staticmethod
+    def fractional(level: float) -> float:
+        """Validates a level that must lie strictly between 0 and 1.
+
+        Args:
+            level: The candidate level.
+
+        Returns:
+            `level` as a float.
+
+        Raises:
+            ValueError: If `level` is not strictly between 0 and 1. A `level`
+                that is not a finite number is rejected with a `ValueError`
+                by `qualification.Field.finite`.
+        """
+        value = qualification.Field(name="level").finite(level)
+        if not 0.0 < value < 1.0:
+            raise errors.InputError("level must be strictly between 0 and 1")
+        return value
+
+    @abc.abstractmethod
+    def reflect(self, unit: Unit) -> Unit:
+        """Orients a position on the unit interval so larger is evidence.
+
+        Args:
+            unit: A position, or positions, in `[0, 1]`.
+
+        Returns:
+            The position unchanged, or reflected to `1 - unit`.
+        """
+
+    @abc.abstractmethod
+    def order(self, low: float, high: float) -> tuple[float, float]:
+        """Orders the ends of a bound search, the conservative end first.
+
+        Args:
+            low: The lower end.
+            high: The upper end.
+
+        Returns:
+            The end the bound starts from, then the other end.
+        """
 
     def orient(self) -> float:
         """Returns the null in the orientation where larger values are evidence.
 
         Returns:
             The null as a position in `(0, 1)` after rescaling to the unit
-            interval, reflected when `direction` is `less`.
+            interval, reflected for a `Lower` stream.
         """
-        position = (self.null - self.low) / (self.high - self.low)
-        return position if self.direction == "greater" else 1.0 - position
+        return self.reflect((self.null - self.low) / (self.high - self.low))
 
     def rescale(self, values: ArrayLike) -> NDArray[numpy.float64]:
         """Rescales values so that larger values are evidence.
@@ -119,9 +288,9 @@ class Stream:
             values: Observations of the stream, one-dimensional.
 
         Returns:
-            The values rescaled to `[0, 1]` and reflected when `direction`
-            is `less`. Values outside `[low, high]` by no more than 1e-9 of
-            the range `high - low` are clipped.
+            The values rescaled to `[0, 1]` and reflected for a `Lower`
+            stream. Values outside `[low, high]` by no more than 1e-9 of the
+            range `high - low` are clipped.
 
         Raises:
             ValueError: If `values` is not one-dimensional, is not finite,
@@ -138,86 +307,168 @@ class Stream:
         ).any():
             raise errors.InputError("a value lies outside [low, high]")
         unit = numpy.clip((array - self.low) / (self.high - self.low), 0.0, 1.0)
-        return unit if self.direction == "greater" else 1.0 - unit
+        return self.reflect(unit)
+
+    def mixture(self, size: int = GRID_SIZE) -> Mixture:
+        """Returns the bet mixture at this stream's rescaled null.
+
+        Args:
+            size: Number of bet sizes in the mixture.
+
+        Returns:
+            The mixture; its bets are validated when first built.
+        """
+        return Mixture(null=self.orient(), size=size)
+
+    def accumulate(
+        self, values: ArrayLike, size: int = GRID_SIZE
+    ) -> NDArray[numpy.float64]:
+        """Computes log e-process paths for raw values, `(T,)` or `(R, T)`.
+
+        Args:
+            values: Raw observations of the stream; `rescale` is applied to
+                the flattened values, so they must lie in the stream's range.
+            size: Number of bet sizes in the mixture.
+
+        Returns:
+            The log e-value after each observation, same shape as `values`.
+            Values that are not finite or lie outside the stream's range are
+            refused with a `ValueError` by `rescale`.
+        """
+        array = numpy.asarray(values, dtype=float)
+        flat = self.rescale(array.reshape(-1)).reshape(array.shape)
+        return self.mixture(size).grow(flat)
+
+    def exceeds(
+        self,
+        values: NDArray[numpy.float64],
+        null: float,
+        target: float,
+        size: int,
+    ) -> bool:
+        """Whether the e-process at `null` ends at or above `target`.
+
+        Args:
+            values: Observations of the stream in its range.
+            null: The null mean to test, inside the range.
+            target: The log e-value to reach.
+            size: Number of bet sizes in the mixture.
+
+        Returns:
+            False for empty `values`; otherwise whether the last log e-value
+            of the stream moved to `null` is at least `target`.
+        """
+        moved = dataclasses.replace(self, null=null)
+        if values.size == 0:
+            return False
+        return float(moved.accumulate(values, size)[-1]) >= target
+
+    def bound(
+        self,
+        values: ArrayLike,
+        alpha: float,
+        size: int = GRID_SIZE,
+        steps: int = 40,
+    ) -> float:
+        """Computes a time-uniform one-sided bound on the mean.
+
+        For an `Upper` stream this is a lower bound `L_t` with
+        `P(exists t: mean < L_t) <= alpha`; for a `Lower` stream an upper
+        bound. It is the boundary null at which the e-process at time `t`
+        equals `1 / alpha`, found by bisection (the e-value is monotone in
+        the null). The stream's own null is ignored.
+
+        Args:
+            values: Observations of the stream in its range; may be empty.
+            alpha: Error level, strictly between 0 and 1.
+            size: Number of bet sizes in the mixture.
+            steps: Bisection steps.
+
+        Returns:
+            The bound. When the e-process never reaches `1 / alpha`, even for
+            a null at the edge of the range (and for empty `values`), the
+            edge itself: `low` for `Upper`, `high` for `Lower`. The edge is
+            tested at 1e-9 of the range inside it. Otherwise the bisection
+            returns its conservative end. An `alpha` outside `(0, 1)` is
+            refused by `fractional` and values that are not finite or lie
+            outside the stream's range by `rescale`, both with a
+            `ValueError`.
+        """
+        level = self.fractional(alpha)
+        array = numpy.asarray(values, dtype=float)
+        target = -math.log(level)
+        eps = 1e-9 * (self.high - self.low)
+        near, far = self.order(self.low + eps, self.high - eps)
+        if not self.exceeds(array, near, target, size):
+            return self.order(self.low, self.high)[0]
+        remaining = steps
+        while remaining > 0:
+            remaining -= 1
+            mid = 0.5 * (near + far)
+            if self.exceeds(array, mid, target, size):
+                near = mid
+            else:
+                far = mid
+        return near
 
 
-def bets(null_unit: float, size: int = GRID_SIZE) -> NDArray[numpy.float64]:
-    """Builds the fixed bet sizes `GRID_TOP / null_unit * 2 ** -k`, `k < size`.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Upper(Stream):
+    """A stream tested against `H_0: mean <= null`; larger is evidence."""
 
-    Args:
-        null_unit: The rescaled null, strictly between 0 and 1.
-        size: Number of bet sizes; at least 1.
+    def reflect(self, unit: Unit) -> Unit:
+        """Returns the position unchanged.
 
-    Returns:
-        The bet sizes, largest first.
+        Args:
+            unit: A position, or positions, in `[0, 1]`.
 
-    Raises:
-        ValueError: If `null_unit` is not strictly between 0 and 1. A
-            `size` below 1 is rejected with a `ValueError` by
-            `qualification.Field.count`.
-    """
-    if not 0.0 < null_unit < 1.0:
-        raise errors.InputError("null_unit must be strictly between 0 and 1")
-    qualification.Field(name="size").count(size, minimum=1)
-    grid: NDArray[numpy.float64] = (GRID_TOP / null_unit) * 0.5 ** numpy.arange(
-        size, dtype=float
-    )
-    return grid
+        Returns:
+            `unit`.
+        """
+        return unit
 
+    def order(self, low: float, high: float) -> tuple[float, float]:
+        """Starts a bound search from the lower end.
 
-def grow(
-    unit: NDArray[numpy.float64], null_unit: float, size: int = GRID_SIZE
-) -> NDArray[numpy.float64]:
-    """Computes the log of the mixture e-process after every observation.
+        Args:
+            low: The lower end.
+            high: The upper end.
 
-    Args:
-        unit: Rescaled observations, shape `(T,)` or `(R, T)`; larger values
-            are evidence against the null.
-        null_unit: The rescaled null in `(0, 1)`.
-        size: Number of bet sizes in the mixture.
-
-    Returns:
-        An array of the same shape as `unit`. A `null_unit` outside `(0, 1)`
-        or a `size` below 1 is rejected by `bets` with a `ValueError`.
-
-    Raises:
-        ScmleError: If the bet grid is empty, which `bets` already
-            prevents.
-    """
-    grid = bets(null_unit, size)
-    centred = unit - null_unit
-    total: NDArray[numpy.float64] | None = None
-    for lam in grid:
-        path = numpy.cumsum(numpy.log1p(lam * centred), axis=-1)
-        total = path if total is None else numpy.logaddexp(total, path)
-    if total is None:
-        raise errors.ScmleError("the bet grid is empty")
-    result: NDArray[numpy.float64] = total - math.log(len(grid))
-    return result
+        Returns:
+            `(low, high)`.
+        """
+        return low, high
 
 
-def accumulate(
-    values: ArrayLike, stream: Stream, size: int = GRID_SIZE
-) -> NDArray[numpy.float64]:
-    """Computes log e-process paths for raw values, `(T,)` or `(R, T)`.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Lower(Stream):
+    """A stream tested against `H_0: mean >= null`; it is reflected."""
 
-    Args:
-        values: Raw observations of the stream; `rescale` is applied to the
-            flattened values, so they must lie in the stream's range.
-        stream: The bounded stream and its null.
-        size: Number of bet sizes in the mixture.
+    def reflect(self, unit: Unit) -> Unit:
+        """Reflects the position.
 
-    Returns:
-        The log e-value after each observation, same shape as `values`. Values
-        that are not finite or lie outside the stream's range are refused
-        with a `ValueError` by `Stream.rescale`.
-    """
-    array = numpy.asarray(values, dtype=float)
-    flat = stream.rescale(array.reshape(-1)).reshape(array.shape)
-    return grow(flat, stream.orient(), size)
+        Args:
+            unit: A position, or positions, in `[0, 1]`.
+
+        Returns:
+            `1 - unit`.
+        """
+        return 1.0 - unit
+
+    def order(self, low: float, high: float) -> tuple[float, float]:
+        """Starts a bound search from the upper end.
+
+        Args:
+            low: The lower end.
+            high: The upper end.
+
+        Returns:
+            `(high, low)`.
+        """
+        return high, low
 
 
-@dataclasses.dataclass(slots=True)
+@dataclasses.dataclass(slots=True, kw_only=True)
 class Martingale:
     """A running mixture e-process.
 
@@ -225,9 +476,9 @@ class Martingale:
         stream: The bounded stream and its null.
         size: Number of bet sizes in the mixture.
         count: Observations so far.
-        log_e: Log of the current e-value.
-        max_log_e: Largest log e-value so far, including the starting value
-            0 (an e-value of one) before any observation.
+        growth: Log of the current e-value.
+        peak: Largest log e-value so far, including the starting value 0 (an
+            e-value of one) before any observation.
         totals: Log wealth of each bet size.
         path: Log e-value after each observation of the last batch.
     """
@@ -247,9 +498,9 @@ class Martingale:
 
         When no totals were supplied, the log wealth of each bet size is set
         to zero. A `size` below 1 is refused with a `ValueError` by
-        `bets`.
+        `Mixture.bets`.
         """
-        grid = bets(self.stream.orient(), self.size)
+        grid = self.stream.mixture(self.size).bets()
         if self.totals is None:
             self.totals = numpy.zeros(len(grid))
 
@@ -276,11 +527,12 @@ class Martingale:
         self.path = numpy.zeros(0)
         if unit.size == 0:
             return self.growth
-        null_unit = self.stream.orient()
-        grid = bets(null_unit, self.size)
+        null = self.stream.orient()
+        grid = self.stream.mixture(self.size).bets()
         if self.totals is None:
+            logger.error("bet totals are not initialised")
             raise errors.ScmleError("bet totals are not initialised")
-        steps = numpy.log1p(numpy.outer(unit - null_unit, grid))
+        steps = numpy.log1p(numpy.outer(unit - null, grid))
         paths = self.totals + numpy.cumsum(steps, axis=0)
         mixed = special.logsumexp(paths, axis=1) - math.log(len(grid))  # pyright: ignore[reportOperatorIssue]  # scipy stubs allow a (value, sign) tuple without return_sign
         self.totals = paths[-1].copy()
@@ -299,7 +551,7 @@ class Martingale:
         Returns:
             True if the current e-value has reached `1 / level`.
         """
-        return self.growth >= -math.log(fractional(level))
+        return self.growth >= -math.log(Stream.fractional(level))
 
     def surpassed(self, level: float) -> bool:
         """Checks whether the e-value was at least `1 / level` at any point.
@@ -309,9 +561,10 @@ class Martingale:
 
         Returns:
             True if the e-value reached `1 / level` at some observation or at
-        the start (the starting value of one never does for a level below 1).
+            the start (the starting value of one never does for a level
+            below 1).
         """
-        return self.peak >= -math.log(fractional(level))
+        return self.peak >= -math.log(Stream.fractional(level))
 
     def evidence(self) -> online_fdr.Evidence:
         """Returns the current e-value as ledger evidence.
@@ -323,288 +576,3 @@ class Martingale:
             The e-value (capped at `exp(MAX_LOG)`) as ledger evidence.
         """
         return online_fdr.Evidence(e=math.exp(min(self.growth, MAX_LOG)))
-
-
-def fractional(level: float) -> float:
-    """Validates a level that must lie strictly between 0 and 1.
-
-    Args:
-        level: The candidate level.
-
-    Returns:
-        `level` as a float.
-
-    Raises:
-        ValueError: If `level` is not strictly between 0 and 1. A `level`
-            that is not a finite number is rejected with a `ValueError` by
-            `qualification.Field.finite`.
-    """
-    value = qualification.Field(name="level").finite(level)
-    if not 0.0 < value < 1.0:
-        raise errors.InputError("level must be strictly between 0 and 1")
-    return value
-
-
-def transform(
-    arm: ArrayLike,
-    outcome: ArrayLike,
-    assignment_prob: float,
-    center: ArrayLike | None = None,
-) -> NDArray[numpy.float64]:
-    """Computes `z = a (y - c) / q - (1 - a) (y - c) / (1 - q)`.
-
-    The mean of `z` is the mean difference between the arms.
-
-    Args:
-        arm: 1 for the challenger, 0 for the champion.
-        outcome: The metric rescaled to `[0, 1]`.
-        assignment_prob: The recorded probability `q` of the challenger arm.
-        center: Per-unit centres in `[0, 1]` fixed before each outcome, or
-            None for no centring.
-
-    Returns:
-        Pseudo-outcomes with the shape of `outcome` and the mean difference
-        as their mean; without a centre they lie in `[-1 / (1 - q), 1 / q]`.
-
-    Raises:
-        ValueError: If `assignment_prob` is not strictly between 0 and 1,
-            `arm` and `outcome` differ in shape or are not 1-d or 2-d, `arm`
-            holds a value other than 0 and 1, `outcome` is not finite or
-            lies outside `[0, 1]`, or `center` differs in shape from
-            `outcome` or lies outside `[0, 1]` (a non-finite `center` is not
-            checked).
-    """
-    q = qualification.Field(name="assignment_prob").finite(assignment_prob)
-    if not 0.0 < q < 1.0:
-        raise errors.InputError(
-            "assignment_prob must be strictly between 0 and 1"
-        )
-    a = numpy.asarray(arm, dtype=float)
-    y = numpy.asarray(outcome, dtype=float)
-    if a.shape != y.shape or a.ndim not in (1, 2):
-        raise errors.InputError(
-            "arm and outcome must be arrays of equal shape (1-d or 2-d)"
-        )
-    if not numpy.isin(a, (0.0, 1.0)).all():
-        raise errors.InputError("arm must hold only 0 and 1")
-    if (y < 0).any() or (y > 1).any() or not numpy.isfinite(y).all():
-        raise errors.InputError("outcome must lie in [0, 1]")
-    c = (
-        numpy.zeros_like(y)
-        if center is None
-        else numpy.asarray(center, dtype=float)
-    )
-    if c.shape != y.shape or (c < 0).any() or (c > 1).any():
-        raise errors.InputError(
-            "center must lie in [0, 1] and match the outcome"
-        )
-    shifted = y - c
-    result: NDArray[numpy.float64] = a * shifted / q - (1.0 - a) * shifted / (
-        1.0 - q
-    )
-    return result
-
-
-def centers(
-    outcome: ArrayLike,
-    prior: float = 0.5,
-    strength: float = 2.0,
-    carry: tuple[float, int] = (0.0, 0),
-) -> NDArray[numpy.float64]:
-    """Computes centres from earlier outcomes only: a shrunken running mean.
-
-    `c_i = (prior * strength + sum_{j < i} y_j) / (strength + (i - 1))`, along
-    the last axis; `carry` is the `(sum, count)` of outcomes seen in earlier
-    batches. Each centre is fixed before its own unit is observed, which is
-    all the validity argument needs.
-
-    Args:
-        outcome: The metric rescaled to `[0, 1]`.
-        prior: Value the centre shrinks toward.
-        strength: Weight of `prior`, in pseudo-observations. It is not
-            validated; zero with no carried outcomes gives NaN for the
-            first centre.
-        carry: The `(sum, count)` of outcomes seen in earlier batches.
-
-    Returns:
-        The centre for each outcome, same shape as `outcome`.
-    """
-    y = numpy.asarray(outcome, dtype=float)
-    total, seen = carry
-    before = numpy.cumsum(y, axis=-1) - y + total
-    count = numpy.arange(y.shape[-1], dtype=float) + seen
-    result: NDArray[numpy.float64] = (prior * strength + before) / (
-        strength + count
-    )
-    return result
-
-
-def deviations(
-    assignment_prob: float, null: float, direction: str = "greater"
-) -> Stream:
-    """Builds the stream of centred pseudo-outcomes, bounded in `[-M, M]`.
-
-    Args:
-        assignment_prob: The recorded probability `q` of the challenger,
-            expected strictly between 0 and 1 (not validated here; a Python
-            float of exactly 0 or 1 raises `ZeroDivisionError`).
-        null: The null mean of the centred difference.
-        direction: `greater` or `less`; any other value is rejected by
-            `Stream` with a `ValueError`, as is a `null` outside `(-M, M)`.
-
-    Returns:
-        The stream on `[-M, M]` with `M = max(1/q, 1/(1 - q))`.
-    """
-    q = assignment_prob
-    bound = max(1.0 / q, 1.0 / (1.0 - q))
-    return Stream(-bound, bound, null, direction)
-
-
-def recentre(
-    arm: ArrayLike,
-    outcome: ArrayLike,
-    assignment_prob: float,
-    null: float,
-    direction: str = "greater",
-    sign: float = 1.0,
-) -> NDArray[numpy.float64]:
-    """Computes log e-process paths of the centred pseudo-outcomes.
-
-    The result has shape `(T,)` or `(R, T)`, like `outcome`; the centre of
-    each unit is `centers` of the outcomes before it.
-
-    Args:
-        arm: 1 for the challenger, 0 for the champion.
-        outcome: The metric rescaled to `[0, 1]`.
-        assignment_prob: The recorded probability of the challenger arm.
-        null: The null mean of the (signed) difference in rescaled units.
-        direction: `greater` or `less`.
-        sign: `-1` to test the negated difference (a lower-is-worse metric).
-
-    Returns:
-        The log e-value after each observation, with the shape of
-        `outcome`.
-    """
-    y = numpy.asarray(outcome, dtype=float)
-    z = sign * transform(arm, y, assignment_prob, centers(y))
-    return accumulate(z, deviations(assignment_prob, null, direction))
-
-
-def contrasts(
-    assignment_prob: float, null: float, direction: str = "greater"
-) -> Stream:
-    """Builds the stream of pseudo-outcomes for an effect on a `[0, 1]` metric.
-
-    Args:
-        assignment_prob: The recorded probability `q` of the challenger,
-            strictly between 0 and 1.
-        null: The null mean difference.
-        direction: `greater` or `less`.
-
-    Returns:
-        The stream on `[-1/(1 - q), 1/q]`.
-
-    Raises:
-        ValueError: If `assignment_prob` is not strictly between 0 and 1.
-    """
-    q = assignment_prob
-    if not 0.0 < q < 1.0:
-        raise errors.InputError(
-            "assignment_prob must be strictly between 0 and 1"
-        )
-    return Stream(-1.0 / (1.0 - q), 1.0 / q, null, direction)
-
-
-def clamped(
-    bound: float, null: float = 0.0, direction: str = "greater"
-) -> Stream:
-    """Builds the stream of paired differences bounded in `[-bound, bound]`.
-
-    Args:
-        bound: Largest absolute difference; positive.
-        null: The null mean difference.
-        direction: `greater` or `less`.
-
-    Returns:
-        The stream on `[-bound, bound]`.
-
-    Raises:
-        ValueError: If `bound` is not positive. A `bound` that is not a
-            finite number is rejected with a `ValueError` by
-            `qualification.Field.finite`.
-    """
-    b = qualification.Field(name="bound").finite(bound)
-    if b <= 0:
-        raise errors.InputError("bound must be positive")
-    return Stream(-b, b, null, direction)
-
-
-def bound(
-    values: ArrayLike,
-    stream: Stream,
-    alpha: float,
-    size: int = GRID_SIZE,
-    steps: int = 40,
-) -> float:
-    """Computes a time-uniform one-sided bound on the mean.
-
-    For `direction='greater'` this is a lower bound `L_t` with
-    `P(exists t: mean < L_t) <= alpha`; for `'less'` an upper bound. It is
-    the boundary null at which the e-process at time `t` equals `1 / alpha`,
-    found by bisection (the e-value is monotone in the null).
-
-    Args:
-        values: Observations of the stream in its range; may be empty.
-        stream: The bounded stream; its null is ignored.
-        alpha: Error level, strictly between 0 and 1.
-        size: Number of bet sizes in the mixture.
-        steps: Bisection steps.
-
-    Returns:
-        The bound. When the e-process never reaches `1 / alpha`, even for a
-        null at the edge of the range (and for empty `values`), the edge
-        itself: `stream.low` for `greater`, `stream.high` for `less`. The
-        edge is tested at 1e-9 of the range inside it. Otherwise the bisection
-        returns its conservative end (the lower end for `greater`, the upper
-        end for `less`). An `alpha` outside `(0, 1)` is refused by
-        `fractional` and values that are not finite or lie outside the
-        stream's range by `Stream.rescale`, both with a `ValueError`.
-    """
-    level = fractional(alpha)
-    array = numpy.asarray(values, dtype=float)
-    target = -math.log(level)
-    inside = (stream.low, stream.high)
-
-    def exceeds(null: float) -> bool:
-        moved = dataclasses.replace(stream, null=null)
-        if array.size == 0:
-            return False
-        return float(accumulate(array, moved, size)[-1]) >= target
-
-    span = inside[1] - inside[0]
-    eps = 1e-9 * span
-    if stream.direction == "greater":
-        lo, hi = inside[0] + eps, inside[1] - eps
-        if not exceeds(lo):
-            return stream.low
-        remaining = steps
-        while remaining > 0:
-            remaining -= 1
-            mid = 0.5 * (lo + hi)
-            if exceeds(mid):
-                lo = mid
-            else:
-                hi = mid
-        return lo
-    lo, hi = inside[0] + eps, inside[1] - eps
-    if not exceeds(hi):
-        return stream.high
-    remaining = steps
-    while remaining > 0:
-        remaining -= 1
-        mid = 0.5 * (lo + hi)
-        if exceeds(mid):
-            hi = mid
-        else:
-            lo = mid
-    return hi

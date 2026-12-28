@@ -15,7 +15,7 @@ from scmle.assurance.charter import feasibility
 from scmle.assurance.detectors import duplicates
 from scmle.assurance.detectors import intervals
 from scmle.assurance.framing import refusal
-from scmle.decision import constraints
+from scmle.decision.constraints import rates
 from scmle.evaluation import coverage
 
 TOLERANCE = 1e-9
@@ -39,7 +39,9 @@ def test_wilson_endpoints_match_scipy(successes, trials):
         "certificates": intervals.Proportion(
             successes=successes, trials=trials
         ).wilson(),
-        "constraints": constraints.wilson(successes, trials, z),
+        "constraints": rates.Proportion(count=successes, total=trials).wilson(
+            z
+        ),
     }
     for name, (low, high) in found.items():
         assert low == pytest.approx(expected[0], abs=TOLERANCE), name
@@ -133,8 +135,8 @@ def test_wilson_coverage_is_near_nominal_in_simulation(trials, proportion):
         "certificates": lambda k, n: intervals.Proportion(
             successes=k, trials=n
         ).wilson(),
-        "constraints": lambda k, n: constraints.wilson(
-            k, n, float(stats.norm.ppf(0.975))
+        "constraints": lambda k, n: rates.Proportion(count=k, total=n).wilson(
+            float(stats.norm.ppf(0.975))
         ),
     }.items():
         observed = simulated_coverage(interval, trials, proportion, seed=11)
@@ -184,8 +186,8 @@ def test_newcombe_difference_interval_is_near_nominal_in_simulation(
     hits_b = rng.binomial(rows_b, rate_b, SIMULATIONS)
     covered = 0
     for count_a, count_b in zip(hits_a.tolist(), hits_b.tolist(), strict=True):
-        low, high = constraints.newcombe(
-            count_a, rows_a, count_b, rows_b, LEVEL
+        low, high = rates.Proportion(count=count_a, total=rows_a).newcombe(
+            rates.Proportion(count=count_b, total=rows_b), LEVEL
         )
         covered += low <= rate_a - rate_b <= high
     support_statistics.assert_rate_near(

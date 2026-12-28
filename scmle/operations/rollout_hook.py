@@ -380,7 +380,9 @@ class Hook(Sentinel):
         """
         self.started()
         names = [str(u) for u in numpy.asarray(unit_ids).ravel()]
-        arms = design.assign(names, self.plan.salt, self.plan.assignment)
+        arms = design.Allocation(probability=self.plan.assignment).assign(
+            names, self.plan.salt
+        )
         q = self.plan.assignment
         odds = [q if a else 1.0 - q for a in arms]
         self.ledger.commit(

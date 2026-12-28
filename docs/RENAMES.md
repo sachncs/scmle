@@ -6107,3 +6107,25 @@ import every name from the module that defines it.
 - `model.brier`, `levels`, `describe` -> `Calibration.brier` (registered `Platt`, `Isotonic`, `Dirichlet`), `Training.levels`, `Training.describe`; `Core.remember`, `atypical` -> `outputs.Outputs.remember`, `.atypical`
 - `outputs.newest`, `Outputs.predict_survival`, `forecast`, `rank` -> `scmle.artifacts.bundle.special.Special.newest`, `.predict_survival`, `.forecast`, `.rank`
 - the schema's optional columns are read from the new `scmle.models.thresholds.Wrapper.optional` property; `explanation.Goal` (`Label`, `Range`) picks the counterfactual goal
+
+## Owner rules (Wave B super-round 5)
+
+Module-level functions moved onto the classes that own their data and kind
+ladders replaced by registered subclasses. The new name is on its class
+(`Class.method`). Records named here became keyword-only. Stored keys are
+unchanged unless noted.
+
+### `scmle.decision` and `scmle.decision.constraints`
+
+- `anytime.bets`, `grow` -> `Mixture(null=, size=).bets()`, `.grow(unit)`; `accumulate`, `bound` -> `Stream.accumulate(values, size)`, `Stream.bound(values, alpha, size, steps)`; `fractional` -> `Stream.fractional`; `deviations`, `contrasts`, `clamped` -> the `Stream` classmethods of the same names; `DIRECTIONS` and the `direction` field removed: build `Upper` (`greater`) or `Lower` (`less`); `Martingale` is keyword-only
+- `anytime.transform`, `centers`, `recentre` -> `design.Allocation(probability=).transform(arm, outcome, center)`, `Allocation.centers`, `Allocation.recentre(arm, outcome, null, kind=, sign=)`
+- `design.assign`, `mismatch`, `weigh`, `srm` -> `Allocation(probability=).assign`, `.mismatch`, `.weigh`, `.srm`; `size`, `simulate` -> `Control(rate=).size(delta, ...)`, `Control(rate=).simulate(plan, effect, runs, seed)`
+- `missing.contrast(arm, observed, assignment_prob, level)` -> `Attrition(probability=, level=).contrast(arm, observed)`
+- `netbenefit.lowerband` -> `Benefit.lowerband` (parameter `t_range` -> `span`); `factorize`, `redraw` -> `Clusters.factorize`, `Clusters(codes=).redraw`; `diffs`, `band`, `curve`, `stretch` -> `Grid(thresholds=).diffs`, `.band`, `.curve`, `.stretch(positive)`; `columns` -> `Benefit.columns`; `digest` -> `Examiner.digest`
+- `ope.evaluate(log, ...)`, `contrast(log, ...)` -> `Bandits.evaluate(...)`, `Bandits.contrast(...)`; `weights`, `unsupported`, `screen` -> `Bandits` methods; `Bandits.rows` removed; the estimator ladder -> registered `Estimator` subclasses `Ipw` (`ipw`), `Snips` (`snips`), `Doubly` (`dr`) with `Estimator.named`; `wald` -> `Influence(values=, clusters=).interval(level)`; `regress` -> `Ridge.fit(...).predict`; `tune` -> `Cutoff.tune`; `Bandits.evaluate(min_propensity=, ess_floor=, eligible_strategy=)` -> `Bandits.evaluate(propensity=, ess=, eligible=)`; `Bandits` and `Estimate` are keyword-only
+- `reports.digest`, `hashsums` -> `Folder(path=).digest(name)`, `.hashsums()`; `value`, `fairness` -> `Analysis(layer=).value`, `.fairness`; `plan`, `report` -> `Summary(charter=).plan(rate)`, `.report(...)`
+- `rollout.feed`, `centre` -> `Primary(plan=)` and `Guard(plan=, guard=)` (`Metric.feed`, `Metric.centre`); the `Watchdog.prob` attribute -> `Watchdog.allocation`; `Watchdog(alpha_rollback=, prob=)` -> `Watchdog(alpha=, probability=)`; `Journal.digest` is a static method; `Decision` is keyword-only
+- the `scmle.decision.constraints` re-exports are removed: import from `cuts`, `rates` or `satisfaction`
+- `rates.wilson`, `newcombe` -> `Proportion(count=, total=).wilson(z)`, `.newcombe(other, confidence)`; `RATE_PARTS` -> registered `Rate` subclasses `Selection`, `Sensitivity` (`tpr`), `Fallout` (`fpr`), `Precision` (`ppv`) with `Rate.parts`; `CRITERION_RATES` -> registered `Criterion` subclasses `Demographic`, `Opportunity`, `Odds`, `Parity` (`Criterion.rates`, `.positive`, `.adjustable`); `prepared`, `tabulate`, `contrast` -> `Cohort.prepare`, `Cohort.tabulate`, `Cohort.contrast`; `count`, `check` -> `Prevalence.measure(y, groups).count()`, `.check(constraints, alpha)`
+- `cuts.align(..., positive=)` -> `Criterion.align` on `Demographic` or `Opportunity`; `sweep`, `equalize`, `frontier` -> `Thresholds.sweep`, `.equalize`, `.frontier`; `toll` -> `Toll.measure`; `Thresholds` is keyword-only
+- `satisfaction.satisfy`, `resample`, `screen`, `conclude` -> `Satisfaction.satisfy`, `.resample`, `.screen`, `.conclude`; `spread`, `bound` -> `Totals.spread`, `Totals(matrix=).bound`; `Satisfaction` is keyword-only

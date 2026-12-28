@@ -24,14 +24,20 @@ def bandit(n, seed, eps=0.5, shift=0.0):
 def build(n, seed, **kwargs):
     parts = bandit(n, seed, **kwargs)
     ignored, action, reward, behaviour, target, mean, truth = parts
-    log = ope.Bandits(action, reward, behaviour, target, mean)
+    log = ope.Bandits(
+        actions=action,
+        rewards=reward,
+        behaviour=behaviour,
+        target=target,
+        booster=mean,
+    )
     return log, truth
 
 
 def test_all_three_estimators_are_close_to_the_known_value():
     log, truth = build(60000, 0)
     for name in ope.ESTIMATORS:
-        result = ope.evaluate(log, name)
+        result = log.evaluate(name)
         assert result.status == ope.ISSUED and result.tier == "confirmed"
         assert result.value == pytest.approx(truth, abs=0.01)
         low, high = result.interval
@@ -40,18 +46,18 @@ def test_all_three_estimators_are_close_to_the_known_value():
 
 def test_the_doubly_robust_value_is_exact_with_a_perfect_outcome_model():
     log, truth = build(2000, 1)
-    perfect = ope.evaluate(log, "dr")
+    perfect = log.evaluate("dr")
     assert perfect.value == pytest.approx(truth, abs=0.03)
     wrong = ope.Bandits(
-        log.actions,
-        log.rewards,
-        log.behaviour,
-        log.target,
-        numpy.zeros((2000, 2)),
+        actions=log.actions,
+        rewards=log.rewards,
+        behaviour=log.behaviour,
+        target=log.target,
+        booster=numpy.zeros((2000, 2)),
     )
     # a wrong q falls back on the importance weights and stays unbiased
-    assert ope.evaluate(wrong, "dr").value == pytest.approx(
-        ope.evaluate(wrong, "ipw").value
+    assert wrong.evaluate("dr").value == pytest.approx(
+        wrong.evaluate("ipw").value
     )
 
 
@@ -63,13 +69,13 @@ def test_a_support_violation_is_refused_with_the_reason():
     behaviour[:, 1] = 0.0
     behaviour[:, 0] = 1.0
     bad = ope.Bandits(
-        numpy.zeros(3000, dtype=int),
-        log.rewards,
-        behaviour,
-        log.target,
-        log.booster,
+        actions=numpy.zeros(3000, dtype=int),
+        rewards=log.rewards,
+        behaviour=behaviour,
+        target=log.target,
+        booster=log.booster,
     )
-    result = ope.evaluate(bad, "dr")
+    result = bad.evaluate("dr")
     assert result.status == ope.REFUSED and result.value is None
     assert any("support" in r for r in result.reasons)
 
@@ -77,10 +83,10 @@ def test_a_support_violation_is_refused_with_the_reason():
 def test_a_low_effective_sample_size_is_refused_and_clipping_is_labelled():
     # Enforces website/src/pages/docs/causal-decision.astro:23.
     log, ignored = build(4000, 3, eps=1.9, shift=-0.45)
-    strict = ope.evaluate(log, "ipw", ess_floor=0.95)
+    strict = log.evaluate("ipw", ess=0.95)
     assert strict.status == ope.REFUSED
     assert any("effective sample size" in r for r in strict.reasons)
-    clipped = ope.evaluate(log, "ipw", clip=3.0, ess_floor=0.01)
+    clipped = log.evaluate("ipw", clip=3.0, ess=0.01)
     assert clipped.clipped and clipped.truncation > 0
     assert any("clipped" in r for r in clipped.reasons)
 
@@ -89,30 +95,29 @@ def test_observational_logs_are_not_confirmed():
     # Enforces website/src/pages/docs/causal-decision.astro:23.
     log, ignored = build(2000, 4)
     observational = ope.Bandits(
-        log.actions,
-        log.rewards,
-        log.behaviour,
-        log.target,
-        log.booster,
+        actions=log.actions,
+        rewards=log.rewards,
+        behaviour=log.behaviour,
+        target=log.target,
+        booster=log.booster,
         randomized=False,
     )
-    assert ope.evaluate(observational).tier == "unverified"
-    assert ope.evaluate(observational, eligible_strategy=True).tier == (
-        "attested"
-    )
+    assert observational.evaluate().tier == "unverified"
+    assert observational.evaluate(eligible=True).tier == "attested"
 
 
 def test_a_difference_uses_the_paired_influence_function():
     log = build(60000, 5)[0]
     never = numpy.column_stack([numpy.ones(60000), numpy.zeros(60000)])
-    diff = ope.contrast(log, never, "dr")
-    single = ope.evaluate(log, "dr")
-    base = ope.evaluate(
-        ope.Bandits(
-            log.actions, log.rewards, log.behaviour, never, log.booster
-        ),
-        "dr",
-    )
+    diff = log.contrast(never, "dr")
+    single = log.evaluate("dr")
+    base = ope.Bandits(
+        actions=log.actions,
+        rewards=log.rewards,
+        behaviour=log.behaviour,
+        target=never,
+        booster=log.booster,
+    ).evaluate("dr")
     assert diff.value == pytest.approx(single.value - base.value, abs=1e-9)
     assert diff.value == pytest.approx(0.1, abs=0.02)
     assert diff.interval[0] > 0
@@ -125,58 +130,68 @@ def test_clustered_intervals_are_wider_when_clusters_share_noise():
         numpy.random.default_rng(0).normal(0, 0.3, 30), 100
     )
     base = ope.Bandits(
-        log.actions, shared, log.behaviour, log.target, log.booster
+        actions=log.actions,
+        rewards=shared,
+        behaviour=log.behaviour,
+        target=log.target,
+        booster=log.booster,
     )
     grouped = ope.Bandits(
-        log.actions,
-        shared,
-        log.behaviour,
-        log.target,
-        log.booster,
+        actions=log.actions,
+        rewards=shared,
+        behaviour=log.behaviour,
+        target=log.target,
+        booster=log.booster,
         clusters=labels,
     )
-    a = ope.evaluate(base).interval
-    b = ope.evaluate(grouped).interval
+    a = base.evaluate().interval
+    b = grouped.evaluate().interval
     assert b[1] - b[0] > a[1] - a[0]
 
 
 def test_outcome_model_and_threshold_policy_fitting():
     x, action, reward, behaviour, ignored, ignored, ignored = bandit(8000, 7)
-    predict = ope.regress(x, action, reward, 2)
+    predict = ope.Ridge.fit(x, action, reward, 2).predict
     q = predict(x)
     assert q.shape == (8000, 2)
-    log = ope.Bandits(action, reward, behaviour, behaviour, q)
+    log = ope.Bandits(
+        actions=action,
+        rewards=reward,
+        behaviour=behaviour,
+        target=behaviour,
+        booster=q,
+    )
     tau = x[:, 0]
-    policy = ope.tune(log, tau, penalty=0.03)
+    policy = ope.Cutoff.tune(log, tau, penalty=0.03)
     assert abs(policy.cut) < 0.6
     probs = policy.probabilities(tau)
     assert probs.shape == (8000, 2) and numpy.allclose(probs.sum(axis=1), 1)
-    costly = ope.tune(log, tau, penalty=5.0)
+    costly = ope.Cutoff.tune(log, tau, penalty=5.0)
     assert costly.probabilities(tau)[:, 1].sum() == 0
     with pytest.raises(ValueError):
-        ope.regress(x, numpy.zeros(8000, dtype=int), reward, 2)
+        ope.Ridge.fit(x, numpy.zeros(8000, dtype=int), reward, 2)
 
 
 @pytest.mark.parametrize(
     "build_log",
     [
         lambda: ope.Bandits(
-            numpy.array([0, 2]),
-            numpy.zeros(2),
-            numpy.full((2, 2), 0.5),
-            numpy.full((2, 2), 0.5),
+            actions=numpy.array([0, 2]),
+            rewards=numpy.zeros(2),
+            behaviour=numpy.full((2, 2), 0.5),
+            target=numpy.full((2, 2), 0.5),
         ),
         lambda: ope.Bandits(
-            numpy.array([0, 1]),
-            numpy.zeros(2),
-            numpy.full((2, 2), 0.7),
-            numpy.full((2, 2), 0.5),
+            actions=numpy.array([0, 1]),
+            rewards=numpy.zeros(2),
+            behaviour=numpy.full((2, 2), 0.7),
+            target=numpy.full((2, 2), 0.5),
         ),
         lambda: ope.Bandits(
-            numpy.array([0, 1]),
-            numpy.zeros(3),
-            numpy.full((2, 2), 0.5),
-            numpy.full((2, 2), 0.5),
+            actions=numpy.array([0, 1]),
+            rewards=numpy.zeros(3),
+            behaviour=numpy.full((2, 2), 0.5),
+            target=numpy.full((2, 2), 0.5),
         ),
     ],
 )
@@ -188,9 +203,14 @@ def test_bad_logs_are_refused(build_log):
 def test_estimator_and_level_are_validated():
     log, ignored = build(500, 8)
     with pytest.raises(ValueError):
-        ope.evaluate(log, "magic")
+        log.evaluate("magic")
     with pytest.raises(ValueError):
-        ope.evaluate(log, "dr", level=1.0)
-    bare = ope.Bandits(log.actions, log.rewards, log.behaviour, log.target)
+        log.evaluate("dr", level=1.0)
+    bare = ope.Bandits(
+        actions=log.actions,
+        rewards=log.rewards,
+        behaviour=log.behaviour,
+        target=log.target,
+    )
     with pytest.raises(ValueError, match="outcome model"):
-        ope.evaluate(bare, "dr")
+        bare.evaluate("dr")
