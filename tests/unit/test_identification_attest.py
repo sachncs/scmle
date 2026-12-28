@@ -6,7 +6,7 @@ import pytest
 
 from scmle.assurance.charter import causal
 from scmle.causal.identification import attest
-from scmle.causal.identification import run
+from scmle.causal.identification.run import analysis
 from tests.unit.test_identification_run import ASSUMPTIONS
 from tests.unit.test_identification_run import block
 from tests.unit.test_identification_run import BUDGET
@@ -51,7 +51,9 @@ def everything():
 
 
 def apply(records, key=KEY, today=TODAY, attestors=ATTESTORS):
-    return attest.apply(attestors, records, ASSUMPTIONS, SCOPE, today, key)
+    return attest.Applied.apply(
+        attestors, records, ASSUMPTIONS, SCOPE, today, key
+    )
 
 
 def test_valid_signed_attestations_name_every_assumption():
@@ -110,7 +112,7 @@ def test_the_file_round_trips_and_refuses_duplicates(tmp_path):
             }
         )
     )
-    assert attest.load(path) == items
+    assert attest.Attestation.load(path) == items
     path.write_text(
         json.dumps(
             {
@@ -120,22 +122,20 @@ def test_the_file_round_trips_and_refuses_duplicates(tmp_path):
         )
     )
     with pytest.raises(ValueError, match="one attestation"):
-        attest.load(path)
+        attest.Attestation.load(path)
     path.write_text(json.dumps({"format_version": 2, "attestations": []}))
     with pytest.raises(ValueError, match="format_version"):
-        attest.load(path)
+        attest.Attestation.load(path)
 
 
 def go(spec, attestors, report=None):
-    return run.identify(
-        spec,
-        observational(1200, 1),
+    return analysis.Identification(
+        spec=spec, x=observational(1200, 1), budget=BUDGET, seed=0
+    ).identify(
         observational(1200, 2),
-        BUDGET,
         attestors=attestors,
         certified=GATES,
-        seed=0,
-        attestation_report=report,
+        attestations=report,
     )
 
 

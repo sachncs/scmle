@@ -1,5 +1,6 @@
 """Strategies that adjust for measured confounders or rely on randomization."""
 
+import logging
 from typing import Any
 from typing import cast
 from typing import TYPE_CHECKING
@@ -11,11 +12,12 @@ from scmle.causal.identification import battery
 from scmle.causal.identification import sensitivity
 from scmle.causal.identification.run.estimator import Est
 from scmle.causal.identification.run.estimator import Estimator
-from scmle.causal.identification.run.estimator import waldify
 from scmle.contracts import errors
 
 if TYPE_CHECKING:
     import numpy
+
+logger = logging.getLogger(__name__)
 
 
 class Backdoor(Estimator):
@@ -42,7 +44,7 @@ class Backdoor(Estimator):
         declares no trimming rule.
         """
         spec = self.spec
-        self.nuisances = aipw.prefit(
+        self.nuisances = aipw.Nuisances.fit(
             self.x,
             self.covariates,
             spec.treatment,
@@ -51,7 +53,7 @@ class Backdoor(Estimator):
             self.learner,
         )
         e = self.nuisances.predict(self.x)[0]
-        t = aipw.binary(self.x[spec.treatment], spec.treatment)
+        t = aipw.Nuisances.binary(self.x[spec.treatment], spec.treatment)
         matrix = cast(
             "numpy.ndarray",
             self.nuisances.scaler.transform(
@@ -59,12 +61,13 @@ class Backdoor(Estimator):
             ),
         )
         self.design = {
-            "overlap_on_x": aipw.propensities(e, t, matrix),
+            "overlap_on_x": aipw.Overlap(e=e, t=t).report(matrix),
             "nuisance_digest": self.nuisances.digest,
             "learner": self.learner,
         }
         passed = self.design["overlap_on_x"]["passed"]
         if not passed and spec.trim <= 0:
+            logger.info("claim refused: overlap failed on X with no trimming")
             self.refusal = (
                 "the overlap gate failed on X and the charter declares no "
                 "trimming rule"
@@ -83,15 +86,14 @@ class Backdoor(Estimator):
             The estimate, with the estimated population in its detail.
 
         Raises:
-            ValueError: If `prepare` has not run. Errors of `aipw.estimate`
+            ValueError: If `prepare` has not run. Errors of `Nuisances.estimate`
                 (trimming below `min_share`, a thin arm, missing outcomes)
                 are also `ValueError`.
         """
         if self.nuisances is None:
             raise errors.InputError("prepare() must run first")
         spec = self.spec
-        result = aipw.estimate(
-            self.nuisances,
+        result = self.nuisances.estimate(
             c,
             spec.treatment,
             spec.outcome,
@@ -103,12 +105,12 @@ class Backdoor(Estimator):
         self.design["overlap_on_c"] = result.overlap
         self.design["population"] = result.population
         return Est(
-            result.estimate,
-            result.se,
-            result.low,
-            result.high,
-            result.n,
-            {"population": result.population},
+            estimate=result.estimate,
+            se=result.se,
+            low=result.low,
+            high=result.high,
+            n=result.n,
+            detail={"population": result.population},
         )
 
     def reckon(
@@ -127,7 +129,7 @@ class Backdoor(Estimator):
             The estimate with its standard error and interval.
         """
         spec = self.spec
-        nuisances = aipw.prefit(
+        nuisances = aipw.Nuisances.fit(
             self.x,
             self.covariates,
             spec.treatment,
@@ -135,8 +137,7 @@ class Backdoor(Estimator):
             self.seed,
             self.learner,
         )
-        result = aipw.estimate(
-            nuisances,
+        result = nuisances.estimate(
             c,
             spec.treatment,
             outcome or spec.outcome,
@@ -146,7 +147,11 @@ class Backdoor(Estimator):
             spec.retained,
         )
         return Est(
-            result.estimate, result.se, result.low, result.high, result.n
+            estimate=result.estimate,
+            se=result.se,
+            low=result.low,
+            high=result.high,
+            n=result.n,
         )
 
     def controls(self, c: pandas.DataFrame, level: float) -> list[battery.Test]:
@@ -167,7 +172,7 @@ class Backdoor(Estimator):
                 est = self.reckon(c, level, control.variable)
                 name = f"negative_outcome:{control.variable}"
             else:
-                nuisances = aipw.prefit(
+                nuisances = aipw.Nuisances.fit(
                     self.x,
                     self.covariates,
                     control.variable,
@@ -175,8 +180,7 @@ class Backdoor(Estimator):
                     self.seed,
                     self.learner,
                 )
-                found = aipw.estimate(
-                    nuisances,
+                found = nuisances.estimate(
                     c,
                     control.variable,
                     spec.outcome,
@@ -186,10 +190,14 @@ class Backdoor(Estimator):
                     spec.retained,
                 )
                 est = Est(
-                    found.estimate, found.se, found.low, found.high, found.n
+                    estimate=found.estimate,
+                    se=found.se,
+                    low=found.low,
+                    high=found.high,
+                    n=found.n,
                 )
                 name = f"negative_exposure:{control.variable}"
-            test = waldify(est, name, f"negative_{control.kind}")
+            test = est.waldify(name, f"negative_{control.kind}")
             if test is not None:
                 tests.append(test)
         return tests
@@ -227,7 +235,7 @@ class Backdoor(Estimator):
         frame = pandas.DataFrame(matrix, columns=names)
         frame["t"] = c[spec.treatment].to_numpy(dtype=float)
         frame["y"] = c[spec.outcome].to_numpy(dtype=float)
-        report = sensitivity.assess(
+        report = sensitivity.Sensitivity.assess(
             frame,
             "t",
             "y",
@@ -261,8 +269,10 @@ class Experiment(Estimator):
             The estimate with its standard error and interval.
         """
         spec = self.spec
-        r = aipw.contrast(c, spec.treatment, spec.outcome, level)
-        return Est(r.estimate, r.se, r.low, r.high, r.n, df=r.df)
+        r = aipw.Difference.contrast(c, spec.treatment, spec.outcome, level)
+        return Est(
+            estimate=r.estimate, se=r.se, low=r.low, high=r.high, n=r.n, df=r.df
+        )
 
     def reckon(
         self, c: pandas.DataFrame, level: float, outcome: str | None = None
@@ -277,10 +287,12 @@ class Experiment(Estimator):
         Returns:
             The estimate with its standard error and interval.
         """
-        r = aipw.contrast(
+        r = aipw.Difference.contrast(
             c, self.spec.treatment, outcome or self.spec.outcome, level
         )
-        return Est(r.estimate, r.se, r.low, r.high, r.n, df=r.df)
+        return Est(
+            estimate=r.estimate, se=r.se, low=r.low, high=r.high, n=r.n, df=r.df
+        )
 
     def controls(self, c: pandas.DataFrame, level: float) -> list[battery.Test]:
         """Runs the declared negative-control outcomes on `C`.
@@ -298,8 +310,8 @@ class Experiment(Estimator):
             if control.kind != "outcome":
                 continue
             est = self.reckon(c, level, control.variable)
-            test = waldify(
-                est, f"negative_outcome:{control.variable}", "negative_outcome"
+            test = est.waldify(
+                f"negative_outcome:{control.variable}", "negative_outcome"
             )
             if test is not None:
                 tests.append(test)

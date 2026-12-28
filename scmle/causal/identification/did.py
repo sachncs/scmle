@@ -44,6 +44,7 @@ import itertools
 import logging
 from typing import Any
 from typing import ClassVar
+from typing import Self
 
 import numpy
 import pandas
@@ -58,7 +59,7 @@ MIN_PERIODS = 3
 MIN_NEVER_TREATED = 2
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Joint:
     """Small-sample joint Wald test of event-study coefficients.
 
@@ -90,7 +91,7 @@ class Joint:
         sizes: Mapping[Any, int],
         treated: Mapping[int, Mapping[Any, numpy.ndarray]],
         control: Mapping[int, numpy.ndarray],
-    ) -> "Joint":
+    ) -> Self:
         """Splits the coefficient covariance into its independent blocks.
 
         Args:
@@ -121,7 +122,7 @@ class Joint:
         share = numpy.atleast_2d(numpy.cov(rows, rowvar=False, ddof=1))
         blocks.append((count - 1.0, share / count))
         return cls(
-            tuple(
+            blocks=tuple(
                 (dof, tuple(tuple(float(v) for v in row) for row in part))
                 for dof, part in blocks
             )
@@ -188,7 +189,291 @@ class Joint:
         return float(stats.f.sf(stat * denominator / (nu * q), q, denominator))
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Study:
+    """The event-study coefficients and their covariance blocks.
+
+    Attributes:
+        events: Event times (all but the reference period `-1`), in
+            increasing order.
+        coefficients: The mean treated change minus the mean never-treated
+            change at each event time.
+        joint: The independent covariance blocks of the coefficients.
+    """
+
+    events: tuple[int, ...]
+    coefficients: tuple[float, ...]
+    joint: Joint
+
+    def pretest(self) -> float | None:
+        """Tests that the pre-period event-study coefficients are jointly zero.
+
+        Returns:
+            The small-sample p-value of `Joint.test`, or None when no event
+            time is before the reference period or the blocks leave no
+            denominator degrees of freedom.
+        """
+        pre = [k for k, e in enumerate(self.events) if e < -1]
+        if not pre:
+            return None
+        return self.joint.test([self.coefficients[k] for k in pre], pre)
+
+    def pretrend(self) -> float | None:
+        """Finds the largest change between consecutive pre-period coefficients.
+
+        Returns:
+            The largest absolute change along the pre-period chain that ends
+            at the reference period (whose coefficient is 0), or None when
+            there is no pre-period besides the reference one.
+        """
+        events = self.events
+        pre = [e for e in events if e < 0]
+        if not [e for e in pre if e < -1]:
+            return None
+        chain = {e: self.coefficients[events.index(e)] for e in pre}
+        chain[-1] = 0.0
+        ordered = sorted(chain)
+        jumps = [
+            abs(chain[b] - chain[a]) for a, b in itertools.pairwise(ordered)
+        ]
+        return float(max(jumps))
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Panel:
+    """A balanced panel read into outcome changes by adoption cohort.
+
+    Attributes:
+        y: Outcomes, units by periods, periods in increasing order.
+        index: Position of each period.
+        groups: Adoption periods with a pre-period, one per cohort, sorted.
+        sizes: Number of units of each cohort.
+        members: Mask of the units of each cohort.
+        never: Mask of the never-treated units.
+    """
+
+    y: numpy.ndarray
+    index: dict[Any, int]
+    groups: tuple[Any, ...]
+    sizes: dict[Any, int]
+    members: dict[Any, numpy.ndarray]
+    never: numpy.ndarray
+
+    @classmethod
+    def read(
+        cls,
+        frame: pandas.DataFrame,
+        unit: str,
+        time: str,
+        adoption: str,
+        outcome: str,
+    ) -> Self:
+        """Reads a long panel into cohorts and never-treated units.
+
+        Args:
+            frame: Long panel data.
+            unit: Unit column.
+            time: Period column.
+            adoption: Column with the unit's first treated period (missing for
+                never-treated units).
+            outcome: Outcome column.
+
+        Returns:
+            The panel.
+
+        Raises:
+            ValueError: If the panel is unbalanced or repeats a unit-period
+                pair, has fewer than three periods, has fewer than two
+                never-treated units, the adoption value varies within a unit, or
+                no adoption group has a pre-period.
+        """
+        wide = cls.widen(frame, unit, time, outcome)
+        periods = list(wide.columns)
+        if len(periods) < MIN_PERIODS:
+            logger.debug("panel with too few periods refused")
+            raise errors.InputError(
+                f"at least {MIN_PERIODS} periods are needed"
+            )
+        index = {p: i for i, p in enumerate(periods)}
+        adopt, never, groups = cls.cohorts(frame, wide, unit, adoption, index)
+        members = {g: (adopt == g).to_numpy() for g in groups}
+        return cls(
+            y=wide.to_numpy(dtype=float),
+            index=index,
+            groups=tuple(groups),
+            sizes={g: int(members[g].sum()) for g in groups},
+            members=members,
+            never=never,
+        )
+
+    @staticmethod
+    def widen(
+        frame: pandas.DataFrame, unit: str, time: str, outcome: str
+    ) -> pandas.DataFrame:
+        """Reshapes a balanced panel to one row per unit and column per period.
+
+        Args:
+            frame: Long panel data.
+            unit: Unit column.
+            time: Period column.
+            outcome: Outcome column.
+
+        Returns:
+            The outcomes with units as rows and periods as columns, columns in
+            increasing period order.
+
+        Raises:
+            ValueError: If any unit-period outcome is missing or a unit-period
+                pair occurs more than once.
+        """
+        table = frame.pivot(  # noqa: PD010 -- pivot_table would average repeated unit-period rows; pivot raises on them, as documented
+            index=unit, columns=time, values=outcome
+        )
+        if table.isna().any().any():
+            raise errors.InputError(
+                "the panel must be balanced with no missing outcomes"
+            )
+        return table.sort_index(axis=1)
+
+    @staticmethod
+    def cohorts(
+        frame: pandas.DataFrame,
+        wide: pandas.DataFrame,
+        unit: str,
+        adoption: str,
+        index: dict[Any, int],
+    ) -> tuple[pandas.Series, numpy.ndarray, list[Any]]:
+        """The adoption period of each unit and the adoption groups.
+
+        Args:
+            frame: Long panel data.
+            wide: The outcome by unit (rows) and period (columns).
+            unit: Unit column.
+            adoption: Column with the unit's first treated period.
+            index: The position of each period.
+
+        Returns:
+            The adoption period of each row of `wide`, whether each is never
+            treated, and the adoption groups with a pre-period, sorted.
+
+        Raises:
+            ValueError: If the adoption value varies within a unit, there are
+                fewer than two never-treated units or no adoption group has a
+                pre-period.
+        """
+        per_unit = frame.groupby(unit)[adoption]
+        if (per_unit.nunique(dropna=False) > 1).any():  # noqa: PD101 -- a per-unit count on a SeriesGroupBy, not a check that one Series is constant
+            raise errors.InputError("adoption must be constant within a unit")
+        adopt = per_unit.first().reindex(wide.index)
+        never = adopt.isna().to_numpy()
+        if never.sum() < MIN_NEVER_TREATED:
+            raise errors.InputError(
+                "at least two never-treated units are needed"
+            )
+        groups = sorted(g for g in adopt.dropna().unique() if g in index)
+        groups = [g for g in groups if index[g] >= 1]
+        if not groups:
+            raise errors.InputError("no adoption group has a pre-period")
+        return adopt, never, groups
+
+    def arms(
+        self, events: Sequence[int]
+    ) -> tuple[dict[int, dict[Any, numpy.ndarray]], dict[int, numpy.ndarray]]:
+        """Builds the per-unit outcome changes of each event time.
+
+        Args:
+            events: Event times, in periods from adoption.
+
+        Returns:
+            For each event time, the cohort-weighted changes of the treated
+            units of each cohort, and the cohort-weighted changes of the
+            never-treated units; changes are taken from the period before
+            adoption.
+        """
+        y, index, sizes, never = self.y, self.index, self.sizes, self.never
+        count = y.shape[1]
+        treated: dict[int, dict[Any, numpy.ndarray]] = {}
+        controls: dict[int, numpy.ndarray] = {}
+        for e in events:
+            cells = [g for g in self.groups if 0 <= index[g] + e < count]
+            total = sum(sizes[g] for g in cells)
+            treated[e] = {}
+            control = numpy.zeros(int(never.sum()))
+            for g in cells:
+                base = index[g] - 1
+                delta = y[:, index[g] + e] - y[:, base]
+                weight = sizes[g] / total
+                treated[e][g] = weight * delta[self.members[g]]
+                control += weight * delta[never]
+            controls[e] = control
+        return treated, controls
+
+    def study(self) -> Study:
+        """Estimates the event-study coefficients and their covariance blocks.
+
+        Returns:
+            The event times (all but the reference period `-1`), the mean
+            treated change minus the mean never-treated change at each, and
+            the independent blocks of their covariance.
+        """
+        index = self.index
+        count = self.y.shape[1]
+        events = sorted(
+            {
+                j - index[g]
+                for g in self.groups
+                for j in range(count)
+                if j != index[g] - 1
+            }
+        )
+        treated, controls = self.arms(events)
+        # Mean treated change minus mean never-treated change per event time.
+        coefficients = [
+            float(
+                sum(v.mean() for v in treated[e].values()) - controls[e].mean()
+            )
+            for e in events
+        ]
+        joint = Joint.build(events, self.groups, self.sizes, treated, controls)
+        return Study(
+            events=tuple(events), coefficients=tuple(coefficients), joint=joint
+        )
+
+    def aggregate(
+        self, cells: Sequence[tuple[Any, int]], weights: numpy.ndarray
+    ) -> tuple[float, float]:
+        """Aggregates the post-adoption cells into one ATT and its error.
+
+        Args:
+            cells: Pairs of adoption period and post-adoption period position.
+            weights: Weight of each cell, summing to one.
+
+        Returns:
+            The weighted ATT and its standard error.
+        """
+        y, members, sizes, never = self.y, self.members, self.sizes, self.never
+        untreated = int(never.sum())
+        parts = []
+        treated: dict[Any, numpy.ndarray] = {}
+        control = numpy.zeros(untreated)
+        for (g, j), w in zip(cells, weights, strict=True):
+            delta = y[:, j] - y[:, self.index[g] - 1]
+            treated[g] = treated.get(g, 0.0) + w * delta[members[g]]
+            control += w * delta[never]
+            parts.append(w * (delta[members[g]].mean() - delta[never].mean()))
+        theta = float(sum(parts))
+        variance = (
+            sum(
+                treated[g].var(ddof=1) / sizes[g]
+                for g in treated
+                if sizes[g] > 1
+            )
+            + control.var(ddof=1) / untreated
+        )
+        return theta, float(numpy.sqrt(variance))
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Estimate:
     """Group-time difference in differences.
 
@@ -248,7 +533,7 @@ class Estimate:
         gap = [
             self.coefficients[k] - t for k, t in zip(rows, truth, strict=True)
         ]
-        return Joint(self.blocks).test(gap, rows)
+        return Joint(blocks=self.blocks).test(gap, rows)
 
     def sensitivity(self, m: float) -> tuple[float, float]:
         """Widens the interval by the relative-magnitudes bound at `m`.
@@ -307,330 +592,75 @@ class Estimate:
         """
         return self.spelling.write(dataclasses.asdict(self))
 
+    @classmethod
+    def fit(
+        cls,
+        frame: pandas.DataFrame,
+        unit: str,
+        time: str,
+        adoption: str,
+        outcome: str,
+        level: float = 0.95,
+    ) -> Self:
+        """Estimates group-time ATT against never-treated units, aggregated.
 
-def widen(
-    frame: pandas.DataFrame, unit: str, time: str, outcome: str
-) -> pandas.DataFrame:
-    """Reshapes a balanced panel to one row per unit and column per period.
+        Args:
+            frame: Long panel data.
+            unit: Unit column.
+            time: Period column.
+            adoption: Column with the unit's first treated period (missing for
+                never-treated units).
+            outcome: Outcome column.
+            level: Confidence level.
 
-    Args:
-        frame: Long panel data.
-        unit: Unit column.
-        time: Period column.
-        outcome: Outcome column.
+        Returns:
+            The overall ATT with its interval, the event-study coefficients,
+            their covariance and the quantities the sensitivity bound uses.
 
-    Returns:
-        The outcomes with units as rows and periods as columns, columns in
-        increasing period order.
-
-    Raises:
-        ValueError: If any unit-period outcome is missing or a unit-period
-            pair occurs more than once.
-    """
-    table = frame.pivot(  # noqa: PD010 -- pivot_table would average repeated unit-period rows; pivot raises on them, as documented
-        index=unit, columns=time, values=outcome
-    )
-    if table.isna().any().any():
-        raise errors.InputError(
-            "the panel must be balanced with no missing outcomes"
+        Raises:
+            ValueError: If the panel is unbalanced or repeats a unit-period
+                pair, has fewer than three periods, has fewer than two
+                never-treated units, the adoption value varies within a unit, or
+                no adoption group has a pre-period (groups adopting in the first
+                period or in a period not observed are dropped).
+        """
+        panel = Panel.read(frame, unit, time, adoption, outcome)
+        index, sizes, groups = panel.index, panel.sizes, panel.groups
+        study = panel.study()
+        covariance = study.joint.covariance()
+        count = panel.y.shape[1]
+        cells = [(g, j) for g in groups for j in range(index[g], count)]
+        weights = numpy.array([sizes[cell[0]] for cell in cells], dtype=float)
+        weights /= weights.sum()
+        theta, se = panel.aggregate(cells, weights)
+        z = float(stats.norm.ppf(0.5 + level / 2))
+        horizon = float(
+            numpy.average([j - index[g] + 1 for g, j in cells], weights=weights)
         )
-    return table.sort_index(axis=1)
-
-
-def arms(
-    y: numpy.ndarray,
-    index: Mapping[Any, int],
-    n_periods: int,
-    groups: Sequence[Any],
-    sizes: Mapping[Any, int],
-    members: Mapping[Any, numpy.ndarray],
-    never: numpy.ndarray,
-    events: Sequence[int],
-) -> tuple[dict[int, dict[Any, numpy.ndarray]], dict[int, numpy.ndarray]]:
-    """Builds the per-unit outcome changes of each event time.
-
-    Args:
-        y: Outcomes, units by periods.
-        index: Position of each period.
-        n_periods: Number of periods.
-        groups: Adoption periods, one per cohort.
-        sizes: Number of units of each cohort.
-        members: Mask of the units of each cohort.
-        never: Mask of the never-treated units.
-        events: Event times, in periods from adoption.
-
-    Returns:
-        For each event time, the cohort-weighted changes of the treated
-        units of each cohort, and the cohort-weighted changes of the
-        never-treated units; changes are taken from the period before
-        adoption.
-    """
-    treated_vars: dict[int, dict[Any, numpy.ndarray]] = {}
-    control_vars: dict[int, numpy.ndarray] = {}
-    for e in events:
-        cells = [g for g in groups if 0 <= index[g] + e < n_periods]
-        total = sum(sizes[g] for g in cells)
-        treated_vars[e] = {}
-        control = numpy.zeros(int(never.sum()))
-        for g in cells:
-            base = index[g] - 1
-            delta = y[:, index[g] + e] - y[:, base]
-            weight = sizes[g] / total
-            treated_vars[e][g] = weight * delta[members[g]]
-            control += weight * delta[never]
-        control_vars[e] = control
-    return treated_vars, control_vars
-
-
-def aggregate(
-    y: numpy.ndarray,
-    index: Mapping[Any, int],
-    post_cells: Sequence[tuple[Any, int]],
-    weights: numpy.ndarray,
-    members: Mapping[Any, numpy.ndarray],
-    sizes: Mapping[Any, int],
-    never: numpy.ndarray,
-) -> tuple[float, float]:
-    """Aggregates the post-adoption cells into one ATT and its standard error.
-
-    Args:
-        y: Outcomes, units by periods.
-        index: Position of each period.
-        post_cells: Pairs of adoption period and post-adoption period
-            position.
-        weights: Weight of each cell, summing to one.
-        members: Mask of the units of each cohort.
-        sizes: Number of units of each cohort.
-        never: Mask of the never-treated units.
-
-    Returns:
-        The weighted ATT and its standard error.
-    """
-    n_never = int(never.sum())
-    theta_parts = []
-    treated_unit: dict[Any, numpy.ndarray] = {}
-    control_unit = numpy.zeros(n_never)
-    for (g, j), w in zip(post_cells, weights, strict=True):
-        delta = y[:, j] - y[:, index[g] - 1]
-        treated_unit[g] = treated_unit.get(g, 0.0) + w * delta[members[g]]
-        control_unit += w * delta[never]
-        theta_parts.append(w * (delta[members[g]].mean() - delta[never].mean()))
-    theta = float(sum(theta_parts))
-    variance = (
-        sum(
-            treated_unit[g].var(ddof=1) / sizes[g]
-            for g in treated_unit
-            if sizes[g] > 1
+        logger.info(
+            "difference in differences: %d cohorts, %d never-treated units",
+            len(groups),
+            int(panel.never.sum()),
         )
-        + control_unit.var(ddof=1) / n_never
-    )
-    return theta, float(numpy.sqrt(variance))
-
-
-def pretest(
-    events: Sequence[int],
-    coefficients: Sequence[float],
-    joint: Joint,
-) -> float | None:
-    """Tests that the pre-period event-study coefficients are jointly zero.
-
-    Args:
-        events: Event times.
-        coefficients: The event-study coefficients.
-        joint: The independent covariance blocks of the coefficients.
-
-    Returns:
-        The small-sample p-value of `Joint.test`, or None when no event
-        time is before the reference period or the blocks leave no
-        denominator degrees of freedom.
-    """
-    pre = [k for k, e in enumerate(events) if e < -1]
-    if not pre:
-        return None
-    return joint.test([coefficients[k] for k in pre], pre)
-
-
-def pretrend(
-    events: Sequence[int], coefficients: Sequence[float]
-) -> float | None:
-    """Finds the largest change between consecutive pre-period coefficients.
-
-    Args:
-        events: Event times.
-        coefficients: The event-study coefficients.
-
-    Returns:
-        The largest absolute change along the pre-period chain that ends at
-        the reference period (whose coefficient is 0), or None when there
-        is no pre-period besides the reference one.
-    """
-    pre_events = [e for e in events if e < 0]
-    if not [e for e in pre_events if e < -1]:
-        return None
-    chain = {e: coefficients[events.index(e)] for e in pre_events}
-    chain[-1] = 0.0
-    ordered = sorted(chain)
-    jumps = [abs(chain[b] - chain[a]) for a, b in itertools.pairwise(ordered)]
-    return float(max(jumps))
-
-
-def cohorts(
-    frame: pandas.DataFrame,
-    wide: pandas.DataFrame,
-    unit: str,
-    adoption: str,
-    index: dict[Any, int],
-) -> tuple[pandas.Series, numpy.ndarray, list[Any]]:
-    """The adoption period of each unit and the adoption groups.
-
-    Args:
-        frame: Long panel data.
-        wide: The outcome by unit (rows) and period (columns).
-        unit: Unit column.
-        adoption: Column with the unit's first treated period.
-        index: The position of each period.
-
-    Returns:
-        The adoption period of each row of `wide`, whether each is never
-        treated, and the adoption groups with a pre-period, sorted.
-
-    Raises:
-        ValueError: If the adoption value varies within a unit, there are
-            fewer than two never-treated units or no adoption group has a
-            pre-period.
-    """
-    per_unit = frame.groupby(unit)[adoption]
-    if (per_unit.nunique(dropna=False) > 1).any():  # noqa: PD101 -- a per-unit count on a SeriesGroupBy, not a check that one Series is constant
-        raise errors.InputError("adoption must be constant within a unit")
-    adopt = per_unit.first().reindex(wide.index)
-    never = adopt.isna().to_numpy()
-    if never.sum() < MIN_NEVER_TREATED:
-        raise errors.InputError("at least two never-treated units are needed")
-    groups = sorted(g for g in adopt.dropna().unique() if g in index)
-    groups = [g for g in groups if index[g] >= 1]
-    if not groups:
-        raise errors.InputError("no adoption group has a pre-period")
-    return adopt, never, groups
-
-
-def study(
-    y: numpy.ndarray,
-    index: dict[Any, int],
-    groups: list[Any],
-    cells: tuple[dict[Any, int], dict[Any, numpy.ndarray], numpy.ndarray],
-) -> tuple[list[int], list[float], Joint]:
-    """The event-study coefficients and their covariance blocks.
-
-    Args:
-        y: The outcome by unit and period.
-        index: The position of each period.
-        groups: The adoption groups.
-        cells: The size and member mask of each group, and the
-            never-treated mask.
-
-    Returns:
-        The event times (all but the reference period `-1`), the mean
-        treated change minus the mean never-treated change at each, and
-        the independent blocks of their covariance.
-    """
-    sizes, members, never = cells
-    count = y.shape[1]
-    events = sorted(
-        {
-            j - index[g]
-            for g in groups
-            for j in range(count)
-            if j != index[g] - 1
-        }
-    )
-    treated_vars, control_vars = arms(
-        y, index, count, groups, sizes, members, never, events
-    )
-    # Mean treated change minus mean never-treated change at each event time.
-    coefficients = [
-        float(
-            sum(v.mean() for v in treated_vars[e].values())
-            - control_vars[e].mean()
+        return cls(
+            estimate=theta,
+            se=se,
+            low=theta - z * se,
+            high=theta + z * se,
+            level=level,
+            groups={str(g): sizes[g] for g in groups},
+            untreated=int(panel.never.sum()),
+            events=tuple(int(e) for e in study.events),
+            coefficients=study.coefficients,
+            ses=tuple(
+                float(numpy.sqrt(max(covariance[k, k], 0.0)))
+                for k in range(len(study.events))
+            ),
+            covariance=tuple(
+                tuple(float(v) for v in row) for row in covariance
+            ),
+            pretrend=study.pretest(),
+            drift=study.pretrend(),
+            horizon=horizon,
+            blocks=study.joint.blocks,
         )
-        for e in events
-    ]
-    joint = Joint.build(events, groups, sizes, treated_vars, control_vars)
-    return events, coefficients, joint
-
-
-def estimate(
-    frame: pandas.DataFrame,
-    unit: str,
-    time: str,
-    adoption: str,
-    outcome: str,
-    level: float = 0.95,
-) -> Estimate:
-    """Estimates group-time ATT against never-treated units, aggregated.
-
-    Args:
-        frame: Long panel data.
-        unit: Unit column.
-        time: Period column.
-        adoption: Column with the unit's first treated period (missing for
-            never-treated units).
-        outcome: Outcome column.
-        level: Confidence level.
-
-    Returns:
-        The overall ATT with its interval, the event-study coefficients,
-        their covariance and the quantities the sensitivity bound uses.
-
-    Raises:
-        ValueError: If the panel is unbalanced or repeats a unit-period
-            pair, has fewer than three periods, has fewer than two
-            never-treated units, the adoption value varies within a unit, or
-            no adoption group has a pre-period (groups adopting in the first
-            period or in a period not observed are dropped).
-    """
-    wide = widen(frame, unit, time, outcome)
-    periods = list(wide.columns)
-    if len(periods) < MIN_PERIODS:
-        raise errors.InputError(f"at least {MIN_PERIODS} periods are needed")
-    y = wide.to_numpy(dtype=float)
-    index = {p: i for i, p in enumerate(periods)}
-    adopt, never, groups = cohorts(frame, wide, unit, adoption, index)
-    members = {g: (adopt == g).to_numpy() for g in groups}
-    sizes = {g: int(members[g].sum()) for g in groups}
-    n_never = int(never.sum())
-    events, coefficients, joint = study(
-        y, index, groups, (sizes, members, never)
-    )
-    covariance = joint.covariance()
-    post_cells = [(g, j) for g in groups for j in range(index[g], len(periods))]
-    weights = numpy.array([sizes[cell[0]] for cell in post_cells], dtype=float)
-    weights /= weights.sum()
-    theta, se = aggregate(y, index, post_cells, weights, members, sizes, never)
-    z = float(stats.norm.ppf(0.5 + level / 2))
-    pretrend_p = pretest(events, coefficients, joint)
-    max_change = pretrend(events, coefficients)
-    horizon = float(
-        numpy.average(
-            [j - index[g] + 1 for g, j in post_cells], weights=weights
-        )
-    )
-    return Estimate(
-        estimate=theta,
-        se=se,
-        low=theta - z * se,
-        high=theta + z * se,
-        level=level,
-        groups={str(g): sizes[g] for g in groups},
-        untreated=n_never,
-        events=tuple(int(e) for e in events),
-        coefficients=tuple(coefficients),
-        ses=tuple(
-            float(numpy.sqrt(max(covariance[k, k], 0.0)))
-            for k in range(len(events))
-        ),
-        covariance=tuple(tuple(float(v) for v in row) for row in covariance),
-        pretrend=pretrend_p,
-        drift=max_change,
-        horizon=horizon,
-        blocks=joint.blocks,
-    )

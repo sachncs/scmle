@@ -22,11 +22,13 @@ def test_a_document_without_a_list_is_refused(tmp_path) -> None:
         errors.InputError,
         match=r"^attestations must hold a list under 'attestations'$",
     ):
-        attest.load(path)
+        attest.Attestation.load(path)
 
 
 def test_the_applied_section_names_its_evaluation_date() -> None:
-    applied = attest.Applied({}, (), {"a": "none"}, "2026-01-02")
+    applied = attest.Applied(
+        accepted={}, records=(), rejected={"a": "none"}, evaluated="2026-01-02"
+    )
     assert applied.encode() == {
         "evaluated": "2026-01-02",
         "accepted": [],
@@ -75,7 +77,7 @@ def test_with_no_key_nothing_is_accepted_and_the_reason_says_so(
             assumptions=(item.assumption,),
         ),
     )
-    applied = attest.apply(
+    applied = attest.Applied.apply(
         attestors, (item,), (item.assumption,), item.scope, "2026-11-06", None
     )
     assert applied.rejected == {

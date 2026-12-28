@@ -4,7 +4,7 @@ import numpy
 import pandas
 
 from scmle.assurance.charter import causal
-from scmle.causal.identification import run
+from scmle.causal.identification.run import analysis
 from tests.unit.test_identification_run import block
 from tests.unit.test_identification_run import BUDGET
 from tests.unit.test_identification_run import GATES
@@ -36,9 +36,9 @@ def world(n, seed, effects):
 
 
 def go(spec, x, c):
-    return run.identify(
-        spec, x, c, BUDGET, attestors=NAMED, certified=GATES, seed=0
-    )
+    return analysis.Identification(
+        spec=spec, x=x, budget=BUDGET, seed=0
+    ).identify(c, attestors=NAMED, certified=GATES)
 
 
 def subgroup_spec(levels):

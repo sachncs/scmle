@@ -28,8 +28,12 @@ def test_valid_instruments_are_rejected_at_most_at_the_level():
     sargan = hansen = 0
     for seed in range(worlds):
         y, d, z, ignored = world(seed)
-        sargan += overid.sargan(y, d, z)["p_value"] <= 0.05
-        hansen += overid.hansen(y, d, z)["p_value"] <= 0.05
+        sargan += (
+            overid.Instruments.prepare(y, d, z).sargan()["p_value"] <= 0.05
+        )
+        hansen += (
+            overid.Instruments.prepare(y, d, z).hansen()["p_value"] <= 0.05
+        )
     assert sargan / worlds <= bound
     assert hansen / worlds <= bound
 
@@ -40,8 +44,12 @@ def test_an_instrument_with_a_direct_effect_is_detected():
     found_s = found_h = 0
     for seed in range(300):
         y, d, z, ignored = world(seed, direct=0.5)
-        found_s += overid.sargan(y, d, z)["p_value"] <= 0.05
-        found_h += overid.hansen(y, d, z)["p_value"] <= 0.05
+        found_s += (
+            overid.Instruments.prepare(y, d, z).sargan()["p_value"] <= 0.05
+        )
+        found_h += (
+            overid.Instruments.prepare(y, d, z).hansen()["p_value"] <= 0.05
+        )
     assert found_s / 300 >= 0.80
     assert found_h / 300 >= 0.80
 
@@ -49,7 +57,10 @@ def test_an_instrument_with_a_direct_effect_is_detected():
 def test_the_robust_test_keeps_its_size_under_heteroskedasticity():
     worlds = 600
     hits = sum(
-        overid.hansen(*world(seed, heavy=True)[:3])["p_value"] <= 0.05
+        overid.Instruments.prepare(*world(seed, heavy=True)[:3]).hansen()[
+            "p_value"
+        ]
+        <= 0.05
         for seed in range(worlds)
     )
     assert hits / worlds <= 0.05 + 3 * numpy.sqrt(0.05 * 0.95 / worlds)
@@ -57,21 +68,22 @@ def test_the_robust_test_keeps_its_size_under_heteroskedasticity():
 
 def test_controls_are_partialled_out():
     y, d, z, w = world(3, controls=True)
-    with_controls = overid.sargan(y, d, z, w)
+    with_controls = overid.Instruments.prepare(y, d, z, w).sargan()
     assert with_controls["degrees_of_freedom"] == 2
     assert 0.0 <= with_controls["p_value"] <= 1.0
 
 
 def test_one_instrument_cannot_be_tested():
     y, d, z, ignored = world(1, k=1)
-    for test in (overid.sargan, overid.hansen):
-        found = test(y, d, z)
+    prepared = overid.Instruments.prepare(y, d, z)
+    for test in (overid.Instruments.sargan, overid.Instruments.hansen):
+        found = test(prepared)
         assert found["p_value"] is None and found["status"] == "not_testable"
 
 
 def test_the_result_says_what_a_pass_does_not_show():
     y, d, z, ignored = world(2)
-    found = overid.sargan(y, d, z)
+    found = overid.Instruments.prepare(y, d, z).sargan()
     assert found["status"] == "described"
     assert "does not show" in found["note"]
     assert found["degrees_of_freedom"] == 2 and found["statistic"] >= 0.0
@@ -80,6 +92,6 @@ def test_the_result_says_what_a_pass_does_not_show():
 def test_inputs_are_checked():
     y, d, z, ignored = world(4)
     with pytest.raises(ValueError):
-        overid.sargan(y[:-1], d, z)
+        overid.Instruments.prepare(y[:-1], d, z).sargan()
     with pytest.raises(ValueError):
-        overid.hansen(y, d, z[:-1])
+        overid.Instruments.prepare(y, d, z[:-1]).hansen()

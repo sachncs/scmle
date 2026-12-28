@@ -96,7 +96,7 @@ optional `attestors` and `attestations` fields
 a format 4 causal charter keeps its hash and signature. The `subgroups` key
 of `identification_report.json` gained `gate`, `statement_gate` and a per
 hypothesis `certified_size`, and the summary in `causal_claims.json` a `gate`;
-`scmle.causal.identification.certified.gate` and `Gate` are
+`scmle.causal.identification.certified.Gate` and `Gate.decide` are
 additions (extension surfaces).
 
 Charter format 10 adds the optional `uncertainty` block

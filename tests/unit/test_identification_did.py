@@ -53,7 +53,7 @@ def test_a_hand_computed_three_period_panel():
         for t, y in enumerate(values):
             rows.append((unit, t, 2.0 if unit < 2 else numpy.nan, y))
     frame = pandas.DataFrame(rows, columns=["id", "t", "g", "y"])
-    out = did.estimate(frame, "id", "t", "g", "y")
+    out = did.Estimate.fit(frame, "id", "t", "g", "y")
     # treated change t1 -> t2: (4, 4) mean 4; control (1, 0) mean 0.5.
     assert out.estimate == pytest.approx(3.5)
     # pre-period t0 vs base t1: treated (1, 1) mean 1; control (1, 1) mean 1.
@@ -67,13 +67,13 @@ def test_a_hand_computed_three_period_panel():
 def test_the_effect_is_recovered_and_the_interval_covers():
     hits = 0
     for seed in range(60):
-        out = did.estimate(panel(seed), "id", "t", "g", "y")
+        out = did.Estimate.fit(panel(seed), "id", "t", "g", "y")
         hits += out.low <= 1.5 <= out.high
     assert hits >= 52
 
 
 def test_event_study_pre_coefficients_are_zero_under_parallel_trends():
-    out = did.estimate(
+    out = did.Estimate.fit(
         panel(1, n_treated=400, n_never=400), "id", "t", "g", "y"
     )
     pre = [
@@ -88,7 +88,7 @@ def test_event_study_pre_coefficients_are_zero_under_parallel_trends():
 
 
 def test_a_trend_violation_biases_the_estimate_and_sensitivity_covers_it():
-    out = did.estimate(
+    out = did.Estimate.fit(
         panel(2, n_treated=800, n_never=800, drift=0.2), "id", "t", "g", "y"
     )
     assert not out.low <= 1.5 <= out.high
@@ -99,7 +99,7 @@ def test_a_trend_violation_biases_the_estimate_and_sensitivity_covers_it():
 
 
 def test_staggered_adoption_uses_only_never_treated_controls():
-    out = did.estimate(
+    out = did.Estimate.fit(
         panel(3, n_treated=200, n_never=300, second=True), "id", "t", "g", "y"
     )
     assert set(out.groups) == {"3.0", "4.0"}
@@ -107,7 +107,7 @@ def test_staggered_adoption_uses_only_never_treated_controls():
 
 
 def test_sensitivity_needs_two_pre_periods():
-    out = did.estimate(panel(4, adopt=1, periods=4), "id", "t", "g", "y")
+    out = did.Estimate.fit(panel(4, adopt=1, periods=4), "id", "t", "g", "y")
     assert out.drift is None and out.breakdown() is None
     with pytest.raises(ValueError, match="two pre-periods"):
         out.sensitivity(1.0)
@@ -116,15 +116,15 @@ def test_sensitivity_needs_two_pre_periods():
 def test_unusable_panels_are_refused():
     frame = panel(5)
     with pytest.raises(ValueError, match="balanced"):
-        did.estimate(frame.iloc[1:], "id", "t", "g", "y")
+        did.Estimate.fit(frame.iloc[1:], "id", "t", "g", "y")
     with pytest.raises(ValueError, match="periods"):
-        did.estimate(frame[frame["t"] < 2], "id", "t", "g", "y")
+        did.Estimate.fit(frame[frame["t"] < 2], "id", "t", "g", "y")
     with pytest.raises(ValueError, match="never-treated"):
-        did.estimate(frame.dropna(subset=["g"]), "id", "t", "g", "y")
+        did.Estimate.fit(frame.dropna(subset=["g"]), "id", "t", "g", "y")
     bad = frame.copy()
     bad.loc[bad.index[0], "g"] = 5.0
     with pytest.raises(ValueError, match="constant"):
-        did.estimate(bad, "id", "t", "g", "y")
+        did.Estimate.fit(bad, "id", "t", "g", "y")
 
 
 class TestJoint:
@@ -148,14 +148,14 @@ class TestJoint:
             (len(first) - 1.0, ((first.var(ddof=1) / len(first),),)),
             (len(second) - 1.0, ((second.var(ddof=1) / len(second),),)),
         ]
-        joint = did.Joint(tuple(shares))
+        joint = did.Joint(blocks=tuple(shares))
         gap = first.mean() - second.mean()
         welch = stats.ttest_ind(first, second, equal_var=False)
         assert joint.test([gap], [0]) == pytest.approx(welch.pvalue)
 
     def test_large_blocks_reach_the_chi_square_reference(self):
         share = ((1.0, 0.2), (0.2, 1.0))
-        joint = did.Joint(((1e9, share),))
+        joint = did.Joint(blocks=((1e9, share),))
         gap = [1.5, -0.5]
         statistic = float(
             numpy.asarray(gap) @ numpy.linalg.inv(share) @ numpy.asarray(gap)
@@ -168,7 +168,9 @@ class TestJoint:
         share = tuple(
             tuple(1.0 if i == j else 0.0 for j in range(4)) for i in range(4)
         )
-        assert did.Joint(((2.0, share),)).test([0.1] * 4, range(4)) is None
+        assert (
+            did.Joint(blocks=((2.0, share),)).test([0.1] * 4, range(4)) is None
+        )
 
     def test_the_joint_test_holds_its_size_on_the_calibration_panel(self):
         rng = numpy.random.default_rng(20261226)
@@ -179,6 +181,6 @@ class TestJoint:
         assert self.LOW <= numpy.mean(rejected) <= self.HIGH
 
     def test_the_estimate_tests_its_own_coefficients(self):
-        out = did.estimate(panel(4, second=True), "id", "t", "g", "y")
+        out = did.Estimate.fit(panel(4, second=True), "id", "t", "g", "y")
         pre = [e for e in out.events if e < -1]
         assert out.joint([0.0] * len(pre), pre) == pytest.approx(out.pretrend)

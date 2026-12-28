@@ -35,15 +35,15 @@ def world(
 def test_the_jump_is_recovered_and_the_interval_covers():
     hits = 0
     for seed in range(60):
-        out = rd.estimate(world(1500, seed), "x", "y", 0.0)
+        out = rd.Estimate.fit(world(1500, seed), "x", "y", 0.0)
         hits += out.low <= 1.0 <= out.high
     assert hits >= 52
 
 
 def test_no_effect_world_does_not_exclude_zero_often():
     rejects = sum(
-        rd.estimate(world(1500, s, tau=0.0), "x", "y", 0.0).low > 0
-        or rd.estimate(world(1500, s, tau=0.0), "x", "y", 0.0).high < 0
+        rd.Estimate.fit(world(1500, s, tau=0.0), "x", "y", 0.0).low > 0
+        or rd.Estimate.fit(world(1500, s, tau=0.0), "x", "y", 0.0).high < 0
         for s in range(40)
     )
     assert rejects <= 6
@@ -52,7 +52,7 @@ def test_no_effect_world_does_not_exclude_zero_often():
 def test_a_known_polynomial_is_fitted_exactly_without_noise():
     x = numpy.linspace(-1, 1, 400)
     y = 1.0 + 2.0 * x + 3.0 * x**2 + 5.0 * (x >= 0)
-    out = rd.estimate(
+    out = rd.Estimate.fit(
         pandas.DataFrame({"x": x, "y": y}), "x", "y", 0.0, bandwidth=0.8
     )
     assert out.corrected == pytest.approx(5.0, abs=1e-8)
@@ -60,14 +60,14 @@ def test_a_known_polynomial_is_fitted_exactly_without_noise():
 
 
 def test_sorting_at_the_cutoff_trips_the_density_check():
-    clean = rd.estimate(world(3000, 1), "x", "y", 0.0)
-    sorted_ = rd.estimate(world(3000, 1, sort=0.15), "x", "y", 0.0)
+    clean = rd.Estimate.fit(world(3000, 1), "x", "y", 0.0)
+    sorted_ = rd.Estimate.fit(world(3000, 1, sort=0.15), "x", "y", 0.0)
     assert clean.density > 0.01
     assert sorted_.density < 0.001
 
 
 def test_placebo_cutoffs_and_balance_and_sensitivity_are_reported():
-    out = rd.estimate(world(3000, 2), "x", "y", 0.0, covariates=("z",))
+    out = rd.Estimate.fit(world(3000, 2), "x", "y", 0.0, covariates=("z",))
     assert set(out.placebos) == {"left_median", "right_median"}
     assert all(p["p"] > 0.001 for p in out.placebos.values())
     assert out.balance["z"]["p"] > 0.001
@@ -79,16 +79,16 @@ def test_placebo_cutoffs_and_balance_and_sensitivity_are_reported():
 def test_small_or_missing_data_is_refused():
     frame = world(1000, 3)
     with pytest.raises(ValueError, match="each side"):
-        rd.estimate(frame, "x", "y", 5.0)
+        rd.Estimate.fit(frame, "x", "y", 5.0)
     with pytest.raises(ValueError, match="missing"):
-        rd.estimate(frame.assign(y=numpy.nan), "x", "y", 0.0)
+        rd.Estimate.fit(frame.assign(y=numpy.nan), "x", "y", 0.0)
 
 
 def test_a_local_fit_uses_the_leverage_corrected_hc3_variance():
     rng = numpy.random.default_rng(4)
     x = rng.uniform(0.0, 1.0, 40)
     y = 1.0 + x + rng.normal(scale=0.3, size=40)
-    fit = rd.polyfit(x, y, 0.8, 2)
+    fit = rd.Fit.polyfit(x, y, 0.8, 2)
     weight = numpy.clip(1.0 - x / 0.8, 0.0, None)
     keep = weight > 0
     design = numpy.vander(x[keep], 3, increasing=True)
@@ -113,8 +113,8 @@ def test_a_jump_is_referred_to_student_t_with_welch_degrees_of_freedom():
     rng = numpy.random.default_rng(5)
     x = rng.uniform(-1.0, 1.0, 300)
     y = x + rng.normal(scale=0.5, size=300)
-    found = rd.discontinuity(x, y, 0.0, 0.4, 0.95)
-    sides = [rd.polyfit(x[m], y[m], 0.4, 2) for m in (x < 0, x >= 0)]
+    found = rd.Cutoff(x=x, y=y, cutoff=0.0, level=0.95).discontinuity(0.4)
+    sides = [rd.Fit.polyfit(x[m], y[m], 0.4, 2) for m in (x < 0, x >= 0)]
     left, right = sides
     dof = (left.variance + right.variance) ** 2 / (
         left.variance**2 / left.dof + right.variance**2 / right.dof

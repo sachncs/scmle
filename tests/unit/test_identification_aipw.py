@@ -19,7 +19,7 @@ def test_the_ate_score_equals_the_hand_computed_toy_table():
     #   3: 2.5-1 - 1*(1-1)/0.5            = 1.5 - 0         = 1.5
     #   4: 3.5-1.5 - 1*(2-1.5)/0.75       = 2 - 0.666667    = 1.333333
     expected = (3 + 6.5 + 1.5 + 4 / 3) / 4
-    theta, influence = aipw.scores("ATE", t, y, e, m0, m1)
+    theta, influence = aipw.Estimand.named("ATE").score(t, y, e, m0, m1)
     assert theta == pytest.approx(expected, abs=1e-12)
     assert influence.sum() == pytest.approx(0.0, abs=1e-12)
 
@@ -32,7 +32,7 @@ def test_the_att_score_equals_the_hand_computed_toy_table():
     m1 = numpy.zeros(4)
     # raw: 2, 3.5, -(1*0)=0, -(1/3 * 0.5) = -1/6; p = 0.5
     expected = (2 + 3.5 + 0 - 0.5 / 3) / 4 / 0.5
-    theta = aipw.scores("ATT", t, y, e, m0, m1)[0]
+    theta = aipw.Estimand.named("ATT").score(t, y, e, m0, m1)[0]
     assert theta == pytest.approx(expected, abs=1e-12)
 
 
@@ -49,9 +49,11 @@ def planted(n: int, seed: int, tau: float = 2.0, confound: float = 1.0):
 
 @pytest.mark.parametrize("learner", aipw.LEARNERS)
 def test_a_planted_effect_is_recovered_with_a_covering_interval(learner):
-    nuis = aipw.prefit(planted(2000, 1), ("a", "b", "c"), "t", "y", 0, learner)
+    nuis = aipw.Nuisances.fit(
+        planted(2000, 1), ("a", "b", "c"), "t", "y", 0, learner
+    )
     for estimand in ("ATE", "ATT"):
-        out = aipw.estimate(nuis, planted(3000, 2), "t", "y", estimand)
+        out = nuis.estimate(planted(3000, 2), "t", "y", estimand)
         assert abs(out.estimate - 2.0) < 4 * out.se
         assert out.se < 0.1
     assert out.nuisance_digest == nuis.digest
@@ -59,31 +61,35 @@ def test_a_planted_effect_is_recovered_with_a_covering_interval(learner):
 
 def test_the_naive_difference_is_biased_and_aipw_is_not():
     frame = planted(4000, 3, confound=1.5)
-    naive = aipw.contrast(frame, "t", "y")
+    naive = aipw.Difference.contrast(frame, "t", "y")
     assert naive.high < 2.0 or naive.low > 2.0
-    nuis = aipw.prefit(
+    nuis = aipw.Nuisances.fit(
         planted(3000, 4, confound=1.5), ("a", "b", "c"), "t", "y"
     )
-    out = aipw.estimate(nuis, frame, "t", "y")
+    out = nuis.estimate(frame, "t", "y")
     assert out.low < 2.0 < out.high
 
 
 def test_nuisances_are_deterministic():
-    one = aipw.prefit(planted(500, 5), ("a", "b"), "t", "y", 3, "boosted")
-    two = aipw.prefit(planted(500, 5), ("a", "b"), "t", "y", 3, "boosted")
+    one = aipw.Nuisances.fit(
+        planted(500, 5), ("a", "b"), "t", "y", 3, "boosted"
+    )
+    two = aipw.Nuisances.fit(
+        planted(500, 5), ("a", "b"), "t", "y", 3, "boosted"
+    )
     assert one.digest == two.digest
 
 
 def test_trimming_changes_the_estimand_and_can_refuse():
-    nuis = aipw.prefit(
+    nuis = aipw.Nuisances.fit(
         planted(1500, 6, confound=2.5), ("a", "b", "c"), "t", "y"
     )
     frame = planted(2000, 7, confound=2.5)
-    trimmed = aipw.estimate(nuis, frame, "t", "y", trim=0.1)
+    trimmed = nuis.estimate(frame, "t", "y", trim=0.1)
     assert trimmed.n < trimmed.received
     assert "estimand changed" in trimmed.population
     with pytest.raises(ValueError, match="minimum share"):
-        aipw.estimate(nuis, frame, "t", "y", trim=0.45, min_share=0.9)
+        nuis.estimate(frame, "t", "y", trim=0.45, min_share=0.9)
 
 
 def test_overlap_gate_flags_extreme_propensities_only():
@@ -91,8 +97,8 @@ def test_overlap_gate_flags_extreme_propensities_only():
     good = rng.uniform(0.2, 0.8, 1000)
     bad = numpy.concatenate([rng.uniform(0.001, 0.02, 300), good[:700]])
     t = (rng.uniform(size=1000) < 0.5).astype(float)
-    assert aipw.propensities(good, t)["passed"]
-    report = aipw.propensities(bad, t)
+    assert aipw.Overlap(e=good, t=t).report()["passed"]
+    report = aipw.Overlap(e=bad, t=t).report()
     assert not report["passed"] and report["share_outside"] >= 0.3
     assert report["ess_treated"] <= report["n"]
 
@@ -100,7 +106,7 @@ def test_overlap_gate_flags_extreme_propensities_only():
 def test_categorical_covariates_are_encoded_with_frozen_levels():
     frame = planted(400, 8)
     frame["g"] = numpy.where(frame["a"] > 0, "up", "down")
-    nuis = aipw.prefit(frame, ("a", "g"), "t", "y")
+    nuis = aipw.Nuisances.fit(frame, ("a", "g"), "t", "y")
     fresh = frame.head(50).copy()
     fresh["g"] = "unseen"
     e, m0, m1 = nuis.predict(fresh)
@@ -110,20 +116,20 @@ def test_categorical_covariates_are_encoded_with_frozen_levels():
 def test_bad_inputs_are_refused():
     frame = planted(100, 9)
     with pytest.raises(ValueError, match="binary"):
-        aipw.prefit(frame.assign(t=frame["t"] * 2), ("a",), "t", "y")
+        aipw.Nuisances.fit(frame.assign(t=frame["t"] * 2), ("a",), "t", "y")
     with pytest.raises(ValueError, match="missing"):
-        aipw.prefit(frame.assign(y=numpy.nan), ("a",), "t", "y")
+        aipw.Nuisances.fit(frame.assign(y=numpy.nan), ("a",), "t", "y")
     with pytest.raises(ValueError, match="learner"):
-        aipw.prefit(frame, ("a",), "t", "y", learner="x")
+        aipw.Nuisances.fit(frame, ("a",), "t", "y", learner="x")
     with pytest.raises(ValueError, match="at least"):
-        aipw.prefit(frame.assign(t=0.0), ("a",), "t", "y")
+        aipw.Nuisances.fit(frame.assign(t=0.0), ("a",), "t", "y")
 
 
 def test_difference_in_means_matches_welch():
     frame = pandas.DataFrame(
         {"t": [1, 1, 1, 0, 0, 0], "y": [5.0, 6.0, 7.0, 1.0, 2.0, 4.0]}
     )
-    out = aipw.contrast(frame, "t", "y")
+    out = aipw.Difference.contrast(frame, "t", "y")
     assert out.estimate == pytest.approx(6.0 - 7.0 / 3)
     from scipy import stats
 

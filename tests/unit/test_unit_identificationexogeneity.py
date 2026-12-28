@@ -68,7 +68,7 @@ def test_an_instrument_prepare_records_the_first_stage_on_x():
     x = iv_world(2000, 1)
     adapter = exogeneity.Instrument(iv_block(), x, 0, "linear", 0.01)
     adapter.prepare()
-    fit = iv.estimate(x, "d", "y", "z", ("w",), 0.95)
+    fit = iv.Estimate.fit(x, "d", "y", "z", ("w",), 0.95)
     assert adapter.design == {
         "first_stage_F_on_x": fit.fstat,
         "threshold": iv.F_THRESHOLD,
@@ -91,7 +91,7 @@ def test_an_instrument_estimate_equals_the_engine_and_keeps_weakness():
     adapter = exogeneity.Instrument(iv_block(), x, 0, "linear", 0.01)
     adapter.prepare()
     est = adapter.estimate(c, 0.9)
-    fit = iv.estimate(c, "d", "y", "z", ("w",), 0.9)
+    fit = iv.Estimate.fit(c, "d", "y", "z", ("w",), 0.9)
     assert (est.estimate, est.se, est.low, est.high, est.n) == (
         fit.estimate,
         fit.se,
@@ -115,7 +115,7 @@ def test_an_instrument_reckoning_uses_the_two_stage_interval():
     c = iv_world(1500, 5)
     adapter = exogeneity.Instrument(iv_block(), c, 0, "linear", 0.01)
     est = adapter.reckon(c, 0.9, "nco")
-    fit = iv.estimate(c, "d", "nco", "z", ("w",), 0.9)
+    fit = iv.Estimate.fit(c, "d", "nco", "z", ("w",), 0.9)
     assert (est.estimate, est.se, est.low, est.high, est.n) == (
         fit.estimate,
         fit.se,
@@ -186,7 +186,7 @@ def test_a_discontinuity_prepare_freezes_the_bandwidth_from_x():
     x = rd_world(3000, 1)
     adapter = exogeneity.Discontinuity(rd_block(), x, 0, "linear", 0.01)
     adapter.prepare()
-    fit = rd.estimate(x, "x", "y", 0.0, covariates=("pre",))
+    fit = rd.Estimate.fit(x, "x", "y", 0.0, covariates=("pre",))
     assert adapter.bandwidth == fit.bandwidth
     assert adapter.design == {
         "bandwidth": fit.bandwidth,
@@ -220,7 +220,7 @@ def prepared_rd():
 def test_a_discontinuity_estimate_is_bias_corrected_at_the_frozen_bandwidth():
     adapter, c = prepared_rd()
     est = adapter.estimate(c, 0.9)
-    fit = rd.estimate(c, "x", "y", 0.0, 0.9, adapter.bandwidth)
+    fit = rd.Estimate.fit(c, "x", "y", 0.0, 0.9, adapter.bandwidth)
     assert (est.estimate, est.se, est.low, est.high, est.n) == (
         fit.corrected,
         fit.se,
@@ -233,7 +233,7 @@ def test_a_discontinuity_estimate_is_bias_corrected_at_the_frozen_bandwidth():
         "bandwidth": adapter.bandwidth,
     }
     other = adapter.reckon(c, 0.9, "pre")
-    pre = rd.estimate(c, "x", "pre", 0.0, 0.9, adapter.bandwidth)
+    pre = rd.Estimate.fit(c, "x", "pre", 0.0, 0.9, adapter.bandwidth)
     assert (other.estimate, other.se, other.n) == (
         pre.corrected,
         pre.se,
@@ -245,7 +245,7 @@ def test_a_discontinuity_estimate_is_bias_corrected_at_the_frozen_bandwidth():
 def test_discontinuity_controls_are_placebos_then_balance_tests():
     adapter, c = prepared_rd()
     tests = adapter.controls(c, 0.9)
-    fit = rd.estimate(c, "x", "y", 0.0, 0.9, adapter.bandwidth, ("pre",))
+    fit = rd.Estimate.fit(c, "x", "y", 0.0, 0.9, adapter.bandwidth, ("pre",))
     expected = [
         (f"placebo_cutoff:{name}", "placebo", float(row["p"]))
         for name, row in fit.placebos.items()
@@ -260,7 +260,7 @@ def test_discontinuity_controls_are_placebos_then_balance_tests():
 def test_discontinuity_sensitivity_reports_bandwidth_stability():
     adapter, c = prepared_rd()
     out = adapter.sensitivity(c, 0.9)
-    fit = rd.estimate(c, "x", "y", 0.0, 0.9, adapter.bandwidth)
+    fit = rd.Estimate.fit(c, "x", "y", 0.0, 0.9, adapter.bandwidth)
     stable = all(
         (r["low"] <= 0 <= r["high"]) == (fit.low <= 0 <= fit.high)
         for r in fit.sensitivity.values()

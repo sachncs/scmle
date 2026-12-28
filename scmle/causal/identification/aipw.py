@@ -26,11 +26,14 @@ declared covariates, positivity, no interference); none of them is checked
 by this module.
 """
 
+import abc
 import dataclasses
 import hashlib
+import logging
 from typing import Any
 from typing import cast
 from typing import ClassVar
+from typing import Self
 
 import numpy
 import pandas
@@ -43,7 +46,8 @@ from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.evaluation.sequential import weighting
 
-LEARNERS = ("linear", "boosted")
+logger = logging.getLogger(__name__)
+
 OVERLAP_EPS = 0.05
 OVERLAP_SHARE = 0.05
 MIN_ARM = 10
@@ -51,7 +55,7 @@ CLIP = 1e-6
 MIN_SCORED_ARM_ROWS = 2
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Design:
     """A frozen map from covariate columns to a numeric matrix.
 
@@ -69,9 +73,7 @@ class Design:
     levels: tuple[tuple[str, tuple[str, ...]], ...]
 
     @classmethod
-    def build(
-        cls, frame: pandas.DataFrame, columns: tuple[str, ...]
-    ) -> "Design":
+    def build(cls, frame: pandas.DataFrame, columns: tuple[str, ...]) -> Self:
         """Reads the column kinds from `frame`.
 
         Args:
@@ -92,7 +94,7 @@ class Design:
             else:
                 seen = sorted(frame[name].astype(str).unique())
                 levels.append((name, tuple(seen)))
-        return cls(tuple(numeric), tuple(levels))
+        return cls(numeric=tuple(numeric), levels=tuple(levels))
 
     def matrix(self, frame: pandas.DataFrame) -> numpy.ndarray:
         """Encodes the rows of `frame` under this design.
@@ -121,7 +123,337 @@ class Design:
         return matrix
 
 
-@dataclasses.dataclass(frozen=True)
+class Learner(abc.ABC):
+    """The unfitted nuisance models of one learner kind.
+
+    Each subclass names itself in `name` and is registered under it, so
+    `named` finds the learner a charter or caller asks for.
+
+    Attributes:
+        seed: Random seed of learners that draw random numbers.
+    """
+
+    name: ClassVar[str] = ""
+    registry: ClassVar[dict[str, type["Learner"]]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers the subclass under its `name`.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        Learner.registry[cls.name] = cls
+
+    def __init__(self, seed: int) -> None:
+        """Stores the seed.
+
+        Args:
+            seed: Random seed of learners that draw random numbers.
+        """
+        self.seed = seed
+
+    @classmethod
+    def named(cls, name: str, seed: int) -> "Learner":
+        """Builds the registered learner called `name`.
+
+        Args:
+            name: `linear` (logistic and ridge regression) or `boosted`
+                (gradient boosting).
+            seed: Random seed of the boosted learners.
+
+        Returns:
+            The learner.
+
+        Raises:
+            InputError: If `name` is not a registered learner.
+        """
+        if name not in cls.registry:
+            logger.debug("unknown nuisance learner refused")
+            raise errors.InputError(
+                f"learner must be one of {tuple(cls.registry)}"
+            )
+        return cls.registry[name](seed)
+
+    @abc.abstractmethod
+    def classifier(self) -> Any:
+        """Builds an unfitted propensity classifier.
+
+        Returns:
+            A scikit-learn classifier with `predict_proba`.
+        """
+
+    @abc.abstractmethod
+    def regressor(self) -> Any:
+        """Builds an unfitted outcome regressor.
+
+        Returns:
+            A scikit-learn regressor.
+        """
+
+
+class Linear(Learner):
+    """Logistic regression for the propensity, ridge for the outcomes."""
+
+    name = "linear"
+
+    def classifier(self) -> Any:
+        """Builds an unfitted logistic regression.
+
+        Returns:
+            The classifier.
+        """
+        return linear_model.LogisticRegression(C=10.0, max_iter=2000)
+
+    def regressor(self) -> Any:
+        """Builds an unfitted ridge regression.
+
+        Returns:
+            The regressor.
+        """
+        return linear_model.Ridge(alpha=1.0)
+
+
+class Boosted(Learner):
+    """Gradient boosting for the propensity and the outcomes."""
+
+    name = "boosted"
+
+    def classifier(self) -> Any:
+        """Builds an unfitted gradient-boosting classifier.
+
+        Returns:
+            The classifier, seeded with `seed`.
+        """
+        return ensemble.GradientBoostingClassifier(
+            n_estimators=100, max_depth=2, random_state=self.seed
+        )
+
+    def regressor(self) -> Any:
+        """Builds an unfitted gradient-boosting regressor.
+
+        Returns:
+            The regressor, seeded with `seed`.
+        """
+        return ensemble.GradientBoostingRegressor(
+            n_estimators=100, max_depth=2, random_state=self.seed
+        )
+
+
+LEARNERS = tuple(Learner.registry)
+
+
+class Estimand(abc.ABC):
+    """The target of an AIPW estimate, registered by its `name`.
+
+    Each subclass supplies the point estimate and the per-row influence
+    values of its doubly robust score.
+    """
+
+    name: ClassVar[str] = ""
+    registry: ClassVar[dict[str, type["Estimand"]]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers the subclass under its `name`.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        Estimand.registry[cls.name] = cls
+
+    @classmethod
+    def named(cls, name: str) -> "Estimand":
+        """Builds the registered estimand called `name`.
+
+        Args:
+            name: `ATE` or `ATT`.
+
+        Returns:
+            The estimand.
+
+        Raises:
+            InputError: If `name` is neither `ATE` nor `ATT`.
+        """
+        if name not in cls.registry:
+            logger.debug("unknown estimand refused")
+            raise errors.InputError("estimand must be ATE or ATT")
+        return cls.registry[name]()
+
+    @abc.abstractmethod
+    def score(
+        self,
+        t: numpy.ndarray,
+        y: numpy.ndarray,
+        e: numpy.ndarray,
+        m0: numpy.ndarray,
+        m1: numpy.ndarray,
+    ) -> tuple[float, numpy.ndarray]:
+        """Computes the point estimate and the per-row influence values.
+
+        Args:
+            t: Binary treatment.
+            y: Outcome.
+            e: Propensity scores.
+            m0: Control outcome predictions.
+            m1: Treated outcome predictions.
+
+        Returns:
+            The estimate and the per-row influence values.
+        """
+
+
+class Ate(Estimand):
+    """The average effect over the whole population of the rows."""
+
+    name = "ATE"
+
+    def score(
+        self,
+        t: numpy.ndarray,
+        y: numpy.ndarray,
+        e: numpy.ndarray,
+        m0: numpy.ndarray,
+        m1: numpy.ndarray,
+    ) -> tuple[float, numpy.ndarray]:
+        """Computes the AIPW mean and its centred scores.
+
+        Args:
+            t: Binary treatment.
+            y: Outcome.
+            e: Propensity scores.
+            m0: Control outcome predictions.
+            m1: Treated outcome predictions.
+
+        Returns:
+            The mean of the orthogonal score and the centred scores.
+        """
+        psi = m1 - m0 + t * (y - m1) / e - (1 - t) * (y - m0) / (1 - e)
+        return float(psi.mean()), psi - psi.mean()
+
+
+class Att(Estimand):
+    """The average effect on the treated rows."""
+
+    name = "ATT"
+
+    def score(
+        self,
+        t: numpy.ndarray,
+        y: numpy.ndarray,
+        e: numpy.ndarray,
+        m0: numpy.ndarray,
+        m1: numpy.ndarray,  # noqa: ARG002 -- overrides Estimand.score, which fixes this signature
+    ) -> tuple[float, numpy.ndarray]:
+        """Computes the effect on the treated and its influence values.
+
+        Args:
+            t: Binary treatment.
+            y: Outcome.
+            e: Propensity scores.
+            m0: Control outcome predictions.
+            m1: Treated outcome predictions (not read).
+
+        Returns:
+            The estimate and the per-row influence values.
+        """
+        p = t.mean()
+        raw = t * (y - m0) - (1 - t) * e / (1 - e) * (y - m0)
+        theta = float(raw.mean() / p)
+        phi = (t * (y - m0 - theta) - (1 - t) * e / (1 - e) * (y - m0)) / p
+        return theta, phi
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Overlap:
+    """The propensity scores of a set of rows and the overlap gate on them.
+
+    Attributes:
+        e: Propensity scores.
+        t: Binary treatment.
+        eps: Lower propensity bound of the gate (the upper is `1 - eps`).
+    """
+
+    e: numpy.ndarray
+    t: numpy.ndarray
+    eps: float = OVERLAP_EPS
+
+    def weights(self) -> numpy.ndarray:
+        """Computes the inverse-probability weight of each row.
+
+        Returns:
+            `1 / e` for treated rows and `1 / (1 - e)` for control rows.
+        """
+        return numpy.where(self.t == 1, 1.0 / self.e, 1.0 / (1.0 - self.e))
+
+    def imbalance(self, matrix: numpy.ndarray) -> numpy.ndarray:
+        """Computes absolute standardized mean differences after IPW.
+
+        Args:
+            matrix: Covariate matrix, one column per covariate.
+
+        Returns:
+            One value per column: the absolute difference of the weighted
+            treated and control means (each weighted by the inverse
+            probability of its arm) divided by the pooled unweighted
+            standard deviation (0 when that is zero).
+        """
+        t = self.t
+        w = self.weights()
+        out = numpy.zeros(matrix.shape[1])
+        for j in range(matrix.shape[1]):
+            col = matrix[:, j]
+            m1 = numpy.average(col[t == 1], weights=w[t == 1])
+            m0 = numpy.average(col[t == 0], weights=w[t == 0])
+            pooled = numpy.sqrt((col[t == 1].var() + col[t == 0].var()) / 2)
+            out[j] = abs(m1 - m0) / pooled if pooled > 0 else 0.0
+        return out
+
+    def report(self, matrix: numpy.ndarray | None = None) -> dict[str, Any]:
+        """Reports propensity range, extreme share, Kish ESS and balance.
+
+        `passed` is the pre-registered overlap gate: at most
+        `OVERLAP_SHARE` of the units may have a propensity outside
+        `[eps, 1 - eps]`.
+
+        Args:
+            matrix: Covariate matrix for the weighted balance, or None.
+
+        Returns:
+            A mapping with the propensity range, the share outside the
+            bounds, the effective sample sizes of the arms, the row count,
+            `passed`, and the largest weighted standardized difference
+            (`max_weighted_smd`) only when a matrix with at least one column
+            is given.
+        """
+        e, t, eps = self.e, self.t, self.eps
+        outside = (e < eps) | (e > 1 - eps)
+        w = self.weights()
+        report: dict[str, Any] = {
+            "min_propensity": float(e.min()),
+            "max_propensity": float(e.max()),
+            "eps": eps,
+            "share_outside": float(outside.mean()),
+            "gate_share": OVERLAP_SHARE,
+            "ess_treated": weighting.Weights(values=w[t == 1]).kish(),
+            "ess_control": weighting.Weights(values=w[t == 0]).kish(),
+            "n": len(e),
+            "passed": bool(outside.mean() <= OVERLAP_SHARE),
+        }
+        if matrix is not None and matrix.shape[1]:
+            smd = self.imbalance(matrix)
+            report["max_weighted_smd"] = float(smd.max())
+        logger.info(
+            "overlap gate %s: %.4f of the rows outside [%.3f, %.3f]",
+            "passed" if report["passed"] else "failed",
+            report["share_outside"],
+            eps,
+            1 - eps,
+        )
+        return report
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Nuisances:
     """Frozen propensity and outcome models, fitted on `X` only.
 
@@ -162,196 +494,173 @@ class Nuisances:
             self.treated.predict(matrix),
         )
 
+    @staticmethod
+    def binary(values: pandas.Series, name: str) -> numpy.ndarray:
+        """Reads a binary column as a 0/1 float array.
 
-def spawn(learner: str, seed: int) -> tuple[Any, Any]:
-    """Builds an unfitted propensity classifier and outcome regressor.
+        Args:
+            values: The column.
+            name: Column name used in the error message.
 
-    Args:
-        learner: `linear` (logistic and ridge regression) or `boosted`
-            (gradient boosting).
-        seed: Random seed of the boosted learners.
+        Returns:
+            The values as floats.
 
-    Returns:
-        The propensity classifier and the outcome regressor.
+        Raises:
+            ValueError: If a value is neither 0 nor 1.
+        """
+        array = values.to_numpy(dtype=float)
+        if not numpy.isin(array, (0.0, 1.0)).all():
+            logger.debug("non-binary column refused")
+            raise errors.InputError(f"{name} must be binary (0 or 1)")
+        return array
 
-    Raises:
-        ValueError: If `learner` is not a known learner.
-    """
-    if learner == "linear":
-        return (
-            linear_model.LogisticRegression(C=10.0, max_iter=2000),
-            linear_model.Ridge(alpha=1.0),
-        )
-    if learner == "boosted":
-        return (
-            ensemble.GradientBoostingClassifier(
-                n_estimators=100, max_depth=2, random_state=seed
+    @classmethod
+    def fit(
+        cls,
+        frame: pandas.DataFrame,
+        covariates: tuple[str, ...],
+        treatment: str,
+        outcome: str,
+        seed: int = 0,
+        learner: str = "linear",
+    ) -> Self:
+        """Fits and freezes the nuisance models on the exploration rows.
+
+        Args:
+            frame: Exploration rows.
+            covariates: Adjustment columns; with none, a constant column is
+                used.
+            treatment: Binary treatment column.
+            outcome: Outcome column.
+            seed: Random seed of the boosted learners.
+            learner: `linear` or `boosted`.
+
+        Returns:
+            The frozen models, their encoding and scaler, and a digest of their
+            predictions on the fitting rows.
+
+        Raises:
+            ValueError: If the outcome has missing values or an arm has fewer
+                than the minimum number of rows. A non-binary treatment, an
+                unknown learner or missing covariates are also refused with a
+                `ValueError`.
+        """
+        t = cls.binary(frame[treatment], treatment)
+        y = frame[outcome].to_numpy(dtype=float)
+        if not numpy.isfinite(y).all():
+            raise errors.InputError("the outcome must not hold missing values")
+        if min(t.sum(), len(t) - t.sum()) < MIN_ARM:
+            raise errors.InputError(f"each arm needs at least {MIN_ARM} rows")
+        design = Design.build(frame, covariates)
+        raw = design.matrix(frame)
+        if raw.shape[1] == 0:
+            raw = numpy.zeros((len(frame), 1))
+        scaler = preprocessing.StandardScaler().fit(raw)
+        matrix = scaler.transform(raw)
+        kind = Learner.named(learner, seed)
+        classifier = kind.classifier().fit(matrix, t)
+        control = kind.regressor().fit(matrix[t == 0], y[t == 0])
+        treated = kind.regressor().fit(matrix[t == 1], y[t == 1])
+        e = classifier.predict_proba(matrix)[:, 1]
+        probe = numpy.round(
+            numpy.concatenate(
+                [e, control.predict(matrix), treated.predict(matrix)]
             ),
-            ensemble.GradientBoostingRegressor(
-                n_estimators=100, max_depth=2, random_state=seed
-            ),
+            10,
         )
-    raise errors.InputError(f"learner must be one of {LEARNERS}")
+        digest = hashlib.sha256(probe.tobytes()).hexdigest()
+        logger.info(
+            "nuisances fitted on %d rows with the %s learner", len(t), learner
+        )
+        return cls(
+            design=design,
+            scaler=scaler,
+            propensity=classifier,
+            control=control,
+            treated=treated,
+            learner=learner,
+            digest=digest,
+        )
+
+    def estimate(
+        self,
+        frame: pandas.DataFrame,
+        treatment: str,
+        outcome: str,
+        estimand: str = "ATE",
+        level: float = 0.95,
+        trim: float = 0.0,
+        min_share: float = 0.5,
+    ) -> "Estimate":
+        """Scores the frozen nuisances on `frame` (the confirmation rows).
+
+        Args:
+            frame: Rows never used to fit them.
+            treatment: Binary treatment column.
+            outcome: Outcome column.
+            estimand: `ATE` or `ATT`.
+            level: Confidence level of the Wald interval.
+            trim: Drop units whose propensity is outside `[trim, 1 - trim]`.
+            min_share: Smallest share of rows that may remain after trimming.
+
+        Returns:
+            The estimate with its Wald interval, the overlap report on the
+            scored rows and the digest of the frozen models.
+
+        Raises:
+            ValueError: If trimming leaves less than `min_share` of the
+                rows, an arm has fewer than two scored rows, or the outcome
+                has missing values. A non-binary treatment or an unknown
+                estimand is also refused with a `ValueError`.
+        """
+        t = self.binary(frame[treatment], treatment)
+        y = frame[outcome].to_numpy(dtype=float)
+        if not numpy.isfinite(y).all():
+            raise errors.InputError("the outcome must not hold missing values")
+        e, m0, m1 = self.predict(frame)
+        keep = (
+            (e >= trim) & (e <= 1 - trim)
+            if trim > 0
+            else numpy.ones(len(e), bool)
+        )
+        if keep.mean() < min_share:
+            raise errors.InputError(
+                f"trimming at {trim} keeps {keep.mean():.3f} of the rows, "
+                f"below the declared minimum share {min_share}"
+            )
+        if min(t[keep].sum(), keep.sum() - t[keep].sum()) < MIN_SCORED_ARM_ROWS:
+            raise errors.InputError("each arm needs at least two scored rows")
+        t, y, e, m0, m1 = (a[keep] for a in (t, y, e, m0, m1))
+        theta, influence = Estimand.named(estimand).score(t, y, e, m0, m1)
+        n = int(keep.sum())
+        se = float(numpy.sqrt(influence.var(ddof=1) / n))
+        z = float(stats.norm.ppf(0.5 + level / 2))
+        matrix = cast(
+            "numpy.ndarray",
+            self.scaler.transform(self.design.matrix(frame)),
+        )[keep]
+        population = "the full population of the rows"
+        if trim > 0:
+            population = (
+                "the overlap population (propensity within "
+                f"[{trim}, {1 - trim}]); the estimand changed by trimming"
+            )
+        return Estimate(
+            estimand=estimand,
+            estimate=theta,
+            se=se,
+            low=theta - z * se,
+            high=theta + z * se,
+            level=level,
+            n=n,
+            received=len(frame),
+            overlap=Overlap(e=e, t=t).report(matrix),
+            population=population,
+            nuisance_digest=self.digest,
+        )
 
 
-def binary(values: pandas.Series, name: str) -> numpy.ndarray:
-    """Reads a binary column as a 0/1 float array.
-
-    Args:
-        values: The column.
-        name: Column name used in the error message.
-
-    Returns:
-        The values as floats.
-
-    Raises:
-        ValueError: If a value is neither 0 nor 1.
-    """
-    array = values.to_numpy(dtype=float)
-    if not numpy.isin(array, (0.0, 1.0)).all():
-        raise errors.InputError(f"{name} must be binary (0 or 1)")
-    return array
-
-
-def prefit(
-    frame: pandas.DataFrame,
-    covariates: tuple[str, ...],
-    treatment: str,
-    outcome: str,
-    seed: int = 0,
-    learner: str = "linear",
-) -> Nuisances:
-    """Fits and freezes the nuisance models on the exploration rows.
-
-    Args:
-        frame: Exploration rows.
-        covariates: Adjustment columns; with none, a constant column is used.
-        treatment: Binary treatment column.
-        outcome: Outcome column.
-        seed: Random seed of the boosted learners.
-        learner: `linear` or `boosted`.
-
-    Returns:
-        The frozen models, their encoding and scaler, and a digest of their
-        predictions on the fitting rows.
-
-    Raises:
-        ValueError: If the outcome has missing values or an arm has fewer
-            than the minimum number of rows. A non-binary treatment, an
-            unknown learner or missing covariates are also refused with a
-            `ValueError`.
-    """
-    t = binary(frame[treatment], treatment)
-    y = frame[outcome].to_numpy(dtype=float)
-    if not numpy.isfinite(y).all():
-        raise errors.InputError("the outcome must not hold missing values")
-    if min(t.sum(), len(t) - t.sum()) < MIN_ARM:
-        raise errors.InputError(f"each arm needs at least {MIN_ARM} rows")
-    design = Design.build(frame, covariates)
-    raw = design.matrix(frame)
-    if raw.shape[1] == 0:
-        raw = numpy.zeros((len(frame), 1))
-    scaler = preprocessing.StandardScaler().fit(raw)
-    matrix = scaler.transform(raw)
-    classifier = spawn(learner, seed)[0].fit(matrix, t)
-    control = spawn(learner, seed)[1].fit(matrix[t == 0], y[t == 0])
-    treated = spawn(learner, seed)[1].fit(matrix[t == 1], y[t == 1])
-    e = classifier.predict_proba(matrix)[:, 1]
-    probe = numpy.round(
-        numpy.concatenate(
-            [e, control.predict(matrix), treated.predict(matrix)]
-        ),
-        10,
-    )
-    digest = hashlib.sha256(probe.tobytes()).hexdigest()
-    return Nuisances(
-        design, scaler, classifier, control, treated, learner, digest
-    )
-
-
-def kish(weights: numpy.ndarray) -> float:
-    """Computes the Kish effective sample size `(sum w)^2 / sum w^2`.
-
-    Args:
-        weights: The weights.
-
-    Returns:
-        The squared sum of the weights over the sum of their squares, or 0.0
-        when the sum of squares is not positive.
-    """
-    return weighting.Weights(values=numpy.asarray(weights, dtype=float)).kish()
-
-
-def imbalance(
-    matrix: numpy.ndarray, t: numpy.ndarray, e: numpy.ndarray
-) -> numpy.ndarray:
-    """Computes absolute standardized mean differences after IPW.
-
-    Args:
-        matrix: Covariate matrix, one column per covariate.
-        t: Binary treatment, one entry per row.
-        e: Propensity score, one entry per row.
-
-    Returns:
-        One value per column: the absolute difference of the weighted
-        treated and control means (each weighted by the inverse probability
-        of its arm) divided by the pooled unweighted standard deviation (0
-        when that is zero).
-    """
-    w = numpy.where(t == 1, 1.0 / e, 1.0 / (1.0 - e))
-    out = numpy.zeros(matrix.shape[1])
-    for j in range(matrix.shape[1]):
-        col = matrix[:, j]
-        m1 = numpy.average(col[t == 1], weights=w[t == 1])
-        m0 = numpy.average(col[t == 0], weights=w[t == 0])
-        pooled = numpy.sqrt((col[t == 1].var() + col[t == 0].var()) / 2)
-        out[j] = abs(m1 - m0) / pooled if pooled > 0 else 0.0
-    return out
-
-
-def propensities(
-    e: numpy.ndarray,
-    t: numpy.ndarray,
-    matrix: numpy.ndarray | None = None,
-    eps: float = OVERLAP_EPS,
-) -> dict[str, Any]:
-    """Reports propensity range, extreme share, Kish ESS and weighted balance.
-
-    `passed` is the pre-registered overlap gate: at most `OVERLAP_SHARE` of
-    the units may have a propensity outside `[eps, 1 - eps]`.
-
-    Args:
-        e: Propensity scores.
-        t: Binary treatment.
-        matrix: Covariate matrix for the weighted balance, or None.
-        eps: Lower propensity bound of the gate (the upper is `1 - eps`).
-
-    Returns:
-        A mapping with the propensity range, the share outside the bounds,
-        the effective sample sizes of the arms, the row count, `passed`, and
-        the largest weighted standardized difference (`max_weighted_smd`) only
-        when a matrix with at least one column is given.
-    """
-    outside = (e < eps) | (e > 1 - eps)
-    w = numpy.where(t == 1, 1.0 / e, 1.0 / (1.0 - e))
-    report: dict[str, Any] = {
-        "min_propensity": float(e.min()),
-        "max_propensity": float(e.max()),
-        "eps": eps,
-        "share_outside": float(outside.mean()),
-        "gate_share": OVERLAP_SHARE,
-        "ess_treated": kish(w[t == 1]),
-        "ess_control": kish(w[t == 0]),
-        "n": len(e),
-        "passed": bool(outside.mean() <= OVERLAP_SHARE),
-    }
-    if matrix is not None and matrix.shape[1]:
-        smd = imbalance(matrix, t, e)
-        report["max_weighted_smd"] = float(smd.max())
-    return report
-
-
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Estimate:
     """An AIPW estimate on the confirmation rows.
 
@@ -402,121 +711,7 @@ class Estimate:
         return self.spelling.write(dataclasses.asdict(self))
 
 
-def scores(
-    estimand: str,
-    t: numpy.ndarray,
-    y: numpy.ndarray,
-    e: numpy.ndarray,
-    m0: numpy.ndarray,
-    m1: numpy.ndarray,
-) -> tuple[float, numpy.ndarray]:
-    """Computes the point estimate and the per-row influence values.
-
-    Args:
-        estimand: `ATE` or `ATT`.
-        t: Binary treatment.
-        y: Outcome.
-        e: Propensity scores.
-        m0: Control outcome predictions.
-        m1: Treated outcome predictions.
-
-    Returns:
-        The estimate and the per-row influence values (the centred scores
-        for `ATE`).
-
-    Raises:
-        ValueError: If `estimand` is neither `ATE` nor `ATT`.
-    """
-    if estimand == "ATE":
-        psi = m1 - m0 + t * (y - m1) / e - (1 - t) * (y - m0) / (1 - e)
-        return float(psi.mean()), psi - psi.mean()
-    if estimand == "ATT":
-        p = t.mean()
-        raw = t * (y - m0) - (1 - t) * e / (1 - e) * (y - m0)
-        theta = float(raw.mean() / p)
-        phi = (t * (y - m0 - theta) - (1 - t) * e / (1 - e) * (y - m0)) / p
-        return theta, phi
-    raise errors.InputError("estimand must be ATE or ATT")
-
-
-def estimate(
-    nuisances: Nuisances,
-    frame: pandas.DataFrame,
-    treatment: str,
-    outcome: str,
-    estimand: str = "ATE",
-    level: float = 0.95,
-    trim: float = 0.0,
-    min_share: float = 0.5,
-) -> Estimate:
-    """Scores the frozen nuisances on `frame` (the confirmation rows).
-
-    Args:
-        nuisances: Models fitted on `X`.
-        frame: Rows never used to fit them.
-        treatment: Binary treatment column.
-        outcome: Outcome column.
-        estimand: `ATE` or `ATT`.
-        level: Confidence level of the Wald interval.
-        trim: Drop units whose propensity is outside `[trim, 1 - trim]`.
-        min_share: Smallest share of rows that may remain after trimming.
-
-    Returns:
-        The estimate with its Wald interval, the overlap report on the
-        scored rows and the digest of the frozen models.
-
-    Raises:
-        ValueError: If trimming leaves less than `min_share` of the rows,
-            an arm has fewer than two scored rows, or the outcome has missing
-            values. A non-binary treatment or an unknown estimand is also
-            refused with a `ValueError`.
-    """
-    t = binary(frame[treatment], treatment)
-    y = frame[outcome].to_numpy(dtype=float)
-    if not numpy.isfinite(y).all():
-        raise errors.InputError("the outcome must not hold missing values")
-    e, m0, m1 = nuisances.predict(frame)
-    keep = (
-        (e >= trim) & (e <= 1 - trim) if trim > 0 else numpy.ones(len(e), bool)
-    )
-    if keep.mean() < min_share:
-        raise errors.InputError(
-            f"trimming at {trim} keeps {keep.mean():.3f} of the rows, below "
-            f"the declared minimum share {min_share}"
-        )
-    if min(t[keep].sum(), keep.sum() - t[keep].sum()) < MIN_SCORED_ARM_ROWS:
-        raise errors.InputError("each arm needs at least two scored rows")
-    t, y, e, m0, m1 = (a[keep] for a in (t, y, e, m0, m1))
-    theta, influence = scores(estimand, t, y, e, m0, m1)
-    n = int(keep.sum())
-    se = float(numpy.sqrt(influence.var(ddof=1) / n))
-    z = float(stats.norm.ppf(0.5 + level / 2))
-    matrix = cast(
-        "numpy.ndarray",
-        nuisances.scaler.transform(nuisances.design.matrix(frame)),
-    )[keep]
-    population = "the full population of the rows"
-    if trim > 0:
-        population = (
-            f"the overlap population (propensity within [{trim}, {1 - trim}]);"
-            " the estimand changed by trimming"
-        )
-    return Estimate(
-        estimand=estimand,
-        estimate=theta,
-        se=se,
-        low=theta - z * se,
-        high=theta + z * se,
-        level=level,
-        n=n,
-        received=len(frame),
-        overlap=propensities(e, t, matrix),
-        population=population,
-        nuisance_digest=nuisances.digest,
-    )
-
-
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Difference:
     """A difference in means (randomized assignment).
 
@@ -546,41 +741,45 @@ class Difference:
         """
         return dataclasses.asdict(self)
 
+    @classmethod
+    def contrast(
+        cls,
+        frame: pandas.DataFrame,
+        treatment: str,
+        outcome: str,
+        level: float = 0.95,
+    ) -> Self:
+        """Computes the treated minus control mean with the Neyman variance.
 
-def contrast(
-    frame: pandas.DataFrame, treatment: str, outcome: str, level: float = 0.95
-) -> Difference:
-    """Computes the treated minus control mean with the Neyman variance.
+        Args:
+            frame: Rows with the treatment and outcome.
+            treatment: Binary treatment column.
+            outcome: Outcome column.
+            level: Confidence level.
 
-    Args:
-        frame: Rows with the treatment and outcome.
-        treatment: Binary treatment column.
-        outcome: Outcome column.
-        level: Confidence level.
+        Returns:
+            The difference, its Neyman standard error and a Welch t interval.
 
-    Returns:
-        The difference, its Neyman standard error and a Welch t interval.
-
-    Raises:
-        ValueError: If an arm has fewer than two rows. A non-binary
-            treatment is also refused with a `ValueError`.
-    """
-    t = binary(frame[treatment], treatment)
-    y = frame[outcome].to_numpy(dtype=float)
-    y1, y0 = y[t == 1], y[t == 0]
-    if min(len(y1), len(y0)) < MIN_SCORED_ARM_ROWS:
-        raise errors.InputError("each arm needs at least two rows")
-    v1, v0 = y1.var(ddof=1) / len(y1), y0.var(ddof=1) / len(y0)
-    se = float(numpy.sqrt(v1 + v0))
-    df = (v1 + v0) ** 2 / (v1**2 / (len(y1) - 1) + v0**2 / (len(y0) - 1))
-    quantile = float(stats.t.ppf(0.5 + level / 2, df))
-    diff = float(y1.mean() - y0.mean())
-    return Difference(
-        diff,
-        se,
-        diff - quantile * se,
-        diff + quantile * se,
-        level,
-        len(y),
-        float(df),
-    )
+        Raises:
+            ValueError: If an arm has fewer than two rows. A non-binary
+                treatment is also refused with a `ValueError`.
+        """
+        t = Nuisances.binary(frame[treatment], treatment)
+        y = frame[outcome].to_numpy(dtype=float)
+        y1, y0 = y[t == 1], y[t == 0]
+        if min(len(y1), len(y0)) < MIN_SCORED_ARM_ROWS:
+            raise errors.InputError("each arm needs at least two rows")
+        v1, v0 = y1.var(ddof=1) / len(y1), y0.var(ddof=1) / len(y0)
+        se = float(numpy.sqrt(v1 + v0))
+        df = (v1 + v0) ** 2 / (v1**2 / (len(y1) - 1) + v0**2 / (len(y0) - 1))
+        quantile = float(stats.t.ppf(0.5 + level / 2, df))
+        diff = float(y1.mean() - y0.mean())
+        return cls(
+            estimate=diff,
+            se=se,
+            low=diff - quantile * se,
+            high=diff + quantile * se,
+            level=level,
+            n=len(y),
+            df=float(df),
+        )

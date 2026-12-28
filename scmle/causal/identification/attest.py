@@ -5,7 +5,7 @@ may vouch for which assumption (`causal.Attestor`) and where the signed
 statements are (`Question.attestations`). An attestation counts for an
 assumption only when all of these hold; otherwise it is rejected with a
 reason and the assumption has no named attestor, which keeps the claim at
-`unverified` (`tier.decide` is unchanged):
+`unverified` (`tier.Assignment.decide` is unchanged):
 
 * the attestor is named in the charter and may attest that assumption;
 * the scope is the hash of this charter;
@@ -42,6 +42,7 @@ from collections.abc import Sequence
 import dataclasses
 import hmac
 import json
+import logging
 from pathlib import Path
 from typing import Any
 from typing import ClassVar
@@ -54,10 +55,12 @@ from scmle.contracts import qualification
 from scmle.contracts import signing
 import scmle.contracts.records
 
+logger = logging.getLogger(__name__)
+
 FORMAT_VERSION = 1
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Attestation:
     """One named person's statement about one assumption.
 
@@ -98,8 +101,8 @@ class Attestation:
             "scope",
         ):
             qualification.Field(name=name).require(getattr(self, name))
-        issued = provenance.parse(self.date, "date")
-        if provenance.parse(self.expires, "expires") < issued:
+        issued = provenance.Attestation.parse(self.date, "date")
+        if provenance.Attestation.parse(self.expires, "expires") < issued:
             raise errors.InputError("expires must not precede date")
 
     def payload(self) -> dict[str, Any]:
@@ -165,8 +168,50 @@ class Attestation:
         qualification.Stored(kind=cls).require(record)
         return cls(**record)
 
+    @classmethod
+    def load(cls, path: str | Path) -> tuple[Self, ...]:
+        """Reads an attestation file.
 
-@dataclasses.dataclass(frozen=True, slots=True)
+        Args:
+            path: The attestation JSON file.
+
+        Returns:
+            The attestations, in file order.
+
+        Raises:
+            ValueError: On an unreadable or non-JSON file, a document that is
+                not an object with the current format version and an
+                `attestations` list, a malformed record or two attestations
+                for one assumption.
+        """
+        try:
+            document = json.loads(Path(path).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            logger.debug("unreadable attestation file refused")
+            raise errors.InputError(
+                f"cannot read attestations {path}: {error}"
+            ) from error
+        if (
+            not isinstance(document, dict)
+            or document.get("format_version") != FORMAT_VERSION
+        ):
+            raise errors.InputError(
+                f"attestations must be an object with format_version "
+                f"{FORMAT_VERSION}"
+            )
+        records = document.get("attestations")
+        if not isinstance(records, list):
+            raise errors.InputError(
+                "attestations must hold a list under 'attestations'"
+            )
+        found = tuple(cls.decode(r) for r in records)
+        names = [a.assumption for a in found]
+        if len(set(names)) != len(names):
+            raise errors.InputError("at most one attestation per assumption")
+        return found
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Applied:
     """What became of the attestations given to a run.
 
@@ -202,107 +247,78 @@ class Applied:
             }
         )
 
+    @classmethod
+    def apply(
+        cls,
+        attestors: Sequence[causal.Attestor],
+        given: Sequence[Attestation],
+        needed: Sequence[str],
+        scope: str,
+        today: str,
+        key: str | bytes | None,
+    ) -> Self:
+        """Decides which attestations count for the assumptions a claim needs.
 
-def load(path: str | Path) -> tuple[Attestation, ...]:
-    """Reads an attestation file.
+        Args:
+            attestors: The charter's attestors.
+            given: Everything the attestation file holds.
+            needed: The assumptions the chosen strategy relies on.
+            scope: The charter hash the run is bound to.
+            today: ISO date on which attestations must be valid; any other
+                text raises `ValueError`.
+            key: Signing key; None uses the key from the environment. With no
+                key at all nothing is accepted.
 
-    Args:
-        path: The attestation JSON file.
-
-    Returns:
-        The attestations, in file order.
-
-    Raises:
-        ValueError: On an unreadable or non-JSON file, a document that is not
-            an object with the current format version and an `attestations`
-            list, a malformed record or two attestations for one assumption.
-    """
-    try:
-        document = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as error:
-        raise errors.InputError(
-            f"cannot read attestations {path}: {error}"
-        ) from error
-    if (
-        not isinstance(document, dict)
-        or document.get("format_version") != FORMAT_VERSION
-    ):
-        raise errors.InputError(
-            f"attestations must be an object with format_version "
-            f"{FORMAT_VERSION}"
+        Returns:
+            The accepted attestors by assumption, the accepted records and a
+            reason for every needed assumption that has none.
+        """
+        day = provenance.Attestation.parse(today, "today")
+        allowed = {a.name: set(a.assumptions) for a in attestors}
+        by_assumption = {a.assumption: a for a in given}
+        accepted: dict[str, str] = {}
+        records: list[Attestation] = []
+        rejected: dict[str, str] = {}
+        for assumption in needed:
+            item = by_assumption.get(assumption)
+            if item is None:
+                rejected[assumption] = "no signed attestation in the file"
+            elif item.attestor not in allowed:
+                rejected[assumption] = (
+                    f"attestor {item.attestor!r} is not named in the charter"
+                )
+            elif assumption not in allowed[item.attestor]:
+                rejected[assumption] = (
+                    f"attestor {item.attestor!r} is not permitted to attest "
+                    "this assumption"
+                )
+            elif item.scope != scope:
+                rejected[assumption] = (
+                    f"scope {item.scope!r} is not this charter ({scope!r})"
+                )
+            elif not (
+                provenance.Attestation.parse(item.date, "date")
+                <= day
+                <= provenance.Attestation.parse(item.expires, "expires")
+            ):
+                rejected[assumption] = (
+                    f"valid {item.date} to {item.expires}, not on {today}"
+                )
+            elif signing.Signer.keying(key) is None:
+                rejected[assumption] = "no signing key to verify the signature"
+            elif not item.verify(key):
+                rejected[assumption] = "the signature does not verify"
+            else:
+                accepted[assumption] = item.attestor
+                records.append(item)
+        logger.info(
+            "attestations: %d accepted, %d rejected",
+            len(accepted),
+            len(rejected),
         )
-    records = document.get("attestations")
-    if not isinstance(records, list):
-        raise errors.InputError(
-            "attestations must hold a list under 'attestations'"
+        return cls(
+            accepted=accepted,
+            records=tuple(records),
+            rejected=rejected,
+            evaluated=today,
         )
-    found = tuple(Attestation.decode(r) for r in records)
-    names = [a.assumption for a in found]
-    if len(set(names)) != len(names):
-        raise errors.InputError("at most one attestation per assumption")
-    return found
-
-
-def apply(
-    attestors: Sequence[causal.Attestor],
-    given: Sequence[Attestation],
-    needed: Sequence[str],
-    scope: str,
-    today: str,
-    key: str | bytes | None,
-) -> Applied:
-    """Decides which attestations count for the assumptions a claim needs.
-
-    Args:
-        attestors: The charter's attestors.
-        given: Everything the attestation file holds.
-        needed: The assumptions the chosen strategy relies on.
-        scope: The charter hash the run is bound to.
-        today: ISO date on which attestations must be valid; any other
-            text raises `ValueError`.
-        key: Signing key; None uses the key from the environment. With no
-            key at all nothing is accepted.
-
-    Returns:
-        The accepted attestors by assumption, the accepted records and a
-        reason for every needed assumption that has none.
-    """
-    day = provenance.parse(today, "today")
-    allowed = {a.name: set(a.assumptions) for a in attestors}
-    by_assumption = {a.assumption: a for a in given}
-    accepted: dict[str, str] = {}
-    records: list[Attestation] = []
-    rejected: dict[str, str] = {}
-    for assumption in needed:
-        item = by_assumption.get(assumption)
-        if item is None:
-            rejected[assumption] = "no signed attestation in the file"
-        elif item.attestor not in allowed:
-            rejected[assumption] = (
-                f"attestor {item.attestor!r} is not named in the charter"
-            )
-        elif assumption not in allowed[item.attestor]:
-            rejected[assumption] = (
-                f"attestor {item.attestor!r} is not permitted to attest this "
-                "assumption"
-            )
-        elif item.scope != scope:
-            rejected[assumption] = (
-                f"scope {item.scope!r} is not this charter ({scope!r})"
-            )
-        elif not (
-            provenance.parse(item.date, "date")
-            <= day
-            <= provenance.parse(item.expires, "expires")
-        ):
-            rejected[assumption] = (
-                f"valid {item.date} to {item.expires}, not on {today}"
-            )
-        elif signing.Signer.keying(key) is None:
-            rejected[assumption] = "no signing key to verify the signature"
-        elif not item.verify(key):
-            rejected[assumption] = "the signature does not verify"
-        else:
-            accepted[assumption] = item.attestor
-            records.append(item)
-    return Applied(accepted, tuple(records), rejected, today)

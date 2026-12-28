@@ -21,9 +21,11 @@ At least two strata are required.
 """
 
 import dataclasses
+import logging
 import math
 from typing import Any
 from typing import ClassVar
+from typing import Self
 
 import numpy
 from scipy import stats
@@ -32,11 +34,13 @@ from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.evaluation import coverage
 
+logger = logging.getLogger(__name__)
+
 MIN_STRATA = 2
 FALSIFY_WEIGHTS = {"estimate": 4, "falsify": 1}
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Test:
     """One falsification test.
 
@@ -63,39 +67,46 @@ class Test:
         """
         return dataclasses.asdict(self)
 
+    @classmethod
+    def wald(
+        cls,
+        name: str,
+        kind: str,
+        estimate: float,
+        se: float,
+        df: float = math.inf,
+    ) -> Self:
+        """Runs a two-sided Wald test of `estimate = 0`.
 
-def wald(
-    name: str, kind: str, estimate: float, se: float, df: float = math.inf
-) -> Test:
-    """Runs a two-sided Wald test of `estimate = 0`.
+        Args:
+            name: What is tested.
+            kind: `negative_outcome`, `negative_exposure` or `placebo`.
+            estimate: The placebo effect.
+            se: Its standard error, which must be positive.
+            df: Degrees of freedom of the t reference the estimator's own
+                interval uses (Welch for a difference in means); infinite for
+                the normal reference.
 
-    Args:
-        name: What is tested.
-        kind: `negative_outcome`, `negative_exposure` or `placebo`.
-        estimate: The placebo effect.
-        se: Its standard error, which must be positive.
-        df: Degrees of freedom of the t reference the estimator's own
-            interval uses (Welch for a difference in means); infinite for
-            the normal reference.
+        Returns:
+            The test, with the two-sided p-value of ``estimate / se`` under the
+            t distribution on `df` degrees of freedom (normal when infinite), so
+            the test rejects exactly when the estimator's interval at the same
+            level excludes zero.
 
-    Returns:
-        The test, with the two-sided p-value of ``estimate / se`` under the
-        t distribution on `df` degrees of freedom (normal when infinite), so
-        the test rejects exactly when the estimator's interval at the same
-        level excludes zero.
-
-    Raises:
-        ValueError: If `se` is not positive.
-    """
-    if not se > 0:
-        raise errors.InputError("a Wald test needs a positive standard error")
-    z = abs(estimate) / se
-    tail = stats.t.sf(z, df) if math.isfinite(df) else stats.norm.sf(z)
-    p = float(2 * tail)
-    return Test(name, kind, p, estimate, se)
+        Raises:
+            ValueError: If `se` is not positive.
+        """
+        if not se > 0:
+            raise errors.InputError(
+                "a Wald test needs a positive standard error"
+            )
+        z = abs(estimate) / se
+        tail = stats.t.sf(z, df) if math.isfinite(df) else stats.norm.sf(z)
+        p = float(2 * tail)
+        return cls(name=name, kind=kind, p_value=p, estimate=estimate, se=se)
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Battery:
     """Outcome of the battery.
 
@@ -128,35 +139,47 @@ class Battery:
             "ran": self.ran,
         }
 
+    @classmethod
+    def correct(cls, tests: list[Test], alpha: float) -> Self:
+        """Applies Holm's step-down over all tests at familywise level `alpha`.
 
-def correct(tests: list[Test], alpha: float) -> Battery:
-    """Applies Holm's step-down over all tests at familywise level `alpha`.
+        Args:
+            tests: The tests of the battery, in the order run.
+            alpha: Familywise level, strictly between 0 and 1.
 
-    Args:
-        tests: The tests of the battery, in the order run.
-        alpha: Familywise level, strictly between 0 and 1.
+        Returns:
+            The report: the names of the rejected tests, `ran` when any test was
+            given, and `passed` when tests ran and none was rejected.
 
-    Returns:
-        The report: the names of the rejected tests, `ran` when any test was
-        given, and `passed` when tests ran and none was rejected.
+        Raises:
+            ValueError: If `alpha` is not strictly between 0 and 1.
+        """
+        if not 0 < alpha < 1:
+            raise errors.InputError("alpha must be within (0, 1)")
+        flags = (
+            coverage.Holm(pvalues=[t.p_value for t in tests]).rejected(
+                alpha=alpha
+            )
+            if tests
+            else []
+        )
+        rejected = tuple(t.name for t, f in zip(tests, flags, strict=True) if f)
+        logger.info(
+            "falsification battery: %d tests, %d rejected at %.4f",
+            len(tests),
+            len(rejected),
+            alpha,
+        )
+        return cls(
+            alpha=alpha,
+            tests=tuple(tests),
+            rejected=rejected,
+            passed=bool(tests) and not rejected,
+            ran=bool(tests),
+        )
 
-    Raises:
-        ValueError: If `alpha` is not strictly between 0 and 1.
-    """
-    if not 0 < alpha < 1:
-        raise errors.InputError("alpha must be within (0, 1)")
-    flags = (
-        coverage.Holm(pvalues=[t.p_value for t in tests]).rejected(alpha=alpha)
-        if tests
-        else []
-    )
-    rejected = tuple(t.name for t, f in zip(tests, flags, strict=True) if f)
-    return Battery(
-        alpha, tuple(tests), rejected, bool(tests) and not rejected, bool(tests)
-    )
 
-
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Replication:
     """Stratum-wise replication of an estimate.
 
@@ -198,43 +221,50 @@ class Replication:
         record["strata"] = {k: list(v) for k, v in self.strata.items()}
         return self.spelling.write(record)
 
+    @classmethod
+    def replicate(
+        cls,
+        strata: dict[str, tuple[float, float]],
+        pooled: float,
+        alpha: float = 0.05,
+    ) -> Self:
+        """Checks sign agreement and Cochran's Q across strata.
 
-def replicate(
-    strata: dict[str, tuple[float, float]],
-    pooled: float,
-    alpha: float = 0.05,
-) -> Replication:
-    """Checks sign agreement and Cochran's Q across strata.
+        Args:
+            strata: Stratum name to ``(estimate, se)``.
+            pooled: The pooled estimate whose sign the strata must share.
+            alpha: Level of the heterogeneity test.
 
-    Args:
-        strata: Stratum name to ``(estimate, se)``.
-        pooled: The pooled estimate whose sign the strata must share.
-        alpha: Level of the heterogeneity test.
+        Returns:
+            The replication result; `passed` needs every stratum estimate to
+            have the sign of `pooled` (a zero `pooled` counts as positive; a
+            stratum estimate of exactly zero never matches) and Cochran's Q
+            p-value to be at least `alpha`.
 
-    Returns:
-        The replication result; `passed` needs every stratum estimate to
-        have the sign of `pooled` (a zero `pooled` counts as positive; a
-        stratum estimate of exactly zero never matches) and Cochran's Q
-        p-value to be at least `alpha`.
-
-    Raises:
-        ValueError: If there are fewer than two strata or a standard error
-            is not positive.
-    """
-    if len(strata) < MIN_STRATA:
-        raise errors.InputError(
-            f"replication needs at least {MIN_STRATA} strata"
+        Raises:
+            ValueError: If there are fewer than two strata or a standard error
+                is not positive.
+        """
+        if len(strata) < MIN_STRATA:
+            raise errors.InputError(
+                f"replication needs at least {MIN_STRATA} strata"
+            )
+        est = numpy.array([v[0] for v in strata.values()])
+        se = numpy.array([v[1] for v in strata.values()])
+        if not (se > 0).all():
+            raise errors.InputError("stratum standard errors must be positive")
+        weight = 1.0 / se**2
+        center = float((weight * est).sum() / weight.sum())
+        q = float((weight * (est - center) ** 2).sum())
+        p = float(stats.chi2.sf(q, len(est) - 1))
+        sign = 1 if pooled >= 0 else -1
+        same = bool((numpy.sign(est) == sign).all())
+        return cls(
+            strata=dict(strata),
+            sign=sign,
+            agreeing=same,
+            q=q,
+            heterogeneity=p,
+            alpha=alpha,
+            passed=same and p >= alpha,
         )
-    est = numpy.array([v[0] for v in strata.values()])
-    se = numpy.array([v[1] for v in strata.values()])
-    if not (se > 0).all():
-        raise errors.InputError("stratum standard errors must be positive")
-    weight = 1.0 / se**2
-    center = float((weight * est).sum() / weight.sum())
-    q = float((weight * (est - center) ** 2).sum())
-    p = float(stats.chi2.sf(q, len(est) - 1))
-    sign = 1 if pooled >= 0 else -1
-    same = bool((numpy.sign(est) == sign).all())
-    return Replication(
-        dict(strata), sign, same, q, p, alpha, same and p >= alpha
-    )

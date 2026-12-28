@@ -24,7 +24,10 @@ the detection of one invalid instrument are checked by simulation in
 first run; there is no certificate in `f10_certificates.json`.
 """
 
+import dataclasses
+import logging
 from typing import Any
+from typing import Self
 
 import numpy
 from numpy.typing import ArrayLike
@@ -32,6 +35,8 @@ from numpy.typing import NDArray
 from scipy import stats
 
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 NOTE = (
     "a rejection means some instrument is invalid or the instruments "
@@ -42,198 +47,184 @@ NOTE = (
 MIN_INSTRUMENTS = 2
 
 
-def prepare(
-    y: ArrayLike,
-    d: ArrayLike,
-    instruments: ArrayLike,
-    controls: ArrayLike | None,
-) -> tuple[
-    NDArray[numpy.float64],
-    NDArray[numpy.float64],
-    NDArray[numpy.float64],
-]:
-    """Partials the controls (and an intercept) out of every variable.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Instruments:
+    """One outcome, one endogenous regressor and several instruments.
 
-    Args:
-        y: Outcome.
-        d: Endogenous regressor.
-        instruments: One column per instrument, or one vector.
-        controls: Exogenous controls, or None for an intercept only.
+    Every variable has the exogenous controls (and an intercept) partialled
+    out.
 
-    Returns:
-        The residualised outcome, regressor and instrument matrix (one
-        column per instrument).
-
-    Raises:
-        ValueError: If the outcome, regressor and instruments differ in
-            length, or the controls differ in length from the outcome.
+    Attributes:
+        outcome: Residualised outcome.
+        regressor: Residualised endogenous regressor.
+        z: Residualised instruments, one column each.
     """
-    outcome = numpy.asarray(y, dtype=float)
-    regressor = numpy.asarray(d, dtype=float)
-    z = numpy.asarray(instruments, dtype=float)
-    if z.ndim == 1:
-        z = z[:, None]
-    if not len(outcome) == len(regressor) == len(z):
-        raise errors.InputError(
-            "y, d and the instruments must have the same length"
-        )
-    rows = len(outcome)
-    base = numpy.ones((rows, 1))
-    if controls is not None:
-        extra = numpy.asarray(controls, dtype=float)
-        if extra.ndim == 1:
-            extra = extra[:, None]
-        if len(extra) != rows:
-            raise errors.InputError("controls must have the length of y")
-        base = numpy.column_stack([base, extra])
 
-    def residual(values: NDArray[numpy.float64]) -> NDArray[numpy.float64]:
+    outcome: NDArray[numpy.float64]
+    regressor: NDArray[numpy.float64]
+    z: NDArray[numpy.float64]
+
+    @classmethod
+    def prepare(
+        cls,
+        y: ArrayLike,
+        d: ArrayLike,
+        instruments: ArrayLike,
+        controls: ArrayLike | None = None,
+    ) -> Self:
+        """Partials the controls (and an intercept) out of every variable.
+
+        Args:
+            y: Outcome.
+            d: Endogenous regressor.
+            instruments: One column per instrument, or one vector.
+            controls: Exogenous controls, or None for an intercept only.
+
+        Returns:
+            The residualised outcome, regressor and instrument matrix (one
+            column per instrument).
+
+        Raises:
+            ValueError: If the outcome, regressor and instruments differ in
+                length, or the controls differ in length from the outcome.
+        """
+        outcome = numpy.asarray(y, dtype=float)
+        regressor = numpy.asarray(d, dtype=float)
+        z = numpy.asarray(instruments, dtype=float)
+        if z.ndim == 1:
+            z = z[:, None]
+        if not len(outcome) == len(regressor) == len(z):
+            logger.debug("overidentification inputs of unequal length refused")
+            raise errors.InputError(
+                "y, d and the instruments must have the same length"
+            )
+        rows = len(outcome)
+        base = numpy.ones((rows, 1))
+        if controls is not None:
+            extra = numpy.asarray(controls, dtype=float)
+            if extra.ndim == 1:
+                extra = extra[:, None]
+            if len(extra) != rows:
+                raise errors.InputError("controls must have the length of y")
+            base = numpy.column_stack([base, extra])
+        return cls(
+            outcome=cls.residual(base, outcome),
+            regressor=cls.residual(base, regressor),
+            z=numpy.column_stack(
+                [cls.residual(base, z[:, k]) for k in range(z.shape[1])]
+            ),
+        )
+
+    @staticmethod
+    def residual(
+        base: NDArray[numpy.float64], values: NDArray[numpy.float64]
+    ) -> NDArray[numpy.float64]:
+        """Residualises one variable on the controls.
+
+        Args:
+            base: The intercept and control columns.
+            values: The variable.
+
+        Returns:
+            The least-squares residual of `values` on `base`.
+        """
         fit = numpy.linalg.lstsq(base, values, rcond=None)[0]
         return numpy.asarray(values - base @ fit)
 
-    return (
-        residual(outcome),
-        residual(regressor),
-        numpy.column_stack([residual(z[:, k]) for k in range(z.shape[1])]),
-    )
+    def abstain(self, name: str) -> dict[str, Any]:
+        """Builds the result when there is nothing to test.
 
+        Args:
+            name: Name of the test.
 
-def abstain(name: str, count: int) -> dict[str, Any]:
-    """Builds the result when there is nothing to test.
+        Returns:
+            A record with status `not_testable`, no statistic or p-value, zero
+            degrees of freedom, the instrument count and a note that a single
+            instrument is just identified.
+        """
+        return {
+            "test": name,
+            "status": "not_testable",
+            "statistic": None,
+            "degrees_of_freedom": 0,
+            "p_value": None,
+            "instruments": self.z.shape[1],
+            "note": (
+                "one instrument is just identified: exclusion is not testable"
+            ),
+        }
 
-    Args:
-        name: Name of the test.
-        count: Number of instruments.
+    def result(self, name: str, statistic: float) -> dict[str, Any]:
+        """Builds the described result of a test on `k - 1` degrees of freedom.
 
-    Returns:
-        A record with status `abstain`, no statistic or p-value, zero
-        degrees of freedom, the instrument count and a note that a single
-        instrument is just identified.
-    """
-    return {
-        "test": name,
-        "status": "not_testable",
-        "statistic": None,
-        "degrees_of_freedom": 0,
-        "p_value": None,
-        "instruments": count,
-        "note": "one instrument is just identified: exclusion is not testable",
-    }
+        Args:
+            name: Name of the test.
+            statistic: The test statistic.
 
+        Returns:
+            A record with status `described`, the statistic, the degrees of
+            freedom, the chi-square upper-tail p-value, the instrument and row
+            counts and a note on how to read the result.
+        """
+        count = self.z.shape[1]
+        df = count - 1
+        return {
+            "test": name,
+            "status": "described",
+            "statistic": float(statistic),
+            "degrees_of_freedom": df,
+            "p_value": float(stats.chi2.sf(statistic, df)),
+            "instruments": count,
+            "rows": len(self.outcome),
+            "note": NOTE,
+        }
 
-def result(
-    name: str, statistic: float, count: int, rows: int
-) -> dict[str, Any]:
-    """Builds the described result of a test on `count - 1` degrees of freedom.
+    def estimate(self) -> float:
+        """Computes the 2SLS coefficient of the regressor.
 
-    Args:
-        name: Name of the test.
-        statistic: The test statistic.
-        count: Number of instruments.
-        rows: Number of rows used.
+        Returns:
+            The coefficient of the regressor in the 2SLS fit.
+        """
+        z, d = self.z, self.regressor
+        projected = z @ numpy.linalg.lstsq(z, d, rcond=None)[0]
+        return float(projected @ self.outcome / (projected @ d))
 
-    Returns:
-        A record with status `described`, the statistic, the degrees of
-        freedom, the chi-square upper-tail p-value, `count`, `rows` and a
-        note on how to read the result.
-    """
-    df = count - 1
-    return {
-        "test": name,
-        "status": "described",
-        "statistic": float(statistic),
-        "degrees_of_freedom": df,
-        "p_value": float(stats.chi2.sf(statistic, df)),
-        "instruments": count,
-        "rows": rows,
-        "note": NOTE,
-    }
+    def sargan(self) -> dict[str, Any]:
+        """Computes Sargan's test: `n * R^2` of the 2SLS residual.
 
+        Returns:
+            A result record; with fewer than two instruments the status is
+            `not_testable`, otherwise `described` with the statistic and its
+            p-value on `k - 1` degrees of freedom.
+        """
+        outcome, regressor, z = self.outcome, self.regressor, self.z
+        if z.shape[1] < MIN_INSTRUMENTS:
+            return self.abstain("sargan")
+        residual = outcome - self.estimate() * regressor
+        fit = z @ numpy.linalg.lstsq(z, residual, rcond=None)[0]
+        total = float(residual @ residual)
+        share = float(fit @ fit) / total if total > 0 else 0.0
+        return self.result("sargan", len(outcome) * share)
 
-def estimate(
-    y: NDArray[numpy.float64],
-    d: NDArray[numpy.float64],
-    z: NDArray[numpy.float64],
-) -> float:
-    """Computes the 2SLS coefficient of `d`.
+    def hansen(self) -> dict[str, Any]:
+        """Computes Hansen's J: the two-step efficient GMM criterion.
 
-    Args:
-        y: Residualised outcome.
-        d: Residualised regressor.
-        z: Residualised instruments, one column each.
+        The weight matrix is heteroskedasticity robust.
 
-    Returns:
-        The coefficient of `d` in the 2SLS fit.
-    """
-    projected = z @ numpy.linalg.lstsq(z, d, rcond=None)[0]
-    return float(projected @ y / (projected @ d))
-
-
-def sargan(
-    y: ArrayLike,
-    d: ArrayLike,
-    instruments: ArrayLike,
-    controls: ArrayLike | None = None,
-) -> dict[str, Any]:
-    """Computes Sargan's test: `n * R^2` of the 2SLS residual on instruments.
-
-    Inputs of unequal length are refused with a `ValueError` by `prepare`.
-
-    Args:
-        y: Outcome.
-        d: Endogenous regressor.
-        instruments: One column per instrument, or one vector.
-        controls: Exogenous controls, or None.
-
-    Returns:
-        A result record; with fewer than two instruments the status is
-        `abstain`, otherwise `described` with the statistic and its
-        p-value on `k - 1` degrees of freedom.
-    """
-    outcome, regressor, z = prepare(y, d, instruments, controls)
-    count = z.shape[1]
-    if count < MIN_INSTRUMENTS:
-        return abstain("sargan", count)
-    rows = len(outcome)
-    residual = outcome - estimate(outcome, regressor, z) * regressor
-    fit = z @ numpy.linalg.lstsq(z, residual, rcond=None)[0]
-    total = float(residual @ residual)
-    r_squared = float(fit @ fit) / total if total > 0 else 0.0
-    return result("sargan", rows * r_squared, count, rows)
-
-
-def hansen(
-    y: ArrayLike,
-    d: ArrayLike,
-    instruments: ArrayLike,
-    controls: ArrayLike | None = None,
-) -> dict[str, Any]:
-    """Computes Hansen's J: the two-step efficient GMM criterion.
-
-    The weight matrix is heteroskedasticity robust. Inputs of unequal length
-    are refused with a `ValueError` by `prepare`.
-
-    Args:
-        y: Outcome.
-        d: Endogenous regressor.
-        instruments: One column per instrument, or one vector.
-        controls: Exogenous controls, or None.
-
-    Returns:
-        A result record; with fewer than two instruments the status is
-        `abstain`, otherwise `described` with the statistic and its
-        p-value on one fewer degrees of freedom than instruments.
-    """
-    outcome, regressor, z = prepare(y, d, instruments, controls)
-    count = z.shape[1]
-    if count < MIN_INSTRUMENTS:
-        return abstain("hansen_j", count)
-    rows = len(outcome)
-    first = outcome - estimate(outcome, regressor, z) * regressor
-    moments = z * first[:, None]
-    weight = numpy.linalg.pinv(moments.T @ moments / rows)
-    left = z.T @ regressor / rows
-    right = z.T @ outcome / rows
-    beta = float(left @ weight @ right / (left @ weight @ left))
-    gap = z.T @ (outcome - beta * regressor) / rows
-    return result("hansen_j", rows * float(gap @ weight @ gap), count, rows)
+        Returns:
+            A result record; with fewer than two instruments the status is
+            `not_testable`, otherwise `described` with the statistic and its
+            p-value on one fewer degrees of freedom than instruments.
+        """
+        outcome, regressor, z = self.outcome, self.regressor, self.z
+        if z.shape[1] < MIN_INSTRUMENTS:
+            return self.abstain("hansen_j")
+        rows = len(outcome)
+        first = outcome - self.estimate() * regressor
+        moments = z * first[:, None]
+        weight = numpy.linalg.pinv(moments.T @ moments / rows)
+        left = z.T @ regressor / rows
+        right = z.T @ outcome / rows
+        beta = float(left @ weight @ right / (left @ weight @ left))
+        gap = z.T @ (outcome - beta * regressor) / rows
+        return self.result("hansen_j", rows * float(gap @ weight @ gap))

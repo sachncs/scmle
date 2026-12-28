@@ -27,9 +27,11 @@ monotonicity is checked here.
 """
 
 import dataclasses
+import logging
 import math
 from typing import Any
 from typing import ClassVar
+from typing import Self
 
 import numpy
 import pandas
@@ -38,11 +40,173 @@ from scipy import stats
 from scmle.contracts import errors
 from scmle.contracts import records
 
+logger = logging.getLogger(__name__)
+
 F_THRESHOLD = 10.0
 FIRST_STAGE_TOLERANCE = 1e-12
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, kw_only=True)
+class Region:
+    """A confidence set for the effect, registered by its `kind`.
+
+    Not slotted: a slotted dataclass breaks the zero-argument `super()` of
+    `__init_subclass__` before Python 3.14.
+
+    Attributes:
+        low: Lower end (bounded), end of the left ray (complement) or minus
+            infinity (whole line); NaN for an empty bounded set.
+        high: Upper end (bounded), start of the right ray (complement) or
+            plus infinity (whole line); NaN for an empty bounded set.
+    """
+
+    low: float
+    high: float
+
+    kind: ClassVar[str] = ""
+    registry: ClassVar[dict[str, type["Region"]]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers the subclass under its `kind`.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        Region.registry[cls.kind] = cls
+
+    @classmethod
+    def named(cls, kind: str, low: float, high: float) -> "Region":
+        """Builds the registered region of `kind`.
+
+        Args:
+            kind: `bounded`, `complement` or `whole_line`.
+            low: Its lower end.
+            high: Its upper end.
+
+        Returns:
+            The region.
+        """
+        return cls.registry[kind](low=low, high=high)
+
+    @classmethod
+    def invert(
+        cls, z: numpy.ndarray, y: numpy.ndarray, d: numpy.ndarray, level: float
+    ) -> "Region":
+        """Computes the Anderson-Rubin set for one instrument.
+
+        Args:
+            z: Residualised instrument.
+            y: Residualised outcome.
+            d: Residualised regressor.
+            level: Confidence level.
+
+        Returns:
+            A bounded interval (both ends NaN when the set is empty), the
+            complement of an open interval (the end of the left ray and the
+            start of the right ray), or the whole line.
+        """
+        szz = float(z @ z)
+        pi_y, pi_d = float(z @ y) / szz, float(z @ d) / szz
+        r_y, r_d = y - pi_y * z, d - pi_d * z
+        v_yy = float(numpy.sum(z**2 * r_y**2)) / szz**2
+        v_dd = float(numpy.sum(z**2 * r_d**2)) / szz**2
+        v_yd = float(numpy.sum(z**2 * r_y * r_d)) / szz**2
+        c = float(stats.chi2.ppf(level, 1))
+        a = pi_d**2 - c * v_dd
+        b = -2.0 * (pi_y * pi_d - c * v_yd)
+        k = pi_y**2 - c * v_yy
+        disc = b * b - 4 * a * k
+        if a > 0:
+            if disc <= 0:
+                return Bounded(low=float("nan"), high=float("nan"))
+            root = math.sqrt(disc)
+            return Bounded(
+                low=(-b - root) / (2 * a), high=(-b + root) / (2 * a)
+            )
+        if a < 0 and disc > 0:
+            root = math.sqrt(disc)
+            left, right = sorted(((-b - root) / (2 * a), (-b + root) / (2 * a)))
+            return Complement(low=left, high=right)
+        return Line(low=-math.inf, high=math.inf)
+
+    def excludes(self, value: float) -> bool:
+        """Tests whether the set excludes a value.
+
+        The base set is the whole line, which excludes nothing.
+
+        Args:
+            value: The candidate value of the effect.
+
+        Returns:
+            False.
+        """
+        del value
+        return False
+
+    def headline(self) -> tuple[float, float]:
+        """Gives the interval limits the set is reported with.
+
+        Returns:
+            Minus and plus infinity: a set that is not a bounded interval
+            has no finite limits.
+        """
+        return -math.inf, math.inf
+
+
+@dataclasses.dataclass(frozen=True, kw_only=True)
+class Bounded(Region):
+    """A bounded interval, empty when its ends are NaN."""
+
+    kind = "bounded"
+
+    def excludes(self, value: float) -> bool:
+        """Tests whether `value` lies outside the interval.
+
+        Args:
+            value: The candidate value of the effect.
+
+        Returns:
+            True outside the interval; an empty set (NaN ends) excludes
+            every value.
+        """
+        return not self.low <= value <= self.high
+
+    def headline(self) -> tuple[float, float]:
+        """Gives the interval ends.
+
+        Returns:
+            The lower and upper end.
+        """
+        return self.low, self.high
+
+
+@dataclasses.dataclass(frozen=True, kw_only=True)
+class Complement(Region):
+    """The union of two rays, `(-inf, low]` and `[high, inf)`."""
+
+    kind = "complement"
+
+    def excludes(self, value: float) -> bool:
+        """Tests whether `value` lies in the gap between the rays.
+
+        Args:
+            value: The candidate value of the effect.
+
+        Returns:
+            True strictly between the two ends.
+        """
+        return self.low < value < self.high
+
+
+@dataclasses.dataclass(frozen=True, kw_only=True)
+class Line(Region):
+    """The whole real line."""
+
+    kind = "whole_line"
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Estimate:
     """A just-identified IV fit.
 
@@ -84,26 +248,22 @@ class Estimate:
     level: float
     n: int
 
-    def excludes(self, value: float) -> bool:
-        """Tests whether the headline set excludes a value.
+    def region(self) -> Region:
+        """Rebuilds the headline set.
 
-        Args:
-            value: The candidate value of the effect.
+        Its `excludes` is True when a value lies outside the 2SLS interval
+        (headline `wald`), outside the bounded Anderson-Rubin interval, or
+        inside the gap between the two rays of a `complement` set; always
+        False for the whole line. An empty bounded set (NaN ends) excludes
+        every value.
 
         Returns:
-            True when `value` lies outside the 2SLS interval (headline
-            `wald`), outside the bounded Anderson-Rubin interval, or inside
-            the gap between the two rays of a `complement` set; always False
-            for the whole line. An empty bounded set (NaN ends) counts every
-            value as excluded.
+            The Anderson-Rubin set when the instrument is weak, otherwise the
+            2SLS interval.
         """
-        if self.headline == "wald":
-            return not self.wald_low <= value <= self.wald_high
-        if self.ar_kind == "bounded":
-            return not self.ar_low <= value <= self.ar_high
-        if self.ar_kind == "complement":
-            return self.ar_low < value < self.ar_high
-        return False
+        if self.weak:
+            return Region.named(self.ar_kind, self.ar_low, self.ar_high)
+        return Bounded(low=self.wald_low, high=self.wald_high)
 
     spelling: ClassVar[records.Spelling] = records.Spelling(
         {
@@ -137,159 +297,119 @@ class Estimate:
                 record[key] = str(value)
         return self.spelling.write(record)
 
+    @staticmethod
+    def residualise(
+        columns: list[numpy.ndarray], controls: numpy.ndarray
+    ) -> list[numpy.ndarray]:
+        """Residualises each column on the controls (with an intercept).
 
-def residualise(
-    columns: list[numpy.ndarray], controls: numpy.ndarray
-) -> list[numpy.ndarray]:
-    """Residualises each column on the controls (with an intercept).
+        Args:
+            columns: The variables to residualise, each with one entry per row.
+            controls: Control matrix with one row per observation (no intercept
+                column; one is added).
 
-    Args:
-        columns: The variables to residualise, each with one entry per row.
-        controls: Control matrix with one row per observation (no intercept
-            column; one is added).
+        Returns:
+            The residuals of each column, in the order given.
+        """
+        design = numpy.column_stack([numpy.ones(len(controls)), controls])
+        out = []
+        for column in columns:
+            coef = numpy.linalg.lstsq(design, column, rcond=None)[0]
+            out.append(column - design @ coef)
+        return out
 
-    Returns:
-        The residuals of each column, in the order given.
-    """
-    design = numpy.column_stack([numpy.ones(len(controls)), controls])
-    out = []
-    for column in columns:
-        coef = numpy.linalg.lstsq(design, column, rcond=None)[0]
-        out.append(column - design @ coef)
-    return out
+    @classmethod
+    def fit(
+        cls,
+        frame: pandas.DataFrame,
+        treatment: str,
+        outcome: str,
+        instrument: str,
+        controls: tuple[str, ...] = (),
+        level: float = 0.95,
+    ) -> Self:
+        """Fits the just-identified model.
 
+        Args:
+            frame: The data.
+            treatment: Name of the endogenous regressor column.
+            outcome: Name of the outcome column.
+            instrument: Name of the instrument column.
+            controls: Names of the exogenous control columns.
+            level: Confidence level.
 
-def anderson_rubin(
-    z: numpy.ndarray, y: numpy.ndarray, d: numpy.ndarray, level: float
-) -> tuple[str, float, float]:
-    """Computes the Anderson-Rubin set for one instrument.
+        Returns:
+            The fit. The headline set is the 2SLS interval when the first-stage
+            F reaches the threshold, otherwise the Anderson-Rubin set (unbounded
+            ends when that set is not a bounded interval, NaN ends when it is
+            empty).
 
-    Args:
-        z: Residualised instrument.
-        y: Residualised outcome.
-        d: Residualised regressor.
-        level: Confidence level.
+        Raises:
+            ValueError: If the data hold missing or non-finite values, or the
+                residualised instrument has no variation or is uncorrelated with
+                the residualised regressor (sums of squares or products at most
+                1e-12).
+        """
+        names = [treatment, outcome, instrument, *controls]
+        data = frame[names].to_numpy(dtype=float)
+        if not numpy.isfinite(data).all():
+            raise errors.InputError("IV columns must not hold missing values")
+        n = len(data)
+        d, y, z = data[:, 0], data[:, 1], data[:, 2]
+        w = data[:, 3:] if controls else numpy.empty((n, 0))
+        d, y, z = cls.residualise([d, y, z], w)
+        szd, szz = float(z @ d), float(z @ z)
+        if szz <= FIRST_STAGE_TOLERANCE or abs(szd) <= FIRST_STAGE_TOLERANCE:
+            raise errors.InputError(
+                "the instrument has no first-stage variation"
+            )
+        scale = n / (n - 2 - w.shape[1])
+        beta = float(z @ y) / szd
+        u = y - beta * d
+        se = math.sqrt(scale * float(numpy.sum(z**2 * u**2))) / abs(szd)
+        pi = szd / szz
+        v = d - pi * z
+        f_stat = pi**2 / (scale * float(numpy.sum(z**2 * v**2)) / szz**2)
+        quantile = float(stats.norm.ppf(0.5 + level / 2))
+        wald = (beta - quantile * se, beta + quantile * se)
+        region = Region.invert(z, y, d, level)
+        weak = f_stat < F_THRESHOLD
+        if weak:
+            headline = "anderson_rubin"
+            low, high = region.headline()
+        else:
+            headline, low, high = "wald", wald[0], wald[1]
+        logger.info(
+            "instrument first-stage F %.2f: %s headline", f_stat, headline
+        )
+        return cls(
+            estimate=beta,
+            se=se,
+            wald_low=wald[0],
+            wald_high=wald[1],
+            stage=pi,
+            fstat=float(f_stat),
+            weak=bool(weak),
+            ar_kind=region.kind,
+            ar_low=region.low,
+            ar_high=region.high,
+            low=low,
+            high=high,
+            headline=headline,
+            level=level,
+            n=n,
+        )
 
-    Returns:
-        ``(kind, low, high)``. `bounded` gives the interval ends (both NaN
-        when the set is empty); `complement` gives the end of the left ray
-        and the start of the right ray; `whole_line` gives minus and plus
-        infinity.
-    """
-    szz = float(z @ z)
-    pi_y, pi_d = float(z @ y) / szz, float(z @ d) / szz
-    r_y, r_d = y - pi_y * z, d - pi_d * z
-    v_yy = float(numpy.sum(z**2 * r_y**2)) / szz**2
-    v_dd = float(numpy.sum(z**2 * r_d**2)) / szz**2
-    v_yd = float(numpy.sum(z**2 * r_y * r_d)) / szz**2
-    c = float(stats.chi2.ppf(level, 1))
-    a = pi_d**2 - c * v_dd
-    b = -2.0 * (pi_y * pi_d - c * v_yd)
-    k = pi_y**2 - c * v_yy
-    if a > 0:
-        disc = b * b - 4 * a * k
-        if disc <= 0:
-            return "bounded", float("nan"), float("nan")
-        root = math.sqrt(disc)
-        return "bounded", (-b - root) / (2 * a), (-b + root) / (2 * a)
-    if a < 0:
-        disc = b * b - 4 * a * k
-        if disc <= 0:
-            return "whole_line", -math.inf, math.inf
-        root = math.sqrt(disc)
-        left, right = sorted(((-b - root) / (2 * a), (-b + root) / (2 * a)))
-        return "complement", left, right
-    return "whole_line", -math.inf, math.inf
+    def bias(self, effect: float) -> float:
+        """Returns the 2SLS bias if the instrument had a direct effect.
 
+        A direct effect `gamma` of the instrument on the outcome moves the Wald
+        ratio by `gamma / pi`, with `pi` the first-stage coefficient.
 
-def estimate(
-    frame: pandas.DataFrame,
-    treatment: str,
-    outcome: str,
-    instrument: str,
-    controls: tuple[str, ...] = (),
-    level: float = 0.95,
-) -> Estimate:
-    """Fits the just-identified model.
+        Args:
+            effect: The assumed direct effect `gamma` of the instrument.
 
-    Args:
-        frame: The data.
-        treatment: Name of the endogenous regressor column.
-        outcome: Name of the outcome column.
-        instrument: Name of the instrument column.
-        controls: Names of the exogenous control columns.
-        level: Confidence level.
-
-    Returns:
-        The fit. The headline set is the 2SLS interval when the first-stage
-        F reaches the threshold, otherwise the Anderson-Rubin set (unbounded
-        ends when that set is not a bounded interval, NaN ends when it is
-        empty).
-
-    Raises:
-        ValueError: If the data hold missing or non-finite values, or the
-            residualised instrument has no variation or is uncorrelated with
-            the residualised regressor (sums of squares or products at most
-            1e-12).
-    """
-    names = [treatment, outcome, instrument, *controls]
-    data = frame[names].to_numpy(dtype=float)
-    if not numpy.isfinite(data).all():
-        raise errors.InputError("IV columns must not hold missing values")
-    n = len(data)
-    d, y, z = data[:, 0], data[:, 1], data[:, 2]
-    w = data[:, 3:] if controls else numpy.empty((n, 0))
-    d, y, z = residualise([d, y, z], w)
-    szd, szz = float(z @ d), float(z @ z)
-    if szz <= FIRST_STAGE_TOLERANCE or abs(szd) <= FIRST_STAGE_TOLERANCE:
-        raise errors.InputError("the instrument has no first-stage variation")
-    scale = n / (n - 2 - w.shape[1])
-    beta = float(z @ y) / szd
-    u = y - beta * d
-    se = math.sqrt(scale * float(numpy.sum(z**2 * u**2))) / abs(szd)
-    pi = szd / szz
-    v = d - pi * z
-    f_stat = pi**2 / (scale * float(numpy.sum(z**2 * v**2)) / szz**2)
-    quantile = float(stats.norm.ppf(0.5 + level / 2))
-    wald = (beta - quantile * se, beta + quantile * se)
-    kind, ar_low, ar_high = anderson_rubin(z, y, d, level)
-    weak = f_stat < F_THRESHOLD
-    if weak:
-        headline = "anderson_rubin"
-        low = ar_low if kind == "bounded" else -math.inf
-        high = ar_high if kind == "bounded" else math.inf
-    else:
-        headline, low, high = "wald", wald[0], wald[1]
-    return Estimate(
-        estimate=beta,
-        se=se,
-        wald_low=wald[0],
-        wald_high=wald[1],
-        stage=pi,
-        fstat=float(f_stat),
-        weak=bool(weak),
-        ar_kind=kind,
-        ar_low=ar_low,
-        ar_high=ar_high,
-        low=low,
-        high=high,
-        headline=headline,
-        level=level,
-        n=n,
-    )
-
-
-def exclude(result: Estimate, direct_effect: float) -> float:
-    """Returns the 2SLS bias if the instrument had a direct effect.
-
-    A direct effect `gamma` of the instrument on the outcome moves the Wald
-    ratio by `gamma / pi`.
-
-    Args:
-        result: The IV fit, whose first-stage coefficient is `pi`.
-        direct_effect: The assumed direct effect `gamma`.
-
-    Returns:
-        The bias `gamma / pi`.
-    """
-    return direct_effect / result.stage
+        Returns:
+            The bias `gamma / pi`.
+        """
+        return effect / self.stage

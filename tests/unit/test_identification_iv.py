@@ -28,7 +28,7 @@ def test_the_wald_ratio_equals_the_closed_form_two_by_two_case():
             "y": [1.0, 2.0, 4.0, 1.0, 6.0, 7.0, 2.0, 5.0],
         }
     )
-    out = iv.estimate(frame, "d", "y", "z")
+    out = iv.Estimate.fit(frame, "d", "y", "z")
     reduced = (
         frame.loc[frame.z == 1, "y"].mean()
         - frame.loc[frame.z == 0, "y"].mean()
@@ -50,19 +50,19 @@ def test_controls_are_partialled_out_with_an_intercept():
     d = z + 0.5 * w + u + rng.standard_normal(n)
     y = 2.0 * d + w + 1.5 * u + rng.standard_normal(n)
     frame = pandas.DataFrame({"z": z, "d": d, "y": y, "w": w})
-    out = iv.estimate(frame, "d", "y", "z", ("w",))
+    out = iv.Estimate.fit(frame, "d", "y", "z", ("w",))
     assert out.wald_low < 2.0 < out.wald_high
     assert (
-        not iv.estimate(frame, "d", "y", "z").wald_low
+        not iv.Estimate.fit(frame, "d", "y", "z").wald_low
         < 2.0
-        < iv.estimate(frame, "d", "y", "z").wald_high
+        < iv.Estimate.fit(frame, "d", "y", "z").wald_high
     )
 
 
 def test_a_strong_instrument_covers_and_uses_the_wald_interval():
     hits = 0
     for seed in range(100):
-        out = iv.estimate(world(500, seed, 1.0), "d", "y", "z")
+        out = iv.Estimate.fit(world(500, seed, 1.0), "d", "y", "z")
         assert out.headline == "wald" and not out.weak
         hits += out.low <= 2.0 <= out.high
     assert hits >= 90
@@ -71,7 +71,7 @@ def test_a_strong_instrument_covers_and_uses_the_wald_interval():
 def test_anderson_rubin_covers_when_the_instrument_is_weak():
     hits = weak = 0
     for seed in range(300):
-        out = iv.estimate(world(300, seed, 0.08), "d", "y", "z")
+        out = iv.Estimate.fit(world(300, seed, 0.08), "d", "y", "z")
         weak += out.weak
         hits += (
             not math.isnan(out.ar_low)
@@ -87,10 +87,10 @@ def test_anderson_rubin_covers_when_the_instrument_is_weak():
 
 def test_the_ar_set_is_the_inverted_test():
     frame = world(400, 3, 0.15)
-    out = iv.estimate(frame, "d", "y", "z")
+    out = iv.Estimate.fit(frame, "d", "y", "z")
     grid = numpy.linspace(-6, 10, 801)
     z, d, y = frame.z.to_numpy(), frame.d.to_numpy(), frame.y.to_numpy()
-    z, d, y = iv.residualise([z, d, y], numpy.empty((400, 0)))
+    z, d, y = iv.Estimate.residualise([z, d, y], numpy.empty((400, 0)))
     szz = z @ z
     inside = []
     for b in grid:
@@ -110,21 +110,21 @@ def test_the_ar_set_is_the_inverted_test():
 
 
 def test_an_invalid_instrument_biases_the_estimate_by_gamma_over_pi():
-    out = iv.estimate(world(200000, 4, 1.0, direct=0.3), "d", "y", "z")
-    assert out.estimate - 2.0 == pytest.approx(iv.exclude(out, 0.3), abs=0.03)
+    out = iv.Estimate.fit(world(200000, 4, 1.0, direct=0.3), "d", "y", "z")
+    assert out.estimate - 2.0 == pytest.approx(out.bias(0.3), abs=0.03)
 
 
 def test_degenerate_inputs_are_refused():
     frame = world(100, 5, 1.0)
     with pytest.raises(ValueError, match="first-stage"):
-        iv.estimate(frame.assign(z=1.0), "d", "y", "z")
+        iv.Estimate.fit(frame.assign(z=1.0), "d", "y", "z")
     with pytest.raises(ValueError, match="missing"):
-        iv.estimate(frame.assign(y=numpy.nan), "d", "y", "z")
+        iv.Estimate.fit(frame.assign(y=numpy.nan), "d", "y", "z")
 
 
 def test_excludes_follows_the_headline_set():
-    out = iv.estimate(world(500, 6, 1.0), "d", "y", "z")
-    assert out.excludes(0.0) and not out.excludes(2.0)
-    weak = iv.estimate(world(300, 7, 0.0), "d", "y", "z")
-    assert weak.headline == "anderson_rubin" and not weak.excludes(2.0)
+    out = iv.Estimate.fit(world(500, 6, 1.0), "d", "y", "z")
+    assert out.region().excludes(0.0) and not out.region().excludes(2.0)
+    weak = iv.Estimate.fit(world(300, 7, 0.0), "d", "y", "z")
+    assert weak.headline == "anderson_rubin" and not weak.region().excludes(2.0)
     assert set(weak.encode()) >= {"low", "high"}
