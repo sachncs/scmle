@@ -1,5 +1,5 @@
 {
-  "source": "plan/stage_b/phase5_vocabulary.md, plan/stage_b/phase5_vocabulary_rest.md",
+  "source": "scripts/vocabulary/records.md, scripts/vocabulary/rest.md",
   "kinds": {
     "data/charter/causal.py Confounding": {
       "m_max": "multiple"

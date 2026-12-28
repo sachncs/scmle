@@ -28,8 +28,9 @@ by shape; mypy strict in `--verify` reports what those miss. A map is
 refused when a new name is not one word (the naming rule of `structure.py`),
 when an old name is exempt there, when a method overrides one of a class
 outside the repository, or when a new name is already bound where a renamed
-site is. History (`CHANGELOG.md`, `docs/RENAMES.md`, `plan/`) and data files
-are never rewritten; the renames are appended to `docs/RENAMES.md`.
+site is. History (`CHANGELOG.md`, `docs/RENAMES.md`, `plan/`, the approved
+key vocabularies in `scripts/vocabulary/`) and data files are never
+rewritten; the renames are appended to `docs/RENAMES.md`.
 
 `--verify` is the proof, as in `move.py`: with the map applied, no site
 resolves to an old name, every new definition exists, and ruff, mypy strict
@@ -65,7 +66,13 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 MAPS = pathlib.Path(__file__).with_name("renames")
 RENAMES = "docs/RENAMES.md"
 HEADING = "## Name renames"
-HISTORY = ("CHANGELOG.md", RENAMES, "plan/", "scripts/renames/")
+HISTORY = (
+    "CHANGELOG.md",
+    RENAMES,
+    "plan/",
+    "scripts/renames/",
+    "scripts/vocabulary/",
+)
 PROSE = (".md", ".rst", ".txt", ".astro", ".html", ".mjs", ".ts")
 CONFIG = (".toml", ".cfg", ".ini", ".yml", ".yaml")
 SPAN = re.compile(r"`([A-Za-z_][\w.]*)(\(\))?`")

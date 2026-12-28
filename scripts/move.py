@@ -10,8 +10,9 @@ imports at any depth, dotted paths in code and strings, file paths, config
 appends the moves to `docs/RENAMES.md`.
 
 Data files (`*.json`, `*.jsonl`) are records their tools regenerate, and
-history (`CHANGELOG.md`, `docs/RENAMES.md`, `plan/`) and the map itself are
-never rewritten.
+history (`CHANGELOG.md`, `docs/RENAMES.md`, `plan/`, the approved key
+vocabularies in `scripts/vocabulary/`) and the map itself are never
+rewritten.
 
 `--verify` is the proof. For every changed Python file it applies the map
 to the committed file's syntax tree (import targets, the names imports
@@ -44,6 +45,7 @@ HISTORY = (
     "CHANGELOG.md",
     RENAMES,
     "plan/",
+    "scripts/vocabulary/",
     "tests/fixtures/public_api.json",
     "scripts/layers.toml",
 )

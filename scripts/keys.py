@@ -2,8 +2,8 @@
 
 Stage B renamed the multi-word keys of every stored record (for example
 `data_hash -> digests.data`, `run_id -> run`). The approved vocabularies,
-`plan/stage_b/phase5_vocabulary.md` (records read back) and
-`plan/stage_b/phase5_vocabulary_rest.md` (write-only records), hold one
+`scripts/vocabulary/records.md` (records read back) and
+`scripts/vocabulary/rest.md` (write-only records), hold one
 table per record class. This script reads the tables whose renames have
 landed into `docs/record_keys.json` (old stored key -> new dotted key, per
 record kind) and renders `docs/RECORD_KEYS.md` from that JSON, so the two
@@ -13,8 +13,10 @@ written to disk.
     python scripts/keys.py                 # rebuild both files
     python scripts/keys.py --check         # fail if RECORD_KEYS.md is stale
 
-The vocabulary files are planning files and may be absent from a checkout;
-then the JSON is kept as it is and only the Markdown is rendered from it.
+The vocabularies are committed verbatim as `scripts/vocabulary/records.md`
+and `scripts/vocabulary/rest.md`, so a clean clone rebuilds the same JSON;
+`move.py` and `rename.py` never rewrite them, because their old keys and
+module paths are what the map is keyed by.
 """
 
 import argparse
@@ -24,8 +26,8 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-VOCABULARY = ROOT / "plan" / "stage_b" / "phase5_vocabulary.md"
-REST = ROOT / "plan" / "stage_b" / "phase5_vocabulary_rest.md"
+VOCABULARY = ROOT / "scripts" / "vocabulary" / "records.md"
+REST = ROOT / "scripts" / "vocabulary" / "rest.md"
 TABLE = ROOT / "docs" / "record_keys.json"
 DOC = ROOT / "docs" / "RECORD_KEYS.md"
 HEADING = re.compile(r"^### `([^`]+)` `([^`]+)`")
@@ -270,36 +272,34 @@ def main(arguments: list[str]) -> int:
         arguments: Command-line arguments.
 
     Returns:
-        0 on success; 1 when `--check` finds the Markdown stale.
+        0 on success; 1 when `--check` finds the JSON map or the Markdown
+        stale.
     """
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument(
         "--check",
         action="store_true",
-        help="fail if RECORD_KEYS.md differs from the JSON map",
+        help="fail if the JSON map or RECORD_KEYS.md differs from the "
+        "vocabularies",
     )
     options = parser.parse_args(arguments)
+    found = parse(VOCABULARY.read_text(encoding="utf-8"))
+    for kind, keys in landed(REST.read_text(encoding="utf-8")).items():
+        found.setdefault(kind, {}).update(keys)
+    kinds = {kind: keys for kind, keys in found.items() if kind not in RETIRED}
+    sources = ", ".join(
+        path.relative_to(ROOT).as_posix() for path in (VOCABULARY, REST)
+    )
+    table = json.dumps({"source": sources, "kinds": kinds}, indent=2) + "\n"
     if options.check:
-        kinds = json.loads(TABLE.read_text(encoding="utf-8"))["kinds"]
+        if TABLE.read_text(encoding="utf-8") != table:
+            print("docs/record_keys.json is stale: run scripts/keys.py")
+            return 1
         if DOC.read_text(encoding="utf-8") != render(kinds):
             print("docs/RECORD_KEYS.md is stale: run scripts/keys.py")
             return 1
         return 0
-    if VOCABULARY.is_file():
-        kinds = parse(VOCABULARY.read_text(encoding="utf-8"))
-        sources = ["plan/stage_b/phase5_vocabulary.md"]
-        if REST.is_file():
-            for kind, keys in landed(REST.read_text(encoding="utf-8")).items():
-                kinds.setdefault(kind, {}).update(keys)
-            sources.append("plan/stage_b/phase5_vocabulary_rest.md")
-        document: dict[str, object] = {"source": ", ".join(sources)}
-        document["kinds"] = {
-            kind: keys for kind, keys in kinds.items() if kind not in RETIRED
-        }
-        TABLE.write_text(
-            json.dumps(document, indent=2) + "\n", encoding="utf-8"
-        )
-    kinds = json.loads(TABLE.read_text(encoding="utf-8"))["kinds"]
+    TABLE.write_text(table, encoding="utf-8")
     DOC.write_text(render(kinds), encoding="utf-8")
     return 0
 

@@ -45,3 +45,21 @@ def test_the_published_markdown_matches_the_published_map():
     assert kinds["data/custody/manifest.py Manifest"]["data_hash"] == (
         "digests.data"
     )
+
+
+def test_the_committed_vocabularies_rebuild_both_published_files():
+    module = load()
+
+    assert module.VOCABULARY.is_relative_to(module.ROOT / "scripts")
+    assert module.REST.is_relative_to(module.ROOT / "scripts")
+    assert module.main(["--check"]) == 0
+
+
+def test_check_fails_when_the_published_map_drifts(tmp_path):
+    module = load()
+    document = json.loads(module.TABLE.read_text(encoding="utf-8"))
+    document["kinds"]["data/custody/manifest.py Manifest"]["data_hash"] = "x"
+    module.TABLE = tmp_path / "record_keys.json"
+    module.TABLE.write_text(json.dumps(document, indent=2) + "\n")
+
+    assert module.main(["--check"]) == 1
