@@ -5982,3 +5982,128 @@ when it moved to another module. Stored keys are unchanged unless noted.
 - `scmle.evaluation.task_gate.cap`, `load`, `status` -> `Gate.cap`, `.load`, `.status`
 - `scmle.evaluation.uplift.qini`, `lift` -> `Qini`, `Lift` (`Incrementality.measure`; `Incrementality` loses its `kind` field); `average`, `gains` -> `Trial.average`, `Trial.gains`; `randomised` -> `Propensity.randomised`
 - the `require` re-exports of `scmle.evaluation.parameter_estimation`, `sequential` and `longitudinal` removed
+
+## Owner rules (Wave B super-round 4)
+
+Module-level functions moved onto the classes that own their data and kind
+ladders replaced by registered subclasses in the detectors, parameter
+estimation, sequential, longitudinal, calibration, explainability, charter,
+framing, certificates, artifacts, bundle and coverage packages. The new
+name is on its class (`Class.method`), or the full path when it moved to
+another module. Records named here became keyword-only. Stored keys are
+unchanged unless noted. Package re-exports of these packages are removed:
+import every name from the module that defines it.
+
+### `scmle.assurance.detectors`
+
+- `scmle.assurance.detectors.hashing.documentation`, `digest` -> `Source(text=...).documentation()`, `.digest()`; `fingerprint(*objects)` -> `Code(objects=...).digest()`; `checksum(parts)` -> `Corpus(...).digest()`; `require` -> `Sha.require`
+- `scmle.assurance.detectors.intervals.bound`, `interval` -> `Method.named(name).bounds(...)` (`Wilson`, `Exact`) and `Proportion.interval`
+- `scmle.assurance.detectors.certificates.certify`, `demote`, `audit` -> `Certification.certify`, `Authority.demote`, `Store.audit`; the package re-exports of `certificates` are removed
+- `scmle.assurance.detectors.duplicates.verbatim`, `approximate`, `resemble`, `standardize`, `flag`, `assess` -> `Detector.verbatim`, `.approximate`, `.resemble`, `.standardize`, `.flag`, `.assess`; `clopper_pearson` -> `Detector.bracket`
+- `scmle.assurance.detectors.labels.encode` -> `Noise.encode`; `model`, `heldout`, `integrate`, `margins`, `hoeffding`, `sample`, `detect` -> `Detector.model`, `.heldout`, `.integrate`, `.margins`, `.hoeffding`, `.sample`, `.detect`; `cutoffs`, `assign`, `mislabeled` -> `Confident.cutoffs`, `.assign`, `.mislabeled`; `noisiness`, `ppi` -> `Rate.measure`, `Rate.ppi`
+- `scmle.assurance.detectors.minhash.similarity`, `shingles`, `tokens` -> `Shingling.similarity`, `.shingles`, `.tokens`; `hashes`, `signatures` -> `Hasher.hashes`, `.signatures`; `jaccard`, `candidates`, `links`, `group`, `pairs`, `flags` -> `Bands.jaccard`, `.candidates`, `.links`, `.group`, `.pairs`, `.flags`
+- `scmle.assurance.detectors.missingness.em`, `group`, `expect`, `measure` -> `Moments.estimate`, `.group`, `.expect`, `.measure`; `little_mcar_test`, `normalize` -> `Mcar.test`, `Mcar.normalize`; `ranksum`, `crossfit`, `predict` -> `Predictability.ranksum`, `.crossfit`, `.predict`; `numerics`, `investigate` -> `Missingness.numerics`, `.investigate`; `tipover` -> `Sensitivity.tipover`
+- `scmle.assurance.detectors.outliers.standardize`, `outside`, `triage`, `misrecorded` -> `Provenance.standardize`, `.outside`, `.triage`, `.misrecorded`; `summary` -> `Triage.summary`
+- `scmle.assurance.detectors.pipeline.run` -> `Findings.run` (the steps are registered `Step` subclasses: `Duplication`, `Gaps`, `Flips`, `Triaging`); `adjudication` -> `scmle.assurance.detectors.registry.Identity.authority`
+- `scmle.assurance.detectors.sentinels.pitch`, `expect`, `spot` -> `Suspect.pitch`, `.expect`, `.spot`; `scour` -> `Dictionary.scour` (`Dictionary` fixes its own `kind` and no longer accepts `kind=`); `hunt`, `coded`, `nullify`, `placeholders` -> `Sentinels.hunt`, `.coded`, `.nullify`, `.placeholders`
+- `scmle.assurance.detectors.trace.steady`, `owned`, `references`, `resolve`, `digest`, `PACKAGE` -> `Trace.steady`, `.owned`, `.references`, `.resolve`, `.digest` and the `Trace` package field
+
+### `scmle.certificates`
+
+- `scmle.certificates.descriptive` -> `Warrant.descriptive`
+- `scmle.certificates.locate`, `read`, `inputs`, `examine`, `review` -> `Shelf(name=, directory=None).path`, `.read()`, `.inputs()`, `.examine(gates)`, `.review(detectors)`
+
+### `scmle.evaluation.parameter_estimation`
+
+- the estimator dispatch is a registered `method.Method` subclass chosen by `Config.estimator`: `linear.ols`, `logistic`, `logit` -> `linear.Linear.fit`, `Logistic.fit`, `Logistic.solve`; `bayesian.bayes`, `conjugate`, `ate` -> `bayesian.Bayesian.fit`, `Bayesian.verify`, `Effect.verify`; `causal.balance`, `ipw`, `dr` -> `causal.Binary.fit`, `Inverse.weigh`, `Augmented.score`; `continuous.reweight`, `density`, `dose` -> `continuous.Continuous.fit`, `Density.fit`, `Dose.regress`; `hierarchical.nest`, `moments`, `slopes` -> `hierarchical.Hierarchical.fit`, `Pilot.intercept`, `Pilot.slope`; `estimate.compute` -> `Method.create(policy).fit(sample)`
+- `scmle.evaluation.parameter_estimation.infer` -> `estimate.Estimator.infer`; `estimate.summarise`, `ingest` -> `Estimator.summarise`, `inputs.Sample.ingest`; `inputs.admit`, `condition` -> `method.Method.admit`, `estimate.Estimator.condition`; `inputs.screen` -> the `Method.screen` override; `inputs.imprint`, `absorb`, `check`, `validate`, `prepare`, `clustering` -> `Sample.imprint`, `.absorb`, `.check`, `.validate`, `.prepare`, `.clustering`
+- `Config.bayesian`, `causal`, `nesting`, `confine` -> the `Method.declare` and `Method.confine` overrides
+- `estimate.Doubly` -> `robust.Robust` (the registered `continuous_aipw_ate` estimator); `robust.Reference.check` -> `Robust.recompute`; `robust.Record` -> `Nuisance`; `Robust.nuisances`, `regress`, `influence` -> `Nuisance.fit`, `Nuisance.regress`, `Nuisance.influence`
+- `linear.Covariance`, `Independent`, `Heteroskedastic`, `Clustered` -> `scmle.evaluation.parameter_estimation.covariance.Covariance`, `Independent`, `Heteroskedastic`, `Clustered`; `linear.covariance` -> the `Linear.covariance` and `Logistic.covariance` methods over `Covariance.sandwich`
+- `weighting.dispersion`, `center`, `tally` (later `weighting.Dispersion`, `Iid`, `Clustered`) -> `covariance.Covariance.disperse`, `Covariance.center`, `covariance.Clustered.tally`; `weighting.hajek`, `aipw` -> `Weighting.hajek`, `Weighting.aipw`; `outcomes` -> `Arms.predict`
+- `continuous.Equations` -> `continuous.Dose` (`influence`), `covariance.Covariance.stacked`, `Covariance.units` and `Covariance.dof`; `continuous.dosage`, `cap` -> `Continuous.dosage`, `.cap`; `weigh`, `recompute` -> `Density.weigh`, `.recompute`
+- `crossfitting.nuisance`, `crossfit`, `caveats` -> `Nuisance.fit`, `.crossfit`, `.caveats`; `holdout`, `train`, `interleave`, `overlap`, `propensities` -> `Training.holdout`, `.train`, `.interleave`, `.overlap`, `.propensities`
+- `causal.arms`, `confound`, `positivity` -> `Binary.arms`, `.confound`, `.positivity`; `augment` -> `Augmented.augment`
+- `bayesian.dichotomous` -> `Effect.dichotomous`; `credible`, `update` -> `Bayesian.credible`, `.update`; `conform` -> `declaration.Prior.conform`
+- `hierarchical.recheck`, `pool`, `start` -> `Hierarchical.recheck` (overridden by `Moments` and `Restricted`), `Hierarchical.pool`, `Pilot.start`; `fit_hierarchical_random_slope` -> `Hierarchical.fit`
+- `audit.crosscheck`, `mirror`, `dense` -> `Audit.crosscheck`, `.mirror`, `.dense`; `reference_hierarchical_random_slope`, `reference_hierarchical_random_slope_reml` -> `Audit.slope`, `Audit.restricted`
+- `mixed.solve`, `settle` -> `System.solve`, `.settle`; `project`, `columns`, `marginal`, `precisions`, `diagnose` -> `Effects.project`, `.columns`, `.marginal`, `.precision`, `.diagnose`; `distinct`, `assemble`, `gls`, `profile`, `slope`, `intercept`, `shrink` -> `Mixed.distinct`, `.assemble`, `.gls`, `.profile`, `.slope`, `.intercept`, `.shrink`
+- `reml.begin`, `search`, `record`, `vet` -> `Search.begin`, `.run`, `.record`, `.vet`; `optimise`, `score`, `fit`, `deviance` -> `Reml.optimise`, `.score`, `.fit`, `.deviance` (`Reml` extends `mixed.Mixed`); `decode` -> `mixed.Effects.decode`
+- `references.horvitz`, `augmented`, `crossfit`, `refold`, `bfgs`, `verdict` -> `Reference.horvitz`, `.augmented`, `.crossfit`, `.refold`, `.bfgs`, `.verdict`
+- `resampling.hierarchical_bootstrap_sensitivity`, `causal_bootstrap_sensitivity` -> `Bootstrap.build(...).sensitivity(...)` (`Grouped`, `Plain`, `Linear`, `Logistic`); `clone` -> `Resampled.cluster`; `draw`, `rerun`, `replicate`, `checks` -> `Resampled.draw`, `.rerun`, `.replicate`, `.checks`; `digest`, `intervals` -> `Bootstrap.digest`, `.intervals`
+- `sensitivity.reprior`, `transport`, `perturb`, `sample` -> `Perturbation.reprior`, `.transport`, `.perturb`, `.sample`
+- `report.Estimation` and `Fit` are keyword-only
+
+### `scmle.evaluation.sequential`
+
+- `panel.conform`, `situate`, `numericize`, `nonrepeating`, `prepare`, `chronologize`, `order`, `pretreat` -> `Panel.conform`, `.situate`, `.numericize`, `.nonrepeating`, `.prepare`, `.chronologize`, `.order`, `.pretreat`; `tabulate`, `estimator.arrange`, `weighting.confound`, `augmentation.recall` -> `Matrices.tabulate`, `.arrange`, `.confound`, `.recall`
+- `weighting.regress`, `solve`, `predict`, `overlap` -> `Logit.fit`, `Logit.predict`, `Logit.overlap`; `kish` -> `Weights.kish`; `average`, `covary` -> `report.Estimate.average`, `.covary`
+- `weighting.periodize`, `imprint` (later `report.Diagnostics.label`, `Panel.imprint`) -> `panel.Frame.label`, `Frame.imprint` (both panels extend `Frame`); period labels of Python `datetime` values are now ISO 8601 with a `T`
+- `weighting.trim`, `CRUMP` -> `estimator.Crump.threshold`, `Crump.factor`; `estimator.restrict`, `select` -> `Trimmer.restrict`, `Crump.select`; `declaration.TRIMMING` -> `declaration.Trimmer.rules` (`Untrimmed`, `Crump`; `Trimmer` now lives in `declaration`); `Config.encode` always writes `trimming`
+- `estimator.record` -> `report.Diagnostics.record`; `accumulate` -> `Stabilized.accumulate`; `compare`, `summarize`, `qualify` -> `Estimator.compare`, `.summarize`, `.qualify`; `Estimator.contrast`, `DIFFERENCE` -> `report.Contrast.difference`
+- `augmentation.partition`, `FOLDS` -> `declaration.Config.partition`, `FOLDS`; `project`, `crossfit` -> `Regime.project`, `.crossfit`; `augment`, `recompute`, `audit` -> `Augmentation.augment`, `.recompute`, `.audit`
+- `sandwich.propagate`, `differentiate`, `jackknife` -> `Stack.propagate`, `.differentiate`, `.jackknife`
+
+### `scmle.evaluation.longitudinal`
+
+- `panel.conform`, `situate`, `numericize`, `prepare`, `monotone`, `chronologize`, `pretreat` -> `Panel.conform`, `.situate`, `.numericize`, `.prepare`, `.monotone`, `.chronologize`, `.pretreat`
+- `weighting.periodize`, `imprint` (later `Panel.label`, `Panel.imprint`) -> `scmle.evaluation.sequential.panel.Frame.label`, `Frame.imprint`
+- `weighting.regress` (later `Weighting.regress`) -> `scmle.evaluation.sequential.weighting.Logit.fit`; `kish` (later `Weighting.kish`) -> `scmle.evaluation.sequential.weighting.Weights.kish`; `weigh` -> `Weighting.weigh`
+- `weighting.sandwich`, `referee` -> `Periods.sandwich`, `Periods.referee` (the referee returns `Check` and `Reference` records); `periodise` (later `Period.assemble`) -> `weighting.Wave.assemble`
+- `estimator.summarize`, `qualify` (later `Estimator.summarize`, `qualify`) -> `report.Summary` and `report.Scope`; the wave and contrast dicts are `Wave` and `Contrast` records (stored keys unchanged)
+- `declaration.SHA256_HEX_LENGTH` removed
+
+### `scmle.evaluation.calibration` and `scmle.evaluation.shift_weights`
+
+- `hazard.meier`, `quartiles`, `horizon`, `survival` -> `Hazard.meier`, `.quartiles`, `.horizon`, `Hazard.observe(...).claim()`
+- `labels.ordinal`, `multilabel` -> `Labels.ordinal`, `Labels.multilabel`
+- `relevance.chance`, `gain`, `crossfit`, `ranking` -> `Relevance.chance`, `.gain`, `.crossfit`, `Relevance.observe(...).claim()`
+- `treatment.area`, `spread`, `effects`, `bootstrap`, `uplift` -> `Uplift.area`, `.spread`, `.effects`, `.bootstrap`, `Uplift.observe(...).claim()`
+- `verdict.bernoulli`, `partition`, `deviation`, `vector`, `probable` -> `Check.bernoulli`, `Check.partition`, `Group.deviation`, `Values.vector`, `Values.probabilities`
+- `scmle.evaluation.shift_weights.Ratios.kish` -> `scmle.evaluation.sequential.weighting.Weights.kish`
+
+### `scmle.explainability`
+
+- `quality.validate` -> `Thresholds.bound`; `rank`, `topk`, `decompose` -> `Ranking.decode`, `Ranking.overlap(reports, top=)`, `Ranking.decompose(..., top=)`; `truth` -> `Comparison.judge`; `referee` -> `Suite.referee`; `evaluate`, `score` -> `Evaluation.assess`, `Evaluation.fidelity`
+- `interaction.rank` -> `Pairwise.rank`; `Pairwise.score`, `dependence.Dependence.numerify` -> `scmle.explainability.response.Response.score`, `Response.numerify` (`Regression`, `Binary`, `Multiclass`)
+- `counterfactual.Recourse.propose`, `measure`, `cost` -> `Lever.read`, `Lever.cost` (`Recourse.levers` replaces `Recourse.values` and `Recourse.scales`)
+- `suite.validate`, `substantiate` -> `Provenance.identify`, `Provenance.substantiate`; `panoply()` -> `PANOPLY`
+
+### `scmle.assurance.charter`
+
+- `contracts.parse`, `template` -> `Charter.parse`, `Charter.template`; `revive` folded into `Charter.decode`
+- `sealing.envelope`, `inscribe`, `lift`, `check`, `read` and `contracts.deserialize`, `peek` -> `sealing.File(path=...).envelope`, `.inscribe`, `.lift`, `.check`, `.read`, `.deserialize`, `.peek`; `sealing.permit`, `tighter` -> `Amendment.permit`, `Amendment.tighter`
+- `feasibility.assess`, `halfwidth` -> `Feasibility.assess`, `Feasibility.halfwidth`; `combine`, `n_required_mean`, `n_required_correlation`, `n_required_two_proportions`, `detect`, `detectability`, `resolution` -> `Design.combine`, `.means`, `.correlations`, `.proportions`, `.detect`, `.detectability`, `.resolution`; `confine`, `require`, `countable` -> `Number.confine`, `.require`, `.countable`
+- `causal.adjusters`, `vet` -> `Question.adjusters`, `Question.vet`
+- `decision.check`, `confine` -> `Share.check`, `scmle.contracts.qualification.Field.positive`
+- `ingest.nonnegative` -> `Tolerances.nonnegative`
+
+### `scmle.assurance.framing`
+
+- `costs.net_benefit`, `net_benefit_all`, `net_benefit_none` -> `Outcomes.benefit`, `Outcomes.everyone`, `Outcomes.nobody`; `odds`, `dichotomous`, `pair`, `price`, `benefits`, `trace` -> `Outcomes.odds`, `.dichotomous`, `.pair`, `.price`, `.benefits`, `.trace`; `baseline.advantage` -> `costs.Outcomes.advantage`
+- `baseline.vector`, `factorize`, `ttest` -> `Clustered.vector`, `.factorize`, `.ttest`; `screen`, `authority`, `gauge` -> `Selectivity.screen`, `.authority`, `.gauge`; `register`, `fingerprint` -> `Registration.freeze`, `Registration.fingerprint`
+- `claim.rig`, `judge` -> `Claim.rig` (with the `column` and `group` keywords), `Claim.judge`; `solidify` -> `Regression.solidify`; `jsonable` -> `Selection.jsonable`; `claim.cap`, `provenance.grade`, `draft.attribute` -> `provenance.Filling.cap`, `Filling.grade`, `Filling.attribute`
+- `feasibility.intraclass`, `judge`, `assess` -> `Verdict.intraclass`, `.judge`, `.assess`
+- `questions.tipover`, `ask` -> `Unknown.tipover`, `Unknown.ask`
+- `refusal.instruct`, `draw`, `digest` -> `Poll.instruct`, `.draw`, `.digest`; `members`, `jaccard` -> `Population(frame).members`, `Population.jaccard`; `canonical` -> the `Slot.canonical` override (`Slot.named` picks `Unit` or `Population`); `consensus`, `refuse` -> `Consensus.reach`, `Consensus.refuse`; `ceiling` -> `Calibration.ceiling`; `dump` -> `draft.records.Draft.dump`
+- `draft.frame(...)` -> `draft.framer.Framer(...).frame()` (with the `cost`, `column` and `pilot` keywords); `mismatch`, `consult`, `interview`, `screen` -> `Framer.mismatch`, `.consult`, `.interview`, `.screen`; `refused`, `emit` -> `records.Draft.refused`, `Draft.emit`
+- `draft.filling.normalise`, `mentioned`, `prefill`, `assemble`, `linkage` -> `records.Request.normalise`, `.mentioned`, `.prefill`, `.assemble`, `.linkage`; `vet`, `audit`, `order` -> `filling.Sample.vet`, `.audit`, `.order`
+
+### `scmle.assurance` coverage
+
+- `coverage_run.claim`, `report` -> `Served.claim(task, levels=, tolerance=, split=, charter=, columns=)`, `Served.report(..., digest=)`; `regressions`, `classwise` -> `Intervals.measure`, `Sets.measure`; `INTERVAL_TASKS`, `SET_TASKS`, `REGRESSION_METHODS`, `SET_METHODS`, `SET_MODES` -> the `tasks`, `methods` and `modes` class variables of `Intervals` and `Sets` (`Served.find`, `Served.calibrated`, `Served.serving`); `declare` -> `coverage_slices.Gate.declare`; the `claim_sha256` parameters -> `digest`
+- `coverage_confirm.principal`, `prefreeze`, `registration`, `shortfall`, `decide`, `held` -> `Choice.principal`, `.prefreeze`, `.registration`, `.shortfall`, `.decide` (at the choice's own `alpha`), `.held`; `rig`, `assess`, `capped`, `abstain` -> `Confirmation.rig`, `.assess`, `.cap`, `.abstain`
+- `coverage_slices.FlagGate` -> `Gate` (record key map updated); `fingerprint`, `flag`, `summary` -> `Gate.fingerprint`, `Gate.read` (with `Gate.judge`), `Gate.summary`; `bucket` -> `Column(values=, reference=).bucket()`
+
+### `scmle.artifacts` and `scmle.artifacts.bundle`
+
+- `reproducibility.reread`, `compare`, `admit`, `identify` -> `Facts.read`, `Facts.compare`, `Facts.admit`, `Facts.identify`; `judge` -> `Comparison.judge`; `tolerance_std`, `DEFAULT_TOLERANCE_STD` -> `tolerance`, `TOLERANCE`
+- `explanation_report.pretty` -> `Renderer.pretty`; `Renderer.document` parameters `method_name`, `evidence_links` -> `method`, `links`
+- `results.Run.save`, `predict`, `predict_proba`, `explain` removed: use `Run.bundle.save`, `.predict`, `.predict_proba`, `.explain`
+- `Bundle.predict_interval`, `predict_set` -> `Bundle.interval`, `Bundle.sets`; `intervals.Intervals.jackknife`, `reweight` -> `Jackknife.bounds`, `Residual.reweight` (registered `Method` subclasses `Residual`, `Quantile`, `Jackknife`)
+- `archive.unpack`, `authenticate` -> `Snapshot.read`, `Snapshot.authenticate`; `resolve`, `unpickle`, `pipeline`, `hydrate`, `restore` -> `Members.resolve`, `.unpickle`, `.pipeline`, `.hydrate`, `.restore`; `archive.admit`, `model.stamp`, `provenance.truncate`, `obstacles` -> `provenance.Manifest.admit`, `.stamp`, `.truncate`, `.obstacles`; `layout.shasum` -> `Manifest.checksum`
+- `environment.inventory`, `revision`, `state`, `pools`, `detect` -> `Environment.inventory`, `.revision`, `.state`, `.pools`, `.detect` (`Environment.current()`)
+- `seal.sign`, `verify` -> `Signature.sign`, `Signature.verify`; `tombstone.mark`, `read`, `enforce` -> `Tombstone.mark`, `.read`, `.enforce`
+- `model.brier`, `levels`, `describe` -> `Calibration.brier` (registered `Platt`, `Isotonic`, `Dirichlet`), `Training.levels`, `Training.describe`; `Core.remember`, `atypical` -> `outputs.Outputs.remember`, `.atypical`
+- `outputs.newest`, `Outputs.predict_survival`, `forecast`, `rank` -> `scmle.artifacts.bundle.special.Special.newest`, `.predict_survival`, `.forecast`, `.rank`
+- the schema's optional columns are read from the new `scmle.models.thresholds.Wrapper.optional` property; `explanation.Goal` (`Label`, `Range`) picks the counterfactual goal
