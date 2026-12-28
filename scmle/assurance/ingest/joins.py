@@ -19,6 +19,7 @@ import dataclasses
 import logging
 from typing import Any
 from typing import ClassVar
+from typing import Self
 
 from scmle.assurance.ingest import grain
 from scmle.assurance.ingest import profile
@@ -64,6 +65,30 @@ class Reference:
         ):
             logger.debug("refused declared key columns that do not pair up")
             raise errors.InputError("declared key columns must pair up")
+
+    @classmethod
+    def decode(cls, items: Sequence[Mapping[str, Any]]) -> tuple[Self, ...]:
+        """Builds declared keys from `[{child, child_columns, parent, ...}]`.
+
+        Args:
+            items: Mappings with `child`, `child_columns`, `parent` and
+                `parent_columns`.
+
+        Returns:
+            One declared key per mapping, in order.
+
+        Raises:
+            KeyError: If a mapping lacks one of the four entries.
+        """
+        return tuple(
+            cls(
+                child=str(i["child"]),
+                child_columns=tuple(i["child_columns"]),
+                parent=str(i["parent"]),
+                parent_columns=tuple(i["parent_columns"]),
+            )
+            for i in items
+        )
 
     @property
     def pair(self) -> tuple[str, tuple[str, ...], str, tuple[str, ...]]:

@@ -87,7 +87,7 @@ def test_opener_connects_read_only(source):
 
 
 def test_declarations_build_references_in_order():
-    out = plan.Config.declarations(
+    out = joins.Reference.decode(
         [
             {
                 "child": "orders",
@@ -105,7 +105,7 @@ def test_declarations_build_references_in_order():
             parent_columns=("id",),
         ),
     )
-    assert plan.Config.declarations([]) == ()
+    assert joins.Reference.decode([]) == ()
 
 
 def test_run_all_writes_every_artifact(source, tmp_path):

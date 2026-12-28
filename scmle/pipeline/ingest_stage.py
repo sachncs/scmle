@@ -78,6 +78,7 @@ from scmle.assurance.ingest import asof_view
 from scmle.assurance.ingest import budget
 from scmle.assurance.ingest import declared
 from scmle.assurance.ingest import entities
+from scmle.assurance.ingest import joins
 from scmle.assurance.ingest import profile
 import scmle.assurance.ingest.plan
 from scmle.assurance.ingest.synthesize import evaluation
@@ -386,9 +387,7 @@ def configure(
         violation=spec.tolerances.key,
         null=spec.tolerances.null,
         orphans=spec.tolerances.link,
-        declared=scmle.assurance.ingest.plan.Config.declarations(
-            plan_document.get("declared", [])
-        ),
+        declared=joins.Reference.decode(plan_document.get("declared", [])),
     )
     limits = budget.Budget(
         queries=spec.queries,

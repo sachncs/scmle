@@ -10,7 +10,6 @@ and synthesis take frames and views and are called from code
 """
 
 from collections.abc import Callable
-from collections.abc import Sequence
 import dataclasses
 import json
 import logging
@@ -70,32 +69,6 @@ class Config:
         if self.unit is not None and self.target not in self.tables:
             logger.debug("refused a unit target outside the tables")
             raise errors.InputError("target_table must be one of tables")
-
-    @staticmethod
-    def declarations(
-        items: Sequence[dict[str, Any]],
-    ) -> tuple[joins.Reference, ...]:
-        """Builds declared keys from `[{child, child_columns, parent, ...}]`.
-
-        Args:
-            items: Mappings with `child`, `child_columns`, `parent` and
-                `parent_columns`.
-
-        Returns:
-            One declared key per mapping, in order.
-
-        Raises:
-            KeyError: If a mapping lacks one of the four entries.
-        """
-        return tuple(
-            joins.Reference(
-                child=str(i["child"]),
-                child_columns=tuple(i["child_columns"]),
-                parent=str(i["parent"]),
-                parent_columns=tuple(i["parent_columns"]),
-            )
-            for i in items
-        )
 
 
 class Plan:

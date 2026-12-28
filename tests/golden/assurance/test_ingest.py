@@ -146,7 +146,7 @@ class TestPlan:
                 "summary": summary,
                 "written": written,
                 "persist": [persisted, persisted.read_text(encoding="utf-8")],
-                "declarations": plan.Config.declarations(
+                "declarations": joins.Reference.decode(
                     [
                         {
                             "child": "orders",
@@ -157,7 +157,7 @@ class TestPlan:
                     ]
                 ),
                 "declarations_bad": golden.outcome(
-                    plan.Config.declarations, [{"child": "x"}]
+                    joins.Reference.decode, [{"child": "x"}]
                 ),
             },
         )
@@ -171,7 +171,7 @@ class TestPlan:
                 tables=TABLES,
                 unit="order",
                 target="orders",
-                declared=plan.Config.declarations(
+                declared=joins.Reference.decode(
                     [
                         {
                             "child": "events",

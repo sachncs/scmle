@@ -212,7 +212,7 @@ class Ingest(command.Command):
         """
         declared: tuple[joins.Reference, ...] = ()
         if args.foreign_keys:
-            declared = scmle.assurance.ingest.plan.Config.declarations(
+            declared = joins.Reference.decode(
                 json.loads(
                     pathlib.Path(args.foreign_keys).read_text(encoding="utf-8")
                 )
