@@ -22,7 +22,7 @@ from typing import Self
 import numpy
 import pandas
 
-from scmle.assurance.admissibility.screen.fitting import Problem
+from scmle.assurance.admissibility.screen.outcome import Problem
 from scmle.assurance.admissibility.screen.settings import BINARY_CLASSES
 from scmle.assurance.admissibility.screen.settings import PAIR_LEVELS
 
@@ -129,18 +129,14 @@ class Orbit:
             problem: The encoded outcome (classes) and its folds.
 
         Returns:
-            The orbit's counts; no class counts for a regression.
+            The orbit's counts; no class counts when no class is scored (a
+            regression, `outcome.Values.scored`).
         """
         sizes = numpy.array(
             [len(split[1]) for split in problem.splits], "int64"
         )
-        if problem.task == "regression":
-            return cls(least=numpy.zeros(0), most=0.0, sizes=sizes, joint=False)
-        totals = numpy.bincount(
-            problem.y.astype("int64"), minlength=problem.classes
-        )
         joint = problem.classes > BINARY_CLASSES
-        scored = totals if joint else totals[1:2]
+        scored = problem.scored()
         folds = len(sizes)
         if folds > VERTICES:
             least = numpy.zeros(len(scored))
@@ -157,7 +153,8 @@ class Orbit:
                 )
                 least = numpy.minimum(least, counts.min(axis=1))
         biggest = float(sizes.max()) if folds else 0.0
-        most = float((scored * biggest - scored**2 / max(folds, 1)).max())
+        spans = scored * biggest - scored**2 / max(folds, 1)
+        most = float(numpy.max(spans, initial=0.0))
         return cls(
             least=least.astype("float64"), most=most, sizes=sizes, joint=joint
         )
@@ -171,7 +168,7 @@ class Orbit:
         `P - z_f <= c <= P` gives `c (n_f - z_f - c) >= P (n_f - P) - z_f n_f`.
         Pooled over the folds the class's ties `T` are at least `F - Z`, with
         `F = sum_f P_f (n_f - P_f)` its pairs and `Z = sum_f z_f n_f`, so its
-        tie bound (`fitting.Problem.reach`) `1 - T / (2 F)` is at most
+        tie bound (`outcome.Problem.reach`) `1 - T / (2 F)` is at most
         `1/2 + Z / (2 F)`, and at most `1/2 + Z / (2 least)`. When every class
         is scored they share the `z_f` rows: with `d_k = P_k - c_k`,
         `c_k (n_f - z_f - c_k) >= F_k - d_k n_f - P_k z_f`, and
@@ -185,10 +182,11 @@ class Orbit:
             problem: The outcome, task and folds.
 
         Returns:
-            The bound (at most 1); infinity for a regression or when some
-            pairing could leave a scored class with no pair in the folds.
+            The bound (at most 1); infinity when no class is scored (a
+            regression) or when some pairing could leave a scored class with
+            no pair in the folds.
         """
-        if problem.task == "regression" or not numpy.all(self.least > 0):
+        if not self.least.size or not numpy.all(self.least > 0):
             return numpy.inf
         codes = pandas.factorize(series, use_na_sentinel=False)[0]
         spread = 0.0

@@ -1,6 +1,6 @@
 """Per-column attestations that a strong predictor is legitimate.
 
-The leakage screen (`screen.py`) cannot tell a strong legitimate predictor
+The leakage screen (`screen.vetting`) cannot tell a strong legitimate predictor
 from a leak without provenance: both have a large, significant effect. In a
 charter run a certified suspect is therefore quarantined, and the only way to
 keep it is evidence a person is willing to put their name to. That evidence is

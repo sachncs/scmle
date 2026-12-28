@@ -37,9 +37,12 @@ import pandas
 from scmle.assurance.admissibility import independence
 from scmle.assurance.admissibility import provenance
 from scmle.assurance.admissibility import rules
-from scmle.assurance.admissibility import screen
 import scmle.assurance.admissibility.attestations
 import scmle.assurance.admissibility.dag
+from scmle.assurance.admissibility.screen import settings
+from scmle.assurance.admissibility.screen.report import Finding
+from scmle.assurance.admissibility.screen.report import Screen
+from scmle.assurance.admissibility.screen.vetting import Vetting
 import scmle.assurance.charter.causal
 from scmle.assurance.detectors import certificates
 from scmle.assurance.detectors import pipeline
@@ -120,7 +123,7 @@ class Qualification:
     """
 
     table: rules.Admissibility | None
-    leakage: screen.Screen | None
+    leakage: Screen | None
     detectors: pipeline.Findings
     store: certificates.Store | None
     notes: tuple[str, ...]
@@ -255,9 +258,7 @@ class Diagnosis:
     rows: int
     seed: int
 
-    def screened(
-        self, finding: screen.Finding, index: int
-    ) -> qualification.Check:
+    def screened(self, finding: Finding, index: int) -> qualification.Check:
         """Builds the ledger record of one screen finding.
 
         The record is a diagnostic: it carries the finding's p-value, never a
@@ -286,7 +287,7 @@ class Diagnosis:
             finding.statistic if math.isfinite(finding.statistic) else 0.0
         )
         null = (
-            f"'{finding.feature}' has no {screen.WORDS[finding.mechanism]} "
+            f"'{finding.feature}' has no {settings.WORDS[finding.mechanism]} "
             "with the target"
         )
         if finding.cap is not None:
@@ -311,7 +312,7 @@ class Diagnosis:
     def waiver(
         self,
         item: scmle.assurance.admissibility.attestations.Affidavit,
-        findings: Sequence[screen.Finding],
+        findings: Sequence[Finding],
         index: int,
     ) -> qualification.Check:
         """Builds the ledger record of an attestation that overrode a block.
@@ -357,7 +358,7 @@ class Diagnosis:
 
     def diagnose(
         self,
-        report: screen.Screen,
+        report: Screen,
         used: dict[str, scmle.assurance.admissibility.attestations.Affidavit],
     ) -> tuple[tuple[str, qualification.Check], ...]:
         """Builds the ledger records of the screen and the used attestations.
@@ -372,7 +373,7 @@ class Diagnosis:
         """
         diagnostics: list[tuple[str, qualification.Check]] = [
             (
-                screen.DETECTOR_ID,
+                settings.DETECTOR_ID,
                 self.screened(f, index),
             )
             for index, f in enumerate(report.findings)
@@ -460,7 +461,7 @@ class Sample:
     def conclude(
         self,
         table: rules.Admissibility | None,
-        leakage: screen.Screen | None,
+        leakage: Screen | None,
         diagnostics: tuple[tuple[str, qualification.Check], ...] = (),
     ) -> "Qualification":
         """Wraps the stage results with the sample's detectors and notes.
@@ -658,7 +659,7 @@ class Prediction:
     declared: Sequence[provenance.Pedigree]
 
     def vouch(
-        self, report: screen.Screen
+        self, report: Screen
     ) -> tuple[
         dict[str, scmle.assurance.admissibility.attestations.Affidavit],
         provenance.Dictionary,
@@ -733,7 +734,7 @@ class Prediction:
         """
         sample = self.sample
         task = "classification" if classification else "regression"
-        vetting = screen.Vetting.certified(sample.target, task, sample.seed)
+        vetting = Vetting.certified(sample.target, task, sample.seed)
         report = vetting.vet(
             sample.frame,
             sample.candidates,

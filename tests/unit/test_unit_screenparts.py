@@ -11,6 +11,8 @@ from scmle.assurance.admissibility import leakage
 from scmle.assurance.admissibility.screen import association
 from scmle.assurance.admissibility.screen import fitting
 from scmle.assurance.admissibility.screen import hypotheses
+from scmle.assurance.admissibility.screen import mechanisms
+from scmle.assurance.admissibility.screen import outcome
 from scmle.assurance.admissibility.screen import pairing
 from scmle.assurance.admissibility.screen import permutation
 from scmle.assurance.admissibility.screen import planning
@@ -30,7 +32,7 @@ def config(**changes):
 
 def binary_problem(n=40, folds=4):
     y = pandas.Series([0, 1] * (n // 2))
-    return fitting.Problem.form(
+    return outcome.Problem.form(
         y, "classification", config(folds=folds), None, None
     )
 
@@ -99,7 +101,8 @@ def test_the_word_pattern_splits_on_underscores_and_punctuation():
     ],
 )
 def test_family_names_the_certified_kind(task, classes, expected):
-    assert settings.Target(task=task, classes=classes).family() == expected
+    kind = leakage.Target.named(task)
+    assert kind.family(classes, settings.MAX_CERTIFIED_CLASSES) == expected
 
 
 def test_allowance_and_share_scale_the_budget():
@@ -239,7 +242,7 @@ def test_encode_codes_classes_and_refuses_a_constant_regression():
     problem = binary_problem()
     assert problem.classes == 2 and problem.total == 0.0
     assert len(problem.splits) == 4
-    regression = fitting.Problem.form(
+    regression = outcome.Problem.form(
         pandas.Series([1.0, 2.0, 3.0, 4.0]),
         "regression",
         config(folds=2),
@@ -249,7 +252,7 @@ def test_encode_codes_classes_and_refuses_a_constant_regression():
     assert regression.classes == 0
     assert regression.total == 5.0
     with pytest.raises(errors.InputError, match="constant target"):
-        fitting.Problem.form(
+        outcome.Problem.form(
             pandas.Series([1.0] * 4), "regression", config(folds=2), None, None
         )
 
@@ -274,7 +277,7 @@ def test_a_copy_of_a_binary_target_has_perfect_skill():
 
 def test_a_multiclass_skill_averages_one_versus_rest():
     y = pandas.Series([0, 1, 2] * 10)
-    problem = fitting.Problem.form(
+    problem = outcome.Problem.form(
         y, "classification", config(folds=3), None, None
     )
     phi = fitting.Column(series=y).basis()
@@ -285,7 +288,7 @@ def test_a_multiclass_skill_averages_one_versus_rest():
 
 def test_a_regression_skill_is_r_squared():
     y = pandas.Series(numpy.arange(30.0))
-    problem = fitting.Problem.form(y, "regression", config(folds=3), None, None)
+    problem = outcome.Problem.form(y, "regression", config(folds=3), None, None)
     phi = fitting.Column(series=y).basis()
     value = problem.quantify(phi)(problem.y[None, :])[0]
     assert 0.9 < value <= 1.0
@@ -428,47 +431,47 @@ def test_forecast_returns_codes_for_an_echoing_label_column():
     problem = binary_problem()
     outcome = pandas.Series(problem.y)
     series = pandas.Series(problem.y.astype(float))
-    codes = hypotheses.Echo(problem=problem).forecast(series, outcome, 0.5)
+    codes = mechanisms.Echo(problem=problem).forecast(series, outcome, 0.5)
     assert codes.tolist() == problem.y.tolist()
     constant = pandas.Series([0.0] * 40)
     assert (
-        hypotheses.Echo(problem=problem).forecast(constant, outcome, 0.5)
+        mechanisms.Echo(problem=problem).forecast(constant, outcome, 0.5)
         is None
     )
     unknown = pandas.Series(["z"] * 40)
     assert (
-        hypotheses.Echo(problem=problem).forecast(unknown, outcome, 0.5) is None
+        mechanisms.Echo(problem=problem).forecast(unknown, outcome, 0.5) is None
     )
 
 
 def test_forecast_of_a_number_checks_mean_and_spread():
     y = pandas.Series(numpy.arange(20.0))
-    problem = fitting.Problem.form(y, "regression", config(folds=2), None, None)
+    problem = outcome.Problem.form(y, "regression", config(folds=2), None, None)
     assert (
-        hypotheses.Echo(problem=problem).forecast(y + 0.1, y, 0.9).tolist()
+        mechanisms.Echo(problem=problem).forecast(y + 0.1, y, 0.9).tolist()
         == (y + 0.1).tolist()
     )
-    assert hypotheses.Echo(problem=problem).forecast(y + 100.0, y, 0.9) is None
-    assert hypotheses.Echo(problem=problem).forecast(y * 3.0, y, 0.9) is None
+    assert mechanisms.Echo(problem=problem).forecast(y + 100.0, y, 0.9) is None
+    assert mechanisms.Echo(problem=problem).forecast(y * 3.0, y, 0.9) is None
     assert (
-        hypotheses.Echo(problem=problem).forecast(y.astype(str), y, 0.9) is None
+        mechanisms.Echo(problem=problem).forecast(y.astype(str), y, 0.9) is None
     )
     gappy = y.copy()
     gappy[0] = numpy.nan
-    assert hypotheses.Echo(problem=problem).forecast(gappy, y, 0.9) is None
+    assert mechanisms.Echo(problem=problem).forecast(gappy, y, 0.9) is None
 
 
 def test_reflect_measures_agreement_or_unfitted_r_squared():
     problem = binary_problem(n=4, folds=2)
-    statistic = hypotheses.Echo(problem=problem).reflect(
+    statistic = mechanisms.Echo(problem=problem).reflect(
         numpy.array([0, 1, 1, 1])
     )
     assert statistic(problem.y[None, :]).tolist() == [0.75]
     y = pandas.Series([0.0, 1.0, 2.0, 3.0])
-    regression = fitting.Problem.form(
+    regression = outcome.Problem.form(
         y, "regression", config(folds=2), None, None
     )
-    statistic = hypotheses.Echo(problem=regression).reflect(
+    statistic = mechanisms.Echo(problem=regression).reflect(
         numpy.array([0.0, 1.0, 2.0, 4.0])
     )
     assert statistic(regression.y[None, :]).tolist() == [0.8]
@@ -476,7 +479,7 @@ def test_reflect_measures_agreement_or_unfitted_r_squared():
 
 def test_hedge_bounds_the_echo_and_skips_constant_draws():
     problem = binary_problem()
-    bound = hypotheses.Echo(problem=problem).hedge(
+    bound = mechanisms.Echo(problem=problem).hedge(
         problem.y.copy(),
         config(bootstrap=10),
         None,
@@ -484,7 +487,7 @@ def test_hedge_bounds_the_echo_and_skips_constant_draws():
     )
     assert bound == 1.0
     y = pandas.Series([0.0, 1.0, 2.0, 3.0])
-    regression = fitting.Problem.form(
+    regression = outcome.Problem.form(
         y, "regression", config(folds=2), None, None
     )
 
@@ -493,7 +496,7 @@ def test_hedge_bounds_the_echo_and_skips_constant_draws():
             return numpy.zeros(size, dtype=int)
 
     assert (
-        hypotheses.Echo(problem=regression).hedge(
+        mechanisms.Echo(problem=regression).hedge(
             regression.y, config(bootstrap=3), None, Fixed()
         )
         == -math.inf
@@ -517,7 +520,7 @@ def test_gauge_skips_a_single_column_design():
 
 
 def test_caps_share_the_association_ceiling():
-    assert hypotheses.Pending.caps(config()) == {
+    assert mechanisms.Pending.caps(config()) == {
         "skill": 0.9,
         "missingness": 0.5,
         "record_purity": 0.5,
@@ -530,53 +533,48 @@ def test_caps_share_the_association_ceiling():
 def test_sift_stops_hypotheses_at_or_below_their_ceiling():
     cfg = config()
     pending = [
-        hypotheses.Pending(
+        mechanisms.Learned(
             feature="a",
-            mechanism="skill",
             observed=0.9,
             statistic=abs,
             binned=False,
         ),
-        hypotheses.Pending(
+        mechanisms.Learned(
             feature="b",
-            mechanism="skill",
             observed=0.91,
             statistic=abs,
             binned=False,
         ),
-        hypotheses.Pending(
+        mechanisms.Gap(
             feature="c",
-            mechanism="missingness",
             observed=0.4,
             statistic=None,
             binned=True,
             p_value=0.1,
             active=False,
         ),
-        hypotheses.Pending(
+        mechanisms.Echoed(
             feature="d",
-            mechanism="echo",
             observed=0.6,
             statistic=abs,
             binned=False,
         ),
     ]
-    assert hypotheses.Pending.sift(pending, cfg) == 2
+    assert mechanisms.Pending.sift(pending, cfg) == 2
     assert [h.active for h in pending] == [False, True, False, True]
 
 
 def test_tested_lists_candidate_columns_once_in_order():
     pending = [
-        hypotheses.Pending(
+        mechanisms.Learned(
             feature=name,
-            mechanism="skill",
             observed=0.0,
             statistic=None,
             binned=False,
         )
         for name in ["b", "a & b", "b", "a"]
     ]
-    assert hypotheses.Pending.tested(pending, ["a", "b"]) == ("b", "a")
+    assert mechanisms.Pending.tested(pending, ["a", "b"]) == ("b", "a")
 
 
 def test_hypothesize_forms_purity_then_missingness():
@@ -622,7 +620,7 @@ def test_propose_notes_too_many_pairs():
         {f"c{i}": rng.integers(0, 2, 40) for i in range(4)}
     )
     frame["y"] = [0, 1] * 20
-    problem = fitting.Problem.form(
+    problem = outcome.Problem.form(
         frame["y"], "classification", config(folds=4), None, None
     )
     codes, totals = report.Trial.tally(frame["y"], "classification")
@@ -652,16 +650,15 @@ def test_propose_notes_too_many_pairs():
 
 def test_floor_routes_each_mechanism_to_its_bound():
     n = 40
-    outcome = pandas.Series([0, 1] * (n // 2))
-    frame = pandas.DataFrame({"f": numpy.where(outcome == 1, numpy.nan, 1.0)})
-    problem = fitting.Problem.form(
-        outcome, "classification", config(folds=4), None, None
+    labels = pandas.Series([0, 1] * (n // 2))
+    frame = pandas.DataFrame({"f": numpy.where(labels == 1, numpy.nan, 1.0)})
+    problem = outcome.Problem.form(
+        labels, "classification", config(folds=4), None, None
     )
-    codes, totals = report.Trial.tally(outcome, "classification")
+    codes, totals = report.Trial.tally(labels, "classification")
     cfg = config(bootstrap=20)
-    purity = hypotheses.Pending(
+    purity = mechanisms.Pure(
         feature="f",
-        mechanism="record_purity",
         observed=1.0,
         statistic=None,
         binned=True,
@@ -669,9 +666,8 @@ def test_floor_routes_each_mechanism_to_its_bound():
     assert purity.floor(
         problem, frame, codes, totals, cfg, None
     ) == pytest.approx(0.05 ** (1 / 20))
-    missing = hypotheses.Pending(
+    missing = mechanisms.Gap(
         feature="f",
-        mechanism="missingness",
         observed=1.0,
         statistic=None,
         binned=True,
@@ -679,9 +675,8 @@ def test_floor_routes_each_mechanism_to_its_bound():
     assert missing.floor(
         problem, frame, codes, totals, cfg, None
     ) == pytest.approx(1.0)
-    echo = hypotheses.Pending(
+    echo = mechanisms.Echoed(
         feature="f",
-        mechanism="echo",
         observed=1.0,
         statistic=None,
         binned=False,
@@ -712,23 +707,20 @@ def test_draw_permutations_counts_exceedances_and_stops_hopeless_ones():
     def constant(versions):
         return numpy.ones(versions.shape[0])
 
-    strong = hypotheses.Pending(
+    strong = mechanisms.Learned(
         feature="s",
-        mechanism="skill",
         observed=1.0,
         statistic=agreement,
         binned=False,
     )
-    weak = hypotheses.Pending(
+    weak = mechanisms.Learned(
         feature="w",
-        mechanism="skill",
         observed=0.0,
         statistic=constant,
         binned=True,
     )
-    fixed = hypotheses.Pending(
+    fixed = mechanisms.Gap(
         feature="m",
-        mechanism="missingness",
         observed=0.0,
         statistic=None,
         binned=True,
@@ -902,7 +894,7 @@ def grouped(seed=0, groups=200, size=5, leak=True):
 
 
 def screened(frame, columns=("source", "mean")):
-    problem = fitting.Problem.form(
+    problem = outcome.Problem.form(
         frame["y"], "classification", config(), None, None
     )
     return records.Encodings(
@@ -1001,10 +993,10 @@ def test_copied_rows_are_found_and_natural_repeats_are_not():
 
 def test_the_screen_runs_with_two_rows_of_a_class():
     y = numpy.r_[numpy.zeros(198, "int64"), [1, 1]]
-    assert fitting.Problem.enough(y, "classification")
-    assert not fitting.Problem.enough(y[:-1], "classification")
-    # Fewer rows than `min_rows` lower power, not size: screened.
-    assert fitting.Problem.enough(y[:50], "regression")
+    assert outcome.Classes.enough(y)
+    assert not outcome.Classes.enough(y[:-1])
+    # Fewer rows than `minimum` lower power, not size: screened.
+    assert outcome.Values.enough(y[:50])
 
 
 def test_a_tie_with_the_rest_counts_and_a_weaker_column_does_not():
@@ -1043,7 +1035,7 @@ def test_a_noisy_class_code_is_read_by_its_line_when_that_scores_higher():
     rng = numpy.random.default_rng(0)
     y = numpy.r_[numpy.zeros(300), numpy.ones(300)]
     frame = pandas.DataFrame({"leak": y + 0.25 * rng.normal(size=600)})
-    problem = fitting.Problem.form(
+    problem = outcome.Problem.form(
         pandas.Series(y.astype("int64")), "classification", config(), None, None
     )
     (h,) = hypotheses.Skill(problem=problem).gauge(
@@ -1057,9 +1049,8 @@ def test_a_noisy_class_code_is_read_by_its_line_when_that_scores_higher():
         assert numpy.allclose(read[0], straight[0])
     else:
         assert numpy.allclose(read[0], smooth[0])
-    pair = hypotheses.Pending(
+    pair = mechanisms.Learned(
         feature="a & b",
-        mechanism=settings.SKILL,
         observed=0.9,
         statistic=None,
         binned=False,
@@ -1140,7 +1131,7 @@ def test_a_cutoff_that_is_not_a_moment_is_refused():
 
 
 def test_a_run_with_a_cutoff_blocks_a_closing_date():
-    from scmle.assurance.admissibility import screen
+    from scmle.assurance.admissibility.screen import vetting
 
     rng = numpy.random.default_rng(0)
     frame = pandas.DataFrame(
@@ -1150,14 +1141,16 @@ def test_a_run_with_a_cutoff_blocks_a_closing_date():
         rng.integers(1, 30, 200), unit="D"
     )
     names = ["x", "closed"]
-    report = screen.Vetting.certified("y", "classification", 0).vet(
+    report = vetting.Vetting.certified("y", "classification", 0).vet(
         frame, names, cutoff="2020-01-01"
     )
     assert "closed" in [f.feature for f in report.blocking]
     assert report.gates[settings.DATED] is certificates.Authority.GATING
     assert report.ceilings[settings.DATED] == settings.LATE
     assert any("dated" in s for s in report.sentences())
-    plain = screen.Vetting.certified("y", "classification", 0).vet(frame, names)
+    plain = vetting.Vetting.certified("y", "classification", 0).vet(
+        frame, names
+    )
     assert settings.DATED not in plain.gates
 
 
@@ -1170,3 +1163,17 @@ def test_the_prediction_time_is_declared_on_the_data_and_defaults_to_none():
     assert tasks.Dataset.model_validate(declared.model_dump()) == declared
     with pytest.raises(ValueError, match="cutoff"):
         tasks.Dataset(uri="x", target="y", cutoff="soon")
+
+
+def test_an_unknown_task_is_refused_by_the_scan_not_raised_by_the_vetting():
+    from scmle.assurance.admissibility.screen import vetting
+
+    rng = numpy.random.default_rng(0)
+    frame = pandas.DataFrame(
+        {"x": rng.normal(size=200), "y": rng.integers(0, 2, 200)}
+    )
+    wiring = vetting.Vetting.certified("y", "ranking", 0)
+    assert isinstance(wiring.kind(), leakage.Categorical)
+    found = wiring.vet(frame, ["x"])
+    assert found.rationale.startswith("screen not run: task must be one of")
+    assert any("binary" in note for note in found.notes)

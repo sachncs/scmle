@@ -35,15 +35,15 @@ from scipy import special
 from scipy import stats
 
 from scmle.assurance.admissibility import leakage
-from scmle.assurance.admissibility.screen.fitting import Problem
-from scmle.assurance.admissibility.screen.hypotheses import Pending
+from scmle.assurance.admissibility.screen.mechanisms import Duplicated
+from scmle.assurance.admissibility.screen.mechanisms import Encoded
+from scmle.assurance.admissibility.screen.mechanisms import Pending
 from scmle.assurance.admissibility.screen.ordering import Orders
 from scmle.assurance.admissibility.screen.ordering import Ranks
+from scmle.assurance.admissibility.screen.outcome import Problem
 from scmle.assurance.admissibility.screen.report import Finding
 from scmle.assurance.admissibility.screen.settings import DATED
 from scmle.assurance.admissibility.screen.settings import DECLARED
-from scmle.assurance.admissibility.screen.settings import DUPLICATION
-from scmle.assurance.admissibility.screen.settings import ENCODING
 from scmle.assurance.admissibility.screen.settings import LATE
 from scmle.assurance.admissibility.screen.settings import MOMENTS
 from scmle.assurance.admissibility.screen.settings import OUTCOME
@@ -171,9 +171,8 @@ class Table:
             for f in (singles, triples)
         ]
         bound = float(least) / math.sqrt(c * most[0] * most[1])
-        return Pending(
+        return Duplicated(
             feature=ROWS,
-            mechanism=DUPLICATION,
             observed=ratio,
             statistic=None,
             binned=False,
@@ -221,21 +220,6 @@ class Encodings(Table):
 
     problem: Problem
 
-    def outcomes(self) -> list[numpy.ndarray]:
-        """The outcomes a target mean can encode.
-
-        Returns:
-            The target for a regression; the indicator of each class otherwise
-            (both classes of a binary target, since an encoding may count
-            either).
-        """
-        problem = self.problem
-        if problem.task == "regression":
-            return [problem.y.astype("float64")]
-        return [
-            (problem.y == k).astype("float64") for k in range(problem.classes)
-        ]
-
     def propose(self, cfg: leakage.Config) -> list[Pending]:
         """Tests every numeric column on the target's scale as a target mean.
 
@@ -263,7 +247,7 @@ class Encodings(Table):
             One hypothesis per candidate column that has groups to test.
         """
         frame, names = self.frame, self.names
-        targets = self.outcomes()
+        targets = self.problem.outcomes()
         chosen = self.candidates()
         kind = Orders.narrow(len(frame))
         orders = numpy.empty((0, len(frame)), kind)
@@ -318,7 +302,7 @@ class Encodings(Table):
             allowed = near < best + TOLERANCE
             allowed[index] = False
             counted += int(numpy.count_nonzero(allowed)) * len(values)
-        tests = len(chosen) * len(self.outcomes())
+        tests = len(chosen) * len(self.problem.outcomes())
         return len(self.frame) * len(orders), counted, tests
 
     def candidates(self) -> list[int]:
@@ -338,7 +322,7 @@ class Encodings(Table):
         Returns:
             The positions in `names` of the candidate columns, in order.
         """
-        targets = self.outcomes()
+        targets = self.problem.outcomes()
         low = min(float(t.min()) for t in targets)
         high = max(float(t.max()) for t in targets)
         found = []
@@ -352,8 +336,8 @@ class Encodings(Table):
                 continue
             if values.min() < low or values.max() > high:
                 continue
-            ends = numpy.isin(values, (low, high)).all()
-            if self.problem.task == "regression" or not ends:
+            ends = bool(numpy.isin(values, (low, high)).all())
+            if self.problem.admits(ends):
                 found.append(index)
         return found
 
@@ -453,7 +437,7 @@ class Mean:
         name: Column name.
         values: The column, as numbers.
         groups: Groupings from `Grouping.groups`.
-        targets: Outcomes from `Encodings.outcomes`.
+        targets: Outcomes from `outcome.Problem.outcomes`.
     """
 
     name: str
@@ -530,9 +514,8 @@ class Mean:
             stats.f.ppf((1 - cfg.confidence) / share, count, freedom)
         )
         return [
-            Pending(
+            Encoded(
                 feature=self.name,
-                mechanism=ENCODING,
                 observed=math.inf if ratio == 0.0 else 1.0 / ratio,
                 statistic=None,
                 binned=False,

@@ -75,7 +75,7 @@ from benchmarks.qualification import smoke
 from benchmarks.qualification import standins
 from benchmarks.qualification import subgroup_certify
 from benchmarks.qualification import uncertainty_certify
-import scmle.assurance.admissibility.screen
+import scmle.assurance.admissibility.screen.settings
 from scmle.assurance.detectors import certificates
 
 # Detector id -> (current code hash, defect type it gates on).
@@ -99,7 +99,7 @@ def check_certificates() -> int:
     f6_store = certificates.Store.load(f6_certify.STORE_PATH)
     f6_problems = f6_certify.problems(f6_store)
     screen_store = certificates.Store.load(
-        scmle.assurance.admissibility.screen.STORE_PATH
+        scmle.assurance.admissibility.screen.settings.STORE_PATH
     )
     screen_problems = screen_certify.problems(screen_store)
     ingest_store = certificates.Store.load(ingest_certify.STORE_PATH)

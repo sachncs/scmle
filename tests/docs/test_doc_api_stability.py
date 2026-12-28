@@ -11,7 +11,8 @@ import pandas
 import pytest
 
 import scmle.artifacts.bundle
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import vetting
+from scmle.assurance.detectors import certificates
 from scmle.contracts import data
 from scmle.contracts import errors
 from scmle.contracts import tasks
@@ -134,10 +135,10 @@ def test_a_multiclass_copy_of_the_target_blocks_in_a_run_screen():
     frame = pandas.DataFrame({f"x{i}": rng.normal(size=300) for i in range(3)})
     frame["y"] = rng.choice(["a", "b", "c"], 300)
     frame["leak"] = frame["y"].map({"a": 0.0, "b": 1.0, "c": 2.0})
-    found = screen.Vetting.certified("y", "classification", 7).vet(
+    found = vetting.Vetting.certified("y", "classification", 7).vet(
         frame, ["x0", "x1", "x2", "leak"]
     )
-    assert set(found.gates.values()) == {screen.certificates.Authority.GATING}
+    assert set(found.gates.values()) == {certificates.Authority.GATING}
     assert [f.feature for f in found.blocking] == ["leak"]
     assert found.encode()["blocking"] == ["leak"]
 

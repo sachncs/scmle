@@ -14,11 +14,13 @@ import pandas
 
 from scmle.assurance.admissibility import leakage
 from scmle.assurance.admissibility import plants
-from scmle.assurance.admissibility.screen.fitting import Problem
-from scmle.assurance.admissibility.screen.hypotheses import Pending
+from scmle.assurance.admissibility.screen.hypotheses import Proposal
+from scmle.assurance.admissibility.screen.mechanisms import Pending
+from scmle.assurance.admissibility.screen.outcome import Problem
 from scmle.assurance.admissibility.screen.pairing import Orbit
 from scmle.assurance.admissibility.screen.permutation import Permutations
 from scmle.assurance.admissibility.screen.records import Encodings
+from scmle.assurance.admissibility.screen.records import Table
 from scmle.assurance.admissibility.screen.report import Refusal
 from scmle.assurance.admissibility.screen.report import Screen
 from scmle.assurance.admissibility.screen.report import Trial
@@ -71,7 +73,7 @@ class Subsample:
         of a class it left under `SCARCE` rows (up to `SCARCE` of them, drawn
         with the same stream), so a rare class the table holds is not lost to
         the draw and the screen does not abstain for it
-        (`fitting.Problem.enough`). That top-up reads the outcome alone, never a
+        (`outcome.Problem.enough`). That top-up reads the outcome alone, never a
         column: under the null the columns are independent of the outcome, so
         they stay independent of it on any rows chosen by the outcome, and the
         permutation p-values of the chosen rows stay exact. The scan's class mix
@@ -139,10 +141,12 @@ class Certificates:
     """The certificate file of the screen.
 
     Attributes:
-        path: Certificate file; defaults to the one shipped with the package.
+        path: Certificate file; `None` reads the one shipped with the
+            package, resolved when read so the checkout path stays out of
+            the signature.
     """
 
-    path: Path = STORE_PATH
+    path: Path | None = None
 
     @classmethod
     @functools.cache
@@ -161,11 +165,12 @@ class Certificates:
         Returns:
             The store, or None if the file is missing or unreadable.
         """
-        if not self.path.is_file():
+        path = STORE_PATH if self.path is None else self.path
+        if not path.is_file():
             logger.debug("no screen certificate file")
             return None
         try:
-            return certificates.Store.load(self.path)
+            return certificates.Store.load(path)
         except (ValueError, KeyError, OSError):
             # handled: documented None for missing or unreadable store
             logger.warning("screen certificate file unreadable")
@@ -382,7 +387,7 @@ class Scope:
         except errors.InputError:
             # handled: the scan abstains on the same error before drawing
             return None
-        if not Problem.enough(problem.y, task):
+        if not problem.enough(problem.y):
             return None
         return sample, grouping, chosen.block, problem
 
@@ -391,7 +396,7 @@ class Scope:
 
         Read from the table's shape (`Cost.prepare`), each column's bound under
         every pairing (`pairing.peak`) and, for those it does not leave out of
-        the family, its tie bound (`fitting.Problem.reach`), cheap arithmetic on
+        the family, its tie bound (`outcome.Problem.reach`), cheap arithmetic on
         counts: proposing every column, fitting the skill of those whose tie
         bound passes the skill ceiling, and the target-mean test with the orders
         it counts (`records.Encodings.assess`), the work a scan does whatever
@@ -419,9 +424,52 @@ class Scope:
             1 for n in reached if not problem.reach(sample[n]) <= skill
         )
         cost = Cost(rows=len(sample))
-        ties = 2 * cost.ties(account.bounded(reached), problem.classes)
+        ties = 2 * cost.ties(problem.bounded(reached), problem.classes)
         work = Cost.prepare(account.kinds(), fitted, account.ways(), cells)
         return SCAN_SECONDS + ties + work
+
+    def measure(self) -> Demand | None:
+        """Counts the work of `Scanner.screen` on these rows without drawing.
+
+        It chooses the rows as `Scanner.screen` does and forms the same
+        hypotheses, so the count equals the scan's; forming them is itself
+        the work `foresee` predicts.
+
+        Returns:
+            The demand (`Account.reckon`); None when the scan will stop before
+            drawing (`ready`, nothing to test, or the permutation limit),
+            which costs no more than `SCAN_SECONDS`.
+        """
+        found = self.ready()
+        if found is None:
+            return None
+        sample, grouping, blocks, problem = found
+        target, cfg, names = self.target, self.cfg, self.names
+        classes = leakage.Target.named(self.task).bucket(sample[target])
+        codes = pandas.factorize(classes, sort=True)[0].astype("int64")
+        totals = numpy.bincount(codes).astype("float64")
+        structured = grouping is not None or blocks is not None
+        proposal = Proposal(
+            task=problem.task,
+            cfg=cfg,
+            codes=codes,
+            totals=totals,
+            structured=structured,
+        )
+        pending = proposal.propose(sample, target, names, problem)[0]
+        pending += Encodings(
+            frame=sample, names=names, problem=problem
+        ).propose(cfg)
+        table = Table(frame=self.frame, names=names)
+        copied = table.duplication(target, cfg) if pending else None
+        pending += [] if copied is None else [copied]
+        live = Pending.sift(pending, cfg)
+        account = Account(problem=problem, frame=sample, names=names, cfg=cfg)
+        demand = account.reckon(pending)
+        if not pending or (live and demand.permutations > MAX_PERMUTATIONS):
+            logger.debug("the scan stops before drawing; no demand")
+            return None
+        return demand
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -466,17 +514,6 @@ class Account:
         classes = self.problem.classes
         return classes if classes > BINARY_CLASSES else 1
 
-    def bounded(self, names: Sequence[Hashable]) -> int:
-        """Columns whose tie bound is counted: all of them for classes.
-
-        Args:
-            names: The columns in the family.
-
-        Returns:
-            Their number for classes, 0 for a regression.
-        """
-        return 0 if self.problem.task == "regression" else len(names)
-
     def kinds(self) -> tuple[int, int, int]:
         """Counts the candidate columns by the work proposing them takes.
 
@@ -517,7 +554,7 @@ class Account:
         fitted = self.uncapped(pending)
         work = Cost.prepare(self.kinds(), fitted, self.ways(), cells)
         ties = Cost(rows=len(frame)).ties(
-            self.bounded(reached), problem.classes
+            self.problem.bounded(reached), problem.classes
         )
         return work + ties
 

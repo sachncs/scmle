@@ -12,7 +12,7 @@ from benchmarks import acceptance
 from benchmarks.evidence import leakage
 from benchmarks.evidence import nulls
 import scmle.api.project
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import vetting
 from scmle.contracts import errors
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -67,11 +67,13 @@ def test_a_column_declared_outcome_blocks_whatever_its_statistics():
     # Pure noise: no statistic ties it to the label.
     frame["duration"] = rng.exponential(size=300)
     names = ["age", "duration"]
-    declared = screen.Vetting.certified("y", "classification", 0).vet(
+    declared = vetting.Vetting.certified("y", "classification", 0).vet(
         frame, names, known={"duration": "outcome"}
     )
     assert [f.feature for f in declared.blocking] == ["duration"]
-    plain = screen.Vetting.certified("y", "classification", 0).vet(frame, names)
+    plain = vetting.Vetting.certified("y", "classification", 0).vet(
+        frame, names
+    )
     assert plain.blocking == ()
 
 

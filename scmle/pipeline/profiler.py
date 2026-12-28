@@ -15,7 +15,9 @@ from typing import Any
 import pandas
 import threadpoolctl
 
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import settings
+from scmle.assurance.admissibility.screen import vetting
+from scmle.assurance.admissibility.screen.report import Screen
 from scmle.contracts import artifacts
 from scmle.contracts import errors
 from scmle.contracts import tasks
@@ -32,7 +34,7 @@ SEVERE_IMBALANCE = 10.0
 # Most math-library (OpenMP, BLAS) threads preparation runs under; the
 # run's `resources.cpu` lowers it further, never raises it. Every cost model
 # that prices preparation (`pricing.Price.rest`, `label_noise.Budget.cost`,
-# `fingerprint.cost`, `screen.Shape.bound`) was fitted at OMP_NUM_THREADS=1,
+# `fingerprint.cost`, `planning.Shape.bound`) was fitted at OMP_NUM_THREADS=1,
 # yet a run without `cpu` profiled under every core: madelon and philippine
 # (C14) took 11.7 s and 16.1 s of a 30 s budget. Remeasured 2026-12-04
 # (`label_noise.Noise.contradict`, the costliest step, five repeats each, median
@@ -211,7 +213,7 @@ class Assay(inspection.Inspection):
         ]
 
     @staticmethod
-    def expose(report: screen.Screen | None) -> tuple[list[str], list[str]]:
+    def expose(report: Screen | None) -> tuple[list[str], list[str]]:
         """Turns a leakage screen report into risk findings and notes.
 
         Args:
@@ -256,10 +258,10 @@ class Profiler(Assay):
         task: tasks.Task,
         total: int | None,
         counted: pandas.DataFrame | None = None,
-    ) -> screen.Screen | None:
+    ) -> Screen | None:
         """Screens the development rows within their allotment (`Price.allot`).
 
-        `screen.Vetting.vet` takes its limit as `SCREEN_SHARE` of the budget it
+        `vetting.Vetting.vet` takes its limit as `SCREEN_SHARE` of the budget it
         gets, so it gets the budget whose share is the allotment; a declined
         report names the run's own budget and the allotment.
 
@@ -269,7 +271,7 @@ class Profiler(Assay):
             task: Resolved task type.
             total: Rows in the whole dataset, or None when `frame` is all.
             counted: Every row the split saw, which the duplication test
-                counts (`screen.Vetting.vet`); None counts `frame`.
+                counts (`vetting.Vetting.vet`); None counts `frame`.
 
         Returns:
             The screen report, or None when no screen applies
@@ -281,7 +283,7 @@ class Profiler(Assay):
         numeric = pandas.api.types.is_numeric_dtype(frame[data.target])
         if limit is None or not (task.classification or numeric):
             return self.screen(frame, names, task, counted)
-        report = screen.Vetting.certified(
+        report = vetting.Vetting.certified(
             data.target,
             "classification" if task.classification else "regression",
             spec.validation.seed,
@@ -290,7 +292,7 @@ class Profiler(Assay):
             names,
             data.group,
             data.time,
-            time_budget_seconds=limit / screen.SCREEN_SHARE,
+            time_budget_seconds=limit / settings.SCREEN_SHARE,
             cutoff=data.cutoff,
             known=data.known,
             counted=counted,

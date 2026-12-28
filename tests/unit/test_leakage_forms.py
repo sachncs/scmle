@@ -8,7 +8,12 @@ import pandas
 import pytest
 
 from scmle.assurance.admissibility import leakage
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import pairing
+from scmle.assurance.admissibility.screen import permutation
+from scmle.assurance.admissibility.screen import planning
+from scmle.assurance.admissibility.screen import scanner
+from scmle.assurance.admissibility.screen import settings
+from scmle.assurance.admissibility.screen import vetting
 from scmle.assurance.ledger import multiplicity
 
 CLS = "classification"
@@ -37,8 +42,8 @@ def test_a_target_written_into_free_text_is_a_suspect():
     frame = world(0)[0]
     words = frame.y.map({0: "renewed the plan", 1: "closed the account"})
     frame["note"] = [f"ticket {i}: customer {w}" for i, w in enumerate(words)]
-    report = screen.Scanner(target="y", task=CLS, cfg=FAST).screen(frame)
-    assert ("note", screen.SKILL) in suspects(report)
+    report = scanner.Scanner(target="y", task=CLS, cfg=FAST).screen(frame)
+    assert ("note", settings.SKILL) in suspects(report)
 
 
 def test_a_target_encoded_as_the_year_of_a_date_is_a_suspect():
@@ -47,8 +52,8 @@ def test_a_target_encoded_as_the_year_of_a_date_is_a_suspect():
     frame["closed_on"] = pandas.Timestamp("2020-01-01") + pandas.to_timedelta(
         days, unit="D"
     )
-    report = screen.Scanner(target="y", task=CLS, cfg=FAST).screen(frame)
-    assert ("closed_on", screen.SKILL) in suspects(report)
+    report = scanner.Scanner(target="y", task=CLS, cfg=FAST).screen(frame)
+    assert ("closed_on", settings.SKILL) in suspects(report)
 
 
 def test_a_target_split_over_two_columns_is_a_suspect_pair():
@@ -56,11 +61,12 @@ def test_a_target_split_over_two_columns_is_a_suspect_pair():
     mask = rng.integers(0, 2, len(frame))
     frame["p"] = mask
     frame["q"] = mask ^ frame.y.to_numpy()
-    report = screen.Scanner(target="y", task=CLS, cfg=FAST).screen(frame)
-    assert (screen.Pair(first="p", second="q").name, screen.SKILL) in suspects(
-        report
-    )
-    assert ("p", screen.SKILL) not in suspects(report)
+    report = scanner.Scanner(target="y", task=CLS, cfg=FAST).screen(frame)
+    assert (
+        pairing.Pair(first="p", second="q").name,
+        settings.SKILL,
+    ) in suspects(report)
+    assert ("p", settings.SKILL) not in suspects(report)
 
 
 def test_too_many_pairs_are_not_screened_and_the_notes_say_so():
@@ -68,10 +74,10 @@ def test_too_many_pairs_are_not_screened_and_the_notes_say_so():
     for k in range(6):
         frame[f"f{k}"] = rng.integers(0, 2, len(frame))
     names = [c for c in frame.columns if c != "y"]
-    assert len([p.columns for p in screen.Pair.choose(frame, names)]) > len(
+    assert len([p.columns for p in pairing.Pair.choose(frame, names)]) > len(
         names
     )
-    report = screen.Scanner(target="y", task=CLS, cfg=FAST).screen(frame)
+    report = scanner.Scanner(target="y", task=CLS, cfg=FAST).screen(frame)
     assert any("pairs" in note for note in report.notes)
 
 
@@ -82,8 +88,8 @@ def test_a_garbled_copy_of_the_label_is_an_echo_suspect():
     garbled = rng.random(len(frame)) < 0.1
     picks = rng.choice(["stay", "churn"], len(frame))
     frame["outcome_recorded"] = numpy.where(garbled, picks, labels)
-    report = screen.Scanner(target="y", task=CLS, cfg=FAST).screen(frame)
-    assert ("outcome_recorded", screen.ECHO) in suspects(report)
+    report = scanner.Scanner(target="y", task=CLS, cfg=FAST).screen(frame)
+    assert ("outcome_recorded", settings.ECHO) in suspects(report)
 
 
 def test_a_noisy_copy_of_a_number_is_an_echo_suspect():
@@ -92,10 +98,10 @@ def test_a_noisy_copy_of_a_number_is_an_echo_suspect():
     frame = pandas.DataFrame({"a": rng.normal(size=n)})
     frame["y"] = 50 + 10 * rng.normal(size=n)
     frame["recorded"] = frame.y + rng.normal(0, 2.5, n)
-    report = screen.Scanner(target="y", task="regression", cfg=FAST).screen(
+    report = scanner.Scanner(target="y", task="regression", cfg=FAST).screen(
         frame
     )
-    assert ("recorded", screen.ECHO) in suspects(report)
+    assert ("recorded", settings.ECHO) in suspects(report)
 
 
 def test_a_strong_legitimate_predictor_is_no_echo():
@@ -103,8 +109,8 @@ def test_a_strong_legitimate_predictor_is_no_echo():
     n = 1000
     frame = pandas.DataFrame({"size": rng.normal(size=n)})
     frame["y"] = (frame["size"] + 0.4 * rng.normal(size=n) > 0).astype(int)
-    report = screen.Scanner(target="y", task=CLS, cfg=FAST).screen(frame)
-    assert not [f for f in report.suspects if f.mechanism == screen.ECHO]
+    report = scanner.Scanner(target="y", task=CLS, cfg=FAST).screen(frame)
+    assert not [f for f in report.suspects if f.mechanism == settings.ECHO]
 
 
 @pytest.mark.parametrize("seed", range(3))
@@ -117,10 +123,12 @@ def test_the_measured_demand_counts_every_new_hypothesis(seed):
         rng.integers(0, 99, len(frame)), unit="D"
     )
     names = [c for c in frame.columns if c != "y"]
-    demand = screen.Workload(
+    demand = planning.Scope(
         frame=frame, target="y", task=CLS, cfg=FAST, names=names
     ).measure()
-    report = screen.Scanner(target="y", task=CLS, cfg=FAST).screen(frame, names)
+    report = scanner.Scanner(target="y", task=CLS, cfg=FAST).screen(
+        frame, names
+    )
     assert demand is not None
     assert demand.family == report.family
     assert demand.permutations == report.permutations
@@ -131,7 +139,7 @@ def test_the_smallest_reachable_p_value_passes_a_whole_number_threshold():
     # threshold, and the float p-value rounded to just above it.
     alpha = Fraction(1, 20)
     family = 7
-    draws = screen.Permutations(alpha=alpha).resamples(family)
+    draws = permutation.Permutations(alpha=alpha).resamples(family)
     p = 1 / (draws + 1)
     assert Fraction(p) < alpha / (
         family * multiplicity.Yekutieli().factor(family)
@@ -150,10 +158,10 @@ def test_the_run_screen_blocks_text_date_and_pair_leaks_together():
     frame["p"] = mask
     frame["q"] = mask ^ frame.y.to_numpy()
     names = [c for c in frame.columns if c != "y"]
-    report = screen.Vetting.certified("y", CLS, 0).vet(frame, names)
+    report = vetting.Vetting.certified("y", CLS, 0).vet(frame, names)
     blocking = {f.feature for f in report.blocking}
     assert {
         "note",
         "closed_on",
-        screen.Pair(first="p", second="q").name,
+        pairing.Pair(first="p", second="q").name,
     } <= blocking

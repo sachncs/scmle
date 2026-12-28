@@ -5,8 +5,12 @@ import pandas
 import pytest
 
 from scmle.assurance.admissibility import qualify
-from scmle.assurance.admissibility import screen
 import scmle.assurance.admissibility.dag
+import scmle.assurance.admissibility.leakage
+from scmle.assurance.admissibility.screen import planning
+from scmle.assurance.admissibility.screen import scanner
+from scmle.assurance.admissibility.screen import settings
+from scmle.assurance.admissibility.screen import vetting
 import scmle.assurance.charter.causal
 from scmle.assurance.detectors import certificates
 from scmle.assurance.ledger import online_fdr
@@ -46,7 +50,7 @@ def test_an_unreadable_store_is_descriptive_and_says_so(tmp_path):
 
 def test_the_shipped_stores_are_found_from_a_checkout():
     assert qualify.Shelf.load(qualify.F5_STORE).store is not None
-    assert screen.Certificates.bundled() is not None
+    assert planning.Certificates.bundled() is not None
 
 
 def test_without_detector_certificates_only_the_screen_gates(tmp_path):
@@ -84,7 +88,7 @@ def test_the_charter_run_uses_the_same_screen_as_a_run_without_one():
     found = qualify.Qualification.run(
         features, target, kind="predictive", classification=True, seed=0
     )
-    direct = screen.Vetting.certified("y", "classification", 0).vet(
+    direct = vetting.Vetting.certified("y", "classification", 0).vet(
         features.assign(y=target), list(features.columns)
     )
 
@@ -106,7 +110,7 @@ def test_a_certified_suspect_is_quarantined_and_ledgered():
     assert set(found.quarantined) == {"copy"}
     assert "leakage suspicion" in found.quarantined["copy"]
     sources = {source for source, check in found.checks}
-    assert sources == {screen.DETECTOR_ID}
+    assert sources == {settings.DETECTOR_ID}
     by_id = {check.identifier: check for source, check in found.checks}
     assert by_id["leakage.screen.skill:copy"].decision is (
         qualification.Decision.QUARANTINE
@@ -119,8 +123,10 @@ def test_a_certified_suspect_is_quarantined_and_ledgered():
 def test_a_suspect_without_a_gate_only_warns():
     features, target = leaky()
     frame = features.assign(y=target)
-    report = screen.Scanner(
-        target="y", task="classification", cfg=screen.leakage.CERTIFIED
+    report = scanner.Scanner(
+        target="y",
+        task="classification",
+        cfg=scmle.assurance.admissibility.leakage.CERTIFIED,
     ).screen(frame)
     finding = next(f for f in report.suspects if f.feature == "copy")
     assert finding.gate is certificates.Authority.DESCRIPTIVE

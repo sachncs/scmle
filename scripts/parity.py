@@ -19,7 +19,9 @@ import sys
 
 from scmle.assurance import coverage_slices
 from scmle.assurance.admissibility import qualify
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import planning
+from scmle.assurance.admissibility.screen import settings
+from scmle.assurance.admissibility.screen import vetting
 from scmle.causal.identification import certified
 import scmle.certificates
 from scmle.evaluation import task_gate
@@ -38,7 +40,7 @@ def survey() -> dict[str, object]:
     }
     detectors = qualify.Shelf.load(qualify.F5_STORE)
     robustness = qualify.Shelf.load("f6_certificates.json")
-    leakage = screen.Certificates().load()
+    leakage = planning.Certificates().load()
     return {
         "stores": stores,
         "detectors": detectors.note or "loaded",
@@ -47,7 +49,9 @@ def survey() -> dict[str, object]:
             "missing"
             if leakage is None
             else str(
-                leakage.state(screen.DETECTOR_ID, screen.Vetting.fingerprint())
+                leakage.state(
+                    settings.DETECTOR_ID, vetting.Vetting.fingerprint()
+                )
             )
         ),
         "identification": sorted(certified.Certificates().passed()),

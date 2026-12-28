@@ -11,7 +11,7 @@ from scmle.assurance.admissibility import attestations
 from scmle.assurance.admissibility import provenance
 from scmle.assurance.admissibility import qualify
 from scmle.assurance.admissibility import rules
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import report
 from scmle.assurance.detectors import certificates
 from scmle.contracts import qualification
 
@@ -177,7 +177,7 @@ def test_a_lead_that_is_not_a_number_is_a_value_error(lead):
 
 def test_an_attestation_check_ignores_a_non_finite_statistic():
     def finding(statistic):
-        return screen.Finding(
+        return report.Finding(
             feature="copy",
             mechanism="skill",
             statistic=statistic,

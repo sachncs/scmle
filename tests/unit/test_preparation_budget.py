@@ -4,7 +4,7 @@ import numpy
 import pandas
 import pytest
 
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import settings
 from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.data.profiling import label_noise
@@ -170,7 +170,7 @@ def test_estimate_bounds_the_capped_parts_by_their_share():
     budget = 60
     rows, columns, classes = 1600, 30, 2
     total = pricing.Price.estimate(rows, columns, classes, budget)
-    shares = (screen.SCREEN_SHARE + fingerprint.SHARE) * budget
+    shares = (settings.SCREEN_SHARE + fingerprint.SHARE) * budget
     checked = pricing.Price.noise(rows, columns, classes, budget)
     assert 0 < total <= pricing.Price.rest(rows, columns) + shares + checked
     assert pricing.Price.estimate(rows, columns, 0, budget) < total

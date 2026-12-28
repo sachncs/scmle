@@ -13,7 +13,10 @@ from scmle import cli
 from scmle.api import project
 from scmle.assurance.admissibility import attestations
 from scmle.assurance.admissibility import plants
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import planning
+from scmle.assurance.admissibility.screen import scanner
+from scmle.assurance.admissibility.screen import settings
+from scmle.assurance.admissibility.screen import vetting
 from scmle.contracts import tasks
 
 
@@ -64,7 +67,7 @@ def test_the_probe_screens_plants_with_the_real_screens_settings(
     Also enforces website/src/learn/leakage.html:69-70.
     """
     calls = []
-    original = screen.Scanner.screen
+    original = scanner.Scanner.screen
     signature = inspect.signature(original)
 
     def recording(*args, **kwargs):
@@ -72,17 +75,17 @@ def test_the_probe_screens_plants_with_the_real_screens_settings(
         return original(*args, **kwargs)
 
     # The digest traces package code, which the recording wrapper is not.
-    digest = screen.Vetting.fingerprint()
+    digest = vetting.Vetting.fingerprint()
     monkeypatch.setattr(
-        screen.Vetting, "fingerprint", staticmethod(lambda: digest)
+        vetting.Vetting, "fingerprint", staticmethod(lambda: digest)
     )
-    monkeypatch.setattr(screen.Scanner, "screen", recording)
+    monkeypatch.setattr(scanner.Scanner, "screen", recording)
     frame = table(rows=200).assign(
         g=numpy.arange(200) % 20, t=numpy.arange(200)[::-1]
     )
     features = ["x0", "x1", "leak"]
 
-    report = screen.Vetting.certified("y", "classification", 3).vet(
+    report = vetting.Vetting.certified("y", "classification", 3).vet(
         frame, features, time_budget_seconds=60.0, **structure
     )
 
@@ -149,9 +152,9 @@ def test_no_null_world_of_the_certification_was_flagged(kind):
         screen_certify.MEASUREMENTS_PATH.read_text(encoding="utf-8")
     )[kind]
     (cert,) = (
-        screen.Certificates()
+        planning.Certificates()
         .load()
-        .current(screen.DETECTORS[kind], screen.Vetting.fingerprint())
+        .current(settings.DETECTORS[kind], vetting.Vetting.fingerprint())
     )
 
     # The certificate counts false alarms over every world (null, grouped

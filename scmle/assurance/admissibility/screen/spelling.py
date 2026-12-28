@@ -1,4 +1,4 @@
-"""How a column's values spell the target's classes (`hypotheses.forecast`).
+"""How a column's values spell the target's classes (`Echo.forecast`).
 
 A value spells a class when its text (`write`: a whole number without its
 decimals) is the class's text. Only a column's distinct values are spelled,

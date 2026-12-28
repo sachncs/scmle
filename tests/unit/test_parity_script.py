@@ -4,7 +4,7 @@ import importlib.util
 import pathlib
 
 from scmle.assurance import coverage_slices
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import settings
 from scmle.causal.identification import certified
 import scmle.certificates
 
@@ -42,7 +42,7 @@ def test_every_store_ships_inside_the_package():
 
 def test_every_reader_defaults_to_the_shipped_folder():
     folder = scmle.certificates.DIRECTORY
-    assert screen.STORE_PATH.parent == folder
+    assert settings.STORE_PATH.parent == folder
     assert certified.STORE_PATH.parent == folder
     assert certified.SUBGROUP_STORE_PATH.parent == folder
     assert coverage_slices.STORE_PATH.parent == folder

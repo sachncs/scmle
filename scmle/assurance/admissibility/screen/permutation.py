@@ -9,7 +9,7 @@ import math
 import numpy
 
 from scmle.assurance.admissibility.screen.fitting import Strata
-from scmle.assurance.admissibility.screen.hypotheses import Pending
+from scmle.assurance.admissibility.screen.mechanisms import Pending
 from scmle.assurance.admissibility.screen.settings import BATCH
 from scmle.assurance.admissibility.screen.settings import TOLERANCE
 from scmle.assurance.ledger import multiplicity

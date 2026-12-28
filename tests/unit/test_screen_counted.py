@@ -1,6 +1,6 @@
 """The screen counts duplicates on every row the split saw; rare classes stay.
 
-The duplication test reads every row the split saw (`screen.Vetting.vet`'s
+The duplication test reads every row the split saw (`vetting.Vetting.vet`'s
 `counted`), so a planted copy and its source on opposite sides of the split
 are the pair they are (plan/claims/c2.md, cause 1). The screen's subsample
 tops each rare class up to `SCARCE` rows (cause 3).
@@ -16,10 +16,11 @@ from sklearn import model_selection
 
 from benchmarks.evidence import leakage
 from benchmarks.evidence.refusal import cache
-from scmle.assurance.admissibility import screen
 import scmle.assurance.admissibility.leakage
 from scmle.assurance.admissibility.screen import planning
+from scmle.assurance.admissibility.screen import scanner
 from scmle.assurance.admissibility.screen import settings
+from scmle.assurance.admissibility.screen import vetting
 from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.data.readers import tabular
@@ -79,8 +80,10 @@ class TestSubsample:
         frame = pandas.DataFrame(
             {"a": rng.normal(size=n), "b": rng.normal(size=n), "y": labels}
         )
-        cfg = dataclasses.replace(screen.leakage.CERTIFIED, seed=0)
-        found = screen.Scanner(
+        cfg = dataclasses.replace(
+            scmle.assurance.admissibility.leakage.CERTIFIED, seed=0
+        )
+        found = scanner.Scanner(
             target="y", task="classification", cfg=cfg
         ).screen(frame, ["a", "b"])
         assert "too few rows of a class" not in found.rationale
@@ -95,8 +98,10 @@ class TestCounted:
             {"a": numpy.arange(40.0), "y": numpy.arange(40) % 2}
         )
         with pytest.raises(errors.InputError, match="counted rows lack"):
-            screen.Scanner(
-                target="y", task="classification", cfg=screen.leakage.CERTIFIED
+            scanner.Scanner(
+                target="y",
+                task="classification",
+                cfg=scmle.assurance.admissibility.leakage.CERTIFIED,
             ).screen(frame, ["a"], counted=frame[["y"]])
 
     def test_the_profiler_passes_every_row_to_the_screen(self, monkeypatch):
@@ -106,13 +111,13 @@ class TestCounted:
         )
         development = whole.iloc[:240]
         seen = {}
-        vet = screen.Vetting.vet
+        vet = vetting.Vetting.vet
 
         def record(*args, **kwargs):
             seen["counted"] = kwargs.get("counted")
             return vet(*args, **kwargs)
 
-        monkeypatch.setattr(screen.Vetting, "vet", record)
+        monkeypatch.setattr(vetting.Vetting, "vet", record)
         spec = tasks.Config(data=tasks.Dataset(uri="m", target="y"))
         resolver = scmle.data.validation.target.Resolver.choose(spec)
         task = resolver.resolve(development["y"])
@@ -143,7 +148,7 @@ class TestPlantedDuplicates:
             stratify=frame[target] if classes else None,
         )[0]
         features = [c for c in frame.columns if c != target]
-        report = screen.Vetting.certified(target, case.table.task, 0).vet(
+        report = vetting.Vetting.certified(target, case.table.task, 0).vet(
             development, features, counted=frame
         )
-        assert screen.ROWS in [f.feature for f in report.blocking]
+        assert settings.ROWS in [f.feature for f in report.blocking]

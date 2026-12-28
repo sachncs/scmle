@@ -16,7 +16,7 @@ import pytest
 import support
 
 from scmle.assurance.admissibility import plants
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import vetting
 from scmle.contracts import errors
 from scmle.pipeline import stages
 
@@ -46,7 +46,7 @@ def test_block_stops_a_flagged_column_even_with_a_stale_certificate(
     # Enforces website/src/pages/docs/qualification.astro:22.
     # Enforces website/src/pages/index.astro:149.
     monkeypatch.setattr(
-        screen.Vetting, "fingerprint", staticmethod(lambda: "0" * 64)
+        vetting.Vetting, "fingerprint", staticmethod(lambda: "0" * 64)
     )
     with pytest.raises(errors.BlockedError, match="leak") as raised:
         build(tmp_path, "block", table(leak=True)).run()
@@ -64,7 +64,7 @@ def test_a_missed_plant_is_said_loudly_and_does_not_refuse(
     monkeypatch, tmp_path, caplog
 ):
     found = {**dict.fromkeys(plants.KINDS, True), "leak_rare_record": False}
-    monkeypatch.setattr(screen.Vetting, "probe", lambda *a, **k: found)
+    monkeypatch.setattr(vetting.Vetting, "probe", lambda *a, **k: found)
     with caplog.at_level(logging.WARNING, logger=stages.__name__):
         result = build(tmp_path, "block", table()).run()
     assert result.profile.leakage["probe"]["leak_rare_record"] is False

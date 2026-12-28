@@ -6,10 +6,11 @@ import pydantic
 import pytest
 
 from scmle.assurance.admissibility import leakage
-from scmle.assurance.admissibility import screen
-from scmle.assurance.admissibility.screen import fitting
+from scmle.assurance.admissibility.screen import outcome
 from scmle.assurance.admissibility.screen import records
+from scmle.assurance.admissibility.screen import scanner
 from scmle.assurance.admissibility.screen import settings
+from scmle.assurance.admissibility.screen import vetting
 from scmle.assurance.detectors import certificates
 from scmle.contracts import errors
 from scmle.contracts import tasks
@@ -92,7 +93,7 @@ def test_an_unknown_moment_is_refused():
 def test_a_run_blocks_a_column_declared_known_after_the_outcome():
     frame = calls()
     names = ["age", "duration"]
-    report = screen.Vetting.certified("y", "classification", 0).vet(
+    report = vetting.Vetting.certified("y", "classification", 0).vet(
         frame, names, known={"duration": "outcome"}
     )
     assert [f.feature for f in report.blocking] == ["duration"]
@@ -100,10 +101,12 @@ def test_a_run_blocks_a_column_declared_known_after_the_outcome():
     assert report.ceilings[settings.DECLARED] == settings.LATE
     assert any("after the outcome" in s for s in report.sentences())
     assert report.encode()["blocking"] == ["duration"]
-    plain = screen.Vetting.certified("y", "classification", 0).vet(frame, names)
+    plain = vetting.Vetting.certified("y", "classification", 0).vet(
+        frame, names
+    )
     assert settings.DECLARED not in plain.gates
     assert plain.blocking == ()
-    known = screen.Vetting.certified("y", "classification", 0).vet(
+    known = vetting.Vetting.certified("y", "classification", 0).vet(
         frame, names, known={"age": "prediction"}
     )
     assert known.blocking == ()
@@ -116,7 +119,7 @@ def test_a_declined_screen_still_reads_the_declaration():
             size=300
         )
     names = [c for c in frame.columns if c != "y"]
-    report = screen.Vetting.certified("y", "classification", 0).vet(
+    report = vetting.Vetting.certified("y", "classification", 0).vet(
         frame, names, time_budget_seconds=1, known={"duration": "outcome"}
     )
     assert report.unchecked
@@ -178,12 +181,12 @@ def test_unhashable_cells_are_enumerated_by_their_text():
 
 def test_fewer_rows_than_the_minimum_are_screened_with_a_note():
     y = numpy.r_[numpy.zeros(20, "int64"), numpy.ones(20, "int64")]
-    assert fitting.Problem.enough(y, "classification")
-    assert not fitting.Problem.enough(numpy.r_[y, [2]], "classification")
+    assert outcome.Classes.enough(y)
+    assert not outcome.Classes.enough(numpy.r_[y, [2]])
     rng = numpy.random.default_rng(3)
     frame = pandas.DataFrame({"x": rng.normal(size=60), "y": [0, 1] * 30})
     frame["leak"] = frame["y"] + 0.0
-    report = screen.Scanner(
+    report = scanner.Scanner(
         target="y", task="classification", cfg=config(permutations=199)
     ).screen(frame)
     assert report.unchecked == ()

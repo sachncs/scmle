@@ -35,6 +35,7 @@ from scipy import stats
 from scmle.assurance.admissibility import leakage
 from scmle.assurance.admissibility.screen import association
 from scmle.assurance.admissibility.screen import fitting
+from scmle.assurance.admissibility.screen import outcome
 from scmle.assurance.admissibility.screen import settings
 from scmle.assurance.ledger import online_fdr
 from scmle.assurance.ledger.online_fdr import tester
@@ -398,7 +399,7 @@ def discover(rng: numpy.random.Generator, rule: str) -> dict[str, float]:
 
 def bet(rng: numpy.random.Generator) -> dict[str, float]:
     """The betting test fed Bernoulli draws at its null mean."""
-    test = sequential_tests.Betting(BOUNDARY, sequential_tests.GREATER, ALPHA)
+    test = sequential_tests.Betting(BOUNDARY, anytime.GREATER, ALPHA)
     for value in rng.uniform(size=STEPS) < BOUNDARY:
         test.update(float(value))
     return {"rejected": float(bool(test.surpassed))}
@@ -406,7 +407,7 @@ def bet(rng: numpy.random.Generator) -> dict[str, float]:
 
 def mix(rng: numpy.random.Generator) -> dict[str, float]:
     """The restarted mixture fed Bernoulli draws at its null mean."""
-    test = sequential_tests.Mixture(BOUNDARY, sequential_tests.GREATER, ALPHA)
+    test = sequential_tests.Mixture(BOUNDARY, anytime.GREATER, ALPHA)
     for value in rng.uniform(size=STEPS) < BOUNDARY:
         test.update(float(value))
     return {"rejected": float(bool(test.surpassed))}
@@ -475,7 +476,7 @@ def hats(x: numpy.ndarray, cuts: numpy.ndarray) -> numpy.ndarray:
     )
 
 
-def skill(problem: fitting.Problem, x: numpy.ndarray) -> float:
+def skill(problem: outcome.Problem, x: numpy.ndarray) -> float:
     """Population skill of the fold fits whose predictions `temper` scores.
 
     `fitting.Bootstrap.temper` resamples fixed out-of-fold predictions, so its
@@ -528,7 +529,7 @@ def temper(rng: numpy.random.Generator) -> dict[str, float]:
     x = rng.standard_normal(SCREEN_ROWS)
     y = TILT * x + rng.standard_normal(SCREEN_ROWS)
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=int(rng.integers(2**31)))
-    problem = fitting.Problem.form(
+    problem = outcome.Problem.form(
         pandas.Series(y), "regression", cfg, None, None
     )
     phi = fitting.Column(series=pandas.Series(x, name="x")).basis()

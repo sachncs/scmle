@@ -1,7 +1,8 @@
 """Mechanisms, identifiers, limits and cost rates of the leakage screen.
 
 The budget arithmetic (`Budget`, `Cost`) and the certificate key of a
-target (`Target.family`) are computed from these constants alone.
+target (`leakage.Target.family`, read with `MAX_CERTIFIED_CLASSES`) are
+computed from these constants alone.
 """
 
 from collections.abc import Callable
@@ -114,7 +115,7 @@ WORD = re.compile(r"[^\W_]+")
 # two columns that hides it from each alone is a parity of two binary columns (p
 # XOR q), so pairs are formed of two-level columns. Pairs are screened only
 # while there are no more of them than candidate columns, so they at most double
-# the skill hypotheses (and the fits `Workload.measure` counts); beyond that the
+# the skill hypotheses (and the fits `Scope.measure` counts); beyond that the
 # notes say the pairs were not screened.
 PAIR_LEVELS = 2
 
@@ -134,7 +135,7 @@ BINARY_CLASSES = 2
 MIN_CLASSES = 2
 
 
-# Rows a class needs before the screen runs (`fitting.Problem.enough`): a
+# Rows a class needs before the screen runs (`outcome.Problem.enough`): a
 # cross-fitted skill holds one row out while another of its class is in the
 # training folds.
 HELD = 2
@@ -179,7 +180,7 @@ MAX_CERTIFIED_CLASSES = 10
 # cost grows with its rows, so a fixed rate of fits per second let a 2000-row
 # screen take 0.63 B instead of 0.15 B. Measured 2026-11-17 with
 # OMP_NUM_THREADS=1, two runs at a time, on 11 evidence tables (every real scan
-# and planted probe of `Vetting.vet` timed against `Workload.measure`): no
+# and planted probe of `Vetting.vet` timed against `Scope.measure`): no
 # scan's fixed work exceeded 0.94 s (SCAN_SECONDS = 1.0), and the seconds above
 # that per row per fit were at most 6.9e-8 for classification (2000 rows x
 # 13,743 fits in 2.91 s; the median per fit is 3.1e-8), so FIT_SECONDS is 8.0e-8
@@ -267,7 +268,7 @@ TEXT_SECONDS = 5.8e-3
 GAP_SECONDS = 7.1e-3
 
 
-# A column's tie bound (`fitting.Problem.reach`, which lets `hypotheses.gauge`
+# A column's tie bound (`outcome.Problem.reach`, which lets `hypotheses.gauge`
 # skip the skill fit of a column that cannot pass the skill ceiling) counts the
 # rows of each value and class in each fold: work in rows, plus a table of
 # values x classes. Measured 2026-12-04 in CPU seconds with OMP_NUM_THREADS=1 on
@@ -365,34 +366,6 @@ Statistic = Callable[[numpy.ndarray], numpy.ndarray]
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class Target:
-    """The kind of a target, as the certificates are keyed.
-
-    Attributes:
-        task: `classification` or `regression`.
-        classes: Number of classes of the target.
-    """
-
-    task: str
-    classes: int
-
-    def family(self) -> str | None:
-        """Names the kind of target, as the certificates are keyed.
-
-        Returns:
-            `binary`, `multiclass` (up to `MAX_CERTIFIED_CLASSES` classes) or
-            `regression`; None for a kind no certificate covers.
-        """
-        if self.task == "regression":
-            return "regression"
-        if self.classes == BINARY_CLASSES:
-            return "binary"
-        if BINARY_CLASSES < self.classes <= MAX_CERTIFIED_CLASSES:
-            return "multiclass"
-        return None
-
-
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Budget:
     """A declared time budget and the screen's part of it.
 
@@ -470,7 +443,7 @@ class Cost:
         """Predicts an upper bound on the seconds of the columns' tie bounds.
 
         Args:
-            columns: Columns bounded (`fitting.Problem.reach`).
+            columns: Columns bounded (`outcome.Problem.reach`).
             classes: Classes of the target.
 
         Returns:

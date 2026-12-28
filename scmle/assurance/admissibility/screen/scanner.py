@@ -9,16 +9,16 @@ from collections.abc import Hashable
 from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
+import functools
 import logging
 
 import numpy
 import pandas
 
 from scmle.assurance.admissibility import leakage
-from scmle.assurance.admissibility.screen.fitting import Problem
-from scmle.assurance.admissibility.screen.fitting import Strata
-from scmle.assurance.admissibility.screen.hypotheses import Pending
 from scmle.assurance.admissibility.screen.hypotheses import Proposal
+from scmle.assurance.admissibility.screen.mechanisms import Pending
+from scmle.assurance.admissibility.screen.outcome import Problem
 from scmle.assurance.admissibility.screen.permutation import Permutations
 from scmle.assurance.admissibility.screen.planning import Account
 from scmle.assurance.admissibility.screen.planning import Subsample
@@ -198,12 +198,58 @@ class Scanner:
             The report; one that stopped (an invalid outcome, too few rows, no
             column to test, a limit) says why and lists `unchecked` columns.
         """
+        refusal = Refusal(cfg=self.cfg, gates=gates)
+        posed = refusal.pose(
+            frame, self.target, self.task, groups, block_size, names
+        )
+        return posed.follow(
+            functools.partial(
+                self.run,
+                frame=frame,
+                names=names,
+                groups=groups,
+                block_size=block_size,
+                refusal=refusal,
+                budgets=(time_budget_seconds, limit),
+                apart=apart,
+                extra=extra,
+            )
+        )
+
+    def run(
+        self,
+        problem: Problem,
+        *,
+        frame: pandas.DataFrame,
+        names: Sequence[Hashable],
+        groups: numpy.ndarray | None,
+        block_size: int | None,
+        refusal: Refusal,
+        budgets: tuple[float | None, float | None],
+        apart: Sequence[Hashable],
+        extra: Sequence[Pending],
+    ) -> Screen:
+        """Runs the screen on chosen rows whose outcome could be encoded.
+
+        Args:
+            problem: The encoded outcome and its folds (`Refusal.pose`).
+            frame: The chosen rows, including the target.
+            names: Candidate columns.
+            groups: Group label per row, or None.
+            block_size: Consecutive rows per time block, or None.
+            refusal: The reports of a scan that stops, with its gates.
+            budgets: The declared time budget and the seconds the scan may
+                take (`scan`), each None for no cap.
+            apart: Columns kept out of every other column's rest.
+            extra: Hypotheses formed on all rows (duplication), for a family.
+
+        Returns:
+            The report; one that stopped (no column to test, a limit) says
+            why and lists `unchecked` columns.
+        """
         target, task, cfg = self.target, self.task, self.cfg
+        gates = refusal.gates
         n = len(frame)
-        refusal = Refusal(cfg=cfg, gates=gates)
-        problem = refusal.pose(frame, target, task, groups, block_size, names)
-        if isinstance(problem, Screen):
-            return problem
         alpha = budget.Amount(name="alpha").exact(cfg.alpha)
         labels = Trial.tally(frame[target], task)
         structured = groups is not None or block_size is not None
@@ -230,12 +276,12 @@ class Scanner:
             trial,
             refusal,
             (n, family, total),
-            (time_budget_seconds, limit),
+            budgets,
             MAX_PERMUTATIONS,
         )
         if overrun is not None:
             return overrun
-        self.permute(trial, pending, permutations, total, block_size)
+        trial.permute(pending, permutations, total, block_size)
         findings = trial.conclude(pending, (total, alpha), gates)
         logger.info("screen scanned %d hypotheses on %d rows", family, n)
         return Screen(
@@ -248,33 +294,6 @@ class Scanner:
             ceilings=Pending.caps(cfg),
             notes=(*notes, *trial.omit(pending), *settled, *trial.faint()),
             seconds=demand.seconds,
-        )
-
-    def permute(
-        self,
-        trial: Trial,
-        pending: list[Pending],
-        permutations: Permutations,
-        total: int,
-        block_size: int | None,
-    ) -> None:
-        """Draws the permutations of every pending hypothesis, in place.
-
-        Args:
-            trial: The rows, their encoded outcome and their groups.
-            pending: The hypotheses; each records its permutation counts.
-            permutations: The permutation scheme at the family's level.
-            total: Permutations to draw.
-            block_size: Consecutive rows per time block, or None.
-        """
-        strata = Strata.assign(len(trial.frame), trial.groups, block_size)
-        permutations.draw(
-            pending,
-            trial.problem.y,
-            trial.classes[0],
-            strata,
-            total,
-            self.cfg.seed,
         )
 
     def form(

@@ -18,7 +18,7 @@ before measuring and not tuned.
 * Plants: `PLANT_REPLICATES` tables per leak type, each the real outcome with
   `TABLE_COLUMNS - 1` real columns and one planted column. A plant counts as
   found when the column is a suspect by the mechanism that type belongs to
-  (`screen.MECHANISM_DEFECTS`). The real columns keep the real outcome, so
+  (`MECHANISM_DEFECTS`). The real columns keep the real outcome, so
   strong legitimate predictors are here: any of them flagged is a false alarm
   (`alarmed`). The plants are the product's own
   (`scmle.assurance.admissibility.plants`), the same every run probes for: a
@@ -38,9 +38,9 @@ before measuring and not tuned.
 
 Plants are synthetic, so recall is optimistic.
 
-The dated check (`screen.Declarations.dated`, id `f4-leakage-dated`) reads a
+The dated check (`records.Declarations.dated`, id `f4-leakage-dated`) reads a
 declared prediction time rather than the outcome, so it has its own certificate,
-keyed by its own code (`screen.Lateness.digest`). On each of the three
+keyed by its own code (`vetting.Lateness.digest`). On each of the three
 tables, `DATED_REPLICATES` worlds plant a closing date as the C2 evidence does
 (`benchmarks.evidence.leakage`: the cutoff `START` plus `SHIFT` days times the
 target's rank plus exponential noise of mean `JITTER`), which must be found, and
@@ -71,7 +71,15 @@ from benchmarks.qualification import f4_certify
 from benchmarks.qualification import simulate
 from scmle.assurance.admissibility import leakage
 from scmle.assurance.admissibility import plants
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import records
+from scmle.assurance.admissibility.screen import scanner
+from scmle.assurance.admissibility.screen import vetting
+from scmle.assurance.admissibility.screen.settings import DATED_DEFECT
+from scmle.assurance.admissibility.screen.settings import DATED_ID
+from scmle.assurance.admissibility.screen.settings import DETECTORS
+from scmle.assurance.admissibility.screen.settings import MECHANISM_DEFECTS
+from scmle.assurance.admissibility.screen.settings import ROWS
+from scmle.assurance.admissibility.screen.settings import STORE_PATH
 from scmle.assurance.detectors import certificates
 from scmle.assurance.detectors import hashing
 from scmle.assurance.detectors import intervals
@@ -90,7 +98,7 @@ GAP_COLUMNS = 2
 GAP_RATE = 0.2
 OLD_ASSOCIATION = 0.98
 OLD_MISSINGNESS = 0.9
-DEFECTS = tuple(d for ds in screen.MECHANISM_DEFECTS.values() for d in ds)
+DEFECTS = tuple(d for ds in MECHANISM_DEFECTS.values() for d in ds)
 DATED_REPLICATES = 200
 
 
@@ -225,7 +233,7 @@ def run_screen(
         The screen report.
     """
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=seed)
-    return screen.Scanner(
+    return scanner.Scanner(
         target=f4_certify.TARGET, task=TABLES[kind][1], cfg=cfg
     ).screen(frame, groups=groups)
 
@@ -313,9 +321,9 @@ def plant_replicate(
         )
     report = run_screen(table, seed, kind=kind)
     mechanisms = {
-        m for m, kinds in screen.MECHANISM_DEFECTS.items() if defect in kinds
+        m for m, kinds in MECHANISM_DEFECTS.items() if defect in kinds
     }
-    feature = screen.ROWS if rows else defect
+    feature = ROWS if rows else defect
     found = any(
         f.suspect and f.feature == feature and f.mechanism in mechanisms
         for f in report.findings
@@ -450,7 +458,7 @@ def measure(kind: str, workers: int = 1) -> tuple[Any, dict[str, Any]]:
         }
         results.append(
             qualification.Certificate(
-                detector=screen.DETECTORS[kind],
+                detector=DETECTORS[kind],
                 defect=defect,
                 planted=PLANT_REPLICATES,
                 detected=detected,
@@ -462,8 +470,8 @@ def measure(kind: str, workers: int = 1) -> tuple[Any, dict[str, Any]]:
             )
         )
     cert = certificates.Certification.certify(
-        screen.DETECTORS[kind],
-        screen.Vetting.fingerprint(),
+        DETECTORS[kind],
+        vetting.Vetting.fingerprint(),
         hashing.Corpus(parts=(certify.frame_digest(frame),)).digest(),
         [0],
         results,
@@ -554,7 +562,7 @@ def dated_replicate(seed: int, kind: str, *, late: bool) -> dict[str, bool]:
     table = frame[names].assign(date=closing(frame, seed, late=late))
     flagged = {
         f.feature
-        for f in screen.Declarations(
+        for f in records.Declarations(
             frame=table, names=list(table.columns)
         ).dated(benchmarks.evidence.leakage.START.isoformat())
     }
@@ -582,8 +590,8 @@ def measure_dated() -> tuple[Any, dict[str, Any]]:
     alarms += sum(item["found"] or item["alarm"] for item in clean)
     worlds = len(planted) + len(clean)
     result = qualification.Certificate(
-        detector=screen.DATED_ID,
-        defect=screen.DATED_DEFECT,
+        detector=DATED_ID,
+        defect=DATED_DEFECT,
         planted=len(planted),
         detected=detected,
         clean=worlds,
@@ -593,8 +601,8 @@ def measure_dated() -> tuple[Any, dict[str, Any]]:
         ).path(),
     )
     cert = certificates.Certification.certify(
-        screen.DATED_ID,
-        screen.Lateness.digest(),
+        DATED_ID,
+        vetting.Lateness.digest(),
         hashing.Corpus(
             parts=tuple(
                 [certify.frame_digest(TABLES[kind][0]()) for kind in KINDS]
@@ -646,22 +654,20 @@ def problems(store: certificates.Store) -> list[str]:
         certificate is missing or stale; empty when all are current.
     """
     found = []
-    digest = screen.Vetting.fingerprint()
+    digest = vetting.Vetting.fingerprint()
     for kind in KINDS:
-        detector = screen.DETECTORS[kind]
+        detector = DETECTORS[kind]
         for defect in DEFECTS:
             report = store.audit({detector: (digest, defect)})
             if report.missing:
                 found.append(f"{detector}/{defect}: missing")
             if report.stale:
                 found.append(f"{detector}/{defect}: stale")
-    report = store.audit(
-        {screen.DATED_ID: (screen.Lateness.digest(), screen.DATED_DEFECT)}
-    )
+    report = store.audit({DATED_ID: (vetting.Lateness.digest(), DATED_DEFECT)})
     if report.missing:
-        found.append(f"{screen.DATED_ID}/{screen.DATED_DEFECT}: missing")
+        found.append(f"{DATED_ID}/{DATED_DEFECT}: missing")
     if report.stale:
-        found.append(f"{screen.DATED_ID}/{screen.DATED_DEFECT}: stale")
+        found.append(f"{DATED_ID}/{DATED_DEFECT}: stale")
     return found
 
 
@@ -675,19 +681,17 @@ def uncertified(store: certificates.Store) -> list[str]:
         `kind/defect` for every pair whose status is not gating, and
         `dated/leak_dated` when the dated check's is not.
     """
-    digest = screen.Vetting.fingerprint()
+    digest = vetting.Vetting.fingerprint()
     found = [
         f"{kind}/{defect}"
         for kind in KINDS
         for defect in DEFECTS
-        if store.status(screen.DETECTORS[kind], digest, defect)
+        if store.status(DETECTORS[kind], digest, defect)
         is not certificates.Authority.GATING
     ]
-    status = store.status(
-        screen.DATED_ID, screen.Lateness.digest(), screen.DATED_DEFECT
-    )
+    status = store.status(DATED_ID, vetting.Lateness.digest(), DATED_DEFECT)
     if status is not certificates.Authority.GATING:
-        found.append(f"dated/{screen.DATED_DEFECT}")
+        found.append(f"dated/{DATED_DEFECT}")
     return found
 
 
@@ -708,7 +712,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--workers", type=int, default=1)
     options = parser.parse_args(arguments)
     if options.check:
-        store = certificates.Store.load(screen.STORE_PATH)
+        store = certificates.Store.load(STORE_PATH)
         found = problems(store)
         print(
             json.dumps(
@@ -722,7 +726,7 @@ def main(arguments: list[str] | None = None) -> int:
         )
         return 1 if found else 0
     certs, measurements = certify_screen(options.workers)
-    certificates.Store(certs).save(screen.STORE_PATH)
+    certificates.Store(certs).save(STORE_PATH)
     MEASUREMENTS_PATH.write_text(
         json.dumps(measurements, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",

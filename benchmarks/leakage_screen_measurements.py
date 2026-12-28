@@ -36,7 +36,9 @@ from benchmarks.qualification import f4_certify
 from benchmarks.qualification import screen_certify
 from scmle.assurance.admissibility import leakage
 from scmle.assurance.admissibility import plants
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import vetting
+from scmle.assurance.admissibility.screen.report import Screen
+from scmle.assurance.admissibility.screen.settings import ROWS
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = Path(__file__).with_name("leakage_screen_measurements.json")
@@ -63,7 +65,7 @@ def sklearn_table(loader: Any) -> pandas.DataFrame:
     return frame.reset_index(drop=True)
 
 
-def screened(frame: pandas.DataFrame, target: str) -> screen.Screen:
+def screened(frame: pandas.DataFrame, target: str) -> Screen:
     """Runs the screen as a run does: certified settings, probed gates.
 
     Args:
@@ -74,12 +76,12 @@ def screened(frame: pandas.DataFrame, target: str) -> screen.Screen:
         The screen report, computed with `leakage.CERTIFIED` at run seed 0
         for a classification task, with gates from the probe on `frame`.
     """
-    return screen.Vetting.certified(target, "classification", 0).vet(
+    return vetting.Vetting.certified(target, "classification", 0).vet(
         frame, [c for c in frame.columns if c != target]
     )
 
 
-def flagged_names(report: screen.Screen) -> list[str]:
+def flagged_names(report: Screen) -> list[str]:
     """Distinct suspect columns, in column order of first appearance.
 
     Args:
@@ -95,7 +97,7 @@ def flagged_names(report: screen.Screen) -> list[str]:
     return names
 
 
-def blocking_names(report: screen.Screen) -> list[str]:
+def blocking_names(report: Screen) -> list[str]:
     """Distinct columns that would stop a run under the block policy.
 
     Args:
@@ -175,7 +177,7 @@ def planted_table(
 
     A column type adds its planted column, named `planted_<type>`; the rows
     type (`plants.DUPLICATES`) copies rows instead, and the screen names
-    that finding `screen.ROWS`.
+    that finding `ROWS`.
 
     Args:
         frame: The table, including the target.
@@ -188,7 +190,7 @@ def planted_table(
     """
     table = frame[[*names, f4_certify.TARGET]]
     if defect == plants.DUPLICATES:
-        return plants.Plants(seed=seed).copy(table), screen.ROWS
+        return plants.Plants(seed=seed).copy(table), ROWS
     column = f"planted_{defect}"
     plant = screen_certify.plant_column(frame, defect, seed)
     return table.assign(**{column: plant}), column

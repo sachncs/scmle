@@ -6,7 +6,7 @@ from benchmarks import leakage_screen_measurements
 from benchmarks.qualification import f4_certify
 from benchmarks.qualification import screen_certify
 from scmle.assurance.admissibility import plants
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen.settings import ROWS
 
 
 def test_every_leak_type_the_certificate_names_can_be_planted():
@@ -17,7 +17,7 @@ def test_every_leak_type_the_certificate_names_can_be_planted():
             frame, names, defect, 0
         )
         if defect == plants.DUPLICATES:
-            assert column == screen.ROWS and len(table) > len(frame)
+            assert column == ROWS and len(table) > len(frame)
         else:
             assert column in table.columns and len(table) == len(frame)
 

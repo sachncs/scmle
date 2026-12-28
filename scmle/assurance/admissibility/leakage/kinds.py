@@ -36,10 +36,13 @@ class Target(abc.ABC):
 
     Attributes:
         name: The task name the kind answers to.
+        continuous: Whether the outcome is a number rather than classes (the
+            plants a probe draws follow it, `plants.Plants`).
         kinds: Every kind, by task name, filled in as subclasses are defined.
     """
 
     name: ClassVar[str]
+    continuous: ClassVar[bool]
     kinds: ClassVar[dict[str, type["Target"]]] = {}
 
     def __init_subclass__(cls, **kwargs: object) -> None:
@@ -157,6 +160,19 @@ class Target(abc.ABC):
             The skill.
         """
 
+    @abc.abstractmethod
+    def family(self, classes: int, most: int) -> str | None:
+        """Names the kind of target, as the screen's certificates are keyed.
+
+        Args:
+            classes: Number of classes of the target.
+            most: The most classes a multiclass certificate covers.
+
+        Returns:
+            `binary`, `multiclass` (up to `most` classes) or `regression`;
+            None for a kind no certificate covers.
+        """
+
     def sufficient(self, y: numpy.ndarray, cfg: Config) -> bool:
         """Decides whether there are enough rows for the tests to have power.
 
@@ -174,6 +190,24 @@ class Categorical(Target):
     """A target of classes."""
 
     name = "classification"
+    continuous = False
+
+    def family(self, classes: int, most: int) -> str | None:
+        """Names a target of classes by how many it has.
+
+        Args:
+            classes: Number of classes of the target.
+            most: The most classes a multiclass certificate covers.
+
+        Returns:
+            `binary` for two classes, `multiclass` for three up to `most`;
+            None otherwise.
+        """
+        if classes == BINARY_CLASSES:
+            return "binary"
+        if BINARY_CLASSES < classes <= most:
+            return "multiclass"
+        return None
 
     def cast(self, y: pandas.Series) -> numpy.ndarray:
         """Encodes the classes as int64 codes of the sorted classes.
@@ -320,6 +354,20 @@ class Continuous(Target):
     """A continuous target."""
 
     name = "regression"
+    continuous = True
+
+    def family(self, classes: int, most: int) -> str | None:
+        """Names a continuous target, whatever its count of values.
+
+        Args:
+            classes: Number of distinct values; unused.
+            most: The most classes a multiclass certificate covers; unused.
+
+        Returns:
+            `regression`.
+        """
+        del classes, most
+        return "regression"
 
     def cast(self, y: pandas.Series) -> numpy.ndarray:
         """Encodes the target as float64.

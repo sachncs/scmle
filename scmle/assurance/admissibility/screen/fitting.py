@@ -1,7 +1,8 @@
 """Cross-fitted single-column skill: the basis, the folds and the bounds.
 
 A ridge smoother of the outcome on one column's basis is fitted out of fold;
-its held-out AUC or R^2 is the skill statistic the permutations re-evaluate.
+its held-out AUC or R^2 (`outcome.Problem.quantify`) is the skill statistic
+the permutations re-evaluate.
 """
 
 import collections
@@ -11,19 +12,19 @@ import dataclasses
 import logging
 import math
 from typing import Self
+from typing import TYPE_CHECKING
 
 import numpy
 import pandas
 from scipy import stats
 
 from scmle.assurance.admissibility import leakage
-from scmle.assurance.admissibility.screen.settings import BINARY_CLASSES
-from scmle.assurance.admissibility.screen.settings import HELD
 from scmle.assurance.admissibility.screen.settings import KNOTS
 from scmle.assurance.admissibility.screen.settings import RIDGE
-from scmle.assurance.admissibility.screen.settings import Statistic
 from scmle.assurance.admissibility.screen.settings import WORD
-from scmle.contracts import errors
+
+if TYPE_CHECKING:
+    from scmle.assurance.admissibility.screen import outcome
 
 logger = logging.getLogger(__name__)
 
@@ -420,7 +421,7 @@ class Bootstrap:
 
     def temper(
         self,
-        problem: "Problem",
+        problem: "outcome.Problem",
         phi: numpy.ndarray,
         cfg: leakage.Config,
         rng: numpy.random.Generator,
@@ -454,7 +455,7 @@ class Bootstrap:
 
     def margin(
         self,
-        problem: "Problem",
+        problem: "outcome.Problem",
         mine: Sequence[numpy.ndarray],
         theirs: Sequence[numpy.ndarray],
         cfg: leakage.Config,
@@ -489,254 +490,3 @@ class Bootstrap:
         if not values:
             return -math.inf
         return float(numpy.quantile(values, 1.0 - cfg.confidence))
-
-
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class Problem:
-    """The outcome, task and folds shared by every column's test.
-
-    Attributes:
-        y: Class codes or floats.
-        task: `classification` or `regression`.
-        classes: Number of classes (0 for regression).
-        splits: Cross-fitting folds.
-        total: Total sum of squares of a continuous outcome (0.0 for
-            a classification).
-    """
-
-    y: numpy.ndarray
-    task: str
-    classes: int
-    splits: leakage.Splits
-    total: float
-
-    @classmethod
-    def form(
-        cls,
-        target: pandas.Series,
-        task: str,
-        cfg: leakage.Config,
-        groups: numpy.ndarray | None,
-        block: int | None,
-    ) -> Self:
-        """Encodes the outcome and fixes the folds.
-
-        The folds do not depend on the outcome: fixed before permuting, they
-        keep the observed statistic and the permuted ones the same function
-        of the data, which the exact p-value needs.
-
-        Args:
-            target: The outcome.
-            task: `classification` or `regression`.
-            cfg: Settings (`folds`, `run_seed`).
-            groups: Group label per row, or None.
-            block: Consecutive rows per time block, or None.
-
-        Returns:
-            The encoded outcome with its folds.
-
-        Raises:
-            ValueError: If a regression target is constant, or the outcome
-                is rejected by `leakage.Target.vectorize` (missing values,
-                fewer than two classes, or an unknown task).
-        """
-        y = leakage.Target.named(task).vectorize(target)
-        splits = leakage.Blocks(groups=groups, block=block).carve(
-            numpy.zeros(len(y)), leakage.Continuous(), cfg.folds, cfg.seed
-        )
-        total = (
-            float(((y - y.mean()) ** 2).sum()) if task == "regression" else 0.0
-        )
-        if task == "regression" and total == 0.0:
-            logger.debug("a constant regression target is refused")
-            raise errors.InputError("a constant target has no R^2")
-        classes = int(y.max()) + 1 if task == "classification" else 0
-        return cls(y=y, task=task, classes=classes, splits=splits, total=total)
-
-    @staticmethod
-    def enough(y: numpy.ndarray, task: str) -> bool:
-        """Decides whether the screen's tests can be formed at all.
-
-        A cross-fitted skill needs, for every class, one row held out while
-        another of its class is in the training folds: two rows a class.
-        Fewer rows per class than folds (a fraud table with a handful of
-        positives), or fewer rows than `min_rows` (a wide table of a hundred
-        samples), lowers power, not size: each permutation p-value stays
-        exact, a column below its ceiling cannot be a suspect however many
-        rows there are, and the probe states which plants such rows hide.
-        So a small table is screened, and `scan` notes the low power, rather
-        than left unchecked.
-
-        Args:
-            y: The encoded target.
-            task: `classification` or `regression`.
-
-        Returns:
-            False for classification with a class of fewer than two rows;
-            True otherwise.
-        """
-        if task == "classification":
-            return int(numpy.min(numpy.bincount(y))) >= HELD
-        return True
-
-    @property
-    def folds(self) -> Folds:
-        """The held-out rows of each fold."""
-        return Folds(tests=[split[1] for split in self.splits])
-
-    @property
-    def wanted(self) -> Sequence[int]:
-        """The scored classes: class 1 when binary, otherwise every class."""
-        if self.classes == BINARY_CLASSES:
-            return [1]
-        return range(self.classes)
-
-    def quantify(self, phi: numpy.ndarray) -> Statistic:
-        """Builds the skill statistic of a column for permuted outcomes.
-
-        Args:
-            phi: Design of the column, of shape (n, p).
-
-        Returns:
-            A function mapping an array of shape (B, n) of outcome versions
-            to a length-B array of skills: R^2 for regression, otherwise the
-            within-fold AUC of class 1 when binary or its macro one-vs-rest
-            average.
-        """
-        folds = self.folds
-
-        def compute(labels: numpy.ndarray) -> numpy.ndarray:
-            if self.task == "regression":
-                pred = folds.fit(labels, phi)
-                squares = ((labels - pred) ** 2).sum(axis=1)
-                skill: numpy.ndarray = 1.0 - squares / self.total
-                return skill
-            scores = []
-            for k in self.wanted:
-                positive = labels == k
-                pred = folds.fit(positive.astype("float64"), phi)
-                scores.append(folds.aucs(pred, positive))
-            return numpy.mean(scores, axis=0)  # type: ignore[no-any-return, unused-ignore]  # Any on older NumPy stubs
-
-        return compute
-
-    def reach(self, series: pandas.Series) -> float:
-        """Bounds from above the classification skill of any score of a column.
-
-        Inside a held-out fold every row of one value gets one prediction
-        from any fit of the column (its basis row, and so the fold's fitted
-        score, is the same), so a positive and a negative row sharing a
-        value can only tie, which counts one half (`Folds.concordance`). The
-        fold's AUC is at most the share of its pairs that are not tied plus
-        half the tied ones, whatever the fit; pooled over folds and averaged
-        over the scored classes as `quantify` averages them, that bounds the
-        skill. Values are compared as given (a missing value is a value of
-        its own), so levels the basis pools only add ties and the bound
-        stays above. No threshold is involved: the bound is exact arithmetic
-        on the fold counts.
-
-        Args:
-            series: One candidate column (or a pair spelled as one).
-
-        Returns:
-            The bound; infinity for a regression (no tie bound is formed)
-            and NaN when some scored class has no pair in any fold, as
-            `Folds.aucs`.
-        """
-        if self.task == "regression":
-            return math.inf
-        codes = pandas.factorize(series, use_na_sentinel=False)[0]
-        levels = int(codes.max()) + 1 if len(codes) else 0
-        classes = self.classes
-        labels = self.y.astype("int64")
-        wanted = list(self.wanted)
-        wins = numpy.zeros(len(wanted))
-        pairs = numpy.zeros(len(wanted))
-        for test in self.folds.tests:
-            cells = codes[test] * classes + labels[test]
-            counts = numpy.bincount(cells, minlength=levels * classes)
-            counts = counts.reshape(levels, classes)[:, wanted].astype(
-                "float64"
-            )
-            sizes = numpy.bincount(codes[test], minlength=levels).astype(
-                "float64"
-            )
-            positives = counts.sum(axis=0)
-            formed = positives * (len(test) - positives)
-            ties = (counts * (sizes[:, None] - counts)).sum(axis=0)
-            wins += formed - ties / 2.0
-            pairs += formed
-        with numpy.errstate(invalid="ignore", divide="ignore"):
-            shares = wins / pairs
-        return float(numpy.mean(shares))
-
-    def predict(self, phi: numpy.ndarray) -> list[numpy.ndarray]:
-        """Out-of-fold predictions of the observed outcome.
-
-        One array per scored target: the outcome for a regression, the
-        indicator of each class for a classification (class 1 only when
-        binary).
-
-        Args:
-            phi: Design of the column, of shape (n, p).
-
-        Returns:
-            A list of arrays of length n, one per scored target.
-        """
-        y, folds = self.y, self.folds
-        if self.task == "regression":
-            return [folds.fit(y[None, :], phi)[0]]
-        return [
-            folds.fit((y == k)[None, :].astype("float64"), phi)[0]
-            for k in self.wanted
-        ]
-
-    def replicate(
-        self,
-        predictions: Sequence[numpy.ndarray],
-        index: numpy.ndarray,
-        owner: numpy.ndarray,
-    ) -> float | None:
-        """Computes the skill on a bootstrap sample of rows.
-
-        Args:
-            predictions: Output of `predict`.
-            index: Positions of the sampled rows, with repeats.
-            owner: Fold number of each row.
-
-        Returns:
-            The skill on the sample, or None when it cannot be computed: a
-            constant regression sample, or a classification sample in which,
-            for some scored class, no fold holds both a positive and a
-            negative row.
-        """
-        y = self.y[index]
-        if self.task == "regression":
-            total = float(((y - y.mean()) ** 2).sum())
-            if total == 0.0:
-                return None
-            return 1.0 - float(((y - predictions[0][index]) ** 2).sum()) / total
-        folds = owner[index]
-        held = Folds(
-            tests=[numpy.flatnonzero(folds == f) for f in numpy.unique(folds)]
-        )
-        scores = []
-        for pred, k in zip(predictions, self.wanted, strict=True):
-            wins, pairs = held.concordance(
-                pred[index][None, :], (y == k)[None, :]
-            )
-            if pairs[0] == 0:
-                return None
-            scores.append(wins[0] / pairs[0])
-        return float(numpy.mean(scores))
-
-    def owners(self) -> numpy.ndarray:
-        """The fold number of each row.
-
-        Returns:
-            An int64 array: row `i` is held out in fold `owners()[i]`.
-        """
-        owner = numpy.empty(len(self.y), dtype="int64")
-        for number, split in enumerate(self.splits):
-            owner[split[1]] = number
-        return owner

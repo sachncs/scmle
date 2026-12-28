@@ -8,7 +8,9 @@ import numpy
 import pandas
 import pytest
 
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import planning
+from scmle.assurance.admissibility.screen import settings
+from scmle.assurance.admissibility.screen import vetting
 from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.pipeline import fingerprint
@@ -22,7 +24,7 @@ ADVERTISEMENTS = (3279, 1558, 2)
 # Its screen at a 30 s budget, 2026-12-04 (OMP_NUM_THREADS=1, one run at a
 # time, load average 4-8, 80 % development sample): the real scan's own
 # predicted seconds (`reckon`, the report's `seconds`) and the wall
-# seconds of `screen.Vetting.vet`, the probe declined for want of time. With the
+# seconds of `vetting.Vetting.vet`, the probe declined for want of time. With the
 # allotment of `pricing.Price.allot` (3.86 s) the scan still ran, in 2.11 s.
 FORESEEN = 2.72
 MEASURED = 2.12
@@ -54,7 +56,7 @@ def table(rows, columns, seed=0):
 
 
 def least(columns, classes):
-    kept = screen.Cost.undercut(math.ceil(pricing.KEPT * columns))
+    kept = settings.Cost.undercut(math.ceil(pricing.KEPT * columns))
     return max(kept, pricing.Price.dismiss(columns, classes))
 
 
@@ -64,7 +66,7 @@ def test_the_screen_is_priced_at_what_the_minimum_run_spares():
     assert price == pytest.approx(
         pricing.Price.spare(rows, columns, classes, 30)
     )
-    assert least(columns, classes) <= price < 30 * screen.SCREEN_SHARE
+    assert least(columns, classes) <= price < 30 * settings.SCREEN_SHARE
     # The screen this table gets runs inside the price, scan and all.
     assert MEASURED <= FORESEEN <= price
 
@@ -88,7 +90,7 @@ def test_a_screen_that_took_its_whole_share_would_not_fit():
     price = pricing.Price.sift(rows, columns, classes, 30)
     reserve.admit(estimated)
     with pytest.raises(errors.BlockedError):
-        reserve.admit(estimated - price + 30 * screen.SCREEN_SHARE)
+        reserve.admit(estimated - price + 30 * settings.SCREEN_SHARE)
 
 
 def test_a_screen_that_cannot_be_spared_its_least_scan_is_refused():
@@ -99,7 +101,7 @@ def test_a_screen_that_cannot_be_spared_its_least_scan_is_refused():
     room = pricing.Price.spare(rows, columns, classes, 30)
     assert 0 < room < least(columns, classes)
     price = pricing.Price.sift(rows, columns, classes, 30)
-    assert price == pytest.approx(30 * screen.SCREEN_SHARE)
+    assert price == pytest.approx(30 * settings.SCREEN_SHARE)
     reserve = budget.Reserve(30)
     reserve.provision(rows, columns, classes, pricing.Price.estimate)
     with pytest.raises(errors.BlockedError):
@@ -110,8 +112,8 @@ def test_a_roomy_budget_keeps_the_whole_share():
     rows, columns, classes = ADVERTISEMENTS
     assert pricing.Price.sift(rows, columns, classes, 600) == pytest.approx(
         min(
-            screen.Shape(rows=rows, columns=columns, classes=classes).bound(),
-            600 * screen.SCREEN_SHARE,
+            planning.Shape(rows=rows, columns=columns, classes=classes).bound(),
+            600 * settings.SCREEN_SHARE,
         )
     )
     frame = table(20, columns)
@@ -151,12 +153,12 @@ def test_sieve_runs_the_screen_at_its_allotment(monkeypatch):
         seen.update(kwargs)
         return Report("work limit for a 25.7 s time budget")
 
-    monkeypatch.setattr(screen.Vetting, "vet", vet)
+    monkeypatch.setattr(vetting.Vetting, "vet", vet)
     names = [c for c in frame.columns if c != "y"]
     found = profiler.Profiler(config(30)).sieve(
         frame, names, tasks.Task.BINARY, rows
     )
-    limit = seen["time_budget_seconds"] * screen.SCREEN_SHARE
+    limit = seen["time_budget_seconds"] * settings.SCREEN_SHARE
     assert limit == pytest.approx(
         pricing.Price.sift(rows, columns, classes, 30)
     )
@@ -188,19 +190,19 @@ def test_every_squeezed_shape_is_admitted(monkeypatch):
     # A squeezed screen is priced at what the minimum run spares, so that
     # run must fit its budget exactly, not refuse on the order its floats
     # were summed in (2,000 x 3,000 regression at 38 s came to
-    # 38.00000000000001 s). `screen.Shape.bound` is pure and slow: read it once.
+    # 38.00000000000001 s). `planning.Shape.bound` is pure and slow: read it once.
     monkeypatch.setattr(
-        screen.Shape, "bound", functools.cache(screen.Shape.bound)
+        planning.Shape, "bound", functools.cache(planning.Shape.bound)
     )
     squeezed = 0
     for rows in (500, 1000, 2000, 3279, 5000, 8000):
         for columns in (200, 500, 1000, 1558, 2000, 3000):
             for classes in (0, 2, 26):
                 for seconds in range(8, 90):
-                    # `screen.Shape.bound` is slow; only a room under the share
+                    # `planning.Shape.bound` is slow; only a room under the share
                     # and over the least scan can be the price.
                     room = pricing.Price.spare(rows, columns, classes, seconds)
-                    share = seconds * screen.SCREEN_SHARE
+                    share = seconds * settings.SCREEN_SHARE
                     if not least(columns, classes) <= room < share:
                         continue
                     price = pricing.Price.sift(rows, columns, classes, seconds)

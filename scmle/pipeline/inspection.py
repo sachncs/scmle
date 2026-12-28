@@ -10,7 +10,8 @@ from them.
 import numpy
 import pandas
 
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import vetting
+from scmle.assurance.admissibility.screen.report import Screen
 from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.contracts import tasks
@@ -322,7 +323,7 @@ class Inspection:
         feature_columns: list[str],
         task: tasks.Task,
         counted: pandas.DataFrame | None = None,
-    ) -> screen.Screen | None:
+    ) -> Screen | None:
         """Screens the training rows for leakage suspects, or None.
 
         There is no custody in a run without a charter, so the rows are the
@@ -335,7 +336,7 @@ class Inspection:
             feature_columns: Feature columns to screen.
             task: Resolved task type.
             counted: Every row the split saw, development and test, which
-                the duplication test counts (`screen.Vetting.vet`); None counts
+                the duplication test counts (`vetting.Vetting.vet`); None counts
                 `frame` alone.
 
         Returns:
@@ -350,7 +351,7 @@ class Inspection:
             kind = "regression"
         else:
             return None
-        return screen.Vetting.certified(
+        return vetting.Vetting.certified(
             data.target, kind, self.spec.validation.seed
         ).vet(
             frame,

@@ -120,6 +120,8 @@ from scmle.assurance.admissibility import screen
 import scmle.assurance.admissibility.screen.association
 import scmle.assurance.admissibility.screen.fitting
 import scmle.assurance.admissibility.screen.hypotheses
+import scmle.assurance.admissibility.screen.mechanisms
+import scmle.assurance.admissibility.screen.outcome
 import scmle.assurance.admissibility.screen.permutation
 import scmle.assurance.admissibility.screen.planning
 import scmle.assurance.admissibility.screen.records
@@ -780,6 +782,8 @@ def digest() -> str:
             scmle.assurance.admissibility.screen.association,
             scmle.assurance.admissibility.screen.fitting,
             scmle.assurance.admissibility.screen.hypotheses,
+            scmle.assurance.admissibility.screen.mechanisms,
+            scmle.assurance.admissibility.screen.outcome,
             scmle.assurance.admissibility.screen.permutation,
             scmle.assurance.admissibility.screen.planning,
             scmle.assurance.admissibility.screen.records,

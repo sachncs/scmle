@@ -10,7 +10,10 @@ import support
 
 from scmle.assurance.admissibility import leakage
 from scmle.assurance.admissibility import plants
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import planning
+from scmle.assurance.admissibility.screen import scanner
+from scmle.assurance.admissibility.screen import settings
+from scmle.assurance.admissibility.screen import vetting
 from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.data.readers import tabular
@@ -30,7 +33,7 @@ def wide(seed=0, rows=300, columns=10, classes=3, leaky=False):
     """A table of noise columns, or of near copies of the class code.
 
     Only a column whose observed statistic is above its ceiling draws
-    permutations (`screen.sift`), so a table whose work exceeds a budget
+    permutations (`mechanisms.Pending.sift`), so a table whose work exceeds a budget
     needs strong columns: `leaky` makes every column one.
     """
     rng = numpy.random.default_rng(seed)
@@ -48,7 +51,7 @@ def wide(seed=0, rows=300, columns=10, classes=3, leaky=False):
 
 
 def run_screen(frame, budget):
-    return screen.Vetting.certified("y", "classification", 7).vet(
+    return vetting.Vetting.certified("y", "classification", 7).vet(
         frame,
         [c for c in frame.columns if c != "y"],
         time_budget_seconds=budget,
@@ -56,35 +59,35 @@ def run_screen(frame, budget):
 
 
 def test_the_share_is_a_fraction_of_the_budget_in_seconds():
-    assert screen.Budget(seconds=None).share() is None
-    assert screen.Budget(seconds=120).share() == pytest.approx(
-        120 * screen.SCREEN_SHARE
+    assert settings.Budget(seconds=None).share() is None
+    assert settings.Budget(seconds=120).share() == pytest.approx(
+        120 * settings.SCREEN_SHARE
     )
-    assert screen.SCREEN_SHARE == 0.15
+    assert settings.SCREEN_SHARE == 0.15
 
 
 def test_the_cost_of_a_scan_grows_with_its_rows():
-    small = screen.Cost(rows=1000).scan("classification", 50_000)
-    large = screen.Cost(rows=2000).scan("classification", 50_000)
-    assert large - screen.SCAN_SECONDS == pytest.approx(
-        2 * (small - screen.SCAN_SECONDS)
+    small = settings.Cost(rows=1000).scan("classification", 50_000)
+    large = settings.Cost(rows=2000).scan("classification", 50_000)
+    assert large - settings.SCAN_SECONDS == pytest.approx(
+        2 * (small - settings.SCAN_SECONDS)
     )
-    assert screen.Cost(rows=2000).scan("regression", 50_000) < large
+    assert settings.Cost(rows=2000).scan("regression", 50_000) < large
     # The old cap let 0.15 B x 25,000 fits through whatever the rows; at
     # 2000 rows that work is predicted to take longer than the share.
-    fits = int(60 * screen.SCREEN_SHARE * screen.FITS_PER_SECOND)
-    assert screen.Cost(rows=2000).scan("classification", fits) > 60 * 0.15
+    fits = int(60 * settings.SCREEN_SHARE * settings.FITS_PER_SECOND)
+    assert settings.Cost(rows=2000).scan("classification", fits) > 60 * 0.15
 
 
 def demands(frame):
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=7)
     features = [c for c in frame.columns if c != "y"]
-    real = screen.Workload(
+    real = planning.Scope(
         frame=frame, target="y", task="classification", cfg=cfg, names=features
     ).measure()
     copy = plants.Plants(seed=7, continuous=False).table(frame, "y")
     names = [*features, *plants.DEFECTS]
-    probe = screen.Workload(
+    probe = planning.Scope(
         frame=copy, target="y", task="classification", cfg=cfg, names=names
     ).measure()
     return real, probe
@@ -103,9 +106,9 @@ def test_the_real_and_probe_scans_share_one_allowance():
     frame = wide(classes=2, columns=6)
     real, probe = demands(frame)
     total = real.seconds + probe.seconds
-    assert total <= screen.Budget(seconds=LARGE_BUDGET).share()
+    assert total <= settings.Budget(seconds=LARGE_BUDGET).share()
     assert run_screen(frame, LARGE_BUDGET).probe
-    squeezed = (real.seconds + probe.seconds / 2) / screen.SCREEN_SHARE
+    squeezed = (real.seconds + probe.seconds / 2) / settings.SCREEN_SHARE
     partial = run_screen(frame, squeezed)
     assert partial.unchecked == () and partial.probe == {}
     assert any(note.startswith("probe not run") for note in partial.notes)
@@ -113,7 +116,7 @@ def test_the_real_and_probe_scans_share_one_allowance():
     assert [(f.feature, f.p_value) for f in partial.findings] == [
         (f.feature, f.p_value) for f in alone.findings
     ]
-    short = (real.seconds / 2) / screen.SCREEN_SHARE
+    short = (real.seconds / 2) / settings.SCREEN_SHARE
     assert run_screen(frame, short).unchecked
 
 
@@ -148,7 +151,7 @@ def test_a_wide_table_without_a_strong_column_fits_a_small_budget():
     frame = wide(columns=WIDE)
     report = run_screen(frame, RUN_BUDGET)
     assert report.unchecked == () and report.warning == ""
-    drawn = [f for f in report.findings if f.mechanism != screen.DUPLICATION]
+    drawn = [f for f in report.findings if f.mechanism != settings.DUPLICATION]
     assert all(f.p_value == 1.0 and not f.complete for f in drawn)
     assert report.suspects == ()
     assert run_screen(wide(columns=WIDE, leaky=True), RUN_BUDGET).unchecked
@@ -159,7 +162,7 @@ def test_no_budget_means_no_cap_beyond_the_permutation_limit():
 
 
 def test_a_table_declined_for_too_many_permutations_is_loud(monkeypatch):
-    monkeypatch.setattr(screen.scanner, "MAX_PERMUTATIONS", 300)
+    monkeypatch.setattr(scanner, "MAX_PERMUTATIONS", 300)
     report = run_screen(wide(leaky=True), None)
     assert report.unchecked and "permutation limit" in report.warning
 

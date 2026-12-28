@@ -139,9 +139,9 @@ def test_entries_outside_the_package_are_refused():
 
 def test_the_screen_digest_reaches_the_procedure_and_not_its_wiring():
     from scmle.assurance.admissibility import plants
-    from scmle.assurance.admissibility import screen
+    from scmle.assurance.admissibility.screen import scanner
 
-    reached = reach(screen.Scanner, plants.Plants)
+    reached = reach(scanner.Scanner, plants.Plants)
     package = "scmle.assurance.admissibility.screen"
     wiring = {
         f"{package}.vetting.Vetting",

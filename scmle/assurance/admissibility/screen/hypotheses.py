@@ -1,7 +1,8 @@
-"""The hypotheses the screen tests, and the bound of each significant one.
+"""How the screen proposes its hypotheses, and the skill of columns and pairs.
 
 Every column raises skill, echo, missingness and record-purity hypotheses
-as its values allow; together they form one Benjamini-Yekutieli family.
+(`mechanisms`) as its values allow; together they form one
+Benjamini-Yekutieli family.
 """
 
 from collections.abc import Hashable
@@ -16,337 +17,21 @@ import pandas
 from scmle.assurance.admissibility import leakage
 from scmle.assurance.admissibility.screen.association import Missing
 from scmle.assurance.admissibility.screen.association import Recorded
-from scmle.assurance.admissibility.screen.fitting import Bootstrap
 from scmle.assurance.admissibility.screen.fitting import Column
-from scmle.assurance.admissibility.screen.fitting import Problem
+from scmle.assurance.admissibility.screen.mechanisms import Echo
+from scmle.assurance.admissibility.screen.mechanisms import Echoed
+from scmle.assurance.admissibility.screen.mechanisms import Gap
+from scmle.assurance.admissibility.screen.mechanisms import Learned
+from scmle.assurance.admissibility.screen.mechanisms import Pending
+from scmle.assurance.admissibility.screen.mechanisms import Pure
+from scmle.assurance.admissibility.screen.outcome import Problem
 from scmle.assurance.admissibility.screen.pairing import Orbit
 from scmle.assurance.admissibility.screen.pairing import Pair
-from scmle.assurance.admissibility.screen.settings import DUPLICATION
 from scmle.assurance.admissibility.screen.settings import ECHO
-from scmle.assurance.admissibility.screen.settings import ENCODING
 from scmle.assurance.admissibility.screen.settings import MIN_CLASSES
-from scmle.assurance.admissibility.screen.settings import MISSING
-from scmle.assurance.admissibility.screen.settings import NATURAL
-from scmle.assurance.admissibility.screen.settings import PURITY
 from scmle.assurance.admissibility.screen.settings import SKILL
-from scmle.assurance.admissibility.screen.settings import Statistic
-from scmle.assurance.admissibility.screen.spelling import Spelling
-from scmle.runtime import randomness
 
 logger = logging.getLogger(__name__)
-
-
-@dataclasses.dataclass(slots=True, kw_only=True)
-class Pending:
-    """One hypothesis while the shared permutations are drawn.
-
-    Attributes:
-        feature: Column name.
-        mechanism: `skill`, `missingness` or `record_purity`.
-        observed: Observed statistic.
-        statistic: Function of a batch of permuted labels, or None when the
-            p-value is analytic.
-        binned: Whether the statistic reads the binned outcome.
-        p_value: Analytic p-value, when there is no statistic.
-        exceed: Permutations with a statistic at least the observed one.
-        drawn: Permutations drawn for it.
-        active: Whether it still draws permutations.
-        data: What the effect bound reads: the column's basis for a skill
-            hypothesis, the column as the target (`Echo.forecast`) for an
-            echo; None otherwise.
-        columns: The columns a skill hypothesis reads: one, or the two of
-            a pair; empty otherwise.
-        bound: The lower confidence bound of an analytic hypothesis whose
-            bound comes with its test (`records`); None otherwise.
-        capped: Whether `observed` is only the tie bound of a skill
-            (`Problem.reach`) at or below its ceiling, so nothing was fitted
-            and the hypothesis cannot be a suspect.
-        outside: Whether it is out of the family: a skill bounded at or
-            below its ceiling under every pairing (`Orbit.peak`), kept
-            only as part of the rest of its table (`Skill.rival`).
-    """
-
-    feature: str
-    mechanism: str
-    observed: float
-    statistic: Statistic | None
-    binned: bool
-    p_value: float | None = None
-    exceed: int = 0
-    drawn: int = 0
-    active: bool = True
-    data: numpy.ndarray | None = None
-    columns: tuple[str, ...] = ()
-    bound: float | None = None
-    capped: bool = False
-    outside: bool = False
-
-    @staticmethod
-    def caps(cfg: leakage.Config) -> dict[str, float]:
-        """Looks up the pre-registered ceiling of each mechanism's effect size.
-
-        Args:
-            cfg: Settings holding the ceilings.
-
-        Returns:
-            A dict from mechanism to ceiling; missingness and record purity
-            share the association ceiling, and the record mechanisms have
-            the honest limit `NATURAL`.
-        """
-        # Echo is an association of the column with the target read without
-        # any fit (agreement, or unfitted R^2), so it shares the association
-        # ceiling: no new threshold.
-        return {
-            SKILL: cfg.skill,
-            MISSING: cfg.ceiling,
-            PURITY: cfg.ceiling,
-            ECHO: cfg.ceiling,
-            ENCODING: NATURAL,
-            DUPLICATION: NATURAL,
-        }
-
-    @staticmethod
-    def members(pending: Sequence["Pending"]) -> list["Pending"]:
-        """The hypotheses of the family: all but those left out of it.
-
-        Args:
-            pending: The hypotheses formed.
-
-        Returns:
-            Those not `outside` the family, in order.
-        """
-        return [h for h in pending if not h.outside]
-
-    @staticmethod
-    def sift(pending: Sequence["Pending"], cfg: leakage.Config) -> int:
-        """Stops, before any permutation, each hypothesis that cannot pass.
-
-        A suspect needs a lower confidence bound above its mechanism's
-        ceiling, and the bound (a low bootstrap quantile) lies below the
-        observed statistic, so a hypothesis whose observed statistic is at
-        or below the ceiling draws no permutations: it keeps no permutation
-        count, and the step-up rule reads its p-value as 1. Raising p-values
-        to 1 keeps every p-value valid (`p' >= p` is super-uniform under its
-        null), so the Benjamini-Yekutieli control holds under arbitrary
-        dependence, and the step-up rule can only reject fewer of the
-        others. Permutations are then spent only where a suspect is
-        possible, which keeps a wide table with no strong column inside the
-        time budget instead of declining it.
-
-        Args:
-            pending: The hypotheses of the family; changed in place.
-            cfg: Settings holding the ceilings.
-
-        Returns:
-            How many hypotheses with a permutation statistic stay active.
-        """
-        ceilings = Pending.caps(cfg)
-        left = 0
-        for h in pending:
-            if h.statistic is None:
-                continue
-            h.active = h.observed > ceilings[h.mechanism]
-            left += h.active
-        return left
-
-    @staticmethod
-    def tested(
-        pending: Sequence["Pending"], names: Sequence[Hashable]
-    ) -> tuple[str, ...]:
-        """Lists the candidate columns that have a hypothesis, in order.
-
-        A pair's members have hypotheses of their own (a two-level column
-        has a skill test), so pair names are left out.
-
-        Args:
-            pending: The hypotheses of the family.
-            names: Candidate columns.
-
-        Returns:
-            The column names, each once.
-        """
-        listed = {str(n) for n in names}
-        return tuple(
-            dict.fromkeys(
-                h.feature
-                for h in Pending.members(pending)
-                if h.feature in listed
-            )
-        )
-
-    def floor(
-        self,
-        problem: Problem,
-        frame: pandas.DataFrame,
-        codes: numpy.ndarray,
-        totals: numpy.ndarray,
-        cfg: leakage.Config,
-        groups: numpy.ndarray | None,
-    ) -> float:
-        """Bounds the effect of this hypothesis, once significant, from below.
-
-        Args:
-            problem: The encoded outcome with its folds.
-            frame: The chosen rows.
-            codes: Class code of the binned outcome per row.
-            totals: Rows per class.
-            cfg: Settings.
-            groups: Group label per row, or None.
-
-        Returns:
-            The lower confidence bound of the statistic the mechanism
-            measures; a skill or echo hypothesis reads its `data`.
-        """
-        if self.bound is not None:
-            return self.bound
-        path = f"leakage.screen.{self.mechanism}.{self.feature}"
-        rng = randomness.Stream(seed=cfg.seed, component=path, index=0).spawn()
-        if self.mechanism == SKILL and self.data is not None:
-            draws = Bootstrap(rows=len(problem.y), groups=groups)
-            return draws.temper(problem, self.data, cfg, rng)
-        if self.mechanism == ECHO and self.data is not None:
-            return Echo(problem=problem).hedge(self.data, cfg, groups, rng)
-        if self.mechanism == PURITY:
-            recorded = frame[self.feature].notna().to_numpy()
-            return Recorded(flags=recorded).dominance(codes, cfg, groups)
-        missing = frame[self.feature].isna().to_numpy()
-        return Missing(flags=missing).resample(
-            codes, len(totals), cfg, groups, rng
-        )
-
-
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class Echo:
-    """A column read as the target itself, with no fit.
-
-    Attributes:
-        problem: The encoded target.
-    """
-
-    problem: Problem
-
-    def forecast(
-        self,
-        series: pandas.Series,
-        outcome: pandas.Series,
-        ceiling: float,
-    ) -> numpy.ndarray | None:
-        """Reads a column as the target itself, when it could echo it.
-
-        A field recorded after the outcome often is the outcome, written again
-        with errors: the label with some entries garbled, or the number plus
-        noise. Read as a prediction without any fitting, it agrees with the
-        target almost everywhere, which a legitimate predictor, however strong,
-        does not: it is on its own scale. The column is returned only when it
-        can reach `ceiling`, decided on its marginal and the target's alone, so
-        the choice does not depend on how the two are paired and the
-        permutation p-value stays exact.
-
-        For classes, agreement is at most `sum_k min(x_k, y_k) / n`, `x_k` and
-        `y_k` counting the rows where the column and the target hold class `k`,
-        so that must exceed `ceiling`; a column spelling fewer than two classes
-        agrees equally under every pairing and has no test. For a number, the
-        unfitted
-        R^2 is `1 - mean((y - x)^2) / var(y)`, and `mean((y - x)^2)` is at least
-        both `(mean(y) - mean(x))^2` and `(sd(y) - sd(x))^2`; with
-        `slack = sqrt(1 - ceiling)` the means and the standard deviations must
-        each lie within `slack * sd(y)` of the target's.
-
-        Args:
-            series: The column.
-            outcome: The target column.
-            ceiling: The echo ceiling.
-
-        Returns:
-            For classes, the class code each value spells (-1 for no class);
-            for a number with no missing values, the values; None when the
-            column cannot echo the target above `ceiling`.
-        """
-        problem = self.problem
-        if problem.task == "classification":
-            labels = pandas.factorize(outcome, sort=True)[1]
-            codes = Spelling.classes(labels).recode(series)
-            spelled = numpy.bincount(codes[codes >= 0], minlength=len(labels))
-            held = numpy.bincount(problem.y, minlength=len(labels))
-            reach = float(numpy.minimum(spelled, held).sum()) / len(codes)
-            if numpy.count_nonzero(spelled) < MIN_CLASSES or reach <= ceiling:
-                return None
-            return codes
-        numeric = pandas.api.types.is_numeric_dtype(
-            series
-        ) and not pandas.api.types.is_bool_dtype(series)
-        if not numeric or series.isna().any():
-            return None
-        values = series.to_numpy(dtype="float64")
-        spread = float(problem.y.std())
-        slack = math.sqrt(1.0 - ceiling) * spread
-        if abs(float(values.mean() - problem.y.mean())) > slack:
-            return None
-        if abs(float(values.std()) - spread) > slack:
-            return None
-        return values
-
-    def reflect(self, data: numpy.ndarray) -> Statistic:
-        """Builds the echo statistic of a column read as the target.
-
-        Args:
-            data: The column as the target, from `forecast`.
-
-        Returns:
-            A function mapping an array of shape (B, n) of target versions to
-            a length-B array: the share of rows where the column spells the
-            class, or `1 - sum((y - x)^2) / sum((y - mean(y))^2)` for a number.
-        """
-        problem = self.problem
-
-        def compute(labels: numpy.ndarray) -> numpy.ndarray:
-            if problem.task == "classification":
-                share: numpy.ndarray = (labels == data[None, :]).mean(axis=1)
-                return share
-            squares = ((labels - data[None, :]) ** 2).sum(axis=1)
-            efficiency: numpy.ndarray = 1.0 - squares / problem.total
-            return efficiency
-
-        return compute
-
-    def hedge(
-        self,
-        data: numpy.ndarray,
-        cfg: leakage.Config,
-        groups: numpy.ndarray | None,
-        rng: numpy.random.Generator,
-    ) -> float:
-        """One-sided lower confidence bound of the echo statistic by bootstrap.
-
-        Rows are resampled, or whole groups when `groups` is given; a draw with
-        a constant numeric target is skipped, and with none left the bound is
-        -inf.
-
-        Args:
-            data: The column as the target, from `forecast`.
-            cfg: Settings (`bootstrap`, `confidence`).
-            groups: Group label per row, or None.
-            rng: Random generator.
-
-        Returns:
-            The `1 - confidence` quantile of the bootstrap values, or -inf.
-        """
-        problem = self.problem
-        resampled = Bootstrap(rows=len(problem.y), groups=groups)
-        values = []
-        for index in resampled.draws(cfg.bootstrap, rng):
-            y = problem.y[index]
-            if problem.task == "classification":
-                values.append(float((y == data[index]).mean()))
-                continue
-            total = float(((y - y.mean()) ** 2).sum())
-            if total > 0.0:
-                values.append(
-                    1.0 - float(((y - data[index]) ** 2).sum()) / total
-                )
-        if not values:
-            return -math.inf
-        return float(numpy.quantile(values, 1.0 - cfg.confidence))
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -395,9 +80,8 @@ class Skill:
         capped = most <= ceiling
         observed = most if capped else float(statistic(problem.y[None, :])[0])
         return [
-            Pending(
+            Learned(
                 feature=name,
-                mechanism=SKILL,
                 observed=observed,
                 statistic=statistic,
                 binned=False,
@@ -437,9 +121,8 @@ class Skill:
         phi = Column(series=series).basis()
         top = math.inf if orbit is None else orbit.peak(series, problem)
         if top <= ceiling and phi.shape[1] > 1:
-            aside = Pending(
+            aside = Learned(
                 feature=name,
-                mechanism=SKILL,
                 observed=top,
                 statistic=None,
                 binned=False,
@@ -507,12 +190,7 @@ class Skill:
         ]
         if not others:
             return None
-        if problem.task == "regression":
-            targets = [problem.y.astype("float64")]
-        else:
-            targets = [
-                (problem.y == k).astype("float64") for k in problem.wanted
-            ]
+        targets = problem.targets()
         folds = problem.folds
         stacked = []
         scores = []
@@ -523,11 +201,7 @@ class Skill:
             )
             fitted = folds.fit(row, stack)
             stacked.append(fitted[0])
-            if problem.task == "regression":
-                squares = float(((outcome - fitted[0]) ** 2).sum())
-                scores.append(1.0 - squares / problem.total)
-            else:
-                scores.append(float(folds.aucs(fitted, row > 0)[0]))
+            scores.append(problem.rate(row, fitted))
         skill, design = self.best(others)
         if skill > float(numpy.mean(scores)):
             return problem.predict(design)
@@ -640,10 +314,9 @@ class Proposal:
             return []
         recorded = ~missing
         pure = Recorded(flags=recorded).assay()
-        found = [
-            Pending(
+        found: list[Pending] = [
+            Pure(
                 feature=name,
-                mechanism=PURITY,
                 observed=float(pure(codes[None, :])[0]),
                 statistic=pure,
                 binned=True,
@@ -653,9 +326,8 @@ class Proposal:
             stat = Missing(flags=missing).cramer(totals)
             observed = float(stat(codes[None, :])[0])
             found.append(
-                Pending(
+                Gap(
                     feature=name,
-                    mechanism=MISSING,
                     observed=observed,
                     statistic=stat,
                     binned=True,
@@ -665,9 +337,8 @@ class Proposal:
         test = leakage.Missingness.test(series, outcome, self.task, self.cfg)
         if test is not None:
             found.append(
-                Pending(
+                Gap(
                     feature=name,
-                    mechanism=MISSING,
                     observed=test.association,
                     statistic=None,
                     binned=True,
@@ -716,9 +387,8 @@ class Proposal:
                 statistic = echo.reflect(data)
                 observed = float(statistic(problem.y[None, :])[0])
                 pending.append(
-                    Pending(
+                    Echoed(
                         feature=str(name),
-                        mechanism=ECHO,
                         observed=observed,
                         statistic=statistic,
                         binned=False,

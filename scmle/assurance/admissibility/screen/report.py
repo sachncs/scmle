@@ -1,5 +1,6 @@
 """Findings and reports of the screen, and the refusals it can return."""
 
+from collections.abc import Callable
 from collections.abc import Hashable
 from collections.abc import Mapping
 from collections.abc import Sequence
@@ -14,9 +15,11 @@ import pandas
 
 from scmle.assurance.admissibility import leakage
 from scmle.assurance.admissibility.screen.fitting import Bootstrap
-from scmle.assurance.admissibility.screen.fitting import Problem
-from scmle.assurance.admissibility.screen.hypotheses import Pending
+from scmle.assurance.admissibility.screen.fitting import Strata
 from scmle.assurance.admissibility.screen.hypotheses import Skill
+from scmle.assurance.admissibility.screen.mechanisms import Pending
+from scmle.assurance.admissibility.screen.outcome import Problem
+from scmle.assurance.admissibility.screen.permutation import Permutations
 from scmle.assurance.admissibility.screen.settings import BINARY_CLASSES
 from scmle.assurance.admissibility.screen.settings import Budget
 from scmle.assurance.admissibility.screen.settings import DATED
@@ -57,7 +60,7 @@ class Finding:
         gate: Whether this suspicion may block: `gating` in a run's screen
             (`Vetting.vet`), `descriptive` when the caller gave no gates.
         cap: For a skill that was not fitted, the exact upper bound of any
-            fitted skill set by the column's ties (`fitting.Problem.reach`), at
+            fitted skill set by the column's ties (`outcome.Problem.reach`), at
             or below the ceiling; None when the statistic was computed. It is a
             bound, not an observed effect, so `statistic` is NaN then.
     """
@@ -190,6 +193,22 @@ class Screen:
         """Suspects whose mechanism may block a run."""
         return tuple(f for f in self.findings if f.blocking)
 
+    def follow(self, then: Callable[[Problem], "Screen"]) -> "Screen":
+        """Answers a scan that was refused with this report.
+
+        `outcome.Problem.follow` answers the same call for a scan whose
+        outcome could be encoded, so the caller of `Refusal.pose` need not
+        tell the two apart.
+
+        Args:
+            then: The rest of the scan; not called.
+
+        Returns:
+            This report.
+        """
+        del then
+        return self
+
     def sentences(self) -> tuple[str, ...]:
         """Writes one sentence per suspect.
 
@@ -285,7 +304,8 @@ class Refusal:
 
         Returns:
             The encoded outcome; a report that tested nothing (`abstain`) for
-            an invalid outcome or too few rows of a class.
+            an invalid outcome or too few rows of a class. Both answer
+            `follow`, which goes on with the scan only for the outcome.
         """
         rows = len(frame)
         try:
@@ -293,7 +313,7 @@ class Refusal:
         except ValueError as error:
             # handled: returned as a refusal with the error text
             return self.abstain(rows, f"screen not run: {error}", names)
-        if not Problem.enough(problem.y, task):
+        if not problem.enough(problem.y):
             return self.abstain(
                 rows, "screen not run: too few rows of a class", names
             )
@@ -467,6 +487,25 @@ class Trial:
     groups: numpy.ndarray | None
     apart: Sequence[Hashable] = ()
 
+    def permute(
+        self,
+        pending: list[Pending],
+        permutations: Permutations,
+        total: int,
+        block: int | None,
+    ) -> None:
+        """Draws the permutations of every pending hypothesis, in place.
+
+        Args:
+            pending: The hypotheses; each records its permutation counts.
+            permutations: The permutation scheme at the family's level.
+            total: Permutations to draw.
+            block: Consecutive rows per time block, or None.
+        """
+        strata = Strata.assign(len(self.frame), self.groups, block)
+        y, codes, seed = self.problem.y, self.classes[0], self.cfg.seed
+        permutations.draw(pending, y, codes, strata, total, seed)
+
     @staticmethod
     def tally(
         outcome: pandas.Series, task: str
@@ -638,10 +677,10 @@ class Trial:
         return (note,)
 
     def faint(self) -> tuple[str, ...]:
-        """States the low power of a scan on fewer rows than `min_rows`.
+        """States the low power of a scan on fewer rows than `minimum`.
 
         Returns:
-            One note when the rows are below `min_rows`, none otherwise.
+            One note when the rows are below `minimum`, none otherwise.
         """
         rows = len(self.frame)
         if rows >= self.cfg.minimum:

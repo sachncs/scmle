@@ -1,8 +1,8 @@
 """Plants the standard leaks into a target, for any kind of target.
 
 The leakage screen proves on each run's own rows that it finds these leaks
-(`screen.Vetting.vet`), and the qualification harness measures its recall
-on the same plants (`benchmarks.qualification.screen_certify`), so the
+(`screen.vetting.Vetting.vet`), and the qualification harness measures its
+recall on the same plants (`benchmarks.qualification.screen_certify`), so the
 evidence and the product use one definition of each leak type. `Classes`
 and `Numbers` write each type for their kind of target:
 

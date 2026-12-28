@@ -4,7 +4,7 @@ import numpy
 import pandas
 
 from scmle.assurance.admissibility import qualify
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import settings
 from scmle.assurance.detectors import certificates
 
 
@@ -47,7 +47,7 @@ def test_a_column_declared_known_after_the_outcome_blocks_a_charter_run(
     blocking = {f.feature for f in found.leakage.blocking}
     assert "duration" in blocking
     assert "duration" in found.quarantined
-    assert found.leakage.gates[screen.DECLARED] is (
+    assert found.leakage.gates[settings.DECLARED] is (
         certificates.Authority.GATING
     )
     assert any("known only after the outcome" in n for n in found.notes)

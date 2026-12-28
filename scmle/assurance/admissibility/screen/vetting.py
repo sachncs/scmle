@@ -24,10 +24,10 @@ from scmle.assurance.admissibility.screen.settings import DATED_ID
 from scmle.assurance.admissibility.screen.settings import DECLARED
 from scmle.assurance.admissibility.screen.settings import DETECTORS
 from scmle.assurance.admissibility.screen.settings import LATE
+from scmle.assurance.admissibility.screen.settings import MAX_CERTIFIED_CLASSES
 from scmle.assurance.admissibility.screen.settings import MECHANISM_DEFECTS
 from scmle.assurance.admissibility.screen.settings import ROWS
 from scmle.assurance.admissibility.screen.settings import SCAN_SECONDS
-from scmle.assurance.admissibility.screen.settings import Target
 from scmle.assurance.detectors import certificates
 from scmle.assurance.detectors import trace
 
@@ -58,6 +58,20 @@ class Vetting:
         """
         cfg = dataclasses.replace(leakage.CERTIFIED, seed=seed)
         return cls(scanner=Scanner(target=target, task=task, cfg=cfg))
+
+    def kind(self) -> leakage.Target:
+        """Finds the kind of the scanner's target for the probe and certificate.
+
+        A task that is neither kind is read as classes: the scan itself
+        refuses it (`report.Refusal.pose`) and says why, so the refused report
+        still carries its certificate note instead of the run raising.
+
+        Returns:
+            The kind of `scanner.task`, or `leakage.Categorical` for any other
+            task.
+        """
+        kinds = leakage.Target.kinds
+        return kinds.get(self.scanner.task, leakage.Categorical)()
 
     def vet(
         self,
@@ -212,7 +226,7 @@ class Vetting:
             return {}
         source = rows[[*features, target]]
         labels = plants.Plants.names(source.columns)
-        plant = plants.Plants(seed=cfg.seed, continuous=task == "regression")
+        plant = plants.Plants(seed=cfg.seed, continuous=self.kind().continuous)
         planted = plant.table(source, target)
         names = [*features, *labels.values()]
         if limit is not None:
@@ -261,7 +275,7 @@ class Vetting:
             One sentence naming the kind and whether its certificate is current,
             stale or missing.
         """
-        kind = Target(task=self.scanner.task, classes=classes).family()
+        kind = self.kind().family(classes, MAX_CERTIFIED_CLASSES)
         if kind is None:
             return "no published certificate covers this kind of target"
         store = Certificates.bundled()

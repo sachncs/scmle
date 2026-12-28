@@ -15,8 +15,9 @@ import numpy
 import pandas
 
 from scmle.assurance.admissibility import leakage
-from scmle.assurance.admissibility import screen
-from scmle.assurance.admissibility.screen import workload
+from scmle.assurance.admissibility.screen import planning
+from scmle.assurance.admissibility.screen import scanner
+from scmle.assurance.admissibility.screen.report import Screen
 
 ROWS = 600
 COLUMNS = 40
@@ -46,13 +47,13 @@ def table(leak: bool) -> pandas.DataFrame:
     return frame
 
 
-def run(frame: pandas.DataFrame, share: float | None) -> screen.Screen:
+def run(frame: pandas.DataFrame, share: float | None) -> Screen:
     """Screens the table with a limit of `share` of its predicted seconds."""
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=0)
     names = [c for c in frame.columns if c != TARGET]
     limit = None
     if share is not None:
-        demand = workload.Workload(
+        demand = planning.Scope(
             frame=frame,
             target=TARGET,
             task="classification",
@@ -61,9 +62,9 @@ def run(frame: pandas.DataFrame, share: float | None) -> screen.Screen:
         ).measure()
         assert demand is not None
         limit = demand.seconds * share
-    return screen.Scanner(target=TARGET, task="classification", cfg=cfg).screen(
-        frame, names, limit=limit
-    )
+    return scanner.Scanner(
+        target=TARGET, task="classification", cfg=cfg
+    ).screen(frame, names, limit=limit)
 
 
 def test_strong_columns_with_company_fit_a_tight_limit() -> None:

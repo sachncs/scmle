@@ -16,7 +16,7 @@ from scmle.assurance.admissibility import attestations
 from scmle.assurance.admissibility import leakage
 from scmle.assurance.admissibility import provenance
 from scmle.assurance.admissibility import qualify
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import scanner
 from scmle.assurance.custody import journal
 from scmle.assurance.ledger import bivariate
 from scmle.assurance.ledger import budget
@@ -184,7 +184,7 @@ class TestScreen:
         )
         frame["y"] = rng.integers(0, 2, n)
         frame["leak"] = frame["y"] + rng.normal(scale=0.1, size=n)
-        report = screen.Scanner(
+        report = scanner.Scanner(
             target="y", task="classification", cfg=FAST
         ).screen(frame)
         golden.check(
@@ -192,7 +192,7 @@ class TestScreen:
             {
                 "report": report,
                 "suspects": [(f.feature, f.mechanism) for f in report.suspects],
-                "regression": screen.Scanner(
+                "regression": scanner.Scanner(
                     target="y", task="regression", cfg=FAST
                 ).screen(frame.assign(y=frame["x0"] * 2 + rng.normal(size=n))),
             },

@@ -15,8 +15,8 @@ split into `promotion_folds` disjoint folds (`Table.folds`); the full and
 promotion-only arms open one fold per promotion test, once.
 
 The leakage gate is the product's admissibility screen
-(`scmle.assurance.admissibility.screen.Scanner.screen`) at its certified
-settings, run on `X`.
+(`scmle.assurance.admissibility.screen.scanner.Scanner.screen`) at its
+certified settings, run on `X`.
 """
 
 import dataclasses
@@ -30,7 +30,7 @@ from benchmarks.evidence.lifecycle import evidence
 from benchmarks.evidence.lifecycle import projects
 from benchmarks.evidence.lifecycle import settings
 from scmle.assurance.admissibility import leakage
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import scanner
 
 logger = logging.getLogger(__name__)
 
@@ -186,9 +186,9 @@ class Table:
             else "classification"
         )
         config = dataclasses.replace(leakage.CERTIFIED, seed=self.project.seed)
-        report = screen.Scanner(target=self.name, task=task, cfg=config).screen(
-            frame
-        )
+        report = scanner.Scanner(
+            target=self.name, task=task, cfg=config
+        ).screen(frame)
         suspects = [f for f in report.findings if f.suspect]
         family = max(report.family, 1)
         found = {

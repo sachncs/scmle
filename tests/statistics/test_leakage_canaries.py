@@ -19,7 +19,7 @@ from sklearn import tree
 import support
 
 from scmle.assurance.admissibility import leakage
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import scanner
 from scmle.contracts import errors
 
 SEEDS = range(12)
@@ -39,7 +39,7 @@ def table(seed, rows=400):
 
 
 def suspect_names(frame):
-    report = screen.Scanner(
+    report = scanner.Scanner(
         target="y", task="classification", cfg=CONFIG
     ).screen(frame)
     return {finding.feature for finding in report.suspects}
@@ -77,7 +77,7 @@ def test_a_leave_in_target_encoding_is_at_least_significant(seed):
     frame["encoded_key"] = (
         pandas.Series(frame.y.to_numpy()).groupby(key).transform("mean")
     ).to_numpy()
-    report = screen.Scanner(
+    report = scanner.Scanner(
         target="y", task="classification", cfg=CONFIG
     ).screen(frame)
     found = [f for f in report.findings if f.feature == "encoded_key"]

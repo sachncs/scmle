@@ -17,12 +17,14 @@ import pandas
 
 from scmle.assurance.admissibility import leakage
 from scmle.assurance.admissibility import qualify
-from scmle.assurance.admissibility import screen
 from scmle.assurance.admissibility.screen import fitting
 from scmle.assurance.admissibility.screen import hypotheses
+from scmle.assurance.admissibility.screen import mechanisms
+from scmle.assurance.admissibility.screen import outcome
 from scmle.assurance.admissibility.screen import planning
 from scmle.assurance.admissibility.screen import records
 from scmle.assurance.admissibility.screen import settings
+from scmle.assurance.admissibility.screen import vetting
 
 
 def table(rows: int, classes: int, seed: int) -> tuple[pandas.DataFrame, str]:
@@ -45,10 +47,10 @@ def table(rows: int, classes: int, seed: int) -> tuple[pandas.DataFrame, str]:
     return frame, "y"
 
 
-def problem(frame: pandas.DataFrame, target: str) -> fitting.Problem:
+def problem(frame: pandas.DataFrame, target: str) -> outcome.Problem:
     """The encoded outcome with the certified folds."""
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=3)
-    return fitting.Problem.form(
+    return outcome.Problem.form(
         frame[target], "classification", cfg, None, None
     )
 
@@ -90,7 +92,7 @@ def test_capped_column_is_not_fitted_and_draws_nothing() -> None:
     )
     assert found.capped
     assert found.observed == most
-    assert hypotheses.Pending.sift([found], cfg) == 0
+    assert mechanisms.Pending.sift([found], cfg) == 0
     [fitted] = hypotheses.Skill(problem=encoded).gauge(
         "copy",
         fitting.Column(series=frame["copy"]).basis(),
@@ -212,7 +214,7 @@ def test_capped_skill_is_not_reported_as_the_observed_statistic() -> None:
     fitted skills are near 0.5.
     """
     frame = noise()
-    report = screen.Vetting.certified("y", "classification", 1).vet(
+    report = vetting.Vetting.certified("y", "classification", 1).vet(
         frame, ["x", "flag", "three"]
     )
     skills = {f.feature: f for f in report.findings if f.mechanism == "skill"}
@@ -229,7 +231,7 @@ def test_capped_skill_is_not_reported_as_the_observed_statistic() -> None:
 def test_capped_skill_is_recorded_without_an_effect() -> None:
     """The ledger records no effect for a capped skill, and names its bound."""
     frame = noise()
-    report = screen.Vetting.certified("y", "classification", 1).vet(
+    report = vetting.Vetting.certified("y", "classification", 1).vet(
         frame, ["x", "flag", "three"]
     )
     [finding] = [

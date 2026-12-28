@@ -59,12 +59,13 @@ import sklearn.metrics
 from benchmarks import acceptance
 from benchmarks import evidence
 from scmle.assurance.admissibility import leakage
-from scmle.assurance.admissibility import screen
 from scmle.assurance.admissibility.leakage.settings import EXPECTED_FISHER
 from scmle.assurance.admissibility.screen import fitting
-from scmle.assurance.admissibility.screen import hypotheses
+from scmle.assurance.admissibility.screen import mechanisms
+from scmle.assurance.admissibility.screen import outcome
 from scmle.assurance.admissibility.screen import planning
 from scmle.assurance.admissibility.screen import report
+from scmle.assurance.admissibility.screen import scanner
 from scmle.assurance.admissibility.screen import settings
 from scmle.assurance.ledger import budget
 from scmle.assurance.ledger import multiplicity
@@ -1507,7 +1508,7 @@ def reading(
         InputError: If the column cannot echo the target above `ceiling`,
             so the product's echo hypothesis has no reading here.
     """
-    column = hypotheses.Echo(problem=problem).forecast(
+    column = mechanisms.Echo(problem=problem).forecast(
         sample[feature], sample["target"], ceiling
     )
     if column is None:
@@ -1587,7 +1588,7 @@ def recount(case: Case, flavour: str) -> Values:
         len(data["frame"]), None, None, cfg.seed
     ).rows
     sample = data["frame"].iloc[rows].reset_index(drop=True)
-    problem = fitting.Problem.form(sample["target"], task, cfg, None, None)
+    problem = outcome.Problem.form(sample["target"], task, cfg, None, None)
     codes = report.Trial.tally(sample["target"], task)[0]
     family = []
     for f in found.findings:
@@ -1881,7 +1882,7 @@ def screened(
 ) -> Case:
     """Runs the product's screen once; its report is the case's product."""
     cfg = leakage.CERTIFIED
-    found = screen.Scanner(target="target", task=task, cfg=cfg).screen(frame)
+    found = scanner.Scanner(target="target", task=task, cfg=cfg).screen(frame)
     return Case(
         name,
         source,

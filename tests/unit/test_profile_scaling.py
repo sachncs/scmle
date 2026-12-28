@@ -5,7 +5,7 @@ import pandas
 import pytest
 import sklearn.tree
 
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import settings
 from scmle.data.profiling import label_noise
 from scmle.data.profiling import purity
 from scmle.data.validation import columns
@@ -148,7 +148,7 @@ def test_preparation_estimate_grows_at_most_its_shares_of_the_budget(shape):
     # The fixed part holds the reading a declining screen pays, whatever
     # the budget (`pricing.Price.dismiss`).
     rows, width, classes = shape
-    shares = screen.SCREEN_SHARE + fingerprint.SHARE + label_noise.SHARE
+    shares = settings.SCREEN_SHARE + fingerprint.SHARE + label_noise.SHARE
     fixed = pricing.Price.rest(rows, width) + pricing.Price.dismiss(
         width, classes
     )

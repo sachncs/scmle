@@ -9,7 +9,7 @@ import pytest
 
 from benchmarks.qualification import corpora
 from scmle.assurance.admissibility import leakage
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import vetting
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "titanic_extract.csv"
 ENTRY = "titanic-boat-body"
@@ -22,7 +22,7 @@ def frame():
 
 @pytest.fixture(scope="module")
 def report(frame):
-    return screen.Vetting.certified(
+    return vetting.Vetting.certified(
         "survived", "classification", leakage.CERTIFIED.seed
     ).vet(frame, [c for c in frame.columns if c != "survived"])
 

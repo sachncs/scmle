@@ -8,10 +8,11 @@ import pytest
 
 from scmle.assurance.admissibility import leakage
 from scmle.assurance.admissibility import plants
-from scmle.assurance.admissibility import screen
 from scmle.assurance.admissibility.screen import planning
 from scmle.assurance.admissibility.screen import records
 from scmle.assurance.admissibility.screen import settings
+from scmle.assurance.admissibility.screen import vetting
+from scmle.assurance.admissibility.screen.hypotheses import Proposal
 
 
 def noise(rows=200, seed=0):
@@ -32,7 +33,7 @@ def test_a_user_column_named_as_a_plant_is_screened_not_refused():
     # the probe names its plants apart and screens the user's column.
     frame = noise()
     features = ["leak_copy", "leak_duplicates", "x"]
-    report = screen.Vetting.certified("y", "classification", 0).vet(
+    report = vetting.Vetting.certified("y", "classification", 0).vet(
         frame, features
     )
     assert set(report.probe) == set(plants.KINDS)
@@ -140,7 +141,7 @@ def test_a_target_mean_with_gaps_is_tested_where_it_is_recorded():
         frame=sample, names=names, problem=problem
     ).propose(cfg)
     assert found.feature == "encoded" and found.p_value < 1e-6
-    assert found.bound > screen.NATURAL
+    assert found.bound > settings.NATURAL
 
 
 def ternary(rows=2000, columns=300, seed=0):
@@ -175,15 +176,15 @@ def test_proposing_and_records_are_priced_from_the_shape_alone():
     # an unrelated order (2/3) is above every order's floor (3/5, or less
     # along the row order), so each candidate counts the 299 orders of the
     # others and the row order.
-    proposing = 300 * screen.COLUMN_SECONDS
+    proposing = 300 * settings.COLUMN_SECONDS
     ties = 2 * settings.Cost(rows=2000).ties(300, 2)
     records_part = (
         settings.ORDER_SECONDS * 2000 * 301
-        + screen.RECORD_SECONDS * 2000 * 300 * 300
+        + settings.RECORD_SECONDS * 2000 * 300 * 300
         + settings.TEST_SECONDS * 300 * 2
     )
     assert before == pytest.approx(
-        screen.SCAN_SECONDS + ties + proposing + records_part
+        settings.SCAN_SECONDS + ties + proposing + records_part
     )
     assert (
         planning.Scope(
@@ -203,11 +204,11 @@ def test_a_wide_table_is_declined_before_proposing_with_the_reason(monkeypatch):
     def refuse(*args, **options):
         raise AssertionError("proposed although the scan cannot fit")
 
-    monkeypatch.setattr(screen.Proposal, "propose", refuse)
+    monkeypatch.setattr(Proposal, "propose", refuse)
     frame = ternary()
     names = [c for c in frame.columns if c != "y"]
     # Predicted about 4.2 s (records 2.8 s of it), over a 3.0 s share.
-    report = screen.Vetting.certified("y", "classification", 0).vet(
+    report = vetting.Vetting.certified("y", "classification", 0).vet(
         frame, names, time_budget_seconds=20
     )
     assert report.unchecked == tuple(names)
@@ -219,8 +220,8 @@ def test_a_wide_table_is_declined_before_proposing_with_the_reason(monkeypatch):
 def test_a_scan_that_fits_records_its_predicted_seconds():
     frame = noise()
     names = ["leak_copy", "leak_duplicates", "x"]
-    report = screen.Vetting.certified("y", "classification", 0).vet(
+    report = vetting.Vetting.certified("y", "classification", 0).vet(
         frame, names, time_budget_seconds=900
     )
     assert report.unchecked == () and report.probe
-    assert 0 < report.seconds <= screen.Budget(seconds=900).share()
+    assert 0 < report.seconds <= settings.Budget(seconds=900).share()

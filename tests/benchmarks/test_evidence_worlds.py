@@ -10,6 +10,7 @@ from benchmarks.evidence import calibration
 from benchmarks.evidence import worlds
 from scmle.assurance.admissibility import leakage
 from scmle.assurance.admissibility.screen import fitting
+from scmle.assurance.admissibility.screen import outcome
 from scmle.assurance.admissibility.screen import settings
 from scmle.contracts import errors
 from scmle.evaluation import sequential
@@ -23,12 +24,12 @@ FRESH = 400_000
 TOLERANCE = 0.0063
 
 
-def world(seed: int) -> tuple[fitting.Problem, numpy.ndarray]:
+def world(seed: int) -> tuple[outcome.Problem, numpy.ndarray]:
     """One screen-skill world as `worlds.temper` draws it."""
     rng = numpy.random.default_rng(seed)
     x = rng.standard_normal(worlds.SCREEN_ROWS)
     y = worlds.TILT * x + rng.standard_normal(worlds.SCREEN_ROWS)
-    problem = fitting.Problem.form(
+    problem = outcome.Problem.form(
         pandas.Series(y), "regression", leakage.CERTIFIED, None, None
     )
     return problem, x

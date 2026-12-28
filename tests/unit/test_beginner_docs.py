@@ -21,7 +21,7 @@ import pytest
 
 from benchmarks import leakage_screen_measurements
 from scmle import cli
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import settings
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
@@ -377,7 +377,7 @@ def test_the_screen_gates_multiclass_tables_up_to_the_certified_classes():
     multiclass = [
         table
         for table in measurements()["tables"]
-        if 2 < table["classes"] <= screen.MAX_CERTIFIED_CLASSES
+        if 2 < table["classes"] <= settings.MAX_CERTIFIED_CLASSES
     ]
     assert multiclass
     for table in multiclass:

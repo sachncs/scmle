@@ -7,42 +7,37 @@ import pytest
 from benchmarks.qualification import f4_certify
 from benchmarks.qualification import screen_certify
 from scmle.assurance.admissibility import leakage
-from scmle.assurance.admissibility import screen
-import scmle.assurance.admissibility.screen
+from scmle.assurance.admissibility.screen import report
+from scmle.assurance.admissibility.screen.settings import DETECTOR_ID
+from scmle.assurance.admissibility.screen.settings import DETECTORS
+from scmle.assurance.admissibility.screen.settings import MAX_CERTIFIED_CLASSES
+from scmle.assurance.admissibility.screen.settings import MECHANISM_DEFECTS
+from scmle.assurance.admissibility.screen.settings import SKILL
+from scmle.assurance.admissibility.screen.settings import STORE_PATH
+from scmle.assurance.admissibility.screen.vetting import Vetting
 from scmle.assurance.detectors import certificates
 
 
 def stored():
-    return certificates.Store.load(
-        scmle.assurance.admissibility.screen.STORE_PATH
-    )
+    return certificates.Store.load(STORE_PATH)
 
 
 def test_the_shipped_store_is_inside_the_package():
-    assert scmle.assurance.admissibility.screen.STORE_PATH == screen.STORE_PATH
-    assert (
-        scmle.assurance.admissibility.screen.STORE_PATH.parent.name
-        == "certificates"
-    )
-    assert (
-        scmle.assurance.admissibility.screen.STORE_PATH.parent.parent.name
-        == "scmle"
-    )
+    assert STORE_PATH.parent.name == "certificates"
+    assert STORE_PATH.parent.parent.name == "scmle"
 
 
 def test_the_stored_certificate_is_for_the_current_code():
-    state = stored().state(screen.DETECTOR_ID, screen.Vetting.fingerprint())
+    state = stored().state(DETECTOR_ID, Vetting.fingerprint())
     assert state is certificates.Freshness.CURRENT
     assert screen_certify.problems(stored()) == []
 
 
 @pytest.mark.parametrize("kind", screen_certify.KINDS)
 def test_every_leak_type_of_every_mechanism_has_an_outcome_on_file(kind):
-    (cert,) = stored().current(
-        screen.DETECTORS[kind], screen.Vetting.fingerprint()
-    )
+    (cert,) = stored().current(DETECTORS[kind], Vetting.fingerprint())
     types = {o.certificate.defect for o in cert.outcomes}
-    wanted = {d for ds in screen.MECHANISM_DEFECTS.values() for d in ds}
+    wanted = {d for ds in MECHANISM_DEFECTS.values() for d in ds}
     assert types == wanted == set(screen_certify.DEFECTS)
 
 
@@ -53,8 +48,9 @@ def test_every_kind_of_target_has_a_current_published_certificate(kind):
         "multiclass": ("classification", 10),
         "regression": ("regression", 0),
     }[kind]
-    assert screen.Target(task=task, classes=classes).family() == kind
-    vetting = screen.Vetting.certified("target", task, 0)
+    family = leakage.Target.named(task).family(classes, MAX_CERTIFIED_CLASSES)
+    assert family == kind
+    vetting = Vetting.certified("target", task, 0)
     assert vetting.evidence(classes) == (
         f"published certificate for {kind} targets: current"
     )
@@ -66,12 +62,14 @@ def test_more_classes_than_measured_have_no_published_certificate():
         screen_certify.MEASUREMENTS_PATH.read_text(encoding="utf-8")
     )
     measured = document["multiclass"]["classes"]
-    assert measured == screen.MAX_CERTIFIED_CLASSES
+    assert measured == MAX_CERTIFIED_CLASSES
     assert (
-        screen.Target(task="classification", classes=measured + 1).family()
+        leakage.Target.named("classification").family(
+            measured + 1, MAX_CERTIFIED_CLASSES
+        )
         is None
     )
-    vetting = screen.Vetting.certified("target", "classification", 0)
+    vetting = Vetting.certified("target", "classification", 0)
     assert "no published certificate" in vetting.evidence(measured + 1)
 
 
@@ -80,9 +78,7 @@ def test_measurements_agree_with_the_certificate(kind):
     document = json.loads(
         screen_certify.MEASUREMENTS_PATH.read_text(encoding="utf-8")
     )[kind]
-    (cert,) = stored().current(
-        screen.DETECTORS[kind], screen.Vetting.fingerprint()
-    )
+    (cert,) = stored().current(DETECTORS[kind], Vetting.fingerprint())
     for outcome in cert.outcomes:
         c = outcome.certificate
         assert c.alarms == document["suspect_false_alarms"]
@@ -143,9 +139,9 @@ def test_unknown_defect_names_are_refused():
 
 
 def finding(feature, suspect=True):
-    return screen.Finding(
+    return report.Finding(
         feature=feature,
-        mechanism=screen.SKILL,
+        mechanism=SKILL,
         statistic=0.99,
         p_value=0.001,
         adjusted_p=0.01,

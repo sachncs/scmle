@@ -9,7 +9,7 @@ from sklearn import naive_bayes
 
 from benchmarks import reliability
 from scmle.assurance.admissibility import leakage
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import vetting
 from scmle.contracts import experiments
 from scmle.contracts import models
 from scmle.contracts import tasks
@@ -107,7 +107,7 @@ def test_titanic_boat_and_body_are_flagged_by_the_documented_mechanisms():
     Also enforces website/src/pages/docs/benchmarks.astro:773.
     """
     frame = pandas.read_csv(TITANIC)
-    report = screen.Vetting.certified(
+    report = vetting.Vetting.certified(
         "survived", "classification", leakage.CERTIFIED.seed
     ).vet(frame, ["boat", "body"])
     found = {}

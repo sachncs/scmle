@@ -21,7 +21,7 @@ from sklearn import linear_model
 
 from benchmarks.evidence.calibration import checks
 from scmle.assurance.admissibility import leakage
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import scanner
 from scmle.evaluation import confidence
 from scmle.evaluation import conformal
 from scmle.evaluation import cv_plus
@@ -379,7 +379,7 @@ def scan(rng: numpy.random.Generator) -> dict[str, float]:
     )
     frame["gaps"] = blank(rng, SCREEN_ROWS)
     frame["y"] = (rng.uniform(size=SCREEN_ROWS) < PREVALENCE) * 1
-    found = screen.Scanner(
+    found = scanner.Scanner(
         target="y", task="classification", cfg=settings(rng)
     ).screen(frame)
     return {"rejected": float(any(f.significant for f in found.findings))}

@@ -9,7 +9,8 @@ import math
 
 import pandas
 
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import settings
+from scmle.assurance.admissibility.screen.planning import Shape
 from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.data.profiling import label_noise
@@ -63,7 +64,7 @@ REST_MARGIN = 1.46
 KEPT = 0.81
 # A screen declining before proposing still reads every column once
 # (`planning.Scope.foresee`): arcene (80 rows, 9,897 columns) took 1.53 s. Wall
-# seconds of `screen.Vetting.vet` at a 30 s budget, 2026-12-04,
+# seconds of `vetting.Vetting.vet` at a 30 s budget, 2026-12-04,
 # OMP_NUM_THREADS=1, one at a time, load average 4-8, at the screen's most rows
 # (2,000): 4,000 and 8,000 columns all reading a binary target 0.98 and 1.87 s;
 # 4,000 of 26 classes 2.79 s; 4,000 noise, gap or text 0.97-1.08 s; 10,000 on
@@ -72,7 +73,7 @@ KEPT = 0.81
 # (class term out) and DECLINE_CLASS_SECONDS, fixed part `SCAN_SECONDS`, over
 # every decline measured (arcene 1.53 s against 3.76, Bioresponse 0.47/1.49,
 # isolet 0.31/1.53, har 0.26/1.21, each synthetic one). Regression, not
-# measured, bounds no column (`planning.Account.bounded`).
+# measured, bounds no column (`outcome.Problem.bounded`).
 DECLINE_SECONDS = 2.3e-4
 DECLINE_CLASS_SECONDS = 2.4e-5
 # `spare` and `budget.Reserve.minimum` sum the same parts in other orders;
@@ -81,8 +82,14 @@ DECLINE_CLASS_SECONDS = 2.4e-5
 SLACK = 1e-6
 
 
-class Price:
-    """Data preparation's wall seconds: bounded (`estimate`), central."""
+class Parts:
+    """The prices of preparation's parts, which `Price` adds up.
+
+    The uncapped profiling (`rest`), the difficulty baselines (`gauge`),
+    the label-noise check (`noise`) and a leakage screen that declines
+    before proposing (`dismiss`, `declines`), each a wall-second price of
+    the table's shape and the run's budget.
+    """
 
     @staticmethod
     def rest(rows: int, columns: int = 0) -> float:
@@ -104,54 +111,6 @@ class Price:
         )
 
     @staticmethod
-    def sift(rows: int, columns: int, classes: int, budget: float) -> float:
-        """Predicts the seconds of the leakage screen as it will run.
-
-        The screen declines a scan before proposing anything when its shape
-        predicts more than its limit (`planning.Scope.foresee`), which is at
-        least `screen.Cost.undercut` of the columns it gets; when even that of
-        `KEPT` of them is over the share, it surely declines, at the price of
-        the reading that predicted it (`dismiss`).
-
-        Otherwise the screen may run; its own predictions (`foresee`, `reckon`,
-        then the probe) decline any work over its limit. It is allotted the
-        smaller of its share (or `screen.Shape.bound`) and what the rest of the
-        minimum run spares (`spare`), never under its least scan (that bound
-        or `dismiss`): such a table is priced at the share, so refused, not
-        squeezed to a sure decline. The run gives the screen this allotment
-        (`allot`).
-
-        Args:
-            rows: Development rows.
-            columns: Feature columns.
-            classes: Classes of the target; below two means regression.
-            budget: The run's time budget in seconds.
-
-        Returns:
-            `dismiss` for a sure decline (`declines`); else `spare`, held
-            between the least scan and the smaller of `screen.Shape.bound` and
-            the share, or that smaller when `spare` is under the least scan.
-        """
-        gone = Price.dismiss(columns, classes)
-        if Price.declines(columns, budget):
-            return gone
-        least = max(screen.Cost.undercut(math.ceil(KEPT * columns)), gone)
-        limit = budget * screen.SCREEN_SHARE
-        full = max(
-            min(
-                screen.Shape(
-                    rows=rows, columns=columns, classes=classes
-                ).bound(),
-                limit,
-            ),
-            gone,
-        )
-        room = Price.spare(rows, columns, classes, budget)
-        if room < least:
-            return full
-        return min(full, room)
-
-    @staticmethod
     def declines(columns: int, budget: float) -> bool:
         """Whether the leakage screen surely declines before proposing.
 
@@ -160,11 +119,11 @@ class Price:
             budget: The run's time budget in seconds.
 
         Returns:
-            Whether even `screen.Cost.undercut` of `KEPT` of them is over its
+            Whether even `settings.Cost.undercut` of `KEPT` of them is over its
             share.
         """
-        least = screen.Cost.undercut(math.ceil(KEPT * columns))
-        return least > budget * screen.SCREEN_SHARE
+        least = settings.Cost.undercut(math.ceil(KEPT * columns))
+        return least > budget * settings.SCREEN_SHARE
 
     @staticmethod
     def dismiss(columns: int, classes: int) -> float:
@@ -175,39 +134,11 @@ class Price:
             classes: Classes of the target; 0 for regression.
 
         Returns:
-            `screen.SCAN_SECONDS` plus, a column, `DECLINE_SECONDS` and
+            `settings.SCAN_SECONDS` plus, a column, `DECLINE_SECONDS` and
             `DECLINE_CLASS_SECONDS` a class.
         """
         rate = DECLINE_SECONDS + DECLINE_CLASS_SECONDS * classes
-        return screen.SCAN_SECONDS + rate * columns
-
-    @staticmethod
-    def spare(rows: int, columns: int, classes: int, budget: float) -> float:
-        """Predicts the seconds the minimum run leaves the leakage screen.
-
-        The minimum run (`budget.Reserve.minimum`) is the first honest trial
-        (`budget.Shape.cheapest`), the reserve's floor (`budget.Shape.floor`)
-        and preparation: besides the screen, `rest`, `gauge` and `noise`.
-
-        Args:
-            rows: Development rows.
-            columns: Feature columns.
-            classes: Classes of the target; below two means regression.
-            budget: The run's time budget in seconds.
-
-        Returns:
-            The budget less all of that and `SLACK`; negative: it cannot fit.
-        """
-        taken = Price.rest(rows, columns) + Price.gauge(
-            rows, columns, classes, budget
-        )
-        if classes >= inspection.MIN_BALANCE_CLASSES:
-            taken += Price.noise(rows, columns, classes, budget)
-        shape = scmle.runtime.budget.Shape(
-            rows=rows, columns=columns, classes=classes
-        )
-        taken += shape.cheapest() + sum(shape.floor(budget).values())
-        return budget - taken - SLACK
+        return settings.SCAN_SECONDS + rate * columns
 
     @staticmethod
     def gauge(rows: int, columns: int, classes: int, budget: float) -> float:
@@ -267,6 +198,84 @@ class Price:
         return label_noise.Budget(columns=width, classes=classes).cost(
             min(rows, limit)
         )
+
+
+class Price(Parts):
+    """Data preparation's wall seconds: bounded (`estimate`), central."""
+
+    @staticmethod
+    def sift(rows: int, columns: int, classes: int, budget: float) -> float:
+        """Predicts the seconds of the leakage screen as it will run.
+
+        The screen declines a scan before proposing anything when its shape
+        predicts more than its limit (`planning.Scope.foresee`), which is at
+        least `settings.Cost.undercut` of the columns it gets; when even that of
+        `KEPT` of them is over the share, it surely declines, at the price of
+        the reading that predicted it (`dismiss`).
+
+        Otherwise the screen may run; its own predictions (`foresee`, `reckon`,
+        then the probe) decline any work over its limit. It is allotted the
+        smaller of its share (or `Shape.bound`) and what the rest of the
+        minimum run spares (`spare`), never under its least scan (that bound
+        or `dismiss`): such a table is priced at the share, so refused, not
+        squeezed to a sure decline. The run gives the screen this allotment
+        (`allot`).
+
+        Args:
+            rows: Development rows.
+            columns: Feature columns.
+            classes: Classes of the target; below two means regression.
+            budget: The run's time budget in seconds.
+
+        Returns:
+            `dismiss` for a sure decline (`declines`); else `spare`, held
+            between the least scan and the smaller of `Shape.bound` and
+            the share, or that smaller when `spare` is under the least scan.
+        """
+        gone = Price.dismiss(columns, classes)
+        if Price.declines(columns, budget):
+            return gone
+        least = max(settings.Cost.undercut(math.ceil(KEPT * columns)), gone)
+        limit = budget * settings.SCREEN_SHARE
+        full = max(
+            min(
+                Shape(rows=rows, columns=columns, classes=classes).bound(),
+                limit,
+            ),
+            gone,
+        )
+        room = Price.spare(rows, columns, classes, budget)
+        if room < least:
+            return full
+        return min(full, room)
+
+    @staticmethod
+    def spare(rows: int, columns: int, classes: int, budget: float) -> float:
+        """Predicts the seconds the minimum run leaves the leakage screen.
+
+        The minimum run (`budget.Reserve.minimum`) is the first honest trial
+        (`budget.Shape.cheapest`), the reserve's floor (`budget.Shape.floor`)
+        and preparation: besides the screen, `rest`, `gauge` and `noise`.
+
+        Args:
+            rows: Development rows.
+            columns: Feature columns.
+            classes: Classes of the target; below two means regression.
+            budget: The run's time budget in seconds.
+
+        Returns:
+            The budget less all of that and `SLACK`; negative: it cannot fit.
+        """
+        taken = Price.rest(rows, columns) + Price.gauge(
+            rows, columns, classes, budget
+        )
+        if classes >= inspection.MIN_BALANCE_CLASSES:
+            taken += Price.noise(rows, columns, classes, budget)
+        shape = scmle.runtime.budget.Shape(
+            rows=rows, columns=columns, classes=classes
+        )
+        taken += shape.cheapest() + sum(shape.floor(budget).values())
+        return budget - taken - SLACK
 
     @staticmethod
     def estimate(rows: int, columns: int, classes: int, budget: float) -> float:
@@ -340,7 +349,7 @@ class Price:
         """
         upper = Price.estimate(rows, columns, classes, budget)
         gone = Price.dismiss(columns, classes)
-        least = max(screen.Cost.undercut(math.ceil(KEPT * columns)), gone)
+        least = max(settings.Cost.undercut(math.ceil(KEPT * columns)), gone)
         priced = Price.sift(rows, columns, classes, budget)
         sifted = gone if Price.declines(columns, budget) else min(priced, least)
         central = Price.rest(rows, columns) / REST_MARGIN + sifted
@@ -372,7 +381,7 @@ class Price:
 
         Returns:
             `spare`, at least zero, when it is under the screen's share and
-            `screen.Shape.bound`; None when the screen keeps its share or surely
+            `Shape.bound`; None when the screen keeps its share or surely
             declines whatever it is given.
         """
         data = spec.data
@@ -384,9 +393,9 @@ class Price:
         )
         budget = spec.resources.budget
         room = Price.spare(rows, columns, classes, budget)
-        limit = budget * screen.SCREEN_SHARE
+        limit = budget * settings.SCREEN_SHARE
         full = min(
-            screen.Shape(rows=rows, columns=columns, classes=classes).bound(),
+            Shape(rows=rows, columns=columns, classes=classes).bound(),
             limit,
         )
         if Price.declines(columns, budget) or room >= full:

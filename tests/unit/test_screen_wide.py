@@ -7,11 +7,14 @@ import pandas
 import pytest
 
 from scmle.assurance.admissibility import leakage
-from scmle.assurance.admissibility import screen
 from scmle.assurance.admissibility.screen import fitting
 from scmle.assurance.admissibility.screen import ordering
+from scmle.assurance.admissibility.screen import outcome
 from scmle.assurance.admissibility.screen import pairing
+from scmle.assurance.admissibility.screen import planning
 from scmle.assurance.admissibility.screen import records
+from scmle.assurance.admissibility.screen import scanner
+from scmle.assurance.admissibility.screen import settings
 from scmle.assurance.admissibility.screen import spelling
 
 
@@ -251,9 +254,8 @@ def problem(labels, rows, folds=5, seed=0):
         numpy.zeros(rows), leakage.Continuous(), folds, seed
     )
     classes = int(labels.max()) + 1
-    return fitting.Problem(
+    return outcome.Classes(
         y=labels,
-        task="classification",
         classes=classes,
         splits=splits,
         total=0.0,
@@ -331,7 +333,7 @@ def test_sparse_flags_leave_the_family_and_a_planted_copy_stays():
     ).astype("int64")
     frame["y"] = target.astype("int64")
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=3)
-    report = screen.Scanner(target="y", task="classification", cfg=cfg).screen(
+    report = scanner.Scanner(target="y", task="classification", cfg=cfg).screen(
         frame
     )
     assert report.family < 30
@@ -378,7 +380,7 @@ def openml(identifier, target):
 def test_a_wide_table_is_predicted_inside_its_share(identifier, target, budget):
     frame, names = openml(identifier, target)
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=0)
-    before = screen.Scope(
+    before = planning.Scope(
         frame=frame,
         target=target,
         task="classification",
@@ -387,7 +389,7 @@ def test_a_wide_table_is_predicted_inside_its_share(identifier, target, budget):
         groups=None,
         block=None,
     ).foresee()
-    assert before <= screen.Budget(seconds=budget).share()
+    assert before <= settings.Budget(seconds=budget).share()
 
 
 @pytest.mark.parametrize("seed", range(4))
@@ -409,7 +411,7 @@ def test_the_shape_floor_is_below_every_prediction(seed):
     )
     names = [c for c in frame.columns if c != "y"]
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=seed)
-    found = screen.Scope(
+    found = planning.Scope(
         frame=frame,
         target="y",
         task="classification",
@@ -418,8 +420,8 @@ def test_the_shape_floor_is_below_every_prediction(seed):
         groups=None,
         block=None,
     ).foresee()
-    assert screen.Cost.undercut(len(names)) <= found
-    assert screen.Cost.undercut(0) == screen.SCAN_SECONDS
+    assert settings.Cost.undercut(len(names)) <= found
+    assert settings.Cost.undercut(0) == settings.SCAN_SECONDS
 
 
 def test_the_shape_floor_holds_on_a_table_whose_columns_leave_the_family():
@@ -428,7 +430,7 @@ def test_the_shape_floor_holds_on_a_table_whose_columns_leave_the_family():
     # WAY_SECONDS (3.61 s) is above the 2.72 s predicted.
     frame, names = openml(40978, "class")
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=0)
-    found = screen.Scope(
+    found = planning.Scope(
         frame=frame,
         target="class",
         task="classification",
@@ -437,7 +439,7 @@ def test_the_shape_floor_holds_on_a_table_whose_columns_leave_the_family():
         groups=None,
         block=None,
     ).foresee()
-    assert screen.Cost.undercut(len(names)) <= found
-    assert found < screen.SCAN_SECONDS + len(names) * (
-        screen.COLUMN_SECONDS + screen.WAY_SECONDS
+    assert settings.Cost.undercut(len(names)) <= found
+    assert found < settings.SCAN_SECONDS + len(names) * (
+        settings.COLUMN_SECONDS + settings.WAY_SECONDS
     )

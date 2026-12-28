@@ -17,7 +17,9 @@ import benchmarks.evidence.budget
 from benchmarks.evidence.refusal import openml
 from benchmarks.evidence.refusal import roster
 from benchmarks.evidence.refusal import trial
-from scmle.assurance.admissibility import screen
+from scmle.assurance.admissibility.screen import planning
+from scmle.assurance.admissibility.screen.settings import SCAN_SECONDS
+from scmle.assurance.admissibility.screen.settings import SCREEN_SHARE
 from scmle.contracts import artifacts
 from scmle.contracts import errors
 from scmle.contracts import tasks
@@ -39,7 +41,7 @@ from scmle.runtime import budget
 # leakage screen at a 30 s budget, remeasured 2026-12-04 after wave 8
 # (columns that cannot pass the ceiling left out of the family, proposing
 # priced by column kind), when the 2026-12-02 figures had gone stale (six
-# tables that declined then ran): `screen.Vetting.vet` timed by wrapping it inside
+# tables that declined then ran): `vetting.Vetting.vet` timed by wrapping it inside
 # `Profiler.profile` at its full share (before `pricing.Price.allot`), on an 80 %
 # development sample (`frame.sample(frac=0.8, random_state=0)` of the
 # table `cache.fetch` reads; the run's own split differs), OMP_NUM_THREADS=1,
@@ -239,7 +241,7 @@ def test_every_measured_decline_is_within_the_price_of_a_decline():
     ]
     for name, ignored, columns, classes, *ignored, seconds in declined:
         assert seconds <= pricing.Price.dismiss(columns, classes), name
-    assert max(row[7] for row in declined) > screen.SCAN_SECONDS
+    assert max(row[7] for row in declined) > SCAN_SECONDS
 
 
 def test_a_screen_that_may_run_is_priced_at_its_share():
@@ -247,13 +249,13 @@ def test_a_screen_that_may_run_is_priced_at_its_share():
     # share, and the screen did run (2.5 s).
     rows, columns, classes = WIDE["gina"]
     assert pricing.Price.sift(rows, columns, classes, 30) == pytest.approx(
-        30 * screen.SCREEN_SHARE
+        30 * SCREEN_SHARE
     )
     # A roomy budget never prices a sure decline.
     assert pricing.Price.sift(rows, columns, classes, 600) == pytest.approx(
         min(
-            screen.Shape(rows=rows, columns=columns, classes=classes).bound(),
-            600 * screen.SCREEN_SHARE,
+            planning.Shape(rows=rows, columns=columns, classes=classes).bound(),
+            600 * SCREEN_SHARE,
         )
     )
 
@@ -278,8 +280,8 @@ def test_preparation_is_smaller_where_its_parts_surely_stop():
     capped = (
         pricing.Price.rest(rows, columns)
         + min(
-            screen.Shape(rows=rows, columns=columns, classes=classes).bound(),
-            30 * screen.SCREEN_SHARE,
+            planning.Shape(rows=rows, columns=columns, classes=classes).bound(),
+            30 * SCREEN_SHARE,
         )
         + min(fingerprint.cost(rows, columns, classes), 30 * fingerprint.SHARE)
         + pricing.Price.noise(rows, columns, classes, 30)
