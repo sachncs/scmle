@@ -47,7 +47,7 @@ class Fixed(estimator.Estimator):
 
 @pytest.fixture(autouse=True)
 def fixed(monkeypatch):
-    monkeypatch.setitem(analysis.ADAPTERS, "backdoor_aipw", Fixed)
+    monkeypatch.setitem(estimator.Estimator.strategies, "backdoor_aipw", Fixed)
 
 
 def test_a_design_only_claim_is_identified():

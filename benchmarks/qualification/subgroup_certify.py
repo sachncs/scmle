@@ -85,7 +85,7 @@ from benchmarks import acceptance
 from scmle.assurance.charter import causal
 from scmle.assurance.detectors import hashing
 from scmle.causal.identification import certified
-from scmle.causal.identification.run import analysis
+from scmle.causal.identification.run import adjustment
 from scmle.causal.identification.run import estimator
 from scmle.causal.identification.run import strata
 import scmle.certificates
@@ -176,7 +176,7 @@ def adapter_for() -> estimator.Estimator:
         assumptions=("randomized_assignment", "no_interference"),
         strategies=("randomized_diff",),
     )
-    return analysis.ADAPTERS["randomized_diff"](
+    return adjustment.Experiment(
         spec, pandas.DataFrame({"t": [0.0], "y": [0.0]}), 0, "linear", 0.01
     )
 

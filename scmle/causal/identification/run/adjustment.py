@@ -1,5 +1,6 @@
 """Strategies that adjust for measured confounders or rely on randomization."""
 
+from collections.abc import Sequence
 import logging
 from typing import Any
 from typing import cast
@@ -7,8 +8,10 @@ from typing import TYPE_CHECKING
 
 import pandas
 
+from scmle.assurance.charter import causal
 from scmle.causal.identification import aipw
 from scmle.causal.identification import battery
+from scmle.causal.identification import select
 from scmle.causal.identification import sensitivity
 from scmle.causal.identification.run.estimator import Est
 from scmle.causal.identification.run.estimator import Estimator
@@ -20,10 +23,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class Backdoor(Estimator):
+class Backdoor(Estimator, strategy="backdoor_aipw"):
     """AIPW with nuisances frozen on `X` and no cross-fitting."""
-
-    name = "backdoor_aipw"
 
     def __init__(self, *args: Any) -> None:
         """Stores the settings, then reads the covariates from the charter.
@@ -202,6 +203,30 @@ class Backdoor(Estimator):
                 tests.append(test)
         return tests
 
+    def caveats(self, controls: Sequence[causal.Control]) -> list[str]:
+        """Notes no declared control: AIPW runs both kinds.
+
+        Args:
+            controls: The charter's negative controls.
+
+        Returns:
+            An empty list.
+        """
+        del controls
+        return []
+
+    def checked(self, plan: select.Plan) -> bool:
+        """Decides whether a declared DAG verified the adjustment set.
+
+        Args:
+            plan: The selector's plan.
+
+        Returns:
+            The selector's verdict for this strategy: True only when a
+            declared DAG checked the covariates.
+        """
+        return plan.verdict(self.name).checked
+
     def sensitivity(self, c: pandas.DataFrame, level: float) -> dict[str, Any]:
         """Assesses sensitivity of the estimate to unmeasured confounding.
 
@@ -253,10 +278,8 @@ class Backdoor(Estimator):
         return out
 
 
-class Experiment(Estimator):
+class Experiment(Estimator, strategy="randomized_diff"):
     """Difference in means under a recorded assignment mechanism."""
-
-    name = "randomized_diff"
 
     def estimate(self, c: pandas.DataFrame, level: float) -> Est:
         """Computes the difference in means on `C`.

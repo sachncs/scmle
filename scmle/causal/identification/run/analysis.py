@@ -15,15 +15,12 @@ from scmle.causal.identification import battery
 from scmle.causal.identification import select
 from scmle.causal.identification import tier
 import scmle.causal.identification.certified
-from scmle.causal.identification.run.adjustment import Backdoor
-from scmle.causal.identification.run.adjustment import Experiment
+from scmle.causal.identification.run import adjustment  # noqa: F401 -- defining the strategies registers them in `Estimator.strategies`
+from scmle.causal.identification.run import exogeneity  # noqa: F401 -- defining the strategies registers them in `Estimator.strategies`
+from scmle.causal.identification.run import panel  # noqa: F401 -- defining the strategies registers them in `Estimator.strategies`
 from scmle.causal.identification.run.documents import Outcome
 from scmle.causal.identification.run.estimator import Est
 from scmle.causal.identification.run.estimator import Estimator
-from scmle.causal.identification.run.exogeneity import Discontinuity
-from scmle.causal.identification.run.exogeneity import Instrument
-from scmle.causal.identification.run.panel import Differences
-from scmle.causal.identification.run.panel import Synth
 from scmle.causal.identification.run.strata import Strata
 from scmle.contracts import qualification
 
@@ -59,16 +56,6 @@ BATTERY_GATES = {
 SENSITIVITY_GATES = {
     "backdoor_aipw": "sensitivity_bound",
     "did": "sensitivity_did",
-}
-
-
-ADAPTERS: dict[str, type[Estimator]] = {
-    "backdoor_aipw": Backdoor,
-    "randomized_diff": Experiment,
-    "did": Differences,
-    "iv": Instrument,
-    "rd": Discontinuity,
-    "synth": Synth,
 }
 
 
@@ -133,12 +120,7 @@ class Trial:
             A note for each negative-control exposure that the strategy does
             not support, then a note when the adjustment set is unchecked.
         """
-        notes = [
-            f"negative-control exposure {control.variable} is only "
-            "supported for backdoor_aipw and was not run"
-            for control in self.spec.controls
-            if control.kind == "exposure" and self.strategy != "backdoor_aipw"
-        ]
+        notes = self.adapter.caveats(self.spec.controls)
         if not checked:
             notes.append(
                 "the adjustment set is an unchecked attestation (no DAG): the "
@@ -198,14 +180,11 @@ class Trial:
 
         Returns:
             The tier decision, the assumptions the strategy relies on, and
-            whether the adjustment set is checked (always for a strategy
-            other than backdoor_aipw; by a declared DAG for backdoor_aipw).
+            whether the adjustment set is checked (`Estimator.checked`).
         """
         strategy, adapter = self.strategy, self.adapter
         needed = select.STRATEGIES[strategy].prerequisites(self.spec)
-        checked = (
-            strategy != "backdoor_aipw" or self.plan.verdict(strategy).checked
-        )
+        checked = adapter.checked(self.plan)
         facts = tier.Inputs(
             identified=True,
             needed=needed,
@@ -383,7 +362,7 @@ class Identification:
             The prepared estimator; its `refusal` says why the claim must be
             refused when the design check raised `ValueError` or refused it.
         """
-        adapter = ADAPTERS[strategy](
+        adapter = Estimator.strategies[strategy](
             self.spec, self.x, self.seed, self.learner, falsify
         )
         try:

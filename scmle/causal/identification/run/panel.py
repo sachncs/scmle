@@ -15,10 +15,8 @@ from scmle.contracts import errors
 logger = logging.getLogger(__name__)
 
 
-class Differences(Estimator):
+class Differences(Estimator, strategy="did"):
     """Group-time difference in differences."""
-
-    name = "did"
 
     def columns(self) -> tuple[str, str, str]:
         """Reads the panel column names from the charter.
@@ -181,10 +179,8 @@ class Differences(Estimator):
         }
 
 
-class Synth(Estimator):
+class Synth(Estimator, strategy="synth"):
     """Synthetic control with one treated unit; runs on `X` alone."""
-
-    name = "synth"
 
     def __init__(self, *args: Any) -> None:
         """Stores the settings of the strategy and marks a single treated unit.

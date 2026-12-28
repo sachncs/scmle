@@ -15,10 +15,8 @@ from scmle.contracts import errors
 logger = logging.getLogger(__name__)
 
 
-class Instrument(Estimator):
+class Instrument(Estimator, strategy="iv"):
     """Just-identified instrumental variables."""
-
-    name = "iv"
 
     def covariates(self) -> tuple[str, ...]:
         """Lists the covariates used as IV controls.
@@ -149,10 +147,8 @@ class Instrument(Estimator):
         return tests
 
 
-class Discontinuity(Estimator):
+class Discontinuity(Estimator, strategy="rd"):
     """Sharp regression discontinuity with a bandwidth frozen on `X`."""
-
-    name = "rd"
 
     def __init__(self, *args: Any) -> None:
         """Stores the settings, with the bandwidth unset until it is fixed.

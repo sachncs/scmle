@@ -61,10 +61,18 @@ class Stub(estimator.Estimator):
             raise ValueError(self.controls_error)
         return list(self.tests)
 
+    # The stub stands in for backdoor_aipw, so it answers that strategy's
+    # caveats and adjustment check.
+    def caveats(self, controls):
+        return adjustment.Backdoor.caveats(self, controls)
+
+    def checked(self, plan):
+        return adjustment.Backdoor.checked(self, plan)
+
 
 @pytest.fixture
 def stubbed(monkeypatch):
-    monkeypatch.setitem(analysis.ADAPTERS, "backdoor_aipw", Stub)
+    monkeypatch.setitem(estimator.Estimator.strategies, "backdoor_aipw", Stub)
     return Stub
 
 
@@ -104,8 +112,8 @@ def test_the_adapter_registry_maps_each_strategy_to_its_class():
         "iv": exogeneity.Instrument,
         "rd": exogeneity.Discontinuity,
         "synth": panel.Synth,
-    } == analysis.ADAPTERS
-    assert set(analysis.ADAPTERS) == set(select.STRATEGIES)
+    } == estimator.Estimator.strategies
+    assert set(estimator.Estimator.strategies) == set(select.STRATEGIES)
 
 
 def test_the_alphas_split_four_to_one():
@@ -146,7 +154,10 @@ def test_caveats_name_unsupported_exposures_then_the_unchecked_set():
         "the adjustment set is an unchecked attestation (no DAG): the tier "
         "cannot exceed attested"
     )
-    other = dataclasses.replace(trial(spec), strategy="iv")
+    instrument = exogeneity.Instrument(
+        spec, pandas.DataFrame(), 0, "linear", 0.01
+    )
+    other = dataclasses.replace(trial(spec), strategy="iv", adapter=instrument)
     assert other.caveats(checked=False) == [
         (
             "negative-control exposure e1 is only supported for backdoor_aipw "

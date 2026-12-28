@@ -1,16 +1,19 @@
 """The estimate record and the interface every identification strategy has."""
 
 from collections.abc import Mapping
+from collections.abc import Sequence
 import dataclasses
 import logging
 import math
 from typing import Any
+from typing import ClassVar
 
 import numpy
 import pandas
 
 from scmle.assurance.charter import causal
 from scmle.causal.identification import battery
+from scmle.causal.identification import select
 
 logger = logging.getLogger(__name__)
 
@@ -68,10 +71,14 @@ class Est:
 class Estimator:
     """What a strategy needs: design check, estimator, controls, extras.
 
-    Subclasses fix `name` and implement the hooks. `prepare` runs on `X`
-    only; every later method reads `C`.
+    A strategy's subclass names its strategy in its class statement
+    (`class Backdoor(Estimator, strategy="backdoor_aipw")`), which sets
+    `name` and registers it in `strategies`, and implements the hooks.
+    `prepare` runs on `X` only; every later method reads `C`.
 
     Attributes:
+        name: Registry name of the strategy (`select.STRATEGIES`).
+        strategies: Every registered strategy's class, by name.
         spec: The charter's causal block.
         x: Exploration rows.
         seed: Seed of the learners.
@@ -85,7 +92,25 @@ class Estimator:
         notes: Remarks for the report.
     """
 
-    name = ""
+    name: ClassVar[str] = ""
+    strategies: ClassVar[dict[str, type["Estimator"]]] = {}
+
+    def __init_subclass__(
+        cls, strategy: str | None = None, **kwargs: object
+    ) -> None:
+        """Registers a strategy's class under the name it declares.
+
+        A subclass that declares no strategy (a test double) sets `name`
+        itself and is not registered.
+
+        Args:
+            strategy: Registry name of the strategy, or None.
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        if strategy is not None:
+            cls.name = strategy
+            Estimator.strategies[strategy] = cls
 
     def __init__(
         self,
@@ -157,6 +182,36 @@ class Estimator:
                 override it.
         """
         raise NotImplementedError
+
+    def caveats(self, controls: Sequence[causal.Control]) -> list[str]:
+        """Notes the declared controls this strategy cannot run.
+
+        Args:
+            controls: The charter's negative controls.
+
+        Returns:
+            One note per negative-control exposure: only an adjustment
+            strategy estimates the effect of another treatment.
+        """
+        return [
+            f"negative-control exposure {control.variable} is only "
+            "supported for backdoor_aipw and was not run"
+            for control in controls
+            if control.kind == "exposure"
+        ]
+
+    def checked(self, plan: select.Plan) -> bool:
+        """Decides whether the adjustment the strategy relies on is checked.
+
+        Args:
+            plan: The selector's plan.
+
+        Returns:
+            True: a strategy that adjusts for no measured confounders has
+            no adjustment set to check.
+        """
+        del plan
+        return True
 
     def controls(self, c: pandas.DataFrame, level: float) -> list[battery.Test]:  # noqa: ARG002 -- base-class hook; overriding strategies use these arguments
         """Runs the falsification tests on `C` (negative controls and placebos).

@@ -146,13 +146,15 @@ def test_the_gate_tables_and_documents_are_pinned():
         "are true, and a confounder the negative controls do not share "
         "passes undetected"
     )
-    assert {k: v.name for k, v in analysis.ADAPTERS.items()} == {
+    assert {k: v.name for k, v in estimator.Estimator.strategies.items()} == {
         k: k for k in select.STRATEGIES
     }
-    assert set(analysis.ADAPTERS) == set(select.STRATEGIES)
-    assert analysis.ADAPTERS["backdoor_aipw"] is adjustment.Backdoor
+    assert set(estimator.Estimator.strategies) == set(select.STRATEGIES)
     assert (
-        analysis.ADAPTERS["synth"]
+        estimator.Estimator.strategies["backdoor_aipw"] is adjustment.Backdoor
+    )
+    assert (
+        estimator.Estimator.strategies["synth"]
         is scmle.causal.identification.run.panel.Synth
     )
 
@@ -798,11 +800,17 @@ def test_the_closing_notes_name_unsupported_exposures_then_the_unchecked_set():
             causal.Control(kind="exposure", variable="e2"),
         )
     )
+    args = (spec, pandas.DataFrame(), 0, "linear", 0.01)
+    adapters = {
+        "did": scmle.causal.identification.run.panel.Differences(*args),
+        "backdoor_aipw": adjustment.Backdoor(*args),
+        "iv": exogeneity.Instrument(*args),
+    }
     assert analysis.Trial(
         plan=None,
         spec=spec,
         strategy="did",
-        adapter=None,
+        adapter=adapters["did"],
         primary=None,
         level=0.95,
         alpha=0.05,
@@ -816,7 +824,7 @@ def test_the_closing_notes_name_unsupported_exposures_then_the_unchecked_set():
             plan=None,
             spec=spec,
             strategy="backdoor_aipw",
-            adapter=None,
+            adapter=adapters["backdoor_aipw"],
             primary=None,
             level=0.95,
             alpha=0.05,
@@ -828,7 +836,7 @@ def test_the_closing_notes_name_unsupported_exposures_then_the_unchecked_set():
         plan=None,
         spec=spec,
         strategy="backdoor_aipw",
-        adapter=None,
+        adapter=adapters["backdoor_aipw"],
         primary=None,
         level=0.95,
         alpha=0.05,
@@ -838,7 +846,7 @@ def test_the_closing_notes_name_unsupported_exposures_then_the_unchecked_set():
         plan=None,
         spec=spec,
         strategy="iv",
-        adapter=None,
+        adapter=adapters["iv"],
         primary=None,
         level=0.95,
         alpha=0.05,
@@ -1809,7 +1817,13 @@ def scripted(**attributes):
 
 def install(monkeypatch, strategy="backdoor_aipw", **attributes):
     adapter = scripted(**attributes)
-    monkeypatch.setitem(analysis.ADAPTERS, strategy, adapter)
+    # The scripted adapter stands in for the strategy's class, so it answers
+    # that strategy's caveats and adjustment check.
+    real = estimator.Estimator.strategies[strategy]
+    adapter.name = strategy
+    adapter.caveats = real.caveats
+    adapter.checked = real.checked
+    monkeypatch.setitem(estimator.Estimator.strategies, strategy, adapter)
     return adapter
 
 
