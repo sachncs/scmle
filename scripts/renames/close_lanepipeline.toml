@@ -71,12 +71,16 @@
 #   renamed public functions.
 
 "scmle.monitoring.labels.is_matured" = "matured"
+"scmle.monitoring.monitor.FeatureDrift" = "Shift"
 "scmle.monitoring.monitor.Thresholds.high_drift_feature_share" = "breadth"
 "scmle.monitoring.monitor.Thresholds.min_labeled_rows" = "labels"
 "scmle.monitoring.monitor.Thresholds.performance_tolerance" = "tolerance"
 "scmle.monitoring.monitor.Thresholds.psi_high" = "high"
 "scmle.monitoring.monitor.Thresholds.psi_moderate" = "moderate"
 "scmle.monitoring.monitor.Thresholds.unseen_category_rate" = "unseen"
+"scmle.monitoring.sequential_tests.Betting.e_value" = "evidence"
+"scmle.monitoring.sequential_tests.Comparison.e_value" = "evidence"
+"scmle.monitoring.sequential_tests.Mixture.e_value" = "evidence"
 "scmle.operations.continuous.policies.Policy.cooldown_batches" = "cooldown"
 "scmle.operations.continuous.policies.Policy.max_age_days" = "staleness"
 "scmle.operations.continuous.policies.Policy.min_outcomes" = "outcomes"
@@ -116,7 +120,6 @@
 "scmle.monitoring.monitor.Drift.output_psi" = ["psi", "output_psi"]  # written by `Assessment.to_dict` through `dataclasses.asdict`: the field name is the written key; one word also collides with the per-feature `psi` once nested
 "scmle.monitoring.monitor.Drift.output_raw_psi" = ["raw", "output_raw_psi"]  # written by `Assessment.to_dict` through `dataclasses.asdict`: the field name is the written key
 "scmle.monitoring.monitor.Drift.output_status" = ["status", "output_status"]  # written by `Assessment.to_dict` through `dataclasses.asdict`: the field name is the written key
-"scmle.monitoring.monitor.FeatureDrift" = ["Shift", "FeatureDrift"]  # one of a parallel pair in one module (`Drift` for the batch, `FeatureDrift` per column); `Shift` reads as a synonym of `Drift`, so one word loses which is which without a module split
 "scmle.monitoring.monitor.FeatureDrift.missing_rate" = ["missing", "missing_rate"]  # written by `Assessment.to_dict` through `dataclasses.asdict`; also a current/reference pair with `reference_missing_rate`
 "scmle.monitoring.monitor.FeatureDrift.raw_psi" = ["raw", "raw_psi"]  # written by `Assessment.to_dict` through `dataclasses.asdict`: the field name is the written key
 "scmle.monitoring.monitor.FeatureDrift.reference_missing_rate" = ["reference", "reference_missing_rate"]  # written by `Assessment.to_dict` through `dataclasses.asdict`; also a current/reference pair with `missing_rate`
@@ -124,9 +127,6 @@
 "scmle.monitoring.monitor.Performance.labeled_fraction" = ["coverage", "labeled_fraction"]  # written by `Assessment.to_dict` through `dataclasses.asdict`: the field name is the written key
 "scmle.monitoring.monitor.Performance.labeled_rows" = ["labeled", "labeled_rows"]  # written by `Assessment.to_dict` through `dataclasses.asdict`: the field name is the written key
 "scmle.monitoring.monitor.Performance.reference_metrics" = ["baseline", "reference_metrics"]  # written by `Assessment.to_dict` through `dataclasses.asdict`: the field name is the written key
-"scmle.monitoring.sequential_tests.Betting.e_value" = ["evidence", "e_value"]  # an e-value; e-values keep their statistical symbol like the stored `p_value` key (docs/RECORD_KEYS.md)
-"scmle.monitoring.sequential_tests.Comparison.e_value" = ["evidence", "e_value"]  # an e-value; e-values keep their statistical symbol like the stored `p_value` key (docs/RECORD_KEYS.md)
-"scmle.monitoring.sequential_tests.Mixture.e_value" = ["evidence", "e_value"]  # an e-value; e-values keep their statistical symbol like the stored `p_value` key (docs/RECORD_KEYS.md)
 "scmle.monitoring.slo.Status.INSUFFICIENT_DATA" = ["INSUFFICIENT", "INSUFFICIENT_DATA"]  # all-caps enum member: structure.compound counts every all-caps name as compound, so a one-word caps name lowers no count
 "scmle.operations.classify.Verdict.DATA_QUALITY" = ["QUALITY", "DATA_QUALITY"]  # all-caps enum member: structure.compound counts every all-caps name as compound, so a one-word caps name lowers no count
 "scmle.operations.classify.Verdict.MODEL_PERFORMANCE" = ["PERFORMANCE", "MODEL_PERFORMANCE"]  # all-caps enum member: structure.compound counts every all-caps name as compound, so a one-word caps name lowers no count
