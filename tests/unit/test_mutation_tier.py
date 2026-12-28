@@ -13,5 +13,5 @@ def test_a_missing_sensitivity_analysis_is_the_only_shortfall() -> None:
         replicated=True,
         holds=None,
     )
-    found = tier.diagnose(facts, {}, {"battery"})
+    found = tier.Inputs.diagnose(facts, {}, {"battery"})
     assert found == ["no sensitivity analysis was declared or possible"]

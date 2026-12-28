@@ -29,7 +29,7 @@ def test_weights_match_a_convex_program_reference():
     donors = rng.standard_normal((15, 6))
     true = numpy.array([0.5, 0.3, 0.2, 0, 0, 0])
     target = donors @ true + rng.normal(scale=0.01, size=15)
-    w = synth.weigh(target, donors)
+    w = synth.Simplex(target=target, donors=donors).weigh()
     assert w.sum() == pytest.approx(1.0)
     assert (w >= 0).all()
     reference = optimize.minimize(
@@ -46,7 +46,7 @@ def test_weights_match_a_convex_program_reference():
 
 def test_a_clear_effect_gets_the_smallest_attainable_p_value():
     frame, pre = panel(1)
-    out = synth.estimate(frame, "u", "t", "y", 0, pre)
+    out = synth.Estimate.fit(frame, "u", "t", "y", 0, pre)
     assert out.effect == pytest.approx(3.0, abs=0.4)
     assert out.p_value == pytest.approx(out.floor)
     assert out.floor == pytest.approx(1 / 25)
@@ -58,24 +58,26 @@ def test_no_effect_rejects_at_about_the_nominal_rate():
     runs = 60
     for seed in range(runs):
         frame, pre = panel(100 + seed, tau=0.0)
-        rejected += synth.estimate(frame, "u", "t", "y", 0, pre).p_value <= 0.05
+        rejected += (
+            synth.Estimate.fit(frame, "u", "t", "y", 0, pre).p_value <= 0.05
+        )
     assert rejected / runs <= 0.15
 
 
 def test_too_few_donors_refuse():
     frame, pre = panel(2, donors=18)
     with pytest.raises(ValueError, match="at least 19"):
-        synth.estimate(frame, "u", "t", "y", 0, pre)
+        synth.Estimate.fit(frame, "u", "t", "y", 0, pre)
     ok, pre = panel(2, donors=19)
-    assert synth.estimate(ok, "u", "t", "y", 0, pre).donors == 19
-    assert synth.quorum(0.05) == 19 and synth.quorum(0.1) == 9
+    assert synth.Estimate.fit(ok, "u", "t", "y", 0, pre).donors == 19
+    assert synth.Estimate.quorum(0.05) == 19 and synth.Estimate.quorum(0.1) == 9
 
 
 def test_bad_panels_are_refused():
     frame, pre = panel(3)
     with pytest.raises(ValueError, match="balanced"):
-        synth.estimate(frame.iloc[1:], "u", "t", "y", 0, pre)
+        synth.Estimate.fit(frame.iloc[1:], "u", "t", "y", 0, pre)
     with pytest.raises(ValueError, match="not in the panel"):
-        synth.estimate(frame, "u", "t", "y", 99, pre)
+        synth.Estimate.fit(frame, "u", "t", "y", 99, pre)
     with pytest.raises(ValueError, match="pre-periods"):
-        synth.estimate(frame, "u", "t", "y", 0, 1)
+        synth.Estimate.fit(frame, "u", "t", "y", 0, 1)

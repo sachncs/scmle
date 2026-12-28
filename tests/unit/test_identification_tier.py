@@ -36,13 +36,13 @@ def facts(**changes) -> tier.Inputs:
 
 
 def test_all_five_conditions_with_certificates_confirm():
-    out = tier.decide(facts())
+    out = tier.Assignment.decide(facts())
     assert out.tier == Tier.CONFIRMED and all(out.conditions.values())
     assert out.reasons == () and out.action == ""
 
 
 def test_not_identified_has_no_tier_and_refuses():
-    out = tier.decide(facts(identified=False))
+    out = tier.Assignment.decide(facts(identified=False))
     assert out.tier is None and out.status == tier.NOT_IDENTIFIED
     assert out.action == "refuse_claim"
     assert out.encode()["tier"] is None
@@ -71,7 +71,7 @@ def test_not_identified_has_no_tier_and_refuses():
     ],
 )
 def test_each_missing_condition_caps_the_tier_at_attested(changes, reason):
-    out = tier.decide(facts(**changes))
+    out = tier.Assignment.decide(facts(**changes))
     assert out.tier == Tier.ATTESTED
     assert any(reason in r for r in out.reasons), out.reasons
     assert not all(out.conditions.values())
@@ -88,12 +88,12 @@ def test_each_missing_condition_caps_the_tier_at_attested(changes, reason):
 )
 def test_missing_attestation_failed_design_or_rejection_is_unverified(changes):
     # Enforces website/src/pages/docs/causal-decision.astro:64.
-    out = tier.decide(facts(**changes))
+    out = tier.Assignment.decide(facts(**changes))
     assert out.tier == Tier.UNVERIFIED and out.action == "downgrade_tier"
 
 
 def test_a_sensitivity_gate_is_not_needed_when_the_strategy_has_none():
-    out = tier.decide(facts(sensitivity=None, holds=True))
+    out = tier.Assignment.decide(facts(sensitivity=None, holds=True))
     assert out.tier == Tier.CONFIRMED
 
 
@@ -105,7 +105,7 @@ def test_the_held_out_estimate_alone_never_confirms():
     # Enforces website/src/learn/what-scmle-cannot-do.html:27-28.
     # Enforces website/src/learn/when-things-go-wrong.html:168.
     # Enforces website/src/pages/docs/causal-decision.astro:64.
-    out = tier.decide(
+    out = tier.Assignment.decide(
         facts(
             ran=False,
             negative=False,
@@ -119,4 +119,4 @@ def test_the_held_out_estimate_alone_never_confirms():
 
 def test_the_tier_is_a_function_of_the_facts_only():
     one, two = facts(), dataclasses.replace(facts())
-    assert tier.decide(one) == tier.decide(two)
+    assert tier.Assignment.decide(one) == tier.Assignment.decide(two)

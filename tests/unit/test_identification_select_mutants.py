@@ -97,7 +97,12 @@ def test_the_registry_pins_what_every_strategy_needs():
 
 def test_a_verdict_is_recorded_under_exact_keys():
     verdict = select.Verdict(
-        "iv", False, ("a",), ("b", "c"), ("because",), checked=True
+        strategy="iv",
+        eligible=False,
+        assumptions=("a",),
+        design=("b", "c"),
+        reasons=("because",),
+        checked=True,
     )
     assert verdict.encode() == {
         "strategy": "iv",
@@ -106,7 +111,7 @@ def test_a_verdict_is_recorded_under_exact_keys():
         "reasons": ["because"],
         "adjustment_checked_by_dag": True,
     }
-    bare = select.Verdict("rd", True)
+    bare = select.Verdict(strategy="rd", eligible=True)
     assert bare.assumptions == ()
     assert bare.design == ()
     assert bare.reasons == ()
@@ -114,7 +119,7 @@ def test_a_verdict_is_recorded_under_exact_keys():
 
 
 def test_the_plan_record_of_an_identified_run_has_no_refusal_fields():
-    plan = select.select(block())
+    plan = select.Plan.select(block())
     record = plan.encode()
     assert set(record) == {
         "status",
@@ -136,7 +141,7 @@ def test_the_plan_record_of_an_identified_run_has_no_refusal_fields():
 
 
 def test_the_plan_record_of_a_refusal_adds_the_estimate_action_and_note():
-    plan = select.select(block(assumptions=("positivity",)))
+    plan = select.Plan.select(block(assumptions=("positivity",)))
     record = plan.encode()
     assert record["status"] == "not_identified"
     assert record["primary"] is None
@@ -146,7 +151,7 @@ def test_the_plan_record_of_a_refusal_adds_the_estimate_action_and_note():
 
 
 def test_looking_up_an_unconsidered_strategy_raises_with_its_name():
-    plan = select.select(block(strategies=("backdoor_aipw",)))
+    plan = select.Plan.select(block(strategies=("backdoor_aipw",)))
     with pytest.raises(KeyError) as raised:
         plan.verdict("iv")
     assert raised.value.args == ("iv",)
@@ -154,16 +159,16 @@ def test_looking_up_an_unconsidered_strategy_raises_with_its_name():
 
 
 def test_an_estimand_mismatch_names_the_estimand_and_what_is_answered():
-    verdict = select.select(block(strategies=("iv",))).verdict("iv")
+    verdict = select.Plan.select(block(strategies=("iv",))).verdict("iv")
     assert verdict.eligible is False
     assert verdict.reasons == (
         "estimand ATE is not answered by iv (answers LATE)",
     )
-    both = select.select(block(strategies=("backdoor_aipw", "did")))
+    both = select.Plan.select(block(strategies=("backdoor_aipw", "did")))
     assert both.verdict("did").reasons == (
         "estimand ATE is not answered by did (answers ATT_DID)",
     )
-    att = select.select(block(estimand="ATT")).verdict("backdoor_aipw")
+    att = select.Plan.select(block(estimand="ATT")).verdict("backdoor_aipw")
     assert att.eligible
 
 
@@ -173,7 +178,7 @@ def test_missing_pieces_are_listed_in_the_declared_order_with_no_reason():
         strategies=("iv",),
         assumptions=("exclusion", "monotonicity"),
     )
-    verdict = select.select(spec).verdict("iv")
+    verdict = select.Plan.select(spec).verdict("iv")
     assert verdict.assumptions == (
         "instrument_relevance",
         "independence",
@@ -192,7 +197,7 @@ def test_a_design_field_that_is_declared_is_not_missing():
         unit="id",
         time="week",
     )
-    verdict = select.select(spec).verdict("did")
+    verdict = select.Plan.select(spec).verdict("did")
     assert verdict.design == ("adoption",)
     full = block(
         estimand="ATT_DID",
@@ -202,7 +207,7 @@ def test_a_design_field_that_is_declared_is_not_missing():
         time="week",
         adoption="first",
     )
-    assert select.select(full).verdict("did").eligible
+    assert select.Plan.select(full).verdict("did").eligible
 
 
 def test_covariates_set_to_none_still_attest_unconfoundedness():
@@ -213,20 +218,20 @@ def test_covariates_set_to_none_still_attest_unconfoundedness():
             "no_interference",
         )
     )
-    assert select.select(spec).verdict("backdoor_aipw").eligible
+    assert select.Plan.select(spec).verdict("backdoor_aipw").eligible
 
 
 def test_the_adjustment_check_is_skipped_while_anything_else_is_missing():
     # a DAG that would reject the set, but an assumption is already missing
     bad = graph(("age", "t"), ("age", "y"), ("t", "y"), ("u", "t"), ("u", "y"))
     spec = block(assumptions=(COVARIATES, "positivity"), dag="dag.json")
-    verdict = select.select(spec, bad).verdict("backdoor_aipw")
+    verdict = select.Plan.select(spec, bad).verdict("backdoor_aipw")
     assert verdict.assumptions == ("no_interference",)
     assert verdict.reasons == ()
     assert verdict.checked is False
     # an estimand mismatch stops the check too
     other = block(estimand="LATE", strategies=("backdoor_aipw",), dag="d.json")
-    mismatch = select.select(other, bad).verdict("backdoor_aipw")
+    mismatch = select.Plan.select(other, bad).verdict("backdoor_aipw")
     assert len(mismatch.reasons) == 1
     assert mismatch.reasons[0].startswith("estimand LATE")
     assert mismatch.checked is False
@@ -234,20 +239,23 @@ def test_the_adjustment_check_is_skipped_while_anything_else_is_missing():
 
 def test_a_declared_dag_that_was_not_supplied_blocks_the_strategy():
     declared = block(dag="dag.json")
-    verdict = select.select(declared).verdict("backdoor_aipw")
+    verdict = select.Plan.select(declared).verdict("backdoor_aipw")
     assert verdict.eligible is False
     assert verdict.reasons == ("a DAG is declared but was not supplied",)
     assert verdict.checked is False
-    assert select.verify(declared, None) == (
+    assert select.STRATEGIES["backdoor_aipw"].admits(declared, None) == (
         ["a DAG is declared but was not supplied"],
         False,
     )
-    assert select.verify(block(), None) == ([], False)
+    assert select.STRATEGIES["backdoor_aipw"].admits(block(), None) == (
+        [],
+        False,
+    )
 
 
 def test_an_invalid_adjustment_set_is_refused_with_the_graph_wording():
     bad = graph(("age", "t"), ("age", "y"), ("t", "y"), ("u", "t"), ("u", "y"))
-    reasons, checked = select.verify(block(), bad)
+    reasons, checked = select.STRATEGIES["backdoor_aipw"].admits(block(), bad)
     assert reasons == [
         (
             "the declared adjustment set is not a valid back-door set for "
@@ -259,8 +267,11 @@ def test_an_invalid_adjustment_set_is_refused_with_the_graph_wording():
 
 def test_a_valid_adjustment_set_is_verified():
     good = graph(("age", "t"), ("age", "y"), ("t", "y"))
-    assert select.verify(block(), good) == ([], True)
-    plan = select.select(block(), good)
+    assert select.STRATEGIES["backdoor_aipw"].admits(block(), good) == (
+        [],
+        True,
+    )
+    plan = select.Plan.select(block(), good)
     assert plan.primary == "backdoor_aipw"
     assert plan.verdict("backdoor_aipw").reasons == ()
     assert plan.encode()["strategies"][1]["adjustment_checked_by_dag"] is True
@@ -269,12 +280,12 @@ def test_a_valid_adjustment_set_is_verified():
 def test_a_graph_that_cannot_judge_the_set_gives_its_error_as_the_reason():
     # `age` is not a node of this graph
     other = graph(("z", "t"), ("t", "y"))
-    reasons, checked = select.verify(block(), other)
+    reasons, checked = select.STRATEGIES["backdoor_aipw"].admits(block(), other)
     assert reasons == [
         "the declared DAG cannot check the set: not nodes of the graph: ['age']"
     ]
     assert checked is False
-    verdict = select.select(block(), other).verdict("backdoor_aipw")
+    verdict = select.Plan.select(block(), other).verdict("backdoor_aipw")
     assert verdict.eligible is False
     assert verdict.reasons == tuple(reasons)
 
@@ -288,7 +299,7 @@ def test_the_adjustment_set_names_are_read_from_the_covariate_assumption():
         )
     )
     good = graph(("age", "t"), ("age", "y"), ("t", "y"), ("z", "y"))
-    assert select.verify(chosen, good) == ([], True)
+    assert select.STRATEGIES["backdoor_aipw"].admits(chosen, good) == ([], True)
     none = block(
         assumptions=(
             "unconfoundedness_given:none",
@@ -297,14 +308,17 @@ def test_the_adjustment_set_names_are_read_from_the_covariate_assumption():
         )
     )
     open_graph = graph(("t", "y"))
-    assert select.verify(none, open_graph) == ([], True)
+    assert select.STRATEGIES["backdoor_aipw"].admits(none, open_graph) == (
+        [],
+        True,
+    )
 
 
 def test_an_unknown_strategy_is_a_complete_ineligible_verdict():
-    plan = select.select(block(strategies=("magic", "backdoor_aipw")))
+    plan = select.Plan.select(block(strategies=("magic", "backdoor_aipw")))
     magic = plan.verdict("magic")
     assert magic == select.Verdict(
-        "magic", eligible=False, reasons=("unknown strategy magic",)
+        strategy="magic", eligible=False, reasons=("unknown strategy magic",)
     )
     assert plan.primary == "backdoor_aipw"
     assert plan.multiverse == ()
@@ -315,7 +329,7 @@ def test_a_chartered_order_is_kept_and_the_first_eligible_leads():
         strategies=("did", "randomized_diff", "backdoor_aipw"),
         assumptions=(*ASSUMPTIONS, "randomized_assignment"),
     )
-    plan = select.select(spec)
+    plan = select.Plan.select(spec)
     assert plan.chartered is True
     assert plan.order == ("did", "randomized_diff", "backdoor_aipw")
     assert plan.primary == "randomized_diff"
@@ -332,8 +346,8 @@ def test_the_refusal_report_lists_what_each_strategy_lacks():
         strategies=("iv", "rd"),
         assumptions=("exclusion",),
     )
-    plan = select.select(spec)
-    assert select.refusal(plan, spec) == {
+    plan = select.Plan.select(spec)
+    assert plan.refusal(spec) == {
         "status": "not_identified",
         "estimand": "LATE",
         "treatment": "t",
@@ -371,7 +385,7 @@ def test_the_refusal_report_lists_what_each_strategy_lacks():
 
 def test_a_mismatch_lists_every_estimand_the_strategy_answers():
     spec = block(estimand="LATE", strategies=("backdoor_aipw",))
-    verdict = select.select(spec).verdict("backdoor_aipw")
+    verdict = select.Plan.select(spec).verdict("backdoor_aipw")
     assert verdict.reasons == (
         "estimand LATE is not answered by backdoor_aipw (answers ATE, ATT)",
     )

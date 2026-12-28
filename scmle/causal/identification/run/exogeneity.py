@@ -1,5 +1,6 @@
 """Strategies that use exogenous variation: an instrument or a cutoff."""
 
+import logging
 from typing import Any
 
 import pandas
@@ -9,8 +10,9 @@ from scmle.causal.identification import iv
 from scmle.causal.identification import rd
 from scmle.causal.identification.run.estimator import Est
 from scmle.causal.identification.run.estimator import Estimator
-from scmle.causal.identification.run.estimator import waldify
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 
 class Instrument(Estimator):
@@ -46,7 +48,7 @@ class Instrument(Estimator):
         spec = self.spec
         if not spec.instrument:
             raise errors.InputError("iv needs an instrument")
-        return iv.estimate(
+        return iv.Estimate.fit(
             frame,
             spec.treatment,
             outcome or spec.outcome,
@@ -62,6 +64,7 @@ class Instrument(Estimator):
         """
         fit = self.fit(self.x, 0.95)
         self.weak = fit.weak
+        logger.info("iv: first stage on X weak=%s", fit.weak)
         self.design = {
             "first_stage_F_on_x": fit.fstat,
             "threshold": iv.F_THRESHOLD,
@@ -88,12 +91,12 @@ class Instrument(Estimator):
         self.weak = self.weak or fit.weak
         self.design["first_stage_F_on_c"] = fit.fstat
         return Est(
-            fit.estimate,
-            fit.se,
-            fit.low,
-            fit.high,
-            fit.n,
-            {
+            estimate=fit.estimate,
+            se=fit.se,
+            low=fit.low,
+            high=fit.high,
+            n=fit.n,
+            detail={
                 "headline": fit.headline,
                 "ar_kind": fit.ar_kind,
                 "estimand": "LATE",
@@ -114,7 +117,13 @@ class Instrument(Estimator):
             The estimate with its standard error and the 2SLS interval limits.
         """
         fit = self.fit(c, level, outcome)
-        return Est(fit.estimate, fit.se, fit.wald_low, fit.wald_high, fit.n)
+        return Est(
+            estimate=fit.estimate,
+            se=fit.se,
+            low=fit.wald_low,
+            high=fit.wald_high,
+            n=fit.n,
+        )
 
     def controls(self, c: pandas.DataFrame, level: float) -> list[battery.Test]:
         """Runs the declared negative-control outcomes on `C`.
@@ -131,8 +140,7 @@ class Instrument(Estimator):
         for control in self.spec.controls:
             if control.kind == "outcome":
                 est = self.reckon(c, level, control.variable)
-                test = waldify(
-                    est,
+                test = est.waldify(
                     f"negative_outcome:{control.variable}",
                     "negative_outcome",
                 )
@@ -176,7 +184,7 @@ class Discontinuity(Estimator):
         spec = self.spec
         if not spec.running_variable or spec.cutoff is None:
             raise errors.InputError("rd needs a running variable and cutoff")
-        fit = rd.estimate(
+        fit = rd.Estimate.fit(
             self.x,
             spec.running_variable,
             spec.outcome,
@@ -192,6 +200,7 @@ class Discontinuity(Estimator):
             "n_right_in_bandwidth": fit.n_right,
         }
         if fit.density < self.falsify:
+            logger.info("rd: the density check rejects at the cutoff on X")
             self.refusal = (
                 "the density check rejects at the cutoff on X: possible "
                 "manipulation of the running variable"
@@ -221,7 +230,7 @@ class Discontinuity(Estimator):
         spec = self.spec
         if not spec.running_variable or spec.cutoff is None:
             raise errors.InputError("rd needs a running variable and cutoff")
-        return rd.estimate(
+        return rd.Estimate.fit(
             c,
             spec.running_variable,
             outcome or spec.outcome,
@@ -244,12 +253,12 @@ class Discontinuity(Estimator):
         """
         fit = self.fit(c, level)
         return Est(
-            fit.corrected,
-            fit.se,
-            fit.low,
-            fit.high,
-            fit.n_left + fit.n_right,
-            {"conventional": fit.estimate, "bandwidth": fit.bandwidth},
+            estimate=fit.corrected,
+            se=fit.se,
+            low=fit.low,
+            high=fit.high,
+            n=fit.n_left + fit.n_right,
+            detail={"conventional": fit.estimate, "bandwidth": fit.bandwidth},
         )
 
     def reckon(
@@ -267,11 +276,11 @@ class Discontinuity(Estimator):
         """
         fit = self.fit(c, level, outcome)
         return Est(
-            fit.corrected,
-            fit.se,
-            fit.low,
-            fit.high,
-            fit.n_left + fit.n_right,
+            estimate=fit.corrected,
+            se=fit.se,
+            low=fit.low,
+            high=fit.high,
+            n=fit.n_left + fit.n_right,
         )
 
     def controls(self, c: pandas.DataFrame, level: float) -> list[battery.Test]:
@@ -288,21 +297,21 @@ class Discontinuity(Estimator):
         fit = self.fit(c, level, covariates=self.pretreatment())
         tests = [
             battery.Test(
-                f"placebo_cutoff:{name}",
-                "placebo",
-                float(row["p"]),
-                float(row["bias_corrected"]),
-                float(row["se"]),
+                name=f"placebo_cutoff:{name}",
+                kind="placebo",
+                p_value=float(row["p"]),
+                estimate=float(row["bias_corrected"]),
+                se=float(row["se"]),
             )
             for name, row in fit.placebos.items()
         ]
         tests.extend(
             battery.Test(
-                f"covariate_balance:{name}",
-                "negative_outcome",
-                float(row["p"]),
-                float(row["bias_corrected"]),
-                float(row["se"]),
+                name=f"covariate_balance:{name}",
+                kind="negative_outcome",
+                p_value=float(row["p"]),
+                estimate=float(row["bias_corrected"]),
+                se=float(row["se"]),
             )
             for name, row in fit.balance.items()
         )

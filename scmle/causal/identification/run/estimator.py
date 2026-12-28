@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 import dataclasses
+import logging
 import math
 from typing import Any
 
@@ -11,8 +12,10 @@ import pandas
 from scmle.assurance.charter import causal
 from scmle.causal.identification import battery
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True, slots=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Est:
     """A point estimate with its standard error and interval.
 
@@ -45,21 +48,21 @@ class Est:
         """
         return self.low > 0 or self.high < 0
 
+    def waldify(self, name: str, kind: str) -> battery.Test | None:
+        """Builds a Wald test of this estimate as a placebo.
 
-def waldify(est: Est, name: str, kind: str) -> battery.Test | None:
-    """Builds a Wald test of a placebo estimate.
+        Args:
+            name: Name of the test.
+            kind: Kind of the test.
 
-    Args:
-        est: The placebo estimate.
-        name: Name of the test.
-        kind: Kind of the test.
-
-    Returns:
-        The test, or None when the standard error is not finite and positive.
-    """
-    if not numpy.isfinite(est.se) or est.se <= 0:
-        return None
-    return battery.wald(name, kind, est.estimate, est.se, est.df)
+        Returns:
+            The test, or None when the standard error is not finite and
+            positive.
+        """
+        if not numpy.isfinite(self.se) or self.se <= 0:
+            logger.debug("placebo %s has no usable standard error", name)
+            return None
+        return battery.Test.wald(name, kind, self.estimate, self.se, self.df)
 
 
 class Estimator:

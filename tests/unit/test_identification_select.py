@@ -42,7 +42,7 @@ def test_the_first_eligible_strategy_is_primary_and_the_rest_the_multiverse():
             "randomized_assignment",
         ),
     )
-    plan = select.select(spec)
+    plan = select.Plan.select(spec)
     assert plan.status == select.IDENTIFIED
     assert plan.primary == "backdoor_aipw"
     assert plan.multiverse == ("randomized_diff",)
@@ -56,12 +56,12 @@ def test_a_missing_assumption_or_design_field_makes_a_strategy_ineligible():
         strategies=("iv",),
         assumptions=("instrument_relevance", "exclusion"),
     )
-    plan = select.select(spec)
+    plan = select.Plan.select(spec)
     verdict = plan.verdict("iv")
     assert verdict.assumptions == ("independence", "monotonicity")
     assert verdict.design == ("instrument",)
     assert plan.status == select.NOT_IDENTIFIED
-    report = select.refusal(plan, spec)
+    report = plan.refusal(spec)
     assert report["estimate"] is None
     assert report["action"] == "refuse_claim"
     assert "associational" in report["note"]
@@ -70,18 +70,18 @@ def test_a_missing_assumption_or_design_field_makes_a_strategy_ineligible():
 
 def test_unconfoundedness_without_covariates_is_missing():
     spec = block(assumptions=("positivity", "no_interference"))
-    verdict = select.select(spec).verdict("backdoor_aipw")
+    verdict = select.Plan.select(spec).verdict("backdoor_aipw")
     assert verdict.assumptions == ("unconfoundedness_given:<columns>",)
 
 
 def test_an_unlisted_strategy_name_is_ineligible():
-    plan = select.select(block(strategies=("magic",)))
+    plan = select.Plan.select(block(strategies=("magic",)))
     assert plan.status == select.NOT_IDENTIFIED
     assert plan.verdict("magic").reasons == ("unknown strategy magic",)
 
 
 def test_no_chartered_order_uses_the_registry_order_and_says_so():
-    plan = select.select(block())
+    plan = select.Plan.select(block())
     assert not plan.chartered
     assert plan.order == tuple(select.STRATEGIES)
     assert plan.encode()["chartered"] is False
@@ -101,7 +101,7 @@ def test_a_declared_dag_checks_the_adjustment_set():
             "no_interference",
         )
     )
-    plan = select.select(spec, confounded)
+    plan = select.Plan.select(spec, confounded)
     assert plan.status == select.NOT_IDENTIFIED
     reason = plan.verdict("backdoor_aipw").reasons[0]
     assert "not a valid back-door set" in reason
@@ -109,12 +109,12 @@ def test_a_declared_dag_checks_the_adjustment_set():
         source="test",
         edges=(("age", "t"), ("age", "y"), ("t", "y")),
     )
-    good = select.select(spec, open_graph)
+    good = select.Plan.select(spec, open_graph)
     assert good.primary == "backdoor_aipw"
     assert good.verdict("backdoor_aipw").checked
-    assert not select.select(spec).verdict("backdoor_aipw").checked
+    assert not select.Plan.select(spec).verdict("backdoor_aipw").checked
     declared = block(dag="dag.json", assumptions=spec.assumptions)
-    assert not select.select(declared).verdict("backdoor_aipw").eligible
+    assert not select.Plan.select(declared).verdict("backdoor_aipw").eligible
 
 
 def random_spec(rng: numpy.random.Generator, eligible: bool) -> causal.Question:
@@ -149,17 +149,17 @@ def random_spec(rng: numpy.random.Generator, eligible: bool) -> causal.Question:
 def test_ineligible_charters_all_refuse_and_eligible_ones_do_not():
     for trial in range(200):
         rng = numpy.random.default_rng(trial)
-        plan = select.select(random_spec(rng, eligible=False))
+        plan = select.Plan.select(random_spec(rng, eligible=False))
         assert plan.status == select.NOT_IDENTIFIED
         assert plan.encode()["estimate"] is None
     for trial in range(200):
         rng = numpy.random.default_rng(1000 + trial)
-        plan = select.select(random_spec(rng, eligible=True))
+        plan = select.Plan.select(random_spec(rng, eligible=True))
         assert plan.status == select.IDENTIFIED
 
 
 def test_the_selector_takes_no_data_and_imports_no_estimator():
-    signature = inspect.signature(select.select)
+    signature = inspect.signature(select.Plan.select)
     assert list(signature.parameters) == ["spec", "dag"]
     tree = ast.parse(inspect.getsource(select))
     imported = set()

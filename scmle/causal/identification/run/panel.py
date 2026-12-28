@@ -1,5 +1,6 @@
 """Strategies for panels: difference in differences and synthetic control."""
 
+import logging
 from typing import Any
 
 import pandas
@@ -9,8 +10,9 @@ from scmle.causal.identification import did
 from scmle.causal.identification import synth
 from scmle.causal.identification.run.estimator import Est
 from scmle.causal.identification.run.estimator import Estimator
-from scmle.causal.identification.run.estimator import waldify
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 
 class Differences(Estimator):
@@ -38,7 +40,7 @@ class Differences(Estimator):
         The results go into `design` (default level); the estimate is dropped.
         """
         unit, time, adoption = self.columns()
-        fit = did.estimate(self.x, unit, time, adoption, self.spec.outcome)
+        fit = did.Estimate.fit(self.x, unit, time, adoption, self.spec.outcome)
         self.design = {
             "groups": fit.groups,
             "n_never_treated": fit.untreated,
@@ -61,7 +63,7 @@ class Differences(Estimator):
             The fitted group-time result.
         """
         unit, time, adoption = self.columns()
-        return did.estimate(
+        return did.Estimate.fit(
             c, unit, time, adoption, outcome or self.spec.outcome, level
         )
 
@@ -78,12 +80,12 @@ class Differences(Estimator):
         """
         fit = self.fit(c, level)
         return Est(
-            fit.estimate,
-            fit.se,
-            fit.low,
-            fit.high,
-            len(c),
-            {
+            estimate=fit.estimate,
+            se=fit.se,
+            low=fit.low,
+            high=fit.high,
+            n=len(c),
+            detail={
                 "pretrend_p": fit.pretrend,
                 "event_study": dict(
                     zip(fit.events, fit.coefficients, strict=True)
@@ -105,7 +107,13 @@ class Differences(Estimator):
             The estimate with its standard error and interval.
         """
         fit = self.fit(c, level, outcome)
-        return Est(fit.estimate, fit.se, fit.low, fit.high, len(c))
+        return Est(
+            estimate=fit.estimate,
+            se=fit.se,
+            low=fit.low,
+            high=fit.high,
+            n=len(c),
+        )
 
     def controls(self, c: pandas.DataFrame, level: float) -> list[battery.Test]:
         """Runs the pre-trend test and negative-control outcomes on `C`.
@@ -122,12 +130,15 @@ class Differences(Estimator):
         tests = []
         fit = self.fit(c, level)
         if fit.pretrend is not None:
-            tests.append(battery.Test("pretrend_wald", "placebo", fit.pretrend))
+            tests.append(
+                battery.Test(
+                    name="pretrend_wald", kind="placebo", p_value=fit.pretrend
+                )
+            )
         for control in self.spec.controls:
             if control.kind == "outcome":
                 est = self.reckon(c, level, control.variable)
-                test = waldify(
-                    est,
+                test = est.waldify(
                     f"negative_outcome:{control.variable}",
                     "negative_outcome",
                 )
@@ -201,7 +212,7 @@ class Synth(Estimator):
 
         Raises:
             ValueError: If the charter lacks unit or time, the panel does not
-                hold exactly one treated unit, or `synth.estimate` refuses
+                hold exactly one treated unit, or `synth.Estimate.fit` refuses
                 the panel (for example too few donors).
         """
         spec = self.spec
@@ -209,18 +220,19 @@ class Synth(Estimator):
             raise errors.InputError("synth needs unit and time")
         frame = self.x
         flag = frame[spec.treatment].to_numpy(dtype=float) > 0
-        treated_units = frame.loc[flag, spec.unit].unique()
-        if len(treated_units) != 1:
+        treated = frame.loc[flag, spec.unit].unique()
+        if len(treated) != 1:
+            logger.debug("synth refused: %d treated units", len(treated))
             raise errors.InputError(
                 "synthetic control needs exactly one treated unit"
             )
         first = frame.loc[flag, spec.time].min()
-        result = synth.estimate(
+        result = synth.Estimate.fit(
             frame,
             spec.unit,
             spec.time,
             spec.outcome,
-            treated_units[0],
+            treated[0],
             first,
             1 - level,
         )
@@ -231,12 +243,12 @@ class Synth(Estimator):
             "weights": result.weights,
         }
         return Est(
-            result.effect,
-            float("nan"),
-            float("nan"),
-            float("nan"),
-            len(frame),
-            {"p_value": result.p_value, "ratio": result.ratio},
+            estimate=result.effect,
+            se=float("nan"),
+            low=float("nan"),
+            high=float("nan"),
+            n=len(frame),
+            detail={"p_value": result.p_value, "ratio": result.ratio},
         )
 
     def reckon(

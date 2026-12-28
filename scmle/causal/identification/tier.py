@@ -31,14 +31,24 @@ never yields `confirmed`.
 from collections.abc import Collection
 from collections.abc import Mapping
 import dataclasses
+import logging
 from typing import Any
 
 from scmle.contracts import qualification
 
+logger = logging.getLogger(__name__)
+
 NOT_IDENTIFIED = "not_identified"
+CONDITIONS = (
+    "estimated_on_c",
+    "design_diagnostics",
+    "falsification_battery",
+    "replication",
+    "sensitivity",
+)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Inputs:
     """Facts about a causal run, copied from its report files.
 
@@ -86,8 +96,101 @@ class Inputs:
     certified: Collection[str]
     checked: bool = True
 
+    def assess(self, certified: Collection[str]) -> dict[str, bool]:
+        """Evaluates the five conditions of the tier rule.
 
-@dataclasses.dataclass(frozen=True)
+        Args:
+            certified: The gates that carry a passing certificate.
+
+        Returns:
+            Whether each of the five conditions holds.
+        """
+        covered = all(g in certified for g in self.gates)
+        return {
+            "estimated_on_c": self.confirmatory and not self.unit,
+            "design_diagnostics": self.sound
+            and self.checked
+            and covered
+            and self.interval in certified
+            and not self.instrument,
+            "falsification_battery": self.ran
+            and self.passed
+            and self.negative
+            and self.gate in certified,
+            "replication": bool(self.replicated),
+            "sensitivity": bool(self.holds)
+            and (self.sensitivity is None or self.sensitivity in certified),
+        }
+
+    def shortfalls(
+        self, conditions: Mapping[str, bool], certified: Collection[str]
+    ) -> list[str]:
+        """Lists why the design conditions fall short of `confirmed`.
+
+        Args:
+            conditions: Whether each of the five conditions holds.
+            certified: The gates that carry a passing certificate.
+
+        Returns:
+            The reasons for the use of `C`, a weak instrument, an unchecked
+            adjustment set and a design gate without a certificate, in that
+            order.
+        """
+        reasons: list[str] = []
+        if not conditions["estimated_on_c"]:
+            reasons.append(
+                "one treated unit: nothing to hold out"
+                if self.unit
+                else "the estimate did not use C"
+            )
+        if self.instrument:
+            reasons.append("weak instrument: only the robust interval is valid")
+        if not self.checked:
+            reasons.append(
+                "the adjustment set is an unchecked attestation (no declared "
+                "DAG confirms it)"
+            )
+        covered = all(g in certified for g in self.gates)
+        if not covered or self.interval not in certified:
+            reasons.append("a design gate has no passing certificate")
+        return reasons
+
+    def diagnose(
+        self, conditions: Mapping[str, bool], certified: Collection[str]
+    ) -> list[str]:
+        """Lists why the falsification, replication and sensitivity fall short.
+
+        Args:
+            conditions: Whether each of the five conditions holds.
+            certified: The gates that carry a passing certificate.
+
+        Returns:
+            The reasons for the negative control and battery, the replication
+            and the sensitivity analysis, in that order.
+        """
+        reasons: list[str] = []
+        if not self.ran or not self.negative:
+            reasons.append("no negative control ran")
+        elif self.gate not in certified:
+            reasons.append("the battery has no passing certificate")
+        if self.replicated is None:
+            reasons.append("replication did not run (fewer than two strata)")
+        elif not self.replicated:
+            reasons.append("strata disagree or are heterogeneous")
+        if self.holds is None:
+            reasons.append("no sensitivity analysis was declared or possible")
+        elif not self.holds:
+            reasons.append(
+                "the sensitivity gate failed at the declared strength"
+            )
+        elif conditions["sensitivity"] is False:
+            reasons.append(
+                "the sensitivity analysis has no passing certificate"
+            )
+        return reasons
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Assignment:
     """The tier, the five conditions and the reasons for any shortfall.
 
@@ -121,164 +224,68 @@ class Assignment:
             "action": self.action,
         }
 
+    @classmethod
+    def decide(cls, facts: Inputs) -> "Assignment":
+        """Applies the tier rule.
 
-def assess(facts: Inputs, certified: Collection[str]) -> dict[str, bool]:
-    """Evaluates the five conditions of the tier rule.
+        Args:
+            facts: The facts about the run, copied from its report files.
 
-    Args:
-        facts: The facts about the run.
-        certified: The gates that carry a passing certificate.
-
-    Returns:
-        Whether each of the five conditions holds.
-    """
-    gates_ok = all(g in certified for g in facts.gates)
-    return {
-        "estimated_on_c": facts.confirmatory and not facts.unit,
-        "design_diagnostics": facts.sound
-        and facts.checked
-        and gates_ok
-        and facts.interval in certified
-        and not facts.instrument,
-        "falsification_battery": facts.ran
-        and facts.passed
-        and facts.negative
-        and facts.gate in certified,
-        "replication": bool(facts.replicated),
-        "sensitivity": bool(facts.holds)
-        and (facts.sensitivity is None or facts.sensitivity in certified),
-    }
-
-
-def shortfalls(
-    facts: Inputs, conditions: Mapping[str, bool], certified: Collection[str]
-) -> list[str]:
-    """Lists why the design conditions fall short of `confirmed`.
-
-    Args:
-        facts: The facts about the run.
-        conditions: Whether each of the five conditions holds.
-        certified: The gates that carry a passing certificate.
-
-    Returns:
-        The reasons for the use of `C`, a weak instrument, an unchecked
-        adjustment set and a design gate without a certificate, in that
-        order.
-    """
-    reasons: list[str] = []
-    if not conditions["estimated_on_c"]:
-        reasons.append(
-            "one treated unit: nothing to hold out"
-            if facts.unit
-            else "the estimate did not use C"
+        Returns:
+            The tier decision: `not_identified` with no tier when no strategy
+            was eligible; `unverified` when an assumption lacks a named
+            attestor, a design diagnostic failed or a falsification test
+            rejected; `confirmed` when all five conditions hold; otherwise
+            `attested`. For `attested` the reasons list every shortfall; for
+            `unverified` they list only the failures that caused it; they are
+            empty for `confirmed`.
+        """
+        if not facts.identified:
+            logger.info("tier: no eligible strategy, the claim is refused")
+            return cls(
+                tier=None,
+                status=NOT_IDENTIFIED,
+                conditions=dict.fromkeys(CONDITIONS, False),
+                reasons=("no eligible identification strategy",),
+                action="refuse_claim",
+            )
+        certified = set(facts.certified)
+        unnamed = [
+            a for a in facts.needed if not facts.attestors.get(a, "").strip()
+        ]
+        conditions = facts.assess(certified)
+        reasons: list[str] = []
+        if unnamed:
+            reasons.append("no named attestor for: " + ", ".join(unnamed))
+        if not facts.sound:
+            reasons.append("a design diagnostic failed")
+        if facts.ran and not facts.passed:
+            reasons.append("a falsification test rejected")
+        if reasons:
+            logger.info("tier: unverified with %d failures", len(reasons))
+            return cls(
+                tier=qualification.Tier.UNVERIFIED,
+                status="identified",
+                conditions=conditions,
+                reasons=tuple(reasons),
+                action="downgrade_tier",
+            )
+        reasons.extend(facts.shortfalls(conditions, certified))
+        reasons.extend(facts.diagnose(conditions, certified))
+        if all(conditions.values()):
+            logger.info("tier: confirmed")
+            return cls(
+                tier=qualification.Tier.CONFIRMED,
+                status="identified",
+                conditions=conditions,
+                reasons=(),
+                action="",
+            )
+        logger.info("tier: attested with %d shortfalls", len(reasons))
+        return cls(
+            tier=qualification.Tier.ATTESTED,
+            status="identified",
+            conditions=conditions,
+            reasons=tuple(reasons),
+            action="downgrade_tier",
         )
-    if facts.instrument:
-        reasons.append("weak instrument: only the robust interval is valid")
-    if not facts.checked:
-        reasons.append(
-            "the adjustment set is an unchecked attestation (no declared "
-            "DAG confirms it)"
-        )
-    gates_ok = all(g in certified for g in facts.gates)
-    if not gates_ok or facts.interval not in certified:
-        reasons.append("a design gate has no passing certificate")
-    return reasons
-
-
-def diagnose(
-    facts: Inputs, conditions: Mapping[str, bool], certified: Collection[str]
-) -> list[str]:
-    """Lists why the falsification, replication and sensitivity fall short.
-
-    Args:
-        facts: The facts about the run.
-        conditions: Whether each of the five conditions holds.
-        certified: The gates that carry a passing certificate.
-
-    Returns:
-        The reasons for the negative control and battery, the replication
-        and the sensitivity analysis, in that order.
-    """
-    reasons: list[str] = []
-    if not facts.ran or not facts.negative:
-        reasons.append("no negative control ran")
-    elif facts.gate not in certified:
-        reasons.append("the battery has no passing certificate")
-    if facts.replicated is None:
-        reasons.append("replication did not run (fewer than two strata)")
-    elif not facts.replicated:
-        reasons.append("strata disagree or are heterogeneous")
-    if facts.holds is None:
-        reasons.append("no sensitivity analysis was declared or possible")
-    elif not facts.holds:
-        reasons.append("the sensitivity gate failed at the declared strength")
-    elif conditions["sensitivity"] is False:
-        reasons.append("the sensitivity analysis has no passing certificate")
-    return reasons
-
-
-def decide(facts: Inputs) -> Assignment:
-    """Applies the tier rule.
-
-    Args:
-        facts: The facts about the run, copied from its report files.
-
-    Returns:
-        The tier decision: `not_identified` with no tier when no strategy
-        was eligible; `unverified` when an assumption lacks a named
-        attestor, a design diagnostic failed or a falsification test
-        rejected; `confirmed` when all five conditions hold; otherwise
-        `attested`. For `attested` the reasons list every shortfall; for
-        `unverified` they list only the failures that caused it; they are
-        empty for `confirmed`.
-    """
-    if not facts.identified:
-        return Assignment(
-            None,
-            NOT_IDENTIFIED,
-            dict.fromkeys(CONDITIONS, False),
-            ("no eligible identification strategy",),
-            "refuse_claim",
-        )
-    certified = set(facts.certified)
-    unnamed = [
-        a for a in facts.needed if not facts.attestors.get(a, "").strip()
-    ]
-    conditions = assess(facts, certified)
-    reasons: list[str] = []
-    if unnamed:
-        reasons.append("no named attestor for: " + ", ".join(unnamed))
-    if not facts.sound:
-        reasons.append("a design diagnostic failed")
-    if facts.ran and not facts.passed:
-        reasons.append("a falsification test rejected")
-    if reasons:
-        return Assignment(
-            qualification.Tier.UNVERIFIED,
-            "identified",
-            conditions,
-            tuple(reasons),
-            "downgrade_tier",
-        )
-    reasons.extend(shortfalls(facts, conditions, certified))
-    reasons.extend(diagnose(facts, conditions, certified))
-    if all(conditions.values()):
-        return Assignment(
-            qualification.Tier.CONFIRMED, "identified", conditions, (), ""
-        )
-    return Assignment(
-        qualification.Tier.ATTESTED,
-        "identified",
-        conditions,
-        tuple(reasons),
-        "downgrade_tier",
-    )
-
-
-CONDITIONS = (
-    "estimated_on_c",
-    "design_diagnostics",
-    "falsification_battery",
-    "replication",
-    "sensitivity",
-)
