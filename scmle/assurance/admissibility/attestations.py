@@ -52,6 +52,7 @@ from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
 import json
+import logging
 from pathlib import Path
 from typing import Any
 from typing import ClassVar
@@ -62,11 +63,14 @@ from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.contracts import records
 
+logger = logging.getLogger(__name__)
+
 WRITER = "attested legitimate predictor"
 OWN_FIELDS = ("column", "seconds")
+VERSION = 2
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Affidavit:
     """A named person's statement that one column is a legitimate predictor.
 
@@ -111,7 +115,9 @@ class Affidavit:
             stamp=provenance.Stamp.UNKNOWN,
             overwritten=provenance.Overwritten.UNKNOWN,
             definitions=(),
-            lead=provenance.Lead(provenance.Cutoff.LAG, self.seconds),
+            lead=provenance.Lead(
+                kind=provenance.Cutoff.LAG, seconds=self.seconds
+            ),
             provenance=provenance.Provenance.ATTESTED,
             availability=provenance.Availability.YES,
             attestation=self.attestation,
@@ -154,16 +160,52 @@ class Affidavit:
         if missing:
             raise errors.InputError(f"missing field(s): {missing}")
         return cls(
-            own["column"],
-            provenance.Attestation.decode(body),
-            qualification.Field(name="seconds").finite(own["seconds"]),
+            column=own["column"],
+            attestation=provenance.Attestation.decode(body),
+            seconds=qualification.Field(name="seconds").finite(own["seconds"]),
         )
 
+    @classmethod
+    def load(cls, path: str | Path) -> tuple[Self, ...]:
+        """Reads an attestation file.
 
-VERSION = 2
+        Args:
+            path: JSON file in the format of the module docstring.
+
+        Returns:
+            The attestations, in file order.
+
+        Raises:
+            ValueError: On an unreadable file, a missing or unknown schema
+                version, a malformed record or two attestations for one
+                column.
+        """
+        try:
+            document = json.loads(Path(path).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as error:
+            logger.debug("cannot read an attestation file")
+            raise errors.InputError(
+                f"cannot read attestations {path}: {error}"
+            ) from error
+        if not isinstance(document, dict) or records.KEY not in document:
+            raise errors.InputError(
+                f"attestations must be an object with schema_version {VERSION}"
+            )
+        layout = records.Version(VERSION, "attestations").load(document)
+        entries = layout.get("attestations")
+        if not isinstance(entries, list):
+            raise errors.InputError(
+                "attestations must hold a list under 'attestations'"
+            )
+        found = tuple(cls.decode(r) for r in entries)
+        names = [a.column for a in found]
+        if len(set(names)) != len(names):
+            raise errors.InputError("at most one attestation per column")
+        logger.info("read %d attestation(s)", len(found))
+        return found
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Applied:
     """What became of the attestations given to a run.
 
@@ -175,74 +217,44 @@ class Applied:
     valid: Mapping[str, Affidavit]
     rejected: Mapping[str, str]
 
+    @classmethod
+    def apply(
+        cls,
+        attestations: Sequence[Affidavit],
+        scope: str,
+        today: str,
+    ) -> Self:
+        """Separates the attestations that count from those that do not.
 
-def load(path: str | Path) -> tuple[Affidavit, ...]:
-    """Reads an attestation file.
+        Args:
+            attestations: Everything the run was given.
+            scope: The charter hash the run is bound to.
+            today: ISO date on which attestations must be valid.
 
-    Args:
-        path: JSON file in the format of the module docstring.
+        Returns:
+            The valid attestations and a reason for each rejected one, each
+            keyed by column. An attestation is rejected when its scope is
+            not `scope` or `today` falls outside its dates.
 
-    Returns:
-        The attestations, in file order.
-
-    Raises:
-        ValueError: On an unreadable file, a missing or unknown schema
-            version, a malformed record or two attestations for one column.
-    """
-    try:
-        document = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
-        raise errors.InputError(
-            f"cannot read attestations {path}: {error}"
-        ) from error
-    if not isinstance(document, dict) or records.KEY not in document:
-        raise errors.InputError(
-            f"attestations must be an object with schema_version {VERSION}"
+        Raises:
+            ValueError: If `today` is not an ISO date.
+        """
+        day = provenance.Attestation.parse(today, "today")
+        valid: dict[str, Affidavit] = {}
+        rejected: dict[str, str] = {}
+        for item in attestations:
+            given = item.attestation
+            if given.scope != scope:
+                rejected[item.column] = (
+                    f"scope {given.scope!r} is not this charter ({scope!r})"
+                )
+            elif not given.effective(day):
+                rejected[item.column] = (
+                    f"valid {given.date} to {given.expires}, not on {today}"
+                )
+            else:
+                valid[item.column] = item
+        logger.info(
+            "%d attestation(s) in force, %d rejected", len(valid), len(rejected)
         )
-    layout = records.Version(VERSION, "attestations").load(document)
-    entries = layout.get("attestations")
-    if not isinstance(entries, list):
-        raise errors.InputError(
-            "attestations must hold a list under 'attestations'"
-        )
-    found = tuple(Affidavit.decode(r) for r in entries)
-    names = [a.column for a in found]
-    if len(set(names)) != len(names):
-        raise errors.InputError("at most one attestation per column")
-    return found
-
-
-def apply(
-    attestations: Sequence[Affidavit],
-    scope: str,
-    today: str,
-) -> Applied:
-    """Separates the attestations that count from those that do not.
-
-    Args:
-        attestations: Everything the run was given.
-        scope: The charter hash the run is bound to.
-        today: ISO date on which attestations must be valid.
-
-    Returns:
-        The valid attestations and a reason for each rejected one, each
-        keyed by column. An attestation is rejected when its scope is not
-        `scope` or `today` falls outside its dates. A `today` that is not
-        an ISO date is rejected with a `ValueError`.
-    """
-    day = provenance.parse(today, "today")
-    valid: dict[str, Affidavit] = {}
-    rejected: dict[str, str] = {}
-    for item in attestations:
-        given = item.attestation
-        if given.scope != scope:
-            rejected[item.column] = (
-                f"scope {given.scope!r} is not this charter ({scope!r})"
-            )
-        elif not given.effective(day):
-            rejected[item.column] = (
-                f"valid {given.date} to {given.expires}, not on {today}"
-            )
-        else:
-            valid[item.column] = item
-    return Applied(valid, rejected)
+        return cls(valid=valid, rejected=rejected)

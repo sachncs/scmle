@@ -4,12 +4,18 @@
 """
 
 import dataclasses
+import logging
+import sys
 
 import numpy
 
+from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.assurance.ledger import budget
 from scmle.contracts import errors
 from scmle.contracts import qualification
+
+logger = logging.getLogger(__name__)
 
 DETECTOR_ID = "f4-leakage-skill"
 
@@ -55,7 +61,7 @@ BINARY_CLASSES = 2
 Splits = list[tuple[numpy.ndarray, numpy.ndarray]]
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Config:
     """Pre-registered settings of the leakage tests.
 
@@ -128,6 +134,58 @@ class Config:
         )
         qualification.Field(name="n_strata").count(self.strata, minimum=2)
         qualification.Field(name="run_seed").count(self.seed)
+
+    def adjudicate(
+        self,
+        store: certificates.Store,
+        task: str = "classification",
+        classes: int = BINARY_CLASSES,
+    ) -> certificates.Authority:
+        """Decides whether the skill test may quarantine, from the certificates.
+
+        Gating needs a current certificate whose every required leak type
+        passed, and settings equal to the certified ones (`CERTIFIED`, any
+        run seed). Only a binary classification target was certified; any
+        other target is descriptive.
+
+        Args:
+            store: Certificates on file.
+            task: `classification` or `regression`.
+            classes: Classes of a classification target.
+
+        Returns:
+            `GATING` or `DESCRIPTIVE`.
+        """
+        if task != "classification" or classes != BINARY_CLASSES:
+            return certificates.Authority.DESCRIPTIVE
+        if dataclasses.replace(self, seed=CERTIFIED.seed) != CERTIFIED:
+            logger.info("leakage settings differ from the certified ones")
+            return certificates.Authority.DESCRIPTIVE
+        digest = self.fingerprint()
+        for defect in LEAK_DEFECTS:
+            if store.status(DETECTOR_ID, digest, defect) is not (
+                certificates.Authority.GATING
+            ):
+                logger.info("no gating certificate for %s", defect)
+                return certificates.Authority.DESCRIPTIVE
+        return certificates.Authority.GATING
+
+    @classmethod
+    def fingerprint(cls) -> str:
+        """Hashes the leakage package's source, the key of its certificate.
+
+        Returns:
+            The code hash of the package and each of its loaded modules, in
+            name order, as computed by `hashing.Code`.
+        """
+        package = cls.__module__.rpartition(".")[0]
+        return hashing.Code(
+            objects=tuple(
+                sys.modules[name]
+                for name in sorted(sys.modules)
+                if name == package or name.startswith(f"{package}.")
+            )
+        ).digest()
 
 
 CERTIFIED = Config(skill=0.95, ceiling=0.9)

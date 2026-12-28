@@ -27,11 +27,14 @@ import dataclasses
 import hashlib
 import itertools
 import json
+import logging
 from typing import Any
 from typing import Self
 
 from scmle.contracts import errors
 from scmle.contracts import qualification
+
+logger = logging.getLogger(__name__)
 
 FORMAT_VERSION = 1
 STATUS = "hypothesis"
@@ -53,119 +56,177 @@ FIELDS = frozenset(
 Edge = tuple[str, str]
 
 
-def successors(edges: Iterable[Edge]) -> dict[str, set[str]]:
-    """Maps each node to the set of its children.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Graph:
+    """Directed edges among named nodes, and the queries on them.
 
-    Args:
+    Attributes:
+        nodes: Variable names.
         edges: Directed edges (parent, child).
-
-    Returns:
-        A dict from parent to the set of its children. Nodes without
-        children are absent.
     """
-    out: dict[str, set[str]] = {}
-    for parent, child in edges:
-        out.setdefault(parent, set()).add(child)
-    return out
 
+    nodes: tuple[str, ...]
+    edges: tuple[Edge, ...]
 
-def ancestry(edges: Iterable[Edge]) -> dict[str, set[str]]:
-    """Maps each node to the set of its parents.
+    def successors(self) -> dict[str, set[str]]:
+        """Maps each node to the set of its children.
 
-    Args:
-        edges: Directed edges (parent, child).
+        Returns:
+            A dict from parent to the set of its children. Nodes without
+            children are absent.
+        """
+        out: dict[str, set[str]] = {}
+        for parent, child in self.edges:
+            out.setdefault(parent, set()).add(child)
+        return out
 
-    Returns:
-        A dict from child to the set of its parents. Nodes without parents
-        are absent.
-    """
-    out: dict[str, set[str]] = {}
-    for parent, child in edges:
-        out.setdefault(child, set()).add(parent)
-    return out
+    def ancestry(self) -> dict[str, set[str]]:
+        """Maps each node to the set of its parents.
 
+        Returns:
+            A dict from child to the set of its parents. Nodes without
+            parents are absent.
+        """
+        out: dict[str, set[str]] = {}
+        for parent, child in self.edges:
+            out.setdefault(child, set()).add(parent)
+        return out
 
-def reach(start: Collection[str], step: Mapping[str, set[str]]) -> set[str]:
-    """Finds the nodes reachable by following a step relation.
+    @staticmethod
+    def reach(start: Collection[str], step: Mapping[str, set[str]]) -> set[str]:
+        """Finds the nodes reachable by following a step relation.
 
-    Args:
-        start: Nodes to start from.
-        step: Mapping from a node to the nodes one step away.
+        Args:
+            start: Nodes to start from.
+            step: Mapping from a node to the nodes one step away.
 
-    Returns:
-        Nodes reachable from `start` by one or more steps. A start node is
-        included only if a cycle leads back to it.
-    """
-    seen: set[str] = set()
-    frontier = list(start)
-    while frontier:
-        node = frontier.pop()
-        for nxt in step.get(node, ()):
-            if nxt not in seen:
+        Returns:
+            Nodes reachable from `start` by one or more steps. A start node
+            is included only if a cycle leads back to it.
+        """
+        seen: set[str] = set()
+        frontier = list(start)
+        while frontier:
+            node = frontier.pop()
+            for nxt in step.get(node, ()):
+                if nxt not in seen:
+                    seen.add(nxt)
+                    frontier.append(nxt)
+        return seen
+
+    def separated(
+        self,
+        xs: Collection[str],
+        ys: Collection[str],
+        zs: Collection[str],
+    ) -> bool:
+        """Tests d-separation of `xs` and `ys` given `zs`.
+
+        Moralises the subgraph induced by the ancestors of the three sets,
+        deletes `zs`, and asks whether `xs` still reaches `ys`.
+
+        Args:
+            xs: First set.
+            ys: Second set.
+            zs: Conditioning set.
+
+        Returns:
+            True when every path between `xs` and `ys` is blocked by `zs`.
+
+        Raises:
+            ValueError: If the three sets overlap or name unknown nodes.
+        """
+        sets = [set(xs), set(ys), set(zs)]
+        if not set().union(*sets) <= set(self.nodes):
+            raise errors.InputError("sets name nodes that are not in the graph")
+        if (sets[0] & sets[1]) or (sets[0] & sets[2]) or (sets[1] & sets[2]):
+            raise errors.InputError("the three sets must be disjoint")
+        parents = self.ancestry()
+        keep = set().union(*sets)
+        keep |= self.reach(keep, parents)
+        adjacent: dict[str, set[str]] = {n: set() for n in keep}
+        for child in keep:
+            mine = sorted(parents.get(child, set()) & keep)
+            for parent in mine:
+                adjacent[parent].add(child)
+                adjacent[child].add(parent)
+            for a, b in itertools.combinations(mine, 2):
+                adjacent[a].add(b)
+                adjacent[b].add(a)
+        blocked = sets[2]
+        seen = set(sets[0])
+        frontier = list(sets[0])
+        while frontier:
+            node = frontier.pop()
+            for nxt in adjacent[node]:
+                if nxt in blocked or nxt in seen:
+                    continue
+                if nxt in sets[1]:
+                    return False
                 seen.add(nxt)
                 frontier.append(nxt)
-    return seen
+        return True
+
+    def parents(self, node: str) -> set[str]:
+        """Finds the direct causes of a node.
+
+        Args:
+            node: The node.
+
+        Returns:
+            The set of its parents; empty if it has none.
+        """
+        return self.ancestry().get(node, set())
+
+    def children(self, node: str) -> set[str]:
+        """Finds the direct effects of a node.
+
+        Args:
+            node: The node.
+
+        Returns:
+            The set of its children; empty if it has none.
+        """
+        return self.successors().get(node, set())
+
+    def ancestors(self, node: str) -> set[str]:
+        """Finds the nodes with a directed path to a node.
+
+        Args:
+            node: The node.
+
+        Returns:
+            The set of its ancestors, not including `node`.
+        """
+        return self.reach([node], self.ancestry())
+
+    def descendants(self, node: str) -> set[str]:
+        """Finds the nodes reachable from a node by a directed path.
+
+        Args:
+            node: The node.
+
+        Returns:
+            The set of its descendants, not including `node`.
+        """
+        return self.reach([node], self.successors())
+
+    def require(self, names: Iterable[str]) -> None:
+        """Checks that every name is a node of the graph.
+
+        Args:
+            names: Names to check.
+
+        Raises:
+            ValueError: If any name is not a node.
+        """
+        unknown = sorted(set(names) - set(self.nodes))
+        if unknown:
+            raise errors.InputError(f"not nodes of the graph: {unknown}")
 
 
-def separated(
-    nodes: Collection[str],
-    edges: Collection[Edge],
-    xs: Collection[str],
-    ys: Collection[str],
-    zs: Collection[str],
-) -> bool:
-    """Tests d-separation of `xs` and `ys` given `zs` in a DAG.
-
-    Moralises the subgraph induced by the ancestors of the three sets, deletes
-    `zs`, and asks whether `xs` still reaches `ys`.
-
-    Args:
-        nodes: All nodes.
-        edges: Directed edges (parent, child).
-        xs: First set.
-        ys: Second set.
-        zs: Conditioning set.
-
-    Returns:
-        True when every path between `xs` and `ys` is blocked by `zs`.
-
-    Raises:
-        ValueError: If the three sets overlap or name unknown nodes.
-    """
-    sets = [set(xs), set(ys), set(zs)]
-    if not set().union(*sets) <= set(nodes):
-        raise errors.InputError("sets name nodes that are not in the graph")
-    if (sets[0] & sets[1]) or (sets[0] & sets[2]) or (sets[1] & sets[2]):
-        raise errors.InputError("the three sets must be disjoint")
-    parents = ancestry(edges)
-    keep = set().union(*sets)
-    keep |= reach(keep, parents)
-    adjacent: dict[str, set[str]] = {n: set() for n in keep}
-    for child in keep:
-        mine = sorted(parents.get(child, set()) & keep)
-        for parent in mine:
-            adjacent[parent].add(child)
-            adjacent[child].add(parent)
-        for a, b in itertools.combinations(mine, 2):
-            adjacent[a].add(b)
-            adjacent[b].add(a)
-    blocked = sets[2]
-    seen = set(sets[0])
-    frontier = list(sets[0])
-    while frontier:
-        node = frontier.pop()
-        for nxt in adjacent[node]:
-            if nxt in blocked or nxt in seen:
-                continue
-            if nxt in sets[1]:
-                return False
-            seen.add(nxt)
-            frontier.append(nxt)
-    return True
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class Dag:
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Dag(Graph):
     """A directed acyclic graph offered as a hypothesis.
 
     Attributes:
@@ -176,8 +237,6 @@ class Dag:
         prompt: The prompt or brief behind a draft, or "none".
     """
 
-    nodes: tuple[str, ...]
-    edges: tuple[Edge, ...]
     latent: tuple[str, ...]
     source: str
     prompt: str
@@ -209,8 +268,8 @@ class Dag:
                 raise errors.InputError("self loops are not allowed")
         if not set(self.latent) <= names:
             raise errors.InputError("latent nodes must be nodes")
-        kids = successors(self.edges)
-        if any(node in reach([node], kids) for node in self.nodes):
+        kids = self.successors()
+        if any(node in self.reach([node], kids) for node in self.nodes):
             raise errors.InputError("the graph has a cycle")
         qualification.Field(name="source").require(self.source)
         qualification.Field(name="prompt").require(self.prompt)
@@ -222,7 +281,7 @@ class Dag:
         source: str,
         prompt: str = "none",
         latent: Iterable[str] = (),
-        extra_nodes: Iterable[str] = (),
+        isolated: Iterable[str] = (),
     ) -> Self:
         """Builds a graph, sorting and de-duplicating its parts.
 
@@ -231,23 +290,23 @@ class Dag:
             source: Who or what drafted the graph.
             prompt: Prompt or brief of an LLM draft, or "none".
             latent: Unobserved nodes.
-            extra_nodes: Nodes with no edges.
+            isolated: Nodes with no edges.
 
         Returns:
             The graph. Its nodes are those of the edges, `latent` and
-            `extra_nodes`, converted to strings. A graph the constructor
+            `isolated`, converted to strings. A graph the constructor
             rejects (self loop, cycle, empty name, `source` or `prompt`)
             raises its `ValueError` here.
         """
         pairs = sorted({(str(a), str(b)) for a, b in edges})
         names = {n for pair in pairs for n in pair}
-        names |= {str(n) for n in extra_nodes} | {str(n) for n in latent}
+        names |= {str(n) for n in isolated} | {str(n) for n in latent}
         return cls(
-            tuple(sorted(names)),
-            tuple(pairs),
-            tuple(sorted({str(n) for n in latent})),
-            source,
-            prompt,
+            nodes=tuple(sorted(names)),
+            edges=tuple(pairs),
+            latent=tuple(sorted({str(n) for n in latent})),
+            source=source,
+            prompt=prompt,
         )
 
     @property
@@ -259,50 +318,6 @@ class Dag:
     def observed(self) -> tuple[str, ...]:
         """Nodes that are columns of the data."""
         return tuple(n for n in self.nodes if n not in self.latent)
-
-    def parents(self, node: str) -> set[str]:
-        """Finds the direct causes of a node.
-
-        Args:
-            node: The node.
-
-        Returns:
-            The set of its parents; empty if it has none.
-        """
-        return ancestry(self.edges).get(node, set())
-
-    def children(self, node: str) -> set[str]:
-        """Finds the direct effects of a node.
-
-        Args:
-            node: The node.
-
-        Returns:
-            The set of its children; empty if it has none.
-        """
-        return successors(self.edges).get(node, set())
-
-    def ancestors(self, node: str) -> set[str]:
-        """Finds the nodes with a directed path to a node.
-
-        Args:
-            node: The node.
-
-        Returns:
-            The set of its ancestors, not including `node`.
-        """
-        return reach([node], ancestry(self.edges))
-
-    def descendants(self, node: str) -> set[str]:
-        """Finds the nodes reachable from a node by a directed path.
-
-        Args:
-            node: The node.
-
-        Returns:
-            The set of its descendants, not including `node`.
-        """
-        return reach([node], successors(self.edges))
 
     def adjusts(
         self, treatment: str, outcome: str, adjustment: Collection[str]
@@ -329,20 +344,8 @@ class Dag:
         if chosen & ({treatment, outcome} | self.descendants(treatment)):
             return False
         cut = tuple(e for e in self.edges if e[0] != treatment)
-        return separated(self.nodes, cut, [treatment], [outcome], chosen)
-
-    def require(self, names: Iterable[str]) -> None:
-        """Checks that every name is a node of the graph.
-
-        Args:
-            names: Names to check.
-
-        Raises:
-            ValueError: If any name is not a node.
-        """
-        unknown = sorted(set(names) - set(self.nodes))
-        if unknown:
-            raise errors.InputError(f"not nodes of the graph: {unknown}")
+        graph = Graph(nodes=self.nodes, edges=cut)
+        return graph.separated([treatment], [outcome], chosen)
 
     def candidates(self, treatment: str, outcome: str) -> list[str]:
         """Lists the observed nodes that may be adjusted for.
@@ -442,6 +445,7 @@ class Dag:
                 valid graph.
         """
         if set(document) != FIELDS:
+            logger.debug("refused a dag artifact with another field set")
             raise errors.InputError(
                 "unexpected or missing field(s) in dag artifact"
             )
@@ -450,11 +454,11 @@ class Dag:
         if document["status"] != STATUS:
             raise errors.InputError("a DAG can only be stored as a hypothesis")
         graph = cls(
-            tuple(document["nodes"]),
-            tuple((str(a), str(b)) for a, b in document["edges"]),
-            tuple(document["latent"]),
-            document["source"],
-            document["prompt"],
+            nodes=tuple(document["nodes"]),
+            edges=tuple((str(a), str(b)) for a, b in document["edges"]),
+            latent=tuple(document["latent"]),
+            source=document["source"],
+            prompt=document["prompt"],
         )
         if graph.digest() != document["hash"]:
             raise errors.InputError("hash does not match the DAG content")

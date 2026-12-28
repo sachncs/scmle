@@ -46,7 +46,9 @@ def random_world(seed, n=60, entries=120):
 @pytest.mark.parametrize("seed", range(12))
 def test_join_matches_brute_force_on_random_logs(seed):
     rows, log = random_world(seed)
-    joined = asof.recall(rows, log, "key", "moment", "written_at", "value")
+    joined = asof.Changelog(
+        log=log, key="key", stamp="written_at", value="value"
+    ).recall(rows, "moment")
     expected = brute_force(rows, log)
     got = list(zip(joined["reconstructed"], joined["known_at"], strict=True))
     for (gv, gt), (ev, et) in zip(got, expected, strict=True):
@@ -65,7 +67,9 @@ def test_an_entry_written_exactly_at_the_moment_is_used():
     log = pandas.DataFrame(
         {"key": [1, 1], "written_at": [5.0, 10.0], "value": [1.0, 2.0]}
     )
-    joined = asof.recall(rows, log, "key", "moment", "written_at", "value")
+    joined = asof.Changelog(
+        log=log, key="key", stamp="written_at", value="value"
+    ).recall(rows, "moment")
     assert joined["reconstructed"].tolist() == [2.0]
 
 
@@ -74,7 +78,9 @@ def test_an_entry_just_after_the_moment_is_not_used():
     log = pandas.DataFrame(
         {"key": [1, 1], "written_at": [5.0, 10.000001], "value": [1.0, 2.0]}
     )
-    joined = asof.recall(rows, log, "key", "moment", "written_at", "value")
+    joined = asof.Changelog(
+        log=log, key="key", stamp="written_at", value="value"
+    ).recall(rows, "moment")
     assert joined["reconstructed"].tolist() == [1.0]
 
 
@@ -83,7 +89,9 @@ def test_equal_write_times_go_to_the_later_log_entry():
     log = pandas.DataFrame(
         {"key": [1, 1, 1], "written_at": [4.0, 4.0, 4.0], "value": [7, 8, 9]}
     )
-    joined = asof.recall(rows, log, "key", "moment", "written_at", "value")
+    joined = asof.Changelog(
+        log=log, key="key", stamp="written_at", value="value"
+    ).recall(rows, "moment")
     assert joined["reconstructed"].tolist() == [9]
 
 
@@ -103,11 +111,15 @@ def test_datetime_columns_agree_with_numeric_seconds():
             "value": [10, 11, 12],
         }
     )
-    joined = asof.recall(rows, log, "key", "moment", "written_at", "value")
+    joined = asof.Changelog(
+        log=log, key="key", stamp="written_at", value="value"
+    ).recall(rows, "moment")
     assert joined["reconstructed"].iloc[0] == 10
     assert not joined["has_entry"].iloc[1]
     assert joined["known_at"].iloc[0] == pytest.approx(
-        asof.convert(pandas.Series([base - pandas.Timedelta(hours=2)]))[0]
+        asof.Changelog.seconds(
+            pandas.Series([base - pandas.Timedelta(hours=2)])
+        )[0]
     )
 
 
@@ -116,18 +128,20 @@ def test_timezone_aware_times_are_accepted():
         pandas.to_datetime(["2026-01-01"]).tz_localize("UTC")
     )
     assert (
-        asof.convert(series)[0]
-        == asof.convert(pandas.Series(pandas.to_datetime(["2026-01-01"])))[0]
+        asof.Changelog.seconds(series)[0]
+        == asof.Changelog.seconds(
+            pandas.Series(pandas.to_datetime(["2026-01-01"]))
+        )[0]
     )
 
 
 def test_times_must_be_present_and_numeric_or_datetime():
     with pytest.raises(ValueError, match="missing"):
-        asof.convert(pandas.Series([1.0, numpy.nan]))
+        asof.Changelog.seconds(pandas.Series([1.0, numpy.nan]))
     with pytest.raises(ValueError, match="datetimes or numbers"):
-        asof.convert(pandas.Series(["a", "b"]))
+        asof.Changelog.seconds(pandas.Series(["a", "b"]))
     with pytest.raises(ValueError, match="datetimes or numbers"):
-        asof.convert(pandas.Series([True, False]))
+        asof.Changelog.seconds(pandas.Series([True, False]))
 
 
 def make_clean(n=40, seed=0):
@@ -151,8 +165,10 @@ def make_clean(n=40, seed=0):
 
 
 def statuses(rows, log):
-    joined = asof.recall(rows, log, "key", "moment", "written_at", "value")
-    return asof.classify(rows["stored"], joined)
+    joined = asof.Changelog(
+        log=log, key="key", stamp="written_at", value="value"
+    ).recall(rows, "moment")
+    return asof.Status.classify(rows["stored"], joined)
 
 
 @pytest.mark.parametrize("seed", range(8))
@@ -162,9 +178,9 @@ def test_planted_overwrites_are_recovered_exactly(seed):
     chosen = rng.choice(60, size=9, replace=False)
     planted = rows.copy()
     planted.loc[chosen, "stored"] = values[chosen, 2] + 1.0  # later, new value
-    flagged = asof.disagree(
-        planted, log, "key", "moment", "stored", "written_at", "value"
-    )
+    flagged = asof.Changelog(
+        log=log, key="key", stamp="written_at", value="value"
+    ).disagree(planted, "moment", "stored")
     assert set(numpy.flatnonzero(flagged)) == set(chosen)
 
 
@@ -192,4 +208,9 @@ def test_a_missing_stored_value_where_the_log_has_one_is_a_mismatch():
 def test_agreement_treats_two_missing_values_as_equal():
     left = pandas.Series([1.0, numpy.nan, numpy.nan, 2.0])
     right = pandas.Series([1.0, numpy.nan, 3.0, 5.0])
-    assert asof.agrees(left, right).tolist() == [True, True, False, False]
+    assert asof.Status.agrees(left, right).tolist() == [
+        True,
+        True,
+        False,
+        False,
+    ]

@@ -89,20 +89,20 @@ def random_dag(seed, n=6, density=0.35):
 @pytest.mark.parametrize("seed", range(60))
 def test_d_separation_matches_path_enumeration(seed):
     names, edges = random_dag(seed)
-    graph = dag.Dag.build(edges, "test", extra_nodes=names)
+    graph = dag.Dag.build(edges, "test", isolated=names)
     for x, y in itertools.combinations(names, 2):
         others = [n for n in names if n not in (x, y)]
         for size in range(len(others) + 1):
             for z in itertools.combinations(others, size):
-                assert dag.separated(
-                    graph.nodes, graph.edges, [x], [y], z
-                ) == brute_dsep(names, graph.edges, x, y, z), (edges, x, y, z)
+                assert graph.separated([x], [y], z) == brute_dsep(
+                    names, graph.edges, x, y, z
+                ), (edges, x, y, z)
 
 
 @pytest.mark.parametrize("seed", range(60))
 def test_backdoor_criterion_matches_the_definition(seed):
     names, edges = random_dag(seed, n=6, density=0.45)
-    graph = dag.Dag.build(edges, "test", extra_nodes=names)
+    graph = dag.Dag.build(edges, "test", isolated=names)
     t, y = names[0], names[1]
     others = [n for n in names if n not in (t, y)]
     for size in range(len(others) + 1):
@@ -175,11 +175,21 @@ def test_validation_rejects_cycles_loops_and_unsorted_input():
     with pytest.raises(ValueError, match="self loops"):
         dag.Dag.build([("a", "a")], "t")
     with pytest.raises(ValueError, match="sorted"):
-        dag.Dag(("b", "a"), (), (), "t", "none")
+        dag.Dag(
+            nodes=("b", "a"), edges=(), latent=(), source="t", prompt="none"
+        )
     with pytest.raises(ValueError, match="unknown node"):
-        dag.Dag(("a",), (("a", "z"),), (), "t", "none")
+        dag.Dag(
+            nodes=("a",),
+            edges=(("a", "z"),),
+            latent=(),
+            source="t",
+            prompt="none",
+        )
     with pytest.raises(ValueError, match="latent"):
-        dag.Dag(("a",), (), ("q",), "t", "none")
+        dag.Dag(
+            nodes=("a",), edges=(), latent=("q",), source="t", prompt="none"
+        )
     with pytest.raises(ValueError, match="source"):
         dag.Dag.build([("a", "b")], " ")
 
@@ -187,9 +197,9 @@ def test_validation_rejects_cycles_loops_and_unsorted_input():
 def test_separation_rejects_overlapping_or_unknown_sets():
     graph = dag.Dag.build([("a", "b")], "t")
     with pytest.raises(ValueError, match="disjoint"):
-        dag.separated(graph.nodes, graph.edges, ["a"], ["a"], [])
+        graph.separated(["a"], ["a"], [])
     with pytest.raises(ValueError, match="not in the graph"):
-        dag.separated(graph.nodes, graph.edges, ["a"], ["q"], [])
+        graph.separated(["a"], ["q"], [])
     with pytest.raises(ValueError, match="differ"):
         graph.adjusts("a", "a", [])
     with pytest.raises(ValueError, match="not nodes"):
@@ -208,7 +218,7 @@ def test_hash_is_stable_and_every_field_changes_it():
         dag.Dag.build([("a", "b")], "llm", "none"),
         dag.Dag.build([("a", "b")], "expert", "draft a DAG"),
         dag.Dag.build([("a", "b")], "expert", "none", latent=["a"]),
-        dag.Dag.build([("a", "b")], "expert", "none", extra_nodes=["z"]),
+        dag.Dag.build([("a", "b")], "expert", "none", isolated=["z"]),
     ]
     digests = {v.digest() for v in variants} | {base.digest()}
     assert len(digests) == len(variants) + 1

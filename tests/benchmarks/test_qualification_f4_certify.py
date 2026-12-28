@@ -62,7 +62,7 @@ def test_measurements_agree_with_the_certificate():
         f4_certify.MEASUREMENTS_PATH.read_text(encoding="utf-8")
     )
     store = stored()
-    (cert,) = store.current(leakage.DETECTOR_ID, leakage.fingerprint())
+    (cert,) = store.current(leakage.DETECTOR_ID, leakage.Config.fingerprint())
     for outcome in cert.outcomes:
         c = outcome.certificate
         assert c.alarms == document["suspect_false_alarms"]
@@ -169,7 +169,7 @@ def test_the_measured_verdicts_are_the_ones_the_gates_rely_on():
     }
     # So the skill test stays descriptive: gating needs every leak type.
     assert (
-        leakage.adjudication(store, leakage.CERTIFIED)
+        leakage.CERTIFIED.adjudicate(store)
         is certificates.Authority.DESCRIPTIVE
     )
     for detector in (asof.DETECTOR_ID, reconciliation.DETECTOR_ID):
@@ -223,13 +223,10 @@ def test_one_uncertified_leak_type_keeps_the_skill_test_descriptive():
     store = issued()
     assert f4_certify.problems(store) == []
     assert f4_certify.audit_labels(store)["uncertified"] == []
-    assert (
-        leakage.adjudication(store, leakage.CERTIFIED)
-        is certificates.Authority.GATING
-    )
+    assert leakage.CERTIFIED.adjudicate(store) is certificates.Authority.GATING
     store = issued(failing=("leak_noisy_copy",))
     assert (
-        leakage.adjudication(store, leakage.CERTIFIED)
+        leakage.CERTIFIED.adjudicate(store)
         is certificates.Authority.DESCRIPTIVE
     )
     assert f4_certify.problems(store) == []

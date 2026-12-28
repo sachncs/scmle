@@ -72,33 +72,35 @@ class TestLeakage:
         golden.check(
             "leakage_probe",
             {
-                "probe_leak": leakage.probe(frame["leak"], y, CLS, FAST),
-                "probe_noise": leakage.probe(frame["noise"], y, CLS, FAST),
-                "probe_grouped": leakage.probe(
+                "probe_leak": leakage.Skill.probe(frame["leak"], y, CLS, FAST),
+                "probe_noise": leakage.Skill.probe(
+                    frame["noise"], y, CLS, FAST
+                ),
+                "probe_grouped": leakage.Skill.probe(
                     frame["good"],
                     y,
                     CLS,
                     FAST,
                     groups=pandas.Series(numpy.arange(len(y)) // 4),
                 ),
-                "probe_blocked": leakage.probe(
+                "probe_blocked": leakage.Skill.probe(
                     frame["good"],
                     y,
                     CLS,
                     FAST,
-                    block_size=10,
+                    block=10,
                     gate=certificates.Authority.GATING,
                 ),
-                "probe_regression": leakage.probe(
+                "probe_regression": leakage.Skill.probe(
                     frame["good"], frame["good"] * 2 + frame["noise"], REG, FAST
                 ),
-                "condition": leakage.condition(
+                "condition": leakage.Conditional.condition(
                     frame["leak"], others, y, CLS, FAST
                 ),
-                "assess_leak": leakage.assess(
+                "assess_leak": leakage.Assessment.assess(
                     frame["leak"], others, y, CLS, FAST
                 ),
-                "assess_hole": leakage.assess(
+                "assess_hole": leakage.Assessment.assess(
                     frame["hole"], frame.iloc[:, :0], y, CLS, FAST
                 ),
             },
@@ -106,7 +108,7 @@ class TestLeakage:
 
     def test_scan(self, golden):
         frame = World.frame()
-        report = leakage.scan(frame, "y", CLS, FAST)
+        report = leakage.Assessments.scan(frame, "y", CLS, FAST)
         golden.check(
             "leakage_scan",
             {
@@ -115,31 +117,32 @@ class TestLeakage:
                 "checks": report.checks,
                 "to_dict": report.encode(),
                 "assessment_checks": [a.checks for a in report.assessments],
-                "only": leakage.scan(
+                "only": leakage.Assessments.scan(
                     frame, "y", CLS, FAST, features=["noise"]
                 ).suspects,
                 "bad": golden.outcome(
-                    leakage.scan, frame, "y", CLS, FAST, features=["y"]
+                    leakage.Assessments.scan,
+                    frame,
+                    "y",
+                    CLS,
+                    FAST,
+                    features=["y"],
                 ),
             },
         )
 
     def test_adjudication(self, golden):
         good = World.store(CODE)
-        shape = leakage.fingerprint()
+        shape = leakage.Config.fingerprint()
         golden.check(
             "leakage_adjudication",
             {
-                "empty": leakage.adjudication(
-                    certificates.Store(), leakage.CERTIFIED
+                "empty": leakage.CERTIFIED.adjudicate(certificates.Store()),
+                "stale": leakage.CERTIFIED.adjudicate(good),
+                "failed": leakage.CERTIFIED.adjudicate(
+                    World.store(CODE, passed=False)
                 ),
-                "stale": leakage.adjudication(good, leakage.CERTIFIED),
-                "failed": leakage.adjudication(
-                    World.store(CODE, passed=False), leakage.CERTIFIED
-                ),
-                "regression": leakage.adjudication(
-                    good, leakage.CERTIFIED, task=REG
-                ),
+                "regression": leakage.CERTIFIED.adjudicate(good, task=REG),
                 "fingerprint_shape": [
                     len(shape),
                     set(shape) <= set("0123456789abcdef"),
@@ -156,109 +159,109 @@ class TestLeakage:
         frame = World.frame(n=120, seed=1)
         y = frame["y"]
         rng = numpy.random.default_rng(2)
-        x = fitting.design(frame["good"])
-        yv = fitting.vectorize(y, CLS)
-        splits = fitting.carve(yv, CLS, 3, None, None, 0)
-        pred = fitting.predict(x, yv, CLS, splits, FAST, 0)
-        strata = conditional.stratify(frame["good"], frame[["noise"]], FAST)
+        classes = leakage.Target.named(CLS)
+        fit = fitting.Fitting(target=classes, cfg=FAST, blocks=fitting.Blocks())
+        x = fitting.Fitting.design(frame["good"])
+        yv = classes.vectorize(y)
+        splits = fitting.Blocks().carve(yv, classes, 3, 0)
+        pred = classes.predict(x, yv, splits, FAST, 0)
+        strata = conditional.Conditional.stratify(
+            frame["good"], frame[["noise"]], FAST
+        )
         members = [numpy.flatnonzero(strata == s) for s in numpy.unique(strata)]
         table = numpy.array([[10, 20], [30, 5]])
         golden.check(
             "leakage_parts",
             {
-                "design": fitting.design(pandas.Series(["a", "b", None, "a"])),
-                "design_numeric": fitting.design(
+                "design": fitting.Fitting.design(
+                    pandas.Series(["a", "b", None, "a"])
+                ),
+                "design_numeric": fitting.Fitting.design(
                     pandas.Series([1.0, None, 3.0])
                 ),
                 "vectorize": [
                     yv[:10],
-                    fitting.vectorize(pandas.Series([1.5, 2.5]), REG),
-                    fitting.vectorize(pandas.Series(["b", "a", "c"]), CLS),
+                    leakage.Target.named(REG).vectorize(
+                        pandas.Series([1.5, 2.5])
+                    ),
+                    classes.vectorize(pandas.Series(["b", "a", "c"])),
                 ],
                 "permute": [
-                    fitting.permute(
-                        numpy.arange(12),
-                        numpy.random.default_rng(0),
-                        None,
-                        None,
+                    fitting.Blocks().permute(12, numpy.random.default_rng(0)),
+                    fitting.Blocks(groups=numpy.arange(12) // 3).permute(
+                        12, numpy.random.default_rng(0)
                     ),
-                    fitting.permute(
-                        numpy.arange(12),
-                        numpy.random.default_rng(0),
-                        numpy.arange(12) // 3,
-                        None,
-                    ),
-                    fitting.permute(
-                        numpy.arange(12), numpy.random.default_rng(0), None, 4
+                    fitting.Blocks(block=4).permute(
+                        12, numpy.random.default_rng(0)
                     ),
                 ],
                 "carve": splits,
-                "carve_groups": fitting.carve(
-                    yv, CLS, 3, numpy.arange(120) // 6, None, 0
+                "carve_groups": fitting.Blocks(
+                    groups=numpy.arange(120) // 6
+                ).carve(yv, classes, 3, 0),
+                "carve_blocks": fitting.Blocks(block=10).carve(
+                    yv, classes, 3, 0
                 ),
-                "carve_blocks": fitting.carve(yv, CLS, 3, None, 10, 0),
                 "predict": pred,
-                "auc": fitting.auc(yv, x[:, 0]),
+                "auc": leakage.Categorical.auc(yv, x[:, 0]),
                 "auc_bad": golden.outcome(
-                    fitting.auc, numpy.zeros(4, int), numpy.arange(4.0)
+                    leakage.Categorical.auc,
+                    numpy.zeros(4, int),
+                    numpy.arange(4.0),
                 ),
-                "predictiveness": fitting.predictiveness(pred, yv, CLS),
-                "predictiveness_reg": fitting.predictiveness(
+                "predictiveness": classes.skill(pred, yv),
+                "predictiveness_reg": leakage.Target.named(REG).skill(
                     numpy.array([1.0, 2.0, 2.5]),
                     numpy.array([1.0, 2.0, 3.0]),
-                    REG,
                 ),
-                "crossfit": fitting.crossfit(x, yv, CLS, FAST, None, None, 0),
+                "crossfit": fit.crossfit(x, yv, 0),
                 "rescore": [
-                    fitting.rescore(
-                        pred, yv, CLS, members, numpy.random.default_rng(1)
-                    ),
-                    fitting.rescore(
-                        pred, yv, CLS, None, numpy.random.default_rng(1)
-                    ),
+                    fit.rescore(pred, yv, members, numpy.random.default_rng(1)),
+                    fit.rescore(pred, yv, None, numpy.random.default_rng(1)),
                 ],
-                "hedge": fitting.hedge(
-                    pred, yv, CLS, FAST, None, numpy.random.default_rng(3)
+                "hedge": fit.hedge(pred, yv, numpy.random.default_rng(3)),
+                "prepare": (
+                    str(frame["good"].name),
+                    classes.vectorize(y),
+                    None,
+                    fitting.Fitting.design(frame["good"]),
                 ),
-                "prepare": fitting.prepare(frame["good"], y, CLS, None, None),
-                "measure": fitting.measure(
+                "measure": fit.measure(
                     x,
                     yv,
-                    CLS,
-                    FAST,
-                    None,
-                    None,
                     "leakage.skill.good",
                     lambda r: (x, yv[r.permutation(len(yv))]),
                 ),
                 "significance": [
-                    fitting.significance(0.9, [0.5, 0.95, 0.7]),
-                    fitting.significance(0.4, [0.5, 0.6]),
+                    fitting.Fitting.significance(0.9, [0.5, 0.95, 0.7]),
+                    fitting.Fitting.significance(0.4, [0.5, 0.6]),
                 ],
                 "sufficient": [
-                    fitting.sufficient(yv, CLS, FAST),
-                    fitting.sufficient(yv[:10], CLS, FAST),
+                    classes.sufficient(yv, FAST),
+                    classes.sufficient(yv[:10], FAST),
                 ],
                 "stratify": strata,
-                "scramble": conditional.scramble(
+                "scramble": conditional.Conditional.scramble(
                     12, [numpy.arange(6), numpy.arange(6, 12)], rng
                 ),
-                "associate": missingness.associate(table),
+                "associate": missingness.Missingness.associate(table),
                 "bucket": [
-                    missingness.bucket(y.iloc[:8], CLS),
-                    missingness.bucket(frame["good"].iloc[:12], REG),
+                    classes.bucket(y.iloc[:8]),
+                    leakage.Target.named(REG).bucket(frame["good"].iloc[:12]),
                 ],
-                "missingness": missingness.test(frame["hole"], y, CLS, FAST),
-                "missingness_full": missingness.test(
+                "missingness": missingness.Missingness.test(
+                    frame["hole"], y, CLS, FAST
+                ),
+                "missingness_full": missingness.Missingness.test(
                     frame["good"], y, CLS, FAST
                 ),
                 "decide": {
-                    f"{s}_{p}_{g.value}": skill.decide(s, p, g)
+                    f"{s}_{p}_{g.value}": skill.Skill.decide(s, p, g)
                     for s in (True, False)
                     for p in (True, False)
                     for g in certificates.Authority
                 },
-                "summarize": skill.summarize(
+                "summarize": skill.Skill.summarize(
                     "leakage.skill.good",
                     FAST,
                     (0.8, [0.5, 0.6], 0.7, 0.9),
