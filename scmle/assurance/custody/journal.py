@@ -31,9 +31,9 @@ files can recompute together; only the key makes that detectable. The
 guarantees therefore differ:
 
 * With a key, an edited, truncated, recomputed or rolled-back journal is
-  refused, and so is one whose counter is missing (fail closed: a crash
-  between the first line and its counter, a counter folder that moved, or a
-  journal written before counters existed is refused on resume).
+  refused, and so is one whose counter is missing (fail closed: a counter
+  folder that moved, or a journal written before counters existed, is
+  refused on resume).
 * Without a key, a plain restore of older files is still refused while the
   counter remains, but a missing counter is accepted (so journals written
   before counters existed keep working), and recomputing the chain gives it
@@ -50,6 +50,16 @@ acknowledged it: `Journal.read` ignores it (and still refuses when the head
 counts it, since a counted line was flushed and cannot be cut), and the
 next `Journal.append` truncates the file to its last newline before writing,
 so the new line never joins the fragment.
+
+First append: before the first line exists there is no head to move, so a
+crash after the line is written and before its head moves would leave lines
+with no head, which reads as a deleted head. The first append therefore
+reserves its counter before it writes: a sealed counter record with count 0
+naming the first line's digest (`Counter.reserve`). A journal with no head
+is read only while its counter is that reservation (`Counter.reserved`); no
+append on it ever returned, since a returning append moves the head and then
+the counter past the reservation. A crash at any step of the first append so
+leaves either the old empty journal or the new entry, never a lost journal.
 """
 
 from collections.abc import Mapping
@@ -64,14 +74,11 @@ from typing import cast
 from typing import Self
 from typing import TypedDict
 
-import pandas
-
 from scmle import durability
 from scmle.assurance.ledger import usage
 from scmle.contracts import errors
 from scmle.contracts import events
 from scmle.contracts import signing
-from scmle.data.splitting import splitters
 
 logger = logging.getLogger(__name__)
 FOLDER = "custody"
@@ -290,7 +297,7 @@ class Counter:
             # handled: returned as the reason the rollback counter fails
             return f"has an unreadable rollback counter at {path} ({error})"
         count = record.get("count") if isinstance(record, dict) else None
-        if not isinstance(count, int) or isinstance(count, bool) or count < 1:
+        if not isinstance(count, int) or isinstance(count, bool) or count < 0:
             return f"has a malformed rollback counter at {path}"
         if record != self.sealer.counter(
             digests[0], count, str(record.get("digest"))
@@ -299,7 +306,11 @@ class Counter:
                 f"has a forged counter at {path}, or one sealed under "
                 "another signing key"
             )
-        if count > len(digests) or digests[count - 1] != record["digest"]:
+        # A count of 0 is the first append's reservation: it was cut after
+        # its head moved and before its counter did, so the head anchors.
+        if count and (
+            count > len(digests) or digests[count - 1] != record["digest"]
+        ):
             return (
                 f"was rolled back below its counter at {path} ({count} "
                 f"lines recorded, {len(digests)} present)"
@@ -321,6 +332,38 @@ class Counter:
             f"has no rollback counter at {path} (set {STORE} to the folder "
             "that holds it)"
         )
+
+    def reserve(self, first: str) -> None:
+        """Reserves the counter of a journal before its first line is written.
+
+        Args:
+            first: The digest of the first line about to be written.
+        """
+        self.move(first, 0, first)
+
+    def reserved(self, digests: list[str]) -> bool:
+        """Whether the counter is still the first append's reservation.
+
+        Only then may a journal with lines have no head (module docstring,
+        "First append"): no append on it has returned.
+
+        Args:
+            digests: The digest of every line, oldest first.
+
+        Returns:
+            True when the counter of the first line is its sealed
+            reservation, False when it is missing, unreadable or anything
+            else.
+        """
+        if not digests:
+            return False
+        path = self.path(digests[0])
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+            logger.debug("no reserved counter at %s (%s)", path, error)
+            return False
+        return bool(record == self.sealer.counter(digests[0], 0, digests[0]))
 
     def move(self, first: str, count: int, last: str) -> None:
         """Moves the counter forward to a chain that `check` accepted.
@@ -396,8 +439,8 @@ class Lines:
             os.fsync(handle.fileno())
 
 
-class Journal:
-    """The keyed, anchored, hash-chained custody record of one run.
+class Chain:
+    """Where a run's custody chain lives and how it is refused.
 
     Attributes:
         path: The journal file.
@@ -465,11 +508,17 @@ class Journal:
             details,
         )
 
+
+class Journal(Chain):
+    """The keyed, anchored, hash-chained custody record of one run."""
+
     def anchor(self, digests: list[str]) -> None:
         """Checks the chain against its sealed head and rollback counter.
 
         Lines past the head are allowed: a crash between appending a line
-        and moving the head leaves one, and it is chained like the rest.
+        and moving the head leaves one, and it is chained like the rest. A
+        journal with no head is read only while its counter is the first
+        append's reservation (`Counter.reserved`).
 
         Args:
             digests: The digest of every line, oldest first.
@@ -480,6 +529,13 @@ class Journal:
                 `Counter.check` finds the chain rolled back.
         """
         if not self.head.exists():
+            if self.counter.reserved(digests):
+                logger.warning(
+                    "custody journal %s has no head; its first append was cut "
+                    "before the head moved, and its reserved counter vouches",
+                    self.path,
+                )
+                return
             raise self.refuse(f"has no head at {self.head}")
         try:
             record = json.loads(self.head.read_text(encoding="utf-8"))
@@ -574,6 +630,9 @@ class Journal:
     def append(self, entry: Entry) -> None:
         """Adds one chained entry, flushes it, then moves the head to it.
 
+        The first entry reserves its counter before it is written (module
+        docstring, "First append").
+
         Args:
             entry: Its kind and data; the run, time and chain are added.
         """
@@ -585,12 +644,14 @@ class Journal:
                 run=self.run, time=events.Event.stamp(), previous=previous
             )
             stated = self.sealer.digest(entry)
+            first = self.sealer.digest(entries[0]) if entries else stated
+            if not entries:
+                self.counter.reserve(first)
             line = json.dumps(entry | Entry(digest=stated))
             durability.disk.append(self.path, line + "\n")
             durability.disk.sync(self.path)
             head = json.dumps(self.sealer.head(len(entries) + 1, stated))
             durability.disk.write(self.head, head.encode("utf-8"))
-            first = self.sealer.digest(entries[0]) if entries else stated
             self.counter.move(first, len(entries) + 1, stated)
 
     def current(self) -> list[Entry]:
@@ -695,79 +756,3 @@ class Journal:
                 "new run",
                 {"journal": str(self.path)},
             )
-
-
-class Custodian(splitters.Lockbox):
-    """A locked test set that records its opening before it opens.
-
-    Attributes:
-        inner: The test set it guards.
-        journal: Where the opening is recorded.
-    """
-
-    def __init__(self, inner: splitters.Lockbox, journal: Journal) -> None:
-        """Wraps a test set.
-
-        Args:
-            inner: The test set.
-            journal: The run's journal.
-        """
-        self.inner = inner
-        self.journal = journal
-
-    @property
-    def ids(self) -> tuple[int, ...]:
-        """The guarded set's row ids."""
-        return self.inner.ids
-
-    @ids.setter
-    def ids(self, value: tuple[int, ...]) -> None:
-        """Sets the guarded set's row ids."""
-        self.inner.ids = value
-
-    @property
-    def opened(self) -> bool:
-        """Whether the guarded set was released."""
-        return self.inner.opened
-
-    @opened.setter
-    def opened(self, value: bool) -> None:
-        """Sets whether the guarded set was released."""
-        self.inner.opened = value
-
-    def mint(self) -> str:
-        """Returns the guarded set's release token.
-
-        Returns:
-            The token.
-        """
-        return self.inner.mint()
-
-    def bind(self, binding: str) -> None:
-        """Binds the guarded set.
-
-        Args:
-            binding: Digest of the selection the release is meant to test.
-        """
-        self.inner.bind(binding)
-
-    def open(
-        self, token: str, binding: str | None = None
-    ) -> tuple[pandas.DataFrame, pandas.Series]:
-        """Records the opening, then releases the guarded set.
-
-        The record comes first, so a crash after the release cannot lose it.
-
-        Args:
-            token: The token from `mint`.
-            binding: The binding fixed by `bind`.
-
-        Returns:
-            Test features and labels.
-        """
-        self.journal.witness()
-        return self.inner.open(token, binding)
-
-    def close(self) -> None:
-        """Releases the guarded set's resources."""
-        self.inner.close()

@@ -9,9 +9,11 @@ the cases here.
 import hashlib
 import hmac
 import json
+import pathlib
 
 import pytest
 
+from scmle import durability
 from scmle.assurance.custody import journal
 from scmle.assurance.ledger import usage
 from scmle.contracts import errors
@@ -311,3 +313,121 @@ def test_a_moved_runs_folder_keeps_its_counter(tmp_path, monkeypatch):
     moved.admit()
     moved.witness()
     assert len(counters(tmp_path)) == 1
+
+
+class Kill(BaseException):
+    """The process killed in the middle of an append."""
+
+
+class Killer:
+    """Stands in for the disk and kills the append before one of its calls.
+
+    A first append calls the disk five times: it reserves the counter
+    (`write`), writes its line (`append`), flushes it (`sync`), moves the
+    head (`write`) and moves the counter (`write`).
+    """
+
+    def __init__(self, at, cut=False):
+        self.disk = durability.disk
+        self.at = at
+        self.cut = cut
+        self.calls = []
+
+    def step(self, name, path):
+        if len(self.calls) == self.at:
+            if self.cut:
+                data = pathlib.Path(path).read_bytes()
+                pathlib.Path(path).write_bytes(data[: len(data) // 2])
+            raise Kill(name)
+        self.calls.append(name)
+
+    def latch(self, path):
+        return self.disk.latch(path)
+
+    def write(self, path, content):
+        self.step("write", path)
+        self.disk.write(path, content)
+
+    def append(self, path, text):
+        self.step("append", path)
+        self.disk.append(path, text)
+
+    def sync(self, path):
+        self.step("sync", path)
+        self.disk.sync(path)
+
+
+FIRST = ["write", "append", "sync", "write", "write"]
+
+
+@pytest.mark.parametrize("keyed", [True, False])
+@pytest.mark.parametrize("at", range(len(FIRST) + 1))
+def test_a_first_append_killed_at_any_step_leaves_a_readable_journal(
+    tmp_path, monkeypatch, keyed, at
+):
+    if keyed:
+        monkeypatch.setenv(signing.SIGNING_KEY_ENV, KEY)
+    book = make(tmp_path)
+    killer = Killer(at)
+    monkeypatch.setattr(durability, "disk", killer)
+    if at < len(FIRST):
+        with pytest.raises(Kill):
+            book.start("cfg")
+    else:
+        book.start("cfg")
+    monkeypatch.setattr(durability, "disk", killer.disk)
+    assert killer.calls == FIRST[:at]
+    # Killed before the line was written, the journal is the old empty
+    # one; killed after, it is the new entry, head moved or not.
+    written = ["started"] if at > FIRST.index("append") else []
+    assert [e["kind"] for e in make(tmp_path).read()] == written
+    resumed = make(tmp_path)
+    if not written:
+        resumed.start("cfg")
+    resumed.witness()
+    assert [e["kind"] for e in make(tmp_path).read()] == ["started", "opened"]
+    with pytest.raises(errors.BlockedError, match="already opened"):
+        make(tmp_path).admit()
+
+
+def test_a_first_line_cut_by_power_reads_as_the_empty_journal(tmp_path):
+    book = make(tmp_path)
+    killer = Killer(FIRST.index("sync"), cut=True)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(durability, "disk", killer)
+        with pytest.raises(Kill):
+            book.start("cfg")
+    assert book.path.read_bytes() and not book.head.exists()
+    assert make(tmp_path).read() == []
+    make(tmp_path).start("cfg")
+    assert [e["kind"] for e in make(tmp_path).read()] == ["started"]
+
+
+def test_a_second_append_killed_on_a_headless_journal_is_kept(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv(signing.SIGNING_KEY_ENV, KEY)
+    # Each append is killed just before it would move the head: the first
+    # at its fourth disk call, the second (which reserves nothing) at its
+    # third.
+    for kind, at in (("started", 3), ("opened", 2)):
+        killer = Killer(at)
+        monkeypatch.setattr(durability, "disk", killer)
+        with pytest.raises(Kill):
+            make(tmp_path).append(journal.Entry(kind=kind))
+        monkeypatch.setattr(durability, "disk", killer.disk)
+    assert not make(tmp_path).head.exists()
+    assert [e["kind"] for e in make(tmp_path).read()] == ["started", "opened"]
+
+
+def test_a_head_removed_after_the_first_append_is_still_refused(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv(signing.SIGNING_KEY_ENV, KEY)
+    book = make(tmp_path)
+    book.start("cfg")
+    book.witness()
+    book.path.write_text(lines(book)[0] + "\n", encoding="utf-8")
+    book.head.unlink()
+    with pytest.raises(errors.BlockedError, match="has no head"):
+        book.read()

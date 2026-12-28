@@ -1584,9 +1584,12 @@ class Custody(Journal):
     The sealed head (`Shelf.head`) moves with the sync, after the line is
     flushed. A synced line survives every crash whole, so the head never
     counts a cut line here and `Journal.anchor`'s refusal of one
-    ("truncated or recomputed below its head") is not reached; a journal
-    with lines and no head, which a first append killed before its head
-    moved leaves, is refused ("has no head").
+    ("truncated or recomputed below its head") is not reached. The first
+    append reserves its rollback counter before it writes its line
+    (`Counter.reserve`), so a journal with lines and no head, which a first
+    append killed before its head moved leaves, is read while that
+    reservation stands (`Counter.reserved`); the head only ever moves
+    forward, so every headless state of the model has it.
 
     Its caller is the orchestrator's gate review: a resumed run consults
     every gate again, restored stages included (`Pipeline.advance`), and
@@ -1616,7 +1619,12 @@ class Custody(Journal):
         Link(
             "recover",
             "scmle.assurance.custody.journal:Journal.anchor",
-            'raise self.refuse(f"has no head at {self.head}")',
+            "if self.counter.reserved(digests):",
+        ),
+        Link(
+            "recover",
+            "scmle.assurance.custody.journal:Counter.reserved",
+            "record == self.sealer.counter(digests[0], 0, digests[0])",
         ),
         Link(
             "prepare",
@@ -1632,6 +1640,11 @@ class Custody(Journal):
             "write",
             "scmle.assurance.custody.journal:Lines.trim",
             "handle.truncate(whole)",
+        ),
+        Link(
+            "write",
+            "scmle.assurance.custody.journal:Journal.append",
+            "self.counter.reserve(first)",
         ),
         Link(
             "write",
@@ -1663,8 +1676,9 @@ class Custody(Journal):
         A last line with no newline was never flushed, so nothing
         acknowledged it and reading ignores it. Every other line must
         parse, or reading is refused with a typed `BlockedError`. Lines
-        past the head are read, but a journal with lines and no head, or
-        fewer whole lines than its head counts, is refused
+        past the head are read, and so is a journal with lines and no head,
+        whose first append reserved its counter before writing; one with
+        fewer whole lines than its head counts is refused
         (`Journal.anchor`); an empty journal with no head reads as empty.
         """
         tokens = state.tokens
@@ -1673,7 +1687,7 @@ class Custody(Journal):
             found = found[:-1]
         if None in found:
             return None
-        if (found and not state.head) or state.head > len(found):
+        if state.head > len(found):
             return None
         return [number for number in found if number is not None]
 
@@ -1709,6 +1723,26 @@ class Custody(Journal):
     def sidecars(self, real: journal.Journal) -> list[pathlib.Path]:
         """The sealed head and the rollback counters, moved after the sync."""
         return [real.head, *sorted(real.counter.folder.glob("*.json"))]
+
+    def unwind(
+        self, real: journal.Journal, sealed: dict[pathlib.Path, bytes]
+    ) -> None:
+        """Puts the head and counters back, keeping a first reservation.
+
+        `Journal.append` reserves the first line's counter before it writes
+        the line (`Counter.reserve`), so a crash after the write keeps the
+        reservation, where the generic unwind would remove it.
+
+        Args:
+            real: The real journal.
+            sealed: Each sidecar that existed then, with its bytes.
+        """
+        super().unwind(real, sealed)
+        if real.head in sealed or not real.path.exists():
+            return
+        rows = journal.Lines(real.path).read()
+        if rows:
+            real.counter.reserve(str(json.loads(rows[0])["digest"]))
 
     def append(self, real: journal.Journal, number: int) -> None:
         """Appends a checkpoint verdict naming the record."""

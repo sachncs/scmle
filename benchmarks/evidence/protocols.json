@@ -1,6 +1,6 @@
 {
   "claim": "C7",
-  "code": "ae8983dd3ec2ddc3cbb3bb3a2a2a0a9ffdf4579de7a1da400c7b3c94bad1305e",
+  "code": "105d982d79afea61af24791864a09ad8a0e025e024fc417369f423f228131456",
   "complete": true,
   "models": [
     {
@@ -117,20 +117,13 @@
       "depth": 38,
       "invariants": {
         "kept": {
-          "counterexample": [
-            "recover",
-            "prepare",
-            "write",
-            "crash, 1 of 1 tokens kept",
-            "recover"
-          ],
-          "diverged": [],
-          "holds": false
+          "holds": true
         }
       },
       "links": {
         "ack -> scmle.pipeline.engine:Pipeline.advance": true,
         "prepare -> scmle.assurance.custody.journal:Journal.append": true,
+        "recover -> scmle.assurance.custody.journal:Counter.reserved": true,
         "recover -> scmle.assurance.custody.journal:Journal.anchor": true,
         "recover -> scmle.assurance.custody.journal:Journal.parse": true,
         "recover -> scmle.assurance.custody.journal:Lines.read": true,
@@ -145,34 +138,27 @@
       "samples": {
         "diverged": [],
         "paths": 20,
-        "steps": 400
+        "steps": 397
       },
       "scope": {
         "crash": "kill",
         "crashes": 2,
         "records": 3
       },
-      "states": 507,
-      "transitions": 593
+      "states": 515,
+      "transitions": 606
     },
     {
       "depth": 38,
       "invariants": {
         "kept": {
-          "counterexample": [
-            "recover",
-            "prepare",
-            "write",
-            "crash, 1 of 1 tokens kept",
-            "recover"
-          ],
-          "diverged": [],
-          "holds": false
+          "holds": true
         }
       },
       "links": {
         "ack -> scmle.pipeline.engine:Pipeline.advance": true,
         "prepare -> scmle.assurance.custody.journal:Journal.append": true,
+        "recover -> scmle.assurance.custody.journal:Counter.reserved": true,
         "recover -> scmle.assurance.custody.journal:Journal.anchor": true,
         "recover -> scmle.assurance.custody.journal:Journal.parse": true,
         "recover -> scmle.assurance.custody.journal:Lines.read": true,
@@ -187,15 +173,15 @@
       "samples": {
         "diverged": [],
         "paths": 20,
-        "steps": 384
+        "steps": 383
       },
       "scope": {
         "crash": "power",
         "crashes": 2,
         "records": 3
       },
-      "states": 584,
-      "transitions": 728
+      "states": 595,
+      "transitions": 746
     },
     {
       "depth": 16,
@@ -275,6 +261,6 @@
     "duplicate custody verdicts are outside the model: a resumed run decides every gate again by design, and the journal is a log read latest first, so `single` is checked on the erasure journal only",
     "the journal models stop at the journal; the pipeline's events log and trial checkpoints, and the ledger, are not modelled"
   ],
-  "verdict": "fail",
+  "verdict": "pass",
   "version": 1
 }

@@ -5,6 +5,7 @@ import json
 
 import pytest
 
+from scmle.assurance.custody import custodian
 from scmle.assurance.custody import journal
 from scmle.contracts import errors
 
@@ -166,7 +167,7 @@ def test_a_custodian_records_the_opening_before_it_opens(tmp_path):
     book = make(tmp_path)
     book.start("a")
     inner = Box()
-    guard = journal.Custodian(inner, book)
+    guard = custodian.Custodian(inner, book)
     assert guard.ids == (1, 2)
     guard.ids = (3,)
     assert inner.ids == (3,)
@@ -194,7 +195,7 @@ def test_a_failed_opening_is_still_recorded(tmp_path):
             raise RuntimeError("boom")
 
     with pytest.raises(RuntimeError, match="boom"):
-        journal.Custodian(Broken(), book).open("t")
+        custodian.Custodian(Broken(), book).open("t")
     assert [e["kind"] for e in book.read()] == ["opened"]
 
 

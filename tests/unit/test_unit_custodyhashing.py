@@ -5,6 +5,7 @@ import json
 
 import pytest
 
+from scmle.assurance.custody import custodian
 from scmle.assurance.custody import journal
 from scmle.assurance.detectors import hashing
 from scmle.contracts import errors
@@ -172,7 +173,7 @@ def test_the_custodian_records_the_opening_before_releasing(tmp_path):
     book = make_journal(tmp_path)
     book.start("cfg")
     inner = Box()
-    guard = journal.Custodian(inner, book)
+    guard = custodian.Custodian(inner, book)
     assert guard.ids == (1, 2)
     guard.ids = (3,)
     assert inner.ids == (3,)

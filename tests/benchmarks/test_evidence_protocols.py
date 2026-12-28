@@ -221,24 +221,33 @@ def test_a_crash_and_a_renewal_replay_against_the_real_code(tmp_path):
 class TestCustody:
     """The custody model follows `Journal.read`, `Journal.trim` and the head."""
 
-    def test_a_first_append_killed_before_its_head_loses_the_journal(
+    def test_a_first_append_killed_before_its_head_keeps_the_journal(
         self, tmp_path
     ):
+        trace = (
+            "recover",
+            "prepare",
+            "write",
+            "crash, 1 of 1 tokens kept",
+            "recover",
+        )
         for crash in protocols.Journal.CRASHES:
             model = protocols.Custody(crash)
             verdict = protocols.explore(model)
-            assert list(verdict.broken) == ["kept"]
-            path = verdict.broken["kept"]
-            assert path.labels == (
-                "recover",
-                "prepare",
-                "write",
-                "crash, 1 of 1 tokens kept",
-                "recover",
-            )
+            assert dict(verdict.broken) == {}
+            # The trace that once lost the journal: the first line written
+            # whole, its head never moved, then recovery.
+            states = [next(iter(model.start()))]
+            for label in trace:
+                moves = dict(model.moves(states[-1]))
+                states.append(moves[label])
+            path = protocols.Path(labels=trace, states=tuple(states))
+            assert not states[-1].lost
+            assert model.scan(states[-1]) == [0]
             assert model.replay(path, tmp_path / crash) == []
-        # The same trace by hand: the first line written whole, its head
-        # never moved; the reader refuses the journal for having no head.
+        # The same trace by hand: the first append reserved its counter
+        # before writing, so a journal whose head never moved is read; once
+        # the counter moves past the reservation a missing head is refused.
         real = journal.Journal(
             tmp_path / "custody" / "run.jsonl",
             "run",
@@ -248,6 +257,9 @@ class TestCustody:
         real.head.unlink()
         with pytest.raises(errors.BlockedError, match="has no head"):
             real.read()
+        first = json.loads(journal.Lines(real.path).read()[0])["digest"]
+        real.counter.reserve(first)
+        assert [entry["kind"] for entry in real.read()] == ["started"]
 
     def test_a_cut_line_is_ignored_and_the_next_append_truncates_it(
         self, tmp_path
@@ -304,8 +316,8 @@ class TestCustody:
             for verdict in [protocols.explore(model)]
         }
         assert found == {
-            "custody journal, kill crashes": (507, ["kept"]),
-            "custody journal, power crashes": (584, ["kept"]),
+            "custody journal, kill crashes": (515, []),
+            "custody journal, power crashes": (595, []),
             "erasure journal, kill crashes": (121, []),
             "erasure journal, power crashes": (399, []),
         }
@@ -512,8 +524,8 @@ def test_a_complete_measurement_decides_and_is_written(
     monkeypatch.setattr(protocols, "models", cheap)
     document = protocols.measure()
     assert document["complete"] is True
-    # The lease holds every invariant; the verdict fails on the custody
-    # journal (a first append killed before its head moves loses it).
+    # Every model holds every invariant, the custody journal included (a
+    # first append reserves its counter before it writes its line).
     held = {
         record["model"]: all(
             outcome["holds"] for outcome in record["invariants"].values()
@@ -521,8 +533,9 @@ def test_a_complete_measurement_decides_and_is_written(
         for record in document["models"]
     }
     assert held["lease, distinct owners"] is True
-    assert held["custody journal, power crashes"] is False
-    assert document["verdict"] == "fail"
+    assert held["custody journal, power crashes"] is True
+    assert all(held.values())
+    assert document["verdict"] == "pass"
     assert [record["model"] for record in document["models"]] == [
         model.name for model in cheap()
     ]
@@ -533,6 +546,6 @@ def test_a_complete_measurement_decides_and_is_written(
     assert protocols.main(["--write"]) == 0
     written = json.loads((tmp_path / "protocols.json").read_text())
     assert json.loads(capsys.readouterr().out) == written
-    assert written["verdict"] == "fail"
+    assert written["verdict"] == "pass"
     assert protocols.main(["--check"]) == 0
     assert json.loads(capsys.readouterr().out) == {"ok": True, "problems": []}

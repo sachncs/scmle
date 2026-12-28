@@ -8,6 +8,7 @@ from typing import ClassVar
 import numpy
 import pandas
 
+from scmle.assurance.custody import custodian
 from scmle.assurance.custody import journal
 from scmle.contracts import experiments
 from scmle.contracts import models
@@ -320,7 +321,7 @@ class Assessment(summary.Summary):
         """Opens the locked rows once, bound to the frozen selection.
 
         The rows are first put in the custody of the run's journal
-        (`journal.Custodian`), which records their opening. Emits
+        (`custodian.Custodian`), which records their opening. Emits
         `test.opened` with the rows released and the split's fingerprint.
 
         Args:
@@ -334,8 +335,8 @@ class Assessment(summary.Summary):
         selected = products.require(
             board.get(selecting.Choice).selected, "selected"
         )
-        if not isinstance(split.test, journal.Custodian):
-            split.test = journal.Custodian(
+        if not isinstance(split.test, custodian.Custodian):
+            split.test = custodian.Custodian(
                 split.test,
                 journal.Journal.locate(board.services.workspace.directory),
             )

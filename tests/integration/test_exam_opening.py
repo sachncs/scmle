@@ -6,7 +6,7 @@ import pathlib
 import pytest
 import support
 
-from scmle.assurance.custody import journal
+from scmle.assurance.custody import custodian
 from scmle.contracts import errors
 from scmle.pipeline import policies
 
@@ -15,13 +15,13 @@ from scmle.pipeline import policies
 def openings(monkeypatch):
     """Counts every release of the locked rows through the custody wrapper."""
     seen = []
-    original = journal.Custodian.open
+    original = custodian.Custodian.open
 
     def counted(self, token, binding=None):
         seen.append(binding)
         return original(self, token, binding)
 
-    monkeypatch.setattr(journal.Custodian, "open", counted)
+    monkeypatch.setattr(custodian.Custodian, "open", counted)
     return seen
 
 
