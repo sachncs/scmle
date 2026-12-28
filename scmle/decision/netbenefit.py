@@ -347,16 +347,12 @@ def lowerband(
             `y`, `t_range` does not satisfy `0 < t_lo <= t_hi < 1`, or
             `alpha` is not strictly between 0 and 1. Invalid outcomes,
             actions, incumbent or `replicates` below 20 are also rejected
-            with a `ValueError` by `costs.Outcomes.pair`,
-            `costs.Outcomes.dichotomous`, `qualification.Field.count` and
-            `factorize`.
+            with a `ValueError` by `Outcomes.pair`, `Outcomes.dichotomous`,
+            `qualification.Field.count` and `factorize`.
     """
-    outcomes, actions = costs.Outcomes(y).pair(acts)
-    base = (
-        None
-        if incumbent is None
-        else costs.Outcomes.dichotomous(incumbent, "b")
-    )
+    observed = costs.Outcomes(y)
+    outcomes, actions = observed.pair(acts)
+    base = None if incumbent is None else observed.dichotomous(incumbent, "b")
     if base is not None and base.shape != outcomes.shape:
         raise errors.InputError("incumbent must have the length of y")
     low, high = t_range

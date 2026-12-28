@@ -272,7 +272,6 @@ class Comparison:
                 compared=0,
                 notes=notes,
             )
-
         # The trials share their structure, so they pair up one to one; a
         # changed status is not comparable, and a changed fold score is
         # compared by the trial means against the larger score spread
@@ -282,8 +281,7 @@ class Comparison:
             if left["status"] != right["status"]:
                 was, now = left["status"], right["status"]
                 reasons.append(f"{left['identifier']}: status {was} -> {now}")
-                exact = False
-                comparable = False
+                exact = comparable = False
                 continue
             gaps = [
                 abs(x - y)
@@ -304,8 +302,7 @@ class Comparison:
                         f"(allowed {allowed:.4g})"
                     )
         if first.selected != second.selected:
-            exact = False
-            comparable = False
+            exact = comparable = False
             reasons.append("a different candidate was selected")
         if exact:
             level = EXACT

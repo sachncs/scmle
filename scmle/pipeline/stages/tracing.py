@@ -44,7 +44,7 @@ class Tracing(bracketing.Bracketing):
             board.get(selecting.Choice).selected, "selected"
         )
         graph = lineage.Graph()
-
+        checksum = scmle.artifacts.bundle.Manifest.checksum
         split_parent = self.originate(board, store, graph)
 
         self.extend(
@@ -66,7 +66,7 @@ class Tracing(bracketing.Bracketing):
             lineage.Node(
                 identifier="model",
                 kind=lineage.Kind.MODEL,
-                digest=scmle.artifacts.bundle.Manifest.checksum(pipeline_path),
+                digest=checksum(pipeline_path),
                 attributes={"model_family": selected.model},
             ),
             ("split", "trains"),
@@ -76,9 +76,7 @@ class Tracing(bracketing.Bracketing):
             lineage.Node(
                 identifier="evaluation",
                 kind=lineage.Kind.EVALUATION,
-                digest=scmle.artifacts.bundle.Manifest.checksum(
-                    store.path("evaluation.json")
-                ),
+                digest=checksum(store.path("evaluation.json")),
                 attributes={"artifact": "evaluation.json"},
             ),
             ("model", "evaluates"),
@@ -89,9 +87,7 @@ class Tracing(bracketing.Bracketing):
             lineage.Node(
                 identifier="bundle",
                 kind=lineage.Kind.BUNDLE,
-                digest=scmle.artifacts.bundle.Manifest.checksum(
-                    model_manifest_path
-                ),
+                digest=checksum(model_manifest_path),
                 attributes={
                     "artifact": "model/" + scmle.artifacts.bundle.MANIFEST_FILE
                 },

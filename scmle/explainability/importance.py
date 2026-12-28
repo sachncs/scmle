@@ -50,10 +50,7 @@ class Importance(diagnostics.Diagnostic):
             # A drop from an undefined score is undefined: ROC AUC on rows
             # of one class (both minority rows of a binary table kept for
             # development) has no value, so no importance does either.
-            logger.debug(
-                "permutation importance is unavailable: %s is undefined",
-                inputs.metric.name,
-            )
+            logger.debug("no importance: %s is undefined", inputs.metric.name)
             return {
                 "available": False,
                 "metric": inputs.metric.name,
