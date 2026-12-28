@@ -150,14 +150,14 @@ def test_the_four_decision_files_are_registered_and_verified(tmp_path):
     assert read(result, "net_benefit.json")["rule_hash"]
     found = {
         f.name: f
-        for f in claims_audit.verify(folder).findings
+        for f in claims_audit.Audit(folder).verify().findings
         if f.name.startswith("decision files")
     }
     assert (
         found["decision files: hashes match the custody log"].status == "pass"
     )
     (folder / "policy_value.json").write_text("{}", encoding="utf-8")
-    after = claims_audit.verify(folder)
+    after = claims_audit.Audit(folder).verify()
     assert not after.ok
     assert any(
         "policy_value.json" in f.detail

@@ -51,52 +51,86 @@ def test_the_file_names_of_a_charter_run():
 
 
 def test_read_optional_returns_only_json_objects(tmp_path):
-    assert files.read(tmp_path / "none.json") is None
-    assert files.read(write(tmp_path / "a.json", [1])) is None
-    assert files.read(write(tmp_path / "b.json", {"k": 1})) == {"k": 1}
+    assert (
+        files.Claims((tmp_path / "none.json").parent).read(
+            (tmp_path / "none.json").name
+        )
+        is None
+    )
+    assert (
+        files.Claims((write(tmp_path / "a.json", [1])).parent).read(
+            (write(tmp_path / "a.json", [1])).name
+        )
+        is None
+    )
+    assert files.Claims((write(tmp_path / "b.json", {"k": 1})).parent).read(
+        (write(tmp_path / "b.json", {"k": 1})).name
+    ) == {"k": 1}
     (tmp_path / "c.json").write_text("{", encoding="utf-8")
-    assert files.read(tmp_path / "c.json") is None
+    assert (
+        files.Claims((tmp_path / "c.json").parent).read(
+            (tmp_path / "c.json").name
+        )
+        is None
+    )
 
 
 def test_admit_stamps_a_row_and_refuses_another_version():
-    row = files.admit(qualification.Claim, {"identifier": "h1", "tier": "x"})
+    row = files.Claims.admit(
+        qualification.Claim, {"identifier": "h1", "tier": "x"}
+    )
     assert row["identifier"] == "h1"
     assert row["schema_version"] == qualification.Claim.current
     with pytest.raises(errors.InputError, match="schema version 1"):
-        files.admit(qualification.Check, {"schema_version": 1})
+        files.Claims.admit(qualification.Check, {"schema_version": 1})
 
 
 def test_recall_refuses_a_missing_or_foreign_claims_file(tmp_path):
     with pytest.raises(errors.ArtifactError, match="cannot read"):
-        files.recall(tmp_path)
+        files.Claims(tmp_path).recall()
     write(tmp_path / confirm.CLAIMS_FILE, {"other": 1})
     with pytest.raises(errors.ArtifactError, match="not a claims document"):
-        files.recall(tmp_path)
+        files.Claims(tmp_path).recall()
     write(tmp_path / confirm.CLAIMS_FILE, [1])
     with pytest.raises(errors.ArtifactError, match="not a claims document"):
-        files.recall(tmp_path)
+        files.Claims(tmp_path).recall()
 
 
 def test_rehydrate_turns_a_ledger_error_into_an_artifact_error(tmp_path):
     with pytest.raises(errors.ArtifactError):
-        files.rehydrate(tmp_path)
+        files.Claims(tmp_path).rehydrate()
 
 
 def test_openings_fail_a_second_open_and_an_unopened_confirmation():
     name = "n"
-    twice = custody.openings(name, {"outcome": "x"}, 2)
-    assert twice == verdict.Finding(name, verdict.FAIL, "C was opened 2 times")
-    confirmed = {"outcome": confirm.CONFIRMED}
-    assert custody.openings(name, confirmed, 0) == verdict.Finding(
-        name, verdict.FAIL, "outcome is confirmed but C has no open event"
+    twice = custody.Custody(".", document={"outcome": "x"}).openings(name, 2)
+    assert twice == verdict.Finding(
+        name=name, status=verdict.FAIL, detail="C was opened 2 times"
     )
-    assert custody.openings(name, confirmed, 1) is None
-    assert custody.openings(name, {"outcome": "no_survivors"}, 0) == (
+    confirmed = {"outcome": confirm.CONFIRMED}
+    assert custody.Custody(".", document=confirmed).openings(
+        name, 0
+    ) == verdict.Finding(
+        name=name,
+        status=verdict.FAIL,
+        detail="outcome is confirmed but C has no open event",
+    )
+    assert custody.Custody(".", document=confirmed).openings(name, 1) is None
+    assert custody.Custody(".", document={"outcome": "no_survivors"}).openings(
+        name, 0
+    ) == (
         verdict.Finding(
-            name, verdict.PASS, "C not opened (outcome no_survivors)"
+            name=name,
+            status=verdict.PASS,
+            detail="C not opened (outcome no_survivors)",
         )
     )
-    assert custody.openings(name, {"outcome": "no_survivors"}, 1) is None
+    assert (
+        custody.Custody(".", document={"outcome": "no_survivors"}).openings(
+            name, 1
+        )
+        is None
+    )
 
 
 def frozen(detail):
@@ -110,51 +144,66 @@ def test_the_frozen_selection_must_come_once_before_the_open():
     document = {"digests": {"survivors": "s"}}
     entries = frozen({"survivors_sha256": "s"})
     names = [e["event"] for e in entries]
-    assert custody.collate(entries, names, document) is None
+    assert (
+        custody.Custody(".", document=document).collate(entries, names) is None
+    )
     reversed_entries = entries[::-1]
-    assert custody.collate(
-        reversed_entries, [e["event"] for e in reversed_entries], document
+    assert custody.Custody(".", document=document).collate(
+        reversed_entries, [e["event"] for e in reversed_entries]
     ) == ("no single selection_frozen before the open")
     doubled = [entries[0], *entries]
-    assert custody.collate(
-        doubled, [e["event"] for e in doubled], document
+    assert custody.Custody(".", document=document).collate(
+        doubled, [e["event"] for e in doubled]
     ) == ("no single selection_frozen before the open")
 
 
 def test_the_frozen_hashes_must_match_the_claims():
     entries = frozen({"survivors_sha256": "s", "family_sha256": "f"})
     names = ["selection_frozen", "open"]
-    assert custody.collate(entries, names, {"digests": {"survivors": "t"}}) == (
+    assert custody.Custody(
+        ".", document={"digests": {"survivors": "t"}}
+    ).collate(entries, names) == (
         "frozen survivor hash differs from the claims"
     )
     document = {"digests": {"survivors": "s"}, "second": {"family_sha256": "g"}}
-    assert custody.collate(entries, names, document) == (
+    assert custody.Custody(".", document=document).collate(entries, names) == (
         "frozen family hash differs from the claims"
     )
     document["second"]["family_sha256"] = "f"
-    assert custody.collate(entries, names, document) is None
+    assert (
+        custody.Custody(".", document=document).collate(entries, names) is None
+    )
 
 
 def test_custody_is_skipped_without_a_log_and_fails_on_a_broken_chain(
     tmp_path,
 ):
-    found = custody.custodial(tmp_path, {}, None)
+    found = custody.Custody(tmp_path, document={}, key=None).custodial()
     assert found.status == verdict.SKIPPED
     assert found.detail == "custody_log.jsonl is not in the run"
     write(tmp_path / files.CUSTODY_FILE, {"event": "open", "set": "C"})
-    assert custody.custodial(tmp_path, {}, None).status == verdict.FAIL
-    assert custody.audit(tmp_path, None).status == verdict.FAIL
+    assert (
+        custody.Custody(tmp_path, document={}, key=None).custodial().status
+        == verdict.FAIL
+    )
+    assert custody.Custody(tmp_path, key=None).audit().status == verdict.FAIL
     write(tmp_path / coverage_run.CLAIM_FILE, {"k": 1})
-    assert custody.corroborate(tmp_path, None).status == verdict.FAIL
+    assert (
+        custody.Coverage(tmp_path, key=None).corroborate().status
+        == verdict.FAIL
+    )
 
 
 def test_a_custody_log_that_is_not_json_fails_the_check(tmp_path):
     (tmp_path / files.CUSTODY_FILE).write_text("not json\n", encoding="utf-8")
-    found = custody.custodial(tmp_path, {}, None)
+    found = custody.Custody(tmp_path, document={}, key=None).custodial()
     assert found.status == verdict.FAIL
     assert found.detail.startswith(f"{files.CUSTODY_FILE} is not JSON lines")
     (tmp_path / files.CUSTODY_FILE).write_bytes(b"\xff\n")
-    assert custody.custodial(tmp_path, {}, None).status == verdict.FAIL
+    assert (
+        custody.Custody(tmp_path, document={}, key=None).custodial().status
+        == verdict.FAIL
+    )
 
 
 def test_tampered_names_each_unregistered_missing_or_changed_file(tmp_path):
@@ -166,45 +215,47 @@ def test_tampered_names_each_unregistered_missing_or_changed_file(tmp_path):
         second: signing.Signer.digest({"b": 2}),
         third: signing.Signer.digest({"c": 1}),
     }
-    assert custody.tampered(tmp_path, registered) == [
+    assert custody.Custody(tmp_path).tampered(registered) == [
         f"{first}: not registered",
         f"{second}: differs from the registered hash",
         f"{third}: missing",
         f"{fourth}: unreadable ({fourth} is not a JSON object)",
     ]
-    assert custody.tampered(tmp_path / "none", {}) == []
+    assert custody.Custody(tmp_path / "none").tampered({}) == []
 
 
 def test_decision_files_without_a_registration(tmp_path):
-    assert custody.audit(tmp_path, None) is None
+    assert custody.Custody(tmp_path, key=None).audit() is None
     write(tmp_path / reports.DECISION_FILES[0], {"a": 1})
-    found = custody.audit(tmp_path, None)
+    found = custody.Custody(tmp_path, key=None).audit()
     assert found == verdict.Finding(
-        "decision files: hashes match the custody log",
-        verdict.SKIPPED,
-        "the run registered no decision file hashes (older run)",
+        name="decision files: hashes match the custody log",
+        status=verdict.SKIPPED,
+        detail="the run registered no decision file hashes (older run)",
     )
 
 
 def test_coverage_report_problems(tmp_path):
     path = tmp_path / coverage_run.REPORT_FILE
-    assert custody.examine(path, "h") == []
+    assert custody.Coverage(path.parent).examine("h") == []
     write(path, {"claim_sha256": "h"})
-    assert custody.examine(path, "h") == []
-    assert custody.examine(path, None) == []
-    assert custody.examine(path, "g") == [
+    assert custody.Coverage(path.parent).examine("h") == []
+    assert custody.Coverage(path.parent).examine(None) == []
+    assert custody.Coverage(path.parent).examine("g") == [
         "coverage_report.json: names another claim"
     ]
     path.write_text("{", encoding="utf-8")
-    assert custody.examine(path, "h")[0].startswith(
-        "coverage_report.json: unreadable ("
+    assert (
+        custody.Coverage(path.parent)
+        .examine("h")[0]
+        .startswith("coverage_report.json: unreadable (")
     )
 
 
 def test_corroborate_without_claim_or_log(tmp_path):
-    assert custody.corroborate(tmp_path, None) is None
+    assert custody.Coverage(tmp_path, key=None).corroborate() is None
     write(tmp_path / coverage_run.CLAIM_FILE, {"k": 1})
-    found = custody.corroborate(tmp_path, None)
+    found = custody.Coverage(tmp_path, key=None).corroborate()
     assert found.status == verdict.SKIPPED
     assert found.detail == "custody_log.jsonl is not in the run"
 
@@ -212,18 +263,29 @@ def test_corroborate_without_claim_or_log(tmp_path):
 def test_orphaned_judges_registration_against_evaluation():
     name = "n"
     unevaluated = {"status": confirm.NOT_EVALUATED}
-    assert registration.orphaned(name, unevaluated, {"x": 1}).status == (
-        verdict.FAIL
+    assert registration.Registration.orphaned(
+        name, unevaluated, {"x": 1}
+    ).status == (verdict.FAIL)
+    assert registration.Registration.orphaned(
+        name, unevaluated, None
+    ) == verdict.Finding(
+        name=name,
+        status=verdict.SKIPPED,
+        detail="the claim could not be tested on C",
     )
-    assert registration.orphaned(name, unevaluated, None) == verdict.Finding(
-        name, verdict.SKIPPED, "the claim could not be tested on C"
-    )
-    assert registration.orphaned(name, {"status": "met"}, None) == (
+    assert registration.Registration.orphaned(
+        name, {"status": "met"}, None
+    ) == (
         verdict.Finding(
-            name, verdict.FAIL, "the claim is not registered in the ledger"
+            name=name,
+            status=verdict.FAIL,
+            detail="the claim is not registered in the ledger",
         )
     )
-    assert registration.orphaned(name, {"status": "met"}, {"x": 1}) is None
+    assert (
+        registration.Registration.orphaned(name, {"status": "met"}, {"x": 1})
+        is None
+    )
 
 
 def test_reconcile_compares_the_status_with_the_test_and_the_seal():
@@ -231,15 +293,13 @@ def test_reconcile_compares_the_status_with_the_test_and_the_seal():
         confirmation={"claims": {"coverage_nominal": {"status": "met"}}}
     )
     assert (
-        registration.reconcile(
-            {"status": "met"},
-            {"status": "met"},
-            sealed,
+        registration.Registration(".", ledger=sealed).reconcile(
+            {"status": "met"}, {"status": "met"}
         )
         == []
     )
-    assert registration.reconcile(
-        {"status": "met"}, {"status": "missed"}, ledger()
+    assert registration.Registration(".", ledger=ledger()).reconcile(
+        {"status": "met"}, {"status": "missed"}
     ) == [
         "the status does not follow from the test",
         "the status differs from the sealed ledger row",
@@ -247,24 +307,41 @@ def test_reconcile_compares_the_status_with_the_test_and_the_seal():
 
 
 def test_reconfirm_is_absent_without_a_document(tmp_path):
-    assert registration.reconfirm(tmp_path, ledger()) is None
+    assert (
+        registration.Registration(tmp_path, ledger=ledger()).reconfirm() is None
+    )
 
 
 def test_witness_compares_the_control_file_with_the_ledger(tmp_path):
     name = "negative control matches the ledger"
-    assert registration.witness(tmp_path, ledger()).status == verdict.SKIPPED
+    assert (
+        registration.Registration(tmp_path, ledger=ledger()).witness().status
+        == verdict.SKIPPED
+    )
     body = {"control": 1}
     write(tmp_path / files.CONTROL_FILE, body)
-    assert registration.witness(tmp_path, ledger()).status == verdict.SKIPPED
+    assert (
+        registration.Registration(tmp_path, ledger=ledger()).witness().status
+        == verdict.SKIPPED
+    )
     matching = ledger(control={"sha256": signing.Signer.digest(body)})
-    assert registration.witness(tmp_path, matching) == verdict.Finding(
-        name, verdict.PASS, "hash equal"
+    assert registration.Registration(
+        tmp_path, ledger=matching
+    ).witness() == verdict.Finding(
+        name=name, status=verdict.PASS, detail="hash equal"
     )
     other = ledger(control={"sha256": "0"})
-    assert registration.witness(tmp_path, other).status == verdict.FAIL
+    assert (
+        registration.Registration(tmp_path, ledger=other).witness().status
+        == verdict.FAIL
+    )
     (tmp_path / files.CONTROL_FILE).write_text("{", encoding="utf-8")
-    assert registration.witness(tmp_path, matching) == verdict.Finding(
-        name, verdict.FAIL, "negative_control.json is not JSON"
+    assert registration.Registration(
+        tmp_path, ledger=matching
+    ).witness() == verdict.Finding(
+        name=name,
+        status=verdict.FAIL,
+        detail="negative_control.json is not JSON",
     )
 
 
@@ -282,15 +359,19 @@ def test_check_registered_lists_every_disagreement(tmp_path):
         "registered_claims": {"h1": {"sha256": "x"}},
         "attachments": {"attached.json": signing.Signer.digest(attached)},
     }
-    assert registration.check(tmp_path, document, sealed) == (
+    assert registration.Registration(
+        tmp_path, document=document, ledger=sealed
+    ).check() == (
         verdict.Finding(
-            "registered claims: files hash to the sealed ledger",
-            verdict.PASS,
-            "1 claim(s), 1 file(s) bound",
+            name="registered claims: files hash to the sealed ledger",
+            status=verdict.PASS,
+            detail="1 claim(s), 1 file(s) bound",
         )
     )
     write(tmp_path / "attached.json", {"a": 2})
-    found = registration.check(tmp_path, {"registered_claims": {}}, sealed)
+    found = registration.Registration(
+        tmp_path, document={"registered_claims": {}}, ledger=sealed
+    ).check()
     assert found.detail == (
         "claims file and confirmation row differ; "
         "attached.json: differs from the sealed hash; "
@@ -298,14 +379,16 @@ def test_check_registered_lists_every_disagreement(tmp_path):
     )
     (tmp_path / "attached.json").unlink()
     sealed.claims["h2"] = {"sha256": "y", "kind": "plain"}
-    found = registration.check(tmp_path, document, sealed)
+    found = registration.Registration(
+        tmp_path, document=document, ledger=sealed
+    ).check()
     assert found.detail == (
         "h2: registration hash differs; attached.json: missing"
     )
 
 
 def test_misnamed_checks_the_baseline_registration(tmp_path):
-    assert registration.misnamed(tmp_path, ledger()) == []
+    assert registration.Registration(tmp_path, ledger=ledger()).misnamed() == []
     write(
         tmp_path / files.BASELINE_FILE,
         {"digests": {"registration": "r"}, "schema_version": 2},
@@ -315,17 +398,24 @@ def test_misnamed_checks_the_baseline_registration(tmp_path):
         "b2": {"kind": "baseline", "sha256": "s"},
         "p1": {"kind": "plain", "sha256": "t"},
     }
-    assert registration.misnamed(tmp_path, ledger(claims=claims)) == [
-        "b2: report names another registration"
-    ]
+    assert registration.Registration(
+        tmp_path, ledger=ledger(claims=claims)
+    ).misnamed() == ["b2: report names another registration"]
 
 
 def test_the_ledger_head_must_be_named():
-    found = seal.anchor({"heads": {"ledger": "abcdef0123456789"}}, ledger())
+    found = seal.Seal(
+        ".", document={"heads": {"ledger": "abcdef0123456789"}}, ledger=ledger()
+    ).anchor()
     assert found == verdict.Finding(
-        "claims file names the ledger head", verdict.PASS, "head abcdef012345"
+        name="claims file names the ledger head",
+        status=verdict.PASS,
+        detail="head abcdef012345",
     )
-    assert seal.anchor({}, ledger()).status == verdict.FAIL
+    assert (
+        seal.Seal(".", document={}, ledger=ledger()).anchor().status
+        == verdict.FAIL
+    )
 
 
 class TestAnchor:
@@ -334,44 +424,58 @@ class TestAnchor:
     def test_a_refusal_after_the_confirmation_does_not_fail_it(self):
         """A refused second opening moves the head, not the sealed hash."""
         moved = ledger(head="f" * 64, sealed="abcdef0123456789")
-        found = seal.anchor({"heads": {"ledger": "abcdef0123456789"}}, moved)
+        found = seal.Seal(
+            ".",
+            document={"heads": {"ledger": "abcdef0123456789"}},
+            ledger=moved,
+        ).anchor()
         assert found.status == verdict.PASS
-        assert seal.anchor({"heads": {"ledger": "f" * 64}}, moved).status == (
-            verdict.FAIL
-        )
+        assert seal.Seal(
+            ".", document={"heads": {"ledger": "f" * 64}}, ledger=moved
+        ).anchor().status == (verdict.FAIL)
 
     def test_an_unsealed_ledger_fails(self):
         """Without a confirmation row nothing can be named."""
-        found = seal.anchor({"heads": {"ledger": None}}, ledger(sealed=None))
+        found = seal.Seal(
+            ".",
+            document={"heads": {"ledger": None}},
+            ledger=ledger(sealed=None),
+        ).anchor()
         assert found.status == verdict.FAIL
 
 
 def test_authenticate_is_skipped_without_a_charter(tmp_path):
-    found = seal.authenticate(tmp_path, ledger(), None)
+    found = seal.Charter(tmp_path, ledger=ledger(), key=None).authenticate()
     assert found == [
         verdict.Finding(
-            "charter verifies and matches the ledger",
-            verdict.SKIPPED,
-            "analysis_charter.json is not in the run",
+            name="charter verifies and matches the ledger",
+            status=verdict.SKIPPED,
+            detail="analysis_charter.json is not in the run",
         )
     ]
 
 
 def test_ruled_compares_the_rules_used_with_the_charter():
     rules = types.SimpleNamespace(ledger="holm", confirmation="hochberg")
-    assert seal.ruled(None, ledger()).status == verdict.SKIPPED
-    assert seal.ruled(rules, ledger()) == verdict.Finding(
-        "chartered rules were used", verdict.PASS, "holm and hochberg"
+    assert (
+        seal.Charter(".", ledger=ledger()).ruled(None).status == verdict.SKIPPED
+    )
+    assert seal.Charter(".", ledger=ledger()).ruled(rules) == verdict.Finding(
+        name="chartered rules were used",
+        status=verdict.PASS,
+        detail="holm and hochberg",
     )
     used = ledger(confirmation={"rule": "hochberg"})
-    assert seal.ruled(rules, used).status == verdict.PASS
+    assert seal.Charter(".", ledger=used).ruled(rules).status == verdict.PASS
     other = ledger(confirmation={"rule": "bonferroni"})
-    assert seal.ruled(rules, other).detail == (
+    assert seal.Charter(".", ledger=other).ruled(rules).detail == (
         "ledger rule 'holm' / confirmation rule 'bonferroni' differ from "
         "the charter's 'holm' / 'hochberg'"
     )
     ledgered = ledger(header={"rule": {"rule": "bh"}})
-    assert seal.ruled(rules, ledgered).status == verdict.FAIL
+    assert (
+        seal.Charter(".", ledger=ledgered).ruled(rules).status == verdict.FAIL
+    )
 
 
 def survivors(*ids):
@@ -386,8 +490,8 @@ def test_compare_names_each_differing_header_field():
         "rule": "holm",
         "alpha": "1/20",
     }
-    assert seal.compare(document, sealed, survivors()) == []
-    assert seal.compare({}, sealed, survivors()) == [
+    assert seal.Seal(".", document=document).compare(sealed, survivors()) == []
+    assert seal.Seal(".", document={}).compare(sealed, survivors()) == [
         "survivor hash",
         "outcome",
         "rule",
@@ -396,11 +500,11 @@ def test_compare_names_each_differing_header_field():
 
 
 def test_crosscheck_needs_a_sealed_ledger():
-    found = seal.crosscheck({}, ledger())
+    found = seal.Seal(".", document={}, ledger=ledger()).crosscheck()
     assert found == verdict.Finding(
-        "claims agree with the sealed ledger",
-        verdict.FAIL,
-        "the ledger is not sealed",
+        name="claims agree with the sealed ledger",
+        status=verdict.FAIL,
+        detail="the ledger is not sealed",
     )
 
 
@@ -424,14 +528,18 @@ def test_crosscheck_agrees_on_ids_and_the_confirmed_set():
             {"identifier": "h2", "tier": "suggestive"},
         ],
     }
-    assert seal.crosscheck(document, sealed) == verdict.Finding(
-        "claims agree with the sealed ledger",
-        verdict.PASS,
-        "1 confirmed of 2 claims",
+    assert seal.Seal(
+        ".", document=document, ledger=sealed
+    ).crosscheck() == verdict.Finding(
+        name="claims agree with the sealed ledger",
+        status=verdict.PASS,
+        detail="1 confirmed of 2 claims",
     )
     document["claims"] = document["claims"][:1]
     document["second"] = {"x": 1}
-    assert seal.crosscheck(document, sealed).detail == (
+    assert seal.Seal(
+        ".", document=document, ledger=sealed
+    ).crosscheck().detail == (
         "differs from the ledger: claim ids differ from the frozen "
         "survivors, second-stage accounting"
     )
@@ -439,20 +547,25 @@ def test_crosscheck_agrees_on_ids_and_the_confirmed_set():
     sealed.confirmation["outcome"] = confirm.NO_SURVIVORS
     empty = {**document, "outcome": confirm.NO_SURVIVORS, "claims": []}
     empty.pop("second")
-    assert seal.crosscheck(empty, sealed).status == verdict.PASS
+    assert (
+        seal.Seal(".", document=empty, ledger=sealed).crosscheck().status
+        == verdict.PASS
+    )
 
 
 def test_upheld_is_true_only_for_confirmed():
-    assert seal.upheld({"tier": "confirmed"}) is True
-    assert seal.upheld({"tier": "suggestive"}) is False
-    assert seal.upheld({}) is False
+    assert seal.Seal.upheld({"tier": "confirmed"}) is True
+    assert seal.Seal.upheld({"tier": "suggestive"}) is False
+    assert seal.Seal.upheld({}) is False
 
 
 def test_rederive_replays_the_adjustment():
-    assert seal.rederive({"outcome": "no_survivors"}) == verdict.Finding(
-        "confirmation replays from the p-values on C",
-        verdict.SKIPPED,
-        "outcome is 'no_survivors'",
+    assert seal.Seal(
+        ".", document={"outcome": "no_survivors"}
+    ).rederive() == verdict.Finding(
+        name="confirmation replays from the p-values on C",
+        status=verdict.SKIPPED,
+        detail="outcome is 'no_survivors'",
     )
     document = {
         "outcome": confirm.CONFIRMED,
@@ -467,20 +580,31 @@ def test_rederive_replays_the_adjustment():
             {"identifier": "h2", "adjusted_p_value": 0.4, "tier": "suggestive"},
         ],
     }
-    assert seal.rederive(document) == verdict.Finding(
-        "confirmation replays from the p-values on C",
-        verdict.PASS,
-        "2 hypotheses, rule bonferroni",
+    assert seal.Seal(".", document=document).rederive() == verdict.Finding(
+        name="confirmation replays from the p-values on C",
+        status=verdict.PASS,
+        detail="2 hypotheses, rule bonferroni",
     )
     document["claims"][1]["adjusted_p_value"] = 0.41
-    assert seal.rederive(document).detail == "h2: adjusted p differs"
+    assert (
+        seal.Seal(".", document=document).rederive().detail
+        == "h2: adjusted p differs"
+    )
     document["claims"][1]["adjusted_p_value"] = 0.4
     document["claims"][1]["tier"] = "confirmed"
-    assert seal.rederive(document).detail == "h2: tier differs"
+    assert (
+        seal.Seal(".", document=document).rederive().detail
+        == "h2: tier differs"
+    )
     document["claims"][0]["adjusted_p_value"] = None
-    assert seal.rederive(document).detail == "h1: adjusted p differs"
-    assert seal.rederive({"outcome": confirm.CONFIRMED}).detail.startswith(
-        "cannot replay: KeyError"
+    assert (
+        seal.Seal(".", document=document).rederive().detail
+        == "h1: adjusted p differs"
+    )
+    assert (
+        seal.Seal(".", document={"outcome": confirm.CONFIRMED})
+        .rederive()
+        .detail.startswith("cannot replay: KeyError")
     )
 
 
@@ -491,9 +615,9 @@ def test_stage_two_record_problems_names_each_inconsistency():
         "family_sha256": "e",
         "survivors_sha256": "s",
     }
-    assert seal.screen(record, frozen_set, {"h1"}, ["h2"], "e") == []
+    assert seal.Seal.screen(record, frozen_set, {"h1"}, ["h2"], "e") == []
     wrong = {"family": [], "family_sha256": "x", "survivors_sha256": "y"}
-    assert seal.screen(wrong, frozen_set, {"h9"}, ["h2"], "e") == [
+    assert seal.Seal.screen(wrong, frozen_set, {"h9"}, ["h2"], "e") == [
         "a withdrawn id is not a survivor",
         "family is not survivors minus withdrawn",
         "family hash",
@@ -503,12 +627,14 @@ def test_stage_two_record_problems_names_each_inconsistency():
 
 def test_tally_checks_the_withdrawal_accounting():
     name = "second-stage accounting is consistent"
-    assert seal.tally({}, ledger()) == verdict.Finding(
-        name, verdict.SKIPPED, "no withdrawal rule ran"
+    assert seal.Seal(
+        ".", document={}, ledger=ledger()
+    ).tally() == verdict.Finding(
+        name=name, status=verdict.SKIPPED, detail="no withdrawal rule ran"
     )
-    assert seal.tally({"second": {}}, ledger()).detail == (
-        "the ledger has no frozen survivors"
-    )
+    assert seal.Seal(
+        ".", document={"second": {}}, ledger=ledger()
+    ).tally().detail == ("the ledger has no frozen survivors")
     frozen_set = survivors("h1", "h2")
     family = ["h2"]
     record = {
@@ -525,13 +651,17 @@ def test_tally_checks_the_withdrawal_accounting():
         "claims": [{"identifier": "h1", "tier": "suggestive"}],
     }
     sealed = ledger(remaining=frozen_set)
-    assert seal.tally(document, sealed) == verdict.Finding(
-        name, verdict.PASS, "1 tested, 1 withdrawn before C opened"
+    assert seal.Seal(
+        ".", document=document, ledger=sealed
+    ).tally() == verdict.Finding(
+        name=name,
+        status=verdict.PASS,
+        detail="1 tested, 1 withdrawn before C opened",
     )
     document["checks"].append({"identifier": "h1:C"})
     document["checks"].append({"identifier": "h3:C"})
     document["claims"][0]["tier"] = "confirmed"
-    assert seal.tally(document, sealed).detail == (
+    assert seal.Seal(".", document=document, ledger=sealed).tally().detail == (
         "a withdrawn survivor was tested on C; "
         "a check on C is outside the family; "
         "a withdrawn survivor is confirmed"
@@ -539,24 +669,34 @@ def test_tally_checks_the_withdrawal_accounting():
 
 
 def test_vouch_is_skipped_without_claims_or_charter(tmp_path):
-    found = attestation.vouch(tmp_path, None)
+    found = attestation.Attestation(tmp_path, key=None).vouch()
     assert found == verdict.Finding(
-        "causal attestations verify",
-        verdict.SKIPPED,
-        "no causal claims or charter file",
+        name="causal attestations verify",
+        status=verdict.SKIPPED,
+        detail="no causal claims or charter file",
     )
     write(tmp_path / files.CAUSAL_FILE, {"tier": "unverified"})
-    assert attestation.vouch(tmp_path, None).status == verdict.SKIPPED
+    assert (
+        attestation.Attestation(tmp_path, key=None).vouch().status
+        == verdict.SKIPPED
+    )
     write(tmp_path / files.CHARTER_FILE, {"charter": {"broken": True}})
-    assert attestation.vouch(tmp_path, None).status == verdict.FAIL
+    assert (
+        attestation.Attestation(tmp_path, key=None).vouch().status
+        == verdict.FAIL
+    )
 
 
 def test_vet_reports_malformed_attestations():
-    accepted, problems, unchecked = attestation.vet(
-        {"accepted": [{"nonsense": 1}]}, None, {}, None
+    accepted, problems, unchecked = attestation.Attestation(".", key=None).vet(
+        {"accepted": [{"nonsense": 1}]}, None, {}
     )
     assert accepted == {}
     assert len(problems) == 1
     assert problems[0].startswith("malformed attestation: ")
     assert unchecked is False
-    assert attestation.vet({}, None, {}, None) == ({}, [], False)
+    assert attestation.Attestation(".", key=None).vet({}, None, {}) == (
+        {},
+        [],
+        False,
+    )

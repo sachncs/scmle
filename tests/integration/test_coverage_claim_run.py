@@ -37,7 +37,7 @@ def test_the_claim_is_hashed_and_registered_before_the_test_rows_open(
     assert '"coverage_claim_registered"' in log and sha in log
     found = {
         f.name: f
-        for f in claims_audit.verify(folder).findings
+        for f in claims_audit.Audit(folder).verify().findings
         if f.name.startswith("coverage claim")
     }
     assert (
@@ -113,7 +113,9 @@ def confirmation_run(tmp_path):
 
 def finding(folder, name):
     return next(
-        f for f in claims_audit.verify(folder).findings if f.name == name
+        f
+        for f in claims_audit.Audit(folder).verify().findings
+        if f.name == name
     )
 
 

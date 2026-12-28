@@ -5,12 +5,14 @@ from scmle.artifacts.claims_audit import verdict
 
 def test_a_verification_writes_every_key():
     findings = (
-        verdict.Finding("hash", verdict.PASS, "matches"),
-        verdict.Finding("plot", verdict.SKIPPED, "absent"),
-        verdict.Finding("score", verdict.FAIL, "differs"),
+        verdict.Finding(name="hash", status=verdict.PASS, detail="matches"),
+        verdict.Finding(name="plot", status=verdict.SKIPPED, detail="absent"),
+        verdict.Finding(name="score", status=verdict.FAIL, detail="differs"),
     )
 
-    record = verdict.Verification("runs/a", findings).encode()
+    record = verdict.Verification(
+        directory="runs/a", findings=findings
+    ).encode()
 
     assert record == {
         "directory": "runs/a",
@@ -25,9 +27,13 @@ def test_a_verification_writes_every_key():
 
 
 def test_a_verification_without_failures_is_ok():
-    findings = (verdict.Finding("hash", verdict.PASS, "matches"),)
+    findings = (
+        verdict.Finding(name="hash", status=verdict.PASS, detail="matches"),
+    )
 
-    record = verdict.Verification("runs/b", findings).encode()
+    record = verdict.Verification(
+        directory="runs/b", findings=findings
+    ).encode()
 
     assert record["ok"] is True
     assert record["passed"] == 1

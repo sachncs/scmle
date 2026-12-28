@@ -1,10 +1,13 @@
 """Verdict labels and the `Finding` and `Verification` records."""
 
 import dataclasses
+import logging
 from typing import Any
 from typing import ClassVar
 
 from scmle.contracts import records
+
+logger = logging.getLogger(__name__)
 
 PASS = "pass"  # noqa: S105 -- a verdict label, not a credential # nosec B105
 FAIL = "fail"
@@ -12,7 +15,7 @@ SKIPPED = "skipped"
 TOLERANCE = 1e-12
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Finding:
     """One verification step.
 
@@ -36,9 +39,9 @@ class Finding:
         return dataclasses.asdict(self)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Verification:
-    """The result of `verify`.
+    """The result of `Audit.verify`.
 
     Attributes:
         directory: The directory verified.

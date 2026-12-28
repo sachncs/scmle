@@ -127,7 +127,9 @@ class Evidence(reader.Reader):
             facts["content"] = self.content
         run_dir = self.base / "run"
         if run_dir.is_dir():
-            verdict = claims_audit.verify(run_dir, self.keys.get("analyst"))
+            verdict = claims_audit.Audit(
+                run_dir, key=self.keys.get("analyst")
+            ).verify()
             facts["audit"] = [[f.name, f.status] for f in verdict.findings]
             for found in verdict.findings:
                 if found.status == claims_audit.FAIL:

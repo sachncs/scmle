@@ -221,7 +221,7 @@ def test_manifest_writes_single_word_keys():
 
 
 def test_verification_writes_directory():
-    written = verdict.Verification("runs/r1", ()).encode()
+    written = verdict.Verification(directory="runs/r1", findings=()).encode()
     assert written["directory"] == "runs/r1"
     assert "run_dir" not in written
 

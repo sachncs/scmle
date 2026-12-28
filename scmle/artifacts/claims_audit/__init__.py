@@ -37,58 +37,37 @@ run they describe: someone who can rewrite every file consistently can pass
 it, and the custody log is tamper-evident, not adversary-proof.
 Statistics are not recomputed from data, which the run directory does not hold.
 
-This package lists, shows and verifies; the checks live in `seal` (the
-claims file and the charter against the sealed ledger), `custody` (the
-custody log), `registration` (the claims registered by hash and the negative
-control) and `attestation` (the attestors of a causal claim), and `files` and
-`verdict` hold what they share.
+`Audit` lists, shows and verifies the claims of one run directory; it
+gathers the checks of `seal` (the claims file and the charter against the
+sealed ledger), `custody` (the custody log and the coverage claim),
+`registration` (the claims registered by hash and the negative control) and
+`attestation` (the attestors of a causal claim), and `files` and `verdict`
+hold what they share.
 """
 
-from pathlib import Path
+import logging
 from typing import Any
 
-from scmle.artifacts.claims_audit.attestation import assess
-from scmle.artifacts.claims_audit.attestation import vet
-from scmle.artifacts.claims_audit.attestation import vouch
-from scmle.artifacts.claims_audit.custody import audit
-from scmle.artifacts.claims_audit.custody import collate
-from scmle.artifacts.claims_audit.custody import corroborate
-from scmle.artifacts.claims_audit.custody import custodial
-from scmle.artifacts.claims_audit.custody import examine
-from scmle.artifacts.claims_audit.custody import openings
-from scmle.artifacts.claims_audit.custody import tampered
-from scmle.artifacts.claims_audit.files import admit
+from scmle.artifacts.claims_audit import attestation
+from scmle.artifacts.claims_audit import custody
+from scmle.artifacts.claims_audit import files
+from scmle.artifacts.claims_audit import registration
+from scmle.artifacts.claims_audit import seal
 from scmle.artifacts.claims_audit.files import BASELINE_FILE
 from scmle.artifacts.claims_audit.files import CAUSAL_FILE
 from scmle.artifacts.claims_audit.files import CHARTER_FILE
 from scmle.artifacts.claims_audit.files import CONTROL_FILE
 from scmle.artifacts.claims_audit.files import CUSTODY_FILE
-from scmle.artifacts.claims_audit.files import read
-from scmle.artifacts.claims_audit.files import recall
-from scmle.artifacts.claims_audit.files import rehydrate
-from scmle.artifacts.claims_audit.registration import check
-from scmle.artifacts.claims_audit.registration import misnamed
-from scmle.artifacts.claims_audit.registration import orphaned
-from scmle.artifacts.claims_audit.registration import reconcile
-from scmle.artifacts.claims_audit.registration import reconfirm
-from scmle.artifacts.claims_audit.registration import witness
-from scmle.artifacts.claims_audit.seal import anchor
-from scmle.artifacts.claims_audit.seal import authenticate
-from scmle.artifacts.claims_audit.seal import compare
-from scmle.artifacts.claims_audit.seal import crosscheck
-from scmle.artifacts.claims_audit.seal import rederive
-from scmle.artifacts.claims_audit.seal import screen
-from scmle.artifacts.claims_audit.seal import tally
-from scmle.artifacts.claims_audit.seal import upheld
 from scmle.artifacts.claims_audit.verdict import FAIL
 from scmle.artifacts.claims_audit.verdict import Finding
 from scmle.artifacts.claims_audit.verdict import PASS
 from scmle.artifacts.claims_audit.verdict import SKIPPED
 from scmle.artifacts.claims_audit.verdict import TOLERANCE
 from scmle.artifacts.claims_audit.verdict import Verification
-import scmle.assurance.ledger.ledger
 from scmle.contracts import errors
 from scmle.contracts import qualification
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "BASELINE_FILE",
@@ -100,253 +79,225 @@ __all__ = [
     "PASS",
     "SKIPPED",
     "TOLERANCE",
+    "Audit",
     "Finding",
     "Verification",
-    "anchor",
-    "assess",
-    "audit",
-    "authenticate",
-    "check",
-    "collate",
-    "compare",
-    "corroborate",
-    "crosscheck",
-    "custodial",
-    "enrolled",
-    "examine",
-    "inspect",
-    "inventory",
-    "locate",
-    "misnamed",
-    "openings",
-    "orphaned",
-    "read",
-    "recall",
-    "reconcile",
-    "reconfirm",
-    "rederive",
-    "rehydrate",
-    "screen",
-    "tally",
-    "tampered",
-    "upheld",
-    "verify",
-    "vet",
-    "vouch",
-    "witness",
 ]
 
 
-def locate(
-    ledger: scmle.assurance.ledger.ledger.Ledger, claim_id: str
-) -> str | None:
-    """Finds the feature a claim's hypothesis tests.
+class Audit(
+    seal.Charter,
+    seal.Seal,
+    custody.Coverage,
+    registration.Registration,
+    attestation.Attestation,
+):
+    """The claims of one charter run: listed, shown and verified."""
 
-    Args:
-        ledger: The run's ledger.
-        claim_id: The claim identifier.
+    def locate(self, claim: str) -> str | None:
+        """Finds the feature a claim's hypothesis tests.
 
-    Returns:
-        The column name, or None if the ledger has no such hypothesis.
-    """
-    hypothesis = ledger.hypotheses.get(claim_id)
-    return None if hypothesis is None else hypothesis.spec.column
+        Args:
+            claim: The claim identifier.
 
+        Returns:
+            The column name, or None if the ledger has no such hypothesis.
+        """
+        hypothesis = self.ledger.hypotheses.get(claim)
+        return None if hypothesis is None else hypothesis.spec.column
 
-def inventory(run_dir: str | Path) -> list[dict[str, Any]]:
-    """Lists the claims of a run.
+    def inventory(self) -> list[dict[str, Any]]:
+        """Lists the claims of the run.
 
-    Args:
-        run_dir: The run directory.
+        Returns:
+            One row per claim: id, feature, tier, adjusted p-value, effect
+            and whether it was withdrawn, followed by the claims registered
+            by hash.
 
-    Returns:
-        One row per claim: id, feature, tier, adjusted p-value, effect and
-        whether it was withdrawn, followed by the claims registered by hash.
-    """
-    document = recall(run_dir)
-    ledger = rehydrate(run_dir)
-    stage_two = document.get("second") or {}
-    withdrawn = stage_two.get("withdrawn", {})
-    listed = [
-        {
-            "claim_id": claim["identifier"],
-            "feature": locate(ledger, claim["identifier"]),
-            "tier": claim["tier"],
-            "adjusted_p_value": claim["adjusted_p_value"],
-            "effect": claim["effect"],
-            "withdrawn": claim["identifier"] in withdrawn,
-        }
-        for claim in (admit(qualification.Claim, c) for c in document["claims"])
-    ]
-    return listed + enrolled(run_dir, ledger)
-
-
-def enrolled(
-    run_dir: str | Path, ledger: scmle.assurance.ledger.ledger.Ledger
-) -> list[dict[str, Any]]:
-    """Lists one row per claim registered by hash (baseline, causal primary).
-
-    The tier and identification detail come from the baseline or causal report
-    file in the run directory, and the status from the sealed confirmation row.
-    A missing or unreadable report file leaves the tier `unverified` and the
-    identification None.
-
-    Args:
-        run_dir: The run directory.
-        ledger: The run's ledger.
-
-    Returns:
-        One row per registered claim, with its kind, tier (`unverified` if no
-        report states one), status and identification detail.
-    """
-    folder = Path(run_dir)
-    stated = (ledger.confirmation or {}).get("claims", {})
-    rows = []
-    for claim_id, item in ledger.claims.items():
-        record = stated.get(claim_id, {})
-        tier: str | None = None
-        detail: str | None = None
-        if item["kind"] == "baseline":
-            report = read(folder / BASELINE_FILE)
-            tier = ((report or {}).get("claim") or {}).get("tier")
-            detail = (report or {}).get("status")
-        elif item["kind"] == "causal_primary":
-            report = read(folder / CAUSAL_FILE)
-            tier = (report or {}).get("tier")
-            detail = (report or {}).get("status")
-        rows.append(
+        Raises:
+            ArtifactError: If the claims file or the ledger cannot be read.
+        """
+        document = self.document
+        withdrawn = (document.get("second") or {}).get("withdrawn", {})
+        listed = [
             {
-                "claim_id": claim_id,
-                "feature": None,
-                "kind": item["kind"],
-                "tier": tier or "unverified",
-                "status": record.get("status", "not_stated"),
-                "identification": detail,
-                "adjusted_p_value": None,
-                "effect": None,
-                "withdrawn": False,
+                "claim_id": claim["identifier"],
+                "feature": self.locate(claim["identifier"]),
+                "tier": claim["tier"],
+                "adjusted_p_value": claim["adjusted_p_value"],
+                "effect": claim["effect"],
+                "withdrawn": claim["identifier"] in withdrawn,
             }
-        )
-    return rows
+            for claim in (
+                self.admit(qualification.Claim, c) for c in document["claims"]
+            )
+        ]
+        return listed + self.enrolled()
 
+    def enrolled(self) -> list[dict[str, Any]]:
+        """Lists one row per claim registered by hash.
 
-def inspect(run_dir: str | Path, claim_id: str) -> dict[str, Any]:
-    """Shows everything the run recorded about one claim.
+        The claims registered by hash are the baseline comparison and the
+        primary causal hypothesis.
 
-    Args:
-        run_dir: The run directory.
-        claim_id: The claim identifier.
+        The tier and identification detail come from the baseline or causal
+        report file in the run directory, and the status from the sealed
+        confirmation row. A missing or unreadable report file leaves the tier
+        `unverified` and the identification None.
 
-    Returns:
-        For a claim registered by hash, its registration, status and the run
-        outcome. For another claim, the claim record, its hypothesis, the
-        exploration result, the check on `C`, any withdrawal reason and the run
-        outcome.
+        Returns:
+            One row per registered claim, with its kind, tier (`unverified`
+            if no report states one), status and identification detail.
+        """
+        stated = (self.ledger.confirmation or {}).get("claims", {})
+        rows = []
+        for claim, item in self.ledger.claims.items():
+            tier, detail = files.Enrolment.describe(item["kind"], self)
+            rows.append(
+                {
+                    "claim_id": claim,
+                    "feature": None,
+                    "kind": item["kind"],
+                    "tier": tier or "unverified",
+                    "status": stated.get(claim, {}).get("status", "not_stated"),
+                    "identification": detail,
+                    "adjusted_p_value": None,
+                    "effect": None,
+                    "withdrawn": False,
+                }
+            )
+        return rows
 
-    Raises:
-        ArtifactError: If the claim is unknown or is not in the ledger.
-    """
-    document = recall(run_dir)
-    ledger = rehydrate(run_dir)
-    if claim_id in ledger.claims:
+    def inspect(self, claim: str) -> dict[str, Any]:
+        """Shows everything the run recorded about one claim.
+
+        Args:
+            claim: The claim identifier.
+
+        Returns:
+            For a claim registered by hash, its registration, status and the
+            run outcome. For another claim, the claim record, its hypothesis,
+            the exploration result, the check on `C`, any withdrawal reason
+            and the run outcome.
+
+        Raises:
+            ArtifactError: If the claim is unknown or is not in the ledger.
+        """
+        document = self.document
+        ledger = self.ledger
+        if claim in ledger.claims:
+            return {
+                "registered": ledger.claims[claim],
+                "status": (document.get("registered_claims") or {}).get(claim),
+                "outcome": document["outcome"],
+            }
+        claims = {
+            c["identifier"]: c
+            for c in (
+                self.admit(qualification.Claim, row)
+                for row in document["claims"]
+            )
+        }
+        record = claims.get(claim)
+        if record is None:
+            known = ", ".join(claims)
+            logger.debug("the run has no such claim")
+            raise errors.ArtifactError(
+                f"no claim {claim!r}; the run has: {known or 'none'}"
+            )
+        if claim not in ledger.hypotheses or claim not in ledger.results:
+            logger.debug("the claim is not in the sealed ledger")
+            raise errors.ArtifactError(
+                f"claim {claim!r} is not in the sealed ledger"
+            )
+        result = ledger.results[claim]
         return {
-            "registered": ledger.claims[claim_id],
-            "status": (document.get("registered_claims") or {}).get(claim_id),
+            "claim": record,
+            "hypothesis": ledger.hypotheses[claim].spec.encode(),
+            "exploration": {
+                "decision": result.decision,
+                "level": str(result.level),
+                "check": None
+                if result.check is None
+                else result.check.encode(),
+            },
+            "confirmation_check": next(
+                (
+                    check
+                    for check in (
+                        self.admit(qualification.Check, c)
+                        for c in document["checks"]
+                    )
+                    if check["identifier"] == f"{claim}:C"
+                ),
+                None,
+            ),
+            "withdrawn": (document.get("second") or {})
+            .get("withdrawn", {})
+            .get(claim),
             "outcome": document["outcome"],
         }
-    claims = {
-        c["identifier"]: c
-        for c in (admit(qualification.Claim, row) for row in document["claims"])
-    }
-    claim = claims.get(claim_id)
-    if claim is None:
-        known = ", ".join(claims)
-        raise errors.ArtifactError(
-            f"no claim {claim_id!r}; the run has: {known or 'none'}"
-        )
-    if claim_id not in ledger.hypotheses or claim_id not in ledger.results:
-        raise errors.ArtifactError(
-            f"claim {claim_id!r} is not in the sealed ledger"
-        )
-    hypothesis = ledger.hypotheses[claim_id]
-    result = ledger.results[claim_id]
-    stage_two = document.get("second") or {}
-    return {
-        "claim": claim,
-        "hypothesis": hypothesis.spec.encode(),
-        "exploration": {
-            "decision": result.decision,
-            "level": str(result.level),
-            "check": None if result.check is None else result.check.encode(),
-        },
-        "confirmation_check": next(
-            (
-                check
-                for check in (
-                    admit(qualification.Check, c) for c in document["checks"]
+
+    def verify(self) -> Verification:
+        """Checks that the artifacts of the run agree with each other.
+
+        Returns:
+            Every step with its status; `ok` is false if any step failed. The
+            result holds a single failing step if the ledger cannot be
+            loaded, and stops after the claims file if that cannot be read.
+
+        Raises:
+            InputError: If the signing key is unusable.
+        """
+        directory = str(self.folder)
+        chain = "ledger chain verifies and decisions replay"
+        try:
+            ledger = self.ledger
+        except errors.ArtifactError as error:
+            # handled: returned as a failed finding naming the error
+            logger.info("claims audit: the ledger does not load")
+            return Verification(
+                directory=directory,
+                findings=(Finding(name=chain, status=FAIL, detail=str(error)),),
+            )
+        findings = [
+            Finding(
+                name=chain,
+                status=PASS,
+                detail=f"{len(ledger.rows)} rows, head {ledger.head[:12]}",
+            )
+        ]
+        try:
+            document = self.document
+        except errors.ArtifactError as error:
+            # handled: returned as a failed finding naming the error
+            logger.info("claims audit: the claims file does not read")
+            findings.append(
+                Finding(
+                    name="claims file reads", status=FAIL, detail=str(error)
                 )
-                if check["identifier"] == f"{claim_id}:C"
-            ),
-            None,
-        ),
-        "withdrawn": stage_two.get("withdrawn", {}).get(claim_id),
-        "outcome": document["outcome"],
-    }
-
-
-def verify(
-    run_dir: str | Path, signing_key: str | bytes | None = None
-) -> Verification:
-    """Checks that the artifacts of a charter run agree with each other.
-
-    Args:
-        run_dir: The run directory.
-        signing_key: Key for the charter signature, the custody log MACs and
-            the attestation signatures, or None.
-
-    Returns:
-        Every step with its status; `ok` is false if any step failed. The result
-        holds a single failing step if the ledger cannot be loaded, and stops
-        after the claims file if that cannot be read.
-    """
-    folder = Path(run_dir)
-    chain = "ledger chain verifies and decisions replay"
-    findings: list[Finding] = []
-    try:
-        ledger = scmle.assurance.ledger.ledger.Ledger.load(
-            folder / scmle.assurance.ledger.ledger.FILE_NAME
+            )
+            return Verification(directory=directory, findings=tuple(findings))
+        logger.debug(
+            "claims audit: %d claims, outcome %s",
+            len(document.get("claims", [])),
+            document.get("outcome"),
         )
-    except scmle.assurance.ledger.ledger.LedgerError as error:
-        # handled: returned as failed finding/problem/refusal with error text
-        return Verification(str(folder), (Finding(chain, FAIL, str(error)),))
-    findings.append(
-        Finding(
-            chain, PASS, f"{len(ledger.rows)} rows, head {ledger.head[:12]}"
+        findings.append(self.anchor())
+        findings.extend(self.authenticate())
+        findings.extend(
+            [self.crosscheck(), self.rederive(), self.tally(), self.custodial()]
         )
-    )
-    try:
-        document = recall(folder)
-    except errors.ArtifactError as error:
-        # handled: returned as failed finding/problem/refusal with error text
-        findings.append(Finding("claims file reads", FAIL, str(error)))
-        return Verification(str(folder), tuple(findings))
-    findings.append(anchor(document, ledger))
-    findings.extend(authenticate(folder, ledger, signing_key))
-    findings.append(crosscheck(document, ledger))
-    findings.append(rederive(document))
-    findings.append(tally(document, ledger))
-    findings.append(custodial(folder, document, signing_key))
-    if ledger.claims:
-        findings.append(check(folder, document, ledger))
-    findings.append(witness(folder, ledger))
-    findings.append(vouch(folder, signing_key))
-    decided = audit(folder, signing_key)
-    if decided is not None:
-        findings.append(decided)
-    measured = corroborate(folder, signing_key)
-    if measured is not None:
-        findings.append(measured)
-    on_c = reconfirm(folder, ledger)
-    if on_c is not None:
-        findings.append(on_c)
-    return Verification(str(folder), tuple(findings))
+        if ledger.claims:
+            findings.append(self.check())
+        findings.extend([self.witness(), self.vouch()])
+        optional = (self.audit(), self.corroborate(), self.reconfirm())
+        findings.extend(f for f in optional if f is not None)
+        result = Verification(directory=directory, findings=tuple(findings))
+        logger.info(
+            "claims audit: %d steps, %d passed, ok=%s",
+            len(findings),
+            result.verified,
+            result.ok,
+        )
+        return result

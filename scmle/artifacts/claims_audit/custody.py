@@ -1,7 +1,7 @@
 """Checks against the custody log: `C` opened, decision files, coverage."""
 
 import json
-from pathlib import Path
+import logging
 from typing import Any
 
 from scmle.artifacts.claims_audit import files
@@ -13,274 +13,302 @@ from scmle.contracts import errors
 from scmle.contracts import signing
 from scmle.decision import reports
 
-
-def openings(
-    name: str, document: dict[str, Any], opened: int
-) -> verdict.Finding | None:
-    """Judges how often `C` was opened, when that alone decides the check.
-
-    Args:
-        name: The name of the finding.
-        document: The claims document.
-        opened: The number of open events for `C` in the custody log.
-
-    Returns:
-        A failing finding if `C` was opened more than once or a confirmed
-        outcome has no single open event, a passing one if `C` was never
-        opened in a non-confirmed run, otherwise None.
-    """
-    if opened > 1:
-        return verdict.Finding(
-            name, verdict.FAIL, f"C was opened {opened} times"
-        )
-    if document.get("outcome") == confirm.CONFIRMED and opened != 1:
-        return verdict.Finding(
-            name, verdict.FAIL, "outcome is confirmed but C has no open event"
-        )
-    if opened == 0 and document.get("outcome") != confirm.CONFIRMED:
-        return verdict.Finding(
-            name, verdict.PASS, f"C not opened (outcome {document['outcome']})"
-        )
-    return None
+logger = logging.getLogger(__name__)
 
 
-def collate(
-    entries: list[dict[str, Any]],
-    names: list[str],
-    document: dict[str, Any],
-) -> str | None:
-    """Checks the `selection_frozen` event against the claims document.
+class Custody(files.Claims):
+    """Checks against the custody log: `C` opened once, decision files."""
 
-    Args:
-        entries: The custody log entries for `C`.
-        names: The event names of those entries, in order.
-        document: The claims document.
+    def journal(self) -> sealed.Journal:
+        """Opens the run's custody log.
 
-    Returns:
-        What is wrong with the frozen selection, or None if nothing is.
-    """
-    frozen = [e for e in entries if e["event"] == "selection_frozen"]
-    if len(frozen) != 1 or names.index("selection_frozen") > names.index(
-        "open"
-    ):
-        return "no single selection_frozen before the open"
-    detail = frozen[0].get("detail", {})
-    if detail.get("survivors_sha256") != document.get("digests", {}).get(
-        "survivors"
-    ):
-        return "frozen survivor hash differs from the claims"
-    record = document.get("second")
-    if (
-        record is not None
-        and detail.get("family_sha256") != record["family_sha256"]
-    ):
-        return "frozen family hash differs from the claims"
-    return None
+        Returns:
+            The verified custody log.
 
+        Raises:
+            InputError: If the signing key is unusable (the caller's input
+                error, not a finding about the run).
+            ScmleError: If the log is invalid.
+        """
+        return sealed.Journal(self.folder / files.CUSTODY_FILE, self.key)
 
-def custodial(
-    run_dir: Path,
-    document: dict[str, Any],
-    signing_key: str | bytes | None,
-) -> verdict.Finding:
-    """Checks the custody log: selection frozen first, `C` opened once.
+    def openings(self, name: str, opened: int) -> verdict.Finding | None:
+        """Judges how often `C` was opened, when that alone decides the check.
 
-    Args:
-        run_dir: The run directory.
-        document: The claims document.
-        signing_key: Key for the custody log MACs, or None.
+        Args:
+            name: The name of the finding.
+            opened: The number of open events for `C` in the custody log.
 
-    Returns:
-        A finding: skipped if there is no custody log, failing if the log is
-        invalid, `C` was opened more than once, a confirmed outcome has no open
-        event, the selection was not frozen exactly once before the open, or the
-        frozen hashes differ from the claims; otherwise passing (including a
-        non-confirmed run in which `C` was never opened).
-    """
-    name = "custody log: selection frozen before C opened, C opened once"
-    path = run_dir / files.CUSTODY_FILE
-    if not path.exists():
-        return verdict.Finding(
-            name, verdict.SKIPPED, f"{files.CUSTODY_FILE} is not in the run"
-        )
-    try:
-        log = sealed.Journal(path, signing_key)
-    except errors.InputError:
-        # ERR-20: an unusable signing key (empty) is the caller's input
-        # error and propagates, as its ValueError did before the error
-        # types were narrowed; it is not a finding about the run.
-        raise
-    except errors.ScmleError as error:
-        # handled: returned as failed finding/problem/refusal with error text
-        return verdict.Finding(name, verdict.FAIL, str(error))
-    entries = [e for e in log.entries if e.get("set") == "C"]
-    names = [e["event"] for e in entries]
-    opened = names.count("open")
-    early = openings(name, document, opened)
-    if early is not None:
-        return early
-    problem = collate(entries, names, document)
-    if problem is not None:
-        return verdict.Finding(name, verdict.FAIL, problem)
-    return verdict.Finding(
-        name, verdict.PASS, f"{len(log.entries)} entries, chain verified"
-    )
-
-
-def tampered(run_dir: Path, registered: dict[str, Any]) -> list[str]:
-    """Compares each decision file with the hash the custody log registered.
-
-    Args:
-        run_dir: The run directory.
-        registered: Registered file digests by file name.
-
-    Returns:
-        One message per file that is unreadable, unregistered, missing or
-        changed; empty if all match.
-    """
-    problems = []
-    for file_name in reports.DECISION_FILES:
-        expected = registered.get(file_name)
-        try:
-            found = reports.digest(run_dir / file_name)
-        except ValueError as error:
-            # handled: returned as failed finding/problem/refusal with error
-            # text
-            problems.append(f"{file_name}: unreadable ({error})")
-            continue
-        if expected is None and found is not None:
-            problems.append(f"{file_name}: not registered")
-        elif expected is not None and found is None:
-            problems.append(f"{file_name}: missing")
-        elif found != expected:
-            problems.append(f"{file_name}: differs from the registered hash")
-    return problems
-
-
-def audit(
-    run_dir: Path, signing_key: str | bytes | None
-) -> verdict.Finding | None:
-    """Checks that decision files hash to what the custody log registered.
-
-    Args:
-        run_dir: The run directory.
-        signing_key: Key for the custody log MACs, or None.
-
-    Returns:
-        A finding, or None when the run registered no decision files and holds
-        none. It is skipped for an older run that holds files without a
-        registration, and failing for an invalid log, a double registration, or
-        a file that is unregistered, missing, unreadable or changed.
-    """
-    name = "decision files: hashes match the custody log"
-    path = run_dir / files.CUSTODY_FILE
-    entries: list[dict[str, Any]] = []
-    if path.exists():
-        try:
-            log = sealed.Journal(path, signing_key)
-        except errors.InputError:
-            # ERR-20: an unusable signing key (empty) is the caller's input
-            # error and propagates, as its ValueError did before the error
-            # types were narrowed; it is not a finding about the run.
-            raise
-        except errors.ScmleError as error:
-            # handled: returned as failed finding/problem/refusal with error
-            # text
-            return verdict.Finding(name, verdict.FAIL, str(error))
-        entries = [
-            e
-            for e in log.entries
-            if e.get("event") == reports.REGISTRATION_EVENT
-        ]
-    present = [n for n in reports.DECISION_FILES if (run_dir / n).exists()]
-    if not entries:
-        if not present:
-            return None
-        return verdict.Finding(
-            name,
-            verdict.SKIPPED,
-            "the run registered no decision file hashes (older run)",
-        )
-    if len(entries) > 1:
-        return verdict.Finding(
-            name, verdict.FAIL, "the decision files were registered twice"
-        )
-    registered = entries[0].get("detail", {}).get("files", {})
-    problems = tampered(run_dir, registered)
-    if problems:
-        return verdict.Finding(name, verdict.FAIL, "; ".join(problems))
-    count = sum(1 for v in registered.values() if v is not None)
-    return verdict.Finding(
-        name, verdict.PASS, f"{count} file(s) hash to the registration"
-    )
-
-
-def examine(report_path: Path, claim_hash: str | None) -> list[str]:
-    """Checks that a coverage report names the registered claim.
-
-    Args:
-        report_path: Where the coverage report would be.
-        claim_hash: The hash of the claim, or None if the claim is unreadable.
-
-    Returns:
-        A message if the report exists and is unreadable or names another
-        claim; else empty.
-    """
-    if not report_path.exists():
-        return []
-    try:
-        report = json.loads(report_path.read_text(encoding="utf-8"))
-    except (
-        OSError,
-        ValueError,
-    ) as error:  # handled: returned as a problem naming the error
-        return [f"{coverage_run.REPORT_FILE}: unreadable ({error})"]
-    if claim_hash is not None and report.get("claim_sha256") != claim_hash:
-        return [f"{coverage_run.REPORT_FILE}: names another claim"]
-    return []
-
-
-def corroborate(
-    run_dir: Path, signing_key: str | bytes | None
-) -> verdict.Finding | None:
-    """Checks that the coverage claim hashes to its registration.
-
-    Args:
-        run_dir: The run directory.
-        signing_key: Key for the custody log MACs, or None.
-
-    Returns:
-        A finding, or None when the run holds neither the claim nor a coverage
-        report. It is skipped without a custody log, and failing if the log is
-        invalid, the claim is unreadable, not registered exactly once, differs
-        from the registered hash, or the report does not name the claim's hash.
-    """
-    name = "coverage claim: registered before the rows were read"
-    claim_path = run_dir / coverage_run.CLAIM_FILE
-    report_path = run_dir / coverage_run.REPORT_FILE
-    if not claim_path.exists() and not report_path.exists():
+        Returns:
+            A failing finding if `C` was opened more than once or a confirmed
+            outcome has no single open event, a passing one if `C` was never
+            opened in a non-confirmed run, otherwise None.
+        """
+        document = self.document
+        if opened > 1:
+            return verdict.Finding(
+                name=name,
+                status=verdict.FAIL,
+                detail=f"C was opened {opened} times",
+            )
+        if document.get("outcome") == confirm.CONFIRMED and opened != 1:
+            return verdict.Finding(
+                name=name,
+                status=verdict.FAIL,
+                detail="outcome is confirmed but C has no open event",
+            )
+        if opened == 0 and document.get("outcome") != confirm.CONFIRMED:
+            return verdict.Finding(
+                name=name,
+                status=verdict.PASS,
+                detail=f"C not opened (outcome {document['outcome']})",
+            )
         return None
-    log_path = run_dir / files.CUSTODY_FILE
-    problems = []
-    try:
-        claim = json.loads(claim_path.read_text(encoding="utf-8"))
-        found = signing.Signer.digest(claim)
-    except (OSError, ValueError, TypeError):
-        # handled: returned as failed finding/problem/refusal with error text
-        claim, found = None, None
-        problems.append(f"{coverage_run.CLAIM_FILE}: missing or unreadable")
-    if log_path.exists():
+
+    def collate(
+        self, entries: list[dict[str, Any]], names: list[str]
+    ) -> str | None:
+        """Checks the `selection_frozen` event against the claims document.
+
+        Args:
+            entries: The custody log entries for `C`.
+            names: The event names of those entries, in order.
+
+        Returns:
+            What is wrong with the frozen selection, or None if nothing is.
+        """
+        document = self.document
+        frozen = [e for e in entries if e["event"] == "selection_frozen"]
+        if len(frozen) != 1 or names.index("selection_frozen") > names.index(
+            "open"
+        ):
+            return "no single selection_frozen before the open"
+        detail = frozen[0].get("detail", {})
+        if detail.get("survivors_sha256") != document.get("digests", {}).get(
+            "survivors"
+        ):
+            return "frozen survivor hash differs from the claims"
+        record = document.get("second")
+        if (
+            record is not None
+            and detail.get("family_sha256") != record["family_sha256"]
+        ):
+            return "frozen family hash differs from the claims"
+        return None
+
+    def custodial(self) -> verdict.Finding:
+        """Checks the custody log: selection frozen first, `C` opened once.
+
+        Returns:
+            A finding: skipped if there is no custody log, failing if the log
+            is invalid, `C` was opened more than once, a confirmed outcome
+            has no open event, the selection was not frozen exactly once
+            before the open, or the frozen hashes differ from the claims;
+            otherwise passing (including a non-confirmed run in which `C` was
+            never opened).
+
+        Raises:
+            InputError: If the signing key is unusable.
+        """
+        name = "custody log: selection frozen before C opened, C opened once"
+        if not (self.folder / files.CUSTODY_FILE).exists():
+            return verdict.Finding(
+                name=name,
+                status=verdict.SKIPPED,
+                detail=f"{files.CUSTODY_FILE} is not in the run",
+            )
         try:
-            log = sealed.Journal(log_path, signing_key)
+            log = self.journal()
         except errors.InputError:
             # ERR-20: an unusable signing key (empty) is the caller's input
-            # error and propagates, as its ValueError did before the error
-            # types were narrowed; it is not a finding about the run.
+            # error and propagates; it is not a finding about the run.
+            raise
+        except errors.ScmleError as error:
+            # handled: returned as a failed finding naming the error
+            return verdict.Finding(
+                name=name, status=verdict.FAIL, detail=str(error)
+            )
+        entries = [e for e in log.entries if e.get("set") == "C"]
+        names = [e["event"] for e in entries]
+        early = self.openings(name, names.count("open"))
+        if early is not None:
+            return early
+        problem = self.collate(entries, names)
+        if problem is not None:
+            return verdict.Finding(
+                name=name, status=verdict.FAIL, detail=problem
+            )
+        return verdict.Finding(
+            name=name,
+            status=verdict.PASS,
+            detail=f"{len(log.entries)} entries, chain verified",
+        )
+
+    def tampered(self, registered: dict[str, Any]) -> list[str]:
+        """Compares each decision file with the hash the custody log registered.
+
+        Args:
+            registered: Registered file digests by file name.
+
+        Returns:
+            One message per file that is unreadable, unregistered, missing or
+            changed; empty if all match.
+        """
+        problems = []
+        for name in reports.DECISION_FILES:
+            expected = registered.get(name)
+            try:
+                found = reports.Folder(path=self.folder).digest(name)
+            except ValueError as error:
+                # handled: returned as a failed finding naming the error
+                problems.append(f"{name}: unreadable ({error})")
+                continue
+            if expected is None and found is not None:
+                problems.append(f"{name}: not registered")
+            elif expected is not None and found is None:
+                problems.append(f"{name}: missing")
+            elif found != expected:
+                problems.append(f"{name}: differs from the registered hash")
+        return problems
+
+    def audit(self) -> verdict.Finding | None:
+        """Checks that decision files hash to what the custody log registered.
+
+        Returns:
+            A finding, or None when the run registered no decision files and
+            holds none. It is skipped for a run that holds files without a
+            registration (a run without a custody vault), and failing for an
+            invalid log, a double registration, or a file that is
+            unregistered, missing, unreadable or changed.
+
+        Raises:
+            InputError: If the signing key is unusable.
+        """
+        name = "decision files: hashes match the custody log"
+        entries: list[dict[str, Any]] = []
+        if (self.folder / files.CUSTODY_FILE).exists():
+            try:
+                log = self.journal()
+            except errors.InputError:
+                # ERR-20: an unusable signing key (empty) is the caller's
+                # input error and propagates; it is not a finding about the
+                # run.
+                raise
+            except errors.ScmleError as error:
+                # handled: returned as a failed finding naming the error
+                return verdict.Finding(
+                    name=name, status=verdict.FAIL, detail=str(error)
+                )
+            entries = [
+                e
+                for e in log.entries
+                if e.get("event") == reports.REGISTRATION_EVENT
+            ]
+        present = [
+            n for n in reports.DECISION_FILES if (self.folder / n).exists()
+        ]
+        if not entries:
+            if not present:
+                return None
+            return verdict.Finding(
+                name=name,
+                status=verdict.SKIPPED,
+                detail="the run registered no decision file hashes (older run)",
+            )
+        if len(entries) > 1:
+            return verdict.Finding(
+                name=name,
+                status=verdict.FAIL,
+                detail="the decision files were registered twice",
+            )
+        registered = entries[0].get("detail", {}).get("files", {})
+        problems = self.tampered(registered)
+        if problems:
+            return verdict.Finding(
+                name=name, status=verdict.FAIL, detail="; ".join(problems)
+            )
+        count = sum(1 for v in registered.values() if v is not None)
+        return verdict.Finding(
+            name=name,
+            status=verdict.PASS,
+            detail=f"{count} file(s) hash to the registration",
+        )
+
+
+class Coverage(Custody):
+    """Checks of the coverage claim against its custody-log registration."""
+
+    def examine(self, digest: str | None) -> list[str]:
+        """Checks that the run's coverage report names the registered claim.
+
+        Args:
+            digest: The hash of the claim, or None if the claim is
+                unreadable.
+
+        Returns:
+            A message if the report exists and is unreadable or names
+            another claim; else empty.
+        """
+        path = self.folder / coverage_run.REPORT_FILE
+        if not path.exists():
+            return []
+        try:
+            report = json.loads(path.read_text(encoding="utf-8"))
+        except (
+            OSError,
+            ValueError,
+        ) as error:  # handled: returned as a problem naming the error
+            return [f"{coverage_run.REPORT_FILE}: unreadable ({error})"]
+        if digest is not None and report.get("claim_sha256") != digest:
+            return [f"{coverage_run.REPORT_FILE}: names another claim"]
+        return []
+
+    def corroborate(self) -> verdict.Finding | None:
+        """Checks that the coverage claim hashes to its registration.
+
+        Returns:
+            A finding, or None when the run holds neither the claim nor a
+            coverage report. It is skipped without a custody log, and failing
+            if the log is invalid, the claim is unreadable, not registered
+            exactly once, differs from the registered hash, or the report
+            does not name the claim's hash.
+
+        Raises:
+            InputError: If the signing key is unusable.
+        """
+        name = "coverage claim: registered before the rows were read"
+        path = self.folder / coverage_run.CLAIM_FILE
+        if (
+            not path.exists()
+            and not (self.folder / coverage_run.REPORT_FILE).exists()
+        ):
+            return None
+        problems = []
+        try:
+            claim = json.loads(path.read_text(encoding="utf-8"))
+            found = signing.Signer.digest(claim)
+        except (OSError, ValueError, TypeError):
+            # handled: returned as a failed finding naming the error
+            claim, found = None, None
+            problems.append(f"{coverage_run.CLAIM_FILE}: missing or unreadable")
+        if not (self.folder / files.CUSTODY_FILE).exists():
+            return verdict.Finding(
+                name=name,
+                status=verdict.SKIPPED,
+                detail=f"{files.CUSTODY_FILE} is not in the run",
+            )
+        try:
+            log = self.journal()
+        except errors.InputError:
+            # ERR-20: an unusable signing key (empty) is the caller's input
+            # error and propagates; it is not a finding about the run.
             raise
         except errors.ScmleError as error:
             # handled: returned as failed finding/problem/refusal with error
             # text
-            return verdict.Finding(name, verdict.FAIL, str(error))
+            return verdict.Finding(
+                name=name, status=verdict.FAIL, detail=str(error)
+            )
         entries = [
             e
             for e in log.entries
@@ -295,13 +323,13 @@ def corroborate(
             problems.append(
                 f"{coverage_run.CLAIM_FILE}: differs from the registered hash"
             )
-    else:
+        problems.extend(self.examine(found))
+        if problems:
+            return verdict.Finding(
+                name=name, status=verdict.FAIL, detail="; ".join(problems)
+            )
         return verdict.Finding(
-            name, verdict.SKIPPED, f"{files.CUSTODY_FILE} is not in the run"
+            name=name,
+            status=verdict.PASS,
+            detail="claim hash registered; the report names it",
         )
-    problems.extend(examine(report_path, found))
-    if problems:
-        return verdict.Finding(name, verdict.FAIL, "; ".join(problems))
-    return verdict.Finding(
-        name, verdict.PASS, "claim hash registered; the report names it"
-    )

@@ -605,7 +605,9 @@ def test_claims_list_formats_each_kind_of_row(monkeypatch, capsys):
             "identification": "iv",
         },
     ]
-    monkeypatch.setattr(governance.claims_audit, "inventory", lambda path: rows)
+    monkeypatch.setattr(
+        governance.claims_audit.Audit, "inventory", lambda self: rows
+    )
     governance.Claims().execute(parse(governance.Claims, ["list", "r"]))
     assert capsys.readouterr().out.splitlines() == [
         f"h1  {'confirmed':<10}  {'age':<24}  adj.p=0.01235  effect=1.5",
@@ -636,9 +638,9 @@ def test_claims_verify_prints_steps_and_fails_on_a_failed_step(
     )
     keys = []
     monkeypatch.setattr(
-        governance.claims_audit,
+        governance.claims_audit.Audit,
         "verify",
-        lambda path, key: keys.append(key) or result,
+        lambda self: keys.append(self.key) or result,
     )
     (tmp_path / "key").write_text(" k \n")
     args = parse(
@@ -662,9 +664,9 @@ def test_claims_verify_prints_steps_and_fails_on_a_failed_step(
 
 def test_claims_show_prints_one_claim(monkeypatch, capsys):
     monkeypatch.setattr(
-        governance.claims_audit,
+        governance.claims_audit.Audit,
         "inspect",
-        lambda path, claim: {"claim": claim, "run": path},
+        lambda self, claim: {"claim": claim, "run": str(self.folder)},
     )
     governance.Claims().execute(parse(governance.Claims, ["show", "r", "h1"]))
     assert json.loads(capsys.readouterr().out) == {"claim": "h1", "run": "r"}

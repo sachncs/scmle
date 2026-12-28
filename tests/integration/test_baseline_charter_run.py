@@ -161,11 +161,11 @@ def test_a_charter_run_without_the_column_is_unchanged(tmp_path):
 def test_claims_lists_and_verifies_the_registered_claim(tmp_path, capsys):
     result = run(frame(), tmp_path, charter_file(tmp_path))
 
-    rows = claims_audit.inventory(result.directory)
+    rows = claims_audit.Audit(result.directory).inventory()
     registered = [r for r in rows if r.get("kind") == "baseline"]
     assert len(registered) == 1
     assert registered[0]["status"] in {"issued", "not_shown"}
-    verified = claims_audit.verify(result.directory)
+    verified = claims_audit.Audit(result.directory).verify()
     names = {f.name: f.status for f in verified.findings}
     assert names["registered claims: files hash to the sealed ledger"] == "pass"
     assert verified.ok
@@ -176,7 +176,7 @@ def test_claims_lists_and_verifies_the_registered_claim(tmp_path, capsys):
     report = json.loads((folder / "baseline_report.json").read_text())
     report["issued"] = not report["issued"]
     (folder / "baseline_report.json").write_text(json.dumps(report))
-    assert not claims_audit.verify(result.directory).ok
+    assert not claims_audit.Audit(result.directory).verify().ok
 
 
 def kinds(result):

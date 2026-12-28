@@ -325,7 +325,7 @@ class Claims(command.Command):
         Returns:
             The exit status, EXIT_OK (0).
         """
-        rows = claims_audit.inventory(args.run_dir)
+        rows = claims_audit.Audit(args.run_dir).inventory()
         if args.tier:
             rows = [r for r in rows if r["tier"] == args.tier]
         if args.json:
@@ -366,7 +366,7 @@ class Claims(command.Command):
         """
         print(
             json.dumps(
-                claims_audit.inspect(args.run_dir, args.claim_id),
+                claims_audit.Audit(args.run_dir).inspect(args.claim_id),
                 indent=2,
                 sort_keys=True,
             )
@@ -393,7 +393,7 @@ class Claims(command.Command):
             if args.key_file
             else None
         )
-        result = claims_audit.verify(args.run_dir, key)
+        result = claims_audit.Audit(args.run_dir, key=key).verify()
         if args.json:
             print(json.dumps(result.encode(), indent=2))
         else:
