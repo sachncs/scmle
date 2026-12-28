@@ -20,6 +20,7 @@ from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
 import enum
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Self
@@ -27,6 +28,8 @@ from typing import Self
 from scmle.assurance.detectors import certificates
 from scmle.contracts import errors
 from scmle.contracts import qualification
+
+logger = logging.getLogger(__name__)
 
 DETECTOR_ID = "f4-reconciliation"
 DEFECT_TYPE = "unexplained_gap"
@@ -50,7 +53,7 @@ class Status(enum.StrEnum):
     UNEXPLAINED = "unexplained"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Explanation:
     """A named mechanism and the part of the gap it accounts for.
 
@@ -111,14 +114,14 @@ class Explanation:
         """
         layout = qualification.Stored(kind=cls).require(record)
         return cls(
-            Mechanism(layout["mechanism"]),
-            layout["detail"],
-            layout["amount"],
-            layout["attestor"],
+            mechanism=Mechanism(layout["mechanism"]),
+            detail=layout["detail"],
+            amount=layout["amount"],
+            attestor=layout["attestor"],
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Item:
     """One quantity to reconcile.
 
@@ -158,8 +161,83 @@ class Item:
         """`|extract - source| / |source|`."""
         return abs(self.extract - self.source) / abs(self.source)
 
+    def settle(
+        self,
+        tolerance: float = 0.0,
+        gate: certificates.Authority = certificates.Authority.DESCRIPTIVE,
+        set_id: qualification.Subset = qualification.Subset.ALL,
+        seed_path: qualification.SeedPath = (0, DETECTOR_ID, 0),
+    ) -> "Verdict":
+        """Reconciles one quantity.
 
-@dataclasses.dataclass(frozen=True, slots=True)
+        A gap equal to the tolerance matches. The check blocks when the gap is
+        unexplained and `gate` is `GATING`; otherwise it warns.
+
+        Args:
+            tolerance: Largest relative gap that needs no explanation, in
+                [0, 1].
+            gate: Whether the reconciliation detector has a current certificate.
+            set_id: Set the extract belongs to. Reconciliation reads no target.
+            seed_path: Recorded on the check; no randomness is drawn.
+
+        Returns:
+            The verdict and its ledger record. A `tolerance` outside [0, 1] is
+            rejected with a `ValueError`.
+        """
+        item = self
+        level = qualification.Field(name="tolerance").probability(tolerance)
+        gap = item.gap
+        accounted = sum(e.amount for e in item.explanations)
+        residual = abs((item.extract - item.source) - accounted) / abs(
+            item.source
+        )
+        if gap <= level:
+            status = Status.MATCHED
+        elif item.explanations and residual <= level:
+            status = Status.EXPLAINED
+        else:
+            status = Status.UNEXPLAINED
+        attested = status is Status.MATCHED or (
+            status is Status.EXPLAINED
+            and all(e.attestor is not None for e in item.explanations)
+        )
+        tier = (
+            qualification.Tier.ATTESTED
+            if attested
+            else qualification.Tier.UNVERIFIED
+        )
+        decision = (
+            qualification.Decision.BLOCK
+            if status is Status.UNEXPLAINED
+            else qualification.Decision.PASS
+        )
+        check = qualification.Check(
+            identifier=f"reconciliation.{item.name}",
+            null=(
+                f"the extract equals {item.origin} within {level:g}, or a "
+                "named mechanism explains the gap"
+            ),
+            statistic=gap,
+            p_value=None,
+            interval=(min(gap, residual), max(gap, residual)),
+            effect=gap,
+            n=1,
+            decision=gate.demote(decision),
+            subset=set_id,
+            seeds=seed_path,
+            tier=tier,
+        )
+        return Verdict(
+            item=item,
+            gap=gap,
+            residual=residual,
+            status=status,
+            tier=tier,
+            check=check,
+        )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Verdict:
     """Verdict for one quantity.
 
@@ -204,73 +282,7 @@ class Verdict:
         }
 
 
-def settle(
-    item: Item,
-    tolerance: float = 0.0,
-    gate: certificates.Authority = certificates.Authority.DESCRIPTIVE,
-    set_id: qualification.Subset = qualification.Subset.ALL,
-    seed_path: qualification.SeedPath = (0, DETECTOR_ID, 0),
-) -> Verdict:
-    """Reconciles one quantity.
-
-    A gap equal to the tolerance matches. The check blocks when the gap is
-    unexplained and `gate` is `GATING`; otherwise it warns.
-
-    Args:
-        item: The quantity.
-        tolerance: Largest relative gap that needs no explanation, in [0, 1].
-        gate: Whether the reconciliation detector has a current certificate.
-        set_id: Set the extract belongs to. Reconciliation reads no target.
-        seed_path: Recorded on the check; no randomness is drawn.
-
-    Returns:
-        The verdict and its ledger record. A `tolerance` outside [0, 1] is
-        rejected with a `ValueError`.
-    """
-    level = qualification.Field(name="tolerance").probability(tolerance)
-    gap = item.gap
-    accounted = sum(e.amount for e in item.explanations)
-    residual = abs((item.extract - item.source) - accounted) / abs(item.source)
-    if gap <= level:
-        status = Status.MATCHED
-    elif item.explanations and residual <= level:
-        status = Status.EXPLAINED
-    else:
-        status = Status.UNEXPLAINED
-    attested = status is Status.MATCHED or (
-        status is Status.EXPLAINED
-        and all(e.attestor is not None for e in item.explanations)
-    )
-    tier = (
-        qualification.Tier.ATTESTED
-        if attested
-        else qualification.Tier.UNVERIFIED
-    )
-    decision = (
-        qualification.Decision.BLOCK
-        if status is Status.UNEXPLAINED
-        else qualification.Decision.PASS
-    )
-    check = qualification.Check(
-        identifier=f"reconciliation.{item.name}",
-        null=(
-            f"the extract equals {item.origin} within {level:g}, or a "
-            "named mechanism explains the gap"
-        ),
-        statistic=gap,
-        p_value=None,
-        interval=(min(gap, residual), max(gap, residual)),
-        effect=gap,
-        n=1,
-        decision=gate.demote(decision),
-        subset=set_id,
-        seeds=seed_path,
-        tier=tier,
-    )
-    return Verdict(item, gap, residual, status, tier, check)
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Reconciliation:
     """All quantities of an extract with their verdicts.
 
@@ -292,6 +304,42 @@ class Reconciliation:
         """Ledger records, in order."""
         return tuple(r.check for r in self.results)
 
+    @classmethod
+    def reconcile(
+        cls,
+        items: Sequence[Item],
+        tolerance: float = 0.0,
+        gate: certificates.Authority = certificates.Authority.DESCRIPTIVE,
+        set_id: qualification.Subset = qualification.Subset.ALL,
+    ) -> Self:
+        """Reconciles every quantity.
+
+        Args:
+            items: Quantities, with unique names.
+            tolerance: Relative gap that needs no explanation, in [0, 1].
+            gate: Whether the detector has a current certificate.
+            set_id: Set the extract belongs to.
+
+        Returns:
+            The reconciliation; `passed` is False if any gap is unexplained.
+
+        Raises:
+            ValueError: If `items` is empty, names repeat, or `tolerance` is
+                outside [0, 1].
+        """
+        if not items:
+            logger.debug("reconciliation refused: no items")
+            raise errors.InputError("at least one item is required")
+        names = [i.name for i in items]
+        if len(set(names)) != len(names):
+            logger.debug("reconciliation refused: repeated item names")
+            raise errors.InputError("item names must be unique")
+        results = tuple(
+            i.settle(tolerance, gate, set_id, (0, DETECTOR_ID, k))
+            for k, i in enumerate(items)
+        )
+        return cls(results=results, tolerance=tolerance)
+
     def encode(self) -> dict[str, Any]:
         """Converts the reconciliation to a JSON-ready document.
 
@@ -305,36 +353,3 @@ class Reconciliation:
             "passed": self.passed,
             "results": [r.encode() for r in self.results],
         }
-
-
-def reconcile(
-    items: Sequence[Item],
-    tolerance: float = 0.0,
-    gate: certificates.Authority = certificates.Authority.DESCRIPTIVE,
-    set_id: qualification.Subset = qualification.Subset.ALL,
-) -> Reconciliation:
-    """Reconciles every quantity.
-
-    Args:
-        items: Quantities, with unique names.
-        tolerance: Relative gap that needs no explanation, in [0, 1].
-        gate: Whether the detector has a current certificate.
-        set_id: Set the extract belongs to.
-
-    Returns:
-        The reconciliation; `passed` is False if any gap is unexplained.
-
-    Raises:
-        ValueError: If `items` is empty, names repeat, or `tolerance` is
-            outside [0, 1].
-    """
-    if not items:
-        raise errors.InputError("at least one item is required")
-    names = [i.name for i in items]
-    if len(set(names)) != len(names):
-        raise errors.InputError("item names must be unique")
-    results = tuple(
-        settle(i, tolerance, gate, set_id, (0, DETECTOR_ID, k))
-        for k, i in enumerate(items)
-    )
-    return Reconciliation(results, tolerance)

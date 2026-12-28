@@ -27,7 +27,7 @@ def table(rows=400, seed=0):
 
 def qualified(tmp_path, **declarations):
     features, target = table()
-    return qualify.run(
+    return qualify.Qualification.run(
         features,
         target,
         kind="predictive",

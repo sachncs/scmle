@@ -37,13 +37,13 @@ def make_field(
     if source is provenance.Provenance.NONE:
         as_of = provenance.Lead.unknown()
     else:
-        as_of = provenance.Lead(kind, lead)
+        as_of = provenance.Lead(kind=kind, seconds=lead)
     if att == "default":
         att = (
             attestation() if source is provenance.Provenance.ATTESTED else None
         )
     if source is provenance.Provenance.LOG and log is None:
-        log = provenance.Reconstruction(100, 0, 0.0)
+        log = provenance.Reconstruction(rows=100, mismatched=0, tolerance=0.0)
     return provenance.Pedigree(
         name=name,
         origin=provenance.Origin.INSTRUMENT,
@@ -61,7 +61,7 @@ def make_field(
 
 def test_undeclared_field_is_unverified_with_everything_unknown():
     # Enforces website/src/pages/docs/qualification.astro:43.
-    record = provenance.undeclared("x")
+    record = provenance.Pedigree.undeclared("x")
     assert record.tier() is Tier.UNVERIFIED
     assert record.lead == provenance.Lead.unknown()
     assert record.availability is provenance.Availability.UNKNOWN
@@ -80,13 +80,13 @@ def test_log_field_with_a_passing_check_is_confirmed():
 
 
 def test_log_field_with_a_failing_check_and_no_attestation_is_unverified():
-    log = provenance.Reconstruction(100, 5, 0.0)
+    log = provenance.Reconstruction(rows=100, mismatched=5, tolerance=0.0)
     record = make_field(source=provenance.Provenance.LOG, log=log, att=None)
     assert record.tier() is Tier.UNVERIFIED
 
 
 def test_failing_log_with_an_attestation_falls_back_to_attested():
-    log = provenance.Reconstruction(100, 5, 0.0)
+    log = provenance.Reconstruction(rows=100, mismatched=5, tolerance=0.0)
     record = make_field(
         source=provenance.Provenance.LOG, log=log, att=attestation()
     )
@@ -121,68 +121,78 @@ def test_attestation_needs_named_evidence_and_ordered_dates():
 
 def test_as_of_rule_consistency():
     with pytest.raises(ValueError, match="no lead"):
-        provenance.Lead(provenance.Cutoff.UNKNOWN, 1.0)
+        provenance.Lead(kind=provenance.Cutoff.UNKNOWN, seconds=1.0)
     with pytest.raises(ValueError, match="needs seconds"):
-        provenance.Lead(provenance.Cutoff.LAG, None)
+        provenance.Lead(kind=provenance.Cutoff.LAG, seconds=None)
     with pytest.raises(ValueError):
-        provenance.Lead(provenance.Cutoff.LAG, float("nan"))
-    assert provenance.Lead(provenance.Cutoff.LAG, -5.0).given
+        provenance.Lead(kind=provenance.Cutoff.LAG, seconds=float("nan"))
+    assert provenance.Lead(kind=provenance.Cutoff.LAG, seconds=-5.0).given
     assert not provenance.Lead.unknown().given
 
 
 def test_source_and_rule_must_agree():
     with pytest.raises(ValueError, match="needs a source"):
         provenance.Pedigree(
-            "f",
-            provenance.Origin.MANUAL,
-            "w",
-            provenance.Stamp.UNKNOWN,
-            provenance.Overwritten.UNKNOWN,
-            (),
-            provenance.Lead(provenance.Cutoff.LAG, 1.0),
-            provenance.Provenance.NONE,
-            provenance.Availability.YES,
+            name="f",
+            origin=provenance.Origin.MANUAL,
+            writer="w",
+            stamp=provenance.Stamp.UNKNOWN,
+            overwritten=provenance.Overwritten.UNKNOWN,
+            definitions=(),
+            lead=provenance.Lead(kind=provenance.Cutoff.LAG, seconds=1.0),
+            provenance=provenance.Provenance.NONE,
+            availability=provenance.Availability.YES,
         )
     with pytest.raises(ValueError, match="cannot have a source"):
         provenance.Pedigree(
-            "f",
-            provenance.Origin.MANUAL,
-            "w",
-            provenance.Stamp.UNKNOWN,
-            provenance.Overwritten.UNKNOWN,
-            (),
-            provenance.Lead.unknown(),
-            provenance.Provenance.LOG,
-            provenance.Availability.YES,
+            name="f",
+            origin=provenance.Origin.MANUAL,
+            writer="w",
+            stamp=provenance.Stamp.UNKNOWN,
+            overwritten=provenance.Overwritten.UNKNOWN,
+            definitions=(),
+            lead=provenance.Lead.unknown(),
+            provenance=provenance.Provenance.LOG,
+            availability=provenance.Availability.YES,
         )
     with pytest.raises(ValueError, match="needs an attestation"):
         make_field(att=None)
     with pytest.raises(ValueError, match="needs a reconstruction"):
         provenance.Pedigree(
-            "f",
-            provenance.Origin.MANUAL,
-            "w",
-            provenance.Stamp.UNKNOWN,
-            provenance.Overwritten.UNKNOWN,
-            (),
-            provenance.Lead(provenance.Cutoff.TIMESTAMP, 1.0),
-            provenance.Provenance.LOG,
-            provenance.Availability.YES,
+            name="f",
+            origin=provenance.Origin.MANUAL,
+            writer="w",
+            stamp=provenance.Stamp.UNKNOWN,
+            overwritten=provenance.Overwritten.UNKNOWN,
+            definitions=(),
+            lead=provenance.Lead(kind=provenance.Cutoff.TIMESTAMP, seconds=1.0),
+            provenance=provenance.Provenance.LOG,
+            availability=provenance.Availability.YES,
         )
 
 
 def test_log_check_passes_at_the_tolerance_and_fails_above_it():
-    assert provenance.Reconstruction(100, 5, 0.05).passed
-    assert not provenance.Reconstruction(100, 6, 0.05).passed
-    assert provenance.Reconstruction(100, 0, 0.0).passed
-    assert not provenance.Reconstruction(100, 1, 0.0).passed
-    assert provenance.Reconstruction(200, 3, 0.0).rate == pytest.approx(0.015)
+    assert provenance.Reconstruction(
+        rows=100, mismatched=5, tolerance=0.05
+    ).passed
+    assert not provenance.Reconstruction(
+        rows=100, mismatched=6, tolerance=0.05
+    ).passed
+    assert provenance.Reconstruction(
+        rows=100, mismatched=0, tolerance=0.0
+    ).passed
+    assert not provenance.Reconstruction(
+        rows=100, mismatched=1, tolerance=0.0
+    ).passed
+    assert provenance.Reconstruction(
+        rows=200, mismatched=3, tolerance=0.0
+    ).rate == pytest.approx(0.015)
     with pytest.raises(ValueError):
-        provenance.Reconstruction(10, 11, 0.0)
+        provenance.Reconstruction(rows=10, mismatched=11, tolerance=0.0)
     with pytest.raises(ValueError):
-        provenance.Reconstruction(0, 0, 0.0)
+        provenance.Reconstruction(rows=0, mismatched=0, tolerance=0.0)
     with pytest.raises(ValueError):
-        provenance.Reconstruction(10, 1, 1.5)
+        provenance.Reconstruction(rows=10, mismatched=1, tolerance=1.5)
 
 
 def test_records_round_trip_through_json():
@@ -193,22 +203,22 @@ def test_records_round_trip_through_json():
             source=provenance.Provenance.LOG,
             kind=provenance.Cutoff.TIMESTAMP,
         ),
-        provenance.undeclared("c"),
+        provenance.Pedigree.undeclared("c"),
     ]
-    table = provenance.Dictionary(tuple(records))
+    table = provenance.Dictionary(fields=tuple(records))
     again = provenance.Dictionary.decode(json.loads(json.dumps(table.encode())))
     assert again == table
     assert again.digest() == table.digest()
 
 
 def test_digest_changes_with_any_edit():
-    base = provenance.Dictionary((make_field("a", lead=3600.0),))
-    other = provenance.Dictionary((make_field("a", lead=3601.0),))
+    base = provenance.Dictionary(fields=(make_field("a", lead=3600.0),))
+    other = provenance.Dictionary(fields=(make_field("a", lead=3601.0),))
     assert base.digest() != other.digest()
 
 
 def test_from_dict_rejects_unknown_versions_and_fields():
-    table = provenance.Dictionary((make_field("a"),)).encode()
+    table = provenance.Dictionary(fields=(make_field("a"),)).encode()
     with pytest.raises(
         ValueError, match="schema version 9; this build reads only"
     ):
@@ -246,7 +256,7 @@ def test_covering_adds_unverified_records_for_undeclared_columns():
 
 def test_table_rejects_duplicate_names():
     with pytest.raises(ValueError, match="unique"):
-        provenance.Dictionary((make_field("a"), make_field("a")))
+        provenance.Dictionary(fields=(make_field("a"), make_field("a")))
 
 
 def test_no_field_is_confirmed_without_a_log():

@@ -22,13 +22,9 @@ def frame():
 
 @pytest.fixture(scope="module")
 def report(frame):
-    return screen.vet(
-        frame,
-        "survived",
-        "classification",
-        [c for c in frame.columns if c != "survived"],
-        leakage.CERTIFIED.seed,
-    )
+    return screen.Vetting.certified(
+        "survived", "classification", leakage.CERTIFIED.seed
+    ).vet(frame, [c for c in frame.columns if c != "survived"])
 
 
 def test_the_extract_matches_the_hash_in_the_manifest():

@@ -23,6 +23,7 @@ import datetime
 import enum
 import hashlib
 import json
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Self
@@ -30,6 +31,8 @@ from typing import Self
 from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.contracts import records
+
+logger = logging.getLogger(__name__)
 
 
 class Origin(enum.StrEnum):
@@ -81,7 +84,7 @@ class Availability(enum.StrEnum):
     UNKNOWN = "unknown"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Lead:
     """How long before the prediction moment a value is known.
 
@@ -123,7 +126,7 @@ class Lead:
         Returns:
             A rule of kind `unknown` with no lead.
         """
-        return cls(Cutoff.UNKNOWN, None)
+        return cls(kind=Cutoff.UNKNOWN, seconds=None)
 
     @property
     def given(self) -> bool:
@@ -150,32 +153,10 @@ class Lead:
             an invalid rule are rejected with a `ValueError`.
         """
         layout = qualification.Stored(kind=cls).require(record)
-        return cls(Cutoff(layout["kind"]), layout["seconds"])
+        return cls(kind=Cutoff(layout["kind"]), seconds=layout["seconds"])
 
 
-def parse(value: str, name: str) -> datetime.date:
-    """Parses an ISO calendar date.
-
-    Args:
-        value: ISO 8601 date text, normally YYYY-MM-DD (any form that
-            `datetime.date.fromisoformat` accepts).
-        name: Field name used in the error message.
-
-    Returns:
-        The date.
-
-    Raises:
-        ValueError: If `value` is not an ISO date.
-    """
-    try:
-        return datetime.date.fromisoformat(value)
-    except (TypeError, ValueError) as error:
-        raise errors.InputError(
-            f"{name} must be an ISO date (YYYY-MM-DD)"
-        ) from error
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Attestation:
     """A named person's statement about a field's origin and as-of rule.
 
@@ -201,6 +182,28 @@ class Attestation:
     scope: str
     expires: str
 
+    @staticmethod
+    def parse(value: str, name: str) -> datetime.date:
+        """Parses an ISO calendar date.
+
+        Args:
+            value: ISO 8601 date text, normally YYYY-MM-DD (any form that
+                `datetime.date.fromisoformat` accepts).
+            name: Field name used in the error message.
+
+        Returns:
+            The date.
+
+        Raises:
+            ValueError: If `value` is not an ISO date.
+        """
+        try:
+            return datetime.date.fromisoformat(value)
+        except (TypeError, ValueError) as error:
+            raise errors.InputError(
+                f"{name} must be an ISO date (YYYY-MM-DD)"
+            ) from error
+
     def __post_init__(self) -> None:
         """Validates the record.
 
@@ -218,8 +221,8 @@ class Attestation:
             if not isinstance(getattr(self, name), str):
                 raise errors.InputError(f"{name} must be text")
             qualification.Field(name=name).require(getattr(self, name))
-        issued = parse(self.date, "date")
-        if parse(self.expires, "expires") < issued:
+        issued = Attestation.parse(self.date, "date")
+        if Attestation.parse(self.expires, "expires") < issued:
             raise errors.InputError("expires must not precede date")
 
     def effective(self, day: datetime.date) -> bool:
@@ -231,8 +234,8 @@ class Attestation:
         Returns:
             True if `day` lies between `date` and `expires`, both included.
         """
-        issued = parse(self.date, "date")
-        return issued <= day <= parse(self.expires, "expires")
+        issued = Attestation.parse(self.date, "date")
+        return issued <= day <= Attestation.parse(self.expires, "expires")
 
     def encode(self) -> dict[str, Any]:
         """Converts the record to a JSON-ready dict.
@@ -257,7 +260,7 @@ class Attestation:
         return cls(**layout)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Reconstruction:
     """Result of reconstructing a field from a change log.
 
@@ -320,7 +323,7 @@ class Reconstruction:
         return cls(**qualification.Stored(kind=cls).require(record))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Pedigree:
     """How one field's values come to exist.
 
@@ -393,6 +396,28 @@ class Pedigree:
             raise errors.InputError(
                 "a log-derived as-of rule needs a reconstruction"
             )
+
+    @classmethod
+    def undeclared(cls, name: str) -> Self:
+        """Returns the record of a field nobody described: everything unknown.
+
+        Args:
+            name: Column name.
+
+        Returns:
+            A record whose tier is `unverified`.
+        """
+        return cls(
+            name=name,
+            origin=Origin.DERIVED,
+            writer="undeclared",
+            stamp=Stamp.UNKNOWN,
+            overwritten=Overwritten.UNKNOWN,
+            definitions=(),
+            lead=Lead.unknown(),
+            provenance=Provenance.NONE,
+            availability=Availability.UNKNOWN,
+        )
 
     def tier(self, today: datetime.date | None = None) -> qualification.Tier:
         """Returns the evidence tier of the field's as-of rule.
@@ -481,29 +506,7 @@ class Pedigree:
         )
 
 
-def undeclared(name: str) -> Pedigree:
-    """Returns the record of a field nobody described: everything unknown.
-
-    Args:
-        name: Column name.
-
-    Returns:
-        A record whose tier is `unverified`.
-    """
-    return Pedigree(
-        name=name,
-        origin=Origin.DERIVED,
-        writer="undeclared",
-        stamp=Stamp.UNKNOWN,
-        overwritten=Overwritten.UNKNOWN,
-        definitions=(),
-        lead=Lead.unknown(),
-        provenance=Provenance.NONE,
-        availability=Availability.UNKNOWN,
-    )
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Dictionary:
     """The data dictionary of every field, which ingest writes as JSON.
 
@@ -540,8 +543,8 @@ class Dictionary:
             declared: Records someone supplied; each must name a column.
 
         Returns:
-            Declared records, plus `undeclared` records for the rest, in
-            column order.
+            Declared records, plus `Pedigree.undeclared` records for the rest,
+            in column order.
 
         Raises:
             ValueError: If a declared record names no column or repeats, or
@@ -555,7 +558,11 @@ class Dictionary:
             raise errors.InputError(
                 f"declared fields not in the data: {unknown}"
             )
-        return cls(tuple(by_name.get(c) or undeclared(c) for c in columns))
+        return cls(
+            fields=tuple(
+                by_name.get(c) or Pedigree.undeclared(c) for c in columns
+            )
+        )
 
     def get(self, name: str) -> Pedigree:
         """Looks up the record of a field.
@@ -622,7 +629,7 @@ class Dictionary:
             raise errors.InputError(f"unexpected field(s): {extra}")
         if "fields" not in layout:
             raise errors.InputError("missing field(s): ['fields']")
-        return cls(tuple(Pedigree.decode(f) for f in layout["fields"]))
+        return cls(fields=tuple(Pedigree.decode(f) for f in layout["fields"]))
 
     def digest(self) -> str:
         """Hashes the table.

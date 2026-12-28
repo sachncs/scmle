@@ -335,7 +335,7 @@ class Inspection:
             feature_columns: Feature columns to screen.
             task: Resolved task type.
             counted: Every row the split saw, development and test, which
-                the duplication test counts (`screen.vet`); None counts
+                the duplication test counts (`screen.Vetting.vet`); None counts
                 `frame` alone.
 
         Returns:
@@ -350,12 +350,11 @@ class Inspection:
             kind = "regression"
         else:
             return None
-        return screen.vet(
+        return screen.Vetting.certified(
+            data.target, kind, self.spec.validation.seed
+        ).vet(
             frame,
-            data.target,
-            kind,
             feature_columns,
-            self.spec.validation.seed,
             data.group,
             data.time,
             time_budget_seconds=self.spec.resources.budget,

@@ -21,65 +21,76 @@ A, Q, F = (
 
 
 def unverified(name="u"):
-    return provenance.undeclared(name)
+    return provenance.Pedigree.undeclared(name)
 
 
 def test_a_planted_mediator_known_before_the_moment_is_admitted():
     # T -> M -> Y: M is a mediator, known an hour before the moment.
     graph = dag.Dag.build([("T", "M"), ("M", "Y")], "expert")
     table = provenance.Dictionary(
-        (make_field("M", lead=3600.0), make_field("T", lead=7200.0))
+        fields=(make_field("M", lead=3600.0), make_field("T", lead=7200.0))
     )
-    out = rules.build(table, "predictive", graph=graph)
+    out = rules.Admissibility.build(
+        table, "predictive", rules.Rule(), graph=graph
+    )
     assert out.names(A) == ("M", "T")
     assert out.dag_hash is None  # a pure prediction task never reads roles
 
 
 def test_a_planted_post_outcome_field_is_quarantined():
-    table = provenance.Dictionary((make_field("after", lead=-60.0),))
-    out = rules.build(table, "predictive", mode=rules.Mode.PERMISSIVE)
+    table = provenance.Dictionary(fields=(make_field("after", lead=-60.0),))
+    out = rules.Admissibility.build(
+        table, "predictive", rules.Rule(mode=rules.Mode.PERMISSIVE)
+    )
     assert out.names(Q) == ("after",)
     assert "less than the declared" in out.decisions[0].reasons[0]
 
 
 def test_the_declared_lag_boundary_is_inclusive():
-    on = rules.forecastable(make_field(lead=100.0), declared_lag_seconds=100.0)
-    below = rules.forecastable(
-        make_field(lead=99.999), declared_lag_seconds=100.0
-    )
+    on = rules.Rule(lag=100.0).forecastable(make_field(lead=100.0))
+    below = rules.Rule(lag=100.0).forecastable(make_field(lead=99.999))
     assert on.admission is A
     assert below.admission is Q
-    zero = rules.forecastable(make_field(lead=0.0))
+    zero = rules.Rule().forecastable(make_field(lead=0.0))
     assert zero.admission is A  # known exactly at the moment, no lag declared
-    assert rules.forecastable(make_field(lead=-1e-9)).admission is Q
+    assert rules.Rule().forecastable(make_field(lead=-1e-9)).admission is Q
 
 
 def test_a_negative_or_nonfinite_lag_is_rejected():
     with pytest.raises(ValueError):
-        rules.forecastable(make_field(), declared_lag_seconds=-1.0)
+        rules.Rule(lag=-1.0).forecastable(make_field())
     with pytest.raises(ValueError):
-        rules.forecastable(make_field(), declared_lag_seconds=float("inf"))
+        rules.Rule(lag=float("inf")).forecastable(make_field())
 
 
 def test_not_available_at_serving_is_quarantined_in_every_mode():
     record = make_field(serving=provenance.Availability.NO)
     for mode in rules.Mode:
-        d = rules.forecastable(record, mode)
+        d = rules.Rule(mode=mode).forecastable(record)
         assert d.admission is Q and "serving" in d.reasons[0]
 
 
 def test_unknown_serving_availability_follows_the_mode():
     record = make_field(serving=provenance.Availability.UNKNOWN)
-    assert rules.forecastable(record, rules.Mode.STRICT).admission is Q
-    assert rules.forecastable(record, rules.Mode.PERMISSIVE).admission is F
+    assert (
+        rules.Rule(mode=rules.Mode.STRICT).forecastable(record).admission is Q
+    )
+    assert (
+        rules.Rule(mode=rules.Mode.PERMISSIVE).forecastable(record).admission
+        is F
+    )
 
 
 def test_strict_quarantines_every_unverified_field_permissive_flags_it():
     # Enforces docs/READING_RESULTS.md:376.
     # Enforces website/src/learn/reading-results.html:199.
     table = provenance.Dictionary.covering(["a", "b"], [make_field("b")])
-    strict = rules.build(table, "predictive", rules.Mode.STRICT, today=DAY)
-    loose = rules.build(table, "predictive", rules.Mode.PERMISSIVE, today=DAY)
+    strict = rules.Admissibility.build(
+        table, "predictive", rules.Rule(mode=rules.Mode.STRICT, today=DAY)
+    )
+    loose = rules.Admissibility.build(
+        table, "predictive", rules.Rule(mode=rules.Mode.PERMISSIVE, today=DAY)
+    )
     assert strict.names(Q) == ("a",) and strict.names(A) == ("b",)
     assert loose.names(F) == ("a",) and loose.names(A) == ("b",)
     for d in strict.decisions + loose.decisions:
@@ -88,18 +99,18 @@ def test_strict_quarantines_every_unverified_field_permissive_flags_it():
 
 def test_expired_attestation_is_treated_as_unverified():
     record = make_field(att=attestation(expires="2026-06-14"))
-    assert rules.forecastable(record, today=DAY).admission is Q
-    assert rules.forecastable(record, today=None).admission is A
+    assert rules.Rule(today=DAY).forecastable(record).admission is Q
+    assert rules.Rule(today=None).forecastable(record).admission is A
 
 
 def test_a_log_that_disagrees_quarantines_even_a_permissive_run():
     record = make_field(
         source=provenance.Provenance.LOG,
         kind=provenance.Cutoff.TIMESTAMP,
-        log=provenance.Reconstruction(100, 3, 0.0),
+        log=provenance.Reconstruction(rows=100, mismatched=3, tolerance=0.0),
         att=attestation(),
     )
-    d = rules.forecastable(record, rules.Mode.PERMISSIVE, today=DAY)
+    d = rules.Rule(mode=rules.Mode.PERMISSIVE, today=DAY).forecastable(record)
     assert d.admission is Q and "change log disagrees" in d.reasons[0]
 
 
@@ -107,12 +118,11 @@ def test_suspicion_without_as_of_evidence_quarantines_only_when_gating():
     # Enforces docs/READING_RESULTS.md:376.
     # Enforces website/src/learn/reading-results.html:199.
     record = unverified()
-    off = rules.forecastable(record, rules.Mode.PERMISSIVE, suspect=True)
-    on = rules.forecastable(
-        record,
-        rules.Mode.PERMISSIVE,
-        suspect=True,
-        leakage_gate=certificates.Authority.GATING,
+    off = rules.Rule(mode=rules.Mode.PERMISSIVE).forecastable(
+        record, suspect=True
+    )
+    on = rules.Rule(mode=rules.Mode.PERMISSIVE).forecastable(
+        record, suspect=True, gate=certificates.Authority.GATING
     )
     assert off.admission is F and on.admission is Q
     assert off.suspected and on.suspected
@@ -122,20 +132,20 @@ def test_a_suspect_with_log_evidence_is_admitted_and_the_suspected():
     record = make_field(
         source=provenance.Provenance.LOG, kind=provenance.Cutoff.TIMESTAMP
     )
-    d = rules.forecastable(
-        record, suspect=True, leakage_gate=certificates.Authority.GATING
+    d = rules.Rule().forecastable(
+        record, suspect=True, gate=certificates.Authority.GATING
     )
     assert d.admission is A and d.suspected and d.tier is Tier.CONFIRMED
     assert any("suspicion kept" in x for x in d.reasons)
 
 
 def test_a_suspect_with_only_an_attestation_is_flagged():
-    d = rules.forecastable(make_field(), today=DAY, suspect=True)
+    d = rules.Rule(today=DAY).forecastable(make_field(), suspect=True)
     assert d.admission is F and d.tier is Tier.ATTESTED
 
 
 def test_no_suspicion_no_flag():
-    d = rules.forecastable(make_field(), today=DAY)
+    d = rules.Rule(today=DAY).forecastable(make_field())
     assert d.admission is A and not d.suspected
 
 
@@ -162,8 +172,8 @@ GRAPH = dag.Dag.build(
 
 
 def causal(name, graph=GRAPH, mode=rules.Mode.STRICT, lead=3600.0):
-    return rules.adjudicate(
-        make_field(name, lead=lead), graph, "T", "Y", mode, today=DAY
+    return rules.Rule(mode=mode, today=DAY).adjudicate(
+        make_field(name, lead=lead), graph, "T", "Y"
     )
 
 
@@ -207,13 +217,13 @@ def test_without_a_valid_adjustment_set_covariates_are_flagged():
 
 def test_causal_table_records_the_graph_hash_and_set():
     fields = [make_field(n) for n in ("C", "K", "M", "P", "T", "Y")]
-    out = rules.build(
-        provenance.Dictionary(tuple(fields)),
+    out = rules.Admissibility.build(
+        provenance.Dictionary(fields=tuple(fields)),
         "causal",
+        rules.Rule(today=DAY),
         graph=GRAPH,
         treatment="T",
         outcome="Y",
-        today=DAY,
     )
     assert out.dag_hash == GRAPH.digest()
     assert out.adjustment == GRAPH.deconfound("T", "Y")
@@ -222,20 +232,32 @@ def test_causal_table_records_the_graph_hash_and_set():
 
 
 def test_arguments_of_the_table_are_validated():
-    table = provenance.Dictionary((make_field("a"),))
+    table = provenance.Dictionary(fields=(make_field("a"),))
     with pytest.raises(ValueError, match="kind"):
-        rules.build(table, "descriptive")
+        rules.Admissibility.build(table, "descriptive", rules.Rule())
     with pytest.raises(ValueError, match="graph, treatment, outcome"):
-        rules.build(table, "causal")
-    d = rules.forecastable(make_field("a"))
+        rules.Admissibility.build(table, "causal", rules.Rule())
+    d = rules.Rule().forecastable(make_field("a"))
     with pytest.raises(ValueError, match="unique"):
-        rules.Admissibility("predictive", rules.Mode.STRICT, (d, d), None, None)
+        rules.Admissibility(
+            kind="predictive",
+            mode=rules.Mode.STRICT,
+            decisions=(d, d),
+            dag_hash=None,
+            adjustment=None,
+        )
     with pytest.raises(ValueError, match="kind"):
-        rules.Admissibility("x", rules.Mode.STRICT, (), None, None)
+        rules.Admissibility(
+            kind="x",
+            mode=rules.Mode.STRICT,
+            decisions=(),
+            dag_hash=None,
+            adjustment=None,
+        )
 
 
 def test_decisions_round_trip():
-    d = rules.forecastable(make_field(), today=DAY, suspect=True)
+    d = rules.Rule(today=DAY).forecastable(make_field(), suspect=True)
     assert rules.Decision.decode(d.encode()) == d
     with pytest.raises(ValueError, match="unexpected"):
         rules.Decision.decode({**d.encode(), "x": 1})
@@ -243,12 +265,12 @@ def test_decisions_round_trip():
 
 def test_a_gate_per_field_blocks_only_the_field_it_names():
     table = provenance.Dictionary.covering(["a", "b"])
-    out = rules.build(
+    out = rules.Admissibility.build(
         table,
         "predictive",
-        rules.Mode.PERMISSIVE,
+        rules.Rule(mode=rules.Mode.PERMISSIVE),
         suspects={"a": True, "b": True},
-        leakage_gate={"a": certificates.Authority.GATING},
+        gates={"a": certificates.Authority.GATING},
     )
     assert out.names(Q) == ("a",)
     assert out.names(F) == ("b",)

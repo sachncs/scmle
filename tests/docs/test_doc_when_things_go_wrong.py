@@ -166,7 +166,7 @@ def test_an_unverified_feature_is_admitted_not_kept_out():
     target = pandas.Series(
         (features.a + rng.normal(size=300) > 0).astype(int), name="y"
     )
-    found = qualify.run(
+    found = qualify.Qualification.run(
         features,
         target,
         kind="predictive",
@@ -192,16 +192,17 @@ def test_an_attestation_that_expires_before_its_date_is_refused():
     Also enforces website/src/learn/leakage.html:128.
     Also enforces website/src/learn/when-things-go-wrong.html:150.
     """
-    fields = (
-        "A. Owner",
-        "data owner",
-        "recorded early",
-        "ticket",
-        "2026-02-01",
-    )
+    fields = {
+        "attestor": "A. Owner",
+        "role": "data owner",
+        "statement": "recorded early",
+        "evidence": "ticket",
+        "date": "2026-02-01",
+        "scope": "scope",
+    }
     with pytest.raises(ValueError, match="expires must not precede date"):
-        provenance.Attestation(*fields, "scope", "2026-01-31")
-    same = provenance.Attestation(*fields, "scope", "2026-02-01")
+        provenance.Attestation(**fields, expires="2026-01-31")
+    same = provenance.Attestation(**fields, expires="2026-02-01")
     assert same.effective(datetime.date(2026, 2, 1))
 
 

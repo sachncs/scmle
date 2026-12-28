@@ -74,12 +74,8 @@ def screened(frame: pandas.DataFrame, target: str) -> screen.Screen:
         The screen report, computed with `leakage.CERTIFIED` at run seed 0
         for a classification task, with gates from the probe on `frame`.
     """
-    return screen.vet(
-        frame,
-        target,
-        "classification",
-        [c for c in frame.columns if c != target],
-        0,
+    return screen.Vetting.certified(target, "classification", 0).vet(
+        frame, [c for c in frame.columns if c != target]
     )
 
 
@@ -192,7 +188,7 @@ def planted_table(
     """
     table = frame[[*names, f4_certify.TARGET]]
     if defect == plants.DUPLICATES:
-        return plants.copy(table, seed), screen.ROWS
+        return plants.Plants(seed=seed).copy(table), screen.ROWS
     column = f"planted_{defect}"
     plant = screen_certify.plant_column(frame, defect, seed)
     return table.assign(**{column: plant}), column

@@ -39,7 +39,9 @@ def table(seed, rows=400):
 
 
 def suspect_names(frame):
-    report = screen.screen(frame, "y", "classification", CONFIG)
+    report = screen.Scanner(
+        target="y", task="classification", cfg=CONFIG
+    ).screen(frame)
     return {finding.feature for finding in report.suspects}
 
 
@@ -75,7 +77,9 @@ def test_a_leave_in_target_encoding_is_at_least_significant(seed):
     frame["encoded_key"] = (
         pandas.Series(frame.y.to_numpy()).groupby(key).transform("mean")
     ).to_numpy()
-    report = screen.screen(frame, "y", "classification", CONFIG)
+    report = screen.Scanner(
+        target="y", task="classification", cfg=CONFIG
+    ).screen(frame)
     found = [f for f in report.findings if f.feature == "encoded_key"]
     assert found and any(f.significant for f in found)
     assert {f.feature for f in report.suspects} <= {"encoded_key"}

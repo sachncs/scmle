@@ -107,13 +107,9 @@ def test_titanic_boat_and_body_are_flagged_by_the_documented_mechanisms():
     Also enforces website/src/pages/docs/benchmarks.astro:773.
     """
     frame = pandas.read_csv(TITANIC)
-    report = screen.vet(
-        frame,
-        "survived",
-        "classification",
-        ["boat", "body"],
-        leakage.CERTIFIED.seed,
-    )
+    report = screen.Vetting.certified(
+        "survived", "classification", leakage.CERTIFIED.seed
+    ).vet(frame, ["boat", "body"])
     found = {}
     for finding in report.blocking:
         found.setdefault(finding.feature, set()).add(finding.mechanism)

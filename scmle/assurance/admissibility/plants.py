@@ -1,7 +1,7 @@
 """Plants the standard leaks into a target, for any kind of target.
 
 The leakage screen proves on each run's own rows that it finds these leaks
-(`screen.vet`), and the qualification harness measures its recall
+(`screen.Vetting.vet`), and the qualification harness measures its recall
 on the same plants (`benchmarks.qualification.screen_certify`), so the
 evidence and the product use one definition of each leak type. `Classes`
 and `Numbers` write each type for their kind of target:
@@ -19,17 +19,21 @@ and `Numbers` write each type for their kind of target:
 * `leak_target_mean`: a target encoding fitted on all rows: the mean of the
   target (or of the first row's class) over consecutive groups of `LEVEL`
   rows, each row's own outcome included.
-* `leak_duplicates` (`copy`, rows rather than a column): `COPIES` of the
+* `leak_duplicates` (`Plants.copy`, rows rather than a column): `COPIES` of the
   rows copied once, so copies fall on both sides of a split.
 """
 
 from collections.abc import Hashable
 from collections.abc import Iterable
+import dataclasses
+import logging
 
 import numpy
 import pandas
 
 from scmle.runtime import randomness
+
+logger = logging.getLogger(__name__)
 
 DEFECTS = {
     "leak_copy": "copy",
@@ -173,102 +177,104 @@ class Numbers(Classes):
         return self.encode(self.values)
 
 
-def plant(
-    target: pandas.Series, defect: str, seed: int, continuous: bool
-) -> pandas.Series:
-    """Builds the planted leak column for one leak type.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Plants:
+    """The planted leaks of one run.
 
-    Args:
-        target: The target, one value per row.
-        defect: A leak type in `DEFECTS`.
+    Attributes:
         seed: Run seed.
         continuous: Whether the target is a number (regression) rather than
             classes.
-
-    Returns:
-        The planted column, aligned to `target`.
-
-    Raises:
-        KeyError: For an unknown leak type.
     """
-    method = DEFECTS[defect]
-    rng = randomness.Stream(
-        seed=seed, component="plants", index=list(DEFECTS).index(defect)
-    ).spawn()
-    kind = (Numbers if continuous else Classes)(target, rng)
-    column: pandas.Series = getattr(kind, method)()
-    return column
 
+    seed: int
+    continuous: bool = False
 
-def copy(frame: pandas.DataFrame, seed: int) -> pandas.DataFrame:
-    """Copies `COPIES` of the rows once.
+    def plant(self, target: pandas.Series, defect: str) -> pandas.Series:
+        """Builds the planted leak column for one leak type.
 
-    Args:
-        frame: Rows including the target.
-        seed: Run seed.
+        Args:
+            target: The target, one value per row.
+            defect: A leak type in `DEFECTS`.
 
-    Returns:
-        The rows and their copies, in a seeded random order, with a fresh
-        index.
-    """
-    rng = randomness.Stream(
-        seed=seed, component="plants", index=len(DEFECTS)
-    ).spawn()
-    picked = rng.choice(len(frame), round(COPIES * len(frame)), replace=False)
-    # Positions, not `pandas.concat`: concat compares the frames' `attrs`,
-    # which fails when they hold a Series (an uplift task's treatment).
-    rows = numpy.concatenate([numpy.arange(len(frame)), numpy.sort(picked)])
-    order = rng.permutation(len(rows))
-    return frame.iloc[rows[order]].reset_index(drop=True)
+        Returns:
+            The planted column, aligned to `target`.
 
+        Raises:
+            KeyError: For an unknown leak type.
+        """
+        method = DEFECTS[defect]
+        rng = randomness.Stream(
+            seed=self.seed,
+            component="plants",
+            index=list(DEFECTS).index(defect),
+        ).spawn()
+        kind = (Numbers if self.continuous else Classes)(target, rng)
+        column: pandas.Series = getattr(kind, method)()
+        return column
 
-def names(columns: Iterable[Hashable]) -> dict[str, str]:
-    """Names a planted column per leak type that no given column has.
+    def copy(self, frame: pandas.DataFrame) -> pandas.DataFrame:
+        """Copies `COPIES` of the rows once.
 
-    The probe adds its plants to a copy of the user's rows, which may hold a
-    column of any name, a leak type's own among them. Each plant keeps its
-    type's name when that is free, and otherwise takes the first free
-    `<type> (<k>)`, `k` counting up from 1, so no plant replaces or shadows
-    a user column.
+        Args:
+            frame: Rows including the target.
 
-    Args:
-        columns: The columns the plants go beside, the target included.
+        Returns:
+            The rows and their copies, in a seeded random order, with a fresh
+            index.
+        """
+        rng = randomness.Stream(
+            seed=self.seed, component="plants", index=len(DEFECTS)
+        ).spawn()
+        picked = rng.choice(
+            len(frame), round(COPIES * len(frame)), replace=False
+        )
+        # Positions, not `pandas.concat`: concat compares the frames' `attrs`,
+        # which fails when they hold a Series (an uplift task's treatment).
+        rows = numpy.concatenate([numpy.arange(len(frame)), numpy.sort(picked)])
+        order = rng.permutation(len(rows))
+        return frame.iloc[rows[order]].reset_index(drop=True)
 
-    Returns:
-        Leak type in `DEFECTS` to its column name, every name distinct and
-        none in `columns`.
-    """
-    taken = {str(c) for c in columns}
-    found = {}
-    for defect in DEFECTS:
-        name, count = defect, 0
-        while name in taken:
-            count += 1
-            name = f"{defect} ({count})"
-        taken.add(name)
-        found[defect] = name
-    return found
+    @staticmethod
+    def names(columns: Iterable[Hashable]) -> dict[str, str]:
+        """Names a planted column per leak type that no given column has.
 
+        The probe adds its plants to a copy of the user's rows, which may hold a
+        column of any name, a leak type's own among them. Each plant keeps its
+        type's name when that is free, and otherwise takes the first free
+        `<type> (<k>)`, `k` counting up from 1, so no plant replaces or shadows
+        a user column.
 
-def table(
-    frame: pandas.DataFrame, target: str, seed: int, continuous: bool
-) -> pandas.DataFrame:
-    """Adds one planted column per leak type to a copy of the rows.
+        Args:
+            columns: The columns the plants go beside, the target included.
 
-    Args:
-        frame: Rows including the target.
-        target: Name of the target column.
-        seed: Run seed.
-        continuous: Whether the target is a number.
+        Returns:
+            Leak type in `DEFECTS` to its column name, every name distinct and
+            none in `columns`.
+        """
+        taken = {str(c) for c in columns}
+        found = {}
+        for defect in DEFECTS:
+            name, count = defect, 0
+            while name in taken:
+                count += 1
+                name = f"{defect} ({count})"
+            taken.add(name)
+            found[defect] = name
+        return found
 
-    Returns:
-        A copy of `frame` with a column per leak type, in `DEFECTS` order,
-        named by `names` so that none clashes with a column of `frame`.
-    """
-    labels = names(frame.columns)
-    return frame.assign(
-        **{
-            labels[d]: plant(frame[target], d, seed, continuous)
-            for d in DEFECTS
-        }
-    )
+    def table(self, frame: pandas.DataFrame, target: str) -> pandas.DataFrame:
+        """Adds one planted column per leak type to a copy of the rows.
+
+        Args:
+            frame: Rows including the target.
+            target: Name of the target column.
+
+        Returns:
+            A copy of `frame` with a column per leak type, in `DEFECTS` order,
+            named by `names` so that none clashes with a column of `frame`.
+        """
+        labels = Plants.names(frame.columns)
+        return frame.assign(
+            **{labels[d]: self.plant(frame[target], d) for d in DEFECTS}
+        )

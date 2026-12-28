@@ -28,7 +28,7 @@ def world(seed: int) -> tuple[fitting.Problem, numpy.ndarray]:
     rng = numpy.random.default_rng(seed)
     x = rng.standard_normal(worlds.SCREEN_ROWS)
     y = worlds.TILT * x + rng.standard_normal(worlds.SCREEN_ROWS)
-    problem = fitting.encode(
+    problem = fitting.Problem.form(
         pandas.Series(y), "regression", leakage.CERTIFIED, None, None
     )
     return problem, x
@@ -80,9 +80,9 @@ def test_temper_is_judged_against_the_fold_skill(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(worlds, "skill", lambda problem, x: 0.1)
-    monkeypatch.setattr(fitting, "temper", lambda *args: 0.15)
+    monkeypatch.setattr(fitting.Bootstrap, "temper", lambda *args: 0.15)
     assert worlds.temper(numpy.random.default_rng(0)) == {"covered": 0.0}
-    monkeypatch.setattr(fitting, "temper", lambda *args: 0.05)
+    monkeypatch.setattr(fitting.Bootstrap, "temper", lambda *args: 0.05)
     assert worlds.temper(numpy.random.default_rng(0)) == {"covered": 1.0}
 
 
@@ -91,7 +91,9 @@ def test_a_changed_screen_basis_stops_the_skill_truth(
 ) -> None:
     problem, x = world(3)
     monkeypatch.setattr(
-        fitting, "basis", lambda series: numpy.ones((len(series), 1))
+        fitting.Column,
+        "basis",
+        lambda column: numpy.ones((len(column.series), 1)),
     )
     with pytest.raises(errors.BlockedError):
         worlds.skill(problem, x)
