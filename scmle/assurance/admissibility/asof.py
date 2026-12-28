@@ -4,8 +4,8 @@ Where a change log exists, the value a row could have used at its prediction
 moment is the latest log entry written at or before that moment (an as-of or
 point-in-time join; ties on the write time go to the later log entry). Rows
 whose stored value differs from that reconstruction were overwritten or
-backfilled after the moment, or hold a value written after it. The share of
-such rows is reported with a Wilson interval.
+backfilled after the moment, or hold a value written after it;
+`Changelog.disagree` flags them.
 
 This is a census of the rows given, not a test: the reconstruction is exact
 arithmetic on the log. Without a log nothing here applies, and the as-of rule
@@ -20,9 +20,7 @@ import logging
 import numpy
 import pandas
 
-from scmle.assurance.admissibility import provenance
 from scmle.contracts import errors
-from scmle.contracts import qualification
 
 logger = logging.getLogger(__name__)
 
@@ -206,33 +204,3 @@ class Changelog:
             "%d of %d rows disagree with the log", int(flagged.sum()), len(rows)
         )
         return flagged
-
-
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True, eq=False)
-class Audit:
-    """Outcome of reconstructing one field from its log.
-
-    Attributes:
-        field: Field name.
-        status: Status of every row.
-        tally: Counts and tolerance, for the provenance record.
-        lead: Derived rule: the smallest lead over matching rows, or
-            unknown when no row matches.
-        interval: Wilson interval for the mismatch share.
-        check: The ledger record.
-    """
-
-    field: str
-    status: pandas.Series
-    tally: provenance.Reconstruction
-    lead: provenance.Lead
-    interval: tuple[float, float]
-    check: qualification.Check
-
-    @property
-    def counts(self) -> dict[str, int]:
-        """Rows per status."""
-        return {
-            kind.value: int((self.status == kind.value).sum())
-            for kind in Status
-        }
