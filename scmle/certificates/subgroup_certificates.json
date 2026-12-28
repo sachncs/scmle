@@ -3,7 +3,7 @@
   "gates": {
     "subgroup_holm": {
       "alpha": 0.05,
-      "code_hash": "191c15499170f06f2fc2b924cef372cbe4812e7c7edd6a93a0cbff3466ba46d9",
+      "code_hash": "d9bd2a9f483d00cc091a413503884c15cba198b24d56638a3bd1f0a892e68366",
       "familywise_ceiling": 0.08450000000000008,
       "familywise_error_null": {
         "exact": [
@@ -23,7 +23,7 @@
         "n": 2000,
         "rate": 0.044
       },
-      "method_hash": "d720302c58aa06d86ee051d2d6ee548a8ee726c17987fcf0ac9618f0810e52b0",
+      "method_hash": "56af592d115fa9339faa6c23869061008153143688cc7d07b192043ffca8fd51",
       "min_certified_rows": 400,
       "passed": true,
       "power_at_effect_half_sd": {
@@ -118,7 +118,7 @@
       },
       "power_replicates": 500,
       "replicates": 2000,
-      "seconds": 19.3,
+      "seconds": 22.1,
       "seeds": [
         0,
         2000

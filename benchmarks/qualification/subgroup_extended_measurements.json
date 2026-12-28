@@ -1,5 +1,5 @@
 {
-  "code_hash": "3c1f7c9b12b83b366b646c30a9d43562b55b7f067f077d19638c66af95b9423e",
+  "code_hash": "26f61c0c1f15b80413a46e6b126d242b7407e63457bac975fb6fb2f260a2a1dd",
   "not_measured": [
     "strategies other than the randomized difference in means",
     "heteroscedastic or heavy-tailed outcomes",
@@ -33,7 +33,7 @@
     "rows": 800
   },
   "registered": "2026-11-07",
-  "seconds": 20.8,
+  "seconds": 26.7,
   "seeds": [
     0,
     2000
