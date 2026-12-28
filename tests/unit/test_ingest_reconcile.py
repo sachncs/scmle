@@ -9,14 +9,16 @@ from scmle.assurance.ingest import reconcile
 
 def run(kind, seed=5, gate=certificates.Authority.DESCRIPTIVE):
     extract = ingest_worlds.reconcile_world(seed, kind)
-    return reconcile.crosscheck(
+    return reconcile.Report.crosscheck(
         extract.db.source(),
         extract.assembled,
         "orders",
         ["amount"],
         [
             reconcile.Cardinality(
-                "orders-customers", extract.left_rows, len(extract.assembled)
+                name="orders-customers",
+                rows=extract.left_rows,
+                output=len(extract.assembled),
             )
         ],
         gate=gate,
@@ -43,15 +45,15 @@ def test_planted_defects_are_unexplained(kind):
 
 def test_gate_decides_whether_the_check_blocks():
     descriptive = run("fanout")
-    assert not reconcile.blocks(descriptive)
+    assert not descriptive.blocks()
     gating = run("fanout", gate=certificates.Authority.GATING)
-    assert reconcile.blocks(gating)
+    assert gating.blocks()
 
 
 def test_zero_source_total_is_listed_not_passed():
     extract = ingest_worlds.reconcile_world(1, "clean")
     extract.db.execute("UPDATE orders SET amount = 0")
-    report = reconcile.crosscheck(
+    report = reconcile.Report.crosscheck(
         extract.db.source(), extract.assembled, "orders", ["amount"]
     )
     assert report.unreconciled == ("orders.sum.amount",)
@@ -64,15 +66,19 @@ def test_feature_total_is_compared_with_a_source_aggregate():
     total = float(
         extract.db.frame("SELECT SUM(amount) AS s FROM orders")["s"][0]
     )
-    good = reconcile.Sum("amount_sum", total, "SELECT SUM(amount) FROM orders")
+    good = reconcile.Sum(
+        name="amount_sum", extract=total, sql="SELECT SUM(amount) FROM orders"
+    )
     bad = reconcile.Sum(
-        "amount_sum", total + 5, "SELECT SUM(amount) FROM orders"
+        name="amount_sum",
+        extract=total + 5,
+        sql="SELECT SUM(amount) FROM orders",
     )
     for item, expected in ((good, True), (bad, False)):
-        report = reconcile.crosscheck(
+        report = reconcile.Report.crosscheck(
             extract.db.source(),
             extract.assembled,
             "orders",
-            feature_totals=[item],
+            totals=[item],
         )
         assert report.passed is expected

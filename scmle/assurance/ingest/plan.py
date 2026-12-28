@@ -5,16 +5,16 @@ Stages: `profile` (catalog), `infer` (keys and the unit verdict),
 atomically into the run directory: `ingest_catalog.json`, `grain_report.json`,
 `join_graph.json`, `ingest_budget.json`. Entity resolution, the as-of views
 and synthesis take frames and views and are called from code
-(`entities.resolve`, `synthesize.synthesize`); `persist` records
-their artifacts.
+(`entities.Resolver.resolve`, `selection.Selection.synthesize`);
+`Plan.persist` records their artifacts.
 """
 
 from collections.abc import Callable
 from collections.abc import Sequence
 import dataclasses
 import json
+import logging
 import pathlib
-import sqlite3
 from typing import Any
 
 from scmle import durability
@@ -24,13 +24,15 @@ from scmle.assurance.ingest import profile
 import scmle.assurance.ingest.budget
 from scmle.contracts import errors
 
+logger = logging.getLogger(__name__)
+
 CATALOG = "ingest_catalog.json"
 GRAIN = "grain_report.json"
 JOINS = "join_graph.json"
 BUDGET = "ingest_budget.json"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Config:
     """Declared tolerances and scope of one ingestion.
 
@@ -59,34 +61,41 @@ class Config:
         """Validates scope.
 
         Raises:
-            ValueError: If `tables` is empty, or a unit is given and
+            InputError: If `tables` is empty, or a unit is given and
                 `target` is not one of `tables`.
         """
         if not self.tables:
+            logger.debug("refused an ingestion with no tables")
             raise errors.InputError("tables must not be empty")
         if self.unit is not None and self.target not in self.tables:
+            logger.debug("refused a unit target outside the tables")
             raise errors.InputError("target_table must be one of tables")
 
+    @staticmethod
+    def declarations(
+        items: Sequence[dict[str, Any]],
+    ) -> tuple[joins.Reference, ...]:
+        """Builds declared keys from `[{child, child_columns, parent, ...}]`.
 
-def persist(
-    run_dir: pathlib.Path, name: str, document: dict[str, Any]
-) -> pathlib.Path:
-    """Writes a JSON artifact atomically.
+        Args:
+            items: Mappings with `child`, `child_columns`, `parent` and
+                `parent_columns`.
 
-    Args:
-        run_dir: Run directory; created if missing.
-        name: File name of the artifact.
-        document: The content, written as sorted, indented JSON.
+        Returns:
+            One declared key per mapping, in order.
 
-    Returns:
-        The path of the written file.
-    """
-    path = run_dir / name
-    run_dir.mkdir(parents=True, exist_ok=True)
-    durability.disk.write(
-        path, (json.dumps(document, indent=2, sort_keys=True) + "\n").encode()
-    )
-    return path
+        Raises:
+            KeyError: If a mapping lacks one of the four entries.
+        """
+        return tuple(
+            joins.Reference(
+                child=str(i["child"]),
+                child_columns=tuple(i["child_columns"]),
+                parent=str(i["parent"]),
+                parent_columns=tuple(i["parent_columns"]),
+            )
+            for i in items
+        )
 
 
 class Plan:
@@ -94,8 +103,8 @@ class Plan:
 
     def __init__(
         self,
-        run_dir: pathlib.Path,
-        connection_factory: Callable[[], Any],
+        directory: pathlib.Path,
+        factory: Callable[[], Any],
         settings: Config,
         budget: scmle.assurance.ingest.budget.Budget | None = None,
         clock: Callable[[], float] | None = None,
@@ -103,15 +112,14 @@ class Plan:
         """Opens the ingestion; nothing is read yet.
 
         Args:
-            run_dir: Directory the artifacts are written to.
-            connection_factory: Callable returning a DB-API connection to
-                the source.
+            directory: Directory the artifacts are written to.
+            factory: Callable returning a DB-API connection to the source.
             settings: Tolerances and scope.
             budget: Limits for the run; unlimited when None.
             clock: Wall-time source for the budget meter; the meter's
                 default clock when None.
         """
-        self.directory = pathlib.Path(run_dir)
+        self.directory = pathlib.Path(directory)
         self.settings = settings
         limits = budget or scmle.assurance.ingest.budget.Budget()
         self.meter = (
@@ -119,11 +127,30 @@ class Plan:
             if clock is None
             else scmle.assurance.ingest.budget.Meter(limits, clock)
         )
-        self.source = profile.Sql(connection_factory, self.meter)
+        self.source = profile.Sql(factory, self.meter)
         self.catalog: profile.Catalog | None = None
         self.scans: dict[str, grain.Scan] = {}
         self.verdict: grain.Verdict | None = None
         self.graph: joins.Joins | None = None
+
+    def persist(self, name: str, document: dict[str, Any]) -> pathlib.Path:
+        """Writes a JSON artifact atomically into the run directory.
+
+        Args:
+            name: File name of the artifact.
+            document: The content, written as sorted, indented JSON.
+
+        Returns:
+            The path of the written file.
+        """
+        path = self.directory / name
+        self.directory.mkdir(parents=True, exist_ok=True)
+        durability.disk.write(
+            path,
+            (json.dumps(document, indent=2, sort_keys=True) + "\n").encode(),
+        )
+        logger.debug("wrote ingest artifact %s", name)
+        return path
 
     def profile(self) -> profile.Catalog:
         """Profiles the tables and writes `ingest_catalog.json`.
@@ -131,8 +158,13 @@ class Plan:
         Returns:
             The catalog of the profiled tables.
         """
-        self.catalog = profile.inventory(self.source, self.settings.tables)
-        persist(self.directory, CATALOG, self.catalog.encode())
+        logger.info(
+            "ingest stage profile: %d tables", len(self.settings.tables)
+        )
+        self.catalog = profile.Catalog.inventory(
+            self.source, self.settings.tables
+        )
+        self.persist(CATALOG, self.catalog.encode())
         return self.catalog
 
     def infer(self) -> dict[str, grain.Scan]:
@@ -149,15 +181,15 @@ class Plan:
                 table names.
         """
         catalog = self.catalog or self.profile()
+        logger.info("ingest stage infer: %d tables", len(catalog.tables))
         self.scans = {}
         for table in catalog.tables:
-            self.scans[table.name] = grain.keysearch(
-                self.source,
-                table,
-                self.settings.violation,
-                self.settings.null,
-                self.settings.width,
-            )
+            self.scans[table.name] = grain.Lattice(
+                table=table,
+                source=self.source,
+                tolerance=self.settings.violation,
+                null=self.settings.null,
+            ).search(self.settings.width)
         document: dict[str, Any] = {
             "tables": {n: s.encode() for n, s in self.scans.items()},
             "partial": catalog.partial
@@ -166,7 +198,7 @@ class Plan:
         }
         target = self.settings.target
         if self.settings.unit is not None and target in self.scans:
-            self.verdict = grain.judge(
+            self.verdict = grain.Verdict.judge(
                 self.source,
                 catalog.table(target),
                 self.settings.unit,
@@ -175,14 +207,14 @@ class Plan:
             document["verdict"] = self.verdict.encode()
         elif self.settings.unit is not None:
             self.verdict = grain.Verdict(
-                grain.UNKNOWN,
-                self.settings.unit,
-                (),
-                "target table was not profiled (budget or scope)",
-                ("raise the ingest budget",),
+                verdict=grain.UNKNOWN,
+                unit=self.settings.unit,
+                columns=(),
+                reason="target table was not profiled (budget or scope)",
+                questions=("raise the ingest budget",),
             )
             document["verdict"] = self.verdict.encode()
-        persist(self.directory, GRAIN, document)
+        self.persist(GRAIN, document)
         return self.scans
 
     def link(self) -> joins.Joins:
@@ -196,18 +228,18 @@ class Plan:
         catalog = self.catalog or self.profile()
         if not self.scans:
             self.infer()
+        logger.info("ingest stage link: %d keyed tables", len(self.scans))
         keyed = profile.Catalog(
-            tuple(t for t in catalog.tables if t.name in self.scans),
-            catalog.partial,
+            tables=tuple(t for t in catalog.tables if t.name in self.scans),
+            partial=catalog.partial,
         )
-        self.graph = joins.discover(
-            self.source,
-            keyed,
-            self.scans,
-            self.settings.declared,
-            self.settings.orphans,
-        )
-        persist(self.directory, JOINS, self.graph.encode())
+        self.graph = joins.Discovery(
+            source=self.source,
+            catalog=keyed,
+            scans=self.scans,
+            tolerance=self.settings.orphans,
+        ).discover(self.settings.declared)
+        self.persist(JOINS, self.graph.encode())
         return self.graph
 
     def execute(self) -> dict[str, Any]:
@@ -231,7 +263,12 @@ class Plan:
         """
         document = self.meter.encode()
         document["source_queries"] = self.source.queries
-        persist(self.directory, BUDGET, document)
+        self.persist(BUDGET, document)
+        logger.info(
+            "ingest finished: partial=%s, %d source queries",
+            self.meter.partial,
+            self.source.queries,
+        )
         return {
             "partial": self.meter.partial,
             "source_queries": self.source.queries,
@@ -241,45 +278,3 @@ class Plan:
             else len(self.graph.accepted()),
             "questions": [] if self.graph is None else self.graph.questions(),
         }
-
-
-def opener(
-    path: str | pathlib.Path,
-) -> Callable[[], sqlite3.Connection]:
-    """Builds a factory of read-only connections to a SQLite file.
-
-    Args:
-        path: The SQLite file.
-
-    Returns:
-        A callable that opens a new read-only connection on each call.
-    """
-    address = f"file:{pathlib.Path(path).resolve()}?mode=ro"
-
-    def connect() -> sqlite3.Connection:
-        return sqlite3.connect(address, uri=True)
-
-    return connect
-
-
-def declarations(
-    items: Sequence[dict[str, Any]],
-) -> tuple[joins.Reference, ...]:
-    """Builds declared keys from `[{child, child_columns, parent, ...}]`.
-
-    Args:
-        items: Mappings with `child`, `child_columns`, `parent` and
-            `parent_columns`.
-
-    Returns:
-        One declared key per mapping, in order.
-    """
-    return tuple(
-        joins.Reference(
-            str(i["child"]),
-            tuple(i["child_columns"]),
-            str(i["parent"]),
-            tuple(i["parent_columns"]),
-        )
-        for i in items
-    )

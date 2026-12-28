@@ -56,17 +56,17 @@ def recorded_source(rows=None, meter=None, **options):
 
 def test_quote_refuses_an_empty_name_and_a_lone_nul():
     with pytest.raises(ValueError, match="unsafe identifier: ''"):
-        profile.quote("")
+        profile.Sql.quote("")
     with pytest.raises(ValueError, match=r"unsafe identifier: 'a\\x00b'"):
-        profile.quote("a\x00b")
+        profile.Sql.quote("a\x00b")
     with pytest.raises(ValueError, match=r"unsafe identifier: 'a\"b'"):
-        profile.quote('a"b')
-    assert profile.quote("a") == '"a"'
-    assert profile.quoting(["a", "b c"]) == '"a", "b c"'
+        profile.Sql.quote('a"b')
+    assert profile.Sql.quote("a") == '"a"'
+    assert profile.Sql.quoting(["a", "b c"]) == '"a", "b c"'
 
 
 def test_statement_fills_each_placeholder():
-    assert profile.statement("SELECT {a} FROM {b}", a='"x"', b='"y"') == (
+    assert profile.Sql.statement("SELECT {a} FROM {b}", a='"x"', b='"y"') == (
         'SELECT "x" FROM "y"'
     )
 
@@ -82,14 +82,14 @@ def test_source_defaults_and_overrides_reach_the_connector():
     custom = profile.Sql(
         db.factory,
         uri="sqlite://other",
-        read_only_statement="SELECT 2",
+        preamble="SELECT 2",
     )
     assert custom.connector.uri == "sqlite://other"
     assert custom.connector.preamble == "SELECT 2"
 
 
 def test_the_read_only_statement_runs_before_each_query():
-    source, log = recorded_source(read_only_statement="SELECT 41")[:2]
+    source, log = recorded_source(preamble="SELECT 41")[:2]
     assert source.scalar("SELECT COUNT(*) FROM t") == 3
     assert log == ["SELECT 41", "SELECT COUNT(*) FROM t"]
 
@@ -182,18 +182,18 @@ def test_columns_refuses_an_unsafe_table_name():
 
 
 def test_value_kind_classifies_each_type():
-    assert profile.classify(None) == "empty"
-    assert profile.classify(True) == "other"
-    assert profile.classify(3) == "number"
-    assert profile.classify(2.5) == "number"
-    assert profile.classify("x") == "text"
-    assert profile.classify(b"x") == "other"
+    assert profile.Aggregates.classify(None) == "empty"
+    assert profile.Aggregates.classify(True) == "other"
+    assert profile.Aggregates.classify(3) == "number"
+    assert profile.Aggregates.classify(2.5) == "number"
+    assert profile.Aggregates.classify("x") == "text"
+    assert profile.Aggregates.classify(b"x") == "other"
 
 
 def test_the_profile_issues_these_exact_statements_and_charges():
     meter = budget.Meter(budget.Budget())
     source, log = recorded_source(meter=meter)[:2]
-    table = profile.survey(source, "t", "prof")
+    table = profile.Census.survey(source, "t", "prof")
     assert log == [
         'SELECT COUNT(*) FROM "t"',
         'SELECT * FROM "t" WHERE 1 = 0',
@@ -228,24 +228,24 @@ def test_the_profile_issues_these_exact_statements_and_charges():
 def test_the_profile_names_the_table_and_the_column_when_it_stops():
     meter = budget.Meter(budget.Budget(queries=0))
     source = recorded_source(meter=meter)[0]
-    assert profile.survey(source, "t", "prof") is None
+    assert profile.Census.survey(source, "t", "prof") is None
     assert (meter.stops[0].stage, meter.stops[0].unit) == ("prof", "t")
     columns = budget.Meter(budget.Budget(queries=2))
     other = recorded_source(meter=columns)[0]
-    assert profile.survey(other, "t", "prof") is None
+    assert profile.Census.survey(other, "t", "prof") is None
     assert (columns.stops[0].stage, columns.stops[0].unit) == ("prof", "t.a")
 
 
 def test_the_default_profile_stage_is_profile():
     meter = budget.Meter(budget.Budget(queries=0))
     source = recorded_source(meter=meter)[0]
-    assert profile.survey(source, "t") is None
+    assert profile.Census.survey(source, "t") is None
     assert meter.stops[0].stage == "profile"
 
 
 def test_an_all_null_column_has_no_extremes_and_kind_empty():
     source = recorded_source(rows=[(None, None), (None, None)])[0]
-    table = profile.survey(source, "t")
+    table = profile.Census.survey(source, "t")
     only = table.column("a")
     assert (only.kind, only.present, only.distinct) == ("empty", 0, 0)
     assert (only.minimum, only.maximum) == (None, None)
@@ -262,7 +262,7 @@ def test_a_table_with_no_columns_profile_is_refused_as_none():
         def columns(self, table, stage=""):
             return ()
 
-    assert profile.survey(Bare(), "t") is None
+    assert profile.Census.survey(Bare(), "t") is None
 
 
 def test_profile_table_passes_the_stage_to_each_source_call():
@@ -281,7 +281,7 @@ def test_profile_table_passes_the_stage_to_each_source_call():
             calls.append(("fetch", stage, unit, cost_rows))
             return [(5, 2, 1, 9)]
 
-    table = profile.survey(Spy(), "tbl", "stg")
+    table = profile.Census.survey(Spy(), "tbl", "stg")
     assert calls == [
         ("scalar", "stg", "tbl"),
         ("columns", "stg", "tbl"),
@@ -292,8 +292,8 @@ def test_profile_table_passes_the_stage_to_each_source_call():
 
 
 def test_table_and_catalog_lookups_and_dicts():
-    first = profile.Census("one", 2, ())
-    catalog = profile.Catalog((first,))
+    first = profile.Census(name="one", rows=2, columns=())
+    catalog = profile.Catalog(tables=(first,))
     assert catalog.table("one") is first
     assert catalog.partial is False
     assert catalog.encode() == {
@@ -309,12 +309,12 @@ def test_table_and_catalog_lookups_and_dicts():
 
 def test_a_complete_catalog_is_not_partial_and_a_stopped_one_is():
     source = recorded_source()[0]
-    complete = profile.inventory(source, ["t"])
+    complete = profile.Catalog.inventory(source, ["t"])
     assert complete.partial is False
     assert [t.name for t in complete.tables] == ["t"]
     meter = budget.Meter(budget.Budget(queries=0))
     stopped_source = recorded_source(meter=meter)[0]
-    stopped = profile.inventory(stopped_source, ["t"], "custom")
+    stopped = profile.Catalog.inventory(stopped_source, ["t"], "custom")
     assert stopped.partial is True
     assert stopped.tables == ()
     assert meter.stops[0].stage == "custom"
@@ -322,9 +322,20 @@ def test_a_complete_catalog_is_not_partial_and_a_stopped_one_is():
 
 def test_the_catalog_fingerprint_is_the_digest_of_sorted_json():
     first = profile.Census(
-        "one", 2, (profile.Aggregates("c", "number", 2, 2, "1", "2"),)
+        name="one",
+        rows=2,
+        columns=(
+            profile.Aggregates(
+                name="c",
+                kind="number",
+                present=2,
+                distinct=2,
+                minimum="1",
+                maximum="2",
+            ),
+        ),
     )
-    catalog = profile.Catalog((first,))
+    catalog = profile.Catalog(tables=(first,))
     expected = hashlib.sha256(
         json.dumps([first.encode()], sort_keys=True).encode("utf-8")
     ).hexdigest()
@@ -349,10 +360,10 @@ def test_torn_read_error_records_the_attempts_and_the_reason():
 
 
 def test_has_total_order_ignores_comments_between_the_words():
-    assert profile.deterministic("SELECT a FROM t ORDER/* x */BY a")
-    assert profile.deterministic("select a from t order\n  by a")
-    assert not profile.deterministic("SELECT a FROM t -- ORDER BY a")
-    assert not profile.deterministic("SELECT a FROM t")
+    assert profile.Reading.deterministic("SELECT a FROM t ORDER/* x */BY a")
+    assert profile.Reading.deterministic("select a from t order\n  by a")
+    assert not profile.Reading.deterministic("SELECT a FROM t -- ORDER BY a")
+    assert not profile.Reading.deterministic("SELECT a FROM t")
 
 
 class Batch:
@@ -389,14 +400,14 @@ def test_read_once_starts_with_no_checkpoint_and_follows_the_batches():
     connector = Scripted(
         [[Batch([(1,)], "c1", True), Batch([(2,)], "c2", False)]]
     )
-    frame = profile.slurp(connector, 7)
+    frame = profile.Reading.slurp(connector, 7)
     assert frame["v"].tolist() == [1, 2]
     assert connector.seen == [(None, 7), ("c1", 7)]
 
 
 def test_consistent_read_works_for_a_connector_without_a_query():
     connector = Scripted([[Batch([(1,)], "c", False)]])
-    read = profile.untorn(connector, 4)
+    read = profile.Reading.untorn(connector, 4)
     assert read.verified is False
     assert read.token is None
     assert read.attempts == 1
@@ -410,7 +421,7 @@ def test_the_unordered_error_carries_the_message_and_uri():
         "sqlite://ordered", "SELECT a FROM t", db.factory
     )
     with pytest.raises(connectors.ConnectorError) as caught:
-        profile.untorn(connector)
+        profile.Reading.untorn(connector)
     assert caught.value.code == "unordered_query"
     assert caught.value.uri == "sqlite://ordered"
     assert caught.value.details == {
@@ -420,12 +431,12 @@ def test_the_unordered_error_carries_the_message_and_uri():
     assert caught.value.encode()["message"] == (
         "batched reads need an ORDER BY on a unique key"
     )
-    assert profile.untorn(connector, require_order=False).frame.empty
+    assert profile.Reading.untorn(connector, ordered=False).frame.empty
 
 
 def test_the_token_is_returned_with_the_read_and_flags_it_verified():
     connector = Scripted([[Batch([(1,)], "c", False)]])
-    read = profile.untorn(connector, 4, token=lambda: "snap")
+    read = profile.Reading.untorn(connector, 4, token=lambda: "snap")
     assert read.token == "snap"
     assert read.verified is True
 
@@ -441,7 +452,9 @@ def test_a_changing_token_gives_a_torn_read_with_the_reason_and_attempts():
         ]
     )
     with pytest.raises(profile.TornError) as caught:
-        profile.untorn(connector, 4, token=lambda: str(next(ticks)), attempts=3)
+        profile.Reading.untorn(
+            connector, 4, token=lambda: str(next(ticks)), attempts=3
+        )
     assert caught.value.reason == "snapshot token changed"
     assert caught.value.attempts == 3
     assert caught.value.uri == "scripted://x"
@@ -456,19 +469,19 @@ def test_a_moved_batch_offset_is_retried_and_then_reported():
     )
     connector = Scripted([[moved], [moved]])
     with pytest.raises(profile.TornError) as caught:
-        profile.untorn(connector, 4, attempts=2)
+        profile.Reading.untorn(connector, 4, attempts=2)
     assert caught.value.reason == "rows before a batch offset changed"
     assert caught.value.attempts == 2
     other = connectors.CheckpointError(
         "something_else", "bad", "scripted://x", {}
     )
     with pytest.raises(connectors.CheckpointError):
-        profile.untorn(Scripted([[other]]), 4)
+        profile.Reading.untorn(Scripted([[other]]), 4)
 
 
 def test_at_least_one_attempt_is_made_whatever_the_count():
     connector = Scripted([[Batch([(1,)], "c", False)]])
-    read = profile.untorn(connector, 4, attempts=0)
+    read = profile.Reading.untorn(connector, 4, attempts=0)
     assert read.attempts == 1
     assert isinstance(read.frame, pandas.DataFrame)
 
@@ -478,6 +491,6 @@ def test_a_moved_batch_offset_on_the_first_attempt_is_retried():
         "source_changed", "moved", "scripted://x", {}
     )
     connector = Scripted([[moved], [Batch([(1,)], "c", False)]])
-    read = profile.untorn(connector, 4, attempts=2)
+    read = profile.Reading.untorn(connector, 4, attempts=2)
     assert read.attempts == 2
     assert read.frame["v"].tolist() == [1]

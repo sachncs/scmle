@@ -10,6 +10,7 @@ from scmle.assurance.ingest import grain
 from scmle.assurance.ingest import joins
 from scmle.assurance.ingest import plan
 from scmle.contracts import errors
+from scmle.data.relational import stores
 
 
 @pytest.fixture
@@ -46,16 +47,16 @@ def test_the_artifact_names_are_fixed():
 
 def test_a_config_needs_tables_and_a_profiled_target():
     with pytest.raises(errors.InputError, match="tables must not be empty"):
-        plan.Config(())
+        plan.Config(tables=())
     with pytest.raises(
         errors.InputError, match="target_table must be one of tables"
     ):
-        plan.Config(("a",), unit="customer", target="b")
+        plan.Config(tables=("a",), unit="customer", target="b")
     with pytest.raises(
         errors.InputError, match="target_table must be one of tables"
     ):
-        plan.Config(("a",), unit="customer")
-    settings = plan.Config(("a",), target="zzz")
+        plan.Config(tables=("a",), unit="customer")
+    settings = plan.Config(tables=("a",), target="zzz")
     assert settings.width == grain.LEVELS
     assert (settings.violation, settings.null, settings.orphans) == (
         0.0,
@@ -64,14 +65,19 @@ def test_a_config_needs_tables_and_a_profiled_target():
     )
 
 
-def test_persist_writes_sorted_indented_json(tmp_path):
-    path = plan.persist(tmp_path / "new" / "dir", "a.json", {"b": 1, "a": [2]})
+def test_persist_writes_sorted_indented_json(source, tmp_path):
+    stages = plan.Plan(
+        tmp_path / "new" / "dir",
+        stores.Store.opener(source),
+        plan.Config(tables=("orders",)),
+    )
+    path = stages.persist("a.json", {"b": 1, "a": [2]})
     assert path == tmp_path / "new" / "dir" / "a.json"
     assert path.read_text() == '{\n  "a": [\n    2\n  ],\n  "b": 1\n}\n'
 
 
 def test_opener_connects_read_only(source):
-    connect = plan.opener(source)
+    connect = stores.Store.opener(source)
     connection = connect()
     assert connection.execute("SELECT count(*) FROM orders").fetchone() == (60,)
     with pytest.raises(sqlite3.OperationalError):
@@ -81,7 +87,7 @@ def test_opener_connects_read_only(source):
 
 
 def test_declarations_build_references_in_order():
-    out = plan.declarations(
+    out = plan.Config.declarations(
         [
             {
                 "child": "orders",
@@ -92,17 +98,24 @@ def test_declarations_build_references_in_order():
         ]
     )
     assert out == (
-        joins.Reference("orders", ("customer",), "customers", ("id",)),
+        joins.Reference(
+            child="orders",
+            child_columns=("customer",),
+            parent="customers",
+            parent_columns=("id",),
+        ),
     )
-    assert plan.declarations([]) == ()
+    assert plan.Config.declarations([]) == ()
 
 
 def test_run_all_writes_every_artifact(source, tmp_path):
     run = tmp_path / "run"
     settings = plan.Config(
-        ("customers", "orders"), unit="customer", target="customers"
+        tables=("customers", "orders"), unit="customer", target="customers"
     )
-    stages = plan.Plan(run, plan.opener(source), settings, clock=lambda: 0.0)
+    stages = plan.Plan(
+        run, stores.Store.opener(source), settings, clock=lambda: 0.0
+    )
     summary = stages.execute()
     for name in (plan.CATALOG, plan.GRAIN, plan.JOINS, plan.BUDGET):
         assert (run / name).is_file()
@@ -120,7 +133,9 @@ def test_run_all_writes_every_artifact(source, tmp_path):
 
 def test_link_profiles_and_infers_first(source, tmp_path):
     stages = plan.Plan(
-        tmp_path / "run", plan.opener(source), plan.Config(("orders",))
+        tmp_path / "run",
+        stores.Store.opener(source),
+        plan.Config(tables=("orders",)),
     )
     graph = stages.link()
     assert stages.catalog is not None
@@ -131,7 +146,9 @@ def test_link_profiles_and_infers_first(source, tmp_path):
 
 def test_finish_before_any_stage_reports_nothing(source, tmp_path):
     stages = plan.Plan(
-        tmp_path / "run", plan.opener(source), plan.Config(("orders",))
+        tmp_path / "run",
+        stores.Store.opener(source),
+        plan.Config(tables=("orders",)),
     )
     assert stages.finish() == {
         "partial": False,
@@ -144,18 +161,20 @@ def test_finish_before_any_stage_reports_nothing(source, tmp_path):
 
 def test_an_unprofiled_target_gets_an_unknown_verdict(source, tmp_path):
     settings = plan.Config(
-        ("customers", "orders"), unit="customer", target="orders"
+        tables=("customers", "orders"), unit="customer", target="orders"
     )
     limits = budget.Budget(queries=4)
-    stages = plan.Plan(tmp_path / "run", plan.opener(source), settings, limits)
+    stages = plan.Plan(
+        tmp_path / "run", stores.Store.opener(source), settings, limits
+    )
     stages.infer()
     assert list(stages.scans) == ["customers"]
     assert stages.verdict == grain.Verdict(
-        grain.UNKNOWN,
-        "customer",
-        (),
-        "target table was not profiled (budget or scope)",
-        ("raise the ingest budget",),
+        verdict=grain.UNKNOWN,
+        unit="customer",
+        columns=(),
+        reason="target table was not profiled (budget or scope)",
+        questions=("raise the ingest budget",),
     )
     report = json.loads((tmp_path / "run" / plan.GRAIN).read_text())
     assert report["partial"] is True

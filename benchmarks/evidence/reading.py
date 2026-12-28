@@ -36,7 +36,8 @@ Point in time. On `WORLDS` random parent/child/leaf schemas (ties, gaps,
 late and backfilled rows, missing recorded times, windows, lags, nested
 aggregates; `benchmarks.qualification.ingest_checks.random_schema` under
 its own component name), the product's vectorised synthesis
-(`scmle.assurance.ingest.synthesize.evaluate` over `asof_view.View`) is compared
+(`scmle.assurance.ingest.synthesize.grammar.Feature.evaluate` over
+`asof_view.View`) is compared
 with the row-by-row reference `benchmarks.qualification.ingest_naive`,
 within `reference_rel_tol` relative and absolute (`acceptance.toml`).
 
