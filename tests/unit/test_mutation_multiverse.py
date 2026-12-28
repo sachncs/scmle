@@ -7,7 +7,7 @@ from scmle.assurance.robustness import multiverse
 
 
 def grid() -> multiverse.Grid:
-    return multiverse.universe(
+    return multiverse.Grid.universe(
         (
             contracts.Choice(
                 name="imputation", options=("median", "mean"), default="median"
@@ -24,7 +24,7 @@ def grid() -> multiverse.Grid:
 
 def test_the_sweep_reports_the_seconds_between_its_clock_readings() -> None:
     ticks = iter([10.0, 17.5])
-    run = multiverse.sweep(
+    run = multiverse.Sweep.run(
         grid(),
         lambda spec: {"effect": 1.0},
         finding="a",

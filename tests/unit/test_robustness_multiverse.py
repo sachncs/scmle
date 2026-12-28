@@ -24,7 +24,7 @@ def choices():
 
 
 def test_the_full_grid_is_the_product_with_the_default_first():
-    grid = multiverse.universe(choices(), seed=0, max_specs=100)
+    grid = multiverse.Grid.universe(choices(), seed=0, limit=100)
     assert grid.total == 6 and len(grid.specs) == 6 and not grid.subset
     assert grid.default.encode() == {
         "imputation": "median",
@@ -34,10 +34,11 @@ def test_the_full_grid_is_the_product_with_the_default_first():
 
 
 def test_a_large_grid_becomes_a_seeded_subset_of_fixed_size():
-    first = multiverse.universe(choices(), seed=1, max_specs=3)
-    again = multiverse.universe(choices(), seed=1, max_specs=3)
+    first = multiverse.Grid.universe(choices(), seed=1, limit=3)
+    again = multiverse.Grid.universe(choices(), seed=1, limit=3)
     others = [
-        multiverse.universe(choices(), seed=k, max_specs=3) for k in range(2, 8)
+        multiverse.Grid.universe(choices(), seed=k, limit=3)
+        for k in range(2, 8)
     ]
     assert first == again
     assert first.subset and len(first.specs) == 3 and first.total == 6
@@ -47,20 +48,20 @@ def test_a_large_grid_becomes_a_seeded_subset_of_fixed_size():
 
 
 def test_enumeration_is_independent_of_the_order_of_the_declaration():
-    forward = multiverse.universe(choices(), 0)
-    backward = multiverse.universe(tuple(reversed(choices())), 0)
+    forward = multiverse.Grid.universe(choices(), 0)
+    backward = multiverse.Grid.universe(tuple(reversed(choices())), 0)
     assert forward == backward
 
 
 def test_repeated_names_and_an_empty_budget_are_refused():
     with pytest.raises(ValueError, match="distinct"):
-        multiverse.universe(choices() + choices()[:1], 0)
-    with pytest.raises(ValueError, match="max_specs"):
-        multiverse.universe(choices(), 0, max_specs=0)
+        multiverse.Grid.universe(choices() + choices()[:1], 0)
+    with pytest.raises(ValueError, match="limit"):
+        multiverse.Grid.universe(choices(), 0, limit=0)
 
 
 def test_no_choices_give_a_single_default_specification():
-    grid = multiverse.universe((), 0)
+    grid = multiverse.Grid.universe((), 0)
     assert grid.total == 1 and grid.default.values == ()
 
 
@@ -76,25 +77,32 @@ def test_a_specification_added_later_changes_both_hashes_and_the_tier():
         )
     )
     assert base.digest != amended.digest
-    declared = multiverse.fingerprint(base.multiverse)
-    used = multiverse.fingerprint(amended.multiverse)
+    declared = multiverse.Grid.fingerprint(base.multiverse)
+    used = multiverse.Grid.fingerprint(amended.multiverse)
     assert declared != used
     keep = qualification.Tier.ATTESTED
-    assert multiverse.downgrade(declared, declared, keep) is keep
     assert (
-        multiverse.downgrade(declared, used, keep)
+        multiverse.Grid(
+            specs=(), total=0, digest=declared, subset=False
+        ).downgrade(declared, keep)
+        is keep
+    )
+    assert (
+        multiverse.Grid(
+            specs=(), total=0, digest=declared, subset=False
+        ).downgrade(used, keep)
         is qualification.Tier.UNVERIFIED
     )
 
 
 def test_the_declaration_hash_ignores_the_order_of_choices():
-    assert multiverse.fingerprint(choices()) == multiverse.fingerprint(
-        tuple(reversed(choices()))
-    )
+    assert multiverse.Grid.fingerprint(
+        choices()
+    ) == multiverse.Grid.fingerprint(tuple(reversed(choices())))
 
 
 def test_results_are_cached_by_finding_specification_and_seed(tmp_path):
-    grid = multiverse.universe(choices(), 0)
+    grid = multiverse.Grid.universe(choices(), 0)
     cache = multiverse.Memo()
     calls = []
 
@@ -102,12 +110,16 @@ def test_results_are_cached_by_finding_specification_and_seed(tmp_path):
         calls.append(spec.sha256)
         return {"effect": 0.5}
 
-    first = multiverse.sweep(grid, evaluate, finding="a", seed=0, cache=cache)
+    first = multiverse.Sweep.run(
+        grid, evaluate, finding="a", seed=0, cache=cache
+    )
     assert len(calls) == 6 and first.cached == 0
-    second = multiverse.sweep(grid, evaluate, finding="a", seed=0, cache=cache)
+    second = multiverse.Sweep.run(
+        grid, evaluate, finding="a", seed=0, cache=cache
+    )
     assert len(calls) == 6 and second.cached == 6
-    multiverse.sweep(grid, evaluate, finding="b", seed=0, cache=cache)
-    multiverse.sweep(grid, evaluate, finding="a", seed=1, cache=cache)
+    multiverse.Sweep.run(grid, evaluate, finding="b", seed=0, cache=cache)
+    multiverse.Sweep.run(grid, evaluate, finding="a", seed=1, cache=cache)
     assert len(calls) == 18
     path = tmp_path / "cache.json"
     cache.save(path)
@@ -118,14 +130,14 @@ def test_results_are_cached_by_finding_specification_and_seed(tmp_path):
 
 
 def test_the_time_budget_skips_and_records_the_rest():
-    grid = multiverse.universe(choices(), 0)
+    grid = multiverse.Grid.universe(choices(), 0)
     ticks = iter(range(100))
-    run = multiverse.sweep(
+    run = multiverse.Sweep.run(
         grid,
         lambda spec: {"effect": 1.0},
         finding="a",
         seed=0,
-        budget_seconds=2.5,
+        budget=2.5,
         clock=lambda: float(next(ticks)),
     )
     assert 0 < len(run.results) < 6
@@ -134,7 +146,7 @@ def test_the_time_budget_skips_and_records_the_rest():
 
 
 def test_the_run_is_deterministic_under_a_fixed_seed():
-    grid = multiverse.universe(choices(), 3)
-    a = multiverse.sweep(grid, lambda s: {"v": 1.0}, finding="x", seed=3)
-    b = multiverse.sweep(grid, lambda s: {"v": 1.0}, finding="x", seed=3)
+    grid = multiverse.Grid.universe(choices(), 3)
+    a = multiverse.Sweep.run(grid, lambda s: {"v": 1.0}, finding="x", seed=3)
+    b = multiverse.Sweep.run(grid, lambda s: {"v": 1.0}, finding="x", seed=3)
     assert a.results == b.results and a.skipped == ()

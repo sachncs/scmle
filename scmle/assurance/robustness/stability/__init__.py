@@ -39,12 +39,10 @@ are in `scmle/certificates/f6_certificates.json`; until a current
 certificate passes, a `fragile` verdict is a warning, not a quarantine.
 """
 
-from scmle.assurance.robustness.stability.assessment import adjudication
-from scmle.assurance.robustness.stability.assessment import assess
-from scmle.assurance.robustness.stability.assessment import fingerprint
+import logging
+
+from scmle.assurance.robustness.stability.assessment import Assessment
 from scmle.assurance.robustness.stability.assessment import Stability
-from scmle.assurance.robustness.stability.estimation import actionable
-from scmle.assurance.robustness.stability.estimation import attribution
 from scmle.assurance.robustness.stability.estimation import BOOTSTRAP
 from scmle.assurance.robustness.stability.estimation import CONFIDENCE
 from scmle.assurance.robustness.stability.estimation import DEFAULT_RULE
@@ -53,29 +51,30 @@ from scmle.assurance.robustness.stability.estimation import DEFECT_OUTLIER
 from scmle.assurance.robustness.stability.estimation import DEFECT_REVERSAL
 from scmle.assurance.robustness.stability.estimation import DEFECT_TYPES
 from scmle.assurance.robustness.stability.estimation import DETECTOR_ID
-from scmle.assurance.robustness.stability.estimation import estimate
+from scmle.assurance.robustness.stability.estimation import Estimates
 from scmle.assurance.robustness.stability.estimation import FRAGILE
 from scmle.assurance.robustness.stability.estimation import IMPLEMENTED
 from scmle.assurance.robustness.stability.estimation import IMPUTATION
+from scmle.assurance.robustness.stability.estimation import Imputation
 from scmle.assurance.robustness.stability.estimation import INCLUSION
+from scmle.assurance.robustness.stability.estimation import Inclusion
 from scmle.assurance.robustness.stability.estimation import IQR_FENCE
 from scmle.assurance.robustness.stability.estimation import MIN_CHOICE_LEVELS
 from scmle.assurance.robustness.stability.estimation import MIN_PAIRS
 from scmle.assurance.robustness.stability.estimation import MIN_SPECS
 from scmle.assurance.robustness.stability.estimation import NOT_EVALUABLE
+from scmle.assurance.robustness.stability.estimation import Outlier
 from scmle.assurance.robustness.stability.estimation import OUTLIER_RULE
-from scmle.assurance.robustness.stability.estimation import prepare
-from scmle.assurance.robustness.stability.estimation import rankcorr
-from scmle.assurance.robustness.stability.estimation import resample
+from scmle.assurance.robustness.stability.estimation import Pair
 from scmle.assurance.robustness.stability.estimation import SIGNIFICANCE
 from scmle.assurance.robustness.stability.estimation import STABLE
+from scmle.assurance.robustness.stability.estimation import Step
 from scmle.assurance.robustness.stability.estimation import Thresholds
 from scmle.assurance.robustness.stability.estimation import Variant
-from scmle.assurance.robustness.stability.estimation import verdict
 from scmle.assurance.robustness.stability.estimation import WINSOR_TAILS
 from scmle.assurance.robustness.stability.permutation import Curve
-from scmle.assurance.robustness.stability.permutation import specify
-from scmle.assurance.robustness.stability.permutation import summarize
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "BOOTSTRAP",
@@ -99,20 +98,15 @@ __all__ = [
     "SIGNIFICANCE",
     "STABLE",
     "WINSOR_TAILS",
+    "Assessment",
     "Curve",
+    "Estimates",
+    "Imputation",
+    "Inclusion",
+    "Outlier",
+    "Pair",
     "Stability",
+    "Step",
     "Thresholds",
     "Variant",
-    "actionable",
-    "adjudication",
-    "assess",
-    "attribution",
-    "estimate",
-    "fingerprint",
-    "prepare",
-    "rankcorr",
-    "resample",
-    "specify",
-    "summarize",
-    "verdict",
 ]

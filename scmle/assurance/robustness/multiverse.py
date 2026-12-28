@@ -23,6 +23,7 @@ import dataclasses
 import hashlib
 import itertools
 import json
+import logging
 from pathlib import Path
 import time
 
@@ -30,23 +31,12 @@ from scmle.assurance.charter import contracts
 from scmle.contracts import errors
 from scmle.contracts import qualification
 
+logger = logging.getLogger(__name__)
+
 DEFAULT_MAX_SPECS = 12
 
 
-def digest(payload: object) -> str:
-    """Hashes a value through its canonical JSON form.
-
-    Args:
-        payload: A JSON-serialisable value.
-
-    Returns:
-        The hex SHA-256 of the JSON text with sorted keys and no spaces.
-    """
-    text = json.dumps(payload, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Specification:
     """One point of the grid: an option for every declared choice.
 
@@ -56,10 +46,23 @@ class Specification:
 
     values: tuple[tuple[str, str], ...]
 
+    @staticmethod
+    def digest(payload: object) -> str:
+        """Hashes a value through its canonical JSON form.
+
+        Args:
+            payload: A JSON-serialisable value.
+
+        Returns:
+            The hex SHA-256 of the JSON text with sorted keys and no spaces.
+        """
+        text = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
     @property
     def sha256(self) -> str:
         """The hex SHA-256 of the specification's (choice, option) pairs."""
-        return digest([list(pair) for pair in self.values])
+        return self.digest([list(pair) for pair in self.values])
 
     def encode(self) -> dict[str, str]:
         """Converts the specification to a dictionary.
@@ -70,44 +73,7 @@ class Specification:
         return dict(self.values)
 
 
-def fingerprint(choices: Sequence[contracts.Choice]) -> str:
-    """Hashes the declared choices.
-
-    Args:
-        choices: The declared choices.
-
-    Returns:
-        The hex SHA-256 of the choices sorted by name, so independent of
-        their order.
-    """
-    return digest(
-        sorted((c.encode() for c in choices), key=lambda record: record["name"])
-    )
-
-
-def downgrade(
-    declared_sha256: str, used_sha256: str, tier: qualification.Tier
-) -> qualification.Tier:
-    """Downgrades the tier when the grid used differs from the declared one.
-
-    Adding a specification after exploration is a charter amendment; the
-    result is then `unverified` whatever it was.
-
-    Args:
-        declared_sha256: Hash of the grid declared in the charter.
-        used_sha256: Hash of the grid that was run.
-        tier: The tier reached before this check.
-
-    Returns:
-        `tier` when the two hashes are equal, otherwise
-        `Tier.UNVERIFIED`.
-    """
-    if declared_sha256 == used_sha256:
-        return tier
-    return qualification.Tier.UNVERIFIED
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Grid:
     """The specifications to run.
 
@@ -129,47 +95,91 @@ class Grid:
         """The primary analysis: every choice at its default."""
         return self.specs[0]
 
+    @staticmethod
+    def fingerprint(choices: Sequence[contracts.Choice]) -> str:
+        """Hashes the declared choices.
 
-def universe(
-    choices: Sequence[contracts.Choice],
-    seed: int,
-    max_specs: int = DEFAULT_MAX_SPECS,
-) -> Grid:
-    """Enumerates the declared grid, or a seeded subset of fixed size.
+        Args:
+            choices: The declared choices.
 
-    Args:
-        choices: Declared choices (distinct names).
-        seed: Seed that orders the subset.
-        max_specs: Largest number of specifications to run, at least 1.
+        Returns:
+            The hex SHA-256 of the choices sorted by name, so independent of
+            their order.
+        """
+        return Specification.digest(
+            sorted(
+                (c.encode() for c in choices),
+                key=lambda record: record["name"],
+            )
+        )
 
-    Returns:
-        The grid. The default specification is always included.
+    def downgrade(
+        self, used: str, tier: qualification.Tier
+    ) -> qualification.Tier:
+        """Downgrades the tier when the grid used differs from this one.
 
-    Raises:
-        ValueError: On repeated choice names, or when `max_specs` is not
-            an integer of at least 1.
-    """
-    qualification.Field(name="max_specs").count(max_specs, minimum=1)
-    ordered = sorted(choices, key=lambda c: c.name)
-    if len({c.name for c in ordered}) != len(ordered):
-        raise errors.InputError("choice names must be distinct")
-    names = [c.name for c in ordered]
-    everything = [
-        Specification(tuple(zip(names, combo, strict=True)))
-        for combo in itertools.product(*(c.options for c in ordered))
-    ]
-    default = Specification(tuple((c.name, c.default) for c in ordered))
-    others = sorted(
-        (s for s in everything if s != default),
-        key=lambda s: digest([seed, s.sha256]),
-    )
-    chosen = (default, *others[: max_specs - 1])
-    return Grid(
-        chosen,
-        len(everything),
-        fingerprint(ordered),
-        len(chosen) < len(everything),
-    )
+        Adding a specification after exploration is a charter amendment; the
+        result is then `unverified` whatever it was.
+
+        Args:
+            used: Hash of the grid that was run; this grid's `digest` is the
+                hash declared in the charter.
+            tier: The tier reached before this check.
+
+        Returns:
+            `tier` when the two hashes are equal, otherwise
+            `Tier.UNVERIFIED`.
+        """
+        if self.digest == used:
+            return tier
+        logger.info("tier downgraded: the grid run differs from the charter")
+        return qualification.Tier.UNVERIFIED
+
+    @classmethod
+    def universe(
+        cls,
+        choices: Sequence[contracts.Choice],
+        seed: int,
+        limit: int = DEFAULT_MAX_SPECS,
+    ) -> "Grid":
+        """Enumerates the declared grid, or a seeded subset of fixed size.
+
+        Args:
+            choices: Declared choices (distinct names).
+            seed: Seed that orders the subset.
+            limit: Largest number of specifications to run, at least 1.
+
+        Returns:
+            The grid. The default specification is always included.
+
+        Raises:
+            InputError: On repeated choice names, or when `limit` is not an
+                integer of at least 1.
+        """
+        qualification.Field(name="limit").count(limit, minimum=1)
+        ordered = sorted(choices, key=lambda c: c.name)
+        if len({c.name for c in ordered}) != len(ordered):
+            logger.debug("grid refused: repeated choice names")
+            raise errors.InputError("choice names must be distinct")
+        names = [c.name for c in ordered]
+        everything = [
+            Specification(values=tuple(zip(names, combo, strict=True)))
+            for combo in itertools.product(*(c.options for c in ordered))
+        ]
+        default = Specification(
+            values=tuple((c.name, c.default) for c in ordered)
+        )
+        others = sorted(
+            (s for s in everything if s != default),
+            key=lambda s: Specification.digest([seed, s.sha256]),
+        )
+        chosen = (default, *others[: limit - 1])
+        return cls(
+            specs=chosen,
+            total=len(everything),
+            digest=cls.fingerprint(ordered),
+            subset=len(chosen) < len(everything),
+        )
 
 
 class Memo:
@@ -265,7 +275,7 @@ class Memo:
         return cls(json.loads(path.read_text(encoding="utf-8")))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Sweep:
     """What a run over the grid produced.
 
@@ -282,48 +292,58 @@ class Sweep:
     cached: int
     seconds: float
 
+    @classmethod
+    def run(
+        cls,
+        grid: Grid,
+        evaluate: Callable[[Specification], Mapping[str, float]],
+        *,
+        finding: str,
+        seed: int,
+        cache: Memo | None = None,
+        budget: float | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> "Sweep":
+        """Evaluates every specification of the grid.
 
-def sweep(
-    grid: Grid,
-    evaluate: Callable[[Specification], Mapping[str, float]],
-    *,
-    finding: str,
-    seed: int,
-    cache: Memo | None = None,
-    budget_seconds: float | None = None,
-    clock: Callable[[], float] = time.monotonic,
-) -> Sweep:
-    """Evaluates every specification of the grid.
+        Args:
+            grid: The specifications.
+            evaluate: Maps a specification to numbers. It must be
+                deterministic given the specification and the seed.
+            finding: Name of the finding, part of the cache key.
+            seed: Run seed, part of the cache key.
+            cache: Optional cache; hits are not re-evaluated.
+            budget: Seconds allowed. Once spent, the remaining
+                specifications are skipped and recorded.
+            clock: Monotonic clock, replaceable in tests.
 
-    Args:
-        grid: The specifications.
-        evaluate: Maps a specification to numbers. It must be deterministic
-            given the specification and the seed.
-        finding: Name of the finding, part of the cache key.
-        seed: Run seed, part of the cache key.
-        cache: Optional cache; hits are not re-evaluated.
-        budget_seconds: Time allowed. Once spent, the remaining
-            specifications are skipped and recorded.
-        clock: Monotonic clock, replaceable in tests.
-
-    Returns:
-        The results and the specifications that were skipped.
-    """
-    start = clock()
-    results: dict[str, dict[str, float]] = {}
-    skipped: list[tuple[str, str]] = []
-    hits = 0
-    for spec in grid.specs:
-        stored = None if cache is None else cache.get(finding, spec, seed)
-        if stored is not None:
-            results[spec.sha256] = stored
-            hits += 1
-            continue
-        if budget_seconds is not None and clock() - start >= budget_seconds:
-            skipped.append((spec.sha256, "time budget spent"))
-            continue
-        found = dict(evaluate(spec))
-        results[spec.sha256] = found
-        if cache is not None:
-            cache.put(finding, spec, seed, found)
-    return Sweep(results, tuple(skipped), hits, clock() - start)
+        Returns:
+            The results and the specifications that were skipped.
+        """
+        start = clock()
+        results: dict[str, dict[str, float]] = {}
+        skipped: list[tuple[str, str]] = []
+        hits = 0
+        for spec in grid.specs:
+            stored = None if cache is None else cache.get(finding, spec, seed)
+            if stored is not None:
+                results[spec.sha256] = stored
+                hits += 1
+                continue
+            if budget is not None and clock() - start >= budget:
+                skipped.append((spec.sha256, "time budget spent"))
+                continue
+            found = dict(evaluate(spec))
+            results[spec.sha256] = found
+            if cache is not None:
+                cache.put(finding, spec, seed, found)
+        if skipped:
+            logger.warning(
+                "time budget spent: %d specifications skipped", len(skipped)
+            )
+        return cls(
+            results=results,
+            skipped=tuple(skipped),
+            cached=hits,
+            seconds=clock() - start,
+        )

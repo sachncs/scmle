@@ -14,6 +14,7 @@ stratify.
 
 from collections.abc import Mapping
 import dataclasses
+import logging
 from typing import Any
 from typing import ClassVar
 
@@ -23,11 +24,13 @@ from scipy import stats
 from scmle.assurance.robustness import shift
 from scmle.contracts import errors
 
+logger = logging.getLogger(__name__)
+
 ALPHA = 0.05
 MISSING_LEVEL = "<missing>"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Cell:
     """Coverage of one level of one subgroup column.
 
@@ -66,77 +69,92 @@ class Cell:
         record["interval"] = list(self.interval)
         return record
 
+    @staticmethod
+    def label(column: pandas.Series) -> pandas.Series:
+        """Labels each value of a column as text, missing values included.
 
-def shares(column: pandas.Series) -> dict[str, float]:
-    """Computes the level shares of a column.
+        Args:
+            column: The column to label.
 
-    Missing values form their own level, named `MISSING_LEVEL`.
+        Returns:
+            The values as strings, with missing values named
+            `MISSING_LEVEL`.
+        """
+        labels = column.astype("object").where(column.notna(), MISSING_LEVEL)
+        return labels.astype(str)
 
-    Args:
-        column: The column to tabulate.
+    @classmethod
+    def shares(cls, column: pandas.Series) -> dict[str, float]:
+        """Computes the level shares of a column.
 
-    Returns:
-        Level label (as a string) to the share of rows at that level. The
-        shares sum to 1; levels are ordered by decreasing share.
-    """
-    labels = column.astype("object").where(column.notna(), MISSING_LEVEL)
-    return {
-        str(k): float(v)
-        for k, v in labels.astype(str).value_counts(normalize=True).items()
-    }
+        Missing values form their own level, named `MISSING_LEVEL`.
 
+        Args:
+            column: The column to tabulate.
 
-def represent(
-    sample: pandas.Series,
-    deployment: Mapping[str, float] | None,
-    alpha: float = ALPHA,
-) -> tuple[Cell, ...]:
-    """Compares a column's level shares with the deployment shares.
+        Returns:
+            Level label (as a string) to the share of rows at that level. The
+            shares sum to 1; levels are ordered by decreasing share.
+        """
+        return {
+            str(k): float(v)
+            for k, v in cls.label(column).value_counts(normalize=True).items()
+        }
 
-    Args:
-        sample: The column in the exploration set.
-        deployment: Level to deployment share, or None when there is no
-            reference (every level is then `unverifiable`).
-        alpha: One minus the confidence of the interval, in (0, 1).
+    @classmethod
+    def represent(
+        cls,
+        sample: pandas.Series,
+        deployment: Mapping[str, float] | None,
+        alpha: float = ALPHA,
+    ) -> tuple["Cell", ...]:
+        """Compares a column's level shares with the deployment shares.
 
-    Returns:
-        One record per level seen in the sample or the deployment, sorted by
-        level. A level absent from the sample has count 0.
+        Args:
+            sample: The column in the exploration set.
+            deployment: Level to deployment share, or None when there is no
+                reference (every level is then `unverifiable`).
+            alpha: One minus the confidence of the interval, in (0, 1).
 
-    Raises:
-        ValueError: On an alpha outside (0, 1) or an empty sample.
-    """
-    if not 0.0 < alpha < 1.0:
-        raise errors.InputError("alpha must be within (0, 1)")
-    rows = len(sample)
-    if rows == 0:
-        raise errors.InputError("the sample is empty")
-    labels = sample.astype("object").where(sample.notna(), MISSING_LEVEL)
-    counts = labels.astype(str).value_counts()
-    levels = sorted(set(counts.index) | set(deployment or {}))
-    out = []
-    for level in levels:
-        count = int(counts.get(level, 0))
-        interval = stats.binomtest(count, rows).proportion_ci(
-            confidence_level=1.0 - alpha, method="exact"
-        )
-        target = None if deployment is None else deployment.get(level, 0.0)
-        if target is None:
-            status = shift.Status.UNVERIFIABLE
-        elif interval.low <= target <= interval.high:
-            status = shift.Status.PASS
-        else:
-            status = shift.Status.FAIL
-        out.append(
-            Cell(
-                str(sample.name),
-                str(level),
-                count,
-                rows,
-                count / rows,
-                (float(interval.low), float(interval.high)),
-                target,
-                status,
+        Returns:
+            One record per level seen in the sample or the deployment, sorted
+            by level. A level absent from the sample has count 0.
+
+        Raises:
+            InputError: On an alpha outside (0, 1) or an empty sample.
+        """
+        if not 0.0 < alpha < 1.0:
+            logger.debug("coverage refused: alpha %s outside (0, 1)", alpha)
+            raise errors.InputError("alpha must be within (0, 1)")
+        rows = len(sample)
+        if rows == 0:
+            logger.debug("coverage refused: the sample is empty")
+            raise errors.InputError("the sample is empty")
+        counts = cls.label(sample).value_counts()
+        levels = sorted(set(counts.index) | set(deployment or {}))
+        out = []
+        for level in levels:
+            count = int(counts.get(level, 0))
+            interval = stats.binomtest(count, rows).proportion_ci(
+                confidence_level=1.0 - alpha, method="exact"
             )
-        )
-    return tuple(out)
+            target = None if deployment is None else deployment.get(level, 0.0)
+            if target is None:
+                status = shift.Status.UNVERIFIABLE
+            elif interval.low <= target <= interval.high:
+                status = shift.Status.PASS
+            else:
+                status = shift.Status.FAIL
+            out.append(
+                cls(
+                    column=str(sample.name),
+                    level=str(level),
+                    count=count,
+                    rows=rows,
+                    share=count / rows,
+                    interval=(float(interval.low), float(interval.high)),
+                    deployment=target,
+                    status=status,
+                )
+            )
+        return tuple(out)

@@ -2,9 +2,9 @@
 
 Three robustness checks may gate a run once certified:
 
-* `f6-shift-c2st` (`scmle.assurance.robustness.shift.c2st`): the classifier
-  two-sample test.
-* `f6-shift-mmd` (`...shift.distinguish`): the kernel two-sample test.
+* `f6-shift-c2st` (`scmle.assurance.robustness.shift.Classifier`): the
+  classifier two-sample test.
+* `f6-shift-mmd` (`...shift.Kernel`): the kernel two-sample test.
 * `f6-stability` (`...stability`, `...multiverse`): the multiverse survival
   rule.
 
@@ -218,8 +218,10 @@ def shift_replicate(test: str, planted: bool, seed: int) -> tuple[bool, float]:
         it reports none).
     """
     first, second = shift_samples(planted, seed)
-    run = shift.c2st if test == shift.C2ST_ID else shift.distinguish
-    check = run(first, second, seed, gate=certificates.Authority.GATING)
+    comparison = shift.Classifier if test == shift.C2ST_ID else shift.Kernel
+    check = comparison(seed=seed, gate=certificates.Authority.GATING).test(
+        first, second
+    )
     return check.decision is not qualification.Decision.PASS, float(
         check.p_value or 1.0
     )
@@ -294,10 +296,12 @@ def stability_replicate(kind: str, seed: int) -> str:
         The stability status of the finding.
     """
     x, y = stability_world(kind, seed)
-    grid = multiverse.universe(
+    grid = multiverse.Grid.universe(
         GRID_CHOICES, seed, multiverse.DEFAULT_MAX_SPECS * 2
     )
-    result = stability.assess(kind, x, y, grid, seed, bootstrap=BOOTSTRAP)
+    result = stability.Assessment(
+        name=kind, values=x, codes=y, grid=grid, seed=seed, bootstrap=BOOTSTRAP
+    ).run()
     return result.status
 
 
@@ -361,10 +365,10 @@ def shift_certificate(
     )
     cert = certificates.Certification.certify(
         test,
-        shift.fingerprint(),
+        shift.Comparison.fingerprint(),
         hashing.Corpus(
             parts=(
-                multiverse.digest(
+                multiverse.Specification.digest(
                     {
                         "generator": "gaussian two-sample",
                         "rows": SHIFT_ROWS,
@@ -449,11 +453,11 @@ def stability_certificate(
     pool = pandas.Series(source_values()).to_frame("value")
     cert = certificates.Certification.certify(
         stability.DETECTOR_ID,
-        stability.fingerprint(),
+        stability.Assessment.fingerprint(),
         hashing.Corpus(
             parts=(
                 certify.frame_digest(pool),
-                multiverse.digest(
+                multiverse.Specification.digest(
                     {
                         "choices": [c.encode() for c in GRID_CHOICES],
                         "rows": STABILITY_ROWS,
@@ -475,7 +479,7 @@ def stability_certificate(
         "rule": stability.DEFAULT_RULE.encode(),
         "bootstrap": BOOTSTRAP,
         "specifications": len(
-            multiverse.universe(
+            multiverse.Grid.universe(
                 GRID_CHOICES, 0, multiverse.DEFAULT_MAX_SPECS * 2
             ).specs
         ),
@@ -518,9 +522,9 @@ def current_digests() -> dict[str, str]:
         Mapping of detector id to its current code hash.
     """
     return {
-        shift.C2ST_ID: shift.fingerprint(),
-        shift.MMD_ID: shift.fingerprint(),
-        stability.DETECTOR_ID: stability.fingerprint(),
+        shift.C2ST_ID: shift.Comparison.fingerprint(),
+        shift.MMD_ID: shift.Comparison.fingerprint(),
+        stability.DETECTOR_ID: stability.Assessment.fingerprint(),
     }
 
 

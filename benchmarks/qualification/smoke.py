@@ -305,15 +305,13 @@ def check_shift(seed: int) -> list[SmokeCheck]:
         and rejection of the squared (liberal) p-values.
     """
     null = [
-        shift.distinguish(
-            *shift_pair(seed * 1000 + k, 0.0),
-            seed + k,
-            permutations=SHIFT_PERMUTATIONS,
-        ).p_value
+        shift.Kernel(seed=seed + k, permutations=SHIFT_PERMUTATIONS)
+        .test(*shift_pair(seed * 1000 + k, 0.0))
+        .p_value
         for k in range(SHIFT_RUNS)
     ]
-    planted = shift.distinguish(
-        *shift_pair(seed, 1.5), seed, permutations=SHIFT_PERMUTATIONS
+    planted = shift.Kernel(seed=seed, permutations=SHIFT_PERMUTATIONS).test(
+        *shift_pair(seed, 1.5)
     )
     values = [float(p or 1.0) for p in null]
     planted_p = float(planted.p_value or 1.0)

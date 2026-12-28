@@ -25,10 +25,10 @@
      "subset": "Subset.FORWARD",
      "tier": "Tier.UNVERIFIED"
     },
-    "effect_f": 0.629403735093,
-    "effect_x": 0.5,
+    "forward": 0.629403735093,
     "label": "holds",
-    "name": "f"
+    "name": "f",
+    "observed": 0.5
    },
    {
     "__type__": "Finding",
@@ -53,18 +53,18 @@
      "subset": "Subset.FORWARD",
      "tier": "Tier.UNVERIFIED"
     },
-    "effect_f": -0.00635265881647,
-    "effect_x": 0.0,
+    "forward": -0.00635265881647,
     "label": "inconclusive",
-    "name": "g"
+    "name": "g",
+    "observed": 0.0
    },
    {
     "__type__": "Finding",
     "check": null,
-    "effect_f": null,
-    "effect_x": 0.3,
+    "forward": null,
     "label": "inconclusive",
-    "name": "gone"
+    "name": "gone",
+    "observed": 0.3
    }
   ],
   "opened": true,
@@ -94,10 +94,10 @@
    "subset": "Subset.FORWARD",
    "tier": "Tier.UNVERIFIED"
   },
-  "effect_f": 0.629403735093,
-  "effect_x": 0.5,
+  "forward": 0.629403735093,
   "label": "holds",
-  "name": "f"
+  "name": "f",
+  "observed": 0.5
  },
  "no_source": {
   "__type__": "Forward",

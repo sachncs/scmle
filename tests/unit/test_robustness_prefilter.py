@@ -35,9 +35,9 @@ def world(seed, rows=500):
 
 def stage_for(features, target, requested, reference=None, rule=None, **extra):
     def compute(columns):
-        return qualify.run(
-            features,
-            target,
+        return qualify.Stage(
+            features=features,
+            codes=target,
             survivors=list(columns),
             multiclass=False,
             choices=RICH,
@@ -45,9 +45,9 @@ def stage_for(features, target, requested, reference=None, rule=None, **extra):
             permutations=20,
             reference=reference,
             candidates=list(features.columns),
-            **({} if rule is None else {"rule": rule}),
+            **{} if rule is None else {"rule": rule},
             **extra,
-        )
+        ).run()
 
     return prefilter.Prefilter(compute, requested, len(features), SEED)
 
@@ -120,9 +120,11 @@ def test_without_the_charter_request_the_fragile_effect_is_still_tested():
     tested = {c.identifier.split(":")[0] for c in result.confirmation.checks}
     assert len(tested) == 2
     assert tiers(result)["s"] == "confirmed"
-    assert report.stability_report(stage.found, stage.note)[
-        "confirmation_filter"
-    ].startswith("not applied")
+    assert (
+        report.Stability(found=stage.found, note=stage.note)
+        .encode()["confirmation_filter"]
+        .startswith("not applied")
+    )
 
 
 def test_stability_results_are_wealth_free_ledger_diagnostics():
@@ -195,7 +197,7 @@ def test_thresholds_other_than_the_certified_rule_never_withdraw():
     assert stage.note.startswith("requested but not applied")
     assert result.confirmation.second["withdrawn"] == {}
     assert result.confirmation.second["rule"]["thresholds"] == loose.encode()
-    document = report.stability_report(stage.found, stage.note)
+    document = report.Stability(found=stage.found, note=stage.note).encode()
     assert document["rule"] == loose.encode()
     assert document["certificate"]["note"] == stage.found.note
 

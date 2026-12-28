@@ -20,7 +20,7 @@ LOW_EXPECTED = 5.0
 MIN_CATEGORIES = 2
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Drift:
     """One column compared between the sample and the reference.
 
@@ -89,9 +89,9 @@ class Drift:
             bool((result.expected_freq < LOW_EXPECTED).any()),  # pyright: ignore[reportAttributeAccessIssue]  # scipy.stats result types are untyped tuples
         )
 
-    @staticmethod
+    @classmethod
     def test(
-        name: str, left: pandas.Series, right: pandas.Series
+        cls, name: str, left: pandas.Series, right: pandas.Series
     ) -> tuple[str, str, float, float, float, bool]:
         """Tests one shared column with the test its type calls for.
 
@@ -108,7 +108,7 @@ class Drift:
             left
         ) and not pandas.api.types.is_bool_dtype(left)
         if not numeric:
-            statistic, p, v, low = Drift.contrast(left, right)
+            statistic, p, v, low = cls.contrast(left, right)
             return name, "categorical", statistic, p, v, low
         a, b = left.dropna(), right.dropna()
         if len(a) == 0 or len(b) == 0:

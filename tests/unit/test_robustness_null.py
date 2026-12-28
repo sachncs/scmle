@@ -64,13 +64,8 @@ def uniform_p(builder, test, runs=RUNS, **options):
     pvalues = []
     for seed in range(runs):
         left, right, strata = builder(seed)
-        check = test(
-            left,
-            right,
-            seed,
-            permutations=99,
-            strata=strata,
-            **options,
+        check = test(seed=seed, permutations=99, strata=strata, **options).test(
+            left, right
         )
         pvalues.append(check.p_value)
     return pvalues
@@ -88,17 +83,17 @@ def ks_uniform_p(pvalues):
 
 
 def test_mmd_p_values_are_uniform_on_exchangeable_splits():
-    pvalues = uniform_p(iid_split, shift.distinguish)
+    pvalues = uniform_p(iid_split, shift.Kernel)
     assert ks_uniform_p(pvalues) > LEVEL
 
 
 def test_mmd_p_values_are_uniform_on_grouped_data_with_group_strata():
-    pvalues = uniform_p(grouped_split, shift.distinguish)
+    pvalues = uniform_p(grouped_split, shift.Kernel)
     assert ks_uniform_p(pvalues) > LEVEL
 
 
 def test_mmd_p_values_are_uniform_on_temporal_data_with_block_strata():
-    pvalues = uniform_p(temporal_split, shift.distinguish)
+    pvalues = uniform_p(temporal_split, shift.Kernel)
     assert ks_uniform_p(pvalues) > LEVEL
 
 
@@ -109,7 +104,7 @@ def test_ignoring_the_blocks_makes_grouped_p_values_wrong():
         # Sides are balanced within groups, so a global permutation breaks
         # that balance and the test is too conservative.
         pvalues.append(
-            shift.distinguish(left, right, seed, permutations=99).p_value
+            shift.Kernel(seed=seed, permutations=99).test(left, right).p_value
         )
     assert ks_uniform_p(pvalues) < LEVEL
 
@@ -118,5 +113,9 @@ def test_c2st_p_values_are_uniform_on_exchangeable_splits():
     pvalues = []
     for seed in range(30):
         left, right = iid_split(seed)[:2]
-        pvalues.append(shift.c2st(left, right, seed, permutations=99).p_value)
+        pvalues.append(
+            shift.Classifier(seed=seed, permutations=99)
+            .test(left, right)
+            .p_value
+        )
     assert ks_uniform_p(pvalues) > LEVEL

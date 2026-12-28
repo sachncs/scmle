@@ -35,6 +35,7 @@ sample and are uncertified for the per-column tests (descriptive).
 from collections.abc import Callable
 from collections.abc import Sequence
 import dataclasses
+import logging
 
 from scmle.assurance.detectors import certificates
 from scmle.assurance.ledger import confirm
@@ -45,96 +46,16 @@ from scmle.assurance.robustness import stability
 from scmle.contracts import qualification
 from scmle.runtime import randomness
 
+logger = logging.getLogger(__name__)
+
 FILTER_ID = "f6-stability-filter"
 FEATURE_SHIFT_ID = "f6-shift-feature"
 MAX_FEATURE_ROWS = 200
 
 
-def shifts(
-    result: shift.Shift, rows: int, seed: int
-) -> tuple[qualification.Check, ...]:
-    """Per-column shift tests as checks (descriptive, never gating).
-
-    Args:
-        result: The shift result.
-        rows: Exploration rows the tests compared.
-        seed: Run seed, for the check's seed path.
-
-    Returns:
-        One check per column, at most `MAX_FEATURE_ROWS`, rejected ones first.
-    """
-    ordered = sorted(
-        enumerate(result.features), key=lambda item: not item[1].rejected
-    )
-    checks = []
-    for index, row in ordered[:MAX_FEATURE_ROWS]:
-        checks.append(
-            qualification.Check(
-                identifier=f"{FEATURE_SHIFT_ID}:{row.column}",
-                null=f"'{row.column}' has the same distribution "
-                "in the exploration rows and the reference sample",
-                statistic=row.statistic,
-                p_value=row.p_value,
-                interval=None,
-                effect=row.effect,
-                n=rows,
-                decision=(
-                    qualification.Decision.WARN
-                    if row.rejected
-                    else qualification.Decision.PASS
-                ),
-                subset=qualification.Subset.EXPLORATION,
-                seeds=randomness.Stream(
-                    seed=seed, component=FEATURE_SHIFT_ID, index=index
-                ).path(),
-                tier=qualification.Tier.UNVERIFIED,
-            )
-        )
-    return tuple(checks)
-
-
-def gather(
-    found: qualify.Robustness, rows: int, seed: int
-) -> tuple[tuple[str, qualification.Check], ...]:
-    """Collects stability and shift results as ledger diagnostics.
-
-    Only checks that read the exploration set are returned; the ledger
-    refuses any other.
-
-    Args:
-        found: The robustness results.
-        rows: Exploration rows the tests compared.
-        seed: Run seed, for the per-column checks' seed paths.
-
-    Returns:
-        (source, check) pairs: the per-finding stability checks, the
-        classifier and kernel shift checks that exist, then the per-column
-        shift checks, restricted to those whose set is the exploration set.
-    """
-    out: list[tuple[str, qualification.Check]] = [
-        (stability.DETECTOR_ID, finding.check)
-        for finding in found.findings
-        if finding.check is not None
-    ]
-    for name, check in (
-        (shift.C2ST_ID, found.shift.c2st),
-        (shift.MMD_ID, found.shift.mmd),
-    ):
-        if check is not None:
-            out.append((name, check))
-    out.extend(
-        (FEATURE_SHIFT_ID, check) for check in shifts(found.shift, rows, seed)
-    )
-    return tuple(
-        (source, check)
-        for source, check in out
-        if check.subset is qualification.Subset.EXPLORATION
-    )
-
-
 @dataclasses.dataclass
 class Prefilter:
-    """The second stage handed to `run_governed`.
+    """The second stage handed to `governed.Governance.govern`.
 
     Attributes:
         compute: Runs the robustness stage for the given survivor columns on
@@ -154,6 +75,80 @@ class Prefilter:
     found: qualify.Robustness | None = None
     applied: bool = False
     note: str = ""
+
+    def shifts(self, result: shift.Shift) -> tuple[qualification.Check, ...]:
+        """Per-column shift tests as checks (descriptive, never gating).
+
+        Args:
+            result: The shift result over the `rows` exploration rows.
+
+        Returns:
+            One check per column, at most `MAX_FEATURE_ROWS`, rejected ones
+            first.
+        """
+        ordered = sorted(
+            enumerate(result.features), key=lambda item: not item[1].rejected
+        )
+        return tuple(
+            qualification.Check(
+                identifier=f"{FEATURE_SHIFT_ID}:{row.column}",
+                null=f"'{row.column}' has the same distribution "
+                "in the exploration rows and the reference sample",
+                statistic=row.statistic,
+                p_value=row.p_value,
+                interval=None,
+                effect=row.effect,
+                n=self.rows,
+                decision=(
+                    qualification.Decision.WARN
+                    if row.rejected
+                    else qualification.Decision.PASS
+                ),
+                subset=qualification.Subset.EXPLORATION,
+                seeds=randomness.Stream(
+                    seed=self.seed, component=FEATURE_SHIFT_ID, index=index
+                ).path(),
+                tier=qualification.Tier.UNVERIFIED,
+            )
+            for index, row in ordered[:MAX_FEATURE_ROWS]
+        )
+
+    def gather(
+        self, found: qualify.Robustness
+    ) -> tuple[tuple[str, qualification.Check], ...]:
+        """Collects stability and shift results as ledger diagnostics.
+
+        Only checks that read the exploration set are returned; the ledger
+        refuses any other.
+
+        Args:
+            found: The robustness results.
+
+        Returns:
+            (source, check) pairs: the per-finding stability checks, the
+            classifier and kernel shift checks that exist, then the
+            per-column shift checks, restricted to those whose set is the
+            exploration set.
+        """
+        out: list[tuple[str, qualification.Check]] = [
+            (stability.DETECTOR_ID, finding.check)
+            for finding in found.findings
+            if finding.check is not None
+        ]
+        for name, check in (
+            (shift.C2ST_ID, found.shift.c2st),
+            (shift.MMD_ID, found.shift.mmd),
+        ):
+            if check is not None:
+                out.append((name, check))
+        out.extend(
+            (FEATURE_SHIFT_ID, check) for check in self.shifts(found.shift)
+        )
+        return tuple(
+            (source, check)
+            for source, check in out
+            if check.subset is qualification.Subset.EXPLORATION
+        )
 
     def __call__(
         self, survivors: Sequence[ledger.Hypothesis]
@@ -205,6 +200,11 @@ class Prefilter:
                 )
             )
         else:
+            logger.info(
+                "stability filter withdrew %d of %d survivors",
+                len(reasons),
+                len(survivors),
+            )
             self.note = (
                 f"applied before C was opened: {len(reasons)} of "
                 f"{len(survivors)} survivors withdrawn as fragile; the "
@@ -223,6 +223,6 @@ class Prefilter:
         return confirm.Withdrawal(
             reasons=reasons,
             rule=record,
-            diagnostics=gather(found, self.rows, self.seed),
+            diagnostics=self.gather(found),
             accounted=self.requested,
         )

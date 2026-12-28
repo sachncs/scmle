@@ -83,9 +83,9 @@ def test_a_feature_check_records_the_row_and_the_context():
         column="age", statistic=2.5, p_value=0.125, effect=0.75, rejected=True
     )
 
-    (check,) = prefilter.shifts(
-        types.SimpleNamespace(features=(row,)), rows=33, seed=9
-    )
+    (check,) = prefilter.Prefilter(
+        compute=None, requested=False, rows=33, seed=9
+    ).shifts(types.SimpleNamespace(features=(row,)))
 
     assert check.identifier == "f6-shift-feature:age"
     assert check.null == (
@@ -118,9 +118,9 @@ def test_the_cap_keeps_the_first_rejected_columns():
         for i in range(300)
     )
 
-    checks = prefilter.shifts(
-        types.SimpleNamespace(features=rows), rows=1, seed=0
-    )
+    checks = prefilter.Prefilter(
+        compute=None, requested=False, rows=1, seed=0
+    ).shifts(types.SimpleNamespace(features=rows))
 
     assert len(checks) == 200
     assert checks[0].identifier == "f6-shift-feature:c250"
@@ -153,7 +153,9 @@ def test_diagnostics_are_ordered_and_keep_only_exploration_checks():
         ),
     )
 
-    rows = prefilter.gather(found, rows=7, seed=2)
+    rows = prefilter.Prefilter(
+        compute=None, requested=False, rows=7, seed=2
+    ).gather(found)
 
     assert [source for source, check in rows] == [
         stability.DETECTOR_ID,
@@ -171,7 +173,9 @@ def test_diagnostics_are_ordered_and_keep_only_exploration_checks():
 def test_diagnostics_skip_missing_shift_checks():
     found = make_found(mmd=make_check("mmd"))
 
-    rows = prefilter.gather(found, rows=1, seed=0)
+    rows = prefilter.Prefilter(
+        compute=None, requested=False, rows=1, seed=0
+    ).gather(found)
 
     assert [source for source, check in rows] == [shift.MMD_ID]
 
@@ -282,7 +286,9 @@ def test_a_gating_requested_stage_withdraws_the_fragile_survivors():
         "fragile": ["o", "p"],
         "note": stage.note,
     }
-    assert result.diagnostics == prefilter.gather(found, 12, 5)
+    assert result.diagnostics == prefilter.Prefilter(
+        compute=None, requested=False, rows=12, seed=5
+    ).gather(found)
     assert len(result.diagnostics) == 2
     feature = result.diagnostics[1][1]
     assert feature.n == 12

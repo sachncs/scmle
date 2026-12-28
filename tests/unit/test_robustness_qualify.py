@@ -54,7 +54,7 @@ def run(frame, codes, tmp_path, **options):
         "directory": tmp_path,
     }
     base.update(options)
-    return qualify.run(frame, codes, **base)
+    return qualify.Stage(features=frame, codes=codes, **base).run()
 
 
 def test_a_missing_store_is_descriptive_and_the_survivor_is_assessed(tmp_path):
@@ -72,15 +72,15 @@ def test_a_missing_store_is_descriptive_and_the_survivor_is_assessed(tmp_path):
 
 def test_the_shipped_certificates_are_found_from_a_checkout():
     frame, codes = world()
-    found = qualify.run(
-        frame,
-        codes,
+    found = qualify.Stage(
+        features=frame,
+        codes=codes,
         survivors=[],
         multiclass=False,
         choices=RICH,
         seed=1,
         permutations=20,
-    )
+    ).run()
     assert found.store_note == ""
     assert found.classifier is certificates.Authority.GATING
     assert found.gate is certificates.Authority.GATING
@@ -162,13 +162,13 @@ def test_the_reports_validate_and_carry_the_curve_and_attribution(tmp_path):
     frame, codes = world()
     found = run(frame, codes, tmp_path)
     stability_document = json.loads(
-        json.dumps(report.stability_report(found), allow_nan=False)
+        json.dumps(report.Stability(found=found).encode(), allow_nan=False)
     )
     shift_document = json.loads(
-        json.dumps(report.report(found), allow_nan=False)
+        json.dumps(report.Shift(found=found).encode(), allow_nan=False)
     )
-    report.conform(stability_document)
-    report.validate(shift_document)
+    report.Stability.check(stability_document)
+    report.Shift.check(shift_document)
     assert stability_document["status"] == "evaluated"
     assert stability_document["counts"]["stable"] == 1
     finding = stability_document["findings"][0]
@@ -187,32 +187,32 @@ def test_validators_reject_missing_keys_wrong_versions_and_unearned_passes(
 ):
     frame, codes = world()
     found = run(frame, codes, tmp_path)
-    good = report.stability_report(found)
+    good = report.Stability(found=found).encode()
     for key in ("findings", "rule", "guarantee"):
         broken = {k: v for k, v in good.items() if k != key}
         with pytest.raises(ValueError, match="missing"):
-            report.conform(broken)
+            report.Stability.check(broken)
     with pytest.raises(ValueError, match="schema_version"):
-        report.conform({**good, "schema_version": 9})
+        report.Stability.check({**good, "schema_version": 9})
     with pytest.raises(ValueError, match="status"):
-        report.conform({**good, "status": "great"})
+        report.Stability.check({**good, "status": "great"})
     odd = copy.deepcopy(good)
     odd["findings"][0]["status"] = "robust"
     with pytest.raises(ValueError, match="finding"):
-        report.conform(odd)
-    shifted = report.report(found)
+        report.Stability.check(odd)
+    shifted = report.Shift(found=found).encode()
     with pytest.raises(ValueError, match="pass needs"):
-        report.validate({**shifted, "status": "pass"})
+        report.Shift.check({**shifted, "status": "pass"})
     with pytest.raises(ValueError, match="status"):
-        report.validate({**shifted, "status": "ok"})
+        report.Shift.check({**shifted, "status": "ok"})
     with pytest.raises(ValueError, match="missing"):
-        report.validate({"schema_version": 1})
+        report.Shift.check({"schema_version": 1})
 
 
 def test_a_stability_report_without_findings_says_why(tmp_path):
     frame, codes = world()
     found = run(frame, codes, tmp_path, survivors=[])
-    document = report.stability_report(found)
+    document = report.Stability(found=found).encode()
     assert document["status"] == "not_evaluated"
     assert document["reason"] == found.stability_note
-    report.conform(document)
+    report.Stability.check(document)

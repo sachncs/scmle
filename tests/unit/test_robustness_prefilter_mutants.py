@@ -30,7 +30,9 @@ def test_feature_checks_put_rejected_columns_first_and_keep_their_seed_index():
         )
     )
 
-    checks = prefilter.shifts(shift_result, rows=40, seed=7)
+    checks = prefilter.Prefilter(
+        compute=None, requested=False, rows=40, seed=7
+    ).shifts(shift_result)
 
     assert [c.identifier for c in checks] == [
         "f6-shift-feature:b",
@@ -61,9 +63,9 @@ def test_feature_checks_put_rejected_columns_first_and_keep_their_seed_index():
 
 def test_feature_checks_are_capped():
     rows = tuple(make_row(f"c{i}", False) for i in range(300))
-    checks = prefilter.shifts(
-        types.SimpleNamespace(features=rows), rows=1, seed=0
-    )
+    checks = prefilter.Prefilter(
+        compute=None, requested=False, rows=1, seed=0
+    ).shifts(types.SimpleNamespace(features=rows))
     assert len(checks) == prefilter.MAX_FEATURE_ROWS
 
 

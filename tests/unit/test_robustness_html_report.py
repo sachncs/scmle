@@ -62,7 +62,9 @@ def shift(status="unverifiable"):
 
 
 def test_the_report_is_one_self_contained_page_without_network_or_script():
-    page = html_report.render(stability([finding()]), shift())
+    page = html_report.Page(
+        stability=stability([finding()]), shift=shift()
+    ).render()
     assert page.startswith("<!doctype html>")
     assert "<script" not in page.lower()
     assert not re.search(r"(https?:)?//[a-z]", page)
@@ -71,9 +73,10 @@ def test_the_report_is_one_self_contained_page_without_network_or_script():
 
 
 def test_text_from_the_documents_is_escaped():
-    page = html_report.render(
-        stability([finding(name="<script>alert(1)</script>")]), shift()
-    )
+    page = html_report.Page(
+        stability=stability([finding(name="<script>alert(1)</script>")]),
+        shift=shift(),
+    ).render()
     assert "<script>alert" not in page
     assert "&lt;script&gt;" in page
 
@@ -81,11 +84,11 @@ def test_text_from_the_documents_is_escaped():
 def test_a_run_without_findings_still_renders_both_sections():
     empty = stability([])
     empty["status"] = "not_evaluated"
-    page = html_report.render(empty, shift("pass"))
+    page = html_report.Page(stability=empty, shift=shift("pass")).render()
     assert "not_evaluated" in page and "no findings" in page.lower()
     assert "forward" in page.lower()
 
 
 def test_the_inputs_pass_the_report_validators():
-    report.conform(stability([finding()]))
-    report.validate(shift())
+    report.Stability.check(stability([finding()]))
+    report.Shift.check(shift())

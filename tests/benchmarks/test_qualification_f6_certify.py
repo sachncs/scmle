@@ -173,14 +173,16 @@ def test_development_and_certification_seeds_do_not_overlap():
 def test_measurements_agree_with_the_certificates():
     document = measurements()
     store = stored()
-    (cert,) = store.current(shift.C2ST_ID, shift.fingerprint())
+    (cert,) = store.current(shift.C2ST_ID, shift.Comparison.fingerprint())
     (outcome,) = cert.outcomes
     row = document[shift.C2ST_ID]
     assert outcome.certificate.alarms == row["decision_false_alarms"]
     assert outcome.certificate.detected == round(
         row["power"] * row["planted_replicates"]
     )
-    (cert,) = store.current(stability.DETECTOR_ID, stability.fingerprint())
+    (cert,) = store.current(
+        stability.DETECTOR_ID, stability.Assessment.fingerprint()
+    )
     by_type = {o.certificate.defect: o.certificate for o in cert.outcomes}
     for kind, counts in document[stability.DETECTOR_ID]["by_defect"].items():
         assert by_type[kind].detected == counts["detected"]

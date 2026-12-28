@@ -25,14 +25,14 @@ def frame(rows=400, jump=0.0, seed=3):
 def test_the_count_is_derived_from_the_rows_per_period():
     assert shift.MIN_ROWS == 50
     assert periods.MAX_PERIODS == 10
-    assert periods.count(99) == 1
-    assert periods.count(100) == 2
-    assert periods.count(400) == 8
-    assert periods.count(5000) == 10
+    assert periods.Periods.count(99) == 1
+    assert periods.Periods.count(100) == 2
+    assert periods.Periods.count(400) == 8
+    assert periods.Periods.count(5000) == 10
 
 
 def test_a_stable_series_passes_with_ordered_contiguous_periods():
-    found = periods.assess(frame(), "when", ["x", "kind"])
+    found = periods.Periods.assess(frame(), "when", ["x", "kind"])
 
     record = found.encode()
     assert found.status is shift.Status.PASS
@@ -51,7 +51,7 @@ def test_a_stable_series_passes_with_ordered_contiguous_periods():
 
 
 def test_a_level_jump_fails_in_the_later_periods_only():
-    found = periods.assess(frame(jump=3.0), "when", ["x", "kind"])
+    found = periods.Periods.assess(frame(jump=3.0), "when", ["x", "kind"])
 
     record = found.encode()
     assert found.status is shift.Status.FAIL
@@ -64,7 +64,7 @@ def test_a_level_jump_fails_in_the_later_periods_only():
 
 
 def test_the_adjustment_spans_every_period_and_column():
-    found = periods.assess(frame(jump=3.0), "when", ["x", "kind"])
+    found = periods.Periods.assess(frame(jump=3.0), "when", ["x", "kind"])
 
     raw = [d.p_value for p in found.periods for d in p.features]
     adjusted = [d.adjusted_p_value for p in found.periods for d in p.features]
@@ -92,7 +92,7 @@ def test_the_adjustment_spans_every_period_and_column():
     ],
 )
 def test_unverifiable_cases_say_why(time, columns, rows, reason):
-    found = periods.assess(frame(rows=rows), time, columns)
+    found = periods.Periods.assess(frame(rows=rows), time, columns)
 
     assert found.status is shift.Status.UNVERIFIABLE
     assert found.reason == reason
@@ -104,7 +104,7 @@ def test_numeric_times_and_missing_times_are_handled():
     data["when"] = numpy.arange(len(data), dtype=float)
     data.loc[:9, "when"] = numpy.nan
 
-    found = periods.assess(data, "when", ["x"])
+    found = periods.Periods.assess(data, "when", ["x"])
 
     assert sum(p.rows for p in found.periods) == 390
     assert found.periods[0].start == "10.0"
@@ -113,25 +113,25 @@ def test_numeric_times_and_missing_times_are_handled():
 def test_unparseable_times_are_unverifiable():
     data = frame().assign(when="soon")
 
-    found = periods.assess(data, "when", ["x"])
+    found = periods.Periods.assess(data, "when", ["x"])
 
     assert found.status is shift.Status.UNVERIFIABLE
     assert found.reason == "the time column 'when' holds no orderable values"
 
 
 def test_the_period_record_validates_and_refuses_an_old_status():
-    found = periods.assess(frame(jump=3.0), "when", ["x"])
+    found = periods.Periods.assess(frame(jump=3.0), "when", ["x"])
 
-    report.periodic(found.encode())
+    report.Shift.periodic(found.encode())
     for status in ("bogus", "not_run"):
         with pytest.raises(
             ValueError,
             match=r"^shift report has an unknown per-period status$",
         ):
-            report.periodic({**found.encode(), "status": status})
+            report.Shift.periodic({**found.encode(), "status": status})
     with pytest.raises(
         ValueError,
         match="^shift report periods are missing "
         r"\['reason'\]$",
     ):
-        report.periodic({"status": "pass"})
+        report.Shift.periodic({"status": "pass"})

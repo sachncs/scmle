@@ -42,7 +42,7 @@ def make_finding(name, status):
 
 
 def test_a_report_without_a_grid_or_findings_is_exact():
-    document = report.stability_report(found_stability())
+    document = report.Stability(found=found_stability()).encode()
 
     assert document["schema_version"] == 2
     assert document["status"] == "not_evaluated"
@@ -69,7 +69,7 @@ def test_a_report_without_a_grid_or_findings_is_exact():
 
 
 def test_the_estimator_and_guarantee_texts_are_stated():
-    document = report.stability_report(found_stability())
+    document = report.Stability(found=found_stability()).encode()
 
     assert document["estimator"].startswith("Spearman rank correlation")
     assert (
@@ -95,15 +95,15 @@ def test_a_grid_and_findings_are_summarised():
         make_finding("c", stability.FRAGILE),
         make_finding("d", stability.NOT_EVALUABLE),
     )
-    document = report.stability_report(
-        found_stability(
+    document = report.Stability(
+        found=found_stability(
             grid=grid,
             findings=findings,
             applicable=(Dumped({"choice": 1}), Dumped({"choice": 2})),
             notes=("n1", "n2"),
             fragile=("b", "c"),
         )
-    )
+    ).encode()
 
     assert document["status"] == "evaluated"
     assert document["reason"] == (
@@ -130,20 +130,20 @@ def test_a_grid_and_findings_are_summarised():
 
 
 def test_the_certificate_note_prefers_the_store_then_the_rule_note():
-    both = report.stability_report(
-        found_stability(store_note="store", note="rule")
-    )
-    rule_only = report.stability_report(found_stability(note="rule"))
+    both = report.Stability(
+        found=found_stability(store_note="store", note="rule")
+    ).encode()
+    rule_only = report.Stability(found=found_stability(note="rule")).encode()
 
     assert both["certificate"] == {"gate": "gating", "note": "store"}
     assert rule_only["certificate"]["note"] == "rule"
 
 
 def test_the_default_certificate_note_depends_on_the_gate():
-    gating = report.stability_report(found_stability())
-    descriptive = report.stability_report(
-        found_stability(gate=certificates.Authority.DESCRIPTIVE)
-    )
+    gating = report.Stability(found=found_stability()).encode()
+    descriptive = report.Stability(
+        found=found_stability(gate=certificates.Authority.DESCRIPTIVE)
+    ).encode()
 
     assert gating["certificate"]["note"] == (
         "a current passing certificate lets a fragile verdict quarantine"
@@ -155,8 +155,10 @@ def test_the_default_certificate_note_depends_on_the_gate():
 
 
 def test_the_confirmation_filter_text_defaults_and_is_overridden():
-    default = report.stability_report(found_stability())
-    given = report.stability_report(found_stability(), "withdrew 2")
+    default = report.Stability(found=found_stability()).encode()
+    given = report.Stability(
+        found=found_stability(), note="withdrew 2"
+    ).encode()
 
     assert default["confirmation_filter"].startswith(
         "not applied: the charter does not ask for fragile survivors to be "
@@ -190,7 +192,7 @@ def found_shift(**overrides):
 
 
 def test_the_shift_report_carries_each_part():
-    document = report.report(found_shift())
+    document = report.Shift(found=found_shift()).encode()
 
     assert document["schema_version"] == 2
     assert document["status"] == "pass"
@@ -264,24 +266,26 @@ def test_the_key_tuples_are_exact():
 
 def test_require_keys_names_the_document_and_the_missing_keys():
     with pytest.raises(ValueError, match=r"^thing is missing \['b', 'c'\]$"):
-        report.require({"schema_version": 1, "a": 1}, ("a", "b", "c"), "thing")
+        report.Document.require(
+            {"schema_version": 1, "a": 1}, ("a", "b", "c"), "thing"
+        )
     with pytest.raises(
         ValueError, match=r"^thing has an unsupported schema_version$"
     ):
-        report.require({"schema_version": 3, "a": 1}, ("a",), "thing")
+        report.Document.require({"schema_version": 3, "a": 1}, ("a",), "thing")
     with pytest.raises(
         ValueError, match=r"^thing has an unsupported schema_version$"
     ):
-        report.require({"schema_version": 0, "a": 1}, ("a",), "thing")
+        report.Document.require({"schema_version": 0, "a": 1}, ("a",), "thing")
     with pytest.raises(
         ValueError, match=r"^thing has an unsupported schema_version$"
     ):
-        report.require({"schema_version": 1, "a": 1}, ("a",), "thing")
-    report.require({"schema_version": 2, "a": 1}, ("a",), "thing")
+        report.Document.require({"schema_version": 1, "a": 1}, ("a",), "thing")
+    report.Document.require({"schema_version": 2, "a": 1}, ("a",), "thing")
 
 
 def valid_stability():
-    document = report.stability_report(found_stability())
+    document = report.Stability(found=found_stability()).encode()
     document["findings"] = [
         {
             "name": "x",
@@ -296,53 +300,53 @@ def valid_stability():
 
 def test_validate_stability_messages_and_findings():
     good = valid_stability()
-    report.conform(good)
+    report.Stability.check(good)
 
     with pytest.raises(
         ValueError, match=r"^stability report has an unknown status$"
     ):
-        report.conform({**good, "status": "bogus"})
+        report.Stability.check({**good, "status": "bogus"})
     with pytest.raises(ValueError, match=r"^a finding has an unknown status$"):
-        report.conform(
+        report.Stability.check(
             {**good, "findings": [{**good["findings"][0], "status": "bogus"}]}
         )
     lacking = {k: v for k, v in good["findings"][0].items() if k != "specs"}
     with pytest.raises(ValueError, match=r"^finding is missing \['specs'\]$"):
-        report.conform({**good, "findings": [lacking]})
+        report.Stability.check({**good, "findings": [lacking]})
     for status in ("stable", "fragile", "not_evaluable"):
-        report.conform(
+        report.Stability.check(
             {**good, "findings": [{**good["findings"][0], "status": status}]}
         )
-    report.conform({**good, "status": "not_evaluated"})
+    report.Stability.check({**good, "status": "not_evaluated"})
 
 
 def test_validate_shift_messages_and_statuses():
-    document = report.report(found_shift())
+    document = report.Shift(found=found_shift()).encode()
     document["status"] = "unverifiable"
-    report.validate(document)
-    report.validate({**document, "status": "fail"})
-    report.validate({**document, "status": "pass"})
+    report.Shift.check(document)
+    report.Shift.check({**document, "status": "fail"})
+    report.Shift.check({**document, "status": "pass"})
 
     with pytest.raises(
         ValueError, match=r"^shift report has an unknown status$"
     ):
-        report.validate({**document, "status": "bogus"})
+        report.Shift.check({**document, "status": "bogus"})
     with pytest.raises(
         ValueError,
         match=r"^a pass needs a deployment sample and a test$",
     ):
-        report.validate({**document, "status": "pass", "c2st": None})
-    report.validate({**document, "status": "fail", "c2st": None})
+        report.Shift.check({**document, "status": "pass", "c2st": None})
+    report.Shift.check({**document, "status": "fail", "c2st": None})
     with pytest.raises(ValueError, match=r"^shift report is missing "):
-        report.validate({"schema_version": 1})
+        report.Shift.check({"schema_version": 1})
 
 
 def test_validate_stability_names_the_report_in_its_errors():
     with pytest.raises(ValueError, match=r"^stability report is missing \["):
-        report.conform({"schema_version": 1})
+        report.Stability.check({"schema_version": 1})
     good = valid_stability()
     with pytest.raises(
         ValueError,
         match=r"^stability report has an unsupported schema_version$",
     ):
-        report.conform({**good, "schema_version": 3})
+        report.Stability.check({**good, "schema_version": 3})
