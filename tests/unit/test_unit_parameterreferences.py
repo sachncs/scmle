@@ -6,9 +6,9 @@ from scipy import special
 
 from scmle.evaluation.parameter_estimation import causal
 from scmle.evaluation.parameter_estimation import config
+from scmle.evaluation.parameter_estimation import covariance
 from scmle.evaluation.parameter_estimation import linear
 from scmle.evaluation.parameter_estimation import references
-from scmle.evaluation.parameter_estimation import weighting
 
 CAUSAL = ("consistency", "conditional_exchangeability", "positivity")
 
@@ -50,7 +50,7 @@ def test_a_verdict_compares_the_mean_score_with_the_primary_ate():
     ).verdict(scores)
     assert ate == 3.0
     assert variance == pytest.approx(
-        weighting.Dispersion.measure(scores - 3.0, "iid", None)[0]
+        covariance.Covariance.named("iid").disperse(scores - 3.0, None)[0]
     )
     assert method == "iid_centered_influence_function"
     assert difference == 0.5

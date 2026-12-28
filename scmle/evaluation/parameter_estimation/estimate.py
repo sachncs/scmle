@@ -1,4 +1,4 @@
-"""The estimation entry point and the doubly robust dose response.
+"""The estimation entry point.
 
 `Estimator.infer` checks the inputs, fits the estimator class the policy
 names (`method.Method`) and reports the result with its covariance,
@@ -21,6 +21,7 @@ from scmle.evaluation.parameter_estimation.causal import Augmented
 from scmle.evaluation.parameter_estimation.causal import Inverse
 from scmle.evaluation.parameter_estimation.config import Config
 from scmle.evaluation.parameter_estimation.continuous import Continuous
+from scmle.evaluation.parameter_estimation.covariance import Covariance
 from scmle.evaluation.parameter_estimation.declaration import (
     COVARIANCE_CONDITION_THRESHOLD,
 )
@@ -40,31 +41,6 @@ from scmle.evaluation.parameter_estimation.sensitivity import Perturbation
 logger = logging.getLogger(__name__)
 
 
-class Doubly(Continuous, kind="continuous_aipw_ate"):
-    """The doubly robust continuous-treatment dose response of `Robust`.
-
-    It accepts the policy and inputs of `Continuous` and fits Kennedy et
-    al.'s pseudo-outcome regression instead of the weighted one.
-    """
-
-    def fit(self, sample: Sample) -> Fit:
-        """Fits the doubly robust intercept and dose-response slope.
-
-        Args:
-            sample: The checked rows.
-
-        Returns:
-            The fitted quantities of `Robust.fit`.
-        """
-        return Robust.fit(
-            sample.matrix,
-            sample.values,
-            self.policy,
-            sample.estimand,
-            sample.clusters,
-        )
-
-
 # Every estimator class, by the estimator name that selects it; importing
 # them here registers each with `Method` before a policy is checked.
 ESTIMATORS = (
@@ -75,7 +51,7 @@ ESTIMATORS = (
     Inverse,
     Augmented,
     Continuous,
-    Doubly,
+    Robust,
     Moments,
     Restricted,
 )
@@ -184,21 +160,16 @@ class Estimator:
             parameter, with intervals scaled by the fit's pivot.
 
         Raises:
-            ValueError: If clustered covariance has no cluster labels; the
-                covariance and cluster checks raise their own errors.
+            InputError: If clustered covariance has no cluster labels
+                (`Sample.clustering`); the covariance check raises its own.
         """
         diagnostics = {
             **fit.diagnostics,
             "covariance_conditioning": self.condition(
                 fit.covariance, len(fit.names)
             ),
+            **Covariance.named(self.policy.covariance).describe(clusters),
         }
-        if self.policy.covariance == "clustered":
-            if clusters is None:
-                raise errors.InputError(
-                    "cluster labels are required for cluster diagnostics"
-                )
-            diagnostics["cluster_uncertainty"] = Sample.clustering(clusters)
         if fit.standard_errors is None:
             standard_errors = numpy.sqrt(
                 numpy.maximum(numpy.diag(fit.covariance), 0.0)

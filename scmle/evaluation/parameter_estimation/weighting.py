@@ -1,4 +1,4 @@
-"""Influence-function variance, Hajek weighting and outcome regressions.
+"""Hajek weighting, stacked nuisance corrections and outcome regressions.
 
 These pieces are shared by the causal estimators and their independent
 reference calculations.
@@ -12,222 +12,17 @@ C3 calibration world the known-score influence gave a standard error of
 the influence carries the correction ``A I^-1 S_i``.
 """
 
-import abc
 import dataclasses
 import logging
-import math
 from typing import Any
-from typing import ClassVar
 
 import numpy
 
 from scmle.contracts import errors
+from scmle.evaluation.parameter_estimation.covariance import Covariance
 from scmle.evaluation.parameter_estimation.declaration import CovarianceKind
-from scmle.evaluation.parameter_estimation.declaration import MIN_CLUSTERS
-from scmle.evaluation.parameter_estimation.declaration import MIN_INFLUENCE_ROWS
-from scmle.evaluation.parameter_estimation.inputs import Sample
 
 logger = logging.getLogger(__name__)
-
-
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class Dispersion(abc.ABC):
-    """The variance of a causal estimate from its influence scores.
-
-    Each subclass names the covariance kind it serves in `kind`, and
-    `__init_subclass__` registers it in `kinds`, so `measure` picks the
-    calculation without a ladder on the kind.
-
-    Attributes:
-        influence: Centered observation-level influence scores.
-        clusters: Cluster label of each row, or None.
-    """
-
-    kinds: ClassVar[dict[str, type["Dispersion"]]] = {}
-    kind: ClassVar[str] = ""
-
-    influence: numpy.ndarray
-    clusters: numpy.ndarray | None = None
-
-    def __init_subclass__(cls, **kwargs: Any) -> None:
-        """Registers a subclass under its covariance kind.
-
-        Args:
-            **kwargs: Passed on to the parent hook.
-        """
-        super().__init_subclass__(**kwargs)
-        Dispersion.kinds[cls.kind] = cls
-
-    @staticmethod
-    def center(influence: numpy.ndarray) -> numpy.ndarray:
-        """Validates observation-level influence scores and centers them.
-
-        Args:
-            influence: Observation-level influence scores.
-
-        Returns:
-            The scores minus their mean.
-
-        Raises:
-            ValueError: If the scores are not one-dimensional, are fewer
-                than two, or are not finite.
-        """
-        scores = numpy.asarray(influence, dtype=float)
-        if scores.ndim != 1:
-            raise errors.InputError("influence scores must have shape (rows,)")
-        if len(scores) < MIN_INFLUENCE_ROWS:
-            raise errors.InputError(
-                "influence uncertainty needs at least two rows"
-            )
-        if not numpy.isfinite(scores).all():
-            raise errors.InputError(
-                "influence scores must contain only finite values"
-            )
-        centered: numpy.ndarray = scores - numpy.mean(scores)
-        return centered
-
-    @classmethod
-    def measure(
-        cls,
-        influence: numpy.ndarray,
-        covariance: CovarianceKind,
-        clusters: numpy.ndarray | None,
-    ) -> tuple[float, dict[str, Any]]:
-        """Computes IID or finite-sample clustered influence uncertainty.
-
-        This is intentionally separate from the HC3 and regression sandwich
-        paths: causal ATE uncertainty is defined over an influence
-        function, not over a model residual score.
-
-        Args:
-            influence: Observation-level influence scores.
-            covariance: ``iid`` or ``clustered`` uncertainty.
-            clusters: Cluster label of each row; needed for ``clustered``.
-
-        Returns:
-            The variance of the estimate and a dictionary describing the
-            method (with cluster diagnostics for clustered uncertainty).
-
-        Raises:
-            ValueError: If the scores are rejected by `center`; if
-                `covariance` is neither ``iid`` nor ``clustered``; or if the
-                clustered calculation rejects its labels or its variance.
-        """
-        centered = cls.center(influence)
-        if covariance not in cls.kinds:
-            logger.debug("refused influence covariance kind %s", covariance)
-            raise errors.InputError(
-                "causal influence uncertainty supports only iid or clustered "
-                "covariance"
-            )
-        return cls.kinds[covariance](
-            influence=centered, clusters=clusters
-        ).estimate()
-
-    @abc.abstractmethod
-    def estimate(self) -> tuple[float, dict[str, Any]]:
-        """Computes the variance of the estimate.
-
-        Returns:
-            The variance and a dictionary describing the method.
-        """
-
-
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class Iid(Dispersion):
-    """Uncertainty that treats every row as an independent unit."""
-
-    kind: ClassVar[str] = "iid"
-
-    def estimate(self) -> tuple[float, dict[str, Any]]:
-        """Computes the variance from the rows' centered scores.
-
-        Returns:
-            The variance of the mean score and the method description.
-        """
-        variance = float(
-            numpy.sum(self.influence**2)
-            / (len(self.influence) - 1)
-            / len(self.influence)
-        )
-        return variance, {
-            "method": "iid_centered_influence_function",
-            "centered": True,
-        }
-
-
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class Clustered(Dispersion):
-    """Uncertainty that treats every declared cluster as one unit.
-
-    The centered scores are summed within clusters and the finite-sample
-    correction ``G / (G - 1) * (n - 1) / n`` is applied.
-    """
-
-    kind: ClassVar[str] = "clustered"
-
-    def estimate(self) -> tuple[float, dict[str, Any]]:
-        """Computes the clustered variance with its cluster diagnostics.
-
-        Returns:
-            The variance and the method description.
-
-        Raises:
-            ValueError: If `tally` rejects the labels, or the variance is not
-                finite and non-negative.
-        """
-        variance, count, sizes = self.tally()
-        if not math.isfinite(variance) or variance < 0.0:
-            raise errors.InputError(
-                "clustered influence variance must be finite"
-            )
-        return variance, {
-            "method": "clustered_centered_influence_function",
-            "centered": True,
-            "cluster_diagnostics": {
-                "cluster_count": count,
-                "cluster_sizes": sizes,
-                "uncertainty_method": "clustered_centered_influence_function",
-            },
-        }
-
-    def tally(self) -> tuple[float, int, list[int]]:
-        """Sums the centered influence scores within clusters.
-
-        Returns:
-            The finite-sample clustered variance, the cluster count and the
-            cluster sizes in first-appearance order.
-
-        Raises:
-            ValueError: If there are no labels, labels that are unhashable or
-                of the wrong length, or fewer than two clusters.
-        """
-        if self.clusters is None:
-            raise errors.InputError("clustered covariance needs cluster labels")
-        members = Sample.validate(self.clusters.tolist(), len(self.influence))
-        if members is None:
-            raise errors.InputError("clustered covariance needs cluster labels")
-        try:
-            labels = tuple(dict.fromkeys(members.tolist()))
-        except TypeError as error:
-            raise errors.InputError(
-                "cluster labels must be hashable scalar values"
-            ) from error
-        if len(labels) < MIN_CLUSTERS:
-            raise errors.InputError(
-                "clustered covariance needs at least two clusters"
-            )
-        sums = []
-        sizes = []
-        for label in labels:
-            membership = members == label
-            sums.append(float(numpy.sum(self.influence[membership])))
-            sizes.append(int(numpy.sum(membership)))
-        totals = numpy.asarray(sums, dtype=float)
-        rows = len(self.influence)
-        correction = (len(labels) / (len(labels) - 1)) * ((rows - 1) / rows)
-        variance = float(correction * numpy.sum(totals**2) / rows**2)
-        return variance, len(labels), sizes
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -427,7 +222,9 @@ class Weighting:
                 treatment, raw, propensity, slope
             )
         )
-        variance, about = Dispersion.measure(influence, covariance, clusters)
+        variance, about = Covariance.named(covariance).disperse(
+            influence, clusters
+        )
         effective_sample_size = {
             "treated": float(
                 treated_denominator**2 / numpy.sum(treated_weights**2)

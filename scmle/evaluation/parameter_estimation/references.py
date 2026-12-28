@@ -12,8 +12,8 @@ from scipy import special
 
 from scmle.contracts import errors
 from scmle.evaluation.parameter_estimation.config import Config
+from scmle.evaluation.parameter_estimation.covariance import Covariance
 from scmle.evaluation.parameter_estimation.weighting import Arms
-from scmle.evaluation.parameter_estimation.weighting import Dispersion
 from scmle.evaluation.parameter_estimation.weighting import Weighting
 
 logger = logging.getLogger(__name__)
@@ -284,8 +284,8 @@ class Reference:
             variance calculation propagate.
         """
         ate = float(numpy.mean(scores))
-        variance, uncertainty = Dispersion.measure(
-            scores - ate, self.policy.covariance, self.clusters
-        )
+        variance, uncertainty = Covariance.named(
+            self.policy.covariance
+        ).disperse(scores - ate, self.clusters)
         difference = float(abs(ate - self.coefficients[0]))
         return ate, variance, uncertainty["method"], difference

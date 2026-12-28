@@ -1,9 +1,7 @@
-"""Linear and logistic likelihoods and their sandwich covariance."""
+"""Linear and logistic likelihoods with the policy's sandwich covariance."""
 
-import abc
 import logging
 from typing import Any
-from typing import ClassVar
 
 import numpy
 from scipy import optimize
@@ -11,191 +9,12 @@ from scipy import special
 from scipy import stats
 
 from scmle.contracts import errors
-from scmle.evaluation.parameter_estimation.declaration import MIN_CLUSTERS
+from scmle.evaluation.parameter_estimation.covariance import Covariance
 from scmle.evaluation.parameter_estimation.inputs import Sample
 from scmle.evaluation.parameter_estimation.method import Method
 from scmle.evaluation.parameter_estimation.report import Fit
 
 logger = logging.getLogger(__name__)
-
-
-class Covariance(abc.ABC):
-    """A sandwich covariance of regression coefficients, one per kind.
-
-    Each kind a policy names (`iid`, `hc3`, `clustered`) is a subclass that
-    registers itself under that name.
-
-    Attributes:
-        kinds: Every registered covariance class, by kind name.
-        kind: The covariance name a `Config` gives to select the class.
-    """
-
-    kinds: ClassVar[dict[str, type["Covariance"]]] = {}
-    kind: ClassVar[str] = ""
-
-    def __init_subclass__(cls, kind: str = "", **kwargs: Any) -> None:
-        """Registers a subclass under the covariance name it declares.
-
-        Args:
-            kind: The covariance name.
-            **kwargs: Passed on to `object.__init_subclass__`.
-        """
-        super().__init_subclass__(**kwargs)
-        cls.kind = kind
-        Covariance.kinds[kind] = cls
-
-    @classmethod
-    def named(cls, kind: str) -> "Covariance":
-        """Builds the covariance a policy names.
-
-        Args:
-            kind: ``iid``, ``hc3`` or ``clustered``.
-
-        Returns:
-            An instance of the registered class.
-        """
-        return Covariance.kinds[kind]()
-
-    @abc.abstractmethod
-    def sandwich(
-        self,
-        design: numpy.ndarray,
-        residuals: numpy.ndarray,
-        clusters: numpy.ndarray | None,
-        bread: numpy.ndarray,
-        weighted: numpy.ndarray,
-        scale: float,
-    ) -> numpy.ndarray:
-        """Computes the coefficient covariance.
-
-        A singular design makes the bread's inversion raise numpy's
-        `LinAlgError` before this runs.
-
-        Args:
-            design: Design matrix including the intercept column.
-            residuals: Residuals of the fit (outcome minus fitted
-                probability for logistic fits).
-            clusters: Cluster label of every row, or None.
-            bread: Inverse of the (weighted) information matrix.
-            weighted: The design with each row times its working weight.
-            scale: Residual variance of a linear fit; 1 for a logistic fit.
-
-        Returns:
-            The coefficient covariance matrix.
-        """
-
-
-class Independent(Covariance, kind="iid"):
-    """The model-based covariance under independent, equal-variance rows."""
-
-    def sandwich(
-        self,
-        design: numpy.ndarray,
-        residuals: numpy.ndarray,
-        clusters: numpy.ndarray | None,
-        bread: numpy.ndarray,
-        weighted: numpy.ndarray,
-        scale: float,
-    ) -> numpy.ndarray:
-        """Returns the scaled bread.
-
-        Args:
-            design: Design matrix including the intercept column.
-            residuals: Residuals of the fit.
-            clusters: Unused.
-            bread: Inverse of the (weighted) information matrix.
-            weighted: Unused.
-            scale: Residual variance of a linear fit; 1 for a logistic fit.
-
-        Returns:
-            ``scale * bread``.
-        """
-        del design, residuals, clusters, weighted
-        result: numpy.ndarray = scale * bread
-        return result
-
-
-class Heteroskedastic(Covariance, kind="hc3"):
-    """The HC3 sandwich: leverage-corrected residuals in the meat."""
-
-    def sandwich(
-        self,
-        design: numpy.ndarray,
-        residuals: numpy.ndarray,
-        clusters: numpy.ndarray | None,
-        bread: numpy.ndarray,
-        weighted: numpy.ndarray,
-        scale: float,
-    ) -> numpy.ndarray:
-        """Returns the HC3 sandwich.
-
-        Args:
-            design: Design matrix including the intercept column.
-            residuals: Residuals of the fit.
-            clusters: Unused.
-            bread: Inverse of the (weighted) information matrix.
-            weighted: The design with each row times its working weight.
-            scale: Unused.
-
-        Returns:
-            ``bread S'S bread`` with each score row scaled by the residual
-            over one minus its leverage.
-        """
-        del clusters, scale
-        leverage = numpy.sum((design @ bread) * weighted, axis=1)
-        adjusted = residuals / numpy.maximum(1.0 - leverage, 1e-12)
-        scores = design * adjusted[:, None]
-        return numpy.asarray(bread @ (scores.T @ scores) @ bread)
-
-
-class Clustered(Covariance, kind="clustered"):
-    """The cluster-robust sandwich with the finite-sample correction."""
-
-    def sandwich(
-        self,
-        design: numpy.ndarray,
-        residuals: numpy.ndarray,
-        clusters: numpy.ndarray | None,
-        bread: numpy.ndarray,
-        weighted: numpy.ndarray,
-        scale: float,
-    ) -> numpy.ndarray:
-        """Returns the cluster-robust sandwich.
-
-        Args:
-            design: Design matrix including the intercept column.
-            residuals: Residuals of the fit.
-            clusters: Cluster label of every row.
-            bread: Inverse of the (weighted) information matrix.
-            weighted: Unused.
-            scale: Unused.
-
-        Returns:
-            ``G / (G - 1) * (n - 1) / (n - k)`` times the sandwich of the
-            within-cluster score sums.
-
-        Raises:
-            ValueError: If there are no labels or fewer than two clusters.
-        """
-        del weighted, scale
-        if clusters is None:
-            logger.debug("refused clustered covariance: no labels")
-            raise errors.InputError("cluster labels are required")
-        groups = []
-        for label in dict.fromkeys(clusters.tolist()):
-            group = clusters == label
-            groups.append(design[group].T @ residuals[group])
-        if len(groups) < MIN_CLUSTERS:
-            logger.debug("refused clustered covariance: one cluster")
-            raise errors.InputError(
-                "clustered covariance needs at least two clusters"
-            )
-        meat = sum(numpy.outer(score, score) for score in groups)
-        correction = (len(groups) / (len(groups) - 1)) * (
-            (len(design) - 1) / max(len(design) - design.shape[1], 1)
-        )
-        sandwich: numpy.ndarray = correction * bread @ meat @ bread
-        return sandwich
 
 
 class Linear(Method, kind="linear"):

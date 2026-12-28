@@ -10,6 +10,7 @@ import numpy
 
 from scmle.evaluation import parameter_estimation
 from scmle.evaluation.parameter_estimation import Config
+from scmle.evaluation.parameter_estimation import covariance
 from scmle.evaluation.parameter_estimation import crossfitting
 from scmle.evaluation.parameter_estimation import Estimand
 from scmle.evaluation.parameter_estimation import Estimation
@@ -465,10 +466,9 @@ class TestDeferred:
                 "aipw": golden.attempt(
                     arms.aipw, numpy.full(40, 2.0), numpy.full(40, 1.0)
                 ),
-                "center": weighting.Dispersion.center(numpy.arange(5.0)),
-                "tally": weighting.Clustered(
-                    influence=numpy.arange(6.0) - 2.5,
-                    clusters=numpy.repeat([0, 1, 2], 2),
-                ).tally(),
+                "center": covariance.Covariance.center(numpy.arange(5.0)),
+                "tally": covariance.Clustered().tally(
+                    numpy.arange(6.0) - 2.5, numpy.repeat([0, 1, 2], 2)
+                ),
             },
         )

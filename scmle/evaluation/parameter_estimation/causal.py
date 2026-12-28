@@ -9,6 +9,7 @@ from scipy import stats
 
 from scmle.contracts import errors
 from scmle.evaluation.parameter_estimation.config import Config
+from scmle.evaluation.parameter_estimation.covariance import Covariance
 from scmle.evaluation.parameter_estimation.crossfitting import Nuisance
 from scmle.evaluation.parameter_estimation.crossfitting import Training
 from scmle.evaluation.parameter_estimation.declaration import CLIP_TOLERANCE
@@ -20,7 +21,6 @@ from scmle.evaluation.parameter_estimation.inputs import Sample
 from scmle.evaluation.parameter_estimation.method import Method
 from scmle.evaluation.parameter_estimation.references import Reference
 from scmle.evaluation.parameter_estimation.report import Fit
-from scmle.evaluation.parameter_estimation.weighting import Dispersion
 from scmle.evaluation.parameter_estimation.weighting import Projection
 from scmle.evaluation.parameter_estimation.weighting import Weighting
 
@@ -78,11 +78,9 @@ class Causal(Method):
         Raises:
             ValueError: If labels are given without clustered covariance.
         """
-        if clusters is not None and self.policy.covariance != "clustered":
-            raise errors.InputError(
-                f"{self.policy.estimator} cluster labels require "
-                "covariance='clustered'"
-            )
+        Covariance.named(self.policy.covariance).restrict(
+            clusters, self.policy.estimator
+        )
 
     def screen(
         self,
@@ -336,15 +334,15 @@ class Inverse(Binary, kind="ipw_ate"):
         ).hajek(
             (propensity_design, raw_propensity), clusters, policy.covariance
         )
+        covariance = Covariance.named(policy.covariance)
         diagnostics = {
             "converged": True,
             "iterations": propensity_diagnostics["iterations"],
             "estimator_family": "causal_ipw",
             "method": "hajek_ipw",
-            "uncertainty_method": (
-                "influence_function_with_estimated_propensity"
-                if policy.covariance == "iid"
-                else evidence["uncertainty_method"]
+            "uncertainty_method": covariance.label(
+                "influence_function_with_estimated_propensity",
+                evidence["uncertainty_method"],
             ),
             "propensity_estimation_uncertainty": "propagated",
             "treatment_position": position,
@@ -365,8 +363,7 @@ class Inverse(Binary, kind="ipw_ate"):
                 "variance_method": evidence["uncertainty_method"],
             },
         }
-        if policy.covariance == "clustered":
-            diagnostics.update(evidence["uncertainty"]["cluster_diagnostics"])
+        diagnostics.update(covariance.detail(evidence["uncertainty"]))
         return (
             numpy.asarray([ate]),
             numpy.asarray([[variance]]),
@@ -513,9 +510,8 @@ class Augmented(Binary, kind="aipw_ate"):
                 values,
                 (fitted.raw, fitted.propensity, fitted.treated, fitted.control),
             )
-        variance, uncertainty = Dispersion.measure(
-            influence, policy.covariance, clusters
-        )
+        covariance = Covariance.named(policy.covariance)
+        variance, uncertainty = covariance.disperse(influence, clusters)
         position, treated_count, control_count = counts
         propagated = "propagated" if stacked else "not_propagated"
         fitting = (
@@ -528,8 +524,8 @@ class Augmented(Binary, kind="aipw_ate"):
             "iterations": fitted.diagnostics["propensity_iterations"],
             "estimator_family": "causal_augmented_ipw",
             "method": "augmented_ipw",
-            "uncertainty_method": (
-                fitting if policy.covariance == "iid" else uncertainty["method"]
+            "uncertainty_method": covariance.label(
+                fitting, uncertainty["method"]
             ),
             "cross_fitting": fitted.crossfitting,
             "propensity_estimation_uncertainty": propagated,
@@ -549,6 +545,5 @@ class Augmented(Binary, kind="aipw_ate"):
                 "variance_method": uncertainty["method"],
             },
         }
-        if policy.covariance == "clustered":
-            diagnostics.update(uncertainty["cluster_diagnostics"])
+        diagnostics.update(covariance.detail(uncertainty))
         return ate, variance, diagnostics

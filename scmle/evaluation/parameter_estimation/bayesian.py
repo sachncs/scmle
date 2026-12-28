@@ -365,6 +365,36 @@ class Effect(Bayesian, kind="bayesian_ate"):
                 "bayesian_ate does not support clustered data"
             )
 
+    @classmethod
+    def change(
+        cls,
+        policy: Config,
+        alternative: numpy.ndarray,
+        baseline: numpy.ndarray,
+    ) -> dict[str, float]:
+        """The treatment coefficient's move under another prior.
+
+        Args:
+            policy: The estimation policy, with a treatment position.
+            alternative: Coefficients refitted under another prior.
+            baseline: Coefficients of the declared prior.
+
+        Returns:
+            The change of the treatment coefficient, under
+            ``treatment_coefficient_change``.
+
+        Raises:
+            InputError: If the policy has no treatment position.
+        """
+        if policy.treatment is None:
+            raise errors.InputError("bayesian_ate requires treatment_position")
+        target = policy.treatment + 1
+        return {
+            "treatment_coefficient_change": float(
+                alternative[target] - baseline[target]
+            )
+        }
+
     def screen(
         self,
         matrix: numpy.ndarray,

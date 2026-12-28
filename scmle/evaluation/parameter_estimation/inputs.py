@@ -6,6 +6,7 @@ import hashlib
 import json
 import logging
 from typing import Any
+from typing import TYPE_CHECKING
 
 import numpy
 import pandas
@@ -18,7 +19,9 @@ from scmle.evaluation.parameter_estimation.declaration import MissingPolicy
 from scmle.evaluation.parameter_estimation.declaration import (
     SMALL_CLUSTER_COUNT,
 )
-from scmle.evaluation.parameter_estimation.method import Method
+
+if TYPE_CHECKING:
+    from scmle.evaluation.parameter_estimation.method import Method
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +56,7 @@ class Sample:
         features: Any,
         outcome: Any,
         estimand: Estimand,
-        method: Method,
+        method: "Method",
         clusters: Sequence[Any] | None,
     ) -> "Sample":
         """Checks the raw inputs, fingerprints them and keeps the usable rows.

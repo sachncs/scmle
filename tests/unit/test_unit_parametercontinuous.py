@@ -7,6 +7,7 @@ from scipy import stats
 from scmle.contracts import errors
 from scmle.evaluation.parameter_estimation import config
 from scmle.evaluation.parameter_estimation import continuous
+from scmle.evaluation.parameter_estimation import covariance
 from scmle.evaluation.parameter_estimation import declaration
 from scmle.evaluation.parameter_estimation import inputs
 
@@ -36,6 +37,14 @@ def method(cap=8.0, covariance="iid"):
 
 def density(treatment, confounders):
     return continuous.Density(treatment=treatment, confounders=confounders)
+
+
+def dose(treatment, weights):
+    return continuous.Dose(
+        density=density(treatment, numpy.zeros((len(treatment), 0))),
+        weights=weights,
+        live=numpy.ones(len(treatment), dtype=bool),
+    )
 
 
 def weigh(matrix, position):
@@ -145,7 +154,7 @@ def test_a_dose_regression_is_weighted_least_squares():
     treatment = numpy.array([0.0, 1.0, 2.0, 3.0, 4.0])
     values = numpy.array([1.0, 3.2, 4.9, 7.1, 9.0])
     weights = numpy.array([1.0, 2.0, 1.0, 0.5, 1.0])
-    coefficients = continuous.Continuous.dose(treatment, values, weights)
+    coefficients = dose(treatment, weights).regress(values)
     design = numpy.column_stack([numpy.ones(5), treatment])
     expected = numpy.linalg.solve(
         design.T @ (weights[:, None] * design), design.T @ (weights * values)
@@ -155,7 +164,7 @@ def test_a_dose_regression_is_weighted_least_squares():
         errors.InputError,
         match="weighted dose-response design is rank deficient",
     ):
-        continuous.Continuous.dose(numpy.ones(5), values, weights)
+        dose(numpy.ones(5), weights).regress(values)
 
 
 def test_a_continuous_fit_recovers_the_slope_and_agrees_with_its_reference():
@@ -250,13 +259,14 @@ class TestEquations:
         influence = numpy.array([[1.0, 2.0], [-1.0, 0.0], [0.0, -2.0]])
         expected = influence.T @ influence / 9
         numpy.testing.assert_allclose(
-            continuous.Equations.covariance(influence, "iid", None), expected
+            covariance.Covariance.named("iid").stacked(influence, None),
+            expected,
         )
 
     def test_equal_influence_has_one_degree_of_freedom_per_unit(self):
         influence = numpy.tile([[1.0, -1.0]], (6, 1))
-        assert continuous.Equations.dof(
-            influence, "iid", None
+        assert covariance.Covariance.named("iid").dof(
+            influence, None
         ) == pytest.approx(6.0)
 
     def test_heavy_tailed_weights_are_refused(self):

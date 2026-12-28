@@ -31,7 +31,7 @@ treatment-model and outcome-model coefficients (Newey and McFadden 1994,
 Handbook of Econometrics 4, section 6) and the projections of the two
 covariate averages, `mean_k pi(a | x_k)` and `mean_k mu(x_k, a)` (the last is
 the extra term of Kennedy et al.'s Theorem 1). Intervals use Student's t on
-the Satterthwaite degrees of freedom of `continuous.Equations.dof`.
+the Satterthwaite degrees of freedom of `covariance.Covariance.dof`.
 
 Tails. The pseudo-outcome still carries density-ratio weights, so the
 refusal at a treatment variance ratio of `continuous.TAIL` applies, and
@@ -60,10 +60,10 @@ from scipy import stats
 
 from scmle.contracts import errors
 from scmle.evaluation.parameter_estimation.config import Config
+from scmle.evaluation.parameter_estimation.continuous import Continuous
 from scmle.evaluation.parameter_estimation.continuous import Density
-from scmle.evaluation.parameter_estimation.continuous import Equations
 from scmle.evaluation.parameter_estimation.continuous import TAIL
-from scmle.evaluation.parameter_estimation.declaration import Estimand
+from scmle.evaluation.parameter_estimation.covariance import Covariance
 from scmle.evaluation.parameter_estimation.declaration import (
     MIN_EFFECTIVE_SAMPLE_SIZE,
 )
@@ -401,10 +401,9 @@ class Nuisance:
             "likelihood": "gaussian",
             "estimator_family": "causal_continuous_aipw",
             "method": "kennedy_2017_pseudo_outcome_linear_projection",
-            "uncertainty_method": (
-                "stacked_estimating_equation_sandwich"
-                if policy.covariance == "iid"
-                else "clustered_stacked_estimating_equation_sandwich"
+            "uncertainty_method": Covariance.named(policy.covariance).label(
+                "stacked_estimating_equation_sandwich",
+                "clustered_stacked_estimating_equation_sandwich",
             ),
             "nuisance_model_uncertainty": "propagated",
             "degrees_of_freedom": dof,
@@ -451,26 +450,18 @@ class Nuisance:
         }
 
 
-class Robust:
-    """Kennedy et al.'s pseudo-outcome regressed on `(1, a)`."""
+class Robust(Continuous, kind="continuous_aipw_ate"):
+    """Kennedy et al.'s pseudo-outcome regressed on `(1, a)`.
 
-    @classmethod
-    def fit(
-        cls,
-        matrix: numpy.ndarray,
-        values: numpy.ndarray,
-        policy: Config,
-        estimand: Estimand,
-        clusters: numpy.ndarray | None,
-    ) -> Fit:
+    It accepts the policy and inputs of `Continuous` and fits the doubly
+    robust pseudo-outcome regression instead of the weighted one.
+    """
+
+    def fit(self, sample: Sample) -> Fit:
         """Fits the doubly robust intercept and dose-response slope.
 
         Args:
-            matrix: Feature matrix of the kept rows.
-            values: Outcome vector.
-            policy: Estimator policy with a treatment position.
-            estimand: Scientific estimand.
-            clusters: Cluster labels of the kept rows, or None.
+            sample: The checked rows.
 
         Returns:
             The `report.Fit` of the intercept and slope; intervals and
@@ -481,36 +472,34 @@ class Robust:
             InputError: If the policy has no treatment position, or a model
                 is not identifiable (see `Nuisance.fit`).
         """
+        policy = self.policy
         if policy.treatment is None:
             raise errors.InputError(
                 "continuous_aipw_ate requires treatment_position"
             )
-        nuisance = Nuisance.fit(matrix, values, policy)
+        clusters = sample.clusters
+        nuisance = Nuisance.fit(sample.matrix, sample.values, policy)
         coefficients = nuisance.regress()
         influence = nuisance.influence(coefficients)
-        covariance = Equations.covariance(
-            influence, policy.covariance, clusters
-        )
-        dof = Equations.dof(influence, policy.covariance, clusters)
+        covariance = Covariance.named(policy.covariance)
+        dof = covariance.dof(influence, clusters)
+        matrix = covariance.stacked(influence, clusters)
         pivot = stats.t.ppf(0.5 + policy.confidence / 2.0, dof)
         p_values = 2.0 * stats.t.sf(
             numpy.abs(coefficients)
-            / numpy.maximum(numpy.sqrt(numpy.diag(covariance)), 1e-15),
+            / numpy.maximum(numpy.sqrt(numpy.diag(matrix)), 1e-15),
             dof,
         )
-        name = estimand.features[policy.treatment]
+        name = sample.estimand.features[policy.treatment]
         diagnostics = nuisance.describe(policy, dof)
         diagnostics["treatment_name"] = name
-        if policy.covariance == "clustered":
-            diagnostics["cluster_uncertainty"] = Sample.clustering(clusters)
+        diagnostics.update(covariance.describe(clusters))
         return Fit(
             names=("intercept", f"{name}_dose_response_slope"),
             coefficients=coefficients,
-            covariance=covariance,
+            covariance=matrix,
             diagnostics=diagnostics,
-            reference=Reference.check(
-                matrix, values, policy, coefficients, clusters is not None
-            ),
+            reference=self.recompute(sample, coefficients),
             likelihood="gaussian",
             pivot=pivot,
             p_values=p_values,
@@ -570,39 +559,27 @@ class Robust:
             )
         return ratio
 
-
-class Reference:
-    """An independent dense recomputation of the doubly robust point."""
-
-    @classmethod
-    def check(
-        cls,
-        matrix: numpy.ndarray,
-        values: numpy.ndarray,
-        policy: Config,
-        coefficients: numpy.ndarray,
-        clustered: bool,
+    def recompute(
+        self, sample: Sample, coefficients: numpy.ndarray
     ) -> dict[str, Any]:
         """Recomputes the pseudo-outcome and its regression row by row.
 
-        This uses scipy's least squares and a per-row density average
-        instead of the blocked pair sums of `Kernel`, and so verifies the
-        point estimate only.
+        This independent dense recomputation uses scipy's least squares and
+        a per-row density average instead of the blocked pair sums of
+        `Kernel`, and so verifies the point estimate only.
 
         Args:
-            matrix: Complete numeric feature matrix.
-            values: Complete numeric outcomes.
-            policy: Supplies the treatment position, cap and tolerance.
+            sample: The checked rows of the primary fit.
             coefficients: Intercept and slope from the primary fit.
-            clustered: Whether cluster labels were supplied; only recorded.
 
         Returns:
             The method name, the largest absolute difference from
             `coefficients`, the reference slope, whether clusters were
-            supplied and ``passed``, True when
-            the difference is within ten times the policy's reference
-            tolerance.
+            supplied and ``passed``, True when the difference is within ten
+            times the policy's reference tolerance.
         """
+        policy = self.policy
+        matrix, values = sample.matrix, sample.values
         position = int(policy.treatment)  # type: ignore[arg-type]
         treatment = matrix[:, position]
         confounders = numpy.delete(matrix, position, axis=1)
@@ -650,6 +627,6 @@ class Reference:
             "method": "scipy.linalg.lstsq:rowwise_pseudo_outcome_regression",
             "max_absolute_difference": difference,
             "reference_dose_response_slope": float(reference[1]),
-            "clustered_reference": clustered,
+            "clustered_reference": sample.clusters is not None,
             "passed": difference <= policy.reference * 10,
         }

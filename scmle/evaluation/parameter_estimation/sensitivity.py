@@ -11,6 +11,7 @@ from scmle.evaluation.parameter_estimation.config import Config
 from scmle.evaluation.parameter_estimation.declaration import Estimand
 from scmle.evaluation.parameter_estimation.declaration import Prior
 from scmle.evaluation.parameter_estimation.inputs import Sample
+from scmle.evaluation.parameter_estimation.method import Method
 from scmle.evaluation.parameter_estimation.resampling import Bootstrap
 
 logger = logging.getLogger(__name__)
@@ -50,11 +51,13 @@ class Perturbation:
             each alternative precision.
 
         Raises:
-            ValueError: If the Bayesian causal estimator has no treatment
-                position.
+            InputError: If the estimator's `Method.change` refuses the
+                policy (the Bayesian causal estimator without a treatment
+                position).
         """
         design = self.design
         policy = self.policy
+        method = Method.named(policy.estimator)
         prior.conform(design.shape[1])
         baseline = numpy.asarray(self.coefficients, dtype=float)
         alternatives = []
@@ -69,22 +72,15 @@ class Perturbation:
                 scaled + design.T @ design,
                 scaled @ mean + design.T @ self.values,
             )
-            record = {
-                "name": label,
-                "max_absolute_coefficient_change": float(
-                    numpy.max(numpy.abs(alternative - baseline))
-                ),
-            }
-            if policy.estimator == "bayesian_ate":
-                if policy.treatment is None:
-                    raise errors.InputError(
-                        "bayesian_ate requires treatment_position"
-                    )
-                target = policy.treatment + 1
-                record["treatment_coefficient_change"] = float(
-                    alternative[target] - baseline[target]
-                )
-            alternatives.append(record)
+            alternatives.append(
+                {
+                    "name": label,
+                    "max_absolute_coefficient_change": float(
+                        numpy.max(numpy.abs(alternative - baseline))
+                    ),
+                    **method.change(policy, alternative, baseline),
+                }
+            )
         return {
             "status": "evaluated",
             "method": "precision_scale_sensitivity",

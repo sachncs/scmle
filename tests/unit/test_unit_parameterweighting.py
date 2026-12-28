@@ -4,11 +4,12 @@ import numpy
 import pytest
 
 from scmle.contracts import errors
+from scmle.evaluation.parameter_estimation import covariance
 from scmle.evaluation.parameter_estimation import weighting
 
 
 def test_a_centering_subtracts_the_mean():
-    assert weighting.Dispersion.center(
+    assert covariance.Covariance.center(
         numpy.array([1.0, 2.0, 6.0])
     ).tolist() == [
         -2.0,
@@ -27,12 +28,12 @@ def test_a_centering_subtracts_the_mean():
 )
 def test_a_centering_rejects_bad_scores(values, message):
     with pytest.raises(errors.InputError, match=message):
-        weighting.Dispersion.center(values)
+        covariance.Covariance.center(values)
 
 
 def test_an_iid_dispersion_is_the_variance_of_the_mean():
-    variance, about = weighting.Dispersion.measure(
-        numpy.array([1.0, 2.0, 6.0]), "iid", None
+    variance, about = covariance.Covariance.named("iid").disperse(
+        numpy.array([1.0, 2.0, 6.0]), None
     )
     assert variance == pytest.approx(14.0 / 2 / 3)
     assert about == {
@@ -44,8 +45,8 @@ def test_an_iid_dispersion_is_the_variance_of_the_mean():
 def test_a_clustered_dispersion_sums_within_clusters():
     influence = numpy.array([1.0, 2.0, 6.0, 3.0])
     clusters = numpy.array(["a", "a", "b", "b"], dtype=object)
-    variance, about = weighting.Dispersion.measure(
-        influence, "clustered", clusters
+    variance, about = covariance.Covariance.named("clustered").disperse(
+        influence, clusters
     )
     centered = influence - 3.0
     sums = numpy.array([centered[:2].sum(), centered[2:].sum()])
@@ -63,24 +64,22 @@ def test_a_dispersion_rejects_hc3():
     with pytest.raises(
         errors.InputError, match="supports only iid or clustered"
     ):
-        weighting.Dispersion.measure(numpy.array([1.0, 2.0]), "hc3", None)
+        covariance.Covariance.named("hc3").disperse(
+            numpy.array([1.0, 2.0]), None
+        )
 
 
 def test_a_tally_needs_two_hashable_labelled_clusters():
     centered = numpy.array([1.0, -1.0])
     with pytest.raises(errors.InputError, match="needs cluster labels"):
-        weighting.Clustered(influence=centered).tally()
+        covariance.Clustered().tally(centered, None)
     with pytest.raises(errors.InputError, match="at least two clusters"):
-        weighting.Clustered(
-            influence=centered, clusters=numpy.array([1, 1])
-        ).tally()
+        covariance.Clustered().tally(centered, numpy.array([1, 1]))
     with pytest.raises(errors.InputError, match="same row count"):
-        weighting.Clustered(
-            influence=centered, clusters=numpy.array([1, 2, 3])
-        ).tally()
-    variance, count, sizes = weighting.Clustered(
-        influence=numpy.array([1.0, -1.0, 2.0]), clusters=numpy.array([9, 9, 4])
-    ).tally()
+        covariance.Clustered().tally(centered, numpy.array([1, 2, 3]))
+    variance, count, sizes = covariance.Clustered().tally(
+        numpy.array([1.0, -1.0, 2.0]), numpy.array([9, 9, 4])
+    )
     assert (count, sizes) == (2, [2, 1])
     assert variance == pytest.approx(2 * (2 / 3) * (0 + 4) / 9)
 

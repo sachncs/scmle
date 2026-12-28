@@ -33,7 +33,7 @@ from scipy import stats
 from scmle.contracts import errors
 from scmle.evaluation.parameter_estimation.causal import Causal
 from scmle.evaluation.parameter_estimation.config import Config
-from scmle.evaluation.parameter_estimation.declaration import MIN_CLUSTERS
+from scmle.evaluation.parameter_estimation.covariance import Covariance
 from scmle.evaluation.parameter_estimation.declaration import (
     MIN_EFFECTIVE_SAMPLE_SIZE,
 )
@@ -131,7 +131,7 @@ class Continuous(Causal, kind="continuous_ipw_ate"):
         Returns:
             The fitted quantities for the intercept and the dose-response
             slope; intervals and p-values refer to Student's t on
-            `Equations.dof`.
+            `Covariance.dof`.
 
         Raises:
             ValueError: If the policy has no treatment position.
@@ -191,7 +191,7 @@ class Continuous(Causal, kind="continuous_ipw_ate"):
 
         Stabilized `Density` weights, capped at the policy's cap, define a
         weighted marginal dose-response regression (a one-unit marginal
-        slope, not a curve) whose covariance is the sandwich of `Equations`.
+        slope, not a curve) whose covariance is the sandwich of `Dose`.
 
         Args:
             matrix: Complete numeric feature matrix, with the continuous
@@ -208,33 +208,26 @@ class Continuous(Causal, kind="continuous_ipw_ate"):
                 regression is not identifiable.
         """
         policy = self.policy
-        position = int(policy.treatment or 0)
-        density = Density.split(matrix, position)
+        density = Density.split(matrix, int(policy.treatment or 0))
         raw_weights, overlap, residual_degrees, conditional_scale = (
             density.weigh()
         )
         weights, weight_diagnostics = self.cap(raw_weights)
-        coefficients = self.dose(density.treatment, values, weights)
-        influence = Equations.influence(
-            matrix,
-            position,
-            values,
-            (weights, raw_weights <= policy.cap),
-            coefficients,
+        dose = Dose(
+            density=density, weights=weights, live=raw_weights <= policy.cap
         )
-        covariance = Equations.covariance(
-            influence, policy.covariance, clusters
-        )
-        dof = Equations.dof(influence, policy.covariance, clusters)
+        coefficients = dose.regress(values)
+        influence = dose.influence(values, coefficients)
+        covariance = Covariance.named(policy.covariance)
+        dof = covariance.dof(influence, clusters)
         diagnostics: dict[str, Any] = {
             "converged": True,
             "iterations": 1,
             "estimator_family": "causal_continuous_ipw",
             "method": "stabilized_generalized_propensity_weighted_regression",
-            "uncertainty_method": (
-                "stacked_estimating_equation_sandwich"
-                if policy.covariance == "iid"
-                else "clustered_stacked_estimating_equation_sandwich"
+            "uncertainty_method": covariance.label(
+                "stacked_estimating_equation_sandwich",
+                "clustered_stacked_estimating_equation_sandwich",
             ),
             "nuisance_model_uncertainty": "propagated",
             "degrees_of_freedom": dof,
@@ -257,10 +250,13 @@ class Continuous(Causal, kind="continuous_ipw_ate"):
                 "limitations": list(CAPABILITY_LIMITS),
             },
             "limitations": list(LIMITS),
+            **covariance.describe(clusters),
         }
-        if policy.covariance == "clustered":
-            diagnostics["cluster_uncertainty"] = Sample.clustering(clusters)
-        return coefficients, covariance, diagnostics
+        return (
+            coefficients,
+            covariance.stacked(influence, clusters),
+            diagnostics,
+        )
 
     def cap(
         self, raw_weights: numpy.ndarray
@@ -304,43 +300,6 @@ class Continuous(Causal, kind="continuous_ipw_ate"):
             "normalization": "stabilized_marginal_over_conditional_density",
         }
         return weights, record
-
-    @staticmethod
-    def dose(
-        treatment: numpy.ndarray,
-        values: numpy.ndarray,
-        weights: numpy.ndarray,
-    ) -> numpy.ndarray:
-        """Fits the weighted marginal dose-response regression.
-
-        Args:
-            treatment: The continuous treatment values.
-            values: Complete numeric outcomes.
-            weights: Capped stabilized density-ratio weights.
-
-        Returns:
-            The weighted intercept and dose-response slope.
-
-        Raises:
-            ValueError: If the weighted design is rank deficient.
-        """
-        dose_design = numpy.column_stack(
-            (numpy.ones(len(treatment)), treatment)
-        )
-        weighted_design = dose_design * numpy.sqrt(weights)[:, None]
-        weighted_outcome = values * numpy.sqrt(weights)
-        if (
-            numpy.linalg.matrix_rank(weighted_design)
-            != weighted_design.shape[1]
-        ):
-            raise errors.InputError(
-                "weighted dose-response design is rank deficient"
-            )
-        coefficients: numpy.ndarray = numpy.linalg.solve(
-            weighted_design.T @ weighted_design,
-            weighted_design.T @ weighted_outcome,
-        )
-        return coefficients
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True, eq=False)
@@ -603,14 +562,17 @@ class Overlap:
         }
 
 
-class Equations:
-    """Stacked estimating equations of the GPS-weighted dose response.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True, eq=False)
+class Dose:
+    """The weighted dose-response design and its stacked estimating equations.
 
-    The nuisance parameters are the marginal treatment mean `m` and
-    variance `tau^2`, the treatment model's coefficients `alpha` and its
-    residual variance `sigma^2`; the target is the dose-response
-    coefficients `b`. With ``psi_i = w_i D_i (y_i - D_i b)`` and
-    ``H = mean(w D D')``, the influence of `b` is
+    The design `D` is an intercept and the continuous treatment; each row
+    carries its capped density-ratio weight `w`. The nuisance parameters
+    are the marginal treatment mean `m` and variance `tau^2`, the treatment
+    model's coefficients `alpha` and its residual variance `sigma^2`; the
+    target is the dose-response coefficients `b`. With
+    ``psi_i = w_i D_i (y_i - D_i b)`` and ``H = mean(w D D')``, the
+    influence of `b` is
 
         H^-1 [psi_i + G phi_i],  G = mean(D_i r_i dw_i / d eta'),
 
@@ -618,25 +580,58 @@ class Equations:
     and McFadden 1994, Handbook of Econometrics 4, section 6, for the
     two-step correction). A capped weight does not move with `eta`, so its
     row contributes nothing to `G`.
+
+    Attributes:
+        density: The treatment and its confounders.
+        weights: The capped weight of every row.
+        live: Whether each row's weight lies under the cap, and so moves
+            with the nuisance fit.
     """
 
-    @classmethod
+    density: Density
+    weights: numpy.ndarray
+    live: numpy.ndarray
+
+    @property
+    def design(self) -> numpy.ndarray:
+        """The design: an intercept column and the treatment.
+
+        Returns:
+            Rows by two.
+        """
+        treatment = self.density.treatment
+        return numpy.column_stack((numpy.ones(len(treatment)), treatment))
+
+    def regress(self, values: numpy.ndarray) -> numpy.ndarray:
+        """Fits the weighted marginal dose-response regression.
+
+        Args:
+            values: Complete numeric outcomes.
+
+        Returns:
+            The weighted intercept and dose-response slope.
+
+        Raises:
+            InputError: If the weighted design is rank deficient.
+        """
+        root = numpy.sqrt(self.weights)
+        weighted = self.design * root[:, None]
+        if numpy.linalg.matrix_rank(weighted) != weighted.shape[1]:
+            raise errors.InputError(
+                "weighted dose-response design is rank deficient"
+            )
+        coefficients: numpy.ndarray = numpy.linalg.solve(
+            weighted.T @ weighted, weighted.T @ (values * root)
+        )
+        return coefficients
+
     def influence(
-        cls,
-        matrix: numpy.ndarray,
-        position: int,
-        values: numpy.ndarray,
-        weighting: tuple[numpy.ndarray, numpy.ndarray],
-        coefficients: numpy.ndarray,
+        self, values: numpy.ndarray, coefficients: numpy.ndarray
     ) -> numpy.ndarray:
         """Builds the per-row influence of the dose-response coefficients.
 
         Args:
-            matrix: Complete numeric feature matrix.
-            position: Column containing the continuous treatment.
             values: Complete numeric outcomes.
-            weighting: The capped weights, and whether each row's weight
-                lies under the cap (and so moves with the nuisance fit).
             coefficients: The fitted intercept and slope.
 
         Returns:
@@ -644,14 +639,14 @@ class Equations:
             over the row count is the covariance; the regression residuals
             are leverage-corrected as in HC3.
         """
-        weights, live = weighting
-        treatment = matrix[:, position]
-        confounders = numpy.delete(matrix, position, axis=1)
-        ignored, residuals, scale = Density(
-            treatment=treatment, confounders=confounders
-        ).fit()
+        weights = self.weights
+        treatment = self.density.treatment
+        ignored, residuals, scale = self.density.fit()
+        del ignored
         rows = len(treatment)
-        design = numpy.column_stack((numpy.ones(rows), confounders))
+        design = numpy.column_stack(
+            (numpy.ones(rows), self.density.confounders)
+        )
         mean = float(numpy.mean(treatment))
         spread = float(numpy.var(treatment, ddof=1))
         variance = scale**2
@@ -674,124 +669,16 @@ class Equations:
                     -(residuals**2) / (2 * variance**2) + 1 / (2 * variance),
                 )
             )
-            * (weights * live)[:, None]
+            * (weights * self.live)[:, None]
         )
-        dose_design = numpy.column_stack((numpy.ones(rows), treatment))
-        hessian = dose_design.T @ (weights[:, None] * dose_design) / rows
-        bread = numpy.linalg.inv(hessian)
-        error = values - dose_design @ coefficients
+        dose = self.design
+        bread = numpy.linalg.inv(dose.T @ (weights[:, None] * dose) / rows)
+        error = values - dose @ coefficients
         leverage = (
-            weights
-            * numpy.einsum("ij,jk,ik->i", dose_design, bread, dose_design)
-            / rows
+            weights * numpy.einsum("ij,jk,ik->i", dose, bread, dose) / rows
         )
         adjusted = error / numpy.maximum(1.0 - leverage, 1e-12)
-        scores = dose_design * (weights * adjusted)[:, None]
-        cross = (dose_design * error[:, None]).T @ slopes / rows
+        scores = dose * (weights * adjusted)[:, None]
+        cross = (dose * error[:, None]).T @ slopes / rows
         result: numpy.ndarray = (scores + nuisance @ cross.T) @ bread.T
         return result
-
-    @classmethod
-    def units(
-        cls,
-        influence: numpy.ndarray,
-        kind: str,
-        clusters: numpy.ndarray | None,
-    ) -> numpy.ndarray:
-        """Groups the per-row influence into independent sampling units.
-
-        Args:
-            influence: Rows by coefficients influence values.
-            kind: ``iid`` or ``clustered``.
-            clusters: Cluster label of every row, for ``clustered``.
-
-        Returns:
-            The rows themselves, or for ``clustered`` the influence summed
-            within each cluster, in first-appearance order.
-
-        Raises:
-            ValueError: If clustered covariance has no labels or fewer
-                than two clusters.
-        """
-        if kind != "clustered":
-            return influence
-        labels = Sample.validate(
-            None if clusters is None else clusters.tolist(), len(influence)
-        )
-        if labels is None:
-            raise errors.InputError("cluster labels are required")
-        sums = numpy.asarray(
-            [
-                influence[labels == label].sum(axis=0)
-                for label in dict.fromkeys(labels.tolist())
-            ]
-        )
-        if len(sums) < MIN_CLUSTERS:
-            raise errors.InputError(
-                "clustered covariance needs at least two clusters"
-            )
-        return sums
-
-    @classmethod
-    def covariance(
-        cls,
-        influence: numpy.ndarray,
-        kind: str,
-        clusters: numpy.ndarray | None,
-    ) -> numpy.ndarray:
-        """Turns the per-row influence into a covariance matrix.
-
-        Args:
-            influence: Rows by coefficients influence values.
-            kind: ``iid`` or ``clustered``.
-            clusters: Cluster label of every row, for ``clustered``.
-
-        Returns:
-            ``sum_u IF_u IF_u' / n^2`` over the sampling units of `units`;
-            clustered, times the finite-sample factor
-            ``G / (G - 1) * (n - 1) / (n - k)`` of `linear.covariance`.
-        """
-        rows, width = influence.shape
-        found = cls.units(influence, kind, clusters)
-        count = len(found)
-        correction = (
-            count / (count - 1) * (rows - 1) / max(rows - width, 1)
-            if kind == "clustered"
-            else 1.0
-        )
-        result: numpy.ndarray = correction * found.T @ found / rows**2
-        return result
-
-    @classmethod
-    def dof(
-        cls,
-        influence: numpy.ndarray,
-        kind: str,
-        clusters: numpy.ndarray | None,
-    ) -> float:
-        """Finds the Satterthwaite degrees of freedom of the variances.
-
-        A variance estimated as ``sum_u f_u^2`` has about
-        ``(sum_u f_u^2)^2 / sum_u f_u^4`` degrees of freedom (the
-        moment-matched chi-square of Satterthwaite 1946, Biometrics
-        Bulletin 2(6), 110-114, for a sum of independent variance
-        estimates, here counting each unit's ``f_u^2`` as one on a single
-        degree of freedom, as `rd` does for its intercepts). Density
-        ratio weights put most of the influence on a few rows, so this is
-        far below the row count: on the C3 dose world at a variance ratio
-        of 1.16 its median is 15 for 400 rows, and Student's t on it
-        raised the 1500-trial coverage from 0.919 to 0.937.
-
-        Args:
-            influence: Rows by coefficients influence values.
-            kind: ``iid`` or ``clustered``.
-            clusters: Cluster label of every row, for ``clustered``.
-
-        Returns:
-            The smallest degrees of freedom over the coefficients.
-        """
-        found = cls.units(influence, kind, clusters)
-        squares = found**2
-        return float(
-            numpy.min(squares.sum(axis=0) ** 2 / (squares**2).sum(axis=0))
-        )

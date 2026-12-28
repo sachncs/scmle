@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 import numpy
 
 from scmle.contracts import errors
+from scmle.evaluation.parameter_estimation.covariance import Covariance
 from scmle.evaluation.parameter_estimation.declaration import (
     DEFAULT_REML_VARIANCE_BOUNDS,
 )
@@ -182,6 +183,26 @@ class Method(abc.ABC):
                 "reml_variance_bounds is supported only by hierarchical_linear"
             )
 
+    @classmethod
+    def change(
+        cls,
+        policy: "Config",
+        alternative: numpy.ndarray,
+        baseline: numpy.ndarray,
+    ) -> dict[str, float]:  # handled: default the causal estimator overrides
+        """The estimator's own fields of a prior-sensitivity alternative.
+
+        Args:
+            policy: The estimation policy.
+            alternative: Coefficients refitted under another prior.
+            baseline: Coefficients of the declared prior.
+
+        Returns:
+            No fields: only a causal estimator reports one.
+        """
+        del policy, alternative, baseline
+        return {}
+
     @property
     def prior(
         self,
@@ -217,8 +238,7 @@ class Method(abc.ABC):
             raise errors.InputError(
                 "features and outcome must have the same row count"
             )
-        if self.policy.covariance == "clustered" and clusters is None:
-            raise errors.InputError("clustered covariance needs cluster labels")
+        Covariance.named(self.policy.covariance).require(clusters)
         self.group(clusters)
         slope = self.policy.slope
         if slope is not None and slope >= matrix.shape[1]:
