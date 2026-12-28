@@ -65,14 +65,13 @@ def test_a_ceiling_of_exactly_one_is_accepted():
     assert config(skill=1.0, ceiling=1.0).skill == 1
 
 
-@pytest.mark.parametrize(
-    ("field", "name"),
-    [("skill", "skill_ceiling"), ("ceiling", "association_ceiling")],
-)
+@pytest.mark.parametrize("name", ["skill", "ceiling"])
 @pytest.mark.parametrize("value", [0.0, 1.0000001, -0.1])
-def test_a_ceiling_outside_the_unit_interval_is_refused(field, name, value):
-    with pytest.raises(errors.InputError, match=f"{name} must be within"):
-        config(**{field: value})
+def test_a_ceiling_outside_the_unit_interval_is_refused(name, value):
+    with pytest.raises(
+        errors.InputError, match=rf"^{name} must be within \(0, 1\]$"
+    ):
+        config(**{name: value})
 
 
 @pytest.mark.parametrize("name", ["alpha", "confidence"])
@@ -103,19 +102,19 @@ def test_permutations_that_cannot_reach_alpha_are_refused():
 
 
 @pytest.mark.parametrize(
-    ("field", "name", "low"),
+    ("field", "low"),
     [
-        ("folds", "folds", 1),
-        ("bootstrap", "bootstrap", 1),
-        ("minimum", "min_rows", 0),
-        ("max_leaf_nodes", "max_leaf_nodes", 1),
-        ("min_samples_leaf", "min_samples_leaf", 0),
-        ("strata", "n_strata", 1),
-        ("seed", "run_seed", -1),
+        ("folds", 1),
+        ("bootstrap", 1),
+        ("minimum", 0),
+        ("max_leaf_nodes", 1),
+        ("min_samples_leaf", 0),
+        ("strata", 1),
+        ("seed", -1),
     ],
 )
-def test_a_count_below_its_minimum_is_refused(field, name, low):
-    with pytest.raises(errors.InputError, match=name):
+def test_a_count_below_its_minimum_is_refused(field, low):
+    with pytest.raises(errors.InputError, match=rf"^{field} must be"):
         config(**{field: low})
     assert getattr(config(**{field: low + 1}), field) == low + 1
 

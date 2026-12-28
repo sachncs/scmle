@@ -4,8 +4,9 @@
 """
 
 import dataclasses
+import importlib
 import logging
-import sys
+import pkgutil
 
 import numpy
 
@@ -105,11 +106,8 @@ class Config:
                 to reach `alpha` (`permutations + 1 < 1 / alpha`), or a
                 count is not an integer at or above its minimum.
         """
-        for name, ceiling in (
-            ("skill_ceiling", self.skill),
-            ("association_ceiling", self.ceiling),
-        ):
-            value = qualification.Field(name=name).finite(ceiling)
+        for name in ("skill", "ceiling"):
+            value = qualification.Field(name=name).finite(getattr(self, name))
             if not 0.0 < value <= 1.0:
                 raise errors.InputError(f"{name} must be within (0, 1]")
         for name in ("alpha", "confidence"):
@@ -125,15 +123,15 @@ class Config:
             )
         qualification.Field(name="folds").count(self.folds, minimum=2)
         qualification.Field(name="bootstrap").count(self.bootstrap, minimum=2)
-        qualification.Field(name="min_rows").count(self.minimum, minimum=1)
+        qualification.Field(name="minimum").count(self.minimum, minimum=1)
         qualification.Field(name="max_leaf_nodes").count(
             self.max_leaf_nodes, minimum=2
         )
         qualification.Field(name="min_samples_leaf").count(
             self.min_samples_leaf, minimum=1
         )
-        qualification.Field(name="n_strata").count(self.strata, minimum=2)
-        qualification.Field(name="run_seed").count(self.seed)
+        qualification.Field(name="strata").count(self.strata, minimum=2)
+        qualification.Field(name="seed").count(self.seed)
 
     def adjudicate(
         self,
@@ -174,18 +172,25 @@ class Config:
     def fingerprint(cls) -> str:
         """Hashes the leakage package's source, the key of its certificate.
 
+        The modules are listed from the package folder, not read from
+        `sys.modules`: the screen's certificate key (`trace.Trace.digest`)
+        reaches this class and hashes the text of every module value its
+        source names, and the text of `sys.modules` changes with what a
+        process has imported.
+
         Returns:
-            The code hash of the package and each of its loaded modules, in
-            name order, as computed by `hashing.Code`.
+            The code hash of the package and each of its modules, in name
+            order, as computed by `hashing.Code`.
         """
-        package = cls.__module__.rpartition(".")[0]
-        return hashing.Code(
-            objects=tuple(
-                sys.modules[name]
-                for name in sorted(sys.modules)
-                if name == package or name.startswith(f"{package}.")
+        package = importlib.import_module(cls.__module__.rpartition(".")[0])
+        names = sorted(
+            found.name
+            for found in pkgutil.iter_modules(
+                package.__path__, f"{package.__name__}."
             )
-        ).digest()
+        )
+        modules = [importlib.import_module(name) for name in names]
+        return hashing.Code(objects=(package, *modules)).digest()
 
 
 CERTIFIED = Config(skill=0.95, ceiling=0.9)
