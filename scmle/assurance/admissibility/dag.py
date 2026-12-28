@@ -28,6 +28,7 @@ import hashlib
 import itertools
 import json
 import logging
+import pathlib
 from typing import Any
 from typing import Self
 
@@ -463,3 +464,31 @@ class Dag(Graph):
         if graph.digest() != document["hash"]:
             raise errors.InputError("hash does not match the DAG content")
         return graph
+
+    @classmethod
+    def unseal(cls, path: str | None) -> Self | None:
+        """Loads the DAG hypothesis a causal block declares, verifying its hash.
+
+        Args:
+            path: Path of the stored DAG document, or None or empty if the
+                block declares none.
+
+        Returns:
+            The loaded DAG, or None if no path is given.
+
+        Raises:
+            ConfigError: If the file cannot be read, is not valid JSON, is not
+                a stored DAG, or its stored hash does not match its content.
+        """
+        if not path:
+            return None
+        try:
+            document = json.loads(
+                pathlib.Path(path).read_text(encoding="utf-8")
+            )
+            return cls.restore(document)
+        except (OSError, ValueError, TypeError) as error:
+            logger.debug("the declared DAG could not be loaded: refused")
+            raise errors.ConfigError(
+                f"cannot load the declared DAG {path}: {error}"
+            ) from error

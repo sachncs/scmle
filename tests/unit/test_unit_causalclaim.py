@@ -49,14 +49,14 @@ def test_the_claim_names_are_fixed():
 
 
 def test_an_unseal_of_no_path_is_none():
-    assert claim.Claim.unseal(None) is None
-    assert claim.Claim.unseal("") is None
+    assert scmle.assurance.admissibility.dag.Dag.unseal(None) is None
+    assert scmle.assurance.admissibility.dag.Dag.unseal("") is None
 
 
 def test_an_unseal_loads_a_stored_graph(tmp_path):
     path = tmp_path / "dag.json"
     path.write_text(json.dumps(graph().artifact()), encoding="utf-8")
-    loaded = claim.Claim.unseal(str(path))
+    loaded = scmle.assurance.admissibility.dag.Dag.unseal(str(path))
     assert loaded.digest() == graph().digest()
 
 
@@ -65,19 +65,19 @@ def test_an_unseal_of_a_bad_file_is_a_config_error(tmp_path):
     with pytest.raises(
         errors.ConfigError, match="cannot load the declared DAG"
     ):
-        claim.Claim.unseal(str(missing))
+        scmle.assurance.admissibility.dag.Dag.unseal(str(missing))
     broken = tmp_path / "broken.json"
     broken.write_text("{", encoding="utf-8")
     with pytest.raises(
         errors.ConfigError, match=re.escape(f"declared DAG {broken}: ")
     ):
-        claim.Claim.unseal(str(broken))
+        scmle.assurance.admissibility.dag.Dag.unseal(str(broken))
     tampered = tmp_path / "tampered.json"
     document = graph().artifact()
     document["hash"] = "0" * 64
     tampered.write_text(json.dumps(document), encoding="utf-8")
     with pytest.raises(errors.ConfigError):
-        claim.Claim.unseal(str(tampered))
+        scmle.assurance.admissibility.dag.Dag.unseal(str(tampered))
 
 
 def test_a_registration_hashes_the_frozen_claim():

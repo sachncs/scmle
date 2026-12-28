@@ -39,7 +39,6 @@ import dataclasses
 import datetime
 import json
 import logging
-from pathlib import Path
 from typing import Any
 from typing import Self
 
@@ -79,34 +78,6 @@ class Claim:
     plan: select.Plan
     alpha: budget.Alpha
     dag: scmle.assurance.admissibility.dag.Dag | None = None
-
-    @staticmethod
-    def unseal(
-        path: str | None,
-    ) -> scmle.assurance.admissibility.dag.Dag | None:
-        """Loads the DAG hypothesis a causal block declares, verifying its hash.
-
-        Args:
-            path: Path of the stored DAG document, or None or empty if the
-                block declares none.
-
-        Returns:
-            The loaded DAG, or None if no path is given.
-
-        Raises:
-            ConfigError: If the file cannot be read, is not valid JSON, is not
-                a stored DAG, or its stored hash does not match its content.
-        """
-        if not path:
-            return None
-        try:
-            document = json.loads(Path(path).read_text(encoding="utf-8"))
-            return scmle.assurance.admissibility.dag.Dag.restore(document)
-        except (OSError, ValueError, TypeError) as error:
-            logger.debug("the declared DAG could not be loaded: refused")
-            raise errors.ConfigError(
-                f"cannot load the declared DAG {path}: {error}"
-            ) from error
 
     @classmethod
     def identified(

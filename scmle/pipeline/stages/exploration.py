@@ -5,6 +5,7 @@ from typing import Any
 
 from scmle.assurance import coverage_confirm
 from scmle.assurance.admissibility import qualify
+import scmle.assurance.admissibility.dag
 from scmle.assurance.charter import contracts
 from scmle.assurance.charter import sealing
 import scmle.assurance.charter.rules
@@ -17,7 +18,6 @@ from scmle.assurance.ledger import home
 import scmle.assurance.ledger.budget
 import scmle.assurance.ledger.ledger
 from scmle.assurance.robustness import prefilter
-from scmle.causal import claim
 from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.pipeline import engine
@@ -201,7 +201,11 @@ class Exploration(admission.Admission):
             c for c in (data.group, data.time, data.baseline) if c
         )
         block = charter.estimand.causal
-        graph = claim.Claim.unseal(block.dag) if block is not None else None
+        graph = (
+            scmle.assurance.admissibility.dag.Dag.unseal(block.dag)
+            if block is not None
+            else None
+        )
         found = self.qualify(board, task, charter, view, structure, graph)
         rules = charter.rules
         stage = prefilter.Prefilter(
