@@ -187,7 +187,13 @@ class Dictionary(Suspect):
     """A text code matched against the declared dictionary.
 
     Case and surrounding spaces are ignored when its cells are marked.
+
+    Attributes:
+        kind: Always `dictionary`, the label the record and the recode log
+            store; the subclass fixes it, so no caller passes it.
     """
+
+    kind: str = dataclasses.field(default="dictionary", init=False)
 
     def matches(self, series: pandas.Series) -> pandas.Series:
         """Marks the cells that spell this code, ignoring case and spaces.
@@ -233,7 +239,6 @@ class Dictionary(Suspect):
                         count=hits,
                         expected=None,
                         p_value=None,
-                        kind="dictionary",
                     )
                 )
         return out
