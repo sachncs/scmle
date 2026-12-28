@@ -12,11 +12,11 @@
   },
   "code_hashes": {
     "budget": "98ee7adcecd7e59cce98d567d2f6a82fc7d9c71609792b1cf1512be190c47771",
-    "entities": "c04937340396d087bf42999c29434add14fe1d24f19a10fc04ea3c16166b685a",
+    "entities": "4d0c159e98b7baeeb0c724c96b0d04e5699c0b36eafb6d2b810149e381bfa369",
     "grain": "d30b08468ac25de8f1ca4eb51b755e97e59ae205caa10d4bb58960d4adcf626c",
     "joins": "6b6987476ca1df53e258a0b9fb62b4adf1b78ff2950dd8e63319a2bfeec1fc9f",
     "point_in_time": "05c530ed97f16a751bcd1ef367a9f8b5fe79a5be97d884154ce38e12590ad68a",
-    "reconcile": "8a94333c479d90b56e2bdf3d12afa8a31cb7d71b03776c456ae3a8d472817b96",
+    "reconcile": "c6106e6dfeb79fe53d1d8237825be4fce4aa544b476f08176cb7295d85cb6e3e",
     "torn_read": "4713c3123ddf8dad153efb067fa5dc9f54badc9ceda15aef53778fe8be764226"
   },
   "development_seed_base": 10000,
@@ -105,7 +105,7 @@
     "seed_offset": 0,
     "tolerance": 0.0
   },
-  "seconds": 19.4,
+  "seconds": 25.9,
   "torn_read": {
     "batch_rows": 5,
     "detected": 500,
