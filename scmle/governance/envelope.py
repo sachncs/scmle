@@ -184,8 +184,8 @@ class Guard:
             verify`` for a bad signature, otherwise None.
         """
         today = self.today()
-        issued = deployment_ledger.parse(grant["date"], "date")
-        expires = deployment_ledger.parse(grant["expires"], "expires")
+        issued = deployment_ledger.Grant.parse(grant["date"], "date")
+        expires = deployment_ledger.Grant.parse(grant["expires"], "expires")
         if not issued <= today <= expires:
             return "not valid today"
         if not self.verifies(deployment_ledger.Envelope.decode(grant)):

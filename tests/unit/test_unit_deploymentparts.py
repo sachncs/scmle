@@ -24,7 +24,7 @@ def make(path=None):
         charter_hash="c" * 64,
         policy={"r": 1},
         alpha_promo="1/20",
-        system_keys=[kinds.thumbprint(SYSTEM_KEY)],
+        system_keys=[grants.Grant.thumbprint(SYSTEM_KEY)],
     )
 
 
@@ -98,36 +98,36 @@ def test_the_kind_constants_have_their_values():
 
 
 def test_mapped_refuses_a_body_that_is_not_an_object():
-    kinds.mapped({})
+    chain.Ledger.mapped({})
     with pytest.raises(TypeError, match="body must be an object"):
-        kinds.mapped([])
+        chain.Ledger.mapped([])
 
 
 def test_thumbprint_is_a_domain_separated_prefix():
     expected = hashlib.sha256(b"scmle-key-fingerprint:k").hexdigest()[:16]
-    assert kinds.thumbprint("k") == expected
-    assert kinds.thumbprint(b"k") == expected
+    assert grants.Grant.thumbprint("k") == expected
+    assert grants.Grant.thumbprint(b"k") == expected
     assert len(expected) == 16
 
 
 def test_parse_date_reads_iso_dates_only():
-    assert kinds.parse("2026-01-02", "d") == datetime.date(2026, 1, 2)
+    assert grants.Grant.parse("2026-01-02", "d") == datetime.date(2026, 1, 2)
     with pytest.raises(kinds.MisuseError, match="d must be YYYY-MM-DD"):
-        kinds.parse("02/01/2026", "d")
+        grants.Grant.parse("02/01/2026", "d")
     with pytest.raises(kinds.MisuseError, match="x must be YYYY-MM-DD"):
-        kinds.parse(None, "x")
+        grants.Grant.parse(None, "x")
 
 
 # ---- grants ----------------------------------------------------------------
 
 
 def test_the_version_is_two():
-    assert grants.VERSION == 2
+    assert grants.Grant.current == 2
 
 
 def test_an_attestation_signs_and_verifies_with_its_key():
     reply = grants.Attestation.create(KEY, **reply_fields())
-    assert reply.key_id == kinds.thumbprint(KEY)
+    assert reply.key_id == grants.Grant.thumbprint(KEY)
     assert reply.decision is kinds.Reply.APPROVE
     assert reply.verify(KEY) is True
     assert reply.verify("other") is False
@@ -220,7 +220,7 @@ def test_create_writes_the_open_row(tmp_path):
     assert row["prev"] == scmle.assurance.ledger.ledger.GENESIS
     body = row["body"]
     assert body["policy_hash"] == signing.Signer.digest({"r": 1})
-    assert body["system_keys"] == [kinds.thumbprint(SYSTEM_KEY)]
+    assert body["system_keys"] == [grants.Grant.thumbprint(SYSTEM_KEY)]
     assert json.loads(path.read_text().splitlines()[0]) == row
     with pytest.raises(kinds.MisuseError, match="exists; use load"):
         make(path)
@@ -288,20 +288,20 @@ def test_verify_replays_memory_and_compares_the_file(tmp_path):
 
 
 def test_an_unopened_ledger_has_genesis_and_no_sequence():
-    state = rules.Oversight(None)
+    state = rules.State(None)
     assert state.head == scmle.assurance.ledger.ledger.GENESIS
     with pytest.raises(kinds.MisuseError, match="has no open row"):
         state.sequence()
 
 
 def test_apply_open_checks_version_and_policy_hash():
-    state = rules.Oversight(None)
+    state = rules.State(None)
     body = make().rows[0]["body"]
     with pytest.raises(kinds.MisuseError, match="unsupported ledger version"):
-        state.apply({**body, "ledger_version": 2})
+        rules.Opening().apply(state, {**body, "ledger_version": 2})
     with pytest.raises(kinds.MisuseError, match="does not match its hash"):
-        state.apply({**body, "policy": {"r": 2}})
-    state.apply(body)
+        rules.Opening().apply(state, {**body, "policy": {"r": 2}})
+    rules.Opening().apply(state, body)
     assert state.keys == frozenset(body["system_keys"])
 
 

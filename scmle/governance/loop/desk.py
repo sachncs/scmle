@@ -172,15 +172,15 @@ class Desk(memory.Memory):
             raise terms.RefusalError(
                 "no verification key for the reply's key id"
             )
-        if deployment_ledger.thumbprint(verifier) in self.ledger.keys:
+        if deployment_ledger.Grant.thumbprint(verifier) in self.ledger.keys:
             raise terms.RefusalError(
                 "the verification key is one the system holds"
             )
         if not attestation.verify(verifier):
             raise terms.RefusalError("the reply's signature does not verify")
         today = self.today()
-        issued = deployment_ledger.parse(attestation.date, "date")
-        expires = deployment_ledger.parse(attestation.expires, "expires")
+        issued = deployment_ledger.Grant.parse(attestation.date, "date")
+        expires = deployment_ledger.Grant.parse(attestation.expires, "expires")
         if not issued <= today <= expires:
             raise terms.RefusalError(
                 "the reply is expired or dated in the future"

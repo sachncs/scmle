@@ -4,6 +4,7 @@ import pytest
 
 from scmle.contracts import signing
 from scmle.governance import deployment_ledger
+from scmle.monitoring import spending
 
 KEY = "human-key-not-held-by-the-system"
 SYSTEM_KEY = "system-key"
@@ -15,7 +16,7 @@ def make(path=None):
         charter_hash="c" * 64,
         policy={"r_star": 0.05},
         alpha_promo="1/20",
-        system_keys=[deployment_ledger.thumbprint(SYSTEM_KEY)],
+        system_keys=[deployment_ledger.Grant.thumbprint(SYSTEM_KEY)],
     )
 
 
@@ -154,7 +155,7 @@ def test_challenger_decisions_are_replayed_exactly():
     )
     step = ledger.sequence().rule.step(
         ledger.sequence().state,
-        deployment_ledger.spending.online_fdr.Evidence(e=100.0),
+        spending.online_fdr.Evidence(e=100.0),
     )
     good = {
         "name": "c1",

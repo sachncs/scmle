@@ -168,7 +168,7 @@ class Operation(command.Command):
             json.loads(pathlib.Path(args.envelope).read_text(encoding="utf-8"))
         )
         controller = cls.open(
-            args.deploy_dir, {deployment_ledger.thumbprint(key): key}
+            args.deploy_dir, {deployment_ledger.Grant.thumbprint(key): key}
         )
         try:
             controller.envelopes.grant(envelope)

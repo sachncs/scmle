@@ -1,19 +1,22 @@
 """Chaining, loading and verifying the deployment ledger's rows."""
 
-from collections.abc import Callable
 from collections.abc import Mapping
 from collections.abc import Sequence
 import json
+import logging
 from pathlib import Path
 from typing import Any
 from typing import Self
 
+from scmle.contracts import errors
 from scmle.contracts import signing
 from scmle.governance.deployment_ledger import kinds
 from scmle.governance.deployment_ledger import rules
 
+logger = logging.getLogger(__name__)
 
-class Ledger(rules.Automation):
+
+class Ledger(rules.State):
     """The ledger of one deployment (file-backed or in memory)."""
 
     __module__ = "scmle.governance.deployment_ledger"  # pinned signatures
@@ -66,6 +69,9 @@ class Ledger(rules.Automation):
         if horizon is not None:
             body["horizon"] = horizon
         created.commit(kinds.OPEN, body)
+        logger.info(
+            "opened a deployment ledger (in memory: %s)", target is None
+        )
         return created
 
     @classmethod
@@ -109,6 +115,7 @@ class Ledger(rules.Automation):
                 "ledger head does not match the recorded head: rows were "
                 "removed from the end or the file was replaced"
             )
+        logger.info("loaded a deployment ledger of %d rows", len(loaded.rows))
         return loaded
 
     def commit(self, kind: str, body: Mapping[str, Any]) -> dict[str, Any]:
@@ -176,31 +183,31 @@ class Ledger(rules.Automation):
             raise kinds.MisuseError("the first ledger row must be 'open'")
         if self.rows and kind == kinds.OPEN:
             raise kinds.MisuseError("a ledger has exactly one 'open' row")
-        handlers: dict[str, Callable[[Mapping[str, Any]], None]] = {
-            kinds.OPEN: self.apply,
-            kinds.CHALLENGER_RESULT: self.replay,
-            kinds.ESCALATION: self.escalate,
-            kinds.ATTESTATION: self.attest,
-            kinds.ATTESTATION_USED: self.spend,
-            kinds.HALT: self.halt,
-            kinds.ROLLOUT_EXPERIMENT: self.start,
-            kinds.ROLLOUT_ASSIGNMENT: self.assign,
-            kinds.ROLLOUT_DECISION: self.confirm,
-            kinds.ENVELOPE: self.issue,
-            kinds.ENVELOPE_USED: self.consume,
-            kinds.ENVELOPE_REVOKED: self.revoke,
-            kinds.CONTROLLER: self.journal,
-        }
         try:
-            kinds.mapped(body)
-            handlers.get(kind, self.accept)(body)
+            self.mapped(body)
+            rules.Rule.find(kind, body).apply(self, body)
         except kinds.MisuseError:
+            logger.debug("refused a %s row at %d", kind, len(self.rows))
             raise
         except (KeyError, TypeError, ValueError, ZeroDivisionError) as error:
+            logger.debug("refused a malformed %s row", kind)
             raise kinds.MisuseError(
                 f"malformed {kind} row {len(self.rows)}: {error!r}"
             ) from error
         self.rows.append(dict(row))
+
+    @staticmethod
+    def mapped(body: Any) -> None:
+        """Checks that a ledger row body is an object.
+
+        Args:
+            body: The body of a row.
+
+        Raises:
+            KindError: If `body` is not a dict.
+        """
+        if not isinstance(body, dict):
+            raise errors.KindError("body must be an object")
 
     def verify(self) -> None:
         """Re-reads the file (or the rows) and checks it against memory.

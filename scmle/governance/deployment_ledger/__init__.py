@@ -70,14 +70,17 @@ Row kinds (``open`` first and only once):
     so an entry cannot be removed or edited afterwards; it carries who, what,
     the outcome and a request id, never a credential or a request body.
 
-`kinds` holds the row kinds and shared checks, `grants` the signed replies
-and envelopes, `rules` the state machine of each row kind and `chain` the
-ledger itself.
+`kinds` holds the row kinds and phases, `grants` the signed replies and
+envelopes, `rules` the replayed state and the state machine of each row
+kind and phase, and `chain` the ledger itself.
 """
+
+import logging
 
 from scmle.governance.deployment_ledger.chain import Ledger
 from scmle.governance.deployment_ledger.grants import Attestation
 from scmle.governance.deployment_ledger.grants import Envelope
+from scmle.governance.deployment_ledger.grants import Grant
 from scmle.governance.deployment_ledger.kinds import ALARM
 from scmle.governance.deployment_ledger.kinds import APPLIED
 from scmle.governance.deployment_ledger.kinds import ATTESTATION
@@ -101,11 +104,9 @@ from scmle.governance.deployment_ledger.kinds import INCIDENT
 from scmle.governance.deployment_ledger.kinds import INTENT
 from scmle.governance.deployment_ledger.kinds import KINDS
 from scmle.governance.deployment_ledger.kinds import LEDGER_VERSION
-from scmle.governance.deployment_ledger.kinds import mapped
 from scmle.governance.deployment_ledger.kinds import MisuseError
 from scmle.governance.deployment_ledger.kinds import OBSERVE_SUMMARY
 from scmle.governance.deployment_ledger.kinds import OPEN
-from scmle.governance.deployment_ledger.kinds import parse
 from scmle.governance.deployment_ledger.kinds import PHASE_OPEN
 from scmle.governance.deployment_ledger.kinds import PHASE_TIMEOUT
 from scmle.governance.deployment_ledger.kinds import PROMOTION_PROPOSAL
@@ -118,9 +119,9 @@ from scmle.governance.deployment_ledger.kinds import ROLLBACK_PROPOSAL
 from scmle.governance.deployment_ledger.kinds import ROLLOUT_ASSIGNMENT
 from scmle.governance.deployment_ledger.kinds import ROLLOUT_DECISION
 from scmle.governance.deployment_ledger.kinds import ROLLOUT_EXPERIMENT
-from scmle.governance.deployment_ledger.kinds import thumbprint
 from scmle.governance.deployment_ledger.kinds import TICK
-from scmle.monitoring import spending
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "ALARM",
@@ -162,11 +163,8 @@ __all__ = [
     "TICK",
     "Attestation",
     "Envelope",
+    "Grant",
     "Ledger",
     "MisuseError",
     "Reply",
-    "mapped",
-    "parse",
-    "spending",
-    "thumbprint",
 ]

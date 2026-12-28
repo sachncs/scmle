@@ -41,7 +41,9 @@ def make_loop(tmp_path, **changes):
         tmp_path / "deploy",
         CHARTER,
         scmle.governance.loop.Preregistration(**values),
-        verification_keys={deployment_ledger.thumbprint(HUMAN_KEY): HUMAN_KEY},
+        verification_keys={
+            deployment_ledger.Grant.thumbprint(HUMAN_KEY): HUMAN_KEY
+        },
         system_keys=[SYSTEM_KEY],
         today=lambda: TODAY,
     )

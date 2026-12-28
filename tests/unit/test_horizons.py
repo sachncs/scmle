@@ -15,6 +15,7 @@ from benchmarks.qualification import streams
 from scmle.governance import deployment_ledger
 import scmle.governance.loop
 from scmle.monitoring import sequential_tests
+from scmle.monitoring import spending
 from tests.unit import test_loop
 
 pytestmark = pytest.mark.usefixtures("certified")
@@ -64,7 +65,7 @@ class TestPromotion:
             sequence = ledger.sequence()
             step = sequence.rule.step(
                 sequence.state,
-                deployment_ledger.spending.online_fdr.Evidence(e=1e6),
+                spending.online_fdr.Evidence(e=1e6),
             )
             ledger.commit(
                 deployment_ledger.CHALLENGER_RESULT,

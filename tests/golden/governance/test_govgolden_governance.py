@@ -53,7 +53,7 @@ class Book:
             charter_hash="c" * 64,
             policy={"r": 1},
             alpha_promo="1/20",
-            system_keys=[kinds.thumbprint(SYSTEM_KEY)],
+            system_keys=[grants.Grant.thumbprint(SYSTEM_KEY)],
         )
 
     def reply(self, key=KEY, **changes):
@@ -136,14 +136,17 @@ class TestDeploymentLedger:
             {
                 "kinds": list(kinds.KINDS),
                 "replies": [r.value for r in kinds.Reply],
-                "thumbprint": [kinds.thumbprint("k"), kinds.thumbprint(b"k")],
+                "thumbprint": [
+                    grants.Grant.thumbprint("k"),
+                    grants.Grant.thumbprint(b"k"),
+                ],
                 "parse": [
-                    golden.attempt(kinds.parse, v, "d")
+                    golden.attempt(grants.Grant.parse, v, "d")
                     for v in ["2026-01-02", "02/01/2026", None]
                 ],
                 "mapped": [
-                    golden.attempt(kinds.mapped, {}),
-                    golden.attempt(kinds.mapped, []),
+                    golden.attempt(deployment_ledger.Ledger.mapped, {}),
+                    golden.attempt(deployment_ledger.Ledger.mapped, []),
                 ],
             },
         )
@@ -247,7 +250,7 @@ class TestEnvelope:
         keeper = envelope.Guard(
             helper.open(),
             today=lambda: TODAY,
-            keys={kinds.thumbprint(KEY): KEY},
+            keys={grants.Grant.thumbprint(KEY): KEY},
         )
         refused = golden.attempt(
             keeper.authorize, envelope.Action.TRAIN_CHALLENGER, "v1:s"
@@ -291,7 +294,7 @@ class TestNeverList:
         helper = Book()
         book = helper.open()
         guard = never_list.Guard(
-            book, today=lambda: TODAY, keys={kinds.thumbprint(KEY): KEY}
+            book, today=lambda: TODAY, keys={grants.Grant.thumbprint(KEY): KEY}
         )
         action = never_list.Forbidden.MOVE_CHAMPION
         detail = {"model": "churn", "version": 2}

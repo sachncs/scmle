@@ -65,6 +65,7 @@
    "ESCALATION",
    "Envelope",
    "FILE_NAME",
+   "Grant",
    "HALT",
    "INCIDENT",
    "INTENT",
@@ -86,22 +87,19 @@
    "ROLLOUT_DECISION",
    "ROLLOUT_EXPERIMENT",
    "Reply",
-   "TICK",
-   "mapped",
-   "parse",
-   "spending",
-   "thumbprint"
+   "TICK"
   ],
   "classes": {
    "Ledger": {
     "bases": [
-     "Automation"
+     "State"
     ],
     "methods": {
      "commit": "method (self, kind: str, body: collections.abc.Mapping[str, typing.Any]) -> dict[str, typing.Any]",
      "create": "classmethod (cls, path: str | pathlib.Path | None, *, charter_hash: str, policy: collections.abc.Mapping[str, typing.Any], alpha_promo: str, system_keys: collections.abc.Sequence[str] = (), horizon: int | None = None) -> Self",
      "ingest": "method (self, row: collections.abc.Mapping[str, typing.Any]) -> None",
      "load": "classmethod (cls, path: str | pathlib.Path, expected_head: str | None = None) -> Self",
+     "mapped": "staticmethod (body: Any) -> None",
      "verify": "method (self) -> None"
     },
     "signature": "(path: pathlib.Path | None) -> None"
@@ -191,7 +189,7 @@
   "classes": {
    "Attestation": {
     "bases": [
-     "object"
+     "Grant"
     ],
     "fields": [
      "escalation",
@@ -209,17 +207,14 @@
      "schema_version"
     ],
     "methods": {
-     "create": "classmethod (cls, key: str | bytes, **fields: Any) -> Self",
-     "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
-     "encode": "method (self) -> dict[str, typing.Any]",
-     "preimage": "method (self) -> dict[str, typing.Any]",
-     "verify": "method (self, key: str | bytes) -> bool"
+     "coerce": "classmethod (cls, values: collections.abc.Mapping[str, typing.Any]) -> dict[str, typing.Any]",
+     "preimage": "method (self) -> dict[str, typing.Any]"
     },
-    "signature": "(escalation: str, digests: collections.abc.Mapping[str, str], decision: scmle.governance.deployment_ledger.kinds.Reply, statement: str, evidence: str, role: str, attestor: str, date: str, scope: str, expires: str, key_id: str, signature: str = '', schema_version: int = 2) -> None"
+    "signature": "(*, escalation: str, digests: collections.abc.Mapping[str, str], decision: scmle.governance.deployment_ledger.kinds.Reply, statement: str, evidence: str, role: str, attestor: str, date: str, scope: str, expires: str, key_id: str, signature: str = '', schema_version: int = 2) -> None"
    },
    "Envelope": {
     "bases": [
-     "object"
+     "Grant"
     ],
     "fields": [
      "identifier",
@@ -235,18 +230,30 @@
      "schema_version"
     ],
     "methods": {
+     "preimage": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(*, identifier: str, limits: collections.abc.Mapping[str, int], statement: str, role: str, attestor: str, date: str, scope: str, expires: str, key_id: str, signature: str = '', schema_version: int = 2) -> None"
+   },
+   "Grant": {
+    "bases": [
+     "ABC"
+    ],
+    "methods": {
+     "coerce": "classmethod (cls, values: collections.abc.Mapping[str, typing.Any]) -> dict[str, typing.Any]",
      "create": "classmethod (cls, key: str | bytes, **fields: Any) -> Self",
      "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
      "encode": "method (self) -> dict[str, typing.Any]",
+     "parse": "staticmethod (value: str, name: str) -> datetime.date",
      "preimage": "method (self) -> dict[str, typing.Any]",
-     "verify": "method (self, key: str | bytes) -> bool"
+     "require": "method (self) -> None",
+     "thumbprint": "staticmethod (key: str | bytes) -> str",
+     "verify": "method (self, key: str | bytes) -> bool",
+     "window": "method (self) -> None"
     },
-    "signature": "(identifier: str, limits: collections.abc.Mapping[str, int], statement: str, role: str, attestor: str, date: str, scope: str, expires: str, key_id: str, signature: str = '', schema_version: int = 2) -> None"
+    "signature": "()"
    }
   },
-  "constants": {
-   "VERSION": 2
-  },
+  "constants": {},
   "functions": {}
  },
  "scmle.governance.deployment_ledger.kinds": {
@@ -344,47 +351,242 @@
    "ROLLOUT_EXPERIMENT": "rollout_experiment",
    "TICK": "tick"
   },
-  "functions": {
-   "mapped": "(body: Any) -> None",
-   "parse": "(value: str, name: str) -> datetime.date",
-   "thumbprint": "(key: str | bytes) -> str"
-  }
+  "functions": {}
  },
  "scmle.governance.deployment_ledger.rules": {
   "all": null,
   "classes": {
-   "Automation": {
+   "Answer": {
     "bases": [
-     "Oversight"
+     "Rule"
     ],
     "methods": {
-     "assign": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None",
-     "confirm": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None",
-     "consume": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None",
-     "issue": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None",
-     "journal": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None",
-     "revoke": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None",
-     "start": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None"
+     "apply": "method (self, state: scmle.governance.deployment_ledger.rules.State, body: collections.abc.Mapping[str, typing.Any]) -> None"
     },
-    "signature": "(path: pathlib.Path | None) -> None"
+    "signature": "()"
    },
-   "Oversight": {
+   "Application": {
+    "bases": [
+     "Controller"
+    ],
+    "methods": {
+     "apply": "method (self, state: scmle.governance.deployment_ledger.rules.State, body: collections.abc.Mapping[str, typing.Any]) -> None"
+    },
+    "signature": "()"
+   },
+   "Assignment": {
+    "bases": [
+     "Rule"
+    ],
+    "methods": {
+     "apply": "method (self, state: scmle.governance.deployment_ledger.rules.State, body: collections.abc.Mapping[str, typing.Any]) -> None"
+    },
+    "signature": "()"
+   },
+   "Challenge": {
+    "bases": [
+     "Phased"
+    ],
+    "methods": {},
+    "signature": "()"
+   },
+   "Controller": {
+    "bases": [
+     "Phased"
+    ],
+    "methods": {
+     "admit": "method (self, state: scmle.governance.deployment_ledger.rules.State, body: collections.abc.Mapping[str, typing.Any]) -> str"
+    },
+    "signature": "()"
+   },
+   "Decision": {
+    "bases": [
+     "Challenge"
+    ],
+    "methods": {
+     "apply": "method (self, state: scmle.governance.deployment_ledger.rules.State, body: collections.abc.Mapping[str, typing.Any]) -> None"
+    },
+    "signature": "()"
+   },
+   "Enter": {
+    "bases": [
+     "Halt"
+    ],
+    "methods": {
+     "apply": "method (self, state: scmle.governance.deployment_ledger.rules.State, body: collections.abc.Mapping[str, typing.Any]) -> None"
+    },
+    "signature": "()"
+   },
+   "Escalation": {
+    "bases": [
+     "Phased"
+    ],
+    "methods": {},
+    "signature": "()"
+   },
+   "Experiment": {
+    "bases": [
+     "Rule"
+    ],
+    "methods": {
+     "apply": "method (self, state: scmle.governance.deployment_ledger.rules.State, body: collections.abc.Mapping[str, typing.Any]) -> None"
+    },
+    "signature": "()"
+   },
+   "Halt": {
+    "bases": [
+     "Phased"
+    ],
+    "methods": {},
+    "signature": "()"
+   },
+   "Intent": {
+    "bases": [
+     "Controller"
+    ],
+    "methods": {
+     "apply": "method (self, state: scmle.governance.deployment_ledger.rules.State, body: collections.abc.Mapping[str, typing.Any]) -> None"
+    },
+    "signature": "()"
+   },
+   "Issue": {
+    "bases": [
+     "Rule"
+    ],
+    "methods": {
+     "apply": "method (self, state: scmle.governance.deployment_ledger.rules.State, body: collections.abc.Mapping[str, typing.Any]) -> None"
+    },
+    "signature": "()"
+   },
+   "Opening": {
+    "bases": [
+     "Rule"
+    ],
+    "methods": {
+     "apply": "method (self, state: scmle.governance.deployment_ledger.rules.State, body: collections.abc.Mapping[str, typing.Any]) -> None"
+    },
+    "signature": "()"
+   },
+   "Phased": {
+    "bases": [
+     "Rule"
+    ],
+    "methods": {
+     "pick": "classmethod (cls, body: collections.abc.Mapping[str, typing.Any]) -> 'Rule'"
+    },
+    "signature": "()"
+   },
+   "Question": {
+    "bases": [
+     "Escalation"
+    ],
+    "methods": {
+     "apply": "method (self, state: scmle.governance.deployment_ledger.rules.State, body: collections.abc.Mapping[str, typing.Any]) -> None"
+    },
+    "signature": "()"
+   },
+   "Registration": {
+    "bases": [
+     "Challenge"
+    ],
+    "methods": {
+     "apply": "method (self, state: scmle.governance.deployment_ledger.rules.State, body: collections.abc.Mapping[str, typing.Any]) -> None"
+    },
+    "signature": "()"
+   },
+   "Rejection": {
+    "bases": [
+     "Controller"
+    ],
+    "methods": {
+     "apply": "method (self, state: scmle.governance.deployment_ledger.rules.State, body: collections.abc.Mapping[str, typing.Any]) -> None"
+    },
+    "signature": "()"
+   },
+   "Release": {
+    "bases": [
+     "Halt"
+    ],
+    "methods": {
+     "apply": "method (self, state: scmle.governance.deployment_ledger.rules.State, body: collections.abc.Mapping[str, typing.Any]) -> None"
+    },
+    "signature": "()"
+   },
+   "Revocation": {
+    "bases": [
+     "Rule"
+    ],
+    "methods": {
+     "apply": "method (self, state: scmle.governance.deployment_ledger.rules.State, body: collections.abc.Mapping[str, typing.Any]) -> None"
+    },
+    "signature": "()"
+   },
+   "Rule": {
     "bases": [
      "object"
     ],
     "methods": {
-     "accept": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None",
-     "apply": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None",
-     "attest": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None",
-     "escalate": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None",
-     "halt": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None",
+     "apply": "method (self, state: scmle.governance.deployment_ledger.rules.State, body: collections.abc.Mapping[str, typing.Any]) -> None",
+     "find": "classmethod (cls, kind: str, body: collections.abc.Mapping[str, typing.Any]) -> 'Rule'",
+     "pick": "classmethod (cls, body: collections.abc.Mapping[str, typing.Any]) -> 'Rule'"
+    },
+    "signature": "()"
+   },
+   "Spend": {
+    "bases": [
+     "Rule"
+    ],
+    "methods": {
+     "apply": "method (self, state: scmle.governance.deployment_ledger.rules.State, body: collections.abc.Mapping[str, typing.Any]) -> None"
+    },
+    "signature": "()"
+   },
+   "State": {
+    "bases": [
+     "object"
+    ],
+    "methods": {
      "head": "property",
      "pending": "method (self) -> list[dict[str, typing.Any]]",
-     "replay": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None",
-     "sequence": "method (self) -> scmle.monitoring.spending.Sequence",
-     "spend": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None"
+     "sequence": "method (self) -> scmle.monitoring.spending.Sequence"
     },
     "signature": "(path: pathlib.Path | None) -> None"
+   },
+   "Tick": {
+    "bases": [
+     "Controller"
+    ],
+    "methods": {
+     "apply": "method (self, state: scmle.governance.deployment_ledger.rules.State, body: collections.abc.Mapping[str, typing.Any]) -> None"
+    },
+    "signature": "()"
+   },
+   "Timeout": {
+    "bases": [
+     "Escalation"
+    ],
+    "methods": {
+     "apply": "method (self, state: scmle.governance.deployment_ledger.rules.State, body: collections.abc.Mapping[str, typing.Any]) -> None"
+    },
+    "signature": "()"
+   },
+   "Use": {
+    "bases": [
+     "Rule"
+    ],
+    "methods": {
+     "apply": "method (self, state: scmle.governance.deployment_ledger.rules.State, body: collections.abc.Mapping[str, typing.Any]) -> None"
+    },
+    "signature": "()"
+   },
+   "Verdict": {
+    "bases": [
+     "Rule"
+    ],
+    "methods": {
+     "apply": "method (self, state: scmle.governance.deployment_ledger.rules.State, body: collections.abc.Mapping[str, typing.Any]) -> None"
+    },
+    "signature": "()"
    }
   },
   "constants": {},

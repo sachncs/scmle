@@ -21,7 +21,7 @@ def book():
         charter_hash="c" * 64,
         policy={},
         alpha_promo="1/20",
-        system_keys=[deployment_ledger.thumbprint("system")],
+        system_keys=[deployment_ledger.Grant.thumbprint("system")],
     )
 
 
@@ -123,7 +123,7 @@ def test_an_envelope_is_valid_only_between_its_dates(day, valid):
 
 
 def test_verification_keys_check_the_grant_and_every_use():
-    keeper = guard(keys={deployment_ledger.thumbprint(KEY): KEY})
+    keeper = guard(keys={deployment_ledger.Grant.thumbprint(KEY): KEY})
     assert keeper.verifies(signed()) is True
     assert keeper.verifies(signed(key="stranger")) is False
     with pytest.raises(envelope.RefusedError, match="does not verify"):

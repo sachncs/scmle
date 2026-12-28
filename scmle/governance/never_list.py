@@ -172,8 +172,8 @@ class Guard:
         if reply.decision not in ALLOWING or reply.scope != scope:
             return False
         today = self.today()
-        issued = deployment_ledger.parse(reply.date, "date")
-        expires = deployment_ledger.parse(reply.expires, "expires")
+        issued = deployment_ledger.Grant.parse(reply.date, "date")
+        expires = deployment_ledger.Grant.parse(reply.expires, "expires")
         if not issued <= today <= expires:
             return False
         if reply.key_id in self.ledger.keys:
