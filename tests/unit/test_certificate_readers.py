@@ -376,3 +376,29 @@ def test_charter_inputs_keep_only_numbers(shelf):
     found = scmle.certificates.Shelf(name="loop_certificates.json").inputs()
     assert found == {"tolerance": 0.05, "n": 3.0}
     assert scmle.certificates.Shelf(name="absent.json").inputs() == {}
+
+
+@pytest.mark.parametrize("passed", [None, "true", 1, 1.0, "yes"])
+def test_a_gate_whose_passed_is_not_the_boolean_true_does_not_gate(
+    shelf, passed
+):
+    entry = {"method_hash": "current"}
+    if passed is not None:
+        entry["passed"] = passed
+    (shelf / "gate.json").write_text(
+        json.dumps({"gates": {"g": entry}}), encoding="utf-8"
+    )
+    warrant = scmle.certificates.Shelf(name="gate.json").examine(
+        {"g": "current"}
+    )
+    assert warrant.status is certificates.Authority.DESCRIPTIVE
+    assert "missed its pre-registered floor" in warrant.reason
+
+
+def test_a_gate_that_passed_on_the_current_code_gates(shelf):
+    (shelf / "gate.json").write_text(
+        json.dumps({"gates": {"g": {"method_hash": "m", "passed": True}}}),
+        encoding="utf-8",
+    )
+    warrant = scmle.certificates.Shelf(name="gate.json").examine({"g": "m"})
+    assert warrant.status is certificates.Authority.GATING
