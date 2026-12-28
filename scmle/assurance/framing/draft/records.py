@@ -233,7 +233,7 @@ class Request:
         """
         record = contracts.Charter.template()
         pending: list[str] = []
-        blank = (None, "", [])
+        blank: tuple[object, ...] = (None, "", [])
         fallbacks = {
             "population": f"all rows of {self.source.uri}",
             "summary_measure": UNSPECIFIED,
@@ -390,7 +390,7 @@ class Draft:
             A draft with status `refused`, no charter, and the reason and
             detail as its refusal.
         """
-        logger.info("framing refused: %s", reason)
+        logger.debug("framing refused: %s", reason)
         return cls(
             status=REFUSED,
             charter=None,
@@ -449,5 +449,5 @@ class Draft:
             (target / name).write_text(
                 self.dump(document) + "\n", encoding="utf-8", newline="\n"
             )
-        logger.info("wrote %d framing artifact(s)", len(documents))
+        logger.debug("wrote %d framing artifact(s)", len(documents))
         return sorted(documents)

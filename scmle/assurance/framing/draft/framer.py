@@ -122,7 +122,7 @@ class Framer:
             )
         profile, asked, robust = self.interview(slots["target"], pending)
         status = records.ISSUED if not pending else records.WITH_QUESTIONS
-        logger.info("framing drafted a charter: %s", status)
+        logger.debug("framing drafted a charter: %s", status)
         return records.Draft(
             status=status,
             charter=charter,
@@ -220,7 +220,7 @@ class Framer:
         }
         trial = filling.Sample(frame=self.sample, source=source).vet(proposal)
         if any(not c.ok and c.blocking for c in trial):
-            logger.info("discarded the llm draft: a blocking check failed")
+            logger.debug("discarded the llm draft: a blocking check failed")
             discarded.append("llm draft failed a blocking data-side check")
         else:
             for name, value in proposal.items():
