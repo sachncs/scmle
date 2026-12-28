@@ -120,12 +120,17 @@ def test_label_noise_and_missingness_write_single_words():
 
 
 def test_reconciliation_results_write_residual_at_format_three():
-    item = reconciliation.Item("rows", 900.0, 1000.0, "ledger")
-    verdict = reconciliation.settle(item, 0.2)
+    item = reconciliation.Item(
+        name="rows", extract=900.0, source=1000.0, origin="ledger"
+    )
+    verdict = item.settle(0.2)
     written = verdict.encode()
     assert written["residual"] == verdict.residual
     assert "residual_gap" not in written
-    report = reconcile.Report(reconciliation.reconcile([item], 0.2), ("x",))
+    report = reconcile.Report(
+        result=reconciliation.Reconciliation.reconcile([item], 0.2),
+        unreconciled=("x",),
+    )
     document = report.encode()
     assert document["unreconciled"] == ["x"]
     assert document["format_version"] == reconciliation.FORMAT_VERSION
@@ -133,7 +138,13 @@ def test_reconciliation_results_write_residual_at_format_three():
 
 
 def test_the_admissibility_table_nests_the_dag_digest():
-    table_ = rules.Admissibility("causal", rules.Mode.STRICT, (), "d", ("z",))
+    table_ = rules.Admissibility(
+        kind="causal",
+        mode=rules.Mode.STRICT,
+        decisions=(),
+        dag_hash="d",
+        adjustment=("z",),
+    )
     current = {
         "format_version": 3,
         "kind": "causal",
@@ -147,7 +158,16 @@ def test_the_admissibility_table_nests_the_dag_digest():
 
 def test_an_abstaining_screen_keeps_its_rationale():
     screen = scmle.assurance.admissibility.screen.report.Screen(
-        (), 3, 0, 0, 0.05, {}, {}, (), ("a",), "too few rows"
+        findings=(),
+        rows=3,
+        family=0,
+        permutations=0,
+        alpha=0.05,
+        gates={},
+        ceilings={},
+        notes=(),
+        unchecked=("a",),
+        rationale="too few rows",
     )
     assert screen.rationale == "too few rows"
     assert "(too few rows)" in screen.warning
@@ -200,13 +220,13 @@ def test_the_framing_records_write_single_words():
 
 
 def test_the_ingest_budget_uses_the_charter_spelling():
-    limits = budget.Budget(1, 2, 3.0, 4)
+    limits = budget.Budget(queries=1, scanned=2, seconds=3.0, features=4)
     new = {"queries": 1, "scanned": 2, "seconds": 3.0, "features": 4}
     assert limits.encode() == new
 
 
 def test_entity_resolution_nests_its_thresholds():
-    result = resolution.isolate(3, 2, 1.0, 4)
+    result = resolution.Resolution.isolate(3, 2, 1.0, 4)
     written = result.encode()
     assert written["thresholds"] == {
         "group": result.group,
@@ -216,8 +236,19 @@ def test_entity_resolution_nests_its_thresholds():
 
 
 def test_a_grain_scan_writes_tolerances_and_its_keys_at_version_two():
-    key = grain.Candidate(("a",), 0.0, 0.1, 5, 10, True)
-    scan = grain.Scan("t", 10, [key], {}, 2, False, 0.0, 0.05)
+    key = grain.Candidate(
+        columns=("a",), g3=0.0, nulls=0.1, distinct=5, rows=10, small=True
+    )
+    scan = grain.Scan(
+        table="t",
+        rows=10,
+        keys=[key],
+        measured={},
+        done=2,
+        partial=False,
+        tolerance=0.0,
+        null=0.05,
+    )
     written = scan.encode()
     assert written["keys"] == [
         {
@@ -231,25 +262,27 @@ def test_a_grain_scan_writes_tolerances_and_its_keys_at_version_two():
     ]
     assert written["levels"] == 2
     assert written["tolerances"] == {"key": 0.0, "null": 0.05}
-    unit = grain.Verdict("unknown", "u", ("a",), "why")
+    unit = grain.Verdict(
+        verdict="unknown", unit="u", columns=("a",), reason="why"
+    )
     assert unit.encode()["columns"] == ["a"]
     assert "unit_columns" not in unit.encode()
 
 
 def test_a_link_nests_its_columns():
     link = joins.Link(
-        "c",
-        ("a",),
-        "p",
-        ("b",),
-        1.0,
-        3,
-        "many_to_one",
-        False,
-        True,
-        0.5,
-        "accepted",
-        "w",
+        child="c",
+        child_columns=("a",),
+        parent="p",
+        parent_columns=("b",),
+        containment=1.0,
+        distinct=3,
+        cardinality="many_to_one",
+        declared=False,
+        named=True,
+        score=0.5,
+        decision="accepted",
+        why="w",
     )
     new = {
         "child": "c",
@@ -300,20 +333,38 @@ def test_the_claims_file_groups_digests_and_heads_at_version_two():
 
 def test_the_robustness_records_write_single_words():
     cell = coverage.Cell(
-        "c", "l", 1, 10, 0.1, (0.0, 0.4), 0.2, shift.Status.PASS
+        column="c",
+        level="l",
+        count=1,
+        rows=10,
+        share=0.1,
+        interval=(0.0, 0.4),
+        deployment=0.2,
+        status=shift.Status.PASS,
     )
     assert cell.encode()["deployment"] == 0.2
     assert "deployment_share" not in cell.encode()
-    finding = forward.Finding("f", 0.3, None, forward.INCONCLUSIVE, None)
+    finding = forward.Finding.undefined("f", 0.3)
     assert finding.encode()["effects"] == {"observed": 0.3, "forward": None}
-    drift = columns.Drift("c", "numeric", 0.1, 0.5, 0.5, 0.1, False, True)
+    drift = columns.Drift(
+        column="c",
+        kind="numeric",
+        statistic=0.1,
+        p_value=0.5,
+        adjusted_p_value=0.5,
+        effect=0.1,
+        rejected=False,
+        sparse=True,
+    )
     assert drift.encode()["sparse"] is True
     assert estimation.Thresholds().encode() == {
         "agreement": 0.8,
         "band": 0.5,
         "exclusion": 0.8,
     }
-    curve = permutation.Curve(10, 0.3, 0.5, 0.1, 0.2)
+    curve = permutation.Curve(
+        permutations=10, median=0.3, significant=0.5, p_median=0.1, p_share=0.2
+    )
     new = {
         "permutations": 10,
         "median": 0.3,

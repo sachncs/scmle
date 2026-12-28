@@ -1,6 +1,6 @@
 """The screen counts duplicates on every row the split saw; rare classes stay.
 
-The duplication test reads every row the split saw (`screen.vet`'s
+The duplication test reads every row the split saw (`screen.Vetting.vet`'s
 `counted`), so a planted copy and its source on opposite sides of the split
 are the pair they are (plan/claims/c2.md, cause 1). The screen's subsample
 tops each rare class up to `SCARCE` rows (cause 3).
@@ -46,8 +46,9 @@ class TestSubsample:
         labels = numpy.zeros(n, dtype=int)
         labels[:30] = 1
         labels[30:35] = 2
-        uniform = planning.subsample(n, None, None, 1)[0]
-        rows, block = planning.subsample(n, None, None, 1, labels)
+        uniform = planning.Subsample.draw(n, None, None, 1).rows
+        drawn = planning.Subsample.draw(n, None, None, 1, labels)
+        rows, block = drawn.rows, drawn.block
         assert block is None
         assert set(uniform.tolist()) <= set(rows.tolist())
         assert rows.tolist() == sorted(set(rows.tolist()))
@@ -58,12 +59,12 @@ class TestSubsample:
 
     def test_the_draw_is_repeatable(self):
         labels = numpy.arange(5000) % 400
-        first = planning.subsample(5000, None, None, 3, labels)[0]
-        again = planning.subsample(5000, None, None, 3, labels)[0]
+        first = planning.Subsample.draw(5000, None, None, 3, labels).rows
+        again = planning.Subsample.draw(5000, None, None, 3, labels).rows
         assert first.tolist() == again.tolist()
 
     def test_no_labels_draws_as_before(self):
-        rows = planning.subsample(5000, None, None, 1, None)[0]
+        rows = planning.Subsample.draw(5000, None, None, 1, None).rows
         assert len(rows) == settings.MAX_ROWS
 
     def test_a_class_the_draw_thins_is_screened_not_abstained(self):
@@ -72,14 +73,16 @@ class TestSubsample:
         n = 3200
         labels = numpy.zeros(n, dtype=int)
         labels[18:21] = 1
-        uniform = planning.subsample(n, None, None, 0)[0]
+        uniform = planning.Subsample.draw(n, None, None, 0).rows
         assert numpy.count_nonzero(labels[uniform]) < settings.HELD
         rng = numpy.random.default_rng(0)
         frame = pandas.DataFrame(
             {"a": rng.normal(size=n), "b": rng.normal(size=n), "y": labels}
         )
         cfg = dataclasses.replace(screen.leakage.CERTIFIED, seed=0)
-        found = screen.screen(frame, "y", "classification", cfg, ["a", "b"])
+        found = screen.Scanner(
+            target="y", task="classification", cfg=cfg
+        ).screen(frame, ["a", "b"])
         assert "too few rows of a class" not in found.rationale
         assert found.findings
 
@@ -92,14 +95,9 @@ class TestCounted:
             {"a": numpy.arange(40.0), "y": numpy.arange(40) % 2}
         )
         with pytest.raises(errors.InputError, match="counted rows lack"):
-            screen.screen(
-                frame,
-                "y",
-                "classification",
-                screen.leakage.CERTIFIED,
-                ["a"],
-                counted=frame[["y"]],
-            )
+            screen.Scanner(
+                target="y", task="classification", cfg=screen.leakage.CERTIFIED
+            ).screen(frame, ["a"], counted=frame[["y"]])
 
     def test_the_profiler_passes_every_row_to_the_screen(self, monkeypatch):
         rng = numpy.random.default_rng(0)
@@ -108,13 +106,13 @@ class TestCounted:
         )
         development = whole.iloc[:240]
         seen = {}
-        vet = screen.vet
+        vet = screen.Vetting.vet
 
         def record(*args, **kwargs):
             seen["counted"] = kwargs.get("counted")
             return vet(*args, **kwargs)
 
-        monkeypatch.setattr(screen, "vet", record)
+        monkeypatch.setattr(screen.Vetting, "vet", record)
         spec = tasks.Config(data=tasks.Dataset(uri="m", target="y"))
         resolver = scmle.data.validation.target.Resolver.choose(spec)
         task = resolver.resolve(development["y"])
@@ -145,12 +143,7 @@ class TestPlantedDuplicates:
             stratify=frame[target] if classes else None,
         )[0]
         features = [c for c in frame.columns if c != target]
-        report = screen.vet(
-            development,
-            target,
-            case.table.task,
-            features,
-            0,
-            counted=frame,
+        report = screen.Vetting.certified(target, case.table.task, 0).vet(
+            development, features, counted=frame
         )
         assert screen.ROWS in [f.feature for f in report.blocking]

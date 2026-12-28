@@ -150,7 +150,7 @@ class Admission(identification.Identification):
         spec = board.services.spec
         ingest = board.get(screening.Screen).ingest
         given = attested(spec)
-        found = qualify.run(
+        found = qualify.Qualification.run(
             view.features,
             view.target,
             kind=charter.estimand.kind,
@@ -307,7 +307,9 @@ def attested(spec: tasks.Config) -> Any:
         ConfigError: If the attestations file is invalid.
     """
     try:
-        return attestations.load(spec.attestations) if spec.attestations else ()
+        if not spec.attestations:
+            return ()
+        return attestations.Affidavit.load(spec.attestations)
     except ValueError as error:
         raise errors.ConfigError(
             f"invalid leakage attestations: {error}"

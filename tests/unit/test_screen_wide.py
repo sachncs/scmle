@@ -9,7 +9,6 @@ import pytest
 from scmle.assurance.admissibility import leakage
 from scmle.assurance.admissibility import screen
 from scmle.assurance.admissibility.screen import fitting
-from scmle.assurance.admissibility.screen import hypotheses
 from scmle.assurance.admissibility.screen import ordering
 from scmle.assurance.admissibility.screen import pairing
 from scmle.assurance.admissibility.screen import records
@@ -17,7 +16,7 @@ from scmle.assurance.admissibility.screen import spelling
 
 
 def sorted_runs(values, orders):
-    """`records.runs` as it was: one stable sort along every order."""
+    """`records.Grouping.runs` as it was: one stable sort along every order."""
     codes, levels = pandas.factorize(values)
     shares = numpy.bincount(codes, minlength=len(levels)) / len(values)
     best = 1.0 - float((shares**2).sum())
@@ -67,7 +66,7 @@ def test_counted_runs_equal_one_sort_along_every_order(seed):
     rng = numpy.random.default_rng(seed)
     values, orders = table(rng, int(rng.integers(5, 300)), 9)
     expected = sorted_runs(values, orders)
-    found = records.runs(values, orders)
+    found = records.Grouping(values=values, orders=orders).runs()
     if expected is None:
         assert found is None
     else:
@@ -84,7 +83,9 @@ def test_runs_with_gaps_and_wider_block_counts_choose_as_before(seed):
     stacked = numpy.stack(orders)
     blocks = stacked.max(axis=1) + 1
     expected = sorted_runs(values[held], stacked[:, held])
-    found = records.runs(values[held], stacked[:, held], blocks)
+    found = records.Grouping(
+        values=values[held], orders=stacked[:, held], blocks=blocks
+    ).runs()
     if expected is None:
         assert found is None
     else:
@@ -100,8 +101,10 @@ def test_the_floor_is_below_every_exact_share():
         key = pandas.factorize(key, sort=True)[0]
         ranks, levels = pandas.factorize(values, sort=True)
         blocks = numpy.array([key.max() + 1])
-        exact = ordering.shares(ranks, len(levels), key[None, :], blocks)
-        low = ordering.floor(len(levels), blocks, rows)
+        exact = ordering.Ranks(codes=ranks, levels=len(levels)).shares(
+            key[None, :], blocks
+        )
+        low = ordering.Orders.floor(len(levels), blocks, rows)
         assert low[0] <= exact[0] + 1e-12
 
 
@@ -109,7 +112,7 @@ def test_a_binned_copy_is_found_among_many_unrelated_orders():
     rng = numpy.random.default_rng(3)
     values, orders = table(rng, 400, 4)
     noise = [rng.permutation(400) for ignored in range(300)]
-    labels = records.runs(values, [*noise, orders[2]])
+    labels = records.Grouping(values=values, orders=[*noise, orders[2]]).runs()
     assert labels is not None
     assert numpy.array_equal(labels, sorted_runs(values, [*noise, orders[2]]))
 
@@ -120,12 +123,19 @@ def test_shared_key_sorts_restricted_to_held_rows_choose_as_before(seed):
     values, orders = table(rng, 240, 8)
     held = rng.random(240) < 0.7
     stacked = numpy.stack(orders)
-    sorts = ordering.restrict(ordering.arrange(stacked), held)
-    assert numpy.array_equal(sorts, ordering.arrange(stacked[:, held]))
-    expected = sorted_runs(values[held], stacked[:, held])
-    found = records.runs(
-        values[held], stacked[:, held], stacked.max(axis=1) + 1, sorts
+    sorts = ordering.Orders.restrict(
+        ordering.Orders(keys=stacked).arrange(), held
     )
+    assert numpy.array_equal(
+        sorts, ordering.Orders(keys=stacked[:, held]).arrange()
+    )
+    expected = sorted_runs(values[held], stacked[:, held])
+    found = records.Grouping(
+        values=values[held],
+        orders=stacked[:, held],
+        blocks=stacked.max(axis=1) + 1,
+        sorts=sorts,
+    ).runs()
     if expected is None:
         assert found is None
     else:
@@ -163,8 +173,8 @@ def test_spelling_distinct_values_codes_every_row_as_spelling_each(seed):
     rng = numpy.random.default_rng(seed)
     lookup = {"0": 0, "1": 1, "2": 2, "a": 3, "True": 4, "nan": 5}
     for series in columns(rng, 60):
-        expected = hypotheses.spell(series).map(lookup).fillna(-1)
-        found = spelling.recode(series, lookup)
+        expected = series.map(spelling.Spelling.write).map(lookup).fillna(-1)
+        found = spelling.Spelling(lookup=lookup).recode(series)
         assert numpy.array_equal(found, expected.to_numpy("int64"))
 
 
@@ -181,13 +191,13 @@ def test_numeric_indicators_equal_those_built_through_text(seed):
     values = rng.choice([0.0, 1.0, 2.5, 10.0, 100.0, 3.0], size=80)
     values[rng.random(80) < 0.3 * (seed % 2)] = numpy.nan
     assert numpy.array_equal(
-        fitting.basis(pandas.Series(values)), written(values)
+        fitting.Column(series=pandas.Series(values)).basis(), written(values)
     )
 
 
 def test_a_negative_zero_keeps_its_own_indicator():
     values = numpy.array([0.0, -0.0, 1.0, 0.0, -0.0, 1.0])
-    assert fitting.basis(pandas.Series(values)).shape == (6, 3)
+    assert fitting.Column(series=pandas.Series(values)).basis().shape == (6, 3)
 
 
 def textual(series):
@@ -217,7 +227,9 @@ def test_indicators_of_every_kind_of_column_are_those_of_its_text(seed):
     for series in kinds:
         if series.nunique(dropna=False) > 10:
             continue
-        assert numpy.array_equal(fitting.basis(series), textual(series))
+        assert numpy.array_equal(
+            fitting.Column(series=series).basis(), textual(series)
+        )
 
 
 @pytest.mark.parametrize("seed", range(10))
@@ -226,7 +238,7 @@ def test_groupings_leave_out_the_column_own_order(seed):
     values, orders = table(rng, 150, 6)
     own = pandas.factorize(values, sort=True)[0]
     stacked = numpy.stack([*orders[:3], own, *orders[3:]])
-    found = records.groupings(values, stacked, 3)
+    found = records.Grouping(values=values, orders=stacked).groups(3)
     expected = sorted_runs(values, numpy.delete(stacked, 3, axis=0))
     assert len(found) == (1 if expected is None else 2)
     if expected is not None:
@@ -235,9 +247,17 @@ def test_groupings_leave_out_the_column_own_order(seed):
 
 def problem(labels, rows, folds=5, seed=0):
     """The encoded outcome of `labels` with folds fixed apart from it."""
-    splits = fitting.crossfit(rows, folds, None, None, seed)
+    splits = leakage.Blocks(groups=None, block=None).carve(
+        numpy.zeros(rows), leakage.Continuous(), folds, seed
+    )
     classes = int(labels.max()) + 1
-    return fitting.Problem(labels, "classification", classes, splits, 0.0)
+    return fitting.Problem(
+        y=labels,
+        task="classification",
+        classes=classes,
+        splits=splits,
+        total=0.0,
+    )
 
 
 def pairings(rng, column, labels, count):
@@ -275,9 +295,9 @@ def test_the_peak_bounds_the_tie_bound_under_every_pairing(seed):
         series = pandas.Series(column)
         for paired in pairings(rng, column, labels, 30):
             encoded = problem(paired, rows)
-            orbit = pairing.survey(encoded)
-            top = pairing.peak(series, encoded, orbit)
-            assert fitting.reach(series, encoded) <= top + 1e-12
+            orbit = pairing.Orbit.survey(encoded)
+            top = orbit.peak(series, encoded)
+            assert encoded.reach(series) <= top + 1e-12
 
 
 def test_the_peak_is_the_same_for_every_pairing():
@@ -285,7 +305,7 @@ def test_the_peak_is_the_same_for_every_pairing():
     labels = rng.integers(0, 6, size=300)
     column = pandas.Series(numpy.where(rng.random(300) < 0.05, 1, 0))
     tops = {
-        pairing.peak(column, encoded, pairing.survey(encoded))
+        pairing.Orbit.survey(encoded).peak(column, encoded)
         for encoded in (
             problem(rng.permutation(labels), 300) for ignored in range(20)
         )
@@ -311,7 +331,9 @@ def test_sparse_flags_leave_the_family_and_a_planted_copy_stays():
     ).astype("int64")
     frame["y"] = target.astype("int64")
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=3)
-    report = screen.screen(frame, "y", "classification", cfg)
+    report = screen.Scanner(target="y", task="classification", cfg=cfg).screen(
+        frame
+    )
     assert report.family < 30
     assert any(f.suspect and f.feature == "copy" for f in report.findings)
     assert not any(
@@ -329,8 +351,8 @@ def test_numbers_spell_classes_written_as_numbers_only():
         pandas.Series([3, 4, -1] * 5),
         pandas.Series([3, 4, 9] * 5, dtype="uint8"),
     ):
-        expected = hypotheses.spell(series).map(lookup).fillna(-1)
-        found = spelling.recode(series, lookup)
+        expected = series.map(spelling.Spelling.write).map(lookup).fillna(-1)
+        found = spelling.Spelling(lookup=lookup).recode(series)
         assert numpy.array_equal(found, expected.to_numpy("int64"))
 
 
@@ -356,10 +378,16 @@ def openml(identifier, target):
 def test_a_wide_table_is_predicted_inside_its_share(identifier, target, budget):
     frame, names = openml(identifier, target)
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=0)
-    before = screen.foresee(
-        frame, target, "classification", cfg, names, None, None
-    )
-    assert before <= screen.share(budget)
+    before = screen.Scope(
+        frame=frame,
+        target=target,
+        task="classification",
+        cfg=cfg,
+        names=names,
+        groups=None,
+        block=None,
+    ).foresee()
+    assert before <= screen.Budget(seconds=budget).share()
 
 
 @pytest.mark.parametrize("seed", range(4))
@@ -381,9 +409,17 @@ def test_the_shape_floor_is_below_every_prediction(seed):
     )
     names = [c for c in frame.columns if c != "y"]
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=seed)
-    found = screen.foresee(frame, "y", "classification", cfg, names, None, None)
-    assert screen.undercut(len(names)) <= found
-    assert screen.undercut(0) == screen.SCAN_SECONDS
+    found = screen.Scope(
+        frame=frame,
+        target="y",
+        task="classification",
+        cfg=cfg,
+        names=names,
+        groups=None,
+        block=None,
+    ).foresee()
+    assert screen.Cost.undercut(len(names)) <= found
+    assert screen.Cost.undercut(0) == screen.SCAN_SECONDS
 
 
 def test_the_shape_floor_holds_on_a_table_whose_columns_leave_the_family():
@@ -392,10 +428,16 @@ def test_the_shape_floor_holds_on_a_table_whose_columns_leave_the_family():
     # WAY_SECONDS (3.61 s) is above the 2.72 s predicted.
     frame, names = openml(40978, "class")
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=0)
-    found = screen.foresee(
-        frame, "class", "classification", cfg, names, None, None
-    )
-    assert screen.undercut(len(names)) <= found
+    found = screen.Scope(
+        frame=frame,
+        target="class",
+        task="classification",
+        cfg=cfg,
+        names=names,
+        groups=None,
+        block=None,
+    ).foresee()
+    assert screen.Cost.undercut(len(names)) <= found
     assert found < screen.SCAN_SECONDS + len(names) * (
         screen.COLUMN_SECONDS + screen.WAY_SECONDS
     )

@@ -19,15 +19,15 @@ before measuring and not tuned.
   `TABLE_COLUMNS - 1` real columns and one planted column. A plant counts as
   found when the column is a suspect by the mechanism that type belongs to
   (`screen.MECHANISM_DEFECTS`). The real columns keep the real outcome, so
-  strong legitimate predictors are here: any of them flagged is a false
-  alarm (`alarmed`).
-  The plants are the product's own
+  strong legitimate predictors are here: any of them flagged is a false alarm
+  (`alarmed`). The plants are the product's own
   (`scmle.assurance.admissibility.plants`), the same every run probes for: a
   copy of the target, a noisy copy, a field derived from the target with noise,
   a value recorded only for part of the target's range, a value recorded for
   about 9 percent of the rows, all of one class or band, a target mean over
   groups of five rows (a target encoding fitted on all rows), and three in ten
-  rows copied (`plants.copy`; found when the duplication test names the rows).
+  rows copied (`plants.Plants.copy`; found when the duplication test names the
+  rows).
 * False alarms are counted over every world, null, grouped null and
   planted: a world is a false alarm when any column other than its planted
   one is a suspect. The certificate's `clean` is the number of worlds and
@@ -38,16 +38,16 @@ before measuring and not tuned.
 
 Plants are synthetic, so recall is optimistic.
 
-The dated check (`screen.dated`, id `f4-leakage-dated`) reads a declared
-prediction time rather than the outcome, so it has its own certificate,
-keyed by its own code (`screen.dated_digest`). On each of the three tables,
-`DATED_REPLICATES` worlds plant a closing date as the C2 evidence does
-(`benchmarks.evidence.leakage`: the cutoff `START` plus `SHIFT` days times
-the target's rank plus exponential noise of mean `JITTER`), which must be
-found, and as many clean worlds plant an opening date with the same trend
-before the cutoff, a legitimate trend no column may be flagged for. The
-check is a reading of the declaration, not a test, so the certificate
-confirms the code on real tables; it is no estimate of power.
+The dated check (`screen.Declarations.dated`, id `f4-leakage-dated`) reads a
+declared prediction time rather than the outcome, so it has its own certificate,
+keyed by its own code (`screen.Lateness.digest`). On each of the three
+tables, `DATED_REPLICATES` worlds plant a closing date as the C2 evidence does
+(`benchmarks.evidence.leakage`: the cutoff `START` plus `SHIFT` days times the
+target's rank plus exponential noise of mean `JITTER`), which must be found, and
+as many clean worlds plant an opening date with the same trend before the
+cutoff, a legitimate trend no column may be flagged for. The check is a reading
+of the declaration, not a test, so the certificate confirms the code on real
+tables; it is no estimate of power.
 
     python -m benchmarks.qualification.screen_certify --write
     python -m benchmarks.qualification.screen_certify --check
@@ -140,8 +140,8 @@ def plant_column(
     Returns:
         The planted column, aligned to `frame`.
     """
-    return plants.plant(
-        frame[f4_certify.TARGET], defect, seed, kind == "regression"
+    return plants.Plants(seed=seed, continuous=kind == "regression").plant(
+        frame[f4_certify.TARGET], defect
     )
 
 
@@ -225,9 +225,9 @@ def run_screen(
         The screen report.
     """
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=seed)
-    return screen.screen(
-        frame, f4_certify.TARGET, TABLES[kind][1], cfg, groups=groups
-    )
+    return screen.Scanner(
+        target=f4_certify.TARGET, task=TABLES[kind][1], cfg=cfg
+    ).screen(frame, groups=groups)
 
 
 def alarmed(findings: Sequence[Any], planted: str) -> bool:
@@ -306,7 +306,7 @@ def plant_replicate(
     names = real_columns(frame, TABLE_COLUMNS - (0 if rows else 1), seed)
     table = frame[[*names, f4_certify.TARGET]]
     if rows:
-        table = plants.copy(table, seed)
+        table = plants.Plants(seed=seed).copy(table)
     else:
         table = table.assign(
             **{defect: plant_column(frame, defect, seed, kind)}
@@ -463,7 +463,7 @@ def measure(kind: str, workers: int = 1) -> tuple[Any, dict[str, Any]]:
         )
     cert = certificates.Certification.certify(
         screen.DETECTORS[kind],
-        screen.fingerprint(),
+        screen.Vetting.fingerprint(),
         hashing.Corpus(parts=(certify.frame_digest(frame),)).digest(),
         [0],
         results,
@@ -554,11 +554,9 @@ def dated_replicate(seed: int, kind: str, *, late: bool) -> dict[str, bool]:
     table = frame[names].assign(date=closing(frame, seed, late=late))
     flagged = {
         f.feature
-        for f in screen.dated(
-            table,
-            list(table.columns),
-            benchmarks.evidence.leakage.START.isoformat(),
-        )
+        for f in screen.Declarations(
+            frame=table, names=list(table.columns)
+        ).dated(benchmarks.evidence.leakage.START.isoformat())
     }
     return {"found": "date" in flagged, "alarm": bool(flagged - {"date"})}
 
@@ -596,7 +594,7 @@ def measure_dated() -> tuple[Any, dict[str, Any]]:
     )
     cert = certificates.Certification.certify(
         screen.DATED_ID,
-        screen.dated_digest(),
+        screen.Lateness.digest(),
         hashing.Corpus(
             parts=tuple(
                 [certify.frame_digest(TABLES[kind][0]()) for kind in KINDS]
@@ -648,7 +646,7 @@ def problems(store: certificates.Store) -> list[str]:
         certificate is missing or stale; empty when all are current.
     """
     found = []
-    digest = screen.fingerprint()
+    digest = screen.Vetting.fingerprint()
     for kind in KINDS:
         detector = screen.DETECTORS[kind]
         for defect in DEFECTS:
@@ -658,7 +656,7 @@ def problems(store: certificates.Store) -> list[str]:
             if report.stale:
                 found.append(f"{detector}/{defect}: stale")
     report = store.audit(
-        {screen.DATED_ID: (screen.dated_digest(), screen.DATED_DEFECT)}
+        {screen.DATED_ID: (screen.Lateness.digest(), screen.DATED_DEFECT)}
     )
     if report.missing:
         found.append(f"{screen.DATED_ID}/{screen.DATED_DEFECT}: missing")
@@ -677,7 +675,7 @@ def uncertified(store: certificates.Store) -> list[str]:
         `kind/defect` for every pair whose status is not gating, and
         `dated/leak_dated` when the dated check's is not.
     """
-    digest = screen.fingerprint()
+    digest = screen.Vetting.fingerprint()
     found = [
         f"{kind}/{defect}"
         for kind in KINDS
@@ -686,7 +684,7 @@ def uncertified(store: certificates.Store) -> list[str]:
         is not certificates.Authority.GATING
     ]
     status = store.status(
-        screen.DATED_ID, screen.dated_digest(), screen.DATED_DEFECT
+        screen.DATED_ID, screen.Lateness.digest(), screen.DATED_DEFECT
     )
     if status is not certificates.Authority.GATING:
         found.append(f"dated/{screen.DATED_DEFECT}")

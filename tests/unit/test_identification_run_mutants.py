@@ -16,11 +16,17 @@ from scmle.causal.identification import certified
 from scmle.causal.identification import did
 from scmle.causal.identification import iv
 from scmle.causal.identification import rd
-from scmle.causal.identification import run
 from scmle.causal.identification import select
 from scmle.causal.identification import sensitivity
 from scmle.causal.identification import synth
 from scmle.causal.identification import tier
+from scmle.causal.identification.run import adjustment
+from scmle.causal.identification.run import analysis
+from scmle.causal.identification.run import documents
+from scmle.causal.identification.run import estimator
+from scmle.causal.identification.run import exogeneity
+from scmle.causal.identification.run import strata
+import scmle.causal.identification.run.panel
 from scmle.contracts import qualification
 from tests.unit.test_identification_run import did_frame
 from tests.unit.test_identification_run import observational
@@ -53,7 +59,7 @@ def block(**changes) -> causal.Question:
     return causal.Question(**values)
 
 
-class Stub(run.Estimator):
+class Stub(estimator.Estimator):
     """An adapter with a fixed estimate; the rows' size flags weakness."""
 
     name = "stub"
@@ -73,7 +79,14 @@ class Stub(run.Estimator):
             value = float(c["shift"].iloc[0])
         if "bad" in c.columns and c["bad"].iloc[0] > 0:
             raise ValueError("cannot estimate here")
-        return run.Est(value, self.se, value - 1, value + 1, len(c), {})
+        return estimator.Est(
+            estimate=value,
+            se=self.se,
+            low=value - 1,
+            high=value + 1,
+            n=len(c),
+            detail={},
+        )
 
 
 def stub_for(spec, **kw):
@@ -93,14 +106,14 @@ def strata_frame(**sizes):
 
 
 def test_the_gate_tables_and_documents_are_pinned():
-    assert run.DOCUMENTS == (
+    assert documents.DOCUMENTS == (
         "identification_plan.json",
         "identification_report.json",
         "falsification_report.json",
         "sensitivity_report.json",
         "causal_claims.json",
     )
-    assert run.INTERVAL_GATES == {
+    assert analysis.INTERVAL_GATES == {
         "backdoor_aipw": "coverage_aipw",
         "randomized_diff": "coverage_randomized",
         "did": "coverage_did",
@@ -108,12 +121,12 @@ def test_the_gate_tables_and_documents_are_pinned():
         "rd": "coverage_rd",
         "synth": "size_synth",
     }
-    assert run.DESIGN_GATES == {
+    assert analysis.DESIGN_GATES == {
         "backdoor_aipw": ("overlap",),
         "iv": ("iv_strength",),
         "rd": ("density_rd",),
     }
-    assert run.BATTERY_GATES == {
+    assert analysis.BATTERY_GATES == {
         "backdoor_aipw": "battery_nco",
         "randomized_diff": "battery_nco",
         "did": "battery_pretrend",
@@ -121,24 +134,27 @@ def test_the_gate_tables_and_documents_are_pinned():
         "rd": "battery_rd",
         "synth": "battery_synth",
     }
-    assert run.SENSITIVITY_GATES == {
+    assert analysis.SENSITIVITY_GATES == {
         "backdoor_aipw": "sensitivity_bound",
         "did": "sensitivity_did",
     }
-    assert run.MIN_STRATUM_ROWS == 50
-    assert run.LIMITS == (
+    assert strata.MIN_STRATUM_ROWS == 50
+    assert documents.LIMITS == (
         "confirmed means: under the attested assumptions the interval has "
         "its measured coverage and the battery would have flagged a "
         "violation of the certified size; it does not say the assumptions "
         "are true, and a confounder the negative controls do not share "
         "passes undetected"
     )
-    assert {k: v.name for k, v in run.ADAPTERS.items()} == {
+    assert {k: v.name for k, v in analysis.ADAPTERS.items()} == {
         k: k for k in select.STRATEGIES
     }
-    assert set(run.ADAPTERS) == set(select.STRATEGIES)
-    assert run.ADAPTERS["backdoor_aipw"] is run.Backdoor
-    assert run.ADAPTERS["synth"] is run.Synth
+    assert set(analysis.ADAPTERS) == set(select.STRATEGIES)
+    assert analysis.ADAPTERS["backdoor_aipw"] is adjustment.Backdoor
+    assert (
+        analysis.ADAPTERS["synth"]
+        is scmle.causal.identification.run.panel.Synth
+    )
 
 
 # Est, digest, waldify
@@ -159,12 +175,17 @@ def test_the_gate_tables_and_documents_are_pinned():
 def test_an_interval_excludes_zero_only_when_strictly_one_sided(
     low, high, excludes
 ):
-    assert run.Est(0.0, 1.0, low, high, 10).conclusive() is excludes
+    assert (
+        estimator.Est(
+            estimate=0.0, se=1.0, low=low, high=high, n=10
+        ).conclusive()
+        is excludes
+    )
 
 
 def test_an_estimate_has_its_own_empty_detail():
-    first = run.Est(0.0, 1.0, -1.0, 1.0, 10)
-    second = run.Est(0.0, 1.0, -1.0, 1.0, 10)
+    first = estimator.Est(estimate=0.0, se=1.0, low=-1.0, high=1.0, n=10)
+    second = estimator.Est(estimate=0.0, se=1.0, low=-1.0, high=1.0, n=10)
     assert first.detail == {}
     assert first.detail is not second.detail
     assert (first.estimate, first.se, first.low, first.high, first.n) == (
@@ -179,22 +200,37 @@ def test_an_estimate_has_its_own_empty_detail():
 def test_the_digest_is_the_sha256_of_the_sorted_compact_json():
     document = {"b": 1, "a": [1, 2], "c": {"z": None, "y": "é"}}
     text = '{"a":[1,2],"b":1,"c":{"y":"\\u00e9","z":null}}'
-    assert run.digest(document) == hashlib.sha256(text.encode()).hexdigest()
+    assert (
+        documents.Outcome.digest(document)
+        == hashlib.sha256(text.encode()).hexdigest()
+    )
 
 
 def test_the_digest_writes_other_values_as_text():
     value = pandas.Timestamp("2026-01-02")
     text = json.dumps({"k": str(value)}, separators=(",", ":"))
-    assert run.digest({"k": value}) == hashlib.sha256(text.encode()).hexdigest()
-    assert run.digest({"a": 1}) != run.digest({"a": 2})
+    assert (
+        documents.Outcome.digest({"k": value})
+        == hashlib.sha256(text.encode()).hexdigest()
+    )
+    assert documents.Outcome.digest({"a": 1}) != documents.Outcome.digest(
+        {"a": 2}
+    )
 
 
 def test_a_wald_test_is_built_from_a_usable_standard_error_only():
-    est = run.Est(2.0, 1.0, 0.0, 4.0, 10)
-    assert run.waldify(est, "n", "k") == battery.wald("n", "k", 2.0, 1.0)
+    est = estimator.Est(estimate=2.0, se=1.0, low=0.0, high=4.0, n=10)
+    assert est.waldify("n", "k") == battery.Test.wald("n", "k", 2.0, 1.0)
     for se in (float("nan"), 0.0, -1.0, float("inf")):
-        assert run.waldify(run.Est(2.0, se, 0, 1, 1), "n", "k") is None
-    tiny = run.waldify(run.Est(1.0, 1e-9, 0, 1, 1), "n", "k")
+        assert (
+            estimator.Est(estimate=2.0, se=se, low=0, high=1, n=1).waldify(
+                "n", "k"
+            )
+            is None
+        )
+    tiny = estimator.Est(estimate=1.0, se=1e-9, low=0, high=1, n=1).waldify(
+        "n", "k"
+    )
     assert tiny is not None
     assert tiny.name == "n"
     assert tiny.kind == "k"
@@ -206,7 +242,7 @@ def test_a_wald_test_is_built_from_a_usable_standard_error_only():
 def test_the_base_adapter_stores_its_settings_and_does_nothing_by_default():
     spec = block()
     frame = pandas.DataFrame({"y": [0.0], "t": [0]})
-    adapter = run.Estimator(spec, frame, 7, "boosted", 0.02)
+    adapter = estimator.Estimator(spec, frame, 7, "boosted", 0.02)
     assert adapter.spec is spec
     assert adapter.x is frame
     assert adapter.seed == 7
@@ -223,7 +259,7 @@ def test_the_base_adapter_stores_its_settings_and_does_nothing_by_default():
         "holds": None,
         "note": "no sensitivity analysis for this strategy",
     }
-    other = run.Estimator(spec, frame, 7, "boosted", 0.02)
+    other = estimator.Estimator(spec, frame, 7, "boosted", 0.02)
     assert other.design is not adapter.design
     assert other.notes is not adapter.notes
     with pytest.raises(NotImplementedError):
@@ -236,29 +272,33 @@ def test_the_base_adapter_stores_its_settings_and_does_nothing_by_default():
 
 
 def test_the_confirmation_level_is_split_four_to_one_exactly():
-    primary, falsify = run.alphas(BUDGET)
+    primary, falsify = analysis.Identification(
+        spec=None, x=None, budget=BUDGET
+    ).levels()
     assert isinstance(primary, float)
     assert isinstance(falsify, float)
     assert primary == pytest.approx(0.04, abs=1e-12)
     assert falsify == pytest.approx(0.01, abs=1e-12)
     wide = budget.Alpha.create(0.1, 0.1)
-    assert run.alphas(wide) == pytest.approx((0.08, 0.02), abs=1e-12)
+    assert analysis.Identification(
+        spec=None, x=None, budget=wide
+    ).levels() == pytest.approx((0.08, 0.02), abs=1e-12)
 
 
 def make_assignment(tier_value=qualification.Tier.ATTESTED):
     return tier.Assignment(
-        tier_value,
-        "identified",
-        {"estimated_on_c": True, "replication": False},
-        ("one", "two"),
-        "downgrade_tier",
+        tier=tier_value,
+        status="identified",
+        conditions={"estimated_on_c": True, "replication": False},
+        reasons=("one", "two"),
+        action="downgrade_tier",
     )
 
 
 def test_the_claim_file_records_the_decision_and_hashes_the_others():
     spec = block()
-    plan = select.select(spec)
-    out = run.assemble(
+    plan = select.Plan.select(spec)
+    out = documents.Outcome.assemble(
         plan,
         spec,
         {"r": 1},
@@ -296,22 +336,29 @@ def test_the_claim_file_records_the_decision_and_hashes_the_others():
         "assumptions": {"positivity": "A, 2026", "no_interference": ""},
         "certified_gates_used": ["a", "b"],
         "hashes": {
-            name: run.digest(out.documents[name]) for name in run.DOCUMENTS[:4]
+            name: documents.Outcome.digest(out.documents[name])
+            for name in documents.DOCUMENTS[:4]
         },
-        "limits": run.LIMITS,
+        "limits": documents.LIMITS,
     }
     assert out.hashes == {
         **claims["hashes"],
-        "causal_claims.json": run.digest(claims),
+        "causal_claims.json": documents.Outcome.digest(claims),
     }
     assert out.decision == make_assignment()
 
 
 def test_the_claim_file_without_a_strategy_or_tier_writes_null():
     spec = block()
-    plan = select.select(spec)
-    decision = tier.Assignment(None, "not_identified", {}, (), "refuse_claim")
-    out = run.assemble(plan, spec, {}, {}, {}, decision, "", ())
+    plan = select.Plan.select(spec)
+    decision = tier.Assignment(
+        tier=None,
+        status="not_identified",
+        conditions={},
+        reasons=(),
+        action="refuse_claim",
+    )
+    out = documents.Outcome.assemble(plan, spec, {}, {}, {}, decision, "", ())
     claims = out.documents["causal_claims.json"]
     assert claims["strategy"] is None
     assert claims["tier"] is None
@@ -323,7 +370,7 @@ def test_the_claim_file_without_a_strategy_or_tier_writes_null():
 
 def test_subgroup_and_attestation_summaries_are_copied_into_the_claim_file():
     spec = block()
-    plan = select.select(spec)
+    plan = select.Plan.select(spec)
     subgroups = {
         "rule": "holm",
         "alpha": 0.04,
@@ -332,7 +379,7 @@ def test_subgroup_and_attestation_summaries_are_copied_into_the_claim_file():
         "gate": {"status": "gating", "reason": "x"},
         "hypotheses": ["not copied"],
     }
-    out = run.assemble(
+    out = documents.Outcome.assemble(
         plan,
         spec,
         {},
@@ -356,17 +403,18 @@ def test_subgroup_and_attestation_summaries_are_copied_into_the_claim_file():
     }
     assert claims["attestations"] == {"applied": ["x"]}
     assert claims["hashes"] == {
-        name: run.digest(out.documents[name]) for name in run.DOCUMENTS[:4]
+        name: documents.Outcome.digest(out.documents[name])
+        for name in documents.DOCUMENTS[:4]
     }
 
 
 def test_a_refusal_has_five_documents_and_no_tier():
     spec = block(assumptions=("positivity",))
-    plan = select.select(spec)
-    out = run.refuse(plan, spec)
-    assert set(out.documents) == set(run.DOCUMENTS)
+    plan = select.Plan.select(spec)
+    out = documents.Outcome.refuse(plan, spec)
+    assert set(out.documents) == set(documents.DOCUMENTS)
     report = out.documents["identification_report.json"]
-    assert report == dict(select.refusal(plan, spec))
+    assert report == dict(plan.refusal(spec))
     assert "reason" not in report
     assert "dag" not in report
     assert out.documents["falsification_report.json"] == {}
@@ -384,12 +432,12 @@ def test_a_refusal_has_five_documents_and_no_tier():
 
 def test_a_refusal_carries_its_reason_and_the_dag_findings():
     spec = block(assumptions=("positivity",))
-    plan = select.select(spec)
-    out = run.refuse(plan, spec, "why not", {"hash": "abc"})
+    plan = select.Plan.select(spec)
+    out = documents.Outcome.refuse(plan, spec, "why not", {"hash": "abc"})
     report = out.documents["identification_report.json"]
     assert report["reason"] == "why not"
     assert report["dag"] == {"hash": "abc"}
-    empty = run.refuse(plan, spec, None, {})
+    empty = documents.Outcome.refuse(plan, spec, None, {})
     assert empty.documents["identification_report.json"]["dag"] == {}
     assert "reason" not in empty.documents["identification_report.json"]
 
@@ -401,7 +449,9 @@ def test_replication_tests_each_declared_stratum_column():
     spec = block(strata=("region",))
     adapter = stub_for(spec)
     frame = strata_frame(a=60, b=80)
-    out = run.replication(adapter, frame, 0.95, 1.0, 0.05)
+    out = strata.Strata(adapter=adapter, rows=frame, level=0.95).replicate(
+        1.0, 0.05
+    )
     assert out["passed"] is True
     column = out["by_column"]["region"]
     assert set(column["strata"]) == {"region=a", "region=b"}
@@ -414,14 +464,18 @@ def test_replication_tests_each_declared_stratum_column():
 def test_replication_skips_absent_columns_and_thin_or_failing_strata():
     spec = block(strata=("missing", "region"))
     adapter = stub_for(spec)
-    out = run.replication(adapter, strata_frame(a=60, b=49), 0.95, 1.0, 0.05)
+    out = strata.Strata(
+        adapter=adapter, rows=strata_frame(a=60, b=49), level=0.95
+    ).replicate(1.0, 0.05)
     assert out["by_column"]["missing"] == {"skipped": "column not in C"}
     assert out["by_column"]["region"] == {
         "skipped": "fewer than two usable strata"
     }
     assert out["passed"] is None
     assert adapter.calls == [(60, 0.95)]
-    only = run.replication(adapter, strata_frame(a=50, b=50), 0.95, 1.0, 0.05)
+    only = strata.Strata(
+        adapter=adapter, rows=strata_frame(a=50, b=50), level=0.95
+    ).replicate(1.0, 0.05)
     assert only["by_column"]["region"]["strata"].keys() == {
         "region=a",
         "region=b",
@@ -433,7 +487,9 @@ def test_a_stratum_the_estimator_cannot_handle_is_not_usable():
     adapter = stub_for(spec)
     frame = strata_frame(a=60, b=60, c=60)
     frame["bad"] = (frame["region"] == "c").astype(float)
-    out = run.replication(adapter, frame, 0.95, 1.0, 0.05)
+    out = strata.Strata(adapter=adapter, rows=frame, level=0.95).replicate(
+        1.0, 0.05
+    )
     assert set(out["by_column"]["region"]["strata"]) == {"region=a", "region=b"}
 
 
@@ -442,13 +498,17 @@ def test_strata_without_a_usable_standard_error_are_dropped():
     frame = strata_frame(a=60, b=60)
     for se in (0.0, float("nan"), -1.0):
         adapter = stub_for(spec, se=se)
-        out = run.replication(adapter, frame, 0.95, 1.0, 0.05)
+        out = strata.Strata(adapter=adapter, rows=frame, level=0.95).replicate(
+            1.0, 0.05
+        )
         assert out["by_column"]["region"] == {
             "skipped": "fewer than two usable strata"
         }
         assert out["passed"] is None
     tiny = stub_for(spec, se=1e-9)
-    kept = run.replication(tiny, frame, 0.95, 1.0, 0.05)
+    kept = strata.Strata(adapter=tiny, rows=frame, level=0.95).replicate(
+        1.0, 0.05
+    )
     assert len(kept["by_column"]["region"]["strata"]) == 2
 
 
@@ -457,24 +517,28 @@ def test_replication_passes_only_when_every_usable_column_does():
     frame = strata_frame(a=60, b=60)
     frame["other"] = ["p", "q"] * 60
     adapter = stub_for(spec)
-    both = run.replication(adapter, frame, 0.95, 1.0, 0.05)
+    both = strata.Strata(adapter=adapter, rows=frame, level=0.95).replicate(
+        1.0, 0.05
+    )
     assert both["passed"] is True
-    opposite = run.replication(adapter, frame, 0.95, -1.0, 0.05)
+    opposite = strata.Strata(adapter=adapter, rows=frame, level=0.95).replicate(
+        -1.0, 0.05
+    )
     assert opposite["passed"] is False
     assert opposite["by_column"]["region"]["agreeing"] is False
     # first column fails, second passes: the failure must stick
     frame["shift"] = [1.0] * 60 + [-1.0] * 60
-    mixed = run.replication(adapter, frame, 0.95, 1.0, 0.05)
+    mixed = strata.Strata(adapter=adapter, rows=frame, level=0.95).replicate(
+        1.0, 0.05
+    )
     assert mixed["passed"] is False
     # first column passes, second fails
     swapped = frame.assign(region=frame["other"], other=frame["region"])
-    again = run.replication(
-        stub_for(block(strata=("region", "other"))),
-        swapped,
-        0.95,
-        1.0,
-        0.05,
-    )
+    again = strata.Strata(
+        adapter=stub_for(block(strata=("region", "other"))),
+        rows=swapped,
+        level=0.95,
+    ).replicate(1.0, 0.05)
     assert again["passed"] is False
 
 
@@ -483,11 +547,15 @@ def test_replication_restores_design_and_weak_even_when_estimates_change_them():
     adapter = stub_for(spec)
     adapter.design = {"keep": 1}
     adapter.weak = False
-    run.replication(adapter, strata_frame(a=60, b=60), 0.95, 1.0, 0.05)
+    strata.Strata(
+        adapter=adapter, rows=strata_frame(a=60, b=60), level=0.95
+    ).replicate(1.0, 0.05)
     assert adapter.design == {"keep": 1}
     assert adapter.weak is False
     adapter.weak = True
-    run.replication(adapter, strata_frame(a=60, b=60), 0.95, 1.0, 0.05)
+    strata.Strata(
+        adapter=adapter, rows=strata_frame(a=60, b=60), level=0.95
+    ).replicate(1.0, 0.05)
     assert adapter.weak is True
 
 
@@ -510,7 +578,9 @@ def test_the_subgroup_report_has_one_row_per_declared_value():
     adapter = stub_for(spec)
     adapter.design = {"keep": 1}
     frame = strata_frame(a=60, b=40, c=70)
-    report = run.stratify(adapter, frame, 0.95, spec.subgroups)
+    report = strata.Strata(adapter=adapter, rows=frame, level=0.95).stratify(
+        spec.subgroups
+    )
     rows = report["hypotheses"]
     assert [(r["column"], r["value"]) for r in rows] == [
         ("region", "a"),
@@ -522,7 +592,7 @@ def test_the_subgroup_report_has_one_row_per_declared_value():
     assert (first["estimate"], first["se"], first["n"]) == (1.0, 0.1, 60)
     assert (first["low"], first["high"]) == (0.0, 2.0)
     assert first["p_value"] == pytest.approx(
-        battery.wald("region=a", "subgroup", 1.0, 0.1).p_value
+        battery.Test.wald("region=a", "subgroup", 1.0, 0.1).p_value
     )
     assert second["skipped"] == "fewer than 50 rows"
     assert second["p_value"] == 1.0
@@ -546,7 +616,9 @@ def test_a_strong_subgroup_is_rejected_and_named():
     )
     adapter = stub_for(spec, se=0.01, estimate=5.0)
     frame = strata_frame(a=60, b=60)
-    report = run.stratify(adapter, frame, 0.9, spec.subgroups)
+    report = strata.Strata(adapter=adapter, rows=frame, level=0.9).stratify(
+        spec.subgroups
+    )
     assert report["alpha"] == pytest.approx(0.1)
     assert report["rejected"] == ["region=a", "region=b"]
     assert all(r["rejected"] is True for r in report["hypotheses"])
@@ -561,7 +633,9 @@ def test_a_subgroup_value_is_matched_as_text_and_errors_are_recorded():
         {"region": [1] * 60 + [2] * 60, "y": 0.0, "t": 0, "shift": 2.0}
     )
     adapter = stub_for(spec)
-    report = run.stratify(adapter, frame, 0.95, spec.subgroups)
+    report = strata.Strata(adapter=adapter, rows=frame, level=0.95).stratify(
+        spec.subgroups
+    )
     assert report["hypotheses"][0]["n"] == 60
     assert report["hypotheses"][0]["estimate"] == 2.0
     assert report["hypotheses"][1]["skipped"] == "fewer than 50 rows"
@@ -569,7 +643,9 @@ def test_a_subgroup_value_is_matched_as_text_and_errors_are_recorded():
         {"region": ["x"] * 60, "y": 0.0, "t": 0, "bad": 1.0}
     )
     spec = block(subgroups=(causal.Subgroup(column="region", values=("x",)),))
-    out = run.stratify(stub_for(spec), failing, 0.95, spec.subgroups)
+    out = strata.Strata(
+        adapter=stub_for(spec), rows=failing, level=0.95
+    ).stratify(spec.subgroups)
     row = out["hypotheses"][0]
     assert row["skipped"] == "cannot estimate here"
     assert row["p_value"] == 1.0
@@ -580,7 +656,9 @@ def test_a_subgroup_without_a_standard_error_stays_in_the_family():
     spec = block(subgroups=(causal.Subgroup(column="region", values=("a",)),))
     for se in (0.0, float("nan")):
         adapter = stub_for(spec, se=se)
-        report = run.stratify(adapter, strata_frame(a=60), 0.95, spec.subgroups)
+        report = strata.Strata(
+            adapter=adapter, rows=strata_frame(a=60), level=0.95
+        ).stratify(spec.subgroups)
         row = report["hypotheses"][0]
         assert row["skipped"] == "no usable standard error"
         assert row["p_value"] == 1.0
@@ -589,7 +667,7 @@ def test_a_subgroup_without_a_standard_error_stays_in_the_family():
 
 def label(named, status_path=None):
     found = {"hypotheses": [{"n": 100}, {"n": 10}, {"n": None}, {}]}
-    run.certify(found, named)
+    strata.Strata.certify(found, named)
     return found
 
 
@@ -606,7 +684,7 @@ def test_naming_the_subgroup_gate_makes_the_family_gating():
         "(a result for a subgroup under `rows` is still descriptive)"
     )
     flags = [row["certified_size"] for row in found["hypotheses"]]
-    shipped = certified.gate(run.stratify).rows
+    shipped = certified.Gate.decide(strata.Strata.stratify).rows
     if shipped is None:
         assert flags == [True, True, False, False]
     else:
@@ -631,7 +709,7 @@ def test_leaving_the_subgroup_gate_out_keeps_the_family_descriptive():
 
 def test_the_minimum_rows_come_from_the_shipped_certificate():
     found = label((certified.SUBGROUP_GATE,))
-    shipped = certified.gate(run.stratify)
+    shipped = certified.Gate.decide(strata.Strata.stratify)
     assert found["gate"]["rows"] == shipped.rows
     unnamed = label(None)
     assert unnamed["gate"] == shipped.encode()
@@ -643,25 +721,36 @@ def test_subgroup_results_need_declared_subgroups_and_several_units():
     spec = subgroup_block()
     adapter = stub_for(spec)
     frame = strata_frame(a=60, b=60)
-    out = run.estimate(adapter, spec, frame, 0.95, ())
+    out = strata.Strata(adapter=adapter, rows=frame, level=0.95).report(
+        spec, ()
+    )
     assert out is not None
     assert out["gate"]["status"] == "descriptive"
     assert out["family_size"] == 3
-    plain = run.estimate(adapter, block(), frame, 0.95, ())
+    plain = strata.Strata(adapter=adapter, rows=frame, level=0.95).report(
+        block(), ()
+    )
     assert plain is None
     single = stub_for(spec)
     single.unit = True
-    assert run.estimate(single, spec, frame, 0.95, ()) is None
+    assert (
+        strata.Strata(adapter=single, rows=frame, level=0.95).report(spec, ())
+        is None
+    )
 
 
 def test_subgroup_estimation_does_not_leave_the_instrument_weak():
     spec = subgroup_block()
     adapter = stub_for(spec)
     adapter.weak = False
-    run.estimate(adapter, spec, strata_frame(a=60, b=60), 0.95, ())
+    strata.Strata(
+        adapter=adapter, rows=strata_frame(a=60, b=60), level=0.95
+    ).report(spec, ())
     assert adapter.weak is False
     adapter.weak = True
-    run.estimate(adapter, spec, strata_frame(a=60, b=60), 0.95, ())
+    strata.Strata(
+        adapter=adapter, rows=strata_frame(a=60, b=60), level=0.95
+    ).report(spec, ())
     assert adapter.weak is True
 
 
@@ -672,12 +761,30 @@ def test_sensitivity_of_a_single_treated_unit_is_the_placebo_note():
     adapter = stub_for(block())
     adapter.unit = True
     frame = strata_frame(a=3)
-    assert run.fragility(adapter, frame, 0.95) == {
+    assert analysis.Trial(
+        plan=None,
+        spec=adapter.spec,
+        strategy="",
+        adapter=adapter,
+        primary=None,
+        level=0.95,
+        alpha=1 - 0.95,
+        falsify=0.01,
+    ).fragility(frame) == {
         "holds": None,
         "note": "single treated unit: inference is the placebo permutation",
     }
     adapter.unit = False
-    assert run.fragility(adapter, frame, 0.95) == {
+    assert analysis.Trial(
+        plan=None,
+        spec=adapter.spec,
+        strategy="",
+        adapter=adapter,
+        primary=None,
+        level=0.95,
+        alpha=1 - 0.95,
+        falsify=0.01,
+    ).fragility(frame) == {
         "holds": None,
         "note": "no sensitivity analysis for this strategy",
     }
@@ -691,19 +798,58 @@ def test_the_closing_notes_name_unsupported_exposures_then_the_unchecked_set():
             causal.Control(kind="exposure", variable="e2"),
         )
     )
-    assert run.caveats(spec, "did", checked=True) == [
+    assert analysis.Trial(
+        plan=None,
+        spec=spec,
+        strategy="did",
+        adapter=None,
+        primary=None,
+        level=0.95,
+        alpha=0.05,
+        falsify=0.01,
+    ).caveats(checked=True) == [
         exposure_note("e1"),
         exposure_note("e2"),
     ]
-    assert run.caveats(spec, "backdoor_aipw", checked=True) == []
-    assert run.caveats(spec, "backdoor_aipw", checked=False) == [UNCHECKED]
-    both = run.caveats(spec, "iv", checked=False)
+    assert (
+        analysis.Trial(
+            plan=None,
+            spec=spec,
+            strategy="backdoor_aipw",
+            adapter=None,
+            primary=None,
+            level=0.95,
+            alpha=0.05,
+            falsify=0.01,
+        ).caveats(checked=True)
+        == []
+    )
+    assert analysis.Trial(
+        plan=None,
+        spec=spec,
+        strategy="backdoor_aipw",
+        adapter=None,
+        primary=None,
+        level=0.95,
+        alpha=0.05,
+        falsify=0.01,
+    ).caveats(checked=False) == [UNCHECKED]
+    both = analysis.Trial(
+        plan=None,
+        spec=spec,
+        strategy="iv",
+        adapter=None,
+        primary=None,
+        level=0.95,
+        alpha=0.05,
+        falsify=0.01,
+    ).caveats(checked=False)
     assert len(both) == 3
     assert both[-1].startswith("the adjustment set is an unchecked")
 
 
 def test_the_verdict_states_the_hypothesis_in_words():
-    assert run.arbitrate(block()) == {
+    assert documents.Outcome.arbitrate(block()) == {
         "hypothesis": "ATE of t on y = 0",
         "labelled": "causal, under the attested assumptions",
     }
@@ -718,13 +864,13 @@ def test_the_needed_assumptions_replace_unconfoundedness_by_the_charter_words():
             "unconfoundedness_given:c",
         )
     )
-    assert run.prerequisites("backdoor_aipw", spec) == (
+    assert select.STRATEGIES["backdoor_aipw"].prerequisites(spec) == (
         COVARIATES,
         "unconfoundedness_given:c",
         "positivity",
         "no_interference",
     )
-    assert run.prerequisites("rd", spec) == (
+    assert select.STRATEGIES["rd"].prerequisites(spec) == (
         "continuity_at_cutoff",
         "no_manipulation",
     )
@@ -755,7 +901,7 @@ def backdoor_spec(**changes):
 def prepared(spec=None, rows=1500, seed=1):
     spec = spec or backdoor_spec()
     x = with_exposure(observational(rows, seed), 50)
-    adapter = run.Backdoor(spec, x, 3, "linear", 0.01)
+    adapter = adjustment.Backdoor(spec, x, 3, "linear", 0.01)
     adapter.prepare()
     return adapter, x
 
@@ -765,7 +911,9 @@ def confirm_rows():
 
 
 def test_the_backdoor_adapter_reads_its_covariates_and_starts_unfitted():
-    adapter = run.Backdoor(block(), observational(100, 1), 0, "linear", 0.01)
+    adapter = adjustment.Backdoor(
+        block(), observational(100, 1), 0, "linear", 0.01
+    )
     assert adapter.name == "backdoor_aipw"
     assert adapter.covariates == ("a", "b")
     assert adapter.nuisances is None
@@ -777,25 +925,31 @@ def test_the_backdoor_adapter_reads_its_covariates_and_starts_unfitted():
         )
     )
     assert (
-        run.Backdoor(none, observational(100, 1), 0, "linear", 0.01).covariates
+        adjustment.Backdoor(
+            none, observational(100, 1), 0, "linear", 0.01
+        ).covariates
         == ()
     )
     bare = block(assumptions=("positivity",))
     assert (
-        run.Backdoor(bare, observational(100, 1), 0, "linear", 0.01).covariates
+        adjustment.Backdoor(
+            bare, observational(100, 1), 0, "linear", 0.01
+        ).covariates
         == ()
     )
 
 
 def test_preparing_records_overlap_digest_and_learner_from_x():
     adapter, x = prepared()
-    expected = aipw.prefit(x, ("a", "b"), "t", "y", 3, "linear")
+    expected = aipw.Nuisances.fit(x, ("a", "b"), "t", "y", 3, "linear")
     assert set(adapter.design) == {"overlap_on_x", "nuisance_digest", "learner"}
     assert adapter.design["nuisance_digest"] == expected.digest
     assert adapter.design["learner"] == "linear"
     e = expected.predict(x)[0]
     matrix = expected.scaler.transform(expected.design.matrix(x))
-    report = aipw.propensities(e, aipw.binary(x["t"], "t"), matrix)
+    report = aipw.Overlap(e=e, t=aipw.Nuisances.binary(x["t"], "t")).report(
+        matrix
+    )
     assert adapter.design["overlap_on_x"] == report
     assert adapter.refusal is None
     assert adapter.nuisances.digest == expected.digest
@@ -817,13 +971,13 @@ def overlap_failing(n, seed):
 
 def test_a_failed_overlap_refuses_unless_trimming_is_declared():
     x = overlap_failing(3000, 0)
-    strict = run.Backdoor(block(), x, 0, "linear", 0.01)
+    strict = adjustment.Backdoor(block(), x, 0, "linear", 0.01)
     strict.prepare()
     assert strict.design["overlap_on_x"]["passed"] is False
     assert strict.refusal == (
         "the overlap gate failed on X and the charter declares no trimming rule"
     )
-    trimmed = run.Backdoor(block(trim=0.05), x, 0, "linear", 0.01)
+    trimmed = adjustment.Backdoor(block(trim=0.05), x, 0, "linear", 0.01)
     trimmed.prepare()
     assert trimmed.design["overlap_on_x"]["passed"] is False
     assert trimmed.refusal is None
@@ -834,8 +988,8 @@ def test_the_backdoor_estimate_is_the_frozen_aipw_estimate_on_c():
     c = confirm_rows()
     spec = adapter.spec
     out = adapter.estimate(c, 0.9)
-    direct = aipw.estimate(
-        adapter.nuisances, c, "t", "y", "ATE", 0.9, spec.trim, spec.retained
+    direct = adapter.nuisances.estimate(
+        c, "t", "y", "ATE", 0.9, spec.trim, spec.retained
     )
     assert (out.estimate, out.se, out.low, out.high, out.n) == (
         direct.estimate,
@@ -852,7 +1006,9 @@ def test_the_backdoor_estimate_is_the_frozen_aipw_estimate_on_c():
 
 
 def test_the_backdoor_estimate_needs_a_prepared_adapter():
-    adapter = run.Backdoor(block(), observational(100, 1), 0, "linear", 0.01)
+    adapter = adjustment.Backdoor(
+        block(), observational(100, 1), 0, "linear", 0.01
+    )
     with pytest.raises(ValueError, match=r"prepare\(\) must run first"):
         adapter.estimate(observational(100, 2), 0.95)
 
@@ -872,9 +1028,9 @@ def test_the_backdoor_estimate_for_another_outcome_refits_on_x():
     )
     assert same.detail == {}
     other = adapter.reckon(c, 0.9, "nco")
-    fitted = aipw.prefit(x, ("a", "b"), "t", "nco", 3, "linear")
-    direct = aipw.estimate(
-        fitted, c, "t", "nco", "ATE", 0.9, spec.trim, spec.retained
+    fitted = aipw.Nuisances.fit(x, ("a", "b"), "t", "nco", 3, "linear")
+    direct = fitted.estimate(
+        c, "t", "nco", "ATE", 0.9, spec.trim, spec.retained
     )
     assert (other.estimate, other.se, other.low, other.high, other.n) == (
         direct.estimate,
@@ -895,15 +1051,13 @@ def test_the_backdoor_controls_test_each_negative_outcome_and_exposure():
         ("negative_exposure:z", "negative_exposure"),
     ]
     spec = adapter.spec
-    fitted = aipw.prefit(x, ("a", "b"), "z", "y", 3, "linear")
-    found = aipw.estimate(
-        fitted, c, "z", "y", "ATE", 0.95, spec.trim, spec.retained
-    )
-    assert tests[1] == battery.wald(
+    fitted = aipw.Nuisances.fit(x, ("a", "b"), "z", "y", 3, "linear")
+    found = fitted.estimate(c, "z", "y", "ATE", 0.95, spec.trim, spec.retained)
+    assert tests[1] == battery.Test.wald(
         "negative_exposure:z", "negative_exposure", found.estimate, found.se
     )
     outcome = adapter.reckon(c, 0.95, "nco")
-    assert tests[0] == battery.wald(
+    assert tests[0] == battery.Test.wald(
         "negative_outcome:nco", "negative_outcome", outcome.estimate, outcome.se
     )
     only = backdoor_spec(controls=())
@@ -924,12 +1078,12 @@ def test_the_backdoor_sensitivity_wording_when_it_cannot_run():
             "no_interference",
         )
     )
-    bare = run.Backdoor(none, observational(100, 1), 0, "linear", 0.01)
+    bare = adjustment.Backdoor(none, observational(100, 1), 0, "linear", 0.01)
     assert bare.sensitivity(observational(100, 2), 0.95) == {
         "holds": None,
         "note": "benchmarking needs a covariate",
     }
-    unprepared = run.Backdoor(
+    unprepared = adjustment.Backdoor(
         backdoor_spec(), observational(100, 1), 0, "linear", 0.01
     )
     with pytest.raises(ValueError, match=r"prepare\(\) must run first"):
@@ -948,7 +1102,7 @@ def test_the_backdoor_sensitivity_is_the_linear_summary_on_c():
     frame = pandas.DataFrame(matrix, columns=names)
     frame["t"] = c["t"].to_numpy(dtype=float)
     frame["y"] = c["y"].to_numpy(dtype=float)
-    expected = sensitivity.assess(
+    expected = sensitivity.Sensitivity.assess(
         frame, "t", "y", tuple(names), "fixed", 0.3, 0.9
     ).encode()
     expected["scale"] = (
@@ -974,10 +1128,10 @@ def test_the_randomized_adapter_is_the_difference_in_means():
         ),
     )
     x = observational(300, 1)
-    adapter = run.Experiment(spec, x, 0, "linear", 0.01)
+    adapter = adjustment.Experiment(spec, x, 0, "linear", 0.01)
     assert adapter.name == "randomized_diff"
     c = observational(600, 2)
-    direct = aipw.contrast(c, "t", "y", 0.9)
+    direct = aipw.Difference.contrast(c, "t", "y", 0.9)
     out = adapter.estimate(c, 0.9)
     assert (out.estimate, out.se, out.low, out.high, out.n) == (
         direct.estimate,
@@ -987,12 +1141,12 @@ def test_the_randomized_adapter_is_the_difference_in_means():
         direct.n,
     )
     assert out.detail == {}
-    other = aipw.contrast(c, "t", "nco", 0.9)
+    other = aipw.Difference.contrast(c, "t", "nco", 0.9)
     assert adapter.reckon(c, 0.9, "nco").estimate == other.estimate
     assert adapter.reckon(c, 0.9).estimate == direct.estimate
     tests = adapter.controls(c, 0.9)
     assert tests == [
-        battery.wald(
+        battery.Test.wald(
             "negative_outcome:nco",
             "negative_outcome",
             other.estimate,
@@ -1041,11 +1195,13 @@ def early_adopters(frame):
 
 def test_the_did_adapter_needs_all_three_panel_columns():
     frame = did_frame(1, 100)
-    ok = run.Differences(did_spec(), frame, 0, "linear", 0.01)
+    ok = scmle.causal.identification.run.panel.Differences(
+        did_spec(), frame, 0, "linear", 0.01
+    )
     assert ok.name == "did"
     assert ok.columns() == ("id", "t", "g")
     for missing in ("unit", "time", "adoption"):
-        adapter = run.Differences(
+        adapter = scmle.causal.identification.run.panel.Differences(
             did_spec(**{missing: None}), frame, 0, "linear", 0.01
         )
         with pytest.raises(
@@ -1056,9 +1212,11 @@ def test_the_did_adapter_needs_all_three_panel_columns():
 
 def test_the_did_design_is_read_from_x_at_the_default_level():
     frame = did_frame(1, 200)
-    adapter = run.Differences(did_spec(), frame, 0, "linear", 0.01)
+    adapter = scmle.causal.identification.run.panel.Differences(
+        did_spec(), frame, 0, "linear", 0.01
+    )
     adapter.prepare()
-    fit = did.estimate(frame, "id", "t", "g", "y")
+    fit = did.Estimate.fit(frame, "id", "t", "g", "y")
     assert adapter.design == {
         "groups": fit.groups,
         "n_never_treated": fit.untreated,
@@ -1067,17 +1225,21 @@ def test_the_did_design_is_read_from_x_at_the_default_level():
         "pre_periods_support_sensitivity": True,
     }
     early = early_adopters(frame)
-    other = run.Differences(did_spec(), early, 0, "linear", 0.01)
+    other = scmle.causal.identification.run.panel.Differences(
+        did_spec(), early, 0, "linear", 0.01
+    )
     other.prepare()
     assert other.design["pre_periods_support_sensitivity"] is False
     assert other.design["pretrend_p_on_x"] is None
 
 
 def test_the_did_estimate_is_the_overall_att_with_its_event_study():
-    adapter = run.Differences(did_spec(), did_frame(1, 200), 0, "linear", 0.01)
+    adapter = scmle.causal.identification.run.panel.Differences(
+        did_spec(), did_frame(1, 200), 0, "linear", 0.01
+    )
     c = did_frame(2, 200)
     out = adapter.estimate(c, 0.9)
-    fit = did.estimate(c, "id", "t", "g", "y", 0.9)
+    fit = did.Estimate.fit(c, "id", "t", "g", "y", 0.9)
     assert (out.estimate, out.se, out.low, out.high) == (
         fit.estimate,
         fit.se,
@@ -1090,7 +1252,7 @@ def test_the_did_estimate_is_the_overall_att_with_its_event_study():
         "event_study": dict(zip(fit.events, fit.coefficients, strict=True)),
     }
     other = adapter.reckon(c, 0.9, "nco")
-    direct = did.estimate(c, "id", "t", "g", "nco", 0.9)
+    direct = did.Estimate.fit(c, "id", "t", "g", "nco", 0.9)
     assert (other.estimate, other.se, other.low, other.high, other.n) == (
         direct.estimate,
         direct.se,
@@ -1103,14 +1265,18 @@ def test_the_did_estimate_is_the_overall_att_with_its_event_study():
 
 
 def test_the_did_controls_start_with_the_pretrend_wald_test():
-    adapter = run.Differences(did_spec(), did_frame(1, 200), 0, "linear", 0.01)
+    adapter = scmle.causal.identification.run.panel.Differences(
+        did_spec(), did_frame(1, 200), 0, "linear", 0.01
+    )
     c = did_frame(2, 200)
     tests = adapter.controls(c, 0.9)
-    fit = did.estimate(c, "id", "t", "g", "y", 0.9)
-    assert tests[0] == battery.Test("pretrend_wald", "placebo", fit.pretrend)
-    direct = did.estimate(c, "id", "t", "g", "nco", 0.9)
+    fit = did.Estimate.fit(c, "id", "t", "g", "y", 0.9)
+    assert tests[0] == battery.Test(
+        name="pretrend_wald", kind="placebo", p_value=fit.pretrend
+    )
+    direct = did.Estimate.fit(c, "id", "t", "g", "nco", 0.9)
     assert tests[1:] == [
-        battery.wald(
+        battery.Test.wald(
             "negative_outcome:nco",
             "negative_outcome",
             direct.estimate,
@@ -1122,10 +1288,12 @@ def test_the_did_controls_start_with_the_pretrend_wald_test():
 
 
 def test_the_did_sensitivity_widens_the_interval_at_m_max():
-    adapter = run.Differences(did_spec(), did_frame(1, 200), 0, "linear", 0.01)
+    adapter = scmle.causal.identification.run.panel.Differences(
+        did_spec(), did_frame(1, 200), 0, "linear", 0.01
+    )
     c = did_frame(2, 200)
     out = adapter.sensitivity(c, 0.9)
-    fit = did.estimate(c, "id", "t", "g", "y", 0.9)
+    fit = did.Estimate.fit(c, "id", "t", "g", "y", 0.9)
     low, high = fit.sensitivity(1.0)
     assert out == {
         "holds": bool(low > 0 or high < 0),
@@ -1136,7 +1304,7 @@ def test_the_did_sensitivity_widens_the_interval_at_m_max():
         "max_pre_change": fit.drift,
         "note": "simplified relative-magnitudes bound, not HonestDiD",
     }
-    wide = run.Differences(
+    wide = scmle.causal.identification.run.panel.Differences(
         did_spec(sensitivity=causal.Confounding(multiple=50.0)),
         did_frame(1, 200),
         0,
@@ -1148,14 +1316,16 @@ def test_the_did_sensitivity_widens_the_interval_at_m_max():
 
 
 def test_the_did_sensitivity_says_when_it_cannot_run():
-    adapter = run.Differences(
+    adapter = scmle.causal.identification.run.panel.Differences(
         did_spec(sensitivity=None), did_frame(1, 100), 0, "linear", 0.01
     )
     assert adapter.sensitivity(did_frame(2, 100), 0.9) == {
         "holds": None,
         "note": "no sensitivity block in the charter",
     }
-    full = run.Differences(did_spec(), did_frame(1, 100), 0, "linear", 0.01)
+    full = scmle.causal.identification.run.panel.Differences(
+        did_spec(), did_frame(1, 100), 0, "linear", 0.01
+    )
     assert full.sensitivity(early_adopters(did_frame(2, 100)), 0.9) == {
         "holds": None,
         "note": "fewer than two pre-periods",
@@ -1200,27 +1370,29 @@ def iv_spec(**changes):
 
 def test_the_iv_adapter_uses_the_declared_covariates_as_controls():
     frame = iv_world(100, 1)
-    adapter = run.Instrument(iv_spec(), frame, 0, "linear", 0.01)
+    adapter = exogeneity.Instrument(iv_spec(), frame, 0, "linear", 0.01)
     assert adapter.name == "iv"
     assert adapter.covariates() == ()
     spec = iv_spec(
         assumptions=(*iv_spec().assumptions, "unconfoundedness_given:nco")
     )
-    controlled = run.Instrument(spec, frame, 0, "linear", 0.01)
+    controlled = exogeneity.Instrument(spec, frame, 0, "linear", 0.01)
     assert controlled.covariates() == ("nco",)
 
 
 def test_the_iv_fit_needs_an_instrument_and_passes_controls_and_outcome():
     frame = iv_world(300, 1)
-    bare = run.Instrument(iv_spec(instrument=None), frame, 0, "linear", 0.01)
+    bare = exogeneity.Instrument(
+        iv_spec(instrument=None), frame, 0, "linear", 0.01
+    )
     with pytest.raises(ValueError, match="iv needs an instrument"):
         bare.fit(frame, 0.95)
     spec = iv_spec(
         assumptions=(*iv_spec().assumptions, "unconfoundedness_given:nco")
     )
-    adapter = run.Instrument(spec, frame, 0, "linear", 0.01)
+    adapter = exogeneity.Instrument(spec, frame, 0, "linear", 0.01)
     fit = adapter.fit(frame, 0.9)
-    direct = iv.estimate(frame, "d", "y", "z", ("nco",), 0.9)
+    direct = iv.Estimate.fit(frame, "d", "y", "z", ("nco",), 0.9)
     assert (fit.estimate, fit.se, fit.fstat) == (
         direct.estimate,
         direct.se,
@@ -1229,15 +1401,15 @@ def test_the_iv_fit_needs_an_instrument_and_passes_controls_and_outcome():
     other = adapter.fit(frame, 0.9, "nco")
     assert (
         other.estimate
-        == iv.estimate(frame, "d", "nco", "z", ("nco",), 0.9).estimate
+        == iv.Estimate.fit(frame, "d", "nco", "z", ("nco",), 0.9).estimate
     )
 
 
 def test_the_iv_design_records_the_first_stage_on_x():
     frame = iv_world(1500, 1)
-    adapter = run.Instrument(iv_spec(), frame, 0, "linear", 0.01)
+    adapter = exogeneity.Instrument(iv_spec(), frame, 0, "linear", 0.01)
     adapter.prepare()
-    fit = iv.estimate(frame, "d", "y", "z", (), 0.95)
+    fit = iv.Estimate.fit(frame, "d", "y", "z", (), 0.95)
     assert adapter.weak is False
     assert adapter.design == {
         "first_stage_F_on_x": fit.fstat,
@@ -1245,7 +1417,7 @@ def test_the_iv_design_records_the_first_stage_on_x():
         "weak_on_x": False,
         "overidentification": "not applicable: one instrument, just identified",
     }
-    weak = run.Instrument(
+    weak = exogeneity.Instrument(
         iv_spec(), iv_world(1500, 2, strength=0.02), 0, "linear", 0.01
     )
     weak.prepare()
@@ -1256,10 +1428,10 @@ def test_the_iv_design_records_the_first_stage_on_x():
 def test_the_iv_estimate_marks_a_weak_confirmation_set_and_keeps_weakness():
     strong = iv_world(1500, 1)
     faint = iv_world(1500, 2, strength=0.02)
-    adapter = run.Instrument(iv_spec(), strong, 0, "linear", 0.01)
+    adapter = exogeneity.Instrument(iv_spec(), strong, 0, "linear", 0.01)
     adapter.prepare()
     out = adapter.estimate(strong, 0.9)
-    fit = iv.estimate(strong, "d", "y", "z", (), 0.9)
+    fit = iv.Estimate.fit(strong, "d", "y", "z", (), 0.9)
     assert (out.estimate, out.se, out.low, out.high, out.n) == (
         fit.estimate,
         fit.se,
@@ -1282,9 +1454,9 @@ def test_the_iv_estimate_marks_a_weak_confirmation_set_and_keeps_weakness():
 
 def test_the_iv_estimate_for_another_outcome_gives_the_two_stage_interval():
     frame = iv_world(1500, 1)
-    adapter = run.Instrument(iv_spec(), frame, 0, "linear", 0.01)
+    adapter = exogeneity.Instrument(iv_spec(), frame, 0, "linear", 0.01)
     out = adapter.reckon(frame, 0.9, "nco")
-    fit = iv.estimate(frame, "d", "nco", "z", (), 0.9)
+    fit = iv.Estimate.fit(frame, "d", "nco", "z", (), 0.9)
     assert (out.estimate, out.se, out.low, out.high, out.n) == (
         fit.estimate,
         fit.se,
@@ -1295,11 +1467,11 @@ def test_the_iv_estimate_for_another_outcome_gives_the_two_stage_interval():
     assert out.detail == {}
     assert (
         adapter.reckon(frame, 0.9).estimate
-        == iv.estimate(frame, "d", "y", "z", (), 0.9).estimate
+        == iv.Estimate.fit(frame, "d", "y", "z", (), 0.9).estimate
     )
     tests = adapter.controls(frame, 0.9)
     assert tests == [
-        battery.wald(
+        battery.Test.wald(
             "negative_outcome:nco", "negative_outcome", fit.estimate, fit.se
         )
     ]
@@ -1339,11 +1511,13 @@ def rd_spec(**changes):
 
 
 def test_the_rd_adapter_balances_on_the_negative_control_outcomes():
-    adapter = run.Discontinuity(rd_spec(), rd_world(100, 1), 0, "linear", 0.01)
+    adapter = exogeneity.Discontinuity(
+        rd_spec(), rd_world(100, 1), 0, "linear", 0.01
+    )
     assert adapter.name == "rd"
     assert adapter.bandwidth == 0.0
     assert adapter.pretreatment() == ("cov",)
-    none = run.Discontinuity(
+    none = exogeneity.Discontinuity(
         rd_spec(controls=()), rd_world(100, 1), 0, "linear", 0.01
     )
     assert none.pretreatment() == ()
@@ -1351,9 +1525,9 @@ def test_the_rd_adapter_balances_on_the_negative_control_outcomes():
 
 def test_the_rd_design_fixes_the_bandwidth_on_x():
     frame = rd_world(2000, 1)
-    adapter = run.Discontinuity(rd_spec(), frame, 0, "linear", 0.01)
+    adapter = exogeneity.Discontinuity(rd_spec(), frame, 0, "linear", 0.01)
     adapter.prepare()
-    fit = rd.estimate(frame, "x", "y", 0.0, covariates=("cov",))
+    fit = rd.Estimate.fit(frame, "x", "y", 0.0, covariates=("cov",))
     assert adapter.bandwidth == fit.bandwidth > 0
     assert adapter.design == {
         "bandwidth": fit.bandwidth,
@@ -1370,14 +1544,16 @@ def test_the_rd_density_check_refuses_below_the_level_only():
     frame.loc[
         frame.x.between(-0.2, 0) & (numpy.arange(2000) % 2 == 0), "x"
     ] *= -1
-    fit = rd.estimate(frame, "x", "y", 0.0, covariates=("cov",))
-    refusing = run.Discontinuity(rd_spec(), frame, 0, "linear", fit.density * 2)
+    fit = rd.Estimate.fit(frame, "x", "y", 0.0, covariates=("cov",))
+    refusing = exogeneity.Discontinuity(
+        rd_spec(), frame, 0, "linear", fit.density * 2
+    )
     refusing.prepare()
     assert refusing.refusal == (
         "the density check rejects at the cutoff on X: possible manipulation "
         "of the running variable"
     )
-    exact = run.Discontinuity(rd_spec(), frame, 0, "linear", fit.density)
+    exact = exogeneity.Discontinuity(rd_spec(), frame, 0, "linear", fit.density)
     exact.prepare()
     assert exact.refusal is None
 
@@ -1385,7 +1561,9 @@ def test_the_rd_density_check_refuses_below_the_level_only():
 def test_the_rd_adapter_needs_a_running_variable_and_cutoff():
     frame = rd_world(100, 1)
     for change in ({"running_variable": None}, {"cutoff": None}):
-        adapter = run.Discontinuity(rd_spec(**change), frame, 0, "linear", 0.01)
+        adapter = exogeneity.Discontinuity(
+            rd_spec(**change), frame, 0, "linear", 0.01
+        )
         with pytest.raises(
             ValueError, match="rd needs a running variable and cutoff"
         ):
@@ -1398,17 +1576,19 @@ def test_the_rd_adapter_needs_a_running_variable_and_cutoff():
 
 def test_a_cutoff_of_zero_is_a_valid_cutoff():
     frame = rd_world(1500, 1)
-    adapter = run.Discontinuity(rd_spec(cutoff=0.0), frame, 0, "linear", 0.01)
+    adapter = exogeneity.Discontinuity(
+        rd_spec(cutoff=0.0), frame, 0, "linear", 0.01
+    )
     adapter.prepare()
     assert adapter.bandwidth > 0
 
 
 def test_the_rd_estimate_is_bias_corrected_at_the_frozen_bandwidth():
     x, c = rd_world(1500, 1), rd_world(1500, 2)
-    adapter = run.Discontinuity(rd_spec(), x, 0, "linear", 0.01)
+    adapter = exogeneity.Discontinuity(rd_spec(), x, 0, "linear", 0.01)
     adapter.prepare()
     out = adapter.estimate(c, 0.9)
-    fit = rd.estimate(c, "x", "y", 0.0, 0.9, adapter.bandwidth, ())
+    fit = rd.Estimate.fit(c, "x", "y", 0.0, 0.9, adapter.bandwidth, ())
     assert (out.estimate, out.se, out.low, out.high) == (
         fit.corrected,
         fit.se,
@@ -1421,7 +1601,7 @@ def test_the_rd_estimate_is_bias_corrected_at_the_frozen_bandwidth():
         "bandwidth": adapter.bandwidth,
     }
     other = adapter.reckon(c, 0.9, "cov")
-    direct = rd.estimate(c, "x", "cov", 0.0, 0.9, adapter.bandwidth, ())
+    direct = rd.Estimate.fit(c, "x", "cov", 0.0, 0.9, adapter.bandwidth, ())
     assert (other.estimate, other.se, other.low, other.high, other.n) == (
         direct.corrected,
         direct.se,
@@ -1435,26 +1615,26 @@ def test_the_rd_estimate_is_bias_corrected_at_the_frozen_bandwidth():
 
 def test_the_rd_controls_are_the_placebo_cutoffs_and_covariate_balance():
     x, c = rd_world(1500, 1), rd_world(1500, 2)
-    adapter = run.Discontinuity(rd_spec(), x, 0, "linear", 0.01)
+    adapter = exogeneity.Discontinuity(rd_spec(), x, 0, "linear", 0.01)
     adapter.prepare()
     tests = adapter.controls(c, 0.9)
-    fit = rd.estimate(c, "x", "y", 0.0, 0.9, adapter.bandwidth, ("cov",))
+    fit = rd.Estimate.fit(c, "x", "y", 0.0, 0.9, adapter.bandwidth, ("cov",))
     expected = [
         battery.Test(
-            f"placebo_cutoff:{name}",
-            "placebo",
-            float(row["p"]),
-            float(row["bias_corrected"]),
-            float(row["se"]),
+            name=f"placebo_cutoff:{name}",
+            kind="placebo",
+            p_value=float(row["p"]),
+            estimate=float(row["bias_corrected"]),
+            se=float(row["se"]),
         )
         for name, row in fit.placebos.items()
     ] + [
         battery.Test(
-            f"covariate_balance:{name}",
-            "negative_outcome",
-            float(row["p"]),
-            float(row["bias_corrected"]),
-            float(row["se"]),
+            name=f"covariate_balance:{name}",
+            kind="negative_outcome",
+            p_value=float(row["p"]),
+            estimate=float(row["bias_corrected"]),
+            se=float(row["se"]),
         )
         for name, row in fit.balance.items()
     ]
@@ -1465,10 +1645,10 @@ def test_the_rd_controls_are_the_placebo_cutoffs_and_covariate_balance():
 
 def test_the_rd_sensitivity_is_descriptive_and_compares_conclusions():
     x, c = rd_world(1500, 1), rd_world(1500, 2)
-    adapter = run.Discontinuity(rd_spec(), x, 0, "linear", 0.01)
+    adapter = exogeneity.Discontinuity(rd_spec(), x, 0, "linear", 0.01)
     adapter.prepare()
     out = adapter.sensitivity(c, 0.9)
-    fit = rd.estimate(c, "x", "y", 0.0, 0.9, adapter.bandwidth, ())
+    fit = rd.Estimate.fit(c, "x", "y", 0.0, 0.9, adapter.bandwidth, ())
     stable = [
         (row["low"] <= 0 <= row["high"]) == (fit.low <= 0 <= fit.high)
         for row in fit.sensitivity.values()
@@ -1516,11 +1696,13 @@ def synth_spec(**changes):
 
 def test_the_synthetic_adapter_runs_on_x_and_marks_a_single_unit():
     panel = synthetic_panel()
-    adapter = run.Synth(synth_spec(), panel, 0, "linear", 0.01)
+    adapter = scmle.causal.identification.run.panel.Synth(
+        synth_spec(), panel, 0, "linear", 0.01
+    )
     assert adapter.name == "synth"
     assert adapter.unit is True
     out = adapter.estimate(panel.iloc[:0], 0.95)
-    fit = synth.estimate(panel, "u", "t", "y", 0, 12, 0.05)
+    fit = synth.Estimate.fit(panel, "u", "t", "y", 0, 12, 0.05)
     assert out.estimate == fit.effect
     assert numpy.isnan(out.se)
     assert numpy.isnan(out.low)
@@ -1537,7 +1719,9 @@ def test_the_synthetic_adapter_runs_on_x_and_marks_a_single_unit():
 
 def test_the_synthetic_adapter_checks_the_donor_count_at_one_minus_level():
     panel = synthetic_panel()
-    adapter = run.Synth(synth_spec(), panel, 0, "linear", 0.01)
+    adapter = scmle.causal.identification.run.panel.Synth(
+        synth_spec(), panel, 0, "linear", 0.01
+    )
     adapter.estimate(panel, 0.95)
     with pytest.raises(ValueError, match="donors"):
         adapter.estimate(panel, 0.99)
@@ -1546,18 +1730,24 @@ def test_the_synthetic_adapter_checks_the_donor_count_at_one_minus_level():
 def test_the_synthetic_adapter_refuses_a_panel_it_cannot_use():
     panel = synthetic_panel()
     for change in ({"unit": None}, {"time": None}):
-        adapter = run.Synth(synth_spec(**change), panel, 0, "linear", 0.01)
+        adapter = scmle.causal.identification.run.panel.Synth(
+            synth_spec(**change), panel, 0, "linear", 0.01
+        )
         with pytest.raises(ValueError, match="synth needs unit and time"):
             adapter.estimate(panel, 0.95)
     two = panel.copy()
     two.loc[(two.u == 1) & (two.t >= 12), "d"] = 1.0
-    adapter = run.Synth(synth_spec(), two, 0, "linear", 0.01)
+    adapter = scmle.causal.identification.run.panel.Synth(
+        synth_spec(), two, 0, "linear", 0.01
+    )
     with pytest.raises(
         ValueError, match="synthetic control needs exactly one treated unit"
     ):
         adapter.estimate(two, 0.95)
     none = panel.assign(d=0.0)
-    adapter = run.Synth(synth_spec(), none, 0, "linear", 0.01)
+    adapter = scmle.causal.identification.run.panel.Synth(
+        synth_spec(), none, 0, "linear", 0.01
+    )
     with pytest.raises(ValueError, match="exactly one treated unit"):
         adapter.estimate(none, 0.95)
     with pytest.raises(NotImplementedError):
@@ -1570,13 +1760,15 @@ def test_the_synthetic_adapter_refuses_a_panel_it_cannot_use():
 def scripted(**attributes):
     """An adapter class whose hooks are set by class attributes."""
 
-    class Scripted(run.Estimator):
+    class Scripted(estimator.Estimator):
         name = "scripted"
         prepare_error = None
         refusal_text = None
         estimate_error = None
         controls_error = None
-        found = run.Est(1.5, 0.2, 1.1, 1.9, 40, {"extra": 1})
+        found = estimator.Est(
+            estimate=1.5, se=0.2, low=1.1, high=1.9, n=40, detail={"extra": 1}
+        )
         tests = ()
         sens = {"holds": True}
         weak_after = False
@@ -1617,19 +1809,19 @@ def scripted(**attributes):
 
 def install(monkeypatch, strategy="backdoor_aipw", **attributes):
     adapter = scripted(**attributes)
-    monkeypatch.setitem(run.ADAPTERS, strategy, adapter)
+    monkeypatch.setitem(analysis.ADAPTERS, strategy, adapter)
     return adapter
 
 
 def record_decisions(monkeypatch):
     seen = []
-    decide = tier.decide
+    decide = tier.Assignment.decide
 
     def recording(facts):
         seen.append(facts)
         return decide(facts)
 
-    monkeypatch.setattr(run.tier, "decide", recording)
+    monkeypatch.setattr(tier.Assignment, "decide", recording)
     return seen
 
 
@@ -1649,7 +1841,7 @@ def frames():
 def test_identify_runs_the_adapter_and_documents_every_step(monkeypatch):
     adapter = install(
         monkeypatch,
-        tests=(battery.Test("p1", "placebo", 0.5),),
+        tests=(battery.Test(name="p1", kind="placebo", p_value=0.5),),
         sens={"holds": True, "note": "ok"},
     )
     decisions = record_decisions(monkeypatch)
@@ -1658,15 +1850,10 @@ def test_identify_runs_the_adapter_and_documents_every_step(monkeypatch):
         strata=("region",),
         controls=(causal.Control(kind="outcome", variable="nco"),),
     )
-    out = run.identify(
-        spec,
-        x,
-        c,
-        BUDGET,
-        {"positivity": "A"},
-        seed=9,
-        learner="boosted",
-        certified=("coverage_aipw", "overlap"),
+    out = analysis.Identification(
+        spec=spec, x=x, budget=BUDGET, seed=9, learner="boosted"
+    ).identify(
+        c, attestors={"positivity": "A"}, certified=("coverage_aipw", "overlap")
     )
     assert adapter.seen[0] == (9, "boosted", pytest.approx(0.01))
     assert adapter.level == pytest.approx(0.96)
@@ -1750,14 +1937,41 @@ def test_identify_runs_the_adapter_and_documents_every_step(monkeypatch):
 def test_the_verdict_records_whether_the_interval_excludes_zero(monkeypatch):
     x, c = frames()
     cases = [
-        (run.Est(1.0, 0.1, -1.0, 1.0, 5, {}), False),
-        (run.Est(-1.0, 0.1, -2.0, -0.5, 5, {}), True),
-        (run.Est(0.0, 0.1, 0.0, 1.0, 5, {}), False),
-        (run.Est(1.0, float("nan"), float("nan"), float("nan"), 5, {}), None),
+        (
+            estimator.Est(
+                estimate=1.0, se=0.1, low=-1.0, high=1.0, n=5, detail={}
+            ),
+            False,
+        ),
+        (
+            estimator.Est(
+                estimate=-1.0, se=0.1, low=-2.0, high=-0.5, n=5, detail={}
+            ),
+            True,
+        ),
+        (
+            estimator.Est(
+                estimate=0.0, se=0.1, low=0.0, high=1.0, n=5, detail={}
+            ),
+            False,
+        ),
+        (
+            estimator.Est(
+                estimate=1.0,
+                se=float("nan"),
+                low=float("nan"),
+                high=float("nan"),
+                n=5,
+                detail={},
+            ),
+            None,
+        ),
     ]
     for found, expected in cases:
         install(monkeypatch, found=found)
-        out = run.identify(block(), x, c, BUDGET, certified=())
+        out = analysis.Identification(
+            spec=block(), x=x, budget=BUDGET
+        ).identify(c, certified=())
         report = out.documents["identification_report.json"]
         assert report["verdict"]["interval_excludes_zero"] is expected
 
@@ -1765,9 +1979,9 @@ def test_the_verdict_records_whether_the_interval_excludes_zero(monkeypatch):
 def test_a_design_error_gives_a_refusal_with_the_error_text(monkeypatch):
     adapter = install(monkeypatch, prepare_error="boom")
     x, c = frames()
-    out = run.identify(
-        block(), x, c, BUDGET, certified=(), dag_checks={"hash": "h"}
-    )
+    out = analysis.Identification(
+        spec=block(), x=x, budget=BUDGET, checks={"hash": "h"}
+    ).identify(c, certified=())
     report = out.documents["identification_report.json"]
     assert report["reason"] == "design could not be assessed: boom"
     assert report["dag"] == {"hash": "h"}
@@ -1779,7 +1993,9 @@ def test_a_design_error_gives_a_refusal_with_the_error_text(monkeypatch):
 def test_a_refusal_from_the_design_stops_before_the_estimate(monkeypatch):
     adapter = install(monkeypatch, refusal_text="not here")
     x, c = frames()
-    out = run.identify(block(), x, c, BUDGET, certified=())
+    out = analysis.Identification(spec=block(), x=x, budget=BUDGET).identify(
+        c, certified=()
+    )
     assert out.documents["identification_report.json"]["reason"] == "not here"
     assert adapter.seen[1] == 0
     assert out.documents["causal_claims.json"]["status"] == "not_identified"
@@ -1788,9 +2004,9 @@ def test_a_refusal_from_the_design_stops_before_the_estimate(monkeypatch):
 def test_an_estimate_error_gives_a_refusal_with_the_error_text(monkeypatch):
     install(monkeypatch, estimate_error="too thin")
     x, c = frames()
-    out = run.identify(
-        block(), x, c, BUDGET, certified=(), dag_checks={"hash": "h"}
-    )
+    out = analysis.Identification(
+        spec=block(), x=x, budget=BUDGET, checks={"hash": "h"}
+    ).identify(c, certified=())
     report = out.documents["identification_report.json"]
     assert report["reason"] == "too thin"
     assert report["dag"] == {"hash": "h"}
@@ -1801,7 +2017,9 @@ def test_a_controls_error_is_a_note_and_the_battery_did_not_run(monkeypatch):
     install(monkeypatch, controls_error="no controls")
     decisions = record_decisions(monkeypatch)
     x, c = frames()
-    out = run.identify(block(), x, c, BUDGET, certified=())
+    out = analysis.Identification(spec=block(), x=x, budget=BUDGET).identify(
+        c, certified=()
+    )
     report = out.documents["identification_report.json"]
     assert report["notes"][0] == "controls could not run: no controls"
     assert len(report["notes"]) == 2
@@ -1821,7 +2039,9 @@ def test_a_single_treated_unit_is_neither_replicated_nor_subgrouped(
         strata=("region",),
         subgroups=(causal.Subgroup(column="region", values=("n",)),),
     )
-    out = run.identify(spec, x, c, BUDGET, certified=())
+    out = analysis.Identification(spec=spec, x=x, budget=BUDGET).identify(
+        c, certified=()
+    )
     falsification = out.documents["falsification_report.json"]
     assert falsification["replication"] == {"by_column": {}, "passed": None}
     assert "subgroups" not in out.documents["identification_report.json"]
@@ -1837,7 +2057,9 @@ def test_a_single_treated_unit_is_neither_replicated_nor_subgrouped(
 def test_without_strata_replication_is_not_attempted(monkeypatch):
     install(monkeypatch)
     x, c = frames()
-    out = run.identify(block(), x, c, BUDGET, certified=())
+    out = analysis.Identification(spec=block(), x=x, budget=BUDGET).identify(
+        c, certified=()
+    )
     falsification = out.documents["falsification_report.json"]
     assert falsification["replication"] == {"by_column": {}, "passed": None}
 
@@ -1846,7 +2068,9 @@ def test_the_weak_flag_of_the_adapter_reaches_the_tier(monkeypatch):
     install(monkeypatch, weak_after=True)
     decisions = record_decisions(monkeypatch)
     x, c = frames()
-    run.identify(block(), x, c, BUDGET, certified=())
+    analysis.Identification(spec=block(), x=x, budget=BUDGET).identify(
+        c, certified=()
+    )
     assert decisions[0].instrument is True
 
 
@@ -1856,7 +2080,9 @@ def test_declared_subgroups_are_estimated_and_reported(monkeypatch):
     spec = block(
         subgroups=(causal.Subgroup(column="region", values=("n", "s")),)
     )
-    out = run.identify(spec, x, c, BUDGET, certified=("subgroup_holm",))
+    out = analysis.Identification(spec=spec, x=x, budget=BUDGET).identify(
+        c, certified=("subgroup_holm",)
+    )
     report = out.documents["identification_report.json"]
     assert report["subgroups"]["gate"]["status"] == "gating"
     claims = out.documents["causal_claims.json"]
@@ -1868,16 +2094,16 @@ def test_declared_subgroups_are_estimated_and_reported(monkeypatch):
 def test_unnamed_gates_come_from_the_shipped_certificate_sorted(monkeypatch):
     install(monkeypatch)
     monkeypatch.setattr(
-        certified, "certificated", lambda: {"zeta", "alpha", "mid"}
+        certified.Certificates, "passed", lambda self: {"zeta", "alpha", "mid"}
     )
     decisions = record_decisions(monkeypatch)
     x, c = frames()
     spec = block(subgroups=(causal.Subgroup(column="region", values=("n",)),))
-    out = run.identify(spec, x, c, BUDGET)
+    out = analysis.Identification(spec=spec, x=x, budget=BUDGET).identify(c)
     assert decisions[0].certified == ("alpha", "mid", "zeta")
     claims = out.documents["causal_claims.json"]
     assert claims["certified_gates_used"] == ["alpha", "mid", "zeta"]
-    shipped = certified.gate(run.stratify)
+    shipped = certified.Gate.decide(strata.Strata.stratify)
     group = out.documents["identification_report.json"]["subgroups"]
     assert group["gate"]["status"] == shipped.status
 
@@ -1891,23 +2117,18 @@ def test_a_declared_dag_checks_the_set_and_the_reports_carry_the_extras(
     graph = scmle_dag(
         ("a", "t"), ("a", "y"), ("b", "t"), ("b", "y"), ("t", "y")
     )
-    out = run.identify(
-        block(),
-        x,
-        c,
-        BUDGET,
-        certified=(),
-        dag=graph,
-        dag_checks={"hash": "h"},
-        attestation_report={"applied": []},
-    )
+    out = analysis.Identification(
+        spec=block(), x=x, budget=BUDGET, dag=graph, checks={"hash": "h"}
+    ).identify(c, certified=(), attestations={"applied": []})
     assert decisions[0].checked is True
     report = out.documents["identification_report.json"]
     assert report["notes"] == []
     assert report["dag"] == {"hash": "h"}
     claims = out.documents["causal_claims.json"]
     assert claims["attestations"] == {"applied": []}
-    plain = run.identify(block(), x, c, BUDGET, certified=())
+    plain = analysis.Identification(spec=block(), x=x, budget=BUDGET).identify(
+        c, certified=()
+    )
     assert "dag" not in plain.documents["identification_report.json"]
     assert "attestations" not in plain.documents["causal_claims.json"]
 
@@ -1928,7 +2149,9 @@ def test_other_strategies_count_as_checked_and_use_their_own_gates(
         strategies=("randomized_diff",),
         assumptions=("randomized_assignment", "no_interference"),
     )
-    out = run.identify(spec, x, c, BUDGET, certified=())
+    out = analysis.Identification(spec=spec, x=x, budget=BUDGET).identify(
+        c, certified=()
+    )
     facts = decisions[0]
     assert facts.checked is True
     assert facts.interval == "coverage_randomized"
@@ -1947,7 +2170,9 @@ def test_the_multiverse_that_was_not_run_is_listed(monkeypatch):
         strategies=("backdoor_aipw", "randomized_diff"),
         assumptions=(*ASSUMPTIONS, "randomized_assignment"),
     )
-    out = run.identify(spec, x, c, BUDGET, certified=())
+    out = analysis.Identification(spec=spec, x=x, budget=BUDGET).identify(
+        c, certified=()
+    )
     report = out.documents["identification_report.json"]
     assert report["multiverse_not_run"] == ["randomized_diff"]
 
@@ -1955,7 +2180,9 @@ def test_the_multiverse_that_was_not_run_is_listed(monkeypatch):
 def test_without_an_eligible_strategy_identify_refuses_with_the_dag_findings():
     x, c = frames()
     spec = block(assumptions=("positivity",))
-    out = run.identify(spec, x, c, BUDGET, dag_checks={"hash": "h"})
+    out = analysis.Identification(
+        spec=spec, x=x, budget=BUDGET, checks={"hash": "h"}
+    ).identify(c)
     assert out.documents["identification_report.json"]["dag"] == {"hash": "h"}
     assert out.documents["causal_claims.json"]["status"] == "not_identified"
 
@@ -1964,16 +2191,16 @@ def test_design_only_documents_a_design_with_no_estimate(monkeypatch):
     adapter = install(monkeypatch)
     x = frames()[0]
     spec = block(strategies=("backdoor_aipw", "randomized_diff"))
-    out = run.diagnose(
-        spec,
-        x,
-        BUDGET,
+    out = analysis.Identification(
+        spec=spec,
+        x=x,
+        budget=BUDGET,
         seed=4,
         learner="boosted",
-        dag_checks={"hash": "h"},
-    )
+        checks={"hash": "h"},
+    ).diagnose()
     assert adapter.seen[0] == (4, "boosted", pytest.approx(0.01))
-    assert run.NOT_ESTIMATED == (
+    assert analysis.NOT_ESTIMATED == (
         "no estimate was computed on the confirmation set: it was not "
         "available to the run, or the claim could not be registered, so the "
         "claim is unverified. `identify` computes the estimate on the single "
@@ -1987,23 +2214,23 @@ def test_design_only_documents_a_design_with_no_estimate(monkeypatch):
         "estimate": None,
         "design": {"prepared": True},
         "multiverse_not_run": [],
-        "notes": [run.NOT_ESTIMATED],
+        "notes": [analysis.NOT_ESTIMATED],
         "dag": {"hash": "h"},
     }
     assert out.documents["falsification_report.json"] == {
         "ran": False,
-        "note": run.NOT_ESTIMATED,
+        "note": analysis.NOT_ESTIMATED,
     }
     assert out.documents["sensitivity_report.json"] == {
         "holds": None,
-        "note": run.NOT_ESTIMATED,
+        "note": analysis.NOT_ESTIMATED,
     }
     assert out.decision == tier.Assignment(
-        qualification.Tier.UNVERIFIED,
-        "identified",
-        dict.fromkeys(tier.CONDITIONS, False),
-        (run.NOT_ESTIMATED,),
-        "downgrade_tier",
+        tier=qualification.Tier.UNVERIFIED,
+        status="identified",
+        conditions=dict.fromkeys(tier.CONDITIONS, False),
+        reasons=(analysis.NOT_ESTIMATED,),
+        action="downgrade_tier",
     )
     claims = out.documents["causal_claims.json"]
     assert claims["tier"] == "unverified"
@@ -2021,24 +2248,31 @@ def test_design_only_documents_a_design_with_no_estimate(monkeypatch):
 def test_design_only_without_a_dag_check_has_no_dag_entry(monkeypatch):
     install(monkeypatch)
     x = frames()[0]
-    out = run.diagnose(block(), x, BUDGET)
+    out = analysis.Identification(spec=block(), x=x, budget=BUDGET).diagnose()
     assert "dag" not in out.documents["identification_report.json"]
 
 
 def test_design_only_refuses_like_identify(monkeypatch):
     x = frames()[0]
-    none = run.diagnose(
-        block(assumptions=("positivity",)), x, BUDGET, dag_checks={"hash": "h"}
-    )
+    none = analysis.Identification(
+        spec=block(assumptions=("positivity",)),
+        x=x,
+        budget=BUDGET,
+        checks={"hash": "h"},
+    ).diagnose()
     assert none.documents["identification_report.json"]["dag"] == {"hash": "h"}
     assert none.documents["causal_claims.json"]["status"] == "not_identified"
     install(monkeypatch, prepare_error="boom")
-    broken = run.diagnose(block(), x, BUDGET, dag_checks={"hash": "h"})
+    broken = analysis.Identification(
+        spec=block(), x=x, budget=BUDGET, checks={"hash": "h"}
+    ).diagnose()
     report = broken.documents["identification_report.json"]
     assert report["reason"] == "design could not be assessed: boom"
     assert report["dag"] == {"hash": "h"}
     install(monkeypatch, refusal_text="no overlap")
-    refused = run.diagnose(block(), x, BUDGET, dag_checks={"hash": "h"})
+    refused = analysis.Identification(
+        spec=block(), x=x, budget=BUDGET, checks={"hash": "h"}
+    ).diagnose()
     report = refused.documents["identification_report.json"]
     assert report["reason"] == "no overlap"
     assert report["dag"] == {"hash": "h"}
@@ -2061,7 +2295,7 @@ def test_the_declared_minimum_share_reaches_every_backdoor_estimate():
         retained=0.99,
         controls=(causal.Control(kind="exposure", variable="z"),),
     )
-    adapter = run.Backdoor(spec, x, 0, "linear", 0.01)
+    adapter = adjustment.Backdoor(spec, x, 0, "linear", 0.01)
     adapter.prepare()
     assert adapter.refusal is None
     with pytest.raises(ValueError, match=r"declared minimum share 0\.99"):
@@ -2075,7 +2309,7 @@ def test_the_declared_minimum_share_reaches_every_backdoor_estimate():
         retained=0.1,
         controls=(causal.Control(kind="exposure", variable="z"),),
     )
-    ok = run.Backdoor(lenient, x, 0, "linear", 0.01)
+    ok = adjustment.Backdoor(lenient, x, 0, "linear", 0.01)
     ok.prepare()
     assert ok.estimate(c, 0.95).n < len(c)
     assert ok.reckon(c, 0.95).n < len(c)
@@ -2092,23 +2326,23 @@ def test_the_boosted_learner_and_seed_reach_every_nuisance_fit():
             causal.Control(kind="exposure", variable="z"),
         ),
     )
-    adapter = run.Backdoor(spec, x, 5, "boosted", 0.01)
+    adapter = adjustment.Backdoor(spec, x, 5, "boosted", 0.01)
     adapter.prepare()
-    direct = aipw.prefit(x, ("a", "b"), "t", "y", 5, "boosted")
+    direct = aipw.Nuisances.fit(x, ("a", "b"), "t", "y", 5, "boosted")
     assert adapter.design["nuisance_digest"] == direct.digest
     assert adapter.design["learner"] == "boosted"
     assert (
         direct.digest
-        != aipw.prefit(x, ("a", "b"), "t", "y", 0, "boosted").digest
+        != aipw.Nuisances.fit(x, ("a", "b"), "t", "y", 0, "boosted").digest
     )
-    other = aipw.prefit(x, ("a", "b"), "t", "nco", 5, "boosted")
-    found = aipw.estimate(other, c, "t", "nco", "ATE", 0.9, 0.0, 0.5)
+    other = aipw.Nuisances.fit(x, ("a", "b"), "t", "nco", 5, "boosted")
+    found = other.estimate(c, "t", "nco", "ATE", 0.9, 0.0, 0.5)
     got = adapter.reckon(c, 0.9, "nco")
     assert (got.estimate, got.se) == (found.estimate, found.se)
-    exposure = aipw.prefit(x, ("a", "b"), "z", "y", 5, "boosted")
-    expected = aipw.estimate(exposure, c, "z", "y", "ATE", 0.9, 0.0, 0.5)
+    exposure = aipw.Nuisances.fit(x, ("a", "b"), "z", "y", 5, "boosted")
+    expected = exposure.estimate(c, "z", "y", "ATE", 0.9, 0.0, 0.5)
     tests = adapter.controls(c, 0.9)
-    assert tests[1] == battery.wald(
+    assert tests[1] == battery.Test.wald(
         "negative_exposure:z",
         "negative_exposure",
         expected.estimate,
@@ -2118,10 +2352,12 @@ def test_the_boosted_learner_and_seed_reach_every_nuisance_fit():
 
 def test_the_randomized_estimate_for_another_outcome_keeps_level_and_counts():
     spec = block(strategies=("randomized_diff",))
-    adapter = run.Experiment(spec, observational(300, 1), 0, "linear", 0.01)
+    adapter = adjustment.Experiment(
+        spec, observational(300, 1), 0, "linear", 0.01
+    )
     c = observational(600, 2)
     out = adapter.reckon(c, 0.8, "nco")
-    direct = aipw.contrast(c, "t", "nco", 0.8)
+    direct = aipw.Difference.contrast(c, "t", "nco", 0.8)
     assert (out.estimate, out.se, out.low, out.high, out.n) == (
         direct.estimate,
         direct.se,
@@ -2133,7 +2369,7 @@ def test_the_randomized_estimate_for_another_outcome_keeps_level_and_counts():
 
 
 def test_the_backdoor_adapter_names_the_missing_preparation_exactly():
-    adapter = run.Backdoor(
+    adapter = adjustment.Backdoor(
         backdoor_spec(), observational(100, 1), 0, "linear", 0.01
     )
     with pytest.raises(ValueError, match=r"^prepare\(\) must run first$"):
@@ -2144,17 +2380,19 @@ def test_the_backdoor_adapter_names_the_missing_preparation_exactly():
 
 def test_the_adapters_name_their_missing_declarations_exactly():
     frame = did_frame(1, 50)
-    did_adapter = run.Differences(did_spec(unit=None), frame, 0, "linear", 0.01)
+    did_adapter = scmle.causal.identification.run.panel.Differences(
+        did_spec(unit=None), frame, 0, "linear", 0.01
+    )
     with pytest.raises(
         ValueError, match=r"^did needs unit, time and adoption$"
     ):
         did_adapter.columns()
-    iv_adapter = run.Instrument(
+    iv_adapter = exogeneity.Instrument(
         iv_spec(instrument=None), iv_world(50, 1), 0, "linear", 0.01
     )
     with pytest.raises(ValueError, match=r"^iv needs an instrument$"):
         iv_adapter.fit(iv_world(50, 1), 0.95)
-    rd_adapter = run.Discontinuity(
+    rd_adapter = exogeneity.Discontinuity(
         rd_spec(cutoff=None), rd_world(50, 1), 0, "linear", 0.01
     )
     message = r"^rd needs a running variable and cutoff$"
@@ -2163,12 +2401,16 @@ def test_the_adapters_name_their_missing_declarations_exactly():
     with pytest.raises(ValueError, match=message):
         rd_adapter.fit(rd_world(50, 1), 0.95)
     panel = synthetic_panel()
-    synth_adapter = run.Synth(synth_spec(time=None), panel, 0, "linear", 0.01)
+    synth_adapter = scmle.causal.identification.run.panel.Synth(
+        synth_spec(time=None), panel, 0, "linear", 0.01
+    )
     with pytest.raises(ValueError, match=r"^synth needs unit and time$"):
         synth_adapter.estimate(panel, 0.95)
     two = panel.copy()
     two.loc[(two.u == 1) & (two.t >= 12), "d"] = 1.0
-    many = run.Synth(synth_spec(), two, 0, "linear", 0.01)
+    many = scmle.causal.identification.run.panel.Synth(
+        synth_spec(), two, 0, "linear", 0.01
+    )
     with pytest.raises(
         ValueError, match=r"^synthetic control needs exactly one treated unit$"
     ):
@@ -2177,7 +2419,9 @@ def test_the_adapters_name_their_missing_declarations_exactly():
 
 def test_the_synthetic_interval_limits_are_not_a_number():
     panel = synthetic_panel()
-    adapter = run.Synth(synth_spec(), panel, 0, "linear", 0.01)
+    adapter = scmle.causal.identification.run.panel.Synth(
+        synth_spec(), panel, 0, "linear", 0.01
+    )
     out = adapter.estimate(panel, 0.95)
     assert out.se != out.se
     assert out.low != out.low
@@ -2186,7 +2430,7 @@ def test_the_synthetic_interval_limits_are_not_a_number():
 
 def test_the_rd_design_reads_the_balance_covariates_from_x():
     frame = rd_world(500, 1).drop(columns="cov")
-    adapter = run.Discontinuity(rd_spec(), frame, 0, "linear", 0.01)
+    adapter = exogeneity.Discontinuity(rd_spec(), frame, 0, "linear", 0.01)
     with pytest.raises(KeyError, match="cov"):
         adapter.prepare()
 
@@ -2205,10 +2449,10 @@ def test_the_rd_bandwidth_sensitivity_is_compared_with_the_headline_on_a_null():
     other = frame.assign(
         y=0.3 * frame["x"] + rng.normal(scale=0.5, size=n),
     )
-    adapter = run.Discontinuity(rd_spec(), frame, 0, "linear", 0.01)
+    adapter = exogeneity.Discontinuity(rd_spec(), frame, 0, "linear", 0.01)
     adapter.prepare()
     out = adapter.sensitivity(other, 0.95)
-    fit = rd.estimate(other, "x", "y", 0.0, 0.95, adapter.bandwidth, ())
+    fit = rd.Estimate.fit(other, "x", "y", 0.0, 0.95, adapter.bandwidth, ())
     stable = [
         (row["low"] <= 0 <= row["high"]) == (fit.low <= 0 <= fit.high)
         for row in fit.sensitivity.values()
@@ -2217,7 +2461,7 @@ def test_the_rd_bandwidth_sensitivity_is_compared_with_the_headline_on_a_null():
     assert out["same_conclusion_at_all_multiples"] is all(stable)
     flipped = frame.assign(y=frame["y"] + 2.0 * (frame["x"] >= 0))
     jump = adapter.sensitivity(flipped, 0.95)
-    refit = rd.estimate(flipped, "x", "y", 0.0, 0.95, adapter.bandwidth, ())
+    refit = rd.Estimate.fit(flipped, "x", "y", 0.0, 0.95, adapter.bandwidth, ())
     assert jump["bandwidth_sensitivity"] == refit.sensitivity
     assert refit.low > 0
 
@@ -2228,7 +2472,9 @@ def small_effect_panel(tau):
 
 def test_the_did_sensitivity_holds_only_when_the_widened_interval_avoids_zero():
     spec = did_spec(sensitivity=causal.Confounding(multiple=0.01))
-    adapter = run.Differences(spec, did_frame(1, 100), 0, "linear", 0.01)
+    adapter = scmle.causal.identification.run.panel.Differences(
+        spec, did_frame(1, 100), 0, "linear", 0.01
+    )
     positive = adapter.sensitivity(small_effect_panel(0.5), 0.95)
     assert 0 < positive["low"] < 1
     assert positive["holds"] is True
@@ -2249,7 +2495,9 @@ def test_replication_goes_on_after_a_thin_or_failing_stratum_or_column():
     spec = block(strata=("region", "other"))
     thin = strata_frame(a=10, b=60, c=60)
     thin["other"] = ["p", "q"] * 65
-    out = run.replication(stub_for(spec), thin, 0.95, 1.0, 0.05)
+    out = strata.Strata(
+        adapter=stub_for(spec), rows=thin, level=0.95
+    ).replicate(1.0, 0.05)
     assert set(out["by_column"]["region"]["strata"]) == {
         "region=b",
         "region=c",
@@ -2257,14 +2505,18 @@ def test_replication_goes_on_after_a_thin_or_failing_stratum_or_column():
     failing = strata_frame(a=60, b=60, c=60)
     failing["bad"] = (failing["region"] == "a").astype(float)
     failing["other"] = ["p", "q"] * 90
-    out = run.replication(stub_for(spec), failing, 0.95, 1.0, 0.05)
+    out = strata.Strata(
+        adapter=stub_for(spec), rows=failing, level=0.95
+    ).replicate(1.0, 0.05)
     assert set(out["by_column"]["region"]["strata"]) == {
         "region=b",
         "region=c",
     }
     skipped = strata_frame(a=10, b=10, r=120)
     skipped["other"] = ["p", "q"] * 70
-    out = run.replication(stub_for(spec), skipped, 0.95, 1.0, 0.05)
+    out = strata.Strata(
+        adapter=stub_for(spec), rows=skipped, level=0.95
+    ).replicate(1.0, 0.05)
     assert out["by_column"]["region"] == {
         "skipped": "fewer than two usable strata"
     }
@@ -2274,7 +2526,9 @@ def test_replication_goes_on_after_a_thin_or_failing_stratum_or_column():
 def test_the_replication_level_is_the_one_asked_for():
     spec = block(strata=("region",))
     frame = strata_frame(a=60, b=60)
-    out = run.replication(stub_for(spec), frame, 0.95, 1.0, 0.01)
+    out = strata.Strata(
+        adapter=stub_for(spec), rows=frame, level=0.95
+    ).replicate(1.0, 0.01)
     assert out["by_column"]["region"]["alpha"] == 0.01
 
 
@@ -2283,9 +2537,9 @@ def test_a_subgroup_of_exactly_the_minimum_rows_is_estimated():
         subgroups=(causal.Subgroup(column="region", values=("a", "b")),)
     )
     adapter = stub_for(spec)
-    report = run.stratify(
-        adapter, strata_frame(a=50, b=49), 0.93, spec.subgroups
-    )
+    report = strata.Strata(
+        adapter=adapter, rows=strata_frame(a=50, b=49), level=0.93
+    ).stratify(spec.subgroups)
     first, second = report["hypotheses"]
     assert first["skipped"] is None
     assert first["n"] == 50
@@ -2295,15 +2549,15 @@ def test_a_subgroup_of_exactly_the_minimum_rows_is_estimated():
 
 def test_the_subgroup_family_level_is_the_exact_complement_of_the_level():
     spec = block(subgroups=(causal.Subgroup(column="region", values=("a",)),))
-    report = run.stratify(
-        stub_for(spec), strata_frame(a=60), 0.9877, spec.subgroups
-    )
+    report = strata.Strata(
+        adapter=stub_for(spec), rows=strata_frame(a=60), level=0.9877
+    ).stratify(spec.subgroups)
     assert report["alpha"] == pytest.approx(0.0123, abs=1e-12)
 
 
 def write_certificate(path, rows, passed=True):
     entry = {
-        "method_hash": certified.fingerprint(run.stratify),
+        "method_hash": certified.Gate.fingerprint(strata.Strata.stratify),
         "passed": passed,
         "min_certified_rows": rows,
     }
@@ -2317,7 +2571,7 @@ def test_the_certified_minimum_size_decides_which_subgroups_gate(
     write_certificate(store, 80)
     monkeypatch.setattr(certified, "SUBGROUP_STORE_PATH", store)
     found = {"hypotheses": [{"n": 100}, {"n": 80}, {"n": 79}, {"n": None}]}
-    run.certify(found, ("subgroup_holm",))
+    strata.Strata.certify(found, ("subgroup_holm",))
     assert found["gate"]["status"] == "gating"
     assert found["gate"]["rows"] == 80
     assert [r["certified_size"] for r in found["hypotheses"]] == [
@@ -2327,7 +2581,7 @@ def test_the_certified_minimum_size_decides_which_subgroups_gate(
         False,
     ]
     unnamed = {"hypotheses": [{"n": 80}, {"n": 79}]}
-    run.certify(unnamed, None)
+    strata.Strata.certify(unnamed, None)
     assert unnamed["gate"] == {
         "status": "gating",
         "reason": "family-wise error and power met their pre-registered floors",
@@ -2335,7 +2589,7 @@ def test_the_certified_minimum_size_decides_which_subgroups_gate(
     }
     assert [r["certified_size"] for r in unnamed["hypotheses"]] == [True, False]
     left_out = {"hypotheses": [{"n": 80}]}
-    run.certify(left_out, ("other",))
+    strata.Strata.certify(left_out, ("other",))
     assert left_out["gate"]["status"] == "descriptive"
     assert left_out["gate"]["rows"] == 80
     assert left_out["hypotheses"][0]["certified_size"] is False
@@ -2344,9 +2598,9 @@ def test_the_certified_minimum_size_decides_which_subgroups_gate(
 def test_a_refusal_from_the_design_keeps_the_dag_findings(monkeypatch):
     install(monkeypatch, refusal_text="not here")
     x, c = frames()
-    out = run.identify(
-        block(), x, c, BUDGET, certified=(), dag_checks={"hash": "h"}
-    )
+    out = analysis.Identification(
+        spec=block(), x=x, budget=BUDGET, checks={"hash": "h"}
+    ).identify(c, certified=())
     assert out.documents["identification_report.json"]["dag"] == {"hash": "h"}
 
 
@@ -2356,7 +2610,9 @@ def test_an_exposure_control_is_only_a_note_for_other_strategies(monkeypatch):
     spec = block(
         controls=(causal.Control(kind="exposure", variable="z"),),
     )
-    out = run.identify(spec, x, c, BUDGET, certified=())
+    out = analysis.Identification(spec=spec, x=x, budget=BUDGET).identify(
+        c, certified=()
+    )
     assert out.documents["identification_report.json"]["notes"] == [UNCHECKED]
     install(monkeypatch, strategy="iv")
     instrumental = block(
@@ -2371,7 +2627,9 @@ def test_an_exposure_control_is_only_a_note_for_other_strategies(monkeypatch):
         ),
         controls=(causal.Control(kind="exposure", variable="z"),),
     )
-    other = run.identify(instrumental, x, c, BUDGET, certified=())
+    other = analysis.Identification(
+        spec=instrumental, x=x, budget=BUDGET
+    ).identify(c, certified=())
     assert other.documents["identification_report.json"]["notes"] == [
         exposure_note("z")
     ]
@@ -2391,22 +2649,30 @@ def test_design_only_asks_the_declared_dag_about_the_adjustment_set(
         ("u", "t"),
         ("u", "y"),
     )
-    refused = run.diagnose(block(), x, BUDGET, dag=bad)
+    refused = analysis.Identification(
+        spec=block(), x=x, budget=BUDGET, dag=bad
+    ).diagnose()
     assert refused.documents["causal_claims.json"]["status"] == "not_identified"
     declared = block(dag="dag.json")
-    missing = run.diagnose(declared, x, BUDGET)
+    missing = analysis.Identification(
+        spec=declared, x=x, budget=BUDGET
+    ).diagnose()
     assert missing.documents["causal_claims.json"]["status"] == "not_identified"
     good = scmle_dag(("a", "t"), ("a", "y"), ("b", "t"), ("b", "y"), ("t", "y"))
-    kept = run.diagnose(declared, x, BUDGET, dag=good)
+    kept = analysis.Identification(
+        spec=declared, x=x, budget=BUDGET, dag=good
+    ).diagnose()
     assert kept.documents["causal_claims.json"]["status"] == "identified"
     assert kept.documents["causal_claims.json"]["strategy"] == "backdoor_aipw"
 
 
 def test_the_family_level_keeps_the_denominator_limit_of_a_billion():
     spec = block(subgroups=(causal.Subgroup(column="region", values=("a",)),))
-    report = run.stratify(
-        stub_for(spec), strata_frame(a=60), 0.9894368340493388, spec.subgroups
-    )
+    report = strata.Strata(
+        adapter=stub_for(spec),
+        rows=strata_frame(a=60),
+        level=0.9894368340493388,
+    ).stratify(spec.subgroups)
     assert report["alpha"] == 0.0105631659506612
 
 

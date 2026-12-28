@@ -14,22 +14,24 @@ def scan_of(frame, eps_key=0.0, eps_null=0.0, size=3, meter=None):
     db = ingest_worlds.new_database("g")
     ingest_worlds.load(db, "t", frame)
     source = profile.Sql(db.factory, meter)
-    table = profile.survey(source, "t")
+    table = profile.Census.survey(source, "t")
     return (
         source,
         table,
-        grain.keysearch(source, table, eps_key, eps_null, size),
+        grain.Lattice(
+            source=source, table=table, tolerance=eps_key, null=eps_null
+        ).search(size=size),
     )
 
 
 def test_unit_text_parsing():
-    assert grain.grains("customer-month") == ("customer", "month")
-    assert grain.grains("one row per customers per Month") == (
+    assert grain.Unit(text="customer-month").grains() == ("customer", "month")
+    assert grain.Unit(text="one row per customers per Month").grains() == (
         "customer",
         "month",
     )
-    assert grain.tokenize("customerID") == ("customer", "id")
-    assert grain.tokenize("order_items") == ("order", "item")
+    assert grain.Unit.tokenize("customerID") == ("customer", "id")
+    assert grain.Unit.tokenize("order_items") == ("order", "item")
 
 
 def test_single_and_composite_keys_are_found_minimal():
@@ -90,8 +92,8 @@ def test_hopeless_sets_cost_no_query():
     frame = pandas.DataFrame({"a": [0, 1] * 50, "b": [0, 1, 2, 3] * 25})
     source, table = scan_of(frame)[:2]
     before = source.queries
-    assert not grain.feasible(table, ("a", "b"), 0.0)
-    grain.keysearch(source, table)
+    assert not grain.Lattice(table=table, tolerance=0.0).feasible(("a", "b"))
+    grain.Lattice(source=source, table=table).search()
     assert source.queries == before
 
 
@@ -104,10 +106,10 @@ def test_budget_stops_the_lattice_at_a_level_boundary():
     db = ingest_worlds.new_database("gb")
     ingest_worlds.load(db, "t", frame)
     source = profile.Sql(db.factory, meter)
-    table = profile.survey(source, "t")
+    table = profile.Census.survey(source, "t")
     tight = budget.Meter(budget.Budget(queries=0))
     source.meter = tight
-    scan = grain.keysearch(source, table)
+    scan = grain.Lattice(source=source, table=table).search()
     assert scan.partial
     assert scan.done == 1
     assert tight.stops[0].unit == "level 2"
@@ -118,18 +120,18 @@ def test_budget_stops_the_lattice_at_a_level_boundary():
 def test_unit_verdict_matches_construction(unit, shape):
     db, table = ingest_worlds.grain_world(7, shape)
     source = db.source()
-    profiled = profile.survey(source, table)
-    scan = grain.keysearch(source, profiled)
-    verdict = grain.judge(source, profiled, unit, scan)
+    profiled = profile.Census.survey(source, table)
+    scan = grain.Lattice(source=source, table=profiled).search()
+    verdict = grain.Verdict.judge(source, profiled, unit, scan)
     assert verdict.verdict == ingest_worlds.expected_verdict(unit, shape)
 
 
 def test_unmapped_unit_words_are_unknown_and_asked():
     db, table = ingest_worlds.grain_world(7, "customers")
     source = db.source()
-    profiled = profile.survey(source, table)
-    scan = grain.keysearch(source, profiled)
-    verdict = grain.judge(source, profiled, "warehouse-shift", scan)
+    profiled = profile.Census.survey(source, table)
+    scan = grain.Lattice(source=source, table=profiled).search()
+    verdict = grain.Verdict.judge(source, profiled, "warehouse-shift", scan)
     assert verdict.verdict == grain.UNKNOWN
     assert verdict.blocks
     assert len(verdict.questions) == 2
@@ -138,7 +140,7 @@ def test_unmapped_unit_words_are_unknown_and_asked():
 def test_no_key_at_tolerance_is_unknown():
     frame = pandas.DataFrame({"customer_id": [1, 1, 2, 2], "x": [0, 0, 1, 1]})
     source, table, scan = scan_of(frame)
-    verdict = grain.judge(source, table, "customer", scan)
+    verdict = grain.Verdict.judge(source, table, "customer", scan)
     assert verdict.verdict == grain.UNKNOWN
 
 
@@ -147,15 +149,19 @@ def test_coarser_is_never_match_across_tolerances():
         for seed in range(8):
             db, table = ingest_worlds.grain_world(seed, "customers")
             source = db.source()
-            profiled = profile.survey(source, table)
-            scan = grain.keysearch(source, profiled, eps_key=eps)
-            verdict = grain.judge(source, profiled, "customer-month", scan)
+            profiled = profile.Census.survey(source, table)
+            scan = grain.Lattice(
+                source=source, table=profiled, tolerance=eps
+            ).search()
+            verdict = grain.Verdict.judge(
+                source, profiled, "customer-month", scan
+            )
             assert verdict.verdict != grain.MATCH
 
 
 def test_invalid_tolerances_are_rejected():
     source, table = scan_of(pandas.DataFrame({"a": [1, 2]}))[:2]
     with pytest.raises(ValueError):
-        grain.keysearch(source, table, eps_key=1.5)
+        grain.Lattice(source=source, table=table, tolerance=1.5).search()
     with pytest.raises(ValueError):
-        grain.keysearch(source, table, max_size=0)
+        grain.Lattice(source=source, table=table).search(size=0)

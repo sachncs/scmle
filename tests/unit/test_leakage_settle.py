@@ -4,7 +4,7 @@ A wide table of legitimately strong columns (each a noisy reading of the
 latent the outcome thresholds, so each is matched by the rest of its table,
 `hypotheses.rival`) asks for every permutation on every column: APSFailure
 (OpenML 41138) was declined whole for it, 168 columns unchecked. Its columns
-cannot be suspects, which `report.weigh` knows without a permutation, so the
+cannot be suspects, which `report.Trial.weigh` knows without a permutation, so the
 scan stops them before drawing and fits its limit; a real leak among them is
 still a suspect.
 """
@@ -61,8 +61,8 @@ def run(frame: pandas.DataFrame, share: float | None) -> screen.Screen:
         ).measure()
         assert demand is not None
         limit = demand.seconds * share
-    return screen.screen(
-        frame, TARGET, "classification", cfg, names, limit=limit
+    return screen.Scanner(target=TARGET, task="classification", cfg=cfg).screen(
+        frame, names, limit=limit
     )
 
 

@@ -48,33 +48,32 @@ def wide(seed=0, rows=300, columns=10, classes=3, leaky=False):
 
 
 def run_screen(frame, budget):
-    return screen.vet(
+    return screen.Vetting.certified("y", "classification", 7).vet(
         frame,
-        "y",
-        "classification",
         [c for c in frame.columns if c != "y"],
-        7,
         time_budget_seconds=budget,
     )
 
 
 def test_the_share_is_a_fraction_of_the_budget_in_seconds():
-    assert screen.share(None) is None
-    assert screen.share(120) == pytest.approx(120 * screen.SCREEN_SHARE)
+    assert screen.Budget(seconds=None).share() is None
+    assert screen.Budget(seconds=120).share() == pytest.approx(
+        120 * screen.SCREEN_SHARE
+    )
     assert screen.SCREEN_SHARE == 0.15
 
 
 def test_the_cost_of_a_scan_grows_with_its_rows():
-    small = screen.cost("classification", 1000, 50_000)
-    large = screen.cost("classification", 2000, 50_000)
+    small = screen.Cost(rows=1000).scan("classification", 50_000)
+    large = screen.Cost(rows=2000).scan("classification", 50_000)
     assert large - screen.SCAN_SECONDS == pytest.approx(
         2 * (small - screen.SCAN_SECONDS)
     )
-    assert screen.cost("regression", 2000, 50_000) < large
+    assert screen.Cost(rows=2000).scan("regression", 50_000) < large
     # The old cap let 0.15 B x 25,000 fits through whatever the rows; at
     # 2000 rows that work is predicted to take longer than the share.
     fits = int(60 * screen.SCREEN_SHARE * screen.FITS_PER_SECOND)
-    assert screen.cost("classification", 2000, fits) > 60 * 0.15
+    assert screen.Cost(rows=2000).scan("classification", fits) > 60 * 0.15
 
 
 def demands(frame):
@@ -83,7 +82,7 @@ def demands(frame):
     real = screen.Workload(
         frame=frame, target="y", task="classification", cfg=cfg, names=features
     ).measure()
-    copy = plants.table(frame, "y", 7, continuous=False)
+    copy = plants.Plants(seed=7, continuous=False).table(frame, "y")
     names = [*features, *plants.DEFECTS]
     probe = screen.Workload(
         frame=copy, target="y", task="classification", cfg=cfg, names=names
@@ -104,7 +103,7 @@ def test_the_real_and_probe_scans_share_one_allowance():
     frame = wide(classes=2, columns=6)
     real, probe = demands(frame)
     total = real.seconds + probe.seconds
-    assert total <= screen.share(LARGE_BUDGET)
+    assert total <= screen.Budget(seconds=LARGE_BUDGET).share()
     assert run_screen(frame, LARGE_BUDGET).probe
     squeezed = (real.seconds + probe.seconds / 2) / screen.SCREEN_SHARE
     partial = run_screen(frame, squeezed)
@@ -160,7 +159,7 @@ def test_no_budget_means_no_cap_beyond_the_permutation_limit():
 
 
 def test_a_table_declined_for_too_many_permutations_is_loud(monkeypatch):
-    monkeypatch.setattr(screen, "MAX_PERMUTATIONS", 300)
+    monkeypatch.setattr(screen.scanner, "MAX_PERMUTATIONS", 300)
     report = run_screen(wide(leaky=True), None)
     assert report.unchecked and "permutation limit" in report.warning
 

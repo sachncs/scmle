@@ -92,9 +92,14 @@ def test_table_statistics_are_aggregate_queries_run_in_the_source(
     )
     log = recorded(monkeypatch)
     source = db.source()
-    catalog = profile.inventory(source, ["customer", "fact"])
-    scans = {t.name: grain.keysearch(source, t) for t in catalog.tables}
-    graph = joins.discover(source, catalog, scans)
+    catalog = profile.Catalog.inventory(source, ["customer", "fact"])
+    scans = {
+        t.name: grain.Lattice(source=source, table=t).search()
+        for t in catalog.tables
+    }
+    graph = joins.Discovery(
+        source=source, catalog=catalog, scans=scans
+    ).discover()
     assert catalog.table("fact").rows == 100
     assert any(s.keys for s in scans.values())
     assert any(link.child_columns == ("customer_id",) for link in graph.links)

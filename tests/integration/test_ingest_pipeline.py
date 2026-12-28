@@ -12,11 +12,14 @@ from scmle.assurance.admissibility import provenance
 from scmle.assurance.ingest import asof_view
 from scmle.assurance.ingest import profile
 from scmle.assurance.ingest import reconcile
-from scmle.assurance.ingest import synthesize
 import scmle.assurance.ingest.budget
 import scmle.assurance.ingest.plan
+from scmle.assurance.ingest.synthesize import evaluation
+from scmle.assurance.ingest.synthesize import grammar
+from scmle.assurance.ingest.synthesize import selection
 from scmle.contracts import qualification
 from scmle.data.readers import connectors
+from scmle.data.relational import stores
 
 SEED = 20240601
 
@@ -74,7 +77,7 @@ def frame_of(db, table, order):
     connector = connectors.Database(
         ingest_worlds.URI, f"SELECT * FROM {table} ORDER BY {order}", db.factory
     )
-    return profile.untorn(connector, 100).frame
+    return profile.Reading.untorn(connector, 100).frame
 
 
 def run_pipeline(db, tmp_path):
@@ -90,15 +93,17 @@ def run_pipeline(db, tmp_path):
     )
     summary = plan.execute()
     note = provenance.Attestation(
-        "A. Owner",
-        "data owner",
-        "recorded at commit",
-        "log table",
-        "2024-01-01",
-        "scope",
-        "2099-01-01",
+        attestor="A. Owner",
+        role="data owner",
+        statement="recorded at commit",
+        evidence="log table",
+        date="2024-01-01",
+        scope="scope",
+        expires="2099-01-01",
     )
-    rule = asof_view.Timing(asof_view.TRANSACTION, "recorded", 0.0, note)
+    rule = asof_view.Transaction(
+        recorded="recorded", delay=0.0, attestation=note
+    )
     orders = asof_view.View(
         frame_of(db, "orders", "order_id"),
         "customer_id",
@@ -116,22 +121,29 @@ def run_pipeline(db, tmp_path):
     dim = asof_view.View(
         frame_of(db, "customers", "customer_id"),
         "customer_id",
-        asof_view.Timing(asof_view.NON_VERSIONED),
+        asof_view.Unversioned(),
         name="customers_now",
     )
     targets = pandas.DataFrame(
         {"customer_id": numpy.arange(40), "moment": numpy.full(40, 70.0)}
     )
-    source = synthesize.Source(orders, "customer_id")
-    found = synthesize.synthesize(
-        targets,
-        "moment",
-        [source, synthesize.Source(dim, "customer_id", synthesize.PARENT)],
-        [synthesize.Nest(source, events, "order_id")],
-        lag_days=1.0,
+    source = grammar.Source(view=orders, anchor="customer_id")
+    found = selection.Selection.synthesize(
+        evaluation.Context(
+            targets=targets,
+            moment="moment",
+            sources=[
+                source,
+                grammar.Source(
+                    view=dim, anchor="customer_id", role=grammar.PARENT
+                ),
+            ],
+            nests=[grammar.Nest(mid=source, leaf=events, link="order_id")],
+            lag=1.0,
+        )
     )
-    table = synthesize.lineage(found, 1.0, [orders, events, dim])
-    report = reconcile.crosscheck(
+    table = found.lineage(1.0, [orders, events, dim])
+    report = reconcile.Report.crosscheck(
         db.source(),
         frame_of(db, "customers", "customer_id"),
         "customers",
@@ -257,7 +269,7 @@ def test_cli_source_is_read_only(tmp_path):
     keeper.execute("INSERT INTO t VALUES (1)")
     keeper.commit()
     keeper.close()
-    connection = scmle.assurance.ingest.plan.opener(path)()
+    connection = stores.Store.opener(path)()
     try:
         connection.execute("INSERT INTO t VALUES (2)")
     except sqlite3.OperationalError:

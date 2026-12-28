@@ -48,7 +48,9 @@ def open_loop(tmp_path, policy=None, hooks=None, **kwargs):
         CHARTER,
         policy or make_policy(),
         hooks=hooks,
-        verification_keys={deployment_ledger.thumbprint(HUMAN_KEY): HUMAN_KEY},
+        verification_keys={
+            deployment_ledger.Grant.thumbprint(HUMAN_KEY): HUMAN_KEY
+        },
         system_keys=[SYSTEM_KEY],
         today=lambda: TODAY,
         **kwargs,
@@ -753,7 +755,9 @@ def test_an_expired_attestation_no_longer_allows(tmp_path):
         tmp_path / "d",
         CHARTER,
         make_policy(),
-        verification_keys={deployment_ledger.thumbprint(HUMAN_KEY): HUMAN_KEY},
+        verification_keys={
+            deployment_ledger.Grant.thumbprint(HUMAN_KEY): HUMAN_KEY
+        },
         system_keys=[SYSTEM_KEY],
         today=lambda: clock["today"],
     )
@@ -773,7 +777,9 @@ def single_use_loop(tmp_path):
         tmp_path / "d",
         CHARTER,
         make_policy(),
-        verification_keys={deployment_ledger.thumbprint(HUMAN_KEY): HUMAN_KEY},
+        verification_keys={
+            deployment_ledger.Grant.thumbprint(HUMAN_KEY): HUMAN_KEY
+        },
         system_keys=[SYSTEM_KEY],
         today=lambda: TODAY,
         single_use_attestations=True,
@@ -854,7 +860,7 @@ def test_a_rollback_proposal_never_lowers_an_infinite_tau(tmp_path):
     loop.tau = math.inf
     loop.watch = {
         "previous": "v1",
-        "process": types.SimpleNamespace(crossed=True, e_value=50.0),
+        "process": types.SimpleNamespace(crossed=True, evidence=50.0),
     }
     loop.propose()
     assert math.isinf(loop.tau)

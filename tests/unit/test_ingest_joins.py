@@ -12,13 +12,18 @@ from scmle.assurance.ingest import profile
 
 def graph_of(db, tables, declared=(), eps_fk=0.0):
     source = db.source()
-    catalog = profile.inventory(source, tables)
-    scans = {t.name: grain.keysearch(source, t) for t in catalog.tables}
+    catalog = profile.Catalog.inventory(source, tables)
+    scans = {
+        t.name: grain.Lattice(source=source, table=t).search()
+        for t in catalog.tables
+    }
     return (
         source,
         catalog,
         scans,
-        joins.discover(source, catalog, scans, declared, eps_fk),
+        joins.Discovery(
+            source=source, catalog=catalog, scans=scans, tolerance=eps_fk
+        ).discover(declared=declared),
     )
 
 
@@ -74,13 +79,27 @@ def test_partial_containment_is_candidate_or_absent():
 
 
 def test_declared_key_is_accepted_and_violation_is_flagged():
-    declared = (joins.Reference("fact", ("qty",), "customer", ("id",)),)
+    declared = (
+        joins.Reference(
+            child="fact",
+            child_columns=("qty",),
+            parent="customer",
+            parent_columns=("id",),
+        ),
+    )
     db = two_tables(child_col="qty")
     graph = graph_of(db, ["customer", "fact"], declared)[3]
     link = find(graph, "qty")[0]
     assert link.declared and link.decision == joins.ACCEPTED
     bad = two_tables(child_values=numpy.arange(1, 101) + 30)
-    broken = (joins.Reference("fact", ("customer_id",), "customer", ("id",)),)
+    broken = (
+        joins.Reference(
+            child="fact",
+            child_columns=("customer_id",),
+            parent="customer",
+            parent_columns=("id",),
+        ),
+    )
     graph = graph_of(bad, ["customer", "fact"], broken)[3]
     link = find(graph, "customer_id")[0]
     assert link.decision == joins.VIOLATED
@@ -123,7 +142,9 @@ def test_many_to_many_is_reported_and_never_accepted():
         db, "b", pandas.DataFrame({"id": range(30), "tag": [0, 1, 2] * 10})
     )
     source, catalog, scans, graph = graph_of(db, ["a", "b"])
-    found = joins.overlap(source, catalog, scans)
+    found = joins.Discovery(
+        source=source, catalog=catalog, scans=scans
+    ).overlap()
     assert [link.cardinality for link in found] == [joins.MANY_TO_MANY]
     assert not found[0].joinable
     assert all(link.child_columns != ("tag",) for link in graph.accepted())
@@ -143,15 +164,20 @@ def many_to_many_world():
 def test_many_to_many_charges_the_budget_per_pair_and_stops_at_a_boundary():
     db = many_to_many_world()
     plain = db.source()
-    catalog = profile.inventory(plain, ["a", "b", "c"])
-    scans = {t.name: grain.keysearch(plain, t) for t in catalog.tables}
-    free = joins.overlap(plain, catalog, scans)
+    catalog = profile.Catalog.inventory(plain, ["a", "b", "c"])
+    scans = {
+        t.name: grain.Lattice(source=plain, table=t).search()
+        for t in catalog.tables
+    }
+    free = joins.Discovery(source=plain, catalog=catalog, scans=scans).overlap()
     assert len(free) == 3
 
     # room for exactly one pair (60 rows scanned, two queries)
     meter = budget.Meter(budget.Budget(scanned=60))
     limited = profile.Sql(db.factory, meter)
-    found = joins.overlap(limited, catalog, scans)
+    found = joins.Discovery(
+        source=limited, catalog=catalog, scans=scans
+    ).overlap()
     assert len(found) == 1
     assert meter.rows == 60
     assert [stop.stage for stop in meter.stops] == ["many_to_many"]
@@ -162,24 +188,42 @@ def test_many_to_many_charges_the_budget_per_pair_and_stops_at_a_boundary():
 def test_many_to_many_without_a_meter_or_with_room_is_unchanged():
     db = many_to_many_world()
     plain = db.source()
-    catalog = profile.inventory(plain, ["a", "b", "c"])
-    scans = {t.name: grain.keysearch(plain, t) for t in catalog.tables}
+    catalog = profile.Catalog.inventory(plain, ["a", "b", "c"])
+    scans = {
+        t.name: grain.Lattice(source=plain, table=t).search()
+        for t in catalog.tables
+    }
     meter = budget.Meter(budget.Budget())
     roomy = profile.Sql(db.factory, meter)
-    assert len(joins.overlap(roomy, catalog, scans)) == 3
+    assert (
+        len(
+            joins.Discovery(
+                source=roomy, catalog=catalog, scans=scans
+            ).overlap()
+        )
+        == 3
+    )
     assert not meter.partial
 
 
 def test_paths_go_up_and_down_to_depth_two_without_revisiting():
     jw = ingest_worlds.surrogate_world(4)
     source = jw.db.source()
-    catalog = profile.inventory(source, jw.tables)
-    scans = {t.name: grain.keysearch(source, t) for t in catalog.tables}
+    catalog = profile.Catalog.inventory(source, jw.tables)
+    scans = {
+        t.name: grain.Lattice(source=source, table=t).search()
+        for t in catalog.tables
+    }
     declared = tuple(
-        joins.Reference(c, (col,), p, ("id",)) for c, col, p in jw.truth
+        joins.Reference(
+            child=c, child_columns=(col,), parent=p, parent_columns=("id",)
+        )
+        for c, col, p in jw.truth
     )
-    graph = joins.discover(source, catalog, scans, declared)
-    found = joins.paths(graph, "fact", 2)
+    graph = joins.Discovery(
+        source=source, catalog=catalog, scans=scans
+    ).discover(declared=declared)
+    found = graph.paths("fact", 2)
     assert found
     assert all(len(p) <= 2 for p in found)
     for path in found:
@@ -188,11 +232,9 @@ def test_paths_go_up_and_down_to_depth_two_without_revisiting():
             assert step.source == seen[-1]
             seen.append(step.target)
         assert len(set(seen)) == len(seen)
-    assert joins.paths(graph, "fact", 0) == []
+    assert graph.paths("fact", 0) == []
     assert {p[0].direction for p in found} == {"up"}
-    assert {p[0].direction for p in joins.paths(graph, "customer", 1)} == {
-        "down"
-    }
+    assert {p[0].direction for p in graph.paths("customer", 1)} == {"down"}
 
 
 def test_surrogate_worlds_have_no_spurious_accepts():
@@ -208,9 +250,9 @@ def test_surrogate_worlds_have_no_spurious_accepts():
 
 
 def test_name_supports_rules():
-    assert joins.corroborated(("customer_id",), "customer", ("id",))
-    assert joins.corroborated(("customer_id",), "customers", ("id",))
-    assert joins.corroborated(("user_id",), "accounts", ("user_id",))
-    assert not joins.corroborated(("qty",), "customer", ("id",))
-    assert not joins.corroborated(("label",), "account", ("label",))
-    assert joins.corroborated(("a", "b"), "t", ("a", "b"))
+    assert grain.Unit.corroborated(("customer_id",), "customer", ("id",))
+    assert grain.Unit.corroborated(("customer_id",), "customers", ("id",))
+    assert grain.Unit.corroborated(("user_id",), "accounts", ("user_id",))
+    assert not grain.Unit.corroborated(("qty",), "customer", ("id",))
+    assert not grain.Unit.corroborated(("label",), "account", ("label",))
+    assert grain.Unit.corroborated(("a", "b"), "t", ("a", "b"))

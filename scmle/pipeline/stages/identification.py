@@ -9,7 +9,8 @@ from scmle.assurance.framing import draft
 from scmle.assurance.ledger import confirm
 from scmle.assurance.ledger import governed
 from scmle.causal import claim
-import scmle.causal.identification.run
+import scmle.causal.identification.run.analysis
+import scmle.causal.identification.run.documents
 from scmle.pipeline import engine
 from scmle.pipeline import products
 from scmle.pipeline.stages import qualification
@@ -109,17 +110,17 @@ class Identification(qualification.Qualification):
         block = charter.estimand.causal
         if block is None:
             return None
+        primary = claim.Claim.identified(block, charter.budget, graph)
+        if primary is None:
+            return None
         frame = view.features.copy()
         frame[board.services.spec.data.target] = view.target
-        return claim.rig(
-            block,
+        return primary.docket(
             frame,
             board.services.spec.data.target,
-            charter.budget,
-            dag=graph,
             seed=charter.seed,
-            dag_report=found.dag,
-            charter_hash=charter.digest,
+            checks=found.dag,
+            scope=charter.digest,
         )
 
     def identify(
@@ -157,13 +158,13 @@ class Identification(qualification.Qualification):
         if block is None:
             return None
         documents = run.confirmation.documents
-        if claim.CLAIM_FILE in documents:
-            claims = documents[claim.CLAIM_FILE]
+        if claim.FILE in documents:
+            claims = documents[claim.FILE]
             board.journal.emit(
                 "identification.completed",
                 f"causal claim status {claims['status']}, tier {claims['tier']}"
                 " (estimated on the single opening of C)",
-                tuple(scmle.causal.identification.run.DOCUMENTS),
+                tuple(scmle.causal.identification.run.documents.DOCUMENTS),
                 {
                     "status": claims["status"],
                     "tier": claims["tier"],
@@ -173,14 +174,14 @@ class Identification(qualification.Qualification):
             return Estimand(claims["status"], claims["tier"], estimated=True)
         frame = view.features.copy()
         frame[board.services.spec.data.target] = view.target
-        outcome = scmle.causal.identification.run.diagnose(
-            block,
-            frame,
-            charter.budget,
+        outcome = scmle.causal.identification.run.analysis.Identification(
+            spec=block,
+            x=frame,
+            budget=charter.budget,
             dag=graph,
             seed=charter.seed,
-            dag_checks=found.dag,
-        )
+            checks=found.dag,
+        ).diagnose()
         for name, document in outcome.documents.items():
             board.journal.write(name, document)
         claims = outcome.documents["causal_claims.json"]

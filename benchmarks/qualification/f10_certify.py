@@ -45,7 +45,7 @@ Gates (`R` is the replicate count):
 * size_synth: with no effect, the share of placebo-in-space rejections at
   `p <= 0.05` has upper bound `<= 0.05` (`R = 500`); power at an effect of 3
   is filed over `SYNTH_POWER_REPLICATES = 60` runs.
-* overlap: the overlap gate (`aipw.propensities`) refuses valid overlap
+* overlap: the overlap gate (`aipw.Overlap.report`) refuses valid overlap
   (minimum propensity 0.5 and 0.1) with upper bound `<= 0.05` in each
   setting and flags the two worst settings (0.02 and 0.005) with recall
   lower bound `>= 0.8` (`R = 2000` per setting); coverage and effective
@@ -63,11 +63,11 @@ Gates (`R` is the replicate count):
 * sensitivity_did: with a linear differential trend, the relative-magnitudes
   interval at `M = 1` covers the truth with lower bound `>= 0.93` (`R =
   500`); `M = 0` is reported.
-* false_confirm: through `run.identify` with every gate marked certified and
-  a declared DAG, the share of runs that reach `confirmed` when a hidden
-  confounder is shared with the negative control (`R = 300`) has upper
-  bound `<= 0.05`. The unshared-confounder blind spot and the clean world
-  are reported, not gated.
+* false_confirm: through `Identification.identify` with every gate marked
+  certified and a declared DAG, the share of runs that reach `confirmed`
+  when a hidden confounder is shared with the negative control (`R = 300`)
+  has upper bound `<= 0.05`. The unshared-confounder blind spot and the
+  clean world are reported, not gated.
 
 Amendment 2026-11-19. The first certificates compared point estimates
 with `level + 2 sqrt(level (1 - level) / R)` (size_synth, the four alarm
@@ -105,10 +105,10 @@ from scmle.causal.identification import certified
 from scmle.causal.identification import did
 from scmle.causal.identification import iv
 from scmle.causal.identification import rd
-from scmle.causal.identification import run
 from scmle.causal.identification import select
 from scmle.causal.identification import sensitivity
 from scmle.causal.identification import synth
+from scmle.causal.identification.run import analysis
 import scmle.certificates
 from scmle.evaluation import coverage
 
@@ -410,12 +410,12 @@ def gate_selector(replicates: int, base: int = 0) -> dict[str, Any]:
         )
 
     refused = sum(
-        select.select(build(stream(base, i), eligible=False)).status
+        select.Plan.select(build(stream(base, i), eligible=False)).status
         == select.NOT_IDENTIFIED
         for i in range(replicates)
     )
     kept_ok = sum(
-        select.select(build(stream(base, i, 1), eligible=True)).status
+        select.Plan.select(build(stream(base, i, 1), eligible=True)).status
         == select.IDENTIFIED
         for i in range(replicates)
     )
@@ -460,8 +460,8 @@ def aipw_world(
         c = f10_generators.backdoor(
             stream(base, i, 1), 1500, nonlinear=nonlinear
         )
-        nuisances = aipw.prefit(x, cols, "t", "y", i, learner)
-        out = aipw.estimate(nuisances, c, "t", "y", estimand, LEVEL)
+        nuisances = aipw.Nuisances.fit(x, cols, "t", "y", i, learner)
+        out = nuisances.estimate(c, "t", "y", estimand, LEVEL)
         covered.append(out.low <= AIPW_TRUE_EFFECT <= out.high)
         z.append((out.estimate - AIPW_TRUE_EFFECT) / out.se)
     return name, coverage_row(covered, z)
@@ -525,7 +525,7 @@ def gate_coverage_randomized(replicates: int, base: int = 0) -> dict[str, Any]:
     covered = []
     for i in range(replicates):
         frame = f10_generators.randomized(stream(base, i), 800)
-        out = aipw.contrast(frame, "t", "y", LEVEL)
+        out = aipw.Difference.contrast(frame, "t", "y", LEVEL)
         covered.append(out.low <= AIPW_TRUE_EFFECT <= out.high)
     result: dict[str, Any] = {"coverage": coverage_row(covered)}
     result["passed"] = verdict("coverage_randomized", result)
@@ -553,7 +553,7 @@ def gate_coverage_did(replicates: int, base: int = 0) -> dict[str, Any]:
             frame = f10_generators.panel(
                 stream(base, i), 100, 100, second_group=second
             )
-            out = did.estimate(frame, "id", "t", "g", "y", LEVEL)
+            out = did.Estimate.fit(frame, "id", "t", "g", "y", LEVEL)
             covered.append(out.low <= DID_TRUE_EFFECT <= out.high)
             z.append((out.estimate - DID_TRUE_EFFECT) / out.se)
         rows[name] = coverage_row(covered, z)
@@ -575,10 +575,10 @@ def gate_coverage_iv(replicates: int, base: int = 0) -> dict[str, Any]:
     covered = []
     weak = 0
     for i in range(replicates):
-        out = iv.estimate(
+        out = iv.Estimate.fit(
             f10_generators.iv(stream(base, i), 500, 1.0), "d", "y", "z"
         )
-        covered.append(not out.excludes(2.0))
+        covered.append(not out.region().excludes(2.0))
         weak += out.weak
     result: dict[str, Any] = {
         "coverage": coverage_row(covered),
@@ -600,7 +600,7 @@ def gate_coverage_rd(replicates: int, base: int = 0) -> dict[str, Any]:
     """
     covered, z = [], []
     for i in range(replicates):
-        out = rd.estimate(
+        out = rd.Estimate.fit(
             f10_generators.discontinuity(stream(base, i), 1500), "x", "y", 0.0
         )
         covered.append(out.low <= 1.0 <= out.high)
@@ -623,13 +623,13 @@ def gate_iv_strength(replicates: int, base: int = 0) -> dict[str, Any]:
     """
     covered, flagged = [], 0
     for i in range(replicates):
-        out = iv.estimate(
+        out = iv.Estimate.fit(
             f10_generators.iv(stream(base, i), 300, 0.08), "d", "y", "z"
         )
-        covered.append(not out.excludes(2.0))
+        covered.append(not out.region().excludes(2.0))
         flagged += out.weak
     strong = sum(
-        iv.estimate(
+        iv.Estimate.fit(
             f10_generators.iv(stream(base, i, 1), 500, 1.0), "d", "y", "z"
         ).weak
         for i in range(replicates)
@@ -658,11 +658,11 @@ def gate_size_synth(replicates: int, base: int = 0) -> dict[str, Any]:
     rejected = 0
     for i in range(runs):
         frame = f10_generators.synthetic(stream(base, i), tau=0.0)
-        out = synth.estimate(frame, "u", "t", "y", 0, 12)
+        out = synth.Estimate.fit(frame, "u", "t", "y", 0, 12)
         rejected += out.p_value <= SYNTH_LEVEL
     power_runs = min(SYNTH_POWER_REPLICATES, replicates)
     detected = sum(
-        synth.estimate(
+        synth.Estimate.fit(
             f10_generators.synthetic(stream(base, i, 1), tau=3.0),
             "u",
             "t",
@@ -703,13 +703,13 @@ def gate_overlap(replicates: int, base: int = 0) -> dict[str, Any]:
         for i in range(runs):
             x = f10_generators.backdoor(stream(base, i, 0), 1000, p_min=p_min)
             c = f10_generators.backdoor(stream(base, i, 1), 1500, p_min=p_min)
-            nuisances = aipw.prefit(x, cols, "t", "y", i)
+            nuisances = aipw.Nuisances.fit(x, cols, "t", "y", i)
             e = nuisances.predict(x)[0]
             t = x["t"].to_numpy()
-            report = aipw.propensities(e, t)
+            report = aipw.Overlap(e=e, t=t).report()
             flagged += not report["passed"]
             lowest.append(report["min_propensity"])
-            out = aipw.estimate(nuisances, c, "t", "y", "ATE", LEVEL)
+            out = nuisances.estimate(c, "t", "y", "ATE", LEVEL)
             covered.append(out.low <= AIPW_TRUE_EFFECT <= out.high)
             ess.append(out.overlap["ess_treated"] / out.n)
         curves[str(p_min)] = {
@@ -763,10 +763,12 @@ def gate_battery_nco(replicates: int, base: int = 0) -> dict[str, Any]:
         c = f10_generators.backdoor(
             rc, 3000, hidden_d=delta, hidden_y=delta, hidden_nco=delta
         )
-        nuisances = aipw.prefit(x, cols, "t", "nco")
-        out = aipw.estimate(nuisances, c, "t", "nco", "ATE", LEVEL)
-        test = battery.wald("nco", "negative_outcome", out.estimate, out.se)
-        return not battery.correct([test], ALPHA_FALSIFY).passed
+        nuisances = aipw.Nuisances.fit(x, cols, "t", "nco")
+        out = nuisances.estimate(c, "t", "nco", "ATE", LEVEL)
+        test = battery.Test.wald(
+            "nco", "negative_outcome", out.estimate, out.se
+        )
+        return not battery.Battery.correct([test], ALPHA_FALSIFY).passed
 
     return alarm_gate(detect, [0.0, 0.1, 0.2, 0.3, 0.5, 0.8], replicates, base)
 
@@ -794,9 +796,11 @@ def gate_battery_pretrend(replicates: int, base: int = 0) -> dict[str, Any]:
             True if the falsification battery on the pre-trend p-value fails.
         """
         frame = f10_generators.panel(rx, 150, 150, drift=delta)
-        out = did.estimate(frame, "id", "t", "g", "y")
-        test = battery.Test("pretrend", "placebo", float(out.pretrend or 1.0))
-        return not battery.correct([test], ALPHA_FALSIFY).passed
+        out = did.Estimate.fit(frame, "id", "t", "g", "y")
+        test = battery.Test(
+            name="pretrend", kind="placebo", p_value=float(out.pretrend or 1.0)
+        )
+        return not battery.Battery.correct([test], ALPHA_FALSIFY).passed
 
     return alarm_gate(
         detect, [0.0, 0.05, 0.1, 0.15, 0.2, 0.3], replicates, base
@@ -825,7 +829,7 @@ def gate_density_rd(replicates: int, base: int = 0) -> dict[str, Any]:
         Returns:
             True if the density p-value is below `ALPHA_FALSIFY`.
         """
-        out = rd.estimate(
+        out = rd.Estimate.fit(
             f10_generators.discontinuity(rx, 1500, sorting=delta), "x", "y", 0.0
         )
         return out.density < ALPHA_FALSIFY
@@ -856,7 +860,7 @@ def gate_battery_rd(replicates: int, base: int = 0) -> dict[str, Any]:
             True if the falsification battery over the placebo cutoffs and the
             covariate balance fails.
         """
-        out = rd.estimate(
+        out = rd.Estimate.fit(
             f10_generators.discontinuity(rx, 1500, jump=delta),
             "x",
             "y",
@@ -864,13 +868,19 @@ def gate_battery_rd(replicates: int, base: int = 0) -> dict[str, Any]:
             covariates=("z",),
         )
         tests = [
-            battery.Test(f"placebo:{k}", "placebo", float(v["p"]))
+            battery.Test(
+                name=f"placebo:{k}", kind="placebo", p_value=float(v["p"])
+            )
             for k, v in out.placebos.items()
         ] + [
-            battery.Test(f"balance:{k}", "negative_outcome", float(v["p"]))
+            battery.Test(
+                name=f"balance:{k}",
+                kind="negative_outcome",
+                p_value=float(v["p"]),
+            )
             for k, v in out.balance.items()
         ]
-        return not battery.correct(tests, ALPHA_FALSIFY).passed
+        return not battery.Battery.correct(tests, ALPHA_FALSIFY).passed
 
     return alarm_gate(detect, [0.0, 0.05, 0.1, 0.2, 0.3, 0.5], replicates, base)
 
@@ -933,7 +943,7 @@ def gate_sensitivity_bound(replicates: int, base: int = 0) -> dict[str, Any]:
         covered, holds = [], 0
         for i in range(runs):
             frame = sensitivity_world(stream(base, i), 1500, multiple)
-            report = sensitivity.assess(
+            report = sensitivity.Sensitivity.assess(
                 frame, "d", "y", ("x0", "x1", "x2"), "strongest_observed", 1.0
             )
             covered.append(report.low <= 1.0 <= report.high)
@@ -962,7 +972,7 @@ def gate_sensitivity_did(replicates: int, base: int = 0) -> dict[str, Any]:
     covered_m1, covered_m0 = [], []
     for i in range(runs):
         frame = f10_generators.panel(stream(base, i), 150, 150, drift=0.1)
-        out = did.estimate(frame, "id", "t", "g", "y")
+        out = did.Estimate.fit(frame, "id", "t", "g", "y")
         low, high = out.sensitivity(1.0)
         covered_m1.append(low <= DID_TRUE_EFFECT <= high)
         covered_m0.append(out.low <= DID_TRUE_EFFECT <= out.high)
@@ -1032,16 +1042,9 @@ def confirm_world(kind: str, runs: int, base: int) -> dict[str, Any]:
     for i in range(runs):
         x = f10_generators.backdoor(stream(base, i, 0), 1200, **knobs)
         c = f10_generators.backdoor(stream(base, i, 1), 3000, **knobs)
-        out = run.identify(
-            spec,
-            x,
-            c,
-            error_budget,
-            attestors=named,
-            dag=graph,
-            seed=i,
-            certified=GATES_FOR_RUN,
-        )
+        out = analysis.Identification(
+            spec=spec, x=x, budget=error_budget, dag=graph, seed=i
+        ).identify(c, attestors=named, certified=GATES_FOR_RUN)
         tier = out.documents["causal_claims.json"]["tier"]
         confirmed += tier == "confirmed"
         tiers_attested += tier == "attested"
@@ -1228,7 +1231,7 @@ def current_digests() -> dict[str, dict[str, str]]:
     Returns:
         Mapping of gate name to its `method_hash` and `code_hash`.
     """
-    methods = certified.checksum()
+    methods = certified.Certificates.checksum()
     harness = runner_objects()
     return {
         name: {

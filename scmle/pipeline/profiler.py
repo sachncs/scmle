@@ -32,8 +32,8 @@ SEVERE_IMBALANCE = 10.0
 # Most math-library (OpenMP, BLAS) threads preparation runs under; the
 # run's `resources.cpu` lowers it further, never raises it. Every cost model
 # that prices preparation (`pricing.Price.rest`, `label_noise.Budget.cost`,
-# `fingerprint.cost`, `screen.bound`) was fitted at OMP_NUM_THREADS=1, yet a
-# run without `cpu` profiled under every core: madelon and philippine
+# `fingerprint.cost`, `screen.Shape.bound`) was fitted at OMP_NUM_THREADS=1,
+# yet a run without `cpu` profiled under every core: madelon and philippine
 # (C14) took 11.7 s and 16.1 s of a 30 s budget. Remeasured 2026-12-04
 # (`label_noise.Noise.contradict`, the costliest step, five repeats each, median
 # seconds at 1 / 2 / 4 / 12 threads, laptop of 12 cores at load average
@@ -259,9 +259,9 @@ class Profiler(Assay):
     ) -> screen.Screen | None:
         """Screens the development rows within their allotment (`Price.allot`).
 
-        `screen.vet` takes its limit as `SCREEN_SHARE` of the budget it gets,
-        so it gets the budget whose share is the allotment; a declined report
-        names the run's own budget and the allotment.
+        `screen.Vetting.vet` takes its limit as `SCREEN_SHARE` of the budget it
+        gets, so it gets the budget whose share is the allotment; a declined
+        report names the run's own budget and the allotment.
 
         Args:
             frame: The development rows.
@@ -269,7 +269,7 @@ class Profiler(Assay):
             task: Resolved task type.
             total: Rows in the whole dataset, or None when `frame` is all.
             counted: Every row the split saw, which the duplication test
-                counts (`screen.vet`); None counts `frame`.
+                counts (`screen.Vetting.vet`); None counts `frame`.
 
         Returns:
             The screen report, or None when no screen applies
@@ -281,12 +281,13 @@ class Profiler(Assay):
         numeric = pandas.api.types.is_numeric_dtype(frame[data.target])
         if limit is None or not (task.classification or numeric):
             return self.screen(frame, names, task, counted)
-        report = screen.vet(
-            frame,
+        report = screen.Vetting.certified(
             data.target,
             "classification" if task.classification else "regression",
-            names,
             spec.validation.seed,
+        ).vet(
+            frame,
+            names,
             data.group,
             data.time,
             time_budget_seconds=limit / screen.SCREEN_SHARE,

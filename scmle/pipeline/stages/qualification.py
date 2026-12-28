@@ -143,9 +143,9 @@ class Qualification(screening.Screening):
             tabular.Loader().load(data.reference) if data.reference else None
         )
         rules = charter.rules
-        found = scmle.assurance.robustness.qualify.run(
-            view.features,
-            codes,
+        found = scmle.assurance.robustness.qualify.Stage(
+            features=view.features,
+            codes=codes,
             survivors=list(survivors),
             multiclass=kind == explore.MULTICLASS,
             choices=charter.multiverse,
@@ -162,11 +162,13 @@ class Qualification(screening.Screening):
                 scmle.assurance.robustness.stability.DEFAULT_RULE
                 if rules is None
                 else scmle.assurance.robustness.stability.Thresholds(
-                    rules.agreement, rules.band, rules.exclusion
+                    agreement=rules.agreement,
+                    band=rules.band,
+                    exclusion=rules.exclusion,
                 )
             ),
-        )
-        drift = periods.assess(view.features, data.time, candidates)
+        ).run()
+        drift = periods.Periods.assess(view.features, data.time, candidates)
         return dataclasses.replace(found, drift=drift)
 
     def assess(
@@ -195,17 +197,21 @@ class Qualification(screening.Screening):
         """
         found = stage.found
         assert found is not None  # noqa: S101 -- scout always runs the stage (tests/unit/test_unreachable_gates.py) # nosec B101
-        stability_document = scmle.assurance.robustness.report.stability_report(
-            found, stage.note if stage.requested else None
-        )
-        shift_document = scmle.assurance.robustness.report.report(found)
-        scmle.assurance.robustness.report.conform(stability_document)
-        scmle.assurance.robustness.report.validate(shift_document)
+        stability_document = scmle.assurance.robustness.report.Stability(
+            found=found, note=stage.note if stage.requested else None
+        ).encode()
+        shift_document = scmle.assurance.robustness.report.Shift(
+            found=found
+        ).encode()
+        scmle.assurance.robustness.report.Stability.check(stability_document)
+        scmle.assurance.robustness.report.Shift.check(shift_document)
         board.journal.write("stability_report.json", stability_document)
         board.journal.write("shift_report.json", shift_document)
         board.journal.write_text(
             "eda_report.html",
-            html_report.render(stability_document, shift_document),
+            html_report.Page(
+                stability=stability_document, shift=shift_document
+            ).render(),
         )
         board.journal.emit(
             "robustness.completed",

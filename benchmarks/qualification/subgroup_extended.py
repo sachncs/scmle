@@ -4,7 +4,7 @@ Registered on 2026-11-07, before the first run of this module. Every design,
 seed and floor below is fixed here and is not retuned: a design that misses
 its floor is filed with its numbers and `passed` false.
 
-`subgroup_certify.py` measures the Holm family of `run.stratify` on
+`subgroup_certify.py` measures the Holm family of `Strata.stratify` on
 eight equal levels of one column and lists unequal levels and overlapping
 columns as not measured. This module measures them. It changes nothing in
 that certificate: the word `gating` or `descriptive` that a report carries
@@ -78,7 +78,8 @@ import pandas
 from benchmarks.qualification import subgroup_certify
 from scmle.assurance.charter import causal
 from scmle.assurance.detectors import hashing
-from scmle.causal.identification import run
+from scmle.causal.identification.run import estimator
+from scmle.causal.identification.run import strata
 
 MEASUREMENTS_PATH = Path(__file__).with_name(
     "subgroup_extended_measurements.json"
@@ -165,7 +166,7 @@ def overlap_world(
 
 def rejected(
     frame: pandas.DataFrame,
-    adapter: run.Estimator,
+    adapter: estimator.Estimator,
     groups: tuple[causal.Subgroup, ...],
 ) -> set[tuple[str, str]]:
     """(column, level) pairs the Holm family rejects on one replicate.
@@ -178,7 +179,9 @@ def rejected(
     Returns:
         The pairs whose hypothesis the subgroup report rejects.
     """
-    found = run.stratify(adapter, frame, subgroup_certify.LEVEL, groups)
+    found = strata.Strata(
+        adapter=adapter, rows=frame, level=subgroup_certify.LEVEL
+    ).stratify(groups)
     return {
         (r["column"], r["value"]) for r in found["hypotheses"] if r["rejected"]
     }

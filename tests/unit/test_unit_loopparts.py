@@ -56,7 +56,9 @@ def open_loop(tmp_path, policy=None, hooks=None):
         CHARTER,
         policy or make_policy(),
         hooks=hooks,
-        verification_keys={deployment_ledger.thumbprint(HUMAN_KEY): HUMAN_KEY},
+        verification_keys={
+            deployment_ledger.Grant.thumbprint(HUMAN_KEY): HUMAN_KEY
+        },
         system_keys=[SYSTEM_KEY],
         today=lambda: TODAY,
     )
@@ -88,7 +90,7 @@ def frame(size=4, prefix="c"):
 
 
 def crossed():
-    return types.SimpleNamespace(crossed=True, e_value=40.0)
+    return types.SimpleNamespace(crossed=True, evidence=40.0)
 
 
 # ---- memory ----------------------------------------------------------------
@@ -403,7 +405,7 @@ def test_drain_stops_at_a_challenger_without_evidence_or_budget(tmp_path):
 def test_drain_promotes_a_challenger_with_enough_evidence(tmp_path):
     loop = open_loop(tmp_path)
     loop.enroll("c1")
-    loop.active["c1"]["process"] = types.SimpleNamespace(e_value=1e6)
+    loop.active["c1"]["process"] = types.SimpleNamespace(evidence=1e6)
     assert loop.drain() is None
     assert kinds_of(loop)[-1] == "promotion_proposal"
     assert loop.ledger.rows[-1]["body"]["name"] == "c1"

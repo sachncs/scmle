@@ -21,19 +21,19 @@ def test_an_attested_suspect_is_recorded_attested_never_confirmed():
     target = pandas.Series((a + rng.normal(size=500) > 0).astype(int))
     features = pandas.DataFrame({"a": a, "copy": target.to_numpy() * 1.0})
     item = attestations.Affidavit(
-        "copy",
-        provenance.Attestation(
-            "A. Owner",
-            "data owner",
-            "recorded before the moment",
-            "ticket DATA-1",
-            "2026-01-01",
-            SCOPE,
-            "2026-12-31",
+        column="copy",
+        attestation=provenance.Attestation(
+            attestor="A. Owner",
+            role="data owner",
+            statement="recorded before the moment",
+            evidence="ticket DATA-1",
+            date="2026-01-01",
+            scope=SCOPE,
+            expires="2026-12-31",
         ),
-        3600.0,
+        seconds=3600.0,
     )
-    found = qualify.run(
+    found = qualify.Qualification.run(
         features,
         target,
         kind="predictive",

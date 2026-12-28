@@ -2,7 +2,7 @@
 
 Two detectors have certificates in `ingest_certificates.json`:
 
-* `ingest-torn-read` (`scmle.assurance.ingest.profile.untorn` with the
+* `ingest-torn-read` (`scmle.assurance.ingest.profile.Reading.untorn` with the
   `Database` batch check): `NOISY` worlds mutate a table between
   batches (an update behind the read position, one ahead of it, an insert, a
   delete; each kind equally often); `QUIET` worlds are static. Policy:
@@ -79,6 +79,9 @@ import scmle.assurance.ingest.entities.resolution
 import scmle.assurance.ingest.entities.sampling
 import scmle.assurance.ingest.entities.similarity
 import scmle.assurance.ingest.plan
+from scmle.assurance.ingest.synthesize import evaluation
+from scmle.assurance.ingest.synthesize import grammar
+from scmle.assurance.ingest.synthesize import selection
 import scmle.assurance.ingest.synthesize.evaluation
 import scmle.assurance.ingest.synthesize.grammar
 import scmle.assurance.ingest.synthesize.selection
@@ -164,12 +167,12 @@ def torn_detected(seed: int, noisy: bool) -> bool:
         noisy: Whether the table is mutated during the read.
 
     Returns:
-        True if `untorn` raised `TornError`.
+        True if `Reading.untorn` raised `TornError`.
     """
     kind = ingest_worlds.TORN_KINDS[seed % 4] if noisy else None
     connector = ingest_worlds.torn_world(seed, kind)[0]
     try:
-        profile.untorn(connector, 5, attempts=1)
+        profile.Reading.untorn(connector, 5, attempts=1)
     except profile.TornError:
         return True
     return False
@@ -184,9 +187,9 @@ def torn_code() -> str:
     """
     return hashing.Code(
         objects=(
-            profile.untorn,
-            profile.slurp,
-            profile.deterministic,
+            profile.Reading.untorn,
+            profile.Reading.slurp,
+            profile.Reading.deterministic,
             connectors.Database,
             connectors.Database.feed,
         )
@@ -264,19 +267,21 @@ def reconcile_flagged(kind: str, seed: int) -> bool:
         True if the reconciliation report blocks.
     """
     extract = ingest_worlds.reconcile_world(seed, kind)
-    report = reconcile.crosscheck(
+    report = reconcile.Report.crosscheck(
         extract.db.source(),
         extract.assembled,
         "orders",
         ["amount"],
         [
             reconcile.Cardinality(
-                "orders-customers", extract.left_rows, len(extract.assembled)
+                name="orders-customers",
+                rows=extract.left_rows,
+                output=len(extract.assembled),
             )
         ],
         gate=certificates.Authority.GATING,
     )
-    return reconcile.blocks(report)
+    return report.blocks()
 
 
 def reconcile_certificate(
@@ -321,7 +326,7 @@ def reconcile_certificate(
         )
     cert = certificates.Certification.certify(
         reconcile.DETECTOR_ID,
-        reconcile.fingerprint(),
+        reconcile.Report.fingerprint(),
         hashing.Corpus(
             parts=(
                 digest(
@@ -433,16 +438,16 @@ def unit_pair(seed: int) -> tuple[str, str, str, str]:
 
     Returns:
         The unit, the table's true shape, the verdict that follows from the
-        construction and the verdict of `grain.judge`.
+        construction and the verdict of `grain.Verdict.judge`.
     """
     combos = [(u, s) for u in ingest_worlds.UNITS for s in ingest_worlds.SHAPES]
     unit, shape = combos[seed % len(combos)]
     db, table = ingest_worlds.grain_world(seed, shape)
     source = db.source()
-    profiled = profile.survey(source, table)
+    profiled = profile.Census.survey(source, table)
     assert profiled is not None
-    scan = grain.keysearch(source, profiled)
-    verdict = grain.judge(source, profiled, unit, scan)
+    scan = grain.Lattice(source=source, table=profiled).search()
+    verdict = grain.Verdict.judge(source, profiled, unit, scan)
     return (
         unit,
         shape,
@@ -467,9 +472,11 @@ def near_key_flips() -> dict[str, Any]:
         db = ingest_worlds.new_database("nk")
         ingest_worlds.load(db, "t", pandas.DataFrame({"k": values}))
         source = db.source()
-        table = profile.survey(source, "t")
+        table = profile.Census.survey(source, "t")
         assert table is not None
-        scan = grain.keysearch(source, table, eps_key=NEAR_KEY_EPS)
+        scan = grain.Lattice(
+            source=source, table=table, tolerance=NEAR_KEY_EPS
+        ).search()
         flips[duplicates] = bool(scan.keys)
     exact = all(flips[d] == (d <= allowed) for d in flips)
     return {
@@ -527,9 +534,14 @@ def join_world(seed: int) -> tuple[int, int, int, int]:
     """
     world = ingest_worlds.surrogate_world(seed)
     source = world.db.source()
-    catalog = profile.inventory(source, world.tables)
-    scans = {t.name: grain.keysearch(source, t) for t in catalog.tables}
-    graph = joins.discover(source, catalog, scans)
+    catalog = profile.Catalog.inventory(source, world.tables)
+    scans = {
+        t.name: grain.Lattice(source=source, table=t).search()
+        for t in catalog.tables
+    }
+    graph = joins.Discovery(
+        source=source, catalog=catalog, scans=scans
+    ).discover()
     accepted = {
         (link.child, link.child_columns[0], link.parent)
         for link in graph.accepted()
@@ -584,15 +596,15 @@ def join_discovery(offset: int, workers: int) -> dict[str, Any]:
 
 
 ER_FIELDS = [
-    entities.Field("first"),
-    entities.Field("last"),
-    entities.Field("dob", fuzzy=False),
-    entities.Field("addr"),
+    entities.Field(name="first"),
+    entities.Field(name="last"),
+    entities.Field(name="dob", fuzzy=False),
+    entities.Field(name="addr"),
 ]
 ER_PASSES = [
-    entities.Pass("last", "soundex"),
-    entities.Pass("dob"),
-    entities.Pass("first", "prefix", 3),
+    entities.Soundex(field="last"),
+    entities.Exact(field="dob"),
+    entities.Prefix(field="first", size=3),
 ]
 
 
@@ -609,16 +621,15 @@ def er_world(seed: int) -> dict[str, Any]:
     """
     frame = ingest_worlds.er_world(seed, ER_ENTITIES)
     truth = frame["entity"].to_numpy()
-    result = entities.resolve(
-        frame,
-        ER_FIELDS,
-        ER_PASSES,
+    result = entities.Resolver(
+        fields=ER_FIELDS,
+        passes=ER_PASSES,
         labeler=lambda i, j: bool(truth[i] == truth[j]),
         reviewer="benchmark truth",
         seed=seed,
-    )
-    pairs = entities.pairing(frame, ER_PASSES)[0]
-    quality = entities.grade(truth.tolist(), result, pairs)
+    ).resolve(frame)
+    pairs = entities.Blocking(passes=ER_PASSES).pairs(frame)[0]
+    quality = entities.Quality.grade(truth.tolist(), result, pairs)
     return {
         "true_pairs": quality.matches,
         "compared_true": round(quality.completeness * quality.matches),
@@ -753,12 +764,14 @@ def multiplicity(offset: int) -> dict[str, Any]:
     for seed in range(offset, offset + MULTIPLICITY_WORLDS):
         schema = ingest_checks.random_schema(seed)
         source, items = ingest_checks.views(schema)
-        found = synthesize.synthesize(
-            schema.targets,
-            "moment",
-            [source],
-            [synthesize.Nest(source, items, "oid")],
-            schema.lag,
+        found = selection.Selection.synthesize(
+            evaluation.Context(
+                targets=schema.targets,
+                moment="moment",
+                sources=[source],
+                nests=[grammar.Nest(mid=source, leaf=items, link="oid")],
+                lag=schema.lag,
+            )
         )
         ledger = scmle.assurance.ledger.ledger.Ledger.create(
             None,
@@ -769,11 +782,13 @@ def multiplicity(offset: int) -> dict[str, Any]:
             alpha=fractions.Fraction(1, 20),
             seed=seed,
         )
-        synthesize.enlist(ledger, found)
-        equal += synthesize.plurality(found.family, ledger) == found.family
+        found.enlist(ledger)
+        equal += (
+            selection.Selection.plurality(found.family, ledger) == found.family
+        )
         try:
-            synthesize.plurality(found.family + 1, ledger)
-        except synthesize.MultiplicityError:
+            selection.Selection.plurality(found.family + 1, ledger)
+        except selection.MultiplicityError:
             mismatch_caught += 1
     return judged(
         equal == MULTIPLICITY_WORLDS and mismatch_caught == MULTIPLICITY_WORLDS,
@@ -792,7 +807,7 @@ def code_hashes() -> dict[str, str]:
     """
     return {
         "torn_read": torn_code(),
-        "reconcile": reconcile.fingerprint(),
+        "reconcile": reconcile.Report.fingerprint(),
         "point_in_time": hashing.Code(
             objects=(
                 asof_view,
@@ -865,7 +880,7 @@ def current_digests() -> dict[str, str]:
     """
     return {
         TORN_ID: torn_code(),
-        reconcile.DETECTOR_ID: reconcile.fingerprint(),
+        reconcile.DETECTOR_ID: reconcile.Report.fingerprint(),
     }
 
 

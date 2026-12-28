@@ -24,13 +24,13 @@ def certified_store(tmp_path, *, stability_too=True, shift_too=True):
         wanted.append(
             (
                 stability.DETECTOR_ID,
-                stability.fingerprint(),
+                stability.Assessment.fingerprint(),
                 stability.DEFECT_TYPES,
             )
         )
     if shift_too:
         wanted += [
-            (detector, shift.fingerprint(), (shift.DEFECT_TYPE,))
+            (detector, shift.Comparison.fingerprint(), (shift.DEFECT_TYPE,))
             for detector in (shift.C2ST_ID, shift.MMD_ID)
         ]
     for detector, digest, defects in wanted:
@@ -112,7 +112,7 @@ def test_each_gate_follows_its_own_certificate(tmp_path):
 def test_another_rule_is_descriptive_and_says_so(tmp_path):
     certified_store(tmp_path)
     frame, codes = world()
-    rule = stability.Thresholds(0.7, 0.5, 0.8)
+    rule = stability.Thresholds(agreement=0.7, band=0.5, exclusion=0.8)
     found = run(frame, codes, tmp_path, rule=rule)
     assert found.rule == rule
     assert found.gate is certificates.Authority.DESCRIPTIVE
@@ -176,20 +176,31 @@ def test_exactly_the_minimum_number_of_specifications_is_enough(tmp_path):
 def test_the_applicable_choices_and_dropped_options_are_reported(tmp_path):
     frame, codes = world()
     found = run(frame, codes, tmp_path)
-    applicable, notes = stability.actionable(RICH)
+    applicable, notes = stability.Step.actionable(RICH)
     assert found.applicable == applicable and found.notes == notes
     assert isinstance(found.notes, tuple)
     assert found.grid.total == 18
 
 
 class Capture:
-    """Stands in for `assess_finding` and records what it is given."""
+    """Stands in for `stability.Assessment` and records what it is given.
+
+    Each call records the constructor's keywords, and `run` adds its own.
+    """
 
     def __init__(self):
         self.calls = []
+        self.real = stability.Assessment
 
-    def __call__(self, *args, **kwargs):
-        self.calls.append((args, kwargs))
+    def adjudication(self, store):
+        return self.real.adjudication(store)
+
+    def __call__(self, **kwargs):
+        self.calls.append(kwargs)
+        return self
+
+    def run(self, **options):
+        self.calls[-1].update(options)
         return f"verdict-{len(self.calls)}"
 
 
@@ -197,7 +208,7 @@ def test_each_survivor_is_assessed_with_its_own_slice_and_the_shared_budget(
     tmp_path, monkeypatch
 ):
     capture = Capture()
-    monkeypatch.setattr(stability, "assess", capture)
+    monkeypatch.setattr(stability, "Assessment", capture)
     frame, codes = world()
     strata = numpy.arange(len(frame)) % 5
     found = run(
@@ -208,58 +219,67 @@ def test_each_survivor_is_assessed_with_its_own_slice_and_the_shared_budget(
         seed=11,
         permutations=1000,
         strata=strata,
-        budget_seconds=10.0,
+        budget=10.0,
     )
     assert found.findings == ("verdict-1", "verdict-2")
-    (first, kwargs), (second, other) = capture.calls
-    assert first[0] == "a" and second[0] == "b"
-    assert first[1].tolist() == frame["a"].tolist()
-    assert second[1].tolist() == frame["b"].tolist()
-    assert first[1].dtype == float and first[2].dtype == float
-    assert first[2].tolist() == codes.tolist()
-    assert first[3] is found.grid and first[4] == 11
-    assert len(first) == 5
-    assert kwargs == other
-    assert kwargs["bootstrap"] == 100
-    assert kwargs["curve_permutations"] == 200
-    assert kwargs["budget_seconds"] == 5.0
-    assert kwargs["strata"] is strata
-    assert kwargs["gate"] is certificates.Authority.DESCRIPTIVE
-    assert kwargs["rule"] == stability.DEFAULT_RULE
-    assert set(kwargs) == {
-        "bootstrap",
-        "strata",
-        "curve_permutations",
-        "budget_seconds",
-        "gate",
-        "rule",
-    }
+    first, second = capture.calls
+    assert first["name"] == "a" and second["name"] == "b"
+    assert first["values"].tolist() == frame["a"].tolist()
+    assert second["values"].tolist() == frame["b"].tolist()
+    assert first["values"].dtype == float and first["codes"].dtype == float
+    assert first["codes"].tolist() == codes.tolist()
+    assert first["grid"] is found.grid and first["seed"] == 11
+    assert second["grid"] is found.grid and second["seed"] == 11
+    assert first["bootstrap"] == second["bootstrap"] == 100
+    assert first["permutations"] == second["permutations"] == 200
+    assert first["budget"] == second["budget"] == 5.0
+    assert first["strata"] is strata and second["strata"] is strata
+    assert first["gate"] is certificates.Authority.DESCRIPTIVE
+    assert second["gate"] is certificates.Authority.DESCRIPTIVE
+    assert first["rule"] == second["rule"] == stability.DEFAULT_RULE
+    assert (
+        set(first)
+        == set(second)
+        == {
+            "name",
+            "values",
+            "codes",
+            "grid",
+            "seed",
+            "bootstrap",
+            "strata",
+            "permutations",
+            "budget",
+            "gate",
+            "rule",
+        }
+    )
 
 
 def test_the_curve_uses_the_charter_permutations_when_fewer_than_the_cap(
     tmp_path, monkeypatch
 ):
     capture = Capture()
-    monkeypatch.setattr(stability, "assess", capture)
+    monkeypatch.setattr(stability, "Assessment", capture)
     frame, codes = world()
     run(frame, codes, tmp_path, permutations=150)
-    assert capture.calls[0][1]["curve_permutations"] == 150
+    assert capture.calls[0]["permutations"] == 150
     run(frame, codes, tmp_path, permutations=200)
-    assert capture.calls[1][1]["curve_permutations"] == 200
+    assert capture.calls[1]["permutations"] == 200
     run(frame, codes, tmp_path, permutations=201)
-    assert capture.calls[2][1]["curve_permutations"] == 200
+    assert capture.calls[2]["permutations"] == 200
 
 
 def test_the_default_budget_is_shared_equally_and_the_rule_is_passed_on(
     tmp_path, monkeypatch
 ):
     capture = Capture()
-    monkeypatch.setattr(stability, "assess", capture)
+    monkeypatch.setattr(stability, "Assessment", capture)
     frame, codes = world()
-    rule = stability.Thresholds(0.9, 0.4, 0.7)
-    qualify.run(
-        frame,
-        codes,
+    rule = stability.Thresholds(agreement=0.9, band=0.4, exclusion=0.7)
+    qualify.Stage(
+        features=frame,
+        codes=codes,
         survivors=["a", "b", "g"][:2],
         multiclass=False,
         choices=RICH,
@@ -267,31 +287,31 @@ def test_the_default_budget_is_shared_equally_and_the_rule_is_passed_on(
         permutations=20,
         directory=tmp_path,
         rule=rule,
-    )
-    assert capture.calls[0][1]["budget_seconds"] == 30.0
-    assert capture.calls[0][1]["rule"] == rule
-    assert capture.calls[0][1]["strata"] is None
+    ).run()
+    assert capture.calls[0]["budget"] == 30.0
+    assert capture.calls[0]["rule"] == rule
+    assert capture.calls[0]["strata"] is None
 
 
 def test_a_cap_on_the_findings_keeps_the_first_ones_in_order(
     tmp_path, monkeypatch
 ):
     capture = Capture()
-    monkeypatch.setattr(stability, "assess", capture)
+    monkeypatch.setattr(stability, "Assessment", capture)
     monkeypatch.setattr(qualify, "MAX_FINDINGS", 2)
     frame, codes = world()
     frame["c"] = frame["b"]
     found = run(frame, codes, tmp_path, survivors=["b", "a", "c"])
-    assert [call[0][0] for call in capture.calls] == ["b", "a"]
+    assert [call["name"] for call in capture.calls] == ["b", "a"]
     assert found.notes[-1] == "only the first 2 of 3 findings were assessed"
-    assert capture.calls[0][1]["budget_seconds"] == 30.0
+    assert capture.calls[0]["budget"] == 30.0
     exact = run(frame, codes, tmp_path, survivors=["b", "a"])
     assert not any("were assessed" in note for note in exact.notes)
 
 
 def test_no_assessment_runs_when_a_reason_stops_it(tmp_path, monkeypatch):
     capture = Capture()
-    monkeypatch.setattr(stability, "assess", capture)
+    monkeypatch.setattr(stability, "Assessment", capture)
     frame, codes = world()
     run(frame, codes, tmp_path, multiclass=True)
     run(frame, codes, tmp_path, survivors=[])
@@ -312,7 +332,7 @@ def test_the_shift_check_gets_the_candidates_the_reference_and_the_gates(
 ):
     certified_store(tmp_path)
     capture = Shifts()
-    monkeypatch.setattr(shift, "assess", capture)
+    monkeypatch.setattr(shift.Shift, "assess", capture)
     frame, codes = world()
     reference = frame.copy()
     found = run(
@@ -331,8 +351,8 @@ def test_the_shift_check_gets_the_candidates_the_reference_and_the_gates(
     assert seed == 4
     assert options == {
         "permutations": 250,
-        "c2st_gate": certificates.Authority.GATING,
-        "mmd_gate": certificates.Authority.GATING,
+        "classifier": certificates.Authority.GATING,
+        "kernel": certificates.Authority.GATING,
     }
 
 
@@ -340,7 +360,7 @@ def test_the_shift_permutations_are_clamped_to_the_documented_range(
     tmp_path, monkeypatch
 ):
     capture = Shifts()
-    monkeypatch.setattr(shift, "assess", capture)
+    monkeypatch.setattr(shift.Shift, "assess", capture)
     frame, codes = world()
     for asked, wanted in (
         (20, 99),
@@ -358,15 +378,15 @@ def test_the_sample_and_the_reference_are_cut_to_the_row_limit(
     tmp_path, monkeypatch
 ):
     capture = Shifts()
-    monkeypatch.setattr(shift, "assess", capture)
+    monkeypatch.setattr(shift.Shift, "assess", capture)
     monkeypatch.setattr(qualify, "MAX_REFERENCE_ROWS", 50)
     frame, codes = world(rows=120)
     run(frame, codes, tmp_path, reference=frame.iloc[::-1])
     ((sample, given, seed, options),) = capture.calls
     assert seed == 1 and set(options) == {
         "permutations",
-        "c2st_gate",
-        "mmd_gate",
+        "classifier",
+        "kernel",
     }
     assert len(sample) == 50 and len(given) == 50
     assert sample.index.tolist() == list(range(50))
@@ -375,18 +395,18 @@ def test_the_sample_and_the_reference_are_cut_to_the_row_limit(
 
 def test_the_default_candidates_are_none(tmp_path, monkeypatch):
     capture = Shifts()
-    monkeypatch.setattr(shift, "assess", capture)
+    monkeypatch.setattr(shift.Shift, "assess", capture)
     frame, codes = world()
-    qualify.run(
-        frame,
-        codes,
+    qualify.Stage(
+        features=frame,
+        codes=codes,
         survivors=[],
         multiclass=False,
         choices=RICH,
         seed=1,
         permutations=20,
         directory=tmp_path,
-    )
+    ).run()
     assert capture.calls[0][0].shape == (len(frame), 0)
 
 
@@ -394,7 +414,7 @@ def test_subgroup_rows_are_reported_for_the_named_columns_only(tmp_path):
     frame, codes = world()
     found = run(frame, codes, tmp_path, sensitive=["missing", "g", "a"][:2])
     assert {row.level for row in found.coverage} == {"u", "v"}
-    assert found.coverage == tuple(coverage.represent(frame["g"], None))
+    assert found.coverage == tuple(coverage.Cell.represent(frame["g"], None))
     nothing = run(frame, codes, tmp_path)
     assert nothing.coverage == ()
 
@@ -408,8 +428,8 @@ def test_a_reference_without_the_column_leaves_the_deployment_share_unknown(
     assert {row.status.value for row in found.coverage} == {"unverifiable"}
     full = frame.copy()
     full["g"] = "u"
-    shares = coverage.shares(full["g"])
-    expected = coverage.represent(frame["g"], shares)
+    shares = coverage.Cell.shares(full["g"])
+    expected = coverage.Cell.represent(frame["g"], shares)
     found = run(frame, codes, tmp_path, sensitive=["g"], reference=full)
     assert found.coverage == tuple(expected)
 
@@ -423,7 +443,9 @@ def test_the_coverage_shares_come_from_the_whole_reference(
     reference["g"] = ["u"] * 50 + ["v"] * 50
     found = run(frame, codes, tmp_path, sensitive=["g"], reference=reference)
     assert found.coverage == tuple(
-        coverage.represent(frame["g"], coverage.shares(reference["g"]))
+        coverage.Cell.represent(
+            frame["g"], coverage.Cell.shares(reference["g"])
+        )
     )
 
 
@@ -479,29 +501,30 @@ def test_the_fragile_names_keep_the_order_of_the_findings():
 
 def test_the_charter_seed_orders_the_specification_subset(tmp_path):
     frame, codes = world()
-    applicable = stability.actionable(RICH)[0]
+    applicable = stability.Step.actionable(RICH)[0]
     first = run(frame, codes, tmp_path, seed=1)
     second = run(frame, codes, tmp_path, seed=2)
-    assert first.grid.specs == multiverse.universe(applicable, 1).specs
-    assert second.grid.specs == multiverse.universe(applicable, 2).specs
+    assert first.grid.specs == multiverse.Grid.universe(applicable, 1).specs
+    assert second.grid.specs == multiverse.Grid.universe(applicable, 2).specs
     assert first.grid.specs != second.grid.specs
 
 
 def test_a_single_survivor_gets_the_whole_budget(tmp_path, monkeypatch):
     capture = Capture()
-    monkeypatch.setattr(stability, "assess", capture)
+    monkeypatch.setattr(stability, "Assessment", capture)
     frame, codes = world()
-    run(frame, codes, tmp_path, budget_seconds=8.0)
-    assert capture.calls[0][1]["budget_seconds"] == 8.0
+    run(frame, codes, tmp_path, budget=8.0)
+    assert capture.calls[0]["budget"] == 8.0
 
 
 def test_integer_columns_and_codes_are_handed_over_as_floats(
     tmp_path, monkeypatch
 ):
     capture = Capture()
-    monkeypatch.setattr(stability, "assess", capture)
+    monkeypatch.setattr(stability, "Assessment", capture)
     frame, codes = world()
     frame["n"] = numpy.arange(len(frame))
     run(frame, codes.round().astype(int), tmp_path, survivors=["n"])
-    args = capture.calls[0][0]
-    assert args[1].dtype == numpy.float64 and args[2].dtype == numpy.float64
+    call = capture.calls[0]
+    assert call["values"].dtype == numpy.float64
+    assert call["codes"].dtype == numpy.float64

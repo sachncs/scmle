@@ -23,7 +23,7 @@ def events_view():
             "flag": [True, False, True, True],
         }
     )
-    rule = asof_view.Timing(asof_view.TRANSACTION, "rec")
+    rule = asof_view.Transaction(recorded="rec")
     return asof_view.View(frame, "cid", rule, "ev", "events")
 
 
@@ -36,7 +36,7 @@ def leaf_view():
             "qty": [1.0, 3.0, 5.0, 7.0, 9.0],
         }
     )
-    rule = asof_view.Timing(asof_view.TRANSACTION, "rec")
+    rule = asof_view.Transaction(recorded="rec")
     return asof_view.View(frame, "order_id", rule, "ev", "items")
 
 
@@ -48,7 +48,7 @@ def targets():
 
 
 def test_the_grammar_constants_have_their_values():
-    assert grammar.PRIMITIVES == (
+    assert evaluation.PRIMITIVES == (
         "count",
         "sum",
         "mean",
@@ -60,8 +60,15 @@ def test_the_grammar_constants_have_their_values():
         "time_since_last",
         "slope",
     )
-    assert grammar.VALUE_FREE == ("count", "time_since_last")
-    assert grammar.NUMERIC_ONLY == ("sum", "mean", "min", "max", "std", "slope")
+    assert evaluation.VALUE_FREE == ("count", "time_since_last")
+    assert evaluation.NUMERIC_ONLY == (
+        "sum",
+        "mean",
+        "min",
+        "max",
+        "std",
+        "slope",
+    )
     assert grammar.WINDOWS_DAYS == (7.0, 30.0, 90.0)
     assert grammar.NESTED_INNER == ("count", "sum", "mean")
     assert grammar.NESTED_OUTER == ("mean", "max", "sum")
@@ -70,35 +77,49 @@ def test_the_grammar_constants_have_their_values():
 
 def test_a_source_refuses_an_unknown_role():
     with pytest.raises(errors.InputError, match="role must be child or parent"):
-        grammar.Source(events_view(), "customer", "sibling")
-    assert grammar.Source(events_view(), "customer").role == "child"
+        grammar.Source(view=events_view(), anchor="customer", role="sibling")
+    assert grammar.Source(view=events_view(), anchor="customer").role == "child"
 
 
 def test_feature_expressions_read_as_text():
-    plain = grammar.Feature("f", "aggregate", 0, "sum", "val", 7.0)
+    plain = grammar.Feature(
+        name="f", source=0, primitive="sum", value="val", window=7.0
+    )
     assert plain.expression() == "sum(val) over 7d"
-    free = grammar.Feature("f", "aggregate", 0, "count", None, None)
+    free = grammar.Feature(
+        name="f", source=0, primitive="count", value=None, window=None
+    )
     assert free.expression() == "count(*) over all"
-    nested = grammar.Feature(
-        "f", "nested", 0, "max", "qty", 30.0, nest=0, inner="sum"
+    nested = grammar.Nested(
+        name="f",
+        source=0,
+        primitive="max",
+        value="qty",
+        window=30.0,
+        nest=0,
+        inner="sum",
     )
     assert nested.expression() == "max(per-row sum(qty) in 30d)"
 
 
 def test_caption_writes_windows():
-    assert grammar.caption(None) == "all"
-    assert grammar.caption(7.0) == "7d"
-    assert grammar.caption(2.5) == "2.5d"
+    assert grammar.Feature.caption(None) == "all"
+    assert grammar.Feature.caption(7.0) == "7d"
+    assert grammar.Feature.caption(2.5) == "2.5d"
 
 
 def test_sift_skips_structure_and_identifiers():
-    numeric, other = grammar.sift(grammar.Source(events_view(), "customer"))
+    numeric, other = grammar.Source(
+        view=events_view(), anchor="customer"
+    ).sift()
     assert numeric == ["val"]
     assert other == ["kind", "flag"]
 
 
 def test_roll_lists_aggregates_per_window_in_order():
-    specs = grammar.roll(2, "t", ["v"], ["k"], [7.0, None])
+    specs = grammar.Grammar(sources=(), windows=[7.0, None]).roll(
+        2, "t", ["v"], ["k"]
+    )
     names = [s.name for s in specs]
     assert len(specs) == 2 * (2 + 7 + 2)
     assert names[:3] == [
@@ -115,8 +136,10 @@ def test_roll_lists_aggregates_per_window_in_order():
 
 
 def test_propose_gives_lookups_for_a_parent():
-    source = grammar.Source(events_view(), "customer", grammar.PARENT)
-    specs = grammar.propose([source])
+    source = grammar.Source(
+        view=events_view(), anchor="customer", role=grammar.PARENT
+    )
+    specs = grammar.Grammar(sources=[source]).propose()
     assert [s.name for s in specs] == [
         "events__lookup__val",
         "events__lookup__kind",
@@ -126,9 +149,11 @@ def test_propose_gives_lookups_for_a_parent():
 
 
 def test_propose_counts_child_and_nested_features():
-    mid = grammar.Source(events_view(), "customer")
-    nest = grammar.Nest(mid, leaf_view(), "order_id")
-    specs = grammar.propose([mid], [nest], [None])
+    mid = grammar.Source(view=events_view(), anchor="customer")
+    nest = grammar.Nest(mid=mid, leaf=leaf_view(), link="order_id")
+    specs = grammar.Grammar(
+        sources=[mid], nests=[nest], windows=[None]
+    ).propose()
     child = [s for s in specs if s.kind == "aggregate"]
     nested = [s for s in specs if s.kind == "nested"]
     assert len(child) == 2 + 7 + 3
@@ -145,7 +170,9 @@ def test_propose_counts_child_and_nested_features():
 
 def test_outcomes_builds_the_cutoff_frame():
     view = events_view()
-    out = evaluation.outcomes(targets(), "customer", "at", 2.0, view)
+    out = evaluation.Context(
+        targets=targets(), moment="at", sources=(), lag=2.0
+    ).outcomes("customer", view)
     assert out.columns.tolist() == ["cid", "target_row", "cutoff_days"]
     assert out["cid"].tolist() == [1, 2, 3]
     assert out["target_row"].tolist() == [0, 1, 2]
@@ -155,7 +182,9 @@ def test_outcomes_builds_the_cutoff_frame():
 def visible():
     view = events_view()
     return view.visible(
-        evaluation.outcomes(targets(), "customer", "at", 0.0, view)
+        evaluation.Context(
+            targets=targets(), moment="at", sources=(), lag=0.0
+        ).outcomes("customer", view)
     )
 
 
@@ -183,20 +212,17 @@ def values(series):
 )
 def test_fold_computes_each_primitive(primitive, window, expected):
     column = "kind" if primitive == "nunique" else "val"
-    out = evaluation.fold(visible(), primitive, column, window, 3)
+    out = evaluation.Primitive.named(primitive).fold(
+        visible(), column, window, 3
+    )
     assert values(out.tolist()) == expected
 
 
 def test_fold_refuses_unknown_primitives_and_missing_values():
     with pytest.raises(errors.InputError, match="unknown primitive: median"):
-        evaluation.fold(visible(), "median", "val", None, 3)
+        evaluation.Primitive.named("median").fold(visible(), "val", None, 3)
     with pytest.raises(errors.InputError, match="sum needs a value column"):
-        evaluation.fold(visible(), "sum", None, None, 3)
-
-
-def test_aggregate_refuses_a_primitive_it_does_not_compute():
-    with pytest.raises(errors.InputError, match="unknown primitive: count"):
-        evaluation.aggregate(visible(), "count", "val", pandas.RangeIndex(3))
+        evaluation.Primitive.named("sum").fold(visible(), None, None, 3)
 
 
 def test_slope_needs_two_rows_and_spread_in_time():
@@ -207,37 +233,85 @@ def test_slope_needs_two_rows_and_spread_in_time():
             "v": [1.0, 5.0, 3.0, 4.0, 9.0],
         }
     )
-    assert values(evaluation.slope(rows, "v").tolist()) == [2.0, None, None]
+    assert values(evaluation.Slope.regress(rows, "v").tolist()) == [
+        2.0,
+        None,
+        None,
+    ]
     assert evaluation.MIN_SLOPE_ROWS == 2
 
 
 def test_evaluate_aggregates_and_lookups():
-    source = grammar.Source(events_view(), "customer")
-    spec = grammar.Feature("f", "aggregate", 0, "sum", "val", None)
-    out = evaluation.evaluate(spec, targets(), "at", [source], [], 0.0)
+    source = grammar.Source(view=events_view(), anchor="customer")
+    spec = grammar.Feature(
+        name="f", source=0, primitive="sum", value="val", window=None
+    )
+    out = spec.evaluate(
+        evaluation.Context(
+            targets=targets(), moment="at", sources=[source], nests=[], lag=0.0
+        )
+    )
     assert out.tolist() == [60.0, 40.0, 0.0]
-    early = evaluation.evaluate(spec, targets(), "at", [source], [], 6.0)
+    early = spec.evaluate(
+        evaluation.Context(
+            targets=targets(), moment="at", sources=[source], nests=[], lag=6.0
+        )
+    )
     assert early.tolist() == [10.0, 40.0, 0.0]
 
 
 def test_evaluate_nested_features_through_both_views():
-    mid = grammar.Source(events_view(), "customer")
-    nest = grammar.Nest(mid, leaf_view(), "order_id")
-    spec = grammar.Feature(
-        "f", "nested", 0, "max", "qty", None, nest=0, inner="sum"
+    mid = grammar.Source(view=events_view(), anchor="customer")
+    nest = grammar.Nest(mid=mid, leaf=leaf_view(), link="order_id")
+    spec = grammar.Nested(
+        name="f",
+        source=0,
+        primitive="max",
+        value="qty",
+        window=None,
+        nest=0,
+        inner="sum",
     )
-    out = evaluation.evaluate(spec, targets(), "at", [mid], [nest], 0.0)
+    out = spec.evaluate(
+        evaluation.Context(
+            targets=targets(), moment="at", sources=[mid], nests=[nest], lag=0.0
+        )
+    )
     # orders of customer 1 hold qty sums 4, 5 and 7; customer 2 holds 9
     assert values(out.tolist()) == [7.0, 9.0, None]
-    windowed = grammar.Feature(
-        "f", "nested", 0, "sum", None, 7.0, nest=0, inner="count"
+    windowed = grammar.Nested(
+        name="f",
+        source=0,
+        primitive="sum",
+        value=None,
+        window=7.0,
+        nest=0,
+        inner="count",
     )
-    out = evaluation.evaluate(windowed, targets(), "at", [mid], [nest], 0.0)
+    out = windowed.evaluate(
+        evaluation.Context(
+            targets=targets(), moment="at", sources=[mid], nests=[nest], lag=0.0
+        )
+    )
     assert out.tolist() == [2.0, 0.0, 0.0]
 
 
-def test_evaluate_refuses_a_nested_feature_without_its_nest():
-    source = grammar.Source(events_view(), "customer")
-    spec = grammar.Feature("f", "nested", 0, "max", "qty", None, inner="sum")
-    with pytest.raises(errors.ScmleError, match="lacks nest or inner"):
-        evaluation.evaluate(spec, targets(), "at", [source], [], 0.0)
+def test_a_nested_feature_needs_its_nest_and_a_flat_one_refuses_it():
+    with pytest.raises(TypeError, match="nest"):
+        grammar.Nested(
+            name="f",
+            source=0,
+            primitive="max",
+            value="qty",
+            window=None,
+            inner="sum",
+        )
+    with pytest.raises(errors.InputError, match="kind must be one of"):
+        grammar.Feature(
+            name="f",
+            kind="nested",
+            source=0,
+            primitive="max",
+            value="qty",
+            window=None,
+        )

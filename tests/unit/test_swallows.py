@@ -21,12 +21,15 @@ from scmle.pipeline.stages import profiling
 def arm(seed):
     rng = numpy.random.default_rng(seed)
     outcomes = rng.normal(size=200)
-    return abtest.Arm(outcomes + rng.normal(scale=0.5, size=200), outcomes)
+    return abtest.Arm(
+        predictions=outcomes + rng.normal(scale=0.5, size=200),
+        outcomes=outcomes,
+    )
 
 
 def failing(monkeypatch, share):
     """Makes `share` of the resampled scorings raise like a missing class."""
-    real = abtest.tally
+    real = abtest.Arm.tally
     calls = {"n": 0}
 
     def score(chosen, rows, metric, task):
@@ -36,12 +39,12 @@ def failing(monkeypatch, share):
             raise ValueError("a resample missing a class")
         return real(chosen, rows, metric, task)
 
-    monkeypatch.setattr(abtest, "tally", score)
+    monkeypatch.setattr(abtest.Arm, "tally", score)
 
 
 def test_every_dropped_resample_is_counted(monkeypatch):
     failing(monkeypatch, 0.0)
-    clean = abtest.compare(
+    clean = abtest.Comparison.compare(
         tasks.Task.REGRESSION, "rmse", arm(1), arm(2), bootstraps=100
     )
     assert clean.dropped == 0
@@ -49,7 +52,7 @@ def test_every_dropped_resample_is_counted(monkeypatch):
 
 def test_too_few_kept_resamples_give_no_interval_and_no_decision(monkeypatch):
     failing(monkeypatch, 0.9)
-    thin = abtest.compare(
+    thin = abtest.Comparison.compare(
         tasks.Task.REGRESSION,
         "rmse",
         arm(1),
@@ -66,9 +69,9 @@ def test_too_few_kept_resamples_give_no_interval_and_no_decision(monkeypatch):
 def test_an_unreadable_coverage_report_is_named_not_misreported(tmp_path):
     report = tmp_path / "coverage_report.json"
     report.write_text("{not json", encoding="utf-8")
-    problems = claims_audit.examine(report, None)
+    problems = claims_audit.Audit(report.parent).examine(None)
     assert len(problems) == 1 and "unreadable" in problems[0]
-    problems = claims_audit.examine(report, "a" * 64)
+    problems = claims_audit.Audit(report.parent).examine("a" * 64)
     assert "unreadable" in problems[0]
 
 
@@ -89,8 +92,8 @@ def fingerprints(log, monkeypatch):
     """Captures the input fingerprint of every observability event."""
     seen = []
 
-    def capture(bundle, request_id, started, outcome, **fields):
-        seen.append(fields.get("input_fingerprint"))
+    def capture(bundle, request, started, outcome, **fields):
+        seen.append(fields.get("digest"))
 
     monkeypatch.setattr(log, "log", capture)
     return seen

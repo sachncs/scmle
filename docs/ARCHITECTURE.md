@@ -104,8 +104,8 @@ store (`workflow.executor.records.Bucket`).
 `scmle.assurance.ingest` sits before the single table that the run starts from.
 Statistics about tables (counts, distinct counts, keys, inclusion) are
 aggregate queries run in the source, because a sample cannot confirm a
-universal statement. Rows are pulled only by `profile.untorn`, which
-needs a total order and rejects a read whose snapshot token or rows changed.
+universal statement. Rows are pulled only by `profile.Reading.untorn`,
+which needs a total order and rejects a read whose snapshot token or rows changed.
 Another table is read only through `asof_view.View.visible`, which
 returns rows recorded at or before the target row's cutoff; `synthesize`
 imports no connector or reader, so it never reads a table except through a
@@ -116,7 +116,7 @@ measures; an unlabelled entity resolution is `unverified`. A charter run with
 an `ingest` block calls it (`scmle.pipeline.ingest_stage`); when the block
 carries an `entity` sub-block the resolved entity becomes the split's group
 column.
-The charter run reads SQLite only (`ingest_plan.opener`); another
+The charter run reads SQLite only (`stores.Store.opener`); another
 SQL backend is open. DuckDB would run locally without a server, but it is not
 a dependency or a CI extra, so none was added.
 
@@ -173,7 +173,7 @@ certificates (`scmle/assurance/admissibility/screen_certificates.json`, produced
 about the screen, reported in the notes; they decide nothing. Each run also
 screens a copy of its rows with one planted leak of each kind and records
 which plants were found, so a clean result says which kinds of leak it would
-have missed. Called directly (`screen.screen`, without gates), the screen is
+have missed. Called directly (`Scanner.screen`, without gates), the screen is
 descriptive: a suspect is reported with its p-values as a warning and nothing
 is blocked.
 The result is in `dataset_profile.json` under `leakage`.

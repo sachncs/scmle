@@ -29,7 +29,7 @@ def leaky(rows=400, seed=0):
 
 
 def test_a_missing_store_is_descriptive_and_says_so(tmp_path):
-    loaded = qualify.load(qualify.F5_STORE, tmp_path)
+    loaded = qualify.Shelf.load(qualify.F5_STORE, tmp_path)
 
     assert loaded.store is None
     assert "descriptive" in loaded.note
@@ -38,15 +38,15 @@ def test_a_missing_store_is_descriptive_and_says_so(tmp_path):
 def test_an_unreadable_store_is_descriptive_and_says_so(tmp_path):
     (tmp_path / qualify.F5_STORE).write_text("not json")
 
-    loaded = qualify.load(qualify.F5_STORE, tmp_path)
+    loaded = qualify.Shelf.load(qualify.F5_STORE, tmp_path)
 
     assert loaded.store is None
     assert "unreadable" in loaded.note
 
 
 def test_the_shipped_stores_are_found_from_a_checkout():
-    assert qualify.load(qualify.F5_STORE).store is not None
-    assert screen.bundled() is not None
+    assert qualify.Shelf.load(qualify.F5_STORE).store is not None
+    assert screen.Certificates.bundled() is not None
 
 
 def test_without_detector_certificates_only_the_screen_gates(tmp_path):
@@ -57,7 +57,7 @@ def test_without_detector_certificates_only_the_screen_gates(tmp_path):
     # Enforces website/src/pages/docs/qualification.astro:22.
     features, target = leaky()
 
-    found = qualify.run(
+    found = qualify.Qualification.run(
         features,
         target,
         kind="predictive",
@@ -81,15 +81,11 @@ def test_without_detector_certificates_only_the_screen_gates(tmp_path):
 def test_the_charter_run_uses_the_same_screen_as_a_run_without_one():
     features, target = leaky()
 
-    found = qualify.run(
+    found = qualify.Qualification.run(
         features, target, kind="predictive", classification=True, seed=0
     )
-    direct = screen.vet(
-        features.assign(y=target),
-        "y",
-        "classification",
-        list(features.columns),
-        0,
+    direct = screen.Vetting.certified("y", "classification", 0).vet(
+        features.assign(y=target), list(features.columns)
     )
 
     assert found.leakage is not None
@@ -102,7 +98,7 @@ def test_the_charter_run_uses_the_same_screen_as_a_run_without_one():
 def test_a_certified_suspect_is_quarantined_and_ledgered():
     features, target = leaky()
 
-    found = qualify.run(
+    found = qualify.Qualification.run(
         features, target, kind="predictive", classification=True, seed=0
     )
 
@@ -123,12 +119,12 @@ def test_a_certified_suspect_is_quarantined_and_ledgered():
 def test_a_suspect_without_a_gate_only_warns():
     features, target = leaky()
     frame = features.assign(y=target)
-    report = screen.screen(
-        frame, "y", "classification", screen.leakage.CERTIFIED
-    )
+    report = screen.Scanner(
+        target="y", task="classification", cfg=screen.leakage.CERTIFIED
+    ).screen(frame)
     finding = next(f for f in report.suspects if f.feature == "copy")
     assert finding.gate is certificates.Authority.DESCRIPTIVE
-    check = qualify.screened(finding, report.rows, 0, 0)
+    check = qualify.Diagnosis(rows=report.rows, seed=0).screened(finding, 0)
     assert check.decision is qualification.Decision.WARN
 
 
@@ -139,7 +135,7 @@ def test_a_regression_leak_is_gated_and_quarantined():
     target = target.astype(float) + numpy.arange(len(target)) * 1e-3
     features["copy"] = target.to_numpy()
 
-    found = qualify.run(
+    found = qualify.Qualification.run(
         features, target, kind="predictive", classification=False, seed=0
     )
 
@@ -150,7 +146,7 @@ def test_a_regression_leak_is_gated_and_quarantined():
 def test_a_causal_estimand_without_a_graph_skips_admissibility():
     features, target = leaky(rows=120)
 
-    found = qualify.run(
+    found = qualify.Qualification.run(
         features, target, kind="causal", classification=True, seed=0
     )
 
@@ -180,18 +176,18 @@ def spec(assumptions):
 
 def graph():
     return scmle.assurance.admissibility.dag.Dag(
-        ("after", "t", "x1", "y"),
-        (("t", "after"), ("t", "y"), ("x1", "t"), ("x1", "y")),
-        (),
-        "test",
-        "none",
+        nodes=("after", "t", "x1", "y"),
+        edges=(("t", "after"), ("t", "y"), ("x1", "t"), ("x1", "y")),
+        latent=(),
+        source="test",
+        prompt="none",
     )
 
 
 def test_a_causal_estimand_with_a_graph_applies_the_graph_rules():
     features, target = causal_world()
 
-    found = qualify.run(
+    found = qualify.Qualification.run(
         features,
         target,
         kind="causal",
@@ -213,7 +209,7 @@ def test_a_causal_estimand_with_a_graph_applies_the_graph_rules():
 def test_a_refused_adjustment_member_is_reported_and_called_ineligible():
     features, target = causal_world()
 
-    found = qualify.run(
+    found = qualify.Qualification.run(
         features,
         target,
         kind="causal",
@@ -230,14 +226,14 @@ def test_a_refused_adjustment_member_is_reported_and_called_ineligible():
 def test_a_graph_that_names_missing_columns_cannot_be_tested_but_runs():
     features, target = causal_world()
     wide = scmle.assurance.admissibility.dag.Dag(
-        ("t", "u", "x1", "y"),
-        (("t", "y"), ("u", "y"), ("x1", "t")),
-        (),
-        "test",
-        "none",
+        nodes=("t", "u", "x1", "y"),
+        edges=(("t", "y"), ("u", "y"), ("x1", "t")),
+        latent=(),
+        source="test",
+        prompt="none",
     )
 
-    found = qualify.run(
+    found = qualify.Qualification.run(
         features,
         target,
         kind="causal",
@@ -260,7 +256,7 @@ def test_many_candidates_without_a_declared_set_say_the_claim_is_attested_at_bes
     nodes = tuple(sorted([*columns, "y"]))
     edges = tuple(sorted([("t", "y"), *[(f"c{i}", "y") for i in range(17)]]))
 
-    found = qualify.run(
+    found = qualify.Qualification.run(
         features,
         target,
         kind="causal",
@@ -268,7 +264,7 @@ def test_many_candidates_without_a_declared_set_say_the_claim_is_attested_at_bes
         seed=0,
         causal=spec(("positivity",)),
         dag=scmle.assurance.admissibility.dag.Dag(
-            nodes, edges, (), "test", "none"
+            nodes=nodes, edges=edges, latent=(), source="test", prompt="none"
         ),
     )
 
@@ -279,7 +275,7 @@ def test_structure_columns_are_not_candidates():
     features, target = leaky(rows=120)
     features["g"] = numpy.arange(len(target)) % 6
 
-    found = qualify.run(
+    found = qualify.Qualification.run(
         features,
         target,
         kind="predictive",
@@ -359,7 +355,7 @@ def test_a_diagnostic_that_read_c_is_refused():
 
 def causal_run():
     features, target = causal_world()
-    return qualify.run(
+    return qualify.Qualification.run(
         features,
         target,
         kind="causal",
@@ -376,14 +372,14 @@ def test_an_input_problem_is_a_note_and_a_defect_is_not(monkeypatch):
     def unusable(*args, **kwargs):
         raise errors.InputError("the graph names no treatment")
 
-    monkeypatch.setattr(qualify.rules, "build", unusable)
+    monkeypatch.setattr(qualify.rules.Admissibility, "build", unusable)
     found = causal_run()
     assert any("graph rules were not applied" in n for n in found.notes)
 
     def broken(*args, **kwargs):
         raise ValueError("a defect")
 
-    monkeypatch.setattr(qualify.rules, "build", broken)
+    monkeypatch.setattr(qualify.rules.Admissibility, "build", broken)
     with pytest.raises(ValueError, match="a defect"):
         causal_run()
 

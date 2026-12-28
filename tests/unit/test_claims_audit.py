@@ -67,7 +67,7 @@ def statuses(result):
 
 def test_a_consistent_run_verifies_every_step(tmp_path):
     make_run(tmp_path)
-    result = claims_audit.verify(tmp_path, KEY)
+    result = claims_audit.Audit(tmp_path, key=KEY).verify()
 
     assert result.ok
     assert statuses(result).pop("chartered rules were used") == "skipped"
@@ -83,12 +83,12 @@ def test_a_signed_run_cannot_pass_the_audit_without_its_key(tmp_path):
     # checks and pass as "hash-checked only"; a signed custody log now
     # refuses to verify without its key, so the audit fails and says why.
     make_run(tmp_path, withdraw=False)
-    result = claims_audit.verify(tmp_path)
+    result = claims_audit.Audit(tmp_path).verify()
     assert not result.ok
     assert any(
         "signed and no key was given" in f.detail for f in result.findings
     )
-    assert claims_audit.verify(tmp_path, KEY).ok
+    assert claims_audit.Audit(tmp_path, key=KEY).verify().ok
 
 
 def test_chartered_rules_are_checked_against_the_ledger(tmp_path):
@@ -96,7 +96,7 @@ def test_chartered_rules_are_checked_against_the_ledger(tmp_path):
         ledger="lord++", confirmation="bh"
     )
     make_run(tmp_path, rules=rules)
-    result = claims_audit.verify(tmp_path, KEY)
+    result = claims_audit.Audit(tmp_path, key=KEY).verify()
     assert result.ok
     assert statuses(result)["chartered rules were used"] == "pass"
 
@@ -109,7 +109,9 @@ def test_chartered_rules_are_checked_against_the_ledger(tmp_path):
     ).encode()
     changed["format"] = 3
     (other / "analysis_charter.json").write_text(json.dumps(changed))
-    assert not claims_audit.verify(other, KEY).ok  # hash no longer matches
+    assert (
+        not claims_audit.Audit(other, key=KEY).verify().ok
+    )  # hash no longer matches
 
 
 def edit_claims(tmp_path, change):
@@ -147,7 +149,7 @@ def edit_claims(tmp_path, change):
 def test_an_edited_claims_file_fails_the_matching_step(tmp_path, change, step):
     make_run(tmp_path)
     edit_claims(tmp_path, change)
-    result = claims_audit.verify(tmp_path, KEY)
+    result = claims_audit.Audit(tmp_path, key=KEY).verify()
     assert not result.ok
     assert statuses(result)[step] == "fail"
 
@@ -163,7 +165,7 @@ def test_a_withdrawn_survivor_tested_on_c_is_caught(tmp_path):
 
     edit_claims(tmp_path, add_check)
     assert (
-        statuses(claims_audit.verify(tmp_path, KEY))[
+        statuses(claims_audit.Audit(tmp_path, key=KEY).verify())[
             "second-stage accounting is consistent"
         ]
         == "fail"
@@ -175,7 +177,7 @@ def test_a_removed_or_edited_ledger_row_fails_the_chain(tmp_path):
     path = tmp_path / ledger.FILE_NAME
     lines = path.read_text().splitlines()
     path.write_text("\n".join(lines[:-1]) + "\n")
-    result = claims_audit.verify(tmp_path, KEY)
+    result = claims_audit.Audit(tmp_path, key=KEY).verify()
     assert not result.ok
     assert statuses(result)["claims file names the ledger head"] == "fail"
 
@@ -186,7 +188,7 @@ def test_a_removed_or_edited_ledger_row_fails_the_chain(tmp_path):
     index = next(i for i, line in enumerate(lines) if '"f0"' in line)
     lines[index] = lines[index].replace('"f0"', '"fX"')
     (again / ledger.FILE_NAME).write_text("\n".join(lines) + "\n")
-    assert not claims_audit.verify(again, KEY).ok
+    assert not claims_audit.Audit(again, key=KEY).verify().ok
 
 
 def test_an_edited_custody_log_or_control_fails(tmp_path):
@@ -194,7 +196,7 @@ def test_an_edited_custody_log_or_control_fails(tmp_path):
     log = tmp_path / claims_audit.CUSTODY_FILE
     log.write_text(log.read_text().replace('"open"', '"opem"'))
     assert (
-        statuses(claims_audit.verify(tmp_path, KEY))[
+        statuses(claims_audit.Audit(tmp_path, key=KEY).verify())[
             "custody log: selection frozen before C opened, C opened once"
         ]
         == "fail"
@@ -208,7 +210,7 @@ def test_an_edited_custody_log_or_control_fails(tmp_path):
     document["observed"] = document["observed"] + 1
     control.write_text(json.dumps(document))
     assert (
-        statuses(claims_audit.verify(other, KEY))[
+        statuses(claims_audit.Audit(other, key=KEY).verify())[
             "negative control matches the ledger"
         ]
         == "fail"
@@ -216,29 +218,29 @@ def test_an_edited_custody_log_or_control_fails(tmp_path):
 
 
 def test_a_directory_without_a_ledger_fails_cleanly(tmp_path):
-    result = claims_audit.verify(tmp_path)
+    result = claims_audit.Audit(tmp_path).verify()
     assert not result.ok
     with pytest.raises(errors.ArtifactError):
-        claims_audit.inventory(tmp_path)
+        claims_audit.Audit(tmp_path).inventory()
 
 
 def test_list_and_show_report_the_claims(tmp_path):
     make_run(tmp_path)
-    rows = claims_audit.inventory(tmp_path)
+    rows = claims_audit.Audit(tmp_path).inventory()
     assert {r["feature"]: r["tier"] for r in rows} == {
         "f0": "confirmed",
         "f1": "unverified",
     }
     assert [r["withdrawn"] for r in rows if r["feature"] == "f1"] == [True]
-    detail = claims_audit.inspect(tmp_path, rows[0]["claim_id"])
+    detail = claims_audit.Audit(tmp_path).inspect(rows[0]["claim_id"])
     assert detail["hypothesis"]["column"] == "f0"
     assert detail["confirmation_check"]["identifier"].endswith(":C")
     assert detail["exploration"]["decision"] == "reject"
-    held = claims_audit.inspect(tmp_path, rows[1]["claim_id"])
+    held = claims_audit.Audit(tmp_path).inspect(rows[1]["claim_id"])
     assert held["withdrawn"] == "fragile on X"
     assert held["confirmation_check"] is None
     with pytest.raises(errors.ArtifactError, match="no claim"):
-        claims_audit.inspect(tmp_path, "h999999")
+        claims_audit.Audit(tmp_path).inspect("h999999")
 
 
 def test_the_cli_lists_shows_and_verifies(tmp_path, capsys, monkeypatch):
@@ -286,7 +288,7 @@ def notarize(tmp_path, files):
         "final_test",
         "decision_files",
         "scmle.decision",
-        {"files": reports.hashsums(tmp_path)},
+        {"files": reports.Folder(path=tmp_path).hashsums()},
     )
 
 
@@ -304,7 +306,7 @@ def test_the_four_decision_files_are_checked_against_the_registration(
     make_run(tmp_path)
     notarize(tmp_path, FOUR)
 
-    result = claims_audit.verify(tmp_path, KEY)
+    result = claims_audit.Audit(tmp_path, key=KEY).verify()
 
     assert result.ok
     assert statuses(result)[DECISION] == "pass"
@@ -317,7 +319,7 @@ def test_a_tampered_decision_file_fails_with_its_name(tmp_path):
         json.dumps({"claim": "not_useful_in_range"}), encoding="utf-8"
     )
 
-    result = claims_audit.verify(tmp_path, KEY)
+    result = claims_audit.Audit(tmp_path, key=KEY).verify()
 
     assert not result.ok
     found = next(f for f in result.findings if f.name == DECISION)
@@ -330,7 +332,7 @@ def test_a_missing_decision_file_fails_with_its_name(tmp_path):
     notarize(tmp_path, FOUR)
     (tmp_path / "policy_value.json").unlink()
 
-    result = claims_audit.verify(tmp_path, KEY)
+    result = claims_audit.Audit(tmp_path, key=KEY).verify()
 
     found = next(f for f in result.findings if f.name == DECISION)
     assert found.status == "fail"
@@ -345,7 +347,7 @@ def test_an_unregistered_absent_file_that_appears_fails(tmp_path):
 
     found = next(
         f
-        for f in claims_audit.verify(tmp_path, KEY).findings
+        for f in claims_audit.Audit(tmp_path, key=KEY).verify().findings
         if f.name == DECISION
     )
     assert found.status == "fail"
@@ -354,7 +356,9 @@ def test_an_unregistered_absent_file_that_appears_fails(tmp_path):
 
 def test_no_decision_files_adds_no_step(tmp_path):
     make_run(tmp_path)
-    assert DECISION not in statuses(claims_audit.verify(tmp_path, KEY))
+    assert DECISION not in statuses(
+        claims_audit.Audit(tmp_path, key=KEY).verify()
+    )
 
 
 def test_a_malformed_claims_document_fails_the_replay_instead_of_raising():
@@ -365,9 +369,13 @@ def test_a_malformed_claims_document_fails_the_replay_instead_of_raising():
         "claims": [{"claim_id": "h1"}],
         "checks": [{"check_id": "h1:C", "p_value": 0.001}],
     }
-    assert claims_audit.rederive(document).status == "fail"
+    assert (
+        claims_audit.Audit(".", document=document).rederive().status == "fail"
+    )
     del document["checks"]
-    assert claims_audit.rederive(document).status == "fail"
+    assert (
+        claims_audit.Audit(".", document=document).rederive().status == "fail"
+    )
 
 
 def test_showing_a_claim_the_ledger_does_not_know_is_an_artifact_error(
@@ -381,7 +389,7 @@ def test_showing_a_claim_the_ledger_does_not_know_is_an_artifact_error(
         ),
     )
     with pytest.raises(errors.ArtifactError, match="h424242"):
-        claims_audit.inspect(tmp_path, "h424242")
+        claims_audit.Audit(tmp_path).inspect("h424242")
 
 
 def custody(tmp_path):
@@ -399,16 +407,16 @@ def test_an_empty_key_is_an_input_error_not_a_failed_step(tmp_path):
     custody(tmp_path)
     (tmp_path / "coverage_claim.json").write_text("{}", encoding="utf-8")
     with pytest.raises(errors.InputError, match="must not be empty"):
-        claims_audit.authenticate(tmp_path, None, "")
+        claims_audit.Audit(tmp_path, ledger=None, key="").authenticate()
     with pytest.raises(errors.InputError, match="must not be empty"):
-        claims_audit.custodial(tmp_path, {}, "")
+        claims_audit.Audit(tmp_path, document={}, key="").custodial()
     with pytest.raises(errors.InputError, match="must not be empty"):
-        claims_audit.audit(tmp_path, "")
+        claims_audit.Audit(tmp_path, key="").audit()
     with pytest.raises(errors.InputError, match="must not be empty"):
-        claims_audit.corroborate(tmp_path, "")
+        claims_audit.Audit(tmp_path, key="").corroborate()
 
 
 def test_verify_with_an_empty_key_raises(tmp_path):
     make_run(tmp_path)
     with pytest.raises(ValueError, match="must not be empty"):
-        claims_audit.verify(tmp_path, "")
+        claims_audit.Audit(tmp_path, key="").verify()

@@ -1,6 +1,5 @@
 """The ingest stage reads a SQLite file, a Parquet folder or a CSV set."""
 
-import dataclasses
 import json
 import sqlite3
 
@@ -10,7 +9,7 @@ import pytest
 
 from scmle.assurance.charter import ingest
 from scmle.assurance.ingest import asof_view
-from scmle.assurance.ingest import synthesize
+from scmle.assurance.ingest.synthesize import grammar
 from scmle.contracts import errors
 from scmle.data.relational import engine
 from scmle.data.relational import schema
@@ -202,9 +201,9 @@ def test_the_engine_recomputes_every_feature_it_can(tmp_path, monkeypatch):
 def test_each_view_timing_maps_to_its_engine_table():
     rows = tables()["orders"]
     rules = {
-        "transaction": asof_view.Timing("transaction", "recorded", 0.5),
-        "event_delay": asof_view.Timing("event_delay", None, 2.0),
-        "non_versioned": asof_view.Timing("non_versioned"),
+        "transaction": asof_view.Transaction(recorded="recorded", delay=0.5),
+        "event_delay": asof_view.Delay(delay=2.0),
+        "non_versioned": asof_view.Unversioned(),
     }
     found = {
         (mode, event): ingest_stage.timing(
@@ -224,14 +223,24 @@ def test_each_view_timing_maps_to_its_engine_table():
         ("non_versioned", "created"): None,
         ("non_versioned", None): schema.Table(name="o"),
     }
-    unread = asof_view.Timing("transaction", "recorded")
+    unread = asof_view.Transaction(recorded="recorded")
     view = asof_view.View(rows, "customer_id", unread, "created", "o")
     assert ingest_stage.timing(view) is None
-    feature = synthesize.Feature("f", "aggregate", 0, "sum", "amount", 7.0)
+    feature = grammar.Feature(
+        name="f", source=0, primitive="sum", value="amount", window=7.0
+    )
     assert ingest_stage.reason(feature, [None]) == (
         "the engine has no time rule like its view's"
     )
-    nested = dataclasses.replace(feature, kind="nested", nest=0, inner="sum")
+    nested = grammar.Nested(
+        name="f",
+        source=0,
+        primitive="sum",
+        value="amount",
+        window=7.0,
+        nest=0,
+        inner="sum",
+    )
     assert ingest_stage.reason(nested, [schema.Table(name="o")]) == (
         "the engine has no depth-2 nest"
     )

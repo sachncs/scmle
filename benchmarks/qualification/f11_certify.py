@@ -85,7 +85,7 @@ Online (level `alpha_promote = 1/50` for one experiment, `alpha_rollback =
 * Optional stopping (gate B1 `gate_b1`). Control 0.10, challenger 0.12
   (`Delta = delta_min = 0.02`), `q = 0.5`, a look after every unit up to
   `n_max = 3000`, `R = 10000`. Pass: share of runs that ever promote
-  `<= 0.02 + tol(0.02, R)`. The same world with `abtest.compare` after
+  `<= 0.02 + tol(0.02, R)`. The same world with `Comparison.compare` after
   each batch of 500 (6 looks, `R = 100`, null `Delta = 0`) is run and its
   false-adopt rate filed, not gated. 100 runs are also passed through the
   `Rollout` class and must agree with the vectorised computation exactly.
@@ -211,12 +211,14 @@ import scmle.certificates
 from scmle.contracts import tasks
 import scmle.contracts.data
 from scmle.decision import anytime
-from scmle.decision import constraints
 from scmle.decision import design
 from scmle.decision import netbenefit
 from scmle.decision import ope
 from scmle.decision import rollout
 from scmle.decision import threshold
+from scmle.decision.constraints import cuts
+from scmle.decision.constraints import rates
+from scmle.decision.constraints import satisfaction
 from scmle.evaluation import coverage
 from scmle.governance import deployment_ledger
 import scmle.governance.registry
@@ -412,7 +414,7 @@ def gate_a1(runs: int, base: int = 0) -> dict[str, Any]:
         and `passed`.
     """
     model = cost_model()
-    target = threshold.breakeven(C_FP, C_FN)
+    target = threshold.Threshold.breakeven(C_FP, C_FN)
     result: dict[str, Any] = {"worlds": {}}
     passed = True
     for skew in (1.0, 0.6, 1.6):
@@ -430,7 +432,7 @@ def gate_a1(runs: int, base: int = 0) -> dict[str, Any]:
             score, ignored, y = f11_generators.calibration_world(
                 rng, 5000, skew
             )
-            decision = threshold.operate(
+            decision = threshold.Thresholding.operate(
                 score, y, model, seed=base + index, replicates=50
             )
             paths[decision.rule.path] = paths.get(decision.rule.path, 0) + 1
@@ -472,7 +474,7 @@ def gate_a1c(runs: int, base: int = 0) -> dict[str, Any]:
             score, ignored, y = f11_generators.calibration_world(
                 rng, 5000, skew
             )
-            check = threshold.hosmer(score, y, level)
+            check = threshold.Calibration.hosmer(score, y, level)
             rejects[skew] += int(not check.calibrated)
     size = rejects[1.0] / runs
     power = {str(k): v / runs for k, v in rejects.items() if k != 1.0}
@@ -588,7 +590,7 @@ def band_setting(runs: int, n: int, cluster: bool, base: int) -> dict[str, Any]:
             size,
             shared,
         )
-        report = netbenefit.lowerband(
+        report = netbenefit.Benefit.lowerband(
             y,
             (score >= CUT).astype(float),
             RANGE,
@@ -700,7 +702,7 @@ def gate_a4(runs: int, base: int = 0) -> dict[str, Any]:
                     precision,
                     rest,
                 )
-                report = netbenefit.lowerband(
+                report = netbenefit.Benefit.lowerband(
                     y,
                     acts,
                     RANGE,
@@ -729,7 +731,7 @@ def gate_a4(runs: int, base: int = 0) -> dict[str, Any]:
                 PREVALENCE,
                 delta,
             )
-            report = netbenefit.lowerband(
+            report = netbenefit.Benefit.lowerband(
                 y,
                 (score >= CUT).astype(float),
                 RANGE,
@@ -770,13 +772,13 @@ def outcome_models(base: int) -> dict[str, Any]:
         `dr_misspec`, which does not.
     """
     dev = f11_generators.bandit(rng_for(base, "a5.dev", 0), DEV_ROWS, 1.0)
-    full = ope.regress(
+    full = ope.Ridge.fit(
         f11_generators.outcome_features(dev["x"]),
         dev["action"],
         dev["reward"],
         2,
-    )
-    plain = ope.regress(dev["x"], dev["action"], dev["reward"], 2)
+    ).predict
+    plain = ope.Ridge.fit(dev["x"], dev["action"], dev["reward"], 2).predict
     return {
         "dr": lambda x: full(f11_generators.outcome_features(x)),
         "dr_misspec": plain,
@@ -816,13 +818,13 @@ def gate_a5(runs: int, base: int = 0) -> dict[str, Any]:
         for name, (estimator, clip, model_name) in cells.items():
             q = None if model_name is None else models[model_name](data["x"])
             log = ope.Bandits(
-                data["action"],
-                data["reward"],
-                data["behaviour"],
-                target,
-                q,
+                actions=data["action"],
+                rewards=data["reward"],
+                behaviour=data["behaviour"],
+                target=target,
+                booster=q,
             )
-            estimate = ope.evaluate(log, estimator, clip=clip)
+            estimate = log.evaluate(estimator, clip=clip)
             tally[name]["ess"].append(estimate.ess)
             if estimate.status == ope.REFUSED:
                 continue
@@ -886,9 +888,12 @@ def refusal_rows(base: int) -> dict[str, Any]:
                 data["behaviour"][tail] = numpy.array([0.995, 0.005])
             target = f11_generators.target_policy(data["x"])
             log = ope.Bandits(
-                data["action"], data["reward"], data["behaviour"], target
+                actions=data["action"],
+                rewards=data["reward"],
+                behaviour=data["behaviour"],
+                target=target,
             )
-            estimate = ope.evaluate(log, "ipw")
+            estimate = log.evaluate("ipw")
             fired[kind] += int(estimate.status == ope.REFUSED)
     hard = wilson(fired["hard"], runs)
     weak = wilson(fired["weak"], runs)
@@ -995,23 +1000,27 @@ def gate_a6(runs: int, base: int = 0) -> dict[str, Any]:
     x = covariates(two)
     order = rng_for(base, "a6.split", 0).permutation(len(two))
     dev, evaluation = order[: len(two) // 2], order[len(two) // 2 :]
-    predict = ope.regress(x[dev], arm[dev], y[dev], 2, ridge=10.0)
+    predict = ope.Ridge.fit(x[dev], arm[dev], y[dev], 2, ridge=10.0).predict
     tau_dev = predict(x[dev])[:, 1] - predict(x[dev])[:, 0]
     dev_log = ope.Bandits(
-        arm[dev],
-        y[dev],
-        numpy.full((len(dev), 2), 0.5),
-        numpy.full((len(dev), 2), 0.5),
-        predict(x[dev]),
+        actions=arm[dev],
+        rewards=y[dev],
+        behaviour=numpy.full((len(dev), 2), 0.5),
+        target=numpy.full((len(dev), 2), 0.5),
+        booster=predict(x[dev]),
     )
-    policy = ope.tune(dev_log, tau_dev)
+    policy = ope.Cutoff.tune(dev_log, tau_dev)
     x_e, a_e, y_e = x[evaluation], arm[evaluation], y[evaluation]
     tau_e = predict(x_e)[:, 1] - predict(x_e)[:, 0]
     pi_e = policy.probabilities(tau_e)
     full_log = ope.Bandits(
-        a_e, y_e, numpy.full((len(a_e), 2), 0.5), pi_e, predict(x_e)
+        actions=a_e,
+        rewards=y_e,
+        behaviour=numpy.full((len(a_e), 2), 0.5),
+        target=pi_e,
+        booster=predict(x_e),
     )
-    reference = ope.evaluate(full_log, "dr")
+    reference = full_log.evaluate("dr")
     assert reference.value is not None
     treat_p = numpy.clip(1 / (1 + numpy.exp(-x_e[:, 0])), 0.1, 0.9)
     behaviour = numpy.column_stack([1 - treat_p, treat_p])
@@ -1021,13 +1030,13 @@ def gate_a6(runs: int, base: int = 0) -> dict[str, Any]:
     for index in range(runs):
         keep = rng_for(base, "a6.keep", index).random(len(a_e)) < logged / 0.9
         log = ope.Bandits(
-            a_e[keep],
-            y_e[keep],
-            behaviour[keep],
-            pi_e[keep],
-            predict(x_e[keep]),
+            actions=a_e[keep],
+            rewards=y_e[keep],
+            behaviour=behaviour[keep],
+            target=pi_e[keep],
+            booster=predict(x_e[keep]),
         )
-        estimate = ope.evaluate(log, "dr")
+        estimate = log.evaluate("dr")
         low, high = estimate.interval or (math.nan, math.nan)
         hits += int(low <= reference.value <= high)
         kept_rows.append(int(keep.sum()))
@@ -1063,7 +1072,7 @@ def peeking_paths(
     Returns:
         The log wealth after each unit, same shape.
     """
-    return anytime.recentre(arm, outcome, q, delta_min)
+    return design.Allocation(probability=q).recentre(arm, outcome, delta_min)
 
 
 def gate_b7(runs: int, base: int = 0) -> dict[str, Any]:
@@ -1151,9 +1160,10 @@ def gate_b8(runs: int, base: int = 0) -> dict[str, Any]:
         stops.append(int(hit[0]) + 1 if hit.size else None)
     promoted = [s for s in stops if s is not None]
     direction = (p1 - p0) > 0 and bool(promoted)
-    z_stream = anytime.transform(arm_all, y_all, share, anytime.centers(y_all))
-    stream = anytime.deviations(share, delta_min)
-    bound = anytime.bound(z_stream, stream, ALPHA_PROMOTE)
+    allocation = design.Allocation(probability=share)
+    z_stream = allocation.transform(arm_all, y_all, allocation.centers(y_all))
+    stream = anytime.Upper.deviations(share, delta_min)
+    bound = stream.bound(z_stream, ALPHA_PROMOTE)
     share_promoted = len(promoted) / runs
     return {
         "reference_fixed_sample": reference,
@@ -1214,10 +1224,10 @@ def gate_a7(runs: int, base: int = 0) -> dict[str, Any]:
             score, y, groups = f11_generators.fairness_world(
                 rng_for(base, f"a7.{gap}", index), 20000, gap
             )
-            test = constraints.satisfy(
+            test = satisfaction.Satisfaction.satisfy(
                 y, (score >= 0.0).astype(float), groups, rule
             )
-            satisfied += int(test.status == constraints.SATISFIED)
+            satisfied += int(test.status == satisfaction.SATISFIED)
             covered += int(test.upper is not None and test.upper >= gap)
         cover = wilson(covered, runs)
         row: dict[str, Any] = {
@@ -1263,7 +1273,7 @@ def gate_a7b(runs: int, base: int = 0) -> dict[str, Any]:
         # The fit reads probabilities; a monotone map of the score keeps the
         # equal-true-positive-rate oracle unchanged.
         risk = 1.0 / (1.0 + numpy.exp(-score))
-        fitted = constraints.equalize(risk, y, groups, rule, t, margin=0.5)
+        fitted = cuts.Thresholds.equalize(risk, y, groups, rule, t, margin=0.5)
         value = 0.0
         for g in (0, 1):
             cut = float(
@@ -1314,8 +1324,8 @@ def gate_a8(runs: int, base: int = 0) -> dict[str, Any]:
                 (0.2, 0.5),
             )
             try:
-                constraints.check(declared, y, groups)
-            except constraints.InfeasibleError:
+                rates.Prevalence.measure(y, groups).check(declared)
+            except rates.InfeasibleError:
                 count += 1
         refused["/".join(pair)] = count
     declared = tuple(
@@ -1331,8 +1341,8 @@ def gate_a8(runs: int, base: int = 0) -> dict[str, Any]:
             rng_for(base, "a8.equal", index), 4000, (0.3, 0.3)
         )
         try:
-            constraints.check(declared, y, groups)
-        except constraints.InfeasibleError:
+            rates.Prevalence.measure(y, groups).check(declared)
+        except rates.InfeasibleError:
             false_refusals += 1
     bound = 0.05 + tol(0.05, equal_runs)
     return {
@@ -1407,16 +1417,16 @@ def compare_arms_rate(base: int) -> dict[str, Any]:
             m = look * (n // looks)
             seen_arm, seen_y = arm[:m], y[:m]
             control = abtest.Arm(
-                numpy.ones((~seen_arm).sum(), dtype=int),
-                seen_y[~seen_arm],
+                predictions=numpy.ones((~seen_arm).sum(), dtype=int),
+                outcomes=seen_y[~seen_arm],
                 classes=classes,
             )
             treat = abtest.Arm(
-                numpy.ones(seen_arm.sum(), dtype=int),
-                seen_y[seen_arm],
+                predictions=numpy.ones(seen_arm.sum(), dtype=int),
+                outcomes=seen_y[seen_arm],
                 classes=classes,
             )
-            result = abtest.compare(
+            result = abtest.Comparison.compare(
                 tasks.Task.BINARY,
                 "accuracy",
                 control,
@@ -1526,8 +1536,14 @@ def gate_b2(runs: int, base: int = 0) -> dict[str, Any]:
         bounce = (rng.random(arm.shape) < 0.20 + 0.05 * arm).astype(float)
         target = -math.log(ALPHA_PROMOTE)
         both = [
-            anytime.recentre(arm, primary, 0.5, plan.delta) >= target,
-            anytime.recentre(arm, bounce, 0.5, guard.margin, "less") >= target,
+            design.Allocation(probability=0.5).recentre(
+                arm, primary, plan.delta
+            )
+            >= target,
+            design.Allocation(probability=0.5).recentre(
+                arm, bounce, guard.margin, kind=anytime.Lower
+            )
+            >= target,
         ]
         hits += int((both[0] & both[1]).any(axis=1).sum())
     bound = ALPHA_PROMOTE + tol(ALPHA_PROMOTE, runs)
@@ -1666,7 +1682,9 @@ def rollback_paths(
     Returns:
         The log wealth after each unit, same shape.
     """
-    return anytime.recentre(arm, y, 0.5, -tolerance, "less")
+    return design.Allocation(probability=0.5).recentre(
+        arm, y, -tolerance, kind=anytime.Lower
+    )
 
 
 def gate_b4(runs: int, base: int = 0) -> dict[str, Any]:
@@ -1799,10 +1817,11 @@ def gate_b6(runs: int, base: int = 0) -> dict[str, Any]:
             size = min(chunk, runs - start)
             rng = rng_for(base, f"b6.{label}", start)
             counts = numpy.cumsum(rng.random((size, n)) < q_true, axis=1)
-            bf = design.weigh(counts, totals, 0.5)
+            bf = design.Allocation(probability=0.5).weigh(counts, totals)
             anytime_hits += int((bf.max(axis=1) >= target).sum())
             exact_hits += sum(
-                design.mismatch(int(k), n, 0.5) < level for k in counts[:, -1]
+                design.Allocation(probability=0.5).mismatch(int(k), n) < level
+                for k in counts[:, -1]
             )
         out[label] = {
             "anytime": anytime_hits / runs,
@@ -2261,11 +2280,13 @@ def battery_digest(base: int) -> str:
     """
     rng = rng_for(base, "b10", 0)
     score, ignored, y = f11_generators.calibration_world(rng, 3000, 0.7)
-    decision = threshold.operate(score, y, cost_model(), seed=1, replicates=50)
+    decision = threshold.Thresholding.operate(
+        score, y, cost_model(), seed=1, replicates=50
+    )
     sample, outcome, groups = f11_generators.binormal(
         rng, 2000, 0.2, 1.5, 10, 0.5
     )
-    band = netbenefit.lowerband(
+    band = netbenefit.Benefit.lowerband(
         outcome, (sample >= CUT).astype(float), RANGE, clusters=groups, seed=2
     )
     arm, y2 = f11_generators.experiment(rng, 1, 3000, 0.5, 0.1, 0.04)
@@ -2333,97 +2354,103 @@ def sources() -> dict[str, list[Any]]:
     """
     return {
         "A1": [
-            threshold.operate,
-            threshold.hosmer,
-            threshold.calibrator,
-            threshold.crossfit,
+            threshold.Thresholding.operate,
+            threshold.Calibration.hosmer,
+            threshold.Recalibrator.fit,
+            threshold.Likelihood,
+            threshold.Sample.crossfit,
             threshold.Threshold,
-            threshold.breakeven,
             gate_a1,
             f11_generators.calibration_world,
         ],
-        "A1c": [threshold.hosmer, gate_a1c],
+        "A1c": [threshold.Calibration.hosmer, gate_a1c],
         "A2": [costs.Outcomes.benefit, costs.Outcomes.price, gate_a2],
         "A3": [
-            netbenefit.lowerband,
-            netbenefit.redraw,
-            netbenefit.diffs,
+            netbenefit.Benefit.lowerband,
+            netbenefit.Clusters.redraw,
+            netbenefit.Grid.diffs,
             band_setting,
             gate_a3,
             f11_generators.binormal,
             f11_generators.binormal_differences,
         ],
         "A4": [
-            netbenefit.lowerband,
-            netbenefit.redraw,
+            netbenefit.Benefit.lowerband,
+            netbenefit.Clusters.redraw,
             boundary,
             gate_a4,
             f11_generators.acted_world,
             f11_generators.binormal,
         ],
         "A5": [
-            ope.evaluate,
-            ope.terms,
-            ope.weights,
-            ope.wald,
-            ope.unsupported,
-            ope.regress,
+            ope.Bandits.evaluate,
+            ope.Ipw,
+            ope.Snips,
+            ope.Doubly,
+            ope.Bandits.weights,
+            ope.Influence.interval,
+            ope.Bandits.unsupported,
+            ope.Ridge,
             gate_a5,
             refusal_rows,
             f11_generators.bandit,
         ],
         "A6": [
-            ope.evaluate,
-            ope.terms,
-            ope.tune,
+            ope.Bandits.evaluate,
+            ope.Ipw,
+            ope.Snips,
+            ope.Doubly,
+            ope.Cutoff.tune,
             gate_a6,
         ],
         "A7": [
-            constraints.satisfy,
-            constraints.newcombe,
-            constraints.tabulate,
+            satisfaction.Satisfaction.satisfy,
+            rates.Proportion.newcombe,
+            rates.Cohort.tabulate,
             gate_a7,
             f11_generators.fairness_world,
         ],
-        "A7b": [constraints.equalize, gate_a7b],
-        "A8": [constraints.check, gate_a8],
+        "A7b": [cuts.Thresholds.equalize, gate_a7b],
+        "A8": [rates.Prevalence.check, gate_a8],
         "B1": [
-            anytime.grow,
-            anytime.bets,
-            anytime.transform,
-            anytime.centers,
-            anytime.recentre,
-            anytime.deviations,
+            anytime.Mixture,
+            anytime.Upper,
+            anytime.Lower,
+            design.Allocation.transform,
+            design.Allocation.centers,
+            design.Allocation.recentre,
+            anytime.Stream.deviations,
             rollout.Rollout,
             gate_b1,
             peeking_paths,
             class_agreement,
         ],
         "B2": [
-            anytime.grow,
-            anytime.transform,
-            anytime.centers,
-            anytime.recentre,
-            anytime.deviations,
-            rollout.feed,
-            rollout.centre,
+            anytime.Mixture.grow,
+            design.Allocation.transform,
+            design.Allocation.centers,
+            design.Allocation.recentre,
+            anytime.Stream.deviations,
+            rollout.Primary,
+            rollout.Guard,
+            rollout.Metric.centre,
             gate_b2,
         ],
         "B3": [
-            anytime.grow,
-            anytime.transform,
-            anytime.centers,
-            anytime.recentre,
-            anytime.deviations,
+            anytime.Mixture.grow,
+            design.Allocation.transform,
+            design.Allocation.centers,
+            design.Allocation.recentre,
+            anytime.Stream.deviations,
             gate_b3,
             esn_metric,
         ],
         "B4": [
-            anytime.grow,
-            anytime.transform,
-            anytime.centers,
-            anytime.recentre,
-            anytime.deviations,
+            anytime.Mixture.grow,
+            design.Allocation.transform,
+            design.Allocation.centers,
+            design.Allocation.recentre,
+            anytime.Stream.deviations,
             rollback_paths,
             gate_b4,
         ],
@@ -2432,31 +2459,35 @@ def sources() -> dict[str, list[Any]]:
             scmle.assurance.ledger.budget.Decision,
             gate_b5,
         ],
-        "B6": [design.weigh, design.mismatch, gate_b6],
+        "B6": [
+            design.Allocation.weigh,
+            design.Allocation.mismatch,
+            gate_b6,
+        ],
         "B7": [
-            anytime.grow,
-            anytime.transform,
-            anytime.centers,
-            anytime.recentre,
-            anytime.deviations,
+            anytime.Mixture.grow,
+            design.Allocation.transform,
+            design.Allocation.centers,
+            design.Allocation.recentre,
+            anytime.Stream.deviations,
             peeking_paths,
             gate_b7,
         ],
         "B8": [
-            anytime.grow,
-            anytime.transform,
-            anytime.centers,
-            anytime.recentre,
-            anytime.deviations,
-            anytime.bound,
+            anytime.Mixture.grow,
+            design.Allocation.transform,
+            design.Allocation.centers,
+            design.Allocation.recentre,
+            anytime.Stream.deviations,
+            anytime.Stream.bound,
             gate_b8,
         ],
         "B9": [
-            anytime.grow,
-            anytime.transform,
-            anytime.centers,
-            anytime.recentre,
-            anytime.deviations,
+            anytime.Mixture.grow,
+            design.Allocation.transform,
+            design.Allocation.centers,
+            design.Allocation.recentre,
+            anytime.Stream.deviations,
             rollback_paths,
             rollout.Rollout,
             rollout.Watchdog,
@@ -2500,7 +2531,7 @@ def certify_all(
         The certificate document: version, development seed base, what was
         not measured and, per gate, the measurement with its code hash, seed
         range and duration; a gate the decision threshold reads (A1, A1c)
-        also carries `method_hash`, `threshold.fingerprint()` of its key.
+        also carries `method_hash`, `Thresholding.fingerprint()` of its key.
     """
     document: dict[str, Any] = {
         "version": 1,
@@ -2509,7 +2540,7 @@ def certify_all(
         "gates": {},
     }
     digests = current_digests()
-    methods = threshold.fingerprint()
+    methods = threshold.Thresholding.fingerprint()
     for name, (runner, runs) in RUNNERS.items():
         if only and name not in only:
             continue

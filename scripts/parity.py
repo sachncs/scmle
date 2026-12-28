@@ -36,9 +36,9 @@ def survey() -> dict[str, object]:
         path.name: hashlib.sha256(path.read_bytes()).hexdigest()
         for path in sorted(scmle.certificates.DIRECTORY.glob("*.json"))
     }
-    detectors = qualify.load(qualify.F5_STORE)
-    robustness = qualify.load("f6_certificates.json")
-    leakage = screen.load()
+    detectors = qualify.Shelf.load(qualify.F5_STORE)
+    robustness = qualify.Shelf.load("f6_certificates.json")
+    leakage = screen.Certificates().load()
     return {
         "stores": stores,
         "detectors": detectors.note or "loaded",
@@ -46,9 +46,11 @@ def survey() -> dict[str, object]:
         "screen": (
             "missing"
             if leakage is None
-            else str(leakage.state(screen.DETECTOR_ID, screen.fingerprint()))
+            else str(
+                leakage.state(screen.DETECTOR_ID, screen.Vetting.fingerprint())
+            )
         ),
-        "identification": sorted(certified.certificated()),
+        "identification": sorted(certified.Certificates().passed()),
         "slices": str(coverage_slices.Gate.read().status),
         "tasks": task_gate.Gate.load().records,
     }

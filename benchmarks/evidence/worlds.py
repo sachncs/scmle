@@ -173,7 +173,7 @@ def effects(rng: numpy.random.Generator) -> dict[str, float]:
     coefficient and the product's small-sample joint test
     (`did.Estimate.joint`) of every coefficient at its truth.
     """
-    found = did.estimate(
+    found = did.Estimate.fit(
         panel(rng, 0.0), "unit", "time", "adoption", "y", LEVEL
     )
     events = numpy.asarray(found.events)
@@ -199,7 +199,7 @@ def drift(rng: numpy.random.Generator) -> dict[str, float]:
     (where the true violation meets the restriction) must still cover the
     effect, which the plain interval need not.
     """
-    found = did.estimate(
+    found = did.Estimate.fit(
         panel(rng, DRIFT), "unit", "time", "adoption", "y", LEVEL
     )
     low, high = found.sensitivity(MULTIPLE)
@@ -213,7 +213,7 @@ def bandwidths(rng: numpy.random.Generator) -> dict[str, float]:
     frame = pandas.DataFrame(
         {"x": x, "y": mean + 0.5 * rng.standard_normal(RD_ROWS)}
     )
-    found = rd.estimate(frame, "x", "y", 0.0, LEVEL)
+    found = rd.Estimate.fit(frame, "x", "y", 0.0, LEVEL)
     return {
         f"{name}.covered": float(fit["low"] <= EFFECT <= fit["high"])
         for name, fit in found.sensitivity.items()
@@ -340,13 +340,13 @@ def sustain(
 ) -> dict[str, float]:
     """Two periods of treatment confounded by a time-varying covariate.
 
-    The panel is `regimes`'. A trial the product refuses for positivity
-    counts against it. The product refuses a period only beyond the
-    propensity fit's sampling error (`weighting.Logit.overlap`,
-    `SUPPORT = 0.001`). The earlier rule, which refused on any fitted
-    value outside `[clip, 1 - clip]`, refused 120 of the 1,786 trials of
-    the pilot, 113 of them with every true propensity inside. The
-    cross-fitted AIPW refuses none, and the trimmed scenario refuses none
+    The panel is `regimes`'. A trial the product refuses for positivity counts
+    against it. The product refuses a period only beyond the propensity fit's
+    sampling error (`weighting.Logit.overlap`, `SUPPORT = 0.001`). The earlier
+    rule, which refused on any fitted value outside `[clip, 1 - clip]`, refused
+    120 of the 1,786 trials of the pilot, 113 of them with every true propensity
+    inside. The cross-fitted AIPW refuses none, and the trimmed scenario refuses
+    none
     (`test_evidence_worlds.test_a_fitted_extreme_within_its_error_is_not_refused`).
 
     Under `trimming="crump"` the product first drops the subjects whose
@@ -440,10 +440,8 @@ def compare(rng: numpy.random.Generator) -> dict[str, float]:
 def bound(rng: numpy.random.Generator) -> dict[str, float]:
     """The anytime lower bound at every look of one stream."""
     values = (rng.uniform(size=STEPS) < TRUTH).astype(float)
-    stream = anytime.Stream(0.0, 1.0, BOUNDARY)
-    held = all(
-        anytime.bound(values[:look], stream, ALPHA) <= TRUTH for look in LOOKS
-    )
+    stream = anytime.Upper(low=0.0, high=1.0, null=BOUNDARY)
+    held = all(stream.bound(values[:look], ALPHA) <= TRUTH for look in LOOKS)
     return {"covered": float(held)}
 
 
@@ -457,7 +455,7 @@ def condition(rng: numpy.random.Generator) -> dict[str, float]:
     x = z + 0.5 * rng.standard_normal(PROBE_ROWS)
     target = (rng.uniform(size=PROBE_ROWS) < 1 / (1 + numpy.exp(-z))) * 1
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=int(rng.integers(2**31)))
-    found = leakage.condition(
+    found = leakage.Conditional.condition(
         pandas.Series(x, name="f"),
         pandas.DataFrame({"z": z}),
         pandas.Series(target),
@@ -480,13 +478,13 @@ def hats(x: numpy.ndarray, cuts: numpy.ndarray) -> numpy.ndarray:
 def skill(problem: fitting.Problem, x: numpy.ndarray) -> float:
     """Population skill of the fold fits whose predictions `temper` scores.
 
-    `fitting.temper` resamples fixed out-of-fold predictions, so its target
-    is the skill of the fitted fold models on new rows from the world, not
-    the oracle R^2. Each fold's fit is the product's `fitting.fit` on the
-    same basis, scored on `GRID` normal quantile nodes appended as held-out
-    rows; the fold losses are weighted by fold size, as the out-of-fold sum
-    of squares weights them. With y = TILT x + e and unit noise, the loss of
-    a fit f is 1 + E[(TILT x - f(x))^2] and Var(y) = 1 + TILT^2.
+    `fitting.Bootstrap.temper` resamples fixed out-of-fold predictions, so its
+    target is the skill of the fitted fold models on new rows from the world,
+    not the oracle R^2. Each fold's fit is the product's `fitting.Folds.fit` on
+    the same basis, scored on `GRID` normal quantile nodes appended as held-out
+    rows; the fold losses are weighted by fold size, as the out-of-fold sum of
+    squares weights them. With y = TILT x + e and unit noise, the loss of a fit
+    f is 1 + E[(TILT x - f(x))^2] and Var(y) = 1 + TILT^2.
 
     Args:
         problem: The encoded outcome and folds of the trial.
@@ -504,7 +502,7 @@ def skill(problem: fitting.Problem, x: numpy.ndarray) -> float:
     cuts = numpy.unique(
         numpy.quantile(x, numpy.linspace(0, 1, settings.KNOTS + 1))
     )
-    design = fitting.basis(pandas.Series(x, name="x"))
+    design = fitting.Column(series=pandas.Series(x, name="x")).basis()
     if design.shape != (len(x), len(cuts)) or not numpy.allclose(
         design, hats(x, cuts)
     ):
@@ -519,7 +517,7 @@ def skill(problem: fitting.Problem, x: numpy.ndarray) -> float:
     for train, test in problem.splits:
         del train
         held = numpy.concatenate([test, fresh])
-        fits = fitting.fit(values, stacked, [(numpy.empty(0), held)])[0]
+        fits = fitting.Folds(tests=[held]).fit(values, stacked)[0]
         share = len(test) / len(x)
         gap += share * float(numpy.mean((TILT * nodes - fits[fresh]) ** 2))
     return 1.0 - (1.0 + gap) / (1.0 + TILT**2)
@@ -530,9 +528,11 @@ def temper(rng: numpy.random.Generator) -> dict[str, float]:
     x = rng.standard_normal(SCREEN_ROWS)
     y = TILT * x + rng.standard_normal(SCREEN_ROWS)
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=int(rng.integers(2**31)))
-    problem = fitting.encode(pandas.Series(y), "regression", cfg, None, None)
-    phi = fitting.basis(pandas.Series(x, name="x"))
-    low = fitting.temper(problem, phi, cfg, None, rng)
+    problem = fitting.Problem.form(
+        pandas.Series(y), "regression", cfg, None, None
+    )
+    phi = fitting.Column(series=pandas.Series(x, name="x")).basis()
+    low = fitting.Bootstrap(rows=len(problem.y)).temper(problem, phi, cfg, rng)
     return {"covered": float(low <= skill(problem, x))}
 
 
@@ -549,9 +549,11 @@ def purity(rng: numpy.random.Generator) -> dict[str, float]:
     weights = numpy.array([1 - PREVALENCE, PREVALENCE]) * RECORDED
     share = weights[1] / weights.sum()
     truth = float(
-        association.purge(
+        association.Recorded.purge(
             numpy.asarray(share), numpy.asarray(PREVALENCE), len(RECORDED)
         )
     )
-    low = association.dominance(recorded, classes, leakage.CERTIFIED, None)
+    low = association.Recorded(flags=recorded).dominance(
+        classes, leakage.CERTIFIED, None
+    )
     return {"covered": float(low <= truth)}

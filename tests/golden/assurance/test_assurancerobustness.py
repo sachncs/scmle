@@ -88,17 +88,17 @@ class World:
 
 class TestMultiverse:
     def test_sweep(self, golden, tmp_path):
-        grid = multiverse.universe(RICH, 1, max_specs=6)
-        full = multiverse.universe(RICH, 1)
+        grid = multiverse.Grid.universe(RICH, 1, limit=6)
+        full = multiverse.Grid.universe(RICH, 1)
         memo = multiverse.Memo()
 
         def evaluate(spec):
             return {"effect": float(len(spec.sha256) + len(spec.values))}
 
-        ran = multiverse.sweep(
+        ran = multiverse.Sweep.run(
             grid, evaluate, finding="a", seed=1, cache=memo, clock=lambda: 0.0
         )
-        again = multiverse.sweep(
+        again = multiverse.Sweep.run(
             grid, evaluate, finding="a", seed=1, cache=memo, clock=lambda: 0.0
         )
         path = tmp_path / "memo.json"
@@ -107,15 +107,15 @@ class TestMultiverse:
         golden.check(
             "robustness_multiverse",
             {
-                "digest": multiverse.digest({"a": [1, 2]}),
-                "fingerprint": multiverse.fingerprint(RICH),
+                "digest": multiverse.Specification.digest({"a": [1, 2]}),
+                "fingerprint": multiverse.Grid.fingerprint(RICH),
                 "downgrade": [
-                    multiverse.downgrade(
-                        "x", "x", qualification.Tier.CONFIRMED
-                    ),
-                    multiverse.downgrade(
-                        "x", "y", qualification.Tier.CONFIRMED
-                    ),
+                    multiverse.Grid(
+                        specs=(), total=0, digest="x", subset=False
+                    ).downgrade("x", qualification.Tier.CONFIRMED),
+                    multiverse.Grid(
+                        specs=(), total=0, digest="x", subset=False
+                    ).downgrade("y", qualification.Tier.CONFIRMED),
                 ],
                 "grid": grid,
                 "default": grid.default,
@@ -136,62 +136,80 @@ class TestStability:
         frame, codes = World.frame()
         x = frame["a"].to_numpy()
         y = codes.to_numpy()
-        grid = multiverse.universe(RICH, 1)
-        actionable = estimation.actionable(RICH)
-        found = assessment.assess(
-            "a",
-            x,
-            y,
-            grid,
-            1,
+        grid = multiverse.Grid.universe(RICH, 1)
+        actionable = estimation.Step.actionable(RICH)
+        found = assessment.Assessment(
+            name="a",
+            values=x,
+            codes=y,
+            grid=grid,
+            seed=1,
             bootstrap=50,
-            curve_permutations=20,
-            clock=lambda: 0.0,
-        )
+            permutations=20,
+        ).run(clock=lambda: 0.0)
         rng = numpy.random.default_rng(0)
+        whole = estimation.Pair.whole(x, y)
+        prepared = estimation.Pair.whole(x[:20], y[:20]).prepare(grid.specs[1])
+        ten = estimation.Pair.whole(numpy.zeros(10), numpy.zeros(10))
         variants = [
-            estimation.Variant("s1", {"imputation": "median"}, 0.3, 0.1, 0.5),
             estimation.Variant(
-                "s2", {"imputation": "complete_case"}, 0.25, -0.05, 0.55
+                sha256="s1",
+                choices={"imputation": "median"},
+                effect=0.3,
+                low=0.1,
+                high=0.5,
             ),
             estimation.Variant(
-                "s3", {"imputation": "median"}, None, None, None
+                sha256="s2",
+                choices={"imputation": "complete_case"},
+                effect=0.25,
+                low=-0.05,
+                high=0.55,
+            ),
+            estimation.Variant(
+                sha256="s3",
+                choices={"imputation": "median"},
+                effect=None,
+                low=None,
+                high=None,
             ),
         ]
         golden.check(
             "robustness_stability",
             {
                 "actionable": actionable,
-                "prepare": estimation.prepare(
-                    x[:20], y[:20], numpy.arange(20), 20, grid.specs[1]
-                ),
-                "rankcorr": estimation.rankcorr(
+                "prepare": (prepared.feature, prepared.target),
+                "rankcorr": estimation.Pair.whole(
                     numpy.arange(10.0), numpy.arange(10.0) ** 2
-                ),
+                ).rankcorr(),
                 "resample": [
-                    estimation.resample(10, None, rng),
-                    estimation.resample(10, numpy.arange(10) % 2, rng),
+                    ten.resample(None, rng).positions,
+                    ten.resample(numpy.arange(10) % 2, rng).positions,
                 ],
-                "estimate": estimation.estimate(
-                    x, y, grid.specs[0], 1, "a", None, 50
-                ),
+                "estimate": whole.estimate(grid.specs[0], 1, "a", None, 50),
                 "verdict": [
-                    estimation.verdict(variants, 0.3, estimation.Thresholds()),
-                    estimation.verdict(
-                        variants[:1], None, estimation.Thresholds()
+                    estimation.Estimates(variants=variants).verdict(
+                        0.3, estimation.Thresholds()
+                    ),
+                    estimation.Estimates(variants=variants[:1]).verdict(
+                        None, estimation.Thresholds()
                     ),
                 ],
                 "conclusive": [v.conclusive for v in variants],
-                "attribution": estimation.attribution(variants),
+                "attribution": estimation.Estimates(
+                    variants=variants
+                ).attribution(),
                 "thresholds": estimation.Thresholds().encode(),
-                "summarize": permutation.summarize(x, y, grid),
-                "specify": permutation.specify(
-                    x, y, grid, 1, "a", permutations=20
+                "summarize": permutation.Curve.summarize(whole, grid),
+                "specify": permutation.Curve.specify(
+                    whole, grid, 1, "a", permutations=20
                 ),
                 "assess": found,
                 "to_dict": found.encode(),
-                "adjudication": assessment.adjudication(certificates.Store()),
-                "fingerprint_shape": len(assessment.fingerprint()),
+                "adjudication": assessment.Assessment.adjudication(
+                    certificates.Store()
+                ),
+                "fingerprint_shape": len(assessment.Assessment.fingerprint()),
             },
             masked=WALL,
         )
@@ -202,61 +220,69 @@ class TestShift:
         frame = World.frame()[0]
         reference = World.reference()
         rng = numpy.random.default_rng(3)
-        both = shift.pool(frame, reference)
-        design = shift.embed(both, len(frame))
-        kernel = shift.gaussian(design[:20], shift.sigma(design[:20]))
-        found = shift.assess(frame, reference, 1, permutations=19)
+        both = shift.Classifier.pool(frame, reference)
+        design = shift.Kernel.embed(both, len(frame))
+        kernel = shift.Kernel.gaussian(
+            design[:20], shift.Kernel.sigma(design[:20])
+        )
+        found = shift.Shift.assess(frame, reference, 1, permutations=19)
         golden.check(
             "robustness_shift",
             {
                 "rank": [
-                    shift.rank(0.9, numpy.array([0.1, 0.5, 0.95])),
-                    shift.rank(0.0, numpy.zeros(3)),
+                    shift.Comparison.rank(0.9, numpy.array([0.1, 0.5, 0.95])),
+                    shift.Comparison.rank(0.0, numpy.zeros(3)),
                 ],
-                "delong": shift.delong(
+                "delong": shift.Classifier.delong(
                     numpy.linspace(0, 1, 20), numpy.arange(20) % 2 == 0
                 ),
                 "pool": both.iloc[[0, 1, 200, 201]],
-                "holdout": shift.holdout(numpy.arange(20) % 2 == 0, rng),
+                "holdout": shift.Classifier.holdout(
+                    numpy.arange(20) % 2 == 0, rng
+                ),
                 "decide": {
-                    f"{r}_{d.value}_{g.value}": shift.decide(r, d, g)
+                    f"{r}_{d.value}_{g.value}": shift.Classifier(
+                        seed=0, action=d, gate=g
+                    ).decide(r)
                     for r in (True, False)
                     for d in qualification.Decision
                     for g in certificates.Authority
                 },
-                "shuffle": shift.shuffle(
+                "shuffle": shift.Classifier(seed=0, permutations=5).shuffle(
                     numpy.arange(10) % 2,
                     None,
                     numpy.linspace(0, 1, 10),
                     numpy.random.default_rng(1),
-                    5,
                 ),
-                "c2st": shift.c2st(frame, reference, 1, permutations=19),
-                "align": golden.outcome(shift.align, frame, reference[["a"]]),
+                "c2st": shift.Classifier(seed=1, permutations=19).test(
+                    frame, reference
+                ),
+                "align": golden.outcome(
+                    shift.Comparison.align, frame, reference[["a"]]
+                ),
                 "embed": design[:3],
-                "sigma": shift.sigma(design[:20]),
+                "sigma": shift.Kernel.sigma(design[:20]),
                 "gaussian": kernel[:2],
-                "mmds": shift.mmds(kernel, numpy.arange(20) < 10),
-                "permute": shift.permute(
+                "mmds": shift.Kernel.mmds(kernel, numpy.arange(20) < 10),
+                "permute": shift.Kernel(seed=0, permutations=5).permute(
                     kernel,
                     numpy.arange(20) < 10,
                     None,
                     numpy.random.default_rng(2),
-                    5,
                 ),
-                "distinguish": shift.distinguish(
-                    frame, reference, 1, permutations=19
+                "distinguish": shift.Kernel(seed=1, permutations=19).test(
+                    frame, reference
                 ),
                 "contrast": [
                     columns.Drift.contrast(frame["a"], reference["a"]),
                     columns.Drift.contrast(frame["g"], reference["g"]),
                 ],
                 "compare": columns.Drift.compare(frame, reference, shift.ALPHA),
-                "unverifiable": shift.unverifiable("no reference"),
+                "unverifiable": shift.Shift.unverifiable("no reference"),
                 "assess": found,
                 "to_dict": found.encode(),
-                "assess_none": shift.assess(frame, None, 1).encode(),
-                "fingerprint_shape": len(shift.fingerprint()),
+                "assess_none": shift.Shift.assess(frame, None, 1).encode(),
+                "fingerprint_shape": len(shift.Comparison.fingerprint()),
             },
         )
 
@@ -275,25 +301,27 @@ class TestCoveragePeriods:
         golden.check(
             "robustness_periods",
             {
-                "shares": coverage.shares(frame["g"]),
+                "shares": coverage.Cell.shares(frame["g"]),
                 "represent": [
-                    coverage.represent(frame["g"], None),
-                    coverage.represent(frame["g"], {"u": 0.7, "v": 0.3}),
+                    coverage.Cell.represent(frame["g"], None),
+                    coverage.Cell.represent(frame["g"], {"u": 0.7, "v": 0.3}),
                 ],
                 "represent_bad": golden.outcome(
-                    coverage.represent, frame["g"], None, alpha=1.0
+                    coverage.Cell.represent, frame["g"], None, alpha=1.0
                 ),
-                "count": [periods.count(n) for n in (10, 100, 1000)],
-                "order": periods.order(pandas.Series([3, 1, 2])),
-                "unverifiable": periods.unverifiable("no time", None),
-                "adjust": periods.adjust(tested, 0.05),
+                "count": [periods.Periods.count(n) for n in (10, 100, 1000)],
+                "order": periods.Periods.order(pandas.Series([3, 1, 2])),
+                "unverifiable": periods.Periods.unverifiable("no time", None),
+                "adjust": periods.Periods.adjust(tested, 0.05),
                 "check": [
-                    periods.check(timed, "when", ["a", "b"]),
-                    periods.check(timed, None, ["a"]),
-                    periods.check(timed, "nope", ["a"]),
+                    periods.Periods.check(timed, "when", ["a", "b"]),
+                    periods.Periods.check(timed, None, ["a"]),
+                    periods.Periods.check(timed, "nope", ["a"]),
                 ],
-                "assess": periods.assess(timed, "when", ["a", "b"]),
-                "assess_none": periods.assess(timed, None, ["a"]).encode(),
+                "assess": periods.Periods.assess(timed, "when", ["a", "b"]),
+                "assess_none": periods.Periods.assess(
+                    timed, None, ["a"]
+                ).encode(),
             },
         )
 
@@ -311,7 +339,7 @@ class TestForward:
         def encode(series):
             return series.to_numpy(dtype=float)
 
-        result = forward.check(
+        result = forward.Forward.check(
             held,
             {"f": 0.5, "g": 0.0, "gone": 0.3},
             encode,
@@ -323,21 +351,21 @@ class TestForward:
             golden.check(
                 "robustness_forward",
                 {
-                    "skipped": forward.skipped("not temporal"),
+                    "skipped": forward.Forward.skip("not temporal"),
                     "verdict": [
-                        forward.verdict(0.5, 0.2, 0.8),
-                        forward.verdict(0.5, -0.8, -0.2),
-                        forward.verdict(0.5, -0.1, 0.4),
+                        forward.Finding.verdict(0.5, 0.2, 0.8),
+                        forward.Finding.verdict(0.5, -0.8, -0.2),
+                        forward.Finding.verdict(0.5, -0.1, 0.4),
                     ],
-                    "evaluate": forward.evaluate(
+                    "evaluate": forward.Finding.evaluate(
                         "f", 0.5, x, target.to_numpy(), 0, 50
                     ),
                     "check": result,
                     "to_dict": result.encode(),
-                    "not_temporal": forward.check(
+                    "not_temporal": forward.Forward.check(
                         held, {"f": 0.5}, encode, temporal=False, seed=0
                     ),
-                    "no_source": forward.check(
+                    "no_source": forward.Forward.check(
                         None, {"f": 0.5}, encode, temporal=True, seed=0
                     ),
                     "opens": [e["event"] for e in vault.log.entries],
@@ -351,9 +379,9 @@ class TestQualify:
     def test_run(self, golden, tmp_path):
         frame, codes = World.frame()
         reference = World.reference()
-        found = qualify.run(
-            frame,
-            codes,
+        found = qualify.Stage(
+            features=frame,
+            codes=codes,
             survivors=["a", "b"],
             multiclass=False,
             choices=RICH,
@@ -363,20 +391,20 @@ class TestQualify:
             reference=reference,
             sensitive=["g"],
             directory=tmp_path,
-        )
-        bare = qualify.run(
-            frame,
-            codes,
+        ).run()
+        bare = qualify.Stage(
+            features=frame,
+            codes=codes,
             survivors=[],
             multiclass=False,
             choices=RICH[:1],
             seed=1,
             permutations=20,
             directory=tmp_path,
-        )
-        stability = report.stability_report(found, "note")
-        drift = report.report(found)
-        grid = multiverse.universe(RICH, 1)
+        ).run()
+        stability = report.Stability(found=found, note="note").encode()
+        drift = report.Shift(found=found).encode()
+        grid = multiverse.Grid.universe(RICH, 1)
         golden.check(
             "robustness_qualify",
             {
@@ -386,49 +414,108 @@ class TestQualify:
                 "stability_report": stability,
                 "report": drift,
                 "validate": [
-                    golden.outcome(report.validate, stability),
-                    golden.outcome(report.validate, drift),
-                    golden.outcome(report.validate, {"x": 1}),
+                    golden.outcome(report.Shift.check, stability),
+                    golden.outcome(report.Shift.check, drift),
+                    golden.outcome(report.Shift.check, {"x": 1}),
                 ],
                 "conform": [
-                    golden.outcome(report.conform, stability),
-                    golden.outcome(report.conform, {}),
+                    golden.outcome(report.Stability.check, stability),
+                    golden.outcome(report.Stability.check, {}),
                 ],
                 "require": golden.outcome(
-                    report.require, {"a": 1}, ("a", "b"), "doc"
+                    report.Document.require, {"a": 1}, ("a", "b"), "doc"
                 ),
-                "periodic": golden.outcome(report.periodic, {"status": "pass"}),
+                "periodic": golden.outcome(
+                    report.Shift.periodic, {"status": "pass"}
+                ),
                 "authorize": [
-                    qualify.authorize(None, estimation.Thresholds()),
-                    qualify.authorize(
-                        certificates.Store(), estimation.Thresholds(0.9)
-                    ),
+                    qualify.Stage(
+                        features=pandas.DataFrame(),
+                        codes=pandas.Series(dtype=float),
+                        survivors=(),
+                        multiclass=False,
+                        choices=(),
+                        seed=0,
+                        permutations=0,
+                        rule=estimation.Thresholds(),
+                    ).authorize(None),
+                    qualify.Stage(
+                        features=pandas.DataFrame(),
+                        codes=pandas.Series(dtype=float),
+                        survivors=(),
+                        multiclass=False,
+                        choices=(),
+                        seed=0,
+                        permutations=0,
+                        rule=estimation.Thresholds(agreement=0.9),
+                    ).authorize(certificates.Store()),
                 ],
                 "triage": [
-                    qualify.triage(False, ["a"], grid, ()),
-                    qualify.triage(True, ["a"], grid, ("n",)),
-                    qualify.triage(False, [], grid, ()),
+                    qualify.Stage(
+                        features=pandas.DataFrame(),
+                        codes=pandas.Series(dtype=float),
+                        survivors=["a"],
+                        multiclass=False,
+                        choices=(),
+                        seed=0,
+                        permutations=0,
+                    ).triage(grid, ()),
+                    qualify.Stage(
+                        features=pandas.DataFrame(),
+                        codes=pandas.Series(dtype=float),
+                        survivors=["a"],
+                        multiclass=True,
+                        choices=(),
+                        seed=0,
+                        permutations=0,
+                    ).triage(grid, ("n",)),
+                    qualify.Stage(
+                        features=pandas.DataFrame(),
+                        codes=pandas.Series(dtype=float),
+                        survivors=[],
+                        multiclass=False,
+                        choices=(),
+                        seed=0,
+                        permutations=0,
+                    ).triage(grid, ()),
                 ],
-                "compare": qualify.compare(
-                    frame,
-                    ["a", "b", "g"],
-                    reference,
-                    1,
-                    20,
-                    certificates.Store(),
-                ),
-                "represent": qualify.represent(frame, reference, ["g"]),
-                "shifts": prefilter.shifts(found.shift, len(frame), 1),
-                "gather": prefilter.gather(found, len(frame), 1),
+                "compare": qualify.Stage(
+                    features=frame,
+                    codes=pandas.Series(dtype=float),
+                    survivors=(),
+                    multiclass=False,
+                    choices=(),
+                    seed=1,
+                    permutations=20,
+                    reference=reference,
+                    candidates=["a", "b", "g"],
+                ).compare(certificates.Store()),
+                "represent": qualify.Stage(
+                    features=frame,
+                    codes=pandas.Series(dtype=float),
+                    survivors=(),
+                    multiclass=False,
+                    choices=(),
+                    seed=0,
+                    permutations=0,
+                    reference=reference,
+                    sensitive=["g"],
+                ).represent(),
+                "shifts": prefilter.Prefilter(
+                    compute=None, requested=False, rows=len(frame), seed=1
+                ).shifts(found.shift),
+                "gather": prefilter.Prefilter(
+                    compute=None, requested=False, rows=len(frame), seed=1
+                ).gather(found),
             },
             masked=WALL,
         )
 
     def test_render(self, golden, tmp_path):
         frame, codes = World.frame()
-        found = qualify.run(
-            frame,
-            codes,
+        found = qualify.Stage(
+            features=frame,
+            codes=codes,
             survivors=["a"],
             multiclass=False,
             choices=RICH,
@@ -437,20 +524,22 @@ class TestQualify:
             candidates=["a", "b"],
             reference=World.reference(),
             directory=tmp_path,
-        )
-        stability = report.stability_report(found)
-        drift = report.report(found)
-        page = html_report.render(stability, drift)
+        ).run()
+        stability = report.Stability(found=found).encode()
+        drift = report.Shift(found=found).encode()
+        page = html_report.Page(stability=stability, shift=drift).render()
         specs = (
             stability["findings"][0]["specs"] if stability["findings"] else []
         )
         golden.check(
             "robustness_html",
             {
-                "esc": html_report.esc("<a & 'b'>"),
-                "curve": html_report.curve(specs),
-                "section": html_report.section(stability),
-                "depict": html_report.depict(drift),
+                "esc": html_report.Page.esc("<a & 'b'>"),
+                "curve": html_report.Page.curve(specs),
+                "section": html_report.Page(
+                    stability=stability, shift={}
+                ).section(),
+                "depict": html_report.Page(stability={}, shift=drift).depict(),
                 "render": page,
             },
             masked=WALL,
@@ -462,16 +551,16 @@ class TestPrefilter:
         frame, codes = World.frame()
 
         def compute(columns):
-            return qualify.run(
-                frame,
-                codes,
+            return qualify.Stage(
+                features=frame,
+                codes=codes,
                 survivors=list(columns),
                 multiclass=False,
                 choices=RICH,
                 seed=1,
                 permutations=20,
                 directory=tmp_path,
-            )
+            ).run()
 
         survivors = [
             types.SimpleNamespace(

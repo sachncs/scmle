@@ -1,6 +1,5 @@
 """Golden tests: the ingest stage on a seeded relational store."""
 
-import dataclasses
 import json
 import sqlite3
 
@@ -9,7 +8,7 @@ import pandas
 
 from scmle.assurance.charter import ingest
 from scmle.assurance.ingest import asof_view
-from scmle.assurance.ingest import synthesize
+from scmle.assurance.ingest.synthesize import grammar
 from scmle.data.relational import schema
 from scmle.pipeline import ingest_stage
 
@@ -288,9 +287,11 @@ class TestIngest:
     def test_timing(self, golden):
         orders = Store.tables()["orders"]
         rules = {
-            "transaction": asof_view.Timing("transaction", "recorded", 0.5),
-            "event_delay": asof_view.Timing("event_delay", None, 2.0),
-            "non_versioned": asof_view.Timing("non_versioned"),
+            "transaction": asof_view.Transaction(
+                recorded="recorded", delay=0.5
+            ),
+            "event_delay": asof_view.Delay(delay=2.0),
+            "non_versioned": asof_view.Unversioned(),
         }
         found = {
             f"{mode}/{event}": ingest_stage.timing(
@@ -300,13 +301,21 @@ class TestIngest:
             for event in ("created", None)
             if mode == "non_versioned" or event
         }
-        unread = asof_view.Timing("transaction", "recorded")
+        unread = asof_view.Transaction(recorded="recorded")
         found["unread"] = ingest_stage.timing(
             asof_view.View(orders, "customer_id", unread, "created", "o")
         )
-        feature = synthesize.Feature("f", "aggregate", 0, "sum", "amount", 7.0)
-        nested = dataclasses.replace(
-            feature, kind="nested", nest=0, inner="sum"
+        feature = grammar.Feature(
+            name="f", source=0, primitive="sum", value="amount", window=7.0
+        )
+        nested = grammar.Nested(
+            name="f",
+            source=0,
+            primitive="sum",
+            value="amount",
+            window=7.0,
+            nest=0,
+            inner="sum",
         )
         golden.check(
             {

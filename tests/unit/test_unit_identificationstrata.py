@@ -40,7 +40,13 @@ class Fixed(estimator.Estimator):
             raise ValueError("cannot here")
         value = float(c["value"].iloc[0]) if "value" in c.columns else 1.0
         se = float(c["se"].iloc[0]) if "se" in c.columns else 0.1
-        return estimator.Est(value, se, value - 2 * se, value + 2 * se, len(c))
+        return estimator.Est(
+            estimate=value,
+            se=se,
+            low=value - 2 * se,
+            high=value + 2 * se,
+            n=len(c),
+        )
 
 
 class Student(estimator.Estimator):
@@ -49,7 +55,9 @@ class Student(estimator.Estimator):
     name = "student"
 
     def estimate(self, c, level):
-        return estimator.Est(1.0, 0.4, 0.0, 2.0, len(c), df=6.0)
+        return estimator.Est(
+            estimate=1.0, se=0.4, low=0.0, high=2.0, n=len(c), df=6.0
+        )
 
 
 def adapter(spec=None):
@@ -70,8 +78,10 @@ def test_the_minimum_stratum_size_is_fifty():
 
 def test_a_replication_tests_every_usable_stratum():
     found = adapter()
-    out = strata.replication(found, frame(a=50, b=70), 0.9, 1.0, 0.05)
-    expected = battery.replicate(
+    out = strata.Strata(
+        adapter=found, rows=frame(a=50, b=70), level=0.9
+    ).replicate(1.0, 0.05)
+    expected = battery.Replication.replicate(
         {"region=a": (1.0, 0.1), "region=b": (1.0, 0.1)}, 1.0, 0.05
     ).encode()
     assert out == {"by_column": {"region": expected}, "passed": True}
@@ -81,7 +91,9 @@ def test_a_replication_tests_every_usable_stratum():
 def test_a_replication_restores_the_design_and_weak_flag():
     found = adapter()
     found.design = {"keep": 1}
-    strata.replication(found, frame(a=50, b=70), 0.9, 1.0, 0.05)
+    strata.Strata(adapter=found, rows=frame(a=50, b=70), level=0.9).replicate(
+        1.0, 0.05
+    )
     assert found.design == {"keep": 1}
     assert found.weak is False
 
@@ -91,7 +103,9 @@ def test_a_replication_skips_thin_absent_and_failing_strata():
     found = adapter(spec)
     rows = frame(a=60, b=49, c=60)
     rows["boom"] = rows["region"] == "c"
-    out = strata.replication(found, rows, 0.9, 1.0, 0.05)
+    out = strata.Strata(adapter=found, rows=rows, level=0.9).replicate(
+        1.0, 0.05
+    )
     assert out == {
         "by_column": {
             "gone": {"skipped": "column not in C"},
@@ -104,27 +118,31 @@ def test_a_replication_skips_thin_absent_and_failing_strata():
 def test_a_replication_drops_strata_without_a_positive_error():
     rows = frame(a=60, b=60)
     for se in (0.0, float("nan"), float("inf")):
-        out = strata.replication(adapter(), rows.assign(se=se), 0.9, 1.0, 0.05)
+        out = strata.Strata(
+            adapter=adapter(), rows=rows.assign(se=se), level=0.9
+        ).replicate(1.0, 0.05)
         assert out["passed"] is None
 
 
 def test_a_replication_fails_when_a_stratum_disagrees_in_sign():
     rows = frame(a=60, b=60)
     rows["value"] = [1.0] * 60 + [-1.0] * 60
-    out = strata.replication(adapter(), rows, 0.9, 1.0, 0.05)
-    assert out["passed"] is False
-    both = strata.replication(
-        adapter(block(strata=("region", "other"))),
-        rows.assign(other=["p", "q"] * 60),
-        0.9,
-        1.0,
-        0.05,
+    out = strata.Strata(adapter=adapter(), rows=rows, level=0.9).replicate(
+        1.0, 0.05
     )
+    assert out["passed"] is False
+    both = strata.Strata(
+        adapter=adapter(block(strata=("region", "other"))),
+        rows=rows.assign(other=["p", "q"] * 60),
+        level=0.9,
+    ).replicate(1.0, 0.05)
     assert both["passed"] is False
 
 
 def test_an_examination_of_an_absent_column_is_skipped_with_p_one():
-    row = strata.examine(adapter(), frame(a=60), 0.9, "gone", "x")
+    row = strata.Strata(adapter=adapter(), rows=frame(a=60), level=0.9).examine(
+        "gone", "x"
+    )
     assert row == {
         "column": "gone",
         "value": "x",
@@ -134,7 +152,9 @@ def test_an_examination_of_an_absent_column_is_skipped_with_p_one():
 
 
 def test_an_examination_of_a_thin_subgroup_is_skipped():
-    row = strata.examine(adapter(), frame(a=49), 0.9, "region", "a")
+    row = strata.Strata(adapter=adapter(), rows=frame(a=49), level=0.9).examine(
+        "region", "a"
+    )
     assert row["skipped"] == "fewer than 50 rows"
     assert row["p_value"] == 1.0
     assert "estimate" not in row
@@ -142,8 +162,10 @@ def test_an_examination_of_a_thin_subgroup_is_skipped():
 
 def test_an_examination_records_the_wald_test_of_the_subgroup():
     found = adapter()
-    row = strata.examine(found, frame(a=50, b=60), 0.9, "region", "a")
-    test = battery.wald("region=a", "subgroup", 1.0, 0.1)
+    row = strata.Strata(
+        adapter=found, rows=frame(a=50, b=60), level=0.9
+    ).examine("region", "a")
+    test = battery.Test.wald("region=a", "subgroup", 1.0, 0.1)
     assert row == {
         "column": "region",
         "value": "a",
@@ -160,27 +182,34 @@ def test_an_examination_records_the_wald_test_of_the_subgroup():
 
 def test_an_examination_refers_the_wald_test_to_the_estimates_t():
     found = Student(block(), pandas.DataFrame(), 0, "linear", 0.05)
-    row = strata.examine(found, frame(a=50, b=60), 0.9, "region", "a")
+    row = strata.Strata(
+        adapter=found, rows=frame(a=50, b=60), level=0.9
+    ).examine("region", "a")
     assert (
-        row["p_value"] == battery.wald("x", "subgroup", 1.0, 0.4, 6.0).p_value
+        row["p_value"]
+        == battery.Test.wald("x", "subgroup", 1.0, 0.4, 6.0).p_value
     )
-    assert row["p_value"] > battery.wald("x", "subgroup", 1.0, 0.4).p_value
+    assert row["p_value"] > battery.Test.wald("x", "subgroup", 1.0, 0.4).p_value
 
 
 def test_an_examination_matches_values_as_text():
     rows = pandas.DataFrame({"code": [1] * 60 + [2] * 60})
-    row = strata.examine(adapter(), rows, 0.9, "code", "2")
+    row = strata.Strata(adapter=adapter(), rows=rows, level=0.9).examine(
+        "code", "2"
+    )
     assert row["n"] == 60
 
 
 def test_an_examination_records_an_estimation_error_or_unusable_error():
     rows = frame(a=60).assign(boom=True)
-    row = strata.examine(adapter(), rows, 0.9, "region", "a")
+    row = strata.Strata(adapter=adapter(), rows=rows, level=0.9).examine(
+        "region", "a"
+    )
     assert row["skipped"] == "cannot here"
     assert row["p_value"] == 1.0
-    flat = strata.examine(
-        adapter(), frame(a=60).assign(se=0.0), 0.9, "region", "a"
-    )
+    flat = strata.Strata(
+        adapter=adapter(), rows=frame(a=60).assign(se=0.0), level=0.9
+    ).examine("region", "a")
     assert flat["skipped"] == "no usable standard error"
     assert flat["p_value"] == 1.0
 
@@ -191,7 +220,7 @@ def test_a_stratification_adjusts_the_family_by_holm():
     found = adapter()
     found.design = {"keep": 2}
     groups = (causal.Subgroup(column="region", values=("a", "b", "c")),)
-    out = strata.stratify(found, rows, 0.95, groups)
+    out = strata.Strata(adapter=found, rows=rows, level=0.95).stratify(groups)
     assert out["rule"] == "holm"
     assert out["alpha"] == pytest.approx(0.05)
     assert out["family_size"] == 3
@@ -210,13 +239,15 @@ def test_a_stratification_adjusts_the_family_by_holm():
 def stratified():
     rows = frame(a=60, b=500)
     groups = (causal.Subgroup(column="region", values=("a", "b")),)
-    return strata.stratify(adapter(), rows, 0.95, groups)
+    return strata.Strata(adapter=adapter(), rows=rows, level=0.95).stratify(
+        groups
+    )
 
 
 def test_a_certification_by_name_marks_the_family_gating():
     found = stratified()
-    strata.certify(found, ("subgroup_holm",))
-    rows = certified.gate(strata.stratify).rows
+    strata.Strata.certify(found, ("subgroup_holm",))
+    rows = certified.Gate.decide(strata.Strata.stratify).rows
     assert found["gate"] == {
         "status": "gating",
         "reason": "named among the certified gates",
@@ -230,7 +261,7 @@ def test_a_certification_by_name_marks_the_family_gating():
 
 def test_a_certification_without_the_name_is_descriptive():
     found = stratified()
-    strata.certify(found, ())
+    strata.Strata.certify(found, ())
     assert found["gate"]["status"] == "descriptive"
     assert found["gate"]["reason"] == (
         "the caller named the certified gates and this is not one"
@@ -244,8 +275,8 @@ def test_a_certification_without_the_name_is_descriptive():
 
 def test_a_certification_from_the_shipped_store_follows_that_store():
     found = stratified()
-    strata.certify(found, None)
-    gate = certified.gate(strata.stratify)
+    strata.Strata.certify(found, None)
+    gate = certified.Gate.decide(strata.Strata.stratify)
     assert found["gate"] == gate.encode()
     gating = gate.status == "gating"
     assert found["statement_gate"].startswith(
@@ -258,17 +289,29 @@ def test_a_certification_from_the_shipped_store_follows_that_store():
 
 def test_subgroup_results_are_none_without_subgroups_or_with_one_unit():
     found = adapter()
-    assert strata.estimate(found, block(), frame(a=60), 0.95, ()) is None
+    assert (
+        strata.Strata(adapter=found, rows=frame(a=60), level=0.95).report(
+            block(), ()
+        )
+        is None
+    )
     spec = block(subgroups=(causal.Subgroup(column="region", values=("a",)),))
     single = adapter(spec)
     single.unit = True
-    assert strata.estimate(single, spec, frame(a=60), 0.95, ()) is None
+    assert (
+        strata.Strata(adapter=single, rows=frame(a=60), level=0.95).report(
+            spec, ()
+        )
+        is None
+    )
 
 
 def test_subgroup_results_restore_weakness_and_are_labelled():
     spec = block(subgroups=(causal.Subgroup(column="region", values=("a",)),))
     found = adapter(spec)
-    out = strata.estimate(found, spec, frame(a=60), 0.95, ())
+    out = strata.Strata(adapter=found, rows=frame(a=60), level=0.95).report(
+        spec, ()
+    )
     assert found.weak is False
     assert out["gate"]["status"] == "descriptive"
     assert out["family_size"] == 1

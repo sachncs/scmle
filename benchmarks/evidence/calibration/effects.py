@@ -5,7 +5,6 @@ effect or parameter is known in closed form, calls one product estimator
 or test as a user would, and returns 0/1 records (or ranks in [0, 1)).
 """
 
-import dataclasses
 import math
 from typing import Any
 
@@ -46,8 +45,8 @@ WEAK = 0.05
 INSTRUMENTS = 3
 # Endogeneity: the correlation of the structural and first-stage errors.
 ENDOGENEITY = 0.5
-# The fewest donors that can reach p <= 1 - LEVEL (synth.quorum).
-DONORS = synth.quorum(1 - checks.LEVEL)
+# The fewest donors that can reach p <= 1 - LEVEL (synth.Estimate.quorum).
+DONORS = synth.Estimate.quorum(1 - checks.LEVEL)
 # More pre-periods than donors: the treated unit then lies outside the
 # donors' hull with chance one, so no fit is exact and no ratio infinite.
 PRE = 2 * DONORS
@@ -69,7 +68,9 @@ def jump(rng: numpy.random.Generator) -> dict[str, float]:
             "z": 0.5 * x + rng.standard_normal(RD_ROWS),
         }
     )
-    found = rd.estimate(frame, "x", "y", 0.0, checks.LEVEL, covariates=("z",))
+    found = rd.Estimate.fit(
+        frame, "x", "y", 0.0, checks.LEVEL, covariates=("z",)
+    )
     records = {"covered": float(found.low <= JUMP <= found.high)}
     tests = {
         "balance": found.balance.get("z", {}).get("p"),
@@ -107,7 +108,7 @@ def adopt(rng: numpy.random.Generator) -> dict[str, float]:
         for unit, start in enumerate(starts)
         for period in range(PERIODS)
     ]
-    found = did.estimate(
+    found = did.Estimate.fit(
         pandas.DataFrame(rows), "unit", "time", "adoption", "y", checks.LEVEL
     )
     records = {"covered": float(found.low <= EFFECT <= found.high)}
@@ -156,7 +157,9 @@ def divide(rng: numpy.random.Generator) -> dict[str, float]:
     )
     spec = question(subgroups=(causal.Subgroup(column="g", values=GROUPS),))
     adapter = adjustment.Experiment(spec, frame, 0, "linear", 1 - checks.LEVEL)
-    found = strata.stratify(adapter, frame, checks.LEVEL, spec.subgroups)
+    found = strata.Strata(
+        adapter=adapter, rows=frame, level=checks.LEVEL
+    ).stratify(spec.subgroups)
     first = found["hypotheses"][0]
     records = {"rejected": float(bool(found["rejected"]))}
     if first["skipped"] is None:
@@ -281,13 +284,11 @@ def augment(rng: numpy.random.Generator) -> dict[str, float]:
 
     The effect is constant, so it is both the ATE and the ATT.
     """
-    nuisances = aipw.prefit(confound(rng, AIPW_ROWS), ("x",), "t", "y")
+    nuisances = aipw.Nuisances.fit(confound(rng, AIPW_ROWS), ("x",), "t", "y")
     frame = confound(rng, AIPW_ROWS)
     records = {}
     for name, estimand in (("covered", "ATE"), ("treated.covered", "ATT")):
-        found = aipw.estimate(
-            nuisances, frame, "t", "y", estimand, checks.LEVEL
-        )
+        found = nuisances.estimate(frame, "t", "y", estimand, checks.LEVEL)
         records[name] = float(found.low <= EFFECT <= found.high)
     return records
 
@@ -317,13 +318,16 @@ def instrument(
 def identify(rng: numpy.random.Generator, strength: float) -> dict[str, float]:
     """The just-identified IV fit: headline, 2SLS and Anderson-Rubin sets."""
     frame = instrument(rng, strength, 1)
-    found = iv.estimate(frame, "d", "y", "z0", ("w",), checks.LEVEL)
-    anderson = dataclasses.replace(found, headline="anderson_rubin")
+    found = iv.Estimate.fit(frame, "d", "y", "z0", ("w",), checks.LEVEL)
     # The weak scenario judges no 2SLS record: the product does not offer
     # that interval as the headline below its F threshold.
     return {
-        "covered": float(not found.excludes(EFFECT)),
-        "anderson.covered": float(not anderson.excludes(EFFECT)),
+        "covered": float(not found.region().excludes(EFFECT)),
+        "anderson.covered": float(
+            not iv.Region.named(
+                found.ar_kind, found.ar_low, found.ar_high
+            ).excludes(EFFECT)
+        ),
         "wald.covered": float(found.wald_low <= EFFECT <= found.wald_high),
     }
 
@@ -341,8 +345,12 @@ def overidentify(rng: numpy.random.Generator) -> dict[str, float]:
     d = z.sum(axis=1) * STRONG + 0.3 * w + v
     y = EFFECT * d + 0.5 * w + u
     records = {}
-    for name, test in (("sargan", overid.sargan), ("hansen", overid.hansen)):
-        p = test(y, d, z, w)["p_value"]
+    prepared = overid.Instruments.prepare(y, d, z, w)
+    for name, test in (
+        ("sargan", overid.Instruments.sargan),
+        ("hansen", overid.Instruments.hansen),
+    ):
+        p = test(prepared)["p_value"]
         if p is not None:
             records[f"{name}.rejected"] = float(p <= 1 - checks.LEVEL)
             records[f"{name}.rank"] = checks.rank(p)
@@ -373,7 +381,9 @@ def donate(rng: numpy.random.Generator) -> dict[str, float]:
             "y": y.ravel(),
         }
     )
-    found = synth.estimate(frame, "unit", "time", "y", 0, PRE, 1 - checks.LEVEL)
+    found = synth.Estimate.fit(
+        frame, "unit", "time", "y", 0, PRE, 1 - checks.LEVEL
+    )
     return {
         "rejected": float(found.p_value <= 1 - checks.LEVEL),
         "rank": checks.rank(found.p_value),

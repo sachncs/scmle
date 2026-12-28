@@ -70,10 +70,12 @@ class Loop(intake.Intake, alarms.Alarms, guard.Gatekeeper):
         directory = Path(deploy_dir)
         directory.mkdir(parents=True, exist_ok=True)
         path = directory / deployment_ledger.FILE_NAME
-        fingerprints = [deployment_ledger.thumbprint(k) for k in system_keys]
+        fingerprints = [
+            deployment_ledger.Grant.thumbprint(k) for k in system_keys
+        ]
         environment = signing.Signer.keying(None)
         if environment is not None:
-            fingerprints.append(deployment_ledger.thumbprint(environment))
+            fingerprints.append(deployment_ledger.Grant.thumbprint(environment))
         keys = dict(verification_keys or {})
         if path.exists():
             ledger = deployment_ledger.Ledger.load(path)
@@ -185,7 +187,7 @@ class Loop(intake.Intake, alarms.Alarms, guard.Gatekeeper):
         used = False
         for record in self.batches:
             window = self.policy.maturity
-            if labels.matured(record["index"], now, window):
+            if labels.Estimate.matured(record["index"], now, window):
                 used |= self.feed(record)
             else:
                 keep.append(record)
@@ -226,7 +228,7 @@ class Loop(intake.Intake, alarms.Alarms, guard.Gatekeeper):
             opened.
         """
         batch = self.batch - 1
-        verified = labels.actionable(self.mechanism)
+        verified = self.mechanism.actionable
         newest = self.alert(batch, verified)
         newest = self.screen(batch) or newest
         newest = self.lapse(batch) or newest

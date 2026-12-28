@@ -335,7 +335,7 @@ def probe(rng: numpy.random.Generator, grouped: bool) -> dict[str, float]:
         logit = numpy.zeros(PROBE_ROWS)
     target = (rng.uniform(size=PROBE_ROWS) < 1 / (1 + numpy.exp(-logit))) * 1
     cfg = settings(rng)
-    found = leakage.probe(
+    found = leakage.Skill.probe(
         pandas.Series(feature, name="f"),
         pandas.Series(target),
         "classification",
@@ -358,7 +358,7 @@ def blank(rng: numpy.random.Generator, rows: int) -> numpy.ndarray:
 def gap(rng: numpy.random.Generator) -> dict[str, float]:
     """The missingness test on gaps independent of the outcome."""
     target = (rng.uniform(size=SCREEN_ROWS) < PREVALENCE) * 1
-    found = leakage.test(
+    found = leakage.Missingness.test(
         pandas.Series(blank(rng, SCREEN_ROWS), name="f"),
         pandas.Series(target),
         "classification",
@@ -379,7 +379,9 @@ def scan(rng: numpy.random.Generator) -> dict[str, float]:
     )
     frame["gaps"] = blank(rng, SCREEN_ROWS)
     frame["y"] = (rng.uniform(size=SCREEN_ROWS) < PREVALENCE) * 1
-    found = screen.screen(frame, "y", "classification", settings(rng))
+    found = screen.Scanner(
+        target="y", task="classification", cfg=settings(rng)
+    ).screen(frame)
     return {"rejected": float(any(f.significant for f in found.findings))}
 
 

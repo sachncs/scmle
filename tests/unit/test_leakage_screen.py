@@ -37,7 +37,9 @@ def world(seed, n=300, columns=4):
 
 
 def run(frame, **options):
-    return screen.screen(frame, "y", CLS, FAST, **options)
+    return screen.Scanner(target="y", task=CLS, cfg=FAST).screen(
+        frame, **options
+    )
 
 
 def suspects(report):
@@ -55,8 +57,8 @@ def test_within_fold_auc_matches_sklearn_per_fold(seed):
     truth = rng.integers(0, 2, n)
     score = numpy.round(rng.normal(size=n) + truth, 1)
     tests = [numpy.arange(0, 60), numpy.arange(60, 120)]
-    wins, pairs = screen.concordance(
-        score[None, :], (truth == 1)[None, :], tests
+    wins, pairs = screen.Folds(tests=tests).concordance(
+        score[None, :], (truth == 1)[None, :]
     )
     expected = [roc_auc_score(truth[t], score[t]) for t in tests]
     sizes = [(truth[t] == 1).sum() * (truth[t] == 0).sum() for t in tests]
@@ -70,15 +72,15 @@ def test_a_pooled_auc_would_differ_from_the_within_fold_one():
     truth = rng.integers(0, 2, 200)
     score = rng.normal(size=200) + numpy.repeat([0.0, 3.0], 100)
     tests = [numpy.arange(100), numpy.arange(100, 200)]
-    within = screen.aucs(score[None, :], (truth == 1)[None, :], tests)[0]
+    within = screen.Folds(tests=tests).aucs(
+        score[None, :], (truth == 1)[None, :]
+    )[0]
     assert within != pytest.approx(roc_auc_score(truth, score), abs=1e-3)
 
 
 def test_auc_is_nan_when_no_fold_has_both_classes():
-    out = screen.aucs(
-        numpy.arange(4.0)[None, :],
-        numpy.ones((1, 4), dtype=bool),
-        [numpy.arange(2), numpy.arange(2, 4)],
+    out = screen.Folds(tests=[numpy.arange(2), numpy.arange(2, 4)]).aucs(
+        numpy.arange(4.0)[None, :], numpy.ones((1, 4), dtype=bool)
     )
     assert math.isnan(out[0])
 
@@ -88,12 +90,14 @@ def test_the_ridge_fit_matches_numpy_least_squares_on_a_fold():
     n = 80
     x = rng.normal(size=n)
     y = 2 * x + rng.normal(scale=0.1, size=n)
-    phi = screen.basis(pandas.Series(x))
+    phi = screen.Column(series=pandas.Series(x)).basis()
     splits = [
         (numpy.arange(40), numpy.arange(40, 80)),
         (numpy.arange(40, 80), numpy.arange(40)),
     ]
-    pred = screen.fit(y[None, :], phi, splits)[0]
+    pred = screen.Folds(tests=[test for train, test in splits]).fit(
+        y[None, :], phi
+    )[0]
     train, test = splits[0]
     centred = y[train] - y[train].mean()
     gram = phi[train].T @ phi[train] + screen.RIDGE * numpy.eye(phi.shape[1])
@@ -104,24 +108,24 @@ def test_the_ridge_fit_matches_numpy_least_squares_on_a_fold():
 
 def test_a_linear_relation_is_inside_the_numeric_basis():
     x = pandas.Series(numpy.linspace(-3, 3, 200))
-    phi = screen.basis(x)
+    phi = screen.Column(series=x).basis()
     beta = numpy.linalg.lstsq(phi, x.to_numpy(), rcond=None)[0]
     assert phi @ beta == pytest.approx(x.to_numpy(), abs=1e-9)
 
 
 def test_basis_keeps_missing_and_categories_apart():
     numeric = pandas.Series(numpy.r_[numpy.linspace(0, 1, 30), [numpy.nan] * 5])
-    phi = screen.basis(numeric)
+    phi = screen.Column(series=numeric).basis()
     assert phi[-1, -1] == 1.0 and phi[:30, -1].sum() == 0.0
     assert phi.sum(axis=1) == pytest.approx(numpy.ones(35))
-    codes = screen.basis(pandas.Series([*list("abcab"), None]))
+    codes = screen.Column(series=pandas.Series([*list("abcab"), None])).basis()
     assert codes.shape == (6, 4)
     assert codes.sum(axis=1).tolist() == [1.0] * 6
 
 
 def test_constant_column_has_a_single_basis_column():
-    assert screen.basis(pandas.Series([1.0] * 50)).shape[1] == 1
-    assert screen.basis(pandas.Series(["a"] * 50)).shape[1] == 1
+    assert screen.Column(series=pandas.Series([1.0] * 50)).basis().shape[1] == 1
+    assert screen.Column(series=pandas.Series(["a"] * 50)).basis().shape[1] == 1
 
 
 def test_permutations_stay_inside_their_strata():
@@ -129,7 +133,7 @@ def test_permutations_stay_inside_their_strata():
     # Enforces website/src/learn/leakage.html:69-70.
     strata = numpy.repeat([0, 1, 2], [5, 7, 3])
     rng = numpy.random.default_rng(0)
-    index = screen.permute(strata, 50, rng)
+    index = screen.Strata(labels=strata).permute(50, rng)
     assert index.shape == (50, 15)
     for row in index:
         assert sorted(row) == list(range(15))
@@ -138,52 +142,63 @@ def test_permutations_stay_inside_their_strata():
 
 
 def test_permutations_are_global_with_one_stratum():
-    index = screen.permute(
-        numpy.zeros(30, dtype=int), 20, numpy.random.default_rng(1)
+    index = screen.Strata(labels=numpy.zeros(30, dtype=int)).permute(
+        20, numpy.random.default_rng(1)
     )
     assert (index != numpy.arange(30)).any(axis=1).all()
 
 
 def test_strata_follow_groups_blocks_or_nothing():
     # Enforces docs/ARCHITECTURE.md:147.
-    assert screen.stratify(6, None, None).tolist() == [0] * 6
-    assert screen.stratify(6, None, 2).tolist() == [0, 0, 1, 1, 2, 2]
+    assert screen.Strata.assign(6, None, None).labels.tolist() == [0] * 6
+    assert screen.Strata.assign(6, None, 2).labels.tolist() == [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2,
+    ]
     groups = numpy.array(["b", "a", "b", "a"])
-    assert screen.stratify(4, groups, None).tolist() == [0, 1, 0, 1]
+    assert screen.Strata.assign(4, groups, None).labels.tolist() == [0, 1, 0, 1]
 
 
 def test_required_permutations_reach_the_by_threshold():
     alpha = Fraction(1, 20)
     for family in (1, 2, 10, 30):
-        need = screen.resamples(family, alpha)
+        need = screen.Permutations(alpha=alpha).resamples(family)
         h = multiplicity.Yekutieli().factor(family)
         assert Fraction(1, need + 1) <= alpha / (family * h)
         assert Fraction(1, need) >= alpha / (family * h)
-    assert screen.resamples(0, alpha) == 0
+    assert screen.Permutations(alpha=alpha).resamples(0) == 0
 
 
 def test_purity_bound_is_clopper_pearson():
     classes = numpy.array([0] * 40 + [1] * 60)
     recorded = numpy.zeros(100, dtype=bool)
     recorded[:30] = True
-    bound = screen.dominance(recorded, classes, FAST, None)
+    bound = screen.Recorded(flags=recorded).dominance(classes, FAST, None)
     low = 0.05 ** (1 / 30)
     assert bound == pytest.approx(1 - (1 - low) * 0.5 / 0.6, abs=1e-12)
     mixed = numpy.zeros(100, dtype=bool)
     mixed[35:65] = True
     expected = 1 - (1 - stats.beta.ppf(0.05, 25, 6)) * 0.5 / 0.4
-    assert screen.dominance(mixed, classes, FAST, None) == pytest.approx(
-        expected
-    )
+    assert screen.Recorded(flags=mixed).dominance(
+        classes, FAST, None
+    ) == pytest.approx(expected)
 
 
 def test_purity_bound_counts_groups_not_rows_when_grouped():
     classes = numpy.repeat([0, 1], 40)
     recorded = classes == 0
     groups = numpy.repeat(numpy.arange(8), 10)
-    one_per_group = screen.dominance(recorded, classes, FAST, groups)
+    one_per_group = screen.Recorded(flags=recorded).dominance(
+        classes, FAST, groups
+    )
     assert one_per_group == pytest.approx(0.05 ** (1 / 4))
-    assert one_per_group < screen.dominance(recorded, classes, FAST, None)
+    assert one_per_group < screen.Recorded(flags=recorded).dominance(
+        classes, FAST, None
+    )
 
 
 def test_chi_square_rows_match_scipy():
@@ -194,7 +209,7 @@ def test_chi_square_rows_match_scipy():
     totals = numpy.bincount(labels).astype(float)
     table = pandas.crosstab(missing, labels).to_numpy()
     expected = stats.chi2_contingency(table, correction=False)[0]
-    got = screen.chisquare(missing, labels[None, :], totals)[0]
+    got = screen.Missing(flags=missing).chisquare(labels[None, :], totals)[0]
     assert got == pytest.approx(expected, rel=1e-12)
 
 
@@ -238,7 +253,7 @@ def test_sift_stops_only_hypotheses_at_or_below_their_ceiling():
     )
     frame["leak"] = frame.y * 3.0
     report = run(frame)
-    ceilings = screen.caps(FAST)
+    ceilings = screen.Pending.caps(FAST)
     analytic = (screen.ENCODING, screen.DUPLICATION)
     for f in report.findings:
         if f.mechanism in analytic:
@@ -263,7 +278,7 @@ def test_a_strong_column_the_other_columns_match_is_not_a_suspect():
     # mushroom odor) hold legitimate columns above the ceiling; each is
     # matched by the other columns together, which no leak is.
     report = run(strong(3))
-    ceilings = screen.caps(FAST)
+    ceilings = screen.Pending.caps(FAST)
     above = [
         f
         for f in report.findings
@@ -291,7 +306,9 @@ def test_columns_left_out_of_the_rest_cannot_match_a_leak():
     for name, row in zip(names, noise, strict=True):
         frame[name] = frame.y + row
     assert suspects(run(frame)) == set()
-    left = screen.screen(frame, "y", CLS, FAST, apart=names)
+    left = screen.Scanner(target="y", task=CLS, cfg=FAST).screen(
+        frame, apart=names
+    )
     assert suspects(left) == {(name, screen.SKILL) for name in names}
 
 
@@ -314,9 +331,9 @@ def test_the_family_counts_every_column_and_every_mechanism():
     assert mechanisms.count(screen.MISSING) == 1
     assert mechanisms.count(screen.PURITY) == 1
     assert mechanisms.count(screen.DUPLICATION) == 1
-    assert report.permutations >= screen.resamples(
-        report.family, Fraction(1, 20)
-    )
+    assert report.permutations >= screen.Permutations(
+        alpha=Fraction(1, 20)
+    ).resamples(report.family)
 
 
 def test_by_decisions_equal_the_exact_adjustment_of_the_reported_p_values():
@@ -334,18 +351,17 @@ def test_early_stopping_leaves_the_decisions_unchanged(monkeypatch):
     frame = world(4).assign(leak=lambda f: f.y + 0.0)
     frame["weak"] = frame.y * 0.3 + numpy.random.default_rng(4).normal(size=300)
     early = run(frame)
-    original = screen.draw
+    original = screen.Permutations.draw
 
-    def never_stop(pending, labels, binned, strata, total, alpha, seed):
+    def never_stop(self, pending, labels, binned, strata, total, seed):
         # A huge level puts the stopping ceiling out of reach.
-        return original(
-            pending, labels, binned, strata, total, Fraction(10**9), seed
-        )
+        wide = dataclasses.replace(self, alpha=Fraction(10**9))
+        return original(wide, pending, labels, binned, strata, total, seed)
 
-    monkeypatch.setattr(screen, "draw", never_stop)
+    monkeypatch.setattr(screen.Permutations, "draw", never_stop)
     full = run(frame)
     assert any(not f.complete for f in early.findings)
-    ceilings = screen.caps(FAST)
+    ceilings = screen.Pending.caps(FAST)
     assert all(
         f.complete for f in full.findings if f.statistic > ceilings[f.mechanism]
     )
@@ -359,7 +375,9 @@ def test_the_screen_is_deterministic_in_the_seed():
     frame = world(5).assign(leak=lambda f: f.y * 1.0)
     one, two = run(frame), run(frame)
     assert one == two
-    other = screen.screen(frame, "y", CLS, dataclasses.replace(FAST, seed=9))
+    other = screen.Scanner(
+        target="y", task=CLS, cfg=dataclasses.replace(FAST, seed=9)
+    ).screen(frame)
     assert suspects(other) == suspects(one)
 
 
@@ -427,7 +445,9 @@ def test_regression_copy_and_a_strong_but_noisy_predictor():
     frame["y"] = rng.normal(size=300)
     frame["leak"] = frame.y * 2.0 + 1.0
     frame["x1"] = frame.y + rng.normal(scale=1.0, size=300)
-    report = screen.screen(frame, "y", "regression", FAST)
+    report = screen.Scanner(target="y", task="regression", cfg=FAST).screen(
+        frame
+    )
     assert suspects(report) == {("leak", screen.SKILL)}
     strong = next(f for f in report.findings if f.feature == "x1")
     assert strong.statistic < FAST.skill and not strong.suspect
@@ -471,12 +491,14 @@ def test_few_rows_or_a_constant_target_say_why_and_flag_nothing():
     constant = world(15).assign(y=1)
     report = run(constant)
     assert report.suspects == () and "screen not run" in report.notes[0]
-    flat = screen.screen(world(15).assign(y=2.0), "y", "regression", FAST)
+    flat = screen.Scanner(target="y", task="regression", cfg=FAST).screen(
+        world(15).assign(y=2.0)
+    )
     assert flat.suspects == () and "constant" in flat.notes[0]
 
 
 def test_a_family_too_large_to_resolve_is_reported_not_guessed(monkeypatch):
-    monkeypatch.setattr(screen, "MAX_PERMUTATIONS", 300)
+    monkeypatch.setattr(screen.scanner, "MAX_PERMUTATIONS", 300)
     frame = world(16, columns=12).assign(leak=lambda f: f.y + 0.0)
     report = run(frame)
     assert report.suspects == () and report.permutations == 0
@@ -504,14 +526,16 @@ def test_large_tables_are_subsampled_without_losing_the_leak():
 def test_subsample_keeps_groups_whole_and_time_order():
     n = screen.MAX_ROWS * 2
     groups = numpy.repeat(numpy.arange(n // 4), 4)
-    rows = screen.subsample(n, groups, None, 0)[0]
+    rows = screen.Subsample.draw(n, groups, None, 0).rows
     assert len(rows) >= screen.MAX_ROWS
     kept = groups[rows]
     for g in numpy.unique(kept):
         assert (kept == g).sum() == 4
-    rows, block = screen.subsample(n, None, 40, 0)
+    drawn = screen.Subsample.draw(n, None, 40, 0)
+    rows, block = drawn.rows, drawn.block
     assert (numpy.diff(rows) > 0).all() and block == 20
-    all_rows, same = screen.subsample(100, None, 7, 0)
+    drawn = screen.Subsample.draw(100, None, 7, 0)
+    all_rows, same = drawn.rows, drawn.block
     assert all_rows.tolist() == list(range(100)) and same == 7
 
 
@@ -526,12 +550,11 @@ def test_the_global_null_is_flagged_no_more_often_than_alpha():
     worlds = 60
     for seed in range(worlds):
         frame = world(1000 + seed, n=200, columns=5)
-        report = screen.screen(
-            frame,
-            "y",
-            CLS,
-            dataclasses.replace(FAST, bootstrap=20, seed=seed),
-        )
+        report = screen.Scanner(
+            target="y",
+            task=CLS,
+            cfg=dataclasses.replace(FAST, bootstrap=20, seed=seed),
+        ).screen(frame)
         assert report.suspects == ()
         significant += any(f.significant for f in report.findings)
     # BY at 0.05: expect at most about 3 of 60 worlds; 9 would be p < 0.001.
@@ -544,13 +567,13 @@ def test_the_global_null_is_flagged_no_more_often_than_alpha():
 def probed(frame, seed=0):
     """Screens as a run does: certified settings, gates from the probe."""
     names = [c for c in frame.columns if c != "y"]
-    return screen.vet(frame, "y", CLS, names, seed)
+    return screen.Vetting.certified("y", CLS, seed).vet(frame, names)
 
 
 def test_the_shipped_certificates_are_current_for_every_kind():
-    store = screen.load()
+    store = screen.Certificates().load()
     for detector in screen.DETECTORS.values():
-        state = store.state(detector, screen.fingerprint())
+        state = store.state(detector, screen.Vetting.fingerprint())
         assert state is certificates.Freshness.CURRENT, detector
 
 
@@ -575,7 +598,7 @@ def test_a_missed_plant_is_reported_and_a_suspect_still_blocks(monkeypatch):
     # Enforces docs/WHAT_SCMLE_CANNOT_DO.md:166.
     # Enforces website/src/learn/what-scmle-cannot-do.html:36-37.
     found = {**dict.fromkeys(plants.KINDS, True), "leak_threshold": False}
-    monkeypatch.setattr(screen, "probe", lambda *a, **k: found)
+    monkeypatch.setattr(screen.Vetting, "probe", lambda *a, **k: found)
     report = probed(world(20).assign(leak=lambda f: f.y + 0.0))
     assert {f.feature for f in report.blocking} == {"leak"}
     assert any("leak_threshold" in n for n in report.notes)
@@ -584,7 +607,9 @@ def test_a_missed_plant_is_reported_and_a_suspect_still_blocks(monkeypatch):
 def test_a_stale_certificate_is_reported_and_does_not_decide(monkeypatch):
     # Enforces docs/LEAKAGE.md:241.
     # Enforces website/src/learn/leakage.html:69-70.
-    monkeypatch.setattr(screen, "fingerprint", lambda: "0" * 64)
+    monkeypatch.setattr(
+        screen.Vetting, "fingerprint", staticmethod(lambda: "0" * 64)
+    )
     report = probed(world(20))
     assert "published certificate for binary targets: stale" in report.notes
     assert set(report.gates.values()) == {certificates.Authority.GATING}
@@ -641,9 +666,11 @@ def test_screen_table_orders_by_time_and_respects_groups():
     frame = world(22, n=300).assign(leak=lambda f: f.y + 0.0)
     frame["t"] = numpy.random.default_rng(22).permutation(300)
     frame["g"] = numpy.arange(300) % 30
-    by_time = screen.vet(frame, "y", CLS, ["x0", "leak"], 0, time_column="t")
-    by_group = screen.vet(
-        frame, "y", CLS, ["x0", "leak"], 0, group_column="g", time_column="t"
+    by_time = screen.Vetting.certified("y", CLS, 0).vet(
+        frame, ["x0", "leak"], time_column="t"
+    )
+    by_group = screen.Vetting.certified("y", CLS, 0).vet(
+        frame, ["x0", "leak"], "g", "t"
     )
     assert {f.feature for f in by_time.suspects} == {"leak"}
     assert {f.feature for f in by_group.suspects} == {"leak"}
@@ -656,13 +683,21 @@ def test_r2_matches_sklearn_for_the_observed_regression_fit():
     n = 200
     x = rng.normal(size=n)
     y = x + rng.normal(size=n)
-    folds = screen.crossfit(n, 5, None, None, 0)
-    problem = screen.Problem(
-        y, "regression", 0, folds, float(((y - y.mean()) ** 2).sum())
+    folds = leakage.Blocks(groups=None, block=None).carve(
+        numpy.zeros(n), leakage.Continuous(), 5, 0
     )
-    phi = screen.basis(pandas.Series(x))
-    got = screen.quantify(problem, phi)(y[None, :])[0]
-    pred = screen.fit(y[None, :], phi, folds)[0]
+    problem = screen.Problem(
+        y=y,
+        task="regression",
+        classes=0,
+        splits=folds,
+        total=float(((y - y.mean()) ** 2).sum()),
+    )
+    phi = screen.Column(series=pandas.Series(x)).basis()
+    got = problem.quantify(phi)(y[None, :])[0]
+    pred = screen.Folds(tests=[test for train, test in folds]).fit(
+        y[None, :], phi
+    )[0]
     assert got == pytest.approx(r2_score(y, pred), abs=1e-12)
 
 
@@ -684,13 +719,8 @@ def test_a_wide_multiclass_table_is_declined_quickly_and_says_so():
     )
     frame["y"] = codes
     started = time.monotonic()
-    report = screen.vet(
-        frame,
-        "y",
-        "classification",
-        [c for c in frame if c != "y"],
-        0,
-        time_budget_seconds=120,
+    report = screen.Vetting.certified("y", "classification", 0).vet(
+        frame, [c for c in frame if c != "y"], time_budget_seconds=120
     )
     assert time.monotonic() - started < 20
     assert not [f for f in report.findings if f.suspect]
@@ -728,6 +758,15 @@ def test_columns_that_cannot_be_tested_are_unchecked_not_clean():
 
 def test_the_budget_remedy_is_kept_for_a_declined_screen():
     declined = screen.Screen(
-        (), 10, 0, 0, 0.05, {}, {}, (), ("a",), "work limit for a 2 s budget"
+        findings=(),
+        rows=10,
+        family=0,
+        permutations=0,
+        alpha=0.05,
+        gates={},
+        ceilings={},
+        notes=(),
+        unchecked=("a",),
+        rationale="work limit for a 2 s budget",
     )
     assert declined.remedy == "raise --budget or screen fewer columns"

@@ -120,7 +120,9 @@ def test_iv_writes_infinite_ends_as_text_inside_the_nested_objects():
 
 
 def test_the_applied_attestations_write_the_evaluation_date_as_evaluated():
-    applied = attest.Applied({}, (), {"a": "none"}, "2026-01-02")
+    applied = attest.Applied(
+        accepted={}, records=(), rejected={"a": "none"}, evaluated="2026-01-02"
+    )
     written = applied.encode()
     assert written["evaluated"] == "2026-01-02"
     assert "evaluated_on" not in written
@@ -136,13 +138,13 @@ def test_the_applied_attestations_write_the_evaluation_date_as_evaluated():
 def test_the_thresholding_record_writes_cost_interval_and_stable():
     check = filled(threshold.Calibration)
     record = threshold.Thresholding(
-        threshold.Threshold(0.3, "bayes"),
-        "attested",
-        check,
-        None,
-        1.5,
-        (1.0, 2.0),
-        (0.2, 0.4),
+        rule=threshold.Threshold(threshold=0.3, path="bayes"),
+        tier="attested",
+        check=check,
+        recheck=None,
+        cost=1.5,
+        interval=(1.0, 2.0),
+        stable=(0.2, 0.4),
     )
     written = record.encode()
     assert written["cost"] == 1.5

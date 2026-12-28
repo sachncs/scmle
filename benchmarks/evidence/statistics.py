@@ -1209,7 +1209,9 @@ def gamma(shape: float, point: float) -> float:
 def table(case: Case) -> numpy.ndarray:
     """The missing-by-class table the missingness test reads."""
     missing = case.data["feature"].isna().to_numpy()
-    classes = leakage.bucket(case.data["target"], case.data["task"])
+    classes = leakage.Target.named(case.data["task"]).bucket(
+        case.data["target"]
+    )
     return pandas.crosstab(missing, classes).to_numpy().astype(float)
 
 
@@ -1276,8 +1278,8 @@ def association(case: Case, flavour: str) -> Values:
 
 
 def tested(case: Case) -> Values:
-    """The product's `missingness_test` on the case."""
-    found = leakage.test(
+    """The product's `Missingness.test` on the case."""
+    found = leakage.Missingness.test(
         case.data["feature"],
         case.data["target"],
         case.data["task"],
@@ -1505,8 +1507,8 @@ def reading(
         InputError: If the column cannot echo the target above `ceiling`,
             so the product's echo hypothesis has no reading here.
     """
-    column = hypotheses.forecast(
-        sample[feature], sample["target"], problem, ceiling
+    column = hypotheses.Echo(problem=problem).forecast(
+        sample[feature], sample["target"], ceiling
     )
     if column is None:
         raise errors.InputError(f"{feature} cannot echo the target here")
@@ -1523,7 +1525,7 @@ def column(sample: pandas.DataFrame, feature: str) -> pandas.Series:
 
 def design(sample: pandas.DataFrame, feature: str) -> numpy.ndarray:
     """The skill design of a column, or of a pair `a & b` jointly."""
-    return fitting.basis(column(sample, feature))
+    return fitting.Column(series=column(sample, feature)).basis()
 
 
 def tie(levels: pandas.Series, problem: Any, flavour: str) -> float:
@@ -1581,10 +1583,12 @@ def recount(case: Case, flavour: str) -> Values:
     """
     data = case.data
     cfg, found, task = data["cfg"], data["report"], data["task"]
-    rows = planning.subsample(len(data["frame"]), None, None, cfg.seed)[0]
+    rows = planning.Subsample.draw(
+        len(data["frame"]), None, None, cfg.seed
+    ).rows
     sample = data["frame"].iloc[rows].reset_index(drop=True)
-    problem = fitting.encode(sample["target"], task, cfg, None, None)
-    codes = report.tally(sample["target"], task)[0]
+    problem = fitting.Problem.form(sample["target"], task, cfg, None, None)
+    codes = report.Trial.tally(sample["target"], task)[0]
     family = []
     for f in found.findings:
         h = Hypothesis(f, None)
@@ -1665,7 +1669,7 @@ def draw(
         rng = randomness.Stream(
             seed=seed, component="leakage.screen.batch", index=batch
         ).spawn()
-        index = permutation(fitting.permute(strata, count, rng))
+        index = permutation(fitting.Strata(labels=strata).permute(count, rng))
         for h in live:
             if not h.active or h.measure is None:
                 continue
@@ -1877,7 +1881,7 @@ def screened(
 ) -> Case:
     """Runs the product's screen once; its report is the case's product."""
     cfg = leakage.CERTIFIED
-    found = screen.screen(frame, "target", task, cfg)
+    found = screen.Scanner(target="target", task=task, cfg=cfg).screen(frame)
     return Case(
         name,
         source,

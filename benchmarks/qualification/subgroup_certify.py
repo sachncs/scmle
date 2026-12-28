@@ -6,13 +6,14 @@ misses is filed with its numbers and `passed` false, and subgroup results are
 then reported `descriptive`. The gate decides only the word the report
 carries (`gating` or `descriptive`) for `identification_report.json` and
 `causal_claims.json`. The subgroup family never changes the tier: the tier
-rule (`identification.tier.decide`) has no subgroup input and none is added.
+rule (`identification.tier.Assignment.decide`) has no subgroup input and none
+is added.
 
-The method is `run.stratify`: for each declared (column, level) the
+The method is `Strata.stratify`: for each declared (column, level) the
 strategy's estimator on the rows of `C` in the level, a Wald test of zero,
 Holm's step-down at the primary level `alpha = 0.05` over the whole declared
 family (a level that cannot be estimated stays in at p = 1). Its code hash
-(with `battery.wald`, `multiplicity.Adjustment.compute` and
+(with `battery.Test.wald`, `multiplicity.Adjustment.compute` and
 `multiplicity.Holm`) is the certificate's `method_hash`.
 
 World. A randomized experiment (strategy `randomized_diff`, assignment
@@ -84,7 +85,9 @@ from benchmarks import acceptance
 from scmle.assurance.charter import causal
 from scmle.assurance.detectors import hashing
 from scmle.causal.identification import certified
-from scmle.causal.identification import run
+from scmle.causal.identification.run import analysis
+from scmle.causal.identification.run import estimator
+from scmle.causal.identification.run import strata
 import scmle.certificates
 from scmle.evaluation import coverage
 
@@ -159,7 +162,7 @@ def world(
     return pandas.DataFrame({"g": group, "t": t, "y": y})
 
 
-def adapter_for() -> run.Estimator:
+def adapter_for() -> estimator.Estimator:
     """The randomized-difference adapter the report is run with.
 
     Returns:
@@ -173,13 +176,13 @@ def adapter_for() -> run.Estimator:
         assumptions=("randomized_assignment", "no_interference"),
         strategies=("randomized_diff",),
     )
-    return run.ADAPTERS["randomized_diff"](
+    return analysis.ADAPTERS["randomized_diff"](
         spec, pandas.DataFrame({"t": [0.0], "y": [0.0]}), 0, "linear", 0.01
     )
 
 
 def rejected_levels(
-    frame: pandas.DataFrame, adapter: run.Estimator
+    frame: pandas.DataFrame, adapter: estimator.Estimator
 ) -> set[str]:
     """Levels the Holm family rejects on one replicate.
 
@@ -190,8 +193,8 @@ def rejected_levels(
     Returns:
         The level names whose hypothesis the subgroup report rejects.
     """
-    found = run.stratify(
-        adapter, frame, LEVEL, (causal.Subgroup(column="g", values=names()),)
+    found = strata.Strata(adapter=adapter, rows=frame, level=LEVEL).stratify(
+        (causal.Subgroup(column="g", values=names()),)
     )
     return {r["value"] for r in found["hypotheses"] if r["rejected"]}
 
@@ -337,9 +340,9 @@ def current_method_hash() -> str:
     """Hash of the package code the gate measures.
 
     Returns:
-        The method hash of `run.stratify` and the code it depends on.
+        The method hash of `Strata.stratify` and the code it depends on.
     """
-    return certified.fingerprint(run.stratify)
+    return certified.Gate.fingerprint(strata.Strata.stratify)
 
 
 def gate_hash() -> str:

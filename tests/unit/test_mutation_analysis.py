@@ -37,7 +37,9 @@ class Fixed(estimator.Estimator):
         self.refusal = None
 
     def estimate(self, c, level):
-        return estimator.Est(1.0, 0.1, 0.8, 1.2, len(c), {"k": 1})
+        return estimator.Est(
+            estimate=1.0, se=0.1, low=0.8, high=1.2, n=len(c), detail={"k": 1}
+        )
 
     def controls(self, c, level):
         return []
@@ -49,7 +51,7 @@ def fixed(monkeypatch):
 
 
 def test_a_design_only_claim_is_identified():
-    out = analysis.diagnose(block(), "X", BUDGET)
+    out = analysis.Identification(spec=block(), x="X", budget=BUDGET).diagnose()
 
     assert out.documents["causal_claims.json"]["status"] == "identified"
     assert out.decision.status == "identified"
@@ -58,7 +60,9 @@ def test_a_design_only_claim_is_identified():
 def test_an_identification_reports_its_primary_alpha():
     c = pandas.DataFrame({"a": range(8)})
 
-    out = analysis.identify(block(), "X", c, BUDGET, certified=())
+    out = analysis.Identification(spec=block(), x="X", budget=BUDGET).identify(
+        c, certified=()
+    )
 
     report = out.documents["identification_report.json"]
     assert report["alpha_primary"] == pytest.approx(0.04)
@@ -68,7 +72,9 @@ def test_declared_subgroups_reach_the_claim_file():
     spec = block(subgroups=(causal.Subgroup(column="a", values=("0", "1")),))
     c = pandas.DataFrame({"a": [0, 1] * 6})
 
-    out = analysis.identify(spec, "X", c, BUDGET, certified=())
+    out = analysis.Identification(spec=spec, x="X", budget=BUDGET).identify(
+        c, certified=()
+    )
 
     claims = out.documents["causal_claims.json"]
     report = out.documents["identification_report.json"]

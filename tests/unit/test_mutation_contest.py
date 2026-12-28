@@ -31,7 +31,9 @@ def open_loop(tmp_path, **changes):
         tmp_path / "deploy",
         types.SimpleNamespace(charter_hash="a" * 64),
         terms.Preregistration(**values),
-        verification_keys={deployment_ledger.thumbprint(HUMAN_KEY): HUMAN_KEY},
+        verification_keys={
+            deployment_ledger.Grant.thumbprint(HUMAN_KEY): HUMAN_KEY
+        },
         system_keys=["system-key"],
         today=lambda: datetime.date(2026, 11, 4),
     )
@@ -84,7 +86,7 @@ def test_challenge_feeds_the_mean_paired_difference(
 def test_drain_records_the_mechanism_of_its_decision(tmp_path):
     loop = open_loop(tmp_path)
     loop.enroll("c1")
-    loop.active["c1"]["process"] = types.SimpleNamespace(e_value=1e6)
+    loop.active["c1"]["process"] = types.SimpleNamespace(evidence=1e6)
 
     loop.drain()
 
@@ -93,7 +95,7 @@ def test_drain_records_the_mechanism_of_its_decision(tmp_path):
 
 def test_a_rollback_proposal_ends_the_watch_and_escalates_a_second(tmp_path):
     loop = open_loop(tmp_path, step=0.05)
-    crossed = types.SimpleNamespace(crossed=True, e_value=40.0)
+    crossed = types.SimpleNamespace(crossed=True, evidence=40.0)
     loop.batch = 3
     loop.watch = {"previous": "old", "process": crossed}
 

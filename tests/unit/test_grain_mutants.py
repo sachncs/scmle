@@ -24,11 +24,18 @@ class ScriptedSource:
 
 
 def column(name, distinct, non_null, kind="number"):
-    return profile.Aggregates(name, kind, non_null, distinct, None, None)
+    return profile.Aggregates(
+        name=name,
+        kind=kind,
+        present=non_null,
+        distinct=distinct,
+        minimum=None,
+        maximum=None,
+    )
 
 
 def table_of(rows, *columns):
-    return profile.Census("t", rows, tuple(columns))
+    return profile.Census(name="t", rows=rows, columns=tuple(columns))
 
 
 def empty_scan(**changes):
@@ -39,7 +46,7 @@ def empty_scan(**changes):
         "measured": {},
         "done": 1,
         "partial": False,
-        "eps_key": 0.0,
+        "tolerance": 0.0,
         "null": 0.0,
     }
     fields.update(changes)
@@ -47,16 +54,18 @@ def empty_scan(**changes):
 
 
 def candidate(columns, g3=0.0, nulls=0.0):
-    return grain.Candidate(columns, g3, nulls, 5, 10, True)
+    return grain.Candidate(
+        columns=columns, g3=g3, nulls=nulls, distinct=5, rows=10, small=True
+    )
 
 
 def test_stem_keeps_short_words_and_double_s():
-    assert grain.stem("bus") == "bus"
-    assert grain.stem("gas") == "gas"
-    assert grain.stem("boss") == "boss"
-    assert grain.stem("class") == "class"
-    assert grain.stem("dogs") == "dog"
-    assert grain.stem("customers") == "customer"
+    assert grain.Unit.stem("bus") == "bus"
+    assert grain.Unit.stem("gas") == "gas"
+    assert grain.Unit.stem("boss") == "boss"
+    assert grain.Unit.stem("class") == "class"
+    assert grain.Unit.stem("dogs") == "dog"
+    assert grain.Unit.stem("customers") == "customer"
 
 
 def test_ties_group_only_equal_ranks_and_need_two_members():
@@ -72,7 +81,9 @@ def test_ties_group_only_equal_ranks_and_need_two_members():
 
 def test_measure_issues_the_two_grouped_queries_in_upper_case():
     source = ScriptedSource([7, 3])
-    result = grain.measure(source, "tbl", ("a", "b"), 10)
+    result = grain.Lattice(
+        table=profile.Census(name="tbl", rows=10, columns=()), source=source
+    ).measure(("a", "b"))
     assert result == (pytest.approx(0.3), pytest.approx(0.3))
     assert source.statements == [
         (
@@ -84,15 +95,30 @@ def test_measure_issues_the_two_grouped_queries_in_upper_case():
 
 
 def test_measure_of_an_empty_table_is_all_duplicates_and_no_nulls():
-    assert grain.measure(ScriptedSource([0, 0]), "t", ("a",), 0) == (1.0, 0.0)
-    assert grain.measure(ScriptedSource([1, 0]), "t", ("a",), 1) == (0.0, 0.0)
+    assert grain.Lattice(
+        table=profile.Census(name="t", rows=0, columns=()),
+        source=ScriptedSource([0, 0]),
+    ).measure(("a",)) == (1.0, 0.0)
+    assert grain.Lattice(
+        table=profile.Census(name="t", rows=1, columns=()),
+        source=ScriptedSource([1, 0]),
+    ).measure(("a",)) == (0.0, 0.0)
 
 
 def test_measure_treats_missing_counts_as_zero():
-    result = grain.measure(ScriptedSource([None, None]), "t", ("a",), 4)
+    result = grain.Lattice(
+        table=profile.Census(name="t", rows=4, columns=()),
+        source=ScriptedSource([None, None]),
+    ).measure(("a",))
     assert result == (1.0, 0.0)
-    assert grain.measure(ScriptedSource([0, 4]), "t", ("a",), 4) == (1.0, 1.0)
-    assert grain.measure(ScriptedSource([4, 1]), "t", ("a",), 4) == (0.0, 0.25)
+    assert grain.Lattice(
+        table=profile.Census(name="t", rows=4, columns=()),
+        source=ScriptedSource([0, 4]),
+    ).measure(("a",)) == (1.0, 1.0)
+    assert grain.Lattice(
+        table=profile.Census(name="t", rows=4, columns=()),
+        source=ScriptedSource([4, 1]),
+    ).measure(("a",)) == (0.0, 0.25)
 
 
 def test_measure_on_a_real_table_counts_nulls_and_distinct_rows():
@@ -100,7 +126,10 @@ def test_measure_on_a_real_table_counts_nulls_and_distinct_rows():
         {"a": [1.0, 1.0, 2.0, None, 3.0], "b": [1, 1, 2, 3, None]}
     )
     source, table = scan_of(frame)[:2]
-    g3, nulls = grain.measure(source, "t", ("a", "b"), table.rows)
+    g3, nulls = grain.Lattice(
+        table=profile.Census(name="t", rows=table.rows, columns=()),
+        source=source,
+    ).measure(("a", "b"))
     assert g3 == pytest.approx((5 - 2) / 5)
     assert nulls == pytest.approx(2 / 5)
 
@@ -109,36 +138,38 @@ def test_bound_ok_uses_the_distinct_product_and_the_smallest_count():
     table = table_of(
         100, column("a", 5, 100), column("b", 10, 100), column("c", 3, 40)
     )
-    assert grain.feasible(table, ("a", "b"), 0.5)
-    assert not grain.feasible(table, ("a", "b"), 0.4)
-    assert not grain.feasible(table, ("a", "c"), 0.0)
-    assert grain.feasible(table, ("a", "b"), 0.0) is False
+    assert grain.Lattice(table=table, tolerance=0.5).feasible(("a", "b"))
+    assert not grain.Lattice(table=table, tolerance=0.4).feasible(("a", "b"))
+    assert not grain.Lattice(table=table, tolerance=0.0).feasible(("a", "c"))
+    assert (
+        grain.Lattice(table=table, tolerance=0.0).feasible(("a", "b")) is False
+    )
     wide = table_of(100, column("a", 100, 100), column("c", 2, 40))
-    assert not grain.feasible(wide, ("a", "c"), 0.0)
-    assert grain.feasible(wide, ("a", "c"), 0.6)
+    assert not grain.Lattice(table=wide, tolerance=0.0).feasible(("a", "c"))
+    assert grain.Lattice(table=wide, tolerance=0.6).feasible(("a", "c"))
 
 
 def test_bound_ok_needs_a_row_budget_that_scales_with_the_tolerance():
     table = table_of(10, column("a", 6, 10), column("b", 2, 10))
-    assert grain.feasible(table, ("a", "b"), 0.0)
-    assert grain.feasible(table, ("a", "b"), 0.2)
-    assert grain.feasible(table, ("a",), 0.4)
-    assert not grain.feasible(table, ("a",), 0.3)
-    assert not grain.feasible(table, ("b",), 0.7)
-    assert grain.feasible(table, ("b",), 0.8)
+    assert grain.Lattice(table=table, tolerance=0.0).feasible(("a", "b"))
+    assert grain.Lattice(table=table, tolerance=0.2).feasible(("a", "b"))
+    assert grain.Lattice(table=table, tolerance=0.4).feasible(("a",))
+    assert not grain.Lattice(table=table, tolerance=0.3).feasible(("a",))
+    assert not grain.Lattice(table=table, tolerance=0.7).feasible(("b",))
+    assert grain.Lattice(table=table, tolerance=0.8).feasible(("b",))
 
 
 def test_bound_ok_counts_a_constant_column_as_one_value_not_two():
     table = table_of(2, column("c", 1, 2))
-    assert not grain.feasible(table, ("c",), 0.0)
+    assert not grain.Lattice(table=table, tolerance=0.0).feasible(("c",))
     nothing = table_of(2, column("z", 0, 0))
-    assert not grain.feasible(nothing, ("z",), 0.0)
+    assert not grain.Lattice(table=nothing, tolerance=0.0).feasible(("z",))
 
 
 def test_single_column_scan_of_an_empty_table():
     table = table_of(0, column("a", 0, 0))
     scan = empty_scan(rows=0)
-    nonkey = grain.sweep(table, ["a"], scan)
+    nonkey = grain.Lattice(table=table).sweep(["a"], scan)
     assert scan.measured == {("a",): (1.0, 0.0)}
     assert scan.keys == []
     assert nonkey == {("a",)}
@@ -147,23 +178,36 @@ def test_single_column_scan_of_an_empty_table():
 def test_single_column_keys_carry_every_measure():
     table = table_of(1000, column("k", 1000, 1000), column("w", 400, 1000))
     scan = empty_scan(rows=1000)
-    nonkey = grain.sweep(table, ["k", "w"], scan)
+    nonkey = grain.Lattice(table=table).sweep(["k", "w"], scan)
     key = scan.keys[0]
-    assert key == grain.Candidate(("k",), 0.0, 0.0, 1000, 1000, False)
+    assert key == grain.Candidate(
+        columns=("k",), g3=0.0, nulls=0.0, distinct=1000, rows=1000, small=False
+    )
     assert nonkey == {("w",)}
     small = empty_scan(rows=999)
-    grain.sweep(table_of(999, column("k", 999, 999)), ["k"], small)
-    assert small.keys == [grain.Candidate(("k",), 0.0, 0.0, 999, 999, True)]
+    grain.Lattice(table=table_of(999, column("k", 999, 999))).sweep(
+        ["k"], small
+    )
+    assert small.keys == [
+        grain.Candidate(
+            columns=("k",),
+            g3=0.0,
+            nulls=0.0,
+            distinct=999,
+            rows=999,
+            small=True,
+        )
+    ]
 
 
 def test_single_column_with_too_many_nulls_cannot_join_a_key():
     table = table_of(10, column("n", 5, 6), column("m", 5, 10))
     scan = empty_scan(rows=10, null=0.3)
-    nonkey = grain.sweep(table, ["n", "m"], scan)
+    nonkey = grain.Lattice(table=table).sweep(["n", "m"], scan)
     assert scan.measured[("n",)] == (pytest.approx(0.5), pytest.approx(0.4))
     assert nonkey == {("m",)}
     looser = empty_scan(rows=10, null=0.4)
-    assert grain.sweep(table, ["n", "m"], looser) == {
+    assert grain.Lattice(table=table).sweep(["n", "m"], looser) == {
         ("n",),
         ("m",),
     }
@@ -173,13 +217,17 @@ def test_level_candidates_follow_the_usable_column_order():
     names = ["z", "y", "x"]
     table = table_of(10, *(column(name, 9, 10) for name in names))
     nonkey = {("z",), ("y",), ("x",)}
-    candidates, runnable = grain.layer(names, nonkey, 2, table, 0.0)
+    candidates, runnable = grain.Lattice(table=table, tolerance=0.0).layer(
+        names, nonkey, 2
+    )
     assert candidates == [("z", "y"), ("z", "x"), ("y", "x")]
     assert runnable == candidates
     only = {("y",), ("x",)}
-    assert grain.layer(names, only, 2, table, 0.0)[0] == [("y", "x")]
-    third = grain.layer(
-        names, {("z", "y"), ("z", "x"), ("y", "x")}, 3, table, 0.0
+    assert grain.Lattice(table=table, tolerance=0.0).layer(names, only, 2)[
+        0
+    ] == [("y", "x")]
+    third = grain.Lattice(table=table, tolerance=0.0).layer(
+        names, {("z", "y"), ("z", "x"), ("y", "x")}, 3
     )
     assert third[0] == [("z", "y", "x")]
 
@@ -188,7 +236,9 @@ def test_a_level_candidate_needs_every_smaller_subset_to_be_a_non_key():
     names = ["a", "b", "c"]
     table = table_of(10, *(column(name, 9, 10) for name in names))
     nonkey = {("a", "b"), ("a", "c")}
-    candidates, runnable = grain.layer(names, nonkey, 3, table, 0.0)
+    candidates, runnable = grain.Lattice(table=table, tolerance=0.0).layer(
+        names, nonkey, 3
+    )
     assert candidates == []
     assert runnable == []
 
@@ -203,7 +253,7 @@ def test_a_non_key_pair_that_was_queried_still_reaches_level_three():
         }
     )
     table, scan = scan_of(frame)[1:]
-    assert grain.feasible(table, ("a", "b"), 0.0)
+    assert grain.Lattice(table=table, tolerance=0.0).feasible(("a", "b"))
     assert [k.columns for k in scan.keys] == [("a", "b", "c")]
     assert scan.measured[("a", "b")] == (pytest.approx(0.5), 0.0)
     assert scan.done == 3
@@ -244,7 +294,7 @@ def test_infer_keys_records_the_table_and_the_search_state():
     assert scan.table == "t"
     assert scan.rows == 5
     assert scan.partial is False
-    assert scan.eps_key == 0.0
+    assert scan.tolerance == 0.0
     assert scan.null == 0.0
     assert scan.done == 2
     assert list(scan.measured) == [("k",)]
@@ -275,27 +325,34 @@ def test_a_column_with_two_values_is_usable():
 def test_the_default_null_tolerance_is_zero():
     frame = pandas.DataFrame({"k": [1.0, 2.0, 3.0, None, 5.0]})
     source, table = scan_of(frame)[:2]
-    scan = grain.keysearch(source, table, eps_key=0.5)
+    scan = grain.Lattice(source=source, table=table, tolerance=0.5).search()
     assert scan.keys == []
     assert scan.null == 0.0
 
 
 def test_tolerances_may_be_exactly_one_and_the_size_exactly_one():
     source, table = scan_of(pandas.DataFrame({"a": [1, 2, 3]}))[:2]
-    scan = grain.keysearch(source, table, 1.0, 1.0, 1)
+    scan = grain.Lattice(
+        source=source, table=table, tolerance=1.0, null=1.0
+    ).search(size=1)
     assert scan.done == 1
     assert [k.columns for k in scan.keys] == [("a",)]
-    assert grain.keysearch(source, table, 0.0, 1.0).null == 1.0
+    assert (
+        grain.Lattice(source=source, table=table, tolerance=0.0, null=1.0)
+        .search()
+        .null
+        == 1.0
+    )
 
 
 def test_invalid_tolerance_messages_name_the_argument():
     source, table = scan_of(pandas.DataFrame({"a": [1, 2]}))[:2]
     with pytest.raises(ValueError, match=r"^eps_key must be in \[0, 1\]$"):
-        grain.keysearch(source, table, eps_key=-0.1)
+        grain.Lattice(source=source, table=table, tolerance=-0.1).search()
     with pytest.raises(ValueError, match=r"^eps_null must be in \[0, 1\]$"):
-        grain.keysearch(source, table, eps_null=1.1)
+        grain.Lattice(source=source, table=table, null=1.1).search()
     with pytest.raises(ValueError, match=r"^max_size must be at least 1$"):
-        grain.keysearch(source, table, max_size=0)
+        grain.Lattice(source=source, table=table).search(size=0)
 
 
 def build_budgeted(frame):
@@ -303,7 +360,7 @@ def build_budgeted(frame):
     db = ingest_worlds.new_database("gm")
     ingest_worlds.load(db, "t", frame)
     source = profile.Sql(db.factory, meter)
-    table = profile.survey(source, "t")
+    table = profile.Census.survey(source, "t")
     return source, table, meter
 
 
@@ -318,7 +375,7 @@ def test_each_level_charges_two_queries_and_two_scans_per_runnable_set():
     )
     source, table, meter = build_budgeted(frame)
     queries_before, rows_before = meter.queries, meter.rows
-    grain.keysearch(source, table)
+    grain.Lattice(source=source, table=table).search()
     assert meter.queries - queries_before == 4
     assert meter.rows - rows_before == 96
 
@@ -330,7 +387,7 @@ def test_a_stopped_level_names_the_stage_and_the_level():
     )
     source, table = build_budgeted(frame)[:2]
     source.meter = budget.Meter(budget.Budget(queries=0))
-    scan = grain.keysearch(source, table)
+    scan = grain.Lattice(source=source, table=table).search()
     stop = source.meter.stops[0]
     assert (stop.stage, stop.unit, stop.reason) == (
         "grain",
@@ -340,7 +397,7 @@ def test_a_stopped_level_names_the_stage_and_the_level():
     assert scan.partial is True
     other = build_budgeted(frame)
     other[0].meter = budget.Meter(budget.Budget(queries=0))
-    grain.keysearch(other[0], other[1], stage="custom")
+    grain.Lattice(source=other[0], table=other[1]).search(stage="custom")
     assert other[0].meter.stops[0].stage == "custom"
 
 
@@ -352,7 +409,7 @@ def test_the_level_charge_is_two_queries_for_each_runnable_set():
     source, table = build_budgeted(frame)[:2]
     spend = budget.Meter(budget.Budget(queries=1000))
     source.meter = spend
-    scan = grain.keysearch(source, table, max_size=2)
+    scan = grain.Lattice(source=source, table=table).search(size=2)
     runnable = [
         cols
         for cols in scan.measured
@@ -377,27 +434,33 @@ def customers_table():
 
 def test_a_word_with_several_columns_prefers_the_identifier():
     table = customers_table()[1]
-    columns, questions = grain.align("customer", table)
+    columns, questions = grain.Unit(text="customer").align(table)
     assert columns == ("customer_id",)
     assert questions == []
 
 
 def test_match_columns_are_returned_in_table_order():
     table = customers_table()[1]
-    columns, questions = grain.align("month-customer", table)
+    columns, questions = grain.Unit(text="month-customer").align(table)
     assert columns == ("customer_id", "month")
     assert questions == []
 
 
 def test_match_columns_ask_about_missing_and_ambiguous_words():
     table = customers_table()[1]
-    columns, questions = grain.align("warehouse customer", table)
+    columns, questions = grain.Unit(text="warehouse customer").align(table)
     assert columns == ()
     assert questions == ["which column is 'warehouse'? found no column"]
     names = profile.Census(
-        "t", 4, (column("a_xy", 2, 4), column("b_xy", 2, 4), column("c", 4, 4))
+        name="t",
+        rows=4,
+        columns=(
+            column("a_xy", 2, 4),
+            column("b_xy", 2, 4),
+            column("c", 4, 4),
+        ),
     )
-    assert grain.align("xy", names) == (
+    assert grain.Unit(text="xy").align(names) == (
         (),
         ["which column is 'xy'? found columns ['a_xy', 'b_xy']"],
     )
@@ -405,7 +468,7 @@ def test_match_columns_ask_about_missing_and_ambiguous_words():
 
 def test_match_columns_without_grain_words_say_so():
     table = customers_table()[1]
-    assert grain.align("the one row", table) == (
+    assert grain.Unit(text="the one row").align(table) == (
         (),
         ["the unit text has no grain words"],
     )
@@ -413,7 +476,7 @@ def test_match_columns_without_grain_words_say_so():
 
 def test_unmapped_words_give_a_complete_unknown_verdict():
     source, table, scan = customers_table()
-    verdict = grain.judge(source, table, "warehouse", scan)
+    verdict = grain.Verdict.judge(source, table, "warehouse", scan)
     assert verdict.verdict == grain.UNKNOWN
     assert verdict.unit == "warehouse"
     assert verdict.columns == ()
@@ -426,7 +489,7 @@ def test_unmapped_words_give_a_complete_unknown_verdict():
 
 def test_a_matching_unit_reports_its_columns_and_reason():
     source, table, scan = customers_table()
-    verdict = grain.judge(source, table, "customer month", scan)
+    verdict = grain.Verdict.judge(source, table, "customer month", scan)
     assert verdict.verdict == grain.MATCH
     assert verdict.unit == "customer month"
     assert verdict.columns == ("customer_id", "month")
@@ -437,7 +500,7 @@ def test_a_matching_unit_reports_its_columns_and_reason():
 
 def test_a_finer_table_names_the_first_key_it_found():
     source, table, scan = customers_table()
-    verdict = grain.judge(source, table, "customer", scan)
+    verdict = grain.Verdict.judge(source, table, "customer", scan)
     assert verdict.verdict == grain.FINER
     assert verdict.unit == "customer"
     assert verdict.columns == ("customer_id",)
@@ -452,7 +515,7 @@ def test_a_finer_table_names_the_first_key_it_found():
 def test_a_table_without_any_key_gives_the_full_unknown_verdict():
     frame = pandas.DataFrame({"customer_id": [1, 1, 2, 2], "x": [0, 0, 1, 1]})
     source, table, scan = scan_of(frame)
-    verdict = grain.judge(source, table, "customer", scan)
+    verdict = grain.Verdict.judge(source, table, "customer", scan)
     assert verdict.verdict == grain.UNKNOWN
     assert verdict.unit == "customer"
     assert verdict.columns == ("customer_id",)
@@ -466,7 +529,7 @@ def test_a_coarser_table_names_the_subset_that_is_a_key():
         {"customer_id": [1, 2, 3, 4], "month": [1, 1, 2, 2]}
     )
     source, table, scan = scan_of(frame)
-    verdict = grain.judge(source, table, "customer month", scan)
+    verdict = grain.Verdict.judge(source, table, "customer month", scan)
     assert verdict.verdict == grain.COARSER
     assert verdict.unit == "customer month"
     assert verdict.columns == ("customer_id", "month")
@@ -478,16 +541,16 @@ def test_a_coarser_table_names_the_subset_that_is_a_key():
 
 
 def test_subset_verdict_stops_with_a_question_when_the_budget_does():
-    verdict = grain.shrink("u", ("a", "b"), lambda cols: None)
+    verdict = grain.Verdict.shrink("u", ("a", "b"), lambda cols: None)
     assert verdict == grain.Verdict(
-        grain.UNKNOWN,
-        "u",
-        ("a", "b"),
-        "budget stopped the unit check",
-        ("raise the ingest budget",),
+        verdict=grain.UNKNOWN,
+        unit="u",
+        columns=("a", "b"),
+        reason="budget stopped the unit check",
+        questions=("raise the ingest budget",),
     )
-    assert grain.shrink("u", ("a", "b"), lambda cols: False) is None
-    assert grain.shrink("u", ("a",), lambda cols: True) is None
+    assert grain.Verdict.shrink("u", ("a", "b"), lambda cols: False) is None
+    assert grain.Verdict.shrink("u", ("a",), lambda cols: True) is None
 
 
 def test_subset_verdict_reports_the_first_subset_in_size_order():
@@ -497,7 +560,7 @@ def test_subset_verdict_reports_the_first_subset_in_size_order():
         seen.append(cols)
         return cols == ("c",)
 
-    verdict = grain.shrink("u", ("a", "b", "c"), identifies)
+    verdict = grain.Verdict.shrink("u", ("a", "b", "c"), identifies)
     assert verdict.verdict == grain.COARSER
     assert verdict.unit == "u"
     assert verdict.columns == ("a", "b", "c")
@@ -518,10 +581,10 @@ def test_the_unit_check_charges_the_unit_stage_and_stops_on_budget():
     db = ingest_worlds.new_database("uv")
     ingest_worlds.load(db, "t", frame)
     source = profile.Sql(db.factory)
-    table = profile.survey(source, "t")
-    scan = grain.keysearch(source, table, max_size=1)
+    table = profile.Census.survey(source, "t")
+    scan = grain.Lattice(source=source, table=table).search(size=1)
     source.meter = budget.Meter(budget.Budget(queries=0))
-    verdict = grain.judge(source, table, "customer month", scan)
+    verdict = grain.Verdict.judge(source, table, "customer month", scan)
     assert verdict.verdict == grain.UNKNOWN
     assert verdict.reason == "budget stopped the unit check"
     assert verdict.questions == ("raise the ingest budget",)
@@ -542,12 +605,12 @@ def test_the_unit_check_measures_unseen_sets_once_and_charges_for_them():
     db = ingest_worlds.new_database("uw")
     ingest_worlds.load(db, "t", frame)
     source = profile.Sql(db.factory)
-    table = profile.survey(source, "t")
-    scan = grain.keysearch(source, table, max_size=1)
+    table = profile.Census.survey(source, "t")
+    scan = grain.Lattice(source=source, table=table).search(size=1)
     spend = budget.Meter(budget.Budget(queries=100))
     source.meter = spend
     before = source.queries
-    verdict = grain.judge(source, table, "customer month", scan)
+    verdict = grain.Verdict.judge(source, table, "customer month", scan)
     assert verdict.verdict == grain.MATCH
     assert ("customer_id", "month") in scan.measured
     assert source.queries - before == 2
@@ -562,23 +625,29 @@ def test_a_set_that_cannot_be_a_key_is_never_queried_by_the_unit_check():
     db = ingest_worlds.new_database("ux")
     ingest_worlds.load(db, "t", frame)
     source = profile.Sql(db.factory)
-    table = profile.survey(source, "t")
-    scan = grain.keysearch(source, table, max_size=1)
+    table = profile.Census.survey(source, "t")
+    scan = grain.Lattice(source=source, table=table).search(size=1)
     before = source.queries
-    verdict = grain.judge(source, table, "customer", scan)
+    verdict = grain.Verdict.judge(source, table, "customer", scan)
     assert source.queries == before
     assert verdict.verdict == grain.UNKNOWN
 
 
 def test_match_columns_follow_the_table_order_not_the_alphabet():
     table = profile.Census(
-        "t", 4, (column("zone", 2, 4), column("alpha", 2, 4))
+        name="t", rows=4, columns=(column("zone", 2, 4), column("alpha", 2, 4))
     )
-    assert grain.align("alpha zone", table) == (("zone", "alpha"), [])
+    assert grain.Unit(text="alpha zone").align(table) == (("zone", "alpha"), [])
 
 
 def test_a_verdict_serializes_every_field_and_whether_it_blocks():
-    verdict = grain.Verdict(grain.UNKNOWN, "u", ("a", "b"), "why", ("q1", "q2"))
+    verdict = grain.Verdict(
+        verdict=grain.UNKNOWN,
+        unit="u",
+        columns=("a", "b"),
+        reason="why",
+        questions=("q1", "q2"),
+    )
     assert verdict.encode() == {
         "verdict": "unknown",
         "unit": "u",
@@ -587,11 +656,23 @@ def test_a_verdict_serializes_every_field_and_whether_it_blocks():
         "questions": ["q1", "q2"],
         "blocks": True,
     }
-    match = grain.Verdict(grain.MATCH, "u", ("a",), "ok")
+    match = grain.Verdict(
+        verdict=grain.MATCH, unit="u", columns=("a",), reason="ok"
+    )
     assert match.encode()["questions"] == []
     assert match.encode()["blocks"] is False
-    assert grain.Verdict(grain.FINER, "u", (), "r").blocks is False
-    assert grain.Verdict(grain.COARSER, "u", (), "r").blocks is True
+    assert (
+        grain.Verdict(
+            verdict=grain.FINER, unit="u", columns=(), reason="r"
+        ).blocks
+        is False
+    )
+    assert (
+        grain.Verdict(
+            verdict=grain.COARSER, unit="u", columns=(), reason="r"
+        ).blocks
+        is True
+    )
 
 
 def test_a_scan_serializes_keys_ties_and_state():

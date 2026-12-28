@@ -18,7 +18,6 @@ from scmle.assurance.ingest import joins
 from scmle.assurance.ingest import plan
 from scmle.assurance.ingest import profile
 from scmle.assurance.ingest import reconcile
-from scmle.assurance.ingest import synthesize
 from scmle.assurance.ingest.entities import blocking
 from scmle.assurance.ingest.entities import fitting
 from scmle.assurance.ingest.entities import resolution
@@ -29,6 +28,7 @@ from scmle.assurance.ingest.synthesize import grammar
 from scmle.assurance.ingest.synthesize import selection
 from scmle.contracts import qualification
 from scmle.data.readers import connectors
+from scmle.data.relational import stores
 
 TABLES = ("customers", "orders", "events")
 TODAY = datetime.date(2026, 6, 1)
@@ -81,20 +81,22 @@ class World:
         with sqlite3.connect(path) as keeper:
             for name, frame in frames.items():
                 frame.to_sql(name, keeper, index=False, if_exists="replace")
-        return frames, plan.opener(path)
+        return frames, stores.Store.opener(path)
 
     @staticmethod
     def views(frames):
         note = provenance.Attestation(
-            "A. Owner",
-            "data owner",
-            "recorded at commit",
-            "log table",
-            "2024-01-01",
-            "scope",
-            "2099-01-01",
+            attestor="A. Owner",
+            role="data owner",
+            statement="recorded at commit",
+            evidence="log table",
+            date="2024-01-01",
+            scope="scope",
+            expires="2099-01-01",
         )
-        rule = asof_view.Timing(asof_view.TRANSACTION, "recorded", 0.0, note)
+        rule = asof_view.Transaction(
+            recorded="recorded", delay=0.0, attestation=note
+        )
         orders = asof_view.View(
             frames["orders"], "customer_id", rule, "created", "orders"
         )
@@ -104,7 +106,7 @@ class World:
         dim = asof_view.View(
             frames["customers"],
             "customer_id",
-            asof_view.Timing(asof_view.NON_VERSIONED),
+            asof_view.Unversioned(),
             name="customers_now",
         )
         return orders, events, dim
@@ -135,14 +137,16 @@ class TestPlan:
             p.name: json.loads(p.read_text(encoding="utf-8"))
             for p in sorted((tmp_path / "ingest").glob("*.json"))
         }
-        persisted = plan.persist(tmp_path / "other", "x.json", {"a": 1})
+        persisted = plan.Plan(
+            tmp_path / "other", factory, plan.Config(tables=TABLES)
+        ).persist("x.json", {"a": 1})
         golden.check(
             "ingest_plan",
             {
                 "summary": summary,
                 "written": written,
                 "persist": [persisted, persisted.read_text(encoding="utf-8")],
-                "declarations": plan.declarations(
+                "declarations": plan.Config.declarations(
                     [
                         {
                             "child": "orders",
@@ -153,7 +157,7 @@ class TestPlan:
                     ]
                 ),
                 "declarations_bad": golden.outcome(
-                    plan.declarations, [{"child": "x"}]
+                    plan.Config.declarations, [{"child": "x"}]
                 ),
             },
         )
@@ -167,7 +171,7 @@ class TestPlan:
                 tables=TABLES,
                 unit="order",
                 target="orders",
-                declared=plan.declarations(
+                declared=plan.Config.declarations(
                     [
                         {
                             "child": "events",
@@ -188,7 +192,7 @@ class TestProfile:
     def test_sql(self, golden, tmp_path):
         factory = World.database(tmp_path / "world.db")[1]
         source = profile.Sql(factory)
-        catalog = profile.inventory(source, TABLES)
+        catalog = profile.Catalog.inventory(source, TABLES)
         connector = connectors.Database(
             "sqlite://ingest/world",
             "SELECT * FROM orders ORDER BY order_id",
@@ -198,18 +202,18 @@ class TestProfile:
             "ingest_profile",
             {
                 "quote": [
-                    profile.quote("a"),
-                    golden.outcome(profile.quote, 'we"ird'),
+                    profile.Sql.quote("a"),
+                    golden.outcome(profile.Sql.quote, 'we"ird'),
                 ],
-                "quoting": profile.quoting(["a", "b c"]),
-                "statement": profile.statement(
+                "quoting": profile.Sql.quoting(["a", "b c"]),
+                "statement": profile.Sql.statement(
                     "SELECT {c} FROM {t}", c='"a"', t='"b"'
                 ),
                 "fetch": source.fetch("SELECT COUNT(*) FROM orders"),
                 "scalar": source.scalar("SELECT SUM(amount) FROM orders"),
                 "columns": source.columns("events"),
                 "classify": [
-                    profile.classify(v)
+                    profile.Aggregates.classify(v)
                     for v in (
                         1,
                         1.5,
@@ -219,23 +223,23 @@ class TestProfile:
                         True,
                     )
                 ],
-                "survey": profile.survey(source, "orders"),
+                "survey": profile.Census.survey(source, "orders"),
                 "inventory": catalog.encode(),
                 "fingerprint": catalog.fingerprint,
                 "table": catalog.table("customers"),
                 "column": catalog.table("orders").column("amount"),
                 "deterministic": [
-                    profile.deterministic(q)
+                    profile.Reading.deterministic(q)
                     for q in (
                         "SELECT * FROM t ORDER BY id",
                         "SELECT * FROM t",
                         "SELECT random() FROM t ORDER BY 1",
                     )
                 ],
-                "slurp": profile.slurp(connector, 50),
-                "untorn": profile.untorn(connector, 50),
+                "slurp": profile.Reading.slurp(connector, 50),
+                "untorn": profile.Reading.untorn(connector, 50),
                 "untorn_unordered": golden.outcome(
-                    profile.untorn,
+                    profile.Reading.untorn,
                     connectors.Database(
                         "sqlite://ingest/world", "SELECT * FROM orders", factory
                     ),
@@ -249,89 +253,107 @@ class TestGrainJoins:
     def test_keys(self, golden, tmp_path):
         factory = World.database(tmp_path / "world.db")[1]
         source = profile.Sql(factory)
-        catalog = profile.inventory(source, TABLES)
-        scans = {t: grain.keysearch(source, catalog.table(t)) for t in TABLES}
-        graph = joins.discover(source, catalog, scans)
+        catalog = profile.Catalog.inventory(source, TABLES)
+        scans = {
+            t: grain.Lattice(source=source, table=catalog.table(t)).search()
+            for t in TABLES
+        }
+        graph = joins.Discovery(
+            source=source, catalog=catalog, scans=scans
+        ).discover()
         orders = catalog.table("orders")
+        probe = joins.Probe(source=source, catalog=catalog)
         golden.check(
             "ingest_grain",
             {
                 "stem": [
-                    grain.stem(w)
+                    grain.Unit.stem(w)
                     for w in ("orders", "customers", "classes", "id")
                 ],
                 "tokenize": [
-                    grain.tokenize(n) for n in ("customerId", "order_line_no")
+                    grain.Unit.tokenize(n)
+                    for n in ("customerId", "order_line_no")
                 ],
-                "grains": [grain.grains(u) for u in ("customer", "order line")],
+                "grains": [
+                    grain.Unit(text=u).grains()
+                    for u in ("customer", "order line")
+                ],
                 "scans": {t: s.encode() for t, s in scans.items()},
                 "ties": {t: s.ties() for t, s in scans.items()},
-                "identifying": grain.identifying(1.0, 0.0, scans["orders"]),
-                "measure": grain.measure(source, "orders", ["order_id"], 120),
-                "feasible": [
-                    grain.feasible(orders, ["order_id"], 0.0),
-                    grain.feasible(orders, ["amount"], 0.0),
-                ],
-                "sweep": grain.sweep(
-                    orders, ["order_id", "customer_id"], scans["orders"]
+                "identifying": scans["orders"].identifying(1.0, 0.0),
+                "measure": grain.Lattice(table=orders, source=source).measure(
+                    ["order_id"]
                 ),
-                "align": grain.align("customer", catalog.table("customers")),
-                "shrink": grain.shrink(
+                "feasible": [
+                    grain.Lattice(table=orders, tolerance=0.0).feasible(
+                        ["order_id"]
+                    ),
+                    grain.Lattice(table=orders, tolerance=0.0).feasible(
+                        ["amount"]
+                    ),
+                ],
+                "sweep": grain.Lattice(table=orders).sweep(
+                    ["order_id", "customer_id"], scans["orders"]
+                ),
+                "align": grain.Unit(text="customer").align(
+                    catalog.table("customers")
+                ),
+                "shrink": grain.Verdict.shrink(
                     "customer",
                     ("customer_id", "segment"),
                     lambda c: c == ("customer_id",),
                 ),
                 "judge": [
-                    grain.judge(
+                    grain.Verdict.judge(
                         source,
                         catalog.table("customers"),
                         "customer",
                         scans["customers"],
                     ),
-                    grain.judge(source, orders, "invoice", scans["orders"]),
+                    grain.Verdict.judge(
+                        source, orders, "invoice", scans["orders"]
+                    ),
                 ],
                 "joins": graph.encode(),
                 "accepted": graph.accepted(),
                 "questions": graph.questions(),
                 "corroborated": [
-                    joins.corroborated(
+                    grain.Unit.corroborated(
                         ["customer_id"], "customers", ["customer_id"]
                     ),
-                    joins.corroborated(["x"], "customers", ["customer_id"]),
+                    grain.Unit.corroborated(
+                        ["x"], "customers", ["customer_id"]
+                    ),
                 ],
-                "contained": joins.contained(
-                    source,
+                "contained": probe.contained(
                     "orders",
                     ["customer_id"],
                     "customers",
                     ["customer_id"],
                 ),
-                "count": joins.count(source, "orders", ["customer_id"]),
-                "match": joins.match(
-                    catalog,
+                "count": probe.count("orders", ["customer_id"]),
+                "match": probe.match(
                     "orders",
                     ["customer_id"],
                     "customers",
                     ["customer_id"],
                 ),
-                "couple": joins.couple(catalog, scans),
-                "link_measure": joins.measure(
-                    source,
-                    catalog,
-                    scans,
-                    "events",
-                    ("order_id",),
-                    "orders",
-                    ("order_id",),
-                    False,
-                    0.0,
+                "couple": joins.Discovery(
+                    source=source, catalog=catalog, scans=scans
+                ).couple(),
+                "link_measure": joins.Discovery(
+                    source=source, catalog=catalog, scans=scans, tolerance=0.0
+                ).measure(
+                    "events", ("order_id",), "orders", ("order_id",), False
                 ),
-                "arbitrate": joins.arbitrate(graph.links),
-                "overlap": joins.overlap(source, catalog, scans),
-                "paths": joins.paths(graph, "customers"),
+                "arbitrate": joins.Joins(links=tuple(graph.links)).arbitrate(),
+                "overlap": joins.Discovery(
+                    source=source, catalog=catalog, scans=scans
+                ).overlap(),
+                "paths": graph.paths("customers"),
                 "step": [
                     (s.source, s.target)
-                    for p in joins.paths(graph, "customers")
+                    for p in graph.paths("customers")
                     for s in p
                 ],
             },
@@ -354,78 +376,83 @@ class TestReconcile:
                         ),
                     ),
                     column="amount",
-                    checksum=declared.sha(frames["orders"]["amount"]),
+                    checksum=declared.Check.sha(frames["orders"]["amount"]),
                 ),
                 scmle.assurance.charter.ingest.Totals(
                     view="customers", rows=21
                 ),
             )
         )
-        report = reconcile.crosscheck(
+        report = reconcile.Report.crosscheck(
             source,
             frames["orders"],
             "orders",
             measures=["amount"],
-            joins=[reconcile.Cardinality("orders-customers", 120, 120)],
-            feature_totals=[
+            joins=[
+                reconcile.Cardinality(
+                    name="orders-customers", rows=120, output=120
+                )
+            ],
+            totals=[
                 reconcile.Sum(
-                    "amount",
-                    float(frames["orders"]["amount"].sum()),
-                    "SELECT SUM(amount) FROM orders",
+                    name="amount",
+                    extract=float(frames["orders"]["amount"].sum()),
+                    sql="SELECT SUM(amount) FROM orders",
                 )
             ],
         )
-        broken = reconcile.crosscheck(
+        broken = reconcile.Report.crosscheck(
             source, frames["orders"].iloc[:100], "orders", measures=["amount"]
         )
-        surveyed = declared.survey(
-            frames,
-            {"orders": "orders", "customers": "customers"},
-            spec,
-            factory,
-            0.0,
+        surveyed = declared.Frames(frames=frames, tolerance=0.0).survey(
+            {"orders": "orders", "customers": "customers"}, spec, factory
         )
-        shape = reconcile.fingerprint()
+        shape = reconcile.Report.fingerprint()
         golden.check(
             "ingest_reconcile",
             {
                 "crosscheck": report.encode(),
                 "passed": [report.passed, broken.passed],
                 "broken": broken.encode(),
-                "blocks": [reconcile.blocks(report), reconcile.blocks(broken)],
-                "authority": reconcile.authority(tmp_path),
+                "blocks": [report.blocks(), broken.blocks()],
+                "authority": reconcile.Report.authority(tmp_path),
                 "fingerprint_shape": len(shape),
-                "sha": declared.sha(pandas.Series([1.0, 2.0, None])),
+                "sha": declared.Check.sha(pandas.Series([1.0, 2.0, None])),
                 "check": [
-                    declared.check("rows", 10, 10, 0.0, 0.0),
-                    declared.check("rows", 9, 10, 0.1, 0.0),
+                    declared.Check(
+                        name="rows", extract=10, source=10, gap=0.0, limit=0.0
+                    ).encode(),
+                    declared.Check(
+                        name="rows", extract=9, source=10, gap=0.1, limit=0.0
+                    ).encode(),
                 ],
-                "locate": declared.locate(
-                    frames["orders"].iloc[:4], "orders", "amount"
-                ),
+                "locate": declared.Frames(
+                    frames={"orders": frames["orders"].iloc[:4]}, tolerance=0.0
+                ).locate("orders", "amount"),
                 "locate_missing": golden.outcome(
-                    declared.locate, frames["orders"], "orders", "nope"
-                ),
-                "reconcile": declared.reconcile(frames, spec, 0.0),
-                "query": declared.query(
-                    source,
-                    frames["orders"][["amount"]],
+                    declared.Frames(
+                        frames={"orders": frames["orders"]}, tolerance=0.0
+                    ).locate,
                     "orders",
-                    ["amount"],
-                    0.0,
+                    "nope",
                 ),
-                "compare": declared.compare(
-                    "orders",
-                    frames["orders"],
-                    "orders",
-                    spec.tables[0],
-                    source,
-                    0.0,
+                "reconcile": declared.Frames(
+                    frames=frames, tolerance=0.0
+                ).reconcile(spec),
+                "query": declared.Frames(frames={}, tolerance=0.0).query(
+                    source, frames["orders"][["amount"]], "orders", ["amount"]
                 ),
+                "compare": declared.Frames(
+                    frames={"orders": frames["orders"]}, tolerance=0.0
+                ).compare("orders", "orders", spec.tables[0], source),
                 "survey": surveyed,
                 "require": [
-                    golden.outcome(declared.require, {"checks": []}),
-                    golden.outcome(declared.require, {"checks": surveyed}),
+                    golden.outcome(
+                        declared.Report(document={"checks": []}).require
+                    ),
+                    golden.outcome(
+                        declared.Report(document={"checks": surveyed}).require
+                    ),
                 ],
             },
         )
@@ -447,9 +474,13 @@ class TestViews:
         golden.check(
             "ingest_views",
             {
-                "convert": asof_view.convert(pandas.Series([1.5, 2.0])),
-                "stamp": asof_view.stamp(pandas.Series([0.0, 86400.0])),
-                "weakest": asof_view.weakest(
+                "convert": asof_view.Times(
+                    values=pandas.Series([1.5, 2.0])
+                ).days(),
+                "stamp": asof_view.Times(
+                    values=pandas.Series([0.0, 86400.0])
+                ).stamp(),
+                "weakest": asof_view.Timing.weakest(
                     [qualification.Tier.CONFIRMED, qualification.Tier.ATTESTED]
                 ),
                 "timing": [
@@ -459,9 +490,12 @@ class TestViews:
                 ],
                 "tier": [orders.tier, events.tier, dim.tier],
                 "visible": orders.visible(
-                    evaluation.outcomes(
-                        targets.iloc[:5], "customer_id", "moment", 1.0, orders
-                    )
+                    evaluation.Context(
+                        targets=targets.iloc[:5],
+                        moment="moment",
+                        sources=(),
+                        lag=1.0,
+                    ).outcomes("customer_id", orders)
                 ),
                 "freeze": prepared(),
                 "evidence": [
@@ -469,9 +503,13 @@ class TestViews:
                     dim.evidence(TODAY),
                     events.evidence(TODAY),
                 ],
-                "bad_timing": golden.outcome(asof_view.Timing, "magic"),
+                "bad_timing": golden.outcome(
+                    asof_view.Timing.build, mode="magic"
+                ),
                 "budget": budget.Budget(queries=3).encode(),
-                "stop": budget.Stop("profile", "t", "out of queries").encode(),
+                "stop": budget.Stop(
+                    stage="profile", unit="t", reason="out of queries"
+                ).encode(),
                 "admitted": admitted,
                 "meter": meter.encode(),
                 "shortfall": [
@@ -522,40 +560,39 @@ class TestEntities:
             }
         )
         fields = [
-            blocking.Field("name", fuzzy=True),
-            blocking.Field("zip"),
-            blocking.Field("dob"),
+            blocking.Field(name="name", fuzzy=True),
+            blocking.Field(name="zip"),
+            blocking.Field(name="dob"),
         ]
-        passes = [blocking.Pass("zip"), blocking.Pass("name", "soundex")]
-        pairs, skipped = blocking.pairing(records, passes)
-        levels = entities.compare(records, fields, pairs)
-        model = fitting.em(levels)
+        passes = [blocking.Exact(field="zip"), blocking.Soundex(field="name")]
+        pairs, skipped = blocking.Blocking(passes=passes).pairs(records)
+        levels = entities.Resolver(fields=fields).compare(records, pairs)
+        model = fitting.Model.fit(levels)
         truth = {(0, 1), (2, 3), (4, 5), (6, 7)}
         weights = numpy.linspace(-2, 6, len(pairs))
-        result = entities.resolve(
-            records,
-            fields,
-            passes,
+        result = entities.Resolver(
+            fields=fields,
+            passes=passes,
             labeler=lambda i, j: (i, j) in truth,
             reviewer="r",
-            per_band=5,
+            quota=5,
             seed=0,
-        )
+        ).resolve(records)
         golden.check(
             "ingest_entities",
             {
                 "normalize": [
-                    similarity.normalize(v)
+                    similarity.Text.normalize(v)
                     for v in (
                         " Jöhn  SMITH ",
                         None,
                         12,
                     )
                 ],
-                "jaro": similarity.jaro("martha", "marhta"),
-                "jarowinkler": similarity.jarowinkler("dixon", "dicksonx"),
+                "jaro": similarity.Text("martha").jaro("marhta"),
+                "jarowinkler": similarity.Text("dixon").jarowinkler("dicksonx"),
                 "soundex": [
-                    similarity.soundex(w)
+                    similarity.Text(w).soundex()
                     for w in ("Robert", "Rupert", "", "Ashcraft")
                 ],
                 "pairing": [pairs, skipped],
@@ -566,47 +603,59 @@ class TestEntities:
                 "compare": levels,
                 "em": model,
                 "weights": model.weights(levels),
-                "components": fitting.components(6, [(0, 1), (1, 2), (4, 5)]),
-                "isolate": resolution.isolate(10, 3, 0.5, 2),
+                "components": fitting.Forest(6).components(
+                    [(0, 1), (1, 2), (4, 5)]
+                ),
+                "isolate": resolution.Resolution.isolate(10, 3, 0.5, 2),
                 "resolve": result,
                 "resolution": result.encode(),
-                "grade": resolution.grade(
+                "grade": resolution.Quality.grade(
                     [0, 0, 1, 1, 2, 2, 3, 4], result, sorted(truth)
                 ),
-                "stratify": sampling.stratify(numpy.arange(10), 3),
-                "appraise": sampling.appraise(
-                    weights,
-                    pairs,
-                    1.0,
-                    lambda i, j: (i, j) in truth,
-                    "r",
-                    3,
-                    0,
-                    bands=3,
-                    draws=200,
+                "stratify": sampling.Sample.stratify(numpy.arange(10), 3),
+                "appraise": sampling.Sample(
+                    weights=weights,
+                    pairs=pairs,
+                    labeler=lambda i, j: (i, j) in truth,
+                    reviewer="r",
+                    quota=3,
+                    seed=0,
+                ).appraise(1.0, bands=3, draws=200),
+                "calibrate": sampling.Sample(
+                    weights=weights,
+                    pairs=pairs,
+                    labeler=lambda i, j: (i, j) in truth,
+                    reviewer="r",
+                    quota=3,
+                    seed=0,
+                ).calibrate(0.3, 0.9),
+                "calibrate_unlabeled": sampling.Sample(
+                    weights=weights,
+                    pairs=pairs,
+                    labeler=None,
+                    reviewer="",
+                    quota=3,
+                    seed=0,
+                ).calibrate(0.3, 0.9),
+                "weakest": sampling.Sample(weights=weights, pairs=()).weakest(
+                    weights > 1
                 ),
-                "calibrate": sampling.calibrate(
-                    weights,
-                    pairs,
-                    0.3,
-                    lambda i, j: (i, j) in truth,
-                    "r",
-                    3,
-                    0.9,
-                    0,
-                ),
-                "calibrate_unlabeled": sampling.calibrate(
-                    weights, pairs, 0.3, None, "", 3, 0.9, 0
-                ),
-                "weakest": sampling.weakest(weights, weights > 1),
-                "cutoffs": sampling.cutoffs(
-                    [
-                        sampling.Band(-2.0, 0.0, 5, 5, 0),
-                        sampling.Band(0.0, 3.0, 5, 5, 3),
-                        sampling.Band(3.0, 6.0, 5, 5, 5),
-                    ],
-                    0.9,
-                ),
+                "cutoffs": sampling.Estimate(
+                    precision=(0.0, 0.0, 0.0),
+                    recall=(0.0, 0.0, 0.0),
+                    bands=(
+                        sampling.Band(
+                            low=-2.0, high=0.0, pairs=5, sampled=5, matches=0
+                        ),
+                        sampling.Band(
+                            low=0.0, high=3.0, pairs=5, sampled=5, matches=3
+                        ),
+                        sampling.Band(
+                            low=3.0, high=6.0, pairs=5, sampled=5, matches=5
+                        ),
+                    ),
+                    reviewer="",
+                ).cutoffs(0.9),
             },
         )
 
@@ -618,41 +667,52 @@ class TestSynthesize:
         targets = pandas.DataFrame(
             {"customer_id": numpy.arange(20), "moment": numpy.full(20, 70.0)}
         )
-        source = grammar.Source(orders, "customer_id")
-        parent = grammar.Source(dim, "customer_id", synthesize.PARENT)
-        nests = [grammar.Nest(source, events, "order_id")]
-        specs = grammar.propose([source, parent], nests)
-        found = synthesize.synthesize(
-            targets,
-            "moment",
-            [source, parent],
-            nests,
-            lag_days=1.0,
-            max_features=40,
+        source = grammar.Source(view=orders, anchor="customer_id")
+        parent = grammar.Source(
+            view=dim, anchor="customer_id", role=grammar.PARENT
         )
-        table = synthesize.lineage(
-            found, 1.0, [orders, events, dim], today=TODAY
+        nests = [grammar.Nest(mid=source, leaf=events, link="order_id")]
+        specs = grammar.Grammar(sources=[source, parent], nests=nests).propose()
+        found = selection.Selection.synthesize(
+            evaluation.Context(
+                targets=targets,
+                moment="moment",
+                sources=[source, parent],
+                nests=nests,
+                lag=1.0,
+            ),
+            cap=40,
         )
+        table = found.lineage(1.0, [orders, events, dim], today=TODAY)
         rows = orders.visible(
-            evaluation.outcomes(targets, "customer_id", "moment", 1.0, orders)
+            evaluation.Context(
+                targets=targets, moment="moment", sources=(), lag=1.0
+            ).outcomes("customer_id", orders)
         )
         golden.check(
             "ingest_synthesize",
             {
-                "caption": [grammar.caption(None), grammar.caption(7.0)],
-                "sift": grammar.sift(source),
-                "roll": grammar.roll(
-                    0, "orders", ["amount"], ["segment"], [None, 30.0]
+                "caption": [
+                    grammar.Feature.caption(None),
+                    grammar.Feature.caption(7.0),
+                ],
+                "sift": source.sift(),
+                "roll": grammar.Grammar(sources=(), windows=[None, 30.0]).roll(
+                    0, "orders", ["amount"], ["segment"]
                 ),
-                "nest": grammar.nest([source], nests, [30.0]),
+                "nest": grammar.Grammar(
+                    sources=[source], nests=nests, windows=[30.0]
+                ).nest(),
                 "propose": specs,
                 "expression": [s.expression() for s in specs],
-                "outcomes": evaluation.outcomes(
-                    targets, "customer_id", "moment", 1.0, orders
-                ),
+                "outcomes": evaluation.Context(
+                    targets=targets, moment="moment", sources=(), lag=1.0
+                ).outcomes("customer_id", orders),
                 "visible": rows,
                 "fold": [
-                    golden.outcome(evaluation.fold, rows, p, v, w, 20)
+                    golden.outcome(
+                        evaluation.Primitive.named(p).fold, rows, v, w, 20
+                    )
                     for p, v, w in (
                         ("sum", "amount", 30.0),
                         ("count", None, None),
@@ -661,33 +721,50 @@ class TestSynthesize:
                     )
                 ],
                 "aggregate": golden.outcome(
-                    evaluation.aggregate,
+                    evaluation.Primitive.named("mean").reduce,
                     rows,
-                    "mean",
                     "amount",
                     pandas.RangeIndex(20),
                 ),
-                "slope": golden.outcome(evaluation.slope, rows, "amount"),
-                "evaluate": evaluation.evaluate(
-                    specs[0], targets, "moment", [source, parent], nests, 1.0
+                "slope": golden.outcome(
+                    evaluation.Slope.regress, rows, "amount"
                 ),
-                "describe": selection.describe(
-                    specs[0], [source, parent], nests, 1.0
+                "evaluate": specs[0].evaluate(
+                    evaluation.Context(
+                        targets=targets,
+                        moment="moment",
+                        sources=[source, parent],
+                        nests=nests,
+                        lag=1.0,
+                    )
                 ),
-                "fingerprint": selection.fingerprint(pandas.Series([1.0, 2.0])),
+                "describe": specs[0].describe(
+                    evaluation.Context(
+                        targets=targets,
+                        moment="moment",
+                        sources=[source, parent],
+                        nests=nests,
+                        lag=1.0,
+                    )
+                ),
+                "fingerprint": selection.Selection.fingerprint(
+                    pandas.Series([1.0, 2.0])
+                ),
                 "synthesize": found.encode(),
                 "frame": found.frame,
                 "kept": found.kept(),
                 "lineage": table.encode(),
                 "tiers": table.tiers(TODAY),
                 "strict": golden.outcome(
-                    synthesize.synthesize,
-                    targets,
-                    "moment",
-                    [source, parent],
-                    nests,
-                    lag_days=1.0,
-                    max_features=5,
+                    selection.Selection.synthesize,
+                    evaluation.Context(
+                        targets=targets,
+                        moment="moment",
+                        sources=[source, parent],
+                        nests=nests,
+                        lag=1.0,
+                    ),
+                    cap=5,
                     strict=True,
                 ),
             },
@@ -706,12 +783,14 @@ class TestLedgerFeatures:
         targets = pandas.DataFrame(
             {"customer_id": numpy.arange(20), "moment": numpy.full(20, 70.0)}
         )
-        found = synthesize.synthesize(
-            targets,
-            "moment",
-            [grammar.Source(orders, "customer_id")],
-            lag_days=1.0,
-            max_features=10,
+        found = selection.Selection.synthesize(
+            evaluation.Context(
+                targets=targets,
+                moment="moment",
+                sources=[grammar.Source(view=orders, anchor="customer_id")],
+                lag=1.0,
+            ),
+            cap=10,
         )
         book = ledger.Ledger.create(
             tmp_path / "ledger.jsonl",
@@ -725,10 +804,10 @@ class TestLedgerFeatures:
         golden.check(
             "ingest_ledger",
             {
-                "enlist": selection.enlist(book, found),
+                "enlist": found.enlist(book),
                 "plurality": [
-                    golden.outcome(selection.plurality, 10, book),
-                    golden.outcome(selection.plurality, 4, book),
+                    golden.outcome(selection.Selection.plurality, 10, book),
+                    golden.outcome(selection.Selection.plurality, 4, book),
                 ],
             },
         )

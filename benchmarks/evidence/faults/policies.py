@@ -72,10 +72,10 @@ def ignore(*arguments: Any) -> None:
 def admissibility(attest: bool) -> str | None:
     """Calls the admissibility stage on a table whose only feature leaks.
 
-    The stage runs the real `qualify.run` (leakage screen, certificates,
-    attestations) on an exploration view whose single feature is a copy of
-    the target; the run context and charter are minimal stand-ins holding
-    only what the stage reads.
+    The stage runs the real `qualify.Qualification.run` (leakage screen,
+    certificates, attestations) on an exploration view whose single feature is a
+    copy of the target; the run context and charter are minimal stand-ins
+    holding only what the stage reads.
 
     Args:
         attest: Whether a valid attestation file keeps the column (the
@@ -99,17 +99,17 @@ def admissibility(attest: bool) -> str | None:
         path = None
         if attest:
             item = attestations.Affidavit(
-                "copy",
-                provenance.Attestation(
-                    "A. Owner",
-                    "data owner",
-                    "recorded before the moment",
-                    "ticket FAULT-1",
-                    "2026-01-01",
-                    scope,
-                    "2099-12-31",
+                column="copy",
+                attestation=provenance.Attestation(
+                    attestor="A. Owner",
+                    role="data owner",
+                    statement="recorded before the moment",
+                    evidence="ticket FAULT-1",
+                    date="2026-01-01",
+                    scope=scope,
+                    expires="2099-12-31",
                 ),
-                3600.0,
+                seconds=3600.0,
             )
             path = Path(folder) / "attestations.json"
             path.write_text(
@@ -584,17 +584,17 @@ def quarantined(attest: bool) -> str | None:
     if attest:
         scope = sealing.File(path=path).read(bypass.KEY).digest
         item = attestations.Affidavit(
-            "copy",
-            provenance.Attestation(
-                "A. Owner",
-                "data owner",
-                "recorded before the moment",
-                "ticket FAULT-1",
-                "2026-01-01",
-                scope,
-                "2099-12-31",
+            column="copy",
+            attestation=provenance.Attestation(
+                attestor="A. Owner",
+                role="data owner",
+                statement="recorded before the moment",
+                evidence="ticket FAULT-1",
+                date="2026-01-01",
+                scope=scope,
+                expires="2099-12-31",
             ),
-            3600.0,
+            seconds=3600.0,
         )
         filed = lab.folder / "attestations.json"
         filed.write_text(

@@ -48,7 +48,9 @@ def table(rows: int, classes: int, seed: int) -> tuple[pandas.DataFrame, str]:
 def problem(frame: pandas.DataFrame, target: str) -> fitting.Problem:
     """The encoded outcome with the certified folds."""
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=3)
-    return fitting.encode(frame[target], "classification", cfg, None, None)
+    return fitting.Problem.form(
+        frame[target], "classification", cfg, None, None
+    )
 
 
 def test_reach_bounds_every_column_skill() -> None:
@@ -59,16 +61,16 @@ def test_reach_bounds_every_column_skill() -> None:
             encoded = problem(frame, target)
             for name in ("noisy", "levels", "counts", "gappy", "copy"):
                 series = frame[name]
-                phi = fitting.basis(series)
-                skill = fitting.quantify(encoded, phi)(encoded.y[None, :])[0]
-                most = fitting.reach(series, encoded)
+                phi = fitting.Column(series=series).basis()
+                skill = encoded.quantify(phi)(encoded.y[None, :])[0]
+                most = encoded.reach(series)
                 assert most >= skill - 1e-12, (classes, seed, name)
 
 
 def test_reach_of_a_copy_is_one() -> None:
     """A column that spells the class ties no positive with a negative."""
     frame, target = table(200, 4, 1)
-    assert fitting.reach(frame["copy"], problem(frame, target)) == 1.0
+    assert problem(frame, target).reach(frame["copy"]) == 1.0
 
 
 def test_capped_column_is_not_fitted_and_draws_nothing() -> None:
@@ -78,19 +80,21 @@ def test_capped_column_is_not_fitted_and_draws_nothing() -> None:
     cfg = leakage.CERTIFIED
     rng = numpy.random.default_rng(0)
     sparse = pandas.Series((rng.random(300) < 0.02).astype(float))
-    most = fitting.reach(sparse, encoded)
+    most = encoded.reach(sparse)
     assert most <= cfg.skill
-    [found] = hypotheses.gauge(
-        "sparse", fitting.basis(sparse), encoded, most=most, ceiling=cfg.skill
+    [found] = hypotheses.Skill(problem=encoded).gauge(
+        "sparse",
+        fitting.Column(series=sparse).basis(),
+        most=most,
+        ceiling=cfg.skill,
     )
     assert found.capped
     assert found.observed == most
-    assert hypotheses.sift([found], cfg) == 0
-    [fitted] = hypotheses.gauge(
+    assert hypotheses.Pending.sift([found], cfg) == 0
+    [fitted] = hypotheses.Skill(problem=encoded).gauge(
         "copy",
-        fitting.basis(frame["copy"]),
-        encoded,
-        most=fitting.reach(frame["copy"], encoded),
+        fitting.Column(series=frame["copy"]).basis(),
+        most=encoded.reach(frame["copy"]),
         ceiling=cfg.skill,
     )
     assert not fitted.capped
@@ -118,16 +122,22 @@ def test_wide_sparse_multiclass_table_fits_its_share() -> None:
     frame = wide(1000, 6000, 50)
     names = [c for c in frame.columns if c != "author"]
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=0)
-    limit = settings.share(1800.0)
+    limit = settings.Budget(seconds=1800.0).share()
     # Fitting every column's skill for each of the 50 classes would not fit,
     # nor would grouping the 0/1 columns along every other column's order.
     whole = (len(names), 0, 0)
-    assert settings.prepare(whole, len(names), 50, (0, 0, 0)) > limit
+    assert settings.Cost.prepare(whole, len(names), 50, (0, 0, 0)) > limit
     flags = 1000 * (len(names) // 2) * len(names)
-    assert settings.prepare(whole, 0, 50, (0, flags, 0)) > limit
-    declined = planning.admit(
-        frame, "author", "classification", cfg, names, None, None, limit
-    )
+    assert settings.Cost.prepare(whole, 0, 50, (0, flags, 0)) > limit
+    declined = planning.Scope(
+        frame=frame,
+        target="author",
+        task="classification",
+        cfg=cfg,
+        names=names,
+        groups=None,
+        block=None,
+    ).admit(limit)
     assert declined is None
 
 
@@ -142,7 +152,7 @@ def test_two_ended_flag_is_never_more_precise_than_noise() -> None:
         labels = pandas.factorize(
             values * 1000 + rng.integers(0, 1 + trial % 7, rows)
         )[0]
-        found = records.precision(labels, outcome, values)
+        found = records.Mean.precision(labels, outcome, values)
         if found is not None:
             assert found[0] >= 1.0 - 1e-12, trial
 
@@ -158,21 +168,23 @@ def test_two_ended_flags_are_not_target_mean_candidates() -> None:
         }
     )
     encoded = problem(frame, "y")
-    assert records.candidates(frame, ["flag", "rate"], encoded) == [1]
+    assert records.Encodings(
+        frame=frame, names=["flag", "rate"], problem=encoded
+    ).candidates() == [1]
 
 
 def test_best_other_column_is_chosen_by_fitted_skill() -> None:
     """A capped column's bound does not stand in for its skill in a rest."""
     frame, target = table(300, 2, 4)
     encoded = problem(frame, target)
-    noisy = fitting.basis(frame["noisy"])
-    levels = fitting.basis(frame["levels"])
-    skill = fitting.quantify(encoded, noisy)(encoded.y[None, :])[0]
-    weak = fitting.quantify(encoded, levels)(encoded.y[None, :])[0]
+    noisy = fitting.Column(series=frame["noisy"]).basis()
+    levels = fitting.Column(series=frame["levels"]).basis()
+    skill = encoded.quantify(noisy)(encoded.y[None, :])[0]
+    weak = encoded.quantify(levels)(encoded.y[None, :])[0]
     assert weak < skill
     # The weak column's bound is above the strong column's skill.
     others = [(float(skill), noisy, False), (float(skill) + 0.05, levels, True)]
-    found, design = hypotheses.best(others, encoded)
+    found, design = hypotheses.Skill(problem=encoded).best(others)
     assert found == skill
     assert design is noisy
 
@@ -200,8 +212,8 @@ def test_capped_skill_is_not_reported_as_the_observed_statistic() -> None:
     fitted skills are near 0.5.
     """
     frame = noise()
-    report = screen.vet(
-        frame, "y", "classification", ["x", "flag", "three"], seed=1
+    report = screen.Vetting.certified("y", "classification", 1).vet(
+        frame, ["x", "flag", "three"]
     )
     skills = {f.feature: f for f in report.findings if f.mechanism == "skill"}
     for name in ("flag", "three"):
@@ -217,15 +229,15 @@ def test_capped_skill_is_not_reported_as_the_observed_statistic() -> None:
 def test_capped_skill_is_recorded_without_an_effect() -> None:
     """The ledger records no effect for a capped skill, and names its bound."""
     frame = noise()
-    report = screen.vet(
-        frame, "y", "classification", ["x", "flag", "three"], seed=1
+    report = screen.Vetting.certified("y", "classification", 1).vet(
+        frame, ["x", "flag", "three"]
     )
     [finding] = [
         f
         for f in report.findings
         if f.feature == "flag" and f.mechanism == "skill"
     ]
-    check = qualify.screened(finding, report.rows, 1, 0)
+    check = qualify.Diagnosis(rows=report.rows, seed=1).screened(finding, 0)
     assert check.statistic == 0.0
     assert check.effect == 0.0
     assert f"{finding.cap:.3f}" in check.null

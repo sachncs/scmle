@@ -28,23 +28,23 @@ def table(rows=500, seed=0):
 
 def attest(column="copy", scope=SCOPE, date="2026-01-01", expires="2026-12-31"):
     return attestations.Affidavit(
-        column,
-        provenance.Attestation(
-            "A. Owner",
-            "data owner",
-            "recorded before the moment",
-            "ticket DATA-1",
-            date,
-            scope,
-            expires,
+        column=column,
+        attestation=provenance.Attestation(
+            attestor="A. Owner",
+            role="data owner",
+            statement="recorded before the moment",
+            evidence="ticket DATA-1",
+            date=date,
+            scope=scope,
+            expires=expires,
         ),
-        3600.0,
+        seconds=3600.0,
     )
 
 
 def run_with(items):
     features, target = table()
-    return qualify.run(
+    return qualify.Qualification.run(
         features,
         target,
         kind="predictive",
@@ -124,7 +124,7 @@ def test_a_file_round_trips(tmp_path):
         json.dumps({"schema_version": 2, "attestations": [item.encode()]})
     )
 
-    assert attestations.load(path) == (item,)
+    assert attestations.Affidavit.load(path) == (item,)
 
 
 @pytest.mark.parametrize(
@@ -141,7 +141,7 @@ def test_a_malformed_file_is_refused(tmp_path, document):
     path.write_text(json.dumps(document))
 
     with pytest.raises(ValueError):
-        attestations.load(path)
+        attestations.Affidavit.load(path)
 
 
 def test_two_attestations_for_one_column_are_refused(tmp_path):
@@ -152,7 +152,7 @@ def test_two_attestations_for_one_column_are_refused(tmp_path):
     )
 
     with pytest.raises(ValueError, match="one attestation per column"):
-        attestations.load(path)
+        attestations.Affidavit.load(path)
 
 
 def test_a_record_with_an_unknown_field_is_refused():
@@ -164,7 +164,7 @@ def test_a_record_with_an_unknown_field_is_refused():
 
 def test_a_missing_file_is_a_value_error(tmp_path):
     with pytest.raises(ValueError, match="cannot read"):
-        attestations.load(tmp_path / "none.json")
+        attestations.Affidavit.load(tmp_path / "none.json")
 
 
 @pytest.mark.parametrize("lead", [True, "5", None])
@@ -178,21 +178,20 @@ def test_a_lead_that_is_not_a_number_is_a_value_error(lead):
 def test_an_attestation_check_ignores_a_non_finite_statistic():
     def finding(statistic):
         return screen.Finding(
-            "copy",
-            "skill",
-            statistic,
-            0.01,
-            0.02,
-            True,
-            0.5,
-            True,
-            True,
-            certificates.Authority.GATING,
+            feature="copy",
+            mechanism="skill",
+            statistic=statistic,
+            p_value=0.01,
+            adjusted_p=0.02,
+            significant=True,
+            lower=0.5,
+            suspect=True,
+            complete=True,
+            gate=certificates.Authority.GATING,
         )
 
-    check = qualify.waiver(
-        attest(), [finding(float("nan")), finding(0.7)], 100, 0, 0
-    )
+    diagnosis = qualify.Diagnosis(rows=100, seed=0)
+    check = diagnosis.waiver(attest(), [finding(float("nan")), finding(0.7)], 0)
     assert check.statistic == 0.7 and check.effect == 0.7
-    only_bad = qualify.waiver(attest(), [finding(float("inf"))], 100, 0, 0)
+    only_bad = diagnosis.waiver(attest(), [finding(float("inf"))], 0)
     assert only_bad.statistic == 0.0

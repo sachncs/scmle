@@ -56,20 +56,20 @@ class TestBattery:
         from scmle.causal.identification import battery
 
         tests = [
-            battery.wald("placebo", "negative_control", 0.1, 0.2),
-            battery.wald("pretrend", "pretrend", 0.9, 0.3, df=20),
-            battery.wald("balance", "balance", 0.01, 0.5),
+            battery.Test.wald("placebo", "negative_control", 0.1, 0.2),
+            battery.Test.wald("pretrend", "pretrend", 0.9, 0.3, df=20),
+            battery.Test.wald("balance", "balance", 0.01, 0.5),
         ]
         golden.check(
             "causal_battery",
             {
                 "tests": tests,
-                "corrected": battery.correct(tests, 0.05),
-                "empty": battery.correct([], 0.05),
-                "replicated": battery.replicate(
+                "corrected": battery.Battery.correct(tests, 0.05),
+                "empty": battery.Battery.correct([], 0.05),
+                "replicated": battery.Replication.replicate(
                     {"a": (1.0, 0.2), "b": (1.2, 0.3), "c": (0.9, 0.25)}, 1.0
                 ),
-                "split": battery.replicate(
+                "split": battery.Replication.replicate(
                     {"a": (1.0, 0.1), "b": (-1.0, 0.1)}, 0.0
                 ),
             },
@@ -85,23 +85,29 @@ class TestSensitivity:
         draw = Draw(1)
         frame = draw.confounded()
         frame["v"] = 0.5 * frame.x + draw.rng.normal(size=len(frame))
-        fit = sensitivity.regress(frame, "t", "y", ("x", "v"))
+        fit = sensitivity.Regression.fit(frame, "t", "y", ("x", "v"))
         golden.check(
             "causal_sensitivity",
             {
-                "evalue": [sensitivity.evalue(r) for r in (0.5, 1.0, 2.0)],
-                "evalues": sensitivity.evalues(1.8, 1.2, 2.5),
-                "convert": sensitivity.convert(0.4),
-                "rsquared": sensitivity.rsquared(3.0, 100),
+                "evalue": [
+                    sensitivity.Ratio(value=r).evalue() for r in (0.5, 1.0, 2.0)
+                ],
+                "evalues": sensitivity.Ratio(value=1.8).evalues(1.2, 2.5),
+                "convert": sensitivity.Ratio.convert(0.4).value,
+                "rsquared": sensitivity.Regression.rsquared(3.0, 100),
                 "rvalue": [
-                    sensitivity.rvalue(3.0, 100),
-                    sensitivity.rvalue(3.0, 100, alpha=0.05),
+                    sensitivity.Regression.rvalue(3.0, 100),
+                    sensitivity.Regression.rvalue(3.0, 100, alpha=0.05),
                 ],
                 "fit": fit,
-                "ceiling": sensitivity.ceiling(fit, 0.1, 0.1),
-                "robustify": sensitivity.robustify(fit, 0.1, 0.1),
-                "calibrate": sensitivity.calibrate(0.1, 0.2, 1.0, 1.0),
-                "assess": sensitivity.assess(frame, "t", "y", ("x", "v")),
+                "ceiling": fit.ceiling(0.1, 0.1),
+                "robustify": fit.robustify(0.1, 0.1),
+                "calibrate": sensitivity.Regression.calibrate(
+                    0.1, 0.2, 1.0, 1.0
+                ),
+                "assess": sensitivity.Sensitivity.assess(
+                    frame, "t", "y", ("x", "v")
+                ),
             },
         )
 
@@ -111,26 +117,31 @@ class TestAipw:
 
     def test_aipw(self, golden):
         from scmle.causal.identification import aipw
+        from scmle.evaluation.sequential import weighting
 
         draw = Draw(2)
         exploration = draw.confounded()
         confirmation = draw.confounded()
-        nuisances = aipw.prefit(exploration, ("x", "w"), "t", "y", seed=0)
+        nuisances = aipw.Nuisances.fit(
+            exploration, ("x", "w"), "t", "y", seed=0
+        )
         e = numpy.clip(draw.rng.random(50), 0.02, 0.98)
         t = (draw.rng.random(50) < e).astype(int)
         golden.check(
             "causal_aipw",
             {
                 "digest": nuisances.digest,
-                "ate": aipw.estimate(nuisances, confirmation, "t", "y"),
-                "att": aipw.estimate(
-                    nuisances, confirmation, "t", "y", estimand="ATT"
+                "ate": nuisances.estimate(confirmation, "t", "y"),
+                "att": nuisances.estimate(
+                    confirmation, "t", "y", estimand="ATT"
                 ),
-                "contrast": aipw.contrast(confirmation, "t", "y"),
-                "kish": aipw.kish(numpy.array([1.0, 2.0, 3.0])),
-                "propensities": aipw.propensities(e, t),
+                "contrast": aipw.Difference.contrast(confirmation, "t", "y"),
+                "kish": weighting.Weights(
+                    values=numpy.array([1.0, 2.0, 3.0])
+                ).kish(),
+                "propensities": aipw.Overlap(e=e, t=t).report(),
                 "binary": golden.attempt(
-                    aipw.binary, pandas.Series([0, 1, 2]), "t"
+                    aipw.Nuisances.binary, pandas.Series([0, 1, 2]), "t"
                 ),
             },
         )
@@ -146,17 +157,21 @@ class TestInstruments:
         frame = Draw(3).instrumented()
         second = Draw(4).rng.normal(size=len(frame))
         instruments = numpy.column_stack([frame.z, frame.z * 0.5 + second])
-        result = iv.estimate(frame, "d", "y", "z", controls=("c",))
+        result = iv.Estimate.fit(frame, "d", "y", "z", controls=("c",))
         golden.check(
             "causal_instruments",
             {
                 "estimate": result,
-                "exclude": iv.exclude(result, 0.1),
-                "sargan": overid.sargan(frame.y, frame.d, instruments),
-                "hansen": overid.hansen(
+                "exclude": result.bias(0.1),
+                "sargan": overid.Instruments.prepare(
+                    frame.y, frame.d, instruments
+                ).sargan(),
+                "hansen": overid.Instruments.prepare(
                     frame.y, frame.d, instruments, frame[["c"]]
-                ),
-                "abstain": overid.abstain("sargan", 1),
+                ).hansen(),
+                "abstain": overid.Instruments.prepare(
+                    frame.y, frame.d, frame.z
+                ).abstain("sargan"),
             },
         )
 
@@ -174,10 +189,12 @@ class TestDiscontinuity:
         golden.check(
             "causal_discontinuity",
             {
-                "rd": rd.estimate(frame, "x", "y", 0.0, covariates=("c",)),
-                "fixed": rd.estimate(frame, "x", "y", 0.0, bandwidth=0.5),
-                "quorum": synth.quorum(0.05),
-                "synth": synth.estimate(panel, "unit", "time", "y", "u0", 6),
+                "rd": rd.Estimate.fit(frame, "x", "y", 0.0, covariates=("c",)),
+                "fixed": rd.Estimate.fit(frame, "x", "y", 0.0, bandwidth=0.5),
+                "quorum": synth.Estimate.quorum(0.05),
+                "synth": synth.Estimate.fit(
+                    panel, "unit", "time", "y", "u0", 6
+                ),
             },
         )
 
@@ -213,7 +230,7 @@ class TestTier:
         golden.check(
             "causal_tier",
             {
-                "strong": tier.decide(facts),
-                "weak": golden.attempt(tier.decide, weak),
+                "strong": tier.Assignment.decide(facts),
+                "weak": golden.attempt(tier.Assignment.decide, weak),
             },
         )

@@ -18,6 +18,7 @@ from scmle.causal.identification import sensitivity
 from scmle.causal.identification import synth
 from scmle.causal.identification import tier
 from scmle.contracts.qualification import Tier
+from scmle.evaluation.sequential import weighting
 from tests.unit import golden
 from tests.unit import test_identification_aipw
 from tests.unit import test_identification_did
@@ -39,7 +40,7 @@ PINNED_LEARNERS = ("linear",)
 def case_aipw():
     out = {}
     for learner in PINNED_LEARNERS:
-        nuis = aipw.prefit(
+        nuis = aipw.Nuisances.fit(
             test_identification_aipw.planted(600, 1),
             COLUMNS,
             "t",
@@ -48,45 +49,44 @@ def case_aipw():
             learner,
         )
         for estimand in ("ATE", "ATT"):
-            out[f"{learner}_{estimand}"] = aipw.estimate(
-                nuis,
+            out[f"{learner}_{estimand}"] = nuis.estimate(
                 test_identification_aipw.planted(800, 2),
                 "t",
                 "y",
                 estimand,
             )
-    out["naive"] = aipw.contrast(
+    out["naive"] = aipw.Difference.contrast(
         test_identification_aipw.planted(800, 3, confound=1.5), "t", "y"
     )
     t = numpy.array([1.0, 0.0, 1.0, 0.0])
     y = numpy.array([3.0, 1.0, 4.0, 0.5])
     e = numpy.array([0.5, 0.25, 0.5, 0.25])
     out["scores"] = {
-        name: aipw.scores(name, t, y, e, numpy.ones(4), numpy.zeros(4))
+        name: aipw.Estimand.named(name).score(
+            t, y, e, numpy.ones(4), numpy.zeros(4)
+        )
         for name in ("ATE", "ATT")
     }
-    out["ess"] = aipw.kish(numpy.array([1.0, 2.0, 3.0]))
-    out["smd"] = aipw.imbalance(
-        numpy.array([[1.0, 5.0], [2.0, 4.0], [3.0, 7.0], [4.0, 1.0]]),
-        t,
-        numpy.array([0.5, 0.25, 0.75, 0.4]),
-    )
+    out["ess"] = weighting.Weights(values=numpy.array([1.0, 2.0, 3.0])).kish()
+    out["smd"] = aipw.Overlap(
+        e=numpy.array([0.5, 0.25, 0.75, 0.4]), t=t
+    ).imbalance(numpy.array([[1.0, 5.0], [2.0, 4.0], [3.0, 7.0], [4.0, 1.0]]))
     return out
 
 
 def case_did():
     return {
-        "plain": did.estimate(
+        "plain": did.Estimate.fit(
             test_identification_did.panel(1), "id", "t", "g", "y"
         ),
-        "second": did.estimate(
+        "second": did.Estimate.fit(
             test_identification_did.panel(2, second=True, drift=0.1),
             "id",
             "t",
             "g",
             "y",
         ),
-        "wide": did.widen(
+        "wide": did.Panel.widen(
             test_identification_did.panel(3, 4, 4, 4, 2), "id", "t", "y"
         ).iloc[:5],
     }
@@ -94,33 +94,30 @@ def case_did():
 
 def case_iv():
     return {
-        "strong": iv.estimate(
+        "strong": iv.Estimate.fit(
             test_identification_iv.world(600, 1, 1.0), "d", "y", "z"
         ),
-        "weak": iv.estimate(
+        "weak": iv.Estimate.fit(
             test_identification_iv.world(300, 2, 0.08), "d", "y", "z"
         ),
-        "direct": iv.estimate(
+        "direct": iv.Estimate.fit(
             test_identification_iv.world(600, 3, 1.0, direct=0.3), "d", "y", "z"
         ),
-        "bound": iv.exclude(
-            iv.estimate(
-                test_identification_iv.world(600, 1, 1.0), "d", "y", "z"
-            ),
-            0.2,
-        ),
+        "bound": iv.Estimate.fit(
+            test_identification_iv.world(600, 1, 1.0), "d", "y", "z"
+        ).bias(0.2),
     }
 
 
 def case_rd():
     return {
-        "plain": rd.estimate(
+        "plain": rd.Estimate.fit(
             test_identification_rd.world(1200, 1), "x", "y", 0.0
         ),
-        "sorted": rd.estimate(
+        "sorted": rd.Estimate.fit(
             test_identification_rd.world(1200, 2, sort=0.15), "x", "y", 0.0
         ),
-        "band": rd.estimate(
+        "band": rd.Estimate.fit(
             test_identification_rd.world(1200, 3),
             "x",
             "y",
@@ -138,9 +135,9 @@ def case_synth():
     donors = rng.standard_normal((15, 6))
     target = donors @ numpy.array([0.5, 0.3, 0.2, 0, 0, 0])
     return {
-        "estimate": synth.estimate(frame, "u", "t", "y", 0, pre),
-        "weights": synth.weigh(target, donors),
-        "donors": [synth.quorum(a) for a in (0.05, 0.1, 0.2)],
+        "estimate": synth.Estimate.fit(frame, "u", "t", "y", 0, pre),
+        "weights": synth.Simplex(target=target, donors=donors).weigh(),
+        "donors": [synth.Estimate.quorum(a) for a in (0.05, 0.1, 0.2)],
     }
 
 
@@ -149,28 +146,33 @@ def case_sensitivity():
         columns="u"
     )
     base = ("x1", "x2", "x3")
-    fit = sensitivity.regress(frame, "d", "y", base)
+    fit = sensitivity.Regression.fit(frame, "d", "y", base)
     return {
-        "evalue": [sensitivity.evalue(v) for v in (0.5, 0.8, 1.0, 1.25, 3.9)],
-        "interval": [
-            sensitivity.evalues(1.8, 1.2, 2.7),
-            sensitivity.evalues(0.5, 0.3, 0.8),
-            sensitivity.evalues(1.3, 0.9, 1.9),
+        "evalue": [
+            sensitivity.Ratio(value=v).evalue()
+            for v in (0.5, 0.8, 1.0, 1.25, 3.9)
         ],
-        "smd": [sensitivity.convert(d) for d in (0.2, -0.5)],
-        "partial": sensitivity.rsquared(4.184, 783),
+        "interval": [
+            sensitivity.Ratio(value=1.8).evalues(1.2, 2.7),
+            sensitivity.Ratio(value=0.5).evalues(0.3, 0.8),
+            sensitivity.Ratio(value=1.3).evalues(0.9, 1.9),
+        ],
+        "smd": [sensitivity.Ratio.convert(d).value for d in (0.2, -0.5)],
+        "partial": sensitivity.Regression.rsquared(4.184, 783),
         "rv": [
-            sensitivity.rvalue(4.184, 783, 1.0),
-            sensitivity.rvalue(4.184, 783, 0.5, 0.05),
-            sensitivity.rvalue(4.184, 783, 1.0, 0.05),
-            sensitivity.rvalue(0.5, 100, 1.0, 0.05),
+            sensitivity.Regression.rvalue(4.184, 783, 1.0),
+            sensitivity.Regression.rvalue(4.184, 783, 0.5, 0.05),
+            sensitivity.Regression.rvalue(4.184, 783, 1.0, 0.05),
+            sensitivity.Regression.rvalue(0.5, 100, 1.0, 0.05),
         ],
         "fit": fit,
-        "bias": sensitivity.ceiling(fit, 0.1, 0.2),
-        "interval_adj": sensitivity.robustify(fit, 0.1, 0.2, 0.9),
-        "bench": sensitivity.calibrate(0.1, 0.2, 1.0, 1.5),
-        "assess": sensitivity.assess(frame, "d", "y", base, strength=1.0),
-        "assess_fixed": sensitivity.assess(
+        "bias": fit.ceiling(0.1, 0.2),
+        "interval_adj": fit.robustify(0.1, 0.2, 0.9),
+        "bench": sensitivity.Regression.calibrate(0.1, 0.2, 1.0, 1.5),
+        "assess": sensitivity.Sensitivity.assess(
+            frame, "d", "y", base, strength=1.0
+        ),
+        "assess_fixed": sensitivity.Sensitivity.assess(
             frame, "d", "y", base, "fixed", 0.01
         ),
     }
@@ -194,25 +196,27 @@ def case_tier():
         {"attestors": {}},
     )
     for index, change in enumerate(changes):
-        out[str(index)] = tier.decide(test_identification_tier.facts(**change))
+        out[str(index)] = tier.Assignment.decide(
+            test_identification_tier.facts(**change)
+        )
     out["tiers"] = [str(Tier.CONFIRMED)]
     return out
 
 
 def case_battery():
     tests = [
-        battery.wald("a", "negative_outcome", 0.1, 1.0),
-        battery.wald("b", "negative_exposure", 5.0, 1.0),
-        battery.wald("c", "placebo", -1.5, 1.0),
+        battery.Test.wald("a", "negative_outcome", 0.1, 1.0),
+        battery.Test.wald("b", "negative_exposure", 5.0, 1.0),
+        battery.Test.wald("c", "placebo", -1.5, 1.0),
     ]
     return {
-        "report": battery.correct(tests, 0.05),
-        "clean": battery.correct(tests[:1], 0.05),
-        "empty": battery.correct([], 0.05),
-        "replicate": battery.replicate(
+        "report": battery.Battery.correct(tests, 0.05),
+        "clean": battery.Battery.correct(tests[:1], 0.05),
+        "empty": battery.Battery.correct([], 0.05),
+        "replicate": battery.Replication.replicate(
             {"x": (1.0, 0.2), "y": (1.2, 0.3), "z": (0.8, 0.25)}, 1.0
         ),
-        "split": battery.replicate(
+        "split": battery.Replication.replicate(
             {"x": (1.0, 0.2), "y": (-1.2, 0.3)}, 1.0, 0.1
         ),
     }
@@ -237,7 +241,7 @@ def test_the_estimators_reproduce_their_recorded_outputs(name):
 
 
 def test_the_boosted_learner_gives_a_finite_estimate():
-    nuis = aipw.prefit(
+    nuis = aipw.Nuisances.fit(
         test_identification_aipw.planted(600, 1),
         COLUMNS,
         "t",
@@ -245,7 +249,7 @@ def test_the_boosted_learner_gives_a_finite_estimate():
         0,
         "boosted",
     )
-    result = aipw.estimate(
-        nuis, test_identification_aipw.planted(800, 2), "t", "y", "ATE"
+    result = nuis.estimate(
+        test_identification_aipw.planted(800, 2), "t", "y", "ATE"
     )
     assert numpy.isfinite(golden.snapshot(result)["estimate"])

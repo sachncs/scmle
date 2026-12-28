@@ -32,14 +32,16 @@ def test_a_user_column_named_as_a_plant_is_screened_not_refused():
     # the probe names its plants apart and screens the user's column.
     frame = noise()
     features = ["leak_copy", "leak_duplicates", "x"]
-    report = screen.vet(frame, "y", "classification", features, 0)
+    report = screen.Vetting.certified("y", "classification", 0).vet(
+        frame, features
+    )
     assert set(report.probe) == set(plants.KINDS)
     assert report.probe["leak_copy"]
     assert "leak_copy" not in {f.feature for f in report.suspects}
 
 
 def reference(values, orders):
-    # The loop `records.runs` replaced, one sort per order.
+    # The loop `records.Grouping.runs` replaced, one sort per order.
     codes, levels = pandas.factorize(values)
     shares = numpy.bincount(codes, minlength=len(levels)) / len(values)
     best = 1.0 - float((shares**2).sum())
@@ -72,14 +74,14 @@ def test_runs_group_the_rows_as_one_sort_per_order_did():
         values = means.transform("mean").to_numpy()
         if trial % 3 == 0:
             values = rng.integers(0, 3, rows).astype(float)
-        orders = records.keys(frame, list(frame.columns))
-        found = records.runs(values, orders)
+        orders = records.Table(frame=frame, names=list(frame.columns)).keys()
+        found = records.Grouping(values=values, orders=orders).runs()
         expected = reference(values, orders)
         if expected is None:
             assert found is None
         else:
             assert numpy.array_equal(found, expected)
-    assert records.runs(numpy.zeros(4), []) is None
+    assert records.Grouping(values=numpy.zeros(4), orders=[]).runs() is None
 
 
 def test_a_date_column_written_as_iso_text_is_read_against_the_cutoff():
@@ -90,11 +92,15 @@ def test_a_date_column_written_as_iso_text_is_read_against_the_cutoff():
             "days": [1.0, 2.0, 3.0, 4.0],
         }
     )
-    found = records.dated(frame, list(frame.columns), "2020-01-01")
+    found = records.Declarations(frame=frame, names=list(frame.columns)).dated(
+        "2020-01-01"
+    )
     assert [f.feature for f in found] == ["closed"]
     assert found[0].statistic == pytest.approx(0.5)
     stamped = frame.assign(closed=pandas.to_datetime(frame["closed"]))
-    again = records.dated(stamped, ["closed"], "2020-01-01")
+    again = records.Declarations(frame=stamped, names=["closed"]).dated(
+        "2020-01-01"
+    )
     assert again[0].statistic == found[0].statistic
 
 
@@ -117,17 +123,29 @@ def test_a_target_mean_with_gaps_is_tested_where_it_is_recorded():
     )
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=0)
     names = ["source", "encoded"]
-    found = planning.ready(frame, "y", "classification", cfg, names, None, None)
+    found = planning.Scope(
+        frame=frame,
+        target="y",
+        task="classification",
+        cfg=cfg,
+        names=names,
+        groups=None,
+        block=None,
+    ).ready()
     sample, problem = found[0], found[3]
-    assert records.candidates(sample, names, problem) == [1]
-    (found,) = records.encodings(sample, names, problem, cfg)
+    assert records.Encodings(
+        frame=sample, names=names, problem=problem
+    ).candidates() == [1]
+    (found,) = records.Encodings(
+        frame=sample, names=names, problem=problem
+    ).propose(cfg)
     assert found.feature == "encoded" and found.p_value < 1e-6
     assert found.bound > screen.NATURAL
 
 
 def ternary(rows=2000, columns=300, seed=0):
     # Three levels inside the class indicators' range: each column is a
-    # target-mean candidate (a 0/1 flag is not, `records.candidates`), and
+    # target-mean candidate (a 0/1 flag is not, `records.Encodings.candidates`), and
     # its skill, near chance, is bounded under the ceiling (`fitting.reach`).
     rng = numpy.random.default_rng(seed)
     frame = pandas.DataFrame(
@@ -142,9 +160,15 @@ def test_proposing_and_records_are_priced_from_the_shape_alone():
     frame = ternary()
     names = [c for c in frame.columns if c != "y"]
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=0)
-    before = planning.foresee(
-        frame, "y", "classification", cfg, names, None, None
-    )
+    before = planning.Scope(
+        frame=frame,
+        target="y",
+        task="classification",
+        cfg=cfg,
+        names=names,
+        groups=None,
+        block=None,
+    ).foresee()
     # No column's tie bound passes the ceiling, so none is fitted; the
     # bounds are charged twice, in `foresee` and again when proposing.
     # Three even levels along three-level orders: the share expected along
@@ -152,7 +176,7 @@ def test_proposing_and_records_are_priced_from_the_shape_alone():
     # along the row order), so each candidate counts the 299 orders of the
     # others and the row order.
     proposing = 300 * screen.COLUMN_SECONDS
-    ties = 2 * settings.tying(2000, 300, 2)
+    ties = 2 * settings.Cost(rows=2000).ties(300, 2)
     records_part = (
         settings.ORDER_SECONDS * 2000 * 301
         + screen.RECORD_SECONDS * 2000 * 300 * 300
@@ -162,9 +186,15 @@ def test_proposing_and_records_are_priced_from_the_shape_alone():
         screen.SCAN_SECONDS + ties + proposing + records_part
     )
     assert (
-        planning.foresee(
-            frame, "absent", "classification", cfg, names, None, None
-        )
+        planning.Scope(
+            frame=frame,
+            target="absent",
+            task="classification",
+            cfg=cfg,
+            names=names,
+            groups=None,
+            block=None,
+        ).foresee()
         is None
     )
 
@@ -173,12 +203,12 @@ def test_a_wide_table_is_declined_before_proposing_with_the_reason(monkeypatch):
     def refuse(*args, **options):
         raise AssertionError("proposed although the scan cannot fit")
 
-    monkeypatch.setattr(screen, "propose", refuse)
+    monkeypatch.setattr(screen.Proposal, "propose", refuse)
     frame = ternary()
     names = [c for c in frame.columns if c != "y"]
     # Predicted about 4.2 s (records 2.8 s of it), over a 3.0 s share.
-    report = screen.vet(
-        frame, "y", "classification", names, 0, time_budget_seconds=20
+    report = screen.Vetting.certified("y", "classification", 0).vet(
+        frame, names, time_budget_seconds=20
     )
     assert report.unchecked == tuple(names)
     assert "work limit for a 20 s time budget" in report.warning
@@ -189,8 +219,8 @@ def test_a_wide_table_is_declined_before_proposing_with_the_reason(monkeypatch):
 def test_a_scan_that_fits_records_its_predicted_seconds():
     frame = noise()
     names = ["leak_copy", "leak_duplicates", "x"]
-    report = screen.vet(
-        frame, "y", "classification", names, 0, time_budget_seconds=900
+    report = screen.Vetting.certified("y", "classification", 0).vet(
+        frame, names, time_budget_seconds=900
     )
     assert report.unchecked == () and report.probe
-    assert 0 < report.seconds <= screen.share(900)
+    assert 0 < report.seconds <= screen.Budget(seconds=900).share()

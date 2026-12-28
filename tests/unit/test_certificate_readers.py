@@ -117,14 +117,14 @@ class Source:
 
 
 def decisions():
-    report = reconcile.crosscheck(
+    report = reconcile.Report.crosscheck(
         Source(), pandas.DataFrame({"x": range(10)}), "t"
     )
     return [c.decision for c in report.result.checks]
 
 
 def test_reconciliation_without_certificates_cannot_block(shelf):
-    warrant = reconcile.authority()
+    warrant = reconcile.Report.authority()
     assert warrant.status is certificates.Authority.DESCRIPTIVE
     assert reconcile.STORE in warrant.reason
     assert decisions() == [qualification.Decision.WARN]
@@ -132,21 +132,21 @@ def test_reconciliation_without_certificates_cannot_block(shelf):
 
 def test_a_stale_reconciliation_certificate_cannot_block(shelf):
     reconciled(shelf, STALE, hashing.Code(objects=(reconciliation,)).digest())
-    warrant = reconcile.authority()
+    warrant = reconcile.Report.authority()
     assert warrant.status is certificates.Authority.DESCRIPTIVE
     assert "stale" in warrant.reason
     assert decisions() == [qualification.Decision.WARN]
-    reconciled(shelf, reconcile.fingerprint(), STALE)
-    assert "stale" in reconcile.authority().reason
+    reconciled(shelf, reconcile.Report.fingerprint(), STALE)
+    assert "stale" in reconcile.Report.authority().reason
 
 
 def test_current_reconciliation_certificates_let_a_gap_block(shelf):
     reconciled(
         shelf,
-        reconcile.fingerprint(),
+        reconcile.Report.fingerprint(),
         hashing.Code(objects=(reconciliation,)).digest(),
     )
-    assert reconcile.authority().status is certificates.Authority.GATING
+    assert reconcile.Report.authority().status is certificates.Authority.GATING
     assert decisions() == [qualification.Decision.BLOCK]
 
 
@@ -225,7 +225,7 @@ def calibrated():
 
 def test_a_threshold_without_a_certificate_is_unverified(shelf):
     p, y = calibrated()
-    decision = threshold.operate(p, y, tariff(), seed=1)
+    decision = threshold.Thresholding.operate(p, y, tariff(), seed=1)
     assert decision.rule.path == "bayes"
     assert decision.tier == "unverified"
     record = decision.encode()["certificate"]
@@ -244,7 +244,7 @@ def test_a_threshold_without_a_certificate_is_unverified(shelf):
 def test_a_stale_or_failed_threshold_certificate_is_unverified(
     shelf, method, passed, word
 ):
-    current = threshold.fingerprint()
+    current = threshold.Thresholding.fingerprint()
     gates(
         shelf,
         threshold.STORE,
@@ -254,20 +254,20 @@ def test_a_stale_or_failed_threshold_certificate_is_unverified(
         },
     )
     p, y = calibrated()
-    decision = threshold.operate(p, y, tariff(), seed=1)
+    decision = threshold.Thresholding.operate(p, y, tariff(), seed=1)
     assert decision.tier == "unverified"
     assert word in decision.encode()["certificate"]["reason"]
 
 
 def test_a_current_threshold_certificate_keeps_the_tier(shelf):
-    current = threshold.fingerprint()
+    current = threshold.Thresholding.fingerprint()
     gates(
         shelf,
         threshold.STORE,
         {key: (current[key], True) for key in threshold.GATES},
     )
     p, y = calibrated()
-    decision = threshold.operate(p, y, tariff(), seed=1)
+    decision = threshold.Thresholding.operate(p, y, tariff(), seed=1)
     assert decision.tier == "attested"
     assert decision.encode()["certificate"]["status"] == "gating"
 
@@ -292,12 +292,14 @@ def loop(tmp_path, retrained):
         types.SimpleNamespace(charter_hash="a" * 64),
         policy,
         hooks=terms.Hooks(retrain=lambda: retrained.append("c9") or "c9"),
-        verification_keys={deployment_ledger.thumbprint(HUMAN_KEY): HUMAN_KEY},
+        verification_keys={
+            deployment_ledger.Grant.thumbprint(HUMAN_KEY): HUMAN_KEY
+        },
         system_keys=["system-key"],
         today=lambda: datetime.date(2026, 11, 4),
     )
     opened.alarm = types.SimpleNamespace(
-        test=types.SimpleNamespace(crossed=True, e_value=40.0), encode=dict
+        test=types.SimpleNamespace(crossed=True, evidence=40.0), encode=dict
     )
     return opened
 

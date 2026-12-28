@@ -31,17 +31,17 @@ test = "tests/docs/test_doc_readme.py::test_titanic_boat_and_body_are_flagged_by
 falsifies = "the record-purity hypothesis is never formed, so `body` is not flagged by record purity"
 [[probe.edit]]
 path = "scmle/assurance/admissibility/screen/hypotheses.py"
-old = '''    pure = assay(recorded)
-    found = [
-        Pending(
-            name,
-            PURITY,
-            float(pure(class_codes[None, :])[0]),
-            pure,
-            binned=True,
-        )
-    ]'''
-new = "    found = []"
+old = '''        pure = Recorded(flags=recorded).assay()
+        found = [
+            Pending(
+                feature=name,
+                mechanism=PURITY,
+                observed=float(pure(codes[None, :])[0]),
+                statistic=pure,
+                binned=True,
+            )
+        ]'''
+new = "        found = []"
 
 [[probe]]
 doc = "docs/API_STABILITY.md"
@@ -64,17 +64,17 @@ test = "tests/unit/test_leakage_screen.py::test_a_value_recorded_only_for_one_cl
 falsifies = "the record-purity hypothesis is never formed"
 [[probe.edit]]
 path = "scmle/assurance/admissibility/screen/hypotheses.py"
-old = '''    pure = assay(recorded)
-    found = [
-        Pending(
-            name,
-            PURITY,
-            float(pure(class_codes[None, :])[0]),
-            pure,
-            binned=True,
-        )
-    ]'''
-new = "    found = []"
+old = '''        pure = Recorded(flags=recorded).assay()
+        found = [
+            Pending(
+                feature=name,
+                mechanism=PURITY,
+                observed=float(pure(codes[None, :])[0]),
+                statistic=pure,
+                binned=True,
+            )
+        ]'''
+new = "        found = []"
 
 [[probe]]
 doc = "docs/ARCHITECTURE.md"
@@ -97,11 +97,11 @@ quote = "in a run every suspect may block, whatever the state of the certificate
 test = "tests/unit/test_profiling.py::test_leaky_feature_flagged"
 falsifies = "a run's screen marks every mechanism descriptive, so a suspect may not block"
 [[probe.edit]]
-path = "scmle/assurance/admissibility/screen/__init__.py"
-old = '''            dict.fromkeys(MECHANISM_DEFECTS, certificates.Authority.GATING),
-            limit=limit,'''
-new = '''            dict.fromkeys(MECHANISM_DEFECTS, certificates.Authority.DESCRIPTIVE),
-            limit=limit,'''
+path = "scmle/assurance/admissibility/screen/vetting.py"
+old = '''                dict.fromkeys(MECHANISM_DEFECTS, certificates.Authority.GATING),
+                counted=counted,'''
+new = '''                dict.fromkeys(MECHANISM_DEFECTS, certificates.Authority.DESCRIPTIVE),
+                counted=counted,'''
 
 [[probe]]
 doc = "docs/ARTIFACTS.md"
@@ -111,10 +111,10 @@ test = "tests/integration/test_decision_reports_run.py::test_without_a_log_the_v
 falsifies = "without a randomized log the policy value is reported with another status"
 [[probe.edit]]
 path = "scmle/decision/reports.py"
-old = '''            "status": NOT_ASSESSABLE,
-            "reason": "no randomized log'''
-new = '''            "status": "estimated",
-            "reason": "no randomized log'''
+old = '''                "status": NOT_ASSESSABLE,
+                "reason": "no randomized log'''
+new = '''                "status": "estimated",
+                "reason": "no randomized log'''
 
 [[probe]]
 doc = "docs/ARTIFACTS.md"
@@ -124,7 +124,7 @@ test = "tests/unit/test_deployment_ledger.py::test_an_attestation_signed_with_a_
 falsifies = "an attestation signed with a system key is committed"
 [[probe.edit]]
 path = "scmle/governance/deployment_ledger/rules.py"
-old = "        if reply.key_id in self.keys:"
+old = "        if reply.key_id in state.keys:"
 new = "        if False:"
 
 [[probe]]
@@ -178,8 +178,10 @@ test = "tests/unit/test_admissibility_qualify.py::test_without_detector_certific
 falsifies = "without certificates the screen's suspects gate nothing"
 [[probe.edit]]
 path = "scmle/assurance/admissibility/qualify.py"
-old = "    gates = {f.feature: certificates.Authority.GATING for f in report.blocking}"
-new = "    gates = {}"
+old = '''        gates = {
+            f.feature: certificates.Authority.GATING for f in report.blocking
+        }'''
+new = "        gates = {}"
 
 [[probe]]
 doc = "docs/GLOSSARY.md"
@@ -383,10 +385,10 @@ test = "tests/unit/test_link_leakage.py::test_an_attested_suspect_is_recorded_at
 falsifies = "an attested leakage suspect is recorded at tier confirmed"
 [[probe.edit]]
 path = "scmle/assurance/admissibility/qualify.py"
-old = '''        seeds=(seed, "leakage.attestation", index),
-        tier=qualification.Tier.ATTESTED,'''
-new = '''        seeds=(seed, "leakage.attestation", index),
-        tier=qualification.Tier.CONFIRMED,'''
+old = '''            seeds=(self.seed, "leakage.attestation", index),
+            tier=qualification.Tier.ATTESTED,'''
+new = '''            seeds=(self.seed, "leakage.attestation", index),
+            tier=qualification.Tier.CONFIRMED,'''
 
 [[probe]]
 doc = "website/src/learn/observability.html"
@@ -771,5 +773,5 @@ test = "tests/unit/test_vault.py::test_a_bound_vault_refuses_a_release_for_anoth
 falsifies = "the vault releases the rows for a claims and ledger pair other than the bound one"
 [[probe.edit]]
 path = "scmle/assurance/custody/vault.py"
-old = "        elif not secrets.compare_digest(str(extra).encode(), binding.encode()):"
-new = "        elif False:"
+old = "        if not secrets.compare_digest(binding.encode(), self.binding.encode()):"
+new = "        if False:"

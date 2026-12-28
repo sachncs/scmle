@@ -60,44 +60,51 @@ def test_an_absent_declaration_keeps_the_stored_configuration_hash():
 
 
 def test_a_column_declared_known_after_the_outcome_is_declared():
-    found = records.declared(
-        ["age", "duration"], {"duration": "outcome", "age": "prediction"}
-    )
+    found = records.Declarations(
+        frame=pandas.DataFrame(), names=["age", "duration"]
+    ).declared({"duration": "outcome", "age": "prediction"})
     assert [f.feature for f in found] == ["duration"]
     (late,) = found
     assert late.mechanism == settings.DECLARED
     assert late.statistic == 1.0 and late.lower == 1.0
     assert late.suspect and late.blocking and late.significant
-    assert records.declared(["age"], {"duration": "outcome"}) == []
-    assert records.declared(["age"], None) == []
+    assert (
+        records.Declarations(frame=pandas.DataFrame(), names=["age"]).declared(
+            {"duration": "outcome"}
+        )
+        == []
+    )
+    assert (
+        records.Declarations(frame=pandas.DataFrame(), names=["age"]).declared(
+            None
+        )
+        == []
+    )
 
 
 def test_an_unknown_moment_is_refused():
     with pytest.raises(errors.InputError, match="known"):
-        records.declared(["age"], {"age": "soon"})
+        records.Declarations(frame=pandas.DataFrame(), names=["age"]).declared(
+            {"age": "soon"}
+        )
 
 
 def test_a_run_blocks_a_column_declared_known_after_the_outcome():
     frame = calls()
     names = ["age", "duration"]
-    report = screen.vet(
-        frame,
-        "y",
-        "classification",
-        names,
-        0,
-        known={"duration": "outcome"},
+    report = screen.Vetting.certified("y", "classification", 0).vet(
+        frame, names, known={"duration": "outcome"}
     )
     assert [f.feature for f in report.blocking] == ["duration"]
     assert report.gates[settings.DECLARED] is certificates.Authority.GATING
     assert report.ceilings[settings.DECLARED] == settings.LATE
     assert any("after the outcome" in s for s in report.sentences())
     assert report.encode()["blocking"] == ["duration"]
-    plain = screen.vet(frame, "y", "classification", names, 0)
+    plain = screen.Vetting.certified("y", "classification", 0).vet(frame, names)
     assert settings.DECLARED not in plain.gates
     assert plain.blocking == ()
-    known = screen.vet(
-        frame, "y", "classification", names, 0, known={"age": "prediction"}
+    known = screen.Vetting.certified("y", "classification", 0).vet(
+        frame, names, known={"age": "prediction"}
     )
     assert known.blocking == ()
 
@@ -109,14 +116,8 @@ def test_a_declined_screen_still_reads_the_declaration():
             size=300
         )
     names = [c for c in frame.columns if c != "y"]
-    report = screen.vet(
-        frame,
-        "y",
-        "classification",
-        names,
-        0,
-        time_budget_seconds=1,
-        known={"duration": "outcome"},
+    report = screen.Vetting.certified("y", "classification", 0).vet(
+        frame, names, time_budget_seconds=1, known={"duration": "outcome"}
     )
     assert report.unchecked
     assert "duration" in [f.feature for f in report.blocking]
@@ -136,15 +137,20 @@ def grid():
 def test_a_table_whose_space_fits_its_rows_raises_no_duplication():
     space = grid()
     names = ["a0", "a1", "a2", "a3"]
-    assert records.enumerated(space, names)
+    assert records.Table(frame=space, names=names).enumerated()
     drawn = space.sample(30, random_state=0)
     designed = pandas.concat([space, drawn]).reset_index(drop=True)
-    assert records.enumerated(designed, names)
-    assert records.duplication(designed, names, "y", config()) is None
+    assert records.Table(frame=designed, names=names).enumerated()
+    assert (
+        records.Table(frame=designed, names=names).duplication("y", config())
+        is None
+    )
     # A split keeps some cells out of the development rows: still a space
     # no larger than the rows.
-    assert records.enumerated(designed.sample(frac=0.8, random_state=0), names)
-    assert not records.enumerated(space.head(40), names)
+    assert records.Table(
+        frame=designed.sample(frac=0.8, random_state=0), names=names
+    ).enumerated()
+    assert not records.Table(frame=space.head(40), names=names).enumerated()
 
 
 def test_a_sample_with_unique_values_is_not_an_enumeration():
@@ -152,9 +158,9 @@ def test_a_sample_with_unique_values_is_not_an_enumeration():
     frame = pandas.DataFrame(
         {"x": rng.normal(size=300), "y": rng.integers(0, 2, 300)}
     )
-    assert not records.enumerated(frame, ["x"])
+    assert not records.Table(frame=frame, names=["x"]).enumerated()
     copied = pandas.concat([frame, frame.sample(90, random_state=1)])
-    found = records.duplication(copied, ["x"], "y", config())
+    found = records.Table(frame=copied, names=["x"]).duplication("y", config())
     assert found is not None and found.bound > settings.NATURAL
 
 
@@ -162,9 +168,9 @@ def test_unhashable_cells_are_enumerated_by_their_text():
     frame = pandas.DataFrame(
         {"x": [[1], [2], [1], [2]], "z": [0, 0, 1, 1], "y": [0, 1, 0, 1]}
     )
-    assert records.enumerated(frame, ["x", "z"])
-    assert not records.enumerated(frame, ["x"])
-    assert not records.enumerated(frame, [])
+    assert records.Table(frame=frame, names=["x", "z"]).enumerated()
+    assert not records.Table(frame=frame, names=["x"]).enumerated()
+    assert not records.Table(frame=frame, names=[]).enumerated()
 
 
 # ---- a small table is screened, with low power said -------------------------
@@ -172,14 +178,14 @@ def test_unhashable_cells_are_enumerated_by_their_text():
 
 def test_fewer_rows_than_the_minimum_are_screened_with_a_note():
     y = numpy.r_[numpy.zeros(20, "int64"), numpy.ones(20, "int64")]
-    assert fitting.enough(y, "classification")
-    assert not fitting.enough(numpy.r_[y, [2]], "classification")
+    assert fitting.Problem.enough(y, "classification")
+    assert not fitting.Problem.enough(numpy.r_[y, [2]], "classification")
     rng = numpy.random.default_rng(3)
     frame = pandas.DataFrame({"x": rng.normal(size=60), "y": [0, 1] * 30})
     frame["leak"] = frame["y"] + 0.0
-    report = screen.screen(
-        frame, "y", "classification", config(permutations=199)
-    )
+    report = screen.Scanner(
+        target="y", task="classification", cfg=config(permutations=199)
+    ).screen(frame)
     assert report.unchecked == ()
     assert ("leak", settings.SKILL) in {
         (f.feature, f.mechanism) for f in report.suspects

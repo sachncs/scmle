@@ -16,6 +16,7 @@ whose output is a replay of one:
 * the rehearsal parts that launch `scmle serve` (`scmle.serving`, deferred).
 """
 
+import dataclasses
 from fractions import Fraction
 import json
 import pathlib
@@ -177,34 +178,43 @@ class TestIntervals:
 
 class TestAnytime:
     def test_anytime(self, golden):
-        stream = anytime.Stream(0.0, 1.0, 0.4)
+        stream = anytime.Upper(low=0.0, high=1.0, null=0.4)
         values = numpy.random.default_rng(1).random(40) * 0.5 + 0.3
-        process = anytime.Martingale(stream)
+        process = anytime.Martingale(stream=stream)
         process.update(values[:25])
         process.update(values[25:])
         arm = (numpy.arange(40) % 2).astype(float)
+        quarter = design.Allocation(probability=0.25)
+        half = design.Allocation(probability=0.5)
+        sides = {anytime.Upper: "greater", anytime.Lower: "less"}
+        streams = [
+            anytime.Upper.deviations(0.5, 0.0),
+            anytime.Lower.contrasts(0.5, 0.1),
+            anytime.Upper.clamped(2.0, 0.5),
+        ]
         golden.check(
             "deferredanytime",
             {
                 "orient": stream.orient(),
                 "rescale": stream.rescale(values[:5]),
-                "bets": anytime.bets(0.4, 5),
-                "grow": anytime.grow(values[:6], 0.4, 4),
-                "accumulate": anytime.accumulate(values[:8], stream, 4),
+                "bets": anytime.Mixture(null=0.4, size=5).bets(),
+                "grow": anytime.Mixture(null=0.4, size=4).grow(values[:6]),
+                "accumulate": stream.accumulate(values[:8], 4),
                 "growth": [process.growth, process.peak],
                 "crossed": [process.crossed(0.05), process.surpassed(0.05)],
                 "evidence": process.evidence(),
-                "bound": anytime.bound(values, stream, 0.05, 6, 8),
-                "transform": anytime.transform(arm, values, 0.25),
-                "centred": anytime.transform(arm, values, 0.25, values * 0.9),
-                "centers": anytime.centers(values),
-                "fractional": anytime.fractional(0.05),
-                "recentre": anytime.recentre(arm, values, 0.5, 0.0),
-                "less": anytime.recentre(arm, values, 0.5, 0.1, "less", -1.0),
+                "bound": stream.bound(values, 0.05, 6, 8),
+                "transform": quarter.transform(arm, values),
+                "centred": quarter.transform(arm, values, values * 0.9),
+                "centers": design.Allocation.centers(values),
+                "fractional": anytime.Stream.fractional(0.05),
+                "recentre": half.recentre(arm, values, 0.0),
+                "less": half.recentre(
+                    arm, values, 0.1, kind=anytime.Lower, sign=-1.0
+                ),
                 "streams": [
-                    anytime.deviations(0.5, 0.0),
-                    anytime.contrasts(0.5, 0.1, "less"),
-                    anytime.clamped(2.0, 0.5),
+                    {"direction": sides[type(s)], **dataclasses.asdict(s)}
+                    for s in streams
                 ],
             },
         )
@@ -213,10 +223,15 @@ class TestAnytime:
         golden.check(
             "deferredrollout",
             {
-                "simulate": design.simulate(
-                    Pending.plan(limit=2000), 0.10, 0.05, 4, 3
+                "simulate": design.Control(rate=0.10).simulate(
+                    Pending.plan(limit=2000), 0.05, 4, 3
                 ),
-                "feed": rollout.feed(Pending.plan(), None),
+                "feed": {
+                    "direction": "greater",
+                    **dataclasses.asdict(
+                        rollout.Primary(plan=Pending.plan()).feed()
+                    ),
+                },
                 "observe": rollout.Rollout(Pending.plan(), "e", 0.02).observe(
                     numpy.arange(400) % 2,
                     (numpy.arange(400) % 7 == 0).astype(float),
@@ -251,23 +266,23 @@ class TestSequentialTests:
             {
                 "betting": [
                     betting.encode(),
-                    betting.e_value,
+                    betting.evidence,
                     betting.crossed,
                     betting.threshold,
                 ],
                 "roundtrip": sequential_tests.Betting.decode(
                     betting.encode()
                 ).encode(),
-                "mixture": [mixture.encode(), mixture.e_value],
+                "mixture": [mixture.encode(), mixture.evidence],
                 "confidence": confidence.interval,
                 "tripwire": tripwire.encode(),
-                "paired": [paired.encode(), paired.e_value],
+                "paired": [paired.encode(), paired.evidence],
                 "order": golden.outcome(sequence.decide, "b", 100.0),
                 "decide": sequence.decide("a", 1000.0),
                 "wealth": sequence.wealth,
                 "validate": [
-                    sequential_tests.validate(0.5, "x"),
-                    golden.outcome(sequential_tests.validate, 1.5, "x"),
+                    sequential_tests.Betting.validate(0.5, "x"),
+                    golden.outcome(sequential_tests.Betting.validate, 1.5, "x"),
                 ],
                 "refused": golden.outcome(
                     sequential_tests.Betting, 0.0, "greater", 0.05
@@ -279,29 +294,33 @@ class TestSequentialTests:
 class TestClaims:
     def test_claims(self, golden, tmp_path):
         make_run(tmp_path)
-        rows = claims_audit.inventory(tmp_path)
-        document = files.recall(tmp_path)
-        ledger = files.rehydrate(tmp_path)
+        rows = claims_audit.Audit(tmp_path).inventory()
+        document = files.Claims(tmp_path).recall()
+        ledger = files.Claims(tmp_path).rehydrate()
         golden.check(
             "deferredclaims",
             {
                 "inventory": rows,
                 "inspect": [
-                    claims_audit.inspect(tmp_path, row["claim_id"])
+                    claims_audit.Audit(tmp_path).inspect(row["claim_id"])
                     for row in rows
                 ],
                 "unknown": golden.outcome(
-                    claims_audit.inspect, tmp_path, "h999999"
+                    claims_audit.Audit(tmp_path).inspect, "h999999"
                 ),
-                "enrolled": claims_audit.enrolled(tmp_path, ledger),
-                "verify": claims_audit.verify(tmp_path, KEY),
-                "unkeyed": claims_audit.verify(tmp_path),
+                "enrolled": claims_audit.Audit(
+                    tmp_path, ledger=ledger
+                ).enrolled(),
+                "verify": claims_audit.Audit(tmp_path, key=KEY).verify(),
+                "unkeyed": claims_audit.Audit(tmp_path).verify(),
                 "steps": [
-                    seal.anchor(document, ledger),
-                    seal.crosscheck(document, ledger),
-                    seal.rederive(document),
-                    seal.tally(document, ledger),
-                    seal.ruled(None, ledger),
+                    seal.Seal(".", document=document, ledger=ledger).anchor(),
+                    seal.Seal(
+                        ".", document=document, ledger=ledger
+                    ).crosscheck(),
+                    seal.Seal(".", document=document).rederive(),
+                    seal.Seal(".", document=document, ledger=ledger).tally(),
+                    seal.Charter(".", ledger=ledger).ruled(None),
                 ],
             },
         )
@@ -315,8 +334,10 @@ class TestClaims:
         golden.check(
             "deferredclaimsrules",
             {
-                "verify": claims_audit.verify(tmp_path, KEY),
-                "ruled": seal.ruled(rules, files.rehydrate(tmp_path)),
+                "verify": claims_audit.Audit(tmp_path, key=KEY).verify(),
+                "ruled": seal.Charter(
+                    ".", ledger=files.Claims(tmp_path).rehydrate()
+                ).ruled(rules),
                 "claims": json.loads(path.read_text())["claims"],
             },
         )

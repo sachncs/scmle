@@ -202,7 +202,7 @@ def test_cost_interval_covers_the_expected_cost_per_row():
     for ignored in range(SIMULATIONS):
         outcome = (rng.random(rows) < rate).astype(float)
         action = (rng.random(rows) < act).astype(float)
-        low, high = threshold.bound(
+        low, high = threshold.Thresholding.bound(
             outcome,
             action,
             cost_model(),
@@ -225,7 +225,7 @@ def test_cost_interval_resamples_whole_clusters():
     for ignored in range(SIMULATIONS):
         outcome = (rng.random(groups * per_group) < rate).astype(float)
         action = (rng.random(groups * per_group) < act).astype(float)
-        low, high = threshold.bound(
+        low, high = threshold.Thresholding.bound(
             outcome,
             action,
             cost_model(),
@@ -246,11 +246,15 @@ def test_off_policy_normal_interval_covers_with_and_without_clusters():
     plain = clustered = 0
     for ignored in range(runs):
         values = rng.normal(size=groups * per_group)
-        low, high = ope.wald(values, None, 0.95)[1]
+        low, high = ope.Influence(values=values, clusters=None).interval(0.95)[
+            1
+        ]
         plain += low <= 0.0 <= high
         effect = numpy.repeat(rng.normal(size=groups), per_group)
         values = effect + rng.normal(size=groups * per_group)
-        low, high = ope.wald(values, clusters, 0.95)[1]
+        low, high = ope.Influence(values=values, clusters=clusters).interval(
+            0.95
+        )[1]
         clustered += low <= 0.0 <= high
     support_statistics.assert_rate_near(
         plain / runs, 0.95, runs, "ope interval, independent rows"
@@ -270,7 +274,7 @@ def test_delong_interval_covers_the_true_auc():
         scores = numpy.r_[
             rng.normal(gap, 1.0, positives), rng.normal(0.0, 1.0, negatives)
         ]
-        low, high = shift.delong(scores, side)[1]
+        low, high = shift.Classifier.delong(scores, side)[1]
         hits += low <= truth <= high
     support_statistics.assert_rate_near(
         hits / runs, 0.95, runs, "DeLong interval"

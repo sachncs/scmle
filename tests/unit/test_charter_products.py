@@ -77,7 +77,10 @@ def manifest():
 
 def outcome():
     return scmle.assurance.custody.pipeline.Outcome(
-        "restricted", "view", manifest(), "feasible"
+        split="restricted",
+        view="view",
+        manifest=manifest(),
+        feasibility="feasible",
     )
 
 
@@ -93,9 +96,9 @@ def custody(monkeypatch):
     )
     monkeypatch.setattr(sealed, "Vault", Vault)
     monkeypatch.setattr(
-        scmle.assurance.custody.pipeline,
+        scmle.assurance.custody.pipeline.Sealing,
         "sequester",
-        lambda **given: outcome(),
+        lambda self: outcome(),
     )
     monkeypatch.setattr(impounding.Impounding, "chronicle", lambda *given: None)
     return Vault.made
@@ -141,8 +144,8 @@ def test_applied_custody_leaves_its_vault_to_the_context_close(custody):
     "failure", [errors.InputError("broken"), KeyboardInterrupt()]
 )
 def test_the_vault_closes_when_the_carving_fails(custody, monkeypatch, failure):
-    def sequester(**given):
-        given["vault"].seal(
+    def sequester(self):
+        self.vault.seal(
             "C",
             FRAME[["a"]],
             FRAME["y"],
@@ -151,7 +154,7 @@ def test_the_vault_closes_when_the_carving_fails(custody, monkeypatch, failure):
         raise failure
 
     monkeypatch.setattr(
-        scmle.assurance.custody.pipeline, "sequester", sequester
+        scmle.assurance.custody.pipeline.Sealing, "sequester", sequester
     )
     board = start()
     with pytest.raises(type(failure)):
@@ -294,19 +297,19 @@ def found():
 def test_assess_robustness_returns_the_verdicts(monkeypatch):
     report = qualification.scmle.assurance.robustness.report
     monkeypatch.setattr(
-        report,
-        "stability_report",
-        lambda found, note: {"status": "stable", "counts": {}},
+        report.Stability,
+        "encode",
+        lambda self: {"status": "stable", "counts": {}},
     )
     monkeypatch.setattr(
-        report,
-        "report",
-        lambda found: {"status": "unverifiable", "reason": "no reference"},
+        report.Shift,
+        "encode",
+        lambda self: {"status": "unverifiable", "reason": "no reference"},
     )
-    monkeypatch.setattr(report, "conform", lambda document: None)
-    monkeypatch.setattr(report, "validate", lambda document: None)
+    monkeypatch.setattr(report.Stability, "check", lambda document: None)
+    monkeypatch.setattr(report.Shift, "check", lambda document: None)
     monkeypatch.setattr(
-        qualification.html_report, "render", lambda *given: "<html>"
+        qualification.html_report.Page, "render", lambda self: "<html>"
     )
     stage = types.SimpleNamespace(found=found(), note="kept", requested=True)
     board = start()
@@ -327,7 +330,7 @@ def test_identify_returns_the_claim_estimated_on_the_opening():
     run = types.SimpleNamespace(
         confirmation=types.SimpleNamespace(
             documents={
-                identification.claim.CLAIM_FILE: {
+                identification.claim.FILE: {
                     "status": "supported",
                     "tier": "B",
                 }

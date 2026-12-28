@@ -31,7 +31,7 @@ CHOICES = (
 
 
 def grid():
-    return multiverse.universe(CHOICES, 0, 18)
+    return multiverse.Grid.universe(CHOICES, 0, 18)
 
 
 def data(rows=300, beta=0.6, seed=0):
@@ -43,19 +43,28 @@ def data(rows=300, beta=0.6, seed=0):
 
 
 def variant(effect, low, high, sha="s"):
-    return estimation.Variant(sha, {}, effect, low, high)
+    return estimation.Variant(
+        sha256=sha, choices={}, effect=effect, low=low, high=high
+    )
 
 
 def test_assess_needs_matching_lengths():
     with pytest.raises(errors.InputError, match="one entry per row"):
-        assessment.assess(
-            "f", numpy.zeros(3), numpy.zeros(4), grid(), 0, bootstrap=2
-        )
+        assessment.Assessment(
+            name="f",
+            values=numpy.zeros(3),
+            codes=numpy.zeros(4),
+            grid=grid(),
+            seed=0,
+            bootstrap=2,
+        ).run()
 
 
 def test_a_strong_finding_is_stable_and_passes():
     x, y = data()
-    out = assessment.assess("f", x, y, grid(), 0, bootstrap=20)
+    out = assessment.Assessment(
+        name="f", values=x, codes=y, grid=grid(), seed=0, bootstrap=20
+    ).run()
     assert out.status == estimation.STABLE
     assert out.name == "f"
     assert out.headline is not None
@@ -79,34 +88,44 @@ def test_a_strong_finding_is_stable_and_passes():
 
 def test_a_curve_test_runs_only_when_asked():
     x, y = data()
-    out = assessment.assess(
-        "f", x, y, grid(), 0, bootstrap=5, curve_permutations=20
-    )
+    out = assessment.Assessment(
+        name="f",
+        values=x,
+        codes=y,
+        grid=grid(),
+        seed=0,
+        bootstrap=5,
+        permutations=20,
+    ).run()
     assert out.curve is not None
     assert out.check.p_value == out.curve.p_median
 
 
 def test_too_few_rows_are_not_evaluable_without_a_check():
     x, y = data(rows=8)
-    out = assessment.assess(
-        "f", x, y, grid(), 0, bootstrap=5, curve_permutations=10
-    )
+    out = assessment.Assessment(
+        name="f",
+        values=x,
+        codes=y,
+        grid=grid(),
+        seed=0,
+        bootstrap=5,
+        permutations=10,
+    ).run()
     assert out.status == estimation.NOT_EVALUABLE
     assert out.check is None
     assert out.curve is None
 
 
 def test_certify_is_none_for_a_finding_that_is_not_evaluable():
-    out = assessment.certify(
-        "f",
-        (),
-        {},
-        estimation.NOT_EVALUABLE,
-        None,
-        numpy.zeros(3),
-        0,
-        certificates.Authority.GATING,
-    )
+    out = assessment.Assessment(
+        name="f",
+        values=numpy.zeros(3),
+        codes=numpy.zeros(3),
+        grid=grid(),
+        seed=0,
+        gate=certificates.Authority.GATING,
+    ).certify((), {}, estimation.NOT_EVALUABLE, None)
     assert out is None
 
 
@@ -118,15 +137,18 @@ def test_certify_is_none_for_a_finding_that_is_not_evaluable():
     ],
 )
 def test_a_fragile_finding_is_quarantined_only_when_gated(gate, decision):
-    check = assessment.certify(
-        "f",
+    check = assessment.Assessment(
+        name="f",
+        values=numpy.zeros(10),
+        codes=numpy.zeros(10),
+        grid=grid(),
+        seed=1,
+        gate=gate,
+    ).certify(
         (variant(0.1, -0.2, 0.3), variant(-0.1, -0.4, 0.05)),
         {"sign_share": 0.5, "median": 0.0},
         estimation.FRAGILE,
         None,
-        numpy.zeros(10),
-        1,
-        gate,
     )
     assert check.decision is decision
     assert check.interval == (-0.4, 0.3)
@@ -134,28 +156,34 @@ def test_a_fragile_finding_is_quarantined_only_when_gated(gate, decision):
 
 
 def test_certify_falls_back_to_the_median_as_interval():
-    check = assessment.certify(
-        "f",
+    check = assessment.Assessment(
+        name="f",
+        values=numpy.zeros(5),
+        codes=numpy.zeros(5),
+        grid=grid(),
+        seed=0,
+        gate=certificates.Authority.DESCRIPTIVE,
+    ).certify(
         (variant(0.2, None, None),),
         {"sign_share": None, "median": 0.2},
         estimation.STABLE,
         None,
-        numpy.zeros(5),
-        0,
-        certificates.Authority.DESCRIPTIVE,
     )
     assert check.interval == (0.2, 0.2)
     assert check.statistic == 0.0
     assert check.p_value is None
-    unmeasured = assessment.certify(
-        "f",
+    unmeasured = assessment.Assessment(
+        name="f",
+        values=numpy.zeros(5),
+        codes=numpy.zeros(5),
+        grid=grid(),
+        seed=0,
+        gate=certificates.Authority.DESCRIPTIVE,
+    ).certify(
         (variant(0.2, None, None),),
         {"sign_share": 1.0, "median": None},
         estimation.STABLE,
         None,
-        numpy.zeros(5),
-        0,
-        certificates.Authority.DESCRIPTIVE,
     )
     assert unmeasured.interval == (0.0, 0.0)
     assert unmeasured.effect == 0.0
@@ -163,16 +191,16 @@ def test_certify_falls_back_to_the_median_as_interval():
 
 def test_to_dict_writes_non_finite_numbers_as_none():
     verdict = assessment.Stability(
-        "f",
-        "fragile",
-        "why",
-        0.1,
-        {"median": math.nan, "sign_share": 0.5, "ratio": None},
-        (variant(0.1, 0.0, 0.2),),
-        (("h", "budget"),),
-        {},
-        None,
-        None,
+        name="f",
+        status="fragile",
+        reason="why",
+        headline=0.1,
+        numbers={"median": math.nan, "sign_share": 0.5, "ratio": None},
+        specs=(variant(0.1, 0.0, 0.2),),
+        skipped=(("h", "budget"),),
+        attribution={},
+        curve=None,
+        check=None,
     )
     out = verdict.encode()
     assert out["numbers"] == {"median": None, "sign_share": 0.5, "ratio": None}
@@ -188,9 +216,9 @@ def test_to_dict_writes_non_finite_numbers_as_none():
 
 
 def test_code_digest_is_a_stable_sha256():
-    digest = assessment.fingerprint()
+    digest = assessment.Assessment.fingerprint()
     assert len(digest) == 64
-    assert digest == assessment.fingerprint()
+    assert digest == assessment.Assessment.fingerprint()
 
 
 class Fake:
@@ -206,17 +234,24 @@ class Fake:
 
 
 def test_adjudication_gates_only_when_every_defect_is_certified():
-    assert assessment.adjudication(None) is certificates.Authority.DESCRIPTIVE
     assert (
-        assessment.adjudication(certificates.Store())
+        assessment.Assessment.adjudication(None)
+        is certificates.Authority.DESCRIPTIVE
+    )
+    assert (
+        assessment.Assessment.adjudication(certificates.Store())
         is certificates.Authority.DESCRIPTIVE
     )
     full = Fake(
         dict.fromkeys(estimation.DEFECT_TYPES, certificates.Authority.GATING)
     )
-    assert assessment.adjudication(full) is certificates.Authority.GATING
+    assert (
+        assessment.Assessment.adjudication(full)
+        is certificates.Authority.GATING
+    )
     assert [pair[1] for pair in full.asked] == list(estimation.DEFECT_TYPES)
     partial = Fake({estimation.DEFECT_TYPES[0]: certificates.Authority.GATING})
     assert (
-        assessment.adjudication(partial) is certificates.Authority.DESCRIPTIVE
+        assessment.Assessment.adjudication(partial)
+        is certificates.Authority.DESCRIPTIVE
     )

@@ -16,7 +16,7 @@ from scmle.assurance.charter import causal
 from scmle.assurance.charter import sealing
 import scmle.assurance.ledger.ledger
 from scmle.causal.identification import attest
-import scmle.causal.identification.run
+import scmle.causal.identification.run.documents
 from scmle.contracts import errors
 from scmle.contracts import signing
 from tests.unit.test_charter_contracts import make_charter
@@ -116,7 +116,9 @@ def test_an_identified_charter_estimates_on_the_single_opening_of_c(tmp_path):
     registered = ledger.claims["causal_primary_theta_zero"]
     assert registered["kind"] == "causal_primary"
     sealed = ledger.confirmation["attachments"]
-    assert set(sealed) == set(scmle.causal.identification.run.DOCUMENTS)
+    assert set(sealed) == set(
+        scmle.causal.identification.run.documents.DOCUMENTS
+    )
     for name, expected in sealed.items():
         assert signing.Signer.digest(read(result, name)) == expected
     assert ledger.confirmation["claims"] == {
@@ -136,7 +138,7 @@ def test_claims_prints_the_identification_status_and_verifies(tmp_path, capsys):
     printed = capsys.readouterr().out
     assert "registered causal_primary" in printed
     assert "identification=identified" in printed
-    verified = claims_audit.verify(result.directory)
+    verified = claims_audit.Audit(result.directory).verify()
     names = {f.name: f.status for f in verified.findings}
     assert names["registered claims: files hash to the sealed ledger"] == "pass"
     assert verified.ok
@@ -145,7 +147,7 @@ def test_claims_prints_the_identification_status_and_verifies(tmp_path, capsys):
     report = json.loads((folder / "identification_report.json").read_text())
     report["estimate"]["point"] = 0.0
     (folder / "identification_report.json").write_text(json.dumps(report))
-    assert not claims_audit.verify(result.directory).ok
+    assert not claims_audit.Audit(result.directory).verify().ok
 
 
 def test_a_declared_dag_is_loaded_checked_and_lifts_the_adjustment_cap(
@@ -155,11 +157,11 @@ def test_a_declared_dag_is_loaded_checked_and_lifts_the_adjustment_cap(
     # Enforces website/src/pages/docs/artifacts.astro:30.
     # Enforces website/src/pages/docs/causal-decision.astro:57.
     graph = scmle.assurance.admissibility.dag.Dag(
-        ("t", "x1", "x2", "y"),
-        (("t", "y"), ("x1", "t"), ("x1", "y"), ("x2", "y")),
-        (),
-        "test",
-        "none",
+        nodes=("t", "x1", "x2", "y"),
+        edges=(("t", "y"), ("x1", "t"), ("x1", "y"), ("x2", "y")),
+        latent=(),
+        source="test",
+        prompt="none",
     )
     path = tmp_path / "dag.json"
     path.write_text(json.dumps(graph.artifact()))
@@ -185,11 +187,11 @@ def test_an_adjustment_member_that_is_a_descendant_makes_backdoor_ineligible(
     tmp_path,
 ):
     graph = scmle.assurance.admissibility.dag.Dag(
-        ("t", "x1", "x2", "y"),
-        (("t", "x2"), ("t", "y"), ("x1", "t"), ("x1", "y")),
-        (),
-        "test",
-        "none",
+        nodes=("t", "x1", "x2", "y"),
+        edges=(("t", "x2"), ("t", "y"), ("x1", "t"), ("x1", "y")),
+        latent=(),
+        source="test",
+        prompt="none",
     )
     path = tmp_path / "dag.json"
     path.write_text(json.dumps(graph.artifact()))
@@ -251,7 +253,7 @@ def test_subgroup_hypotheses_are_registered_and_reported_in_the_causal_files(
         )
         registered[name] = ledger.claims["causal_primary_theta_zero"]["sha256"]
     assert registered["plain"] != registered["split"]
-    assert claims_audit.verify(split.directory).ok
+    assert claims_audit.Audit(split.directory).verify().ok
 
 
 ATTESTORS = (
@@ -278,13 +280,13 @@ def write_attestations(tmp_path, key=KEY, skip=()):
         if assumption in skip:
             continue
         item = attest.Attestation(
-            assumption,
-            ATTESTORS[0 if number < 2 else 1].name,
-            "I judge this assumption to hold for the study population",
-            "design memo 2026-10",
-            "2020-01-01",
-            "2099-01-01",
-            scope,
+            assumption=assumption,
+            attestor=ATTESTORS[0 if number < 2 else 1].name,
+            statement="I judge this assumption to hold for the study population",
+            evidence="design memo 2026-10",
+            date="2020-01-01",
+            expires="2099-01-01",
+            scope=scope,
         ).signed(key)
         items.append(item.encode())
     signed.write_text(json.dumps({"format_version": 1, "attestations": items}))
@@ -310,7 +312,7 @@ def test_verified_attestations_lift_the_claim_above_unverified(
         "J. Okafor",
     }
     assert len(claims["attestations"]["accepted"]) == 3
-    verified = claims_audit.verify(result.directory, KEY)
+    verified = claims_audit.Audit(result.directory, key=KEY).verify()
     names = {f.name: f.status for f in verified.findings}
     assert names["causal attestations verify"] == "pass"
     assert verified.ok
@@ -340,11 +342,11 @@ def test_verify_fails_when_the_attestations_do_not_check_out(
     tmp_path, monkeypatch
 ):
     result = attested_run(tmp_path, monkeypatch)
-    wrong = claims_audit.verify(result.directory, "other-key")
+    wrong = claims_audit.Audit(result.directory, key="other-key").verify()
     status = {f.name: f.status for f in wrong.findings}
     assert status["causal attestations verify"] == "fail"
     monkeypatch.delenv("SCMLE_SIGNING_KEY")
-    nokey = claims_audit.verify(result.directory)
+    nokey = claims_audit.Audit(result.directory).verify()
     status = {f.name: f.status for f in nokey.findings}
     assert status["causal attestations verify"] == "skipped"
 
@@ -352,6 +354,6 @@ def test_verify_fails_when_the_attestations_do_not_check_out(
 def test_a_charter_without_attestors_stays_unverified_and_verifies(tmp_path):
     result = run(tmp_path, ASSUMPTIONS)
     assert read(result, "causal_claims.json")["tier"] == "unverified"
-    verified = claims_audit.verify(result.directory)
+    verified = claims_audit.Audit(result.directory).verify()
     names = {f.name: f.status for f in verified.findings}
     assert names["causal attestations verify"] == "pass"

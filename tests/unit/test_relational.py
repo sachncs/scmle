@@ -9,7 +9,8 @@ import pytest
 
 from benchmarks.qualification import ingest_naive
 from scmle.assurance.ingest import asof_view
-from scmle.assurance.ingest import synthesize
+from scmle.assurance.ingest.synthesize import evaluation
+from scmle.assurance.ingest.synthesize import grammar
 from scmle.contracts import errors
 from scmle.data import relational
 from scmle.data.relational import engine
@@ -466,12 +467,22 @@ def test_every_primitive_matches_the_naive_reference_and_the_synthesizer(
         NAIVE.get(primitive, primitive), window, lag, delay,
     )  # fmt: skip
     numpy.testing.assert_allclose(got, want, rtol=1e-8, atol=1e-8)
-    rule = asof_view.Timing(asof_view.TRANSACTION, "r", delay)
-    source = synthesize.Source(asof_view.View(rows, "k", rule, "t", "r"), "k")
-    feature = synthesize.Feature(
-        "f", "aggregate", 0, NAIVE.get(primitive, primitive), value, window
+    rule = asof_view.Transaction(recorded="r", delay=delay)
+    source = grammar.Source(
+        view=asof_view.View(rows, "k", rule, "t", "r"), anchor="k"
     )
-    other = synthesize.evaluate(feature, targets, "m", [source], [], lag)
+    feature = grammar.Feature(
+        name="f",
+        source=0,
+        primitive=NAIVE.get(primitive, primitive),
+        value=value,
+        window=window,
+    )
+    other = feature.evaluate(
+        evaluation.Context(
+            targets=targets, moment="m", sources=[source], nests=[], lag=lag
+        )
+    )
     numpy.testing.assert_allclose(
         got, other.to_numpy(dtype=float), rtol=1e-8, atol=1e-8
     )

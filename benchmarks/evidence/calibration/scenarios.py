@@ -27,10 +27,10 @@ from scmle.evaluation.parameter_estimation import declaration
 EVALUATION = "scmle/evaluation/"
 CONFORMAL = EVALUATION + "conformal.py:"
 ESTIMATION = EVALUATION + "parameter_estimation/estimate.py:Estimator.infer"
-RD = "scmle/causal/identification/rd.py:estimate"
+RD = "scmle/causal/identification/rd.py:Estimate.fit"
 SLICED = EVALUATION + "coverage.py:Coverage."
 IDENTIFICATION = "scmle/causal/identification/"
-OVERID = IDENTIFICATION + "overid.py:"
+OVERID = IDENTIFICATION + "overid.py:Instruments."
 LEAKAGE = "scmle/assurance/admissibility/leakage/"
 FLOOR = conformal.DEFAULT_COVERAGE - scmle.evaluation.coverage.SLICE_MARGIN
 HOLM = 1 - (1 - (1 - checks.LEVEL) / len(effects.GROUPS)) ** len(effects.GROUPS)
@@ -202,20 +202,20 @@ SCENARIOS: tuple[checks.Scenario, ...] = (
     ),
     checks.Scenario(
         "did.effect",
-        "scmle/causal/identification/did.py:estimate",
+        "scmle/causal/identification/did.py:Estimate.fit",
         effects.adopt,
         (
             checks.Rate("covered", checks.LEVEL, -1),
             *judged(
                 "pretrend",
                 1 - checks.LEVEL,
-                "scmle/causal/identification/did.py:pretest",
+                "scmle/causal/identification/did.py:Study.pretest",
             ),
         ),
     ),
     checks.Scenario(
         "aipw.frozen",
-        IDENTIFICATION + "aipw.py:estimate",
+        IDENTIFICATION + "aipw.py:Nuisances.estimate",
         effects.augment,
         (
             checks.Rate("covered", checks.LEVEL, -1),
@@ -224,7 +224,7 @@ SCENARIOS: tuple[checks.Scenario, ...] = (
     ),
     checks.Scenario(
         "iv.strong",
-        IDENTIFICATION + "iv.py:estimate",
+        IDENTIFICATION + "iv.py:Estimate.fit",
         functools.partial(effects.identify, strength=effects.STRONG),
         (
             checks.Rate("covered", checks.LEVEL, -1),
@@ -233,13 +233,13 @@ SCENARIOS: tuple[checks.Scenario, ...] = (
                 "anderson.covered",
                 checks.LEVEL,
                 -1,
-                IDENTIFICATION + "iv.py:anderson_rubin",
+                IDENTIFICATION + "iv.py:Region.invert",
             ),
         ),
     ),
     checks.Scenario(
         "iv.weak",
-        IDENTIFICATION + "iv.py:estimate",
+        IDENTIFICATION + "iv.py:Estimate.fit",
         functools.partial(effects.identify, strength=effects.WEAK),
         (
             checks.Rate("covered", checks.LEVEL, -1),
@@ -247,7 +247,7 @@ SCENARIOS: tuple[checks.Scenario, ...] = (
                 "anderson.covered",
                 checks.LEVEL,
                 -1,
-                IDENTIFICATION + "iv.py:anderson_rubin",
+                IDENTIFICATION + "iv.py:Region.invert",
             ),
         ),
     ),
@@ -319,25 +319,25 @@ SCENARIOS: tuple[checks.Scenario, ...] = (
     ),
     checks.Scenario(
         "leakage.skill",
-        LEAKAGE + "__init__.py:probe",
+        LEAKAGE + "skill.py:Skill.probe",
         functools.partial(intervals.probe, grouped=False),
         null(leakage.CERTIFIED.alpha),
     ),
     checks.Scenario(
         "leakage.grouped",
-        LEAKAGE + "__init__.py:probe",
+        LEAKAGE + "skill.py:Skill.probe",
         functools.partial(intervals.probe, grouped=True),
         null(leakage.CERTIFIED.alpha),
     ),
     checks.Scenario(
         "leakage.missingness",
-        LEAKAGE + "missingness.py:missingness_test",
+        LEAKAGE + "missingness.py:Missingness.test",
         intervals.gap,
         null(leakage.CERTIFIED.alpha),
     ),
     checks.Scenario(
         "screen.null",
-        "scmle/assurance/admissibility/screen/__init__.py:screen",
+        "scmle/assurance/admissibility/screen/scanner.py:Scanner.screen",
         intervals.scan,
         # Benjamini-Yekutieli over discrete permutation p-values: under the
         # global null its familywise rate is at most alpha, an FDR bound.
@@ -414,7 +414,7 @@ SCENARIOS: tuple[checks.Scenario, ...] = (
     ),
     checks.Scenario(
         "did.study",
-        DID + "study",
+        DID + "Panel.study",
         worlds.effects,
         (
             checks.Rate("event.covered", checks.LEVEL, -1),
@@ -429,7 +429,7 @@ SCENARIOS: tuple[checks.Scenario, ...] = (
     ),
     checks.Scenario(
         "rd.bandwidths",
-        IDENTIFICATION + "rd.py:falsify",
+        IDENTIFICATION + "rd.py:Cutoff.falsify",
         worlds.bandwidths,
         tuple(
             checks.Rate(f"{multiple}.covered", checks.LEVEL, -1)
@@ -502,25 +502,25 @@ SCENARIOS: tuple[checks.Scenario, ...] = (
     ),
     checks.Scenario(
         "anytime.bound",
-        "scmle/decision/anytime.py:bound",
+        "scmle/decision/anytime.py:Stream.bound",
         worlds.bound,
         (checks.Rate("covered", ANYTIME, -1, exact=False),),
     ),
     checks.Scenario(
         "leakage.conditional",
-        LEAKAGE + "__init__.py:condition",
+        LEAKAGE + "conditional.py:Conditional.condition",
         worlds.condition,
         null(leakage.CERTIFIED.alpha),
     ),
     checks.Scenario(
         "screen.skill",
-        SCREEN + "fitting.py:temper",
+        SCREEN + "fitting.py:Bootstrap.temper",
         worlds.temper,
         (checks.Rate("covered", leakage.CERTIFIED.confidence, -1),),
     ),
     checks.Scenario(
         "screen.purity",
-        SCREEN + "association.py:dominance",
+        SCREEN + "association.py:Recorded.dominance",
         worlds.purity,
         (
             checks.Rate(

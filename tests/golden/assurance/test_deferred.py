@@ -184,18 +184,17 @@ class TestScreen:
         )
         frame["y"] = rng.integers(0, 2, n)
         frame["leak"] = frame["y"] + rng.normal(scale=0.1, size=n)
-        report = screen.screen(frame, "y", "classification", FAST)
+        report = screen.Scanner(
+            target="y", task="classification", cfg=FAST
+        ).screen(frame)
         golden.check(
             "deferred_screen",
             {
                 "report": report,
                 "suspects": [(f.feature, f.mechanism) for f in report.suspects],
-                "regression": screen.screen(
-                    frame.assign(y=frame["x0"] * 2 + rng.normal(size=n)),
-                    "y",
-                    "regression",
-                    FAST,
-                ),
+                "regression": screen.Scanner(
+                    target="y", task="regression", cfg=FAST
+                ).screen(frame.assign(y=frame["x0"] * 2 + rng.normal(size=n))),
             },
         )
 
@@ -210,19 +209,19 @@ class TestQualify:
         )
         features = pandas.DataFrame({"a": a, "copy": target.to_numpy() * 1.0})
         note = attestations.Affidavit(
-            "copy",
-            provenance.Attestation(
-                "A. Owner",
-                "data owner",
-                "recorded before the moment",
-                "ticket DATA-1",
-                "2026-01-01",
-                SCOPE,
-                "2026-12-31",
+            column="copy",
+            attestation=provenance.Attestation(
+                attestor="A. Owner",
+                role="data owner",
+                statement="recorded before the moment",
+                evidence="ticket DATA-1",
+                date="2026-01-01",
+                scope=SCOPE,
+                expires="2026-12-31",
             ),
-            3600.0,
+            seconds=3600.0,
         )
-        plain = qualify.run(
+        plain = qualify.Qualification.run(
             features,
             target,
             kind="predictive",
@@ -231,7 +230,7 @@ class TestQualify:
             scope=SCOPE,
             today=TODAY,
         )
-        attested = qualify.run(
+        attested = qualify.Qualification.run(
             features,
             target,
             kind="predictive",
@@ -264,7 +263,9 @@ class TestJournal:
             "deferred_journal",
             {
                 "genesis": journal.GENESIS,
-                "digest": journal.digest({"kind": "opened", "run": "r"}),
+                "digest": journal.Sealer(key=None, run="r").digest(
+                    {"kind": "opened", "run": "r"}
+                ),
                 "path": book.path,
                 "empty": empty,
                 "entries": book.read(),

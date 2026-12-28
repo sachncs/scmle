@@ -22,7 +22,8 @@ import pandas
 from benchmarks.qualification import ingest_naive
 from benchmarks.qualification import ingest_worlds
 from scmle.assurance.ingest import asof_view
-from scmle.assurance.ingest import synthesize
+from scmle.assurance.ingest.synthesize import evaluation
+from scmle.assurance.ingest.synthesize import grammar
 from scmle.runtime import randomness
 
 RTOL = 1e-9
@@ -132,14 +133,14 @@ def random_schema(seed: int, name: str = "ingest.check.schema") -> Schema:
         delta=float(rng.choice([0.0, 1.0, 2.5])),
         lag=float(rng.choice([0.0, 1.5, 3.0])),
         window=(None, 7.0, 30.0)[int(rng.integers(0, 3))],
-        primitive=str(rng.choice(synthesize.PRIMITIVES)),
-        inner=str(rng.choice(synthesize.NESTED_INNER)),
+        primitive=str(rng.choice(evaluation.PRIMITIVES)),
+        inner=str(rng.choice(grammar.NESTED_INNER)),
         outer=str(rng.choice(["mean", "max", "sum", "count", "last", "std"])),
         nested=bool(rng.random() < NESTED_SHARE),
     )
 
 
-def views(schema: Schema) -> tuple[synthesize.Source, asof_view.View]:
+def views(schema: Schema) -> tuple[grammar.Source, asof_view.View]:
     """The order source and the item view of a schema.
 
     Args:
@@ -161,8 +162,8 @@ def views(schema: Schema) -> tuple[synthesize.Source, asof_view.View]:
             event-delay rule; both with the schema's delta.
         """
         if known:
-            return asof_view.Timing(asof_view.TRANSACTION, "rec", schema.delta)
-        return asof_view.Timing(asof_view.EVENT_DELAY, None, schema.delta)
+            return asof_view.Transaction(recorded="rec", delay=schema.delta)
+        return asof_view.Delay(delay=schema.delta)
 
     orders = asof_view.View(
         schema.orders, "cid", rule(schema.known), "ev", "orders"
@@ -170,7 +171,7 @@ def views(schema: Schema) -> tuple[synthesize.Source, asof_view.View]:
     items = asof_view.View(
         schema.items, "oid", rule(schema.leaf_known), "ev", "items"
     )
-    return synthesize.Source(orders, "cid"), items
+    return grammar.Source(view=orders, anchor="cid"), items
 
 
 def fast_feature(schema: Schema) -> pandas.Series:
@@ -184,26 +185,40 @@ def fast_feature(schema: Schema) -> pandas.Series:
     """
     source, items = views(schema)
     if schema.nested:
-        spec = synthesize.Feature(
-            "f",
-            "nested",
-            0,
-            schema.outer,
-            None if schema.inner == synthesize.COUNT else "val",
-            schema.window,
+        spec = grammar.Nested(
+            name="f",
+            source=0,
+            primitive=schema.outer,
+            value=None if schema.inner == evaluation.COUNT else "val",
+            window=schema.window,
             nest=0,
             inner=schema.inner,
         )
-        nest = synthesize.Nest(source, items, "oid")
-        return synthesize.evaluate(
-            spec, schema.targets, "moment", [source], [nest], schema.lag
+        nest = grammar.Nest(mid=source, leaf=items, link="oid")
+        return spec.evaluate(
+            evaluation.Context(
+                targets=schema.targets,
+                moment="moment",
+                sources=[source],
+                nests=[nest],
+                lag=schema.lag,
+            )
         )
-    value = None if schema.primitive in synthesize.VALUE_FREE else "val"
-    spec = synthesize.Feature(
-        "f", "aggregate", 0, schema.primitive, value, schema.window
+    value = None if schema.primitive in evaluation.VALUE_FREE else "val"
+    spec = grammar.Feature(
+        name="f",
+        source=0,
+        primitive=schema.primitive,
+        value=value,
+        window=schema.window,
     )
-    return synthesize.evaluate(
-        spec, schema.targets, "moment", [source], [], schema.lag
+    return spec.evaluate(
+        evaluation.Context(
+            targets=schema.targets,
+            moment="moment",
+            sources=[source],
+            lag=schema.lag,
+        )
     )
 
 
@@ -232,7 +247,7 @@ def naive_feature(schema: Schema) -> list[float]:
             "oid",
             "ev",
             leaf_known,
-            None if schema.inner == synthesize.COUNT else "val",
+            None if schema.inner == evaluation.COUNT else "val",
             schema.inner,
             schema.outer,
             schema.window,
@@ -240,7 +255,7 @@ def naive_feature(schema: Schema) -> list[float]:
             schema.lag,
             schema.delta,
         )
-    value = None if schema.primitive in synthesize.VALUE_FREE else "val"
+    value = None if schema.primitive in evaluation.VALUE_FREE else "val"
     return ingest_naive.aggregate_feature(
         schema.targets,
         "cid",
@@ -366,7 +381,7 @@ def late_leaks(seed: int) -> Leaks:
     view = asof_view.View(
         world.child,
         "cid",
-        asof_view.Timing(asof_view.TRANSACTION, "recorded", 0.0),
+        asof_view.Transaction(recorded="recorded", delay=0.0),
         "event_time",
         "events",
     )

@@ -39,7 +39,7 @@ from scmle.runtime import budget
 # leakage screen at a 30 s budget, remeasured 2026-12-04 after wave 8
 # (columns that cannot pass the ceiling left out of the family, proposing
 # priced by column kind), when the 2026-12-02 figures had gone stale (six
-# tables that declined then ran): `screen.vet` timed by wrapping it inside
+# tables that declined then ran): `screen.Vetting.vet` timed by wrapping it inside
 # `Profiler.profile` at its full share (before `pricing.Price.allot`), on an 80 %
 # development sample (`frame.sample(frac=0.8, random_state=0)` of the
 # table `cache.fetch` reads; the run's own split differs), OMP_NUM_THREADS=1,
@@ -251,7 +251,10 @@ def test_a_screen_that_may_run_is_priced_at_its_share():
     )
     # A roomy budget never prices a sure decline.
     assert pricing.Price.sift(rows, columns, classes, 600) == pytest.approx(
-        min(screen.bound(rows, columns, classes), 600 * screen.SCREEN_SHARE)
+        min(
+            screen.Shape(rows=rows, columns=columns, classes=classes).bound(),
+            600 * screen.SCREEN_SHARE,
+        )
     )
 
 
@@ -274,7 +277,10 @@ def test_preparation_is_smaller_where_its_parts_surely_stop():
     rows, columns, classes = WIDE["internet_advertisements"]
     capped = (
         pricing.Price.rest(rows, columns)
-        + min(screen.bound(rows, columns, classes), 30 * screen.SCREEN_SHARE)
+        + min(
+            screen.Shape(rows=rows, columns=columns, classes=classes).bound(),
+            30 * screen.SCREEN_SHARE,
+        )
         + min(fingerprint.cost(rows, columns, classes), 30 * fingerprint.SHARE)
         + pricing.Price.noise(rows, columns, classes, 30)
     )

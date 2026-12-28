@@ -61,7 +61,7 @@ def test_a_did_prepare_records_the_panel_from_x():
     x = did_frame(1, 200)
     adapter = panel.Differences(did_block(), x, 0, "linear", 0.01)
     adapter.prepare()
-    fit = did.estimate(x, "id", "t", "g", "y")
+    fit = did.Estimate.fit(x, "id", "t", "g", "y")
     assert adapter.design == {
         "groups": fit.groups,
         "n_never_treated": fit.untreated,
@@ -75,7 +75,7 @@ def test_a_did_estimate_equals_the_engine():
     x, c = did_frame(1, 200), did_frame(2, 200)
     adapter = panel.Differences(did_block(), x, 0, "linear", 0.01)
     est = adapter.estimate(c, 0.9)
-    fit = did.estimate(c, "id", "t", "g", "y", 0.9)
+    fit = did.Estimate.fit(c, "id", "t", "g", "y", 0.9)
     assert (est.estimate, est.se, est.low, est.high, est.n) == (
         fit.estimate,
         fit.se,
@@ -88,7 +88,7 @@ def test_a_did_estimate_equals_the_engine():
         "event_study": dict(zip(fit.events, fit.coefficients, strict=True)),
     }
     other = adapter.reckon(c, 0.9, "nco")
-    nco = did.estimate(c, "id", "t", "g", "nco", 0.9)
+    nco = did.Estimate.fit(c, "id", "t", "g", "nco", 0.9)
     assert (other.estimate, other.se, other.n) == (nco.estimate, nco.se, len(c))
     assert other.detail == {}
     assert adapter.reckon(c, 0.9).estimate == fit.estimate
@@ -98,7 +98,7 @@ def test_did_controls_are_the_pretrend_then_negative_outcomes():
     c = did_frame(3, 200)
     adapter = panel.Differences(did_block(), c, 0, "linear", 0.01)
     tests = adapter.controls(c, 0.9)
-    fit = did.estimate(c, "id", "t", "g", "y", 0.9)
+    fit = did.Estimate.fit(c, "id", "t", "g", "y", 0.9)
     assert [(t.name, t.kind) for t in tests] == [
         ("pretrend_wald", "placebo"),
         ("negative_outcome:nco", "negative_outcome"),
@@ -110,7 +110,7 @@ def test_did_sensitivity_widens_by_the_relative_magnitude():
     c = did_frame(4, 300)
     adapter = panel.Differences(did_block(), c, 0, "linear", 0.01)
     out = adapter.sensitivity(c, 0.9)
-    fit = did.estimate(c, "id", "t", "g", "y", 0.9)
+    fit = did.Estimate.fit(c, "id", "t", "g", "y", 0.9)
     low, high = fit.sensitivity(1.0)
     assert out == {
         "holds": bool(low > 0 or high < 0),
@@ -177,7 +177,7 @@ def test_a_synthetic_control_is_a_single_unit_design_on_x():
     assert panel.Synth.name == "synth"
     assert adapter.unit is True
     est = adapter.estimate(x.iloc[:0], 0.9)
-    result = synth.estimate(x, "u", "t", "y", 0, 12, 1 - 0.9)
+    result = synth.Estimate.fit(x, "u", "t", "y", 0, 12, 1 - 0.9)
     assert est.estimate == result.effect
     assert math.isnan(est.se) and math.isnan(est.low) and math.isnan(est.high)
     assert est.n == len(x)

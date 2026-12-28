@@ -64,7 +64,7 @@ def test_the_probe_screens_plants_with_the_real_screens_settings(
     Also enforces website/src/learn/leakage.html:69-70.
     """
     calls = []
-    original = screen.screen
+    original = screen.Scanner.screen
     signature = inspect.signature(original)
 
     def recording(*args, **kwargs):
@@ -72,27 +72,23 @@ def test_the_probe_screens_plants_with_the_real_screens_settings(
         return original(*args, **kwargs)
 
     # The digest traces package code, which the recording wrapper is not.
-    digest = screen.fingerprint()
-    monkeypatch.setattr(screen, "fingerprint", lambda: digest)
-    monkeypatch.setattr(screen, "screen", recording)
+    digest = screen.Vetting.fingerprint()
+    monkeypatch.setattr(
+        screen.Vetting, "fingerprint", staticmethod(lambda: digest)
+    )
+    monkeypatch.setattr(screen.Scanner, "screen", recording)
     frame = table(rows=200).assign(
         g=numpy.arange(200) % 20, t=numpy.arange(200)[::-1]
     )
     features = ["x0", "x1", "leak"]
 
-    report = screen.vet(
-        frame,
-        "y",
-        "classification",
-        features,
-        3,
-        time_budget_seconds=60.0,
-        **structure,
+    report = screen.Vetting.certified("y", "classification", 3).vet(
+        frame, features, time_budget_seconds=60.0, **structure
     )
 
     real, planted = calls
     assert list(planted["features"]) == [*features, *plants.DEFECTS]
-    assert planted["cfg"] == real["cfg"]
+    assert planted["self"].cfg == real["self"].cfg
     assert planted["block_size"] == real["block_size"]
     # One share of the budget covers both scans; `vet` applies it
     # before each one, so neither is handed a budget of its own.
@@ -130,7 +126,7 @@ def test_an_attestation_that_expires_before_its_date_is_refused(tmp_path):
     )
 
     with pytest.raises(ValueError, match="expires must not precede date"):
-        attestations.load(path)
+        attestations.Affidavit.load(path)
     path.write_text(
         json.dumps(
             {
@@ -140,7 +136,7 @@ def test_an_attestation_that_expires_before_its_date_is_refused(tmp_path):
         ),
         encoding="utf-8",
     )
-    assert len(attestations.load(path)) == 1
+    assert len(attestations.Affidavit.load(path)) == 1
 
 
 @pytest.mark.parametrize("kind", screen_certify.KINDS)
@@ -152,8 +148,10 @@ def test_no_null_world_of_the_certification_was_flagged(kind):
     document = json.loads(
         screen_certify.MEASUREMENTS_PATH.read_text(encoding="utf-8")
     )[kind]
-    (cert,) = screen.load().current(
-        screen.DETECTORS[kind], screen.fingerprint()
+    (cert,) = (
+        screen.Certificates()
+        .load()
+        .current(screen.DETECTORS[kind], screen.Vetting.fingerprint())
     )
 
     # The certificate counts false alarms over every world (null, grouped

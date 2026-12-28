@@ -222,15 +222,30 @@ def test_a_charter_with_and_without_a_cost_model_round_trips():
 def test_an_attestation_needs_a_column_and_a_finite_lead():
     good = attest().attestation
     assert (
-        message(partial(attestations.Affidavit, "", good, 1.0))
+        message(
+            partial(
+                attestations.Affidavit, column="", attestation=good, seconds=1.0
+            )
+        )
         == "column must be a non-empty string"
     )
     assert (
-        message(partial(attestations.Affidavit, 3, good, 1.0))
+        message(
+            partial(
+                attestations.Affidavit, column=3, attestation=good, seconds=1.0
+            )
+        )
         == "column must be a non-empty string"
     )
     assert (
-        message(partial(attestations.Affidavit, "c", good, float("inf")))
+        message(
+            partial(
+                attestations.Affidavit,
+                column="c",
+                attestation=good,
+                seconds=float("inf"),
+            )
+        )
         == "seconds must be a finite number"
     )
 
@@ -244,7 +259,9 @@ def test_the_provenance_record_of_an_attestation_is_exact():
     assert field.stamp is provenance.Stamp.UNKNOWN
     assert field.overwritten is provenance.Overwritten.UNKNOWN
     assert field.definitions == ()
-    assert field.lead == provenance.Lead(provenance.Cutoff.LAG, 3600.0)
+    assert field.lead == provenance.Lead(
+        kind=provenance.Cutoff.LAG, seconds=3600.0
+    )
     assert field.provenance is provenance.Provenance.ATTESTED
     assert field.availability is provenance.Availability.YES
     assert field.attestation == item.attestation
@@ -262,34 +279,39 @@ def test_apply_returns_valid_ones_and_a_reason_for_each_rejected_one():
     good = attest("a", scope="S")
     other = attest("b", scope="T")
     stale = attest("c", scope="S", expires="2026-02-01")
-    applied = attestations.apply((good, other, stale), "S", "2026-06-01")
+    applied = attestations.Applied.apply(
+        (good, other, stale), "S", "2026-06-01"
+    )
     assert applied.valid == {"a": good}
     assert applied.rejected == {
         "b": "scope 'T' is not this charter ('S')",
         "c": "valid 2026-01-01 to 2026-02-01, not on 2026-06-01",
     }
-    assert message(partial(attestations.apply, (), "S", "not-a-date")) != ""
+    assert (
+        message(partial(attestations.Applied.apply, (), "S", "not-a-date"))
+        != ""
+    )
 
 
 def test_load_errors_are_whole_messages(tmp_path):
     path = tmp_path / "a.json"
     path.write_text("[]")
-    assert message(partial(attestations.load, path)) == (
+    assert message(partial(attestations.Affidavit.load, path)) == (
         "attestations must be an object with schema_version 2"
     )
     path.write_text(json.dumps({"schema_version": 2, "attestations": {}}))
-    assert message(partial(attestations.load, path)) == (
+    assert message(partial(attestations.Affidavit.load, path)) == (
         "attestations must hold a list under 'attestations'"
     )
     one = attest("a").encode()
     path.write_text(
         json.dumps({"schema_version": 2, "attestations": [one, one]})
     )
-    assert message(partial(attestations.load, path)) == (
+    assert message(partial(attestations.Affidavit.load, path)) == (
         "at most one attestation per column"
     )
     assert message(
-        partial(attestations.load, tmp_path / "none.json")
+        partial(attestations.Affidavit.load, tmp_path / "none.json")
     ).startswith(f"cannot read attestations {tmp_path / 'none.json'}: ")
 
 
@@ -300,6 +322,6 @@ def test_every_text_slot_of_the_template_is_empty_and_named():
 
 
 def test_apply_names_the_date_argument_in_its_error():
-    assert message(partial(attestations.apply, (), "S", "not-a-date")) == (
-        "today must be an ISO date (YYYY-MM-DD)"
-    )
+    assert message(
+        partial(attestations.Applied.apply, (), "S", "not-a-date")
+    ) == ("today must be an ISO date (YYYY-MM-DD)")

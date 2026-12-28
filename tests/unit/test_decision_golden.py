@@ -4,6 +4,7 @@ See `tests/unit/golden.py` and `tests/unit/MUTANTS_decision.md`. Regenerate
 with SCMLE_WRITE_GOLDEN=1 only after a reviewed change of behaviour.
 """
 
+import dataclasses
 from fractions import Fraction
 from pathlib import Path
 
@@ -13,12 +14,14 @@ import pytest
 from scmle.assurance.charter import decision
 from scmle.assurance.framing import costs
 from scmle.decision import anytime
-from scmle.decision import constraints
 from scmle.decision import design
 from scmle.decision import netbenefit
 from scmle.decision import ope
 from scmle.decision import rollout
 from scmle.decision import threshold
+from scmle.decision.constraints import cuts
+from scmle.decision.constraints import rates
+from scmle.decision.constraints import satisfaction
 from tests.unit import golden
 
 pytestmark = pytest.mark.usefixtures("certified")
@@ -99,53 +102,68 @@ def bandit(n, seed):
     reward = (rng.random(n) < mean[numpy.arange(n), action]).astype(float)
     treat = (x[:, 0] > 0).astype(float)
     target = numpy.column_stack([1 - treat, treat])
-    log = ope.Bandits(action, reward, behaviour, target, mean)
+    log = ope.Bandits(
+        actions=action,
+        rewards=reward,
+        behaviour=behaviour,
+        target=target,
+        booster=mean,
+    )
     return x, log
 
 
 def case_anytime():
-    stream = anytime.Stream(0.0, 1.0, 0.4)
+    stream = anytime.Upper(low=0.0, high=1.0, null=0.4)
     values = numpy.random.default_rng(1).random(40) * 0.5 + 0.3
-    process = anytime.Martingale(stream)
+    process = anytime.Martingale(stream=stream)
     process.update(values[:25])
     process.update(values[25:])
     arm = (numpy.arange(40) % 2).astype(float)
+    quarter = design.Allocation(probability=0.25)
+    half = design.Allocation(probability=0.5)
+    sides = {anytime.Upper: "greater", anytime.Lower: "less"}
+    streams = [
+        anytime.Upper.deviations(0.5, 0.0),
+        anytime.Lower.contrasts(0.5, 0.1),
+        anytime.Upper.clamped(2.0, 0.5),
+    ]
     return {
-        "grid": anytime.bets(0.4, 5),
-        "wealth": anytime.grow(values[:6], 0.4, 4),
-        "paths": anytime.accumulate(values[:8], stream, 4),
+        "grid": anytime.Mixture(null=0.4, size=5).bets(),
+        "wealth": anytime.Mixture(null=0.4, size=4).grow(values[:6]),
+        "paths": stream.accumulate(values[:8], 4),
         "process": process.growth,
         "max": process.peak,
-        "bound": anytime.bound(values, stream, 0.05, 6, 8),
-        "pseudo": anytime.transform(arm, values, 0.25),
-        "pseudo_c": anytime.transform(arm, values, 0.25, values * 0.9),
-        "center": anytime.centers(values),
-        "positive": anytime.fractional(0.05),
-        "centered": anytime.recentre(arm, values, 0.5, 0.0),
-        "centered_less": anytime.recentre(arm, values, 0.5, 0.1, "less", -1.0),
+        "bound": stream.bound(values, 0.05, 6, 8),
+        "pseudo": quarter.transform(arm, values),
+        "pseudo_c": quarter.transform(arm, values, values * 0.9),
+        "center": design.Allocation.centers(values),
+        "positive": anytime.Stream.fractional(0.05),
+        "centered": half.recentre(arm, values, 0.0),
+        "centered_less": half.recentre(
+            arm, values, 0.1, kind=anytime.Lower, sign=-1.0
+        ),
         "streams": [
-            anytime.deviations(0.5, 0.0),
-            anytime.contrasts(0.5, 0.1, "less"),
-            anytime.clamped(2.0, 0.5),
+            {"direction": sides[type(s)], **dataclasses.asdict(s)}
+            for s in streams
         ],
     }
 
 
 def case_design():
     ids = [f"user-{i}" for i in range(500)]
+    half = design.Allocation(probability=0.5)
+    control = design.Control(rate=0.10)
     return {
-        "assign": design.assign(ids, "salt", 0.3)[:60],
-        "rows": design.size(0.10, 0.02, alpha=0.05, power=0.8),
-        "rows_de": design.size(
-            0.10, 0.02, alpha=0.05, power=0.9, design_effect=1.5
-        ),
-        "srm_p": [design.mismatch(k, 1000, 0.5) for k in (480, 500, 530, 560)],
-        "srm_bf": design.weigh([10, 60, 130], [20, 100, 200], 0.5),
+        "assign": design.Allocation(probability=0.3).assign(ids, "salt")[:60],
+        "rows": control.size(0.02, alpha=0.05, power=0.8),
+        "rows_de": control.size(0.02, alpha=0.05, power=0.9, design_effect=1.5),
+        "srm_p": [half.mismatch(k, 1000) for k in (480, 500, 530, 560)],
+        "srm_bf": half.weigh([10, 60, 130], [20, 100, 200]),
         "srm_rej": [
-            design.srm(5200, 10000, 0.5, 0.001),
-            design.srm(5600, 10000, 0.5, 0.001),
+            half.srm(5200, 10000, 0.001),
+            half.srm(5600, 10000, 0.001),
         ],
-        "stopping": design.simulate(plan(limit=3000), 0.10, 0.05, 6, 3),
+        "stopping": control.simulate(plan(limit=3000), 0.05, 6, 3),
     }
 
 
@@ -173,26 +191,36 @@ def case_rollout():
         "decisions": decisions,
         "harm": harm,
         "monitor": outcomes,
-        "hash": rollout.digest({"a": 1, "b": [1, 2]}),
-        "stream": rollout.feed(plan(), None),
-        "stream_guard": rollout.feed(
-            plan(), decision.Guardrail(name="bounce", margin=0.05)
-        ),
+        "hash": rollout.Journal.digest({"a": 1, "b": [1, 2]}),
+        "stream": {
+            "direction": "greater",
+            **dataclasses.asdict(rollout.Primary(plan=plan()).feed()),
+        },
+        "stream_guard": {
+            "direction": "less",
+            **dataclasses.asdict(
+                rollout.Guard(
+                    plan=plan(),
+                    guard=decision.Guardrail(name="bounce", margin=0.05),
+                ).feed()
+            ),
+        },
     }
 
 
 def case_threshold():
     p, y = score_world(2000, 0)
     model = cost_model()
+    sample = threshold.Sample.pair([0.1, 0.9], [0, 1])
     return {
-        "bayes": threshold.breakeven(5, 100),
-        "pl": threshold.pair([0.1, 0.9], [0, 1]),
-        "check": threshold.hosmer(p, y),
-        "check_bins": threshold.hosmer(p, y, 0.05, 5),
-        "recal": threshold.calibrator(p**0.6, y),
-        "cross": threshold.crossfit(p**0.6, y, 1)[:20],
-        "choice": threshold.operate(p, y, model, replicates=60),
-        "choice_skew": threshold.operate(
+        "bayes": threshold.Threshold.breakeven(5, 100),
+        "pl": (sample.risk, sample.labels),
+        "check": threshold.Calibration.hosmer(p, y),
+        "check_bins": threshold.Calibration.hosmer(p, y, 0.05, 5),
+        "recal": threshold.Recalibrator.fit(p**0.6, y),
+        "cross": threshold.Sample.pair(p**0.6, y).crossfit(1)[:20],
+        "choice": threshold.Thresholding.operate(p, y, model, replicates=60),
+        "choice_skew": threshold.Thresholding.operate(
             numpy.clip(p**0.5, 0, 1), y, model, replicates=60
         ),
     }
@@ -205,17 +233,22 @@ def case_constraints():
     for name in ("equal_opportunity", "demographic_parity"):
         constraint = fairness(name)
         result[name] = {
-            "test": constraints.satisfy(y, acts, groups, constraint),
-            "fit": constraints.equalize(score, y, groups, constraint, 0.05),
+            "test": satisfaction.Satisfaction.satisfy(
+                y, acts, groups, constraint
+            ),
+            "fit": cuts.Thresholds.equalize(score, y, groups, constraint, 0.05),
         }
-    result["wilson"] = constraints.wilson(30, 100, 1.96)
-    result["newcombe"] = constraints.newcombe(40, 100, 20, 100, 0.9)
-    result["base"] = constraints.count(y, groups)
-    result["feasible"] = constraints.check(
-        [fairness(), fairness("demographic_parity")], y, groups
+    result["wilson"] = rates.Proportion(count=30, total=100).wilson(1.96)
+    result["newcombe"] = rates.Proportion(count=40, total=100).newcombe(
+        rates.Proportion(count=20, total=100), 0.9
     )
-    result["price"] = constraints.toll(
-        y, acts, (score > 0.6).astype(float), 0.05, replicates=50, seed=2
+    prevalence = rates.Prevalence.measure(y, groups)
+    result["base"] = prevalence.count()
+    result["feasible"] = prevalence.check(
+        [fairness(), fairness("demographic_parity")]
+    )
+    result["price"] = cuts.Toll(threshold=0.05).measure(
+        y, acts, (score > 0.6).astype(float), replicates=50, seed=2
     )
     return result
 
@@ -224,19 +257,19 @@ def case_ope():
     x, log = bandit(1500, 0)
     out = {}
     for name in ope.ESTIMATORS:
-        out[name] = ope.evaluate(log, name)
-        out[name + "_clip"] = ope.evaluate(log, name, clip=3.0)
+        out[name] = log.evaluate(name)
+        out[name + "_clip"] = log.evaluate(name, clip=3.0)
     baseline = numpy.column_stack([numpy.ones(1500), numpy.zeros(1500)])
-    out["diff"] = ope.contrast(log, baseline)
-    out["weights"] = ope.weights(log, 2.0)
-    out["terms"] = ope.terms(log, "dr", None)
-    out["support"] = ope.unsupported(log, 0.4)
-    out["mean"] = ope.wald(numpy.arange(10.0), None, 0.9)
-    out["mean_c"] = ope.wald(
-        numpy.arange(12.0), numpy.repeat(numpy.arange(4), 3), 0.9
-    )
-    out["policy"] = ope.tune(log, x[:, 0], penalty=0.01)
-    model = ope.regress(x, log.actions, log.rewards, 2)
+    out["diff"] = log.contrast(baseline)
+    out["weights"] = log.weights(2.0)
+    out["terms"] = ope.Estimator.named("dr").terms(log, None)
+    out["support"] = log.unsupported(0.4)
+    out["mean"] = ope.Influence(values=numpy.arange(10.0)).interval(0.9)
+    out["mean_c"] = ope.Influence(
+        values=numpy.arange(12.0), clusters=numpy.repeat(numpy.arange(4), 3)
+    ).interval(0.9)
+    out["policy"] = ope.Cutoff.tune(log, x[:, 0], penalty=0.01)
+    model = ope.Ridge.fit(x, log.actions, log.rewards, 2)
     out["model"] = repr(type(model).__name__)
     return out
 
@@ -245,9 +278,11 @@ def case_netbenefit():
     p, y = score_world(1500, 1)
     acts = (p > 0.1).astype(float)
     return {
-        "hash": netbenefit.digest("rule", 0.1),
-        "band": netbenefit.lowerband(y, acts, (0.02, 0.15), replicates=60),
-        "band_inc": netbenefit.lowerband(
+        "hash": netbenefit.Examiner.digest("rule", 0.1),
+        "band": netbenefit.Benefit.lowerband(
+            y, acts, (0.02, 0.15), replicates=60
+        ),
+        "band_inc": netbenefit.Benefit.lowerband(
             y,
             acts,
             (0.02, 0.15),
@@ -255,10 +290,10 @@ def case_netbenefit():
             clusters=numpy.arange(1500) // 5,
             replicates=60,
         ),
-        "span": netbenefit.stretch(
-            numpy.array([0.1, 0.2, 0.3]), numpy.array([False, True, True])
-        ),
-        "factorize": netbenefit.factorize(["a", "b", "a"]),
+        "span": netbenefit.Grid(
+            thresholds=numpy.array([0.1, 0.2, 0.3])
+        ).stretch(numpy.array([False, True, True])),
+        "factorize": netbenefit.Clusters.factorize(["a", "b", "a"]).codes,
     }
 
 

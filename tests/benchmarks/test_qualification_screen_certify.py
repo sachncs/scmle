@@ -31,14 +31,16 @@ def test_the_shipped_store_is_inside_the_package():
 
 
 def test_the_stored_certificate_is_for_the_current_code():
-    state = stored().state(screen.DETECTOR_ID, screen.fingerprint())
+    state = stored().state(screen.DETECTOR_ID, screen.Vetting.fingerprint())
     assert state is certificates.Freshness.CURRENT
     assert screen_certify.problems(stored()) == []
 
 
 @pytest.mark.parametrize("kind", screen_certify.KINDS)
 def test_every_leak_type_of_every_mechanism_has_an_outcome_on_file(kind):
-    (cert,) = stored().current(screen.DETECTORS[kind], screen.fingerprint())
+    (cert,) = stored().current(
+        screen.DETECTORS[kind], screen.Vetting.fingerprint()
+    )
     types = {o.certificate.defect for o in cert.outcomes}
     wanted = {d for ds in screen.MECHANISM_DEFECTS.values() for d in ds}
     assert types == wanted == set(screen_certify.DEFECTS)
@@ -51,8 +53,9 @@ def test_every_kind_of_target_has_a_current_published_certificate(kind):
         "multiclass": ("classification", 10),
         "regression": ("regression", 0),
     }[kind]
-    assert screen.family(task, classes) == kind
-    assert screen.evidence(task, classes) == (
+    assert screen.Target(task=task, classes=classes).family() == kind
+    vetting = screen.Vetting.certified("target", task, 0)
+    assert vetting.evidence(classes) == (
         f"published certificate for {kind} targets: current"
     )
     assert screen_certify.uncertified(stored()) == []
@@ -64,10 +67,12 @@ def test_more_classes_than_measured_have_no_published_certificate():
     )
     measured = document["multiclass"]["classes"]
     assert measured == screen.MAX_CERTIFIED_CLASSES
-    assert screen.family("classification", measured + 1) is None
-    assert "no published certificate" in screen.evidence(
-        "classification", measured + 1
+    assert (
+        screen.Target(task="classification", classes=measured + 1).family()
+        is None
     )
+    vetting = screen.Vetting.certified("target", "classification", 0)
+    assert "no published certificate" in vetting.evidence(measured + 1)
 
 
 @pytest.mark.parametrize("kind", screen_certify.KINDS)
@@ -75,7 +80,9 @@ def test_measurements_agree_with_the_certificate(kind):
     document = json.loads(
         screen_certify.MEASUREMENTS_PATH.read_text(encoding="utf-8")
     )[kind]
-    (cert,) = stored().current(screen.DETECTORS[kind], screen.fingerprint())
+    (cert,) = stored().current(
+        screen.DETECTORS[kind], screen.Vetting.fingerprint()
+    )
     for outcome in cert.outcomes:
         c = outcome.certificate
         assert c.alarms == document["suspect_false_alarms"]
@@ -137,16 +144,16 @@ def test_unknown_defect_names_are_refused():
 
 def finding(feature, suspect=True):
     return screen.Finding(
-        feature,
-        screen.SKILL,
-        0.99,
-        0.001,
-        0.01,
-        suspect,
-        0.97 if suspect else None,
-        suspect,
-        True,
-        certificates.Authority.DESCRIPTIVE,
+        feature=feature,
+        mechanism=screen.SKILL,
+        statistic=0.99,
+        p_value=0.001,
+        adjusted_p=0.01,
+        significant=suspect,
+        lower=0.97 if suspect else None,
+        suspect=suspect,
+        complete=True,
+        gate=certificates.Authority.DESCRIPTIVE,
     )
 
 

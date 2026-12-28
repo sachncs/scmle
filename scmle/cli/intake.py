@@ -24,6 +24,7 @@ from scmle.contracts import errors
 from scmle.contracts import signing
 from scmle.data.catalog import Catalog
 from scmle.data.readers import tabular
+from scmle.data.relational import stores
 
 LOGGER = logging.getLogger(__name__)
 
@@ -211,7 +212,7 @@ class Ingest(command.Command):
         """
         declared: tuple[joins.Reference, ...] = ()
         if args.foreign_keys:
-            declared = scmle.assurance.ingest.plan.declarations(
+            declared = scmle.assurance.ingest.plan.Config.declarations(
                 json.loads(
                     pathlib.Path(args.foreign_keys).read_text(encoding="utf-8")
                 )
@@ -228,10 +229,12 @@ class Ingest(command.Command):
         )
         plan = scmle.assurance.ingest.plan.Plan(
             pathlib.Path(args.output),
-            scmle.assurance.ingest.plan.opener(args.sqlite),
+            stores.Store.opener(pathlib.Path(args.sqlite)),
             settings,
             budget.Budget(
-                args.max_queries, args.max_rows_scanned, args.max_seconds
+                queries=args.max_queries,
+                scanned=args.max_rows_scanned,
+                seconds=args.max_seconds,
             ),
         )
         summary = plan.execute()

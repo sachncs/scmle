@@ -30,7 +30,8 @@ from benchmarks import acceptance
 from benchmarks.evidence import relational
 from benchmarks.qualification import ingest_naive
 from scmle.assurance.ingest import asof_view
-from scmle.assurance.ingest import synthesize
+from scmle.assurance.ingest.synthesize import evaluation
+from scmle.assurance.ingest.synthesize import grammar
 from scmle.contracts import errors
 from scmle.data.relational import engine
 from scmle.data.relational import schema
@@ -102,12 +103,12 @@ def synthesizer(dataset, frame, name, known, delay):
     """The child table as the as-of synthesizer reads it, under one rule."""
     child = dataset.child
     rule = (
-        asof_view.Timing(asof_view.TRANSACTION, child.known, delay)
+        asof_view.Transaction(recorded=child.known, delay=delay)
         if known
-        else asof_view.Timing(asof_view.EVENT_DELAY, None, delay)
+        else asof_view.Delay(delay=delay)
     )
     view = asof_view.View(frame, child.key, rule, child.event, name)
-    return synthesize.Source(view, "key")
+    return grammar.Source(view=view, anchor="key")
 
 
 def compare(got, want):
@@ -147,16 +148,23 @@ def test_aggregates_equal_the_naive_reference(name, tmp_path):
             )
             found = built.features(cases, "moment", aggregates, lag)
             for aggregate in aggregates:
-                feature = synthesize.Feature(
-                    aggregate.name,
-                    "aggregate",
-                    0,
-                    NAIVE.get(aggregate.primitive, aggregate.primitive),
-                    aggregate.value,
-                    aggregate.window,
+                feature = grammar.Feature(
+                    name=aggregate.name,
+                    source=0,
+                    primitive=NAIVE.get(
+                        aggregate.primitive, aggregate.primitive
+                    ),
+                    value=aggregate.value,
+                    window=aggregate.window,
                 )
-                other = synthesize.evaluate(
-                    feature, cases, "moment", [source], [], lag
+                other = feature.evaluate(
+                    evaluation.Context(
+                        targets=cases,
+                        moment="moment",
+                        sources=[source],
+                        nests=[],
+                        lag=lag,
+                    )
                 )
                 synthesized += 1
                 if not compare(found[aggregate.name], other):

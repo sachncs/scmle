@@ -90,9 +90,9 @@ def test_a_backdoor_estimate_equals_the_aipw_engine_on_the_same_rows():
     adapter = adjustment.Backdoor(spec, x, 0, "linear", 0.01)
     adapter.prepare()
     est = adapter.estimate(c, 0.9)
-    nuisances = aipw.prefit(x, ("a", "b"), "t", "y", 0, "linear")
-    direct = aipw.estimate(
-        nuisances, c, "t", "y", "ATE", 0.9, spec.trim, spec.retained
+    nuisances = aipw.Nuisances.fit(x, ("a", "b"), "t", "y", 0, "linear")
+    direct = nuisances.estimate(
+        c, "t", "y", "ATE", 0.9, spec.trim, spec.retained
     )
     assert (est.estimate, est.se, est.low, est.high, est.n) == (
         direct.estimate,
@@ -112,9 +112,9 @@ def test_a_backdoor_reckoning_refits_for_another_outcome():
     spec = block()
     adapter = adjustment.Backdoor(spec, x, 0, "linear", 0.01)
     est = adapter.reckon(c, 0.9, "nco")
-    nuisances = aipw.prefit(x, ("a", "b"), "t", "nco", 0, "linear")
-    direct = aipw.estimate(
-        nuisances, c, "t", "nco", "ATE", 0.9, spec.trim, spec.retained
+    nuisances = aipw.Nuisances.fit(x, ("a", "b"), "t", "nco", 0, "linear")
+    direct = nuisances.estimate(
+        c, "t", "nco", "ATE", 0.9, spec.trim, spec.retained
     )
     assert (est.estimate, est.se, est.low, est.high, est.n) == (
         direct.estimate,
@@ -174,7 +174,7 @@ def test_backdoor_sensitivity_assesses_the_linear_summary_on_c():
     frame = pandas.DataFrame(matrix, columns=list(names))
     frame["t"] = c["t"].to_numpy(dtype=float)
     frame["y"] = c["y"].to_numpy(dtype=float)
-    expected = sensitivity.assess(
+    expected = sensitivity.Sensitivity.assess(
         frame, "t", "y", names, "strongest_observed", 1.0, 0.9
     ).encode()
     scale = out.pop("scale")
@@ -196,7 +196,7 @@ def test_a_randomized_estimate_is_the_difference_in_means():
     adapter, c = randomized()
     assert adjustment.Experiment.name == "randomized_diff"
     est = adapter.estimate(c, 0.9)
-    direct = aipw.contrast(c, "t", "y", 0.9)
+    direct = aipw.Difference.contrast(c, "t", "y", 0.9)
     assert (est.estimate, est.se, est.low, est.high, est.n, est.df) == (
         direct.estimate,
         direct.se,
@@ -206,7 +206,9 @@ def test_a_randomized_estimate_is_the_difference_in_means():
         direct.df,
     )
     other = adapter.reckon(c, 0.9, "nco")
-    assert other.estimate == aipw.contrast(c, "t", "nco", 0.9).estimate
+    assert (
+        other.estimate == aipw.Difference.contrast(c, "t", "nco", 0.9).estimate
+    )
     assert adapter.reckon(c, 0.9).estimate == est.estimate
 
 
@@ -216,7 +218,7 @@ def test_randomized_controls_skip_exposures():
     assert [t.name for t in tests] == ["negative_outcome:nco"]
     assert tests[0].kind == "negative_outcome"
     est = adapter.reckon(c, 0.9, "nco")
-    expected = battery.wald(
+    expected = battery.Test.wald(
         "n", "negative_outcome", est.estimate, est.se, est.df
     )
     assert tests[0].p_value == expected.p_value

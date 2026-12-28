@@ -141,15 +141,13 @@ def test_the_screen_digest_reaches_the_procedure_and_not_its_wiring():
     from scmle.assurance.admissibility import plants
     from scmle.assurance.admissibility import screen
 
-    reached = reach(screen.screen, plants.plant)
+    reached = reach(screen.Scanner, plants.Plants)
     package = "scmle.assurance.admissibility.screen"
     wiring = {
-        f"{package}.vet",
-        f"{package}.probe",
-        f"{package}.evidence",
-        f"{package}.planning.disclose",
-        f"{package}.planning.bundled",
+        f"{package}.vetting.Vetting",
+        f"{package}.planning.Probe",
+        f"{package}.planning.Certificates",
     }
     assert not set(reached) & wiring
-    assert "scmle.assurance.admissibility.screen.scan" in reached
+    assert f"{package}.scanner.Scanner" in reached
     assert "scmle.assurance.admissibility.plants.Numbers" in reached

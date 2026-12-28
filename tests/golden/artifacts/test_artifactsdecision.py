@@ -3,6 +3,7 @@
 `scmle.decision.anytime` is deferred (see test_artifactsdeferred.py).
 """
 
+import dataclasses
 from fractions import Fraction
 
 import numpy
@@ -13,7 +14,6 @@ from sklearn import linear_model
 from scmle.assurance.charter import decision
 from scmle.assurance.framing import costs
 from scmle.contracts import tasks
-from scmle.decision import constraints
 from scmle.decision import design
 from scmle.decision import missing
 from scmle.decision import netbenefit
@@ -108,7 +108,13 @@ class World:
         reward = (rng.random(n) < mean[numpy.arange(n), action]).astype(float)
         treat = (x[:, 0] > 0).astype(float)
         target = numpy.column_stack([1 - treat, treat])
-        return x, ope.Bandits(action, reward, behaviour, target, mean)
+        return x, ope.Bandits(
+            actions=action,
+            rewards=reward,
+            behaviour=behaviour,
+            target=target,
+            booster=mean,
+        )
 
     @staticmethod
     def charter(fairness=(), plan=None):
@@ -132,24 +138,26 @@ class World:
 class TestDesign:
     def test_design(self, golden):
         ids = [f"user-{i}" for i in range(300)]
+        half = design.Allocation(probability=0.5)
+        control = design.Control(rate=0.10)
         golden.check(
             "decisiondesign",
             {
-                "assign": design.assign(ids, "salt", 0.3)[:50],
-                "size": design.size(0.10, 0.02, alpha=0.05, power=0.8),
-                "sizeeffect": design.size(
-                    0.10, 0.02, alpha=0.05, power=0.9, design_effect=1.5
+                "assign": design.Allocation(probability=0.3).assign(
+                    ids, "salt"
+                )[:50],
+                "size": control.size(0.02, alpha=0.05, power=0.8),
+                "sizeeffect": control.size(
+                    0.02, alpha=0.05, power=0.9, design_effect=1.5
                 ),
-                "mismatch": [
-                    design.mismatch(k, 1000, 0.5) for k in (480, 500, 560)
-                ],
-                "weigh": design.weigh([10, 60, 130], [20, 100, 200], 0.5),
+                "mismatch": [half.mismatch(k, 1000) for k in (480, 500, 560)],
+                "weigh": half.weigh([10, 60, 130], [20, 100, 200]),
                 "srm": [
-                    design.srm(5200, 10000, 0.5, 0.001),
-                    design.srm(5600, 10000, 0.5, 0.001),
+                    half.srm(5200, 10000, 0.001),
+                    half.srm(5600, 10000, 0.001),
                 ],
-                "simulate": design.simulate(
-                    World.plan(limit=2000), 0.10, 0.05, 4, 3
+                "simulate": control.simulate(
+                    World.plan(limit=2000), 0.05, 4, 3
                 ),
             },
         )
@@ -160,13 +168,14 @@ class TestMissing:
         rng = numpy.random.default_rng(4)
         arm = (rng.random(400) < 0.5).astype(float)
         observed = (rng.random(400) < 0.8 - 0.1 * arm).astype(float)
+        attrition = missing.Attrition(probability=0.5, level=0.05)
         golden.check(
             "decisionmissing",
             {
-                "contrast": missing.contrast(arm, observed, 0.5, 0.05),
-                "balanced": missing.contrast(arm, numpy.ones(400), 0.5, 0.05),
+                "contrast": attrition.contrast(arm, observed),
+                "balanced": attrition.contrast(arm, numpy.ones(400)),
                 "refused": golden.outcome(
-                    missing.contrast, arm, observed[:10], 0.5, 0.05
+                    attrition.contrast, arm, observed[:10]
                 ),
             },
         )
@@ -198,8 +207,8 @@ class TestRollout:
         journal.append("observe", {"b": [1, 2]})
         journal.write(tmp_path / "journal.jsonl")
         reread = rollout.Journal.read(tmp_path / "journal.jsonl")
-        centred, carry = rollout.centre(
-            World.plan(), None, arm[:50], primary[:50]
+        centred, carry = rollout.Primary(plan=World.plan()).centre(
+            arm[:50], primary[:50]
         )
         golden.check(
             "decisionrollout",
@@ -209,11 +218,24 @@ class TestRollout:
                 "decision": run.decision(),
                 "harm": harm,
                 "watchdog": watched,
-                "digest": rollout.digest({"a": 1, "b": [1, 2]}),
-                "feed": rollout.feed(World.plan(), None),
-                "feedguard": rollout.feed(
-                    World.plan(), decision.Guardrail(name="bounce", margin=0.05)
-                ),
+                "digest": rollout.Journal.digest({"a": 1, "b": [1, 2]}),
+                "feed": {
+                    "direction": "greater",
+                    **dataclasses.asdict(
+                        rollout.Primary(plan=World.plan()).feed()
+                    ),
+                },
+                "feedguard": {
+                    "direction": "less",
+                    **dataclasses.asdict(
+                        rollout.Guard(
+                            plan=World.plan(),
+                            guard=decision.Guardrail(
+                                name="bounce", margin=0.05
+                            ),
+                        ).feed()
+                    ),
+                },
                 "centre": [centred, carry],
                 "journal": journal.rows,
                 "verified": [journal.verify(), reread.verify()],
@@ -227,33 +249,40 @@ class TestThreshold:
     def test_threshold(self, golden):
         p, y = World.scores(1500, 0)
         model = World.tariff()
-        rule = threshold.Threshold(0.2, "bayes")
+        rule = threshold.Threshold(threshold=0.2, path="bayes")
         recal = threshold.Threshold(
-            0.2, "recalibrated", threshold.Recalibrator(0.1, 0.9)
+            threshold=0.2,
+            path="recalibrated",
+            recalibrator=threshold.Recalibrator(intercept=0.1, slope=0.9),
         )
+        pair = threshold.Sample.pair([0.1, 0.9], [0, 1])
         acts = (p > 0.05).astype(float)
         golden.check(
             "decisionthreshold",
             {
-                "breakeven": threshold.breakeven(5, 100),
-                "pair": threshold.pair([0.1, 0.9], [0, 1]),
-                "hosmer": threshold.hosmer(p, y),
-                "hosmerbins": threshold.hosmer(p, y, 0.05, 5),
-                "calibrator": threshold.calibrator(p**0.6, y),
-                "apply": threshold.Recalibrator(0.1, 0.9).apply(
+                "breakeven": threshold.Threshold.breakeven(5, 100),
+                "pair": [pair.risk, pair.labels],
+                "hosmer": threshold.Calibration.hosmer(p, y),
+                "hosmerbins": threshold.Calibration.hosmer(p, y, 0.05, 5),
+                "calibrator": threshold.Recalibrator.fit(p**0.6, y),
+                "apply": threshold.Recalibrator(intercept=0.1, slope=0.9).apply(
                     [0.1, 0.5, 0.9]
                 ),
-                "crossfit": threshold.crossfit(p**0.6, y, 1)[:20],
+                "crossfit": threshold.Sample.pair(p**0.6, y).crossfit(1)[:20],
                 "act": [rule.act([0.1, 0.3]), recal.act([0.1, 0.3])],
                 "uncalibrated": [rule.uncalibrated, recal.uncalibrated],
                 "ruledigest": [rule.digest, recal.digest],
-                "bound": threshold.bound(y, acts, model, None, 40, 0),
-                "span": threshold.span(p, y, rule, model),
-                "operate": threshold.operate(p, y, model, replicates=40),
-                "skew": threshold.operate(
+                "bound": threshold.Thresholding.bound(
+                    y, acts, model, None, 40, 0
+                ),
+                "span": rule.span(p, y, model),
+                "operate": threshold.Thresholding.operate(
+                    p, y, model, replicates=40
+                ),
+                "skew": threshold.Thresholding.operate(
                     numpy.clip(p**0.5, 0, 1), y, model, replicates=40
                 ),
-                "fingerprint": sorted(threshold.fingerprint()),
+                "fingerprint": sorted(threshold.Thresholding.fingerprint()),
             },
         )
 
@@ -271,26 +300,18 @@ class TestThreshold:
             (list(range(100, 200)), list(range(100))),
         ]
         probabilities = fitted.predict_proba(frame)[:, 1]
-        wrapped, frozen = threshold.freeze(
-            fitted,
-            probabilities,
-            target.to_numpy() == 1,
-            World.charter(),
-            0,
-            200,
-        )
+        wrapped, frozen = threshold.Chooser(
+            fitted=fitted, charter=World.charter(), seed=0
+        ).freeze(probabilities, target.to_numpy() == 1, 200)
         found = {"freeze": frozen, "frozenclass": type(wrapped)}
         for objective in ("none", "f1", "cost"):
             settings = tasks.Threshold(objective=objective, alarm=1, miss=3)
             result = golden.outcome(
-                threshold.choose,
-                fitted,
+                threshold.Chooser(fitted=fitted, charter=None, seed=0).choose,
                 linear_model.LogisticRegression,
                 (frame, target),
                 folds,
                 settings,
-                None,
-                0,
             )
             if isinstance(result, tuple):
                 chosen, description = result
@@ -300,12 +321,11 @@ class TestThreshold:
                 }
             found[objective] = result
         found["refused"] = golden.outcome(
-            threshold.freeze,
-            fitted,
+            threshold.Chooser(
+                fitted=fitted, charter=make_charter(), seed=0
+            ).freeze,
             probabilities,
             target.to_numpy() == 1,
-            make_charter(),
-            0,
             200,
         )
         golden.check("decisionfreeze", found)
@@ -319,11 +339,13 @@ class TestConstraints:
         for name in ("equal_opportunity", "demographic_parity"):
             constraint = World.constraint(name)
             found[name] = {
-                "satisfy": constraints.satisfy(y, acts, groups, constraint),
-                "equalize": golden.outcome(
-                    constraints.equalize, score, y, groups, constraint, 0.05
+                "satisfy": satisfaction.Satisfaction.satisfy(
+                    y, acts, groups, constraint
                 ),
-                "resample": satisfaction.resample(
+                "equalize": golden.outcome(
+                    cuts.Thresholds.equalize, score, y, groups, constraint, 0.05
+                ),
+                "resample": satisfaction.Satisfaction.resample(
                     y,
                     acts,
                     groups,
@@ -331,12 +353,12 @@ class TestConstraints:
                     constraint,
                     draws=60,
                 ),
-                "frontier": cuts.frontier(
+                "frontier": cuts.Thresholds.frontier(
                     score, y, groups, constraint, 0.4, [0.5, 0.05, 0.001]
                 ),
             }
         found["predictive"] = golden.outcome(
-            constraints.equalize,
+            cuts.Thresholds.equalize,
             score,
             y,
             groups,
@@ -349,14 +371,23 @@ class TestConstraints:
         score, y, groups = World.fair(800, 1)
         labels = numpy.where(groups == 1, "b", "a")
         acts = (score > 0.5).astype(float)
-        fitted = cuts.Thresholds({"a": 0.4, "b": 0.6}, 0.1, 1.0, 0.02, True)
+        fitted = cuts.Thresholds(
+            cuts={"a": 0.4, "b": 0.6},
+            target=0.1,
+            benefit=1.0,
+            gap=0.02,
+            constrained=True,
+        )
+        cohort = rates.Cohort(outcomes=y, actions=acts, groups=labels)
+        everyone = rates.Demographic()
+        positives = rates.Opportunity()
         golden.check(
             "decisioncuts",
             {
-                "grid": constraints.GRID,
+                "grid": cuts.GRID,
                 "act": fitted.act([0.5, 0.5, 0.7], ["a", "b", "b"]),
                 "contrast": [
-                    cuts.contrast(y, acts, labels, criterion)
+                    cohort.contrast(criterion)
                     for criterion in (
                         "demographic_parity",
                         "equal_opportunity",
@@ -365,30 +396,28 @@ class TestConstraints:
                     )
                 ],
                 "align": [
-                    cuts.align(score, y, labels, ["a", "b"], 0.25, False),
-                    cuts.align(score, y, labels, ["a", "b"], 0.5, True),
-                    cuts.align(score, y, labels, ["a", "c"], 0.5, False),
+                    everyone.align(score, y, labels, ["a", "b"], 0.25),
+                    positives.align(score, y, labels, ["a", "b"], 0.5),
+                    everyone.align(score, y, labels, ["a", "c"], 0.5),
                 ],
-                "sweep": cuts.sweep(
+                "sweep": cuts.Thresholds.sweep(
                     (score, y, labels),
                     ["a", "b"],
                     "demographic_parity",
                     0.4,
                     0.025,
                 ),
-                "toll": cuts.toll(
+                "toll": cuts.Toll(threshold=0.05).measure(
                     y,
                     acts,
                     (score > 0.6).astype(float),
-                    0.05,
                     replicates=50,
                     seed=2,
                 ),
-                "tollclusters": cuts.toll(
+                "tollclusters": cuts.Toll(threshold=0.05).measure(
                     y,
                     acts,
                     (score > 0.6).astype(float),
-                    0.05,
                     clusters=numpy.arange(800) // 4,
                     replicates=50,
                     seed=2,
@@ -401,20 +430,31 @@ class TestConstraints:
         acts = numpy.array([1, 1, 0, 1, 0, 1, 1, 0], dtype=float)
         groups = numpy.array(list("aabbaabb"))
         ys, fair = World.fair(2000, 2)[1:]
+        prepared = rates.Cohort.prepare([1, 0], [0, 1], ["x", "y"])
+        cohort = rates.Cohort(outcomes=y, actions=acts, groups=groups)
+        prevalence = rates.Prevalence.measure(ys, fair)
         golden.check(
             "decisionrates",
             {
-                "prepared": rates.prepared([1, 0], [0, 1], ["x", "y"]),
+                "prepared": [
+                    prepared.outcomes,
+                    prepared.actions,
+                    prepared.groups,
+                ],
                 "misaligned": golden.outcome(
-                    rates.prepared, [1, 0], [0, 1], ["x"]
+                    rates.Cohort.prepare, [1, 0], [0, 1], ["x"]
                 ),
                 "wilson": [
-                    rates.wilson(30, 100, 1.96),
-                    golden.outcome(rates.wilson, 0, 0, 1.96),
+                    rates.Proportion(count=30, total=100).wilson(1.96),
+                    golden.outcome(
+                        rates.Proportion(count=0, total=0).wilson, 1.96
+                    ),
                 ],
-                "newcombe": rates.newcombe(40, 100, 20, 100, 0.9),
+                "newcombe": rates.Proportion(count=40, total=100).newcombe(
+                    rates.Proportion(count=20, total=100), 0.9
+                ),
                 "tabulate": {
-                    criterion: rates.tabulate(y, acts, groups, criterion)
+                    criterion: cohort.tabulate(criterion)
                     for criterion in (
                         "demographic_parity",
                         "equal_opportunity",
@@ -422,30 +462,30 @@ class TestConstraints:
                         "predictive_parity",
                     )
                 },
-                "unknown": golden.outcome(
-                    rates.tabulate, y, acts, groups, "calibration"
-                ),
-                "count": rates.count(ys, fair),
+                "unknown": golden.outcome(cohort.tabulate, "calibration"),
+                "count": prevalence.count(),
                 "check": golden.outcome(
-                    rates.check,
+                    prevalence.check,
                     [World.constraint(), World.constraint("predictive_parity")],
-                    ys,
-                    fair,
                 ),
-                "feasible": rates.check(
+                "feasible": prevalence.check(
                     [
                         World.constraint(),
                         World.constraint("demographic_parity"),
                     ],
-                    ys,
-                    fair,
                 ),
                 "constants": [
-                    constraints.CRITERION_RATES,
-                    constraints.INCOMPATIBLE,
-                    constraints.RATE_PARTS,
-                    constraints.MIN_CLUSTERS,
-                    constraints.MIN_GROUPS,
+                    {
+                        name: kind.rates
+                        for name, kind in rates.Criterion.registry.items()
+                    },
+                    rates.INCOMPATIBLE,
+                    {
+                        name: kind.parts
+                        for name, kind in rates.Rate.registry.items()
+                    },
+                    satisfaction.MIN_CLUSTERS,
+                    satisfaction.MIN_GROUPS,
                 ],
             },
         )
@@ -459,34 +499,29 @@ class TestConstraints:
         labels = numpy.array(list("aabbaabb") * 10)
         clusters = numpy.arange(80) // 4
         names, inverse = numpy.unique(clusters, return_inverse=True)
-        totals = satisfaction.aggregate(
-            (y, acts, labels),
-            ["a", "b"],
-            "demographic_parity",
-            inverse,
-            len(names),
-        )
+        totals = rates.Cohort(
+            outcomes=y, actions=acts, groups=labels
+        ).aggregate(["a", "b"], "demographic_parity", inverse, len(names))
+        tested = satisfaction.Satisfaction
         golden.check(
             "decisionsatisfaction",
             {
-                "screen": satisfaction.screen(tables, 200, constraint, 0.05),
-                "screensmall": satisfaction.screen(
-                    small, 110, constraint, 0.05
-                ),
-                "screenfew": satisfaction.screen(
+                "screen": tested.screen(tables, 200, constraint, 0.05),
+                "screensmall": tested.screen(small, 110, constraint, 0.05),
+                "screenfew": tested.screen(
                     tables, 200, constraint, 0.05, enough=False
                 ),
                 "conclude": [
-                    satisfaction.conclude(constraint, 0.02, 0.05, 0.05),
-                    satisfaction.conclude(constraint, 0.02, 0.2, 0.05),
+                    tested.conclude(constraint, 0.02, 0.05, 0.05),
+                    tested.conclude(constraint, 0.02, 0.2, 0.05),
                 ],
                 "aggregate": totals,
-                "spread": satisfaction.spread(totals),
-                "bound": satisfaction.bound(totals, 0.05, 50, 0),
+                "spread": satisfaction.Totals.spread(totals),
+                "bound": satisfaction.Totals(matrix=totals).bound(0.05, 50, 0),
                 "labels": [
-                    constraints.SATISFIED,
-                    constraints.NOT_SATISFIED,
-                    constraints.NOT_ASSESSABLE,
+                    satisfaction.SATISFIED,
+                    satisfaction.NOT_SATISFIED,
+                    satisfaction.NOT_ASSESSABLE,
                 ],
             },
         )
@@ -495,26 +530,29 @@ class TestConstraints:
 class TestOpe:
     def test_ope(self, golden):
         x, log = World.bandit(1000, 0)
-        found = {"rows": log.rows, "taken": log.taken(log.behaviour)[:10]}
+        found = {
+            "rows": len(log.actions),
+            "taken": log.taken(log.behaviour)[:10],
+        }
         for name in ope.ESTIMATORS:
-            found[name] = ope.evaluate(log, name)
-            found[name + "clip"] = ope.evaluate(log, name, clip=3.0)
+            found[name] = log.evaluate(name)
+            found[name + "clip"] = log.evaluate(name, clip=3.0)
         baseline = numpy.column_stack([numpy.ones(1000), numpy.zeros(1000)])
-        found["contrast"] = ope.contrast(log, baseline)
-        found["weights"] = ope.weights(log, 2.0)
-        found["terms"] = ope.terms(log, "dr", None)
-        found["unsupported"] = ope.unsupported(log, 0.4)
-        found["screen"] = ope.screen(log, 0.4, 0.9)
-        found["wald"] = ope.wald(numpy.arange(10.0), None, 0.9)
-        found["waldclusters"] = ope.wald(
-            numpy.arange(12.0), numpy.repeat(numpy.arange(4), 3), 0.9
-        )
-        cutoff = ope.tune(log, x[:, 0], penalty=0.01)
+        found["contrast"] = log.contrast(baseline)
+        found["weights"] = log.weights(2.0)
+        found["terms"] = ope.Estimator.named("dr").terms(log, None)
+        found["unsupported"] = log.unsupported(0.4)
+        found["screen"] = log.screen(0.4, 0.9)
+        found["wald"] = ope.Influence(values=numpy.arange(10.0)).interval(0.9)
+        found["waldclusters"] = ope.Influence(
+            values=numpy.arange(12.0), clusters=numpy.repeat(numpy.arange(4), 3)
+        ).interval(0.9)
+        cutoff = ope.Cutoff.tune(log, x[:, 0], penalty=0.01)
         found["tune"] = cutoff
         found["probabilities"] = cutoff.probabilities([-1.0, 0.0, 1.0])
-        model = ope.regress(x, log.actions, log.rewards, 2)
-        found["regress"] = model(x[:5]) if callable(model) else type(model)
-        found["unknown"] = golden.outcome(ope.evaluate, log, "nonsense")
+        model = ope.Ridge.fit(x, log.actions, log.rewards, 2)
+        found["regress"] = model.predict(x[:5])
+        found["unknown"] = golden.outcome(log.evaluate, "nonsense")
         golden.check("decisionope", found)
 
 
@@ -523,41 +561,40 @@ class TestNetbenefit:
         p, y = World.scores(1000, 1)
         acts = (p > 0.1).astype(float)
         incumbent = (p > 0.2).astype(float)
-        stats = netbenefit.columns(y, acts, incumbent)
+        stats = netbenefit.Benefit.columns(y, acts, incumbent)
         means = stats.mean(axis=0)
         rng = numpy.random.default_rng(0)
         grid = numpy.linspace(0.02, 0.15, 5)
-        weights = grid / (1 - grid)
+        spaced = netbenefit.Grid(thresholds=grid)
         examiner = netbenefit.Examiner("frozen")
         golden.check(
             "decisionnetbenefit",
             {
-                "digest": netbenefit.digest("rule", 0.1),
+                "digest": netbenefit.Examiner.digest("rule", 0.1),
                 "columns": stats[:5],
-                "columnsplain": netbenefit.columns(y, acts, None)[:5],
-                "diffs": netbenefit.diffs(means[None, :], weights, True),
-                "redraw": netbenefit.redraw(stats, None, 5, rng),
+                "columnsplain": netbenefit.Benefit.columns(y, acts, None)[:5],
+                "diffs": spaced.diffs(means[None, :], True),
+                "redraw": netbenefit.Clusters().redraw(stats, 5, rng),
                 "factorize": [
-                    netbenefit.factorize(["a", "b", "a"]),
-                    netbenefit.factorize(None),
+                    netbenefit.Clusters.factorize(["a", "b", "a"]).codes,
+                    netbenefit.Clusters.factorize(None).codes,
                 ],
                 "stretch": [
-                    netbenefit.stretch(
-                        numpy.array([0.1, 0.2, 0.3]),
-                        numpy.array([False, True, True]),
-                    ),
-                    netbenefit.stretch(
-                        numpy.array([0.1, 0.2]), numpy.array([False, False])
+                    netbenefit.Grid(
+                        thresholds=numpy.array([0.1, 0.2, 0.3])
+                    ).stretch(numpy.array([False, True, True])),
+                    netbenefit.Grid(thresholds=numpy.array([0.1, 0.2])).stretch(
+                        numpy.array([False, False])
                     ),
                 ],
-                "band": netbenefit.band(
-                    stats, None, weights, True, (0.05, 40, 0)
+                "band": spaced.band(
+                    stats, netbenefit.Clusters(), True, (0.05, 40, 0)
                 ),
-                "curve": netbenefit.curve(means, 0, weights),
-                "lowerband": netbenefit.lowerband(
+                "curve": spaced.curve(means, 0),
+                "lowerband": netbenefit.Benefit.lowerband(
                     y, acts, (0.02, 0.15), replicates=40
                 ),
-                "lowerbandincumbent": netbenefit.lowerband(
+                "lowerbandincumbent": netbenefit.Benefit.lowerband(
                     y,
                     acts,
                     (0.02, 0.15),
@@ -613,8 +650,9 @@ class TestReports:
             model=decision.Policy(unit="EUR"), fairness=items, rollout=None
         )
         logged = (rng.random(n) < 0.5).astype(float)
-        value = reports.value(layer, acts, outcome, logged, numpy.full(n, 0.5))
-        fairness = reports.fairness(layer, frame, outcome, acts, 0.05)
+        analysis = reports.Analysis(layer=layer)
+        value = analysis.value(acts, outcome, logged, numpy.full(n, 0.5))
+        fairness = analysis.fairness(frame, outcome, acts, 0.05)
         experiment = decision.Experiment(
             unit="user",
             primary="conv",
@@ -626,7 +664,9 @@ class TestReports:
             rollback=Fraction(1, 20),
         )
         charter = World.charter(plan=experiment)
-        record, journal = reports.plan(charter, 0.4)
+        summary = reports.Summary(charter=charter)
+        record, journal = summary.plan(0.4)
+        folder = reports.Folder(path=tmp_path)
         (tmp_path / "a.json").write_text('{"a": 1}', encoding="utf-8")
         (tmp_path / "sub").mkdir()
         (tmp_path / "sub" / "b.json").write_text("[2]", encoding="utf-8")
@@ -635,17 +675,16 @@ class TestReports:
             "decisionreports",
             {
                 "digest": [
-                    reports.digest(tmp_path / "a.json"),
-                    reports.digest(tmp_path / "absent.json"),
-                    golden.outcome(reports.digest, tmp_path / "c.json"),
+                    folder.digest("a.json"),
+                    folder.digest("absent.json"),
+                    golden.outcome(folder.digest, "c.json"),
                 ],
-                "hashsums": golden.outcome(reports.hashsums, tmp_path),
+                "hashsums": golden.outcome(folder.hashsums),
                 "value": value,
-                "valuenone": reports.value(
-                    layer, numpy.ones(5), numpy.ones(5), None, None
+                "valuenone": analysis.value(
+                    numpy.ones(5), numpy.ones(5), None, None
                 ),
-                "valuebad": reports.value(
-                    layer,
+                "valuebad": analysis.value(
                     numpy.ones(4),
                     numpy.ones(4),
                     numpy.ones(4),
@@ -654,11 +693,9 @@ class TestReports:
                 "fairness": fairness,
                 "plan": record,
                 "journal": journal.rows,
-                "noplan": reports.plan(World.charter(), 0.4),
-                "noroom": reports.plan(charter, 0.99)[0],
-                "report": reports.report(
-                    charter, None, None, value, fairness, record
-                ),
+                "noplan": reports.Summary(charter=World.charter()).plan(0.4),
+                "noroom": summary.plan(0.99)[0],
+                "report": summary.report(None, None, value, fairness, record),
             },
             masked=("time", "at", "timestamp", "written", "created"),
         )

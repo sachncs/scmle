@@ -8,7 +8,7 @@ refuses a file whose checksum differs.
 Every dataset is read twice, independently:
 
 * the product: SQLite through the product's read-only database connector
-  (`Database` with the snapshot-checked `profile.untorn`), CSV through
+  (`Database` with the snapshot-checked `profile.Reading.untorn`), CSV through
   `read_table`, Stack Exchange XML through `pandas.read_xml` (the product has
   no XML reader); times stay as the source gives them (text or numbers) and
   are converted by the product's as-of view;
@@ -25,8 +25,8 @@ Features: every primitive of the grammar over each window (none and
 `WINDOWS_DAYS`), and, where the dataset has a leaf table, every nested
 inner x outer pair of the grammar, rotated over the time rules (recorded
 time where the dataset has one, else event time plus a delay), delays and
-lags. Each is computed by `synthesize.evaluate` over `asof_view.View` on the
-whole tables and by `ingest_naive` on the sampled entities' rows, and
+lags. Each is computed by `grammar.Feature.evaluate` over `asof_view.View` on
+the whole tables and by `ingest_naive` on the sampled entities' rows, and
 compared within `reference_rel_tol` relative and absolute.
 
 A dataset counts only when it was fetched, read and every feature agrees;
@@ -53,10 +53,11 @@ import pandas
 from benchmarks.qualification import ingest_naive
 from scmle.assurance.ingest import asof_view
 from scmle.assurance.ingest import profile
-from scmle.assurance.ingest import synthesize
-import scmle.assurance.ingest.plan
+from scmle.assurance.ingest.synthesize import evaluation
+from scmle.assurance.ingest.synthesize import grammar
 from scmle.data.readers import connectors
 from scmle.data.readers import tabular
+from scmle.data.relational import stores
 
 # The benchmark cache of real data (as `benchmarks.real_tasks.CACHE`).
 CACHE = Path(tempfile.gettempdir()) / "scmle_real_data" / "relational"
@@ -410,9 +411,9 @@ def product(dataset: Dataset, folder: Path, table: Table) -> pandas.DataFrame:
         connector = connectors.Database(
             f"sqlite://{dataset.name}",
             query,
-            scmle.assurance.ingest.plan.opener(folder / dataset.files[0].name),
+            stores.Store.opener(folder / dataset.files[0].name),
         )
-        return profile.untorn(connector, BATCH).frame
+        return profile.Reading.untorn(connector, BATCH).frame
     if dataset.form == "csv":
         return tabular.Loader().load(folder / table.name)
     return pandas.read_xml(folder / table.name, parser="etree")
@@ -621,11 +622,11 @@ def specs(dataset: Dataset) -> list[Spec]:
         pair of the grammar over each window when there is a leaf table;
         rules, delays, lags and value columns rotate.
     """
-    windows = (None, *synthesize.WINDOWS_DAYS)
+    windows = (None, *grammar.WINDOWS_DAYS)
     out = []
-    pairs = itertools.product(synthesize.PRIMITIVES, windows)
+    pairs = itertools.product(evaluation.PRIMITIVES, windows)
     for i, (name, window) in enumerate(pairs):
-        free = name in synthesize.VALUE_FREE
+        free = name in evaluation.VALUE_FREE
         values = dataset.child.measures
         out.append(
             Spec(
@@ -640,14 +641,14 @@ def specs(dataset: Dataset) -> list[Spec]:
     if dataset.leaf is None:
         return out
     nested = itertools.product(
-        synthesize.NESTED_INNER, synthesize.NESTED_OUTER, windows
+        grammar.NESTED_INNER, grammar.NESTED_OUTER, windows
     )
     for i, (inner, outer, window) in enumerate(nested):
         values = dataset.leaf.measures
         out.append(
             Spec(
                 outer,
-                None if inner == synthesize.COUNT else values[i % len(values)],
+                None if inner == evaluation.COUNT else values[i % len(values)],
                 window,
                 bool(dataset.child.known) and i % 2 == 0,
                 DELAYS[i // 2 % len(DELAYS)],
@@ -679,16 +680,20 @@ def fast(
 
     def rule(known: str | None) -> asof_view.Timing:
         if spec.known and known:
-            return asof_view.Timing(asof_view.TRANSACTION, known, spec.delay)
-        return asof_view.Timing(asof_view.EVENT_DELAY, None, spec.delay)
+            return asof_view.Transaction(recorded=known, delay=spec.delay)
+        return asof_view.Delay(delay=spec.delay)
 
     view = asof_view.View(
         tables.child, child.key, rule(child.known), child.event, child.name
     )
-    source = synthesize.Source(view, "key")
+    source = grammar.Source(view=view, anchor="key")
     if spec.inner is None:
-        feature = synthesize.Feature(
-            "f", "aggregate", 0, spec.primitive, spec.value, spec.window
+        feature = grammar.Feature(
+            name="f",
+            source=0,
+            primitive=spec.primitive,
+            value=spec.value,
+            window=spec.window,
         )
         nests = []
     else:
@@ -699,19 +704,24 @@ def fast(
         leaf = asof_view.View(
             tables.leaf, dataset.leaf.key, rule(known), EVENT, "leaf"
         )
-        nests = [synthesize.Nest(source, leaf, child.ident)]
-        feature = synthesize.Feature(
-            "f",
-            "nested",
-            0,
-            spec.primitive,
-            spec.value,
-            spec.window,
+        nests = [grammar.Nest(mid=source, leaf=leaf, link=child.ident)]
+        feature = grammar.Nested(
+            name="f",
+            source=0,
+            primitive=spec.primitive,
+            value=spec.value,
+            window=spec.window,
             nest=0,
             inner=spec.inner,
         )
-    values = synthesize.evaluate(
-        feature, targets, "moment", [source], nests, spec.lag
+    values = feature.evaluate(
+        evaluation.Context(
+            targets=targets,
+            moment="moment",
+            sources=[source],
+            nests=nests,
+            lag=spec.lag,
+        )
     )
     return values.to_numpy(dtype=float)
 
@@ -783,7 +793,7 @@ def compare(dataset: Dataset, tolerance: float) -> dict[str, Any]:
     try:
         tables = load(dataset)
         picked = entities(tables.rows)
-        window = synthesize.WINDOWS_DAYS[0]
+        window = grammar.WINDOWS_DAYS[0]
         asked = pandas.DataFrame(
             [
                 {"key": key, "moment": cut}

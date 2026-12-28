@@ -8,7 +8,10 @@ import pytest
 
 from scmle.assurance.charter import causal
 from scmle.assurance.ledger import budget
-from scmle.causal.identification import run
+from scmle.causal.identification.run import analysis
+from scmle.causal.identification.run import documents
+from scmle.causal.identification.run import estimator
+from scmle.causal.identification.run import strata
 
 BUDGET = budget.Alpha.create(0.05, 0.1)
 COVARIATES = "unconfoundedness_given:a,b"
@@ -79,10 +82,12 @@ def block(**changes) -> causal.Question:
     return causal.Question(**values)
 
 
-def go(spec, x, c, **kw):
+def go(spec, x, c, dag=None, **kw):
     kw.setdefault("attestors", NAMED)
     kw.setdefault("certified", GATES)
-    return run.identify(spec, x, c, BUDGET, **kw)
+    return analysis.Identification(
+        spec=spec, x=x, budget=BUDGET, dag=dag
+    ).identify(c, **kw)
 
 
 def test_no_eligible_strategy_prints_no_estimate():
@@ -95,7 +100,7 @@ def test_no_eligible_strategy_prints_no_estimate():
     assert claims["status"] == "not_identified" and claims["tier"] is None
     assert report["estimate"] is None and report["action"] == "refuse_claim"
     assert "associational" in report["note"]
-    assert set(out.documents) == set(run.DOCUMENTS)
+    assert set(out.documents) == set(documents.DOCUMENTS)
 
 
 def test_an_identified_run_without_a_dag_is_attested_with_a_reason():
@@ -379,34 +384,42 @@ def test_c_is_only_used_after_the_design_step():
     # the adapter receives X alone in prepare(); C never reaches it
     import inspect
 
-    assert "c" not in inspect.signature(run.Estimator.prepare).parameters
-    assert "c" not in inspect.signature(run.Estimator.__init__).parameters
+    assert "c" not in inspect.signature(estimator.Estimator.prepare).parameters
+    assert "c" not in inspect.signature(estimator.Estimator.__init__).parameters
 
 
 def test_alphas_split_the_confirmation_level_four_to_one():
-    primary, falsify = run.alphas(BUDGET)
+    primary, falsify = analysis.Identification(
+        spec=None, x=None, budget=BUDGET
+    ).levels()
     assert primary == pytest.approx(0.04) and falsify == pytest.approx(0.01)
 
 
 def test_design_only_never_estimates_and_is_unverified():
-    out = run.diagnose(block(), observational(1500, 20), BUDGET)
+    out = analysis.Identification(
+        spec=block(), x=observational(1500, 20), budget=BUDGET
+    ).diagnose()
     claims = out.documents["causal_claims.json"]
     report = out.documents["identification_report.json"]
     assert report["estimate"] is None and report["design"]["overlap_on_x"]
     assert claims["tier"] == "unverified" and claims["status"] == "identified"
-    refused = run.diagnose(
-        block(assumptions=("positivity",)), observational(500, 21), BUDGET
-    )
+    refused = analysis.Identification(
+        spec=block(assumptions=("positivity",)),
+        x=observational(500, 21),
+        budget=BUDGET,
+    ).diagnose()
     assert refused.documents["causal_claims.json"]["status"] == "not_identified"
 
 
-class StubAdapter(run.Estimator):
+class StubAdapter(estimator.Estimator):
     name = "stub"
 
     def estimate(self, c, level):
         self.design["overlap_on_c"] = len(c)
         self.weak = self.weak or len(c) < 100
-        return run.Est(1.0, 0.1, 0.8, 1.2, len(c), {})
+        return estimator.Est(
+            estimate=1.0, se=0.1, low=0.8, high=1.2, n=len(c), detail={}
+        )
 
 
 def test_replication_leaves_the_adapter_design_and_weak_flag_unchanged():
@@ -416,6 +429,6 @@ def test_replication_leaves_the_adapter_design_and_weak_flag_unchanged():
     )
     adapter = StubAdapter(spec, frame, 0, "linear", 0.05)
     adapter.design = {"overlap_on_c": "pooled"}
-    run.replication(adapter, frame, 0.95, 1.0, 0.05)
+    strata.Strata(adapter=adapter, rows=frame, level=0.95).replicate(1.0, 0.05)
     assert adapter.design == {"overlap_on_c": "pooled"}
     assert adapter.weak is False

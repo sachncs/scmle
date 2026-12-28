@@ -126,7 +126,7 @@ def leak_detected(
         the permutation p-value of its skill.
     """
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=run_seed)
-    result = leakage.assess(
+    result = leakage.Assessment.assess(
         feature,
         pandas.DataFrame(index=feature.index),
         outcome,
@@ -256,7 +256,7 @@ def certify_leakage(workers: int = 1) -> tuple[Any, dict[str, Any]]:
         )
     cert = certificates.Certification.certify(
         leakage.DETECTOR_ID,
-        leakage.fingerprint(),
+        leakage.Config.fingerprint(),
         hashing.Corpus(parts=(certify.frame_digest(frame),)).digest(),
         [0],
         results,
@@ -335,9 +335,9 @@ def asof_detector(log: pandas.DataFrame) -> certify.Detector:
         Returns:
             A boolean Series with the index of `frame`.
         """
-        return asof.disagree(
-            frame, log, "key", "moment", "stored", "written_at", "value"
-        )
+        return asof.Changelog(
+            log=log, key="key", stamp="written_at", value="value"
+        ).disagree(frame, "moment", "stored")
 
     return detect
 
@@ -441,21 +441,22 @@ def gap_detector(frame: pandas.DataFrame) -> pandas.Series:
         steps = (
             (
                 reconciliation.Explanation(
-                    reconciliation.Mechanism.FILTER,
-                    "test accounts excluded",
-                    float(explained),
+                    mechanism=reconciliation.Mechanism.FILTER,
+                    detail="test accounts excluded",
+                    amount=float(explained),
                 ),
             )
             if explained != 0
             else ()
         )
         item = reconciliation.Item(
-            f"q{k}", float(extract), float(source), "ledger", steps
+            name=f"q{k}",
+            extract=float(extract),
+            source=float(source),
+            origin="ledger",
+            explanations=steps,
         )
-        flags.append(
-            reconciliation.settle(item).status
-            is reconciliation.Status.UNEXPLAINED
-        )
+        flags.append(item.settle().status is reconciliation.Status.UNEXPLAINED)
     return pandas.Series(flags, index=frame.index, dtype=bool)
 
 
@@ -518,7 +519,7 @@ def current_digests() -> dict[str, str]:
         Mapping of detector id to its current code hash.
     """
     return {
-        leakage.DETECTOR_ID: leakage.fingerprint(),
+        leakage.DETECTOR_ID: leakage.Config.fingerprint(),
         asof.DETECTOR_ID: hashing.Code(objects=(asof,)).digest(),
         reconciliation.DETECTOR_ID: hashing.Code(
             objects=(reconciliation,)

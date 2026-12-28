@@ -62,17 +62,17 @@ REST_MARGIN = 1.46
 # KEPT = 0.81 is a lower bound on the share kept at more than 1 - REST_ALPHA.
 KEPT = 0.81
 # A screen declining before proposing still reads every column once
-# (`planning.foresee`): arcene (80 rows, 9,897 columns) took 1.53 s. Wall
-# seconds of `screen.vet` at a 30 s budget, 2026-12-04, OMP_NUM_THREADS=1,
-# one at a time, load average 4-8, at the screen's most rows (2,000):
-# 4,000 and 8,000 columns all reading a binary target 0.98 and 1.87 s;
-# 4,000 of 26 classes 2.79 s; 4,000 noise, gap or text 0.97-1.08 s; 10,000
-# on 100 rows 1.47 s. The binary line is 0.08 s + 2.24e-4 s a column, and a
-# class adds 1.88e-5 s a column: a quarter more, to two figures, is
-# DECLINE_SECONDS (class term out) and DECLINE_CLASS_SECONDS, fixed part
-# `SCAN_SECONDS`, over every decline measured (arcene 1.53 s against 3.76,
-# Bioresponse 0.47/1.49, isolet 0.31/1.53, har 0.26/1.21, each synthetic
-# one). Regression, not measured, bounds no column (`planning.bounded`).
+# (`planning.Scope.foresee`): arcene (80 rows, 9,897 columns) took 1.53 s. Wall
+# seconds of `screen.Vetting.vet` at a 30 s budget, 2026-12-04,
+# OMP_NUM_THREADS=1, one at a time, load average 4-8, at the screen's most rows
+# (2,000): 4,000 and 8,000 columns all reading a binary target 0.98 and 1.87 s;
+# 4,000 of 26 classes 2.79 s; 4,000 noise, gap or text 0.97-1.08 s; 10,000 on
+# 100 rows 1.47 s. The binary line is 0.08 s + 2.24e-4 s a column, and a class
+# adds 1.88e-5 s a column: a quarter more, to two figures, is DECLINE_SECONDS
+# (class term out) and DECLINE_CLASS_SECONDS, fixed part `SCAN_SECONDS`, over
+# every decline measured (arcene 1.53 s against 3.76, Bioresponse 0.47/1.49,
+# isolet 0.31/1.53, har 0.26/1.21, each synthetic one). Regression, not
+# measured, bounds no column (`planning.Account.bounded`).
 DECLINE_SECONDS = 2.3e-4
 DECLINE_CLASS_SECONDS = 2.4e-5
 # `spare` and `budget.Reserve.minimum` sum the same parts in other orders;
@@ -108,14 +108,14 @@ class Price:
         """Predicts the seconds of the leakage screen as it will run.
 
         The screen declines a scan before proposing anything when its shape
-        predicts more than its limit (`planning.foresee`), which is at least
-        `screen.undercut` of the columns it gets; when even that of `KEPT` of
-        them is over the share, it surely declines, at the price of the reading
-        that predicted it (`dismiss`).
+        predicts more than its limit (`planning.Scope.foresee`), which is at
+        least `screen.Cost.undercut` of the columns it gets; when even that of
+        `KEPT` of them is over the share, it surely declines, at the price of
+        the reading that predicted it (`dismiss`).
 
         Otherwise the screen may run; its own predictions (`foresee`, `reckon`,
         then the probe) decline any work over its limit. It is allotted the
-        smaller of its share (or `screen.bound`) and what the rest of the
+        smaller of its share (or `screen.Shape.bound`) and what the rest of the
         minimum run spares (`spare`), never under its least scan (that bound
         or `dismiss`): such a table is priced at the share, so refused, not
         squeezed to a sure decline. The run gives the screen this allotment
@@ -129,15 +129,23 @@ class Price:
 
         Returns:
             `dismiss` for a sure decline (`declines`); else `spare`, held
-            between the least scan and the smaller of `screen.bound` and the
-            share, or that smaller when `spare` is under the least scan.
+            between the least scan and the smaller of `screen.Shape.bound` and
+            the share, or that smaller when `spare` is under the least scan.
         """
         gone = Price.dismiss(columns, classes)
         if Price.declines(columns, budget):
             return gone
-        least = max(screen.undercut(math.ceil(KEPT * columns)), gone)
+        least = max(screen.Cost.undercut(math.ceil(KEPT * columns)), gone)
         limit = budget * screen.SCREEN_SHARE
-        full = max(min(screen.bound(rows, columns, classes), limit), gone)
+        full = max(
+            min(
+                screen.Shape(
+                    rows=rows, columns=columns, classes=classes
+                ).bound(),
+                limit,
+            ),
+            gone,
+        )
         room = Price.spare(rows, columns, classes, budget)
         if room < least:
             return full
@@ -152,9 +160,10 @@ class Price:
             budget: The run's time budget in seconds.
 
         Returns:
-            Whether even `screen.undercut` of `KEPT` of them is over its share.
+            Whether even `screen.Cost.undercut` of `KEPT` of them is over its
+            share.
         """
-        least = screen.undercut(math.ceil(KEPT * columns))
+        least = screen.Cost.undercut(math.ceil(KEPT * columns))
         return least > budget * screen.SCREEN_SHARE
 
     @staticmethod
@@ -331,7 +340,7 @@ class Price:
         """
         upper = Price.estimate(rows, columns, classes, budget)
         gone = Price.dismiss(columns, classes)
-        least = max(screen.undercut(math.ceil(KEPT * columns)), gone)
+        least = max(screen.Cost.undercut(math.ceil(KEPT * columns)), gone)
         priced = Price.sift(rows, columns, classes, budget)
         sifted = gone if Price.declines(columns, budget) else min(priced, least)
         central = Price.rest(rows, columns) / REST_MARGIN + sifted
@@ -363,7 +372,7 @@ class Price:
 
         Returns:
             `spare`, at least zero, when it is under the screen's share and
-            `screen.bound`; None when the screen keeps its share or surely
+            `screen.Shape.bound`; None when the screen keeps its share or surely
             declines whatever it is given.
         """
         data = spec.data
@@ -376,7 +385,10 @@ class Price:
         budget = spec.resources.budget
         room = Price.spare(rows, columns, classes, budget)
         limit = budget * screen.SCREEN_SHARE
-        full = min(screen.bound(rows, columns, classes), limit)
+        full = min(
+            screen.Shape(rows=rows, columns=columns, classes=classes).bound(),
+            limit,
+        )
         if Price.declines(columns, budget) or room >= full:
             return None
         return max(room, 0.0)

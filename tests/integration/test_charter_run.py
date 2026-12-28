@@ -73,7 +73,7 @@ def test_the_charter_artifacts_are_written_and_verifiable(
         "custody_log.jsonl",
     ):
         assert (folder / name).exists(), name
-    loaded = scmle.assurance.custody.manifest.restore(
+    loaded = scmle.assurance.custody.manifest.Manifest.decode(
         json.loads((folder / "split_manifest.json").read_text())
     )
     assert len(loaded.sha256) == 64
@@ -274,7 +274,9 @@ def test_a_stale_certificate_no_longer_keeps_a_suspect_field(
     # stale certificate is only reported.
     from scmle.assurance.admissibility import screen
 
-    monkeypatch.setattr(screen, "fingerprint", lambda: "0" * 64)
+    monkeypatch.setattr(
+        screen.Vetting, "fingerprint", staticmethod(lambda: "0" * 64)
+    )
     result = run(leaky_frame(binary_frame), tmp_path, inscribe(tmp_path))
 
     done = event(result.directory, "admissibility.completed")["data"]
@@ -387,8 +389,8 @@ def test_a_charter_run_writes_valid_stability_and_shift_reports(
 
     stability = json.loads((folder / "stability_report.json").read_text())
     shifted = json.loads((folder / "shift_report.json").read_text())
-    scmle.assurance.robustness.report.conform(stability)
-    scmle.assurance.robustness.report.validate(shifted)
+    scmle.assurance.robustness.report.Stability.check(stability)
+    scmle.assurance.robustness.report.Shift.check(shifted)
     # The default charter declares one implemented choice with one usable
     # option, so no finding can be called stable.
     assert stability["status"] == "not_evaluated"

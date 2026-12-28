@@ -105,7 +105,13 @@ def test_binomial_p_values_match_scipy_exact_tests():
             assert abs(value - float(less)) <= AGREEMENT, name
         floor = coverage_confirm.Choice.shortfall(covered, rows, rate)
         assert abs(floor - float(greater)) <= AGREEMENT
-        assert abs(design.mismatch(covered, rows, rate) - two) <= AGREEMENT
+        assert (
+            abs(
+                design.Allocation(probability=rate).mismatch(covered, rows)
+                - two
+            )
+            <= AGREEMENT
+        )
 
 
 def test_exact_binomial_tests_never_exceed_their_level_at_the_boundary():
@@ -118,7 +124,7 @@ def test_exact_binomial_tests_never_exceed_their_level_at_the_boundary():
         ).deficit(nominal=rate),
         "escalation": lambda c: escalation.binomial(c, rows, rate),
         "floor": lambda c: coverage_confirm.Choice.shortfall(c, rows, rate),
-        "srm": lambda c: design.mismatch(c, rows, rate),
+        "srm": lambda c: design.Allocation(probability=rate).mismatch(c, rows),
     }
     for name, test in tests.items():
         rejected = sum(test(int(c)) <= ALPHA for c in counts)
@@ -161,8 +167,11 @@ def test_permutation_p_values_match_scipy_on_the_same_null_draws():
         observed = -float(result.statistic)
         null = -numpy.asarray(result.null_distribution)
         expected = float(result.pvalue)
-        assert abs(leakage.significance(observed, null) - expected) <= 1e-12
-        found = shift.rank(observed, null)
+        assert (
+            abs(leakage.Fitting.significance(observed, null) - expected)
+            <= 1e-12
+        )
+        found = shift.Comparison.rank(observed, null)
         assert abs(found - expected) <= 1e-12
 
 
@@ -170,8 +179,8 @@ def test_permutation_p_values_are_valid_under_exchangeable_nulls():
     rng = numpy.random.default_rng(6)
     permutations = 99
     for name, function in {
-        "leakage": leakage.significance,
-        "shift": shift.rank,
+        "leakage": leakage.Fitting.significance,
+        "shift": shift.Comparison.rank,
     }.items():
         rejected = 0
         for ignored in range(RUNS):
@@ -224,7 +233,7 @@ def test_the_sample_ratio_check_is_valid_however_often_it_is_read():
     runs, steps, probability = 4000, 3000, 0.5
     counts = numpy.cumsum(rng.random((runs, steps)) < probability, axis=1)
     totals = numpy.arange(1, steps + 1)[None, :]
-    evidence = design.weigh(counts, totals, probability)
+    evidence = design.Allocation(probability=probability).weigh(counts, totals)
     crossed = (evidence.max(axis=1) >= -math.log(ALPHA)).mean()
     support_statistics.assert_rate_at_most(
         float(crossed), ALPHA, runs, "anytime sample-ratio check"

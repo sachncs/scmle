@@ -198,9 +198,9 @@ budget, to proceed). A table that needs more than 100,000 permutations is
 reported the same way. The statistics of the screen did not change; only the
 point at which it declines did, so the certificate is unchanged in content.
 Before declining, a scan over its limit stops the hypotheses that cannot be
-suspects (`report.settle`: a bound at or below the ceiling, or a skill column
+suspects (`report.Trial.settle`: a bound at or below the ceiling, or a skill column
 matched by the rest of its table; `tests/unit/test_leakage_settle.py::test_strong_columns_with_company_fit_a_tight_limit`). It does this when the predicted cost of
-settling (`settings.weighing`) fits, and declines only if the scan still does
+settling (`settings.Cost.settling`) fits, and declines only if the scan still does
 not fit; the report's notes name the settled hypotheses.
 
 ### Reproduce
@@ -452,7 +452,7 @@ seen twice against the most a sample from any population holds given those
 seen once and three times (`E[f2]^2 <= 1.5 E[f1] E[f3]`), so a table's own
 natural duplicates set its allowance.
 
-The rows it counts can include the test rows: `screen.vet` takes them as
+The rows it counts can include the test rows: `Vetting.vet` takes them as
 `counted`, every row the split saw. The test rows enter only as their
 records' multiplicity counts (`f1`, `f2`, `f3`); no value of theirs is
 fitted, and the skill, echo and missingness tests read the development

@@ -58,9 +58,9 @@ so duplicates of one real-world entity under different keys never straddle
 development and test. With a `reconcile` block the extracted views are
 compared with the totals it declares and with the source database itself,
 which is queried for the row count, the declared column sums and the key
-checksum of each declared view (`declared.survey`, built on
-`reconcile.crosscheck`), before anything is synthesized; a mismatch
-stops the run and names each quantity (`declared.require`).
+checksum of each declared view (`declared.Frames.survey`, built on
+`reconcile.Report.crosscheck`), before anything is synthesized; a mismatch
+stops the run and names each quantity (`declared.Report.require`).
 """
 
 import dataclasses
@@ -79,8 +79,10 @@ from scmle.assurance.ingest import budget
 from scmle.assurance.ingest import declared
 from scmle.assurance.ingest import entities
 from scmle.assurance.ingest import profile
-from scmle.assurance.ingest import synthesize
 import scmle.assurance.ingest.plan
+from scmle.assurance.ingest.synthesize import evaluation
+from scmle.assurance.ingest.synthesize import grammar
+from scmle.assurance.ingest.synthesize import selection
 from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.data.readers import connectors
@@ -94,18 +96,18 @@ IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 ORDER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(, ?[A-Za-z_][A-Za-z0-9_]*)*$")
 BATCH_ROWS = 1000
 # The view role each declared cardinality stands for.
-ROLES = {schema.MANY: synthesize.CHILD, schema.ONE: synthesize.PARENT}
+ROLES = {schema.MANY: grammar.CHILD, schema.ONE: grammar.PARENT}
 # The engine primitive that computes each synthesizer primitive; `std`,
 # `nunique` and `time_since_last` have none. A lookup is `last` over every
 # visible row, which is the synthesizer's definition of it.
 PRIMITIVES = {
-    synthesize.COUNT: engine.COUNT,
-    synthesize.SUM: engine.SUM,
-    synthesize.MEAN: engine.MEAN,
-    synthesize.MIN: engine.MIN,
-    synthesize.MAX: engine.MAX,
-    synthesize.LAST: engine.LAST,
-    synthesize.SLOPE: engine.TREND,
+    evaluation.COUNT: engine.COUNT,
+    evaluation.SUM: engine.SUM,
+    evaluation.MEAN: engine.MEAN,
+    evaluation.MIN: engine.MIN,
+    evaluation.MAX: engine.MAX,
+    evaluation.LAST: engine.LAST,
+    evaluation.SLOPE: engine.TREND,
 }
 # Largest relative (and absolute) difference allowed between a synthesized
 # feature and the engine's. Both sum the same float64 values in different
@@ -208,7 +210,7 @@ def role(entry: records.Layout) -> str:
     """
     cardinality = entry.get("cardinality")
     if cardinality is None:
-        return str(entry.get("role", synthesize.CHILD))
+        return str(entry.get("role", grammar.CHILD))
     if cardinality not in ROLES:
         raise errors.ConfigError(
             f"ingest plan cardinality {cardinality!r} is not one of "
@@ -296,11 +298,15 @@ def decode(record: dict[str, Any], spec: ingest.Ingestion) -> asof_view.Timing:
     """
     note = record.get("attestation")
     delay = record.get("delta_rec_days", spec.reconciliation)
-    return asof_view.Timing(
-        record["mode"],
-        record.get("known_column"),
-        None if record["mode"] == asof_view.NON_VERSIONED else float(delay),
-        None if note is None else provenance.Attestation.decode(note),
+    return asof_view.Timing.build(
+        mode=record["mode"],
+        recorded=record.get("known_column"),
+        delay=None
+        if record["mode"] == asof_view.NON_VERSIONED
+        else float(delay),
+        attestation=None
+        if note is None
+        else provenance.Attestation.decode(note),
     )
 
 
@@ -327,7 +333,7 @@ def read(entry: dict[str, Any], factory: Any) -> pandas.DataFrame:
         raise errors.ConfigError(f"ingest plan order_by {order!r} is invalid")
     query = f"SELECT * FROM {table} ORDER BY {order}"  # noqa: S608 -- identifier and ORDER-matched clause only # nosec B608
     connector = connectors.Database("sqlite://ingest", query, factory)
-    return profile.untorn(connector, BATCH_ROWS).frame
+    return profile.Reading.untorn(connector, BATCH_ROWS).frame
 
 
 def load(
@@ -380,15 +386,15 @@ def configure(
         violation=spec.tolerances.key,
         null=spec.tolerances.null,
         orphans=spec.tolerances.link,
-        declared=scmle.assurance.ingest.plan.declarations(
+        declared=scmle.assurance.ingest.plan.Config.declarations(
             plan_document.get("declared", [])
         ),
     )
     limits = budget.Budget(
-        spec.queries,
-        spec.scanned,
-        spec.seconds,
-        spec.features,
+        queries=spec.queries,
+        scanned=spec.scanned,
+        seconds=spec.seconds,
+        features=spec.features,
     )
     return settings, limits
 
@@ -422,17 +428,12 @@ def reconcile(
         )
         for entry in entries
     }
-    report = declared.reconcile(
-        frames_by_name,
-        expectation,
-        spec.reconciliation,
+    extracted = declared.Frames(
+        frames=frames_by_name, tolerance=spec.reconciliation
     )
-    report["source_checks"] = declared.survey(
-        frames_by_name,
-        tables_by_name,
-        expectation,
-        factory,
-        spec.reconciliation,
+    report = extracted.reconcile(expectation)
+    report["source_checks"] = extracted.survey(
+        tables_by_name, expectation, factory
     )
     report["source_passed"] = all(c["passed"] for c in report["source_checks"])
     return report
@@ -463,10 +464,10 @@ def assemble(
         )
     ]
     sources = [
-        synthesize.Source(
-            view,
-            entry.get("target_key", entry["key"]),
-            role(entry),
+        grammar.Source(
+            view=view,
+            anchor=entry.get("target_key", entry["key"]),
+            role=role(entry),
         )
         for view, entry in zip(views, plan_document["views"], strict=True)
     ]
@@ -477,7 +478,7 @@ def assemble(
         )
     ]
     nests = [
-        synthesize.Nest(sources[n["mid"]], leaf, n["mid_id"])
+        grammar.Nest(mid=sources[n["mid"]], leaf=leaf, link=n["mid_id"])
         for leaf, n in zip(leaves, plan_document.get("nests", []), strict=True)
     ]
     return views, sources, leaves, nests
@@ -508,7 +509,7 @@ def timing(view: asof_view.View) -> schema.Table | None:
 
 
 def reason(
-    feature: synthesize.Feature, tables: list[schema.Table | None]
+    feature: grammar.Feature, tables: list[schema.Table | None]
 ) -> str | None:
     """Why the engine cannot recompute a synthesized feature.
 
@@ -529,11 +530,11 @@ def reason(
 
 
 def confirm(
-    found: synthesize.Selection,
+    found: selection.Selection,
     targets: pandas.DataFrame,
     moment: str,
-    sources: list[synthesize.Source],
-    nests: list[synthesize.Nest],
+    sources: list[grammar.Source],
+    nests: list[grammar.Nest],
     extracts: list[pandas.DataFrame],
     spec: ingest.Ingestion,
 ) -> dict[str, Any]:
@@ -561,7 +562,9 @@ def confirm(
         InputError: If a target row has no moment.
     """
     tables = [timing(s.view) for s in sources]
-    kept = synthesize.propose(sources, nests, spec.windows)
+    kept = grammar.Grammar(
+        sources=sources, nests=nests, windows=spec.windows
+    ).propose()
     kept = [f for f in kept if f.name in found.frame.columns]
     unchecked = {f.name: r for f in kept if (r := reason(f, tables))}
     checked = [f for f in kept if f.name not in unchecked]
@@ -720,26 +723,28 @@ def synthesis(
     report = None
     if spec.reconcile is not None:
         report = reconcile(entries, extracts, spec, spec.reconcile, factory)
-        declared.require(report)
+        declared.Report(document=report).require()
     views, sources, leaves, nests = assemble(
         plan_document, factory, spec, extracts
     )
     targets = frame[[key, moment]].reset_index(drop=True)
-    found = synthesize.synthesize(
-        targets,
-        moment,
-        sources,
-        nests,
-        lag_days=spec.lag,
+    found = selection.Selection.synthesize(
+        evaluation.Context(
+            targets=targets,
+            moment=moment,
+            sources=sources,
+            nests=nests,
+            lag=spec.lag,
+        ),
         windows=spec.windows,
-        max_features=spec.features,
+        cap=spec.features,
         strict=spec.strict,
     )
     count = len(plan_document["views"])
     checks = confirm(
         found, targets, moment, sources, nests, extracts[:count], spec
     )
-    table = synthesize.lineage(found, spec.lag, [*views, *leaves])
+    table = found.lineage(spec.lag, [*views, *leaves])
     return deliver(found, table, report, {**summary, "engine": checks})
 
 
@@ -771,10 +776,14 @@ def resolve(
             "run table lacks"
         )
     records = frame.reset_index(drop=True)
-    found = entities.resolve(
-        records,
-        [entities.Field(f.name, f.fuzzy) for f in spec.fields],
-        [entities.Pass(p.field, p.kind, p.size) for p in spec.passes],
-    )
+    found = entities.Resolver(
+        fields=[
+            entities.Field(name=f.name, fuzzy=f.fuzzy) for f in spec.fields
+        ],
+        passes=[
+            entities.Pass.build(kind=p.kind, field=p.field, size=p.size)
+            for p in spec.passes
+        ],
+    ).resolve(records)
     groups = pandas.Series(found.groups, index=frame.index, name=spec.column)
     return groups, {**found.encode(), "group_column": spec.column}

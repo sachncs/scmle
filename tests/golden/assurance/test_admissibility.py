@@ -46,13 +46,13 @@ class World:
     @staticmethod
     def attestation(scope=SCOPE, date="2026-01-01", expires="2026-12-31"):
         return provenance.Attestation(
-            "A. Owner",
-            "data owner",
-            "recorded before the moment",
-            "ticket DATA-1",
-            date,
-            scope,
-            expires,
+            attestor="A. Owner",
+            role="data owner",
+            statement="recorded before the moment",
+            evidence="ticket DATA-1",
+            date=date,
+            scope=scope,
+            expires=expires,
         )
 
     @staticmethod
@@ -66,7 +66,7 @@ class World:
             ("Y", "C"),
             ("W", "Z"),
         ]
-        return dag.Dag.build(edges, "expert", extra_nodes=["V"])
+        return dag.Dag.build(edges, "expert", isolated=["V"])
 
     @staticmethod
     def frame(rows=300, seed=0):
@@ -84,56 +84,60 @@ class World:
 
     @staticmethod
     def pedigrees():
-        lag = provenance.Lead(provenance.Cutoff.LAG, 3600.0)
-        stamp = provenance.Lead(provenance.Cutoff.TIMESTAMP, 0.0)
-        unknown = provenance.Lead(provenance.Cutoff.UNKNOWN, None)
+        lag = provenance.Lead(kind=provenance.Cutoff.LAG, seconds=3600.0)
+        stamp = provenance.Lead(kind=provenance.Cutoff.TIMESTAMP, seconds=0.0)
+        unknown = provenance.Lead(kind=provenance.Cutoff.UNKNOWN, seconds=None)
         return (
             provenance.Pedigree(
-                "T",
-                provenance.Origin.INSTRUMENT,
-                "sensor",
-                provenance.Stamp.EVENT_TIME,
-                provenance.Overwritten.NEVER,
-                ("v1",),
-                stamp,
-                provenance.Provenance.LOG,
-                provenance.Availability.YES,
-                reconstruction=provenance.Reconstruction(50, 0, 0.0),
+                name="T",
+                origin=provenance.Origin.INSTRUMENT,
+                writer="sensor",
+                stamp=provenance.Stamp.EVENT_TIME,
+                overwritten=provenance.Overwritten.NEVER,
+                definitions=("v1",),
+                lead=stamp,
+                provenance=provenance.Provenance.LOG,
+                availability=provenance.Availability.YES,
+                reconstruction=provenance.Reconstruction(
+                    rows=50, mismatched=0, tolerance=0.0
+                ),
             ),
             provenance.Pedigree(
-                "Z",
-                provenance.Origin.DERIVED,
-                "etl",
-                provenance.Stamp.BATCH_TIME,
-                provenance.Overwritten.ON_UPDATE,
-                (),
-                lag,
-                provenance.Provenance.ATTESTED,
-                provenance.Availability.YES,
-                World.attestation(),
+                name="Z",
+                origin=provenance.Origin.DERIVED,
+                writer="etl",
+                stamp=provenance.Stamp.BATCH_TIME,
+                overwritten=provenance.Overwritten.ON_UPDATE,
+                definitions=(),
+                lead=lag,
+                provenance=provenance.Provenance.ATTESTED,
+                availability=provenance.Availability.YES,
+                attestation=World.attestation(),
             ),
             provenance.Pedigree(
-                "M",
-                provenance.Origin.MANUAL,
-                "clerk",
-                provenance.Stamp.UNKNOWN,
-                provenance.Overwritten.UNKNOWN,
-                (),
-                unknown,
-                provenance.Provenance.NONE,
-                provenance.Availability.UNKNOWN,
+                name="M",
+                origin=provenance.Origin.MANUAL,
+                writer="clerk",
+                stamp=provenance.Stamp.UNKNOWN,
+                overwritten=provenance.Overwritten.UNKNOWN,
+                definitions=(),
+                lead=unknown,
+                provenance=provenance.Provenance.NONE,
+                availability=provenance.Availability.UNKNOWN,
             ),
             provenance.Pedigree(
-                "C",
-                provenance.Origin.SYSTEM_DEFAULT,
-                "app",
-                provenance.Stamp.EVENT_TIME,
-                provenance.Overwritten.NEVER,
-                (),
-                stamp,
-                provenance.Provenance.LOG,
-                provenance.Availability.NO,
-                reconstruction=provenance.Reconstruction(100, 2, 0.05),
+                name="C",
+                origin=provenance.Origin.SYSTEM_DEFAULT,
+                writer="app",
+                stamp=provenance.Stamp.EVENT_TIME,
+                overwritten=provenance.Overwritten.NEVER,
+                definitions=(),
+                lead=stamp,
+                provenance=provenance.Provenance.LOG,
+                availability=provenance.Availability.NO,
+                reconstruction=provenance.Reconstruction(
+                    rows=100, mismatched=2, tolerance=0.05
+                ),
             ),
         )
 
@@ -141,12 +145,15 @@ class World:
 class TestAsof:
     def test_recall(self, golden):
         rows, log = World.log()
-        joined = asof.recall(rows, log, "key", "moment", "written_at", "value")
+        changes = asof.Changelog(
+            log=log, key="key", stamp="written_at", value="value"
+        )
+        joined = changes.recall(rows, "moment")
         golden.check(
             "admissibility_asof",
             {
-                "convert": asof.convert(pandas.Series([3.0, 1.5])),
-                "convert_dates": asof.convert(
+                "convert": asof.Changelog.seconds(pandas.Series([3.0, 1.5])),
+                "convert_dates": asof.Changelog.seconds(
                     pandas.Series(
                         pandas.to_datetime(
                             ["2026-01-01T00:00", "2026-03-01T12:00"]
@@ -154,14 +161,14 @@ class TestAsof:
                     )
                 ),
                 "convert_text": golden.outcome(
-                    asof.convert, pandas.Series(["a"])
+                    asof.Changelog.seconds, pandas.Series(["a"])
                 ),
                 "recall": joined,
-                "agrees": asof.agrees(rows["stored"], joined["reconstructed"]),
-                "classify": asof.classify(rows["stored"], joined),
-                "disagree": asof.disagree(
-                    rows, log, "key", "moment", "stored", "written_at", "value"
+                "agrees": asof.Status.agrees(
+                    rows["stored"], joined["reconstructed"]
                 ),
+                "classify": asof.Status.classify(rows["stored"], joined),
+                "disagree": changes.disagree(rows, "moment", "stored"),
             },
         )
 
@@ -169,12 +176,18 @@ class TestAsof:
 class TestAttestations:
     def test_apply(self, golden, tmp_path):
         items = [
-            attestations.Affidavit("copy", World.attestation(), 3600.0),
             attestations.Affidavit(
-                "other", World.attestation(scope="elsewhere"), 0.0
+                column="copy", attestation=World.attestation(), seconds=3600.0
             ),
             attestations.Affidavit(
-                "late", World.attestation(expires="2026-02-01"), 1.0
+                column="other",
+                attestation=World.attestation(scope="elsewhere"),
+                seconds=0.0,
+            ),
+            attestations.Affidavit(
+                column="late",
+                attestation=World.attestation(expires="2026-02-01"),
+                seconds=1.0,
             ),
         ]
         document = {
@@ -217,18 +230,22 @@ class TestAttestations:
                 "field": items[0].field(),
                 "to_dict": items[0].encode(),
                 "from_dict": attestations.Affidavit.decode(items[0].encode()),
-                "load": attestations.load(path),
-                "load_legacy": golden.outcome(attestations.load, old),
-                "load_duplicate": golden.outcome(attestations.load, duplicate),
-                "load_missing": golden.outcome(
-                    attestations.load, tmp_path / "absent.json"
+                "load": attestations.Affidavit.load(path),
+                "load_legacy": golden.outcome(attestations.Affidavit.load, old),
+                "load_duplicate": golden.outcome(
+                    attestations.Affidavit.load, duplicate
                 ),
-                "apply": attestations.apply(items, SCOPE, "2026-06-01"),
+                "load_missing": golden.outcome(
+                    attestations.Affidavit.load, tmp_path / "absent.json"
+                ),
+                "apply": attestations.Applied.apply(items, SCOPE, "2026-06-01"),
                 "apply_bad_day": golden.outcome(
-                    attestations.apply, items, SCOPE, "June"
+                    attestations.Applied.apply, items, SCOPE, "June"
                 ),
                 "bad_record": golden.outcome(
-                    attestations.Affidavit, "", World.attestation(), 1.0
+                    lambda: attestations.Affidavit(
+                        column="", attestation=World.attestation(), seconds=1.0
+                    )
                 ),
             },
         )
@@ -237,7 +254,6 @@ class TestAttestations:
 class TestDag:
     def test_queries(self, golden):
         graph = World.graph()
-        edges = graph.edges
         nodes = graph.nodes
         golden.check(
             "admissibility_dag",
@@ -268,14 +284,14 @@ class TestDag:
                 "cycle": golden.outcome(
                     dag.Dag.build, [("a", "b"), ("b", "a")], "t"
                 ),
-                "successors": dag.successors(edges),
-                "ancestry": dag.ancestry(edges),
-                "reach": dag.reach({"W"}, dag.successors(edges)),
+                "successors": graph.successors(),
+                "ancestry": graph.ancestry(),
+                "reach": dag.Dag.reach({"W"}, graph.successors()),
                 "separated": [
-                    dag.separated(nodes, edges, {"T"}, {"Y"}, {"Z", "M"}),
-                    dag.separated(nodes, edges, {"T"}, {"Y"}, {"Z"}),
-                    dag.separated(nodes, edges, {"W"}, {"T"}, {"Z"}),
-                    dag.separated(nodes, edges, {"Z"}, {"M"}, {"T", "C"}),
+                    graph.separated({"T"}, {"Y"}, {"Z", "M"}),
+                    graph.separated({"T"}, {"Y"}, {"Z"}),
+                    graph.separated({"W"}, {"T"}, {"Z"}),
+                    graph.separated({"Z"}, {"M"}, {"T", "C"}),
                 ],
             },
         )
@@ -292,36 +308,40 @@ class TestIndependence:
             }
         )
         graph = World.graph()
-        statements, skipped = independence.entail(graph)
-        report = independence.falsify(graph, frame, run_seed=3)
-        wrong = dag.Dag.build([("T", "Y"), ("W", "Y")], "t", extra_nodes=["Z"])
+        statements, skipped = independence.Statement.entail(graph)
+        report = independence.Falsification.falsify(graph, frame, seed=3)
+        wrong = dag.Dag.build([("T", "Y"), ("W", "Y")], "t", isolated=["Z"])
         golden.check(
             "admissibility_independence",
             {
-                "residuals": independence.residuals(
+                "residuals": independence.Independence.residuals(
                     frame[["Y"]].to_numpy()[:6], frame[["Z"]].to_numpy()[:6]
                 ),
-                "correlate": independence.correlate(frame, "T", "Y", ["Z"]),
-                "fisher_z": independence.fisher_z(frame, "W", "T", ["Z"]),
-                "stratified_chi2": independence.stratified_chi2(
+                "correlate": independence.Independence.correlate(
+                    frame, "T", "Y", ["Z"]
+                ),
+                "fisher_z": independence.Independence.fisher(
+                    frame, "W", "T", ["Z"]
+                ),
+                "stratified_chi2": independence.Independence.stratified(
                     nominal, "a", "b", ["c"]
                 ),
                 "nominal": [
-                    independence.nominal(nominal["a"]),
-                    independence.nominal(frame["T"]),
+                    independence.Independence.nominal(nominal["a"]),
+                    independence.Independence.nominal(frame["T"]),
                 ],
                 "test": [
-                    independence.test(frame, "W", "Y", ["Z"]),
-                    independence.test(nominal, "a", "c", []),
+                    independence.Independence.test(frame, "W", "Y", ["Z"]),
+                    independence.Independence.test(nominal, "a", "c", []),
                 ],
                 "entail": [statements, skipped],
                 "falsify": report,
                 "falsified": report.falsified,
                 "checks": report.checks,
-                "describe": independence.describe(report),
-                "wrong": independence.describe(
-                    independence.falsify(wrong, frame, run_seed=1)
-                ),
+                "describe": report.describe(),
+                "wrong": independence.Falsification.falsify(
+                    wrong, frame, seed=1
+                ).describe(),
                 "statement": [s.text() for s in statements],
             },
         )
@@ -339,16 +359,20 @@ class TestPlants:
         )
         numbers = frame.assign(y=rng.normal(size=40))
         out = {
-            "names": plants.names(["a", "b", "y"]),
-            "copy": plants.copy(frame, 1),
-            "table": plants.table(frame, "y", 2, False),
-            "table_continuous": plants.table(numbers, "y", 2, True),
+            "names": plants.Plants.names(["a", "b", "y"]),
+            "copy": plants.Plants(seed=1).copy(frame),
+            "table": plants.Plants(seed=2, continuous=False).table(frame, "y"),
+            "table_continuous": plants.Plants(seed=2, continuous=True).table(
+                numbers, "y"
+            ),
         }
         for defect in plants.DEFECTS:
-            out[f"plant_{defect}"] = plants.plant(frame["y"], defect, 3, False)
-            out[f"plant_{defect}_continuous"] = plants.plant(
-                numbers["y"], defect, 3, True
-            )
+            out[f"plant_{defect}"] = plants.Plants(
+                seed=3, continuous=False
+            ).plant(frame["y"], defect)
+            out[f"plant_{defect}_continuous"] = plants.Plants(
+                seed=3, continuous=True
+            ).plant(numbers["y"], defect)
         classes = plants.Classes(frame["y"], numpy.random.default_rng(5))
         out["classes_encode"] = classes.encode(frame["y"])
         golden.check("admissibility_plants", out)
@@ -363,8 +387,10 @@ class TestProvenance:
         golden.check(
             "admissibility_provenance",
             {
-                "parse": provenance.parse("2026-02-03", "d"),
-                "parse_bad": golden.outcome(provenance.parse, "3 Feb", "d"),
+                "parse": provenance.Attestation.parse("2026-02-03", "d"),
+                "parse_bad": golden.outcome(
+                    provenance.Attestation.parse, "3 Feb", "d"
+                ),
                 "lead": [
                     provenance.Lead.unknown(),
                     records[1].lead.given,
@@ -386,7 +412,7 @@ class TestProvenance:
                 "from_dict": [
                     provenance.Pedigree.decode(r.encode()) for r in records
                 ],
-                "undeclared": provenance.undeclared("X"),
+                "undeclared": provenance.Pedigree.undeclared("X"),
                 "table": table,
                 "covering_get": table.get("X"),
                 "get_missing": golden.outcome(table.get, "nope"),
@@ -401,34 +427,46 @@ class TestProvenance:
 class TestReconciliation:
     def test_reconcile(self, golden):
         explanation = reconciliation.Explanation(
-            reconciliation.Mechanism.FILTER, "test rows dropped", 5.0, "ops"
+            mechanism=reconciliation.Mechanism.FILTER,
+            detail="test rows dropped",
+            amount=5.0,
+            attestor="ops",
         )
         items = [
-            reconciliation.Item("rows", 100.0, 100.0, "warehouse"),
             reconciliation.Item(
-                "revenue", 95.0, 100.0, "ledger", (explanation,)
+                name="rows", extract=100.0, source=100.0, origin="warehouse"
             ),
-            reconciliation.Item("orders", 80.0, 100.0, "ledger"),
             reconciliation.Item(
-                "late",
-                99.5,
-                100.0,
-                "ledger",
-                (
+                name="revenue",
+                extract=95.0,
+                source=100.0,
+                origin="ledger",
+                explanations=(explanation,),
+            ),
+            reconciliation.Item(
+                name="orders", extract=80.0, source=100.0, origin="ledger"
+            ),
+            reconciliation.Item(
+                name="late",
+                extract=99.5,
+                source=100.0,
+                origin="ledger",
+                explanations=(
                     reconciliation.Explanation(
-                        reconciliation.Mechanism.LATE_ARRIVAL, "lag", 0.2
+                        mechanism=reconciliation.Mechanism.LATE_ARRIVAL,
+                        detail="lag",
+                        amount=0.2,
                     ),
                 ),
             ),
         ]
-        result = reconciliation.reconcile(items, tolerance=0.01)
+        result = reconciliation.Reconciliation.reconcile(items, 0.01)
         golden.check(
             "admissibility_reconciliation",
             {
                 "gap": [i.gap for i in items],
-                "settle": [reconciliation.settle(i) for i in items],
-                "settle_tolerant": reconciliation.settle(
-                    items[3],
+                "settle": [i.settle() for i in items],
+                "settle_tolerant": items[3].settle(
                     0.01,
                     certificates.Authority.GATING,
                     qualification.Subset.EXPLORATION,
@@ -457,43 +495,38 @@ class TestRules:
         for mode in rules.Mode:
             for record in records:
                 key = f"{mode.value}_{record.name}"
-                out[f"diagnose_{key}"] = rules.diagnose(record, 60.0)
-                timing = rules.clock(
-                    record,
-                    mode,
-                    60.0,
-                    TODAY,
-                    False,
-                    certificates.Authority.DESCRIPTIVE,
+                out[f"diagnose_{key}"] = rules.Rule(lag=60.0).diagnose(record)
+                timing = rules.Rule(
+                    mode=mode, lag=60.0, today=TODAY
+                ).forecastable(
+                    record, False, certificates.Authority.DESCRIPTIVE
                 )
                 out[f"clock_{key}"] = timing
-                out[f"forecastable_{key}"] = rules.forecastable(
-                    record, mode, 7200.0, TODAY
+                out[f"forecastable_{key}"] = rules.Rule(
+                    mode=mode, lag=7200.0, today=TODAY
+                ).forecastable(record)
+                out[f"trace_{key}"] = rules.Rule(mode=mode).trace(
+                    timing, record.name, graph, "T", "Y"
                 )
-                out[f"trace_{key}"] = rules.trace(
-                    timing, record.name, graph, "T", "Y", mode
-                )
-                out[f"adjudicate_{key}"] = rules.adjudicate(
+                out[f"adjudicate_{key}"] = rules.Rule(mode=mode).adjudicate(
                     record,
                     graph,
                     "T",
                     "Y",
-                    mode,
                     suspect=True,
-                    leakage_gate=certificates.Authority.GATING,
+                    gate=certificates.Authority.GATING,
                 )
-        predictive = rules.build(
+        predictive = rules.Admissibility.build(
             table,
             "predictive",
-            today=TODAY,
+            rules.Rule(today=TODAY),
             suspects={"Z": True},
-            leakage_gate={"Z": certificates.Authority.GATING},
+            gates={"Z": certificates.Authority.GATING},
         )
-        causal = rules.build(
+        causal = rules.Admissibility.build(
             table,
             "causal",
-            rules.Mode.PERMISSIVE,
-            today=TODAY,
+            rules.Rule(mode=rules.Mode.PERMISSIVE, today=TODAY),
             graph=graph,
             treatment="T",
             outcome="Y",
@@ -501,9 +534,13 @@ class TestRules:
         out.update(
             {
                 "authority": [
-                    rules.authority(certificates.Authority.GATING, "x"),
-                    rules.authority({"x": certificates.Authority.GATING}, "x"),
-                    rules.authority({"x": certificates.Authority.GATING}, "y"),
+                    certificates.Authority.GATING,
+                    {"x": certificates.Authority.GATING}.get(
+                        "x", certificates.Authority.DESCRIPTIVE
+                    ),
+                    {"x": certificates.Authority.GATING}.get(
+                        "y", certificates.Authority.DESCRIPTIVE
+                    ),
                 ],
                 "build_predictive": predictive,
                 "build_causal": causal,
@@ -514,7 +551,9 @@ class TestRules:
                 "decision": rules.Decision.decode(
                     predictive.decisions[0].encode()
                 ),
-                "bad_kind": golden.outcome(rules.build, table, "nonsense"),
+                "bad_kind": golden.outcome(
+                    rules.Admissibility.build, table, "nonsense", rules.Rule()
+                ),
             }
         )
         golden.check("admissibility_rules", out)
