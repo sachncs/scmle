@@ -1,9 +1,11 @@
 """Explaining predictions, recourse and what to label next."""
 
+import abc
 import functools
 import logging
 import pathlib
 from typing import Any
+from typing import ClassVar
 from typing import TYPE_CHECKING
 
 import numpy
@@ -23,7 +25,74 @@ BINARY_CLASSES = 2
 logger = logging.getLogger(__name__)
 
 
-class Label:
+class Goal(abc.ABC):
+    """What a bundle's output is judged by: a class label or a value range.
+
+    Each subclass registers under `labelled`, whether the bundle predicts
+    classes, and supplies the output `Explanation.explain` explains and the
+    goal `Explanation.counterfactual` searches for.
+    """
+
+    registry: ClassVar[dict[bool, type["Goal"]]] = {}
+    labelled: ClassVar[bool]
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a goal under whether it is about classes.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        Goal.registry[cls.labelled] = cls
+
+    @abc.abstractmethod
+    def __init__(self, bundle: core.Core, desired: Any) -> None:
+        """Binds the bundle and the wanted outcome.
+
+        Args:
+            bundle: The bundle that predicts.
+            desired: The wanted outcome.
+        """
+
+    @classmethod
+    @abc.abstractmethod
+    def scorer(
+        cls, bundle: "Explanation", label: Any
+    ) -> "Callable[[pandas.DataFrame], numpy.ndarray]":
+        """The output of prepared rows that `Explanation.explain` explains.
+
+        Args:
+            bundle: The bundle that predicts.
+            label: The class to explain, or None.
+
+        Returns:
+            A function from prepared rows to one score per row.
+        """
+
+    @abc.abstractmethod
+    def progress(self, rows: pandas.DataFrame) -> numpy.ndarray:
+        """Measures how close rows are to the wanted outcome.
+
+        Args:
+            rows: Candidate rows.
+
+        Returns:
+            One score per row; higher is closer.
+        """
+
+    @abc.abstractmethod
+    def reached(self, rows: pandas.DataFrame) -> numpy.ndarray:
+        """Tests whether rows reach the wanted outcome.
+
+        Args:
+            rows: Candidate rows.
+
+        Returns:
+            A boolean per row.
+        """
+
+
+class Label(Goal):
     """A wanted class label, the goal of a classifier's recourse search.
 
     Attributes:
@@ -32,16 +101,53 @@ class Label:
         column: Its probability column.
     """
 
+    labelled = True
+
     def __init__(self, bundle: core.Core, desired: Any) -> None:
         """Binds the bundle and the wanted class.
 
         Args:
             bundle: The bundle that predicts.
             desired: The wanted class label, one of the bundle's classes.
+
+        Raises:
+            ArtifactError: If `desired` is not one of the bundle's classes.
         """
+        classes = list(bundle.schema.classes or ())
+        if desired not in classes:
+            logger.debug("recourse refused: %r is not a class", desired)
+            raise errors.ArtifactError(f"{desired!r} is not one of {classes}")
         self.bundle = bundle
         self.desired = desired
-        self.column = list(bundle.schema.classes or ()).index(desired)
+        self.column = classes.index(desired)
+
+    @classmethod
+    def scorer(
+        cls, bundle: "Explanation", label: Any
+    ) -> "Callable[[pandas.DataFrame], numpy.ndarray]":
+        """The probability of one class, the output a classifier explains.
+
+        Args:
+            bundle: The bundle that predicts.
+            label: The class to explain; the positive class when None.
+
+        Returns:
+            `Explanation.chance` bound to the class's probability column.
+
+        Raises:
+            ArtifactError: If `label` is None and the model does not have
+                exactly two classes. A `label` that is not a class raises
+                `ValueError` from the lookup.
+        """
+        classes = list(bundle.classes or ())
+        if label is None:
+            if len(classes) != BINARY_CLASSES:
+                logger.debug("explanation refused: no class_label")
+                raise errors.ArtifactError(
+                    "a multiclass model needs class_label to explain"
+                )
+            label = classes[1]
+        return functools.partial(bundle.chance, column=classes.index(label))
 
     def progress(self, rows: pandas.DataFrame) -> numpy.ndarray:
         """Measures how close rows are to the wanted class.
@@ -69,7 +175,7 @@ class Label:
         return matches
 
 
-class Range:
+class Range(Goal):
     """A wanted range of values, the goal of a regressor's recourse search.
 
     Attributes:
@@ -77,6 +183,8 @@ class Range:
         low: The lowest wanted value.
         high: The highest wanted value.
     """
+
+    labelled = False
 
     def __init__(self, bundle: core.Core, desired: Any) -> None:
         """Binds the bundle and the wanted range.
@@ -87,6 +195,26 @@ class Range:
         """
         self.bundle = bundle
         self.low, self.high = desired
+
+    @classmethod
+    def scorer(
+        cls,
+        bundle: "Explanation",
+        label: Any,  # noqa: ARG003 -- override point: only classes are labelled
+    ) -> "Callable[[pandas.DataFrame], numpy.ndarray]":
+        """The predicted value, the output a regressor explains.
+
+        Args:
+            bundle: The bundle that predicts.
+            label: Ignored; a value has no class.
+
+        Returns:
+            The pipeline's `predict`.
+        """
+        predict: Callable[[pandas.DataFrame], numpy.ndarray] = (
+            bundle.pipeline.predict
+        )
+        return predict
 
     def progress(self, rows: pandas.DataFrame) -> numpy.ndarray:
         """Measures how close rows are to the wanted range.
@@ -153,23 +281,10 @@ class Explanation(core.Core):
         """
         rows = self.prepare(data, mapping)
         reference = self.prepare(background, mapping)
-        score: Callable[[pandas.DataFrame], numpy.ndarray]
-        if self.schema.task == "regression":
-            score = self.pipeline.predict
-        else:
-            classes = list(self.classes or ())
-            if class_label is None:
-                if len(classes) != BINARY_CLASSES:
-                    raise errors.ArtifactError(
-                        "a multiclass model needs class_label to explain"
-                    )
-                class_label = classes[1]
-            score = functools.partial(
-                self.chance, column=classes.index(class_label)
-            )
-        return local.Occlusion(score, self.schema.features).explain(
-            rows, reference
-        )
+        goal = Goal.registry[self.schema.task != "regression"]
+        return local.Occlusion(
+            goal.scorer(self, class_label), self.schema.features
+        ).explain(rows, reference)
 
     def chance(self, frame: pandas.DataFrame, column: int) -> numpy.ndarray:
         """Scores prepared rows for one class, the output `explain` explains.
@@ -229,15 +344,7 @@ class Explanation(core.Core):
             raise errors.ArtifactError("give exactly one row")
         reference = self.read(background)
         fixed = {c: frame.iloc[0][c] for c in frame.columns}
-        goal: Label | Range
-        if self.schema.classes is not None:
-            if desired not in self.schema.classes:
-                raise errors.ArtifactError(
-                    f"{desired!r} is not one of {list(self.schema.classes)}"
-                )
-            goal = Label(self, desired)
-        else:
-            goal = Range(self, desired)
+        goal = Goal.registry[self.schema.classes is not None](self, desired)
         search = scmle.explainability.counterfactual.Recourse(
             goal.progress,
             goal.reached,

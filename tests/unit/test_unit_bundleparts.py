@@ -31,6 +31,7 @@ from scmle.contracts import data
 from scmle.contracts import errors
 from scmle.contracts import tasks
 import scmle.evaluation.conformal
+from scmle.models import thresholds
 import scmle.models.registry
 from scmle.preparation import preprocessing
 
@@ -249,6 +250,18 @@ def test_describe_records_the_columns_classes_and_categories(binary):
     assert schema.task == "binary_classification"
     assert schema.digests == {}
     assert schema.optional == ()
+
+
+def test_describe_records_a_group_thresholds_column_as_optional(binary):
+    bundle, features = binary[0], binary[1]
+    grouped = thresholds.Segmenter(
+        bundle.pipeline, "cat", thresholds.Grouper(), {"a": 0.4}, 0.5
+    )
+    training = model.Training(
+        plan=PLAN, features=features, target="y", task="binary"
+    )
+    assert training.describe(grouped).optional == ("cat",)
+    assert training.describe(bundle.pipeline).optional == ()
 
 
 def test_describe_caps_the_known_categories(monkeypatch, binary):
@@ -810,6 +823,35 @@ def test_a_range_goal_scores_the_distance_outside_it(regressor):
     edge = explanation.Range(bundle, (values[1], values[1]))
     assert edge.reached(rows).tolist() == [False, True, False]
     assert edge.progress(rows)[1] == 0.0
+
+
+def test_the_goal_follows_whether_the_bundle_predicts_classes(
+    binary, regressor
+):
+    assert explanation.Goal.registry == {
+        True: explanation.Label,
+        False: explanation.Range,
+    }
+    with pytest.raises(errors.ArtifactError, match="is not one of"):
+        explanation.Label(binary[0], "maybe")
+    rows = regressor[1].head(3)
+    score = explanation.Range.scorer(regressor[0], None)
+    numpy.testing.assert_allclose(
+        score(rows), regressor[0].pipeline.predict(rows)
+    )
+
+
+def test_a_label_scorer_needs_a_class_beyond_two_classes(binary):
+    bundle = binary[0]
+    rows = binary[1].head(3)
+    default = explanation.Label.scorer(bundle, None)(rows)
+    numpy.testing.assert_allclose(default, bundle.predict_proba(rows)[:, 1])
+    first = explanation.Label.scorer(bundle, 0)(rows)
+    numpy.testing.assert_allclose(first, bundle.predict_proba(rows)[:, 0])
+    many = dataclasses.replace(bundle.schema, classes=(0, 1, 2))
+    bundle.schema = many
+    with pytest.raises(errors.ArtifactError, match="needs class_label"):
+        explanation.Label.scorer(bundle, None)
 
 
 def test_the_bundle_path_helpers_take_paths(binary, tmp_path):

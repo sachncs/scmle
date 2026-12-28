@@ -26,7 +26,6 @@ import scmle.contracts.data
 import scmle.data.reference
 from scmle.evaluation import dirichlet
 from scmle.evaluation import reliability
-from scmle.models import thresholds
 
 PARITY_TOLERANCE = 1e-9
 DIRICHLET_MIN_CLASSES = 3
@@ -107,7 +106,9 @@ class Training:
             `MAX_KNOWN_CATEGORIES` of its sorted training categories; a level
             seen fewer than `artifacts.FLOOR` times is kept as its keyed token
             (`artifacts.Cloak.conceal`), and the schema's `salt` is the key
-            when any token is kept.
+            when any token is kept. The optional columns are the pipeline's
+            `optional` (a threshold wrapper's), none for a plain
+            scikit-learn pipeline.
         """
         plan = self.plan
         computed = plan.engineered
@@ -143,11 +144,7 @@ class Training:
             group=self.group,
             time=self.time,
             targets=tuple(getattr(pipeline, "target_columns", ())),
-            optional=(
-                (pipeline.column,)
-                if isinstance(pipeline, thresholds.Segmenter)
-                else ()
-            ),
+            optional=tuple(getattr(pipeline, "optional", ())),
             salt=salt,
         )
 

@@ -322,6 +322,9 @@
     "kind": "method",
     "signature": "(self, features: Any, target: Any) -> Self"
    },
+   "optional": {
+    "kind": "property"
+   },
    "predict": {
     "kind": "method",
     "signature": "(self, features: Any) -> numpy.ndarray"
@@ -357,6 +360,9 @@
   ],
   "kind": "class",
   "members": {
+   "optional": {
+    "kind": "property"
+   },
    "rewrap": {
     "kind": "method",
     "signature": "(self, fitted: Any) -> 'Wrapper'"

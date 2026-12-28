@@ -229,6 +229,15 @@ class Costs(Objective):
 class Wrapper(base.ClassifierMixin, base.BaseEstimator, abc.ABC):  # type: ignore[misc]  # scikit-learn ships no type information
     """A binary classifier wrapped with a decision threshold rule."""
 
+    @property
+    def optional(self) -> tuple[str, ...]:  # handled: subclass overrides
+        """Input columns the wrapper reads when present but does not require.
+
+        Returns:
+            No columns; a wrapper that reads an optional column overrides it.
+        """
+        return ()
+
     @abc.abstractmethod
     def rewrap(self, fitted: Any) -> "Wrapper":
         """Puts a refit classifier inside this wrapper and those it wraps.
@@ -498,6 +507,15 @@ class Segmenter(Wrapper):
         self.thresholds = thresholds
         self.fallback = fallback
         self.classes_ = estimator.classes_
+
+    @property
+    def optional(self) -> tuple[str, ...]:
+        """Input columns the wrapper reads when present but does not require.
+
+        Returns:
+            The sensitive column: without it every row takes the fallback.
+        """
+        return (self.column,)
 
     def fit(self, features: Any, target: Any) -> Self:
         """Refits the classifier; the group thresholds are kept as given.
