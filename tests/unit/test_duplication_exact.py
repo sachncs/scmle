@@ -3,6 +3,7 @@
 import math
 
 import numpy
+import pytest
 from scipy import special
 
 from scmle.assurance.admissibility.screen import records
@@ -77,3 +78,18 @@ def test_copies_of_unique_rows_are_still_found():
     assert (
         records.Counts(singles=420, pairs=180, triples=0).excess(780)[0] < 1e-12
     )
+
+
+def test_the_pairs_are_tested_only_past_the_schwarz_boundary():
+    # With 1,000 singles and 100 triples the boundary on 2,100 rows is
+    # sqrt(c * 1000 * 100) = 387.39 pairs: 387 keep it and raise no test,
+    # 388 pass it and are tested. Loosening or tightening the boundary by a
+    # factor of two moves one of the two counts to the other side.
+    rows = 2100
+    assert boundary(1000, 100, rows) == pytest.approx(387.39, abs=0.01)
+    kept = records.Counts(singles=1000, pairs=387, triples=100)
+    assert kept.excess(rows) == (1.0, 1.0)
+    passed = records.Counts(singles=1000, pairs=388, triples=100)
+    p, ratio = passed.excess(rows)
+    assert p < 1.0
+    assert ratio > 1.0
