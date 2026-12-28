@@ -6111,9 +6111,12 @@ import every name from the module that defines it.
 ## Owner rules (Wave B super-round 5)
 
 Module-level functions moved onto the classes that own their data and kind
-ladders replaced by registered subclasses. The new name is on its class
-(`Class.method`). Records named here became keyword-only. Stored keys are
-unchanged unless noted.
+ladders replaced by registered subclasses in the decision, custody,
+admissibility, leakage screen, robustness, ingest, causal, monitoring,
+claims audit and deployment ledger packages. The new name is on its class
+(`Class.method`), or the full path when it moved to another module. Records
+named here became keyword-only. Stored keys are unchanged unless noted.
+Nothing keeps an alias: replace the old name to migrate.
 
 ### `scmle.decision` and `scmle.decision.constraints`
 
@@ -6129,3 +6132,124 @@ unchanged unless noted.
 - `rates.wilson`, `newcombe` -> `Proportion(count=, total=).wilson(z)`, `.newcombe(other, confidence)`; `RATE_PARTS` -> registered `Rate` subclasses `Selection`, `Sensitivity` (`tpr`), `Fallout` (`fpr`), `Precision` (`ppv`) with `Rate.parts`; `CRITERION_RATES` -> registered `Criterion` subclasses `Demographic`, `Opportunity`, `Odds`, `Parity` (`Criterion.rates`, `.positive`, `.adjustable`); `prepared`, `tabulate`, `contrast` -> `Cohort.prepare`, `Cohort.tabulate`, `Cohort.contrast`; `count`, `check` -> `Prevalence.measure(y, groups).count()`, `.check(constraints, alpha)`
 - `cuts.align(..., positive=)` -> `Criterion.align` on `Demographic` or `Opportunity`; `sweep`, `equalize`, `frontier` -> `Thresholds.sweep`, `.equalize`, `.frontier`; `toll` -> `Toll.measure`; `Thresholds` is keyword-only
 - `satisfaction.satisfy`, `resample`, `screen`, `conclude` -> `Satisfaction.satisfy`, `.resample`, `.screen`, `.conclude`; `spread`, `bound` -> `Totals.spread`, `Totals(matrix=).bound`; `Satisfaction` is keyword-only
+- `anytime.Upper.reflect`, `order` and `Lower.reflect`, `order` -> the `anytime.Direction` subclasses `Greater` and `Less` (`Direction.of(name)`, `anytime.GREATER`, `anytime.LESS`), which `Upper`, `Lower`, `sequential_tests.Betting` and `Mixture` hold; saved monitors keep the `greater` and `less` key
+- `threshold.breakeven(c_fp, c_fn)` -> `Threshold.breakeven(alarm, miss)`; `pair`, `crossfit(p, y, seed)` -> `Sample.pair(p, y)`, `.crossfit(seed)`; `hosmer` -> `Calibration.hosmer`; `calibrator` -> `Recalibrator.fit`; `span(p, y, rule, model)` -> `rule.span(p, y, model)`; `bound`, `operate`, `fingerprint` -> `Thresholding.bound`, `.operate`, `.fingerprint`; `freeze`, `choose` -> `Chooser(fitted=, charter=, seed=).freeze`, `.choose`; `PATHS` removed; `Threshold`, `Recalibrator`, `Calibration` and `Thresholding` are keyword-only
+
+### `scmle.assurance.custody`
+
+- `carve.derive`, `restrict`, `validate`, `divide` -> `Carve.derive`, `.restrict`, `.validate`, `.divide`; `pipeline.forgo` -> `Carve.forgo`; `link` -> `Forest.link`; `unitize`, `pick`, `enclose`, `stratify` -> `Units.label`, `.pick`, `.enclose`, `.stratify`; `choose`, `quarantine`, `block` -> `Times.choose`, `.quarantine`, `.block`; `autocorrelation`, `acf` -> `Dependence.autocorrelation`, `Dependence.embargo`
+- `journal.digest`, `seal` -> `Sealer.digest`, `Sealer.seal`; `store` -> `Counter.store`; `Counter.mark` -> `Sealer.counter`; `Journal.__init__`, `locate`, `refuse` -> the `journal.Chain` base of `Journal`; `journal.Custodian` -> `custodian.Custodian` (its second parameter is `book`); new `Counter.reserve` and `Counter.reserved` for the first append's count-0 reservation
+- `manifest.ids` -> `Manifest.rowids`; `manifest.restore` and the v1 split-manifest reader are removed: a v1 manifest is refused
+- `merkle.canonical`, `tagged` -> `Cell.render`, `Cell.tag`; `combine`, `fold` -> `Tree.combine`, `Tree.fold`; `fingerprints`, `merkleize` -> `Tree.leaves`, `Tree.root`
+- `pipeline.scarce`, `complete`, `gap` -> `Development.scarce`, `.complete`, `.gap`; `assess`, `embargo`, `attempt`, `sequester`, `restrict`, `finish` -> `Sealing.assess`, `.embargo`, `.attempt`, `.sequester`, `.restrict`, `.finish`
+- `sealed.digest` -> `Locker.digest`; `hashed`, `authenticate` -> `sealed.Journal.hashed`, `.authenticate`
+- `vault.serve`, `main` -> `Worker.attach().serve()`
+
+### `scmle.assurance.admissibility`
+
+- `asof.recall`, `disagree`, `convert` -> `Changelog.recall`, `.disagree`, `Changelog.seconds`; `agrees`, `classify` -> `Status.agrees`, `.classify`; `asof.Audit` is deleted
+- `attestations.load`, `apply` -> `Affidavit.load`, `Applied.apply`
+- `dag.successors`, `ancestry`, `reach`, `separated` and `Dag.parents`, `children`, `ancestors`, `descendants`, `require` -> the `dag.Graph` base of `Dag`; `scmle.causal.claim.unseal` -> `Dag.unseal`
+- `independence.residuals`, `correlate`, `nominal`, `test`, `fisher_z`, `stratified_chi2` -> `Independence.residuals`, `.correlate`, `.nominal`, `.test`, `.fisher`, `.stratified`; `entail` -> `Statement.entail`; `falsify`, `describe` -> `Falsification.falsify`, `.describe`
+- the `leakage` package functions `probe`, `condition`, `assess`, `scan`, `adjudication`, `fingerprint` -> `skill.Skill.probe`, `conditional.Conditional.condition`, `assessment.Assessment.assess`, `assessment.Assessments.scan`, `settings.Config.adjudicate`, `settings.Config.fingerprint`; `conditional.stratify`, `scramble` -> `Conditional.stratify`, `.scramble`; `fitting.design`, `crossfit`, `rescore`, `hedge`, `measure`, `significance` -> `Fitting.design`, `.crossfit`, `.rescore`, `.hedge`, `.measure`, `.significance`; `fitting.permute`, `carve` -> `Blocks.permute`, `.carve`; the task-kind ladders `vectorize`, `predict`, `auc`, `predictiveness`, `sufficient`, `missingness.bucket` -> the `leakage.kinds.Target` subclasses (`Target.named(task)`: `.vectorize`, `.predict`, `.skill`, `.sufficient`, `.bucket`, `Categorical.auc`); `missingness.associate`, `test` -> `Missingness.associate`, `.test`; `skill.decide`, `summarize` -> `Skill.decide`, `.summarize`; the `Config` validation messages name the current fields (`skill`, `ceiling`, `minimum`, `strata`, `seed`)
+- `plants.plant`, `copy`, `names`, `table` -> `Plants.plant`, `.copy`, `.names`, `.table`
+- `provenance.parse`, `undeclared` -> `Attestation.parse`, `Pedigree.undeclared`
+- `qualify.load` -> `Shelf.load`; `screened`, `waiver`, `diagnose` -> `Diagnosis.screened`, `.waiver`, `.diagnose`; `judge`, `probe` -> `Causation.judge`, `.probe`; `admit` -> `Sample.admit`; `vouch`, `predict` -> `Prediction.vouch`, `.predict`; `run` -> `Qualification.run`
+- `reconciliation.settle`, `reconcile` -> `Item.settle`, `Reconciliation.reconcile`
+- `rules.diagnose`, `forecastable`, `trace`, `adjudicate` -> `Rule.diagnose`, `.forecastable`, `.trace`, `.adjudicate` (`clock` and `authority` are folded into `Rule.trace` and `Rule.adjudicate`); `build` -> `Admissibility.build`
+
+### `scmle.assurance.admissibility.screen`
+
+- the `screen` package no longer re-exports anything: import every name from the module that defines it; `screen.vet`, `probe`, `evidence`, `fingerprint` -> `vetting.Vetting.vet`, `.probe`, `.evidence`, `.fingerprint`; `stamp`, `dated_digest` -> `vetting.Lateness.stamp`, `Lateness.digest`; `scan`, `screen` -> `scanner.Scanner.scan`, `Scanner.screen`; `Scanner.permute` -> `report.Trial.permute`
+- `fitting.Problem` -> `outcome.Problem` with the registered kinds `outcome.Classes` and `outcome.Values` (`quantify`, `reach`, `predict`, `replicate`, `enough`, `encode`, `spell`); `planning.Account.bounded` -> `Problem.bounded`; `records.Encodings.outcomes` -> `Problem.outcomes`
+- `hypotheses.Pending` and its mechanism ladder -> `mechanisms.Pending`, one subclass per mechanism, and `mechanisms.Echo` (`forecast`, `reflect`, `hedge`); `members`, `sift`, `tested`, `caps`, `floor` -> `Pending` methods; `gauge`, `rate`, `rival`, `best`, `reading` -> `hypotheses.Skill` methods; `propose`, `hypothesize` -> `Proposal.propose`, `.hypothesize`
+- `workload.Workload` is deleted: `Workload.measure` -> `planning.Scope.measure`
+- `association.chisquare`, `cramer`, `resample` -> `Missing.chisquare`, `.cramer`, `.resample`; `purge`, `assay`, `dominance` -> `Recorded.purge`, `.assay`, `.dominance`
+- `fitting.basis`, `indicators`, `spelled`, `line`, `words` -> `Column` methods; `stratify`, `permute` -> `Strata.assign`, `Strata.permute`; `fit`, `concordance`, `aucs` -> `Folds` methods; `temper`, `margin` -> `Bootstrap.temper`, `.margin`
+- `ordering.floor`, `arrange`, `restrict`, `narrow` -> `Orders` methods (`records.narrow` and `RADIX` are removed in favour of `Orders.narrow`); `shares`, `sweep`, `count`, `label` -> `Ranks` methods
+- `pairing.survey`, `peak` -> `Orbit.survey`, `.peak`; `permutation.resamples`, `draw` -> `Permutations.resamples`, `.draw`
+- `planning.subsample` -> `Subsample.draw`; `load`, `bundled` -> `Certificates(path).load`, `Certificates.bundled` (`path` defaults to None, the shipped file); `decline`, `confine` -> `Demand.decline`, `.confine`; `arrange`, `admit`, `forgo`, `ready`, `foresee` -> `Scope(...).arrange(group, time)`, `.admit`, `.forgo`, `.ready`, `.foresee`; `kinds`, `ways`, `uncapped`, `ahead`, `foreweigh`, `reckon`, `ration` -> `Account` methods (`ration` takes the trial and the refusal); `disclose` -> `Probe(...).disclose(report)`; `bound` -> `Shape(rows=, columns=, classes=).bound()`; `Demand` is keyword-only
+- `records.keys`, `duplication`, `enumerated`, `numbers`, `fingerprint` -> `Table(frame, names)` methods; `candidates`, `assess`, `encodings` -> `Encodings.candidates`, `.assess`, `.propose(cfg)`; `runs`, `groupings` -> `Grouping.runs(skip)`, `.groups(index)`; `precision`, `judge` -> `Mean.precision`, `Mean.judge(cfg)`; `excess`, `exact` -> `Counts.excess(rows)`, `.exact(c)`; `dated`, `declared` -> `Declarations.dated(cutoff)`, `.declared(known)`
+- `report.pose`, `abstain`, `halt`, `exceed`, `throttle` -> `Refusal(cfg, gates)` methods; `tally`, `conclude`, `weigh`, `settle`, `omit`, `faint` -> `Trial` methods; `Finding` and `Screen` are keyword-only
+- `settings.family` and `settings.Target` -> `leakage.kinds.Target.named(task).family(classes, MAX_CERTIFIED_CLASSES)`; `allowance`, `share` -> `Budget(seconds).allowance`, `.share`; `cost`, `tying`, `weighing` -> `Cost(rows).scan`, `.ties`, `.settling`; `prepare`, `undercut` -> `Cost.prepare`, `Cost.undercut`
+- `spelling.write`, `recode`, `spellable` -> `Spelling.write`, `Spelling(lookup).recode`, `.spellable`, with `Spelling.classes(labels)`
+
+### `scmle.assurance.robustness`
+
+- `coverage.shares`, `represent` -> `Cell.shares`, `Cell.represent`
+- `forward.evaluate`, `verdict` -> `Finding.evaluate`, `.verdict` (and the new `Finding.undefined`); `check`, `skipped` -> `Forward.check`, `Forward.skip`; `Finding.effect_x`, `effect_f` -> `observed`, `forward` (stored keys unchanged)
+- `html_report.esc`, `curve`, `section`, `depict`, `render` -> `Page` methods
+- `multiverse.digest` -> `Specification.digest`; `universe`, `fingerprint`, `downgrade` -> `Grid` methods; `sweep` -> `Sweep.run`
+- `periods.count`, `order`, `unverifiable`, `adjust`, `check`, `assess` -> `Periods` methods
+- `prefilter.shifts`, `gather` -> `Prefilter.shifts`, `.gather`
+- `qualify.authorize`, `triage`, `examine`, `compare`, `represent`, `run` -> `qualify.Stage` methods
+- `report.stability_report`, `conform` -> `report.Stability(...).encode()`, `Stability.check`; `report.report`, `validate`, `periodic` -> `report.Shift(...).encode()`, `Shift.check`, `Shift.periodic`; `require` -> `Document.require`
+- `shift.c2st`, `distinguish` -> the `Comparison` subclasses `shift.Classifier` and `shift.Kernel`; `rank`, `decide`, `align`, `fingerprint` -> `Comparison` methods; `delong`, `pool`, `holdout`, `shuffle` -> `Classifier` methods; `embed`, `sigma`, `gaussian`, `mmds`, `permute` -> `Kernel` methods; `assess`, `unverifiable` -> `Shift.assess`, `Shift.unverifiable`
+- `stability.assessment.assess`, `judge`, `certify`, `fingerprint`, `adjudication` -> `Assessment.run`, `.judge`, `.certify`, `.fingerprint`, `.adjudication`
+- `stability.estimation.actionable` -> `Step.actionable`; the inclusion, outlier and imputation ladders -> the registered `Step` families `Inclusion` (`Whole`, `First`, `Second`), `Outlier` (`Retain`, `Winsorize`, `Fence`) and `Imputation` (`Median`, `Mean`, `Zero`, `Complete`); `prepare`, `rankcorr`, `resample`, `estimate` -> `Pair` methods (`Pair.whole(feature, target)`); `verdict`, `attribution` -> `Estimates` methods; a specification naming no implemented option now raises `InputError`
+- `stability.permutation.specify`, `summarize` -> `Curve.specify`, `Curve.summarize`; the `stability` package exports `Estimates`, `Pair`, `Step`, `Imputation`, `Outlier` and `Inclusion` instead of the functions
+
+### `scmle.assurance.ingest`
+
+- `asof_view.convert`, `stamp` -> `Times.days`, `Times.stamp`; `weakest` -> `Timing.weakest`; `TIER_ORDER` removed; the mode ladder -> `Timing.build(mode=...)` with the `Transaction`, `Delay` and `Unversioned` subclasses
+- `declared.sha` -> `Check.sha`; `locate`, `reconcile`, `query`, `compare`, `survey` -> `Frames` methods; `require` -> `Report.require`
+- `entities.compare`, `resolve` -> `Resolver.compare`, `.resolve`; `blocking.pairing` -> `Blocking.pairs`; `fitting.em`, `components` -> `Model.fit`, `Forest.components`; `resolution.isolate`, `grade` -> `Resolution.isolate`, `Quality.grade`; `sampling.stratify`, `appraise`, `calibrate`, `weakest` -> `Sample` methods; `infer`, `cutoffs` -> `Estimate.infer`, `.cutoffs`; `similarity.normalize`, `jaro`, `jarowinkler`, `soundex` -> `Text` methods; `Scan.eps_key` -> `Scan.tolerance`
+- `grain.stem`, `tokenize`, `grains`, `align` -> `Unit` methods; `identifying` -> `Scan.identifying`; `measure`, `feasible`, `sweep`, `layer`, `levels`, `keysearch` -> `Lattice.measure`, `.feasible`, `.sweep`, `.layer`, `.levels`, `.search`; `shrink`, `judge` -> `Verdict.shrink`, `.judge`
+- `joins.corroborated` -> `grain.Unit.corroborated`; `contained`, `count`, `match` -> `Probe` methods; `couple`, `discover`, `measure`, `overlap` -> `Discovery` methods; `arbitrate`, `paths` -> `Joins.arbitrate`, `.paths`; `plan.Config.declarations` -> `joins.Reference.decode`
+- `plan.persist` -> `Plan.persist`; `plan.opener` is deleted: use `stores.Store.opener`
+- `profile.quote`, `quoting`, `statement` -> `Sql` methods; `classify` -> `Aggregates.classify`; `survey` -> `Census.survey`; `inventory` -> `Catalog.inventory`; `untorn`, `slurp`, `deterministic` -> `Reading` methods
+- `reconcile.crosscheck`, `fingerprint`, `authority`, `blocks` -> `Report` methods
+- `synthesize.evaluation.outcomes` -> `Context.outcomes`; the `fold` and `aggregate` kind ladders -> registered `evaluation.Primitive` subclasses (`Primitive.named`, `.fold`); `slope` -> `Slope.regress`; `evaluate` -> `grammar.Feature.evaluate` and `Nested.evaluate`
+- `synthesize.grammar.caption`, `describe` -> `Feature.caption`, `.describe`; `sift` -> `Source.sift`; `roll`, `nest`, `propose` -> `Grammar` methods; the primitive constants (`COUNT` to `SLOPE`, `PRIMITIVES`, `VALUE_FREE`, `NUMERIC_ONLY`) -> the registered `evaluation.Primitive` subclasses
+- `synthesize.selection.fingerprint`, `synthesize`, `lineage`, `enlist`, `plurality` -> `Selection` methods; the `synthesize` package re-exports are removed
+
+### `scmle.causal`
+
+- `claim.unseal` -> `scmle.assurance.admissibility.dag.Dag.unseal`; `registration` -> `Claim.commitment`; `credit` -> `Claim.credit`; `rig` -> `Claim.identified` then `Claim.docket` (keywords `target_name`, `dag_report`, `charter_hash`, `signing_key` -> `column`, `checks`, `scope`, `key`); `jsonable` -> `Runner.jsonable`; `CLAIM_ID`, `CLAIM_FILE` -> `IDENTIFIER`, `FILE`
+- `identification.aipw.spawn` -> `Learner.named(name, seed)` (`Linear`, `Boosted`); `prefit`, `estimate`, `binary` -> `Nuisances.fit`, `.estimate`, `.binary`; `scores` -> `Estimand.score` (`Ate`, `Att`); `imbalance`, `propensities` -> `Overlap.imbalance`, `Overlap.report` (which also computes the Kish size `kish` returned); `contrast` -> `Difference.contrast`
+- `identification.attest.load`, `apply` -> `Attestation.load`, `Applied.apply`; `select.verify` -> `attest.Attestation.verify`
+- `identification.battery.wald`, `correct`, `replicate` -> `Test.wald`, `Battery.correct`, `Replication.replicate`
+- `identification.certified.checksum`, `certificated` -> `Certificates.checksum`, `Certificates().passed` (`path` defaults to None, the shipped file); `fingerprint`, `gate` -> `Gate.fingerprint`, `Gate.decide`
+- `identification.did.widen`, `arms`, `aggregate`, `cohorts`, `study` -> `Panel` methods; `pretest`, `pretrend` -> `Study` methods
+- `identification.iv.residualise`, `exclude` -> `Estimate.residualise`, `Estimate.bias`; `anderson_rubin` -> `Region.invert` (`Bounded`, `Complement`, `Line`); `Estimate.excludes` -> `Estimate.region().excludes`
+- `identification.overid.prepare`, `abstain`, `result`, `estimate`, `sargan`, `hansen` -> `Instruments` methods
+- `identification.rd.polyfit` -> `Fit.polyfit`; `crossvalidate`, `discontinuity`, `choose`, `falsify` -> `Cutoff` methods
+- `identification.run.analysis.identify`, `design`, `diagnose`, `alphas` -> `Identification.identify`, `.design`, `.diagnose`, `.levels`; `fragility`, `caveats`, `falsify`, `grade`, `chronicle`, `confirm` -> `Trial.fragility`, `.caveats`, `.refute`, `.grade`, `.chronicle`, `.confirm`; `ADAPTERS` -> the `estimator.Estimator.strategies` registry (`class X(Estimator, strategy=...)`), with `Estimator.caveats` and `Estimator.checked` overridden on `Backdoor`
+- `identification.run.documents.digest`, `refuse`, `assemble`, `arbitrate` -> `Outcome` methods; `estimator.waldify` -> `Est.waldify`; `strata.replication`, `examine`, `stratify`, `certify` -> `Strata.replicate`, `.examine`, `.stratify`, `.certify`
+- `identification.select.judge` -> `Method.judge` (overridden on `Backdoor`); `select`, `refusal` -> `Plan.select`, `Plan.refusal`
+- `identification.sensitivity.evalue`, `evalues`, `convert` -> `Ratio` methods; `regress`, `rsquared`, `rvalue`, `ceiling`, `robustify`, `calibrate` -> `Regression.fit`, `.rsquared`, `.rvalue`, `.ceiling`, `.robustify`, `.calibrate`; `assess` and the benchmark ladder -> `Sensitivity.assess` with the `Fixed` and `Strongest` bounds
+- `identification.synth.weigh` -> `Simplex.weigh`; `gauge` -> `Panel.gauge`; `quorum`, `estimate` -> `synth.Estimate.quorum`, `Estimate.fit`; `widen` -> `did.Panel.widen`
+- `identification.tier.assess`, `shortfalls`, `diagnose` -> `Inputs` methods; `decide` -> `Assignment.decide`
+
+### `scmle.monitoring`
+
+- `abtest.tally` -> `Arm.tally` (the task parameter is `conduct: behaviour.Behaviour`), with `Arm.gains`; `compare` -> `Comparison.compare`
+- the task-kind ladders of `shadow.Understudy`, `events.Journal.chronicle`, `monitor.Watcher.infer` and `abtest.Arm.tally` -> the `behaviour.Behaviour` classes registered per task (`Binary`, `Multiclass`, `Regression`)
+- `champion.rate` -> `Referee.rate`
+- `events.moment`, `fingerprint` and `Journal.sidecar`, `log`, `purge`, `prune` -> the `events.Telemetry` base of `Journal`; `unwrap` -> `Journal.unwrap`; `Journal.log(input_fingerprint=, error_category=)` -> `log(digest=, category=)`
+- `incidents.identify` -> `slo.Slo.identify`; `digest` -> `Incidents.digest`; `proceed` -> `Incident.proceed`; `incidents.require` and `slo.require` -> `Slo.require`; the `serialized` decorator is removed; the phase ladders -> the `Stage` subclasses `Open`, `Acknowledged`, `Resolved`
+- `labels.actionable`, `classify`, `worst` -> `Mechanism` methods; `matured`, `weigh` -> `Estimate` methods, with the `Weighting` subclasses `Unverified`, `Complete`, `Logged`, `Audited`; `randomization` -> `Uniformity.test`; `assessment` -> `Loop(rate, check).verdict`; `circularity` is deleted: run `scmle.assurance.robustness.shift.Kernel`
+- `monitor.advise`, `reweigh` -> `Recommendation.advise`, `Watcher.reweigh`; `FeatureDrift` -> `Shift`
+- `observability.evaluate`, `parse` -> `Evaluation.evaluate`, `Evaluation.parse`; `slo.parse` is removed; `slo.partition`, `evaluate` -> `Slo.partition`, `Assessment.evaluate`
+- `sequential_tests.validate` -> `Betting.validate`; `Betting.e_value`, `Mixture.e_value`, `Comparison.e_value` -> `.evidence`; `spending.Sequence.decide(e_value=)` -> `decide(evidence=)`; `GREATER`, `LESS`, `DIRECTIONS` -> `anytime.GREATER`, `anytime.LESS`, `anytime.Direction.of(name)`; `Betting.sign` -> `Betting.direction.sign`
+- `alerts.Pager(allow_insecure_localhost=)` -> `Pager(loopback=)`; the legacy `alert_id` journal read is removed, so a journal written before that key rename is refused
+
+### `scmle.artifacts.claims_audit`
+
+- `claims_audit.verify(run_dir, key)` -> `Audit(run_dir, key=key).verify()`; `inventory`, `inspect`, `enrolled`, `locate` -> `Audit` methods
+- `files.admit`, `recall`, `rehydrate`, `read(path)` -> `Claims.admit`, `.recall`, `.rehydrate`, `.read(name)`; `seal.upheld` -> `Claims.upheld`
+- `custody.openings`, `collate`, `custodial`, `tampered`, `audit` -> `Custody` methods; `examine(report_path, hash)`, `corroborate` -> `Coverage(folder).examine(hash)`, `.corroborate`
+- `seal.authenticate`, `ruled` -> `Charter` methods; `anchor`, `compare`, `crosscheck`, `rederive`, `screen`, `tally` -> `Seal` methods
+- `registration.orphaned`, `reconcile`, `reconfirm`, `misnamed`, `check`, `witness` -> `Registration` methods; `attestation.assess`, `vet`, `vouch` -> `Attestation` methods
+- the hash-registered claim kinds are `Enrolment` subclasses; `Finding` and `Verification` are keyword-only
+
+### `scmle.governance.deployment_ledger`
+
+- `thumbprint`, `parse` (and `kinds.thumbprint`, `kinds.parse`) -> `grants.Grant.thumbprint`, `Grant.parse`; `Attestation` and `Envelope` `encode`, `create`, `decode`, `verify` -> the shared `Grant` base; `grants.VERSION` -> `Grant.current`
+- `kinds.mapped` -> `chain.Ledger.mapped`
+- `rules.Oversight`, `rules.Automation` and the kind-to-handler dict -> `rules.State` and the `Rule` subclasses registered per row kind and phase (`Opening`, `Registration`, `Decision`, `Question`, `Timeout`, `Answer`, `Spend`, `Enter`, `Release`, `Issue`, `Use`, `Revocation`, `Intent`, `Application`, `Rejection`, `Tick`, `Experiment`, `Assignment`, `Verdict`)
+- `deployment_ledger.spending` is removed: import `scmle.monitoring.spending`
+
+### Defaults
+
+- `scmle.causal.identification.certified.Certificates(path=)`, `scmle.evaluation.task_gate.Gate.load(path=)` and the demo `run`, `prepare` and `rollback` data directory default to None and resolve the shipped file, so a signature never shows the checkout path
