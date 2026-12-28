@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 import dataclasses
 import itertools
+import logging
 import math
 from typing import Any
 from typing import ClassVar
@@ -16,8 +17,10 @@ from scmle.assurance.ingest.entities.fitting import Model
 from scmle.assurance.ingest.entities.sampling import Estimate
 from scmle.contracts import qualification
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True, slots=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Resolution:
     """Result of resolving a record set.
 
@@ -76,43 +79,43 @@ class Resolution:
             else self.estimate.encode(),
         }
 
+    @classmethod
+    def isolate(
+        cls, count: int, width: int, reduction: float, skipped: int
+    ) -> "Resolution":
+        """Resolves a record set in which blocking left no pair to compare.
 
-def isolate(
-    count: int, width: int, reduction: float, skipped: int
-) -> Resolution:
-    """Resolves a record set in which blocking left no pair to compare.
+        Args:
+            count: Number of records; each becomes its own group.
+            width: Number of fields compared.
+            reduction: Share of all pairs avoided.
+            skipped: Blocks too large to compare.
 
-    Args:
-        count: Number of records; each becomes its own group.
-        width: Number of fields compared.
-        reduction: Share of all pairs avoided.
-        skipped: Blocks too large to compare.
-
-    Returns:
-        An unverified resolution with no links, infinite thresholds and a
-        flat model.
-    """
-    model = Model(
-        0.0,
-        numpy.ones((width, LEVELS)),
-        numpy.ones((width, LEVELS)),
-        0,
-    )
-    return Resolution(
-        list(range(count)),
-        (),
-        math.inf,
-        math.inf,
-        model,
-        0,
-        reduction,
-        skipped,
-        None,
-        qualification.Tier.UNVERIFIED,
-    )
+        Returns:
+            An unverified resolution with no links, infinite thresholds and a
+            flat model.
+        """
+        model = Model(
+            prior=0.0,
+            m=numpy.ones((width, LEVELS)),
+            u=numpy.ones((width, LEVELS)),
+            iterations=0,
+        )
+        return cls(
+            groups=list(range(count)),
+            links=(),
+            group=math.inf,
+            t_match=math.inf,
+            model=model,
+            compared=0,
+            reduction=reduction,
+            blocks=skipped,
+            estimate=None,
+            tier=qualification.Tier.UNVERIFIED,
+        )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Quality:
     """Measures against known truth (benchmarks only).
 
@@ -132,48 +135,56 @@ class Quality:
     pairs: int
     spurious: int
 
+    @classmethod
+    def grade(
+        cls,
+        entity: Sequence[Any],
+        resolution: Resolution,
+        pairs: Sequence[Pair],
+    ) -> "Quality":
+        """Compares groups with the true entity of each record.
 
-def grade(
-    entity: Sequence[Any], resolution: Resolution, pairs: Sequence[Pair]
-) -> Quality:
-    """Compares groups with the true entity of each record.
+        Args:
+            entity: True entity of each record, by record index.
+            resolution: The resolution to judge.
+            pairs: The compared pairs, to give pair completeness.
 
-    Args:
-        entity: True entity of each record, by record index.
-        resolution: The resolution to judge.
-        pairs: The compared pairs, to give pair completeness.
-
-    Returns:
-        The measures against truth; pair completeness and link recall are
-        1.0 when there are no true-match pairs.
-    """
-    by_entity: dict[Any, list[int]] = {}
-    for index, key in enumerate(entity):
-        by_entity.setdefault(key, []).append(index)
-    truth = {
-        pair
-        for members in by_entity.values()
-        for pair in itertools.combinations(members, 2)
-    }
-    grouped = sum(
-        resolution.groups[i] == resolution.groups[j] for i, j in truth
-    )
-    compared = set(pairs)
-    completeness = len(truth & compared) / len(truth) if truth else 1.0
-    by_group: dict[int, list[int]] = {}
-    for index, group in enumerate(resolution.groups):
-        by_group.setdefault(group, []).append(index)
-    false_pairs = sum(
-        entity[i] != entity[j]
-        for members in by_group.values()
-        for i, j in itertools.combinations(members, 2)
-    )
-    recall = grouped / len(truth) if truth else 1.0
-    interval = (
-        intervals.Proportion(successes=grouped, trials=len(truth)).wilson()
-        if truth
-        else (0.0, 1.0)
-    )
-    return Quality(
-        completeness, recall, interval, len(truth), grouped, false_pairs
-    )
+        Returns:
+            The measures against truth; pair completeness and link recall are
+            1.0 when there are no true-match pairs.
+        """
+        by_entity: dict[Any, list[int]] = {}
+        for index, key in enumerate(entity):
+            by_entity.setdefault(key, []).append(index)
+        truth = {
+            pair
+            for members in by_entity.values()
+            for pair in itertools.combinations(members, 2)
+        }
+        grouped = sum(
+            resolution.groups[i] == resolution.groups[j] for i, j in truth
+        )
+        compared = set(pairs)
+        completeness = len(truth & compared) / len(truth) if truth else 1.0
+        by_group: dict[int, list[int]] = {}
+        for index, group in enumerate(resolution.groups):
+            by_group.setdefault(group, []).append(index)
+        false_pairs = sum(
+            entity[i] != entity[j]
+            for members in by_group.values()
+            for i, j in itertools.combinations(members, 2)
+        )
+        recall = grouped / len(truth) if truth else 1.0
+        interval = (
+            intervals.Proportion(successes=grouped, trials=len(truth)).wilson()
+            if truth
+            else (0.0, 1.0)
+        )
+        return cls(
+            completeness=completeness,
+            recall=recall,
+            interval=interval,
+            matches=len(truth),
+            pairs=grouped,
+            spurious=false_pairs,
+        )

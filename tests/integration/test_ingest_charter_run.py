@@ -286,7 +286,7 @@ def declared_totals(path, rows_off=0):
                     ),
                 ),
                 column="order_id",
-                checksum=declared.sha(keys.order_id),
+                checksum=declared.Check.sha(keys.order_id),
             ),
         )
     )

@@ -18,46 +18,48 @@ from scmle.contracts import qualification
 
 
 def test_normalize_keeps_lower_case_alphanumerics():
-    assert similarity.normalize("  O'Brien-Smith 2 ") == "obriensmith2"
-    assert similarity.normalize(None) == ""
-    assert similarity.normalize(float("nan")) == ""
-    assert similarity.normalize(12.5) == "125"
+    assert similarity.Text.normalize("  O'Brien-Smith 2 ") == "obriensmith2"
+    assert similarity.Text.normalize(None) == ""
+    assert similarity.Text.normalize(float("nan")) == ""
+    assert similarity.Text.normalize(12.5) == "125"
 
 
 def test_jaro_matches_the_textbook_values():
-    assert similarity.jaro("martha", "marhta") == pytest.approx(
+    assert similarity.Text("martha").jaro("marhta") == pytest.approx(
         0.944444, abs=1e-6
     )
-    assert similarity.jaro("dixon", "dicksonx") == pytest.approx(
+    assert similarity.Text("dixon").jaro("dicksonx") == pytest.approx(
         0.766667, abs=1e-6
     )
-    assert similarity.jaro("abc", "abc") == 1.0
-    assert similarity.jaro("", "abc") == 0.0
-    assert similarity.jaro("abc", "") == 0.0
-    assert similarity.jaro("abc", "xyz") == 0.0
-    assert similarity.jaro("", "") == 1.0
+    assert similarity.Text("abc").jaro("abc") == 1.0
+    assert similarity.Text("").jaro("abc") == 0.0
+    assert similarity.Text("abc").jaro("") == 0.0
+    assert similarity.Text("abc").jaro("xyz") == 0.0
+    assert similarity.Text("").jaro("") == 1.0
 
 
 def test_jaro_uses_the_matching_window():
     # "a" at position 0 and 3 are outside the window of length 4 strings.
-    assert similarity.jaro("abcd", "bcda") == pytest.approx(
+    assert similarity.Text("abcd").jaro("bcda") == pytest.approx(
         (0.75 + 0.75 + 1) / 3
     )
-    assert similarity.jaro("ab", "ba") == 0.0
+    assert similarity.Text("ab").jaro("ba") == 0.0
 
 
 def test_jarowinkler_raises_the_score_for_a_common_prefix():
-    assert similarity.jarowinkler("martha", "marhta") == pytest.approx(
+    assert similarity.Text("martha").jarowinkler("marhta") == pytest.approx(
         0.961111, abs=1e-6
     )
-    assert similarity.jarowinkler("dixon", "dicksonx") == pytest.approx(
+    assert similarity.Text("dixon").jarowinkler("dicksonx") == pytest.approx(
         0.813333, abs=1e-6
     )
-    assert similarity.jarowinkler("abcdefgh", "abcdefgx") == pytest.approx(
-        similarity.jaro("abcdefgh", "abcdefgx")
-        + 0.4 * (1 - similarity.jaro("abcdefgh", "abcdefgx"))
+    assert similarity.Text("abcdefgh").jarowinkler("abcdefgx") == pytest.approx(
+        similarity.Text("abcdefgh").jaro("abcdefgx")
+        + 0.4 * (1 - similarity.Text("abcdefgh").jaro("abcdefgx"))
     )
-    assert similarity.jarowinkler("xa", "ya") == similarity.jaro("xa", "ya")
+    assert similarity.Text("xa").jarowinkler("ya") == similarity.Text(
+        "xa"
+    ).jaro("ya")
 
 
 @pytest.mark.parametrize(
@@ -76,25 +78,25 @@ def test_jarowinkler_raises_the_score_for_a_common_prefix():
     ],
 )
 def test_soundex_codes_the_standard_examples(text, code):
-    assert similarity.soundex(text) == code
+    assert similarity.Text(text).soundex() == code
 
 
 # ---- blocking ---------------------------------------------------------------
 
 
 def test_a_field_defaults_to_fuzzy():
-    assert blocking.Field("name").fuzzy is True
+    assert blocking.Field(name="name").fuzzy is True
     assert blocking.MAX_BLOCK == 200
 
 
 def test_pass_keys_by_kind():
-    assert blocking.Pass("n").key("Ann-Marie") == "annmarie"
-    assert blocking.Pass("n", "prefix", 2).key("Ann") == "an"
-    assert blocking.Pass("n", "prefix").key("Annabel") == "ann"
-    assert blocking.Pass("n", "soundex").key("Robert") == "R163"
-    assert blocking.Pass("n", "soundex").key(None) == ""
+    assert blocking.Exact(field="n").key("Ann-Marie") == "annmarie"
+    assert blocking.Prefix(field="n", size=2).key("Ann") == "an"
+    assert blocking.Prefix(field="n").key("Annabel") == "ann"
+    assert blocking.Soundex(field="n").key("Robert") == "R163"
+    assert blocking.Soundex(field="n").key(None) == ""
     with pytest.raises(errors.InputError, match="unknown blocking kind: fuzzy"):
-        blocking.Pass("n", "fuzzy").key("x")
+        blocking.Pass.build(kind="fuzzy", field="n").key("x")
 
 
 def test_pairing_unions_passes_and_skips_big_blocks():
@@ -104,18 +106,18 @@ def test_pairing_unions_passes_and_skips_big_blocks():
             "zip": ["1", "2", "2", "2", "2"],
         }
     )
-    pairs, skipped = blocking.pairing(
-        frame, [blocking.Pass("name"), blocking.Pass("name", "prefix")]
-    )
+    pairs, skipped = blocking.Blocking(
+        passes=[blocking.Exact(field="name"), blocking.Prefix(field="name")]
+    ).pairs(frame)
     assert pairs == [(0, 1), (2, 3)]
     assert skipped == 0
-    pairs, skipped = blocking.pairing(
-        frame, [blocking.Pass("zip")], max_block=3
-    )
+    pairs, skipped = blocking.Blocking(
+        passes=[blocking.Exact(field="zip")], limit=3
+    ).pairs(frame)
     assert (pairs, skipped) == ([], 1)
-    pairs, skipped = blocking.pairing(
-        frame, [blocking.Pass("zip")], max_block=4
-    )
+    pairs, skipped = blocking.Blocking(
+        passes=[blocking.Exact(field="zip")], limit=4
+    ).pairs(frame)
     assert pairs == [(1, 2), (1, 3), (1, 4), (2, 3), (2, 4), (3, 4)]
 
 
@@ -141,7 +143,7 @@ def test_the_levels_are_numbered():
 def test_model_weights_sum_log_ratios_and_skip_missing_fields():
     m = numpy.array([[0.1, 0.2, 0.7], [0.25, 0.25, 0.5]])
     u = numpy.array([[0.8, 0.1, 0.1], [0.5, 0.25, 0.25]])
-    model = fitting.Model(0.1, m, u, 3)
+    model = fitting.Model(prior=0.1, m=m, u=u, iterations=3)
     levels = numpy.array([[2, 2], [0, -1], [-1, -1], [1, 0]])
     out = model.weights(levels)
     assert out.tolist() == pytest.approx(
@@ -153,7 +155,7 @@ def test_em_separates_matches_from_non_matches():
     agree = numpy.full((20, 3), 2)
     disagree = numpy.zeros((180, 3), dtype=int)
     levels = numpy.vstack([agree, disagree])
-    model = fitting.em(levels)
+    model = fitting.Model.fit(levels)
     assert model.prior == pytest.approx(0.1, abs=1e-3)
     assert model.m[:, 2] == pytest.approx([1.0, 1.0, 1.0], abs=1e-3)
     assert model.u[:, 0] == pytest.approx([1.0, 1.0, 1.0], abs=1e-3)
@@ -165,30 +167,45 @@ def test_em_separates_matches_from_non_matches():
 
 def test_em_stops_at_the_iteration_cap():
     levels = numpy.array([[2], [0], [1], [-1]])
-    assert fitting.em(levels, iterations=1).iterations == 1
-    assert fitting.em(levels, iterations=2, tol=10.0).iterations == 1
+    assert fitting.Model.fit(levels, iterations=1).iterations == 1
+    assert fitting.Model.fit(levels, iterations=2, tol=10.0).iterations == 1
 
 
 def test_components_name_each_group_by_its_smallest_member():
-    assert fitting.components(6, [(4, 1), (1, 3), (5, 2)]) == [0, 1, 2, 1, 1, 2]
-    assert fitting.components(3, []) == [0, 1, 2]
-    assert fitting.components(4, [(3, 2), (2, 1), (1, 0)]) == [0, 0, 0, 0]
+    assert fitting.Forest(6).components([(4, 1), (1, 3), (5, 2)]) == [
+        0,
+        1,
+        2,
+        1,
+        1,
+        2,
+    ]
+    assert fitting.Forest(3).components([]) == [0, 1, 2]
+    assert fitting.Forest(4).components([(3, 2), (2, 1), (1, 0)]) == [
+        0,
+        0,
+        0,
+        0,
+    ]
 
 
 # ---- sampling ---------------------------------------------------------------
 
 
 def test_stratify_thins_bands_toward_the_top():
-    out = sampling.stratify(numpy.arange(16), 4)
+    out = sampling.Sample.stratify(numpy.arange(16), 4)
     assert [len(b) for b in out] == [8, 4, 2, 2]
     assert out[-1].tolist() == [14, 15]
-    assert [len(b) for b in sampling.stratify(numpy.arange(3), 4)] == [2, 1]
-    assert sampling.stratify(numpy.arange(0), 3) == []
-    assert [len(b) for b in sampling.stratify(numpy.arange(5), 1)] == [5]
+    assert [len(b) for b in sampling.Sample.stratify(numpy.arange(3), 4)] == [
+        2,
+        1,
+    ]
+    assert sampling.Sample.stratify(numpy.arange(0), 3) == []
+    assert [len(b) for b in sampling.Sample.stratify(numpy.arange(5), 1)] == [5]
 
 
 def test_band_and_estimate_serialise():
-    band = sampling.Band(0.0, 1.0, 10, 5, 2)
+    band = sampling.Band(low=0.0, high=1.0, pairs=10, sampled=5, matches=2)
     assert band.encode() == {
         "low": 0.0,
         "high": 1.0,
@@ -197,7 +214,10 @@ def test_band_and_estimate_serialise():
         "matches": 2,
     }
     estimate = sampling.Estimate(
-        (0.9, 0.8, 1.0), (0.5, 0.4, 0.6), (band,), "ann"
+        precision=(0.9, 0.8, 1.0),
+        recall=(0.5, 0.4, 0.6),
+        bands=(band,),
+        reviewer="ann",
     )
     assert estimate.encode() == {
         "precision": [0.9, 0.8, 1.0],
@@ -209,27 +229,60 @@ def test_band_and_estimate_serialise():
 
 def test_weakest_is_the_smallest_selected_weight():
     weights = numpy.array([3.0, 1.0, 2.0])
-    assert sampling.weakest(weights, numpy.array([True, False, True])) == 2.0
-    assert sampling.weakest(weights, numpy.zeros(3, dtype=bool)) == math.inf
+    assert (
+        sampling.Sample(weights=weights, pairs=()).weakest(
+            numpy.array([True, False, True])
+        )
+        == 2.0
+    )
+    assert (
+        sampling.Sample(weights=weights, pairs=()).weakest(
+            numpy.zeros(3, dtype=bool)
+        )
+        == math.inf
+    )
 
 
 def test_cutoffs_scan_from_the_top():
     bands = [
-        sampling.Band(0.0, 1.0, 100, 10, 0),
-        sampling.Band(1.0, 2.0, 10, 10, 5),
-        sampling.Band(2.0, 3.0, 10, 10, 10),
+        sampling.Band(low=0.0, high=1.0, pairs=100, sampled=10, matches=0),
+        sampling.Band(low=1.0, high=2.0, pairs=10, sampled=10, matches=5),
+        sampling.Band(low=2.0, high=3.0, pairs=10, sampled=10, matches=10),
     ]
-    assert sampling.cutoffs(bands, 0.9) == (2.0, 1.0)
-    assert sampling.cutoffs(bands, 0.75) == (1.0, 1.0)
-    assert sampling.cutoffs(bands, 0.0) == (0.0, 1.0)
-    empty = [sampling.Band(0.0, 1.0, 5, 0, 0)]
-    assert sampling.cutoffs(empty, 0.5) == (math.inf, math.inf)
+    assert sampling.Estimate(
+        precision=(0.0, 0.0, 0.0),
+        recall=(0.0, 0.0, 0.0),
+        bands=tuple(bands),
+        reviewer="",
+    ).cutoffs(0.9) == (2.0, 1.0)
+    assert sampling.Estimate(
+        precision=(0.0, 0.0, 0.0),
+        recall=(0.0, 0.0, 0.0),
+        bands=tuple(bands),
+        reviewer="",
+    ).cutoffs(0.75) == (1.0, 1.0)
+    assert sampling.Estimate(
+        precision=(0.0, 0.0, 0.0),
+        recall=(0.0, 0.0, 0.0),
+        bands=tuple(bands),
+        reviewer="",
+    ).cutoffs(0.0) == (0.0, 1.0)
+    empty = [sampling.Band(low=0.0, high=1.0, pairs=5, sampled=0, matches=0)]
+    assert sampling.Estimate(
+        precision=(0.0, 0.0, 0.0),
+        recall=(0.0, 0.0, 0.0),
+        bands=tuple(empty),
+        reviewer="",
+    ).cutoffs(0.5) == (math.inf, math.inf)
 
 
 def test_infer_point_estimates_use_the_jeffreys_rate():
     rng = numpy.random.default_rng(0)
-    bands = [sampling.Band(0, 1, 10, 4, 0), sampling.Band(1, 2, 10, 4, 4)]
-    out = sampling.infer(
+    bands = [
+        sampling.Band(low=0, high=1, pairs=10, sampled=4, matches=0),
+        sampling.Band(low=1, high=2, pairs=10, sampled=4, matches=4),
+    ]
+    out = sampling.Estimate.infer(
         ([10, 10], [0, 4], [4, 4]), [False, True], bands, "r", 500, rng
     )
     point_low = 0.5 / 5.0 * 10
@@ -238,7 +291,9 @@ def test_infer_point_estimates_use_the_jeffreys_rate():
     assert out.recall[0] == pytest.approx(point_high / (point_low + point_high))
     assert out.precision[1] <= out.precision[0] <= out.precision[2]
     assert out.bands == tuple(bands) and out.reviewer == "r"
-    none = sampling.infer(([10], [0], [4]), [False], bands[:1], "r", 10, rng)
+    none = sampling.Estimate.infer(
+        ([10], [0], [4]), [False], bands[:1], "r", 10, rng
+    )
     assert none.precision == (0.0, 0.0, 0.0)
 
 
@@ -251,7 +306,14 @@ def test_stratified_estimate_labels_each_band():
         calls.append((a, b))
         return a >= 12
 
-    out = sampling.appraise(weights, pairs, 12.0, labeler, "ann", 2, 0, bands=4)
+    out = sampling.Sample(
+        weights=weights,
+        pairs=pairs,
+        labeler=labeler,
+        reviewer="ann",
+        quota=2,
+        seed=0,
+    ).appraise(12.0, bands=4)
     assert [b.pairs for b in out.bands] == [8, 4, 2, 2]
     assert [b.sampled for b in out.bands] == [2, 2, 2, 2]
     assert [b.matches for b in out.bands] == [0, 0, 2, 2]
@@ -263,9 +325,9 @@ def test_stratified_estimate_labels_each_band():
 def test_calibrate_without_a_labeler_uses_the_posterior():
     weights = numpy.array([-10.0, 0.0, 10.0, 20.0])
     pairs = [(0, 1)] * 4
-    t_match, t_group, estimate, tier = sampling.calibrate(
-        weights, pairs, 0.5, None, "", 2, 0.99, 0
-    )
+    t_match, t_group, estimate, tier = sampling.Sample(
+        weights=weights, pairs=pairs, labeler=None, reviewer="", quota=2, seed=0
+    ).calibrate(0.5, 0.99)
     assert (t_match, t_group) == (10.0, 0.0)
     assert estimate is None
     assert tier is qualification.Tier.UNVERIFIED
@@ -274,9 +336,14 @@ def test_calibrate_without_a_labeler_uses_the_posterior():
 def test_calibrate_with_a_labeler_is_attested():
     weights = numpy.arange(16.0)
     pairs = [(i, i) for i in range(16)]
-    t_match, t_group, estimate, tier = sampling.calibrate(
-        weights, pairs, 0.1, lambda a, b: a >= 14, "ann", 4, 0.9, 0
-    )
+    t_match, t_group, estimate, tier = sampling.Sample(
+        weights=weights,
+        pairs=pairs,
+        labeler=lambda a, b: a >= 14,
+        reviewer="ann",
+        quota=4,
+        seed=0,
+    ).calibrate(0.1, 0.9)
     assert tier is qualification.Tier.ATTESTED
     assert t_match == 14.0 and t_group == 14.0
     # ten bands of 16 pairs collapse to sizes 8, 4, 2, 1, 1

@@ -193,7 +193,7 @@ def totals(path: str, short: int) -> Any:
                     ),
                 ),
                 column="sale_id",
-                checksum=declared.sha(sold["sale_id"]),
+                checksum=declared.Check.sha(sold["sale_id"]),
             ),
         )
     )
@@ -359,9 +359,13 @@ def reconcile(drop: int) -> None:
                 rows=100,
                 sums=(ingest.Total(column="amount", total=5000.0),),
                 column="order_id",
-                checksum=declared.sha(orders["order_id"]),
+                checksum=declared.Check.sha(orders["order_id"]),
             ),
         )
     )
     frame = orders.iloc[: len(orders) - drop]
-    declared.require(declared.reconcile({"orders": frame}, expected, 0.0))
+    declared.Report(
+        document=declared.Frames(
+            frames={"orders": frame}, tolerance=0.0
+        ).reconcile(expected)
+    ).require()

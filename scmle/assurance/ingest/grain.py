@@ -17,7 +17,9 @@ unit with the table only through column names and uniqueness, and says
 from collections.abc import Callable
 from collections.abc import Sequence
 import dataclasses
+import functools
 import itertools
+import logging
 import re
 from typing import Any
 from typing import ClassVar
@@ -25,77 +27,184 @@ from typing import ClassVar
 from scmle.assurance.ingest import profile
 from scmle.contracts import errors
 
+logger = logging.getLogger(__name__)
+
 LEVELS = 3
 SMALL_N = 1000
-SHORT_WORD_LETTERS = 3
 MATCH = "match"
 FINER = "finer"
 COARSER = "coarser"
 UNKNOWN = "unknown"
 VERDICTS = (MATCH, FINER, COARSER, UNKNOWN)
-ID_WORDS = frozenset({"id", "key", "code", "no", "number", "uuid", "pk"})
-STOP_WORDS = frozenset(
-    {"the", "a", "an", "of", "each", "one", "row", "level", "unit", "record"}
-)
-JOINERS = frozenset({"per", "by", "and", "x", "within"})
-SPLIT = re.compile(r"[^a-z0-9]+")
-CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
+ColumnSet = tuple[str, ...]
 
 
-def stem(word: str) -> str:
-    """Strips a plural `s`; nothing cleverer, so matching stays auditable.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Unit:
+    """The charter's unit text, matched to columns through their names.
 
-    Args:
-        word: A lower-case word.
-
-    Returns:
-        The word without a final `s`, unless it is three letters or fewer or
-        ends in `ss`.
+    Attributes:
+        text: The unit text, such as `customer-month`.
+        short: Longest word kept whole by `stem`.
+        identifiers: Words that mark a column as an identifier.
+        stops: Words of a unit text that name no grain.
+        joiners: Words that join grain words.
+        split: Pattern of the characters between words.
+        camel: Position of a camel-case word boundary.
     """
-    if (
-        len(word) > SHORT_WORD_LETTERS
-        and word.endswith("s")
-        and not word.endswith("ss")
-    ):
-        return word[:-1]
-    return word
+
+    short: ClassVar[int] = 3
+    identifiers: ClassVar[frozenset[str]] = frozenset(
+        {"id", "key", "code", "no", "number", "uuid", "pk"}
+    )
+    stops: ClassVar[frozenset[str]] = frozenset(
+        {
+            "the",
+            "a",
+            "an",
+            "of",
+            "each",
+            "one",
+            "row",
+            "level",
+            "unit",
+            "record",
+        }
+    )
+    joiners: ClassVar[frozenset[str]] = frozenset(
+        {"per", "by", "and", "x", "within"}
+    )
+    split: ClassVar[re.Pattern[str]] = re.compile(r"[^a-z0-9]+")
+    camel: ClassVar[re.Pattern[str]] = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
+
+    text: str
+
+    @classmethod
+    def stem(cls, word: str) -> str:
+        """Strips a plural `s`; nothing cleverer, so matching stays auditable.
+
+        Args:
+            word: A lower-case word.
+
+        Returns:
+            The word without a final `s`, unless it is three letters or fewer
+            or ends in `ss`.
+        """
+        if (
+            len(word) > cls.short
+            and word.endswith("s")
+            and not word.endswith("ss")
+        ):
+            return word[:-1]
+        return word
+
+    @classmethod
+    def tokenize(cls, name: str) -> tuple[str, ...]:
+        """Splits an identifier into lower-case stemmed words.
+
+        Args:
+            name: An identifier in snake or camel case.
+
+        Returns:
+            The stemmed words in order of appearance.
+        """
+        spaced = cls.camel.sub("_", name).lower()
+        return tuple(cls.stem(w) for w in cls.split.split(spaced) if w)
+
+    @classmethod
+    def corroborated(
+        cls,
+        child: Sequence[str],
+        parent: str,
+        columns: Sequence[str],
+    ) -> bool:
+        """Whether column and table names corroborate a link.
+
+        True when the child and parent column names are the same identifier,
+        or the child column names the parent table (`customer_id` to
+        `customers`). A bare `id` or a shared non-key name (`label`) never
+        corroborates.
+
+        Args:
+            child: Child column names.
+            parent: Parent table name.
+            columns: Parent column names.
+
+        Returns:
+            True if the names corroborate the link.
+        """
+        if len(child) != 1:
+            return list(child) == list(columns)
+        words = cls.tokenize(child[0])
+        identifying = bool(cls.identifiers & set(words))
+        if (
+            words == cls.tokenize(columns[0])
+            and identifying
+            and set(words) - cls.identifiers
+        ):
+            return True
+        table = cls.tokenize(parent)
+        named = bool(table) and all(t in words for t in table)
+        return named and identifying
+
+    def grains(self) -> tuple[str, ...]:
+        """Extracts the grain words of the unit text.
+
+        For example, `customer-month` gives two words. Stop words, joiners
+        and numbers are dropped.
+
+        Returns:
+            The distinct stemmed words, in order of first appearance.
+        """
+        words = [w for w in self.split.split(self.text.lower()) if w]
+        kept = [
+            self.stem(w)
+            for w in words
+            if w not in self.stops and w not in self.joiners and not w.isdigit()
+        ]
+        return tuple(dict.fromkeys(kept))
+
+    def align(self, table: profile.Census) -> tuple[ColumnSet, list[str]]:
+        """Matches each unit word to one column of the table.
+
+        A word with several matching columns prefers those with an identifier
+        word in their name; a word that still has zero or several matches
+        raises a question.
+
+        Args:
+            table: Profile of the table.
+
+        Returns:
+            The matched columns in table order and the open questions. When
+            there are questions, or the unit has no grain words, the columns
+            are empty.
+        """
+        questions = []
+        chosen: list[str] = []
+        components = self.grains()
+        if not components:
+            return (), ["the unit text has no grain words"]
+        for word in components:
+            hits = [
+                c.name for c in table.columns if word in self.tokenize(c.name)
+            ]
+            if len(hits) > 1:
+                ids = [
+                    h for h in hits if self.identifiers & set(self.tokenize(h))
+                ]
+                hits = ids or hits
+            if len(hits) != 1:
+                kind = "no column" if not hits else f"columns {hits}"
+                questions.append(f"which column is {word!r}? found {kind}")
+                continue
+            chosen.append(hits[0])
+        if questions:
+            return (), questions
+        order = [c.name for c in table.columns]
+        return tuple(sorted(set(chosen), key=order.index)), []
 
 
-def tokenize(name: str) -> tuple[str, ...]:
-    """Splits an identifier into lower-case stemmed words.
-
-    Args:
-        name: An identifier in snake or camel case.
-
-    Returns:
-        The stemmed words in order of appearance.
-    """
-    spaced = CAMEL.sub("_", name).lower()
-    return tuple(stem(w) for w in SPLIT.split(spaced) if w)
-
-
-def grains(unit: str) -> tuple[str, ...]:
-    """Extracts the grain words of a unit text.
-
-    For example, `customer-month` gives two words. Stop words, joiners and
-    numbers are dropped.
-
-    Args:
-        unit: The unit text.
-
-    Returns:
-        The distinct stemmed words, in order of first appearance.
-    """
-    words = [w for w in SPLIT.split(unit.lower()) if w]
-    kept = [
-        stem(w)
-        for w in words
-        if w not in STOP_WORDS and w not in JOINERS and not w.isdigit()
-    ]
-    return tuple(dict.fromkeys(kept))
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Candidate:
     """An approximate key and its measures.
 
@@ -135,7 +244,7 @@ class Candidate:
         return {**dataclasses.asdict(self), "columns": list(self.columns)}
 
 
-@dataclasses.dataclass(slots=True)
+@dataclasses.dataclass(slots=True, kw_only=True)
 class Scan:
     """Result of the lattice search over one table.
 
@@ -146,7 +255,7 @@ class Scan:
         measured: g3 and null rate of every set that was queried or derived.
         done: Largest lattice level that finished.
         partial: True when the budget stopped the search.
-        eps_key: Largest g3 accepted as a key.
+        tolerance: Largest g3 accepted as a key (`eps_key`).
         null: Largest null rate accepted in a key.
         current: The one schema version the kind reads and writes.
     """
@@ -159,7 +268,7 @@ class Scan:
     measured: dict[tuple[str, ...], tuple[float, float]]
     done: int
     partial: bool
-    eps_key: float
+    tolerance: float
     null: float
 
     def ties(self) -> list[list[tuple[str, ...]]]:
@@ -187,270 +296,314 @@ class Scan:
             "ties": [[list(c) for c in g] for g in self.ties()],
             "levels": self.done,
             "partial": self.partial,
-            "tolerances": {"key": self.eps_key, "null": self.null},
+            "tolerances": {"key": self.tolerance, "null": self.null},
         }
 
+    def identifying(self, g3: float, nulls: float) -> bool:
+        """Checks measures against the key tolerances of the scan.
 
-def identifying(g3: float, null_rate: float, scan: Scan) -> bool:
-    """Checks measures against the key tolerances of a scan.
+        Args:
+            g3: The g3 measure of a column set.
+            nulls: The null rate of the column set.
 
-    Args:
-        g3: The g3 measure of a column set.
-        null_rate: The null rate of the column set.
-        scan: The scan whose tolerances apply.
+        Returns:
+            True if `g3` and `nulls` are within `tolerance` and `null`.
+        """
+        return g3 <= self.tolerance and nulls <= self.null
 
-    Returns:
-        True if `g3` and `null_rate` are within `eps_key` and `eps_null`.
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Lattice:
+    """The level-wise search over the column sets of one table.
+
+    Attributes:
+        table: Profile of the table (from `Census.survey`).
+        source: Read-only source; None for a search of the profile alone,
+            which may not query.
+        tolerance: Largest `g3` accepted as a key (`eps_key`).
+        null: Largest null rate accepted in a key (`eps_null`).
     """
-    return g3 <= scan.eps_key and null_rate <= scan.null
 
+    table: profile.Census
+    source: profile.Sql | None = None
+    tolerance: float = 0.0
+    null: float = 0.0
 
-def measure(
-    source: profile.Sql,
-    table: str,
-    columns: Sequence[str],
-    rows: int,
-) -> tuple[float, float]:
-    """Measures a column set by two grouped queries.
+    def search(self, size: int = LEVELS, stage: str = "grain") -> Scan:
+        """Searches the lattice for minimal approximate keys.
 
-    An unsafe name makes `profile.quote` raise `ValueError`, which
-    propagates.
+        Args:
+            size: Largest column set size, `L`.
+            stage: Budget stage name.
 
-    Args:
-        source: Read-only source.
-        table: Table name.
-        columns: The column set.
-        rows: Row count of the table.
+        Returns:
+            The scan. Level 1 needs no query (the profile has the counts);
+            each later level is admitted to the budget as a whole before it
+            runs, so a stop is always at a level boundary.
 
-    Returns:
-        The pair `(g3, null_rate)`; `(1.0, 0.0)` for an empty table.
-    """
-    names = profile.quoting(columns)
-    present = " AND ".join(f"{profile.quote(c)} IS NOT NULL" for c in columns)
-    absent = " OR ".join(f"{profile.quote(c)} IS NULL" for c in columns)
-    quoted = profile.quote(table)
-    distinct = source.scalar(
-        profile.statement(
-            "SELECT COUNT(*) FROM (SELECT DISTINCT {n} FROM {t} WHERE {w})",
-            n=names,
-            t=quoted,
-            w=present,
-        )
-    )
-    nulls = source.scalar(
-        profile.statement(
-            "SELECT COUNT(*) FROM {t} WHERE {w}", t=quoted, w=absent
-        )
-    )
-    if rows == 0:
-        return 1.0, 0.0
-    return (rows - int(distinct or 0)) / rows, int(nulls or 0) / rows
-
-
-def feasible(
-    table: profile.Census, columns: Sequence[str], eps_key: float
-) -> bool:
-    """Tests without a query whether `columns` could reach `g3 <= eps_key`.
-
-    The distinct count of a set is at most the product of its columns'
-    distinct counts and at most the smallest non-null count. When either
-    bound is below `N (1 - eps_key)` the set cannot be a key and no query
-    is spent on it.
-
-    Args:
-        table: Profile of the table.
-        columns: The column set; each must be in the profile.
-        eps_key: Largest `g3` accepted as a key.
-
-    Returns:
-        False if the set cannot be a key, True if it still might.
-    """
-    need = table.rows * (1.0 - eps_key)
-    capacity = 1
-    for name in columns:
-        capacity *= max(table.column(name).distinct, 1)
-        if capacity >= need:
-            break
-    smallest = min(table.column(name).present for name in columns)
-    return capacity >= need and smallest >= need
-
-
-def sweep(
-    table: profile.Census, usable: Sequence[str], scan: Scan
-) -> set[tuple[str, ...]]:
-    """Runs level 1 of the lattice from the profile counts, with no query.
-
-    Args:
-        table: Profile of the table.
-        usable: Columns that vary and have values.
-        scan: The scan; gets the measures and the keys found.
-
-    Returns:
-        The single columns that are not keys but may still join one.
-    """
-    n = table.rows
-    nonkey: set[tuple[str, ...]] = set()
-    for name in usable:
-        column = table.column(name)
-        g3 = (n - column.distinct) / n if n else 1.0
-        nulls = (n - column.present) / n if n else 0.0
-        scan.measured[(name,)] = (g3, nulls)
-        if identifying(g3, nulls, scan):
-            scan.keys.append(
-                Candidate((name,), g3, nulls, column.distinct, n, n < SMALL_N)
-            )
-        elif nulls <= scan.null:
-            nonkey.add((name,))
-    return nonkey
-
-
-def layer(
-    usable: Sequence[str],
-    nonkey: set[tuple[str, ...]],
-    size: int,
-    table: profile.Census,
-    eps_key: float,
-) -> tuple[list[tuple[str, ...]], list[tuple[str, ...]]]:
-    """Builds the column sets of one lattice level.
-
-    Args:
-        usable: Columns that vary and have values.
-        nonkey: The sets of the level below that are not keys.
-        size: Size of the sets of this level.
-        table: Profile of the table.
-        eps_key: Largest `g3` accepted as a key.
-
-    Returns:
-        The candidate sets (every subset one smaller is a non-key), and the
-        ones among them whose counts leave room for a key and so need a
-        query.
-    """
-    order = {name: k for k, name in enumerate(usable)}
-    candidates = sorted(
-        {
-            tuple(sorted((*base, extra), key=order.__getitem__))
-            for base in nonkey
-            for extra in usable
-            if extra not in base
-        },
-        key=lambda cols: [order[c] for c in cols],
-    )
-    candidates = [
-        cols
-        for cols in candidates
-        if all(sub in nonkey for sub in itertools.combinations(cols, size - 1))
-    ]
-    runnable = [c for c in candidates if feasible(table, c, eps_key)]
-    return candidates, runnable
-
-
-def levels(
-    source: profile.Sql,
-    table: profile.Census,
-    candidates: Sequence[tuple[str, ...]],
-    runnable: Sequence[tuple[str, ...]],
-    scan: Scan,
-) -> set[tuple[str, ...]]:
-    """Queries the runnable sets of a level and records the keys.
-
-    Args:
-        source: Read-only source.
-        table: Profile of the table.
-        candidates: The sets of the level.
-        runnable: The sets among them that need a query.
-        scan: The scan; gets the measures and the keys found.
-
-    Returns:
-        The sets that are not keys but may still join one; a candidate
-        that was not queried stays in.
-    """
-    n = table.rows
-    found: set[tuple[str, ...]] = set()
-    for cols in candidates:
-        if cols in runnable:
-            g3, nulls = measure(source, table.name, cols, n)
-            scan.measured[cols] = (g3, nulls)
-            if identifying(g3, nulls, scan):
-                distinct = n - round(g3 * n)
-                scan.keys.append(
-                    Candidate(cols, g3, nulls, distinct, n, n < SMALL_N)
-                )
-                continue
-            if nulls > scan.null:
-                continue
-        found.add(cols)
-    return found
-
-
-def keysearch(
-    source: profile.Sql,
-    table: profile.Census,
-    eps_key: float = 0.0,
-    eps_null: float = 0.0,
-    max_size: int = LEVELS,
-    stage: str = "grain",
-) -> Scan:
-    """Searches the lattice for minimal approximate keys.
-
-    Args:
-        source: Read-only source.
-        table: Profile of the table (from `survey`).
-        eps_key: Largest `g3` accepted as a key.
-        eps_null: Largest null rate accepted in a key.
-        max_size: Largest column set size, `L`.
-        stage: Budget stage name.
-
-    Returns:
-        The scan. Level 1 needs no query (the profile has the counts); each
-        later level is admitted to the budget as a whole before it runs, so a
-        stop is always at a level boundary.
-
-    Raises:
-        ValueError: If `eps_key` or `eps_null` is outside [0, 1], or
-            `max_size` is below 1.
-    """
-    for name, value in (("eps_key", eps_key), ("eps_null", eps_null)):
-        if not 0.0 <= value <= 1.0:
-            raise errors.InputError(f"{name} must be in [0, 1]")
-    if max_size < 1:
-        raise errors.InputError("max_size must be at least 1")
-    scan = Scan(
-        table=table.name,
-        rows=table.rows,
-        keys=[],
-        measured={},
-        done=0,
-        partial=False,
-        eps_key=eps_key,
-        null=eps_null,
-    )
-    usable = [c.name for c in table.columns if c.distinct > 1 and c.present > 0]
-    nonkey = sweep(table, usable, scan)
-    scan.done = 1
-    for size in range(2, max_size + 1):
-        candidates, runnable = layer(usable, nonkey, size, table, eps_key)
-        budget = source.meter
-        if (
-            runnable
-            and budget is not None
-            and not budget.admit(
-                stage,
-                f"level {size}",
-                table.rows * 2 * len(runnable),
-                2 * len(runnable),
-            )
+        Raises:
+            InputError: If `tolerance` or `null` is outside [0, 1], or
+                `size` is below 1.
+        """
+        source, table = self.source, self.table
+        for name, value in (
+            ("eps_key", self.tolerance),
+            ("eps_null", self.null),
         ):
-            scan.partial = True
-            break
-        nonkey = levels(source, table, candidates, runnable, scan)
-        scan.done = size
-        if not nonkey:
-            break
-    scan.keys.sort(key=Candidate.rank)
-    return scan
+            if not 0.0 <= value <= 1.0:
+                logger.debug(
+                    "refused the key tolerance %s outside [0, 1]", name
+                )
+                raise errors.InputError(f"{name} must be in [0, 1]")
+        if size < 1:
+            logger.debug("refused a key search of size below 1")
+            raise errors.InputError("max_size must be at least 1")
+        scan = Scan(
+            table=table.name,
+            rows=table.rows,
+            keys=[],
+            measured={},
+            done=0,
+            partial=False,
+            tolerance=self.tolerance,
+            null=self.null,
+        )
+        usable = [
+            c.name for c in table.columns if c.distinct > 1 and c.present > 0
+        ]
+        nonkey = self.sweep(usable, scan)
+        scan.done = 1
+        for level in range(2, size + 1):
+            candidates, runnable = self.layer(usable, nonkey, level)
+            budget = None if source is None else source.meter
+            if (
+                runnable
+                and budget is not None
+                and not budget.admit(
+                    stage,
+                    f"level {level}",
+                    table.rows * 2 * len(runnable),
+                    2 * len(runnable),
+                )
+            ):
+                logger.info("budget stopped the key search of %s", table.name)
+                scan.partial = True
+                break
+            nonkey = self.levels(candidates, runnable, scan)
+            scan.done = level
+            if not nonkey:
+                break
+        scan.keys.sort(key=Candidate.rank)
+        return scan
+
+    def measure(self, columns: Sequence[str]) -> tuple[float, float]:
+        """Measures a column set of the table by two grouped queries.
+
+        An unsafe name makes `profile.Sql.quote` raise `ValueError`, which
+        propagates.
+
+        Args:
+            columns: The column set.
+
+        Returns:
+            The pair `(g3, null_rate)`; `(1.0, 0.0)` for an empty table.
+
+        Raises:
+            ScmleError: If the lattice has no source to query.
+        """
+        source = self.source
+        if source is None:
+            logger.error("a key measure was asked of a lattice with no source")
+            raise errors.ScmleError("the lattice has no source to query")
+        rows = self.table.rows
+        names = profile.Sql.quoting(columns)
+        present = " AND ".join(
+            f"{profile.Sql.quote(c)} IS NOT NULL" for c in columns
+        )
+        absent = " OR ".join(f"{profile.Sql.quote(c)} IS NULL" for c in columns)
+        quoted = profile.Sql.quote(self.table.name)
+        distinct = source.scalar(
+            profile.Sql.statement(
+                "SELECT COUNT(*) FROM (SELECT DISTINCT {n} FROM {t} WHERE {w})",
+                n=names,
+                t=quoted,
+                w=present,
+            )
+        )
+        nulls = source.scalar(
+            profile.Sql.statement(
+                "SELECT COUNT(*) FROM {t} WHERE {w}", t=quoted, w=absent
+            )
+        )
+        if rows == 0:
+            return 1.0, 0.0
+        return (rows - int(distinct or 0)) / rows, int(nulls or 0) / rows
+
+    def feasible(self, columns: Sequence[str]) -> bool:
+        """Tests without a query whether `columns` could reach `g3 <= eps_key`.
+
+        The distinct count of a set is at most the product of its columns'
+        distinct counts and at most the smallest non-null count. When either
+        bound is below `N (1 - eps_key)` the set cannot be a key and no query
+        is spent on it.
+
+        Args:
+            columns: The column set; each must be in the profile.
+
+        Returns:
+            False if the set cannot be a key, True if it still might.
+        """
+        table = self.table
+        need = table.rows * (1.0 - self.tolerance)
+        capacity = 1
+        for name in columns:
+            capacity *= max(table.column(name).distinct, 1)
+            if capacity >= need:
+                break
+        smallest = min(table.column(name).present for name in columns)
+        return capacity >= need and smallest >= need
+
+    def sweep(self, usable: Sequence[str], scan: Scan) -> set[ColumnSet]:
+        """Runs level 1 of the lattice from the profile counts, with no query.
+
+        The measures and the keys found are recorded on the scan.
+
+        Args:
+            usable: Columns that vary and have values.
+            scan: The scan; gets the measures and the keys found.
+
+        Returns:
+            The single columns that are not keys but may still join one.
+        """
+        table = self.table
+        n = table.rows
+        nonkey: set[ColumnSet] = set()
+        for name in usable:
+            column = table.column(name)
+            g3 = (n - column.distinct) / n if n else 1.0
+            nulls = (n - column.present) / n if n else 0.0
+            scan.measured[(name,)] = (g3, nulls)
+            if scan.identifying(g3, nulls):
+                scan.keys.append(
+                    Candidate(
+                        columns=(name,),
+                        g3=g3,
+                        nulls=nulls,
+                        distinct=column.distinct,
+                        rows=n,
+                        small=n < SMALL_N,
+                    )
+                )
+            elif nulls <= scan.null:
+                nonkey.add((name,))
+        return nonkey
+
+    def layer(
+        self,
+        usable: Sequence[str],
+        nonkey: set[ColumnSet],
+        size: int,
+    ) -> tuple[list[ColumnSet], list[ColumnSet]]:
+        """Builds the column sets of one lattice level.
+
+        Args:
+            usable: Columns that vary and have values.
+            nonkey: The sets of the level below that are not keys.
+            size: Size of the sets of this level.
+
+        Returns:
+            The candidate sets (every subset one smaller is a non-key), and
+            the ones among them whose counts leave room for a key and so need
+            a query.
+        """
+        order = {name: k for k, name in enumerate(usable)}
+        candidates = sorted(
+            {
+                tuple(sorted((*base, extra), key=order.__getitem__))
+                for base in nonkey
+                for extra in usable
+                if extra not in base
+            },
+            key=lambda cols: [order[c] for c in cols],
+        )
+        candidates = [
+            cols
+            for cols in candidates
+            if all(
+                sub in nonkey for sub in itertools.combinations(cols, size - 1)
+            )
+        ]
+        runnable = [c for c in candidates if self.feasible(c)]
+        return candidates, runnable
+
+    def levels(
+        self,
+        candidates: Sequence[ColumnSet],
+        runnable: Sequence[ColumnSet],
+        scan: Scan,
+    ) -> set[ColumnSet]:
+        """Queries the runnable sets of a level and records the keys.
+
+        Args:
+            candidates: The sets of the level.
+            runnable: The sets among them that need a query.
+            scan: The scan; gets the measures and the keys found.
+
+        Returns:
+            The sets that are not keys but may still join one; a candidate
+            that was not queried stays in.
+        """
+        n = self.table.rows
+        found: set[ColumnSet] = set()
+        for cols in candidates:
+            if cols in runnable:
+                g3, nulls = self.measure(cols)
+                scan.measured[cols] = (g3, nulls)
+                if scan.identifying(g3, nulls):
+                    scan.keys.append(
+                        Candidate(
+                            columns=cols,
+                            g3=g3,
+                            nulls=nulls,
+                            distinct=n - round(g3 * n),
+                            rows=n,
+                            small=n < SMALL_N,
+                        )
+                    )
+                    continue
+                if nulls > scan.null:
+                    continue
+            found.add(cols)
+        return found
+
+    def identifies(self, scan: Scan, cols: ColumnSet) -> bool | None:
+        """Whether a column set is a key, measuring it if not yet measured.
+
+        A measure made here is charged to the `unit` budget stage and added
+        to the scan.
+
+        Args:
+            scan: The scan; gets the measure.
+            cols: The column set.
+
+        Returns:
+            True if the set is a key, False if not, None when the budget
+            stops the check.
+        """
+        if cols not in scan.measured:
+            if not self.feasible(cols):
+                return False
+            budget = None if self.source is None else self.source.meter
+            if budget is not None and not budget.admit(
+                "unit", ",".join(cols), self.table.rows * 2, 2
+            ):
+                return None
+            scan.measured[cols] = self.measure(cols)
+        g3, nulls = scan.measured[cols]
+        return scan.identifying(g3, nulls)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Verdict:
     """Comparison of the charter unit with the table's grain.
 
@@ -492,158 +645,119 @@ class Verdict:
             "blocks": self.blocks,
         }
 
+    @classmethod
+    def shrink(
+        cls,
+        unit: str,
+        columns: ColumnSet,
+        identifies: Callable[[ColumnSet], bool | None],
+    ) -> "Verdict | None":
+        """Looks for a strict subset of the unit columns that is already a key.
 
-def align(
-    unit: str, table: profile.Census
-) -> tuple[tuple[str, ...], list[str]]:
-    """Matches each unit word to one column of the table.
+        Args:
+            unit: The charter unit text.
+            columns: Columns the unit text was matched to.
+            identifies: Whether a column set is a key; None when the budget
+                stops the check.
 
-    A word with several matching columns prefers those with an identifier
-    word in their name; a word that still has zero or several matches raises
-    a question.
+        Returns:
+            `unknown` when the budget stops a check, `coarser` for the first
+            subset that is a key, otherwise None.
+        """
+        for size in range(1, len(columns)):
+            for subset in itertools.combinations(columns, size):
+                state = identifies(subset)
+                if state is None:
+                    return cls(
+                        verdict=UNKNOWN,
+                        unit=unit,
+                        columns=columns,
+                        reason="budget stopped the unit check",
+                        questions=("raise the ingest budget",),
+                    )
+                if state:
+                    return cls(
+                        verdict=COARSER,
+                        unit=unit,
+                        columns=columns,
+                        reason=f"{list(subset)} is already a key, so rows are "
+                        "coarser than the unit",
+                    )
+        return None
 
-    Args:
-        unit: The unit text.
-        table: Profile of the table.
+    @classmethod
+    def judge(
+        cls,
+        source: profile.Sql,
+        table: profile.Census,
+        unit: str,
+        scan: Scan,
+    ) -> "Verdict":
+        """Compares the unit text with the table's measured grain.
 
-    Returns:
-        The matched columns in table order and the open questions. When
-        there are questions, or the unit has no grain words, the columns are
-        empty.
-    """
-    questions = []
-    chosen: list[str] = []
-    components = grains(unit)
-    if not components:
-        return (), ["the unit text has no grain words"]
-    for word in components:
-        hits = [c.name for c in table.columns if word in tokenize(c.name)]
-        if len(hits) > 1:
-            ids = [h for h in hits if ID_WORDS & set(tokenize(h))]
-            hits = ids or hits
-        if len(hits) != 1:
-            kind = "no column" if not hits else f"columns {hits}"
-            questions.append(f"which column is {word!r}? found {kind}")
-            continue
-        chosen.append(hits[0])
-    if questions:
-        return (), questions
-    order = [c.name for c in table.columns]
-    return tuple(sorted(set(chosen), key=order.index)), []
+        Rules, in order. Unit words that do not each match one column give
+        `unknown`. If a strict subset of the unit columns is already a key,
+        the rows are coarser than the unit: `coarser`. Else if the unit
+        columns are a key: `match`. Else if some key was found: `finer`
+        (aggregation to the unit is needed). Else `unknown`. A table that is
+        `coarser` is never reported as `match`, whatever the tolerances:
+        subsets are checked first.
 
+        Args:
+            source: Read-only source, queried for column sets not yet
+                measured.
+            table: Profile of the table.
+            unit: The charter unit text.
+            scan: The key scan of the table; measures made here are added to
+                it.
 
-def shrink(
-    unit: str,
-    columns: tuple[str, ...],
-    identifies: Callable[[tuple[str, ...]], bool | None],
-) -> Verdict | None:
-    """Looks for a strict subset of the unit columns that is already a key.
-
-    Args:
-        unit: The charter unit text.
-        columns: Columns the unit text was matched to.
-        identifies: Whether a column set is a key; None when the budget stops
-            the check.
-
-    Returns:
-        `unknown` when the budget stops a check, `coarser` for the first
-        subset that is a key, otherwise None.
-    """
-    for size in range(1, len(columns)):
-        for subset in itertools.combinations(columns, size):
-            state = identifies(subset)
-            if state is None:
-                return Verdict(
-                    UNKNOWN,
-                    unit,
-                    columns,
-                    "budget stopped the unit check",
-                    ("raise the ingest budget",),
-                )
-            if state:
-                return Verdict(
-                    COARSER,
-                    unit,
-                    columns,
-                    f"{list(subset)} is already a key, so rows are coarser "
-                    "than the unit",
-                )
-    return None
-
-
-def judge(
-    source: profile.Sql,
-    table: profile.Census,
-    unit: str,
-    scan: Scan,
-) -> Verdict:
-    """Compares the unit text with the table's measured grain.
-
-    Rules, in order. Unit words that do not each match one column give
-    `unknown`. If a strict subset of the unit columns is already a key, the
-    rows are coarser than the unit: `coarser`. Else if the unit columns are a
-    key: `match`. Else if some key was found: `finer` (aggregation to the unit
-    is needed). Else `unknown`. A table that is `coarser` is never reported as
-    `match`, whatever the tolerances: subsets are checked first.
-
-    Args:
-        source: Read-only source, queried for column sets not yet measured.
-        table: Profile of the table.
-        unit: The charter unit text.
-        scan: The key scan of the table; measures made here are added to it.
-
-    Returns:
-        The verdict. It is `unknown` when the budget stops a check.
-    """
-    columns, questions = align(unit, table)
-    if not columns:
-        return Verdict(
-            UNKNOWN,
-            unit,
-            (),
-            "unit words do not map to columns",
-            tuple(questions),
+        Returns:
+            The verdict. It is `unknown` when the budget stops a check.
+        """
+        columns, questions = Unit(text=unit).align(table)
+        if not columns:
+            return cls(
+                verdict=UNKNOWN,
+                unit=unit,
+                columns=(),
+                reason="unit words do not map to columns",
+                questions=tuple(questions),
+            )
+        lattice = Lattice(
+            table=table, source=source, tolerance=scan.tolerance, null=scan.null
         )
-
-    def identifies(cols: tuple[str, ...]) -> bool | None:
-        if cols not in scan.measured:
-            if not feasible(table, cols, scan.eps_key):
-                return False
-            budget = source.meter
-            if budget is not None and not budget.admit(
-                "unit", ",".join(cols), table.rows * 2, 2
-            ):
-                return None
-            scan.measured[cols] = measure(source, table.name, cols, table.rows)
-        g3, nulls = scan.measured[cols]
-        return identifying(g3, nulls, scan)
-
-    coarser = shrink(unit, columns, identifies)
-    if coarser is not None:
-        return coarser
-    state = identifies(columns)
-    if state is None:
-        return Verdict(
-            UNKNOWN,
-            unit,
-            columns,
-            "budget stopped the unit check",
-            ("raise the ingest budget",),
+        identifies = functools.partial(lattice.identifies, scan)
+        coarser = cls.shrink(unit, columns, identifies)
+        if coarser is not None:
+            return coarser
+        state = identifies(columns)
+        if state is None:
+            return cls(
+                verdict=UNKNOWN,
+                unit=unit,
+                columns=columns,
+                reason="budget stopped the unit check",
+                questions=("raise the ingest budget",),
+            )
+        if state:
+            return cls(
+                verdict=MATCH,
+                unit=unit,
+                columns=columns,
+                reason="unit columns are a key",
+            )
+        if scan.keys:
+            return cls(
+                verdict=FINER,
+                unit=unit,
+                columns=columns,
+                reason=f"unit columns repeat; the table is keyed by "
+                f"{list(scan.keys[0].columns)}, so aggregation is needed",
+            )
+        return cls(
+            verdict=UNKNOWN,
+            unit=unit,
+            columns=columns,
+            reason="no key found at the declared tolerance",
+            questions=("which columns identify a row?",),
         )
-    if state:
-        return Verdict(MATCH, unit, columns, "unit columns are a key")
-    if scan.keys:
-        return Verdict(
-            FINER,
-            unit,
-            columns,
-            f"unit columns repeat; the table is keyed by "
-            f"{list(scan.keys[0].columns)}, so aggregation is needed",
-        )
-    return Verdict(
-        UNKNOWN,
-        unit,
-        columns,
-        "no key found at the declared tolerance",
-        ("which columns identify a row?",),
-    )

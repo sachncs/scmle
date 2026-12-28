@@ -253,7 +253,7 @@ class Totals:
         sums: Column totals in the source.
         column: Column whose values are checksummed.
         checksum: SHA-256 of the sorted values of that column as text, joined
-            by newlines (`scmle.assurance.ingest.declared.sha`).
+            by newlines (`scmle.assurance.ingest.declared.Check.sha`).
     """
 
     current: ClassVar[int] = 2

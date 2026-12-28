@@ -539,7 +539,7 @@
  "paths": [
   [
    {
-    "__type__": "Step",
+    "__type__": "Down",
     "direction": "down",
     "link": {
      "__type__": "Link",
@@ -564,7 +564,7 @@
   ],
   [
    {
-    "__type__": "Step",
+    "__type__": "Down",
     "direction": "down",
     "link": {
      "__type__": "Link",
@@ -587,7 +587,7 @@
     }
    },
    {
-    "__type__": "Step",
+    "__type__": "Down",
     "direction": "down",
     "link": {
      "__type__": "Link",

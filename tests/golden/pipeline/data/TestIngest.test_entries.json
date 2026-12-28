@@ -15,7 +15,7 @@
     "width": 3
    },
    {
-    "max_features": 12,
+    "features": 12,
     "queries": null,
     "scanned": null,
     "seconds": "<masked>"

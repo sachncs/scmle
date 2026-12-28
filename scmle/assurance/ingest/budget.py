@@ -10,15 +10,17 @@ cost.
 
 from collections.abc import Callable
 import dataclasses
+import logging
 import time
 from typing import Any
 from typing import ClassVar
 
 from scmle.contracts import errors
-from scmle.contracts import records
+
+logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Budget:
     """Limits for one ingestion run; `None` means unlimited.
 
@@ -27,21 +29,16 @@ class Budget:
         scanned: Rows the source is estimated to scan. Bytes are not
             observable through DB-API, so the unit is rows.
         seconds: Wall time allowed (see `Meter` for repeatability).
-        max_features: Cap on synthesized features.
+        features: Cap on synthesized features.
         current: The one schema version the kind reads and writes.
-        spelling: Field names to the stored keys.
     """
 
     current: ClassVar[int] = 2
 
-    spelling: ClassVar[records.Spelling] = records.Spelling(
-        renames={"max_features": "features"}
-    )
-
     queries: int | None = None
     scanned: int | None = None
     seconds: float | None = None
-    max_features: int = 200
+    features: int = 200
 
     def __post_init__(self) -> None:
         """Validates the limits.
@@ -54,10 +51,13 @@ class Budget:
             ("max_rows_scanned", self.scanned),
         ):
             if value is not None and value < 0:
+                logger.debug("refused a negative budget limit %s", name)
                 raise errors.InputError(f"{name} must be non-negative")
         if self.seconds is not None and self.seconds < 0:
+            logger.debug("refused a negative time budget")
             raise errors.InputError("max_seconds must be non-negative")
-        if self.max_features < 0:
+        if self.features < 0:
+            logger.debug("refused a negative feature cap")
             raise errors.InputError("max_features must be non-negative")
 
     def encode(self) -> dict[str, Any]:
@@ -66,10 +66,10 @@ class Budget:
         Returns:
             A JSON-ready mapping of limit name to value.
         """
-        return self.spelling.write(dataclasses.asdict(self))
+        return dataclasses.asdict(self)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Stop:
     """Where a stage stopped because the budget could not cover the next step.
 
@@ -172,7 +172,10 @@ class Meter:
             return False
         reason = self.shortfall(rows, queries)
         if reason is not None:
-            self.stops.append(Stop(stage, unit, reason))
+            logger.info(
+                "budget stopped stage %s at %s (%s)", stage, unit, reason
+            )
+            self.stops.append(Stop(stage=stage, unit=unit, reason=reason))
             return False
         self.queries += queries
         self.rows += rows
