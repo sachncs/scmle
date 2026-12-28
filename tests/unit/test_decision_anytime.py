@@ -7,6 +7,7 @@ import numpy
 import pytest
 
 from scmle.assurance.ledger import online_fdr
+from scmle.contracts import errors
 from scmle.decision import anytime
 from scmle.decision import design
 
@@ -207,3 +208,13 @@ def test_the_difference_stream_refuses_an_assignment_probability_outside_0_1():
     for q in (0.0, 1.0, -0.2, float("nan")):
         with pytest.raises(ValueError, match="assignment_prob"):
             anytime.Upper.contrasts(q, 0.0)
+
+
+def test_a_direction_is_found_by_name_or_by_itself():
+    assert anytime.Direction.of("greater") is anytime.GREATER
+    assert anytime.Direction.of(anytime.LESS) is anytime.LESS
+    assert (anytime.GREATER.sign, anytime.LESS.sign) == (1.0, -1.0)
+    assert anytime.Upper.direction is anytime.GREATER
+    assert anytime.Lower.direction is anytime.LESS
+    with pytest.raises(errors.InputError, match="direction must be one of"):
+        anytime.Direction.of("sideways")

@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from scmle.decision import anytime
 from scmle.governance import deployment_ledger
 from scmle.governance import never_list
 from scmle.governance.loop import terms
@@ -93,14 +94,14 @@ class Memory:
             if policy.coverage is None
             else sequential_tests.Mixture(
                 policy.coverage,
-                sequential_tests.LESS,
+                anytime.LESS,
                 policy.alarm,
                 horizon=policy.horizon,
             )
         )
         self.novelty = sequential_tests.Mixture(
             min(max(policy.novelty, 1e-6), 1 - 1e-6),
-            sequential_tests.GREATER,
+            anytime.GREATER,
             policy.alarm,
             horizon=policy.horizon,
         )

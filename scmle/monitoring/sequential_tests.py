@@ -90,12 +90,10 @@ import numpy
 
 from scmle.contracts import errors
 from scmle.contracts import qualification
+from scmle.decision import anytime
 
 logger = logging.getLogger(__name__)
 
-GREATER = "greater"
-LESS = "less"
-DIRECTIONS = (GREATER, LESS)
 DEFAULT_CAP = 0.5
 GRID_POINTS = 199
 MINIMUM_GRID_POINTS = 3  # fewer points cannot form a grid
@@ -104,17 +102,17 @@ MINIMUM_GRID_POINTS = 3  # fewer points cannot form a grid
 class Betting:
     """Anytime-valid test of one or many means by betting.
 
-    With ``direction="greater"`` the null is "mean <= null_mean" and the test
-    crosses when the mean is evidenced to be larger; with ``"less"`` the null
-    is "mean >= null_mean". `null` may be an array (one test per entry,
-    all fed the same observation), which is how the confidence sequence is
-    built.
+    With the direction `anytime.GREATER` the null is "mean <= null_mean" and
+    the test crosses when the mean is evidenced to be larger; with
+    `anytime.LESS` the null is "mean >= null_mean". `null` may be an array
+    (one test per entry, all fed the same observation), which is how the
+    confidence sequence is built.
     """
 
     def __init__(
         self,
         null_mean: Any,
-        direction: str,
+        direction: str | anytime.Direction,
         alpha: float,
         cap: float = DEFAULT_CAP,
     ) -> None:
@@ -122,15 +120,14 @@ class Betting:
 
         Args:
             null_mean: Mean under the null, strictly inside ``(0, 1)``.
-            direction: `greater` or `less`.
+            direction: The side bet on (`anytime.Direction`), or its name.
             alpha: Level, in ``(0, 1)``.
             cap: Share of the positivity bound a bet may use, in ``(0, 1)``.
 
         Raises:
             ValueError: On an invalid argument.
         """
-        if direction not in DIRECTIONS:
-            raise errors.InputError(f"direction must be one of {DIRECTIONS}")
+        side = anytime.Direction.of(direction)
         if not 0.0 < alpha < 1.0:
             raise errors.InputError("alpha must be strictly between 0 and 1")
         if not 0.0 < cap < 1.0:
@@ -141,12 +138,12 @@ class Betting:
                 "null_mean must be strictly between 0 and 1"
             )
         self.null = mean
-        self.direction = direction
+        self.direction = side
         self.alpha = alpha
         self.cap = cap
-        self.sign = 1.0 if direction == GREATER else -1.0
-        room = mean if direction == GREATER else 1.0 - mean
-        self.bound = cap / room
+        # The positivity bound: the null's distance from the end of the unit
+        # interval the bet loses towards.
+        self.bound = cap / side.reflect(mean)
         self.count = 0
         self.total: Any = numpy.zeros(())
         self.deviation: Any = numpy.zeros(())
@@ -209,7 +206,7 @@ class Betting:
         """
         value = self.validate(observation, "observation")
         size = self.bet()
-        factor = 1.0 + self.sign * size * (value - self.null)
+        factor = 1.0 + self.direction.sign * size * (value - self.null)
         self.capital = self.capital + numpy.log(factor)
         self.peak = numpy.maximum(self.peak, self.capital)
         self.count += 1
@@ -247,7 +244,7 @@ class Betting:
             raise errors.InputError("only a single test can be serialized")
         return {
             "null_mean": float(self.null),
-            "direction": self.direction,
+            "direction": self.direction.name,
             "alpha": self.alpha,
             "cap": self.cap,
             "count": self.count,
@@ -307,7 +304,7 @@ class Mixture:
     def __init__(
         self,
         null_mean: Any,
-        direction: str,
+        direction: str | anytime.Direction,
         alpha: float,
         stride: int = 25,
         terms: int = 64,
@@ -322,7 +319,7 @@ class Mixture:
 
         Args:
             null_mean: Mean under the null, strictly inside ``(0, 1)``.
-            direction: `greater` or `less`.
+            direction: The side bet on (`anytime.Direction`), or its name.
             alpha: Level, in ``(0, 1)``.
             stride: Observations between starts.
             terms: Newest starts kept.
@@ -339,7 +336,7 @@ class Mixture:
         if horizon is not None:
             qualification.Field(name="horizon").count(horizon, minimum=1)
         self.null = numpy.asarray(null_mean, dtype=float)
-        self.direction = direction
+        self.direction = anytime.Direction.of(direction)
         self.alpha = alpha
         self.stride = stride
         self.terms = terms
@@ -442,7 +439,7 @@ class Mixture:
             raise errors.InputError("only a single test can be serialized")
         return {
             "null_mean": float(self.null),
-            "direction": self.direction,
+            "direction": self.direction.name,
             "alpha": self.alpha,
             "stride": self.stride,
             "terms": self.terms,
@@ -524,8 +521,8 @@ class Confidence:
             raise errors.InputError("points must be at least 3")
         self.alpha = alpha
         self.grid = (numpy.arange(points) + 1.0) / (points + 1.0)
-        self.upper = Betting(self.grid, GREATER, alpha / 2.0)
-        self.lower = Betting(self.grid, LESS, alpha / 2.0)
+        self.upper = Betting(self.grid, anytime.GREATER, alpha / 2.0)
+        self.lower = Betting(self.grid, anytime.LESS, alpha / 2.0)
         self.alive = numpy.ones(points, dtype=bool)
 
     def update(self, observation: Any) -> tuple[float, float]:
@@ -598,7 +595,7 @@ class Tripwire:
                 "reference_risk + tolerance must be in (0, scale)"
             )
         self.scale = scale
-        self.test = Mixture(null, GREATER, alpha, horizon=horizon)
+        self.test = Mixture(null, anytime.GREATER, alpha, horizon=horizon)
 
     def encode(self) -> dict[str, Any]:
         """Returns the JSON-ready state.
@@ -691,7 +688,9 @@ class Comparison:
             )
         self.margin = margin
         self.scale = scale
-        self.test = Mixture((margin / scale + 1.0) / 2.0, GREATER, alpha)
+        self.test = Mixture(
+            (margin / scale + 1.0) / 2.0, anytime.GREATER, alpha
+        )
 
     def update(self, champion_loss: Any, other_loss: Any) -> bool:
         """Feeds the mean paired losses of one matured batch.

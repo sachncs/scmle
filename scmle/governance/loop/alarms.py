@@ -1,5 +1,6 @@
 """Alarm decisions: halts, investigations and replaced monitors."""
 
+from scmle.decision import anytime
 from scmle.governance import deployment_ledger
 from scmle.governance.loop import contest
 from scmle.governance.loop import terms
@@ -113,7 +114,7 @@ class Alarms(contest.Contest):
             )
             self.test = sequential_tests.Mixture(
                 self.policy.coverage or 0.9,
-                sequential_tests.LESS,
+                anytime.LESS,
                 self.policy.alarm,
                 horizon=self.policy.horizon,
             )
@@ -126,7 +127,7 @@ class Alarms(contest.Contest):
             )
             self.novelty = sequential_tests.Mixture(
                 min(max(self.policy.novelty, 1e-6), 1 - 1e-6),
-                sequential_tests.GREATER,
+                anytime.GREATER,
                 self.policy.alarm,
                 horizon=self.policy.horizon,
             )

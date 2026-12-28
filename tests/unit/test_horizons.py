@@ -12,6 +12,7 @@ import logging
 import pytest
 
 from benchmarks.qualification import streams
+from scmle.decision import anytime
 from scmle.governance import deployment_ledger
 import scmle.governance.loop
 from scmle.monitoring import sequential_tests
@@ -134,9 +135,7 @@ class TestMonitor:
     """A drift monitor takes at most its declared horizon of observations."""
 
     def test_observations_past_the_horizon_are_refused_and_logged(self, caplog):
-        test = sequential_tests.Mixture(
-            0.3, sequential_tests.GREATER, 0.05, horizon=2
-        )
+        test = sequential_tests.Mixture(0.3, anytime.GREATER, 0.05, horizon=2)
         test.update(0.9)
         test.update(0.9)
         assert test.exhausted
@@ -148,7 +147,7 @@ class TestMonitor:
         assert "declared horizon of 2" in caplog.text
 
     def test_no_horizon_is_never_exhausted(self):
-        test = sequential_tests.Mixture(0.3, sequential_tests.GREATER, 0.05)
+        test = sequential_tests.Mixture(0.3, anytime.GREATER, 0.05)
         for value in [0.1] * 5:
             test.update(value)
         assert not test.exhausted
@@ -158,7 +157,7 @@ class TestMonitor:
     def test_an_invalid_horizon_is_refused(self, horizon):
         with pytest.raises(ValueError, match="horizon"):
             sequential_tests.Mixture(
-                0.3, sequential_tests.GREATER, 0.05, horizon=horizon
+                0.3, anytime.GREATER, 0.05, horizon=horizon
             )
 
     def test_the_horizon_survives_a_round_trip(self):
@@ -171,7 +170,7 @@ class TestMonitor:
         assert again.encode() == record
 
     def test_a_state_without_a_horizon_is_refused(self):
-        test = sequential_tests.Mixture(0.3, sequential_tests.GREATER, 0.05)
+        test = sequential_tests.Mixture(0.3, anytime.GREATER, 0.05)
         record = test.encode()
         del record["horizon"]
         with pytest.raises(ValueError, match="horizon"):

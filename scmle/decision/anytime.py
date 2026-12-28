@@ -47,14 +47,16 @@ lies in `[-M, M]`, `M = max(1/q, 1/(1 - q))`. `design.Allocation.centers` and
 `Stream.deviations` implement it; the uncentred pair stays for comparison.
 
 `Upper` rejects `mean <= null` and `Lower` rejects `mean >= null`; the two
-differ only in how they reflect the unit interval and which end of a bound
-they search from.
+differ only in their `Direction`, which says how to reflect the unit interval
+and which end of a bound to search from. The betting monitors of
+`scmle.monitoring.sequential_tests` take the same `Direction`.
 """
 
-import abc
 import dataclasses
 import logging
 import math
+from typing import Any
+from typing import ClassVar
 from typing import Self
 from typing import TypeVar
 
@@ -137,16 +139,134 @@ class Mixture:
         return result
 
 
+class Direction:
+    """The side of a null a one-sided test bets on, registered by name.
+
+    `Greater` tests `H_0: mean <= null` and takes larger values as evidence;
+    `Less` tests `H_0: mean >= null` and reflects the unit interval. The
+    name is what a saved monitor stores.
+
+    Attributes:
+        kinds: Each registered direction's name mapped to its one instance.
+        name: The stored name, `greater` or `less`.
+        sign: The sign a bet on a deviation from the null takes.
+    """
+
+    kinds: ClassVar[dict[str, "Direction"]] = {}
+    name: ClassVar[str]
+    sign: ClassVar[float]
+
+    def __init_subclass__(cls, name: str, **rest: Any) -> None:
+        """Registers the one instance of a direction under its name.
+
+        Args:
+            name: The stored name.
+            **rest: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**rest)
+        cls.name = name
+        Direction.kinds[name] = cls()
+
+    def __str__(self) -> str:
+        """The stored name."""
+        return self.name
+
+    @classmethod
+    def of(cls, value: "str | Direction") -> "Direction":
+        """The direction a name, or a direction, stands for.
+
+        Args:
+            value: A registered name, or a direction.
+
+        Returns:
+            The registered direction.
+
+        Raises:
+            InputError: If the name is not registered.
+        """
+        found = cls.kinds.get(str(value))
+        if found is None:
+            logger.debug("direction refused: %s", value)
+            raise errors.InputError(
+                f"direction must be one of {tuple(cls.kinds)}"
+            )
+        return found
+
+    def reflect(self, unit: Unit) -> Unit:
+        """Orients a position on the unit interval so larger is evidence.
+
+        Args:
+            unit: A position, or positions, in `[0, 1]`.
+
+        Returns:
+            The position unchanged.
+        """
+        return unit
+
+    def order(self, low: float, high: float) -> tuple[float, float]:
+        """Orders the ends of a bound search, the conservative end first.
+
+        Args:
+            low: The lower end.
+            high: The upper end.
+
+        Returns:
+            `(low, high)`: the search starts from the lower end.
+        """
+        return low, high
+
+
+class Greater(Direction, name="greater"):
+    """Tests `H_0: mean <= null`; larger values are evidence."""
+
+    sign = 1.0
+
+
+class Less(Direction, name="less"):
+    """Tests `H_0: mean >= null`; the unit interval is reflected."""
+
+    sign = -1.0
+
+    def reflect(self, unit: Unit) -> Unit:
+        """Reflects the position.
+
+        Args:
+            unit: A position, or positions, in `[0, 1]`.
+
+        Returns:
+            `1 - unit`.
+        """
+        return 1.0 - unit
+
+    def order(self, low: float, high: float) -> tuple[float, float]:
+        """Starts a bound search from the upper end.
+
+        Args:
+            low: The lower end.
+            high: The upper end.
+
+        Returns:
+            `(high, low)`.
+        """
+        return high, low
+
+
+GREATER = Direction.of("greater")
+LESS = Direction.of("less")
+
+
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class Stream(abc.ABC):
+class Stream:
     """A bounded stream and the null it is tested against.
 
     Attributes:
+        direction: The side of the null the stream is tested on.
         low: Smallest value the stream can take.
         high: Largest value it can take.
         null: The null mean, strictly inside `(low, high)`.
     """
 
+    direction: ClassVar[Direction]
     low: float
     high: float
     null: float
@@ -249,29 +369,6 @@ class Stream(abc.ABC):
             raise errors.InputError("level must be strictly between 0 and 1")
         return value
 
-    @abc.abstractmethod
-    def reflect(self, unit: Unit) -> Unit:
-        """Orients a position on the unit interval so larger is evidence.
-
-        Args:
-            unit: A position, or positions, in `[0, 1]`.
-
-        Returns:
-            The position unchanged, or reflected to `1 - unit`.
-        """
-
-    @abc.abstractmethod
-    def order(self, low: float, high: float) -> tuple[float, float]:
-        """Orders the ends of a bound search, the conservative end first.
-
-        Args:
-            low: The lower end.
-            high: The upper end.
-
-        Returns:
-            The end the bound starts from, then the other end.
-        """
-
     def orient(self) -> float:
         """Returns the null in the orientation where larger values are evidence.
 
@@ -279,7 +376,9 @@ class Stream(abc.ABC):
             The null as a position in `(0, 1)` after rescaling to the unit
             interval, reflected for a `Lower` stream.
         """
-        return self.reflect((self.null - self.low) / (self.high - self.low))
+        return self.direction.reflect(
+            (self.null - self.low) / (self.high - self.low)
+        )
 
     def rescale(self, values: ArrayLike) -> NDArray[numpy.float64]:
         """Rescales values so that larger values are evidence.
@@ -307,7 +406,7 @@ class Stream(abc.ABC):
         ).any():
             raise errors.InputError("a value lies outside [low, high]")
         unit = numpy.clip((array - self.low) / (self.high - self.low), 0.0, 1.0)
-        return self.reflect(unit)
+        return self.direction.reflect(unit)
 
     def mixture(self, size: int = GRID_SIZE) -> Mixture:
         """Returns the bet mixture at this stream's rescaled null.
@@ -398,9 +497,9 @@ class Stream(abc.ABC):
         array = numpy.asarray(values, dtype=float)
         target = -math.log(level)
         eps = 1e-9 * (self.high - self.low)
-        near, far = self.order(self.low + eps, self.high - eps)
+        near, far = self.direction.order(self.low + eps, self.high - eps)
         if not self.exceeds(array, near, target, size):
-            return self.order(self.low, self.high)[0]
+            return self.direction.order(self.low, self.high)[0]
         remaining = steps
         while remaining > 0:
             remaining -= 1
@@ -416,56 +515,14 @@ class Stream(abc.ABC):
 class Upper(Stream):
     """A stream tested against `H_0: mean <= null`; larger is evidence."""
 
-    def reflect(self, unit: Unit) -> Unit:
-        """Returns the position unchanged.
-
-        Args:
-            unit: A position, or positions, in `[0, 1]`.
-
-        Returns:
-            `unit`.
-        """
-        return unit
-
-    def order(self, low: float, high: float) -> tuple[float, float]:
-        """Starts a bound search from the lower end.
-
-        Args:
-            low: The lower end.
-            high: The upper end.
-
-        Returns:
-            `(low, high)`.
-        """
-        return low, high
+    direction: ClassVar[Direction] = GREATER
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Lower(Stream):
     """A stream tested against `H_0: mean >= null`; it is reflected."""
 
-    def reflect(self, unit: Unit) -> Unit:
-        """Reflects the position.
-
-        Args:
-            unit: A position, or positions, in `[0, 1]`.
-
-        Returns:
-            `1 - unit`.
-        """
-        return 1.0 - unit
-
-    def order(self, low: float, high: float) -> tuple[float, float]:
-        """Starts a bound search from the upper end.
-
-        Args:
-            low: The lower end.
-            high: The upper end.
-
-        Returns:
-            `(high, low)`.
-        """
-        return high, low
+    direction: ClassVar[Direction] = LESS
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)

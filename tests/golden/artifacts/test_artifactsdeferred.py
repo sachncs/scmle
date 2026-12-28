@@ -244,9 +244,9 @@ class TestAnytime:
 class TestSequentialTests:
     def test_sequential(self, golden):
         rng = numpy.random.default_rng(3)
-        betting = sequential_tests.Betting(0.3, sequential_tests.GREATER, 0.05)
+        betting = sequential_tests.Betting(0.3, anytime.GREATER, 0.05)
         mixture = sequential_tests.Mixture(
-            0.3, sequential_tests.GREATER, 0.05, stride=5, terms=4
+            0.3, anytime.GREATER, 0.05, stride=5, terms=4
         )
         confidence = sequential_tests.Confidence(0.05, points=21)
         tripwire = sequential_tests.Tripwire(0.10, 0.05, 0.05)

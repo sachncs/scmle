@@ -3,16 +3,15 @@ import math
 import numpy
 import pytest
 
+from scmle.decision import anytime
 from scmle.monitoring import sequential_tests
 from scmle.monitoring import spending
 
 
 def brute_force_log_capital(values, null_mean, direction, alpha, cap=0.5):
     """The recurrence written out with plain loops."""
-    sign = 1.0 if direction == sequential_tests.GREATER else -1.0
-    room = (
-        null_mean if direction == sequential_tests.GREATER else 1.0 - null_mean
-    )
+    sign = 1.0 if direction == anytime.GREATER else -1.0
+    room = null_mean if direction == anytime.GREATER else 1.0 - null_mean
     log_capital, total, deviation = 0.0, 0.0, 0.0
     for step, value in enumerate(values, start=1):
         variance = (0.25 + deviation) / step
@@ -26,9 +25,7 @@ def brute_force_log_capital(values, null_mean, direction, alpha, cap=0.5):
     return log_capital
 
 
-@pytest.mark.parametrize(
-    "direction", [sequential_tests.GREATER, sequential_tests.LESS]
-)
+@pytest.mark.parametrize("direction", [anytime.GREATER, anytime.LESS])
 def test_betting_test_matches_a_plain_loop(direction):
     values = numpy.random.default_rng(1).beta(2, 6, 60)
     test = sequential_tests.Betting(0.3, direction, 0.05)
@@ -41,11 +38,9 @@ def test_betting_test_matches_a_plain_loop(direction):
 def test_vector_test_equals_scalar_tests():
     rng = numpy.random.default_rng(2)
     data = rng.random((40, 3))
-    vector = sequential_tests.Betting(
-        numpy.full(3, 0.4), sequential_tests.GREATER, 0.05
-    )
+    vector = sequential_tests.Betting(numpy.full(3, 0.4), anytime.GREATER, 0.05)
     scalars = [
-        sequential_tests.Betting(0.4, sequential_tests.GREATER, 0.05)
+        sequential_tests.Betting(0.4, anytime.GREATER, 0.05)
         for ignored in range(3)
     ]
     for row in data:
@@ -58,7 +53,7 @@ def test_vector_test_equals_scalar_tests():
 def test_false_alarm_rate_is_below_the_level_at_every_look():
     rng = numpy.random.default_rng(3)
     test = sequential_tests.Betting(
-        numpy.full(1000, 0.15), sequential_tests.GREATER, 0.05
+        numpy.full(1000, 0.15), anytime.GREATER, 0.05
     )
     for ignored in range(1500):
         test.update(rng.binomial(50, 0.15, 1000) / 50)
@@ -109,7 +104,7 @@ def test_reverse_process_flags_a_worse_new_champion():
 
 
 def test_state_round_trips():
-    test = sequential_tests.Betting(0.2, sequential_tests.LESS, 0.1)
+    test = sequential_tests.Betting(0.2, anytime.LESS, 0.1)
     for value in (0.1, 0.4, 0.2):
         test.update(value)
     again = sequential_tests.Betting.decode(test.encode())
@@ -147,9 +142,7 @@ def test_invalid_arguments_are_refused(bad):
 
 def test_observations_outside_the_unit_interval_are_refused():
     with pytest.raises(ValueError, match="within"):
-        sequential_tests.Betting(0.5, sequential_tests.GREATER, 0.05).update(
-            1.5
-        )
+        sequential_tests.Betting(0.5, anytime.GREATER, 0.05).update(1.5)
 
 
 def test_scaled_gaps_and_state_round_trip_for_processes_and_alarms():
@@ -174,7 +167,7 @@ def test_scaled_gaps_and_state_round_trip_for_processes_and_alarms():
 def test_mixture_false_alarm_rate_is_below_the_level():
     rng = numpy.random.default_rng(11)
     test = sequential_tests.Mixture(
-        numpy.full(600, 0.15), sequential_tests.GREATER, 0.05, stride=10
+        numpy.full(600, 0.15), anytime.GREATER, 0.05, stride=10
     )
     for ignored in range(800):
         test.update(rng.binomial(50, 0.15, 600) / 50)
@@ -184,10 +177,10 @@ def test_mixture_false_alarm_rate_is_below_the_level():
 def test_mixture_detects_a_change_after_a_long_quiet_stretch():
     rng = numpy.random.default_rng(12)
     plain = sequential_tests.Betting(
-        numpy.full(100, 0.15), sequential_tests.GREATER, 0.05
+        numpy.full(100, 0.15), anytime.GREATER, 0.05
     )
     mixed = sequential_tests.Mixture(
-        numpy.full(100, 0.15), sequential_tests.GREATER, 0.05
+        numpy.full(100, 0.15), anytime.GREATER, 0.05
     )
     for step in range(500):
         risk = 0.05 if step < 300 else 0.35
@@ -200,20 +193,18 @@ def test_mixture_detects_a_change_after_a_long_quiet_stretch():
 
 def test_mixture_weights_add_to_at_most_one_and_old_terms_are_dropped():
     test = sequential_tests.Mixture(
-        0.3, sequential_tests.GREATER, 0.05, stride=2, terms=3
+        0.3, anytime.GREATER, 0.05, stride=2, terms=3
     )
     for ignored in range(30):
         test.update(0.3)
     assert len(test.inner) == 3
     assert sum(math.exp(w) for w in test.weights) < 1.0
-    fresh = sequential_tests.Mixture(0.3, sequential_tests.GREATER, 0.05)
+    fresh = sequential_tests.Mixture(0.3, anytime.GREATER, 0.05)
     assert math.exp(fresh.weights[0]) == pytest.approx(0.5)
 
 
 def test_mixture_state_round_trips():
-    test = sequential_tests.Mixture(
-        0.2, sequential_tests.LESS, 0.1, stride=3, terms=4
-    )
+    test = sequential_tests.Mixture(0.2, anytime.LESS, 0.1, stride=3, terms=4)
     for value in (0.1, 0.4, 0.2, 0.3, 0.1, 0.0, 0.5):
         test.update(value)
     again = sequential_tests.Mixture.decode(test.encode())
@@ -221,7 +212,7 @@ def test_mixture_state_round_trips():
     again.update(0.25)
     assert float(again.capital) == pytest.approx(float(test.capital))
     with pytest.raises(ValueError, match="positive"):
-        sequential_tests.Mixture(0.2, sequential_tests.LESS, 0.1, stride=0)
+        sequential_tests.Mixture(0.2, anytime.LESS, 0.1, stride=0)
 
 
 def enumerate_paths(p, horizon, direction, alpha):
@@ -246,9 +237,7 @@ def enumerate_paths(p, horizon, direction, alpha):
     return means, crossing
 
 
-@pytest.mark.parametrize(
-    "direction", [sequential_tests.GREATER, sequential_tests.LESS]
-)
+@pytest.mark.parametrize("direction", [anytime.GREATER, anytime.LESS])
 def test_the_capital_is_a_martingale_at_the_null_mean_by_enumeration(direction):
     means, crossing = enumerate_paths(0.4, 12, direction, 0.1)
     assert means == pytest.approx(numpy.ones(12), abs=1e-12)
@@ -257,7 +246,7 @@ def test_the_capital_is_a_martingale_at_the_null_mean_by_enumeration(direction):
 
 @pytest.mark.parametrize(
     ("direction", "p"),
-    [(sequential_tests.GREATER, 0.3), (sequential_tests.LESS, 0.5)],
+    [(anytime.GREATER, 0.3), (anytime.LESS, 0.5)],
 )
 def test_the_capital_is_a_supermartingale_inside_the_null_by_enumeration(
     direction, p

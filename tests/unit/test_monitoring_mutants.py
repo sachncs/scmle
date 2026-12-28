@@ -13,6 +13,7 @@ import pandas
 import pytest
 
 from scmle.assurance.robustness import shift
+from scmle.decision import anytime
 from scmle.monitoring import labels
 from scmle.monitoring import sequential_tests
 from scmle.monitoring import spending
@@ -200,7 +201,7 @@ def test_a_mixture_passes_its_level_and_cap_to_every_term():
         test.update(value)
     assert {t.alpha for t in test.inner} == {0.2}
     assert {t.cap for t in test.inner} == {0.25}
-    assert {t.direction for t in test.inner} == {"less"}
+    assert {t.direction for t in test.inner} == {anytime.LESS}
     assert test.threshold == pytest.approx(numpy.log(5.0))
 
 
@@ -236,8 +237,8 @@ def test_the_confidence_grid_sits_strictly_inside_the_unit_interval():
     )
     assert sequence.upper.alpha == pytest.approx(0.05)
     assert sequence.lower.alpha == pytest.approx(0.05)
-    assert sequence.upper.direction == "greater"
-    assert sequence.lower.direction == "less"
+    assert sequence.upper.direction is anytime.GREATER
+    assert sequence.lower.direction is anytime.LESS
     assert sequence.upper.null.shape == (9,)
 
 

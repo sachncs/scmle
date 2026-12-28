@@ -79,6 +79,7 @@ from scmle.assurance.detectors import hashing
 from scmle.assurance.robustness import shift
 import scmle.certificates
 from scmle.data import reference
+from scmle.decision import anytime
 from scmle.evaluation import coverage
 from scmle.governance import escalation
 import scmle.governance.loop
@@ -194,7 +195,7 @@ def gate_h1(replicates: int, base: int = 0) -> dict[str, Any]:
         rng = numpy.random.default_rng(base)
         monitor = sequential_tests.Mixture(
             numpy.full(replicates, (R_REF + DELTA)),
-            sequential_tests.GREATER,
+            anytime.GREATER,
             ALPHA_ALARM,
         )
         fixed = numpy.zeros(replicates, dtype=bool)
@@ -236,7 +237,7 @@ def detection(
     rng = numpy.random.default_rng(base)
     monitor = sequential_tests.Mixture(
         numpy.full(replicates, R_REF + DELTA),
-        sequential_tests.GREATER,
+        anytime.GREATER,
         ALPHA_ALARM,
     )
     first = numpy.full(replicates, -1)
@@ -317,7 +318,7 @@ def gate_h3(replicates: int, base: int = 0) -> dict[str, Any]:
             )
         )
         monitor = sequential_tests.Mixture(
-            R_REF + DELTA, sequential_tests.GREATER, ALPHA_ALARM
+            R_REF + DELTA, anytime.GREATER, ALPHA_ALARM
         )
         for step in range(stream.spec.batches):
             monitor.update(float(stream.loss[step].mean()))
@@ -391,7 +392,7 @@ def eprocess_paths(gaps: numpy.ndarray) -> numpy.ndarray:
     count, batches = gaps.shape
     test = sequential_tests.Mixture(
         numpy.full(count, (DELTA_PROMO + 1.0) / 2.0),
-        sequential_tests.GREATER,
+        anytime.GREATER,
         ALPHA_PROMO,
     )
     paths = numpy.empty((count, batches))
@@ -537,7 +538,7 @@ def gate_h5(replicates: int, base: int = 0) -> dict[str, Any]:
         rng = numpy.random.default_rng(base)
         process = sequential_tests.Mixture(
             numpy.full(replicates, (DELTA_RB + 1.0) / 2.0),
-            sequential_tests.GREATER,
+            anytime.GREATER,
             ALPHA_RB,
         )
         first = numpy.full(replicates, -1)
@@ -877,7 +878,7 @@ def gate_h10(replicates: int, base: int = 0) -> dict[str, Any]:
     for name, level in (("r_star_x_2", 2 * R_STAR), ("r_star_x_3", 3 * R_STAR)):
         rng = numpy.random.default_rng(base)
         monitor = sequential_tests.Mixture(
-            numpy.full(replicates, R_STAR), sequential_tests.GREATER, DELTA_CONF
+            numpy.full(replicates, R_STAR), anytime.GREATER, DELTA_CONF
         )
         first = numpy.full(replicates, -1)
         pre = 100
