@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 
 def prepare(
     workdir: pathlib.Path,
-    data: pathlib.Path = fixture.DATA_DIRECTORY,
+    data: pathlib.Path | None = None,
     transcript: journal.Transcript | None = None,
 ) -> dict[str, Any]:
     """Trains, evaluates, registers and packages.
@@ -42,12 +42,15 @@ def prepare(
 
     Args:
         workdir: Working directory; created as needed.
-        data: Directory holding `train.csv` and `bad_release_train.csv`.
+        data: Directory holding `train.csv` and `bad_release_train.csv`;
+            the bundled fixture when None, resolved here so the checkout
+            path stays out of the signature.
         transcript: Transcript to record the steps in; a new one if None.
 
     Returns:
         A dict with the paths `service` and `golden_service`.
     """
+    data = fixture.DATA_DIRECTORY if data is None else data
     log = transcript or journal.Transcript()
     workdir.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
@@ -254,7 +257,7 @@ def tamper(service: pathlib.Path, workdir: pathlib.Path) -> dict[str, Any]:
 
 
 def rollback(
-    workdir: pathlib.Path, data: pathlib.Path = fixture.DATA_DIRECTORY
+    workdir: pathlib.Path, data: pathlib.Path | None = None
 ) -> dict[str, Any]:
     """Promotes the bad release, monitors it, rolls back, serves the result.
 
@@ -263,11 +266,13 @@ def rollback(
 
     Args:
         workdir: Working directory prepared by `prepare`.
-        data: Directory holding `fresh.csv`.
+        data: Directory holding `fresh.csv`; the bundled fixture when None,
+            resolved here so the checkout path stays out of the signature.
 
     Returns:
         The findings of `drill`.
     """
+    data = fixture.DATA_DIRECTORY if data is None else data
     previous = os.environ.get("SCMLE_SIGNING_KEY")
     os.environ["SCMLE_SIGNING_KEY"] = fixture.DEMO_SIGNING_KEY
     try:

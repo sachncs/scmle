@@ -35,18 +35,20 @@ class Gate:
     records: dict[str, Any]
 
     @classmethod
-    def load(cls, path: Path = STATUS_PATH) -> "Gate":
+    def load(cls, path: Path | None = None) -> "Gate":
         """Reads the status file.
 
         Args:
-            path: The status file; the shipped one by default.
+            path: The status file; `None` reads the shipped one, resolved
+                here so the checkout path stays out of the signature.
 
         Returns:
             The gate holding the file's per-task records.
         """
-        records: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))[
-            "tasks"
-        ]
+        source = STATUS_PATH if path is None else path
+        records: dict[str, Any] = json.loads(
+            source.read_text(encoding="utf-8")
+        )["tasks"]
         return cls(records=records)
 
     def status(self, task: tasks.Task) -> str:

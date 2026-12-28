@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 def run(
     workdir: pathlib.Path,
-    data: pathlib.Path = fixture.DATA_DIRECTORY,
+    data: pathlib.Path | None = None,
     store_url: str | None = None,
     metrics_url: str | None = None,
 ) -> journal.Transcript:
@@ -32,7 +32,7 @@ def run(
 
     Args:
         workdir: Working directory; created as needed.
-        data: Directory holding the demo datasets.
+        data: Directory holding the demo datasets; None for the fixture's.
         store_url: Base URL of an object store; a local mock is started if None.
         metrics_url: Base URL of a metrics sink; a local mock is started if
             None.
@@ -46,6 +46,7 @@ def run(
             ready, but caught by the run's own handler and recorded in the
             transcript; it does not reach the caller.
     """
+    data = fixture.DATA_DIRECTORY if data is None else data
     transcript = journal.Transcript()
     own_store = own_sink = None
     processes: list[subprocess.Popen[bytes]] = []

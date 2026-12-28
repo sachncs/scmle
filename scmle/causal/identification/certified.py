@@ -98,10 +98,11 @@ class Certificates:
     """The stored gate certificates and the code they were measured on.
 
     Attributes:
-        path: Certificate file; the shipped one by default.
+        path: Certificate file; `None` reads the shipped one, resolved when
+            read so the checkout path stays out of the signature.
     """
 
-    path: Path = STORE_PATH
+    path: Path | None = None
 
     @staticmethod
     def checksum() -> dict[str, str]:
@@ -124,10 +125,11 @@ class Certificates:
             hash equals the hash of the current code. The set is empty when
             the file does not exist.
         """
-        if not self.path.exists():
+        path = STORE_PATH if self.path is None else self.path
+        if not path.exists():
             logger.info("no gate certificate file: no gate is certified")
             return set()
-        document = json.loads(self.path.read_text(encoding="utf-8"))
+        document = json.loads(path.read_text(encoding="utf-8"))
         current = self.checksum()
         return {
             name
