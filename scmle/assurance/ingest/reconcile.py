@@ -130,6 +130,52 @@ class Report:
             "passed": self.passed,
         }
 
+    @staticmethod
+    def quantities(
+        source: profile.Sql,
+        assembled: pandas.DataFrame,
+        base: str,
+        measures: Sequence[str],
+    ) -> list[tuple[str, float, Any]]:
+        """Pairs the base table's row count and measure sums with the source.
+
+        Args:
+            source: Read-only source; the totals are queried now.
+            assembled: The table after extraction, joins and aggregation.
+            base: Source table the rows are one-to-one with.
+            measures: Columns that exist in both tables.
+
+        Returns:
+            Each quantity's name, its value in `assembled` and the source
+            total (None when the source sum is null).
+        """
+        quoted = profile.Sql.quote(base)
+        quantities: list[tuple[str, float, Any]] = [
+            (
+                f"{base}.row_count",
+                len(assembled),
+                source.scalar(
+                    profile.Sql.statement("SELECT COUNT(*) FROM {t}", t=quoted)
+                ),
+            )
+        ]
+        for measure in measures:
+            total = source.scalar(
+                profile.Sql.statement(
+                    "SELECT SUM({m}) FROM {t}",
+                    m=profile.Sql.quote(measure),
+                    t=quoted,
+                )
+            )
+            quantities.append(
+                (
+                    f"{base}.sum.{measure}",
+                    float(assembled[measure].sum()),
+                    total,
+                )
+            )
+        return quantities
+
     @classmethod
     def crosscheck(
         cls,
@@ -163,31 +209,7 @@ class Report:
             InputError: If no quantity could be formed because every source
                 total was zero or null.
         """
-        quoted = profile.Sql.quote(base)
-        quantities: list[tuple[str, float, Any]] = [
-            (
-                f"{base}.row_count",
-                len(assembled),
-                source.scalar(
-                    profile.Sql.statement("SELECT COUNT(*) FROM {t}", t=quoted)
-                ),
-            )
-        ]
-        for measure in measures:
-            total = source.scalar(
-                profile.Sql.statement(
-                    "SELECT SUM({m}) FROM {t}",
-                    m=profile.Sql.quote(measure),
-                    t=quoted,
-                )
-            )
-            quantities.append(
-                (
-                    f"{base}.sum.{measure}",
-                    float(assembled[measure].sum()),
-                    total,
-                )
-            )
+        quantities = cls.quantities(source, assembled, base, measures)
         quantities.extend(
             (f"fanout.{join.name}", join.output, join.rows) for join in joins
         )

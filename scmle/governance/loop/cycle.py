@@ -52,9 +52,8 @@ class Loop(intake.Intake, alarms.Alarms, guard.Gatekeeper):
                 hold the signing side of these keys.
             system_keys: Keys the system itself holds; attestations signed
                 with them (or with `SCMLE_SIGNING_KEY`) are refused. Their
-                fingerprints are recorded only when the ledger is created; for
-                an existing ledger the ones it already records apply and
-                this argument has no effect.
+                fingerprints are recorded only when the ledger is created; an
+                existing ledger keeps the ones it records.
             today: Clock, replaceable in tests.
             single_use_attestations: Spend an attestation on the first action
                 it allows (an `attestation_used` row) instead of leaving it
@@ -70,12 +69,9 @@ class Loop(intake.Intake, alarms.Alarms, guard.Gatekeeper):
         directory = Path(deploy_dir)
         directory.mkdir(parents=True, exist_ok=True)
         path = directory / deployment_ledger.FILE_NAME
-        fingerprints = [
-            deployment_ledger.Grant.thumbprint(k) for k in system_keys
-        ]
-        environment = signing.Signer.keying(None)
-        if environment is not None:
-            fingerprints.append(deployment_ledger.Grant.thumbprint(environment))
+        thumbprint = deployment_ledger.Grant.thumbprint
+        held = [*system_keys, signing.Signer.keying(None)]
+        fingerprints = [thumbprint(k) for k in held if k is not None]
         keys = dict(verification_keys or {})
         if path.exists():
             ledger = deployment_ledger.Ledger.load(path)

@@ -209,6 +209,41 @@ class Units:
         )
         return self.pick(first, fraction, rng)
 
+    def draw(
+        self,
+        classes: numpy.ndarray | None,
+        times: numpy.ndarray | None,
+        fraction: float,
+        embargo: int,
+        rng: numpy.random.Generator,
+    ) -> tuple[numpy.ndarray, numpy.ndarray, list[str]]:
+        """Draws whole units for `C`: time blocks when `times` is given.
+
+        Args:
+            classes: Class label per development row (stratifies the draw;
+                not used when `times` is given).
+            times: Ordering value per development row, or None for a
+                stratified draw.
+            fraction: Share of development rows to place in `C`.
+            embargo: Rows dropped around temporal blocks.
+            rng: Random generator of the carve.
+
+        Returns:
+            Masks of the rows in `C` and of the embargoed rows, and the
+            note of a temporal draw (none for a stratified one).
+        """
+        if times is None:
+            dropped = numpy.zeros(len(self.labels), dtype=bool)
+            return self.stratify(classes, fraction, rng), dropped, []
+        inside, dropped = Times(values=numpy.asarray(times)).block(
+            self, fraction, embargo, rng
+        )
+        note = (
+            f"confirmation drawn as time blocks with an embargo of "
+            f"{embargo} rows"
+        )
+        return inside, dropped, [note]
+
     def enclose(self, inside: numpy.ndarray) -> numpy.ndarray:
         """Moves any unit split between C and the rest wholly out of C.
 
@@ -556,18 +591,9 @@ class Carve:
             seed=cls.derive(charter, data, seed), component=COMPONENT
         ).spawn()
         units = Units.label(size, groups, duplicates)
-        notes: list[str] = []
-        if times is not None:
-            inside, dropped = Times(values=numpy.asarray(times)).block(
-                units, fraction, embargo, rng
-            )
-            notes.append(
-                f"confirmation drawn as time blocks with an embargo of "
-                f"{embargo} rows"
-            )
-        else:
-            inside = units.stratify(labels, fraction, rng)
-            dropped = numpy.zeros(size, dtype=bool)
+        inside, dropped, notes = units.draw(
+            labels, times, fraction, embargo, rng
+        )
         if len(numpy.unique(units.labels)) < MIN_UNITS or not inside.any():
             notes.append(
                 "no confirmation set carved: too few units to separate"
