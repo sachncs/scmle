@@ -26,6 +26,7 @@ MODULES = json.loads(
         encoding="utf-8"
     )
 )
+ROOT = pathlib.Path(__file__).resolve().parents[3]
 SCALARS = (str, int, float, bool, type(None))
 
 
@@ -36,9 +37,11 @@ class TestSurface:
     def signature(call):
         """The signature text of `call`, or a marker when it has none."""
         try:
-            return str(inspect.signature(call))
+            text = str(inspect.signature(call))
         except (TypeError, ValueError):
             return "<no signature>"
+        # A default computed from the package location names the checkout.
+        return text.replace(str(ROOT), "<repo>")
 
     @classmethod
     def members(cls, kind):

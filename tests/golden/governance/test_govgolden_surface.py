@@ -14,7 +14,7 @@ import pathlib
 import re
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
-CENSUS = ROOT / "plan" / "census" / "governance.json"
+MODULES = pathlib.Path(__file__).parent / "data" / "modules.json"
 DATA = pathlib.Path(__file__).parent / "data"
 HELD = ("scmle/causal/", "scmle/deploy/vuln_gate.py")
 
@@ -28,7 +28,7 @@ class Surface:
 
     def modules(self):
         """The dotted names of the group's modules under the prefix."""
-        files = json.loads(CENSUS.read_text(encoding="utf-8"))["files"]
+        files = json.loads(MODULES.read_text(encoding="utf-8"))
         names = []
         for file in files:
             if not file.startswith(self.prefix) or file.endswith("__main__.py"):
@@ -40,12 +40,12 @@ class Surface:
         return sorted(names)
 
     def signature(self, thing):
-        """A signature as text, without memory addresses."""
+        """A signature as text, without memory addresses or the checkout path."""
         try:
             text = str(inspect.signature(thing))
         except (TypeError, ValueError):
             return None
-        return re.sub(r" at 0x[0-9a-f]+", "", text)
+        return re.sub(r" at 0x[0-9a-f]+", "", text).replace(str(ROOT), "<repo>")
 
     def constant(self, value):
         """A plain constant's value, or None when it is not plain."""
