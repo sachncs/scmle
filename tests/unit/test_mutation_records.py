@@ -19,7 +19,7 @@ def config():
 def test_keys_sort_numbers_by_value_not_by_text():
     frame = pandas.DataFrame({"x": [9, 10, 2]})
 
-    found = records.keys(frame, ["x"])
+    found = records.Table(frame=frame, names=["x"]).keys()
 
     assert found[0].tolist() == [1, 2, 0]
     assert found[1].tolist() == [0, 1, 2]
@@ -30,7 +30,7 @@ def test_keys_sort_mixed_types_by_their_text():
         {"x": pandas.Series([datetime.date(2020, 1, 1), 1, "a"], dtype=object)}
     )
 
-    found = records.keys(frame, ["x"])
+    found = records.Table(frame=frame, names=["x"]).keys()
 
     assert found[0].tolist() == [1, 0, 2]
 
@@ -39,7 +39,7 @@ def test_precision_uses_the_satterthwaite_freedom():
     labels = numpy.array([0, 0, 0, 1, 1])
     outcome = numpy.array([0.0, 1.0, 1.0, 0.0, 1.0])
 
-    ratio, groups, freedom = records.precision(
+    ratio, groups, freedom = records.Mean.precision(
         labels, outcome, numpy.full(5, 0.5)
     )
 
@@ -52,9 +52,9 @@ def test_judge_gives_an_infinite_bound_to_an_exact_column():
     labels = numpy.array([0, 0, 1, 1])
     outcome = numpy.array([0.0, 1.0, 0.0, 1.0])
 
-    (pending,) = records.judge(
-        "x", numpy.full(4, 0.5), [labels], [outcome], config()
-    )
+    (pending,) = records.Mean(
+        name="x", values=numpy.full(4, 0.5), groups=[labels], targets=[outcome]
+    ).judge(config())
 
     assert pending.observed == math.inf
     assert pending.bound == math.inf
@@ -64,7 +64,9 @@ def test_excess_puts_the_constrained_means_on_the_schwarz_boundary():
     singles, pairs, triples, rows = 1000, 200, 5, 1400
     c = records.SCHWARZ * (rows - 1) / (rows - 2)
 
-    ratio = records.excess(singles, pairs, triples, rows)[1]
+    ratio = records.Counts(
+        singles=singles, pairs=pairs, triples=triples
+    ).excess(rows)[1]
 
     middle = pairs / ratio
     shift = (pairs - middle) / 2
@@ -78,9 +80,9 @@ def test_duplication_counts_singles_pairs_and_triples():
     rows = len(values)
     cfg = config()
 
-    found = records.duplication(frame, ["x"], "y", cfg)
+    found = records.Table(frame=frame, names=["x"]).duplication("y", cfg)
 
-    p, ratio = records.excess(50, 30, 2, rows)
+    p, ratio = records.Counts(singles=50, pairs=30, triples=2).excess(rows)
     c = records.SCHWARZ * (rows - 1) / (rows - 2)
     least = stats.chi2.ppf(1.0 - cfg.confidence, 60) / 2
     most = [stats.chi2.ppf(cfg.confidence, 2 * f + 2) / 2 for f in (50, 2)]

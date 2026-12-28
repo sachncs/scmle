@@ -36,8 +36,16 @@ def test_the_exact_p_value_is_the_conditional_tail_on_the_boundary():
     )
     tail = special.logsumexp(weights[j >= pairs])
     expected = math.exp(tail - special.logsumexp(weights))
-    assert records.exact(singles, pairs, triples, c) == expected
-    assert records.excess(singles, pairs, triples, rows)[0] == expected
+    assert (
+        records.Counts(singles=singles, pairs=pairs, triples=triples).exact(c)
+        == expected
+    )
+    assert (
+        records.Counts(singles=singles, pairs=pairs, triples=triples).excess(
+            rows
+        )[0]
+        == expected
+    )
 
 
 def test_the_test_keeps_its_size_when_triples_are_rare():
@@ -47,7 +55,14 @@ def test_the_test_keeps_its_size_when_triples_are_rare():
     rows = 10**6
     means = (330.0, boundary(330.0, 4.0, rows), 4.0)
     draws = rng.poisson(means, size=(2000, 3))
-    chances = numpy.array([records.excess(*d, rows)[0] for d in draws])
+    chances = numpy.array(
+        [
+            records.Counts(singles=d[0], pairs=d[1], triples=d[2]).excess(rows)[
+                0
+            ]
+            for d in draws
+        ]
+    )
     for level in (0.05, 0.01):
         # Three binomial standard errors above the level.
         slack = 3 * math.sqrt(level * (1 - level) / len(draws))
@@ -55,5 +70,10 @@ def test_the_test_keeps_its_size_when_triples_are_rare():
 
 
 def test_copies_of_unique_rows_are_still_found():
-    assert records.excess(2800, 1200, 0, 5200)[0] < 1e-12
-    assert records.excess(420, 180, 0, 780)[0] < 1e-12
+    assert (
+        records.Counts(singles=2800, pairs=1200, triples=0).excess(5200)[0]
+        < 1e-12
+    )
+    assert (
+        records.Counts(singles=420, pairs=180, triples=0).excess(780)[0] < 1e-12
+    )

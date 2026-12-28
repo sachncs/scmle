@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
 from fractions import Fraction
+import logging
 import math
 from typing import Any
 
@@ -12,18 +13,12 @@ import numpy
 import pandas
 
 from scmle.assurance.admissibility import leakage
-from scmle.assurance.admissibility.screen.fitting import encode
-from scmle.assurance.admissibility.screen.fitting import enough
-from scmle.assurance.admissibility.screen.fitting import margin
+from scmle.assurance.admissibility.screen.fitting import Bootstrap
 from scmle.assurance.admissibility.screen.fitting import Problem
-from scmle.assurance.admissibility.screen.hypotheses import caps
-from scmle.assurance.admissibility.screen.hypotheses import floor
-from scmle.assurance.admissibility.screen.hypotheses import members
 from scmle.assurance.admissibility.screen.hypotheses import Pending
-from scmle.assurance.admissibility.screen.hypotheses import reading
-from scmle.assurance.admissibility.screen.hypotheses import rival
-from scmle.assurance.admissibility.screen.settings import allowance
+from scmle.assurance.admissibility.screen.hypotheses import Skill
 from scmle.assurance.admissibility.screen.settings import BINARY_CLASSES
+from scmle.assurance.admissibility.screen.settings import Budget
 from scmle.assurance.admissibility.screen.settings import DATED
 from scmle.assurance.admissibility.screen.settings import DECLARED
 from scmle.assurance.admissibility.screen.settings import SKILL
@@ -33,8 +28,10 @@ from scmle.assurance.ledger import multiplicity
 import scmle.assurance.ledger.budget
 from scmle.runtime import randomness
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True, slots=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Finding:
     """The screen's result for one column and one mechanism.
 
@@ -49,7 +46,7 @@ class Finding:
             the run stopped early and this is the estimate from the
             permutations drawn so far, which lies above the largest
             threshold; it is 1 when no permutation was drawn because the
-            observed statistic is not above the ceiling (`sift`).
+            observed statistic is not above the ceiling (`Pending.sift`).
         adjusted_p: Benjamini-Yekutieli adjusted p-value (1.0 when stopped
             early or never drawn).
         significant: Rejected by the Benjamini-Yekutieli step.
@@ -58,11 +55,11 @@ class Finding:
         suspect: Significant and the bound exceeds the ceiling.
         complete: Whether all permutations were drawn.
         gate: Whether this suspicion may block: `gating` in a run's screen
-            (`vet`), `descriptive` when the caller gave no gates.
+            (`Vetting.vet`), `descriptive` when the caller gave no gates.
         cap: For a skill that was not fitted, the exact upper bound of any
-            fitted skill set by the column's ties (`fitting.reach`), at or
-            below the ceiling; None when the statistic was computed. It is
-            a bound, not an observed effect, so `statistic` is NaN then.
+            fitted skill set by the column's ties (`fitting.Problem.reach`), at
+            or below the ceiling; None when the statistic was computed. It is a
+            bound, not an observed effect, so `statistic` is NaN then.
     """
 
     feature: str
@@ -127,7 +124,7 @@ class Finding:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Screen:
     """Result of the leakage screen over all candidate columns.
 
@@ -146,8 +143,8 @@ class Screen:
         rationale: Why they were declined, for the warning.
         probe: Leak type to whether its plant was found on these rows; empty
             when no probe ran.
-        seconds: The predicted seconds of the scan (`planning.reckon`), what
-            it takes of a time budget's share; 0 when it drew nothing.
+        seconds: The predicted seconds of the scan (`planning.Account.reckon`),
+            what it takes of a time budget's share; 0 when it drew nothing.
     """
 
     findings: tuple[Finding, ...]
@@ -255,435 +252,402 @@ class Screen:
         }
 
 
-def pose(
-    frame: pandas.DataFrame,
-    target: str,
-    task: str,
-    cfg: leakage.Config,
-    groups: numpy.ndarray | None,
-    block_size: int | None,
-    gates: Mapping[str, certificates.Authority],
-    names: Sequence[Hashable],
-) -> Problem | Screen:
-    """Encodes the outcome of a scan, or says why it cannot be screened.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Refusal:
+    """The reports of a screen that tested nothing, with the reason.
 
-    Args:
-        frame: The chosen rows, including the target.
-        target: Target column.
-        task: `classification` or `regression`.
-        cfg: Settings.
-        groups: Group label per row, or None.
-        block_size: Consecutive rows per time block, or None.
+    Attributes:
+        cfg: Settings (`alpha` and the ceilings are recorded).
         gates: Gate status per mechanism.
-        names: Candidate columns, unchecked when the scan cannot run.
-
-    Returns:
-        The encoded outcome; a report that tested nothing (`abstain`) for an
-        invalid outcome or too few rows of a class.
     """
-    rows = len(frame)
-    try:
-        problem = encode(frame[target], task, cfg, groups, block_size)
-    except ValueError as error:
-        # handled: returned as failed finding/problem/refusal with error text
-        return abstain(cfg, gates, rows, f"screen not run: {error}", names)
-    if not enough(problem.y, task):
-        return abstain(
-            cfg, gates, rows, "screen not run: too few rows of a class", names
+
+    cfg: leakage.Config
+    gates: Mapping[str, certificates.Authority]
+
+    def pose(
+        self,
+        frame: pandas.DataFrame,
+        target: str,
+        task: str,
+        groups: numpy.ndarray | None,
+        block: int | None,
+        names: Sequence[Hashable],
+    ) -> Problem | Screen:
+        """Encodes the outcome of a scan, or says why it cannot be screened.
+
+        Args:
+            frame: The chosen rows, including the target.
+            target: Target column.
+            task: `classification` or `regression`.
+            groups: Group label per row, or None.
+            block: Consecutive rows per time block, or None.
+            names: Candidate columns, unchecked when the scan cannot run.
+
+        Returns:
+            The encoded outcome; a report that tested nothing (`abstain`) for
+            an invalid outcome or too few rows of a class.
+        """
+        rows = len(frame)
+        try:
+            problem = Problem.form(frame[target], task, self.cfg, groups, block)
+        except ValueError as error:
+            # handled: returned as a refusal with the error text
+            return self.abstain(rows, f"screen not run: {error}", names)
+        if not Problem.enough(problem.y, task):
+            return self.abstain(
+                rows, "screen not run: too few rows of a class", names
+            )
+        return problem
+
+    def abstain(
+        self, rows: int, note: str, names: Sequence[Hashable] = ()
+    ) -> Screen:
+        """Builds a report that tested nothing, and says why.
+
+        The candidate columns are listed as unchecked, never as clean, so a
+        screen that did not run is surfaced and `block` refuses it (ERR-2).
+
+        Args:
+            rows: Rows the screen saw.
+            note: Why nothing was tested.
+            names: The candidate columns that went untested.
+
+        Returns:
+            A report with no findings, a family of 0, `note` as its only note,
+            and `names` as its unchecked columns with `note` as the reason.
+        """
+        logger.debug("screen abstains on %d rows", rows)
+        return Screen(
+            findings=(),
+            rows=rows,
+            family=0,
+            permutations=0,
+            alpha=self.cfg.alpha,
+            gates=self.gates,
+            ceilings=Pending.caps(self.cfg),
+            notes=(note,),
+            unchecked=tuple(str(n) for n in names),
+            rationale=note,
         )
-    return problem
 
+    def halt(
+        self,
+        rows: int,
+        family: int,
+        note: str,
+        declined: tuple[str, ...],
+        limit: str,
+    ) -> Screen:
+        """Builds the report of a screen that exceeded a limit.
 
-def abstain(
-    cfg: leakage.Config,
-    gates: Mapping[str, certificates.Authority],
-    rows: int,
-    note: str,
-    names: Sequence[Hashable] = (),
-) -> Screen:
-    """Builds a report that tested nothing, and says why.
+        Args:
+            rows: Rows the screen saw.
+            family: Number of hypotheses that were to be adjusted together.
+            note: Why the screen stopped.
+            declined: The candidate columns that were not checked.
+            limit: Name of the limit that was exceeded.
 
-    The candidate columns are listed as unchecked, never as clean, so a
-    screen that did not run is surfaced and `block` refuses it (ERR-2).
+        Returns:
+            A report with no findings, no permutations, and `note` as its only
+            note.
+        """
+        logger.info(
+            "screen declined (%s): %d columns unchecked", limit, len(declined)
+        )
+        return Screen(
+            findings=(),
+            rows=rows,
+            family=family,
+            permutations=0,
+            alpha=self.cfg.alpha,
+            gates=self.gates,
+            ceilings=Pending.caps(self.cfg),
+            notes=(note,),
+            unchecked=declined,
+            rationale=limit,
+        )
 
-    Args:
-        cfg: Settings (`alpha` and the ceilings are recorded).
-        gates: Gate status per mechanism.
-        rows: Rows the screen saw.
-        note: Why nothing was tested.
-        names: The candidate columns that went untested.
+    def exceed(
+        self,
+        size: tuple[int, int, int],
+        limit: int,
+        declined: tuple[str, ...],
+    ) -> Screen:
+        """Builds the report of a screen that needs too many permutations.
 
-    Returns:
-        A report with no findings, a family of 0, `note` as its only note,
-        and `names` as its unchecked columns with `note` as the reason.
-    """
-    return Screen(
-        (),
-        rows,
-        0,
-        0,
-        cfg.alpha,
-        gates,
-        caps(cfg),
-        (note,),
-        tuple(str(n) for n in names),
-        note,
-    )
+        Args:
+            size: Rows the screen saw, hypotheses to adjust together, and the
+                permutations they need.
+            limit: The most permutations allowed (`MAX_PERMUTATIONS`).
+            declined: The candidate columns that were not checked.
 
+        Returns:
+            A report with no findings that says the limit was exceeded.
+        """
+        n, family, total = size
+        return self.halt(
+            n,
+            family,
+            (
+                f"{family} hypotheses need {total} permutations to resolve "
+                f"the Benjamini-Yekutieli threshold; the limit is "
+                f"{limit}. Nothing was flagged (power, not size, "
+                "is lost): screen fewer columns"
+            ),
+            declined,
+            "permutation limit",
+        )
 
-def halt(
-    cfg: leakage.Config,
-    gates: Mapping[str, certificates.Authority],
-    rows: int,
-    family: int,
-    note: str,
-    declined: tuple[str, ...],
-    limit: str,
-) -> Screen:
-    """Builds the report of a screen that exceeded a limit.
+    def throttle(
+        self,
+        size: tuple[int, int, int],
+        pending: list[Pending],
+        problem: Problem,
+        declined: tuple[str, ...],
+        declared: float | None,
+    ) -> Screen | None:
+        """Refuses a scan whose cross-fitted fits exceed the budget's cap.
 
-    Args:
-        cfg: Settings (`alpha` and the ceilings are recorded).
-        gates: Gate status per mechanism.
-        rows: Rows the screen saw.
-        family: Number of hypotheses that were to be adjusted together.
-        note: Why the screen stopped.
-        declined: The candidate columns that were not checked.
-        limit: Name of the limit that was exceeded.
+        Args:
+            size: Rows the screen saw, hypotheses to adjust together, and the
+                permutations each needs.
+            pending: The hypotheses.
+            problem: The encoded outcome.
+            declined: The candidate columns that would not be checked.
+            declared: Declared time budget in seconds, or None for no cap.
 
-    Returns:
-        A report with no findings, no permutations, and `note` as its only
-        note.
-    """
-    return Screen(
-        (),
-        rows,
-        family,
-        0,
-        cfg.alpha,
-        gates,
-        caps(cfg),
-        (note,),
-        declined,
-        limit,
-    )
-
-
-def tally(
-    outcome: pandas.Series, task: str
-) -> tuple[numpy.ndarray, numpy.ndarray]:
-    """Codes the binned outcome by class and counts the rows of each.
-
-    Args:
-        outcome: The target column of the chosen rows.
-        task: `classification` or `regression` (binned by quartile).
-
-    Returns:
-        The class code per row and the rows per class.
-    """
-    classes = leakage.bucket(outcome, task)
-    class_codes = pandas.factorize(classes, sort=True)[0].astype("int64")
-    return class_codes, numpy.bincount(class_codes).astype("float64")
-
-
-def exceed(
-    cfg: leakage.Config,
-    gates: Mapping[str, certificates.Authority],
-    size: tuple[int, int, int],
-    limit: int,
-    declined: tuple[str, ...],
-) -> Screen:
-    """Builds the report of a screen that needs too many permutations.
-
-    Args:
-        cfg: Settings (`alpha` and the ceilings are recorded).
-        gates: Gate status per mechanism.
-        size: Rows the screen saw, hypotheses to adjust together, and the
-            permutations they need.
-        limit: The most permutations allowed (`MAX_PERMUTATIONS`).
-        declined: The candidate columns that were not checked.
-
-    Returns:
-        A report with no findings that says the limit was exceeded.
-    """
-    n, family, total = size
-    return halt(
-        cfg,
-        gates,
-        n,
-        family,
-        (
-            f"{family} hypotheses need {total} permutations to resolve "
-            f"the Benjamini-Yekutieli threshold; the limit is "
-            f"{limit}. Nothing was flagged (power, not size, "
-            "is lost): screen fewer columns"
-        ),
-        declined,
-        "permutation limit",
-    )
-
-
-def throttle(
-    cfg: leakage.Config,
-    gates: Mapping[str, certificates.Authority],
-    size: tuple[int, int, int],
-    pending: list[Pending],
-    problem: Problem,
-    declined: tuple[str, ...],
-    time_budget_seconds: float | None,
-) -> Screen | None:
-    """Refuses a scan whose cross-fitted fits exceed the budget's cap.
-
-    Args:
-        cfg: Settings (`alpha` and the ceilings are recorded).
-        gates: Gate status per mechanism.
-        size: Rows the screen saw, hypotheses to adjust together, and the
-            permutations each needs.
-        pending: The hypotheses.
-        problem: The encoded outcome.
-        declined: The candidate columns that would not be checked.
-        time_budget_seconds: Declared time budget, or None for no cap.
-
-    Returns:
-        A report with no findings that names the work limit, or None when
-        the work fits under `allowance`.
-    """
-    n, family, total = size
-    skill_columns = sum(
-        1
-        for h in pending
-        if h.mechanism == SKILL and h.statistic is not None and h.active
-    )
-    work = (
-        total
-        * skill_columns
-        * (problem.classes if problem.classes > BINARY_CLASSES else 1)
-    )
-    cap = allowance(time_budget_seconds)
-    if cap is not None and work > cap:
-        return halt(
-            cfg,
-            gates,
+        Returns:
+            A report with no findings that names the work limit, or None when
+            the work fits under `Budget.allowance`.
+        """
+        n, family, total = size
+        skill = sum(
+            1
+            for h in pending
+            if h.mechanism == SKILL and h.statistic is not None and h.active
+        )
+        ways = problem.classes if problem.classes > BINARY_CLASSES else 1
+        work = total * skill * ways
+        cap = Budget(seconds=declared).allowance()
+        if cap is None or work <= cap:
+            return None
+        return self.halt(
             n,
             family,
             (
                 f"{family} hypotheses over {max(problem.classes, 1)} classes "
                 f"need about {work} cross-fitted fits ({total} permutations "
-                f"for {skill_columns} columns); the limit is {cap}. "
+                f"for {skill} columns); the limit is {cap}. "
                 "Nothing was flagged (power, not size, is lost): screen "
                 "fewer columns"
             ),
             declined,
-            f"work limit for a {time_budget_seconds:g} s time budget",
+            f"work limit for a {declared:g} s time budget",
         )
-    return None
 
 
-def conclude(
-    pending: list[Pending],
-    plan: tuple[int, Fraction],
-    problem: Problem,
-    frame: pandas.DataFrame,
-    classes: tuple[numpy.ndarray, numpy.ndarray],
-    cfg: leakage.Config,
-    groups: numpy.ndarray | None,
-    gates: Mapping[str, certificates.Authority],
-    apart: Sequence[Hashable] = (),
-) -> list[Finding]:
-    """Adjusts the drawn p-values together and bounds the significant ones.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Trial:
+    """The chosen rows of a scan, whose hypotheses are bounded and judged.
 
-    A significant hypothesis is a suspect when its bound passes its
-    ceiling; a skill hypothesis must also outrun the other columns
-    (`rival`): the lower confidence bound of its paired skill difference
-    over theirs (`margin`) must be at least zero, so a tie counts.
-
-    Args:
-        pending: The hypotheses, after their permutations were drawn.
-        plan: Permutations planned per hypothesis, and the exact level of
-            the Benjamini-Yekutieli step.
+    Attributes:
         problem: The encoded outcome with its folds.
         frame: The chosen rows.
         classes: Class code of the binned outcome per row, and rows per
-            class.
+            class (`tally`).
         cfg: Settings.
         groups: Group label per row, or None.
-        gates: Gate status per mechanism.
         apart: Columns left out of every other column's rest.
-
-    Returns:
-        One finding per hypothesis of the family (`hypotheses.members`),
-        in order; one out of it serves only the rest of a skill
-        hypothesis's table (`rival`). A hypothesis that stopped
-        early keeps its estimated p-value and an adjusted p-value of 1. A
-        capped skill (`Pending.capped`) reports its tie bound as `cap` and
-        a NaN statistic, since nothing was fitted.
     """
-    total, alpha = plan
-    family = members(pending)
-    ps = [
-        h.p_value if h.p_value is not None else (h.exceed + 1) / (h.drawn + 1)
-        for h in family
-    ]
-    complete = [h.statistic is None or h.drawn == total for h in family]
-    used = [p if done else 1.0 for p, done in zip(ps, complete, strict=True)]
-    adjustment = multiplicity.Adjustment.compute(
-        used, scmle.assurance.ledger.budget.Correction.BY, alpha
-    )
-    findings = []
-    for k, h in enumerate(family):
-        significant = adjustment.rejected[k]
-        bound: float | None = None
-        suspect = False
-        if significant:
-            bound, suspect = weigh(
-                h, pending, problem, frame, classes, cfg, groups, apart
-            )
-        findings.append(
-            Finding(
-                h.feature,
-                h.mechanism,
-                math.nan if h.capped else h.observed,
-                ps[k],
-                adjustment.adjusted[k] if complete[k] else 1.0,
-                significant,
-                bound,
-                suspect,
-                complete[k],
-                gates[h.mechanism],
-                cap=h.observed if h.capped else None,
-            )
+
+    problem: Problem
+    frame: pandas.DataFrame
+    classes: tuple[numpy.ndarray, numpy.ndarray]
+    cfg: leakage.Config
+    groups: numpy.ndarray | None
+    apart: Sequence[Hashable] = ()
+
+    @staticmethod
+    def tally(
+        outcome: pandas.Series, task: str
+    ) -> tuple[numpy.ndarray, numpy.ndarray]:
+        """Codes the binned outcome by class and counts the rows of each.
+
+        Args:
+            outcome: The target column of the chosen rows.
+            task: `classification` or `regression` (binned by quartile).
+
+        Returns:
+            The class code per row and the rows per class.
+        """
+        classes = leakage.Target.named(task).bucket(outcome)
+        codes = pandas.factorize(classes, sort=True)[0].astype("int64")
+        return codes, numpy.bincount(codes).astype("float64")
+
+    def conclude(
+        self,
+        pending: list[Pending],
+        plan: tuple[int, Fraction],
+        gates: Mapping[str, certificates.Authority],
+    ) -> list[Finding]:
+        """Adjusts the drawn p-values together and bounds the significant ones.
+
+        A significant hypothesis is a suspect when its bound passes its ceiling;
+        a skill hypothesis must also outrun the other columns (`Skill.rival`):
+        the lower confidence bound of its paired skill difference over theirs
+        (`Problem.margin`) must be at least zero, so a tie counts.
+
+        Args:
+            pending: The hypotheses, after their permutations were drawn.
+            plan: Permutations planned per hypothesis, and the exact level of
+                the Benjamini-Yekutieli step.
+            gates: Gate status per mechanism.
+
+        Returns:
+            One finding per hypothesis of the family (`hypotheses.members`),
+            in order; one out of it serves only the rest of a skill
+            hypothesis's table (`Skill.rival`). A hypothesis that stopped
+            early keeps its estimated p-value and an adjusted p-value of 1. A
+            capped skill (`Pending.capped`) reports its tie bound as `cap` and
+            a NaN statistic, since nothing was fitted.
+        """
+        total, alpha = plan
+        family = Pending.members(pending)
+        ps = [
+            h.p_value
+            if h.p_value is not None
+            else (h.exceed + 1) / (h.drawn + 1)
+            for h in family
+        ]
+        complete = [h.statistic is None or h.drawn == total for h in family]
+        used = [
+            p if done else 1.0 for p, done in zip(ps, complete, strict=True)
+        ]
+        adjustment = multiplicity.Adjustment.compute(
+            used, scmle.assurance.ledger.budget.Correction.BY, alpha
         )
-    return findings
+        findings = []
+        for k, h in enumerate(family):
+            significant = adjustment.rejected[k]
+            bound: float | None = None
+            suspect = False
+            if significant:
+                bound, suspect = self.weigh(h, pending)
+            findings.append(
+                Finding(
+                    feature=h.feature,
+                    mechanism=h.mechanism,
+                    statistic=math.nan if h.capped else h.observed,
+                    p_value=ps[k],
+                    adjusted_p=adjustment.adjusted[k] if complete[k] else 1.0,
+                    significant=significant,
+                    lower=bound,
+                    suspect=suspect,
+                    complete=complete[k],
+                    gate=gates[h.mechanism],
+                    cap=h.observed if h.capped else None,
+                )
+            )
+        return findings
 
+    def weigh(
+        self, h: Pending, pending: Sequence[Pending]
+    ) -> tuple[float, bool]:
+        """Bounds one hypothesis and says whether it can be a suspect.
 
-def weigh(
-    h: Pending,
-    pending: Sequence[Pending],
-    problem: Problem,
-    frame: pandas.DataFrame,
-    classes: tuple[numpy.ndarray, numpy.ndarray],
-    cfg: leakage.Config,
-    groups: numpy.ndarray | None,
-    apart: Sequence[Hashable] = (),
-) -> tuple[float, bool]:
-    """Bounds one hypothesis and says whether it can be a suspect.
+        Neither the bound nor a skill hypothesis's margin over the rest of its
+        table reads a permutation, so the answer is the same before and after
+        the permutations; `conclude` asks it of a significant hypothesis.
 
-    Neither the bound nor a skill hypothesis's margin over the rest of its
-    table reads a permutation, so the answer is the same before and after
-    the permutations; `conclude` asks it of a significant hypothesis.
+        Args:
+            h: The hypothesis.
+            pending: The hypotheses of the family.
 
-    Args:
-        h: The hypothesis.
-        pending: The hypotheses of the family.
-        problem: The encoded outcome with its folds.
-        frame: The chosen rows.
-        classes: Class code of the binned outcome per row, and rows per
-            class.
-        cfg: Settings.
-        groups: Group label per row, or None.
-        apart: Columns left out of every other column's rest.
+        Returns:
+            The lower bound of its effect, and whether the bound passes its
+            ceiling and, for skill, the column outruns the rest
+            (`Problem.margin` at least zero).
+        """
+        cfg, problem, frame = self.cfg, self.problem, self.frame
+        codes, totals = self.classes
+        bound = h.floor(problem, frame, codes, totals, cfg, self.groups)
+        suspect = bound > Pending.caps(cfg)[h.mechanism]
+        rest = None
+        if suspect and h.mechanism == SKILL and h.data is not None:
+            rest = Skill(problem=problem).rival(h, pending, self.apart)
+        if rest is not None and h.data is not None:
+            path = f"leakage.screen.margin.{h.feature}"
+            rng = randomness.Stream(
+                seed=cfg.seed, component=path, index=0
+            ).spawn()
+            mine = Skill(problem=problem).reading(h, h.data, frame)
+            draws = Bootstrap(rows=len(problem.y), groups=self.groups)
+            suspect = draws.margin(problem, mine, rest, cfg, rng) >= 0
+        return bound, suspect
 
-    Returns:
-        The lower bound of its effect, and whether the bound passes its
-        ceiling and, for skill, the column outruns the rest (`margin` at
-        least zero).
-    """
-    class_codes, totals = classes
-    bound = floor(h, problem, frame, class_codes, totals, cfg, groups)
-    suspect = bound > caps(cfg)[h.mechanism]
-    rest = None
-    if suspect and h.mechanism == SKILL and h.data is not None:
-        rest = rival(h, pending, problem, apart)
-    if rest is not None and h.data is not None:
-        path = f"leakage.screen.margin.{h.feature}"
-        rng = randomness.Stream(seed=cfg.seed, component=path, index=0).spawn()
-        mine = reading(h, h.data, frame, problem)
-        suspect = margin(problem, mine, rest, cfg, groups, rng) >= 0
-    return bound, suspect
+    def settle(self, pending: Sequence[Pending]) -> tuple[str, ...]:
+        """Stops, before drawing, each hypothesis that cannot be a suspect.
 
+        A scan over its time limit would be declined whole, every column left
+        unchecked, though its cost may sit in hypotheses that cannot block: a
+        strong column matched by the rest of its table (APSFailure, 29 columns
+        above the skill ceiling, every one with company, asked for two million
+        fits). `weigh` reads no permutation, so it answers before the draw as
+        after it; a hypothesis it rules out is stopped, as `Pending.sift` stops
+        one at or below its ceiling. Its p-value is then read as 1, which is
+        valid (`p' >= p`), so the Benjamini-Yekutieli control holds and only
+        power over the others can be lost. `Scanner.scan` asks it only of a scan
+        that would otherwise be declined, so a scan within its limit is
+        unchanged.
 
-def settle(
-    pending: Sequence[Pending],
-    problem: Problem,
-    frame: pandas.DataFrame,
-    classes: tuple[numpy.ndarray, numpy.ndarray],
-    cfg: leakage.Config,
-    groups: numpy.ndarray | None,
-    apart: Sequence[Hashable] = (),
-) -> tuple[str, ...]:
-    """Stops, before any permutation, each hypothesis that cannot be a suspect.
+        Args:
+            pending: The hypotheses of the family, after `Pending.sift`;
+                changed in place.
 
-    A scan over its time limit would be declined whole, every column left
-    unchecked, though its cost may sit in hypotheses that cannot block: a
-    strong column matched by the rest of its table (APSFailure, 29 columns
-    above the skill ceiling, every one with company, asked for two million
-    fits). `weigh` reads no permutation, so it answers before the draw as
-    after it; a hypothesis it rules out is stopped, as `sift` stops one at
-    or below its ceiling. Its p-value is then read as 1, which is valid
-    (`p' >= p`), so the Benjamini-Yekutieli control holds and only power
-    over the others can be lost. `scan` asks it only of a scan that would
-    otherwise be declined, so a scan within its limit is unchanged.
+        Returns:
+            The features of the stopped hypotheses, in family order.
+        """
+        stopped = []
+        for h in pending:
+            if h.statistic is None or not h.active:
+                continue
+            if not self.weigh(h, pending)[1]:
+                h.active = False
+                stopped.append(h.feature)
+        return tuple(stopped)
 
-    Args:
-        pending: The hypotheses of the family, after `sift`; changed in
-            place.
-        problem: The encoded outcome with its folds.
-        frame: The chosen rows.
-        classes: Class code of the binned outcome per row, and rows per
-            class.
-        cfg: Settings.
-        groups: Group label per row, or None.
-        apart: Columns left out of every other column's rest.
+    @staticmethod
+    def omit(pending: Sequence[Pending]) -> tuple[str, ...]:
+        """States how many columns were left out of the family, and why.
 
-    Returns:
-        The features of the stopped hypotheses, in family order.
-    """
-    stopped = []
-    for h in pending:
-        if h.statistic is None or not h.active:
-            continue
-        weighed = weigh(h, pending, problem, frame, classes, cfg, groups, apart)
-        if not weighed[1]:
-            h.active = False
-            stopped.append(h.feature)
-    return tuple(stopped)
+        Args:
+            pending: The hypotheses, with the designs out of the family.
 
+        Returns:
+            One note when a column's skill was left out (`pairing.peak`), none
+            otherwise.
+        """
+        count = sum(1 for h in pending if h.outside and len(h.columns) == 1)
+        if not count:
+            return ()
+        note = (
+            f"{count} columns cannot pass the skill ceiling under any pairing "
+            "with the target and raise no skill hypothesis; none of them can "
+            "be a skill suspect"
+        )
+        return (note,)
 
-def omit(pending: Sequence[Pending]) -> tuple[str, ...]:
-    """States how many columns were left out of the family, and why.
+    def faint(self) -> tuple[str, ...]:
+        """States the low power of a scan on fewer rows than `min_rows`.
 
-    Args:
-        pending: The hypotheses, with the designs out of the family.
-
-    Returns:
-        One note when a column's skill was left out (`pairing.peak`), none
-        otherwise.
-    """
-    count = sum(1 for h in pending if h.outside and len(h.columns) == 1)
-    if not count:
-        return ()
-    note = (
-        f"{count} columns cannot pass the skill ceiling under any pairing "
-        "with the target and raise no skill hypothesis; none of them can "
-        "be a skill suspect"
-    )
-    return (note,)
-
-
-def faint(rows: int, cfg: leakage.Config) -> tuple[str, ...]:
-    """States the low power of a scan on fewer rows than `min_rows`.
-
-    Args:
-        rows: Rows the scan saw.
-        cfg: Settings (`min_rows`).
-
-    Returns:
-        One note below `min_rows`, none otherwise.
-    """
-    if rows >= cfg.minimum:
-        return ()
-    note = (
-        f"low power: {rows} rows, fewer than {cfg.minimum}; the probe "
-        "states which planted leaks these rows hide"
-    )
-    return (note,)
+        Returns:
+            One note when the rows are below `min_rows`, none otherwise.
+        """
+        rows = len(self.frame)
+        if rows >= self.cfg.minimum:
+            return ()
+        note = (
+            f"low power: {rows} rows, fewer than {self.cfg.minimum}; the probe "
+            "states which planted leaks these rows hide"
+        )
+        return (note,)
