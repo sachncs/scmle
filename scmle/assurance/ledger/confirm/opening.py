@@ -414,8 +414,8 @@ class Opening:
             rows = source.open(
                 source.mint(),
                 actor=records.ACTOR,
-                claims_hash=claims,
-                ledger_hash=head,
+                claims=claims,
+                ledger=head,
             )
         except errors.LeakageError:
             raise

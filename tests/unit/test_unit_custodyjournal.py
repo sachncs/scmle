@@ -21,8 +21,12 @@ def test_genesis_is_the_hash_of_the_journal_name():
 
 
 def test_digest_hashes_canonical_json_regardless_of_key_order():
-    first = journal.digest({"kind": "opened", "run": "r"})
-    second = journal.digest({"run": "r", "kind": "opened"})
+    first = journal.Sealer(key=None, run="r").digest(
+        {"kind": "opened", "run": "r"}
+    )
+    second = journal.Sealer(key=None, run="r").digest(
+        {"run": "r", "kind": "opened"}
+    )
     text = '{"kind":"opened","run":"r"}'
     assert first == second == hashlib.sha256(text.encode()).hexdigest()
 
@@ -50,12 +54,18 @@ def test_entries_are_chained_and_read_back(tmp_path):
     assert entries[0]["previous"] == journal.GENESIS
     assert entries[0]["config"] == "cfg"
     assert entries[0]["run"] == "run1"
-    assert entries[1]["previous"] == journal.digest(entries[0])
-    assert entries[2]["previous"] == journal.digest(entries[1])
+    assert entries[1]["previous"] == journal.Sealer(key=None, run="r").digest(
+        entries[0]
+    )
+    assert entries[2]["previous"] == journal.Sealer(key=None, run="r").digest(
+        entries[1]
+    )
     assert entries[1]["reason"] == "no"
     assert "digest" not in entries[0]
     lines = book.path.read_text(encoding="utf-8").splitlines()
-    assert json.loads(lines[0])["digest"] == journal.digest(entries[0])
+    assert json.loads(lines[0])["digest"] == journal.Sealer(
+        key=None, run="r"
+    ).digest(entries[0])
 
 
 def test_an_edited_entry_is_refused(tmp_path):

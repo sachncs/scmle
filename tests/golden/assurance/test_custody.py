@@ -1,5 +1,7 @@
 """Golden behaviour of custody: carving, manifests, Merkle roots, sealing."""
 
+from unittest import mock
+
 import numpy
 import pandas
 
@@ -60,83 +62,95 @@ class TestCarve:
         groups = numpy.arange(size) // 3
         dupes = numpy.where(numpy.arange(size) % 10 == 0, 1, -1)
         times = numpy.arange(size, dtype=float)
-        units = carve.unitize(size, groups, None)
+        units = carve.Units.label(size, groups, None).labels
         dev = numpy.arange(size)
         folds = [(dev[dev % 3 != k], dev[dev % 3 == k]) for k in range(3)]
-        pairs = []
-        carve.link(
-            numpy.array([0, 0, 1, 2, 2, 2]), lambda a, b: pairs.append((a, b))
-        )
+        forest = carve.Forest.of(6)
+        with mock.patch.object(carve.Forest, "union", autospec=True) as union:
+            forest.link(numpy.array([0, 0, 1, 2, 2, 2]))
+        pairs = [tuple(call.args[1:]) for call in union.call_args_list]
         walk = numpy.cumsum(rng.normal(size=200))
         golden.check(
             "custody_carve",
             {
-                "derive": carve.derive(CHARTER, DIGEST, 4),
+                "derive": carve.Carve.derive(CHARTER, DIGEST, 4),
                 "link": pairs,
                 "unitize": [
                     units,
-                    carve.unitize(size, None, dupes),
-                    carve.unitize(6, None, None),
+                    carve.Units.label(size, None, dupes).labels,
+                    carve.Units.label(6, None, None).labels,
                 ],
-                "pick": carve.pick(
-                    units, labels, 0.25, numpy.random.default_rng(0)
+                "pick": carve.Units(labels=units).pick(
+                    labels, 0.25, numpy.random.default_rng(0)
                 ),
-                "choose": carve.choose(
-                    times, 0.25, 2, numpy.random.default_rng(0)
+                "choose": carve.Times(values=times).choose(
+                    0.25, 2, numpy.random.default_rng(0)
                 ),
-                "enclose": carve.enclose(numpy.isin(units, [0, 1]), units),
-                "quarantine": carve.quarantine(
+                "enclose": carve.Units(labels=units).enclose(
+                    numpy.isin(units, [0, 1])
+                ),
+                "quarantine": carve.Times.quarantine(
                     numpy.arange(size) >= 45, numpy.arange(size), size
                 ),
-                "autocorrelation": carve.autocorrelation(walk, 5),
-                "acf": [carve.acf(walk), carve.acf(rng.normal(size=200), 10)],
-                "restrict": carve.restrict(folds, dev, dev[:40]),
+                "autocorrelation": carve.Dependence(
+                    values=walk
+                ).autocorrelation(5),
+                "acf": [
+                    carve.Dependence(values=walk).embargo(),
+                    carve.Dependence(values=rng.normal(size=200)).embargo(10),
+                ],
+                "restrict": carve.Carve.restrict(folds, dev, dev[:40]),
                 "validate": [
-                    golden.outcome(carve.validate, size, 0.25, labels=labels),
-                    golden.outcome(carve.validate, size, 0.0),
                     golden.outcome(
-                        carve.validate, size, 0.25, labels=labels[:5]
+                        carve.Carve.validate, size, 0.25, labels=labels
+                    ),
+                    golden.outcome(carve.Carve.validate, size, 0.0),
+                    golden.outcome(
+                        carve.Carve.validate, size, 0.25, labels=labels[:5]
                     ),
                 ],
-                "block": carve.block(
-                    times, units, 0.25, 2, numpy.random.default_rng(1)
+                "block": carve.Times(values=times).block(
+                    carve.Units(labels=units),
+                    0.25,
+                    2,
+                    numpy.random.default_rng(1),
                 ),
                 "stratify": [
-                    carve.stratify(
-                        units, labels, 0.25, numpy.random.default_rng(2)
+                    carve.Units(labels=units).stratify(
+                        labels, 0.25, numpy.random.default_rng(2)
                     ),
-                    carve.stratify(
-                        units, None, 0.25, numpy.random.default_rng(2)
+                    carve.Units(labels=units).stratify(
+                        None, 0.25, numpy.random.default_rng(2)
                     ),
                 ],
-                "divide": carve.divide(
+                "divide": carve.Carve.divide(
                     dev,
                     folds,
                     fraction=0.25,
                     seed=1,
-                    charter_hash=CHARTER,
-                    data_hash=DIGEST,
+                    charter=CHARTER,
+                    data=DIGEST,
                     labels=labels,
                 ),
-                "divide_grouped": carve.divide(
+                "divide_grouped": carve.Carve.divide(
                     dev,
                     folds,
                     fraction=0.25,
                     seed=1,
-                    charter_hash=CHARTER,
-                    data_hash=DIGEST,
+                    charter=CHARTER,
+                    data=DIGEST,
                     groups=groups,
                     duplicates=dupes,
                 ),
-                "divide_timed": carve.divide(
+                "divide_timed": carve.Carve.divide(
                     dev,
                     folds,
                     fraction=0.25,
                     seed=1,
-                    charter_hash=CHARTER,
-                    data_hash=DIGEST,
+                    charter=CHARTER,
+                    data=DIGEST,
                     times=times,
-                    embargo_rows=3,
+                    embargo=3,
                 ),
             },
         )
@@ -151,12 +165,12 @@ class TestMerkle:
                 "c": pandas.to_datetime(["2026-01-01", "2026-01-02", None]),
             }
         )
-        leaves = merkle.fingerprints(frame, [0, 1, 2])
+        leaves = merkle.Tree(frame=frame).leaves([0, 1, 2])
         golden.check(
             "custody_merkle",
             {
                 "canonical": [
-                    merkle.canonical(v)
+                    merkle.Cell(value=v).render()
                     for v in (
                         1,
                         1.5,
@@ -168,16 +182,18 @@ class TestMerkle:
                         pandas.Timestamp("2026-01-01"),
                     )
                 ],
-                "tagged": [merkle.tagged(v) for v in (1, 1.0, "1", None)],
-                "digest": merkle.digest(3, [("a", 1.0), ("b", "x")]),
-                "fingerprints": leaves,
-                "combine": merkle.combine(leaves[0], leaves[1]),
-                "fold": [
-                    merkle.fold(leaves),
-                    merkle.fold(leaves[:1]),
-                    merkle.fold([]),
+                "tagged": [
+                    merkle.Cell(value=v).tag() for v in (1, 1.0, "1", None)
                 ],
-                "merkleize": merkle.merkleize(frame, [0, 1, 2]),
+                "digest": merkle.Tree.leaf(3, [("a", 1.0), ("b", "x")]),
+                "fingerprints": leaves,
+                "combine": merkle.Tree.combine(leaves[0], leaves[1]),
+                "fold": [
+                    merkle.Tree.fold(leaves),
+                    merkle.Tree.fold(leaves[:1]),
+                    merkle.Tree.fold([]),
+                ],
+                "merkleize": merkle.Tree(frame=frame).root([0, 1, 2]),
             },
         )
 
@@ -189,27 +205,29 @@ class TestManifest:
             strategy="stratified",
             seed=1,
             embargo=0,
-            digests=manifest.Digests(CHARTER, DIGEST),
+            digests=manifest.Digests(charter=CHARTER, data=DIGEST),
             sets=manifest.Sets(
-                (0, 1, 2, 3, 4, 5, 6, 7),
-                (8, 9, 10),
-                (11,),
-                tuple(range(12, 20)),
+                exploration=(0, 1, 2, 3, 4, 5, 6, 7),
+                confirmation=(8, 9, 10),
+                embargo=(11,),
+                final=tuple(range(12, 20)),
             ),
             folds=(((0, 1, 2, 3), (4, 5, 6, 7)), ((4, 5, 6, 7), (0, 1, 2, 3))),
             isolation=(("C", "vault process"),),
             scope="confirmatory",
             notes=("note",),
-            roots=(("confirmation", merkle.merkleize(frame, [8, 9, 10])),),
+            roots=(
+                ("confirmation", merkle.Tree(frame=frame).root([8, 9, 10])),
+            ),
         )
         golden.check(
             "custody_manifest",
             {
                 "ids": [
-                    manifest.ids((3, 1, 2), "x"),
-                    golden.outcome(manifest.ids, (1, 1), "x"),
-                    golden.outcome(manifest.ids, ("a",), "x"),
-                    golden.outcome(manifest.ids, [1], "x"),
+                    manifest.Sets.integers((3, 1, 2), "x"),
+                    golden.outcome(manifest.Sets.integers, (1, 1), "x"),
+                    golden.outcome(manifest.Sets.integers, ("a",), "x"),
+                    golden.outcome(manifest.Sets.integers, [1], "x"),
                 ],
                 "body": record.body(),
                 "sha256": record.sha256,
@@ -219,7 +237,7 @@ class TestManifest:
                 "verify_changed": golden.outcome(
                     record.verify, frame.assign(x=frame["x"] + 1)
                 ),
-                "restore": manifest.restore(record.encode()) == record,
+                "restore": manifest.Manifest.decode(record.encode()) == record,
                 "from_dict": manifest.Manifest.decode(record.encode()),
             },
         )
@@ -228,7 +246,7 @@ class TestManifest:
 class TestSealed:
     def test_seal(self, golden, tmp_path):
         path = tmp_path / "custody_log.jsonl"
-        log = sealed.Journal(path, signing_key="k")
+        log = sealed.Journal(path, key="k")
         first = log.append("C", "sealed", "orchestrator", {"rows": 3})
         log.append("C", "open", "confirmation")
         log.verify()
@@ -243,19 +261,21 @@ class TestSealed:
         before = locker.committed
         commitment = locker.commit("c" * 64, "l" * 64)
         token = locker.mint()
-        rows = locker.open(token, claims_hash="c" * 64, ledger_hash="l" * 64)
+        rows = locker.open(token, claims="c" * 64, ledger="l" * 64)
         again = golden.outcome(locker.open, token)
         box.close()
         golden.check(
             "custody_sealed",
             {
-                "digest": sealed.digest("c" * 64, "l" * 64),
-                "hashed": sealed.hashed({"a": 1, "b": [1, 2]}),
-                "authenticate": sealed.authenticate("e" * 64, b"key"),
+                "digest": sealed.Locker.digest("c" * 64, "l" * 64),
+                "hashed": sealed.Journal.hashed({"a": 1, "b": [1, 2]}),
+                "authenticate": sealed.Journal(key=b"key").authenticate(
+                    "e" * 64
+                ),
                 "first": first,
                 "entries": log.entries,
                 "head": log.head,
-                "reload": sealed.Journal(path, signing_key="k").entries,
+                "reload": sealed.Journal(path, key="k").entries,
                 "file": path.read_text(encoding="utf-8").splitlines(),
                 "locker_ids": locker.ids,
                 "committed": [before, locker.committed],
@@ -288,28 +308,48 @@ class TestVault:
 
 
 class TestPipeline:
+    def rows(self, ids, labels):
+        return pipeline.Development(
+            ids=ids,
+            folds=[],
+            labels=labels,
+            groups=None,
+            times=None,
+            copies=ids,
+        )
+
     def test_sequester(self, golden):
         frame = World.frame()
         spec = World.spec()
         split = splitters.Splitter(spec, tasks.Task.BINARY).split(frame)
         box = sealed.Vault(sealed.Journal(), process=False)
         charter = Worlds.charter(effect=0.3, quota=5)
-        outcome = pipeline.sequester(
+        outcome = pipeline.Sealing(
             charter=charter,
             split=split,
             frame=frame,
             spec=spec,
             task=tasks.Task.BINARY,
-            data_hash=DIGEST,
+            digest=DIGEST,
             vault=box,
-        )
+        ).sequester()
         labels = frame["y"].to_numpy()
         dev = numpy.asarray(split.manifest.training)
         folds = [
             (numpy.asarray(a), numpy.asarray(b))
             for a, b in split.manifest.folds
         ]
-        carved = pipeline.forgo(dev, folds, "too small")
+        carved = carve.Carve.forgo(dev, folds, "too small")
+        sealing = pipeline.Sealing(
+            charter=charter,
+            split=split,
+            frame=frame,
+            spec=spec,
+            task=tasks.Task.BINARY,
+            digest=DIGEST,
+            vault=sealed.Vault(sealed.Journal(), process=False),
+        )
+
         try:
             golden.check(
                 "custody_pipeline",
@@ -319,22 +359,17 @@ class TestPipeline:
                     "view": outcome.view,
                     "split": outcome.split.manifest,
                     "scarce": [
-                        pipeline.scarce(labels, 0.25),
-                        pipeline.scarce(None, 0.25),
-                        pipeline.scarce(labels[:12], 0.25),
+                        self.rows(dev, labels).scarce(0.25),
+                        self.rows(dev, None).scarce(0.25),
+                        self.rows(dev, labels[:12]).scarce(0.25),
                     ],
                     "assess": [
-                        pipeline.assess(charter, 400, 30),
-                        pipeline.assess(charter, 40, None),
+                        sealing.assess(400, 30),
+                        sealing.assess(40, None),
                     ],
                     "forgo": carved,
-                    "complete": pipeline.complete(labels, carved, dev),
-                    "seal": pipeline.seal(
-                        sealed.Vault(sealed.Journal(), process=False),
-                        frame,
-                        "y",
-                        (1, 2, 3),
-                    ),
+                    "complete": self.rows(dev, labels).complete(carved),
+                    "seal": sealing.lock((1, 2, 3)),
                     "sets": sorted(box.sets),
                 },
             )

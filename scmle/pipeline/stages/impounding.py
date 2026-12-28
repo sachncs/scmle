@@ -171,15 +171,15 @@ class Impounding(exploration.Exploration):
         )
         held = scmle.assurance.custody.sealed.Vault(log)
         try:
-            outcome = scmle.assurance.custody.pipeline.sequester(
+            outcome = scmle.assurance.custody.pipeline.Sealing(
                 charter=charter,
                 split=split,
                 frame=frame,
                 spec=board.services.spec,
                 task=task,
-                data_hash=data_hash,
+                digest=data_hash,
                 vault=held,
-            )
+            ).sequester()
             self.chronicle(board, path, verified, outcome)
         except BaseException:
             # handled: the vault is closed and the error re-raised

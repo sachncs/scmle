@@ -46,15 +46,19 @@ def classification_frame(rows=1200):
 def inventory(spec, task, frame):
     split = splitters.Splitter(spec, task).split(frame)
     vault = sealed.Vault(sealed.Journal(), process=False)
-    return pipeline.sequester(
-        charter=make_charter(effect=0.3, quota=5),
-        split=split,
-        frame=frame,
-        spec=spec,
-        task=task,
-        data_hash=DATA_HASH,
-        vault=vault,
-    ).manifest
+    return (
+        pipeline.Sealing(
+            charter=make_charter(effect=0.3, quota=5),
+            split=split,
+            frame=frame,
+            spec=spec,
+            task=task,
+            digest=DATA_HASH,
+            vault=vault,
+        )
+        .sequester()
+        .manifest
+    )
 
 
 def grouped():

@@ -28,54 +28,12 @@ from scmle.contracts import errors
 from scmle.contracts import signing
 from scmle.data.splitting import splitters
 
-LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 GENESIS = "0" * 64
 ORCHESTRATOR = "orchestrator"
 VAULT_LEVEL = "vault process"
 PROTOCOL_LEVEL = "in-process protocol"
-
-
-def digest(claims_hash: str, ledger_hash: str) -> str:
-    """Digests the claim set and the ledger state a release is bound to.
-
-    Args:
-        claims_hash: Digest of the claims to be tested.
-        ledger_hash: Head hash of the hypothesis ledger.
-
-    Returns:
-        The SHA-256 hex digest of the canonical JSON of both hashes.
-    """
-    return hashlib.sha256(
-        signing.Signer.canonicalise(
-            {"claims_hash": claims_hash, "ledger_hash": ledger_hash}
-        )
-    ).hexdigest()
-
-
-def hashed(body: Mapping[str, Any]) -> str:
-    """Hashes the content of a log entry.
-
-    Args:
-        body: The entry fields without `hash` and `mac`.
-
-    Returns:
-        The SHA-256 hex digest of the canonical JSON of `body`.
-    """
-    return hashlib.sha256(signing.Signer.canonicalise(body)).hexdigest()
-
-
-def authenticate(entry_hash_value: str, key: bytes) -> str:
-    """Computes the HMAC-SHA256 of an entry's hash.
-
-    Args:
-        entry_hash_value: The entry's hash, as hex text.
-        key: The log key.
-
-    Returns:
-        The HMAC as a hex digest.
-    """
-    return hmac.new(key, entry_hash_value.encode(), hashlib.sha256).hexdigest()
 
 
 class Journal:
@@ -93,7 +51,7 @@ class Journal:
     def __init__(
         self,
         path: str | Path | None = None,
-        signing_key: str | bytes | None = None,
+        key: str | bytes | None = None,
     ) -> None:
         """Opens the log, loading and verifying an existing file.
 
@@ -103,14 +61,14 @@ class Journal:
         Args:
             path: File to persist to (one JSON object per line), or None for
                 an in-memory log.
-            signing_key: HMAC key; the environment key is used when None.
+            key: HMAC key; the environment key is used when None.
                 Without any key the log is hash-chained but not MAC-ed, and
                 a WARNING says so (ERR-3).
         """
         self.path = Path(path) if path is not None else None
-        self.key = signing.Signer.keying(signing_key)
+        self.key = signing.Signer.keying(key)
         if self.key is None:
-            LOGGER.warning(
+            logger.warning(
                 "WARNING custody log %s is not signed: set %s to MAC it",
                 self.path or "(in memory)",
                 signing.SIGNING_KEY_ENV,
@@ -133,7 +91,7 @@ class Journal:
 
     def append(
         self,
-        set_id: str,
+        name: str,
         event: str,
         actor: str,
         detail: Mapping[str, Any] | None = None,
@@ -141,7 +99,7 @@ class Journal:
         """Adds an event and, when the log has a path, appends it to the file.
 
         Args:
-            set_id: Set concerned (`C`, `final_test`, ...).
+            name: Set concerned (`C`, `final_test`, ...).
             event: Event name, for example `sealed`, `token_issued`,
                 `bound`, `open` or `denied`.
             actor: Who acted.
@@ -153,16 +111,16 @@ class Journal:
         """
         body = {
             "seq": len(self.entries),
-            "set": set_id,
+            "set": name,
             "event": event,
             "actor": actor,
             "detail": dict(detail or {}),
             "prev": self.entries[-1]["hash"] if self.entries else GENESIS,
         }
-        digest = hashed(body)
+        digest = self.hashed(body)
         entry = {**body, "hash": digest}
         if self.key is not None:
-            entry["mac"] = authenticate(digest, self.key)
+            entry["mac"] = self.authenticate(digest)
         self.entries.append(entry)
         if self.path is not None:
             self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -186,7 +144,7 @@ class Journal:
             if (
                 entry.get("seq") != index
                 or entry.get("prev") != previous
-                or entry.get("hash") != hashed(body)
+                or entry.get("hash") != self.hashed(body)
             ):
                 raise errors.ArtifactError(
                     f"custody log chain broken at entry {index}"
@@ -197,7 +155,7 @@ class Journal:
                     "given: it cannot be verified"
                 )
             if self.key is not None and not hmac.compare_digest(
-                str(entry.get("mac", "")), authenticate(entry["hash"], self.key)
+                str(entry.get("mac", "")), self.authenticate(entry["hash"])
             ):
                 raise errors.ArtifactError(
                     f"custody log MAC invalid at entry {index}"
@@ -209,25 +167,53 @@ class Journal:
         """Hash of the newest entry, or the genesis value when empty."""
         return str(self.entries[-1]["hash"]) if self.entries else GENESIS
 
+    @staticmethod
+    def hashed(body: Mapping[str, Any]) -> str:
+        """Hashes the content of a log entry.
+
+        Args:
+            body: The entry fields without `hash` and `mac`.
+
+        Returns:
+            The SHA-256 hex digest of the canonical JSON of `body`.
+        """
+        return hashlib.sha256(signing.Signer.canonicalise(body)).hexdigest()
+
+    def authenticate(self, value: str) -> str:
+        """Computes the HMAC-SHA256 of an entry's hash under the log key.
+
+        Args:
+            value: The entry's hash, as hex text.
+
+        Returns:
+            The HMAC as a hex digest.
+
+        Raises:
+            ArtifactError: If the log has no key.
+        """
+        if self.key is None:
+            raise errors.ArtifactError("the custody log has no key to MAC")
+        return hmac.new(self.key, value.encode(), hashlib.sha256).hexdigest()
+
 
 class Locker:
     """A named set behind a one-time, token-gated release, with a log."""
 
     def __init__(
-        self, set_id: str, locked: splitters.Lockbox, log: Journal
+        self, name: str, locked: splitters.Lockbox, log: Journal
     ) -> None:
         """Wraps a locked set and records that it was sealed.
 
         Args:
-            set_id: Name of the set.
+            name: Name of the set.
             locked: The locked set (a vault-backed one for real custody).
             log: The custody log.
         """
-        self.identifier = set_id
+        self.identifier = name
         self.locked = locked
         self.log = log
         self.binding: str | None = None
-        log.append(set_id, "sealed", ORCHESTRATOR, {"rows": len(locked)})
+        log.append(name, "sealed", ORCHESTRATOR, {"rows": len(locked)})
 
     @property
     def ids(self) -> tuple[int, ...]:
@@ -249,12 +235,29 @@ class Locker:
         self.log.append(self.identifier, "token_issued", ORCHESTRATOR)
         return token
 
+    @staticmethod
+    def digest(claims: str, ledger: str) -> str:
+        """Digests the claim set and the ledger state a release is bound to.
+
+        Args:
+            claims: Digest of the claims to be tested.
+            ledger: Head hash of the hypothesis ledger.
+
+        Returns:
+            The SHA-256 hex digest of the canonical JSON of both hashes.
+        """
+        return hashlib.sha256(
+            signing.Signer.canonicalise(
+                {"claims_hash": claims, "ledger_hash": ledger}
+            )
+        ).hexdigest()
+
     @property
     def committed(self) -> bool:
         """Whether the release is bound to a claim set and a ledger."""
         return self.binding is not None
 
-    def commit(self, claims_hash: str, ledger_hash: str) -> str:
+    def commit(self, claims: str, ledger: str) -> str:
         """Binds the single release to a claim set and a ledger state.
 
         After this, `open` releases the rows only when it is given the same
@@ -265,20 +268,20 @@ class Locker:
         when its vault process is gone.
 
         Args:
-            claims_hash: Digest of the claims (survivors) to be tested.
-            ledger_hash: Head hash of the hypothesis ledger.
+            claims: Digest of the claims (survivors) to be tested.
+            ledger: Head hash of the hypothesis ledger.
 
         Returns:
             The binding digest.
         """
-        binding = digest(claims_hash, ledger_hash)
+        binding = self.digest(claims, ledger)
         self.locked.bind(binding)
         self.binding = binding
         self.log.append(
             self.identifier,
             "bound",
             ORCHESTRATOR,
-            {"claims_hash": claims_hash, "ledger_hash": ledger_hash},
+            {"claims_hash": claims, "ledger_hash": ledger},
         )
         return binding
 
@@ -286,17 +289,17 @@ class Locker:
         self,
         token: str,
         actor: str = ORCHESTRATOR,
-        claims_hash: str | None = None,
-        ledger_hash: str | None = None,
+        claims: str | None = None,
+        ledger: str | None = None,
     ) -> tuple[pandas.DataFrame, pandas.Series]:
         """Releases the rows a single time.
 
         Args:
             token: The token from `mint`.
             actor: Who is opening (recorded).
-            claims_hash: Digest of the claims being tested; required, with
-                `ledger_hash`, once the set is committed.
-            ledger_hash: Head hash of the ledger.
+            claims: Digest of the claims being tested; required, with
+                `ledger`, once the set is committed.
+            ledger: Head hash of the ledger.
 
         Returns:
             The released features and labels.
@@ -307,8 +310,8 @@ class Locker:
                 refusal is logged as `denied`.
         """
         offered = (
-            digest(claims_hash, ledger_hash)
-            if claims_hash is not None and ledger_hash is not None
+            self.digest(claims, ledger)
+            if claims is not None and ledger is not None
             else None
         )
         try:
@@ -343,11 +346,11 @@ class Vault:
         """Isolation level this vault gives."""
         return VAULT_LEVEL if self.process else PROTOCOL_LEVEL
 
-    def adopt(self, set_id: str, locked: splitters.Lockbox) -> Locker:
+    def adopt(self, name: str, locked: splitters.Lockbox) -> Locker:
         """Registers an already-locked set under a name.
 
         Args:
-            set_id: Name of the set.
+            name: Name of the set.
             locked: The locked set.
 
         Returns:
@@ -356,15 +359,15 @@ class Vault:
         Raises:
             ValueError: If a set of that name is already sealed.
         """
-        if set_id in self.sets:
-            raise errors.InputError(f"set {set_id} is already sealed")
-        held = Locker(set_id, locked, self.log)
-        self.sets[set_id] = held
+        if name in self.sets:
+            raise errors.InputError(f"set {name} is already sealed")
+        held = Locker(name, locked, self.log)
+        self.sets[name] = held
         return held
 
     def seal(
         self,
-        set_id: str,
+        name: str,
         features: pandas.DataFrame,
         target: pandas.Series,
         ids: tuple[int, ...],
@@ -376,7 +379,7 @@ class Vault:
         rejected with the `ValueError` of `adopt`.
 
         Args:
-            set_id: Name of the set.
+            name: Name of the set.
             features: Feature rows to seal.
             target: Labels of those rows.
             ids: Row ids of the rows.
@@ -389,7 +392,7 @@ class Vault:
             if self.process
             else splitters.lockbox.Resident(features, target, ids)
         )
-        return self.adopt(set_id, locked)
+        return self.adopt(name, locked)
 
     def close(self) -> None:
         """Ends every vault process."""

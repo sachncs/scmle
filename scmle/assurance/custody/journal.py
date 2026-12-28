@@ -17,7 +17,7 @@ rejection recorded before it.
 
 Rollback: every append also moves a monotonic counter (the line count and
 last digest, sealed the same way) kept outside the runs folder, in the
-folder `store` names: `$SCMLE_CUSTODY`, else ``custody`` under the scmle
+folder `Counter.store` names: `$SCMLE_CUSTODY`, else ``custody`` under the scmle
 state directory (`$SCMLE_STATE`, else ``$XDG_STATE_HOME/scmle``, else
 ``~/.local/state/scmle``), as the confirmation register does
 (`scmle.assurance.ledger.usage`). A counter is filed under the digest of the
@@ -53,6 +53,7 @@ so the new line never joins the fragment.
 """
 
 from collections.abc import Mapping
+import dataclasses
 import hashlib
 import hmac
 import json
@@ -72,7 +73,7 @@ from scmle.contracts import events
 from scmle.contracts import signing
 from scmle.data.splitting import splitters
 
-LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 FOLDER = "custody"
 GENESIS = hashlib.sha256(b"scmle.custody.journal").hexdigest()
 # The kind of the sealed head record; no journal line has it, so a line's
@@ -134,94 +135,62 @@ class Record(TypedDict, total=False):
     seal: str
 
 
-def digest(entry: Entry | Record, key: bytes | None = None) -> str:
-    """Hashes one entry, or a head record, as canonical JSON.
-
-    Args:
-        entry: The entry without its `digest`.
-        key: The signing key; with one the digest is an HMAC-SHA256, which
-            cannot be recomputed without it.
-
-    Returns:
-        The 64-character hex digest.
-    """
-    text = json.dumps(entry, sort_keys=True, separators=(",", ":"))
-    if key is None:
-        return hashlib.sha256(text.encode("utf-8")).hexdigest()
-    return hmac.new(key, text.encode("utf-8"), hashlib.sha256).hexdigest()
-
-
-def seal(body: Record, key: bytes | None) -> Record:
-    """Seals a head or counter record with its digest.
-
-    Args:
-        body: The record without its `seal`.
-        key: The signing key, or None for plain SHA-256.
-
-    Returns:
-        The record, with its `seal`.
-    """
-    return body | Record(seal=digest(body, key))
-
-
-def store(environ: Mapping[str, str] | None = None) -> pathlib.Path:
-    """Locates the rollback counters (module docstring, "Rollback").
-
-    Args:
-        environ: The environment variables; `os.environ` when omitted.
-
-    Returns:
-        `$SCMLE_CUSTODY`, else `FOLDER` under `$SCMLE_STATE`, else under
-        ``$XDG_STATE_HOME/scmle``, else under ``~/.local/state/scmle``.
-    """
-    variables = os.environ if environ is None else environ
-    if variables.get(STORE):
-        return pathlib.Path(variables[STORE]).expanduser()
-    if variables.get(usage.STATE):
-        return pathlib.Path(variables[usage.STATE]).expanduser() / FOLDER
-    if variables.get("XDG_STATE_HOME"):
-        base = pathlib.Path(variables["XDG_STATE_HOME"]).expanduser()
-    else:
-        base = pathlib.Path.home() / ".local" / "state"
-    return base / "scmle" / FOLDER
-
-
-class Counter:
-    """The monotonic line count of one journal, kept outside its runs folder.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Sealer:
+    """Digests journal lines and seals heads and counters under one key.
 
     Attributes:
-        folder: The folder holding the counters (`store`).
-        run: The run id the journal belongs to.
-        key: The signing key the counter is sealed with, or None for none.
+        key: The signing key; with one a digest is an HMAC-SHA256, which
+            cannot be recomputed without it. None for plain SHA-256.
+        run: The run id the heads and counters belong to.
     """
 
-    def __init__(
-        self, folder: pathlib.Path, run: str, key: bytes | None
-    ) -> None:
-        """Names the counters of a run.
+    key: bytes | None = dataclasses.field(repr=False)
+    run: str
+
+    def digest(self, entry: Entry | Record) -> str:
+        """Hashes one entry, or a head record, as canonical JSON.
 
         Args:
-            folder: The folder holding the counters.
-            run: The run id.
-            key: The signing key, or None.
-        """
-        self.folder = folder
-        self.run = run
-        self.key = key
-
-    def path(self, first: str) -> pathlib.Path:
-        """The counter of the journal whose first line has a digest.
-
-        Args:
-            first: The digest of the journal's first line.
+            entry: The entry without its `digest`.
 
         Returns:
-            The counter file.
+            The 64-character hex digest.
         """
-        return self.folder / f"{first}.json"
+        text = json.dumps(entry, sort_keys=True, separators=(",", ":"))
+        if self.key is None:
+            return hashlib.sha256(text.encode("utf-8")).hexdigest()
+        return hmac.new(
+            self.key, text.encode("utf-8"), hashlib.sha256
+        ).hexdigest()
 
-    def mark(self, first: str, count: int, last: str) -> Record:
-        """The sealed counter record of a chain.
+    def seal(self, body: Record) -> Record:
+        """Seals a head or counter record with its digest.
+
+        Args:
+            body: The record without its `seal`.
+
+        Returns:
+            The record, with its `seal`.
+        """
+        return body | Record(seal=self.digest(body))
+
+    def head(self, count: int, last: str) -> Record:
+        """The sealed head record of a chain.
+
+        Args:
+            count: How many lines the chain has.
+            last: The digest of its last line.
+
+        Returns:
+            The record, with its `seal`.
+        """
+        return self.seal(
+            Record(kind=HEAD, run=self.run, count=count, digest=last)
+        )
+
+    def counter(self, first: str, count: int, last: str) -> Record:
+        """The sealed rollback counter record of a chain.
 
         Args:
             first: The digest of its first line.
@@ -234,7 +203,73 @@ class Counter:
         body = Record(
             kind=COUNTER, run=self.run, journal=first, count=count, digest=last
         )
-        return seal(body, self.key)
+        return self.seal(body)
+
+
+class Counter:
+    """The monotonic line count of one journal, kept outside its runs folder.
+
+    Attributes:
+        folder: The folder holding the counters (`store`).
+        sealer: What the counter is sealed with, naming the run.
+    """
+
+    def __init__(self, folder: pathlib.Path, sealer: Sealer) -> None:
+        """Names the counters of a run.
+
+        Args:
+            folder: The folder holding the counters.
+            sealer: What the counter is sealed with, naming the run.
+        """
+        self.folder = folder
+        self.sealer = sealer
+
+    @classmethod
+    def place(cls, location: str | pathlib.Path | None, sealer: Sealer) -> Self:
+        """Names the counters of a run in a folder, or in `store()`.
+
+        Args:
+            location: The counters' folder; `store()` when None.
+            sealer: What the counter is sealed with, naming the run.
+
+        Returns:
+            The counter.
+        """
+        folder = cls.store() if location is None else pathlib.Path(location)
+        return cls(folder, sealer)
+
+    @staticmethod
+    def store(environ: Mapping[str, str] | None = None) -> pathlib.Path:
+        """Locates the rollback counters (module docstring, "Rollback").
+
+        Args:
+            environ: The environment variables; `os.environ` when omitted.
+
+        Returns:
+            `$SCMLE_CUSTODY`, else `FOLDER` under `$SCMLE_STATE`, else under
+            ``$XDG_STATE_HOME/scmle``, else under ``~/.local/state/scmle``.
+        """
+        variables = os.environ if environ is None else environ
+        if variables.get(STORE):
+            return pathlib.Path(variables[STORE]).expanduser()
+        if variables.get(usage.STATE):
+            return pathlib.Path(variables[usage.STATE]).expanduser() / FOLDER
+        if variables.get("XDG_STATE_HOME"):
+            base = pathlib.Path(variables["XDG_STATE_HOME"]).expanduser()
+        else:
+            base = pathlib.Path.home() / ".local" / "state"
+        return base / "scmle" / FOLDER
+
+    def path(self, first: str) -> pathlib.Path:
+        """The counter of the journal whose first line has a digest.
+
+        Args:
+            first: The digest of the journal's first line.
+
+        Returns:
+            The counter file.
+        """
+        return self.folder / f"{first}.json"
 
     def check(self, digests: list[str]) -> str | None:
         """Says why a chain is behind its counter (module docstring).
@@ -257,7 +292,9 @@ class Counter:
         count = record.get("count") if isinstance(record, dict) else None
         if not isinstance(count, int) or isinstance(count, bool) or count < 1:
             return f"has a malformed rollback counter at {path}"
-        if record != self.mark(digests[0], count, str(record.get("digest"))):
+        if record != self.sealer.counter(
+            digests[0], count, str(record.get("digest"))
+        ):
             return (
                 f"has a forged counter at {path}, or one sealed under "
                 "another signing key"
@@ -278,7 +315,7 @@ class Counter:
         Returns:
             None without a key (the weaker guarantee), else the reason.
         """
-        if self.key is None:
+        if self.sealer.key is None:
             return None
         return (
             f"has no rollback counter at {path} (set {STORE} to the folder "
@@ -293,22 +330,8 @@ class Counter:
             count: How many lines it now has.
             last: The digest of its last line.
         """
-        record = json.dumps(self.mark(first, count, last))
+        record = json.dumps(self.sealer.counter(first, count, last))
         durability.disk.write(self.path(first), record.encode("utf-8"))
-
-
-def lasting(entry: Entry) -> bool:
-    """Whether an entry outlives a later start: an opening or a rejection.
-
-    Args:
-        entry: A journal entry.
-
-    Returns:
-        True for an `opened` entry or a `decided` one that rejected.
-    """
-    if entry["kind"] == "opened":
-        return True
-    return entry["kind"] == "decided" and not entry.get("approved", False)
 
 
 class Lines:
@@ -338,7 +361,7 @@ class Lines:
         text = self.path.read_text(encoding="utf-8")
         whole = text.rfind("\n") + 1
         if whole < len(text):
-            LOGGER.warning(
+            logger.warning(
                 "custody journal %s ends in a cut line after character %d, "
                 "never flushed; it is ignored",
                 self.path,
@@ -362,7 +385,7 @@ class Lines:
             whole = data.rfind(b"\n") + 1
             if whole == len(data):
                 return
-            LOGGER.warning(
+            logger.warning(
                 "custody journal %s: truncating a cut line after byte %d "
                 "before appending",
                 self.path,
@@ -380,7 +403,7 @@ class Journal:
         path: The journal file.
         head: The file holding the sealed head of the chain.
         run: The run id the entries belong to.
-        key: The signing key the chain is keyed with, or None for none.
+        sealer: What the chain is keyed and its head sealed with.
         counter: Its rollback counter, outside the runs folder.
     """
 
@@ -402,9 +425,8 @@ class Journal:
         self.path = path
         self.head = path.with_suffix(".head")
         self.run = run
-        self.key = signing.Signer.keying(key)
-        folder = store() if location is None else pathlib.Path(location)
-        self.counter = Counter(folder, run, self.key)
+        self.sealer = Sealer(key=signing.Signer.keying(key), run=run)
+        self.counter = Counter.place(location, self.sealer)
 
     @classmethod
     def locate(cls, directory: str | pathlib.Path) -> Self:
@@ -443,11 +465,6 @@ class Journal:
             details,
         )
 
-    def seal(self, count: int, last: str) -> Record:
-        """The sealed head record of a chain of `count` lines ending `last`."""
-        body = Record(kind=HEAD, run=self.run, count=count, digest=last)
-        return seal(body, self.key)
-
     def anchor(self, digests: list[str]) -> None:
         """Checks the chain against its sealed head and rollback counter.
 
@@ -471,7 +488,7 @@ class Journal:
         count = record.get("count") if isinstance(record, dict) else None
         if not isinstance(count, int) or isinstance(count, bool) or count < 1:
             raise self.refuse("has a malformed head")
-        if record != self.seal(count, str(record.get("digest"))):
+        if record != self.sealer.head(count, str(record.get("digest"))):
             raise self.refuse(
                 "has a forged head, or one sealed under another signing key"
             )
@@ -540,7 +557,7 @@ class Journal:
             stated = entry.pop("digest", "")
             if (
                 entry.get("previous") != previous
-                or digest(entry, self.key) != stated
+                or self.sealer.digest(entry) != stated
             ):
                 raise self.refuse(
                     "was edited",
@@ -563,17 +580,17 @@ class Journal:
         with durability.disk.latch(self.path):
             entries = self.read()
             Lines(self.path).trim()
-            previous = digest(entries[-1], self.key) if entries else GENESIS
+            previous = self.sealer.digest(entries[-1]) if entries else GENESIS
             entry = entry | Entry(
                 run=self.run, time=events.Event.stamp(), previous=previous
             )
-            stated = digest(entry, self.key)
+            stated = self.sealer.digest(entry)
             line = json.dumps(entry | Entry(digest=stated))
             durability.disk.append(self.path, line + "\n")
             durability.disk.sync(self.path)
-            head = json.dumps(self.seal(len(entries) + 1, stated))
+            head = json.dumps(self.sealer.head(len(entries) + 1, stated))
             durability.disk.write(self.head, head.encode("utf-8"))
-            first = digest(entries[0], self.key) if entries else stated
+            first = self.sealer.digest(entries[0]) if entries else stated
             self.counter.move(first, len(entries) + 1, stated)
 
     def current(self) -> list[Entry]:
@@ -593,7 +610,13 @@ class Journal:
         if not starts:
             return []
         latest = starts[-1]
-        return [e for e in entries[:latest] if lasting(e)] + entries[latest:]
+        kept = [
+            e
+            for e in entries[:latest]
+            if e["kind"] == "opened"
+            or (e["kind"] == "decided" and not e.get("approved", False))
+        ]
+        return kept + entries[latest:]
 
     def start(self, config: str) -> None:
         """Records that the run was created.

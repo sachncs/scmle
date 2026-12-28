@@ -24,8 +24,12 @@ def test_the_genesis_is_the_hash_of_the_journal_name():
 
 
 def test_digest_hashes_canonical_json_regardless_of_key_order():
-    first = journal.digest({"kind": "opened", "run": "r"})
-    second = journal.digest({"run": "r", "kind": "opened"})
+    first = journal.Sealer(key=None, run="r").digest(
+        {"kind": "opened", "run": "r"}
+    )
+    second = journal.Sealer(key=None, run="r").digest(
+        {"run": "r", "kind": "opened"}
+    )
     expected = hashlib.sha256(b'{"kind":"opened","run":"r"}').hexdigest()
     assert first == second == expected
 
@@ -47,8 +51,12 @@ def test_entries_are_chained_from_the_genesis(tmp_path):
     assert [e["kind"] for e in entries] == ["started", "decided", "opened"]
     assert entries[0]["previous"] == journal.GENESIS
     assert entries[0]["config"] == "cfg"
-    assert entries[1]["previous"] == journal.digest(entries[0])
-    assert entries[2]["previous"] == journal.digest(entries[1])
+    assert entries[1]["previous"] == journal.Sealer(key=None, run="r").digest(
+        entries[0]
+    )
+    assert entries[2]["previous"] == journal.Sealer(key=None, run="r").digest(
+        entries[1]
+    )
     assert all(e["run"] == "r1" for e in entries)
     assert "digest" not in entries[0]
     assert entries[1]["approved"] is False
@@ -57,7 +65,9 @@ def test_entries_are_chained_from_the_genesis(tmp_path):
         "too risky",
     )
     lines = book.path.read_text(encoding="utf-8").splitlines()
-    assert json.loads(lines[2])["digest"] == journal.digest(entries[2])
+    assert json.loads(lines[2])["digest"] == journal.Sealer(
+        key=None, run="r"
+    ).digest(entries[2])
 
 
 def test_an_edited_entry_is_refused(tmp_path):

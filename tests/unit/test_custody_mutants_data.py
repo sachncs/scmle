@@ -4,6 +4,7 @@ Messages are compared whole: a mutant that wraps a message in extra
 characters still contains the original as a substring.
 """
 
+import dataclasses
 from functools import partial
 
 import numpy
@@ -126,18 +127,7 @@ def test_hash_and_version_errors_are_exact_and_a_missing_hash_is_an_error():
     ) == ("unsupported split manifest version")
 
 
-def test_a_record_without_a_version_or_ids_is_unsupported_not_a_key_error():
-    assert message(lambda: scmle.assurance.custody.manifest.restore({})) == (
-        "unsupported split manifest version: None"
-    )
-    assert message(
-        lambda: scmle.assurance.custody.manifest.restore(
-            {"manifest_version": 9}
-        )
-    ) == ("unsupported split manifest version: 9")
-
-
-def test_a_v1_record_without_notes_loads_and_a_bad_fingerprint_is_exact():
+def test_a_v1_record_is_refused_as_an_unsupported_version():
     v1 = splitters.Manifest(
         strategy="random",
         seed=3,
@@ -145,13 +135,9 @@ def test_a_v1_record_without_notes_loads_and_a_bad_fingerprint_is_exact():
         test=(2,),
         folds=(((0,), (1,)),),
     )
-    record = v1.encode()
-    record.pop("notes", None)
-    assert scmle.assurance.custody.manifest.restore(record).notes == ()
-    record["fingerprint"] = "0" * 16
     assert message(
-        lambda: scmle.assurance.custody.manifest.restore(record)
-    ) == ("split manifest fingerprint mismatch: the manifest was edited")
+        lambda: scmle.assurance.custody.manifest.Manifest.decode(v1.encode())
+    ) == ("unsupported split manifest version")
 
 
 def test_a_manifest_without_roots_loads_with_empty_roots():
@@ -176,47 +162,53 @@ def test_pick_units_takes_the_target_and_never_every_unit():
     rng = numpy.random.default_rng(0)
     units = numpy.arange(10)
     strata = numpy.zeros(10, dtype=str)
-    assert carve.pick(units, strata, 0.3, rng).sum() == 3
-    assert carve.pick(units, strata, 0.5, rng).sum() == 5
-    assert carve.pick(units, strata, 1.0, rng).sum() == 9
+    assert carve.Units(labels=units).pick(strata, 0.3, rng).sum() == 3
+    assert carve.Units(labels=units).pick(strata, 0.5, rng).sum() == 5
+    assert carve.Units(labels=units).pick(strata, 1.0, rng).sum() == 9
 
 
 def test_pick_blocks_sizes_and_cap_are_exact():
     times = numpy.arange(40)
     rng = numpy.random.default_rng(1)
-    mask, order = carve.choose(times, 0.5, 0, rng)
+    mask, order = carve.Times(values=times).choose(0.5, 0, rng)
     assert mask.sum() == 20 and list(order) == list(range(40))
-    mask, ignored = carve.choose(times, 0.425, 0, numpy.random.default_rng(2))
+    mask, ignored = carve.Times(values=times).choose(
+        0.425, 0, numpy.random.default_rng(2)
+    )
     assert mask.sum() == 18
-    mask, ignored = carve.choose(times, 1.0, 0, numpy.random.default_rng(3))
+    mask, ignored = carve.Times(values=times).choose(
+        1.0, 0, numpy.random.default_rng(3)
+    )
     assert mask.sum() == 38
-    mask, ignored = carve.choose(
-        numpy.arange(100), 0.3, 3, numpy.random.default_rng(4)
+    mask, ignored = carve.Times(values=numpy.arange(100)).choose(
+        0.3, 3, numpy.random.default_rng(4)
     )
     assert mask.sum() == 36
 
 
 def test_pick_blocks_has_a_block_of_at_least_one_row():
-    mask, order = carve.choose(
-        numpy.array([]), 0.3, 0, numpy.random.default_rng(0)
+    mask, order = carve.Times(values=numpy.array([])).choose(
+        0.3, 0, numpy.random.default_rng(0)
     )
     assert len(mask) == 0 and len(order) == 0
-    mask, ignored = carve.choose(
-        numpy.arange(10), 0.3, 0, numpy.random.default_rng(0)
+    mask, ignored = carve.Times(values=numpy.arange(10)).choose(
+        0.3, 0, numpy.random.default_rng(0)
     )
     assert mask.sum() == 3
 
 
 def test_pick_blocks_orders_ties_by_position():
     times = numpy.array([5, 5, 5, 5, 1, 1, 1, 1] * 4)
-    ignored, order = carve.choose(times, 0.3, 0, numpy.random.default_rng(0))
+    ignored, order = carve.Times(values=times).choose(
+        0.3, 0, numpy.random.default_rng(0)
+    )
     assert list(order) == [int(i) for i in numpy.argsort(times, kind="stable")]
 
 
 def test_a_unit_split_between_c_and_the_rest_leaves_c_entirely():
     in_c = numpy.array([True, False, True, True])
     units = numpy.array([0, 0, 2, 2])
-    assert carve.enclose(in_c, units).tolist() == [
+    assert carve.Units(labels=units).enclose(in_c).tolist() == [
         False,
         False,
         True,
@@ -228,44 +220,52 @@ def test_embargo_mask_window_is_exactly_rows_on_each_side():
     in_c = numpy.zeros(11, dtype=bool)
     in_c[5] = True
     order = numpy.arange(11)
-    one = carve.quarantine(in_c, order, 1)
-    two = carve.quarantine(in_c, order, 2)
+    one = carve.Times.quarantine(in_c, order, 1)
+    two = carve.Times.quarantine(in_c, order, 2)
     assert numpy.flatnonzero(one).tolist() == [4, 6]
     assert numpy.flatnonzero(two).tolist() == [3, 4, 6, 7]
-    assert not carve.quarantine(in_c, order, 0).any()
+    assert not carve.Times.quarantine(in_c, order, 0).any()
 
 
 def test_acf_embargo_boundaries():
     alternating = numpy.array([1.0, -1.0] * 4)
-    assert carve.acf(alternating) == 2
-    assert carve.acf(numpy.array([1.0, -1.0] * 3 + [1.0])) == 0
+    assert carve.Dependence(values=alternating).embargo() == 2
+    assert (
+        carve.Dependence(values=numpy.array([1.0, -1.0] * 3 + [1.0])).embargo()
+        == 0
+    )
     flip = numpy.array([1.0, -1.0] * 20)
-    assert carve.acf(flip, max_lag=1000) == 20
-    assert carve.acf(numpy.array([1.0, -1.0] * 2200), max_lag=5000) == 1000
+    assert carve.Dependence(values=flip).embargo(limit=1000) == 20
+    assert (
+        carve.Dependence(values=numpy.array([1.0, -1.0] * 2200)).embargo(
+            limit=5000
+        )
+        == 1000
+    )
 
 
 def test_carve_defaults_and_input_messages():
     ids = numpy.arange(40)
     folds = [(numpy.arange(20), numpy.arange(20, 40))]
-    result = carve.divide(
+    result = carve.Carve.divide(
         ids,
         folds,
         fraction=0.3,
         seed=1,
-        charter_hash="c",
-        data_hash="d",
+        charter="c",
+        data="d",
         times=numpy.arange(40),
     )
     assert len(result.embargo) == 0
     for name in ("labels", "groups", "times", "duplicates"):
         with pytest.raises(ValueError) as caught:
-            carve.divide(
+            carve.Carve.divide(
                 ids,
                 folds,
                 fraction=0.3,
                 seed=1,
-                charter_hash="c",
-                data_hash="d",
+                charter="c",
+                data="d",
                 **{name: numpy.arange(3)},
             )
         assert str(caught.value) == (
@@ -277,25 +277,13 @@ def test_string_labels_stratify_and_two_units_can_still_be_split():
     ids = numpy.arange(40)
     folds = [(numpy.arange(1, 40, 2), numpy.arange(0, 40, 2))]
     labels = numpy.array(["a", "b"] * 20)
-    result = carve.divide(
-        ids,
-        folds,
-        fraction=0.3,
-        seed=1,
-        charter_hash="c",
-        data_hash="d",
-        labels=labels,
+    result = carve.Carve.divide(
+        ids, folds, fraction=0.3, seed=1, charter="c", data="d", labels=labels
     )
     assert len(result.confirmation) > 0
     groups = numpy.repeat([0, 1], 20)
-    two = carve.divide(
-        ids,
-        folds,
-        fraction=0.5,
-        seed=1,
-        charter_hash="c",
-        data_hash="d",
-        groups=groups,
+    two = carve.Carve.divide(
+        ids, folds, fraction=0.5, seed=1, charter="c", data="d", groups=groups
     )
     assert len(two.confirmation) == 20 and len(two.exploration) == 20
 
@@ -303,13 +291,8 @@ def test_string_labels_stratify_and_two_units_can_still_be_split():
 def test_an_empty_draw_is_reported_with_its_exact_note():
     ids = numpy.arange(40)
     folds = [(numpy.arange(20), numpy.arange(20, 40))]
-    result = carve.divide(
-        ids,
-        folds,
-        fraction=0.01,
-        seed=1,
-        charter_hash="c",
-        data_hash="d",
+    result = carve.Carve.divide(
+        ids, folds, fraction=0.01, seed=1, charter="c", data="d"
     )
     assert len(result.confirmation) == 0
     assert result.notes == (
@@ -319,7 +302,7 @@ def test_an_empty_draw_is_reported_with_its_exact_note():
 
 def test_a_validation_fold_left_empty_is_refused_in_full():
     with pytest.raises(errors.ConfigError) as caught:
-        carve.restrict(
+        carve.Carve.restrict(
             [(numpy.array([0, 1]), numpy.array([2, 3]))],
             numpy.arange(4),
             numpy.array([0, 1]),
@@ -334,10 +317,15 @@ def test_a_validation_fold_left_empty_is_refused_in_full():
 
 def test_minority_rows_counts_the_smaller_class_share():
     labels = numpy.array([0] * 8 + [1] * 2)
-    assert pipeline.scarce(labels, 0.5) == 1
-    assert pipeline.scarce(labels, 0.25) == 0
-    assert pipeline.scarce(None, 0.5) is None
-    assert pipeline.scarce(numpy.array([0] * 6 + [1] * 4), 0.5) == 2
+    ids = numpy.arange(10)
+    rows = pipeline.Development(
+        ids=ids, folds=[], labels=labels, groups=None, times=None, copies=ids
+    )
+    assert rows.scarce(0.5) == 1
+    assert rows.scarce(0.25) == 0
+    assert dataclasses.replace(rows, labels=None).scarce(0.5) is None
+    other = numpy.array([0] * 6 + [1] * 4)
+    assert dataclasses.replace(rows, labels=other).scarce(0.5) == 2
 
 
 def test_an_infeasible_set_reports_the_reason_in_the_manifest_notes():
@@ -374,9 +362,7 @@ def test_sealed_rows_have_a_fresh_index_and_their_own_labels():
     ran = run(frame)
     held = ran.vault.sets["C"]
     held.commit("c", "l")
-    features, target = held.open(
-        held.mint(), "test", claims_hash="c", ledger_hash="l"
-    )
+    features, target = held.open(held.mint(), "test", claims="c", ledger="l")
     assert isinstance(features.index, pandas.RangeIndex)
     assert isinstance(target.index, pandas.RangeIndex)
     assert list(features.columns) == ["x", "z"]
@@ -420,15 +406,15 @@ def test_a_missing_class_in_c_means_no_confirmation_set():
         frame
     )
     vault = sealed.Vault(sealed.Journal(), process=False)
-    outcome = pipeline.sequester(
+    outcome = pipeline.Sealing(
         charter=make_charter(effect=0.3, quota=5),
         split=split,
         frame=frame,
         spec=spec,
         task=scmle.contracts.tasks.Task.BINARY,
-        data_hash=DATA_HASH,
+        digest=DATA_HASH,
         vault=vault,
-    )
+    ).sequester()
     if not outcome.manifest.sets.confirmation:
         assert any("not carved" in n for n in outcome.manifest.notes)
     else:
@@ -447,20 +433,17 @@ def test_a_classification_target_is_measured_through_its_codes():
     frame["y"] = numpy.where(runs == 1, "yes", "no")
     dev = numpy.arange(len(frame))
     data = tasks.Dataset(uri="m", target="y", time="t")
-    assert (
-        pipeline.gap(
-            frame,
-            dev,
-            data,
-            frame["t"].to_numpy(),
-            scmle.contracts.tasks.Task.BINARY,
-        )
-        > 5
+    rows = pipeline.Development(
+        ids=dev,
+        folds=[],
+        labels=None,
+        groups=None,
+        times=frame["t"].to_numpy(),
+        copies=dev,
     )
-    assert (
-        pipeline.gap(frame, dev, data, None, scmle.contracts.tasks.Task.BINARY)
-        == 0
-    )
+    binary = scmle.contracts.tasks.Task.BINARY
+    assert rows.gap(frame, data, binary) > 5
+    assert dataclasses.replace(rows, times=None).gap(frame, data, binary) == 0
 
 
 def test_a_text_target_in_a_regression_gives_no_measured_embargo():
@@ -468,11 +451,14 @@ def test_a_text_target_in_a_regression_gives_no_measured_embargo():
         {"t": numpy.arange(40), "y": ["a", "b"] * 20, "x": numpy.arange(40.0)}
     )
     data = tasks.Dataset(uri="m", target="y", time="t")
-    got = pipeline.gap(
-        frame,
-        numpy.arange(40),
-        data,
-        frame["t"].to_numpy(),
-        tasks.Task.REGRESSION,
+    ids = numpy.arange(40)
+    rows = pipeline.Development(
+        ids=ids,
+        folds=[],
+        labels=None,
+        groups=None,
+        times=frame["t"].to_numpy(),
+        copies=ids,
     )
+    got = rows.gap(frame, data, tasks.Task.REGRESSION)
     assert got == 0

@@ -55,17 +55,17 @@ def test_sets_never_overlap_and_units_never_straddle(scenario):
     arguments = {
         "fraction": fraction,
         "seed": seed,
-        "charter_hash": "a" * 64,
-        "data_hash": "b" * 64,
+        "charter": "a" * 64,
+        "data": "b" * 64,
         "labels": labels,
         "groups": groups,
         "times": times,
         "duplicates": duplicates,
-        "embargo_rows": embargo,
+        "embargo": embargo,
     }
     refusal = None
     try:
-        result = carve.divide(dev, folds, **arguments)
+        result = carve.Carve.divide(dev, folds, **arguments)
     except errors.ConfigError as error:
         refusal = error
     if refusal is not None:
@@ -88,5 +88,5 @@ def test_sets_never_overlap_and_units_never_straddle(scenario):
         for label in set(duplicates[duplicates >= 0].tolist()):
             members = {i for i in dev if duplicates[position[int(i)]] == label}
             assert not (members & c and members & x)
-    again = carve.divide(dev, folds, **arguments)
+    again = carve.Carve.divide(dev, folds, **arguments)
     assert numpy.array_equal(again.confirmation, result.confirmation)

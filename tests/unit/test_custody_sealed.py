@@ -70,10 +70,10 @@ def test_a_set_opens_once_and_every_attempt_is_logged():
     held = sealed.Locker("C", resident(), log)
     held.commit("c", "l")
     token = held.mint()
-    rows = held.open(token, "confirmation", claims_hash="c", ledger_hash="l")
+    rows = held.open(token, "confirmation", claims="c", ledger="l")
     assert list(rows[0]["a"]) == [1.0, 2.0, 3.0]
     with pytest.raises(errors.LeakageError, match="already used"):
-        held.open(token, "exploration", claims_hash="c", ledger_hash="l")
+        held.open(token, "exploration", claims="c", ledger="l")
     events = [(e["event"], e["actor"]) for e in log.entries]
     assert ("open", "confirmation") in events
     assert ("denied", "exploration") in events
@@ -90,7 +90,7 @@ def test_a_wrong_token_is_denied_and_logged_without_opening():
     assert held.opened is False
     assert [e["event"] for e in log.entries][-1] == "denied"
     held.commit("c", "l")
-    held.open(held.mint(), "confirmation", claims_hash="c", ledger_hash="l")
+    held.open(held.mint(), "confirmation", claims="c", ledger="l")
 
 
 def test_the_log_never_contains_row_values():
@@ -98,7 +98,7 @@ def test_the_log_never_contains_row_values():
     log = sealed.Journal()
     held = sealed.Locker("C", resident((123456.789, 2.0, 3.0)), log)
     held.commit("c", "l")
-    held.open(held.mint(), "confirmation", claims_hash="c", ledger_hash="l")
+    held.open(held.mint(), "confirmation", claims="c", ledger="l")
     assert "123456.789" not in json.dumps(log.entries)
 
 
@@ -172,7 +172,7 @@ def test_the_binding_and_both_hashes_are_logged():
         "ledger_hash": "ledger-1",
     }
     assert held.committed is True
-    assert held.binding == sealed.digest("claims-1", "ledger-1")
+    assert held.binding == sealed.Locker.digest("claims-1", "ledger-1")
 
 
 def test_a_set_commits_once_and_not_after_it_opened():
@@ -181,16 +181,16 @@ def test_a_set_commits_once_and_not_after_it_opened():
         held.commit("claims-2", "ledger-1")
     other = sealed.Locker("F", resident(), sealed.Journal())
     other.commit("claims-0", "ledger-0")
-    other.open(other.mint(), claims_hash="claims-0", ledger_hash="ledger-0")
+    other.open(other.mint(), claims="claims-0", ledger="ledger-0")
     with pytest.raises(errors.LeakageError, match="already bound or used"):
         other.commit("claims-1", "ledger-1")
 
 
 def test_the_binding_digest_depends_on_both_hashes():
-    base = sealed.digest("a", "b")
-    assert base != sealed.digest("a", "c")
-    assert base != sealed.digest("c", "b")
-    assert base != sealed.digest("b", "a")
+    base = sealed.Locker.digest("a", "b")
+    assert base != sealed.Locker.digest("a", "c")
+    assert base != sealed.Locker.digest("c", "b")
+    assert base != sealed.Locker.digest("b", "a")
     assert len(base) == 64
 
 
@@ -212,7 +212,7 @@ def rechain(path, key=None):
     for index, record in enumerate(lines):
         body = {k: v for k, v in record.items() if k not in ("hash", "mac")}
         body["seq"], body["prev"] = index, previous
-        rewritten = {**body, "hash": sealed.hashed(body)}
+        rewritten = {**body, "hash": sealed.Journal.hashed(body)}
         previous = rewritten["hash"]
         out.append(json.dumps(rewritten))
     path.write_text("\n".join(out) + "\n")
@@ -220,16 +220,16 @@ def rechain(path, key=None):
 
 def test_a_keyed_log_carries_a_mac_on_every_entry(tmp_path):
     # Enforces website/src/pages/docs/qualification.astro:80.
-    log = sealed.Journal(tmp_path / "log.jsonl", signing_key="k1")
+    log = sealed.Journal(tmp_path / "log.jsonl", key="k1")
     first = log.append("C", "sealed", "orchestrator")
-    assert first["mac"] == sealed.authenticate(first["hash"], b"k1")
+    assert first["mac"] == sealed.Journal(key=b"k1").authenticate(first["hash"])
     assert len(first["mac"]) == 64
-    sealed.Journal(tmp_path / "log.jsonl", signing_key="k1")
+    sealed.Journal(tmp_path / "log.jsonl", key="k1")
 
 
 def test_a_forger_who_recomputes_the_chain_fails_the_mac(tmp_path):
     path = tmp_path / "log.jsonl"
-    log = sealed.Journal(path, signing_key="k1")
+    log = sealed.Journal(path, key="k1")
     log.append("C", "sealed", "orchestrator")
     log.append("C", "open", "confirmation")
     lines = path.read_text().splitlines()
@@ -240,25 +240,27 @@ def test_a_forger_who_recomputes_the_chain_fails_the_mac(tmp_path):
     rechain(path)
     assert len(sealed.Journal(path).entries) == 2  # a checksum is satisfied
     with pytest.raises(errors.ArtifactError, match="MAC"):
-        sealed.Journal(path, signing_key="k1")
+        sealed.Journal(path, key="k1")
 
 
 def test_the_wrong_key_and_stripped_macs_are_refused(tmp_path):
     path = tmp_path / "log.jsonl"
-    sealed.Journal(path, signing_key="k1").append("C", "sealed", "o")
+    sealed.Journal(path, key="k1").append("C", "sealed", "o")
     with pytest.raises(errors.ArtifactError, match="MAC"):
-        sealed.Journal(path, signing_key="k2")
+        sealed.Journal(path, key="k2")
     record = json.loads(path.read_text())
     del record["mac"]
     path.write_text(json.dumps(record) + "\n")
     with pytest.raises(errors.ArtifactError, match="MAC"):
-        sealed.Journal(path, signing_key="k1")
+        sealed.Journal(path, key="k1")
 
 
 def test_the_environment_key_signs_when_no_key_is_given(tmp_path, monkeypatch):
     monkeypatch.setenv("SCMLE_SIGNING_KEY", "from-env")
     entry = sealed.Journal(tmp_path / "log.jsonl").append("C", "sealed", "o")
-    assert entry["mac"] == sealed.authenticate(entry["hash"], b"from-env")
+    assert entry["mac"] == sealed.Journal(key=b"from-env").authenticate(
+        entry["hash"]
+    )
     monkeypatch.delenv("SCMLE_SIGNING_KEY")
     assert "mac" not in sealed.Journal().append("C", "sealed", "o")
 
@@ -272,14 +274,14 @@ def test_head_is_the_newest_hash_and_genesis_when_empty():
 
 def test_an_unsigned_log_says_so(caplog):
     with caplog.at_level("WARNING", logger=sealed.__name__):
-        sealed.Journal(signing_key=None)
+        sealed.Journal(key=None)
     assert any("not signed" in r.getMessage() for r in caplog.records)
 
 
 def test_a_signed_log_cannot_be_verified_without_its_key(tmp_path):
     path = tmp_path / "log.jsonl"
-    signed = sealed.Journal(path, signing_key="k")
+    signed = sealed.Journal(path, key="k")
     signed.append("C", "sealed", "orchestrator")
     with pytest.raises(errors.ArtifactError, match="cannot be verified"):
-        sealed.Journal(path, signing_key=None)
-    assert len(sealed.Journal(path, signing_key="k").entries) == 1
+        sealed.Journal(path, key=None)
+    assert len(sealed.Journal(path, key="k").entries) == 1

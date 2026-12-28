@@ -270,7 +270,7 @@ def test_a_crash_while_opening_is_a_failure_not_an_exception():
         def mint(self):
             return "t"
 
-        def open(self, token, actor="x", claims_hash=None, ledger_hash=None):
+        def open(self, token, actor="x", claims=None, ledger=None):
             raise OSError("vault died")
 
     result = confirm.Opening.confirm(ledger, Broken(), alpha=ALPHA)

@@ -20,34 +20,34 @@ def table():
 
 
 def test_canonical_text_is_typed_and_platform_independent():
-    assert merkle.canonical(1.0) == "f:1.0"
-    assert merkle.canonical(numpy.float64(0.1)) == "f:0.1"
-    assert merkle.canonical(numpy.float32(0.5)) == "f:0.5"
-    assert merkle.canonical(numpy.int64(7)) == "i:7"
-    assert merkle.canonical(True) == "b:1"
-    assert merkle.canonical(numpy.bool_(False)) == "b:0"
-    assert merkle.canonical(float("nan")) == "null"
-    assert merkle.canonical(None) == "null"
-    assert merkle.canonical(pandas.NaT) == "null"
-    assert merkle.canonical("1") == "s:1"
-    assert merkle.canonical(pandas.Timestamp("2024-01-02 03:04:05")) == (
-        "t:2024-01-02T03:04:05"
-    )
+    assert merkle.Cell(value=1.0).render() == "f:1.0"
+    assert merkle.Cell(value=numpy.float64(0.1)).render() == "f:0.1"
+    assert merkle.Cell(value=numpy.float32(0.5)).render() == "f:0.5"
+    assert merkle.Cell(value=numpy.int64(7)).render() == "i:7"
+    assert merkle.Cell(value=True).render() == "b:1"
+    assert merkle.Cell(value=numpy.bool_(False)).render() == "b:0"
+    assert merkle.Cell(value=float("nan")).render() == "null"
+    assert merkle.Cell(value=None).render() == "null"
+    assert merkle.Cell(value=pandas.NaT).render() == "null"
+    assert merkle.Cell(value="1").render() == "s:1"
+    assert merkle.Cell(
+        value=pandas.Timestamp("2024-01-02 03:04:05")
+    ).render() == ("t:2024-01-02T03:04:05")
 
 
 def test_an_integer_and_the_same_float_and_text_are_different_cells():
-    texts = {merkle.canonical(v) for v in (1, 1.0, "1", True)}
+    texts = {merkle.Cell(value=v).render() for v in (1, 1.0, "1", True)}
     assert len(texts) == 4
 
 
 def test_the_root_is_deterministic_and_a_sha256():
-    root = merkle.merkleize(table(), [0, 1, 2, 3, 4])
-    assert root == merkle.merkleize(table(), [0, 1, 2, 3, 4])
+    root = merkle.Tree(frame=table()).root([0, 1, 2, 3, 4])
+    assert root == merkle.Tree(frame=table()).root([0, 1, 2, 3, 4])
     assert len(root) == 64
 
 
 def test_a_changed_value_in_one_row_changes_the_root():
-    base = merkle.merkleize(table(), [0, 1, 2, 3, 4])
+    base = merkle.Tree(frame=table()).root([0, 1, 2, 3, 4])
     for column, row, value in (
         ("a", 3, 4.2500001),
         ("b", 0, 99),
@@ -56,67 +56,73 @@ def test_a_changed_value_in_one_row_changes_the_root():
     ):
         changed = table()
         changed.loc[row, column] = value
-        assert merkle.merkleize(changed, [0, 1, 2, 3, 4]) != base, column
+        assert merkle.Tree(frame=changed).root([0, 1, 2, 3, 4]) != base, column
 
 
 def test_a_missing_value_differs_from_a_present_one():
     changed = table()
     changed.loc[1, "a"] = 0.0
-    assert merkle.merkleize(changed, [1]) != merkle.merkleize(table(), [1])
+    assert merkle.Tree(frame=changed).root([1]) != merkle.Tree(
+        frame=table()
+    ).root([1])
 
 
 def test_the_root_follows_ids_not_the_order_they_are_given_in():
-    assert merkle.merkleize(table(), [3, 0, 2]) == merkle.merkleize(
-        table(), [0, 2, 3]
-    )
+    assert merkle.Tree(frame=table()).root([3, 0, 2]) == merkle.Tree(
+        frame=table()
+    ).root([0, 2, 3])
 
 
 def test_a_different_set_of_ids_gives_a_different_root():
-    assert merkle.merkleize(table(), [0, 1]) != merkle.merkleize(
-        table(), [0, 2]
-    )
-    assert merkle.merkleize(table(), [0, 1]) != merkle.merkleize(
-        table(), [0, 1, 2]
-    )
+    assert merkle.Tree(frame=table()).root([0, 1]) != merkle.Tree(
+        frame=table()
+    ).root([0, 2])
+    assert merkle.Tree(frame=table()).root([0, 1]) != merkle.Tree(
+        frame=table()
+    ).root([0, 1, 2])
 
 
 def test_the_row_id_is_part_of_the_row():
     same = pandas.DataFrame({"a": [1.0, 1.0]})
-    assert merkle.merkleize(same, [0]) != merkle.merkleize(same, [1])
+    assert merkle.Tree(frame=same).root([0]) != merkle.Tree(frame=same).root(
+        [1]
+    )
 
 
 def test_the_empty_set_has_a_fixed_root():
-    assert merkle.merkleize(table(), []) == merkle.EMPTY_ROOT
-    assert merkle.fold([]) == merkle.EMPTY_ROOT
+    assert merkle.Tree(frame=table()).root([]) == merkle.EMPTY_ROOT
+    assert merkle.Tree.fold([]) == merkle.EMPTY_ROOT
 
 
 def test_leaves_and_nodes_are_domain_separated():
-    leaf = merkle.digest(0, [("a", 1.0)])
-    other = merkle.digest(1, [("a", 1.0)])
-    assert merkle.fold([leaf]) == leaf
-    pair = merkle.fold([leaf, other])
-    assert pair == merkle.combine(leaf, other)
+    leaf = merkle.Tree.leaf(0, [("a", 1.0)])
+    other = merkle.Tree.leaf(1, [("a", 1.0)])
+    assert merkle.Tree.fold([leaf]) == leaf
+    pair = merkle.Tree.fold([leaf, other])
+    assert pair == merkle.Tree.combine(leaf, other)
     # An inner node cannot be passed off as a leaf of a shorter tree.
-    assert merkle.fold([pair]) == pair
-    assert merkle.fold([leaf, other, leaf]) != pair
+    assert merkle.Tree.fold([pair]) == pair
+    assert merkle.Tree.fold([leaf, other, leaf]) != pair
 
 
 def test_an_odd_leaf_is_not_duplicated():
-    a, b, c = (merkle.digest(i, [("v", i)]) for i in range(3))
-    assert merkle.fold([a, b, c]) != merkle.fold([a, b, c, c])
-    assert merkle.fold([a, b, c]) == merkle.combine(merkle.combine(a, b), c)
+    a, b, c = (merkle.Tree.leaf(i, [("v", i)]) for i in range(3))
+    assert merkle.Tree.fold([a, b, c]) != merkle.Tree.fold([a, b, c, c])
+    assert merkle.Tree.fold([a, b, c]) == merkle.Tree.combine(
+        merkle.Tree.combine(a, b), c
+    )
 
 
 def test_the_row_hash_matches_its_stated_encoding():
     text = "id=3\x1fa=f:1.5\x1fb=i:2"
     expected = hashlib.sha256(b"\x00" + text.encode()).hexdigest()
-    assert merkle.digest(3, [("a", 1.5), ("b", 2)]) == expected
+    assert merkle.Tree.leaf(3, [("a", 1.5), ("b", 2)]) == expected
 
 
 def test_a_fixed_table_has_a_pinned_root():
     # The same bytes on every platform: this constant is the cross-platform
     # check, because nothing in the encoding depends on the machine.
-    root = merkle.merkleize(table(), [0, 1, 2, 3, 4])
+    root = merkle.Tree(frame=table()).root([0, 1, 2, 3, 4])
     assert root == PINNED_ROOT
 
 

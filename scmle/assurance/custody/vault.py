@@ -8,9 +8,12 @@ holder of the release token, over an authenticated channel whose key only the
 parent and the vault hold, so trial processes cannot reach it.
 """
 
+import dataclasses
+import logging
 from multiprocessing import connection
 import secrets
 from typing import Any
+from typing import Self
 
 import pandas
 
@@ -18,72 +21,121 @@ from scmle.contracts import errors
 from scmle.data.splitting import splitters
 from scmle.runtime import ipc
 
+logger = logging.getLogger(__name__)
+
 OPEN = "open"
 HEADER_LENGTH = 2  # the operation and the presented token; extras follow
 BIND = "bind"
 
 
-def serve(
-    channel: connection.Connection,
-    token: str,
-    rows: tuple[pandas.DataFrame, pandas.Series],
-) -> None:
-    """Runs the vault loop: bind once, release the rows once.
+@dataclasses.dataclass(slots=True, kw_only=True)
+class Worker:
+    """The vault process's end: binds once, then releases the rows once.
 
-    Every message is a tuple of an operation, the token and an optional
-    argument. A message with an unknown operation or a wrong token is
-    answered `("denied", "invalid token")`.
-
-    A `bind` message fixes a digest. From then on `open` releases the rows
-    only to a caller that presents the same digest, so the release cannot be
-    spent on a selection other than the one that was bound.
-
-    Args:
+    Attributes:
         channel: Connection to the caller; the loop ends when it closes.
         token: Secret that every message must present, compared in constant
             time.
         rows: The features and target held in custody and released once.
+        released: Whether the rows were released.
+        binding: The digest fixed by `bind`, or None before it.
     """
-    released = False
+
+    channel: connection.Connection
+    token: str = dataclasses.field(repr=False)
+    rows: tuple[pandas.DataFrame, pandas.Series] = dataclasses.field(repr=False)
+    released: bool = False
     binding: str | None = None
-    while True:
-        try:
-            message = channel.recv()
-        except EOFError:
-            # handled: channel closed by parent; worker exits
-            return
+
+    @classmethod
+    def attach(cls) -> Self:
+        """Connects to the parent and receives the token and the rows.
+
+        The parent passes the channel address as the first argument and the
+        key on standard input, then sends one message with the token and the
+        rows.
+
+        Returns:
+            The worker holding the rows.
+        """
+        channel = ipc.Helper.attach()
+        token, rows = channel.recv()
+        return cls(channel=channel, token=token, rows=rows)
+
+    def serve(self) -> None:
+        """Runs the vault loop until the channel closes.
+
+        Every message is a tuple of an operation, the token and an optional
+        argument; each is answered by `answer`.
+        """
+        while True:
+            try:
+                message = self.channel.recv()
+            except EOFError:
+                # handled: channel closed by parent; worker exits
+                logger.debug("vault channel closed; the worker exits")
+                return
+            self.channel.send(self.answer(message))
+
+    def answer(self, message: tuple[Any, ...]) -> tuple[str, Any]:
+        """Answers one message of the two-message protocol.
+
+        A message with an unknown operation or a wrong token is answered
+        `("denied", "invalid token")`. A `bind` message fixes a digest. From
+        then on `open` releases the rows only to a caller that presents the
+        same digest, so the release cannot be spent on a selection other
+        than the one that was bound.
+
+        Args:
+            message: The operation, the presented token and an optional
+                argument.
+
+        Returns:
+            The status (`ok` or `denied`) and the value or the reason.
+        """
         operation, presented = message[0], message[1]
         extra = message[2] if len(message) > HEADER_LENGTH else None
         if operation not in (OPEN, BIND) or not secrets.compare_digest(
-            presented, token
+            presented, self.token
         ):
-            channel.send(("denied", "invalid token"))
-        elif operation == BIND:
-            if binding is not None or released:
-                channel.send(("denied", "already bound or released"))
-            else:
-                binding = str(extra)
-                channel.send(("ok", None))
-        elif released:
-            channel.send(("denied", "already released"))
-        elif binding is None:
-            channel.send(("denied", "not bound to a frozen selection"))
-        elif not secrets.compare_digest(str(extra).encode(), binding.encode()):
-            channel.send(("denied", "binding mismatch"))
-        else:
-            released = True
-            channel.send(("ok", rows))
+            return ("denied", "invalid token")
+        if operation == BIND:
+            return self.bind(str(extra))
+        return self.release(str(extra))
 
+    def bind(self, binding: str) -> tuple[str, Any]:
+        """Fixes the digest the single release is for.
 
-def main() -> None:
-    """Runs the vault process after connecting to its parent.
+        Args:
+            binding: The digest a later `open` must present.
 
-    The parent passes the channel address as the first argument and the key
-    on standard input, then sends one message with the token and the rows.
-    """
-    channel = ipc.Helper.attach()
-    token, rows = channel.recv()
-    serve(channel, token, rows)
+        Returns:
+            `("ok", None)`, or a denial when already bound or released.
+        """
+        if self.binding is not None or self.released:
+            return ("denied", "already bound or released")
+        self.binding = binding
+        return ("ok", None)
+
+    def release(self, binding: str) -> tuple[str, Any]:
+        """Releases the rows once, to the holder of the bound digest.
+
+        Args:
+            binding: The digest presented with `open`.
+
+        Returns:
+            `("ok", rows)`, or a denial when already released, never bound
+            or bound to another digest.
+        """
+        if self.released:
+            return ("denied", "already released")
+        if self.binding is None:
+            return ("denied", "not bound to a frozen selection")
+        if not secrets.compare_digest(binding.encode(), self.binding.encode()):
+            return ("denied", "binding mismatch")
+        self.released = True
+        logger.info("vault released the rows to the bound selection")
+        return ("ok", self.rows)
 
 
 class Vault(splitters.Lockbox):

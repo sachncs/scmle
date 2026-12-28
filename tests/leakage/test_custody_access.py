@@ -47,15 +47,15 @@ def build():
     split = splitters.Splitter(spec, tasks.Task.BINARY).split(frame)
     log = sealed.Journal()
     vault = sealed.Vault(log, process=True)
-    outcome = pipeline.sequester(
+    outcome = pipeline.Sealing(
         charter=make_charter(effect=0.3, quota=5),
         split=split,
         frame=frame,
         spec=spec,
         task=tasks.Task.BINARY,
-        data_hash="8" * 64,
+        digest="8" * 64,
         vault=vault,
-    )
+    ).sequester()
     return Built(frame, outcome, vault, log)
 
 

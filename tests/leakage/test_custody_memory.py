@@ -48,15 +48,15 @@ def custody(rows=2000, process=True):
     split = splitters.Splitter(spec, task).split(frame)
     log = sealed.Journal()
     vault = sealed.Vault(log, process=process)
-    outcome = pipeline.sequester(
+    outcome = pipeline.Sealing(
         charter=make_charter(effect=0.3, quota=5),
         split=split,
         frame=frame,
         spec=spec,
         task=task,
-        data_hash="8" * 64,
+        digest="8" * 64,
         vault=vault,
-    )
+    ).sequester()
     rows_c = outcome.manifest.sets.confirmation
     rows_f = outcome.manifest.sets.final
     return (

@@ -47,15 +47,15 @@ def run(frame, charter=None, spec=None):
     split = splitters.Splitter(spec, tasks.Task.BINARY).split(frame)
     log = sealed.Journal()
     vault = sealed.Vault(log)
-    outcome = pipeline.sequester(
+    outcome = pipeline.Sealing(
         charter=charter or make_charter(effect=0.3, quota=5),
         split=split,
         frame=frame,
         spec=spec,
         task=tasks.Task.BINARY,
-        data_hash=DATA_HASH,
+        digest=DATA_HASH,
         vault=vault,
-    )
+    ).sequester()
     return Ran(outcome, split, vault)
 
 
@@ -78,7 +78,7 @@ def test_three_sets_partition_every_row_and_c_is_sealed():
     held = vault.sets["C"]
     assert held.ids == manifest.sets.confirmation
     held.commit("c", "l")
-    rows = held.open(held.mint(), "test", claims_hash="c", ledger_hash="l")
+    rows = held.open(held.mint(), "test", claims="c", ledger="l")
     assert numpy.allclose(
         rows[0]["x"].to_numpy(), frame["x"].iloc[list(held.ids)].to_numpy()
     )
@@ -145,15 +145,15 @@ def test_the_group_column_keeps_groups_out_of_both_sets():
     split = splitters.Splitter(spec, tasks.Task.BINARY).split(frame)
     log = sealed.Journal()
     vault = sealed.Vault(log)
-    outcome = pipeline.sequester(
+    outcome = pipeline.Sealing(
         charter=make_charter(effect=0.3, quota=5),
         split=split,
         frame=frame,
         spec=spec,
         task=tasks.Task.BINARY,
-        data_hash=DATA_HASH,
+        digest=DATA_HASH,
         vault=vault,
-    )
+    ).sequester()
     groups = frame["g"].to_numpy()
     c = groups[list(outcome.manifest.sets.confirmation)]
     x = groups[list(outcome.manifest.sets.exploration)]
@@ -174,7 +174,7 @@ def test_a_refused_carve_becomes_a_run_with_no_confirmation_set(monkeypatch):
             "carving the confirmation set left a validation fold empty"
         )
 
-    monkeypatch.setattr(carve, "divide", refuse)
+    monkeypatch.setattr(carve.Carve, "divide", refuse)
     frame = make_frame()
     ran = run(frame)
     manifest = ran.outcome.manifest
@@ -223,15 +223,15 @@ def run_temporal(frame, charter):
     task = tasks.Task.REGRESSION
     split = splitters.Splitter(spec, task).split(frame)
     vault = sealed.Vault(sealed.Journal(), process=False)
-    return pipeline.sequester(
+    return pipeline.Sealing(
         charter=charter,
         split=split,
         frame=frame,
         spec=spec,
         task=task,
-        data_hash=DATA_HASH,
+        digest=DATA_HASH,
         vault=vault,
-    )
+    ).sequester()
 
 
 def test_a_serially_dependent_target_raises_the_embargo_above_the_charter():

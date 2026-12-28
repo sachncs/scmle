@@ -412,7 +412,7 @@ def test_no_survivors_reason_and_crash_reasons():
         def mint(self):
             return "t"
 
-        def open(self, token, actor="x", claims_hash=None, ledger_hash=None):
+        def open(self, token, actor="x", claims=None, ledger=None):
             raise OSError("gone")
 
     result = confirm.Opening.confirm(
@@ -664,7 +664,7 @@ def test_a_crash_records_the_custody_head_and_the_level():
         def mint(self):
             return "t"
 
-        def open(self, token, actor="x", claims_hash=None, ledger_hash=None):
+        def open(self, token, actor="x", claims=None, ledger=None):
             raise OSError("gone")
 
     dying = Dies()

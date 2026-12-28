@@ -8,6 +8,7 @@ development rows, so confirmed claims never shape the model that `C` scores.
 
 import dataclasses
 import logging
+from typing import Self
 
 import numpy
 import pandas
@@ -24,10 +25,11 @@ from scmle.data.splitting import duplicates
 from scmle.data.splitting import splitters
 from scmle.data.splitting.splitters import splitter
 
-LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
+Folds = tuple[tuple[tuple[int, ...], tuple[int, ...]], ...]
 
 
-@dataclasses.dataclass(slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Outcome:
     """Everything custody produced for a run.
 
@@ -44,134 +46,7 @@ class Outcome:
     feasibility: feasibility.Feasibility
 
 
-def scarce(labels: numpy.ndarray | None, fraction: float) -> int | None:
-    """Estimates the minority-class rows in `C`.
-
-    Args:
-        labels: Class label per development row, or None for a task without
-            classes.
-        fraction: Share of development rows placed in `C`.
-
-    Returns:
-        The size of the smallest class times `fraction`, truncated to an
-        integer; None when `labels` is None.
-    """
-    if labels is None:
-        return None
-    counts = numpy.unique(labels, return_counts=True)[1]
-    return int(numpy.min(counts) * fraction)
-
-
-def assess(
-    charter: contracts.Charter,
-    n_rows: int,
-    minority: int | None,
-) -> feasibility.Feasibility:
-    """Assesses whether a confirmation set supports the charter's power.
-
-    Args:
-        charter: The governing charter.
-        n_rows: Number of rows in the confirmation set.
-        minority: Minority-class rows in it, or None when there are no
-            classes.
-
-    Returns:
-        The feasibility assessment for `n_rows` rows.
-    """
-    return feasibility.Feasibility.assess(
-        n_confirmation=n_rows,
-        min_effect=charter.effect,
-        alpha=float(charter.budget.confirmation.alpha),
-        k_max=charter.quota,
-        power=charter.power,
-        n_minority=minority,
-    )
-
-
-def complete(
-    labels: numpy.ndarray | None, carved: carve.Carve, dev_ids: numpy.ndarray
-) -> bool:
-    """Checks that `C` holds every class that `X` holds.
-
-    Args:
-        labels: Class label per development row, or None for a task without
-            classes.
-        carved: The carve to check.
-        dev_ids: Row ids of the development rows, aligned with `labels`.
-
-    Returns:
-        True when `labels` is None or every class in `X` also occurs in
-        `C`.
-    """
-    if labels is None:
-        return True
-    position = {int(row): index for index, row in enumerate(dev_ids)}
-    in_c = {labels[position[int(r)]] for r in carved.confirmation}
-    in_x = {labels[position[int(r)]] for r in carved.exploration}
-    return in_x <= in_c
-
-
-def forgo(
-    dev_ids: numpy.ndarray,
-    folds: list[tuple[numpy.ndarray, numpy.ndarray]],
-    note: str,
-) -> carve.Carve:
-    """Builds a carve that leaves every development row in `X`.
-
-    Args:
-        dev_ids: Row ids of the development rows.
-        folds: Existing folds, kept unchanged.
-        note: Why nothing was carved.
-
-    Returns:
-        A carve with empty `C` and embargo and `note` as its only note.
-    """
-    return carve.Carve(
-        exploration=dev_ids,
-        confirmation=dev_ids[:0],
-        embargo=dev_ids[:0],
-        folds=folds,
-        notes=(note,),
-    )
-
-
-def gap(
-    frame: pandas.DataFrame,
-    dev_ids: numpy.ndarray,
-    data: tasks.Dataset,
-    times: numpy.ndarray | None,
-    task: tasks.Task,
-) -> int:
-    """Measures the embargo in rows from the target's autocorrelation, or 0.
-
-    Only temporal strategies carry an embargo. The target is read in time
-    order over the development rows; a target that is not numeric gives 0.
-
-    Args:
-        frame: The full dataset, indexed by row id.
-        dev_ids: Row ids of the development rows.
-        data: Data specification naming the target column.
-        times: Ordering value per development row, or None for a
-            non-temporal strategy.
-        task: Resolved task type; class labels are coded as integers first.
-
-    Returns:
-        The embargo in rows; 0 when `times` is None or, for a regression,
-        the target has missing or non-numeric values.
-    """
-    if times is None:
-        return 0
-    target = frame[data.target].iloc[dev_ids]
-    if task.classification:
-        target = pandas.Series(pandas.factorize(target)[0], index=target.index)
-    values = pandas.to_numeric(target, errors="coerce").to_numpy(dtype=float)
-    ordered = values[numpy.argsort(times, kind="stable")]
-    if numpy.isnan(ordered).any():
-        return 0
-    return carve.acf(ordered)
-
-
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Development:
     """The development rows a carve divides, with what constrains it.
 
@@ -185,7 +60,7 @@ class Development:
     """
 
     ids: numpy.ndarray
-    folds: list[tuple[numpy.ndarray, numpy.ndarray]]
+    folds: carve.Folds
     labels: numpy.ndarray | None
     groups: numpy.ndarray | None
     times: numpy.ndarray | None
@@ -199,7 +74,7 @@ class Development:
         frame: pandas.DataFrame,
         spec: tasks.Config,
         task: tasks.Task,
-    ) -> "Development":
+    ) -> Self:
         """Reads the development rows and their constraints from a split.
 
         Args:
@@ -224,12 +99,12 @@ class Development:
             if task.classification
             else None
         )
-        known_entity = charter.purpose == contracts.KNOWN_ENTITY_FUTURE
+        known = charter.purpose == contracts.KNOWN_ENTITY_FUTURE
         # A known entity is not a unit: its rows may sit in X and in C, so the
         # carve (time blocks, with an embargo) does not tie them together.
         groups = (
             frame[data.group].iloc[ids].to_numpy()
-            if data.group and not known_entity
+            if data.group and not known
             else None
         )
         times = (
@@ -239,303 +114,362 @@ class Development:
         )
         columns = splitters.Splitter(spec, task).select(frame)
         copies = duplicates.Record(columns=columns).group(frame)[ids]
-        return cls(ids, folds, labels, groups, times, copies)
-
-
-def embargo(
-    charter: contracts.Charter,
-    frame: pandas.DataFrame,
-    rows: Development,
-    data: tasks.Dataset,
-    task: tasks.Task,
-) -> tuple[int, str | None]:
-    """Chooses the embargo: the charter's, or the measured one if larger.
-
-    Args:
-        charter: The governing charter.
-        frame: The full dataset, indexed by row id.
-        rows: The development rows.
-        data: Data specification naming the target column.
-        task: Resolved task type.
-
-    Returns:
-        The embargo in rows, and a note when the measured autocorrelation
-        raised it (None otherwise).
-    """
-    declared = charter.sets.embargo
-    measured = gap(frame, rows.ids, data, rows.times, task)
-    if measured <= declared:
-        return declared, None
-    note = (
-        f"embargo raised from {declared} to {measured} rows: "
-        "measured autocorrelation of the target"
-    )
-    return measured, note
-
-
-def attempt(
-    charter: contracts.Charter,
-    rows: Development,
-    data_hash: str,
-    embargo_rows: int,
-) -> carve.Carve:
-    """Carves `C` when its planned size is feasible.
-
-    Args:
-        charter: The governing charter.
-        rows: The development rows.
-        data_hash: Hash of the dataset.
-        embargo_rows: Embargo between `X` and `C`, in rows.
-
-    Returns:
-        The carve, or one that leaves every row in `X` (with the reason as
-        its note) when the planned size is infeasible, the carve refuses, or
-        `C` would miss a class.
-    """
-    fraction = charter.sets.confirmation
-    estimate = assess(
-        charter,
-        round(fraction * len(rows.ids)),
-        scarce(rows.labels, fraction),
-    )
-    if estimate.verdict is feasibility.Verdict.INFEASIBLE:
-        return forgo(rows.ids, rows.folds, estimate.reason)
-    try:
-        carved = carve.divide(
-            rows.ids,
-            rows.folds,
-            fraction=fraction,
-            seed=charter.seed,
-            charter_hash=charter.digest,
-            data_hash=data_hash,
-            labels=rows.labels,
-            groups=rows.groups,
-            times=rows.times,
-            duplicates=rows.copies,
-            embargo_rows=embargo_rows,
+        return cls(
+            ids=ids,
+            folds=folds,
+            labels=labels,
+            groups=groups,
+            times=times,
+            copies=copies,
         )
-    except errors.ConfigError as refusal:
-        # The carve refuses explicitly (for example when it would leave a
-        # validation fold empty). The run continues with no confirmation
-        # set and an unconfirmed scope, as for an infeasible size.
-        # handled: carve refusal becomes empty carve with reason note,
-        # documented
-        return forgo(
-            rows.ids, rows.folds, f"confirmation set not carved: {refusal}"
-        )
-    if len(carved.confirmation) and not complete(rows.labels, carved, rows.ids):
-        return forgo(
-            rows.ids, rows.folds, "confirmation set misses a class: not carved"
-        )
-    return carved
 
+    def scarce(self, fraction: float) -> int | None:
+        """Estimates the minority-class rows in `C`.
 
-def sequester(
-    *,
-    charter: contracts.Charter,
-    split: splitters.Split,
-    frame: pandas.DataFrame,
-    spec: tasks.Config,
-    task: tasks.Task,
-    data_hash: str,
-    vault: sealed.Vault,
-) -> Outcome:
-    """Carves `C` out of the development rows and seals it.
+        Args:
+            fraction: Share of development rows placed in `C`.
 
-    Args:
-        charter: The governing charter.
-        split: Result of the ordinary split.
-        frame: The full dataset (target included), indexed by row id.
-        spec: Project specification.
-        task: Resolved task type.
-        data_hash: Hash of the dataset.
-        vault: Where sealed sets are held.
+        Returns:
+            The size of the smallest class times `fraction`, truncated to an
+            integer; None for a task without classes.
+        """
+        if self.labels is None:
+            return None
+        counts = numpy.unique(self.labels, return_counts=True)[1]
+        return int(numpy.min(counts) * fraction)
 
-    Returns:
-        The restricted split, the exploration view, the v2 manifest and the
-        feasibility verdict. If `C` cannot be confirmed the carve is skipped:
-        all development rows stay in `X` and the scope is capped. The
-        embargo is the larger of the charter's and the measured one, or the
-        charter's when no `C` remains.
-    """
-    rows = Development.gather(charter, split, frame, spec, task)
-    embargo_rows, acf_note = embargo(charter, frame, rows, spec.data, task)
-    carved = attempt(charter, rows, data_hash, embargo_rows)
-    fraction = charter.sets.confirmation
-    actual = assess(
-        charter,
-        len(carved.confirmation),
-        scarce(rows.labels, fraction) if len(carved.confirmation) else None,
-    )
-    if actual.verdict is feasibility.Verdict.INFEASIBLE and len(
-        carved.confirmation
-    ):
-        carved = forgo(rows.ids, rows.folds, actual.reason)
-        actual = assess(charter, 0, None)
-    if not len(carved.confirmation):
-        # ERR-11: the run continues unconfirmed, so it says so loudly.
-        LOGGER.warning(
-            "WARNING no confirmation set was carved; the run's scope is "
-            "unconfirmed: %s",
-            "; ".join(carved.notes) or actual.reason,
-        )
-        embargo_rows = charter.sets.embargo
-    elif acf_note:
-        carved = dataclasses.replace(carved, notes=(*carved.notes, acf_note))
-    return finish(
-        charter,
-        split,
-        frame,
-        spec,
-        carved,
-        rows.ids,
-        actual,
-        data_hash,
-        vault,
-        embargo_rows,
-    )
+    def complete(self, carved: carve.Carve) -> bool:
+        """Checks that `C` holds every class that `X` holds.
 
+        Args:
+            carved: The carve to check.
 
-def seal(
-    vault: sealed.Vault,
-    frame: pandas.DataFrame,
-    target: str,
-    confirmation: tuple[int, ...],
-) -> tuple[tuple[str, str], ...]:
-    """Seals `C` in the vault when it is not empty.
+        Returns:
+            True for a task without classes or when every class in `X` also
+            occurs in `C`.
+        """
+        labels = self.labels
+        if labels is None:
+            return True
+        position = {int(row): index for index, row in enumerate(self.ids)}
+        inside = {labels[position[int(r)]] for r in carved.confirmation}
+        outside = {labels[position[int(r)]] for r in carved.exploration}
+        return outside <= inside
 
-    Args:
-        vault: Where sealed sets are held.
-        frame: The full dataset (target included), indexed by row id.
-        target: Name of the target column.
-        confirmation: Row ids of `C`.
+    def gap(
+        self, frame: pandas.DataFrame, data: tasks.Dataset, task: tasks.Task
+    ) -> int:
+        """Measures the embargo in rows from the target's autocorrelation.
 
-    Returns:
-        The isolation level of each sealed set: `C` (when sealed), then the
-        final test set.
-    """
-    isolation: list[tuple[str, str]] = [("final_test", vault.level)]
-    if confirmation:
-        rows = numpy.asarray(confirmation)
-        vault.seal(
-            "C",
-            frame.drop(columns=[target]).iloc[rows].reset_index(drop=True),
-            frame[target].iloc[rows].reset_index(drop=True),
-            confirmation,
-        )
-        isolation.insert(0, ("C", vault.level))
-    return tuple(isolation)
+        Only temporal strategies carry an embargo. The target is read in
+        time order over the development rows; a target that is not numeric
+        gives 0.
 
+        Args:
+            frame: The full dataset, indexed by row id.
+            data: Data specification naming the target column.
+            task: Resolved task type; class labels are coded as integers
+                first.
 
-def restrict(
-    split: splitters.Split,
-    dev_ids: numpy.ndarray,
-    exploration: tuple[int, ...],
-    folds: tuple[tuple[tuple[int, ...], tuple[int, ...]], ...],
-    notes: tuple[str, ...],
-) -> splitters.Split:
-    """Restricts a split's development data to the exploration rows.
-
-    Args:
-        split: Result of the ordinary split.
-        dev_ids: Row ids of the development rows, aligned with its data.
-        exploration: Row ids of `X`.
-        folds: The (fit, held) folds over `X`.
-        notes: Notes of the split and the carve.
-
-    Returns:
-        The split whose development data and manifest cover `X` only.
-    """
-    old = split.manifest
-    keep = numpy.flatnonzero(numpy.isin(dev_ids, exploration))
-    restricted = splitters.Manifest(
-        strategy=old.strategy,
-        seed=old.seed,
-        training=exploration,
-        test=old.test,
-        folds=folds,
-        notes=notes,
-    )
-    return splitters.Split(
-        restricted,
-        split.features.iloc[keep].reset_index(drop=True),
-        split.target.iloc[keep].reset_index(drop=True),
-        split.test,
-    )
-
-
-def finish(
-    charter: contracts.Charter,
-    split: splitters.Split,
-    frame: pandas.DataFrame,
-    spec: tasks.Config,
-    carved: carve.Carve,
-    dev_ids: numpy.ndarray,
-    report: feasibility.Feasibility,
-    data_hash: str,
-    vault: sealed.Vault,
-    embargo_rows: int,
-) -> Outcome:
-    """Builds the restricted split, seals `C` and records the manifest.
-
-    Args:
-        charter: The governing charter.
-        split: Result of the ordinary split.
-        frame: The full dataset (target included), indexed by row id.
-        spec: Project specification.
-        carved: The division of the development rows.
-        dev_ids: Row ids of the development rows.
-        report: Feasibility assessment of the final confirmation set.
-        data_hash: Hash of the dataset.
-        vault: Where sealed sets are held; `C` is sealed in it when it is
-            not empty.
-        embargo_rows: Embargo recorded in the manifest.
-
-    Returns:
-        The restricted split, the exploration view, the v2 manifest and the
-        feasibility assessment.
-    """
-    old = split.manifest
-    folds = tuple(
-        (tuple(int(i) for i in fit), tuple(int(i) for i in held))
-        for fit, held in carved.folds
-    )
-    exploration = tuple(int(i) for i in carved.exploration)
-    confirmation = tuple(int(i) for i in carved.confirmation)
-    isolation = seal(vault, frame, spec.data.target, confirmation)
-    notes = (*old.notes, *carved.notes)
-    manifest = scmle.assurance.custody.manifest.Manifest(
-        strategy=old.strategy,
-        seed=charter.seed,
-        embargo=embargo_rows,
-        digests=scmle.assurance.custody.manifest.Digests(
-            charter=charter.digest, data=data_hash
-        ),
-        sets=scmle.assurance.custody.manifest.Sets(
-            exploration=exploration,
-            confirmation=confirmation,
-            embargo=tuple(int(i) for i in carved.embargo),
-            final=tuple(old.test),
-        ),
-        folds=folds,
-        isolation=isolation,
-        scope=report.scope,
-        notes=notes,
-        roots=tuple(
-            (name, merkle.merkleize(frame, members))
-            for name, members in (
-                ("exploration", exploration),
-                ("confirmation", confirmation),
-                ("final_test", tuple(old.test)),
+        Returns:
+            The embargo in rows; 0 for a non-temporal strategy or, for a
+            regression, a target with missing or non-numeric values.
+        """
+        if self.times is None:
+            return 0
+        target = frame[data.target].iloc[self.ids]
+        if task.classification:
+            target = pandas.Series(
+                pandas.factorize(target)[0], index=target.index
             )
-        ),
-    )
-    result = restrict(split, dev_ids, exploration, folds, notes)
-    view = sealed.View(
-        features=result.features,
-        target=result.target,
-        ids=exploration,
-        folds=folds,
-        digest=manifest.sha256,
-    )
-    return Outcome(result, view, manifest, report)
+        values = pandas.to_numeric(target, errors="coerce").to_numpy(
+            dtype=float
+        )
+        ordered = values[numpy.argsort(self.times, kind="stable")]
+        if numpy.isnan(ordered).any():
+            return 0
+        return carve.Dependence(values=ordered).embargo()
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Sealing:
+    """Carves `C` out of a split's development rows and seals it.
+
+    Attributes:
+        charter: The governing charter.
+        split: Result of the ordinary split.
+        frame: The full dataset (target included), indexed by row id.
+        spec: Project specification.
+        task: Resolved task type.
+        digest: Hash of the dataset.
+        vault: Where sealed sets are held.
+    """
+
+    charter: contracts.Charter
+    split: splitters.Split
+    frame: pandas.DataFrame
+    spec: tasks.Config
+    task: tasks.Task
+    digest: str
+    vault: sealed.Vault
+
+    def assess(
+        self, rows: int, minority: int | None
+    ) -> feasibility.Feasibility:
+        """Assesses whether a confirmation set supports the charter's power.
+
+        Args:
+            rows: Number of rows in the confirmation set.
+            minority: Minority-class rows in it, or None when there are no
+                classes.
+
+        Returns:
+            The feasibility assessment for `rows` rows.
+        """
+        charter = self.charter
+        return feasibility.Feasibility.assess(
+            n_confirmation=rows,
+            min_effect=charter.effect,
+            alpha=float(charter.budget.confirmation.alpha),
+            k_max=charter.quota,
+            power=charter.power,
+            n_minority=minority,
+        )
+
+    def embargo(self, rows: Development) -> tuple[int, str | None]:
+        """Chooses the embargo: the charter's, or the measured one if larger.
+
+        Args:
+            rows: The development rows.
+
+        Returns:
+            The embargo in rows, and a note when the measured autocorrelation
+            raised it (None otherwise).
+        """
+        declared = self.charter.sets.embargo
+        measured = rows.gap(self.frame, self.spec.data, self.task)
+        if measured <= declared:
+            return declared, None
+        note = (
+            f"embargo raised from {declared} to {measured} rows: "
+            "measured autocorrelation of the target"
+        )
+        logger.info("embargo raised from %d to %d rows", declared, measured)
+        return measured, note
+
+    def attempt(self, rows: Development, embargo: int) -> carve.Carve:
+        """Carves `C` when its planned size is feasible.
+
+        Args:
+            rows: The development rows.
+            embargo: Embargo between `X` and `C`, in rows.
+
+        Returns:
+            The carve, or one that leaves every row in `X` (with the reason
+            as its note) when the planned size is infeasible, the carve
+            refuses, or `C` would miss a class.
+        """
+        charter = self.charter
+        fraction = charter.sets.confirmation
+        estimate = self.assess(
+            round(fraction * len(rows.ids)), rows.scarce(fraction)
+        )
+        if estimate.verdict is feasibility.Verdict.INFEASIBLE:
+            return carve.Carve.forgo(rows.ids, rows.folds, estimate.reason)
+        try:
+            carved = carve.Carve.divide(
+                rows.ids,
+                rows.folds,
+                fraction=fraction,
+                seed=charter.seed,
+                charter=charter.digest,
+                data=self.digest,
+                labels=rows.labels,
+                groups=rows.groups,
+                times=rows.times,
+                duplicates=rows.copies,
+                embargo=embargo,
+            )
+        except errors.ConfigError as refusal:
+            # The carve refuses explicitly (for example when it would leave a
+            # validation fold empty). The run continues with no confirmation
+            # set and an unconfirmed scope, as for an infeasible size.
+            # handled: carve refusal becomes empty carve with reason note,
+            # documented
+            return carve.Carve.forgo(
+                rows.ids, rows.folds, f"confirmation set not carved: {refusal}"
+            )
+        if len(carved.confirmation) and not rows.complete(carved):
+            return carve.Carve.forgo(
+                rows.ids,
+                rows.folds,
+                "confirmation set misses a class: not carved",
+            )
+        return carved
+
+    def sequester(self) -> Outcome:
+        """Carves `C` out of the development rows and seals it.
+
+        Returns:
+            The restricted split, the exploration view, the v2 manifest and
+            the feasibility verdict. If `C` cannot be confirmed the carve is
+            skipped: all development rows stay in `X` and the scope is
+            capped. The embargo is the larger of the charter's and the
+            measured one, or the charter's when no `C` remains.
+        """
+        charter = self.charter
+        rows = Development.gather(
+            charter, self.split, self.frame, self.spec, self.task
+        )
+        embargo, note = self.embargo(rows)
+        carved = self.attempt(rows, embargo)
+        fraction = charter.sets.confirmation
+        actual = self.assess(
+            len(carved.confirmation),
+            rows.scarce(fraction) if len(carved.confirmation) else None,
+        )
+        if actual.verdict is feasibility.Verdict.INFEASIBLE and len(
+            carved.confirmation
+        ):
+            carved = carve.Carve.forgo(rows.ids, rows.folds, actual.reason)
+            actual = self.assess(0, None)
+        if not len(carved.confirmation):
+            # ERR-11: the run continues unconfirmed, so it says so loudly.
+            logger.warning(
+                "WARNING no confirmation set was carved; the run's scope is "
+                "unconfirmed: %s",
+                "; ".join(carved.notes) or actual.reason,
+            )
+            embargo = charter.sets.embargo
+        elif note:
+            carved = dataclasses.replace(carved, notes=(*carved.notes, note))
+        return self.finish(carved, rows.ids, actual, embargo)
+
+    def lock(
+        self, confirmation: tuple[int, ...]
+    ) -> tuple[tuple[str, str], ...]:
+        """Seals `C` in the vault when it is not empty.
+
+        Args:
+            confirmation: Row ids of `C`.
+
+        Returns:
+            The isolation level of each sealed set: `C` (when sealed), then
+            the final test set.
+        """
+        vault, frame = self.vault, self.frame
+        target = self.spec.data.target
+        isolation: list[tuple[str, str]] = [("final_test", vault.level)]
+        if confirmation:
+            rows = numpy.asarray(confirmation)
+            vault.seal(
+                "C",
+                frame.drop(columns=[target]).iloc[rows].reset_index(drop=True),
+                frame[target].iloc[rows].reset_index(drop=True),
+                confirmation,
+            )
+            isolation.insert(0, ("C", vault.level))
+        return tuple(isolation)
+
+    def restrict(
+        self,
+        ids: numpy.ndarray,
+        exploration: tuple[int, ...],
+        folds: Folds,
+        notes: tuple[str, ...],
+    ) -> splitters.Split:
+        """Restricts the split's development data to the exploration rows.
+
+        Args:
+            ids: Row ids of the development rows, aligned with its data.
+            exploration: Row ids of `X`.
+            folds: The (fit, held) folds over `X`.
+            notes: Notes of the split and the carve.
+
+        Returns:
+            The split whose development data and manifest cover `X` only.
+        """
+        split = self.split
+        old = split.manifest
+        keep = numpy.flatnonzero(numpy.isin(ids, exploration))
+        restricted = splitters.Manifest(
+            strategy=old.strategy,
+            seed=old.seed,
+            training=exploration,
+            test=old.test,
+            folds=folds,
+            notes=notes,
+        )
+        return splitters.Split(
+            restricted,
+            split.features.iloc[keep].reset_index(drop=True),
+            split.target.iloc[keep].reset_index(drop=True),
+            split.test,
+        )
+
+    def finish(
+        self,
+        carved: carve.Carve,
+        ids: numpy.ndarray,
+        report: feasibility.Feasibility,
+        embargo: int,
+    ) -> Outcome:
+        """Builds the restricted split, seals `C` and records the manifest.
+
+        Args:
+            carved: The division of the development rows.
+            ids: Row ids of the development rows.
+            report: Feasibility assessment of the final confirmation set.
+            embargo: Embargo recorded in the manifest.
+
+        Returns:
+            The restricted split, the exploration view, the v2 manifest and
+            the feasibility assessment.
+        """
+        old = self.split.manifest
+        folds = tuple(
+            (tuple(int(i) for i in fit), tuple(int(i) for i in held))
+            for fit, held in carved.folds
+        )
+        exploration = tuple(int(i) for i in carved.exploration)
+        confirmation = tuple(int(i) for i in carved.confirmation)
+        isolation = self.lock(confirmation)
+        notes = (*old.notes, *carved.notes)
+        tree = merkle.Tree(frame=self.frame)
+        manifest = scmle.assurance.custody.manifest.Manifest(
+            strategy=old.strategy,
+            seed=self.charter.seed,
+            embargo=embargo,
+            digests=scmle.assurance.custody.manifest.Digests(
+                charter=self.charter.digest, data=self.digest
+            ),
+            sets=scmle.assurance.custody.manifest.Sets(
+                exploration=exploration,
+                confirmation=confirmation,
+                embargo=tuple(int(i) for i in carved.embargo),
+                final=tuple(old.test),
+            ),
+            folds=folds,
+            isolation=isolation,
+            scope=report.scope,
+            notes=notes,
+            roots=tuple(
+                (name, tree.root(members))
+                for name, members in (
+                    ("exploration", exploration),
+                    ("confirmation", confirmation),
+                    ("final_test", tuple(old.test)),
+                )
+            ),
+        )
+        result = self.restrict(ids, exploration, folds, notes)
+        view = sealed.View(
+            features=result.features,
+            target=result.target,
+            ids=exploration,
+            folds=folds,
+            digest=manifest.sha256,
+        )
+        return Outcome(
+            split=result, view=view, manifest=manifest, feasibility=report
+        )

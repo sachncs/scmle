@@ -81,12 +81,12 @@ class Source(Protocol):
         """Returns the release token."""
         ...
 
-    def commit(self, claims_hash: str, ledger_hash: str) -> str:
+    def commit(self, claims: str, ledger: str) -> str:
         """Binds the single release to a claim set and a ledger state.
 
         Args:
-            claims_hash: Hash of the family (and registered claims) to test.
-            ledger_hash: Head hash of the ledger at the time of binding.
+            claims: Hash of the family (and registered claims) to test.
+            ledger: Head hash of the ledger at the time of binding.
 
         Returns:
             The binding digest computed from the two hashes.
@@ -97,16 +97,16 @@ class Source(Protocol):
         self,
         token: str,
         actor: str = ...,
-        claims_hash: str | None = ...,
-        ledger_hash: str | None = ...,
+        claims: str | None = ...,
+        ledger: str | None = ...,
     ) -> tuple[pandas.DataFrame, pandas.Series]:
         """Releases the rows a single time.
 
         Args:
             token: The release token from `mint`.
             actor: Who opens the set.
-            claims_hash: The claim-set hash the release was bound to.
-            ledger_hash: The ledger head the release was bound to.
+            claims: The claim-set hash the release was bound to.
+            ledger: The ledger head the release was bound to.
 
         Returns:
             The features and target of the confirmation set.

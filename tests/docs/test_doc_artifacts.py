@@ -137,9 +137,9 @@ def test_the_custody_log_records_seal_issue_open_and_refusal():
     locker = sealed.Locker("C", rows, log)
     locker.commit("c", "l")
     token = locker.mint()
-    locker.open(token, "confirmation", claims_hash="c", ledger_hash="l")
+    locker.open(token, "confirmation", claims="c", ledger="l")
     with pytest.raises(errors.LeakageError):
-        locker.open(token, "exploration", claims_hash="c", ledger_hash="l")
+        locker.open(token, "exploration", claims="c", ledger="l")
     events = [e["event"] for e in log.entries]
     assert events == ["sealed", "bound", "token_issued", "open", "denied"]
     for earlier, later in zip(log.entries, log.entries[1:], strict=False):

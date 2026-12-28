@@ -13,11 +13,11 @@ def test_a_log_line_that_is_not_a_json_object_is_an_artifact_error(
     path = tmp_path / "custody.jsonl"
     path.write_text(line + "\n", encoding="utf-8")
     with pytest.raises(errors.ArtifactError):
-        sealed.Journal(path, signing_key=b"key")
+        sealed.Journal(path, key=b"key")
 
 
 def test_a_log_that_is_not_utf8_is_an_artifact_error(tmp_path):
     path = tmp_path / "custody.jsonl"
     path.write_bytes(b"\xff\xfe\x00\n")
     with pytest.raises(errors.ArtifactError):
-        sealed.Journal(path, signing_key=b"key")
+        sealed.Journal(path, key=b"key")

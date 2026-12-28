@@ -2,4 +2,4 @@
 
 from scmle.assurance.custody import vault
 
-vault.main()
+vault.Worker.attach().serve()

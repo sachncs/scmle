@@ -4,13 +4,13 @@ The v1 `Manifest.fingerprint` is `sha256(repr(...))` cut to 16 hex
 characters. That is too short to be a commitment and depends on Python's
 `repr`. Version 2 hashes canonical JSON of every id, the strategy, seed,
 embargo, the charter hash and the data hash, and keeps the full 64 hex
-digits. Version 1 manifests remain readable and are still verified against
-their own fingerprint.
+digits. A version 1 manifest is refused.
 """
 
 from collections.abc import Mapping
 import dataclasses
 import hashlib
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Self
@@ -22,7 +22,8 @@ from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.contracts import records
 from scmle.contracts import signing
-from scmle.data.splitting import splitters
+
+logger = logging.getLogger(__name__)
 
 MANIFEST_VERSION = 2
 SCOPES = ("confirmatory", "exploratory_unconfirmed")
@@ -30,29 +31,7 @@ HASH_FIELD = "sha256"
 Fold = tuple[tuple[int, ...], tuple[int, ...]]
 
 
-def ids(value: Any, name: str) -> tuple[int, ...]:
-    """Requires a tuple of integers.
-
-    Args:
-        value: The value to check.
-        name: Field name used in error messages.
-
-    Returns:
-        `value`, unchanged.
-
-    Raises:
-        ValueError: If a member is not an integer (a bool does not count).
-            `qualification.Field.tupled` raises first when `value` is not
-            a tuple.
-    """
-    qualification.Field(name=name).tupled(value)
-    if not all(isinstance(i, int) and not isinstance(i, bool) for i in value):
-        raise errors.InputError(f"{name} must hold integers")
-    members: tuple[int, ...] = value
-    return members
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Digests:
     """Hashes a split manifest binds.
 
@@ -65,7 +44,7 @@ class Digests:
     data: str
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Sets:
     """Row ids of each part of the split.
 
@@ -82,11 +61,50 @@ class Sets:
     embargo: tuple[int, ...]
     final: tuple[int, ...]
 
+    @staticmethod
+    def integers(value: Any, name: str) -> tuple[int, ...]:
+        """Requires a tuple of integers.
+
+        Args:
+            value: The value to check.
+            name: Field name used in error messages.
+
+        Returns:
+            `value`, unchanged.
+
+        Raises:
+            ValueError: If a member is not an integer (a bool does not
+                count). `qualification.Field.tupled` raises first when
+                `value` is not a tuple.
+        """
+        qualification.Field(name=name).tupled(value)
+        if not all(
+            isinstance(i, int) and not isinstance(i, bool) for i in value
+        ):
+            logger.debug("refused %s: a member is not an integer", name)
+            raise errors.InputError(f"{name} must hold integers")
+        members: tuple[int, ...] = value
+        return members
+
+    def groups(self) -> dict[str, tuple[int, ...]]:
+        """Checks every set and returns them by name.
+
+        Returns:
+            Each set name mapped to its row ids.
+
+        Raises:
+            ValueError: If a set is not a tuple of integers (`integers`).
+        """
+        return {
+            name: self.integers(getattr(self, name), f"sets.{name}")
+            for name in SETS
+        }
+
 
 SETS = ("exploration", "confirmation", "embargo", "final")
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Manifest:
     """Immutable record of the three-way split.
 
@@ -130,8 +148,8 @@ class Manifest:
             ValueError: If `scope` is not a known scope, or a set repeats a
                 row, or two sets share a row. The field checks of
                 `qualification.Field.require`, `qualification.Field.count`,
-                `qualification.Field.tupled` and `ids` raise on a malformed
-                field.
+                `qualification.Field.tupled` and `Sets.integers` raise on a
+                malformed field.
         """
         qualification.Field(name="strategy").require(self.strategy)
         qualification.Field(name="digests.charter").require(
@@ -142,9 +160,7 @@ class Manifest:
         qualification.Field(name="embargo").count(self.embargo)
         if self.scope not in SCOPES:
             raise errors.InputError(f"scope must be one of {SCOPES}")
-        groups = {
-            name: ids(getattr(self.sets, name), f"sets.{name}") for name in SETS
-        }
+        groups = self.sets.groups()
         seen: set[int] = set()
         for name, members in groups.items():
             if len(set(members)) != len(members):
@@ -228,7 +244,7 @@ class Manifest:
             raise errors.ArtifactError("manifest holds no row content roots")
         ids_of = self.rowids()
         for name, root in self.roots:
-            if merkle.merkleize(frame, ids_of[name]) != root:
+            if merkle.Tree(frame=frame).root(ids_of[name]) != root:
                 raise errors.ArtifactError(
                     f"rows of {name} differ from the manifest: a value changed"
                 )
@@ -289,42 +305,3 @@ class Manifest:
                 "split manifest hash mismatch: the manifest was edited"
             )
         return manifest
-
-
-def restore(
-    record: Mapping[str, Any],
-) -> Manifest | splitters.Manifest:
-    """Reads a manifest of either version and verifies it.
-
-    Args:
-        record: A parsed manifest file.
-
-    Returns:
-        A `Manifest` (v2) or a `Manifest` (v1).
-
-    Raises:
-        ArtifactError: On an unknown version or a failed hash check.
-    """
-    version = record.get("manifest_version")
-    if version == MANIFEST_VERSION:
-        return Manifest.decode(record)
-    if version is None and "training" in record:
-        ids = splitters.Manifest.spelling.read(dict(record))
-        v1 = splitters.Manifest(
-            strategy=record["strategy"],
-            seed=record["seed"],
-            training=tuple(ids["train_ids"]),
-            test=tuple(ids["test_ids"]),
-            folds=tuple(
-                (tuple(f["train"]), tuple(f["val"])) for f in record["folds"]
-            ),
-            notes=tuple(record.get("notes", ())),
-        )
-        if record.get("fingerprint") != v1.fingerprint:
-            raise errors.ArtifactError(
-                "split manifest fingerprint mismatch: the manifest was edited"
-            )
-        return v1
-    raise errors.ArtifactError(
-        f"unsupported split manifest version: {version!r}"
-    )

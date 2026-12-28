@@ -35,9 +35,7 @@ class TestIds:
             def mint(self):
                 return "t"
 
-            def open(
-                self, token, actor="x", claims_hash=None, ledger_hash=None
-            ):
+            def open(self, token, actor="x", claims=None, ledger=None):
                 opened.append(token)
 
         with pytest.raises(AttributeError, match="ids"):

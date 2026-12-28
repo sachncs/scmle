@@ -79,17 +79,17 @@ def test_the_binding_digest_is_the_sha256_of_its_canonical_json():
     expected = hashlib.sha256(
         b'{"claims_hash":"a","ledger_hash":"b"}'
     ).hexdigest()
-    assert sealed.digest("a", "b") == expected
+    assert sealed.Locker.digest("a", "b") == expected
 
 
 def test_the_mac_is_a_real_hmac_of_the_entry_hash(tmp_path):
-    log = sealed.Journal(signing_key="secret")
+    log = sealed.Journal(key="secret")
     entry = log.append("C", "sealed", "o")
     expected = hmac.new(
         b"secret", entry["hash"].encode(), hashlib.sha256
     ).hexdigest()
     assert entry["mac"] == expected
-    assert sealed.authenticate(entry["hash"], b"secret") == expected
+    assert sealed.Journal(key=b"secret").authenticate(entry["hash"]) == expected
 
 
 def test_entries_are_written_sorted_and_the_folder_is_created(tmp_path):
@@ -110,7 +110,7 @@ def forged(path, change):
         body = {k: v for k, v in record.items() if k not in ("hash", "mac")}
         body["seq"], body["prev"] = index, previous
         body.update(change(index))
-        rewritten = {**body, "hash": sealed.hashed(body)}
+        rewritten = {**body, "hash": sealed.Journal.hashed(body)}
         previous = rewritten["hash"]
         out.append(json.dumps(rewritten))
     path.write_text("\n".join(out) + "\n")
@@ -132,7 +132,7 @@ def test_the_chain_fails_on_either_a_wrong_sequence_or_a_wrong_link(
         body["prev"] = previous
         if index == 1:
             body[field] = 7 if field == "seq" else "f" * 64
-        rewritten = {**body, "hash": sealed.hashed(body)}
+        rewritten = {**body, "hash": sealed.Journal.hashed(body)}
         previous = rewritten["hash"]
         out.append(json.dumps(rewritten))
     path.write_text("\n".join(out) + "\n")
@@ -143,9 +143,9 @@ def test_the_chain_fails_on_either_a_wrong_sequence_or_a_wrong_link(
 
 def test_the_mac_error_names_the_entry(tmp_path):
     path = tmp_path / "log.jsonl"
-    sealed.Journal(path, signing_key="k").append("C", "sealed", "o")
+    sealed.Journal(path, key="k").append("C", "sealed", "o")
     with pytest.raises(errors.ArtifactError) as caught:
-        sealed.Journal(path, signing_key="other")
+        sealed.Journal(path, key="other")
     assert str(caught.value) == "custody log MAC invalid at entry 0"
 
 
@@ -157,7 +157,7 @@ def test_the_vault_seals_in_process_only_when_asked_not_to_use_one():
     assert isinstance(held.locked, lockbox.Resident)
     assert protocol.level == sealed.PROTOCOL_LEVEL
     held.commit("c", "l")
-    features, labels = held.open(held.mint(), claims_hash="c", ledger_hash="l")
+    features, labels = held.open(held.mint(), claims="c", ledger="l")
     assert features.equals(frame) and labels.equals(target)
     assert held.ids == (4, 5, 6)
     process = sealed.Vault(sealed.Journal(), process=True)
@@ -166,9 +166,7 @@ def test_the_vault_seals_in_process_only_when_asked_not_to_use_one():
         assert isinstance(real.locked, vault.Vault)
         assert process.level == sealed.VAULT_LEVEL
         real.commit("c", "l")
-        features, labels = real.open(
-            real.mint(), claims_hash="c", ledger_hash="l"
-        )
+        features, labels = real.open(real.mint(), claims="c", ledger="l")
         assert features.equals(frame) and labels.equals(target)
     finally:
         process.close()
@@ -236,16 +234,21 @@ def test_a_vault_that_is_gone_says_so_in_full():
 
 
 def test_merkle_pairs_are_adjacent_and_an_odd_leaf_is_carried_up():
-    a, b, c, d, e = (merkle.digest(i, [("v", i)]) for i in range(5))
-    assert merkle.fold([a, b, c, d]) == merkle.combine(
-        merkle.combine(a, b), merkle.combine(c, d)
+    a, b, c, d, e = (merkle.Tree.leaf(i, [("v", i)]) for i in range(5))
+    assert merkle.Tree.fold([a, b, c, d]) == merkle.Tree.combine(
+        merkle.Tree.combine(a, b), merkle.Tree.combine(c, d)
     )
-    assert merkle.fold([a, b, c, d, e]) == merkle.combine(
-        merkle.combine(merkle.combine(a, b), merkle.combine(c, d)), e
+    assert merkle.Tree.fold([a, b, c, d, e]) == merkle.Tree.combine(
+        merkle.Tree.combine(
+            merkle.Tree.combine(a, b), merkle.Tree.combine(c, d)
+        ),
+        e,
     )
 
 
 def test_row_hashes_reject_a_misaligned_row_instead_of_truncating():
     frame = pandas.DataFrame({"a": [1.0, 2.0]})
-    assert len(merkle.fingerprints(frame, [0, 1])) == 2
-    assert merkle.fingerprints(frame, [1])[0] == merkle.digest(1, [("a", 2.0)])
+    assert len(merkle.Tree(frame=frame).leaves([0, 1])) == 2
+    assert merkle.Tree(frame=frame).leaves([1])[0] == merkle.Tree.leaf(
+        1, [("a", 2.0)]
+    )

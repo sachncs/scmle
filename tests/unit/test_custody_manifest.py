@@ -69,14 +69,14 @@ def test_round_trip_through_json():
     manifest = make()
     record = json.loads(json.dumps(manifest.encode()))
     assert record["manifest_version"] == 2
-    assert scmle.assurance.custody.manifest.restore(record) == manifest
+    assert scmle.assurance.custody.manifest.Manifest.decode(record) == manifest
 
 
 def test_corrupting_any_id_fails_the_hash_check():
     record = make().encode()
     record["sets"]["confirmation"][0] = 99
     with pytest.raises(errors.ArtifactError, match="hash"):
-        scmle.assurance.custody.manifest.restore(record)
+        scmle.assurance.custody.manifest.Manifest.decode(record)
 
 
 def test_overlapping_sets_are_rejected():
@@ -92,17 +92,17 @@ def test_unknown_version_is_refused():
     record = make().encode()
     record["manifest_version"] = 3
     with pytest.raises(errors.ArtifactError, match="version"):
-        scmle.assurance.custody.manifest.restore(record)
+        scmle.assurance.custody.manifest.Manifest.decode(record)
 
 
 def test_unknown_field_is_refused():
     record = make().encode()
     record["extra"] = 1
     with pytest.raises((errors.ArtifactError, ValueError)):
-        scmle.assurance.custody.manifest.restore(record)
+        scmle.assurance.custody.manifest.Manifest.decode(record)
 
 
-def test_v1_manifest_is_still_readable_and_verified():
+def test_v1_manifest_is_refused():
     v1 = splitters.Manifest(
         strategy="random",
         seed=3,
@@ -111,26 +111,10 @@ def test_v1_manifest_is_still_readable_and_verified():
         folds=(((0, 1), (2,)),),
         notes=("n",),
     )
-    loaded = scmle.assurance.custody.manifest.restore(
-        json.loads(json.dumps(v1.encode()))
-    )
-    assert isinstance(loaded, splitters.Manifest)
-    assert loaded == v1
-    assert loaded.fingerprint == v1.fingerprint
-
-
-def test_v1_manifest_with_a_bad_fingerprint_is_refused():
-    v1 = splitters.Manifest(
-        strategy="random",
-        seed=3,
-        training=(0, 1),
-        test=(2,),
-        folds=(((0,), (1,)),),
-    )
-    record = v1.encode()
-    record["fingerprint"] = "0" * 16
-    with pytest.raises(errors.ArtifactError, match="fingerprint"):
-        scmle.assurance.custody.manifest.restore(record)
+    with pytest.raises(errors.ArtifactError, match="version"):
+        scmle.assurance.custody.manifest.Manifest.decode(
+            json.loads(json.dumps(v1.encode()))
+        )
 
 
 def test_manifest_is_frozen():
@@ -153,7 +137,7 @@ def rooted(frame=None):
     frame = table() if frame is None else frame
     manifest = make()
     roots = tuple(
-        (name, merkle.merkleize(frame, members))
+        (name, merkle.Tree(frame=frame).root(members))
         for name, members in manifest.rowids().items()
     )
     return make(roots=roots)
@@ -168,10 +152,10 @@ def test_the_roots_are_hashed_and_round_trip():
     manifest = rooted()
     assert manifest.sha256 != make().sha256
     record = json.loads(json.dumps(manifest.encode()))
-    assert scmle.assurance.custody.manifest.restore(record) == manifest
+    assert scmle.assurance.custody.manifest.Manifest.decode(record) == manifest
     record["roots"][0][1] = "0" * 64
     with pytest.raises(errors.ArtifactError, match="hash"):
-        scmle.assurance.custody.manifest.restore(record)
+        scmle.assurance.custody.manifest.Manifest.decode(record)
 
 
 def test_verify_rows_passes_on_the_original_rows():

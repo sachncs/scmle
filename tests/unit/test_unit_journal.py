@@ -137,7 +137,7 @@ def test_with_a_key_the_chain_is_an_hmac(tmp_path, monkeypatch):
     text = json.dumps(record, sort_keys=True, separators=(",", ":"))
     expected = hmac.new(KEY.encode(), text.encode(), hashlib.sha256)
     assert stated == expected.hexdigest()
-    assert journal.digest(record, KEY.encode()) == stated
+    assert journal.Sealer(key=KEY.encode(), run="run1").digest(record) == stated
 
 
 def test_with_a_key_a_recomputed_chain_and_head_are_refused(
@@ -151,7 +151,7 @@ def test_with_a_key_a_recomputed_chain_and_head_are_refused(
     rewrite(book, kept)
     body = {"kind": "head", "run": "run1", "count": 1, "digest": "x"}
     body["digest"] = json.loads(lines(book)[0])["digest"]
-    seal = journal.digest(body)
+    seal = journal.Sealer(key=None, run="r").digest(body)
     book.head.write_text(json.dumps({**body, "seal": seal}), encoding="utf-8")
     with pytest.raises(errors.BlockedError):
         book.read()
@@ -233,11 +233,14 @@ def test_the_counter_is_kept_outside_the_runs_folder(tmp_path):
 
 def test_the_counter_folder_follows_the_state_directory(tmp_path):
     named = {journal.STORE: str(tmp_path / "named")}
-    assert journal.store(named) == tmp_path / "named"
+    assert journal.Counter.store(named) == tmp_path / "named"
     state = {usage.STATE: str(tmp_path / "state")}
-    assert journal.store(state) == tmp_path / "state" / journal.FOLDER
+    assert journal.Counter.store(state) == tmp_path / "state" / journal.FOLDER
     xdg = {"XDG_STATE_HOME": str(tmp_path / "xdg")}
-    assert journal.store(xdg) == tmp_path / "xdg" / "scmle" / journal.FOLDER
+    assert (
+        journal.Counter.store(xdg)
+        == tmp_path / "xdg" / "scmle" / journal.FOLDER
+    )
 
 
 def test_with_a_key_a_missing_counter_is_refused(tmp_path, monkeypatch):
@@ -273,7 +276,7 @@ def test_with_a_key_a_forged_counter_is_refused(tmp_path, monkeypatch):
     record["count"] = 1
     record["digest"] = json.loads(lines(book)[0])["digest"]
     body = {k: v for k, v in record.items() if k != "seal"}
-    record["seal"] = journal.digest(body)
+    record["seal"] = journal.Sealer(key=None, run="r").digest(body)
     kept.write_text(json.dumps(record), encoding="utf-8")
     with pytest.raises(errors.BlockedError, match="forged counter"):
         book.read()
