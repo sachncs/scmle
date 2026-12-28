@@ -27,6 +27,7 @@ import scmle.artifacts.bundle
 from scmle.contracts import errors
 from scmle.contracts import events
 from scmle.contracts import observability
+from scmle.monitoring import behaviour
 import scmle.monitoring.observability
 
 logger = logging.getLogger(__name__)
@@ -352,10 +353,13 @@ class Journal(Telemetry):
         try:
             frame = bundle.prepare(data)
             predictions = bundle.predict(data)
+            scored = behaviour.Behaviour.of(bundle.schema.task).score(
+                bundle, data
+            )
             probabilities: list[float | None] = (
-                [float(p) for p in bundle.predict_proba(data)[:, 1]]
-                if bundle.schema.task == "binary_classification"
-                else [None] * len(frame)
+                [None] * len(frame)
+                if scored is None
+                else [float(p) for p in scored]
             )
         except Exception as error:
             self.log(
@@ -368,8 +372,8 @@ class Journal(Telemetry):
             )
             raise
         digest = self.fingerprint(frame)
-        for event in ids:
-            self.log(bundle, event, started, "success", digest=digest)
+        for identifier in ids:
+            self.log(bundle, identifier, started, "success", digest=digest)
         logged = []
         for row, event_id in enumerate(ids):
             event = Served(

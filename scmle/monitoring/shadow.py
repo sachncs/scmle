@@ -15,6 +15,7 @@ import pandas
 
 from scmle.artifacts import bundle
 from scmle.contracts import errors
+from scmle.monitoring import behaviour
 from scmle.monitoring import champion
 
 logger = logging.getLogger(__name__)
@@ -48,6 +49,7 @@ class Understudy:
         output: The challenger's predictions per frame.
         gaps: Absolute positive-class probability differences per frame (binary
             classification only).
+        behaviour: What the pair's task changes in how they are compared.
         lock: Keeps the parallel lists growing together.
     """
 
@@ -73,6 +75,7 @@ class Understudy:
         self.incumbent: list[numpy.ndarray] = []
         self.output: list[numpy.ndarray] = []
         self.gaps: list[numpy.ndarray] = []
+        self.behaviour = behaviour.Behaviour.of(champion_bundle.schema.task)
         self.lock = threading.Lock()
 
     def observe(self, data: pandas.DataFrame) -> numpy.ndarray:
@@ -86,13 +89,13 @@ class Understudy:
         """
         served = numpy.asarray(self.champion.predict(data))
         shadowed = numpy.asarray(self.challenger.predict(data))
+        incumbent = self.behaviour.score(self.champion, data)
         gap = (
-            numpy.abs(
-                self.champion.predict_proba(data)[:, 1]
-                - self.challenger.predict_proba(data)[:, 1]
+            None
+            if incumbent is None
+            else numpy.abs(
+                incumbent - self.behaviour.score(self.challenger, data)
             )
-            if self.champion.schema.task == "binary_classification"
-            else None
         )
         with self.lock:  # The parallel lists must grow together.
             self.rows.append(data.reset_index(drop=True))
@@ -121,12 +124,7 @@ class Understudy:
             raise errors.ConfigError("nothing has been observed yet")
         served = numpy.concatenate(incumbent)
         shadowed = numpy.concatenate(output)
-        if self.champion.schema.task == "regression":
-            tolerance = 0.1 * float(numpy.std(served)) or 1e-9
-            differ = numpy.abs(served.astype(float) - shadowed.astype(float))
-            rate = float(numpy.mean(differ > tolerance))
-        else:
-            rate = float(numpy.mean(served != shadowed))
+        rate = self.behaviour.disagree(served, shadowed)
         gap = float(numpy.concatenate(gaps).mean()) if gaps else None
         logger.info(
             "shadow agreement over %d rows: %.3f disagree", len(served), rate

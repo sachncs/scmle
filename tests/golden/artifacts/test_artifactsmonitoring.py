@@ -20,6 +20,7 @@ from scmle.evaluation import metrics
 import scmle.models.registry
 from scmle.monitoring import abtest
 from scmle.monitoring import alerts
+from scmle.monitoring import behaviour
 from scmle.monitoring import events
 from scmle.monitoring import incidents
 from scmle.monitoring import labels
@@ -160,7 +161,7 @@ class TestComparisons:
         found["tally"] = arm.tally(
             numpy.arange(200),
             metrics.CATALOG.resolve("roc_auc", tasks.Task.BINARY),
-            tasks.Task.BINARY,
+            behaviour.Behaviour.of(tasks.Task.BINARY),
         )
         golden.check("monitoringabtest", found)
 

@@ -13,6 +13,7 @@ import scmle.artifacts.bundle
 from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.evaluation import metrics
+from scmle.monitoring import behaviour
 
 if TYPE_CHECKING:
     from scmle.data import reference
@@ -377,6 +378,7 @@ class Watcher:
         bundle: The serving model.
         reference: Its training-time reference profile.
         thresholds: Decision thresholds.
+        behaviour: What the bundle's task changes in the monitored output.
     """
 
     def __init__(
@@ -400,6 +402,7 @@ class Watcher:
         self.bundle = bundle
         self.reference: reference.Baseline = bundle.reference
         self.thresholds = thresholds or Thresholds()
+        self.behaviour = behaviour.Behaviour.of(bundle.schema.task)
 
     @staticmethod
     def reweigh(propensity: pandas.Series) -> numpy.ndarray:
@@ -434,9 +437,7 @@ class Watcher:
             The positive-class probability for a binary task, otherwise the
             predictions.
         """
-        if self.bundle.schema.task == tasks.Task.BINARY.value:
-            return pandas.Series(self.bundle.predict_proba(frame)[:, 1])
-        return pandas.Series(self.bundle.predict(frame))
+        return pandas.Series(self.behaviour.output(self.bundle, frame))
 
     def drift(self, data: pandas.DataFrame) -> Drift:
         """Measures feature and output drift of a batch.

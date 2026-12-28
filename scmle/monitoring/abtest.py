@@ -20,7 +20,7 @@ import pandas
 from scmle.contracts import records
 from scmle.contracts import tasks
 from scmle.evaluation import metrics
-from scmle.evaluation import replay
+from scmle.monitoring import behaviour
 
 logger = logging.getLogger(__name__)
 
@@ -52,40 +52,30 @@ class Arm:
         self,
         rows: numpy.ndarray,
         metric: Any,
-        task: tasks.Task,
+        conduct: behaviour.Behaviour,
     ) -> float:
         """Scores a subset of this arm's requests.
 
         Args:
             rows: Positions of the requests to score.
             metric: The metric, from the catalog.
-            task: Resolved task type.
+            conduct: The task's behaviour, which builds the stand-in model.
 
         Returns:
             The metric on those requests, in natural units.
         """
         outcomes = pandas.Series(self.outcomes[rows])
-        classification = task.classification
-        stand_in = (
-            replay.Predictions(
-                self.predictions[rows],
-                None
-                if self.probabilities is None
-                else self.probabilities[rows],
-                self.classes,
-            )
-            if classification
-            else replay.Replayed(self.predictions[rows])
+        stand = conduct.stand(
+            self.predictions[rows],
+            None if self.probabilities is None else self.probabilities[rows],
+            self.classes,
         )
-        positive = None
-        if task is tasks.Task.BINARY and self.classes is not None:
-            positive = self.classes[1]
         return float(
             metric.score(
-                stand_in,
+                stand,
                 pandas.DataFrame(index=outcomes.index),
                 outcomes,
-                positive,
+                conduct.positive(self.classes),
             )
         )
 
@@ -93,7 +83,7 @@ class Arm:
         self,
         control: "Arm",
         metric: Any,
-        task: tasks.Task,
+        conduct: behaviour.Behaviour,
         bootstraps: int,
         seed: int,
     ) -> list[float]:
@@ -102,7 +92,7 @@ class Arm:
         Args:
             control: The arm this one is compared with.
             metric: The metric, from the catalog.
-            task: Resolved task type.
+            conduct: The task's behaviour (`tally`).
             bootstraps: Resamples of each arm.
             seed: Random seed.
 
@@ -119,8 +109,8 @@ class Arm:
             second = rng.integers(0, len(self.outcomes), len(self.outcomes))
             try:
                 gains.append(
-                    self.tally(second, metric, task)
-                    - control.tally(first, metric, task)
+                    self.tally(second, metric, conduct)
+                    - control.tally(first, metric, conduct)
                 )
             except (
                 ValueError
@@ -211,14 +201,15 @@ class Comparison:
             decision `inconclusive`.
         """
         metric = metrics.CATALOG.resolve(metric_name, task)
+        conduct = behaviour.Behaviour.of(task)
         sign = 1.0 if metric.maximize else -1.0
         every = {
             "control": numpy.arange(len(control.outcomes)),
             "treatment": numpy.arange(len(treatment.outcomes)),
         }
-        control_score = control.tally(every["control"], metric, task)
-        treatment_score = treatment.tally(every["treatment"], metric, task)
-        gains = treatment.gains(control, metric, task, bootstraps, seed)
+        control_score = control.tally(every["control"], metric, conduct)
+        treatment_score = treatment.tally(every["treatment"], metric, conduct)
+        gains = treatment.gains(control, metric, conduct, bootstraps, seed)
         gains = [sign * gain for gain in gains]
         dropped = bootstraps - len(gains)
         scant = len(gains) < bootstraps * KEPT
