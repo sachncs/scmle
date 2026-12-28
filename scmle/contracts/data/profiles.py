@@ -149,7 +149,7 @@ class Portrait:
             structure, quality, operational, risk).
         missingness: Per-column tests of whether gaps relate to the target.
         evidence: JSON-native records for reproducible quality checks.
-        leakage: The leakage screen (`screen.Screen.encode`): its level,
+        leakage: The leakage screen (`screen.report.Screen.encode`): its level,
             family size, suspects and the suspects that may block a run. Empty
             when the screen did not apply.
         current: The one schema version the kind reads and writes.
