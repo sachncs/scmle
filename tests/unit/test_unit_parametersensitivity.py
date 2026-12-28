@@ -364,7 +364,7 @@ def test_draws_need_two_hashable_clusters():
             coefficients=None,
         ).draw(rng)
     with pytest.raises(
-        errors.InputError, match="must be hashable for bootstrap"
+        errors.InputError, match="hashable for hierarchical bootstrap"
     ):
         resampling.Grouped(
             matrix=values[:, None],

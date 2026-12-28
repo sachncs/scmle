@@ -148,9 +148,14 @@ class Resampled(Bootstrap):
     A replicate is accepted only when its independent reference calculation
     passes, so percentile intervals never combine estimates that failed the
     scientific check.
+
+    Attributes:
+        family: The estimator family named in the replicate count refusal.
+        prefix: The bootstrap name in the cluster draw's refusals.
     """
 
     family: ClassVar[str] = ""
+    prefix: ClassVar[str] = ""
 
     @abc.abstractmethod
     def draw(
@@ -167,6 +172,59 @@ class Resampled(Bootstrap):
             The resampled rows, the resampled outcomes, fresh cluster labels
             (or None) and a dictionary of sampling evidence.
         """
+
+    def cluster(
+        self, rng: numpy.random.Generator, clusters: numpy.ndarray
+    ) -> tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray, dict[str, Any]]:
+        """Draws whole clusters and gives the selected copies fresh labels.
+
+        The source clusters are sampled with replacement, and every selected
+        copy gets its own label, so a cluster drawn twice counts as two
+        independent units.
+
+        Args:
+            rng: Seeded random generator owned by the sensitivity report.
+            clusters: Cluster label of every row.
+
+        Returns:
+            Resampled rows, outcomes, fresh cluster labels, and the counts
+            and digest of the draw.
+
+        Raises:
+            InputError: If the labels are not hashable or the source data
+                contain fewer than two clusters.
+        """
+        try:
+            labels = tuple(dict.fromkeys(clusters.tolist()))
+        except TypeError as error:
+            raise errors.InputError(
+                f"cluster labels must be hashable for {self.prefix} bootstrap"
+            ) from error
+        if len(labels) < MIN_CLUSTERS:
+            logger.debug("refused %s bootstrap: one cluster", self.prefix)
+            raise errors.InputError(
+                f"{self.prefix} bootstrap needs at least two source clusters"
+            )
+        sources = rng.integers(0, len(labels), size=len(labels))
+        groups = [
+            numpy.flatnonzero(clusters == labels[index]) for index in sources
+        ]
+        indices = numpy.concatenate(groups)
+        sampled = numpy.repeat(
+            numpy.arange(len(groups), dtype=object),
+            [len(group) for group in groups],
+        )
+        return (
+            self.matrix[indices],
+            self.values[indices],
+            sampled,
+            {
+                "sampled_rows": len(indices),
+                "sampled_units": len(groups),
+                "source_unit_count": len(labels),
+                "sample_digest": self.digest(sources),
+            },
+        )
 
     def rerun(
         self,
@@ -325,6 +383,7 @@ class Grouped(Resampled):
 
     estimators: ClassVar[frozenset[str]] = frozenset({"hierarchical_linear"})
     family: ClassVar[str] = "hierarchical"
+    prefix: ClassVar[str] = "hierarchical"
 
     def sensitivity(self, section: Mapping[str, Any]) -> dict[str, Any]:
         """Estimates grouped-parameter sensitivity by resampling clusters.
@@ -398,41 +457,19 @@ class Grouped(Resampled):
                 hashable, or the source data contain fewer than two
                 clusters.
         """
-        clusters = self.clusters
-        if clusters is None:
+        if self.clusters is None:
             raise errors.InputError(
                 "hierarchical_linear requires cluster labels"
             )
-        try:
-            labels = tuple(dict.fromkeys(clusters.tolist()))
-        except TypeError as error:
-            raise errors.InputError(
-                "hierarchical cluster labels must be hashable for bootstrap"
-            ) from error
-        if len(labels) < MIN_CLUSTERS:
-            raise errors.InputError(
-                "hierarchical bootstrap needs at least two source clusters"
-            )
-        sources = rng.integers(0, len(labels), size=len(labels))
-        groups = [
-            numpy.flatnonzero(clusters == labels[index]) for index in sources
-        ]
-        indices = numpy.concatenate(groups)
-        sampled = numpy.repeat(
-            numpy.arange(len(groups), dtype=object),
-            [len(group) for group in groups],
-        )
+        matrix, values, sampled, record = self.cluster(rng, self.clusters)
         return (
-            self.matrix[indices],
-            self.values[indices],
+            matrix,
+            values,
             sampled,
             {
-                "sampled_rows": len(indices),
-                "sampled_units": len(groups),
-                "source_unit_count": len(labels),
-                "sample_digest": self.digest(sources),
+                **record,
                 "fresh_cluster_identity_digest": self.digest(
-                    numpy.arange(len(groups), dtype=numpy.int64)
+                    numpy.arange(record["sampled_units"], dtype=numpy.int64)
                 ),
             },
         )
@@ -451,6 +488,7 @@ class Plain(Resampled):
 
     estimators: ClassVar[frozenset[str]] = CAUSAL_ESTIMATORS - {"bayesian_ate"}
     family: ClassVar[str] = "causal"
+    prefix: ClassVar[str] = "clustered"
 
     def sensitivity(self, section: Mapping[str, Any]) -> dict[str, Any]:
         """Estimates causal sampling sensitivity with a bootstrap.
@@ -530,36 +568,7 @@ class Plain(Resampled):
                     "sample_digest": self.digest(indices),
                 },
             )
-        try:
-            labels = tuple(dict.fromkeys(clusters.tolist()))
-        except TypeError as error:
-            raise errors.InputError(
-                "cluster labels must be hashable for clustered bootstrap"
-            ) from error
-        if len(labels) < MIN_CLUSTERS:
-            raise errors.InputError(
-                "clustered bootstrap needs at least two source clusters"
-            )
-        sources = rng.integers(0, len(labels), size=len(labels))
-        groups = [
-            numpy.flatnonzero(clusters == labels[index]) for index in sources
-        ]
-        indices = numpy.concatenate(groups)
-        sampled = numpy.repeat(
-            numpy.arange(len(groups), dtype=object),
-            [len(group) for group in groups],
-        )
-        return (
-            self.matrix[indices],
-            values[indices],
-            sampled,
-            {
-                "sampled_rows": len(indices),
-                "sampled_units": len(groups),
-                "source_unit_count": len(labels),
-                "sample_digest": self.digest(sources),
-            },
-        )
+        return self.cluster(rng, clusters)
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
