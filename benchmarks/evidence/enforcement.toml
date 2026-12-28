@@ -135,8 +135,8 @@ test = "tests/docs/test_doc_artifacts.py::test_the_model_folder_is_checksummed_a
 falsifies = "an unsigned, untrusted bundle loads"
 [[probe.edit]]
 path = "scmle/artifacts/bundle/archive.py"
-old = "    if not authentic and not trusted:"
-new = "    if False:"
+old = "        if not authentic and not trusted:"
+new = "        if False:"
 
 [[probe]]
 doc = "docs/ARTIFACTS.md"
@@ -501,8 +501,8 @@ test = "tests/unit/test_coverage_slices.py::test_the_flag_gate_follows_the_store
 falsifies = "a failing G5b certificate still makes the flag gate gating"
 [[probe.edit]]
 path = "scmle/assurance/coverage_slices.py"
-old = '''    if not entry.get("passed"):'''
-new = "    if False:"
+old = '''        if not entry.get("passed"):'''
+new = "        if False:"
 
 [[probe]]
 doc = "website/src/pages/docs/artifacts.astro"
@@ -735,8 +735,8 @@ test = "tests/unit/test_link_bundle.py::test_loading_is_refused_unless_signed_or
 falsifies = "an unsigned, untrusted bundle loads"
 [[probe.edit]]
 path = "scmle/artifacts/bundle/archive.py"
-old = "    if not authentic and not trusted:"
-new = "    if False:"
+old = "        if not authentic and not trusted:"
+new = "        if False:"
 
 [[probe]]
 doc = "website/src/pages/docs/threat-model.astro"
@@ -747,8 +747,8 @@ test = "tests/unit/test_link_service.py::test_the_service_checks_the_bundle_sign
 falsifies = "a bundle signature that does not match is accepted"
 [[probe.edit]]
 path = "scmle/artifacts/bundle/seal.py"
-old = "    if not hmac.compare_digest(recorded, expected):"
-new = "    if False:"
+old = "        if not hmac.compare_digest(recorded, expected):"
+new = "        if False:"
 
 [[probe]]
 doc = "website/src/pages/docs/threat-model.astro"
