@@ -79,7 +79,7 @@ override = "Relax selection.max_model_mb or selection.max_p95_latency_ms, or rai
 variables = ["selection.size", "selection.latency", "selection.headroom", "selection.depth", "selection.slack"]
 
 [ingest.reconcile]
-site = "scmle.assurance.ingest.declared:require"
+site = "scmle.assurance.ingest.declared:Report.require"
 error = "BlockedError"
 claim = "C5, C7"
 passes = "Every check in the reconciliation report and every source check passed."
