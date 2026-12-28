@@ -524,7 +524,7 @@
       "dag_hash": "digests.dag",
       "adjustment_set": "adjustment"
     },
-    "assurance/coverage_slices.py FlagGate": {
+    "assurance/coverage_slices.py Gate": {
       "min_rows": "rows"
     },
     "assurance/detectors/duplicates.py Duplicates": {

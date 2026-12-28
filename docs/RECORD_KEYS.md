@@ -848,7 +848,7 @@ hand.
 | `dag_hash` | `digests.dag` |
 | `adjustment_set` | `adjustment` |
 
-### `FlagGate` (`assurance/coverage_slices.py`)
+### `Gate` (`assurance/coverage_slices.py`)
 
 | Old | New |
 |---|---|
