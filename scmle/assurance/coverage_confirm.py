@@ -189,14 +189,15 @@ class Choice:
 
         Returns:
             The counts, observed coverage (None without rows), floor, p-value,
-            one-sided lower limit, `ALPHA` and the status: `confirmed` when
-            the p-value is at most `ALPHA`, otherwise `unverified`.
+            one-sided lower limit, the choice's `alpha` and the status:
+            `confirmed` when the p-value is at most `alpha`, otherwise
+            `unverified`.
         """
-        floor = self.floor
+        floor, alpha = self.floor, float(self.alpha)
         tail = self.shortfall(covered, rows, floor)
         lower = (
             coverage.Binomial(covered=covered, rows=rows).interval(
-                level=1.0 - 2.0 * ALPHA
+                level=1.0 - 2.0 * alpha
             )[0]
             if rows
             else 0.0
@@ -208,8 +209,8 @@ class Choice:
             "floor": floor,
             "p_value": tail,
             "one_sided_lower_limit": lower,
-            "alpha": ALPHA,
-            "status": CONFIRMED if tail <= ALPHA else UNVERIFIED,
+            "alpha": alpha,
+            "status": CONFIRMED if tail <= alpha else UNVERIFIED,
         }
 
     def held(

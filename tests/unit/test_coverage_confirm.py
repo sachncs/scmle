@@ -38,6 +38,17 @@ def test_the_p_value_is_the_exact_binomial_tail_above_the_floor():
     assert CHOICE.decide(90, 100)["status"] == "unverified"
 
 
+def test_the_decision_tests_at_the_choice_alpha():
+    loose = dataclasses.replace(CHOICE, alpha=0.2)
+    assert CHOICE.decide(92, 100)["status"] == "unverified"
+    assert loose.decide(92, 100)["status"] == "confirmed"
+    assert loose.decide(92, 100)["alpha"] == 0.2
+    assert (
+        loose.decide(92, 100)["one_sided_lower_limit"]
+        > CHOICE.decide(92, 100)["one_sided_lower_limit"]
+    )
+
+
 def test_a_shortfall_is_reported_not_confirmed():
     # Enforces website/src/pages/docs/causal-decision.astro:76.
     low = CHOICE.decide(60, 100)
