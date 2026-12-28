@@ -1,10 +1,12 @@
 """Characterisation of the census helpers of `scmle.contracts`.
 
-Every function listed for `scmle.contracts` in `plan/census/models.json` is
-called on fixed inputs, valid and invalid, and what it returns (or the
-error it raises) is recorded. Functions are found through `Golden.locate`,
-so the record stays valid when the refactor moves a function onto the
-class named in the census.
+Every census helper of `scmle.contracts` (a module-level function the
+refactor moves onto a class) is called on fixed inputs, valid and invalid,
+and what it returns (or the error it raises) is recorded. The tests name
+each helper, its module and its owning class themselves, so nothing outside
+the repository is read. Functions are found through `Golden.locate`, so the
+record stays valid when the refactor moves a function onto the class named
+in the census.
 """
 
 import datetime

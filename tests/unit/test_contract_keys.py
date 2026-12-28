@@ -1,7 +1,7 @@
 """Single-word keys of the write-only contract records and policy parts.
 
-Each record writes the approved vocabulary (plan/stage_b/
-phase5_vocabulary_rest.md, F3 and F8) while its Python fields keep their
+Each record writes the approved vocabulary (scripts/vocabulary/rest.md, F3
+and F8) while its Python fields keep their
 names. Its `migrations` (or `spelling`) moves the written layout back to the
 version-1 keys and up again, so a version-1 sample still reads where a
 reader exists (`Trial.decode`, `Criteria`, `Evidence`), and identity
