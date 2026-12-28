@@ -2,11 +2,11 @@
   "dev_seed_base": 10000,
   "gates": {
     "A1": {
-      "code_hash": "1a172d60502255d52fbb317a2bb26488c4d215f0d411699f8b58668118862157",
-      "method_hash": "b3f77c05fcc32478cd7490a60eb50dfe043dbbd3be7419e8b9c21635fb12782f",
+      "code_hash": "4edb27f52674d47ad041f92cb326e114cffda6b6ada0a511277f261fac0e2cea",
+      "method_hash": "f691c00f3e31c281d8b6206250559ad97af663ef364c889eebe513e9e412033d",
       "passed": true,
       "replicates": 200,
-      "seconds": 8.7,
+      "seconds": 10.2,
       "seeds": [
         0,
         200
@@ -62,14 +62,14 @@
       }
     },
     "A1c": {
-      "code_hash": "93f42aad473db2eeeeb6d05a071fbf3b13b66fd30cf48f1579b9c59a26022030",
+      "code_hash": "b20ca5b015f72fb8787b71376569182fabd7c30cd37c41349ead9763ff663aab",
       "false_alarm_interval": [
         0.005700499728577407,
         0.014182040701612969
       ],
       "false_alarm_rate": 0.009,
       "level": 0.01,
-      "method_hash": "1a2fd8cf3b1399e801f7d3790c1cdd59357aaad2193c1a9d82c8ca628dbfc024",
+      "method_hash": "a5bef70f10e567faa8c7c77fcb86403a25e4073045ce3771c2e107133ae8c320",
       "passed": true,
       "power": {
         "0.6": 1.0,
@@ -99,10 +99,10 @@
     },
     "A3": {
       "bootstraps": 400,
-      "code_hash": "e4254ba74ed40a4df017fbf326f568e28b019d9d11a69fe1537473954749f96c",
+      "code_hash": "55b2ad437a11bc1958ef9d7de97791430bb1cb38d915a9e5cc6f22850e5cbf2a",
       "passed": false,
       "replicates": 2000,
-      "seconds": 102.5,
+      "seconds": 113.3,
       "seeds": [
         0,
         2000
@@ -173,7 +173,7 @@
           0.02
         ]
       },
-      "code_hash": "54f9c10004a048fc17884ffed2c7f90fb73b0ca90951a354935b5f230b486b50",
+      "code_hash": "0ed523666bb09cf6ca34690425772d054020cb4075d55bcaaf3f19e99fb679f9",
       "minimum": 34,
       "null": {
         "treat_all/2000": {
@@ -213,14 +213,14 @@
         "1.5": 0.9133333333333333
       },
       "replicates": 2000,
-      "seconds": 70.8,
+      "seconds": 75.7,
       "seeds": [
         0,
         2000
       ]
     },
     "A5": {
-      "code_hash": "d202ad2426e0382d6cead6477d7dff88fe7ecb3853dc27fab2a196d8204b3cbe",
+      "code_hash": "5af3635a01586b70fec1ead86e9317458dca9b277daa3429a90f98e69f73f2f7",
       "dr_floor_met": true,
       "estimators": {
         "dr": {
@@ -319,7 +319,7 @@
       "truth": 0.425
     },
     "A6": {
-      "code_hash": "7728b1fb7b78a818052e1358c18e589a882e93b1cc8055355629627cb5c7bbb3",
+      "code_hash": "91ba161e47a1eb30092e99889f25f1793bf775d16c280bfa701c3c3247324960",
       "not_run": "set SCMLE_HILLSTROM to the verified data file",
       "passed": false,
       "seconds": 0.0,
@@ -329,7 +329,7 @@
       ]
     },
     "A7": {
-      "code_hash": "15189cf00646d30c075845ef7ed60f9650ae5444acb4a6779b7cbc7afe93e79f",
+      "code_hash": "9a138bb0c7bba761368369e106f7fec3021f3856c297be1cacd3563815e83fbf",
       "gaps": {
         "0.0": {
           "bound_cover_interval": [
@@ -399,14 +399,14 @@
       },
       "passed": true,
       "replicates": 2000,
-      "seconds": 12.7,
+      "seconds": 11.9,
       "seeds": [
         0,
         2000
       ]
     },
     "A7b": {
-      "code_hash": "f1c31565fb2acf70f38f8ff97e8199841d66f017087cc1f581fa71707d968dcf",
+      "code_hash": "33579cccc7c4c8f501de97eae2912838f6c73e8bb7829aa323e7cf104be70961",
       "oracle_net_benefit": 0.15607519226292352,
       "passed": true,
       "relative_loss": {
@@ -418,14 +418,14 @@
         "q95": 0.004483527626684906
       },
       "replicates": 20,
-      "seconds": 54.8,
+      "seconds": 60.5,
       "seeds": [
         0,
         20
       ]
     },
     "A8": {
-      "code_hash": "4d0a4bbbf68947507808e139d05add995a93eabd1816abdfd5be7aaaff57b044",
+      "code_hash": "1af51c68773e223607054216fc6bc3637ff4c09d45e86cc889be001d3d0d57c7",
       "false_refusal_bound": 0.07516611478423584,
       "false_refusal_rate": 0.04666666666666667,
       "false_refusals_equal": 14,
@@ -448,7 +448,7 @@
         "agree": 100,
         "runs": 100
       },
-      "code_hash": "84c4d5b4e78d4609c5c1266cfcf9d04cb0dc7824b1f5062c5ead79e3047c8365",
+      "code_hash": "66586bf4498afba02fdc74e869c4a610dc85bccd28aef2539bcd57a46a733d8c",
       "compare_arms": {
         "false_adopt": 10,
         "interval": [
@@ -468,14 +468,14 @@
       "passed": true,
       "rate": 0.0037,
       "replicates": 10000,
-      "seconds": 169.6,
+      "seconds": 170.5,
       "seeds": [
         0,
         10000
       ]
     },
     "B10": {
-      "code_hash": "4fde73cf81f6095558beb84e54d3747ce3823a9d6af77dd4a4eeb45a2f502624",
+      "code_hash": "bdf23f75d1c7c231f00686f04c9871dd43d84460a48da5aec657700041b5c074",
       "digest": "1a52afa5ae331ff061cd92c1d924346df3529f6d833ec1a42736607717c20ca2",
       "forbidden_imports": [],
       "interpreters_measured": [
@@ -492,7 +492,7 @@
     },
     "B2": {
       "bound": 0.02395979797464467,
-      "code_hash": "3043f60e2793321261f837da41667d9021a79b59d9e0a83937fd376331e34ba8",
+      "code_hash": "79bf63e01841e86e572900debee4acd7cf3f06c59a96b189e7c2110b263bddd7",
       "interval": [
         0.0005500831677591556,
         0.002615776292629832
@@ -501,7 +501,7 @@
       "promotions": 6,
       "rate": 0.0012,
       "replicates": 5000,
-      "seconds": 11.5,
+      "seconds": 11.7,
       "seeds": [
         0,
         5000
@@ -526,11 +526,11 @@
         "ratio_to_null_shifted": 1.677921338912134,
         "ratio_to_zero_null": null
       },
-      "code_hash": "5a346a74a8e46a68681c3da542d9bc3eb62fa8e150474c029645880223ed0dcf",
+      "code_hash": "b04636b89fa3dfc0cd0e3d06e83e5f49775e541e8cec833450c24e5d33269090",
       "floor": "none: reported",
       "passed": true,
       "replicates": 500,
-      "seconds": 4.0,
+      "seconds": 4.1,
       "seeds": [
         0,
         500
@@ -538,7 +538,7 @@
     },
     "B4": {
       "bound": 0.01198997487421324,
-      "code_hash": "207ceaff58c085ac01dc1f4529e6a05e229f04126a5a6139b0e9a5891592d2fe",
+      "code_hash": "e54006633f6f63c17a42932c40c0093fb6989496dcc44def3f4f34f59aa4afcf",
       "detection_delay": {
         "2tau": {
           "detected_share": 0.557,
@@ -559,7 +559,7 @@
       "passed": true,
       "rate": 0.0019,
       "replicates": 10000,
-      "seconds": 15.7,
+      "seconds": 15.3,
       "seeds": [
         0,
         10000
@@ -578,7 +578,7 @@
       "violations": 0
     },
     "B6": {
-      "code_hash": "d12f78304a1322c1e2a9443c0c5a18aa9bee00ff518bf4779df13f2769f86c57",
+      "code_hash": "c1cbdfa17b8acbede20a6e7f35ebc416878977bf6a3bfa757c324d05b370ad55",
       "level": 0.001,
       "passed": true,
       "power": {
@@ -594,7 +594,7 @@
         ]
       },
       "replicates": 1000,
-      "seconds": 5.9,
+      "seconds": 5.8,
       "seeds": [
         0,
         1000
@@ -614,7 +614,7 @@
       "size_bound": 0.01629285308902091
     },
     "B7": {
-      "code_hash": "ee6b5e6da5a5eea123e18623f8bf6907b4acc7069710c3f95f124895f3975b31",
+      "code_hash": "ca889b25e711ac6aacb8e10e054504a4b1dd5aa2b3c24104d66b78a404e614fd",
       "not_run": "set SCMLE_HILLSTROM to the verified data file",
       "passed": false,
       "seconds": 0.0,
@@ -624,7 +624,7 @@
       ]
     },
     "B8": {
-      "code_hash": "ecdc24e8a71f3115816f76957fd99a6e6b71b12f048bddfb3ec95c5dbd0c4bdf",
+      "code_hash": "6804d8184c2562ef8313e19b6cece887f659b93e48a1db12acd80986ceca5340",
       "not_run": "set SCMLE_HILLSTROM to the verified data file",
       "passed": false,
       "seconds": 0.0,
@@ -641,7 +641,7 @@
         "rate": 0.001,
         "upper": 0.0031445178378896837
       },
-      "code_hash": "9691f5bb39afc0ea0f5303de19154b1a762ae0b4b6022a88a104bf250ad0fa54",
+      "code_hash": "729b28b4da92b3b0539b1255c317774764668774918c6695a149754d6633dccb",
       "false_rollback": {
         "rate": 0.0005,
         "rollbacks": 1,
@@ -667,7 +667,7 @@
       "promote_bound": 0.0338,
       "replicates": 2000,
       "rollback_bound": 0.0169,
-      "seconds": 86.5,
+      "seconds": 91.4,
       "seeds": [
         0,
         2000
