@@ -3,44 +3,32 @@
 # One definition per line, no globs. Remove a line when the reason stops being true.
 scmle/api/non_tabular.py predict passthrough public API: Run and Predictor methods pinned in tests/fixtures/public_api.json and shown in the README; scikit-learn estimator interface elsewhere
 scmle/api/non_tabular.py predict_proba passthrough public API or scikit-learn estimator interface
-scmle/api/predict.py load_model passthrough documented in the README and docs/API_STABILITY.md
-scmle/artifacts/results.py explain passthrough public Run method pinned in tests/fixtures/public_api.json
-scmle/artifacts/results.py predict passthrough public API: Run and Predictor methods pinned in tests/fixtures/public_api.json and shown in the README; scikit-learn estimator interface elsewhere
-scmle/artifacts/results.py predict_proba passthrough public API or scikit-learn estimator interface
-scmle/artifacts/results.py save passthrough public Run method pinned in tests/fixtures/public_api.json
 scmle/contracts/models.py Estimator lone-interface structural protocol every scikit-learn estimator and pipeline satisfies; 83 references
 scmle/pipeline/policies.py Reviewer lone-interface documented extension point (README, docs/ARCHITECTURE.md, website)
 scmle/assurance/admissibility/screen/planning.py decline single-use builds the refusal of a real scan predicted past its share of the time budget (the 14-line message naming hypotheses, fits, permutations and the limit); inlined it would put vet back over the 80-line function limit
-scmle/assurance/custody/journal.py bind passthrough Custodian implements the abstract Lockbox.bind (scmle/data/splitting/splitters/lockbox.py) and forwards it to the test set it guards
 scmle/assurance/ledger/confirm/records.py Source lone-interface protocol satisfied by custody Locker and the vault, so the ledger layer does not import custody
 scmle/data/readers/streaming/transaction.py Sink lone-interface RecordingSink test double, an isinstance check in the code, and the website data docs
 scmle/data/readers/tabular.py load passthrough required TableReader hook called through the reader classes
 scmle/data/readers/tabular.py load passthrough required TableReader hook called through the reader classes
 scmle/data/readers/tabular.py load passthrough required TableReader hook called through the reader classes
 scmle/data/readers/tabular.py load passthrough required TableReader hook called through the reader classes
-scmle/data/readers/tabular.py read passthrough builds the default Loader for seven production callers; inlining would spread that default
 scmle/data/splitting/inner_cv.py get_n_splits getter scikit-learn calls it by name
 scmle/data/splitting/splitters/lockbox.py mint getter member of the Source protocol, satisfied by splitters and the vault
 scmle/data/validation/columns.py matches passthrough required Family hook, called as kind.matches
 scmle/deploy/contract/runtime.py Provider lone-interface FakeAdapter test double; pinned in the public API and docs/API_STABILITY.md
-scmle/deploy/control.py ControlPlane lone-interface Processes and MemoryPlane implement it; pinned in the public API
 scmle/evaluation/replay.py predict getter public API: Run and Predictor methods pinned in tests/fixtures/public_api.json and shown in the README; scikit-learn estimator interface elsewhere
 scmle/evaluation/selection.py Selector lone-interface documented extension point (README, docs/ARCHITECTURE.md, website)
 scmle/assurance/custody/vault.py mint getter member of the Source protocol, satisfied by splitters and the vault
-scmle/serving/modality.py ModalitySampleDecoder lone-interface test double, in __all__ and pinned in the public API
 scmle/serving/server/web.py Observer lone-interface test doubles in test_service_signals
 scmle/models/ensembles.py predict_proba passthrough public API or scikit-learn estimator interface
-scmle/rehearsal/faults/catalogue.py run_all passthrough shown in docs/OPERATIONS.md and the website observability page
 scmle/runners/base/runner.py Runner lone-interface local.Runner implements it; pinned in the public API
 scmle/preparation/synthesis.py Synthesizer lone-interface Copula and a test double; documented in docs/ARCHITECTURE.md
 scmle/assurance/admissibility/plants.py copy getter one of the five leak-type methods that plant() dispatches to by name (scmle/assurance/admissibility/plants.py plant); Numbers.copy overrides it, so it is polymorphic, not a getter
 scmle/artifacts/bundle/environment.py pools single-use reads the loaded math-library thread pools and picks the BLAS implementation from threadpoolctl's records, an environment probe like detect and inventory beside it; tests/unit/test_bundle.py pins its output through the manifest, and inlined it would put a library probe inside the 120-line classmethod create
-scmle/runtime/logs.py degrade single-use the logging convention's one entry point for a reduced optional path (WARNING plus a Degraded warning); register task 2.1 rolls it out to data/, sampling/ and operations/, so its single caller today (limits.py) is the first of many
 scmle/api/erasure/steps.py read passthrough implements Table.read for Parquet; the erasure steps read every table through the Table interface
 scmle/pipeline/engine.py Holder lone-interface names what the generic Pipeline needs of a run's state (a thread cap and a cancellation check); Board satisfies it structurally and the engine tests pass their own holders, which the name-based check does not see
 scmle/pipeline/services.py Random lone-method the run's randomness service, an object on Services so a test can replace it (the services module docstring), as Clock is
 scmle/pipeline/services.py generator passthrough the one method of the replaceable Random service; it keys every stream by seed, component and index
-scmle/pipeline/context.py require passthrough kept while about 40 stage, search and test modules still call it on the context; products.require is the definition, and this goes with context.py once they read products by type
 scmle/pipeline/kinds/__init__.py Kind lone-interface the one seam between the shared stages and a kind of data; Tabular is its first implementation, pinned in tests/fixtures/public_api.json for further kinds
 scmle/pipeline/kinds/__init__.py constrain passthrough implements Kind.constrain; the stages ask the kind for its splitter instead of naming the tabular one
 scmle/pipeline/kinds/__init__.py featurise passthrough implements Kind.featurise; the stages ask the kind for its transformer instead of naming the tabular one
