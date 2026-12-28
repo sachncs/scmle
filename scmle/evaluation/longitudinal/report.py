@@ -1,9 +1,14 @@
-"""The serializable evidence of one longitudinal estimation run."""
+"""The serializable evidence of one longitudinal estimation run.
+
+`Summary` and `Scope` build the diagnostics and limitations documents the
+`Estimation` stores; their stored keys are unchanged.
+"""
 
 from collections.abc import Mapping
 import dataclasses
 import logging
 from typing import Any
+from typing import ClassVar
 
 import numpy
 
@@ -13,8 +18,111 @@ from scmle.evaluation.envelope import Envelope
 from scmle.evaluation.longitudinal.declaration import Config
 from scmle.evaluation.longitudinal.declaration import Estimand
 from scmle.evaluation.longitudinal.declaration import Period
+from scmle.evaluation.longitudinal.weighting import Wave
 
 logger = logging.getLogger(__name__)
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Summary:
+    """The method, overlap and weight evidence of one run.
+
+    Attributes:
+        subjects: Number of distinct subjects analysed.
+        waves: The fitted periods, in period order.
+        method: The estimator's name.
+        model: The propensity model's name.
+        covariance: The covariance method's name.
+        ordering: The time-ordering rule the panel checks.
+    """
+
+    method: ClassVar[str] = "period_specific_covariate_adjusted_hajek_ipw"
+    model: ClassVar[str] = "deterministic_newton_logistic_with_ridge"
+    covariance: ClassVar[str] = "subject-aligned_influence_function_sandwich"
+    ordering: ClassVar[str] = "strictly_increasing_within_subject"
+
+    subjects: int
+    waves: tuple[Wave, ...]
+
+    def encode(self) -> dict[str, Any]:
+        """Returns the diagnostics document the estimation stores.
+
+        Returns:
+            The method and model names, the period and subject counts, the
+            overlap and effective sample sizes of every period, the
+            covariance method and the time-ordering rule.
+        """
+        return {
+            "method": self.method,
+            "propensity_model": self.model,
+            "period_count": len(self.waves),
+            "subject_count": self.subjects,
+            "overlap": {
+                item.period: {
+                    "propensity_min": item.low,
+                    "propensity_max": item.high,
+                    "common_support_lower": item.contrast.lower,
+                    "common_support_upper": item.contrast.upper,
+                    "fraction_clipped": item.fraction,
+                }
+                for item in self.waves
+            },
+            "effective_sample_size": {
+                item.period: {
+                    "treated": item.contrast.treated,
+                    "control": item.contrast.control,
+                }
+                for item in self.waves
+            },
+            "covariance_method": self.covariance,
+            "time_ordering": self.ordering,
+        }
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Scope:
+    """What the period estimates of one run do not cover.
+
+    Attributes:
+        missingness: The policy's missingness rule.
+        dropped: Rows removed by the missingness policy.
+    """
+
+    missingness: str
+    dropped: int
+
+    def encode(self) -> dict[str, Any]:
+        """Returns the limitations document the estimation stores.
+
+        Returns:
+            The prior, missingness, distribution-shift and longitudinal
+            scope statements.
+        """
+        return {
+            "prior": {
+                "status": "not_applicable",
+                "message": (
+                    "This frequentist IPW estimator has no Bayesian prior."
+                ),
+            },
+            "missingness": {
+                "policy": self.missingness,
+                "rows_dropped": self.dropped,
+                "message": (
+                    "Complete-case deletion is not a missing-at-random "
+                    "proof; "
+                    "the declared assumptions must cover missingness."
+                ),
+            },
+            "distribution_shift": {
+                "status": "not_evaluated",
+                "message": "No target-population shift data were supplied.",
+            },
+            "longitudinal_scope": (
+                "Period-specific cross-sectional weighting; not a full "
+                "sequential g-formula or marginal structural model."
+            ),
+        }
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)

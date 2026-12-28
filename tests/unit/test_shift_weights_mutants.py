@@ -8,6 +8,7 @@ import pytest
 from sklearn import linear_model
 
 from scmle.evaluation import shift_weights
+from scmle.evaluation.sequential import weighting
 
 
 class Discriminator:
@@ -20,6 +21,10 @@ class Discriminator:
     def predict_proba(self, features):
         self.seen = features
         return numpy.column_stack([1.0 - self.probability, self.probability])
+
+
+def kish(weights):
+    return weighting.Weights(values=numpy.asarray(weights)).kish()
 
 
 def sample(seed=0, rows=(300, 200), shift=0.5):
@@ -77,12 +82,8 @@ def test_the_discriminator_separates_calibration_from_target():
 def test_the_effective_size_is_that_of_the_calibration_weights():
     calibration, target = sample(seed=2)
     result = shift_weights.Ratios.weigh(calibration, target, minimum=1.0)
-    assert result.effective == pytest.approx(
-        shift_weights.Ratios.kish(result.calibration)
-    )
-    assert result.effective != pytest.approx(
-        shift_weights.Ratios.kish(result.target)
-    )
+    assert result.effective == pytest.approx(kish(result.calibration))
+    assert result.effective != pytest.approx(kish(result.target))
     assert isinstance(result.effective, float)
 
 
@@ -119,11 +120,11 @@ def test_the_default_minimum_refuses_a_handful_of_effective_rows():
 
 
 def test_the_effective_size_of_known_weights():
-    assert shift_weights.Ratios.kish([1, 1, 1, 1]) == 4.0
-    assert shift_weights.Ratios.kish([1.0, 2.0, 3.0]) == (36.0 / 14.0)
-    assert shift_weights.Ratios.kish(numpy.array([5.0, 0.0])) == 1.0
-    assert shift_weights.Ratios.kish(numpy.zeros(3)) == 0.0
-    assert isinstance(shift_weights.Ratios.kish([1, 2]), float)
+    assert kish([1, 1, 1, 1]) == 4.0
+    assert kish([1.0, 2.0, 3.0]) == (36.0 / 14.0)
+    assert kish(numpy.array([5.0, 0.0])) == 1.0
+    assert kish(numpy.zeros(3)) == 0.0
+    assert isinstance(kish([1, 2]), float)
 
 
 def test_ratio_is_the_clipped_scaled_odds_of_the_second_column():
@@ -178,5 +179,5 @@ def test_the_stored_weights_read_the_named_columns_in_order():
 
 def test_integer_weights_are_summed_as_floats_and_small_ones_count():
     huge = numpy.array([3_000_000_000, 3_000_000_000])
-    assert shift_weights.Ratios.kish(huge) == 2.0
-    assert shift_weights.Ratios.kish([0.5, 0.5]) == 2.0
+    assert kish(huge) == 2.0
+    assert kish([0.5, 0.5]) == 2.0

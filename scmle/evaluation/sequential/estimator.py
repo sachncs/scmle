@@ -1,6 +1,5 @@
 """Fits a sustained regime contrast by cross-fitted sequential AIPW."""
 
-import abc
 from collections.abc import Mapping
 import dataclasses
 import logging
@@ -19,6 +18,7 @@ from scmle.evaluation.sequential.augmentation import Regime
 from scmle.evaluation.sequential.declaration import Config
 from scmle.evaluation.sequential.declaration import Estimand
 from scmle.evaluation.sequential.declaration import FOLDS
+from scmle.evaluation.sequential.declaration import Trimmer
 from scmle.evaluation.sequential.panel import Matrices
 from scmle.evaluation.sequential.panel import Panel
 from scmle.evaluation.sequential.report import Contrast
@@ -30,55 +30,6 @@ from scmle.evaluation.sequential.weighting import Logit
 from scmle.evaluation.sequential.weighting import SUPPORT
 
 logger = logging.getLogger(__name__)
-
-
-class Trimmer(abc.ABC):
-    """A propensity trimming rule, named by `Config.trimming`.
-
-    Attributes:
-        name: The `Config.trimming` value that selects the rule.
-        rules: Each rule's class by name, registered by `__init_subclass__`.
-    """
-
-    name: ClassVar[str] = ""
-    rules: ClassVar[dict[str, type["Trimmer"]]] = {}
-
-    def __init_subclass__(cls, **kwargs: Any) -> None:
-        """Registers a rule under its name.
-
-        Args:
-            **kwargs: Passed on to `object.__init_subclass__`.
-        """
-        super().__init_subclass__(**kwargs)
-        Trimmer.rules[cls.name] = cls
-
-    @classmethod
-    def of(cls, name: str) -> "Trimmer":
-        """The rule `Config.trimming` names.
-
-        Args:
-            name: A value `Config` accepts for `trimming`.
-
-        Returns:
-            The rule.
-        """
-        return cls.rules[name]()
-
-    @abc.abstractmethod
-    def restrict(
-        self, prepared: pandas.DataFrame, estimand: Estimand, policy: Config
-    ) -> tuple[pandas.DataFrame, Trimming | None]:
-        """Drops the subjects the rule puts outside the overlap band.
-
-        Args:
-            prepared: The prepared panel.
-            estimand: Names the columns and the two regimes.
-            policy: Supplies the fit and subject minimums.
-
-        Returns:
-            The kept panel and the trimming record, None when the rule
-            drops nothing by construction.
-        """
 
 
 class Untrimmed(Trimmer):

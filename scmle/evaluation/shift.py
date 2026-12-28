@@ -19,6 +19,7 @@ from sklearn import model_selection
 
 from scmle.evaluation import diagnostics
 from scmle.evaluation import shift_weights
+from scmle.evaluation.sequential.weighting import Weights
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +78,7 @@ class Odds:
             "clipped_share": float(
                 (unclipped > shift_weights.DEFAULT_CLIP).mean()
             ),
-            "effective_size": shift_weights.Ratios.kish(values),
+            "effective_size": Weights(values=values).kish(),
         }
 
     def report(self) -> dict[str, Any]:

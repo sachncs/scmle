@@ -10,10 +10,8 @@ from scmle.evaluation.longitudinal import declaration
 from scmle.evaluation.longitudinal import estimator
 from scmle.evaluation.longitudinal import panel
 from scmle.evaluation.longitudinal import report
-from scmle.evaluation.longitudinal import weighting
 import scmle.evaluation.sequential.estimator
 import scmle.evaluation.sequential.panel
-import scmle.evaluation.sequential.report
 import scmle.evaluation.sequential.weighting
 
 LONGITUDINAL = (
@@ -195,7 +193,9 @@ class TestLongitudinal:
                         pandas.Series([1, 3, 2]),
                     ),
                 ],
-                "kish": weighting.Weighting.kish(weights),
+                "kish": scmle.evaluation.sequential.weighting.Weights(
+                    values=weights
+                ).kish(),
                 "periodize": [
                     panel.Panel.label(v) for v in (1, 2.5, "a", numpy.int64(4))
                 ],
@@ -274,7 +274,7 @@ class TestSequential:
                     probability=numpy.empty(0),
                 ).predict(numpy.array([[0.5], [-1.0]])),
                 "periodize": [
-                    scmle.evaluation.sequential.report.Diagnostics.label(v)
+                    scmle.evaluation.sequential.panel.Frame.label(v)
                     for v in (1, "b")
                 ],
                 "imprint": "hash:"

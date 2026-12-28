@@ -113,6 +113,7 @@ def test_a_default_config_has_the_documented_policy():
         "tolerance": 1e-08,
         "iterations": 100,
         "reference": 1e-06,
+        "trimming": "none",
         "minimums": {"subjects": 30, "arm": 2, "ess": 5.0},
     }
 
@@ -120,12 +121,12 @@ def test_a_default_config_has_the_documented_policy():
 @pytest.mark.parametrize(
     ("changes", "message"),
     [
-        ({"confidence": 1.0}, "confidence_level must lie strictly"),
-        ({"clip": 0.5}, "propensity_clip must lie strictly"),
-        ({"weight": 1.0}, "maximum_weight must be finite and greater"),
+        ({"confidence": 1.0}, "confidence must lie strictly"),
+        ({"clip": 0.5}, "^clip must lie strictly"),
+        ({"weight": 1.0}, "^weight must be finite and greater"),
         (
             {"weight": math.inf},
-            "maximum_weight must be finite and greater",
+            "^weight must be finite and greater",
         ),
         ({"missingness": "x"}, "missingness must be reject or complete_case"),
         ({"seed": 1.0}, "seed must be a non-negative integer"),
@@ -440,10 +441,10 @@ def test_a_covariance_is_built_from_regime_influences():
 
 def test_a_period_label_and_imprint_are_stable():
     assert (
-        report.Diagnostics.label(pandas.Timestamp("2026-03-04"))
+        panel.Frame.label(pandas.Timestamp("2026-03-04"))
         == "2026-03-04T00:00:00"
     )
-    assert report.Diagnostics.label(numpy.int32(7)) == "7"
+    assert panel.Frame.label(numpy.int32(7)) == "7"
     frame = pandas.DataFrame({"a": [1.0]})
     estimand = make_estimand()
 

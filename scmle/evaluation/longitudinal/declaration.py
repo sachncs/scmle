@@ -1,6 +1,5 @@
 """The declared estimand, the estimation policy and one period's estimate."""
 
-from collections.abc import Mapping
 import dataclasses
 import logging
 import math
@@ -164,12 +163,10 @@ class Config:
         """
         if not 0.0 < self.confidence < 1.0:
             raise errors.InputError(
-                "confidence_level must lie strictly between 0 and 1"
+                "confidence must lie strictly between 0 and 1"
             )
         if not 0.0 < self.clip < PROPENSITY_CLIP_CEILING:
-            raise errors.InputError(
-                "propensity_clip must lie strictly between 0 and 0.5"
-            )
+            raise errors.InputError("clip must lie strictly between 0 and 0.5")
         if self.missingness not in ("reject", "complete_case"):
             raise errors.InputError(
                 "missingness must be reject or complete_case"
@@ -190,12 +187,12 @@ class Config:
         """
         for name, value in (
             ("tolerance", self.tolerance),
-            ("reference_tolerance", self.reference),
+            ("reference", self.reference),
         ):
             if not math.isfinite(float(value)) or value <= 0.0:
                 raise errors.InputError(f"{name} must be positive and finite")
         counts: tuple[tuple[str, object], ...] = (
-            ("max_iterations", self.iterations),
+            ("iterations", self.iterations),
             ("minimum_rows_per_period", self.minimum_rows_per_period),
             ("minimum_rows_per_arm", self.minimum_rows_per_arm),
         )
@@ -308,7 +305,7 @@ class Period:
         if self.interval[0] > self.interval[1]:
             raise errors.InputError("period interval must be ordered")
         if not 0.0 <= self.clipped <= 1.0:
-            raise errors.InputError("fraction_clipped must lie between 0 and 1")
+            raise errors.InputError("clipped must lie between 0 and 1")
         if self.propensity_min < 0.0 or self.propensity_max > 1.0:
             raise errors.InputError("propensities must lie between 0 and 1")
 
@@ -325,7 +322,7 @@ class Period:
             ("interval_upper", self.interval[1]),
             ("propensity_min", self.propensity_min),
             ("propensity_max", self.propensity_max),
-            ("fraction_clipped", self.clipped),
+            ("clipped", self.clipped),
             (
                 "effective_sample_size_treated",
                 self.effective_sample_size_treated,
@@ -345,46 +342,3 @@ class Period:
             The period fields keyed by field name.
         """
         return self.spelling.write(dataclasses.asdict(self))
-
-    @classmethod
-    def assemble(
-        cls, fitted: Mapping[str, Any], variance: float, critical: float
-    ) -> "Period":
-        """Builds a serializable period result once covariance is available.
-
-        Args:
-            fitted: The `Estimator.wave` record of the period.
-            variance: Variance of the period estimate; negative values are
-                treated as zero.
-            critical: Normal quantile that scales the standard error into
-                the interval half-width.
-
-        Returns:
-            The period estimate with its standard error, interval, and fit
-            diagnostics, marked as converged.
-        """
-        deviation = math.sqrt(max(float(variance), 0.0))
-        estimate = float(fitted["estimate"])
-        return cls(
-            period=str(fitted["period"]),
-            estimate=estimate,
-            standard_error=deviation,
-            interval=(
-                estimate - critical * deviation,
-                estimate + critical * deviation,
-            ),
-            rows=int(fitted["rows"]),
-            treated=int(fitted["treated_rows"]),
-            control=int(fitted["control_rows"]),
-            propensity_min=float(fitted["propensity_min"]),
-            propensity_max=float(fitted["propensity_max"]),
-            clipped=float(fitted["fraction_clipped"]),
-            effective_sample_size_treated=float(
-                fitted["effective_sample_size_treated"]
-            ),
-            effective_sample_size_control=float(
-                fitted["effective_sample_size_control"]
-            ),
-            converged=True,
-            iterations=int(fitted["iterations"]),
-        )

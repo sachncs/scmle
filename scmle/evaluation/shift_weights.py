@@ -3,7 +3,8 @@
 A probabilistic classifier separates calibration covariates from unlabeled
 target covariates; its odds, corrected for the sample sizes, estimate the
 likelihood ratio `p_target(x) / p_calibration(x)`. Weights are clipped, and
-the effective sample size `(sum w)^2 / sum w^2` is reported. Below
+the Kish effective sample size `(sum w)^2 / sum w^2`
+(`sequential.weighting.Weights.kish`) is reported. Below
 `MIN_EFFECTIVE_SIZE` the weights are refused: a handful of rows would carry
 the interval. With an estimated ratio the coverage guarantee is approximate,
 and it is reported that way.
@@ -15,6 +16,8 @@ from typing import Any
 
 import numpy
 from sklearn import linear_model
+
+from scmle.evaluation.sequential import weighting
 
 logger = logging.getLogger(__name__)
 
@@ -46,20 +49,6 @@ class Ratios:
     clip: float
     discriminator: Any = None
     scale: float = 1.0
-
-    @staticmethod
-    def kish(weights: numpy.ndarray) -> float:
-        """Returns the Kish effective sample size `(sum w)^2 / sum w^2`.
-
-        Args:
-            weights: Non-negative weights.
-
-        Returns:
-            The Kish effective sample size; 0.0 if all weights are zero.
-        """
-        values = numpy.asarray(weights, dtype=float)
-        squares = float((values**2).sum())
-        return float(values.sum() ** 2 / squares) if squares > 0 else 0.0
 
     @classmethod
     def weigh(
@@ -100,7 +89,7 @@ class Ratios:
         result = cls(
             calibration=ratio[: len(first)],
             target=ratio[len(first) :],
-            effective=cls.kish(ratio[: len(first)]),
+            effective=weighting.Weights(values=ratio[: len(first)]).kish(),
             clip=clip,
             discriminator=model,
             scale=len(first) / len(second),

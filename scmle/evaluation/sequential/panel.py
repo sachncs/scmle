@@ -1,7 +1,8 @@
-"""Validates and prepares the balanced long-format panel."""
+"""Validates and prepares the balanced long-format panel and its digest."""
 
 from collections.abc import Sequence
 import dataclasses
+import datetime
 import hashlib
 from itertools import pairwise
 import json
@@ -20,7 +21,74 @@ logger = logging.getLogger(__name__)
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True, eq=False)
-class Panel:
+class Frame:
+    """A long-format panel frame, one row per subject and period.
+
+    The sequential and the longitudinal panels both derive from it, so the
+    frame digest and the period labels have one definition.
+
+    Attributes:
+        frame: Long-format panel, one row per subject and period.
+    """
+
+    frame: pandas.DataFrame
+
+    @staticmethod
+    def label(value: Any) -> str:
+        """Converts a pandas or numpy time value to a stable JSON label.
+
+        Args:
+            value: A time value from the time column.
+
+        Returns:
+            The ISO 8601 text for a timestamp, date, or datetime, otherwise
+            `str` of the value with NumPy scalars unwrapped first.
+        """
+        if isinstance(value, (pandas.Timestamp, datetime.date)):
+            return value.isoformat()
+        if isinstance(value, numpy.generic):
+            value = value.item()
+        return str(value)
+
+    def imprint(self) -> str:
+        """Returns a deterministic SHA-256 digest of the frame.
+
+        Returns:
+            The hexadecimal digest covering the column names, dtypes, shape,
+            and hashed row values including the index.
+
+        Raises:
+            ValueError: If the frame values cannot be hashed.
+        """
+        frame = self.frame
+        try:
+            values = (
+                pandas.util.hash_pandas_object(frame, index=True)
+                .to_numpy()
+                .tobytes()
+            )
+        except (TypeError, ValueError) as error:
+            raise errors.InputError(
+                "frame values must be hashable for fingerprinting"
+            ) from error
+        descriptor = json.dumps(
+            {
+                "columns": [str(column) for column in frame.columns],
+                "dtypes": [str(dtype) for dtype in frame.dtypes],
+                "shape": list(frame.shape),
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+        digest = hashlib.sha256()
+        digest.update(len(descriptor).to_bytes(8, "big"))
+        digest.update(descriptor)
+        digest.update(values)
+        return digest.hexdigest()
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True, eq=False)
+class Panel(Frame):
     """A long-format panel with the estimand that declares its columns.
 
     Attributes:
@@ -30,7 +98,6 @@ class Panel:
             covariate columns.
     """
 
-    frame: pandas.DataFrame
     estimand: Estimand
 
     def values(self) -> list[str]:
@@ -279,42 +346,6 @@ class Panel:
                 raise errors.InputError(
                     f"baseline covariate {name!r} varies within a subject"
                 )
-
-    def imprint(self) -> str:
-        """Returns a deterministic SHA-256 digest of the frame.
-
-        Returns:
-            The hexadecimal digest covering the column names, dtypes, shape,
-            and hashed row values including the index.
-
-        Raises:
-            ValueError: If the frame values cannot be hashed.
-        """
-        frame = self.frame
-        try:
-            values = (
-                pandas.util.hash_pandas_object(frame, index=True)
-                .to_numpy()
-                .tobytes()
-            )
-        except (TypeError, ValueError) as error:
-            raise errors.InputError(
-                "frame values must be hashable for fingerprinting"
-            ) from error
-        descriptor = json.dumps(
-            {
-                "columns": [str(column) for column in frame.columns],
-                "dtypes": [str(dtype) for dtype in frame.dtypes],
-                "shape": list(frame.shape),
-            },
-            sort_keys=True,
-            separators=(",", ":"),
-        ).encode("utf-8")
-        digest = hashlib.sha256()
-        digest.update(len(descriptor).to_bytes(8, "big"))
-        digest.update(descriptor)
-        digest.update(values)
-        return digest.hexdigest()
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True, eq=False)

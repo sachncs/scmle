@@ -1,113 +1,152 @@
-"""Propensity fits, weights, covariance and the independent recomputation."""
+"""Period contrasts and weights, covariance and the independent recomputation.
 
-from collections.abc import Mapping
+The propensity of each period is fitted by `sequential.weighting.Logit`
+and the effective sample sizes are `sequential.weighting.Weights.kish`,
+so the two panel estimators share one fit and one Kish size.
+"""
+
 from collections.abc import Sequence
 import dataclasses
 import logging
+import math
 from typing import Any
 from typing import ClassVar
 
 import numpy
-from scipy import special
 
 from scmle.contracts import errors
 from scmle.evaluation.longitudinal.declaration import Config
-from scmle.evaluation.longitudinal.declaration import MATRIX_NDIM
+from scmle.evaluation.longitudinal.declaration import Period
+from scmle.evaluation.sequential.weighting import Weights
 
 logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class Weighting:
-    """Fits the period propensity model and weighs one period's contrast.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True, eq=False)
+class Contrast:
+    """One period's Hajek contrast and its influence values.
 
     Attributes:
-        policy: Supplies the iteration limit, convergence tolerance and
-            effective-sample-size floor.
-        ridge: Fixed ridge penalty of the propensity fit.
-        floor: Smallest Bernoulli variance used in the Newton Hessian.
+        estimate: The treated weighted mean minus the control weighted mean.
+        lower: The lower bound of the common propensity support.
+        upper: The upper bound of the common propensity support.
+        treated: Kish effective sample size of the treated weights.
+        control: Kish effective sample size of the control weights.
+        influence: The influence value of every row.
+        means: The treated and the control weighted means.
     """
 
-    ridge: ClassVar[float] = 1e-8
-    floor: ClassVar[float] = 1e-12
+    estimate: float
+    lower: float
+    upper: float
+    treated: float
+    control: float
+    influence: numpy.ndarray
+    means: tuple[float, float]
 
-    policy: Config
 
-    def regress(
-        self, covariates: numpy.ndarray, treatment: numpy.ndarray
-    ) -> tuple[numpy.ndarray, int]:
-        """Fits a deterministic ridge-logistic propensity model by Newton.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True, eq=False)
+class Wave:
+    """One fitted period, kept until the covariance is known.
 
-        The ridge penalty is fixed at `ridge` and the starting coefficients
-        are zero.
+    Attributes:
+        period: The period's label.
+        rows: Number of rows in the period.
+        treated: Number of treated rows.
+        control: Number of control rows.
+        propensity: Fitted propensity of every row, before clipping.
+        clipped: The propensities clipped to the policy bound.
+        treatment: Treatment indicator of every row (0 or 1).
+        outcome: Outcome of every row.
+        subjects: Subject identity of every row, in row order.
+        iterations: Newton iterations the propensity fit used.
+        contrast: The period's Hajek contrast.
+    """
 
-        Args:
-            covariates: Two-dimensional matrix, rows by features, without an
-                intercept column; one is added.
-            treatment: Treatment indicator per row (0 or 1).
+    period: str
+    rows: int
+    treated: int
+    control: int
+    propensity: numpy.ndarray
+    clipped: numpy.ndarray
+    treatment: numpy.ndarray
+    outcome: numpy.ndarray
+    subjects: tuple[Any, ...]
+    iterations: int
+    contrast: Contrast
+
+    @property
+    def fraction(self) -> float:
+        """The share of rows whose propensity the clip changed.
 
         Returns:
-            A tuple of the fitted treatment probability for each row and the
-            number of iterations used.
-
-        Raises:
-            ValueError: If `covariates` is not two-dimensional, the Hessian
-                is singular, a step is not finite, or the fit does not
-                converge within `policy.iterations`.
+            A value in [0, 1].
         """
-        policy = self.policy
-        if covariates.ndim != MATRIX_NDIM:
-            raise errors.InputError(
-                "covariates must be a two-dimensional matrix"
-            )
-        design = numpy.column_stack((numpy.ones(len(treatment)), covariates))
-        coefficients = numpy.zeros(design.shape[1], dtype=float)
-        ridge = self.ridge
-        penalty = ridge * numpy.eye(design.shape[1])
-        for iteration in range(1, policy.iterations + 1):
-            probabilities = special.expit(design @ coefficients)
-            variance = numpy.maximum(
-                probabilities * (1.0 - probabilities), self.floor
-            )
-            gradient = (
-                design.T @ (probabilities - treatment) + ridge * coefficients
-            )
-            hessian = design.T @ (variance[:, None] * design) + penalty
-            try:
-                step = numpy.linalg.solve(hessian, gradient)
-            except numpy.linalg.LinAlgError as error:
-                raise errors.InputError(
-                    "propensity model is not identifiable"
-                ) from error
-            if not numpy.isfinite(step).all():
-                raise errors.InputError(
-                    "propensity model produced non-finite coefficients"
-                )
-            coefficients -= step
-            if float(numpy.max(numpy.abs(step))) <= policy.tolerance:
-                probabilities = special.expit(design @ coefficients)
-                logger.debug("propensity fit converged in %d steps", iteration)
-                return probabilities, iteration
-        raise errors.InputError(
-            "propensity model did not converge within the policy bound"
+        return float(numpy.mean(self.propensity != self.clipped))
+
+    @property
+    def low(self) -> float:
+        """The smallest fitted propensity before clipping.
+
+        Returns:
+            The minimum propensity.
+        """
+        return float(numpy.min(self.propensity))
+
+    @property
+    def high(self) -> float:
+        """The largest fitted propensity before clipping.
+
+        Returns:
+            The maximum propensity.
+        """
+        return float(numpy.max(self.propensity))
+
+    def assemble(self, variance: float, critical: float) -> Period:
+        """Builds the serializable period result once covariance is known.
+
+        Args:
+            variance: Variance of the period estimate; negative values are
+                treated as zero.
+            critical: Normal quantile that scales the standard error into
+                the interval half-width.
+
+        Returns:
+            The period estimate with its standard error, interval, and fit
+            diagnostics, marked as converged.
+        """
+        deviation = math.sqrt(max(float(variance), 0.0))
+        estimate = float(self.contrast.estimate)
+        return Period(
+            period=self.period,
+            estimate=estimate,
+            standard_error=deviation,
+            interval=(
+                estimate - critical * deviation,
+                estimate + critical * deviation,
+            ),
+            rows=self.rows,
+            treated=self.treated,
+            control=self.control,
+            propensity_min=self.low,
+            propensity_max=self.high,
+            clipped=self.fraction,
+            effective_sample_size_treated=float(self.contrast.treated),
+            effective_sample_size_control=float(self.contrast.control),
+            converged=True,
+            iterations=self.iterations,
         )
 
-    @staticmethod
-    def kish(weights: numpy.ndarray) -> float:
-        """Returns the Kish effective sample size for positive arm weights.
 
-        Args:
-            weights: Non-negative weights of one arm.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Weighting:
+    """Weighs one period's contrast under the policy's support checks.
 
-        Returns:
-            The squared sum of the weights divided by the sum of their
-            squares, or 0.0 when the sum of squares is not positive.
-        """
-        total = float(numpy.sum(weights))
-        squared = float(numpy.sum(weights**2))
-        if squared <= 0.0:
-            return 0.0
-        return total**2 / squared
+    Attributes:
+        policy: Supplies the effective-sample-size floor.
+    """
+
+    policy: Config
 
     def weigh(
         self,
@@ -116,7 +155,7 @@ class Weighting:
         treatment: numpy.ndarray,
         outcome: numpy.ndarray,
         period: Any,
-    ) -> Mapping[str, Any]:
+    ) -> Contrast:
         """Computes one period's Hajek contrast and its influence values.
 
         Args:
@@ -129,74 +168,206 @@ class Weighting:
         Returns:
             The estimate, the common-support bounds, the effective sample
             size of each arm, the per-row influence values and the weighted
-            mean of each arm (as `reference_treated_mean` and
-            `reference_control_mean`).
+            mean of each arm.
 
         Raises:
-            ValueError: If the treated and control propensity ranges do not
+            InputError: If the treated and control propensity ranges do not
                 overlap, an arm has no weighted support, or an arm's
                 effective sample size is below the policy minimum.
         """
-        treated_propensity = propensity[treatment == 1.0]
-        control_propensity = propensity[treatment == 0.0]
-        common_support_lower = float(
-            max(numpy.min(treated_propensity), numpy.min(control_propensity))
-        )
-        common_support_upper = float(
-            min(numpy.max(treated_propensity), numpy.max(control_propensity))
-        )
-        if common_support_lower >= common_support_upper:
+        treated = propensity[treatment == 1.0]
+        control = propensity[treatment == 0.0]
+        lower = float(max(numpy.min(treated), numpy.min(control)))
+        upper = float(min(numpy.max(treated), numpy.max(control)))
+        if lower >= upper:
             raise errors.InputError(
                 f"period {period!r} has insufficient propensity overlap"
             )
         treated_weights = treatment / clipped
         control_weights = (1.0 - treatment) / (1.0 - clipped)
-        treated_weight_sum = float(numpy.sum(treated_weights))
-        control_weight_sum = float(numpy.sum(control_weights))
-        if treated_weight_sum <= 0.0 or control_weight_sum <= 0.0:
+        treated_sum = float(numpy.sum(treated_weights))
+        control_sum = float(numpy.sum(control_weights))
+        if treated_sum <= 0.0 or control_sum <= 0.0:
             raise errors.InputError(
                 f"period {period!r} has no weighted support"
             )
-        treated_mean = float(
-            numpy.sum(treated_weights * outcome) / treated_weight_sum
-        )
-        control_mean = float(
-            numpy.sum(control_weights * outcome) / control_weight_sum
-        )
-        estimate = treated_mean - control_mean
+        treated_mean = float(numpy.sum(treated_weights * outcome) / treated_sum)
+        control_mean = float(numpy.sum(control_weights * outcome) / control_sum)
         influence = treated_weights * (outcome - treated_mean) / (
-            treated_weight_sum / len(outcome)
+            treated_sum / len(outcome)
         ) - control_weights * (outcome - control_mean) / (
-            control_weight_sum / len(outcome)
+            control_sum / len(outcome)
         )
-        ess_treated = Weighting.kish(treated_weights)
-        ess_control = Weighting.kish(control_weights)
+        treated_size = Weights(values=treated_weights).kish()
+        control_size = Weights(values=control_weights).kish()
         minimum = self.policy.minimum_effective_sample_size
-        if ess_treated < minimum or ess_control < minimum:
+        if treated_size < minimum or control_size < minimum:
+            logger.debug(
+                "period %r refused: effective sizes %.2f and %.2f below %.2f",
+                period,
+                treated_size,
+                control_size,
+                minimum,
+            )
             raise errors.InputError(
                 f"period {period!r} has insufficient effective sample size"
             )
+        return Contrast(
+            estimate=treated_mean - control_mean,
+            lower=lower,
+            upper=upper,
+            treated=treated_size,
+            control=control_size,
+            influence=influence,
+            means=(treated_mean, control_mean),
+        )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Check:
+    """The independent recomputation of one period's estimate.
+
+    Attributes:
+        period: The period's label.
+        estimate: The recomputed estimate.
+        primary: The primary estimate.
+        tolerance: Largest absolute difference counted as agreement.
+        treated: Number of treated rows.
+        control: Number of control rows.
+        bounds: The smallest and largest fitted propensity.
+        means: The recomputed treated and control weighted means.
+        method: The name of the independent calculation.
+    """
+
+    method: ClassVar[str] = "direct_normalized_weighted_means"
+
+    period: str
+    estimate: float
+    primary: float
+    tolerance: float
+    treated: int
+    control: int
+    bounds: tuple[float, float]
+    means: tuple[float, float]
+
+    @classmethod
+    def recompute(cls, wave: Wave, tolerance: float) -> "Check":
+        """Recomputes a period's normalized weighted means directly.
+
+        Args:
+            wave: The fitted period.
+            tolerance: Largest absolute difference counted as agreement.
+
+        Returns:
+            The recomputed estimate beside the primary one.
+        """
+        treatment = numpy.asarray(wave.treatment, dtype=float)
+        clipped = numpy.asarray(wave.clipped, dtype=float)
+        outcome = numpy.asarray(wave.outcome, dtype=float)
+        treated = numpy.where(treatment == 1.0, 1.0 / clipped, 0.0)
+        control = numpy.where(treatment == 0.0, 1.0 / (1.0 - clipped), 0.0)
+        treated_mean = float(numpy.sum(treated * outcome) / numpy.sum(treated))
+        control_mean = float(numpy.sum(control * outcome) / numpy.sum(control))
+        return cls(
+            period=str(wave.period),
+            estimate=treated_mean - control_mean,
+            primary=float(wave.contrast.estimate),
+            tolerance=tolerance,
+            treated=int(wave.treated),
+            control=int(wave.control),
+            bounds=(wave.low, wave.high),
+            means=(treated_mean, control_mean),
+        )
+
+    @property
+    def difference(self) -> float:
+        """The absolute difference of the primary and recomputed estimates.
+
+        Returns:
+            A non-negative value.
+        """
+        return abs(self.primary - self.estimate)
+
+    @property
+    def passed(self) -> bool:
+        """Whether the two estimates agree within the tolerance.
+
+        Returns:
+            True when `difference` is at most `tolerance`.
+        """
+        return self.difference <= self.tolerance
+
+    def encode(self) -> dict[str, Any]:
+        """Returns the period record as the reference stores it.
+
+        Returns:
+            The period label, both estimates, their difference, the pass
+            flag, the arm row counts, the propensity range, the method name
+            and the recomputed arm means.
+        """
         return {
-            "estimate": estimate,
-            "common_support_lower": common_support_lower,
-            "common_support_upper": common_support_upper,
-            "effective_sample_size_treated": ess_treated,
-            "effective_sample_size_control": ess_control,
-            "influence": influence,
-            "reference_treated_mean": treated_mean,
-            "reference_control_mean": control_mean,
+            "period": self.period,
+            "estimate": self.estimate,
+            "primary_estimate": self.primary,
+            "absolute_difference": self.difference,
+            "passed": self.passed,
+            "treated_rows": self.treated,
+            "control_rows": self.control,
+            "propensity_range": list(self.bounds),
+            "independent_method": self.method,
+            "treated_mean": self.means[0],
+            "control_mean": self.means[1],
+        }
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Reference:
+    """The independent recomputation of every period's estimate.
+
+    Attributes:
+        tolerance: Largest absolute difference counted as agreement.
+        checks: One recomputation per period, in period order.
+        method: The name of the recomputation.
+    """
+
+    method: ClassVar[str] = "independent_direct_hajek_recalculation"
+
+    tolerance: float
+    checks: tuple[Check, ...]
+
+    @property
+    def passed(self) -> bool:
+        """Whether every period agrees within the tolerance.
+
+        Returns:
+            True when every check passed.
+        """
+        return all(check.passed for check in self.checks)
+
+    def encode(self) -> dict[str, Any]:
+        """Returns the reference record as the estimation stores it.
+
+        Returns:
+            The method name, the tolerance, the overall pass flag and one
+            record per period.
+        """
+        return {
+            "method": self.method,
+            "tolerance": self.tolerance,
+            "passed": self.passed,
+            "periods": [check.encode() for check in self.checks],
         }
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Periods:
-    """The fitted period records of one run, in period order.
+    """The fitted periods of one run, in period order.
 
     Attributes:
-        fitted: One `Estimator.wave` record per period.
+        fitted: One `Wave` per period.
     """
 
-    fitted: Sequence[Mapping[str, Any]]
+    fitted: Sequence[Wave]
 
     def sandwich(self) -> numpy.ndarray:
         """Estimates covariance from subject-aligned influence values.
@@ -212,29 +383,25 @@ class Periods:
         fitted = self.fitted
         periods = len(fitted)
         covariance = numpy.zeros((periods, periods), dtype=float)
-        influence_by_period: list[dict[Any, float]] = []
+        aligned: list[dict[Any, float]] = []
         for item in fitted:
-            subjects = item["subjects"]
-            influence = numpy.asarray(item["influence"], dtype=float)
-            count = int(item["rows"])
+            influence = numpy.asarray(item.contrast.influence, dtype=float)
             values = {
-                subject: float(value / count)
-                for subject, value in zip(subjects, influence, strict=True)
+                subject: float(value / item.rows)
+                for subject, value in zip(item.subjects, influence, strict=True)
             }
             mean = float(numpy.mean(list(values.values())))
-            influence_by_period.append(
+            aligned.append(
                 {subject: value - mean for subject, value in values.items()}
             )
         for first in range(periods):
             for second in range(first, periods):
-                first_values = influence_by_period[first]
-                second_values = influence_by_period[second]
-                shared = set(first_values).intersection(second_values)
+                shared = set(aligned[first]).intersection(aligned[second])
                 if not shared:
                     value = 0.0
                 else:
                     value = sum(
-                        first_values[subject] * second_values[subject]
+                        aligned[first][subject] * aligned[second][subject]
                         for subject in shared
                     )
                     if first == second and len(shared) > 1:
@@ -243,69 +410,24 @@ class Periods:
                 covariance[second, first] = value
         return (covariance + covariance.T) / 2.0
 
-    def referee(self, tolerance: float) -> dict[str, Any]:
+    def referee(self, tolerance: float) -> Reference:
         """Recalculates normalized weighted means through an independent path.
 
         Args:
             tolerance: Largest absolute difference counted as agreement.
 
         Returns:
-            A dictionary with the method name, the tolerance, an overall
-            "passed" flag, and one record per period (period label,
-            recomputed estimate, primary estimate, absolute difference, pass
-            flag, arm row counts, propensity range, the method name, and the
-            recomputed arm means).
+            One recomputation per period and the overall verdict.
         """
-        records = []
-        for item in self.fitted:
-            propensity = numpy.asarray(item["propensity"], dtype=float)
-            clipped = numpy.asarray(item["clipped_propensity"], dtype=float)
-            treatment = numpy.asarray(item["treatment"], dtype=float)
-            outcome = numpy.asarray(item["outcome"], dtype=float)
-            treated_count = int(item["treated_rows"])
-            control_count = int(item["control_rows"])
-            treated_weights = numpy.where(treatment == 1.0, 1.0 / clipped, 0.0)
-            control_weights = numpy.where(
-                treatment == 0.0, 1.0 / (1.0 - clipped), 0.0
-            )
-            treated_mean = float(
-                numpy.sum(treated_weights * outcome)
-                / numpy.sum(treated_weights)
-            )
-            control_mean = float(
-                numpy.sum(control_weights * outcome)
-                / numpy.sum(control_weights)
-            )
-            primary = float(item["estimate"])
-            reference_estimate = treated_mean - control_mean
-            difference = abs(primary - reference_estimate)
-            records.append(
-                {
-                    "period": str(item["period"]),
-                    "estimate": reference_estimate,
-                    "primary_estimate": primary,
-                    "absolute_difference": difference,
-                    "passed": difference <= tolerance,
-                    "treated_rows": treated_count,
-                    "control_rows": control_count,
-                    "propensity_range": [
-                        float(numpy.min(propensity)),
-                        float(numpy.max(propensity)),
-                    ],
-                    "independent_method": "direct_normalized_weighted_means",
-                    "treated_mean": treated_mean,
-                    "control_mean": control_mean,
-                }
-            )
-        passed = all(bool(record["passed"]) for record in records)
-        if not passed:
+        reference = Reference(
+            tolerance=tolerance,
+            checks=tuple(
+                Check.recompute(item, tolerance) for item in self.fitted
+            ),
+        )
+        if not reference.passed:
             logger.warning(
                 "independent recomputation disagrees beyond tolerance %g",
                 tolerance,
             )
-        return {
-            "method": "independent_direct_hajek_recalculation",
-            "tolerance": tolerance,
-            "passed": passed,
-            "periods": records,
-        }
+        return reference

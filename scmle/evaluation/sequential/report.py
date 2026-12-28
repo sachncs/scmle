@@ -8,7 +8,6 @@ from typing import Any
 from typing import ClassVar
 
 import numpy
-import pandas
 
 from scmle.contracts import errors
 from scmle.contracts import records
@@ -19,6 +18,7 @@ from scmle.evaluation.sequential.declaration import COVARIANCE_DIMENSION
 from scmle.evaluation.sequential.declaration import Estimand
 from scmle.evaluation.sequential.declaration import MIN_PERIODS
 from scmle.evaluation.sequential.declaration import REGIME_COUNT
+from scmle.evaluation.sequential.panel import Frame
 from scmle.evaluation.sequential.weighting import Weights
 
 logger = logging.getLogger(__name__)
@@ -142,23 +142,6 @@ class Diagnostics:
         """
         return self.spelling.write(dataclasses.asdict(self))
 
-    @staticmethod
-    def label(value: Any) -> str:
-        """Converts a period value into a stable report label.
-
-        Args:
-            value: A period value from the time column.
-
-        Returns:
-            The ISO 8601 text for a timestamp, otherwise `str` of the value
-            with NumPy scalars unwrapped first.
-        """
-        if isinstance(value, pandas.Timestamp):
-            return value.isoformat()
-        if isinstance(value, numpy.generic):
-            value = value.item()
-        return str(value)
-
     @classmethod
     def record(
         cls,
@@ -190,7 +173,7 @@ class Diagnostics:
         numerator, denominator = fits
         truncated = numpy.minimum(cumulative, policy.weight)
         diagnostics = cls(
-            period=cls.label(value),
+            period=Frame.label(value),
             rows=len(cumulative),
             treated=arms[0],
             control=arms[1],

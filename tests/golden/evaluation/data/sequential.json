@@ -311,7 +311,7 @@
    "used": 150
   }
  },
- "digest": "hash:7307f369d24c7104e601bc8a425ce616e67f497014176c62b6a761cb8a2e76b0",
+ "digest": "hash:5f21ac224bf99e7d00c5818a212855c5f615dc27190f20a4e59274866485916e",
  "dropped": {
   "contrast": {
    "estimate": 1.63719536023,
@@ -540,6 +540,7 @@
    "reference": 1e-06,
    "seed": 17,
    "tolerance": 1e-08,
+   "trimming": "none",
    "weight": 12.0
   },
   "reference": {
@@ -648,6 +649,7 @@
   "reference": 1e-06,
   "seed": 17,
   "tolerance": 1e-08,
+  "trimming": "none",
   "weight": 12.0
  },
  "read": true,
@@ -879,6 +881,7 @@
    "reference": 1e-06,
    "seed": 17,
    "tolerance": 1e-08,
+   "trimming": "none",
    "weight": 12.0
   },
   "reference": {

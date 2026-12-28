@@ -25,6 +25,7 @@ from scmle.evaluation import quantile
 from scmle.evaluation import resampling
 from scmle.evaluation import shift_weights
 import scmle.evaluation.parameter_estimation.resampling
+import scmle.evaluation.sequential.weighting
 from scmle.models import registry
 from scmle.preparation import preprocessing
 
@@ -322,7 +323,9 @@ class TestShiftWeights:
             "shiftweights",
             {
                 "ratios": ratios,
-                "kish": shift_weights.Ratios.kish(numpy.array([1.0, 2.0, 3.0])),
+                "kish": scmle.evaluation.sequential.weighting.Weights(
+                    values=numpy.array([1.0, 2.0, 3.0])
+                ).kish(),
                 "ratio": ratios.ratio(target[:5]),
                 "test": kept.test(
                     pandas.DataFrame(target[:5], columns=["a", "b"])

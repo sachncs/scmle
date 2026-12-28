@@ -19,6 +19,8 @@ from scmle.evaluation.longitudinal import estimator
 from scmle.evaluation.longitudinal import panel
 from scmle.evaluation.longitudinal import report
 from scmle.evaluation.longitudinal import weighting
+from scmle.evaluation.sequential.weighting import Logit
+from scmle.evaluation.sequential.weighting import Weights
 from tests.unit.test_longitudinal_estimation import make_estimand
 from tests.unit.test_longitudinal_estimation import make_frame
 
@@ -111,10 +113,10 @@ def test_a_default_config_has_the_documented_policy():
 @pytest.mark.parametrize(
     ("changes", "message"),
     [
-        ({"confidence": 0.0}, "confidence_level must lie strictly"),
-        ({"confidence": 1.0}, "confidence_level must lie strictly"),
-        ({"clip": 0.0}, "propensity_clip must lie strictly"),
-        ({"clip": 0.5}, "propensity_clip must lie strictly"),
+        ({"confidence": 0.0}, "confidence must lie strictly"),
+        ({"confidence": 1.0}, "confidence must lie strictly"),
+        ({"clip": 0.0}, "^clip must lie strictly"),
+        ({"clip": 0.5}, "^clip must lie strictly"),
         (
             {"missingness": "impute"},
             "missingness must be reject or complete_case",
@@ -124,9 +126,9 @@ def test_a_default_config_has_the_documented_policy():
         ({"tolerance": 0.0}, "tolerance must be positive and finite"),
         (
             {"reference": math.inf},
-            "reference_tolerance must be positive",
+            "^reference must be positive",
         ),
-        ({"iterations": 0}, "max_iterations must be a positive integer"),
+        ({"iterations": 0}, "^iterations must be a positive integer"),
         (
             {"minimum_rows_per_arm": 1.5},
             "minimum_rows_per_arm must be a positive",
@@ -182,11 +184,11 @@ def test_a_config_accepts_its_boundaries():
         ({"interval": (2.0, 1.0)}, "period interval must be ordered"),
         (
             {"clipped": 1.1},
-            "fraction_clipped must lie between 0 and 1",
+            "^clipped must lie between 0 and 1",
         ),
         (
             {"clipped": -0.1},
-            "fraction_clipped must lie between 0 and 1",
+            "^clipped must lie between 0 and 1",
         ),
         ({"propensity_min": -0.1}, "propensities must lie between 0 and 1"),
         ({"propensity_max": 1.1}, "propensities must lie between 0 and 1"),
@@ -414,9 +416,8 @@ def test_a_regression_matches_an_unpenalised_logistic_fit():
     rng = numpy.random.default_rng(0)
     x = rng.normal(size=(300, 1))
     t = (rng.random(300) < special.expit(0.5 + x[:, 0])).astype(float)
-    probabilities, iterations = weighting.Weighting(
-        policy=declaration.Config()
-    ).regress(x, t)
+    model = Logit.fit(x, t, declaration.Config())
+    probabilities, iterations = model.probability, model.iterations
     assert 1 < iterations <= 100
     design = numpy.column_stack([numpy.ones(300), x])
     gradient = design.T @ (probabilities - t)
@@ -425,21 +426,17 @@ def test_a_regression_matches_an_unpenalised_logistic_fit():
 
 def test_a_regression_rejects_a_vector_and_a_slow_fit():
     with pytest.raises(errors.InputError, match="two-dimensional matrix"):
-        weighting.Weighting(policy=declaration.Config()).regress(
-            numpy.zeros(4), numpy.zeros(4)
-        )
+        Logit.fit(numpy.zeros(4), numpy.zeros(4), declaration.Config())
     rng = numpy.random.default_rng(0)
     x = rng.normal(size=(50, 1))
     t = (x[:, 0] > 0).astype(float)
     with pytest.raises(errors.InputError, match="did not converge"):
-        weighting.Weighting(policy=declaration.Config(iterations=2)).regress(
-            x, t
-        )
+        Logit.fit(x, t, declaration.Config(iterations=2))
 
 
 def test_an_effective_sample_size_is_kish():
-    assert weighting.Weighting.kish(numpy.array([1.0, 1.0, 2.0])) == 16 / 6
-    assert weighting.Weighting.kish(numpy.zeros(3)) == 0.0
+    assert Weights(values=numpy.array([1.0, 1.0, 2.0])).kish() == (16 / 6)
+    assert Weights(values=numpy.zeros(3)).kish() == 0.0
 
 
 def test_a_weighing_is_the_hajek_contrast():
@@ -452,18 +449,15 @@ def test_a_weighing_is_the_hajek_contrast():
     wc = (1 - t) / (1 - p)
     treated = (wt * y).sum() / wt.sum()
     control = (wc * y).sum() / wc.sum()
-    assert out["estimate"] == pytest.approx(treated - control)
-    assert out["reference_treated_mean"] == pytest.approx(treated)
-    assert out["reference_control_mean"] == pytest.approx(control)
-    assert out["common_support_lower"] == 0.3
-    assert out["common_support_upper"] == 0.6
-    assert out["effective_sample_size_treated"] == pytest.approx(
-        weighting.Weighting.kish(wt)
-    )
+    assert out.estimate == pytest.approx(treated - control)
+    assert out.means == pytest.approx((treated, control))
+    assert out.lower == 0.3
+    assert out.upper == 0.6
+    assert out.treated == pytest.approx(Weights(values=wt).kish())
     expected = wt * (y - treated) / (wt.sum() / 6) - wc * (y - control) / (
         wc.sum() / 6
     )
-    numpy.testing.assert_allclose(out["influence"], expected)
+    numpy.testing.assert_allclose(out.influence, expected)
 
 
 def test_a_weighing_rejects_no_overlap_and_low_effective_size():
@@ -492,9 +486,9 @@ def test_a_weighing_rejects_no_overlap_and_low_effective_size():
 
 def test_a_sandwich_aligns_influence_by_subject():
     fitted = [
-        {"subjects": ["a", "b"], "influence": [2.0, -2.0], "rows": 2},
-        {"subjects": ["b", "c"], "influence": [4.0, 0.0], "rows": 2},
-        {"subjects": ["z"], "influence": [1.0], "rows": 1},
+        wave(subjects=("a", "b"), influence=[2.0, -2.0], rows=2),
+        wave(subjects=("b", "c"), influence=[4.0, 0.0], rows=2),
+        wave(subjects=("z",), influence=[1.0], rows=1),
     ]
     cov = weighting.Periods(fitted=fitted).sandwich()
     # period 0 centred: a 1, b -1; period 1 centred: b 1, c -1
@@ -506,54 +500,60 @@ def test_a_sandwich_aligns_influence_by_subject():
     assert cov[0, 2] == 0.0
 
 
-def wave():
-    return {
-        "period": 2,
-        "estimate": 1.5,
-        "rows": 10,
-        "treated_rows": 4,
-        "control_rows": 6,
-        "propensity_min": 0.1,
-        "propensity_max": 0.9,
-        "fraction_clipped": 0.2,
-        "effective_sample_size_treated": 3.5,
-        "effective_sample_size_control": 5.5,
-        "iterations": 4,
-        "propensity": numpy.array([0.2, 0.4, 0.6, 0.8, 0.3, 0.7]),
-        "clipped_propensity": numpy.array([0.2, 0.4, 0.6, 0.8, 0.3, 0.7]),
-        "treatment": numpy.array([1.0, 1.0, 1.0, 0.0, 0.0, 0.0]),
-        "outcome": numpy.array([3.0, 2.0, 4.0, 1.0, 0.0, 2.0]),
-    }
+def wave(estimate=1.5, subjects=(), influence=(), rows=10):
+    return weighting.Wave(
+        period="2",
+        rows=rows,
+        treated=4,
+        control=6,
+        propensity=numpy.array([0.1, 0.4, 0.6, 0.8, 0.3, 0.9]),
+        clipped=numpy.array([0.2, 0.4, 0.6, 0.8, 0.3, 0.7]),
+        treatment=numpy.array([1.0, 1.0, 1.0, 0.0, 0.0, 0.0]),
+        outcome=numpy.array([3.0, 2.0, 4.0, 1.0, 0.0, 2.0]),
+        subjects=subjects,
+        iterations=4,
+        contrast=weighting.Contrast(
+            estimate=estimate,
+            lower=0.3,
+            upper=0.6,
+            treated=3.5,
+            control=5.5,
+            influence=numpy.asarray(influence, dtype=float),
+            means=(0.0, 0.0),
+        ),
+    )
 
 
 def test_a_periodisation_builds_the_interval_from_the_variance():
-    found = declaration.Period.assemble(wave(), 0.25, 2.0)
+    found = wave().assemble(0.25, 2.0)
     assert found.period == "2"
     assert found.standard_error == 0.5
     assert found.interval == (0.5, 2.5)
     assert found.converged is True
     assert found.iterations == 4
-    assert declaration.Period.assemble(wave(), -1.0, 2.0).standard_error == 0.0
+    assert found.clipped == pytest.approx(1 / 3)
+    assert (found.propensity_min, found.propensity_max) == (0.1, 0.9)
+    assert wave().assemble(-1.0, 2.0).standard_error == 0.0
 
 
 def test_a_referee_recomputes_and_compares_each_period():
     item = wave()
-    p, t, y = item["clipped_propensity"], item["treatment"], item["outcome"]
+    p, t, y = item.clipped, item.treatment, item.outcome
     wt = numpy.where(t == 1, 1 / p, 0)
     wc = numpy.where(t == 0, 1 / (1 - p), 0)
     direct = (wt * y).sum() / wt.sum() - (wc * y).sum() / wc.sum()
-    item["estimate"] = direct
-    out = weighting.Periods(fitted=[item]).referee(1e-9)
+    out = weighting.Periods(fitted=[wave(estimate=direct)]).referee(1e-9)
+    out = out.encode()
     assert out["method"] == "independent_direct_hajek_recalculation"
     assert out["tolerance"] == 1e-9
     assert out["passed"] is True
     record = out["periods"][0]
     assert record["period"] == "2"
     assert record["estimate"] == pytest.approx(direct)
-    assert record["propensity_range"] == [0.2, 0.8]
+    assert record["propensity_range"] == [0.1, 0.9]
     assert record["independent_method"] == "direct_normalized_weighted_means"
-    item["estimate"] = direct + 0.1
-    off = weighting.Periods(fitted=[item]).referee(0.1 - 1e-9)
+    item = wave(estimate=direct + 0.1)
+    off = weighting.Periods(fitted=[item]).referee(0.1 - 1e-9).encode()
     assert off["passed"] is False
     assert off["periods"][0]["absolute_difference"] == pytest.approx(0.1)
 
@@ -681,20 +681,18 @@ def test_a_wave_records_clipping_and_the_subjects():
     )[0]
     first = rows[rows.time == 0]
     found = fitter.wave(first, numpy.int64(0))
-    assert found["period"] == "0"
-    assert found["subjects"] == first["subject_id"].tolist()
-    assert found["clipped_propensity"].min() >= 0.3
-    assert found["clipped_propensity"].max() <= 0.7
-    assert found["fraction_clipped"] == pytest.approx(
-        numpy.mean(found["propensity"] != found["clipped_propensity"])
+    assert found.period == "0"
+    assert found.subjects == tuple(first["subject_id"].tolist())
+    assert found.clipped.min() >= 0.3
+    assert found.clipped.max() <= 0.7
+    assert found.fraction == pytest.approx(
+        numpy.mean(found.propensity != found.clipped)
     )
-    assert found["fraction_clipped"] > 0
+    assert found.fraction > 0
 
 
 def test_the_summary_and_limitations_name_the_method():
-    limits = estimator.Estimator(
-        make_estimand(), declaration.Config(missingness="complete_case")
-    ).qualify(4)
+    limits = report.Scope(missingness="complete_case", dropped=4).encode()
     assert limits["missingness"] == {
         "policy": "complete_case",
         "rows_dropped": 4,

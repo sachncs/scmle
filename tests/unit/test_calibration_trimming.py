@@ -109,8 +109,8 @@ def test_the_default_report_has_no_trimming_record() -> None:
     assert "trimming" not in found.limitations
 
 
-def test_a_default_policy_record_has_no_trimming_key() -> None:
-    assert "trimming" not in sequential.Config().encode()
+def test_a_policy_record_always_names_its_trimming_rule() -> None:
+    assert sequential.Config().encode()["trimming"] == "none"
     assert sequential.Config(trimming="crump").encode()["trimming"] == "crump"
 
 

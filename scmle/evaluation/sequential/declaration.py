@@ -1,15 +1,22 @@
 """The declared estimand and the bounded estimation policy."""
 
+import abc
 import dataclasses
 import logging
 import math
 from typing import Any
 from typing import ClassVar
+from typing import TYPE_CHECKING
 
 import numpy
 
 from scmle.contracts import errors
 from scmle.contracts import records
+
+if TYPE_CHECKING:
+    import pandas
+
+    from scmle.evaluation.sequential.report import Trimming
 
 logger = logging.getLogger(__name__)
 
@@ -43,13 +50,6 @@ MATRIX_NDIM = 2
 FOLDS = 5
 
 
-# Propensity trimming rules `Config.trimming` accepts: none (the default;
-# the positivity check refuses a period whose fitted propensities leave the
-# declared support) or the Crump et al. (2009) optimal rule
-# (`estimator.Crump`).
-TRIMMING = ("none", "crump")
-
-
 REQUIRED_ASSUMPTIONS = frozenset(
     {
         "consistency",
@@ -60,6 +60,72 @@ REQUIRED_ASSUMPTIONS = frozenset(
         "complete_follow_up",
     }
 )
+
+
+class Trimmer(abc.ABC):
+    """A propensity trimming rule, named by `Config.trimming`.
+
+    The rules themselves (`estimator.Untrimmed`, `estimator.Crump`) read the
+    panel and fit propensities; this base lives with the policy so that
+    `Config` checks a name against the registry the rules fill. The package
+    imports the estimator, so every rule is registered before a policy is
+    built.
+
+    Attributes:
+        name: The `Config.trimming` value that selects the rule.
+        rules: Each rule's class by name, registered by `__init_subclass__`.
+    """
+
+    name: ClassVar[str] = ""
+    rules: ClassVar[dict[str, type["Trimmer"]]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a rule under its name.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        Trimmer.rules[cls.name] = cls
+
+    @classmethod
+    def of(cls, name: str) -> "Trimmer":
+        """The rule `Config.trimming` names.
+
+        Args:
+            name: A value `Config` accepts for `trimming`.
+
+        Returns:
+            The rule.
+
+        Raises:
+            InputError: If no rule is registered under the name.
+        """
+        if name not in cls.rules:
+            logger.debug("refused trimming rule %s", name)
+            raise errors.InputError(
+                f"trimming must be one of {', '.join(cls.rules)}"
+            )
+        return cls.rules[name]()
+
+    @abc.abstractmethod
+    def restrict(
+        self,
+        prepared: "pandas.DataFrame",
+        estimand: "Estimand",
+        policy: "Config",
+    ) -> "tuple[pandas.DataFrame, Trimming | None]":
+        """Drops the subjects the rule puts outside the overlap band.
+
+        Args:
+            prepared: The prepared panel.
+            estimand: Names the columns and the two regimes.
+            policy: Supplies the fit and subject minimums.
+
+        Returns:
+            The kept panel and the trimming record, None when the rule
+            drops nothing by construction.
+        """
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -178,7 +244,7 @@ class Config:
             (0, 1).
         clip: Positivity bound in (0, 0.5); fitted denominator
             propensities must lie within
-            `[propensity_clip, 1 - propensity_clip]`.
+            `[clip, 1 - clip]`.
         weight: Finite cap, greater than 1, applied to the
             cumulative stabilized weight.
         missingness: Either "reject" (any missing value is an error) or
@@ -196,13 +262,13 @@ class Config:
             regime mean and its independent recomputation that still counts
             as agreement; a larger difference is recorded in the reference
             record and does not raise.
-        trimming: A rule of `TRIMMING`. "none" (the default) analyses every
-            subject; "crump" first drops the subjects whose fitted chance
-            of continuing either regime, in some period, lies outside that
-            period's Crump et al. (2009) band `[a, 1 - a]`
-            (`estimator.Crump.select`) and then fits on the
-            rest, so the contrast is that of a population defined by the
-            covariate history, as the estimation's limitations state.
+        trimming: A rule registered with `Trimmer`. "none" (the default)
+            analyses every subject; "crump" first drops the subjects whose
+            fitted chance of continuing either regime, in some period, lies
+            outside that period's Crump et al. (2009) band `[a, 1 - a]`
+            (`estimator.Crump.select`) and then fits on the rest, so the
+            contrast is that of a population defined by the covariate
+            history, as the estimation's limitations state.
         current: The one schema version the kind reads and writes.
         spelling: Field names to the stored keys.
     """
@@ -242,24 +308,17 @@ class Config:
         """
         if not 0.0 < self.confidence < 1.0:
             raise errors.InputError(
-                "confidence_level must lie strictly between 0 and 1"
+                "confidence must lie strictly between 0 and 1"
             )
         if not 0.0 < self.clip < PROPENSITY_CLIP_CEILING:
-            raise errors.InputError(
-                "propensity_clip must lie strictly between 0 and 0.5"
-            )
+            raise errors.InputError("clip must lie strictly between 0 and 0.5")
         if not math.isfinite(self.weight) or self.weight <= 1.0:
-            raise errors.InputError(
-                "maximum_weight must be finite and greater than 1"
-            )
+            raise errors.InputError("weight must be finite and greater than 1")
         if self.missingness not in ("reject", "complete_case"):
             raise errors.InputError(
                 "missingness must be reject or complete_case"
             )
-        if self.trimming not in TRIMMING:
-            raise errors.InputError(
-                f"trimming must be one of {', '.join(TRIMMING)}"
-            )
+        Trimmer.of(self.trimming)
         seed: object = self.seed  # may be a non-integer at runtime
         if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
             raise errors.InputError("seed must be a non-negative integer")
@@ -275,12 +334,12 @@ class Config:
         """
         for name, value in (
             ("tolerance", self.tolerance),
-            ("reference_tolerance", self.reference),
+            ("reference", self.reference),
         ):
             if not math.isfinite(float(value)) or value <= 0.0:
                 raise errors.InputError(f"{name} must be positive and finite")
         counts: tuple[tuple[str, object], ...] = (
-            ("max_iterations", self.iterations),
+            ("iterations", self.iterations),
             ("minimum_subjects", self.minimum_subjects),
             ("minimum_arm_rows", self.minimum_arm_rows),
         )
@@ -316,12 +375,6 @@ class Config:
         """Returns JSON-compatible policy metadata.
 
         Returns:
-            The policy fields keyed by field name. `trimming` is written
-            only when a rule is chosen, so a default policy, and every
-            record written before the option existed, reads and digests
-            as before.
+            The policy fields keyed by field name, `trimming` included.
         """
-        fields = dataclasses.asdict(self)
-        if self.trimming == TRIMMING[0]:
-            del fields["trimming"]
-        return self.spelling.write(fields)
+        return self.spelling.write(dataclasses.asdict(self))

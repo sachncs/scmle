@@ -3,6 +3,7 @@
 import dataclasses
 import logging
 from typing import Any
+from typing import TYPE_CHECKING
 
 import numpy
 from scipy import special
@@ -11,6 +12,9 @@ from scipy import stats
 from scmle.contracts import errors
 from scmle.evaluation.sequential.declaration import Config
 from scmle.evaluation.sequential.declaration import MATRIX_NDIM
+
+if TYPE_CHECKING:
+    import scmle.evaluation.longitudinal.declaration
 
 logger = logging.getLogger(__name__)
 
@@ -57,15 +61,19 @@ class Logit:
         cls,
         covariates: numpy.ndarray,
         treatment: numpy.ndarray,
-        policy: Config,
+        policy: "Config | scmle.evaluation.longitudinal.declaration.Config",
     ) -> "Logit":
         """Fits the ridge-logistic propensity by bounded Newton steps.
+
+        The sequential and the longitudinal estimators both fit their
+        propensities here, each under its own policy.
 
         Args:
             covariates: Two-dimensional matrix, subjects by features,
                 without an intercept column; one is added.
             treatment: Treatment indicator per subject (0 or 1).
-            policy: Supplies the iteration limit and convergence tolerance.
+            policy: A sequential or longitudinal policy; supplies the
+                iteration limit and convergence tolerance.
 
         Returns:
             The fitted model, with each subject's fitted probability and
@@ -214,12 +222,18 @@ class Weights:
     def kish(self) -> float:
         """Returns the Kish effective sample size of the weights.
 
+        The weights are read as floats first, so integer weights neither
+        overflow nor round. Every estimator that reports an effective
+        sample size (sequential, longitudinal, the shift weights, the causal
+        and decision estimators) calls this one.
+
         Returns:
             The squared sum of the weights divided by the sum of their
             squares, or 0.0 when the sum of squares is not positive.
         """
-        total = float(numpy.sum(self.values))
-        squared = float(numpy.sum(self.values**2))
+        values = numpy.asarray(self.values, dtype=float)
+        total = float(numpy.sum(values))
+        squared = float(numpy.sum(values**2))
         if squared <= 0.0:
             return 0.0
         return total**2 / squared

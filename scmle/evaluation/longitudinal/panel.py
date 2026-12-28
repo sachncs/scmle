@@ -1,12 +1,8 @@
 """Validates and prepares the long-format panel before estimation."""
 
 import dataclasses
-import datetime
-import hashlib
 import itertools
-import json
 import logging
-from typing import Any
 
 import numpy
 import pandas
@@ -14,13 +10,17 @@ import pandas
 from scmle.contracts import errors
 from scmle.evaluation.longitudinal.declaration import Config
 from scmle.evaluation.longitudinal.declaration import Estimand
+from scmle.evaluation.sequential.panel import Frame
 
 logger = logging.getLogger(__name__)
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True, eq=False)
-class Panel:
+class Panel(Frame):
     """A long-format panel with the estimand that declares its columns.
+
+    The frame digest (`imprint`) and the period labels (`label`) are those
+    of `sequential.panel.Frame`.
 
     Attributes:
         frame: Long-format panel, one row per subject and period; the
@@ -29,7 +29,6 @@ class Panel:
             covariate columns.
     """
 
-    frame: pandas.DataFrame
     estimand: Estimand
 
     def conform(self) -> list[str]:
@@ -236,58 +235,3 @@ class Panel:
                     f"covariate {name!r} varies within a subject despite the "
                     "no_time_varying_covariates assumption"
                 )
-
-    @staticmethod
-    def label(value: Any) -> str:
-        """Converts a pandas/numpy time value to a stable JSON label.
-
-        Args:
-            value: A time value from the time column.
-
-        Returns:
-            The ISO 8601 text for a timestamp, date, or datetime, otherwise
-            `str` of the value with NumPy scalars unwrapped first.
-        """
-        if isinstance(value, pandas.Timestamp):
-            return value.isoformat()
-        if isinstance(value, (datetime.date, datetime.datetime)):
-            return value.isoformat()
-        if isinstance(value, numpy.generic):
-            value = value.item()
-        return str(value)
-
-    def imprint(self) -> str:
-        """Returns a deterministic digest of the frame.
-
-        Returns:
-            The hexadecimal SHA-256 digest covering the column names,
-            dtypes, shape, and hashed row values including the index.
-
-        Raises:
-            ValueError: If the frame values cannot be hashed.
-        """
-        frame = self.frame
-        try:
-            values = (
-                pandas.util.hash_pandas_object(frame, index=True)
-                .to_numpy()
-                .tobytes()
-            )
-        except (TypeError, ValueError) as error:
-            raise errors.InputError(
-                "frame values must be hashable for fingerprinting"
-            ) from error
-        descriptor = json.dumps(
-            {
-                "columns": [str(column) for column in frame.columns],
-                "dtypes": [str(dtype) for dtype in frame.dtypes],
-                "shape": list(frame.shape),
-            },
-            sort_keys=True,
-            separators=(",", ":"),
-        ).encode("utf-8")
-        digest = hashlib.sha256()
-        digest.update(len(descriptor).to_bytes(8, "big"))
-        digest.update(descriptor)
-        digest.update(values)
-        return digest.hexdigest()
