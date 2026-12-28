@@ -2,6 +2,7 @@
 
 import dataclasses
 import itertools
+import logging
 import operator
 from typing import Any
 from typing import ClassVar
@@ -16,8 +17,10 @@ from scmle.contracts import qualification
 from scmle.contracts import records
 from scmle.runtime import randomness
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True, slots=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Curve:
     """Joint test of the whole specification curve against permuted targets.
 
@@ -52,95 +55,103 @@ class Curve:
         """
         return self.spelling.write(dataclasses.asdict(self))
 
+    @staticmethod
+    def summarize(
+        pair: estimation.Pair, grid: multiverse.Grid
+    ) -> tuple[float, float]:
+        """Summarises the specification curve.
 
-def summarize(
-    x: numpy.ndarray, y: numpy.ndarray, grid: multiverse.Grid
-) -> tuple[float, float]:
-    """Summarises the specification curve.
+        Specifications with fewer than `MIN_PAIRS` pairs, or a constant
+        feature or target, are left out.
 
-    Specifications with fewer than `MIN_PAIRS` pairs, or a constant feature
-    or target, are left out.
+        Args:
+            pair: The feature (NaN where missing) and target codes.
+            grid: The specifications.
 
-    Args:
-        x: Feature values, NaN where missing.
-        y: Target codes, one per row.
-        grid: The specifications.
+        Returns:
+            (median absolute Spearman rho, share of specifications with
+            p <= `SIGNIFICANCE`). Both are 0 when no specification is usable.
+        """
+        effects, flags = [], []
+        for spec in grid.specs:
+            prepared = pair.prepare(spec)
+            feature, target = prepared.feature, prepared.target
+            if (
+                len(feature) < estimation.MIN_PAIRS
+                or numpy.ptp(feature) == 0.0
+                or numpy.ptp(target) == 0.0
+            ):
+                continue
+            outcome = bivariate.Spearman().calculate(feature, target)
+            effects.append(abs(outcome.effect))
+            flags.append(outcome.p <= estimation.SIGNIFICANCE)
+        if not effects:
+            return 0.0, 0.0
+        return float(numpy.median(effects)), float(numpy.mean(flags))
 
-    Returns:
-        (median absolute Spearman rho, share of specifications with
-        p <= `SIGNIFICANCE`). Both are 0 when no specification is usable.
-    """
-    rows = len(x)
-    positions = numpy.arange(rows)
-    effects, flags = [], []
-    for spec in grid.specs:
-        px, py = estimation.prepare(x, y, positions, rows, spec)
-        if (
-            len(px) < estimation.MIN_PAIRS
-            or numpy.ptp(px) == 0.0
-            or numpy.ptp(py) == 0.0
-        ):
-            continue
-        outcome = bivariate.Spearman().calculate(px, py)
-        effects.append(abs(outcome.effect))
-        flags.append(outcome.p <= estimation.SIGNIFICANCE)
-    if not effects:
-        return 0.0, 0.0
-    return float(numpy.median(effects)), float(numpy.mean(flags))
+    @classmethod
+    def specify(
+        cls,
+        pair: estimation.Pair,
+        grid: multiverse.Grid,
+        seed: int,
+        finding: str,
+        *,
+        permutations: int,
+        strata: numpy.ndarray | None = None,
+    ) -> "Curve":
+        """Specification-curve test by permuting the target within strata.
 
+        The permutation is exact under exchangeability within strata (global
+        when `strata` is None); clustered or temporal data must pass strata.
 
-def specify(
-    x: numpy.ndarray,
-    y: numpy.ndarray,
-    grid: multiverse.Grid,
-    seed: int,
-    finding: str,
-    *,
-    permutations: int,
-    strata: numpy.ndarray | None = None,
-) -> Curve:
-    """Specification-curve test by permuting the target within strata.
+        Args:
+            pair: The feature (NaN where missing) and target codes.
+            grid: The specifications.
+            seed: Run seed.
+            finding: Name of the finding, part of the permutation stream's
+                name.
+            permutations: Number of permuted curves.
+            strata: Labels within which the target is permuted, or None.
 
-    The permutation is exact under exchangeability within strata (global
-    when `strata` is None); clustered or temporal data must pass strata.
+        Returns:
+            The observed curve statistics and their permutation p-values, each
+            ``(1 + #{permuted >= observed}) / (permutations + 1)``.
 
-    Args:
-        x: Feature values, NaN where missing.
-        y: Target codes, one per row.
-        grid: The specifications.
-        seed: Run seed.
-        finding: Name of the finding, part of the permutation stream's name.
-        permutations: Number of permuted curves. A value that is not an
-            integer of at least 1 raises `ValueError`.
-        strata: Labels within which the target is permuted, or None.
-
-    Returns:
-        The observed curve statistics and their permutation p-values, each
-        ``(1 + #{permuted >= observed}) / (permutations + 1)``.
-    """
-    qualification.Field(name="permutations").count(permutations, minimum=1)
-    median, share = summarize(x, y, grid)
-    rng = randomness.Stream(
-        seed=seed, component=f"f6.curve.{finding}", index=0
-    ).spawn()
-    curves = list(
-        map(
-            operator.call,
-            itertools.repeat(
-                lambda: summarize(
-                    x, controls.Shuffle(rng=rng, strata=strata).permute(y), grid
+        Raises:
+            InputError: If `permutations` is not an integer of at least 1.
+        """
+        qualification.Field(name="permutations").count(permutations, minimum=1)
+        median, share = cls.summarize(pair, grid)
+        rng = randomness.Stream(
+            seed=seed, component=f"f6.curve.{finding}", index=0
+        ).spawn()
+        curves = list(
+            map(
+                operator.call,
+                itertools.repeat(
+                    lambda: cls.summarize(
+                        dataclasses.replace(
+                            pair,
+                            target=controls.Shuffle(
+                                rng=rng, strata=strata
+                            ).permute(pair.target),
+                        ),
+                        grid,
+                    ),
+                    permutations,
                 ),
-                permutations,
-            ),
+            )
         )
-    )
-    medians = [curve[0] for curve in curves]
-    shares = [curve[1] for curve in curves]
-    return Curve(
-        permutations,
-        median,
-        share,
-        (1.0 + sum(m >= median - 1e-12 for m in medians))
-        / (permutations + 1.0),
-        (1.0 + sum(s >= share - 1e-12 for s in shares)) / (permutations + 1.0),
-    )
+        medians = [curve[0] for curve in curves]
+        shares = [curve[1] for curve in curves]
+        logger.debug("curve test over %d permutations", permutations)
+        return cls(
+            permutations=permutations,
+            median=median,
+            significant=share,
+            p_median=(1.0 + sum(m >= median - 1e-12 for m in medians))
+            / (permutations + 1.0),
+            p_share=(1.0 + sum(s >= share - 1e-12 for s in shares))
+            / (permutations + 1.0),
+        )
