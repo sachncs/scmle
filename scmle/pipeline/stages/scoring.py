@@ -189,9 +189,10 @@ def choose(
 ) -> tuple[Any, records.Layout | None]:
     """Optimizes the binary decision threshold on out-of-fold predictions.
 
-    Only development data is used (`scmle.decision.threshold.choose`): each
-    validation row is scored by a model that never saw it, so the locked
-    test set stays untouched.
+    Only development data is used
+    (`scmle.decision.threshold.Chooser.choose`): each validation row is
+    scored by a model that never saw it, so the locked test set stays
+    untouched.
 
     Args:
         board: Run board holding the split and the selected trial.
@@ -231,8 +232,10 @@ def choose(
     adapter = board.services.registry.get(selected.model)
     plan = partition.profile.plan
     seed = board.services.spec.validation.seed
-    return scmle.decision.threshold.choose(
-        fitted,
+    chooser = scmle.decision.threshold.Chooser(
+        fitted=fitted, charter=chartered, seed=seed
+    )
+    return chooser.choose(
         lambda: strategy.build(
             plan,
             adapter,
@@ -244,6 +247,4 @@ def choose(
         (split.features, split.target),
         split.manifest.folds,
         decision,
-        chartered,
-        seed,
     )

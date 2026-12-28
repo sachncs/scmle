@@ -138,7 +138,7 @@ class Decision(Part):
 
     Attributes:
         threshold: The decision threshold chosen on development data
-            (`scmle.decision.threshold.choose`), or None.
+            (`scmle.decision.threshold.Chooser.choose`), or None.
         benefit: The net benefit of the chartered rule on the released
             rows, or None.
         claim: Hash of the coverage claim pledged before the rows opened,

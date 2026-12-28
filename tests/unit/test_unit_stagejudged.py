@@ -380,8 +380,11 @@ def test_the_threshold_is_chosen_on_development_rows_only(objective):
         built.append(1)
         return linear_model.LogisticRegression()
 
-    wrapped, description = scmle.decision.threshold.choose(
-        fitted, build, (features, target), folds, settings, None, 0
+    chooser = scmle.decision.threshold.Chooser(
+        fitted=fitted, charter=None, seed=0
+    )
+    wrapped, description = chooser.choose(
+        build, (features, target), folds, settings
     )
     assert len(built) == len(folds)
     probabilities, positions = thresholds.Folds(pairs=folds).heldout(

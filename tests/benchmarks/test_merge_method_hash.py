@@ -15,7 +15,7 @@ def test_f11_writes_each_threshold_gate_its_method_hash(monkeypatch):
     names = dict.fromkeys(f11_certify.RUNNERS, (runner, 2))
     monkeypatch.setattr(f11_certify, "RUNNERS", names)
     document = f11_certify.certify_all()
-    methods = threshold.fingerprint()
+    methods = threshold.Thresholding.fingerprint()
     for key in threshold.GATES:
         assert document["gates"][key]["method_hash"] == methods[key]
 

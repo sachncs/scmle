@@ -332,7 +332,9 @@ def test_without_a_charter_there_are_no_slices_or_decision_layer():
 def test_freeze_needs_a_decision_layer():
     charter = types.SimpleNamespace(decision=None, costs=object())
     with pytest.raises(errors.ScmleError, match="no decision layer"):
-        threshold.freeze(None, None, None, charter, 0, 0)
+        threshold.Chooser(fitted=None, charter=charter, seed=0).freeze(
+            None, None, 0
+        )
 
 
 def test_no_threshold_is_chosen_outside_binary_tasks():

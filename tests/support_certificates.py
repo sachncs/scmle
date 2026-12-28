@@ -9,8 +9,8 @@ copies the shipped stores to a temporary folder, points
 `scmle.certificates.DIRECTORY` at it, and writes current, passing
 certificates for the framing selective-labels screen
 (`baseline.Selectivity.authority`)
-and the f11 gates A1 and A1c (`threshold.fingerprint`). For the loop it
-writes, at each read, a certificate for gates H1 and H2 measured under the
+and the f11 gates A1 and A1c (`threshold.Thresholding.fingerprint`). For
+the loop it writes, at each read, a certificate for gates H1 and H2 measured under the
 reading policy's own settings, so the real reader (`warrant.examine`) still
 runs and checks hashes and settings.
 
@@ -93,7 +93,7 @@ def fixture_certified(tmp_path, monkeypatch):
     shutil.copytree(scmle.certificates.DIRECTORY, folder)
     monkeypatch.setattr(scmle.certificates, "DIRECTORY", folder)
     framing(folder)
-    gates(folder, threshold.STORE, threshold.fingerprint(), {})
+    gates(folder, threshold.STORE, threshold.Thresholding.fingerprint(), {})
     module = scmle.governance.loop.warrant
     reader = module.examine
 
