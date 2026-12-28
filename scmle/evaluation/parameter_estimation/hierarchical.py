@@ -536,7 +536,8 @@ class Moments(Hierarchical, hierarchy="moment_gls"):
             The random-slope reference when a slope is declared, else the
             random-intercept one.
         """
-        coefficients, ignored, ignored, variance, intercept, effects = fitted
+        coefficients = fitted[0]
+        variance, intercept, effects = fitted[3:]
         if self.policy.slope is not None:
             return audit.slope(
                 self.policy.slope, variance, effects, coefficients
