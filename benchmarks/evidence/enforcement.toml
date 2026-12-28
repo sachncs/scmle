@@ -32,16 +32,15 @@ falsifies = "the record-purity hypothesis is never formed, so `body` is not flag
 [[probe.edit]]
 path = "scmle/assurance/admissibility/screen/hypotheses.py"
 old = '''        pure = Recorded(flags=recorded).assay()
-        found = [
-            Pending(
+        found: list[Pending] = [
+            Pure(
                 feature=name,
-                mechanism=PURITY,
                 observed=float(pure(codes[None, :])[0]),
                 statistic=pure,
                 binned=True,
             )
         ]'''
-new = "        found = []"
+new = "        found: list[Pending] = []"
 
 [[probe]]
 doc = "docs/API_STABILITY.md"
@@ -65,16 +64,15 @@ falsifies = "the record-purity hypothesis is never formed"
 [[probe.edit]]
 path = "scmle/assurance/admissibility/screen/hypotheses.py"
 old = '''        pure = Recorded(flags=recorded).assay()
-        found = [
-            Pending(
+        found: list[Pending] = [
+            Pure(
                 feature=name,
-                mechanism=PURITY,
                 observed=float(pure(codes[None, :])[0]),
                 statistic=pure,
                 binned=True,
             )
         ]'''
-new = "        found = []"
+new = "        found: list[Pending] = []"
 
 [[probe]]
 doc = "docs/ARCHITECTURE.md"

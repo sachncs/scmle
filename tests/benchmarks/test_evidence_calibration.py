@@ -495,8 +495,8 @@ CALIBRATED = (
     "monitoring/sequential_tests.py:Mixture",
     "monitoring/sequential_tests.py:Confidence",
     "monitoring/sequential_tests.py:Comparison",
-    "decision/anytime.py:bound",
-    "admissibility/leakage/__init__.py:condition",
+    "decision/anytime.py:Stream.bound",
+    "admissibility/leakage/conditional.py:Conditional.condition",
     "admissibility/screen/fitting.py:Bootstrap.temper",
     "admissibility/screen/association.py:Recorded.dominance",
 )
