@@ -96,10 +96,10 @@ def test_an_empty_shadow_has_nothing_to_report(good, weak):
 def arm_of(model, frame):
     features = frame.drop(columns="y")
     return abtest.Arm(
-        numpy.asarray(model.predict(features)),
-        frame.y.to_numpy(),
-        numpy.asarray(model.predict_proba(features)),
-        numpy.asarray(model.classes),
+        predictions=numpy.asarray(model.predict(features)),
+        outcomes=frame.y.to_numpy(),
+        probabilities=numpy.asarray(model.predict_proba(features)),
+        classes=numpy.asarray(model.classes),
     )
 
 
@@ -107,7 +107,9 @@ def test_a_clearly_better_treatment_is_adopted(good, weak):
     control = arm_of(weak, traffic(1500, seed=10))
     treatment = arm_of(good, traffic(1500, seed=11))
 
-    result = abtest.compare(tasks.Task.BINARY, "roc_auc", control, treatment)
+    result = abtest.Comparison.compare(
+        tasks.Task.BINARY, "roc_auc", control, treatment
+    )
 
     assert result.decision == "adopt" and result.interval[0] > 0
 
@@ -116,7 +118,9 @@ def test_a_clearly_worse_treatment_is_kept_out(good, weak):
     control = arm_of(good, traffic(1500, seed=12))
     treatment = arm_of(weak, traffic(1500, seed=13))
 
-    result = abtest.compare(tasks.Task.BINARY, "roc_auc", control, treatment)
+    result = abtest.Comparison.compare(
+        tasks.Task.BINARY, "roc_auc", control, treatment
+    )
 
     assert result.decision == "keep" and result.interval[1] < 0
 
@@ -125,7 +129,9 @@ def test_identical_models_are_inconclusive(good):
     control = arm_of(good, traffic(1200, seed=14))
     treatment = arm_of(good, traffic(1200, seed=15))
 
-    result = abtest.compare(tasks.Task.BINARY, "roc_auc", control, treatment)
+    result = abtest.Comparison.compare(
+        tasks.Task.BINARY, "roc_auc", control, treatment
+    )
 
     assert result.decision == "inconclusive"
 
@@ -134,7 +140,9 @@ def test_too_few_requests_never_decide(good, weak):
     control = arm_of(weak, traffic(60, seed=16))
     treatment = arm_of(good, traffic(60, seed=17))
 
-    result = abtest.compare(tasks.Task.BINARY, "roc_auc", control, treatment)
+    result = abtest.Comparison.compare(
+        tasks.Task.BINARY, "roc_auc", control, treatment
+    )
 
     assert result.decision == "inconclusive"
 

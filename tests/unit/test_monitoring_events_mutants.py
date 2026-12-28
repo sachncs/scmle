@@ -220,7 +220,7 @@ def test_a_failure_without_event_ids_still_gets_a_request_id(tmp_path):
 
 def test_log_observability_does_nothing_without_a_policy(tmp_path):
     log = events.Journal(tmp_path / "p.jsonl")
-    log.log(make_bundle(), "r", 0.0, "success", input_fingerprint=None)
+    log.log(make_bundle(), "r", 0.0, "success", digest=None)
     assert not log.sidecar.exists()
 
 
@@ -231,8 +231,8 @@ def test_the_error_category_and_latency_are_recorded(tmp_path):
         "r1",
         0.0,
         "error",
-        input_fingerprint="fp",
-        error_category="OSError",
+        digest="fp",
+        category="OSError",
     )
     (record,) = records(log.sidecar)
     assert record["error"] == "OSError"
@@ -298,18 +298,18 @@ def test_retention_keeps_every_event_when_the_policy_is_not_expired(tmp_path):
 
 
 def test_inference_timestamp_accepts_only_inference_objects():
-    parsed = events.moment(
+    parsed = events.Journal.moment(
         '{"type":"inference","timestamp":"2026-10-18T10:00:00+00:00"}'
     )
     assert parsed.isoformat() == "2026-10-18T10:00:00+00:00"
     with pytest.raises(ValueError, match="must be JSON objects"):
-        events.moment("[1]")
+        events.Journal.moment("[1]")
     with pytest.raises(ValueError, match="must have type inference"):
-        events.moment('{"type":"error","timestamp":"x"}')
+        events.Journal.moment('{"type":"error","timestamp":"x"}')
     with pytest.raises(ValueError, match="must have type inference"):
-        events.moment('{"timestamp":"2026-10-18T10:00:00+00:00"}')
+        events.Journal.moment('{"timestamp":"2026-10-18T10:00:00+00:00"}')
     with pytest.raises(ValueError, match=r"event\.timestamp"):
-        events.moment('{"type":"inference","timestamp":"nope"}')
+        events.Journal.moment('{"type":"inference","timestamp":"nope"}')
 
 
 def test_outcomes_are_logged_in_order_and_joined_by_event_id(tmp_path):
@@ -350,6 +350,6 @@ def test_a_later_record_replaces_an_earlier_one_for_the_same_event(tmp_path):
 
 
 def test_to_plain_unwraps_numpy_scalars_only():
-    assert type(events.unwrap(numpy.float64(1.5))) is float
-    assert events.unwrap("text") == "text"
-    assert events.unwrap(None) is None
+    assert type(events.Journal.unwrap(numpy.float64(1.5))) is float
+    assert events.Journal.unwrap("text") == "text"
+    assert events.Journal.unwrap(None) is None

@@ -4,6 +4,7 @@ from collections.abc import Callable
 import dataclasses
 import functools
 import itertools
+import logging
 import math
 import operator
 from typing import Any
@@ -18,6 +19,8 @@ import scmle.contracts.metrics
 from scmle.evaluation import bootstrap
 from scmle.evaluation import metrics
 
+logger = logging.getLogger(__name__)
+
 BOOTSTRAPS = 300
 MIN_ROWS = 30
 # Share of the planned resamples that must be scorable for an interval.
@@ -26,7 +29,7 @@ MIN_ROWS = 30
 KEPT = 0.5
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Comparison:
     """Outcome of comparing two models on the same labeled rows.
 
@@ -53,35 +56,6 @@ class Comparison:
     better: float
     decision: str
     dropped: int = 0
-
-
-def rate(
-    metric: scmle.contracts.metrics.Metric,
-    target: pandas.Series,
-    positive: Any,
-    bundle: scmle.artifacts.bundle.Bundle,
-    view: pandas.DataFrame,
-    rows: numpy.ndarray,
-) -> float:
-    """Scores a model on a subset of the rows.
-
-    Args:
-        metric: The metric.
-        target: The outcomes of all rows.
-        positive: The positive label, if the task has one.
-        bundle: The model.
-        view: The model's input frame.
-        rows: Positions of the rows to score.
-
-    Returns:
-        The metric value on those rows.
-    """
-    return metric.score(
-        bundle.pipeline,
-        view.iloc[rows].reset_index(drop=True),
-        target.iloc[rows].reset_index(drop=True),
-        positive,
-    )
 
 
 class Referee:
@@ -113,11 +87,41 @@ class Referee:
             ConfigError: If the models solve different tasks.
         """
         if champion.schema.task != challenger.schema.task:
+            logger.debug("comparison refused: the models solve different tasks")
             raise errors.ConfigError("models were trained for different tasks")
         self.champion = champion
         self.challenger = challenger
         self.bootstraps = bootstraps
         self.seed = seed
+
+    @staticmethod
+    def rate(
+        metric: scmle.contracts.metrics.Metric,
+        target: pandas.Series,
+        positive: Any,
+        bundle: scmle.artifacts.bundle.Bundle,
+        view: pandas.DataFrame,
+        rows: numpy.ndarray,
+    ) -> float:
+        """Scores a model on a subset of the rows.
+
+        Args:
+            metric: The metric.
+            target: The outcomes of all rows.
+            positive: The positive label, if the task has one.
+            bundle: The model.
+            view: The model's input frame.
+            rows: Positions of the rows to score.
+
+        Returns:
+            The metric value on those rows.
+        """
+        return metric.score(
+            bundle.pipeline,
+            view.iloc[rows].reset_index(drop=True),
+            target.iloc[rows].reset_index(drop=True),
+            positive,
+        )
 
     def compare(
         self,
@@ -153,7 +157,7 @@ class Referee:
         challenger_view = self.challenger.prepare(frame)
         sign = 1.0 if metric.maximize else -1.0
         score = functools.partial(
-            rate, metric, target, metrics.Repertoire.positive(target, task)
+            self.rate, metric, target, metrics.Repertoire.positive(target, task)
         )
         everything = numpy.arange(len(target))
         champion_score = score(self.champion, champion_view, everything)
@@ -170,6 +174,13 @@ class Referee:
             if scant
             else numpy.percentile(samples, [2.5, 97.5])
         )
+        decision = "promote" if not scant and low > 0 else "keep"
+        logger.info(
+            "champion-challenger on %s: %s (%d resamples dropped)",
+            metric.name,
+            decision,
+            self.bootstraps - len(samples),
+        )
         return Comparison(
             metric=metric.name,
             rows=len(target),
@@ -178,7 +189,7 @@ class Referee:
             advantage=sign * (challenger_score - champion_score),
             interval=(float(low), float(high)),
             better=(math.nan if scant else float((samples > 0).mean())),
-            decision="promote" if not scant and low > 0 else "keep",
+            decision=decision,
             dropped=self.bootstraps - len(samples),
         )
 
@@ -201,6 +212,7 @@ class Referee:
         """
         known = outcomes.reset_index(drop=True).notna().to_numpy()
         if known.sum() < MIN_ROWS:
+            logger.debug("comparison refused: too few labelled rows")
             raise errors.ConfigError(
                 f"need at least {MIN_ROWS} labeled rows to compare models"
             )

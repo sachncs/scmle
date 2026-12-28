@@ -12,6 +12,7 @@ import numpy
 import pandas
 import pytest
 
+from scmle.assurance.robustness import shift
 from scmle.monitoring import labels
 from scmle.monitoring import sequential_tests
 from scmle.monitoring import spending
@@ -25,21 +26,21 @@ OBS = [0.3, 0.9, 0.1, 0.7, 0.5, 0.8, 0.2, 0.6, 0.95, 0.4, 0.85, 0.15]
 @pytest.mark.parametrize("bad", [-0.01, 1.01, numpy.nan, numpy.inf])
 def test_validate_unit_names_the_argument_and_the_range(bad):
     with pytest.raises(ValueError, match="x must be finite and within"):
-        sequential_tests.validate(bad, "x")
-    assert sequential_tests.validate([0.0, 1.0], "x").tolist() == [
+        sequential_tests.Betting.validate(bad, "x")
+    assert sequential_tests.Betting.validate([0.0, 1.0], "x").tolist() == [
         0.0,
         1.0,
     ]
-    assert sequential_tests.validate(0.5, "x").dtype == numpy.float64
+    assert sequential_tests.Betting.validate(0.5, "x").dtype == numpy.float64
 
 
 def test_validate_unit_checks_each_side_of_the_range_on_its_own():
     with pytest.raises(ValueError):
-        sequential_tests.validate([0.5, -0.1], "x")
+        sequential_tests.Betting.validate([0.5, -0.1], "x")
     with pytest.raises(ValueError):
-        sequential_tests.validate([0.5, 1.1], "x")
+        sequential_tests.Betting.validate([0.5, 1.1], "x")
     with pytest.raises(ValueError):
-        sequential_tests.validate([0.5, numpy.nan], "x")
+        sequential_tests.Betting.validate([0.5, numpy.nan], "x")
 
 
 @pytest.mark.parametrize(
@@ -107,7 +108,7 @@ def test_a_betting_test_reproduces_its_recorded_state():
     )
     assert record["peak"] == pytest.approx(0.3519764231571782, rel=1e-12)
     assert not test.crossed and not test.surpassed
-    assert test.e_value == pytest.approx(numpy.exp(record["log_capital"]))
+    assert test.evidence == pytest.approx(numpy.exp(record["log_capital"]))
 
 
 def test_the_less_direction_bets_the_other_way_with_its_own_cap():
@@ -316,7 +317,7 @@ def test_a_paired_process_maps_gaps_to_unit_bets_through_the_scale():
     assert process.test.null == pytest.approx(0.525)
     for gap in [0.5, -1.0, 2.0, 0.1]:
         process.ingest(gap)
-    assert process.e_value == pytest.approx(0.5870451355145232, rel=1e-12)
+    assert process.evidence == pytest.approx(0.5870451355145232, rel=1e-12)
     assert process.test.count == 4
     assert process.margin == 0.1 and process.scale == 2.0
 
@@ -324,7 +325,7 @@ def test_a_paired_process_maps_gaps_to_unit_bets_through_the_scale():
 def test_paired_losses_are_compared_as_first_minus_second():
     process = sequential_tests.Comparison(0.0, 0.05)
     process.update(numpy.array([0.5, 1.0]), numpy.array([0.0, 0.5]))
-    assert process.e_value == pytest.approx(0.625, rel=1e-12)
+    assert process.evidence == pytest.approx(0.625, rel=1e-12)
 
 
 @pytest.mark.parametrize(
@@ -405,67 +406,85 @@ def test_the_promotion_sequence_accepts_fractions_and_floats():
 
 
 def test_a_window_of_zero_is_allowed_and_a_negative_one_is_not():
-    assert labels.matured(2, 2, 0)
-    assert not labels.matured(3, 2, 0)
+    assert labels.Estimate.matured(2, 2, 0)
+    assert not labels.Estimate.matured(3, 2, 0)
     with pytest.raises(ValueError, match="window must not be negative"):
-        labels.matured(0, 1, -1)
+        labels.Estimate.matured(0, 1, -1)
 
 
 def test_classify_needs_a_positive_epsilon_for_propensity_and_audit():
     seen = numpy.array([True, False])
     pi = numpy.array([0.5, 0.5])
     flags = numpy.array([True, False])
-    assert labels.classify(seen, pi, flags, 0.0) is labels.Mechanism.UNVERIFIED
     assert (
-        labels.classify(seen, pi, flags, 0.5)
+        labels.Mechanism.classify(seen, pi, flags, 0.0)
+        is labels.Mechanism.UNVERIFIED
+    )
+    assert (
+        labels.Mechanism.classify(seen, pi, flags, 0.5)
         is labels.Mechanism.LOGGED_PROPENSITY
     )
-    assert labels.classify(seen, pi, flags, 0.6) is labels.Mechanism.AUDIT_SLICE
     assert (
-        labels.classify(seen, None, flags, 0.1) is labels.Mechanism.AUDIT_SLICE
+        labels.Mechanism.classify(seen, pi, flags, 0.6)
+        is labels.Mechanism.AUDIT_SLICE
     )
     assert (
-        labels.classify(seen, None, numpy.array([False, False]), 0.1)
+        labels.Mechanism.classify(seen, None, flags, 0.1)
+        is labels.Mechanism.AUDIT_SLICE
+    )
+    assert (
+        labels.Mechanism.classify(seen, None, numpy.array([False, False]), 0.1)
         is labels.Mechanism.UNVERIFIED
     )
-    assert labels.classify(seen, None, None, 0.1) is labels.Mechanism.UNVERIFIED
     assert (
-        labels.classify(seen, numpy.array([0.5, numpy.nan]), None, 0.1)
+        labels.Mechanism.classify(seen, None, None, 0.1)
         is labels.Mechanism.UNVERIFIED
     )
     assert (
-        labels.classify(numpy.array([True, True]), None, None, 0.0)
+        labels.Mechanism.classify(
+            seen, numpy.array([0.5, numpy.nan]), None, 0.1
+        )
+        is labels.Mechanism.UNVERIFIED
+    )
+    assert (
+        labels.Mechanism.classify(numpy.array([True, True]), None, None, 0.0)
         is labels.Mechanism.COMPLETE
     )
 
 
 def test_estimates_check_alignment_range_and_report_counts():
     with pytest.raises(ValueError, match="aligned and non-empty"):
-        labels.weigh(numpy.zeros(0), numpy.zeros(0, bool), None, None, 0.0)
+        labels.Estimate.weigh(
+            numpy.zeros(0), numpy.zeros(0, bool), None, None, 0.0
+        )
     with pytest.raises(ValueError, match="aligned and non-empty"):
-        labels.weigh(numpy.zeros(2), numpy.zeros(3, bool), None, None, 0.0)
-    estimate = labels.weigh(
+        labels.Estimate.weigh(
+            numpy.zeros(2), numpy.zeros(3, bool), None, None, 0.0
+        )
+    estimate = labels.Estimate.weigh(
         numpy.array([0.5]), numpy.array([True]), None, None, 0.0
     )
     assert (estimate.cases, estimate.labelled) == (1, 1)
     with pytest.raises(ValueError, match="propensity must be aligned"):
-        labels.weigh(
+        labels.Estimate.weigh(
             numpy.zeros(2), numpy.ones(2, bool), numpy.ones(3), None, 0.1
         )
     with pytest.raises(ValueError, match="audit must be aligned"):
-        labels.weigh(
+        labels.Estimate.weigh(
             numpy.zeros(2), numpy.ones(2, bool), None, numpy.ones(3, bool), 0.1
         )
     for bad in (-0.1, 1.1, numpy.nan):
         with pytest.raises(ValueError, match="finite and within"):
-            labels.weigh(
+            labels.Estimate.weigh(
                 numpy.array([bad, 0.5]), numpy.ones(2, bool), None, None, 0.0
             )
-    labels.weigh(numpy.array([0.0, 1.0]), numpy.ones(2, bool), None, None, 0.0)
+    labels.Estimate.weigh(
+        numpy.array([0.0, 1.0]), numpy.ones(2, bool), None, None, 0.0
+    )
 
 
 def test_signed_estimates_allow_negative_differences_down_to_minus_the_bound():
-    ok = labels.weigh(
+    ok = labels.Estimate.weigh(
         numpy.array([-2.0, 2.0, 0.0]),
         numpy.ones(3, bool),
         None,
@@ -477,7 +496,7 @@ def test_signed_estimates_allow_negative_differences_down_to_minus_the_bound():
     assert ok.mean == 0.0 and ok.scale == 2.0
     for bad in (-2.1, 2.1):
         with pytest.raises(ValueError):
-            labels.weigh(
+            labels.Estimate.weigh(
                 numpy.array([bad]),
                 numpy.ones(1, bool),
                 None,
@@ -487,11 +506,13 @@ def test_signed_estimates_allow_negative_differences_down_to_minus_the_bound():
                 signed=True,
             )
     with pytest.raises(ValueError):
-        labels.weigh(numpy.array([-0.1]), numpy.ones(1, bool), None, None, 0.0)
+        labels.Estimate.weigh(
+            numpy.array([-0.1]), numpy.ones(1, bool), None, None, 0.0
+        )
 
 
 def test_an_unverified_batch_reports_cases_zero_labelled_and_its_bound():
-    estimate = labels.weigh(
+    estimate = labels.Estimate.weigh(
         numpy.array([numpy.nan, numpy.nan, 0.5]),
         numpy.array([False, False, True]),
         None,
@@ -500,26 +521,41 @@ def test_an_unverified_batch_reports_cases_zero_labelled_and_its_bound():
         bound=3.0,
     )
     assert estimate == labels.Estimate(
-        labels.Mechanism.UNVERIFIED, 3, 0, None, None, 3.0
+        mechanism=labels.Mechanism.UNVERIFIED,
+        cases=3,
+        labelled=0,
+        mean=None,
+        scaled=None,
+        scale=3.0,
     )
 
 
 def test_complete_and_weighted_estimates_report_their_fields():
-    complete = labels.weigh(
+    complete = labels.Estimate.weigh(
         numpy.array([0.5, 1.0]), numpy.ones(2, bool), None, None, 0.0, bound=2.0
     )
     assert complete == labels.Estimate(
-        labels.Mechanism.COMPLETE, 2, 2, 0.75, 0.375, 2.0
+        mechanism=labels.Mechanism.COMPLETE,
+        cases=2,
+        labelled=2,
+        mean=0.75,
+        scaled=0.375,
+        scale=2.0,
     )
     loss = numpy.array([1.0, 0.0, 1.0, 0.0])
     seen = numpy.array([True, True, False, False])
-    weighted = labels.weigh(
+    weighted = labels.Estimate.weigh(
         loss, seen, numpy.array([0.5, 0.5, 0.25, 0.25]), None, 0.25
     )
     assert weighted == labels.Estimate(
-        labels.Mechanism.LOGGED_PROPENSITY, 4, 2, 0.5, 0.125, 4.0
+        mechanism=labels.Mechanism.LOGGED_PROPENSITY,
+        cases=4,
+        labelled=2,
+        mean=0.5,
+        scaled=0.125,
+        scale=4.0,
     )
-    audit = labels.weigh(
+    audit = labels.Estimate.weigh(
         numpy.array([1.0, 1.0, 0.0, 0.0]),
         numpy.array([True, True, True, False]),
         None,
@@ -527,12 +563,17 @@ def test_complete_and_weighted_estimates_report_their_fields():
         0.5,
     )
     assert audit == labels.Estimate(
-        labels.Mechanism.AUDIT_SLICE, 4, 2, 0.5, 0.25, 2.0
+        mechanism=labels.Mechanism.AUDIT_SLICE,
+        cases=4,
+        labelled=2,
+        mean=0.5,
+        scaled=0.25,
+        scale=2.0,
     )
 
 
 def test_a_scaled_estimate_never_exceeds_one():
-    estimate = labels.weigh(
+    estimate = labels.Estimate.weigh(
         numpy.ones(2), numpy.ones(2, bool), numpy.array([0.1, 0.1]), None, 0.5
     )
     assert estimate.scaled <= 1.0
@@ -541,22 +582,29 @@ def test_a_scaled_estimate_never_exceeds_one():
 def test_randomization_check_reports_its_counts_and_level():
     flags = numpy.zeros(1000, bool)
     flags[:100] = True
-    ok = labels.randomization(flags, 0.1)
+    ok = labels.Uniformity.test(flags, 0.1)
     assert (ok.audited, ok.cases, ok.rate) == (100, 1000, 0.1)
     assert ok.passed and ok.p_value > 0.9
     flags[:300] = True
-    bad = labels.randomization(flags, 0.1)
+    bad = labels.Uniformity.test(flags, 0.1)
     assert not bad.passed and bad.p_value < 1e-6
     for rate in (0.0, 1.0):
         with pytest.raises(ValueError, match="rate must be strictly between"):
-            labels.randomization(flags, rate)
-    tolerant = labels.randomization(flags, 0.1, alpha=1e-300)
+            labels.Uniformity.test(flags, rate)
+    tolerant = labels.Uniformity.test(flags, 0.1, alpha=1e-300)
     assert tolerant.passed == (tolerant.p_value > 1e-300)
 
 
 def test_the_stream_mechanism_is_the_weakest_of_its_batches():
     def batch(mechanism):
-        return labels.Estimate(mechanism, 1, 1, 0.0, 0.0, 1.0)
+        return labels.Estimate(
+            mechanism=mechanism,
+            cases=1,
+            labelled=1,
+            mean=0.0,
+            scaled=0.0,
+            scale=1.0,
+        )
 
     order = [
         labels.Mechanism.COMPLETE,
@@ -564,18 +612,20 @@ def test_the_stream_mechanism_is_the_weakest_of_its_batches():
         labels.Mechanism.AUDIT_SLICE,
         labels.Mechanism.UNVERIFIED,
     ]
-    assert labels.worst([]) is labels.Mechanism.COMPLETE
+    assert labels.Mechanism.worst([]) is labels.Mechanism.COMPLETE
     for index, weakest in enumerate(order):
         mixed = [batch(order[0]), batch(weakest), batch(order[index // 2])]
-        assert labels.worst(mixed) is weakest
+        assert labels.Mechanism.worst(mixed) is weakest
     assert (
-        labels.worst([batch(order[2]), batch(order[1]), batch(order[2])])
+        labels.Mechanism.worst(
+            [batch(order[2]), batch(order[1]), batch(order[2])]
+        )
         is order[2]
     )
 
 
 def test_permits_action_is_false_only_for_unverified():
-    assert [labels.actionable(m) for m in labels.Mechanism] == [
+    assert [m.actionable for m in labels.Mechanism] == [
         True,
         True,
         True,
@@ -589,11 +639,16 @@ def test_the_feedback_verdict_threshold_is_five_percent_inclusive():
         def __init__(self, p_value):
             self.p_value = p_value
 
-    assert labels.assessment(0.3, Result(0.05)) == "loop_detected"
-    assert labels.assessment(0.3, Result(0.0501)) == "no_loop_detected"
-    assert labels.assessment(0.3, Result(None)) == "no_loop_detected"
-    assert labels.assessment(0.3, None) == labels.UNVERIFIED
-    assert labels.assessment(0.0, Result(0.0)) == labels.UNVERIFIED
+    assert labels.Loop(rate=0.3, check=Result(0.05)).verdict == "loop_detected"
+    assert (
+        labels.Loop(rate=0.3, check=Result(0.0501)).verdict
+        == "no_loop_detected"
+    )
+    assert (
+        labels.Loop(rate=0.3, check=Result(None)).verdict == "no_loop_detected"
+    )
+    assert labels.Loop(rate=0.3, check=None).verdict == labels.UNVERIFIED
+    assert labels.Loop(rate=0.0, check=Result(0.0)).verdict == labels.UNVERIFIED
     assert "randomized bypass slice" in labels.FEEDBACK_UNVERIFIED
 
 
@@ -666,15 +721,19 @@ def test_a_gap_a_hair_beyond_the_scale_is_still_within_the_tolerance():
 def test_a_propensity_one_epsilon_below_the_floor_is_still_logged():
     seen = numpy.array([True, False])
     floor = 0.5 - 1e-12
-    mechanism = labels.classify(seen, numpy.array([floor, 0.5]), None, 0.5)
+    mechanism = labels.Mechanism.classify(
+        seen, numpy.array([floor, 0.5]), None, 0.5
+    )
     assert mechanism is labels.Mechanism.LOGGED_PROPENSITY
-    below = labels.classify(seen, numpy.array([0.5 - 1e-9, 0.5]), None, 0.5)
+    below = labels.Mechanism.classify(
+        seen, numpy.array([0.5 - 1e-9, 0.5]), None, 0.5
+    )
     assert below is labels.Mechanism.UNVERIFIED
 
 
 def test_unobserved_losses_never_enter_the_weighted_total():
     seen = numpy.array([True, False, True])
-    weighted = labels.weigh(
+    weighted = labels.Estimate.weigh(
         numpy.array([0.5, numpy.nan, 0.25]),
         seen,
         numpy.array([0.5, 0.5, 0.5]),
@@ -687,18 +746,22 @@ def test_unobserved_losses_never_enter_the_weighted_total():
 def test_randomization_is_judged_strictly_above_the_level():
     flags = numpy.zeros(200, bool)
     flags[:30] = True
-    p_value = labels.randomization(flags, 0.1).p_value
-    assert not labels.randomization(flags, 0.1, alpha=p_value).passed
-    assert labels.randomization(flags, 0.1, alpha=p_value / 2).passed
+    p_value = labels.Uniformity.test(flags, 0.1).p_value
+    assert not labels.Uniformity.test(flags, 0.1, alpha=p_value).passed
+    assert labels.Uniformity.test(flags, 0.1, alpha=p_value / 2).passed
 
 
 def test_the_bypass_test_passes_its_permutations_and_level_on():
     rng = numpy.random.default_rng(0)
     bypass = pandas.DataFrame({"z": rng.normal(size=60)})
     model = pandas.DataFrame({"z": rng.normal(0.3, 1, size=60)})
-    default = labels.circularity(bypass, model, seed=1)
-    few = labels.circularity(bypass, model, seed=1, permutations=19)
-    loose = labels.circularity(bypass, model, seed=1, alpha=0.999)
+    default = shift.Kernel(seed=1, permutations=199, alpha=0.05).test(
+        model, bypass
+    )
+    few = shift.Kernel(seed=1, permutations=19, alpha=0.05).test(model, bypass)
+    loose = shift.Kernel(seed=1, permutations=199, alpha=0.999).test(
+        model, bypass
+    )
     assert default.p_value * 200 == pytest.approx(round(default.p_value * 200))
     assert few.p_value * 20 == pytest.approx(round(few.p_value * 20))
     assert default.decision != loose.decision
@@ -760,50 +823,50 @@ def test_every_error_message_is_exact():
         lambda: sequential_tests.Comparison(0.0, 0.05).ingest(2.0),
     )
     raises_exactly(
-        "window must not be negative", lambda: labels.matured(0, 0, -1)
+        "window must not be negative", lambda: labels.Estimate.matured(0, 0, -1)
     )
     raises_exactly(
         "loss and observed must be aligned and non-empty",
-        lambda: labels.weigh(
+        lambda: labels.Estimate.weigh(
             numpy.zeros(2), numpy.ones(3, bool), None, None, 0.0
         ),
     )
     raises_exactly(
         "propensity must be aligned with the cases",
-        lambda: labels.weigh(
+        lambda: labels.Estimate.weigh(
             numpy.zeros(2), numpy.ones(2, bool), numpy.ones(3), None, 0.1
         ),
     )
     raises_exactly(
         "audit must be aligned with the cases",
-        lambda: labels.weigh(
+        lambda: labels.Estimate.weigh(
             numpy.zeros(2), numpy.ones(2, bool), None, numpy.ones(3, bool), 0.1
         ),
     )
     raises_exactly(
         "observed losses must be finite and within [0, bound]",
-        lambda: labels.weigh(
+        lambda: labels.Estimate.weigh(
             numpy.array([2.0]), numpy.ones(1, bool), None, None, 0.0
         ),
     )
     raises_exactly(
         "rate must be strictly between 0 and 1",
-        lambda: labels.randomization(numpy.ones(3, bool), 1.0),
+        lambda: labels.Uniformity.test(numpy.ones(3, bool), 1.0),
     )
     raises_exactly(
         "x must be finite and within [0, 1]",
-        lambda: sequential_tests.validate(2, "x"),
+        lambda: sequential_tests.Betting.validate(2, "x"),
     )
 
 
 def test_inputs_are_converted_to_floats_and_masks_to_booleans():
-    assert sequential_tests.validate([0, 1], "x").dtype == numpy.float64
+    assert sequential_tests.Betting.validate([0, 1], "x").dtype == numpy.float64
     test = sequential_tests.Betting(Fraction(2, 5), "greater", 0.1)
     assert test.null.dtype == numpy.float64
     assert sequential_tests.Mixture(
         Fraction(2, 5), "greater", 0.1
     ).null.dtype == (numpy.float64)
-    estimate = labels.weigh(
+    estimate = labels.Estimate.weigh(
         numpy.array([1.0, 0.0, 0.5]), [1, 1, 1], None, None, 0.0
     )
     assert estimate.labelled == 3 and estimate.mean == pytest.approx(0.5)

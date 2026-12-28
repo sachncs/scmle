@@ -10,6 +10,7 @@ import datetime
 import hashlib
 import itertools
 import json
+import logging
 import operator
 import os
 import pathlib
@@ -28,8 +29,10 @@ from scmle.contracts import events
 from scmle.contracts import observability
 import scmle.monitoring.observability
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Served:
     """One served prediction.
 
@@ -50,7 +53,7 @@ class Served:
     probability: float | None = None
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Outcome:
     """The true outcome for an earlier prediction.
 
@@ -65,62 +68,11 @@ class Outcome:
     actual: Any
 
 
-def moment(line: str) -> datetime.datetime:
-    """Reads the timestamp of one observability sidecar line.
-
-    Args:
-        line: One JSON line of the sidecar.
-
-    Returns:
-        The record's `timestamp`, parsed.
-
-    Raises:
-        ValueError: If the record is not a JSON object of type `inference`.
-    """
-    record = json.loads(line)
-    if not isinstance(record, dict):
-        raise errors.InputError("observability records must be JSON objects")
-    if record.get("type") != "inference":
-        raise errors.InputError(
-            "observability records must have type inference"
-        )
-    return scmle.monitoring.observability.parse(
-        str(record["timestamp"]), "event.timestamp"
-    )
-
-
-def fingerprint(frame: pandas.DataFrame) -> str:
-    """Digest of the prepared input rows for the observability sidecar.
-
-    Args:
-        frame: The prepared rows.
-
-    Returns:
-        The SHA-256 of the row hashes; for rows pandas cannot hash, that of
-        their JSON, prefixed ``json:`` so the two schemes never compare.
-    """
-    scheme = ""
-    try:
-        payload = (
-            pandas.util.hash_pandas_object(frame, index=False)
-            .to_numpy(dtype="uint64")
-            .tobytes()
-        )
-    except (TypeError, ValueError):
-        # handled: the fallback scheme is named in the fingerprint, so a
-        # JSON fingerprint is never compared with a row-hash one
-        scheme = "json:"
-        payload = frame.to_json(
-            orient="split", date_format="iso", default_handler=str
-        ).encode("utf-8")
-    return scheme + hashlib.sha256(payload).hexdigest()
-
-
-class Journal:
-    """Append-only JSONL log of predictions and outcomes.
+class Telemetry:
+    """The redacted observability sidecar beside a prediction log.
 
     Attributes:
-        path: The JSONL file.
+        path: The JSONL prediction log the sidecar sits beside.
         policy: Policy enabling the redacted sidecar, if any.
         run: Serving-run identity used in observability events, if given.
     """
@@ -145,10 +97,215 @@ class Journal:
         self.policy = policy
         self.run = run
 
+    @staticmethod
+    def moment(line: str) -> datetime.datetime:
+        """Reads the timestamp of one observability sidecar line.
+
+        Args:
+            line: One JSON line of the sidecar.
+
+        Returns:
+            The record's `timestamp`, parsed.
+
+        Raises:
+            ValueError: If the record is not a JSON object of type `inference`.
+        """
+        record = json.loads(line)
+        if not isinstance(record, dict):
+            logger.debug("sidecar line refused: not a JSON object")
+            raise errors.InputError(
+                "observability records must be JSON objects"
+            )
+        if record.get("type") != "inference":
+            logger.debug("sidecar line refused: not an inference record")
+            raise errors.InputError(
+                "observability records must have type inference"
+            )
+        return scmle.monitoring.observability.Evaluation.parse(
+            str(record["timestamp"]), "event.timestamp"
+        )
+
+    @staticmethod
+    def fingerprint(frame: pandas.DataFrame) -> str:
+        """Digest of the prepared input rows for the observability sidecar.
+
+        Args:
+            frame: The prepared rows.
+
+        Returns:
+            The SHA-256 of the row hashes; for rows pandas cannot hash, that of
+            their JSON, prefixed ``json:`` so the two schemes never compare.
+        """
+        scheme = ""
+        try:
+            payload = (
+                pandas.util.hash_pandas_object(frame, index=False)
+                .to_numpy(dtype="uint64")
+                .tobytes()
+            )
+        except (TypeError, ValueError):
+            # handled: the fallback scheme is named in the fingerprint, so a
+            # JSON fingerprint is never compared with a row-hash one
+            scheme = "json:"
+            payload = frame.to_json(
+                orient="split", date_format="iso", default_handler=str
+            ).encode("utf-8")
+        return scheme + hashlib.sha256(payload).hexdigest()
+
     @property
     def sidecar(self) -> pathlib.Path:
         """The path of the redacted sidecar, next to the prediction log."""
         return self.path.with_suffix(".observability.jsonl")
+
+    def log(
+        self,
+        bundle: scmle.artifacts.bundle.Bundle,
+        request: str,
+        started: float,
+        outcome: str,
+        *,
+        digest: str | None,
+        category: str | None = None,
+    ) -> None:
+        """Writes one redacted inference event when telemetry is enabled.
+
+        Args:
+            bundle: Serving model.
+            request: Identifier of the request.
+            started: `time.perf_counter()` reading when the request began.
+            outcome: `success` or `error`.
+            digest: Digest of the input rows, or None.
+            category: Name of the error type for a failure.
+        """
+        if self.policy is None:
+            return
+        model = bundle.info.files.get(
+            scmle.artifacts.bundle.MODEL_FILE, bundle.info.version
+        )
+        event = observability.Inference(
+            request=request,
+            run=self.run or bundle.info.version,
+            model_fingerprint=model,
+            outcome=outcome,
+            latency=(time.perf_counter() - started) * 1000.0,
+            timestamp=events.Event.stamp(),
+            fingerprint=digest,
+            category=category,
+            fields=self.policy.fields,
+        )
+        durability.disk.append(
+            self.sidecar,
+            json.dumps(
+                {"type": "inference", **event.encode()},
+                ensure_ascii=True,
+                separators=(",", ":"),
+            )
+            + "\n",
+        )
+
+    def purge(self, observed_at: str | None = None) -> dict[str, Any]:
+        """Atomically remove redacted events older than the policy window.
+
+        The raw prediction log is intentionally untouched. Retention applies
+        only to the redacted observability sidecar, and malformed evidence
+        aborts before replacement so an operator never receives a silently
+        truncated log. Appends to the sidecar wait while the rewrite runs, so
+        none is lost to the replaced file.
+
+        Args:
+            observed_at: Evaluation time as an ISO-8601 timestamp with timezone;
+                the current time if None.
+
+        Returns:
+            The evaluation time, the cutoff and the number of events retained
+            and removed.
+        """
+        with durability.disk.latch(self.sidecar):
+            return self.prune(observed_at)
+
+    def prune(self, observed_at: str | None) -> dict[str, Any]:
+        """Rewrites the sidecar while holding its lock.
+
+        Args:
+            observed_at: Evaluation time as an ISO-8601 timestamp with timezone;
+                the current time if None.
+
+        Returns:
+            The evaluation time, the cutoff and the number of events retained
+            and removed (0 and 0 if there is no sidecar).
+
+        Raises:
+            ValueError: If no observability policy is set, or a sidecar record
+                is not a JSON object of type `inference`.
+        """
+        if self.policy is None:
+            raise errors.InputError(
+                "retention enforcement requires an observability policy"
+            )
+        observed_text = observed_at or events.Event.stamp()
+        observed_timestamp = scmle.monitoring.observability.Evaluation.parse(
+            observed_text, "observed_at"
+        )
+        cutoff = observed_timestamp - datetime.timedelta(
+            days=self.policy.retention
+        )
+        path = self.sidecar
+        if not path.exists():
+            return {
+                "observed_at": observed_text,
+                "cutoff": cutoff.isoformat(),
+                "retained": 0,
+                "removed": 0,
+            }
+        descriptor, temporary_name = tempfile.mkstemp(
+            prefix=f".{path.name}.", dir=path.parent
+        )
+        retained = 0
+        removed = 0
+        try:
+            with os.fdopen(
+                descriptor, "w", encoding="utf-8", newline="\n"
+            ) as handle:
+                with path.open(encoding="utf-8") as source:
+                    for line in source:
+                        timestamp = self.moment(line)
+                        if timestamp < cutoff:
+                            removed += 1
+                            continue
+                        handle.write(line)
+                        retained += 1
+                handle.flush()
+                os.fsync(handle.fileno())
+            pathlib.Path(temporary_name).replace(path)
+            durability.disk.flush(path.parent)
+        except BaseException:
+            pathlib.Path(temporary_name).unlink(missing_ok=True)
+            raise
+        return {
+            "observed_at": observed_text,
+            "cutoff": cutoff.isoformat(),
+            "retained": retained,
+            "removed": removed,
+        }
+
+
+class Journal(Telemetry):
+    """Append-only JSONL log of predictions and outcomes.
+
+    The redacted sidecar and its retention come from `Telemetry`.
+    """
+
+    @staticmethod
+    def unwrap(value: Any) -> Any:
+        """Converts numpy scalars to plain Python values.
+
+        Args:
+            value: Any value.
+
+        Returns:
+            `value.item()` if it has one, otherwise the value unchanged.
+        """
+        return value.item() if hasattr(value, "item") else value
 
     def append(self, kind: str, record: dict[str, Any]) -> None:
         """Appends one typed record.
@@ -206,19 +363,13 @@ class Journal:
                 ids[0] if ids else uuid.uuid4().hex,
                 started,
                 "error",
-                input_fingerprint=None,
-                error_category=type(error).__name__,
+                digest=None,
+                category=type(error).__name__,
             )
             raise
-        input_fingerprint = fingerprint(frame)
-        for event_id in ids:
-            self.log(
-                bundle,
-                event_id,
-                started,
-                "success",
-                input_fingerprint=input_fingerprint,
-            )
+        digest = self.fingerprint(frame)
+        for event in ids:
+            self.log(bundle, event, started, "success", digest=digest)
         logged = []
         for row, event_id in enumerate(ids):
             event = Served(
@@ -229,143 +380,12 @@ class Journal:
                     str(k): (None if pandas.isna(v) else v)
                     for k, v in frame.iloc[row].to_dict().items()
                 },
-                prediction=unwrap(predictions[row]),
+                prediction=self.unwrap(predictions[row]),
                 probability=probabilities[row],
             )
             self.append("prediction", dataclasses.asdict(event))
             logged.append(event)
         return logged
-
-    def log(
-        self,
-        bundle: scmle.artifacts.bundle.Bundle,
-        request_id: str,
-        started: float,
-        outcome: str,
-        *,
-        input_fingerprint: str | None,
-        error_category: str | None = None,
-    ) -> None:
-        """Writes one redacted inference event when telemetry is enabled.
-
-        Args:
-            bundle: Serving model.
-            request_id: Identifier of the request.
-            started: `time.perf_counter()` reading when the request began.
-            outcome: `success` or `error`.
-            input_fingerprint: Digest of the input rows, or None.
-            error_category: Name of the error type for a failure.
-        """
-        if self.policy is None:
-            return
-        model_fingerprint = bundle.info.files.get(
-            scmle.artifacts.bundle.MODEL_FILE, bundle.info.version
-        )
-        event = observability.Inference(
-            request=request_id,
-            run=self.run or bundle.info.version,
-            model_fingerprint=model_fingerprint,
-            outcome=outcome,
-            latency=(time.perf_counter() - started) * 1000.0,
-            timestamp=events.Event.stamp(),
-            fingerprint=input_fingerprint,
-            category=error_category,
-            fields=self.policy.fields,
-        )
-        durability.disk.append(
-            self.sidecar,
-            json.dumps(
-                {"type": "inference", **event.encode()},
-                ensure_ascii=True,
-                separators=(",", ":"),
-            )
-            + "\n",
-        )
-
-    def purge(self, observed_at: str | None = None) -> dict[str, Any]:
-        """Atomically remove redacted events older than the policy window.
-
-        The raw prediction log is intentionally untouched. Retention applies
-        only to the redacted observability sidecar, and malformed evidence
-        aborts before replacement so an operator never receives a silently
-        truncated log. Appends to the sidecar wait while the rewrite runs, so
-        none is lost to the replaced file.
-
-        Args:
-            observed_at: Evaluation time as an ISO-8601 timestamp with timezone;
-                the current time if None.
-
-        Returns:
-            The evaluation time, the cutoff and the number of events retained
-            and removed.
-        """
-        with durability.disk.latch(self.sidecar):
-            return self.prune(observed_at)
-
-    def prune(self, observed_at: str | None) -> dict[str, Any]:
-        """Rewrites the sidecar while holding its lock.
-
-        Args:
-            observed_at: Evaluation time as an ISO-8601 timestamp with timezone;
-                the current time if None.
-
-        Returns:
-            The evaluation time, the cutoff and the number of events retained
-            and removed (0 and 0 if there is no sidecar).
-
-        Raises:
-            ValueError: If no observability policy is set, or a sidecar record
-                is not a JSON object of type `inference`.
-        """
-        if self.policy is None:
-            raise errors.InputError(
-                "retention enforcement requires an observability policy"
-            )
-        observed_text = observed_at or events.Event.stamp()
-        observed_timestamp = scmle.monitoring.observability.parse(
-            observed_text, "observed_at"
-        )
-        cutoff = observed_timestamp - datetime.timedelta(
-            days=self.policy.retention
-        )
-        path = self.sidecar
-        if not path.exists():
-            return {
-                "observed_at": observed_text,
-                "cutoff": cutoff.isoformat(),
-                "retained": 0,
-                "removed": 0,
-            }
-        descriptor, temporary_name = tempfile.mkstemp(
-            prefix=f".{path.name}.", dir=path.parent
-        )
-        retained = 0
-        removed = 0
-        try:
-            with os.fdopen(
-                descriptor, "w", encoding="utf-8", newline="\n"
-            ) as handle:
-                with path.open(encoding="utf-8") as source:
-                    for line in source:
-                        timestamp = moment(line)
-                        if timestamp < cutoff:
-                            removed += 1
-                            continue
-                        handle.write(line)
-                        retained += 1
-                handle.flush()
-                os.fsync(handle.fileno())
-            pathlib.Path(temporary_name).replace(path)
-            durability.disk.flush(path.parent)
-        except BaseException:
-            pathlib.Path(temporary_name).unlink(missing_ok=True)
-            raise
-        return {
-            "observed_at": observed_text,
-            "cutoff": cutoff.isoformat(),
-            "retained": retained,
-            "removed": removed,
-        }
 
     def record(self, outcomes: dict[str, Any]) -> list[Outcome]:
         """Logs outcomes that became known.
@@ -378,7 +398,11 @@ class Journal:
         """
         logged = []
         for event_id, actual in outcomes.items():
-            event = Outcome(event_id, events.Event.stamp(), unwrap(actual))
+            event = Outcome(
+                event_id=event_id,
+                timestamp=events.Event.stamp(),
+                actual=self.unwrap(actual),
+            )
             self.append("outcome", dataclasses.asdict(event))
             logged.append(event)
         return logged
@@ -410,15 +434,3 @@ class Journal:
             [outcomes.get(i, numpy.nan) for i in ids], index=ids
         )
         return features, predicted, actual
-
-
-def unwrap(value: Any) -> Any:
-    """Converts numpy scalars to plain Python values.
-
-    Args:
-        value: Any value.
-
-    Returns:
-        `value.item()` if it has one, otherwise the value unchanged.
-    """
-    return value.item() if hasattr(value, "item") else value

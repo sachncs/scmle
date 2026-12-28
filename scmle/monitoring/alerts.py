@@ -7,6 +7,7 @@ import datetime
 import hashlib
 import http
 import json
+import logging
 import os
 from pathlib import Path
 import time
@@ -20,12 +21,14 @@ from scmle import durability
 from scmle.contracts import errors
 from scmle.contracts import records
 
+logger = logging.getLogger(__name__)
+
 
 class DeliveryError(RuntimeError):
     """A sink could not deliver an alert after its bounded retry budget."""
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Alert:
     """One operator-facing alert bound to evidence.
 
@@ -152,7 +155,7 @@ class Alert:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Delivery:
     """Auditable outcome of one sink delivery attempt.
 
@@ -199,6 +202,30 @@ class Delivery:
             A dict of all fields, with the written keys.
         """
         return self.spelling.write(dataclasses.asdict(self))
+
+    @classmethod
+    def stamp(
+        cls, alert: Alert, status: str, attempts: int, reason: str
+    ) -> "Delivery":
+        """Builds the outcome of delivering an alert, observed now.
+
+        Args:
+            alert: The alert.
+            status: `delivered`, `failed` or `deduplicated`.
+            attempts: Delivery attempts made.
+            reason: One sentence explaining the status.
+
+        Returns:
+            The outcome, stamped with the current UTC time.
+        """
+        return cls(
+            alert=alert.identifier,
+            route=alert.route,
+            status=status,
+            attempts=attempts,
+            reason=reason,
+            observed=datetime.datetime.now(datetime.UTC).isoformat(),
+        )
 
 
 class Sink(abc.ABC):
@@ -254,12 +281,12 @@ class Jsonl(Sink):
                 os.fsync(stream.fileno())
             durability.disk.flush(self.path.parent)
         return Delivery(
-            alert.identifier,
-            alert.route,
-            "delivered",
-            1,
-            "local journal append committed",
-            delivered_at,
+            alert=alert.identifier,
+            route=alert.route,
+            status="delivered",
+            attempts=1,
+            reason="local journal append committed",
+            observed=delivered_at,
         )
 
 
@@ -282,7 +309,7 @@ class Pager(Sink):
         timeout: float = 5.0,
         attempts: int = 3,
         backoff: float = 0.1,
-        allow_insecure_localhost: bool = False,
+        loopback: bool = False,
     ) -> None:
         """Validates the bounded webhook delivery policy.
 
@@ -293,7 +320,7 @@ class Pager(Sink):
             attempts: Most delivery attempts.
             backoff: Base delay between attempts; the wait grows with
                 the attempt number and is capped at one second.
-            allow_insecure_localhost: Allow plain HTTP to a loopback host.
+            loopback: Allow plain HTTP to a loopback host.
 
         Raises:
             ValueError: If the URL is not HTTPS (or allowed loopback HTTP), the
@@ -303,9 +330,7 @@ class Pager(Sink):
         parsed = parse.urlparse(url)
         if parsed.scheme != "https":
             local = parsed.hostname in {"127.0.0.1", "localhost", "::1"}
-            if not (
-                allow_insecure_localhost and parsed.scheme == "http" and local
-            ):
+            if not (loopback and parsed.scheme == "http" and local):
                 raise errors.InputError("webhook URL must use HTTPS")
         if timeout <= 0 or attempts < 1 or backoff < 0:
             raise errors.InputError(
@@ -333,7 +358,7 @@ class Pager(Sink):
         headers = {"Content-Type": "application/json"}
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
-        last_reason = "webhook did not respond"
+        reason = "webhook did not respond"
         for attempt in range(1, self.attempts + 1):
             request = urllib.request.Request(  # noqa: S310 -- the scheme is validated in the constructor
                 self.url, data=body, headers=headers, method="POST"
@@ -349,28 +374,31 @@ class Pager(Sink):
                         <= status
                         < http.HTTPStatus.MULTIPLE_CHOICES
                     ):
-                        return Delivery(
-                            alert.identifier,
-                            alert.route,
+                        return Delivery.stamp(
+                            alert,
                             "delivered",
                             attempt,
                             f"webhook returned HTTP {status}",
-                            datetime.datetime.now(datetime.UTC).isoformat(),
                         )
-                    last_reason = f"webhook returned HTTP {status}"
+                    reason = f"webhook returned HTTP {status}"
             except (
                 urllib.error.HTTPError,
                 urllib.error.URLError,
                 TimeoutError,
             ) as error:
-                # handled: failure kept as last_reason; DeliveryError after
+                # handled: failure kept as reason; DeliveryError after
                 # retries
-                last_reason = f"webhook delivery failed: {type(error).__name__}"
+                reason = f"webhook delivery failed: {type(error).__name__}"
+                logger.warning(
+                    "webhook attempt %d failed: %s",
+                    attempt,
+                    type(error).__name__,
+                )
             if attempt < self.attempts and self.backoff:
                 time.sleep(min(self.backoff * attempt, 1.0))
         raise DeliveryError(
             f"alert {alert.identifier} was not delivered after "
-            f"{self.attempts} attempts: {last_reason}"
+            f"{self.attempts} attempts: {reason}"
         )
 
 
@@ -432,23 +460,14 @@ class Dispatcher:
         """
         previous = self.delivered()
         if alert.identifier in previous:
-            return Delivery(
-                alert.identifier,
-                alert.route,
-                "deduplicated",
-                0,
-                "successful delivery already recorded",
-                datetime.datetime.now(datetime.UTC).isoformat(),
+            logger.info("alert already delivered; deduplicated")
+            return Delivery.stamp(
+                alert, "deduplicated", 0, "successful delivery already recorded"
             )
         sink = self.sinks.get(alert.route)
         if sink is None:
-            delivery = Delivery(
-                alert.identifier,
-                alert.route,
-                "failed",
-                0,
-                "no sink is configured for the alert route",
-                datetime.datetime.now(datetime.UTC).isoformat(),
+            delivery = Delivery.stamp(
+                alert, "failed", 0, "no sink is configured for the alert route"
             )
         else:
             try:
@@ -456,15 +475,9 @@ class Dispatcher:
             except DeliveryError as error:
                 # handled: delivery error becomes journaled 'failed'
                 # Delivery
-                delivery = Delivery(
-                    alert.identifier,
-                    alert.route,
-                    "failed",
-                    0,
-                    str(error),
-                    datetime.datetime.now(datetime.UTC).isoformat(),
-                )
+                delivery = Delivery.stamp(alert, "failed", 0, str(error))
         self.append(alert, delivery)
+        logger.info("alert delivery %s", delivery.status)
         return delivery
 
     def delivered(self) -> set[str]:
@@ -472,8 +485,7 @@ class Dispatcher:
 
         Returns:
             The IDs of alerts whose journal record has status `delivered`; empty
-            if there is no journal. A record written before the keys were
-            renamed names its alert `alert_id`.
+            if there is no journal.
         """
         if not self.journal.exists():
             return set()
@@ -481,10 +493,7 @@ class Dispatcher:
         for line in self.journal.read_text(encoding="utf-8").splitlines():
             record = json.loads(line)
             if record.get("delivery", {}).get("status") == "delivered":
-                alert = record["alert"]
-                successful.add(
-                    str(alert.get("identifier", alert.get("alert_id")))
-                )
+                successful.add(str(record["alert"]["identifier"]))
         return successful
 
     def append(self, alert: Alert, delivery: Delivery) -> None:

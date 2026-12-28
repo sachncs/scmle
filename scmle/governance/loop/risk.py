@@ -6,6 +6,7 @@ from typing import Any
 import numpy
 import pandas
 
+from scmle.assurance.robustness import shift
 from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.governance import deployment_ledger
@@ -41,7 +42,7 @@ class Risk(desk.Desk):
         keep = numpy.ones(len(observed), dtype=bool) if mask is None else mask
         propensity = record["propensity"]
         audit = record["audit"]
-        return labels.weigh(
+        return labels.Estimate.weigh(
             losses[keep],
             observed[keep],
             None
@@ -73,7 +74,7 @@ class Risk(desk.Desk):
         """
         propensity = record["propensity"]
         audit = record["audit"]
-        return labels.weigh(
+        return labels.Estimate.weigh(
             values[mask],
             observed[mask],
             None
@@ -167,11 +168,12 @@ class Risk(desk.Desk):
     ) -> qualification.Check:
         """Tests whether the model's decisions shift the next-period features.
 
-        Runs `labels.circularity` on the next-period features of the
-        randomized bypass slice against those of model-decided cases, records
-        the result in the ledger and in `label_mechanism.json`, and escalates
-        if a feedback loop is detected. The test is not run by `step`: the
-        next-period features are the caller's to supply.
+        Runs a kernel two-sample test (`shift.Kernel`) on the next-period
+        features of the randomized bypass slice against those of
+        model-decided cases, records the result in the ledger and in
+        `label_mechanism.json`, and escalates if a feedback loop is detected.
+        The test is not run by `step`: the next-period features are the
+        caller's to supply.
 
         Args:
             bypass_features: Next-period features of the bypass slice.
@@ -189,10 +191,10 @@ class Risk(desk.Desk):
                 "no bypass slice is declared (policy.bypass is 0): "
                 "feedback cannot be tested"
             )
-        check = labels.circularity(
-            bypass_features, model_features, seed=len(self.ledger.rows)
-        )
-        verdict = labels.assessment(self.policy.bypass, check)
+        check = shift.Kernel(
+            seed=len(self.ledger.rows), permutations=199, alpha=0.05
+        ).test(model_features, bypass_features)
+        verdict = labels.Loop(rate=self.policy.bypass, check=check).verdict
         self.feedback = {
             "verdict": verdict,
             "p_value": check.p_value,
@@ -219,7 +221,7 @@ class Risk(desk.Desk):
         """Writes `label_mechanism.json`."""
         record = {
             "mechanism": self.mechanism.value,
-            "actions_permitted": labels.actionable(self.mechanism),
+            "actions_permitted": self.mechanism.actionable,
             "epsilon": self.policy.epsilon,
             "bypass_rate": self.policy.bypass,
             "feedback": (

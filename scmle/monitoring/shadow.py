@@ -7,6 +7,7 @@ question with the same bootstrap comparison used for retraining.
 """
 
 import dataclasses
+import logging
 import threading
 
 import numpy
@@ -16,8 +17,10 @@ from scmle.artifacts import bundle
 from scmle.contracts import errors
 from scmle.monitoring import champion
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Agreement:
     """How the two models behaved on the same traffic.
 
@@ -111,21 +114,24 @@ class Understudy:
             ConfigError: If nothing has been observed yet.
         """
         with self.lock:
-            champion_output = list(self.incumbent)
-            challenger_output = list(self.output)
-            all_gaps = list(self.gaps)
-        if not champion_output:
+            incumbent = list(self.incumbent)
+            output = list(self.output)
+            gaps = list(self.gaps)
+        if not incumbent:
             raise errors.ConfigError("nothing has been observed yet")
-        served = numpy.concatenate(champion_output)
-        shadowed = numpy.concatenate(challenger_output)
+        served = numpy.concatenate(incumbent)
+        shadowed = numpy.concatenate(output)
         if self.champion.schema.task == "regression":
             tolerance = 0.1 * float(numpy.std(served)) or 1e-9
             differ = numpy.abs(served.astype(float) - shadowed.astype(float))
             rate = float(numpy.mean(differ > tolerance))
         else:
             rate = float(numpy.mean(served != shadowed))
-        gap = float(numpy.concatenate(all_gaps).mean()) if all_gaps else None
-        return Agreement(len(served), rate, gap)
+        gap = float(numpy.concatenate(gaps).mean()) if gaps else None
+        logger.info(
+            "shadow agreement over %d rows: %.3f disagree", len(served), rate
+        )
+        return Agreement(rows=len(served), disagreement=rate, gap=gap)
 
     def settle(
         self, outcomes: pandas.Series, metric_name: str | None = None

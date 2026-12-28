@@ -34,7 +34,7 @@ def metric(value: float, timestamp: str) -> observability.Sample:
 
 def test_slo_passes_and_records_owner_runbook_and_budget():
     """A complete healthy window is auditable by an operator."""
-    result = slo.evaluate(
+    result = slo.Assessment.evaluate(
         target(),
         (
             metric(100.0, "2026-10-19T12:00:00+00:00"),
@@ -55,7 +55,7 @@ def test_slo_breach_preserves_incident_path_and_uses_worst_sample():
     Also enforces website/src/pages/docs/operations.astro:99.
     Also enforces website/src/pages/docs/operations.astro:8.
     """
-    result = slo.evaluate(
+    result = slo.Assessment.evaluate(
         target(),
         (
             metric(100.0, "2026-10-19T12:00:00+00:00"),
@@ -75,12 +75,12 @@ def test_slo_is_not_green_when_data_is_missing_or_future():
 
     Also enforces website/src/pages/docs/operations.astro:64.
     """
-    missing = slo.evaluate(
+    missing = slo.Assessment.evaluate(
         target(),
         (metric(100.0, "2026-10-20T12:00:00+00:00"),),
         observed_at="2026-10-20T12:00:00+00:00",
     )
-    future = slo.evaluate(
+    future = slo.Assessment.evaluate(
         target(),
         (
             metric(100.0, "2026-10-19T12:00:00+00:00"),

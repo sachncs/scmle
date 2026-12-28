@@ -94,7 +94,7 @@ def test_paired_process_proposes_for_a_better_challenger_only():
         same.update(champion, champion)
     assert better.crossed
     assert not same.crossed
-    assert same.e_value <= 1.0 + 1e-9
+    assert same.evidence <= 1.0 + 1e-9
 
 
 def test_reverse_process_flags_a_worse_new_champion():
@@ -157,7 +157,7 @@ def test_scaled_gaps_and_state_round_trip_for_processes_and_alarms():
     for gap in (2.0, 3.0, -1.0):
         process.ingest(gap)
     again = sequential_tests.Comparison.decode(process.encode())
-    assert again.e_value == pytest.approx(process.e_value)
+    assert again.evidence == pytest.approx(process.evidence)
     with pytest.raises(ValueError, match="gap"):
         process.ingest(11.0)
     with pytest.raises(ValueError, match="margin"):
@@ -240,7 +240,7 @@ def enumerate_paths(p, horizon, direction, alpha):
         test = sequential_tests.Betting(p, direction, alpha)
         for step, bit in enumerate(bits):
             test.update(float(bit))
-            means[step] += probability * float(test.e_value)
+            means[step] += probability * float(test.evidence)
         if test.surpassed:
             crossing += probability
     return means, crossing

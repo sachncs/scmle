@@ -4,6 +4,9 @@ from collections.abc import Sequence
 import dataclasses
 import datetime
 import enum
+import hashlib
+import json
+import logging
 import math
 from typing import Any
 from typing import ClassVar
@@ -11,6 +14,9 @@ from typing import ClassVar
 from scmle.contracts import errors
 from scmle.contracts import observability
 from scmle.contracts import records
+import scmle.monitoring.observability
+
+logger = logging.getLogger(__name__)
 
 
 class Status(enum.StrEnum):
@@ -29,49 +35,7 @@ class Status(enum.StrEnum):
     INVALID = "invalid"
 
 
-def require(value: object, field_name: str) -> str:
-    """Returns a non-empty SLO field.
-
-    Args:
-        value: The field value.
-        field_name: Name used in the error message.
-
-    Returns:
-        The value with surrounding whitespace removed.
-
-    Raises:
-        ValueError: If the value is not a string or is blank.
-    """
-    if not isinstance(value, str) or not value.strip():
-        raise errors.InputError(f"{field_name} must not be empty")
-    return value.strip()
-
-
-def parse(value: str, field_name: str) -> datetime.datetime:
-    """Parses a timezone-aware timestamp for SLO window checks.
-
-    Args:
-        value: An ISO-8601 timestamp; a trailing `Z` means UTC.
-        field_name: Name used in error messages.
-
-    Returns:
-        The timestamp as an aware datetime.
-
-    Raises:
-        ValueError: If the value is not ISO-8601 or has no timezone.
-    """
-    try:
-        parsed = datetime.datetime.fromisoformat(value)
-    except ValueError as error:
-        raise errors.InputError(f"{field_name} must be ISO-8601") from error
-    if parsed.tzinfo is None or parsed.utcoffset() is None:
-        raise errors.InputError(
-            f"{field_name} must include timezone information"
-        )
-    return parsed
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Slo:
     """One upper-bound operational objective and its incident ownership.
 
@@ -115,14 +79,14 @@ class Slo:
             ValueError: If a text field is blank, `maximum` is negative or not
                 finite, or `window` or `samples` is below 1.
         """
-        for field_name in (
+        for attribute in (
             "name",
             "metric",
             "owner",
             "runbook",
             "route",
         ):
-            require(getattr(self, field_name), field_name)
+            self.require(getattr(self, attribute), attribute)
         kind: Any = self.kind  # may be text from a persisted record
         if not isinstance(kind, observability.Indicator):
             object.__setattr__(self, "kind", observability.Indicator(kind))
@@ -153,8 +117,87 @@ class Slo:
             }
         )
 
+    @staticmethod
+    def require(value: object, name: str) -> str:
+        """Returns a non-empty SLO or incident field.
 
-@dataclasses.dataclass(frozen=True, slots=True)
+        Args:
+            value: The field value.
+            name: Name used in the error message.
+
+        Returns:
+            The value with surrounding whitespace removed.
+
+        Raises:
+            ValueError: If the value is not a string or is blank.
+        """
+        if not isinstance(value, str) or not value.strip():
+            logger.debug("SLO field %s is empty", name)
+            raise errors.InputError(f"{name} must not be empty")
+        return value.strip()
+
+    def identify(self, observed: str) -> str:
+        """Returns an idempotent incident identity for one evaluation window.
+
+        Args:
+            observed: Evaluation time as given to the SLO monitor.
+
+        Returns:
+            The hex SHA-256 of the target name, evaluation time and alert route.
+        """
+        payload = json.dumps(
+            {
+                "target": self.name,
+                "observed_at": observed,
+                "route": self.route,
+            },
+            separators=(",", ":"),
+            sort_keys=True,
+        )
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+    def partition(
+        self,
+        samples: Sequence[observability.Sample],
+        observed: datetime.datetime,
+    ) -> tuple[tuple[observability.Sample, ...], ...]:
+        """Sorts this target's samples by where they fall against its window.
+
+        Args:
+            samples: Metric samples of any name and kind.
+            observed: The evaluation time.
+
+        Returns:
+            The samples with the target's metric name and kind; those of them
+            later than `observed`; and those inside the window ending at it.
+        """
+        start = observed - datetime.timedelta(days=self.window)
+        matching = tuple(
+            sample
+            for sample in samples
+            if sample.name == self.metric and sample.kind is self.kind
+        )
+        future = tuple(
+            sample
+            for sample in matching
+            if scmle.monitoring.observability.Evaluation.parse(
+                sample.timestamp, "metric.timestamp"
+            )
+            > observed
+        )
+        windowed = tuple(
+            sample
+            for sample in matching
+            if start
+            <= scmle.monitoring.observability.Evaluation.parse(
+                sample.timestamp, "metric.timestamp"
+            )
+            <= observed
+        )
+        return matching, future, windowed
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Assessment:
     """Auditable result of one SLO evaluation window.
 
@@ -203,7 +246,9 @@ class Assessment:
         """
         if not isinstance(self.target, Slo):
             raise errors.KindError("target must be Slo")
-        parse(self.observed, "observed_at")
+        scmle.monitoring.observability.Evaluation.parse(
+            self.observed, "observed_at"
+        )
         status: Any = self.status  # may be text from a persisted record
         if not isinstance(status, Status):
             object.__setattr__(self, "status", Status(status))
@@ -223,7 +268,7 @@ class Assessment:
             raise errors.InputError(
                 "error_budget_remaining must be between 0 and 1"
             )
-        require(self.reason, "reason")
+        Slo.require(self.reason, "reason")
 
     @property
     def required(self) -> bool:
@@ -259,125 +304,78 @@ class Assessment:
             }
         )
 
+    @classmethod
+    def evaluate(
+        cls,
+        target: Slo,
+        samples: Sequence[observability.Sample],
+        *,
+        observed_at: str,
+    ) -> "Assessment":
+        """Evaluates one target over its declared time window.
 
-def partition(
-    target: Slo,
-    samples: Sequence[observability.Sample],
-    observed: datetime.datetime,
-) -> tuple[tuple[observability.Sample, ...], ...]:
-    """Sorts a target's samples by where they fall against its window.
+        The maximum observed value is used deliberately: a single breach is not
+        averaged away. Missing samples are an explicit operational state, not a
+        passing result.
 
-    Args:
-        target: The objective.
-        samples: Metric samples of any name and kind.
-        observed: The evaluation time.
+        Args:
+            target: The objective.
+            samples: Metric samples; only those with the target's metric name
+                and kind count.
+            observed_at: Evaluation time, an ISO-8601 timestamp with timezone.
 
-    Returns:
-        The samples with the target's metric name and kind; those of them
-        later than `observed`; and those inside the window ending at it.
-    """
-    start = observed - datetime.timedelta(days=target.window)
-    matching = tuple(
-        sample
-        for sample in samples
-        if sample.name == target.metric and sample.kind is target.kind
-    )
-    future = tuple(
-        sample
-        for sample in matching
-        if parse(sample.timestamp, "metric.timestamp") > observed
-    )
-    in_window = tuple(
-        sample
-        for sample in matching
-        if start <= parse(sample.timestamp, "metric.timestamp") <= observed
-    )
-    return matching, future, in_window
+        Returns:
+            The evaluation: `invalid` if any matching sample is later than
+            `observed_at`, `insufficient_data` if fewer than `minimum_samples`
+            fall in the window, otherwise `pass` or `breached` by comparing the
+            window maximum with the target.
 
-
-def evaluate(
-    target: Slo,
-    samples: Sequence[observability.Sample],
-    *,
-    observed_at: str,
-) -> Assessment:
-    """Evaluates one target over its declared time window.
-
-    The maximum observed value is used deliberately: a single breach is not
-    averaged away. Missing samples are an explicit operational state, not a
-    passing result.
-
-    Args:
-        target: The objective.
-        samples: Metric samples; only those with the target's metric name
-            and kind count.
-        observed_at: Evaluation time, an ISO-8601 timestamp with timezone.
-
-    Returns:
-        The evaluation: `invalid` if any matching sample is later than
-        `observed_at`, `insufficient_data` if fewer than `minimum_samples`
-        fall in the window, otherwise `pass` or `breached` by comparing the
-        window maximum with the target.
-
-    Raises:
-        TypeError: If `target` is not an `Slo`.
-    """
-    if not isinstance(target, Slo):
-        raise errors.KindError("target must be Slo")
-    matching, future, in_window = partition(
-        target, samples, parse(observed_at, "observed_at")
-    )
-    if future:
-        return Assessment(
-            target=target,
-            observed=observed_at,
-            status=Status.INVALID,
-            samples=len(matching),
-            windowed=len(in_window),
-            maximum=None,
-            remaining=None,
-            reason="future metric samples cannot support an SLO decision",
-        )
-    if len(in_window) < target.samples:
-        return Assessment(
-            target=target,
-            observed=observed_at,
-            status=Status.INSUFFICIENT_DATA,
-            samples=len(matching),
-            windowed=len(in_window),
-            maximum=None,
-            remaining=None,
-            reason=(
-                f"{len(in_window)} in-window samples; {target.samples} required"
+        Raises:
+            TypeError: If `target` is not an `Slo`.
+        """
+        if not isinstance(target, Slo):
+            logger.debug("SLO evaluation refused: target is not an Slo")
+            raise errors.KindError("target must be Slo")
+        matching, future, windowed = target.partition(
+            samples,
+            scmle.monitoring.observability.Evaluation.parse(
+                observed_at, "observed_at"
             ),
         )
-    observed_maximum = max(sample.value for sample in in_window)
-    remaining = max(0.0, 1.0 - observed_maximum / max(target.maximum, 1e-12))
-    status = (
-        Status.PASS if observed_maximum <= target.maximum else Status.BREACHED
-    )
-    reason = (
-        f"maximum {observed_maximum:g} is within {target.maximum:g}"
-        if status is Status.PASS
-        else f"maximum {observed_maximum:g} exceeds {target.maximum:g}"
-    )
-    return Assessment(
-        target=target,
-        observed=observed_at,
-        status=status,
-        samples=len(matching),
-        windowed=len(in_window),
-        maximum=observed_maximum,
-        remaining=remaining,
-        reason=reason,
-    )
+        peak: float | None = None
+        remaining: float | None = None
+        if future:
+            status = Status.INVALID
+            reason = "future metric samples cannot support an SLO decision"
+        elif len(windowed) < target.samples:
+            status = Status.INSUFFICIENT_DATA
+            reason = (
+                f"{len(windowed)} in-window samples; {target.samples} required"
+            )
+        else:
+            peak = max(sample.value for sample in windowed)
+            remaining = max(0.0, 1.0 - peak / max(target.maximum, 1e-12))
+            status = Status.PASS if peak <= target.maximum else Status.BREACHED
+            reason = (
+                f"maximum {peak:g} is within {target.maximum:g}"
+                if status is Status.PASS
+                else f"maximum {peak:g} exceeds {target.maximum:g}"
+            )
+        logger.info("SLO %s %s", target.name, status.value)
+        return cls(
+            target=target,
+            observed=observed_at,
+            status=status,
+            samples=len(matching),
+            windowed=len(windowed),
+            maximum=peak,
+            remaining=remaining,
+            reason=reason,
+        )
 
 
 __all__ = [
     "Assessment",
     "Slo",
     "Status",
-    "evaluate",
-    "parse",
-    "require",
 ]

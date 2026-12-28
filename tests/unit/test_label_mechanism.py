@@ -3,6 +3,7 @@ import pandas
 import pytest
 
 from benchmarks.qualification import streams
+from scmle.assurance.robustness import shift
 from scmle.monitoring import labels
 
 
@@ -12,7 +13,7 @@ def batch_estimates(stream, now_offset=0, use="logged"):
         seen = stream.selected[index]
         loss = numpy.where(seen, stream.loss[index], numpy.nan)
         estimates.append(
-            labels.weigh(
+            labels.Estimate.weigh(
                 loss,
                 seen,
                 stream.pi[index] if use == "logged" else None,
@@ -24,14 +25,14 @@ def batch_estimates(stream, now_offset=0, use="logged"):
 
 
 def test_maturity_is_decided_by_prediction_time():
-    assert labels.matured(batch=3, now=5, window=2)
-    assert not labels.matured(batch=3, now=4, window=2)
+    assert labels.Estimate.matured(batch=3, now=5, window=2)
+    assert not labels.Estimate.matured(batch=3, now=4, window=2)
     with pytest.raises(ValueError):
-        labels.matured(0, 1, -1)
+        labels.Estimate.matured(0, 1, -1)
 
 
 def test_complete_labels_use_the_plain_mean():
-    estimate = labels.weigh(
+    estimate = labels.Estimate.weigh(
         numpy.array([0.0, 1.0, 1.0, 0.0]), numpy.ones(4, bool), None, None, 0.0
     )
     assert estimate.mechanism is labels.Mechanism.COMPLETE
@@ -46,7 +47,7 @@ def test_mar_with_logged_propensity_is_unbiased_while_the_naive_mean_is_not():
     loss = (rng.random(cases) < numpy.where(z > 0, 0.3, 0.05)).astype(float)
     pi = numpy.where(z > 0, 0.9, 0.15)
     seen = rng.random(cases) < pi
-    estimate = labels.weigh(
+    estimate = labels.Estimate.weigh(
         numpy.where(seen, loss, numpy.nan), seen, pi, None, 0.15
     )
     assert estimate.mechanism is labels.Mechanism.LOGGED_PROPENSITY
@@ -62,12 +63,12 @@ def test_mnar_without_a_slice_is_unverified_and_blocks_action():
         )
     )
     seen = stream.selected[0]
-    estimate = labels.weigh(
+    estimate = labels.Estimate.weigh(
         numpy.where(seen, stream.loss[0], numpy.nan), seen, None, None, 0.0
     )
     assert estimate.mechanism is labels.Mechanism.UNVERIFIED
     assert estimate.mean is None and estimate.scaled is None
-    assert not labels.actionable(estimate.mechanism)
+    assert not estimate.mechanism.actionable
 
 
 def test_mnar_with_an_audit_slice_is_estimated_from_the_slice():
@@ -79,12 +80,12 @@ def test_mnar_with_an_audit_slice_is_estimated_from_the_slice():
     assert {e.mechanism for e in estimates} == {labels.Mechanism.AUDIT_SLICE}
     mean = numpy.mean([e.mean for e in estimates])
     assert mean == pytest.approx(stream.loss.mean(), abs=0.01)
-    assert labels.worst(estimates) is labels.Mechanism.AUDIT_SLICE
+    assert labels.Mechanism.worst(estimates) is labels.Mechanism.AUDIT_SLICE
 
 
 def test_a_propensity_below_the_declared_floor_is_not_trusted():
     seen = numpy.array([True, False, True, False])
-    mechanism = labels.classify(
+    mechanism = labels.Mechanism.classify(
         seen, numpy.array([0.5, 0.01, 0.5, 0.5]), None, epsilon=0.1
     )
     assert mechanism is labels.Mechanism.UNVERIFIED
@@ -93,11 +94,13 @@ def test_a_propensity_below_the_declared_floor_is_not_trusted():
 def test_estimate_validates_inputs():
     seen = numpy.ones(3, bool)
     with pytest.raises(ValueError, match="aligned"):
-        labels.weigh(numpy.zeros(2), seen, None, None, 0.1)
+        labels.Estimate.weigh(numpy.zeros(2), seen, None, None, 0.1)
     with pytest.raises(ValueError, match="within"):
-        labels.weigh(numpy.array([0.0, 2.0, 0.0]), seen, None, None, 0.1)
+        labels.Estimate.weigh(
+            numpy.array([0.0, 2.0, 0.0]), seen, None, None, 0.1
+        )
     with pytest.raises(ValueError, match="propensity"):
-        labels.weigh(numpy.zeros(3), seen, numpy.ones(2), None, 0.1)
+        labels.Estimate.weigh(numpy.zeros(3), seen, numpy.ones(2), None, 0.1)
 
 
 def test_slow_losses_make_arrival_based_estimates_biased_but_maturity_not():
@@ -118,10 +121,10 @@ def test_slow_losses_make_arrival_based_estimates_biased_but_maturity_not():
 
 def test_randomization_check_flags_a_slice_at_the_wrong_rate():
     rng = numpy.random.default_rng(0)
-    assert labels.randomization(rng.random(20_000) < 0.05, 0.05).passed
-    assert not labels.randomization(rng.random(20_000) < 0.08, 0.05).passed
+    assert labels.Uniformity.test(rng.random(20_000) < 0.05, 0.05).passed
+    assert not labels.Uniformity.test(rng.random(20_000) < 0.08, 0.05).passed
     with pytest.raises(ValueError):
-        labels.randomization(numpy.zeros(5, bool), 1.0)
+        labels.Uniformity.test(numpy.zeros(5, bool), 1.0)
 
 
 def test_bypass_test_finds_a_loop_and_stays_quiet_without_one():
@@ -132,8 +135,9 @@ def test_bypass_test_finds_a_loop_and_stays_quiet_without_one():
 
     loop = streams.feedback_stream(100, 100, gamma=0.8, bypass=0.3, seed=1)
     free = streams.feedback_stream(100, 100, gamma=0.0, bypass=0.3, seed=1)
-    found = labels.circularity(*groups(loop)[::-1], seed=0)
-    quiet = labels.circularity(*groups(free)[::-1], seed=0)
-    assert labels.assessment(0.3, found) == "loop_detected"
-    assert labels.assessment(0.3, quiet) == "no_loop_detected"
-    assert labels.assessment(0.0, None) == labels.UNVERIFIED
+    kernel = shift.Kernel(seed=0, permutations=199, alpha=0.05)
+    found = kernel.test(*groups(loop))
+    quiet = kernel.test(*groups(free))
+    assert labels.Loop(rate=0.3, check=found).verdict == "loop_detected"
+    assert labels.Loop(rate=0.3, check=quiet).verdict == "no_loop_detected"
+    assert labels.Loop(rate=0.0, check=None).verdict == labels.UNVERIFIED

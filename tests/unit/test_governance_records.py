@@ -170,7 +170,16 @@ CASES = {
         {"content_id", "approved_at"},
     ),
     "abtest": (
-        abtest.Comparison("auc", 0.7, 0.8, 0.1, (0.0, 0.2), 10, 12, "adopt"),
+        abtest.Comparison(
+            metric="auc",
+            control_score=0.7,
+            treatment_score=0.8,
+            advantage=0.1,
+            interval=(0.0, 0.2),
+            control_rows=10,
+            treatment_rows=12,
+            decision="adopt",
+        ),
         {"scores", "rows"},
         {"control_score", "treatment_score", "control_rows", "treatment_rows"},
     ),
@@ -180,12 +189,26 @@ CASES = {
         {"alert_id", "evidence_digest", "created_at"},
     ),
     "alert delivery": (
-        alerts.Delivery("a" * 64, "ops", "delivered", 1, "ok", NOW),
+        alerts.Delivery(
+            alert="a" * 64,
+            route="ops",
+            status="delivered",
+            attempts=1,
+            reason="ok",
+            observed=NOW,
+        ),
         {"alert", "observed"},
         {"alert_id", "observed_at"},
     ),
     "observability": (
-        scmle.monitoring.observability.Evaluation(True, NOW, (), (), (), ()),
+        scmle.monitoring.observability.Evaluation(
+            passed=True,
+            observed=NOW,
+            signals=(),
+            metrics=(),
+            future=(),
+            breaches=(),
+        ),
         {"observed", "missing", "expired", "future", "breaches"},
         {
             "observed_at",

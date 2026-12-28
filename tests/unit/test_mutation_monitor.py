@@ -90,19 +90,36 @@ def outcomes() -> pandas.Series:
 
 
 def make_drift(
-    features: list[monitor.FeatureDrift] | None = None,
+    features: list[monitor.Shift] | None = None,
     output: str = monitor.STABLE,
 ) -> monitor.Drift:
-    return monitor.Drift(10, features or [], 0.3, output)
+    return monitor.Drift(
+        rows=10, features=features or [], output_psi=0.3, output_status=output
+    )
 
 
 def feature(name: str, psi: float, unseen: float = 0.0):
     status = monitor.Thresholds().status(psi)
-    return monitor.FeatureDrift(name, psi, status, 0.0, 0.0, unseen)
+    return monitor.Shift(
+        feature=name,
+        psi=psi,
+        status=status,
+        missing_rate=0.0,
+        reference_missing_rate=0.0,
+        unseen_rate=unseen,
+    )
 
 
 def performance(status: str, rise: dict[str, float]) -> monitor.Performance:
-    return monitor.Performance(50, 40, 0.8, {}, {}, rise, status)
+    return monitor.Performance(
+        rows=50,
+        labeled_rows=40,
+        labeled_fraction=0.8,
+        metrics={},
+        reference_metrics={},
+        rise=rise,
+        status=status,
+    )
 
 
 @pytest.mark.parametrize(
@@ -114,20 +131,30 @@ def test_status_classifies_psi_at_the_bounds(psi, expected) -> None:
 
 
 def test_advise_without_a_verdict_is_none() -> None:
-    found = monitor.advise(make_drift(), None, monitor.Thresholds())
-    assert found == monitor.Recommendation("none", [])
+    found = monitor.Recommendation.advise(
+        make_drift(), None, monitor.Thresholds()
+    )
+    assert found == monitor.Recommendation(action="none", reasons=[])
 
 
 def test_advise_takes_the_strongest_action_and_keeps_every_reason() -> None:
     rules = (Fixed(("investigate", "first")), Fixed(("retrain", "second")))
-    found = monitor.advise(make_drift(), None, monitor.Thresholds(), rules)
-    assert found == monitor.Recommendation("retrain", ["first", "second"])
+    found = monitor.Recommendation.advise(
+        make_drift(), None, monitor.Thresholds(), rules
+    )
+    assert found == monitor.Recommendation(
+        action="retrain", reasons=["first", "second"]
+    )
 
 
 def test_advise_ranks_investigate_above_none() -> None:
     rules = (Fixed(None), Fixed(("investigate", "only")))
-    found = monitor.advise(make_drift(), None, monitor.Thresholds(), rules)
-    assert found == monitor.Recommendation("investigate", ["only"])
+    found = monitor.Recommendation.advise(
+        make_drift(), None, monitor.Thresholds(), rules
+    )
+    assert found == monitor.Recommendation(
+        action="investigate", reasons=["only"]
+    )
 
 
 def test_degradation_ignores_missing_performance() -> None:
@@ -223,14 +250,30 @@ def test_drift_reports_every_feature_worst_first() -> None:
     )
     found = monitor.Watcher(bundle).drift(make_data())
     assert found == monitor.Drift(
-        ROWS,
-        [
-            monitor.FeatureDrift("b", 0.3, "high", 0.0, 0.25, 0.5, 0.31),
-            monitor.FeatureDrift("a", 0.12, "moderate", 0.0, 0.25, 0.0, 0.13),
+        rows=ROWS,
+        features=[
+            monitor.Shift(
+                feature="b",
+                psi=0.3,
+                status="high",
+                missing_rate=0.0,
+                reference_missing_rate=0.25,
+                unseen_rate=0.5,
+                raw_psi=0.31,
+            ),
+            monitor.Shift(
+                feature="a",
+                psi=0.12,
+                status="moderate",
+                missing_rate=0.0,
+                reference_missing_rate=0.25,
+                unseen_rate=0.0,
+                raw_psi=0.13,
+            ),
         ],
-        0.05,
-        "stable",
-        0.060000000000000005,
+        output_psi=0.05,
+        output_status="stable",
+        output_raw_psi=0.060000000000000005,
     )
 
 
@@ -239,7 +282,13 @@ def test_performance_with_too_few_labels_is_insufficient() -> None:
     known = outcomes().where(numpy.arange(ROWS) < 29)
     found = monitor.Watcher(bundle).performance(make_data(), known)
     assert found == monitor.Performance(
-        ROWS, 29, 29 / ROWS, {}, {"r2": 1.0}, {}, "insufficient_labels"
+        rows=ROWS,
+        labeled_rows=29,
+        labeled_fraction=29 / ROWS,
+        metrics={},
+        reference_metrics={"r2": 1.0},
+        rise={},
+        status="insufficient_labels",
     )
 
 
@@ -272,7 +321,8 @@ def test_assess_judges_output_drift_with_the_performance() -> None:
     assert found.performance is not None
     assert found.performance.status == "ok"
     assert found.recommendation == monitor.Recommendation(
-        "investigate", ["model output drifted strongly (PSI 0.50)"]
+        action="investigate",
+        reasons=["model output drifted strongly (PSI 0.50)"],
     )
 
 

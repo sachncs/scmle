@@ -163,16 +163,26 @@ def test_bundles_without_reference_cannot_be_monitored(trained):
 
 
 def test_advisor_combines_rules_and_keeps_all_reasons():
-    drift = scmle.monitoring.monitor.Drift(100, [], 0.4, "high")
-    performance = scmle.monitoring.monitor.Performance(
-        100, 100, 1.0, {}, {}, {"roc_auc": -0.3}, "degraded"
+    drift = scmle.monitoring.monitor.Drift(
+        rows=100, features=[], output_psi=0.4, output_status="high"
     )
-    verdict = scmle.monitoring.monitor.advise(
+    performance = scmle.monitoring.monitor.Performance(
+        rows=100,
+        labeled_rows=100,
+        labeled_fraction=1.0,
+        metrics={},
+        reference_metrics={},
+        rise={"roc_auc": -0.3},
+        status="degraded",
+    )
+    verdict = scmle.monitoring.monitor.Recommendation.advise(
         drift, performance, scmle.monitoring.monitor.Thresholds()
     )
     assert verdict.action == "retrain" and len(verdict.reasons) == 2
-    calm = scmle.monitoring.monitor.advise(
-        scmle.monitoring.monitor.Drift(10, [], 0.01, "stable"),
+    calm = scmle.monitoring.monitor.Recommendation.advise(
+        scmle.monitoring.monitor.Drift(
+            rows=10, features=[], output_psi=0.01, output_status="stable"
+        ),
         None,
         scmle.monitoring.monitor.Thresholds(),
     )

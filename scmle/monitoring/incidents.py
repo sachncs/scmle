@@ -1,55 +1,24 @@
 """Durable, auditable incident state transitions for ML operations."""
 
-from collections.abc import Callable
+import abc
 from collections.abc import Mapping
 import dataclasses
 import enum
-import functools
 import hashlib
 import json
+import logging
 import os
 import pathlib
 from typing import Any
 from typing import ClassVar
-from typing import TypeVar
 
 from scmle import durability
 from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.monitoring import slo
+import scmle.monitoring.observability
 
-Method = TypeVar("Method", bound=Callable[..., Any])
-
-
-def serialized(method: Method) -> Method:
-    """Runs a workflow method while holding the journal's lock.
-
-    Every transition reads the journal, decides, then appends; the lock makes
-    that one step, so concurrent threads see one hash chain.
-
-    Args:
-        method: A method of `Incidents`.
-
-    Returns:
-        The method wrapped so it holds the workflow's lock while it runs.
-    """
-
-    @functools.wraps(method)
-    def wrapper(self: "Incidents", *args: Any, **kwargs: Any) -> Any:
-        """Call the method under the workflow's lock.
-
-        Args:
-            self: The workflow.
-            *args: Positional arguments of the method.
-            **kwargs: Keyword arguments of the method.
-
-        Returns:
-            Whatever the method returns.
-        """
-        with self.lock:
-            return method(self, *args, **kwargs)
-
-    return wrapper  # type: ignore[return-value]
+logger = logging.getLogger(__name__)
 
 
 class Phase(enum.StrEnum):
@@ -66,47 +35,189 @@ class Phase(enum.StrEnum):
     RESOLVED = "resolved"
 
 
-def require(value: object, field_name: str) -> str:
-    """Returns non-empty incident metadata.
+class Stage(abc.ABC):
+    """What one phase of an incident requires and what it follows.
 
-    Args:
-        value: The field value.
-        field_name: Name used in the error message.
+    Each subclass is one phase; defining it registers it, so a phase's
+    checks are an override rather than a branch on the status.
 
-    Returns:
-        The value with surrounding whitespace removed.
-
-    Raises:
-        ValueError: If the value is not a string or is blank.
+    Attributes:
+        phase: The phase the subclass stands for.
+        event: Journal event type that records entering the phase.
+        previous: The phase it follows, or None for the first.
+        registry: Subclass by phase.
     """
-    if not isinstance(value, str) or not value.strip():
-        raise errors.InputError(f"{field_name} must not be empty")
-    return value.strip()
+
+    phase: ClassVar[Phase]
+    event: ClassVar[str]
+    previous: ClassVar[Phase | None]
+    registry: ClassVar[dict[Phase, type["Stage"]]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a phase subclass under its phase.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        Stage.registry[cls.phase] = cls
+
+    @classmethod
+    def of(cls, phase: Phase) -> type["Stage"]:
+        """Returns the subclass of a phase.
+
+        Args:
+            phase: The phase.
+
+        Returns:
+            The registered subclass.
+        """
+        return cls.registry[phase]
+
+    @classmethod
+    def named(cls, event: str) -> type["Stage"] | None:
+        """Returns the subclass whose journal event type is `event`.
+
+        Args:
+            event: A journal event type.
+
+        Returns:
+            The subclass, or None for an unknown event type.
+        """
+        return next(
+            (stage for stage in cls.registry.values() if stage.event == event),
+            None,
+        )
+
+    @classmethod
+    @abc.abstractmethod
+    def check(cls, incident: "Incident") -> None:
+        """Checks that the incident's fields fit this phase.
+
+        Args:
+            incident: An incident in this phase.
+
+        Raises:
+            InputError: If a field the phase requires or forbids is wrong.
+        """
+
+    @classmethod
+    @abc.abstractmethod
+    def since(cls, incident: "Incident") -> str | None:
+        """Returns when the incident entered this phase.
+
+        Args:
+            incident: An incident in this phase.
+
+        Returns:
+            The timestamp of entering the phase, or None if it is missing.
+        """
 
 
-def identify(target: slo.Slo, observed_at: str) -> str:
-    """Returns an idempotent identity for one target evaluation window.
+class Open(Stage):
+    """An opened incident nobody has taken yet."""
 
-    Args:
-        target: The objective.
-        observed_at: Evaluation time as given to the SLO monitor.
+    phase = Phase.OPEN
+    event = "opened"
+    previous = None
 
-    Returns:
-        The hex SHA-256 of the target name, evaluation time and alert route.
-    """
-    payload = json.dumps(
-        {
-            "target": target.name,
-            "observed_at": observed_at,
-            "route": target.route,
-        },
-        separators=(",", ":"),
-        sort_keys=True,
-    )
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    @classmethod
+    def check(cls, incident: "Incident") -> None:
+        """Refuses an acknowledgement on an open incident.
+
+        Args:
+            incident: An open incident.
+
+        Raises:
+            InputError: If the incident carries an acknowledgement.
+        """
+        if incident.acknowledged:
+            raise errors.InputError(
+                "open incidents must not have acknowledgement"
+            )
+
+    @classmethod
+    def since(cls, incident: "Incident") -> str | None:
+        """Returns the opening time.
+
+        Args:
+            incident: An open incident.
+
+        Returns:
+            When it was opened.
+        """
+        return incident.opened
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+class Acknowledged(Stage):
+    """An incident an operator took."""
+
+    phase = Phase.ACKNOWLEDGED
+    event = "acknowledged"
+    previous = Phase.OPEN
+
+    @classmethod
+    def check(cls, incident: "Incident") -> None:
+        """Requires the acknowledgement.
+
+        Args:
+            incident: An acknowledged incident.
+
+        Raises:
+            InputError: If the incident has no acknowledgement time.
+        """
+        if not incident.acknowledged:
+            raise errors.InputError(
+                "acknowledged incidents require acknowledgement"
+            )
+
+    @classmethod
+    def since(cls, incident: "Incident") -> str | None:
+        """Returns the acknowledgement time.
+
+        Args:
+            incident: An acknowledged incident.
+
+        Returns:
+            When it was acknowledged, or None.
+        """
+        return incident.acknowledged
+
+
+class Resolved(Stage):
+    """An incident resolved with evidence."""
+
+    phase = Phase.RESOLVED
+    event = "resolved"
+    previous = Phase.ACKNOWLEDGED
+
+    @classmethod
+    def check(cls, incident: "Incident") -> None:
+        """Requires the resolution.
+
+        Args:
+            incident: A resolved incident.
+
+        Raises:
+            InputError: If the incident has no resolution time.
+        """
+        if not incident.resolved:
+            raise errors.InputError("resolved incidents require resolution")
+
+    @classmethod
+    def since(cls, incident: "Incident") -> str | None:
+        """Returns the resolution time.
+
+        Args:
+            incident: A resolved incident.
+
+        Returns:
+            When it was resolved, or None.
+        """
+        return incident.resolved
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Incident:
     """Current operator-facing state of one SLO incident.
 
@@ -161,7 +272,7 @@ class Incident:
                 ISO-8601 with timezone, or the acknowledgement and resolution
                 fields do not fit the status.
         """
-        for field_name in (
+        for attribute in (
             "identifier",
             "target",
             "opened",
@@ -173,30 +284,24 @@ class Incident:
             "run",
             "rollback",
         ):
-            require(getattr(self, field_name), field_name)
+            slo.Slo.require(getattr(self, attribute), attribute)
         status: Any = self.status  # may be text from a persisted record
         if not isinstance(status, Phase):
             object.__setattr__(self, "status", Phase(status))
-        slo.parse(self.opened, "opened")
-        slo.parse(self.observed, "observed")
+        parse = scmle.monitoring.observability.Evaluation.parse
+        parse(self.opened, "opened")
+        parse(self.observed, "observed")
         if self.acknowledged is not None:
-            slo.parse(self.acknowledged, "acknowledged")
-            require(self.acknowledger or "", "acknowledger")
+            parse(self.acknowledged, "acknowledged")
+            slo.Slo.require(self.acknowledger or "", "acknowledger")
         if self.resolved is not None:
-            slo.parse(self.resolved, "resolved")
-            require(self.resolver or "", "resolver")
-            require(self.resolution or "", "resolution")
-            require(self.digests.get("evidence") or "", "digests.evidence")
-        if self.status is Phase.OPEN and self.acknowledged:
-            raise errors.InputError(
-                "open incidents must not have acknowledgement"
+            parse(self.resolved, "resolved")
+            slo.Slo.require(self.resolver or "", "resolver")
+            slo.Slo.require(self.resolution or "", "resolution")
+            slo.Slo.require(
+                self.digests.get("evidence") or "", "digests.evidence"
             )
-        if self.status is Phase.ACKNOWLEDGED and not self.acknowledged:
-            raise errors.InputError(
-                "acknowledged incidents require acknowledgement"
-            )
-        if self.status is Phase.RESOLVED and not self.resolved:
-            raise errors.InputError("resolved incidents require resolution")
+        Stage.of(self.status).check(self)
 
     def encode(self) -> dict[str, Any]:
         """Returns deterministic incident evidence at the current version.
@@ -255,53 +360,28 @@ class Incident:
             },
         )
 
+    def proceed(self, previous: "Incident") -> None:
+        """Checks that this state continues the previous state of the incident.
 
-def digest(event: Mapping[str, Any]) -> str:
-    """Hashes a journal event without trusting its stored digest.
+        Args:
+            previous: The incident as recorded by the previous journal event.
 
-    Args:
-        event: A journal event.
-
-    Returns:
-        The hex SHA-256 of the event's other fields.
-    """
-    payload = {
-        key: value for key, value in event.items() if key != "event_digest"
-    }
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
-
-
-def proceed(incident: Incident, previous: Incident) -> None:
-    """Checks that a journal event continues the previous state of an incident.
-
-    Args:
-        incident: The incident as recorded by the event.
-        previous: The incident as recorded by the previous event.
-
-    Raises:
-        ValueError: If the opening time changed, a timestamp needed for the
-            comparison is missing, or the transition is dated before the
-            previous state.
-    """
-    if incident.opened != previous.opened:
-        raise errors.InputError("incident journal identity changed")
-    transition_at = (
-        incident.acknowledged
-        if incident.status is Phase.ACKNOWLEDGED
-        else incident.resolved
-    )
-    previous_at = (
-        previous.opened
-        if previous.status is Phase.OPEN
-        else previous.acknowledged
-    )
-    if transition_at is None or previous_at is None:
-        raise errors.InputError("incident journal timestamps are invalid")
-    if slo.parse(transition_at, "incident.transition_at") < slo.parse(
-        previous_at, "incident.previous_at"
-    ):
-        raise errors.InputError("incident journal timestamps are invalid")
+        Raises:
+            ValueError: If the opening time changed, a timestamp needed for the
+                comparison is missing, or the transition is dated before the
+                previous state.
+        """
+        if self.opened != previous.opened:
+            raise errors.InputError("incident journal identity changed")
+        moved = Stage.of(self.status).since(self)
+        before = Stage.of(previous.status).since(previous)
+        if moved is None or before is None:
+            raise errors.InputError("incident journal timestamps are invalid")
+        parse = scmle.monitoring.observability.Evaluation.parse
+        if parse(moved, "incident.transition_at") < parse(
+            before, "incident.previous_at"
+        ):
+            raise errors.InputError("incident journal timestamps are invalid")
 
 
 class Incidents:
@@ -323,7 +403,22 @@ class Incidents:
         self.path = pathlib.Path(path)
         self.lock = durability.disk.latch(self.path)
 
-    @serialized
+    @staticmethod
+    def digest(event: Mapping[str, Any]) -> str:
+        """Hashes a journal event without trusting its stored digest.
+
+        Args:
+            event: A journal event.
+
+        Returns:
+            The hex SHA-256 of the event's other fields.
+        """
+        payload = {
+            key: value for key, value in event.items() if key != "event_digest"
+        }
+        encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
     def read(self) -> tuple[dict[str, Any], ...]:
         """Reads and verifies the complete journal, failing closed on tamper.
 
@@ -336,70 +431,57 @@ class Incidents:
                 transition is out of order, an incident's identity changes, or
                 timestamps go backwards.
         """
-        if not self.path.exists():
-            return ()
-        events: list[dict[str, Any]] = []
-        previous_digest = ""
-        statuses: dict[str, Phase] = {}
-        previous_records: dict[str, Incident] = {}
-        for line in self.path.read_text(encoding="utf-8").splitlines():
-            record = json.loads(line)
-            if not isinstance(record, dict):
-                raise errors.InputError(
-                    "incident journal events must be objects"
-                )
-            if record.get("previous_digest") != previous_digest:
-                raise errors.InputError("incident journal chain is invalid")
-            if record.get("event_digest") != digest(record):
-                raise errors.InputError(
-                    "incident journal event digest is invalid"
-                )
-            incident = Incident.decode(record["incident"])
-            event_type = str(record.get("event_type", ""))
-            expected_status = {
-                "opened": Phase.OPEN,
-                "acknowledged": Phase.ACKNOWLEDGED,
-                "resolved": Phase.RESOLVED,
-            }.get(event_type)
-            if (
-                expected_status is None
-                or incident.status is not expected_status
-            ):
-                raise errors.InputError(
-                    "incident journal event type is invalid"
-                )
-            previous_status = statuses.get(incident.identifier)
-            allowed_previous = {
-                Phase.OPEN: (None,),
-                Phase.ACKNOWLEDGED: (Phase.OPEN,),
-                Phase.RESOLVED: (Phase.ACKNOWLEDGED,),
-            }[incident.status]
-            if previous_status not in allowed_previous:
-                raise errors.InputError(
-                    "incident journal transition is invalid"
-                )
-            if previous_status is not None:
-                proceed(incident, previous_records[incident.identifier])
-            statuses[incident.identifier] = incident.status
-            previous_records[incident.identifier] = incident
-            events.append(record)
-            previous_digest = str(record["event_digest"])
-        return tuple(events)
+        with self.lock:
+            if not self.path.exists():
+                return ()
+            events: list[dict[str, Any]] = []
+            chain = ""
+            statuses: dict[str, Phase] = {}
+            latest: dict[str, Incident] = {}
+            for line in self.path.read_text(encoding="utf-8").splitlines():
+                record = json.loads(line)
+                if not isinstance(record, dict):
+                    raise errors.InputError(
+                        "incident journal events must be objects"
+                    )
+                if record.get("previous_digest") != chain:
+                    raise errors.InputError("incident journal chain is invalid")
+                if record.get("event_digest") != self.digest(record):
+                    raise errors.InputError(
+                        "incident journal event digest is invalid"
+                    )
+                incident = Incident.decode(record["incident"])
+                stage = Stage.named(str(record.get("event_type", "")))
+                if stage is None or incident.status is not stage.phase:
+                    raise errors.InputError(
+                        "incident journal event type is invalid"
+                    )
+                status = statuses.get(incident.identifier)
+                if status is not stage.previous:
+                    raise errors.InputError(
+                        "incident journal transition is invalid"
+                    )
+                if status is not None:
+                    incident.proceed(latest[incident.identifier])
+                statuses[incident.identifier] = incident.status
+                latest[incident.identifier] = incident
+                events.append(record)
+                chain = str(record["event_digest"])
+            return tuple(events)
 
-    @serialized
     def records(self) -> tuple[Incident, ...]:
         """Returns the latest state for every incident in journal order.
 
         Returns:
             One incident per identity, in the order first opened.
         """
-        latest: dict[str, Incident] = {}
-        for record in self.read():
-            incident = Incident.decode(record["incident"])
-            latest[incident.identifier] = incident
-        return tuple(latest.values())
+        with self.lock:
+            latest: dict[str, Incident] = {}
+            for record in self.read():
+                incident = Incident.decode(record["incident"])
+                latest[incident.identifier] = incident
+            return tuple(latest.values())
 
-    @serialized
     def open(
         self,
         evaluation: slo.Assessment,
@@ -424,34 +506,37 @@ class Incidents:
             TypeError: If `evaluation` is not an `Assessment`.
             ValueError: If the SLO passed, so no incident is required.
         """
-        if not isinstance(evaluation, slo.Assessment):
-            raise errors.KindError("evaluation must be Assessment")
-        if not evaluation.required:
-            raise errors.InputError("a passing SLO cannot open an incident")
-        slo.parse(opened_at, "opened_at")
-        require(run_id, "run_id")
-        require(rollback_target, "rollback_target")
-        identity = identify(evaluation.target, evaluation.observed)
-        current = {record.identifier: record for record in self.records()}
-        if identity in current:
-            return current[identity]
-        incident = Incident(
-            identifier=identity,
-            target=evaluation.target.name,
-            status=Phase.OPEN,
-            opened=opened_at,
-            observed=evaluation.observed,
-            owner=evaluation.target.owner,
-            runbook=evaluation.target.runbook,
-            route=evaluation.target.route,
-            reason=evaluation.reason,
-            run=run_id,
-            rollback=rollback_target,
-        )
-        self.log("opened", incident)
-        return incident
+        with self.lock:
+            if not isinstance(evaluation, slo.Assessment):
+                raise errors.KindError("evaluation must be Assessment")
+            if not evaluation.required:
+                raise errors.InputError("a passing SLO cannot open an incident")
+            scmle.monitoring.observability.Evaluation.parse(
+                opened_at, "opened_at"
+            )
+            slo.Slo.require(run_id, "run_id")
+            slo.Slo.require(rollback_target, "rollback_target")
+            identity = evaluation.target.identify(evaluation.observed)
+            current = {record.identifier: record for record in self.records()}
+            if identity in current:
+                return current[identity]
+            incident = Incident(
+                identifier=identity,
+                target=evaluation.target.name,
+                status=Phase.OPEN,
+                opened=opened_at,
+                observed=evaluation.observed,
+                owner=evaluation.target.owner,
+                runbook=evaluation.target.runbook,
+                route=evaluation.target.route,
+                reason=evaluation.reason,
+                run=run_id,
+                rollback=rollback_target,
+            )
+            self.log(Open.event, incident)
+            logger.info("incident opened for SLO %s", incident.target)
+            return incident
 
-    @serialized
     def acknowledge(
         self,
         identity: str,
@@ -473,25 +558,31 @@ class Incidents:
             ValueError: If the incident is resolved, or the acknowledgement
                 precedes the opening.
         """
-        incident = self.require(identity)
-        if incident.status is Phase.ACKNOWLEDGED:
-            return incident
-        if incident.status is not Phase.OPEN:
-            raise errors.InputError("only open incidents can be acknowledged")
-        require(actor, "actor")
-        timestamp = slo.parse(acknowledged_at, "acknowledged_at")
-        if timestamp < slo.parse(incident.opened, "opened"):
-            raise errors.InputError("acknowledgement cannot precede opening")
-        updated = dataclasses.replace(
-            incident,
-            status=Phase.ACKNOWLEDGED,
-            acknowledged=acknowledged_at,
-            acknowledger=actor,
-        )
-        self.log("acknowledged", updated)
-        return updated
+        with self.lock:
+            incident = self.require(identity)
+            if incident.status is Phase.ACKNOWLEDGED:
+                return incident
+            if incident.status is not Phase.OPEN:
+                raise errors.InputError(
+                    "only open incidents can be acknowledged"
+                )
+            slo.Slo.require(actor, "actor")
+            parse = scmle.monitoring.observability.Evaluation.parse
+            timestamp = parse(acknowledged_at, "acknowledged_at")
+            if timestamp < parse(incident.opened, "opened"):
+                raise errors.InputError(
+                    "acknowledgement cannot precede opening"
+                )
+            updated = dataclasses.replace(
+                incident,
+                status=Phase.ACKNOWLEDGED,
+                acknowledged=acknowledged_at,
+                acknowledger=actor,
+            )
+            self.log(Acknowledged.event, updated)
+            logger.info("incident acknowledged for SLO %s", updated.target)
+            return updated
 
-    @serialized
     def resolve(
         self,
         identity: str,
@@ -517,29 +608,34 @@ class Incidents:
             ValueError: If the incident is not acknowledged, or the resolution
                 precedes the acknowledgement.
         """
-        incident = self.require(identity)
-        if incident.status is Phase.RESOLVED:
-            return incident
-        if incident.status is not Phase.ACKNOWLEDGED:
-            raise errors.InputError(
-                "only acknowledged incidents can be resolved"
+        with self.lock:
+            incident = self.require(identity)
+            if incident.status is Phase.RESOLVED:
+                return incident
+            if incident.status is not Phase.ACKNOWLEDGED:
+                raise errors.InputError(
+                    "only acknowledged incidents can be resolved"
+                )
+            slo.Slo.require(actor, "actor")
+            slo.Slo.require(resolution, "resolution")
+            slo.Slo.require(evidence_digest, "evidence_digest")
+            parse = scmle.monitoring.observability.Evaluation.parse
+            timestamp = parse(resolved_at, "resolved_at")
+            if timestamp < parse(incident.acknowledged or "", "acknowledged"):
+                raise errors.InputError(
+                    "resolution cannot precede acknowledgement"
+                )
+            updated = dataclasses.replace(
+                incident,
+                status=Phase.RESOLVED,
+                resolved=resolved_at,
+                resolver=actor,
+                resolution=resolution,
+                digests={"evidence": evidence_digest},
             )
-        require(actor, "actor")
-        require(resolution, "resolution")
-        require(evidence_digest, "evidence_digest")
-        timestamp = slo.parse(resolved_at, "resolved_at")
-        if timestamp < slo.parse(incident.acknowledged or "", "acknowledged"):
-            raise errors.InputError("resolution cannot precede acknowledgement")
-        updated = dataclasses.replace(
-            incident,
-            status=Phase.RESOLVED,
-            resolved=resolved_at,
-            resolver=actor,
-            resolution=resolution,
-            digests={"evidence": evidence_digest},
-        )
-        self.log("resolved", updated)
-        return updated
+            self.log(Resolved.event, updated)
+            logger.info("incident resolved for SLO %s", updated.target)
+            return updated
 
     def require(self, identity: str) -> Incident:
         """Returns the incident with the given identity.
@@ -555,44 +651,46 @@ class Incidents:
         Raises:
             KeyError: If no incident has that identity.
         """
-        require(identity, "identifier")
+        slo.Slo.require(identity, "identifier")
         for record in self.records():
             if record.identifier == identity:
                 return record
         raise KeyError(f"unknown incident '{identity}'")
 
-    @serialized
-    def log(self, event_type: str, incident: Incident) -> None:
+    def log(self, event: str, incident: Incident) -> None:
         """Appends one chained state snapshot durably.
 
         Args:
-            event_type: `opened`, `acknowledged` or `resolved`.
+            event: `opened`, `acknowledged` or `resolved`.
             incident: The incident state to record.
         """
-        require(event_type, "event_type")
-        existing = self.read()
-        previous_digest = str(existing[-1]["event_digest"]) if existing else ""
-        event: dict[str, Any] = {
-            "event_type": event_type,
-            "incident": incident.encode(),
-            "previous_digest": previous_digest,
-        }
-        event["event_digest"] = digest(event)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self.path.open("a", encoding="utf-8", newline="\n") as handle:
-            handle.write(
-                json.dumps(event, sort_keys=True, separators=(",", ":")) + "\n"
-            )
-            handle.flush()
-            os.fsync(handle.fileno())
-        durability.disk.flush(self.path.parent)
+        with self.lock:
+            slo.Slo.require(event, "event_type")
+            existing = self.read()
+            chain = str(existing[-1]["event_digest"]) if existing else ""
+            record: dict[str, Any] = {
+                "event_type": event,
+                "incident": incident.encode(),
+                "previous_digest": chain,
+            }
+            record["event_digest"] = self.digest(record)
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with self.path.open("a", encoding="utf-8", newline="\n") as handle:
+                handle.write(
+                    json.dumps(record, sort_keys=True, separators=(",", ":"))
+                    + "\n"
+                )
+                handle.flush()
+                os.fsync(handle.fileno())
+            durability.disk.flush(self.path.parent)
 
 
 __all__ = [
+    "Acknowledged",
     "Incident",
     "Incidents",
+    "Open",
     "Phase",
-    "digest",
-    "identify",
-    "require",
+    "Resolved",
+    "Stage",
 ]

@@ -61,7 +61,7 @@ def test_webhook_requires_https_except_for_explicit_local_test_mode():
     """Production webhook configuration rejects accidental plaintext URLs."""
     with pytest.raises(ValueError, match="HTTPS"):
         alerts.Pager("http://example.test/alerts")
-    alerts.Pager("http://127.0.0.1:8123/alerts", allow_insecure_localhost=True)
+    alerts.Pager("http://127.0.0.1:8123/alerts", loopback=True)
 
 
 def test_webhook_delivers_json_with_bounded_attempts():
@@ -89,7 +89,7 @@ def test_webhook_delivers_json_with_bounded_attempts():
             token="test-token",
             timeout=1.0,
             attempts=2,
-            allow_insecure_localhost=True,
+            loopback=True,
         )
         delivery = sink.deliver(make_alert())
     finally:

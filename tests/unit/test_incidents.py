@@ -27,7 +27,7 @@ def evaluation() -> slo.Assessment:
         unit="ms",
         timestamp="2026-10-20T12:00:00+00:00",
     )
-    return slo.evaluate(
+    return slo.Assessment.evaluate(
         target, (sample,), observed_at="2026-10-20T12:00:00+00:00"
     )
 
@@ -142,3 +142,28 @@ def test_passing_evaluation_cannot_open_an_incident(tmp_path):
             run_id="run-42",
             rollback_target="model-previous",
         )
+
+
+@pytest.mark.parametrize(
+    ("status", "changes", "message"),
+    [
+        (
+            incidents.Phase.OPEN,
+            {
+                "acknowledged": "2026-10-20T12:02:00+00:00",
+                "acknowledger": "alex",
+            },
+            "must not have acknowledgement",
+        ),
+        (incidents.Phase.ACKNOWLEDGED, {}, "require acknowledgement"),
+        (incidents.Phase.RESOLVED, {}, "require resolution"),
+    ],
+)
+def test_each_phase_refuses_fields_that_do_not_fit_it(
+    tmp_path, status, changes, message
+):
+    opened = open_incident(incidents.Incidents(tmp_path / "incidents.jsonl"))
+    record = {**opened.encode(), "status": status.value, **changes}
+
+    with pytest.raises(ValueError, match=message):
+        incidents.Incident.decode(record)

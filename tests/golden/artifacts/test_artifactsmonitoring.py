@@ -11,6 +11,7 @@ import numpy
 import pandas
 
 from scmle.artifacts import bundle
+from scmle.assurance.robustness import shift
 from scmle.contracts import data
 from scmle.contracts import observability
 from scmle.contracts import tasks
@@ -89,10 +90,10 @@ class Traffic:
     def arm(model, frame):
         features = frame.drop(columns="y")
         return abtest.Arm(
-            numpy.asarray(model.predict(features)),
-            frame.y.to_numpy(),
-            numpy.asarray(model.predict_proba(features)),
-            numpy.asarray(model.classes),
+            predictions=numpy.asarray(model.predict(features)),
+            outcomes=frame.y.to_numpy(),
+            probabilities=numpy.asarray(model.predict_proba(features)),
+            classes=numpy.asarray(model.classes),
         )
 
 
@@ -142,22 +143,21 @@ class TestComparisons:
             "worse": (good, weak),
             "same": (good, good),
         }.items():
-            found[name] = abtest.compare(
+            found[name] = abtest.Comparison.compare(
                 tasks.Task.BINARY,
                 "roc_auc",
                 Traffic.arm(control, Traffic.frame(800, seed=10)),
                 Traffic.arm(treatment, Traffic.frame(800, seed=11)),
                 bootstraps=50,
             )
-        found["few"] = abtest.compare(
+        found["few"] = abtest.Comparison.compare(
             tasks.Task.BINARY,
             "roc_auc",
             Traffic.arm(weak, Traffic.frame(60, seed=16)),
             Traffic.arm(good, Traffic.frame(60, seed=17)),
         )
         arm = Traffic.arm(good, Traffic.frame(200, seed=3))
-        found["tally"] = abtest.tally(
-            arm,
+        found["tally"] = arm.tally(
             numpy.arange(200),
             metrics.CATALOG.resolve("roc_auc", tasks.Task.BINARY),
             tasks.Task.BINARY,
@@ -211,7 +211,9 @@ class TestWatcher:
                 "grade": watcher.grade({"roc_auc": 0.7}, {"roc_auc": 0.9}),
                 "assess": watcher.assess(shifted.drop(columns="y"), shifted.y),
                 "unlabelled": watcher.assess(frame.drop(columns="y")),
-                "advise": monitor.advise(drift, performance, thresholds),
+                "advise": monitor.Recommendation.advise(
+                    drift, performance, thresholds
+                ),
                 "rules": [
                     rule.evaluate(drift, performance, thresholds)
                     for rule in (
@@ -222,9 +224,11 @@ class TestWatcher:
                     )
                 ],
                 "status": [thresholds.status(v) for v in (0.05, 0.1, 0.2, 0.3)],
-                "reweigh": monitor.reweigh(pandas.Series([0.5, 0.25, 1.0])),
+                "reweigh": monitor.Watcher.reweigh(
+                    pandas.Series([0.5, 0.25, 1.0])
+                ),
                 "refused": golden.outcome(
-                    monitor.reweigh, pandas.Series([0.0, 0.5])
+                    monitor.Watcher.reweigh, pandas.Series([0.0, 0.5])
                 ),
             },
         )
@@ -239,17 +243,17 @@ class TestLabels:
         pi = numpy.where(z > 0, 0.9, 0.15)
         seen = rng.random(cases) < pi
         audit = rng.random(cases) < 0.05
-        estimate = labels.weigh(
+        estimate = labels.Estimate.weigh(
             numpy.where(seen, loss, numpy.nan), seen, pi, None, 0.15
         )
-        complete = labels.weigh(
+        complete = labels.Estimate.weigh(
             numpy.array([0.0, 1.0, 1.0, 0.0]),
             numpy.ones(4, bool),
             None,
             None,
             0.0,
         )
-        audited = labels.weigh(
+        audited = labels.Estimate.weigh(
             numpy.where(seen | audit, loss, numpy.nan),
             seen | audit,
             None,
@@ -258,26 +262,28 @@ class TestLabels:
         )
         bypass = pandas.DataFrame({"x": rng.normal(size=80)})
         modelled = pandas.DataFrame({"x": rng.normal(size=80)})
-        circular = labels.circularity(bypass, modelled, 0, permutations=49)
+        circular = shift.Kernel(seed=0, permutations=49, alpha=0.05).test(
+            modelled, bypass
+        )
         golden.check(
             "monitoringlabels",
             {
                 "matured": [
-                    labels.matured(3, 5, 2),
-                    labels.matured(3, 4, 2),
-                    golden.outcome(labels.matured, 0, 1, -1),
+                    labels.Estimate.matured(3, 5, 2),
+                    labels.Estimate.matured(3, 4, 2),
+                    golden.outcome(labels.Estimate.matured, 0, 1, -1),
                 ],
-                "actionable": {
-                    m.value: labels.actionable(m) for m in labels.Mechanism
-                },
+                "actionable": {m.value: m.actionable for m in labels.Mechanism},
                 "classify": [
-                    labels.classify(numpy.ones(4, bool), None, None, 0.0),
-                    labels.classify(seen, pi, None, 0.15),
-                    labels.classify(seen, None, audit, 0.05),
-                    labels.classify(seen, None, None, 0.05),
+                    labels.Mechanism.classify(
+                        numpy.ones(4, bool), None, None, 0.0
+                    ),
+                    labels.Mechanism.classify(seen, pi, None, 0.15),
+                    labels.Mechanism.classify(seen, None, audit, 0.05),
+                    labels.Mechanism.classify(seen, None, None, 0.05),
                 ],
                 "weigh": [estimate, complete, audited],
-                "signed": labels.weigh(
+                "signed": labels.Estimate.weigh(
                     numpy.where(seen, loss - 0.5, numpy.nan),
                     seen,
                     pi,
@@ -286,19 +292,19 @@ class TestLabels:
                     signed=True,
                 ),
                 "randomization": [
-                    labels.randomization(rng.random(5000) < 0.05, 0.05),
-                    labels.randomization(rng.random(5000) < 0.08, 0.05),
+                    labels.Uniformity.test(rng.random(5000) < 0.05, 0.05),
+                    labels.Uniformity.test(rng.random(5000) < 0.08, 0.05),
                     golden.outcome(
-                        labels.randomization, numpy.zeros(5, bool), 1.0
+                        labels.Uniformity.test, numpy.zeros(5, bool), 1.0
                     ),
                 ],
                 "circularity": circular,
                 "assessment": [
-                    labels.assessment(0.0, None),
-                    labels.assessment(0.2, None),
-                    labels.assessment(0.2, circular),
+                    labels.Loop(rate=0.0, check=None).verdict,
+                    labels.Loop(rate=0.2, check=None).verdict,
+                    labels.Loop(rate=0.2, check=circular).verdict,
                 ],
-                "worst": labels.worst([estimate, complete, audited]),
+                "worst": labels.Mechanism.worst([estimate, complete, audited]),
             },
         )
 
@@ -315,34 +321,49 @@ class TestService:
         golden.check(
             "monitoringslo",
             {
-                "pass": slo.evaluate(target, healthy, observed_at=observed),
-                "required": slo.evaluate(
+                "pass": slo.Assessment.evaluate(
+                    target, healthy, observed_at=observed
+                ),
+                "required": slo.Assessment.evaluate(
                     target, healthy, observed_at=observed
                 ).required,
-                "breach": slo.evaluate(target, breach, observed_at=observed),
-                "short": slo.evaluate(
+                "breach": slo.Assessment.evaluate(
+                    target, breach, observed_at=observed
+                ),
+                "short": slo.Assessment.evaluate(
                     target, healthy[:1], observed_at=observed
                 ),
-                "stale": slo.evaluate(
+                "stale": slo.Assessment.evaluate(
                     target, healthy, observed_at="2026-12-20T12:00:00+00:00"
                 ),
                 "future": golden.outcome(
-                    slo.evaluate,
+                    slo.Assessment.evaluate,
                     target,
                     healthy,
                     observed_at="2026-10-01T12:00:00+00:00",
                 ),
-                "partition": slo.partition(
-                    target, breach, slo.parse(observed, "observed")
+                "partition": target.partition(
+                    breach,
+                    scmle.monitoring.observability.Evaluation.parse(
+                        observed, "observed"
+                    ),
                 ),
                 "require": [
-                    slo.require("x", "f"),
-                    golden.outcome(slo.require, "", "f"),
-                    golden.outcome(slo.require, 3, "f"),
+                    slo.Slo.require("x", "f"),
+                    golden.outcome(slo.Slo.require, "", "f"),
+                    golden.outcome(slo.Slo.require, 3, "f"),
                 ],
                 "parse": [
-                    golden.outcome(slo.parse, "nonsense", "f"),
-                    golden.outcome(slo.parse, "2026-10-20T12:00:00", "f"),
+                    golden.outcome(
+                        scmle.monitoring.observability.Evaluation.parse,
+                        "nonsense",
+                        "f",
+                    ),
+                    golden.outcome(
+                        scmle.monitoring.observability.Evaluation.parse,
+                        "2026-10-20T12:00:00",
+                        "f",
+                    ),
                 ],
                 "target": target,
             },
@@ -350,7 +371,7 @@ class TestService:
 
     def test_incidents(self, golden, tmp_path):
         target = Service.target(samples=1)
-        breached = slo.evaluate(
+        breached = slo.Assessment.evaluate(
             target,
             (Service.sample(400.0, "2026-10-20T12:00:00+00:00"),),
             observed_at="2026-10-20T12:00:00+00:00",
@@ -400,15 +421,13 @@ class TestService:
                 "read": workflow.read(),
                 "require": workflow.require(opened.identifier),
                 "unknown": golden.outcome(workflow.require, "missing"),
-                "identify": incidents.identify(
-                    target, "2026-10-20T12:00:00+00:00"
-                ),
-                "digest": incidents.digest({"a": 1, "b": "x"}),
+                "identify": target.identify("2026-10-20T12:00:00+00:00"),
+                "digest": incidents.Incidents.digest({"a": 1, "b": "x"}),
                 "fromdict": incidents.Incident.decode(resolved.encode()),
-                "proceed": golden.outcome(incidents.proceed, opened, resolved),
+                "proceed": golden.outcome(opened.proceed, resolved),
                 "requirefield": [
-                    incidents.require("x", "f"),
-                    golden.outcome(incidents.require, "", "f"),
+                    slo.Slo.require("x", "f"),
+                    golden.outcome(slo.Slo.require, "", "f"),
                 ],
                 "phases": [phase.value for phase in incidents.Phase],
             },
@@ -435,7 +454,7 @@ class TestService:
         golden.check(
             "monitoringobservability",
             {
-                "pass": scmle.monitoring.observability.evaluate(
+                "pass": scmle.monitoring.observability.Evaluation.evaluate(
                     [
                         Service.sample(
                             100.0, "2026-10-20T10:00:00+00:00", "latency_p95_ms"
@@ -444,15 +463,17 @@ class TestService:
                     policy,
                     observed_at="2026-10-20T10:01:00+00:00",
                 ),
-                "fail": scmle.monitoring.observability.evaluate(
+                "fail": scmle.monitoring.observability.Evaluation.evaluate(
                     samples, strict, observed_at="2026-10-20T10:01:00+00:00"
                 ),
                 "parse": [
                     golden.outcome(
-                        scmle.monitoring.observability.parse, "bad", "f"
+                        scmle.monitoring.observability.Evaluation.parse,
+                        "bad",
+                        "f",
                     ),
                     golden.outcome(
-                        scmle.monitoring.observability.parse,
+                        scmle.monitoring.observability.Evaluation.parse,
                         "2026-10-20T10:00:00",
                         "f",
                     ),
@@ -541,13 +562,14 @@ class TestEvents:
                 "prune": log.prune("2026-10-20T12:00:00+00:00"),
                 "purge": log.purge("2099-10-20T12:00:00+00:00"),
                 "moment": golden.outcome(
-                    events.moment, '{"timestamp": "2026-10-20T12:00:00Z"}'
+                    events.Journal.moment,
+                    '{"timestamp": "2026-10-20T12:00:00Z"}',
                 ),
-                "fingerprint": events.fingerprint(rows),
+                "fingerprint": events.Journal.fingerprint(rows),
                 "unwrap": [
-                    events.unwrap(numpy.int64(3)),
-                    events.unwrap([1, 2]),
-                    events.unwrap({"a": numpy.float64(0.5)}),
+                    events.Journal.unwrap(numpy.int64(3)),
+                    events.Journal.unwrap([1, 2]),
+                    events.Journal.unwrap({"a": numpy.float64(0.5)}),
                 ],
             },
             masked=CLOCK,

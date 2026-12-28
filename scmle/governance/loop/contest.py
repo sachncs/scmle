@@ -152,7 +152,7 @@ class Contest(risk.Risk):
             deployment_ledger.ROLLBACK_PROPOSAL,
             {
                 "previous": watch["previous"],
-                "e_value": watch["process"].e_value,
+                "e_value": watch["process"].evidence,
                 "batch": self.batch - 1,
                 "tau_before": None if math.isinf(self.tau) else self.tau,
             },
@@ -189,7 +189,7 @@ class Contest(risk.Risk):
             name = self.queue[0]
             item = self.active[name]
             level = sequence.rule.level(sequence.state)
-            value = min(item["process"].e_value, 1e300)
+            value = min(item["process"].evidence, 1e300)
             reached = Fraction(value) * level >= 1
             spent = level == 0
             exhausted = item["batches"] >= self.policy.budget or spent

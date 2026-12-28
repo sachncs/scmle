@@ -2,6 +2,7 @@
 
 import abc
 import dataclasses
+import logging
 from typing import Any
 from typing import TYPE_CHECKING
 
@@ -16,13 +17,15 @@ from scmle.evaluation import metrics
 if TYPE_CHECKING:
     from scmle.data import reference
 
+logger = logging.getLogger(__name__)
+
 STABLE = "stable"
 MODERATE = "moderate"
 HIGH = "high"
 SEVERITY = {STABLE: 0, MODERATE: 1, HIGH: 2}
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Thresholds:
     """Decision thresholds for monitoring.
 
@@ -58,8 +61,8 @@ class Thresholds:
         return MODERATE if psi >= self.moderate else STABLE
 
 
-@dataclasses.dataclass(frozen=True)
-class FeatureDrift:
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Shift:
     """Drift of one feature.
 
     Attributes:
@@ -81,7 +84,7 @@ class FeatureDrift:
     raw_psi: float = 0.0
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Drift:
     """Input and output drift of a batch.
 
@@ -94,7 +97,7 @@ class Drift:
     """
 
     rows: int
-    features: list[FeatureDrift]
+    features: list[Shift]
     output_psi: float
     output_status: str
     output_raw_psi: float = 0.0
@@ -106,7 +109,7 @@ class Drift:
         return flagged / max(len(self.features), 1)
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Performance:
     """Delayed-label performance.
 
@@ -130,7 +133,7 @@ class Performance:
     status: str
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Recommendation:
     """What to do about the model.
 
@@ -142,8 +145,39 @@ class Recommendation:
     action: str
     reasons: list[str]
 
+    @classmethod
+    def advise(
+        cls,
+        drift: Drift,
+        performance: Performance | None,
+        thresholds: Thresholds,
+        rules: tuple["Advisor", ...] | None = None,
+    ) -> "Recommendation":
+        """Combines the rules; the strongest action wins, all reasons are kept.
 
-@dataclasses.dataclass(frozen=True)
+        Args:
+            drift: Drift of the batch.
+            performance: Performance on labeled rows, if any.
+            thresholds: Decision thresholds.
+            rules: Rules to apply; `DEFAULT_RULES` if None.
+
+        Returns:
+            The strongest action among `none`, `investigate` and `retrain`,
+            with the reasons of every rule that fired.
+        """
+        order = {"none": 0, "investigate": 1, "retrain": 2}
+        fired = [
+            verdict
+            for rule in (DEFAULT_RULES if rules is None else rules)
+            if (verdict := rule.evaluate(drift, performance, thresholds))
+        ]
+        if not fired:
+            return cls(action="none", reasons=[])
+        action = max((pair[0] for pair in fired), key=order.__getitem__)
+        return cls(action=action, reasons=[pair[1] for pair in fired])
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Assessment:
     """Everything monitoring concluded about a batch.
 
@@ -336,58 +370,6 @@ DEFAULT_RULES: tuple[Advisor, ...] = (
 )
 
 
-def advise(
-    drift: Drift,
-    performance: Performance | None,
-    thresholds: Thresholds,
-    rules: tuple[Advisor, ...] = DEFAULT_RULES,
-) -> Recommendation:
-    """Combines the rules; the strongest action wins, all reasons are kept.
-
-    Args:
-        drift: Drift of the batch.
-        performance: Performance on labeled rows, if any.
-        thresholds: Decision thresholds.
-        rules: Rules to apply; the default rules if omitted.
-
-    Returns:
-        The strongest action among `none`, `investigate` and `retrain`, with the
-        reasons of every rule that fired.
-    """
-    order = {"none": 0, "investigate": 1, "retrain": 2}
-    fired = [
-        verdict
-        for rule in rules
-        if (verdict := rule.evaluate(drift, performance, thresholds))
-    ]
-    if not fired:
-        return Recommendation("none", [])
-    action = max((pair[0] for pair in fired), key=order.__getitem__)
-    return Recommendation(action, [pair[1] for pair in fired])
-
-
-def reweigh(propensity: pandas.Series) -> numpy.ndarray:
-    """Draws labelled rows in proportion to their Horvitz-Thompson weight.
-
-    Args:
-        propensity: Probability that each labelled row's label was observed.
-
-    Returns:
-        Positions of as many rows as there are, drawn with replacement with
-        probability proportional to ``1 / propensity`` (seeded).
-
-    Raises:
-        ValueError: If a propensity is outside ``(0, 1]``.
-    """
-    chosen = propensity.to_numpy(float)
-    if not numpy.all((chosen > 0.0) & (chosen <= 1.0)):
-        raise errors.InputError("propensity must be above 0 and at most 1")
-    weight = 1.0 / chosen
-    return numpy.random.default_rng(0).choice(
-        len(chosen), size=len(chosen), p=weight / weight.sum()
-    )
-
-
 class Watcher:
     """Compares production data and outcomes with a bundle's training state.
 
@@ -419,6 +401,29 @@ class Watcher:
         self.reference: reference.Baseline = bundle.reference
         self.thresholds = thresholds or Thresholds()
 
+    @staticmethod
+    def reweigh(propensity: pandas.Series) -> numpy.ndarray:
+        """Draws labelled rows in proportion to their Horvitz-Thompson weight.
+
+        Args:
+            propensity: Probability that each labelled row's label was observed.
+
+        Returns:
+            Positions of as many rows as there are, drawn with replacement with
+            probability proportional to ``1 / propensity`` (seeded).
+
+        Raises:
+            ValueError: If a propensity is outside ``(0, 1]``.
+        """
+        chosen = propensity.to_numpy(float)
+        if not numpy.all((chosen > 0.0) & (chosen <= 1.0)):
+            logger.debug("propensity refused: outside (0, 1]")
+            raise errors.InputError("propensity must be above 0 and at most 1")
+        weight = 1.0 / chosen
+        return numpy.random.default_rng(0).choice(
+            len(chosen), size=len(chosen), p=weight / weight.sum()
+        )
+
     def infer(self, frame: pandas.DataFrame) -> pandas.Series:
         """Computes the output the reference describes.
 
@@ -448,25 +453,25 @@ class Watcher:
             values = frame[name]
             psi = ref.adjust(values)
             features.append(
-                FeatureDrift(
-                    name,
-                    psi,
-                    self.thresholds.status(psi),
-                    float(values.isna().mean()),
-                    ref.missing,
-                    ref.rate(values),
-                    ref.psi(values),
+                Shift(
+                    feature=name,
+                    psi=psi,
+                    status=self.thresholds.status(psi),
+                    missing_rate=float(values.isna().mean()),
+                    reference_missing_rate=ref.missing,
+                    unseen_rate=ref.rate(values),
+                    raw_psi=ref.psi(values),
                 )
             )
         features.sort(key=lambda f: -f.psi)
         output = self.infer(frame)
         output_psi = self.reference.output.adjust(output)
         return Drift(
-            len(frame),
-            features,
-            output_psi,
-            self.thresholds.status(output_psi),
-            self.reference.output.psi(output),
+            rows=len(frame),
+            features=features,
+            output_psi=output_psi,
+            output_status=self.thresholds.status(output_psi),
+            output_raw_psi=self.reference.output.psi(output),
         )
 
     def performance(
@@ -511,30 +516,37 @@ class Watcher:
         labeled = int(known.sum())
         rows = len(frame)
         coverage = labeled / max(rows, 1)
-        reference_metrics = dict(self.reference.metrics)
+        expected = dict(self.reference.metrics)
         if labeled < self.thresholds.labels:
             return Performance(
-                rows,
-                labeled,
-                coverage,
-                {},
-                reference_metrics,
-                {},
-                "insufficient_labels",
+                rows=rows,
+                labeled_rows=labeled,
+                labeled_fraction=coverage,
+                metrics={},
+                reference_metrics=expected,
+                rise={},
+                status="insufficient_labels",
             )
         task = tasks.Task(self.bundle.schema.task)
         target = outcomes.reset_index(drop=True)[known].reset_index(drop=True)
         features = frame.reset_index(drop=True)[known].reset_index(drop=True)
         if propensity is not None:
-            drawn = reweigh(propensity.reset_index(drop=True)[known])
+            drawn = self.reweigh(propensity.reset_index(drop=True)[known])
             target = target.iloc[drawn].reset_index(drop=True)
             features = features.iloc[drawn].reset_index(drop=True)
         scores = metrics.CATALOG.evaluate(
             self.bundle.pipeline, features, target, task
         )
-        change, status = self.grade(scores, reference_metrics)
+        change, status = self.grade(scores, expected)
+        logger.info("performance on %d labelled rows: %s", labeled, status)
         return Performance(
-            rows, labeled, coverage, scores, reference_metrics, change, status
+            rows=rows,
+            labeled_rows=labeled,
+            labeled_fraction=coverage,
+            metrics=scores,
+            reference_metrics=expected,
+            rise=change,
+            status=status,
         )
 
     def grade(
@@ -581,8 +593,12 @@ class Watcher:
         performance = (
             self.performance(data, outcomes) if outcomes is not None else None
         )
+        recommendation = Recommendation.advise(
+            drift, performance, self.thresholds
+        )
+        logger.info("monitoring advice: %s", recommendation.action)
         return Assessment(
-            drift,
-            performance,
-            advise(drift, performance, self.thresholds),
+            drift=drift,
+            performance=performance,
+            recommendation=recommendation,
         )

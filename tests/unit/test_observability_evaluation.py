@@ -34,7 +34,7 @@ def make_metric(
 
 
 def test_evaluation_passes_fresh_metrics_under_threshold():
-    result = scmle.monitoring.observability.evaluate(
+    result = scmle.monitoring.observability.Evaluation.evaluate(
         [make_metric()],
         make_policy(),
         observed_at="2026-10-20T10:01:00+00:00",
@@ -67,7 +67,7 @@ def test_evaluation_fails_closed_for_missing_stale_future_and_breached_metrics()
         ),
     ]
 
-    result = scmle.monitoring.observability.evaluate(
+    result = scmle.monitoring.observability.Evaluation.evaluate(
         metrics,
         policy,
         observed_at="2026-10-20T10:00:00+00:00",

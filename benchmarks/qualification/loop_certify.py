@@ -76,6 +76,7 @@ import pandas
 
 from benchmarks.qualification import streams
 from scmle.assurance.detectors import hashing
+from scmle.assurance.robustness import shift
 import scmle.certificates
 from scmle.data import reference
 from scmle.evaluation import coverage
@@ -672,7 +673,7 @@ def gate_h6(replicates: int, base: int = 0) -> dict[str, Any]:
         scale = 1.0 / 0.1
         for step in range(stream.spec.batches):
             observed = stream.selected[step]
-            estimate = labels.weigh(
+            estimate = labels.Estimate.weigh(
                 numpy.where(observed, stream.loss[step], numpy.nan),
                 observed,
                 stream.pi[step],
@@ -794,23 +795,21 @@ def gate_h8(replicates: int, base: int = 0) -> dict[str, Any]:
             )
             frame = pandas.DataFrame({"z": stream.next_z.reshape(-1)})
             flags = stream.bypass.reshape(-1)
-            check = labels.circularity(
-                frame[~flags].iloc[:300],
-                frame[flags].iloc[:300],
-                base + index,
-                permutations=99,
-            )
-            fired += int(labels.assessment(bypass, check) == "loop_detected")
+            check = shift.Kernel(
+                seed=base + index, permutations=99, alpha=0.05
+            ).test(frame[flags].iloc[:300], frame[~flags].iloc[:300])
+            verdict = labels.Loop(rate=bypass, check=check).verdict
+            fired += int(verdict == "loop_detected")
         results[name] = fired / runs
     bound = ALPHA_ALARM + 2 * math.sqrt(ALPHA_ALARM * (1 - ALPHA_ALARM) / runs)
     return {
         "replicates": runs,
         "detection_rate": results,
         "false_detection_bound": bound,
-        "without_bypass_slice": labels.assessment(0.0, None),
+        "without_bypass_slice": labels.Loop(rate=0.0).verdict,
         "passed": bool(
             results["loop_free"] <= bound
-            and labels.assessment(0.0, None) == labels.UNVERIFIED
+            and labels.Loop(rate=0.0).verdict == labels.UNVERIFIED
         ),
     }
 
@@ -949,8 +948,9 @@ def sources() -> dict[str, list[Any]]:
         ],
         "H5": [sequential_tests.Mixture, gate_h5],
         "H6": [
-            labels.weigh,
-            labels.classify,
+            labels.Estimate.weigh,
+            labels.Mechanism.classify,
+            labels.Weighting,
             sequential_tests.Confidence,
             streams.simulate,
             run_mnar_loop,
@@ -958,10 +958,10 @@ def sources() -> dict[str, list[Any]]:
             scmle.governance.loop.Loop.decide,
             gate_h6,
         ],
-        "H7": [labels.matured, streams.simulate, gate_h7],
+        "H7": [labels.Estimate.matured, streams.simulate, gate_h7],
         "H8": [
-            labels.circularity,
-            labels.assessment,
+            shift.Kernel,
+            labels.Loop,
             streams.feedback_stream,
             gate_h8,
         ],

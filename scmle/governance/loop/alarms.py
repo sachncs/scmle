@@ -52,7 +52,7 @@ class Alarms(contest.Contest):
                     "rule": "L1",
                     "reason": "mean loss above reference plus tolerance",
                     "batch": batch,
-                    "e_value": float(self.alarm.test.e_value),
+                    "e_value": float(self.alarm.test.evidence),
                     "mechanism": self.mechanism.value,
                 },
             )

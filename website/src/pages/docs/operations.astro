@@ -92,7 +92,7 @@ target = Slo(
     runbook="https://runbooks.example/prediction-latency",
     route="on-call",
 )
-evaluation = slo.evaluate(target, metrics, observed_at=now)
+evaluation = slo.Assessment.evaluate(target, metrics, observed_at=now)
 
 if __name__ == "__main__":
     print(evaluation.status)`}</code></pre>

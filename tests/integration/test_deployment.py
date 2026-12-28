@@ -445,7 +445,14 @@ def test_a_rejected_challenger_is_recorded_and_not_retried_at_once(
         champion.Referee,
         "compare",
         lambda self, data, outcomes, metric_name=None: champion.Comparison(
-            "roc_auc", len(data), 0.9, 0.9, 0.0, (-0.01, 0.01), 0.5, "keep"
+            metric="roc_auc",
+            rows=len(data),
+            champion=0.9,
+            challenger=0.9,
+            advantage=0.0,
+            interval=(-0.01, 0.01),
+            better=0.5,
+            decision="keep",
         ),
     )
 
@@ -501,7 +508,14 @@ def test_a_bound_rollout_stages_the_challenger_whatever_the_bootstrap_says(
         champion.Referee,
         "compare",
         lambda self, data, outcomes, metric_name=None: champion.Comparison(
-            "roc_auc", len(data), 0.9, 0.9, 0.0, (-0.01, 0.01), 0.5, "keep"
+            metric="roc_auc",
+            rows=len(data),
+            champion=0.9,
+            challenger=0.9,
+            advantage=0.0,
+            interval=(-0.01, 0.01),
+            better=0.5,
+            decision="keep",
         ),
     )
     store = registry.Registry(tmp_path / "registry")

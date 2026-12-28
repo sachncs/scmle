@@ -79,12 +79,12 @@ class Sequence:
         self.names.append(name)
         return len(self.names)
 
-    def decide(self, name: str, e_value: float) -> online_fdr.Step:
+    def decide(self, name: str, evidence: float) -> online_fdr.Step:
         """Decides the next undecided challenger with its final e-value.
 
         Args:
             name: Name of the challenger.
-            e_value: Its final e-value.
+            evidence: Its final e-value.
 
         Returns:
             The rule's step, which carries the decision; a challenger past
@@ -102,7 +102,7 @@ class Sequence:
             raise errors.InputError(
                 f"decisions follow registration order; {pending[0]!r} is next"
             )
-        step = self.rule.step(self.state, online_fdr.Evidence(e=e_value))
+        step = self.rule.step(self.state, online_fdr.Evidence(e=evidence))
         self.state = step.state
         self.decisions[name] = step
         if step.exhausted:

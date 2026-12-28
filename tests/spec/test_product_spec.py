@@ -1258,9 +1258,16 @@ def test_l765_l778_future_expansion_commitments(frame, tmp_path):
         gated.run()  # human approval: a rejection stops the run
 
     prediction = scmle.monitoring.events.Served(
-        "e1", "v1", "2026-01-01T00:00:00Z", {"a": 1.0}, 1, 0.8
+        event_id="e1",
+        model_version="v1",
+        timestamp="2026-01-01T00:00:00Z",
+        features={"a": 1.0},
+        prediction=1,
+        probability=0.8,
     )
-    outcome = scmle.monitoring.events.Outcome("e1", "2026-01-02T00:00:00Z", 1)
+    outcome = scmle.monitoring.events.Outcome(
+        event_id="e1", timestamp="2026-01-02T00:00:00Z", actual=1
+    )
     assert prediction.event_id == outcome.event_id  # label schema joins
 
     job = trials.Job("trial_001", "dummy", {"strategy": "x"})

@@ -13,7 +13,6 @@ from scmle.governance import deployment_ledger
 from scmle.governance import escalation
 from scmle.governance.loop import contest
 from scmle.governance.loop import terms
-from scmle.monitoring import labels
 
 
 class Intake(contest.Contest):
@@ -269,9 +268,9 @@ class Intake(contest.Contest):
         self.mechanism = estimate.mechanism
         naive = float(numpy.mean(losses[observed & model_cases]))
         crossed = self.naive_alarm.update(naive)
-        if crossed and not labels.actionable(estimate.mechanism):
+        if crossed and not estimate.mechanism.actionable:
             self.naive_flag = True
-        if not labels.actionable(estimate.mechanism):
+        if not estimate.mechanism.actionable:
             return True
         if estimate.mean is None:
             raise errors.ScmleError("estimate has no mean")

@@ -101,29 +101,6 @@ GRID_POINTS = 199
 MINIMUM_GRID_POINTS = 3  # fewer points cannot form a grid
 
 
-def validate(value: Any, name: str) -> numpy.ndarray:
-    """Checks that values are finite and lie in ``[0, 1]``.
-
-    Args:
-        value: A number or array of numbers.
-        name: Name used in the error message.
-
-    Returns:
-        The values as a float array.
-
-    Raises:
-        ValueError: If a value is not finite or is outside ``[0, 1]``.
-    """
-    array = numpy.asarray(value, dtype=float)
-    if (
-        not numpy.all(numpy.isfinite(array))
-        or numpy.any(array < 0)
-        or numpy.any(array > 1)
-    ):
-        raise errors.InputError(f"{name} must be finite and within [0, 1]")
-    return array
-
-
 class Betting:
     """Anytime-valid test of one or many means by betting.
 
@@ -176,6 +153,30 @@ class Betting:
         self.capital = numpy.zeros_like(mean)
         self.peak = numpy.zeros_like(mean)
 
+    @staticmethod
+    def validate(value: Any, name: str) -> numpy.ndarray:
+        """Checks that values are finite and lie in ``[0, 1]``.
+
+        Args:
+            value: A number or array of numbers.
+            name: Name used in the error message.
+
+        Returns:
+            The values as a float array.
+
+        Raises:
+            ValueError: If a value is not finite or is outside ``[0, 1]``.
+        """
+        array = numpy.asarray(value, dtype=float)
+        if (
+            not numpy.all(numpy.isfinite(array))
+            or numpy.any(array < 0)
+            or numpy.any(array > 1)
+        ):
+            logger.debug("%s refused: not finite or outside [0, 1]", name)
+            raise errors.InputError(f"{name} must be finite and within [0, 1]")
+        return array
+
     @property
     def threshold(self) -> float:
         """The value ``log(1 / alpha)``, where the test crosses."""
@@ -206,7 +207,7 @@ class Betting:
         Returns:
             The log capital after the observation.
         """
-        value = validate(observation, "observation")
+        value = self.validate(observation, "observation")
         size = self.bet()
         factor = 1.0 + self.sign * size * (value - self.null)
         self.capital = self.capital + numpy.log(factor)
@@ -228,7 +229,7 @@ class Betting:
         return self.peak >= self.threshold
 
     @property
-    def e_value(self) -> numpy.ndarray:
+    def evidence(self) -> numpy.ndarray:
         """The capital now: an e-value for the null at any stopping time."""
         return numpy.asarray(numpy.exp(self.capital))
 
@@ -423,7 +424,7 @@ class Mixture:
         return self.peak >= self.threshold
 
     @property
-    def e_value(self) -> numpy.ndarray:
+    def evidence(self) -> numpy.ndarray:
         """The mixture now: an e-value at any stopping time."""
         return numpy.asarray(numpy.exp(self.capital))
 
@@ -644,7 +645,10 @@ class Tripwire:
             True when the alarm is raised (capital at or above ``1 / alpha``).
         """
         self.test.update(min(max(mean_loss / self.scale, 0.0), 1.0))
-        return bool(self.test.crossed)
+        raised = bool(self.test.crossed)
+        if raised:
+            logger.info("tripwire raised after %d batches", self.test.count)
+        return raised
 
 
 class Comparison:
@@ -704,8 +708,8 @@ class Comparison:
         Raises:
             ValueError: On mismatched or out-of-range losses.
         """
-        first = validate(champion_loss, "champion_loss")
-        second = validate(other_loss, "other_loss")
+        first = Betting.validate(champion_loss, "champion_loss")
+        second = Betting.validate(other_loss, "other_loss")
         if first.shape != second.shape or first.size == 0:
             raise errors.InputError(
                 "paired losses must be non-empty and aligned"
@@ -734,9 +738,9 @@ class Comparison:
         return bool(self.test.crossed)
 
     @property
-    def e_value(self) -> float:
+    def evidence(self) -> float:
         """The process value now, an e-value at any stopping time."""
-        return float(self.test.e_value)
+        return float(self.test.evidence)
 
     @property
     def crossed(self) -> bool:
