@@ -201,7 +201,7 @@ class Exploration(admission.Admission):
             c for c in (data.group, data.time, data.baseline) if c
         )
         block = charter.estimand.causal
-        graph = claim.unseal(block.dag) if block is not None else None
+        graph = claim.Claim.unseal(block.dag) if block is not None else None
         found = self.qualify(board, task, charter, view, structure, graph)
         rules = charter.rules
         stage = prefilter.Prefilter(

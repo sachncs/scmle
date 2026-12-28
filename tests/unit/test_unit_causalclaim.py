@@ -11,8 +11,8 @@ from scmle.assurance.charter import causal
 from scmle.assurance.ledger import budget
 from scmle.causal import claim
 from scmle.causal.identification import attest
-from scmle.causal.identification import run
 from scmle.causal.identification import select
+from scmle.causal.identification.run import analysis
 from scmle.contracts import errors
 from scmle.contracts import signing
 from tests.unit.test_identification_run import observational
@@ -44,19 +44,19 @@ def graph():
 
 def test_the_claim_names_are_fixed():
     assert claim.KIND == "causal_primary"
-    assert claim.CLAIM_ID == "causal_primary_theta_zero"
-    assert claim.CLAIM_FILE == "causal_claims.json"
+    assert claim.IDENTIFIER == "causal_primary_theta_zero"
+    assert claim.FILE == "causal_claims.json"
 
 
 def test_an_unseal_of_no_path_is_none():
-    assert claim.unseal(None) is None
-    assert claim.unseal("") is None
+    assert claim.Claim.unseal(None) is None
+    assert claim.Claim.unseal("") is None
 
 
 def test_an_unseal_loads_a_stored_graph(tmp_path):
     path = tmp_path / "dag.json"
     path.write_text(json.dumps(graph().artifact()), encoding="utf-8")
-    loaded = claim.unseal(str(path))
+    loaded = claim.Claim.unseal(str(path))
     assert loaded.digest() == graph().digest()
 
 
@@ -65,25 +65,27 @@ def test_an_unseal_of_a_bad_file_is_a_config_error(tmp_path):
     with pytest.raises(
         errors.ConfigError, match="cannot load the declared DAG"
     ):
-        claim.unseal(str(missing))
+        claim.Claim.unseal(str(missing))
     broken = tmp_path / "broken.json"
     broken.write_text("{", encoding="utf-8")
     with pytest.raises(
         errors.ConfigError, match=re.escape(f"declared DAG {broken}: ")
     ):
-        claim.unseal(str(broken))
+        claim.Claim.unseal(str(broken))
     tampered = tmp_path / "tampered.json"
     document = graph().artifact()
     document["hash"] = "0" * 64
     tampered.write_text(json.dumps(document), encoding="utf-8")
     with pytest.raises(errors.ConfigError):
-        claim.unseal(str(tampered))
+        claim.Claim.unseal(str(tampered))
 
 
 def test_a_registration_hashes_the_frozen_claim():
     spec = block()
-    plan = select.select(spec)
-    found = claim.registration(spec, plan, graph(), BUDGET, 120)
+    plan = select.Plan.select(spec)
+    found = claim.Claim(
+        spec=spec, plan=plan, alpha=BUDGET, dag=graph()
+    ).commitment(120)
     body = {
         "hypothesis": "ATE of t on y = 0",
         "causal": spec.encode(),
@@ -99,16 +101,15 @@ def test_a_registration_hashes_the_frozen_claim():
         "attested assumptions"
     )
     assert found.sha256 == signing.Signer.digest(body)
-    bare = claim.registration(spec, plan, None, BUDGET, 120)
+    unbound = claim.Claim(spec=spec, plan=plan, alpha=BUDGET)
+    bare = unbound.commitment(120)
     assert bare.sha256 == signing.Signer.digest({**body, "dag": None})
-    assert claim.registration(spec, plan, None, BUDGET, 121).sha256 != (
-        bare.sha256
-    )
+    assert unbound.commitment(121).sha256 != (bare.sha256)
 
 
 def test_a_jsonable_document_is_its_json_round_trip():
     stamp = pandas.Timestamp("2026-01-01")
-    assert claim.jsonable({"a": (1, 2), "b": stamp}) == {
+    assert claim.Runner.jsonable({"a": (1, 2), "b": stamp}) == {
         "a": [1, 2],
         "b": str(stamp),
     }
@@ -119,12 +120,16 @@ def test_a_credit_without_an_attestations_file_is_a_config_error():
     with pytest.raises(
         errors.ConfigError, match="declares no attestations file"
     ):
-        claim.credit(spec, select.select(spec), SCOPE, KEY)
+        claim.Claim(
+            spec=spec, plan=select.Plan.select(spec), alpha=BUDGET
+        ).credit(SCOPE, KEY)
     unplanned = block(assumptions=("positivity",))
     with pytest.raises(
         errors.ConfigError, match="declares no attestations file"
     ):
-        claim.credit(unplanned, select.select(unplanned), SCOPE, KEY)
+        claim.Claim(
+            spec=unplanned, plan=select.Plan.select(unplanned), alpha=BUDGET
+        ).credit(SCOPE, KEY)
 
 
 def attested(tmp_path, records):
@@ -161,22 +166,27 @@ def signed(assumption):
 
 def test_a_credit_accepts_the_valid_signed_attestations(tmp_path):
     spec = attested(tmp_path, [signed(a) for a in ASSUMPTIONS])
-    applied = claim.credit(spec, select.select(spec), SCOPE, KEY)
-    needed = run.prerequisites("backdoor_aipw", spec)
+    primary = claim.Claim(
+        spec=spec, plan=select.Plan.select(spec), alpha=BUDGET
+    )
+    applied = primary.credit(SCOPE, KEY)
+    needed = select.STRATEGIES["backdoor_aipw"].prerequisites(spec)
     assert applied.accepted == dict.fromkeys(needed, "Ann")
-    wrong = claim.credit(spec, select.select(spec), SCOPE, "other")
+    wrong = primary.credit(SCOPE, "other")
     assert wrong.accepted == {}
 
 
 def test_a_credit_of_a_malformed_file_is_a_config_error(tmp_path):
     spec = attested(tmp_path, [signed(ASSUMPTIONS[0])] * 2)
     with pytest.raises(errors.ConfigError, match="one attestation"):
-        claim.credit(spec, select.select(spec), SCOPE, KEY)
+        claim.Claim(
+            spec=spec, plan=select.Plan.select(spec), alpha=BUDGET
+        ).credit(SCOPE, KEY)
 
 
 def test_a_rig_of_an_unidentified_charter_is_none():
     spec = block(assumptions=("positivity",))
-    assert claim.rig(spec, observational(100, 1), "y", BUDGET) is None
+    assert claim.Claim.identified(spec, BUDGET) is None
 
 
 def test_a_rig_with_attestors_needs_the_charter_hash(tmp_path):
@@ -184,35 +194,39 @@ def test_a_rig_with_attestors_needs_the_charter_hash(tmp_path):
     with pytest.raises(
         errors.ConfigError, match="attestors need the charter hash"
     ):
-        claim.rig(spec, observational(100, 1), "y", BUDGET)
+        claim.Claim.identified(spec, BUDGET).docket(observational(100, 1), "y")
 
 
 def test_a_rig_registers_and_runs_the_claim_on_the_released_rows():
     spec = block()
     x = observational(1200, 1)
-    docket = claim.rig(spec, x, "y", BUDGET, attestors={})
+    docket = claim.Claim.identified(spec, BUDGET).docket(x, "y", attestors={})
     (registered,) = docket.registered
-    assert registered == claim.registration(
-        spec, select.select(spec), None, BUDGET, 1200
+    assert registered == (
+        claim.Claim(
+            spec=spec, plan=select.Plan.select(spec), alpha=BUDGET
+        ).commitment(1200)
     )
     c = observational(1200, 2)
     output = docket.run(c.drop(columns="y"), c["y"])
-    expected = run.identify(spec, x, c, BUDGET, attestors={})
+    expected = analysis.Identification(spec=spec, x=x, budget=BUDGET).identify(
+        c, attestors={}
+    )
     assert output.statuses == {
         "causal_primary_theta_zero": expected.documents["causal_claims.json"][
             "status"
         ]
     }
     assert output.documents == {
-        k: claim.jsonable(v) for k, v in expected.documents.items()
+        k: claim.Runner.jsonable(v) for k, v in expected.documents.items()
     }
 
 
 def test_a_rig_with_attestors_credits_the_signed_file(tmp_path):
     spec = attested(tmp_path, [signed(a) for a in ASSUMPTIONS])
     x = observational(1200, 1)
-    docket = claim.rig(
-        spec, x, "y", BUDGET, charter_hash=SCOPE, signing_key=KEY
+    docket = claim.Claim.identified(spec, BUDGET).docket(
+        x, "y", scope=SCOPE, key=KEY
     )
     c = observational(1200, 2)
     output = docket.run(c.drop(columns="y"), c["y"])
