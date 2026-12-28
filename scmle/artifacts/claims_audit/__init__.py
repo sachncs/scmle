@@ -255,7 +255,7 @@ class Audit(
             ledger = self.ledger
         except errors.ArtifactError as error:
             # handled: returned as a failed finding naming the error
-            logger.info("claims audit: the ledger does not load")
+            logger.debug("claims audit: the ledger does not load")
             return Verification(
                 directory=directory,
                 findings=(Finding(name=chain, status=FAIL, detail=str(error)),),
@@ -271,7 +271,7 @@ class Audit(
             document = self.document
         except errors.ArtifactError as error:
             # handled: returned as a failed finding naming the error
-            logger.info("claims audit: the claims file does not read")
+            logger.debug("claims audit: the claims file does not read")
             findings.append(
                 Finding(
                     name="claims file reads", status=FAIL, detail=str(error)
@@ -294,7 +294,7 @@ class Audit(
         optional = (self.audit(), self.corroborate(), self.reconfirm())
         findings.extend(f for f in optional if f is not None)
         result = Verification(directory=directory, findings=tuple(findings))
-        logger.info(
+        logger.debug(
             "claims audit: %d steps, %d passed, ok=%s",
             len(findings),
             result.verified,

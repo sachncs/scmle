@@ -69,7 +69,7 @@ class Ledger(rules.State):
         if horizon is not None:
             body["horizon"] = horizon
         created.commit(kinds.OPEN, body)
-        logger.info(
+        logger.debug(
             "opened a deployment ledger (in memory: %s)", target is None
         )
         return created
@@ -115,7 +115,7 @@ class Ledger(rules.State):
                 "ledger head does not match the recorded head: rows were "
                 "removed from the end or the file was replaced"
             )
-        logger.info("loaded a deployment ledger of %d rows", len(loaded.rows))
+        logger.debug("loaded a deployment ledger of %d rows", len(loaded.rows))
         return loaded
 
     def commit(self, kind: str, body: Mapping[str, Any]) -> dict[str, Any]:
