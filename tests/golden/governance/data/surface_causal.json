@@ -22,8 +22,7 @@
      "commitment": "method (self, rows: int) -> scmle.assurance.ledger.confirm.records.Commitment",
      "credit": "method (self, scope: str, key: str | bytes | None) -> scmle.causal.identification.attest.Applied",
      "docket": "method (self, x: pandas.DataFrame, column: str, *, attestors: collections.abc.Mapping[str, str] | None = None, seed: int = 0, checks: collections.abc.Mapping[str, Any] | None = None, scope: str | None = None, key: str | bytes | None = None) -> scmle.assurance.ledger.confirm.records.Docket",
-     "identified": "classmethod (cls, spec: scmle.assurance.charter.causal.Question, alpha: scmle.assurance.ledger.budget.Alpha, dag: scmle.assurance.admissibility.dag.Dag | None = None) -> Self | None",
-     "unseal": "staticmethod (path: str | None) -> scmle.assurance.admissibility.dag.Dag | None"
+     "identified": "classmethod (cls, spec: scmle.assurance.charter.causal.Question, alpha: scmle.assurance.ledger.budget.Alpha, dag: scmle.assurance.admissibility.dag.Dag | None = None) -> Self | None"
     },
     "signature": "(*, spec: scmle.assurance.charter.causal.Question, plan: scmle.causal.identification.select.Plan, alpha: scmle.assurance.ledger.budget.Alpha, dag: scmle.assurance.admissibility.dag.Dag | None = None) -> None"
    },
@@ -352,7 +351,7 @@
      "checksum": "staticmethod () -> dict[str, str]",
      "passed": "method (self) -> set[str]"
     },
-    "signature": "(*, path: pathlib.Path = PosixPath('<repo>/scmle/certificates/f10_certificates.json')) -> None"
+    "signature": "(*, path: pathlib.Path | None = None) -> None"
    },
    "Gate": {
     "bases": [
@@ -700,6 +699,8 @@
      "Estimator"
     ],
     "methods": {
+     "caveats": "method (self, controls: collections.abc.Sequence[scmle.assurance.charter.causal.Control]) -> list[str]",
+     "checked": "method (self, plan: scmle.causal.identification.select.Plan) -> bool",
      "controls": "method (self, c: pandas.DataFrame, level: float) -> list[scmle.causal.identification.battery.Test]",
      "estimate": "method (self, c: pandas.DataFrame, level: float) -> scmle.causal.identification.run.estimator.Est",
      "prepare": "method (self) -> None",
@@ -840,6 +841,8 @@
      "object"
     ],
     "methods": {
+     "caveats": "method (self, controls: collections.abc.Sequence[scmle.assurance.charter.causal.Control]) -> list[str]",
+     "checked": "method (self, plan: scmle.causal.identification.select.Plan) -> bool",
      "controls": "method (self, c: pandas.DataFrame, level: float) -> list[scmle.causal.identification.battery.Test]",
      "estimate": "method (self, c: pandas.DataFrame, level: float) -> scmle.causal.identification.run.estimator.Est",
      "prepare": "method (self) -> None",
