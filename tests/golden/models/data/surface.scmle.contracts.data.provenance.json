@@ -286,6 +286,10 @@
   ],
   "kind": "class",
   "members": {
+   "conform": {
+    "kind": "method",
+    "signature": "(self, modality: str, digest: str, samples: int) -> None"
+   },
    "current": {
     "kind": "constant",
     "value": 2

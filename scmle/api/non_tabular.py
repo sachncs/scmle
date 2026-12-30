@@ -557,7 +557,7 @@ class Raster(Decoded):
         )
 
 
-class Modeler:
+class Modeler(project.Cancellable):
     """Runs a bounded, explicitly experimental non-tabular model.
 
     This project is production-oriented in its artifact and failure boundary,
@@ -575,6 +575,7 @@ class Modeler:
         directory: Directory for the engine run and the package.
         observed: Adapter holding later observed samples, if any.
         modality: The modality run that trains and packages the adapter.
+        flag: The cancellation event, the modality run's own.
         result: The latest result run or loaded, or None.
     """
 
@@ -623,6 +624,7 @@ class Modeler:
             seed=seed,
             manifest=manifest,
         )
+        self.flag = self.modality.flag
         if observed is not None:
             boundary.conform(observed)
         self.adapter = adapter
@@ -675,10 +677,6 @@ class Modeler:
             model=model, capability=self.capability, drift=drift
         )
         return self.result
-
-    def cancel(self) -> None:
-        """Requests cancellation of the engine run and the package."""
-        self.modality.cancel()
 
 
 __all__ = [

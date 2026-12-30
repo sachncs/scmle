@@ -567,24 +567,23 @@ class TestCuration:
                     curator.Curator.emplace, path, b"second"
                 ),
                 "conform": [
-                    curator.Curator.conform(
-                        tests.unit.test_unit_curator.passport(),
+                    tests.unit.test_unit_curator.passport().conform(
+                        "document", tests.unit.test_unit_curator.DIGEST, 3
+                    ),
+                    golden.outcome(
+                        tests.unit.test_unit_curator.passport(
+                            modality="image"
+                        ).conform,
                         "document",
-                        "h",
+                        tests.unit.test_unit_curator.DIGEST,
                         3,
                     ),
                     golden.outcome(
-                        curator.Curator.conform,
-                        tests.unit.test_unit_curator.passport(modality="image"),
+                        tests.unit.test_unit_curator.passport(
+                            samples=4
+                        ).conform,
                         "document",
-                        "h",
-                        3,
-                    ),
-                    golden.outcome(
-                        curator.Curator.conform,
-                        tests.unit.test_unit_curator.passport(samples=4),
-                        "document",
-                        "h",
+                        tests.unit.test_unit_curator.DIGEST,
                         3,
                     ),
                 ],

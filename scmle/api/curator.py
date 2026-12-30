@@ -92,7 +92,7 @@ class Curator:
                 curation report.
         """
         if self.manifest is not None:
-            self.conform(self.manifest, modality, dataset_hash, sample_count)
+            self.manifest.conform(modality, dataset_hash, sample_count)
         report = self.adapter.curate()
         if not isinstance(report, (curation.Curation, document.Curation)):
             raise errors.KindError(
@@ -202,32 +202,6 @@ class Curator:
         finally:
             with contextlib.suppress(FileNotFoundError):
                 pathlib.Path(temporary_name).unlink()
-
-    @staticmethod
-    def conform(
-        manifest: scmle.contracts.data.Passport,
-        modality: str,
-        dataset_hash: str,
-        sample_count: int,
-    ) -> None:
-        """Checks that a modality manifest describes the adapter's dataset.
-
-        Args:
-            manifest: The manifest to check.
-            modality: The adapter's modality name.
-            dataset_hash: The adapter's dataset hash.
-            sample_count: The adapter's number of samples.
-
-        Raises:
-            ValueError: If the manifest's modality, content hash or sample count
-                differs from the adapter's.
-        """
-        if manifest.modality != modality:
-            raise errors.InputError("manifest modality must match adapter")
-        if manifest.digests["content"] != dataset_hash:
-            raise errors.InputError("manifest content_hash must match adapter")
-        if manifest.samples != sample_count:
-            raise errors.InputError("manifest sample_count must match adapter")
 
     def verify(self, candidate: dossier.Curation) -> dossier.Curation:
         """Verifies the existing curation artifact against a new candidate.

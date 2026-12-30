@@ -3,12 +3,12 @@
 import dataclasses
 import logging
 import pathlib
+import threading
 from typing import Any
 from typing import Literal
 
 import pandas
 
-from scmle.api import curator
 from scmle.api import estimation
 from scmle.artifacts import reproducibility
 from scmle.artifacts import results
@@ -31,6 +31,7 @@ from scmle.pipeline.stages import profiling
 logger = logging.getLogger(__name__)
 
 __all__ = [
+    "Cancellable",
     "LeakagePolicy",
     "Modality",
     "Project",
@@ -51,11 +52,36 @@ ValidationStrategy = Literal[
 LeakagePolicy = Literal["warn", "block"]
 
 
-@dataclasses.dataclass(eq=False, repr=False)
+class Cancellable:
+    """A run a caller can stop through one shared cancellation event.
+
+    `Project`, `Modality` and `non_tabular.Modeler` each hold the flag of
+    the run they drive, so cancelling any of them sets the one flag the
+    engine checks between trials; none of them forwards the request.
+
+    Attributes:
+        flag: The cooperative cancellation event the engine run reads.
+    """
+
+    flag: threading.Event
+
+    @property
+    def cancelled(self) -> bool:
+        """Whether cancellation was requested."""
+        return self.flag.is_set()
+
+    def cancel(self) -> None:
+        """Requests cooperative cancellation of the run and its package."""
+        logger.info("cancellation requested")
+        self.flag.set()
+
+
+@dataclasses.dataclass(eq=False, repr=False, kw_only=True)
 class Definition:
     """What a project declares: its data, task, controls and outputs.
 
-    `Project` takes these as its constructor arguments. An inconsistent
+    `Project` takes these as its keyword-only constructor arguments, so a
+    call names every one (`Project(data=frame, target="y")`). An inconsistent
     configuration raises pydantic's `ValidationError` when the project builds
     its specification.
 
@@ -214,7 +240,6 @@ class Definition:
     task: tasks.TaskRequest = "auto"
     metric: str | None = None
     budget: int = 1800
-    marker: dataclasses.KW_ONLY
     modality: tasks.DatasetModality = "tabular"
     workers: int = 1
     enforcement: Literal["hard", "cooperative"] = "hard"
@@ -335,8 +360,8 @@ class Definition:
         )
 
 
-@dataclasses.dataclass(eq=False, repr=False)
-class Project(Definition):
+@dataclasses.dataclass(eq=False, repr=False, kw_only=True)
+class Project(Definition, Cancellable):
     """A declarative ML project over a tabular dataset.
 
     The constructor takes the attributes of `Definition` as its arguments.
@@ -346,6 +371,7 @@ class Project(Definition):
         declaration: The parameter-estimation declaration (`estimand` and
             `policy`).
         orchestrator: The orchestrator that executes the project.
+        flag: The orchestrator's cancellation event (`Cancellable`).
         profile: The dataset profile, once `plan` has run.
     """
 
@@ -370,6 +396,7 @@ class Project(Definition):
             self.spec, frame, checkpoints=self.checkpoints
         )
         self.orchestrator.tracking = self.directory / "experiments.sqlite"
+        self.flag = self.orchestrator.event
         self.profile: scmle.contracts.data.Portrait | None = None
 
     def configure(self, frame: pandas.DataFrame | None) -> tasks.Config:
@@ -603,12 +630,8 @@ class Project(Definition):
             reproducibility.Facts.read(rerun.directory),
         )
 
-    def cancel(self) -> None:
-        """Requests cancellation of a running workflow."""
-        self.orchestrator.cancel()
 
-
-class Modality:
+class Modality(Cancellable):
     """Trains a typed non-tabular dataset on the shared engine and packages it.
 
     It takes an in-memory `kinds.prepared.Preparer` (one of
@@ -628,7 +651,7 @@ class Modality:
         seed: Seed of the split and the model.
         manifest: The dataset's identity and governance contract, if any.
         project: The engine project of the latest `train`, or None.
-        cancelled: Whether cancellation was requested.
+        flag: The cancellation event, shared with the engine project.
     """
 
     def __init__(
@@ -671,7 +694,7 @@ class Modality:
         self.seed = seed
         self.manifest = manifest
         self.project: Project | None = None
-        self.cancelled = False
+        self.flag = threading.Event()
 
     @property
     def destination(self) -> pathlib.Path:
@@ -700,8 +723,7 @@ class Modality:
         if self.directory.exists() and not self.directory.is_dir():
             raise errors.InputError("directory must be a directory")
         if self.manifest is not None:
-            curator.Curator.conform(
-                self.manifest,
+            self.manifest.conform(
                 self.adapter.modality.value,
                 self.adapter.digest,
                 len(self.adapter.samples),
@@ -719,6 +741,8 @@ class Modality:
             seed=self.seed,
             directory=self.directory / "engine",
         )
+        # The engine run stops on this modality's flag, not its own.
+        self.project.orchestrator.event = self.project.flag = self.flag
         return self.project.run()
 
     def run(self, budget: int = 60) -> package.Model:
@@ -752,9 +776,3 @@ class Modality:
                 "modality run cancelled before publication",
                 {"modality": self.adapter.modality.value},
             )
-
-    def cancel(self) -> None:
-        """Requests cancellation of the active engine run and the package."""
-        self.cancelled = True
-        if self.project is not None:
-            self.project.cancel()

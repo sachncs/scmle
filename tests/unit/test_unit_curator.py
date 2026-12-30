@@ -1,11 +1,11 @@
 """Curation-only runs: signed evidence about a modality with no model."""
 
 import json
-import types
 
 import pytest
 
 from scmle.api import curator
+from scmle.contracts import data
 from scmle.contracts import errors
 from scmle.data import modalities
 from scmle.pipeline.kinds.preparers import document
@@ -36,21 +36,29 @@ def test_emplace_publishes_once_and_leaves_no_temporary_file(tmp_path):
     assert [p.name for p in path.parent.iterdir()] == ["artifact.json"]
 
 
-def passport(modality="document", content="h", samples=3):
-    return types.SimpleNamespace(
-        modality=modality, digests={"content": content}, samples=samples
+DIGEST = "a" * 64
+
+
+def passport(modality="document", content=DIGEST, samples=3):
+    return data.Passport(
+        identifier="documents",
+        snapshot="snapshot-1",
+        modality=modality,
+        task="not_declared",
+        samples=samples,
+        digests={"content": content},
     )
 
 
 def test_conform_checks_modality_hash_and_count():
     # Enforces website/src/pages/docs/data.astro:198.
-    curator.Curator.conform(passport(), "document", "h", 3)
+    passport().conform("document", DIGEST, 3)
     with pytest.raises(errors.InputError, match="manifest modality"):
-        curator.Curator.conform(passport(modality="image"), "document", "h", 3)
+        passport(modality="image").conform("document", DIGEST, 3)
     with pytest.raises(errors.InputError, match="content_hash"):
-        curator.Curator.conform(passport(content="g"), "document", "h", 3)
+        passport(content="b" * 64).conform("document", DIGEST, 3)
     with pytest.raises(errors.InputError, match="sample_count"):
-        curator.Curator.conform(passport(samples=4), "document", "h", 3)
+        passport(samples=4).conform("document", DIGEST, 3)
 
 
 def test_the_curator_checks_its_inputs(tmp_path):
@@ -59,7 +67,7 @@ def test_the_curator_checks_its_inputs(tmp_path):
     with pytest.raises(errors.InputError, match="signing_key must not be"):
         curator.Curator(adapter(), "")
     with pytest.raises(errors.KindError, match="manifest must be Passport"):
-        curator.Curator(adapter(), KEY, manifest=passport())
+        curator.Curator(adapter(), KEY, manifest=object())
     made = curator.Curator(adapter(), KEY, directory=str(tmp_path))
     assert made.directory == tmp_path
     assert made.manifest is None

@@ -472,6 +472,31 @@ class Passport:
         object.__setattr__(self, "findings", tuple(self.findings))
         findings.Finding.vet(self.findings)
 
+    def conform(self, modality: str, digest: str, samples: int) -> None:
+        """Checks that this passport describes an adapter's dataset.
+
+        Args:
+            modality: The adapter's modality name.
+            digest: The SHA-256 of the adapter's sample collection.
+            samples: The adapter's number of samples.
+
+        Raises:
+            InputError: If the passport's modality, content digest or sample
+                count differs from the adapter's.
+        """
+        for name, mine, theirs in (
+            ("modality", self.modality, modality),
+            ("content_hash", self.digests["content"], digest),
+            ("sample_count", self.samples, samples),
+        ):
+            if mine != theirs:
+                logger.debug(
+                    "passport %s refused: %s differs from the adapter",
+                    self.identifier,
+                    name,
+                )
+                raise errors.InputError(f"manifest {name} must match adapter")
+
     def encode(self) -> dict[str, Any]:
         """Returns a JSON- and Arrow-compatible modality manifest.
 
