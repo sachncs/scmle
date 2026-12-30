@@ -6386,7 +6386,15 @@ Nothing keeps an alias: replace the old name to migrate.
 - `identification.run.analysis.INTERVAL_GATES`, `DESIGN_GATES`, `BATTERY_GATES`, `SENSITIVITY_GATES` -> `estimator.Estimator.gates` (a `run.estimator.Gates` on each strategy subclass)
 - `identification.run.adjustment.Backdoor.caveats` -> `Estimator.unsupported` (with `Estimator.exposure`, `.outcome` and `.negatives`)
 - `scmle.deploy.packaging.pin`, `furnish`, `write` -> `packaging.Service.pin`, `.furnish`, `.write`; `Service.catalogue` and `Service.describe` are new
-- `scmle.deploy.release_state.halt`, `predecessor` (and `status.halt`, `status.predecessor`) -> `release_state.rollout.Rollout.halt`, `Rollout.predecessor`; `Rollout.present(revision, image_digest)` -> `rollout.Presence(revision=, digest=)`; `release_state.Finding`, `Outcome` and `Reconciliation` are keyword-only
+
+## Owner rules (Wave B super-round 7)
+
+Module-level functions moved onto the classes that own their data and kind
+ladders replaced by registered subclasses in the api, operations, runners,
+serving, deploy, workflow, rehearsal, erasure and cli packages. The new name
+is on its class (`Class.method`), or the full path when it moved to another
+module. Records named here became keyword-only. Stored keys are unchanged
+unless noted. Nothing keeps an alias: replace the old name to migrate.
 
 ### `scmle.cli`
 
@@ -6419,3 +6427,80 @@ Nothing keeps an alias: replace the old name to migrate.
 - `recovery.scale()`, `scaled(seconds)` -> `recovery.Scale.read().factor`, `Scale.read().stretch(seconds)`
 - `signals.judge` -> `signals.Signal.judge`; `signals.measure`, `quality(profile, frames, limits, minimum)` -> `Judge.measure`, `Judge.quality(profile, frames)` (the mixin of `Monitor`); `signals.convert(signals, timestamp, labels)` -> `signal.sample(timestamp, labels)` for each signal with a value (a signal without one raises); `signals.misses` -> `Monitor.misses`; the ``max``/``min`` comparison -> `signals.Direction` (`Ceiling`, `Floor`)
 - `classify.Classification`, `controller.Limits`, `Tick`, `cost.Rates`, `Usage`, `lifecycle.Cadence`, `Trigger`, `Outcome`, `Verdict`, `notify.Request`, `Delivery`, `recovery.Objective`, `Fault`, `Measurement`, `Outcome`, `respond.Response`, `signals.Signal`, `Window` and `Thresholds` are keyword-only
+
+### Serving follow-ups (`scmle.contracts`, `scmle.serving`, `scmle.deploy`, `scmle.runners`)
+
+- `scmle.contracts.serving.PREDICT_PATHS` -> `serving.ROUTE`; the `/v1/predict` alias removed
+- `scmle.serving.server.web.Staging.publish(error)` -> `errors.ScmleError.reason(error)` (with the class attribute `ScmleError.disclosed`)
+- `scmle.deploy.release.Evidence.revive`, `scmle.deploy.release_state.records.Records.sanction` -> `scmle.governance.registry.Sanction.decode` (raises `ArtifactError`)
+- `scmle.runners.spawn.DEFAULT_WORKLOAD` -> `spawn.WORKLOAD`
+
+### `scmle.api`
+
+- `Definition` and `Project` take keyword arguments only: `Project(data=frame, target="y", task=..., metric=..., budget=...)`
+- `project.describe` -> `Definition.describe`; `project.configure` -> `Project.configure`; `Project.cancel`, `Modality.cancel` and `non_tabular.Modeler.cancel` -> the shared `project.Cancellable.cancel` (with `.cancelled`)
+- `project.Curator` re-export removed: import `scmle.api.curator.Curator`; `curator.emplace`, `verify(candidate)` -> `Curator.emplace`, `Curator(...).verify(candidate)`; `curator.conform` -> `scmle.contracts.data.provenance.Passport.conform`
+- `clustering.cluster`, `evaluate`, `finite`, `read`, `check`, `agree` -> `clustering.Segmentation.fit`, `.evaluate`, `.finite`, `.read`, `.check`, `.agree`
+- `estimation.declare`, `encode`, `rebuild`, `decode`, `load`, `refuse` -> `estimation.Declaration` (`.encode`, `.rebuild`, `Declaration.decode`, `.load`, `.refuse`); `fingerprint`, `unwrap`, `restore` -> `estimation.Envelope`; `locate`, `screen`, `trace`, `estimate` -> `estimation.Track` (`Track.of`); `persist`, `bind` -> `estimation.Binding`
+- `non_tabular.qualify`, `delimit`, `entitle`, `invariant`, `conform` and `SCOPES` -> the `non_tabular.Boundary` subclasses registered per preparer type (`Text`, `Pixels`, `Signal`, `Nodes`, `Geometry`, `Frames`, `Raster`; `Boundary.of(preparer)`, `.scope`, `.conform`); `Scope` and `Predictor` are keyword-only
+- `sequential.tabulate` -> `sequential.Estimation.tabulate`
+- `scmle.api.predict` (`load`, `predict`, `score`) is removed: use `Bundle.load(...).predict(...)` or `.score(...)`
+- `erasure.erasures.text` -> `erasure.steps.Order.text`; `steps.fingerprint`, `matches` -> `steps.Purge.fingerprint`, `Purge.matches(frame)`; `steps.inventory` -> `Step.inventory`; `Removal.of`, `Custody.of` -> `Step.of(path, **fields)`; `Step.load` -> `Step.decode`; `receipts.Receipt.load` -> `Receipt.decode`
+- `erasure.holdings.read`, `identities`, `registration`, `model`, `dossier`, `scan` -> `holdings.Survey.read`, `.identities`, `.registration`, `.model`, `.dossier`, `Survey.scan`; `erasures.Deletion.project`, `COMPANIONS` -> `holdings.Survey.project`, `holdings.COMPANIONS`; `Order`, `Step` and its subclasses, `Receipt` and `Survey` are keyword-only
+- `scmle.cli.training.Estimation.announce` -> `scmle.evaluation.parameter_estimation.report.Estimation.announce`
+
+### `scmle.operations.spool`
+
+- `spool.Flush` is keyword-only
+
+### `scmle.runners`
+
+- `local.Process`, `Container`, `Child`, `anchor`, `GRACE`, `TAIL`, `SOURCE`, `ENTRYPOINT`, `DEFAULT_WORKLOAD` and `RUNNERS` -> `scmle.runners.spawn.Process`, `Container`, `Child`, `Process.anchor`, `GRACE`, `TAIL`, `SOURCE`, `ENTRYPOINT`, `WORKLOAD` and `Process.kinds()`; `local.main` -> `local.Command(arguments).run()`; `local.Outcome` removed
+- `entrypoint.main`, `mount`, `resolve`, `respec`, `verify` -> `entrypoint.Entrypoint(environ).main()`, `.mount`, `.resolve`, `.respec`, `.launch`
+- `project.project`, `execute`, `locate`, `configure`, `summarize` -> `project.Workload` (`__call__`, `.execute`, `.locate`, `.configure`, `.summarize`); the default target stays `scmle.runners.project:project`
+- `job.stamp` -> `job.Clock.stamp`; `ledger.MANIFEST_FORMAT` removed; `Runner.spec_key`, `result_key`, `locate` -> `Runner.key(run, name)`
+- `checkpoint.checksum`, `damage` -> `checkpoint.Checkpoint.checksum`, `Reading.damage`
+- `reproducibility.compare` -> `reproducibility.Tolerances.compare`; `roles.check`, `separate` -> `roles.Identities.check`, `Role.separate`
+- `base.Budget`, `Job`, `Manifest`, `Rate`, `Resources`, `reproducibility.Tolerances` and `roles.Role` are keyword-only
+
+### `scmle.serving`
+
+- `runtime.number`, `lingering`, `settings`, `cadence`, `healthcheck` -> `runtime.Settings(environ).number`, `.lingering`, `.service`, `.cadence`, `.healthcheck`; `emit`, `pulse` -> `runtime.Emitter.emit`, `.pulse`; `prime`, `fetch` -> the `runtime.Folder` and `Directory` loaders; `run`, `hold`, `refresh`, `withdraw` -> `runtime.Host.run`, `.hold`, `.refresh`, `.withdraw`
+- `modality.Service.probe` and its path ladder -> the `modality.Endpoint` subclasses (`Live`, `Ready`, `Health`, `Schema`, `Missing`); `Service.mint`, `wellformed`, `MAX_REQUEST_ID_LENGTH`, `REQUEST_ID_PATTERN` -> `scmle.inference.guard.Ticket.mint`, `Ticket.wellformed`
+- the handler probe ladder -> the `handler.Probe` subclasses (`Live`, `Ready`, `Health`, `Schema`, `Missing`)
+- `web.patience`, `publish` -> `web.Service.patience`, `errors.ScmleError.reason`; `web.Service.announce`, `boot`, `reload` -> `web.Staging.announce`, `.boot`, `.reload`; `workers.enlist` -> `workers.Capacity.enlist`; `batch.Batcher.recall` -> `batch.Progress.recall`
+
+### `scmle.deploy`
+
+- `attest.statement`, `envelope`, `authenticate`, `parse` -> `attest.Statement.make`, `.envelope`, `.authenticate`, `Statement.read`; `persist`, `stamp`, `discrepancies`, `bind`, `vouch` -> `attest.Folder.persist`, `.stamp`, `.discrepancies`, `.bind`, `.vouch`; `attest.main` -> `attest.Command.main`
+- `base_image.decompose`, `pinned`, `query` -> `base_image.Image.parse`, `.pinned`, `.query`; `origin`, `authorize`, `head` -> `base_image.Client`; `resolve`, `peruse` -> `base_image.Lock.resolve`, `Lock.read`; the action ladder of `main` -> the `base_image.Action` subclasses (`Resolve`, `Check`, `Pinned`, `Argument`) and `base_image.Command.main`
+- `context.patterns`, `excluded`, `include`, `scan` -> `context.Context.patterns`, `.excluded`, `.include`, `.scan`; `context.main` -> `context.Command.main`
+- `control.confirm`, `expecting` -> `control.Platform.confirm`, `control.Expectation`
+- `gate.admit`, `certify` -> `gate.Decision.admit(candidate, key)`, `Decision.certify`; `gate.absences`, `audit`, `fingerprint`, `objections`, `vet`, `veto` -> `gate.Candidate.absences`, `.audit`, `.fingerprint`, `.objections`, `.vet`, `.veto`
+- `livetests.bearer`, `prepare`, `probe`, `inspect`, `infer`, `breach`, `check` -> `livetests.Session.bearer`, `.prepare`, `.probe`, `.inspect`, `.infer`, `.breach`, `.check`; `livetests.finish` -> `Check.finish`; `livetests.fetch(base_url, timeout)` -> `livetests.Transport.open(url, timeout)`
+- `lockfile.canonical`, `applies`, `transitive`, `render` -> `lockfile.Closure.canonical`, `.applies`, `.resolve`, `.render`
+- `mocks.sanitize` -> `mocks.Handler.sanitize`; `deposit`, `download`, `transmit` -> `mocks.Remote(base).deposit`, `.download`, `.transmit`; the service ternary of `main` -> `Collector.build`, `Depot.build`, `Stub.build` and `mocks.Command.main`
+- `packaging.scaffold(bundle, destination, pin, signing_key)` -> `packaging.Service.scaffold(bundle, destination, pin, key)`; `arguments`, `recipe`, `build` -> `packaging.Build.arguments`, `.recipe`, `.run`; `packaging.main` -> `packaging.Command.main`
+- `parity.goldens`, `read`, `crosscheck` -> `parity.Goldens.load`, `Goldens.read`, `.crosscheck`; `compare` -> `parity.Parity.compare`; `assemble`, `handwrite`, `expect` -> `parity.Model.assemble`, `.handwrite`, `.expect`
+- `provenance.checksum(data)`, `identify(manifest)`, `digest(directory)`, `fingerprint(path)` -> `provenance.Digest.of`, `Digest.manifest`, `Digest.directory`, `Digest.file`
+- `record.read`, `write` -> `record.Record.read`, `Record.write`; `Record` is keyword-only
+- `release.read`, `rebuild`, `triage`, `locate`, `gather` -> `release.Evidence.load`, `Evidence.rebuild`, `Evidence.scan`, `release.Manifest.locate`, `Manifest.read(path).candidate()`; `release.revive` -> `scmle.governance.registry.Sanction.decode`
+- `verify.audit`, `inspect`, `refuse` -> `verify.Verified.audit`, `.inspect`, `.refuse`
+- `vuln_gate.deserialize`, `advisories`, `parse`, `interpret` -> `vuln_gate.Report` (`Report.parse`, `.detect`, `.interpret`, with the `Trivy` and `Audit` subclasses); `enforce`, `evaluate`, `prune` -> `vuln_gate.Policy.enforce`, `.evaluate`, `.prune` (`Policy.load`); `vuln_gate.main` -> `vuln_gate.Command.main`
+- `release_state.halt`, `predecessor` (and `status.halt`, `status.predecessor`) -> `release_state.rollout.Rollout.halt`, `Rollout.predecessor`; `Rollout.present(revision, image_digest)` -> `rollout.Presence(revision=, digest=)`; `release_state.Finding`, `Outcome` and `Reconciliation` are keyword-only
+- `control.Polling`, `gate.Candidate`, `Decision`, `Scan`, `livetests.Check`, `Response`, `Target`, `observation.Observation` and `Traffic` are keyword-only
+
+### `scmle.workflow`
+
+- `definition.vet` -> the validated `str` subclass `definition.Name`; `definition.scaffold(..., cost_budget=)` -> `Workflow.scaffold(..., budget=)`; `records.identify(workflow, trigger)` -> `Workflow.identify(trigger)`
+- `records.parse`, `distill` -> `records.Records.parse`, `Records.distill`; `executor` no longer re-exports `parse`, `distill`, `identify` or `LOGGER`
+- `steps.ledger`, `done` -> `records.Records.ledger`, `Records.done`; `handlers.delegate(runner, build)` -> `handlers.Delegate(runner=, build=)`
+- the `backfill` ladder of `Scheduler.tick` -> the `schedule.Catchup` subclasses (`Burst`, `Latest`, `Grace`; `Catchup.of(token)`)
+- `Executor(approvers=, tenure=)` keywords; `Step`, `Schedule`, `Workflow`, `Context` and `schedule.Tick` are keyword-only
+
+### `scmle.rehearsal.demo`
+
+- `client.anchor`, `unused`, `launch`, `footprint`, `unready`, `collect`, `drain`, `halt`, `stop` -> `client.Child.anchor`, `Child.unused`, `.launch`, `.footprint`, `.unready`, `.collect`, `.drain`, `.halt`, `.stop`; `post`, `download`, `push`, `retrieve`, `measure`, `serialize`, `settle`, `sync` -> `client.Endpoint(base=).post`, `.download`, `.push`, `.get`, `.measure`, `Endpoint.serialize`, `.settle`, `.sync`; `client.authenticate` -> `Authenticator.install`
+- `command.main`, `run`, `verify` -> the `command.Action` subclasses (`Prepare`, `Run`, `Verify`) and `Action.main`
+- `fixture.now`, `sanction`, `train` -> `fixture.Fixture.now`, `Fixture().sanction`, `.train`
+- `stages.prepare`, `package`, `compare`, `drill`, `rollback` -> `stages.Rehearsal.prepare`, `.package`, `.compare`, `.drill`, `.rollback`; `serve`, `score`, `mirror`, `instrument`, `corroborate`, `reject`, `tamper` -> `stages.Live.serve`, `.score`, `.mirror`, `.instrument`, `.corroborate`, `.reject`, `.tamper`

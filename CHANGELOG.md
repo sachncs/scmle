@@ -23,12 +23,41 @@ marked `Breaking:` and listed first in their group.
   binding into a run is `estimation.Binding.persist`. The non-tabular
   capability is `non_tabular.Boundary.of(adapter).scope()` (one subclass per
   built-in preparer) in place of `entitle`, `qualify`, `delimit`,
-  `invariant` and `conform`. `curator.emplace` and `curator.conform` are
-  `Curator` static methods and `Curator.verify` checks its own artifact;
+  `invariant` and `conform`. `curator.emplace` is a `Curator` static
+  method and `Curator.verify` checks its own artifact;
   `project.Curator` is gone (import `scmle.api.curator.Curator`);
   `project.describe` is `Definition.describe` and `project.configure` is
   `Project.configure`; `sequential.tabulate` is `Estimation.tabulate`.
   `Segmentation`, `Scope` and `Predictor` take keyword arguments only.
+
+* **`Project` takes keyword arguments only.** `Project(frame, "y")` is
+  `Project(data=frame, target="y")`; `task`, `metric` and `budget` are named
+  too. Cancellation is one shared flag: `project.Cancellable.cancel` serves
+  `Project`, `Modality` and `non_tabular.Modeler`, `Modality.cancelled` is
+  that flag's state, and none of them forwards the request. A passport is
+  checked by `Passport.conform(modality, digest, samples)` (was
+  `Curator.conform`), and the CLI's estimate log line is
+  `parameter_estimation.Estimation.announce`.
+
+* **One prediction route.** The `POST /v1/predict` alias of the service is
+  removed; `POST /predict` is the only scoring route and `/v1/predict` now
+  answers 404. `scmle.contracts.serving.PREDICT_PATHS` is
+  `serving.ROUTE` (`"/predict"`), and the `model:predict` scope covers only
+  `/predict`. Point every client at `/predict`.
+
+* **One reader of a stored approval.** `registry.Sanction.decode` raises
+  `ArtifactError("bad approval record: ...")` for a missing, unknown or
+  invalid field instead of `TypeError` or `ValueError`;
+  `deploy.release.Evidence.revive` and
+  `deploy.release_state.records.Records.sanction` are removed (call
+  `Sanction.decode`).
+
+* **One public reason for a failure.** `errors.ScmleError.reason(error)`
+  turns any exception into what a caller may be shown (`<category>:
+  <message>`, redacted, for an error whose class is `disclosed`, else the
+  type name); `InputError.disclosed` is False. `web.Staging.publish` is
+  removed, and the `/readyz` reason of a failed load is now redacted.
+  `runners.spawn.DEFAULT_WORKLOAD` is `spawn.WORKLOAD`.
 
 * **Stored records are read only at their current version.** Every
   stored-format migration and old-layout reader is removed: the record
