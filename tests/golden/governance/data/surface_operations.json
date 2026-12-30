@@ -1226,7 +1226,7 @@
      "error"
     ],
     "methods": {},
-    "signature": "(sent: int, remaining: int, error: str | None) -> None"
+    "signature": "(*, sent: int, remaining: int, error: str | None) -> None"
    },
    "Spool": {
     "bases": [
