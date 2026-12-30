@@ -583,7 +583,7 @@
       },
       "Evaluation": {
         "kind": "class",
-        "signature_sha256": "5a2617d5c26fdd78452496fb870208ec6720bb5107f7c2c83cc59ef2237f1125"
+        "signature_sha256": "c0d1d47e6dd3fd9462c2e55766123fe54076a45643354e2a9f704ce785ec0fed"
       },
       "History": {
         "kind": "class",
@@ -715,7 +715,7 @@
     "scmle.pipeline.kinds.dossier": {
       "Curation": {
         "kind": "class",
-        "signature_sha256": "4df3615cb8178370873ba466ab94f433faf7af506531cda198f21f1add68bc56"
+        "signature_sha256": "c37868f958705ab0746b9915cb7bbce3fbf3631d11837ebf1898de640c438bac"
       },
       "Curator": {
         "kind": "class",
@@ -723,7 +723,7 @@
       },
       "Extension": {
         "kind": "class",
-        "signature_sha256": "ac729c249bf69475b3f055a3ea464cc66a2a0f851cfe20971d5b2d4dcae0825a"
+        "signature_sha256": "97f638838f78b3a2f9131eca254e17a3cf6457636577139c86746b7c426440a8"
       }
     },
     "scmle.pipeline.kinds.geospatial": {
@@ -747,7 +747,7 @@
     "scmle.pipeline.kinds.media": {
       "Description": {
         "kind": "class",
-        "signature_sha256": "b5623493f5daa72bb10bacbb23f0e1c75732fcc96462c91a07373f044788a7fd"
+        "signature_sha256": "21b2c54e8002972cfb806c3ea0bca41e3ad77e7e03455c2bb26638a51c530468"
       },
       "Media": {
         "kind": "class",
@@ -757,17 +757,17 @@
     "scmle.pipeline.kinds.package": {
       "Model": {
         "kind": "class",
-        "signature_sha256": "2cbfd099f64406c263cd3c01d3711526a112c923930c85ce18e5edb7d1772ea6"
+        "signature_sha256": "23910e940aed8f10aa8e6b5a562cd43dadf2b2fe7cab5e427b785fce72ad6c65"
       }
     },
     "scmle.pipeline.kinds.prepared": {
       "Batch": {
         "kind": "class",
-        "signature_sha256": "84b637bbf83244edc2c4bab322927288638429904b6573d9ccf58ee66edf3e68"
+        "signature_sha256": "9bf403efeb470d7da5da3cc5a4087a514d2f4fb42ff45a3138ed3b18e5c6a9c1"
       },
       "Partitions": {
         "kind": "class",
-        "signature_sha256": "240f9104b50b2c215d55e1edf2a9dc99d2bbe5139ce92bc9e964d4cdedcd7493"
+        "signature_sha256": "a3ec8428b29e692e1b2353e5307b328a0af1e0b473d8980cff7a9f92610e8cf5"
       },
       "Preparer": {
         "kind": "class",
@@ -831,13 +831,13 @@
         "kind": "class",
         "signature_sha256": "0c13b844243dc7e1c5bcf8f9faa35358d8048d717fda0e15a820c6354d58bc78"
       },
+      "Forest": {
+        "kind": "class",
+        "signature_sha256": "fd56cc33c18bfe11be2ac45a880b54683a6099a43d60f5a25f436d1d19d9ed36"
+      },
       "Rows": {
         "kind": "class",
         "signature_sha256": "9ec044f0a984a38ab0c4eda6249dd69a133b03645e371b9455e31c37e42a50d2"
-      },
-      "unite": {
-        "kind": "callable",
-        "signature_sha256": "55095f10abc5f8094303a635b424f503239347a601fbb14b95d872f7f19b0d45"
       }
     },
     "scmle.pipeline.kinds.video": {
@@ -1083,7 +1083,7 @@
     "scmle.trail.trace": {
       "Finding": {
         "kind": "class",
-        "signature_sha256": "af1cc5a9881d4adc9bc98134b183db70e27de50716127d29c83acadbf64745bf"
+        "signature_sha256": "f2899c6b47ac28e070eaa5031c5ee9ea2380856c0680403cf6f182d222ea0520"
       }
     },
     "scmle.workflow.definition": {
