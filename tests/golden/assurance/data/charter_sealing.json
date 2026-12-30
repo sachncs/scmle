@@ -753,8 +753,7 @@
      "attestors": [],
      "controls": [
       {
-       "__type__": "Control",
-       "kind": "outcome",
+       "__type__": "Outcome",
        "variable": "prior"
       }
      ],

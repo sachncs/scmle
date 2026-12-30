@@ -68,6 +68,24 @@ class Est:
         return battery.Test.wald(name, kind, self.estimate, self.se, self.df)
 
 
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Gates:
+    """The certified gates a strategy's tier relies on (`tier.Inputs`).
+
+    Attributes:
+        interval: Gate of the primary interval's coverage (or size).
+        battery: Gate of the falsification battery.
+        design: Gates of the design diagnostics, if any.
+        sensitivity: Gate of the sensitivity analysis, or None when the
+            strategy has none.
+    """
+
+    interval: str
+    battery: str
+    design: tuple[str, ...] = ()
+    sensitivity: str | None = None
+
+
 class Estimator:
     """What a strategy needs: design check, estimator, controls, extras.
 
@@ -79,6 +97,8 @@ class Estimator:
     Attributes:
         name: Registry name of the strategy (`select.STRATEGIES`).
         strategies: Every registered strategy's class, by name.
+        gates: The certified gates the strategy's tier relies on; each
+            registered strategy sets its own.
         spec: The charter's causal block.
         x: Exploration rows.
         seed: Seed of the learners.
@@ -94,6 +114,7 @@ class Estimator:
 
     name: ClassVar[str] = ""
     strategies: ClassVar[dict[str, type["Estimator"]]] = {}
+    gates: ClassVar[Gates]
 
     def __init_subclass__(
         cls, strategy: str | None = None, **kwargs: object
@@ -190,15 +211,78 @@ class Estimator:
             controls: The charter's negative controls.
 
         Returns:
-            One note per negative-control exposure: only an adjustment
-            strategy estimates the effect of another treatment.
+            Each control's `caveat` for this strategy, in charter order.
         """
-        return [
+        notes = (control.caveat(self) for control in controls)
+        return [note for note in notes if note is not None]
+
+    def unsupported(self, control: causal.Exposure) -> str | None:
+        """Notes that the strategy cannot run a negative-control exposure.
+
+        Args:
+            control: The declared exposure.
+
+        Returns:
+            The note: only an adjustment strategy estimates the effect of
+            another treatment.
+        """
+        return (
             f"negative-control exposure {control.variable} is only "
             "supported for backdoor_aipw and was not run"
-            for control in controls
-            if control.kind == "exposure"
-        ]
+        )
+
+    def negatives(
+        self, c: pandas.DataFrame, level: float
+    ) -> list[battery.Test]:
+        """Runs each declared negative control through its kind's hook on `C`.
+
+        Args:
+            c: The confirmation rows.
+            level: Confidence level.
+
+        Returns:
+            The usable test of each control, in charter order.
+        """
+        found = (
+            control.falsify(self, c, level) for control in self.spec.controls
+        )
+        return [test for test in found if test is not None]
+
+    def outcome(
+        self, control: causal.Outcome, c: pandas.DataFrame, level: float
+    ) -> battery.Test | None:
+        """Tests a negative-control outcome: the estimate on it must be 0.
+
+        Args:
+            control: The declared outcome.
+            c: The confirmation rows.
+            level: Confidence level.
+
+        Returns:
+            The Wald test of the strategy's estimate with the control as the
+            outcome, or None when it has no usable standard error.
+        """
+        est = self.reckon(c, level, control.variable)
+        return est.waldify(
+            f"negative_outcome:{control.variable}", "negative_outcome"
+        )
+
+    def exposure(
+        self, control: causal.Exposure, c: pandas.DataFrame, level: float
+    ) -> battery.Test | None:
+        """Tests a negative-control exposure, where the strategy can.
+
+        Args:
+            control: The declared exposure.
+            c: The confirmation rows.
+            level: Confidence level.
+
+        Returns:
+            None in the base class: the strategy cannot estimate the effect
+            of another treatment, and `unsupported` notes it.
+        """
+        del control, c, level
+        return None
 
     def checked(self, plan: select.Plan) -> bool:
         """Decides whether the adjustment the strategy relies on is checked.

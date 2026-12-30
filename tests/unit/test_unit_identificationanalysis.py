@@ -62,9 +62,11 @@ class Stub(estimator.Estimator):
         return list(self.tests)
 
     # The stub stands in for backdoor_aipw, so it answers that strategy's
-    # caveats and adjustment check.
-    def caveats(self, controls):
-        return adjustment.Backdoor.caveats(self, controls)
+    # gates, caveats and adjustment check.
+    gates = adjustment.Backdoor.gates
+
+    def unsupported(self, control):
+        return adjustment.Backdoor.unsupported(self, control)
 
     def checked(self, plan):
         return adjustment.Backdoor.checked(self, plan)
@@ -77,7 +79,10 @@ def stubbed(monkeypatch):
 
 
 def test_the_gate_tables_are_pinned():
-    assert analysis.INTERVAL_GATES == {
+    assert {
+        name: strategy.gates.interval
+        for name, strategy in estimator.Estimator.strategies.items()
+    } == {
         "backdoor_aipw": "coverage_aipw",
         "randomized_diff": "coverage_randomized",
         "did": "coverage_did",
@@ -85,12 +90,19 @@ def test_the_gate_tables_are_pinned():
         "rd": "coverage_rd",
         "synth": "size_synth",
     }
-    assert analysis.DESIGN_GATES == {
+    assert {
+        name: strategy.gates.design
+        for name, strategy in estimator.Estimator.strategies.items()
+        if strategy.gates.design
+    } == {
         "backdoor_aipw": ("overlap",),
         "iv": ("iv_strength",),
         "rd": ("density_rd",),
     }
-    assert analysis.BATTERY_GATES == {
+    assert {
+        name: strategy.gates.battery
+        for name, strategy in estimator.Estimator.strategies.items()
+    } == {
         "backdoor_aipw": "battery_nco",
         "randomized_diff": "battery_nco",
         "did": "battery_pretrend",
@@ -98,7 +110,11 @@ def test_the_gate_tables_are_pinned():
         "rd": "battery_rd",
         "synth": "battery_synth",
     }
-    assert analysis.SENSITIVITY_GATES == {
+    assert {
+        name: strategy.gates.sensitivity
+        for name, strategy in estimator.Estimator.strategies.items()
+        if strategy.gates.sensitivity is not None
+    } == {
         "backdoor_aipw": "sensitivity_bound",
         "did": "sensitivity_did",
     }
@@ -145,9 +161,9 @@ def test_a_single_unit_fragility_is_the_placebo_note():
 def test_caveats_name_unsupported_exposures_then_the_unchecked_set():
     spec = block(
         controls=(
-            causal.Control(kind="exposure", variable="e1"),
-            causal.Control(kind="outcome", variable="o"),
-            causal.Control(kind="exposure", variable="e2"),
+            causal.Exposure(variable="e1"),
+            causal.Outcome(variable="o"),
+            causal.Exposure(variable="e2"),
         )
     )
     unchecked = (
@@ -255,9 +271,7 @@ def test_a_grade_is_the_tier_decision_of_the_facts(monkeypatch):
     monkeypatch.setattr(
         tier.Assignment, "decide", lambda facts: seen.append(facts) or "D"
     )
-    found = trial(
-        block(controls=(causal.Control(kind="outcome", variable="nco"),))
-    )
+    found = trial(block(controls=(causal.Outcome(variable="nco"),)))
     found.adapter.weak = True
     report = battery.Battery.correct([], 0.01)
     decision, needed, checked = found.grade(

@@ -26,39 +26,6 @@ from scmle.contracts import qualification
 
 logger = logging.getLogger(__name__)
 
-INTERVAL_GATES = {
-    "backdoor_aipw": "coverage_aipw",
-    "randomized_diff": "coverage_randomized",
-    "did": "coverage_did",
-    "iv": "coverage_iv",
-    "rd": "coverage_rd",
-    "synth": "size_synth",
-}
-
-
-DESIGN_GATES = {
-    "backdoor_aipw": ("overlap",),
-    "iv": ("iv_strength",),
-    "rd": ("density_rd",),
-}
-
-
-BATTERY_GATES = {
-    "backdoor_aipw": "battery_nco",
-    "randomized_diff": "battery_nco",
-    "did": "battery_pretrend",
-    "iv": "battery_iv",
-    "rd": "battery_rd",
-    "synth": "battery_synth",
-}
-
-
-SENSITIVITY_GATES = {
-    "backdoor_aipw": "sensitivity_bound",
-    "did": "sensitivity_did",
-}
-
-
 NOT_ESTIMATED = (
     "no estimate was computed on the confirmation set: it was not available "
     "to the run, or the claim could not be registered, so the claim is "
@@ -185,21 +152,22 @@ class Trial:
         strategy, adapter = self.strategy, self.adapter
         needed = select.STRATEGIES[strategy].prerequisites(self.spec)
         checked = adapter.checked(self.plan)
+        gates = adapter.gates
         facts = tier.Inputs(
             identified=True,
             needed=needed,
             attestors=dict(attestors or {}),
             confirmatory=not adapter.unit,
             sound=True,
-            gates=DESIGN_GATES.get(strategy, ()),
-            interval=INTERVAL_GATES[strategy],
+            gates=gates.design,
+            interval=gates.interval,
             ran=found.ran,
             passed=found.passed,
             negative=bool(self.spec.controls),
-            gate=BATTERY_GATES[strategy],
+            gate=gates.battery,
             replicated=replicated["passed"],
             holds=sens.get("holds"),
-            sensitivity=SENSITIVITY_GATES.get(strategy),
+            sensitivity=gates.sensitivity,
             unit=adapter.unit,
             instrument=adapter.weak,
             certified=certified,
@@ -294,7 +262,7 @@ class Trial:
         falsification = {
             **found.encode(),
             "replication": replicated,
-            "gate": BATTERY_GATES[self.strategy],
+            "gate": self.adapter.gates.battery,
         }
         return Outcome.assemble(
             self.plan,

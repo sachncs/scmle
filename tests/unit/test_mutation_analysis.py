@@ -5,6 +5,7 @@ import pytest
 
 from scmle.assurance.charter import causal
 from scmle.assurance.ledger import budget
+from scmle.causal.identification.run import adjustment
 from scmle.causal.identification.run import analysis
 from scmle.causal.identification.run import estimator
 
@@ -28,9 +29,10 @@ def block(**changes):
 
 
 class Fixed(estimator.Estimator):
-    """A fixed estimate on any rows."""
+    """A fixed estimate on any rows; it stands in for backdoor_aipw."""
 
     name = "backdoor_aipw"
+    gates = adjustment.Backdoor.gates
 
     def prepare(self):
         self.design = {"fixed": True}

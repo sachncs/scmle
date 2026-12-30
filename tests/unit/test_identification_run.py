@@ -72,7 +72,7 @@ def block(**changes) -> causal.Question:
         "estimand": "ATE",
         "assumptions": ASSUMPTIONS,
         "strategies": ("backdoor_aipw",),
-        "controls": (causal.Control(kind="outcome", variable="nco"),),
+        "controls": (causal.Outcome(variable="nco"),),
         "strata": ("region",),
         "sensitivity": causal.Confounding(
             benchmark="strongest_observed", strength=1.0
@@ -272,7 +272,7 @@ def test_difference_in_differences_runs_through_the_same_documents():
         adoption="g",
         assumptions=("parallel_trends", "no_anticipation", "no_interference"),
         strategies=("did",),
-        controls=(causal.Control(kind="outcome", variable="nco"),),
+        controls=(causal.Outcome(variable="nco"),),
         strata=("region",),
         sensitivity=causal.Confounding(multiple=1.0),
     )

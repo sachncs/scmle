@@ -699,13 +699,14 @@
      "Estimator"
     ],
     "methods": {
-     "caveats": "method (self, controls: collections.abc.Sequence[scmle.assurance.charter.causal.Control]) -> list[str]",
      "checked": "method (self, plan: scmle.causal.identification.select.Plan) -> bool",
      "controls": "method (self, c: pandas.DataFrame, level: float) -> list[scmle.causal.identification.battery.Test]",
      "estimate": "method (self, c: pandas.DataFrame, level: float) -> scmle.causal.identification.run.estimator.Est",
+     "exposure": "method (self, control: scmle.assurance.charter.causal.Exposure, c: pandas.DataFrame, level: float) -> scmle.causal.identification.battery.Test | None",
      "prepare": "method (self) -> None",
      "reckon": "method (self, c: pandas.DataFrame, level: float, outcome: str | None = None) -> scmle.causal.identification.run.estimator.Est",
-     "sensitivity": "method (self, c: pandas.DataFrame, level: float) -> dict[str, typing.Any]"
+     "sensitivity": "method (self, c: pandas.DataFrame, level: float) -> dict[str, typing.Any]",
+     "unsupported": "method (self, control: scmle.assurance.charter.causal.Exposure) -> str | None"
     },
     "signature": "(*args: Any) -> None"
    },
@@ -845,11 +846,28 @@
      "checked": "method (self, plan: scmle.causal.identification.select.Plan) -> bool",
      "controls": "method (self, c: pandas.DataFrame, level: float) -> list[scmle.causal.identification.battery.Test]",
      "estimate": "method (self, c: pandas.DataFrame, level: float) -> scmle.causal.identification.run.estimator.Est",
+     "exposure": "method (self, control: scmle.assurance.charter.causal.Exposure, c: pandas.DataFrame, level: float) -> scmle.causal.identification.battery.Test | None",
+     "negatives": "method (self, c: pandas.DataFrame, level: float) -> list[scmle.causal.identification.battery.Test]",
+     "outcome": "method (self, control: scmle.assurance.charter.causal.Outcome, c: pandas.DataFrame, level: float) -> scmle.causal.identification.battery.Test | None",
      "prepare": "method (self) -> None",
      "reckon": "method (self, c: pandas.DataFrame, level: float, outcome: str | None = None) -> scmle.causal.identification.run.estimator.Est",
-     "sensitivity": "method (self, c: pandas.DataFrame, level: float) -> dict[str, typing.Any]"
+     "sensitivity": "method (self, c: pandas.DataFrame, level: float) -> dict[str, typing.Any]",
+     "unsupported": "method (self, control: scmle.assurance.charter.causal.Exposure) -> str | None"
     },
     "signature": "(spec: scmle.assurance.charter.causal.Question, x: pandas.DataFrame, seed: int, learner: str, falsify: float) -> None"
+   },
+   "Gates": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "interval",
+     "battery",
+     "design",
+     "sensitivity"
+    ],
+    "methods": {},
+    "signature": "(*, interval: str, battery: str, design: tuple[str, ...] = (), sensitivity: str | None = None) -> None"
    }
   },
   "constants": {},

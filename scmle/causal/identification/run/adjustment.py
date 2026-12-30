@@ -1,9 +1,9 @@
 """Strategies that adjust for measured confounders or rely on randomization."""
 
-from collections.abc import Sequence
 import logging
 from typing import Any
 from typing import cast
+from typing import ClassVar
 from typing import TYPE_CHECKING
 
 import pandas
@@ -15,6 +15,7 @@ from scmle.causal.identification import select
 from scmle.causal.identification import sensitivity
 from scmle.causal.identification.run.estimator import Est
 from scmle.causal.identification.run.estimator import Estimator
+from scmle.causal.identification.run.estimator import Gates
 from scmle.contracts import errors
 
 if TYPE_CHECKING:
@@ -25,6 +26,13 @@ logger = logging.getLogger(__name__)
 
 class Backdoor(Estimator, strategy="backdoor_aipw"):
     """AIPW with nuisances frozen on `X` and no cross-fitting."""
+
+    gates: ClassVar[Gates] = Gates(
+        interval="coverage_aipw",
+        battery="battery_nco",
+        design=("overlap",),
+        sensitivity="sensitivity_bound",
+    )
 
     def __init__(self, *args: Any) -> None:
         """Stores the settings, then reads the covariates from the charter.
@@ -166,54 +174,62 @@ class Backdoor(Estimator, strategy="backdoor_aipw"):
             A Wald test for each negative-control outcome and exposure whose
             estimate has a usable standard error.
         """
-        spec = self.spec
-        tests = []
-        for control in spec.controls:
-            if control.kind == "outcome":
-                est = self.reckon(c, level, control.variable)
-                name = f"negative_outcome:{control.variable}"
-            else:
-                nuisances = aipw.Nuisances.fit(
-                    self.x,
-                    self.covariates,
-                    control.variable,
-                    spec.outcome,
-                    self.seed,
-                    self.learner,
-                )
-                found = nuisances.estimate(
-                    c,
-                    control.variable,
-                    spec.outcome,
-                    spec.estimand,
-                    level,
-                    spec.trim,
-                    spec.retained,
-                )
-                est = Est(
-                    estimate=found.estimate,
-                    se=found.se,
-                    low=found.low,
-                    high=found.high,
-                    n=found.n,
-                )
-                name = f"negative_exposure:{control.variable}"
-            test = est.waldify(name, f"negative_{control.kind}")
-            if test is not None:
-                tests.append(test)
-        return tests
+        return self.negatives(c, level)
 
-    def caveats(self, controls: Sequence[causal.Control]) -> list[str]:
-        """Notes no declared control: AIPW runs both kinds.
+    def exposure(
+        self, control: causal.Exposure, c: pandas.DataFrame, level: float
+    ) -> battery.Test | None:
+        """Tests a negative-control exposure by AIPW with it as the treatment.
 
         Args:
-            controls: The charter's negative controls.
+            control: The declared exposure.
+            c: The confirmation rows.
+            level: Confidence level.
 
         Returns:
-            An empty list.
+            The Wald test of the exposure's estimated effect on the outcome,
+            or None when it has no usable standard error.
         """
-        del controls
-        return []
+        spec = self.spec
+        nuisances = aipw.Nuisances.fit(
+            self.x,
+            self.covariates,
+            control.variable,
+            spec.outcome,
+            self.seed,
+            self.learner,
+        )
+        found = nuisances.estimate(
+            c,
+            control.variable,
+            spec.outcome,
+            spec.estimand,
+            level,
+            spec.trim,
+            spec.retained,
+        )
+        est = Est(
+            estimate=found.estimate,
+            se=found.se,
+            low=found.low,
+            high=found.high,
+            n=found.n,
+        )
+        return est.waldify(
+            f"negative_exposure:{control.variable}", "negative_exposure"
+        )
+
+    def unsupported(self, control: causal.Exposure) -> str | None:
+        """Notes no declared exposure: AIPW runs both kinds.
+
+        Args:
+            control: The declared exposure.
+
+        Returns:
+            None.
+        """
+        del control
+        return None
 
     def checked(self, plan: select.Plan) -> bool:
         """Decides whether a declared DAG verified the adjustment set.
@@ -281,6 +297,10 @@ class Backdoor(Estimator, strategy="backdoor_aipw"):
 class Experiment(Estimator, strategy="randomized_diff"):
     """Difference in means under a recorded assignment mechanism."""
 
+    gates: ClassVar[Gates] = Gates(
+        interval="coverage_randomized", battery="battery_nco"
+    )
+
     def estimate(self, c: pandas.DataFrame, level: float) -> Est:
         """Computes the difference in means on `C`.
 
@@ -328,17 +348,7 @@ class Experiment(Estimator, strategy="randomized_diff"):
             A Wald test for each negative-control outcome whose estimate has a
             usable standard error; exposures are not supported here.
         """
-        tests = []
-        for control in self.spec.controls:
-            if control.kind != "outcome":
-                continue
-            est = self.reckon(c, level, control.variable)
-            test = est.waldify(
-                f"negative_outcome:{control.variable}", "negative_outcome"
-            )
-            if test is not None:
-                tests.append(test)
-        return tests
+        return self.negatives(c, level)
 
     def sensitivity(self, c: pandas.DataFrame, level: float) -> dict[str, Any]:  # noqa: ARG002 -- overrides Estimator.sensitivity, which fixes this signature
         """Reports that randomization leaves no unmeasured confounding to bound.

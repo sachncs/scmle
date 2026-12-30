@@ -15,6 +15,7 @@ record when empty, so a format 4 causal charter keeps its hash and signature
 too.
 """
 
+import abc
 from collections.abc import Mapping
 import dataclasses
 import logging
@@ -45,61 +46,170 @@ FIXED_ASSUMPTIONS = (
     "no_manipulation",
     "synthetic_hull",
 )
-NEGATIVE_CONTROL_KINDS = ("outcome", "exposure")
 BENCHMARKS = ("strongest_observed", "fixed")
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class Control:
+class Control(abc.ABC):
     """A variable the treatment cannot affect that shares the confounding.
 
+    Each kind is a subclass (`Outcome`, `Exposure`) that names its stored
+    `kind` and registers itself in `kinds`; `decode` rebuilds the subclass
+    the stored kind names. An identification strategy runs a control
+    through `falsify` and `caveat`, which call the strategy's hook for the
+    kind, so no strategy branches on the kind's name.
+
     Attributes:
-        kind: `outcome` (an outcome the treatment cannot move) or `exposure`
-            (a treatment that cannot move the outcome).
+        kinds: Every kind, by its stored name, filled in as subclasses are
+            defined.
+        kind: The stored name of the kind (the record's `kind` key).
+        predetermined: Whether the variable is fixed before treatment, so
+            a design can test it for balance.
         variable: The column.
     """
 
     current: ClassVar[int] = 1
+    kinds: ClassVar[dict[str, type["Control"]]] = {}
+    kind: ClassVar[str] = ""
+    predetermined: ClassVar[bool] = False
 
-    kind: str
     variable: str
+
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        """Registers a kind under its stored name.
+
+        `Control` is a slotted dataclass, whose zero-argument `super()` does
+        not resolve before Python 3.14, so `object.__init_subclass__` is
+        called directly.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        object.__init_subclass__(**kwargs)
+        Control.kinds[cls.kind] = cls
 
     def __post_init__(self) -> None:
         """Validates the record.
 
         Raises:
-            ValueError: If `kind` is not in `NEGATIVE_CONTROL_KINDS` or
-                `variable` is blank.
+            ValueError: If `variable` is blank.
         """
-        if self.kind not in NEGATIVE_CONTROL_KINDS:
-            raise errors.InputError(
-                f"kind must be one of {NEGATIVE_CONTROL_KINDS}"
-            )
         qualification.Field(name="variable").require(self.variable)
+
+    @abc.abstractmethod
+    def falsify(self, strategy: Any, c: Any, level: float) -> Any:
+        """Runs this control's falsification test through the strategy.
+
+        Args:
+            strategy: The identification strategy (an `Estimator`), whose
+                hook for this kind computes the test.
+            c: The confirmation rows.
+            level: Confidence level.
+
+        Returns:
+            The strategy's test, or None when it has no usable test.
+        """
+
+    def caveat(self, strategy: Any) -> str | None:
+        """A note that the strategy cannot run this control.
+
+        Args:
+            strategy: The identification strategy (an `Estimator`).
+
+        Returns:
+            None in the base class: every strategy runs the kind.
+        """
+        del strategy
+        return None
 
     def encode(self) -> dict[str, Any]:
         """Serializes the record.
 
         Returns:
-            A JSON-ready dict of the record's fields.
+            A JSON-ready dict of the stored kind and the record's fields.
         """
-        return dataclasses.asdict(self)
+        return {"kind": self.kind, **dataclasses.asdict(self)}
 
     @classmethod
-    def decode(cls, record: Mapping[str, Any]) -> Self:
-        """Rebuilds the control from a dict.
+    def decode(cls, record: Mapping[str, Any]) -> "Control":
+        """Rebuilds the control of the kind the record names.
 
-        Keys other than the fields, and missing fields, are rejected with
-        the `ValueError` of `qualification.Stored.require`.
+        Keys other than `kind` and the fields, and missing fields, are
+        rejected with the `ValueError` of `qualification.Stored.require`.
 
         Args:
-            record: Field names to values, as produced by `encode`.
+            record: The stored kind and field names to values, as produced
+                by `encode`.
 
         Returns:
-            The rebuilt control.
+            The rebuilt control, an instance of the kind's subclass.
+
+        Raises:
+            ValueError: If the record names no known kind.
         """
-        qualification.Stored(kind=cls).require(record)
-        return cls(**record)
+        layout = dict(record)
+        found = cls.kinds.get(layout.pop("kind", None))
+        if found is None:
+            logger.debug("refused a control of an unknown kind")
+            raise errors.InputError(f"kind must be one of {tuple(cls.kinds)}")
+        qualification.Stored(kind=found).require(layout)
+        return found(**layout)
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Outcome(Control):
+    """An outcome the treatment cannot move: its estimated effect must be 0.
+
+    It is fixed before treatment, so a design can also test it for balance.
+    """
+
+    kind: ClassVar[str] = "outcome"
+    predetermined: ClassVar[bool] = True
+
+    def falsify(self, strategy: Any, c: Any, level: float) -> Any:
+        """Runs the strategy's estimate with this column as the outcome.
+
+        Args:
+            strategy: The identification strategy (an `Estimator`).
+            c: The confirmation rows.
+            level: Confidence level.
+
+        Returns:
+            The strategy's `outcome` test, or None.
+        """
+        return strategy.outcome(self, c, level)
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Exposure(Control):
+    """A treatment that cannot move the outcome: its effect must be 0."""
+
+    kind: ClassVar[str] = "exposure"
+
+    def falsify(self, strategy: Any, c: Any, level: float) -> Any:
+        """Runs the strategy's estimate with this column as the treatment.
+
+        Args:
+            strategy: The identification strategy (an `Estimator`).
+            c: The confirmation rows.
+            level: Confidence level.
+
+        Returns:
+            The strategy's `exposure` test, or None.
+        """
+        return strategy.exposure(self, c, level)
+
+    def caveat(self, strategy: Any) -> str | None:
+        """A note that the strategy cannot estimate another treatment.
+
+        Args:
+            strategy: The identification strategy (an `Estimator`).
+
+        Returns:
+            The strategy's `unsupported` note, or None when it runs
+            exposures.
+        """
+        return strategy.unsupported(self)
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)

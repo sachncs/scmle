@@ -23,8 +23,8 @@ def block(**changes):
         "assumptions": (COVARIATES, "positivity", "no_interference"),
         "strategies": ("backdoor_aipw",),
         "controls": (
-            causal.Control(kind="outcome", variable="nco"),
-            causal.Control(kind="exposure", variable="e"),
+            causal.Outcome(variable="nco"),
+            causal.Exposure(variable="e"),
         ),
         "sensitivity": causal.Confounding(
             benchmark="strongest_observed", strength=1.0

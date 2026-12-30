@@ -87,7 +87,7 @@ class Worlds:
                 "no_interference",
             ),
             "strategies": ("backdoor_aipw",),
-            "controls": (causal.Control(kind="outcome", variable="prior"),),
+            "controls": (causal.Outcome(variable="prior"),),
             "strata": ("region",),
             "sensitivity": causal.Confounding(
                 benchmark="strongest_observed", strength=1.0

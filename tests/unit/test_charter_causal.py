@@ -26,7 +26,7 @@ def spec(**changes) -> causal.Question:
             "no_interference",
         ),
         "strategies": ("backdoor_aipw",),
-        "controls": (causal.Control(kind="outcome", variable="prior"),),
+        "controls": (causal.Outcome(variable="prior"),),
         "strata": ("region",),
         "sensitivity": causal.Confounding(
             benchmark="strongest_observed", strength=1.0
@@ -291,3 +291,28 @@ def test_attestors_in_an_older_format_are_refused(tmp_path, field):
 def test_invalid_attestors_are_refused(build):
     with pytest.raises(ValueError):
         build()
+
+
+def test_a_stored_control_decodes_to_the_subclass_its_kind_names():
+    for kind, subclass in (
+        ("outcome", causal.Outcome),
+        ("exposure", causal.Exposure),
+    ):
+        stored = {"kind": kind, "variable": "v"}
+        control = causal.Control.decode(stored)
+        assert type(control) is subclass
+        assert control.encode() == stored
+        assert list(control.encode()) == ["kind", "variable"]
+    assert causal.Outcome(variable="v").predetermined is True
+    assert causal.Exposure(variable="v").predetermined is False
+
+
+def test_a_control_of_an_unknown_kind_or_no_kind_is_refused():
+    with pytest.raises(ValueError, match="kind must be one of"):
+        causal.Control.decode({"kind": "mediator", "variable": "v"})
+    with pytest.raises(ValueError, match="kind must be one of"):
+        causal.Control.decode({"variable": "v"})
+    with pytest.raises(ValueError, match="unexpected field"):
+        causal.Control.decode({"kind": "outcome", "variable": "v", "x": 1})
+    with pytest.raises(TypeError):
+        causal.Control(variable="v")

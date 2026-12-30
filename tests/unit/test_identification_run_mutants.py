@@ -113,7 +113,10 @@ def test_the_gate_tables_and_documents_are_pinned():
         "sensitivity_report.json",
         "causal_claims.json",
     )
-    assert analysis.INTERVAL_GATES == {
+    assert {
+        name: strategy.gates.interval
+        for name, strategy in estimator.Estimator.strategies.items()
+    } == {
         "backdoor_aipw": "coverage_aipw",
         "randomized_diff": "coverage_randomized",
         "did": "coverage_did",
@@ -121,12 +124,19 @@ def test_the_gate_tables_and_documents_are_pinned():
         "rd": "coverage_rd",
         "synth": "size_synth",
     }
-    assert analysis.DESIGN_GATES == {
+    assert {
+        name: strategy.gates.design
+        for name, strategy in estimator.Estimator.strategies.items()
+        if strategy.gates.design
+    } == {
         "backdoor_aipw": ("overlap",),
         "iv": ("iv_strength",),
         "rd": ("density_rd",),
     }
-    assert analysis.BATTERY_GATES == {
+    assert {
+        name: strategy.gates.battery
+        for name, strategy in estimator.Estimator.strategies.items()
+    } == {
         "backdoor_aipw": "battery_nco",
         "randomized_diff": "battery_nco",
         "did": "battery_pretrend",
@@ -134,7 +144,11 @@ def test_the_gate_tables_and_documents_are_pinned():
         "rd": "battery_rd",
         "synth": "battery_synth",
     }
-    assert analysis.SENSITIVITY_GATES == {
+    assert {
+        name: strategy.gates.sensitivity
+        for name, strategy in estimator.Estimator.strategies.items()
+        if strategy.gates.sensitivity is not None
+    } == {
         "backdoor_aipw": "sensitivity_bound",
         "did": "sensitivity_did",
     }
@@ -795,9 +809,9 @@ def test_sensitivity_of_a_single_treated_unit_is_the_placebo_note():
 def test_the_closing_notes_name_unsupported_exposures_then_the_unchecked_set():
     spec = block(
         controls=(
-            causal.Control(kind="exposure", variable="e1"),
-            causal.Control(kind="outcome", variable="o1"),
-            causal.Control(kind="exposure", variable="e2"),
+            causal.Exposure(variable="e1"),
+            causal.Outcome(variable="o1"),
+            causal.Exposure(variable="e2"),
         )
     )
     args = (spec, pandas.DataFrame(), 0, "linear", 0.01)
@@ -895,8 +909,8 @@ def with_exposure(frame, seed):
 def backdoor_spec(**changes):
     values = {
         "controls": (
-            causal.Control(kind="outcome", variable="nco"),
-            causal.Control(kind="exposure", variable="z"),
+            causal.Outcome(variable="nco"),
+            causal.Exposure(variable="z"),
         ),
         "sensitivity": causal.Confounding(
             benchmark="strongest_observed", strength=1.0
@@ -1131,8 +1145,8 @@ def test_the_randomized_adapter_is_the_difference_in_means():
         estimand="ATE",
         strategies=("randomized_diff",),
         controls=(
-            causal.Control(kind="exposure", variable="z"),
-            causal.Control(kind="outcome", variable="nco"),
+            causal.Exposure(variable="z"),
+            causal.Outcome(variable="nco"),
         ),
     )
     x = observational(300, 1)
@@ -1188,8 +1202,8 @@ def did_spec(**changes):
         ),
         "strategies": ("did",),
         "controls": (
-            causal.Control(kind="outcome", variable="nco"),
-            causal.Control(kind="exposure", variable="z"),
+            causal.Outcome(variable="nco"),
+            causal.Exposure(variable="z"),
         ),
         "sensitivity": causal.Confounding(multiple=1.0),
     }
@@ -1368,8 +1382,8 @@ def iv_spec(**changes):
         ),
         "strategies": ("iv",),
         "controls": (
-            causal.Control(kind="exposure", variable="z"),
-            causal.Control(kind="outcome", variable="nco"),
+            causal.Exposure(variable="z"),
+            causal.Outcome(variable="nco"),
         ),
     }
     values.update(changes)
@@ -1510,8 +1524,8 @@ def rd_spec(**changes):
         "assumptions": ("continuity_at_cutoff", "no_manipulation"),
         "strategies": ("rd",),
         "controls": (
-            causal.Control(kind="outcome", variable="cov"),
-            causal.Control(kind="exposure", variable="z"),
+            causal.Outcome(variable="cov"),
+            causal.Exposure(variable="z"),
         ),
     }
     values.update(changes)
@@ -1821,7 +1835,8 @@ def install(monkeypatch, strategy="backdoor_aipw", **attributes):
     # that strategy's caveats and adjustment check.
     real = estimator.Estimator.strategies[strategy]
     adapter.name = strategy
-    adapter.caveats = real.caveats
+    adapter.unsupported = real.unsupported
+    adapter.gates = real.gates
     adapter.checked = real.checked
     monkeypatch.setitem(estimator.Estimator.strategies, strategy, adapter)
     return adapter
@@ -1862,7 +1877,7 @@ def test_identify_runs_the_adapter_and_documents_every_step(monkeypatch):
     x, c = frames()
     spec = block(
         strata=("region",),
-        controls=(causal.Control(kind="outcome", variable="nco"),),
+        controls=(causal.Outcome(variable="nco"),),
     )
     out = analysis.Identification(
         spec=spec, x=x, budget=BUDGET, seed=9, learner="boosted"
@@ -2307,7 +2322,7 @@ def test_the_declared_minimum_share_reaches_every_backdoor_estimate():
     spec = block(
         trim=0.2,
         retained=0.99,
-        controls=(causal.Control(kind="exposure", variable="z"),),
+        controls=(causal.Exposure(variable="z"),),
     )
     adapter = adjustment.Backdoor(spec, x, 0, "linear", 0.01)
     adapter.prepare()
@@ -2321,7 +2336,7 @@ def test_the_declared_minimum_share_reaches_every_backdoor_estimate():
     lenient = block(
         trim=0.2,
         retained=0.1,
-        controls=(causal.Control(kind="exposure", variable="z"),),
+        controls=(causal.Exposure(variable="z"),),
     )
     ok = adjustment.Backdoor(lenient, x, 0, "linear", 0.01)
     ok.prepare()
@@ -2336,8 +2351,8 @@ def test_the_boosted_learner_and_seed_reach_every_nuisance_fit():
     spec = backdoor_spec(
         sensitivity=None,
         controls=(
-            causal.Control(kind="outcome", variable="nco"),
-            causal.Control(kind="exposure", variable="z"),
+            causal.Outcome(variable="nco"),
+            causal.Exposure(variable="z"),
         ),
     )
     adapter = adjustment.Backdoor(spec, x, 5, "boosted", 0.01)
@@ -2622,7 +2637,7 @@ def test_an_exposure_control_is_only_a_note_for_other_strategies(monkeypatch):
     install(monkeypatch)
     x, c = frames()
     spec = block(
-        controls=(causal.Control(kind="exposure", variable="z"),),
+        controls=(causal.Exposure(variable="z"),),
     )
     out = analysis.Identification(spec=spec, x=x, budget=BUDGET).identify(
         c, certified=()
@@ -2639,7 +2654,7 @@ def test_an_exposure_control_is_only_a_note_for_other_strategies(monkeypatch):
             "independence",
             "monotonicity",
         ),
-        controls=(causal.Control(kind="exposure", variable="z"),),
+        controls=(causal.Exposure(variable="z"),),
     )
     other = analysis.Identification(
         spec=instrumental, x=x, budget=BUDGET

@@ -1030,7 +1030,7 @@ def confirm_world(kind: str, runs: int, base: int) -> dict[str, Any]:
             "no_interference",
         ),
         strategies=("backdoor_aipw",),
-        controls=(causal.Control(kind="outcome", variable="nco"),),
+        controls=(causal.Outcome(variable="nco"),),
         strata=("region",),
         sensitivity=causal.Confounding(
             benchmark="strongest_observed", strength=0.2

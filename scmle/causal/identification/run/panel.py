@@ -2,6 +2,7 @@
 
 import logging
 from typing import Any
+from typing import ClassVar
 
 import pandas
 
@@ -10,6 +11,7 @@ from scmle.causal.identification import did
 from scmle.causal.identification import synth
 from scmle.causal.identification.run.estimator import Est
 from scmle.causal.identification.run.estimator import Estimator
+from scmle.causal.identification.run.estimator import Gates
 from scmle.contracts import errors
 
 logger = logging.getLogger(__name__)
@@ -17,6 +19,12 @@ logger = logging.getLogger(__name__)
 
 class Differences(Estimator, strategy="did"):
     """Group-time difference in differences."""
+
+    gates: ClassVar[Gates] = Gates(
+        interval="coverage_did",
+        battery="battery_pretrend",
+        sensitivity="sensitivity_did",
+    )
 
     def columns(self) -> tuple[str, str, str]:
         """Reads the panel column names from the charter.
@@ -133,15 +141,7 @@ class Differences(Estimator, strategy="did"):
                     name="pretrend_wald", kind="placebo", p_value=fit.pretrend
                 )
             )
-        for control in self.spec.controls:
-            if control.kind == "outcome":
-                est = self.reckon(c, level, control.variable)
-                test = est.waldify(
-                    f"negative_outcome:{control.variable}",
-                    "negative_outcome",
-                )
-                if test is not None:
-                    tests.append(test)
+        tests.extend(self.negatives(c, level))
         return tests
 
     def sensitivity(self, c: pandas.DataFrame, level: float) -> dict[str, Any]:
@@ -181,6 +181,10 @@ class Differences(Estimator, strategy="did"):
 
 class Synth(Estimator, strategy="synth"):
     """Synthetic control with one treated unit; runs on `X` alone."""
+
+    gates: ClassVar[Gates] = Gates(
+        interval="size_synth", battery="battery_synth"
+    )
 
     def __init__(self, *args: Any) -> None:
         """Stores the settings of the strategy and marks a single treated unit.

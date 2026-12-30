@@ -2,6 +2,7 @@
 
 import logging
 from typing import Any
+from typing import ClassVar
 
 import pandas
 
@@ -10,6 +11,7 @@ from scmle.causal.identification import iv
 from scmle.causal.identification import rd
 from scmle.causal.identification.run.estimator import Est
 from scmle.causal.identification.run.estimator import Estimator
+from scmle.causal.identification.run.estimator import Gates
 from scmle.contracts import errors
 
 logger = logging.getLogger(__name__)
@@ -17,6 +19,10 @@ logger = logging.getLogger(__name__)
 
 class Instrument(Estimator, strategy="iv"):
     """Just-identified instrumental variables."""
+
+    gates: ClassVar[Gates] = Gates(
+        interval="coverage_iv", battery="battery_iv", design=("iv_strength",)
+    )
 
     def covariates(self) -> tuple[str, ...]:
         """Lists the covariates used as IV controls.
@@ -134,21 +140,15 @@ class Instrument(Estimator, strategy="iv"):
             A Wald test for each negative-control outcome whose estimate has a
             usable standard error.
         """
-        tests = []
-        for control in self.spec.controls:
-            if control.kind == "outcome":
-                est = self.reckon(c, level, control.variable)
-                test = est.waldify(
-                    f"negative_outcome:{control.variable}",
-                    "negative_outcome",
-                )
-                if test is not None:
-                    tests.append(test)
-        return tests
+        return self.negatives(c, level)
 
 
 class Discontinuity(Estimator, strategy="rd"):
     """Sharp regression discontinuity with a bandwidth frozen on `X`."""
+
+    gates: ClassVar[Gates] = Gates(
+        interval="coverage_rd", battery="battery_rd", design=("density_rd",)
+    )
 
     def __init__(self, *args: Any) -> None:
         """Stores the settings, with the bandwidth unset until it is fixed.
@@ -165,9 +165,7 @@ class Discontinuity(Estimator, strategy="rd"):
         Returns:
             The variables of the declared negative-control outcomes.
         """
-        return tuple(
-            c.variable for c in self.spec.controls if c.kind == "outcome"
-        )
+        return tuple(c.variable for c in self.spec.controls if c.predetermined)
 
     def prepare(self) -> None:
         """Fixes the bandwidth and checks the density at the cutoff on `X`.
