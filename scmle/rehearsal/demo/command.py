@@ -4,12 +4,16 @@ The command line (`run`, `prepare` or `verify`) and the two ways through the
 demo: `run` natively, and `verify` against the services of the compose file.
 """
 
+import abc
 import argparse
+import dataclasses
 import json
+import logging
 import os
 import pathlib
 import time
-from typing import TYPE_CHECKING
+from typing import Any
+from typing import ClassVar
 
 from scmle.deploy import mocks
 from scmle.deploy import parity
@@ -18,204 +22,278 @@ from scmle.rehearsal.demo import fixture
 from scmle.rehearsal.demo import journal
 from scmle.rehearsal.demo import stages
 
-if TYPE_CHECKING:
-    import subprocess  # nosec B404 - the services the demo starts and stops
+logger = logging.getLogger(__name__)
 
 
-def run(
-    workdir: pathlib.Path,
-    data: pathlib.Path | None = None,
-    store_url: str | None = None,
-    metrics_url: str | None = None,
-) -> journal.Transcript:
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Action(abc.ABC):
+    """One action of the demo's command line, holding its arguments.
+
+    Each subclass names its action, declares its own arguments and performs
+    it; defining a subclass registers it.
+
+    Attributes:
+        workdir: Working directory; created as needed.
+        data: Directory holding the demo datasets.
+    """
+
+    name: ClassVar[str] = ""
+    actions: ClassVar[dict[str, type["Action"]]] = {}
+
+    workdir: pathlib.Path
+    data: pathlib.Path = fixture.DATA_DIRECTORY
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a named subclass as an action of the command line.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        # Named, not bare: the slotted dataclass is a new class, so the bare
+        # form's implicit class cell is not a base of `cls` before 3.14.
+        super(Action, cls).__init_subclass__(**kwargs)
+        if cls.name:
+            Action.actions[cls.name] = cls
+
+    @classmethod
+    def declare(cls, parser: argparse.ArgumentParser) -> None:
+        """Adds the action's arguments to its subcommand parser.
+
+        Args:
+            parser: The subcommand's parser.
+        """
+        parser.add_argument("--workdir", type=pathlib.Path, required=True)
+        parser.add_argument(
+            "--data", type=pathlib.Path, default=fixture.DATA_DIRECTORY
+        )
+
+    @abc.abstractmethod
+    def perform(self) -> journal.Transcript:
+        """Performs the action.
+
+        Returns:
+            The transcript of what the action did.
+        """
+
+    @classmethod
+    def main(cls, arguments: list[str] | None = None) -> int:
+        """Runs the command line (`run`, `prepare` or `verify`).
+
+        Writes `transcript-<action>.json` into the working directory.
+
+        Args:
+            arguments: Command-line arguments; None reads `sys.argv`.
+
+        Returns:
+            0 if every recorded step held, otherwise 1.
+        """
+        parser = argparse.ArgumentParser(
+            description=__doc__.split("\n\n")[0]  # pyright: ignore[reportOptionalMemberAccess]  # the module docstring is always present
+        )
+        subparsers = parser.add_subparsers(dest="action", required=True)
+        for name, action in Action.actions.items():
+            action.declare(subparsers.add_parser(name))
+        options = vars(parser.parse_args(arguments))
+        chosen = Action.actions[options.pop("action")](**options)
+        logger.info("demo action %s starting", chosen.name)
+        transcript = chosen.perform()
+        chosen.workdir.mkdir(parents=True, exist_ok=True)
+        (chosen.workdir / f"transcript-{chosen.name}.json").write_text(
+            json.dumps(
+                transcript.encode(), indent=2, sort_keys=True, default=str
+            ),
+            encoding="utf-8",
+            newline="\n",
+        )
+        print("DEMO PASSED" if transcript.passed else "DEMO FAILED", flush=True)
+        return 0 if transcript.passed else 1
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Run(Action):
     """Runs the whole demo natively.
 
-    Args:
-        workdir: Working directory; created as needed.
-        data: Directory holding the demo datasets; None for the fixture's.
-        store_url: Base URL of an object store; a local mock is started if None.
-        metrics_url: Base URL of a metrics sink; a local mock is started if
-            None.
-
-    Returns:
-        The transcript. An exception in any step is recorded as a failed final
-        step instead of being raised.
-
-    Raises:
-        ArtifactError: Raised inside the run if the served model does not become
-            ready, but caught by the run's own handler and recorded in the
-            transcript; it does not reach the caller.
+    Attributes:
+        store: Base URL of an object store; a local mock is started if None.
+        metrics: Base URL of a metrics sink; a local mock is started if None.
     """
-    data = fixture.DATA_DIRECTORY if data is None else data
-    transcript = journal.Transcript()
-    own_store = own_sink = None
-    processes: list[subprocess.Popen[bytes]] = []
-    try:
-        if store_url is None:
-            own_store = mocks.Depot(workdir / "object-store")
-            own_store.start()
-            store_url = own_store.address
-        if metrics_url is None:
-            own_sink = mocks.Collector(workdir / "metrics.jsonl")
-            own_sink.start()
-            metrics_url = own_sink.address
-        paths = stages.prepare(workdir, data, transcript)
-        service, golden_service = paths["service"], paths["golden_service"]
 
-        fetched = stages.mirror(transcript, store_url, service, workdir)
+    name: ClassVar[str] = "run"
 
-        base, process, startup = stages.serve(transcript, fetched, processes)
-        stages.score(transcript, base, fetched, data, workdir)
-        stages.corroborate(transcript, golden_service, processes)
-        stages.reject(transcript, service, workdir)
+    store: str | None = None
+    metrics: str | None = None
+
+    @classmethod
+    def declare(cls, parser: argparse.ArgumentParser) -> None:
+        """Adds the working directory, data, store and sink arguments.
+
+        Args:
+            parser: The subcommand's parser.
+        """
+        # Named, not bare: the slotted dataclass is a new class, so the bare
+        # form's implicit class cell is not a base of `cls` before 3.14.
+        super(Run, cls).declare(parser)
+        parser.add_argument("--store-url", dest="store")
+        parser.add_argument("--metrics-url", dest="metrics")
+
+    def perform(self) -> journal.Transcript:
+        """Runs every step of the demo against local services.
+
+        Returns:
+            The transcript. An exception in any step is recorded as a failed
+            final step instead of being raised.
+        """
+        live = stages.Live(workdir=self.workdir, data=self.data)
+        transcript = live.transcript
+        depot = collector = None
+        try:
+            store, metrics = self.store, self.metrics
+            if store is None:
+                depot = mocks.Depot(self.workdir / "object-store")
+                depot.start()
+                store = depot.address
+            if metrics is None:
+                collector = mocks.Collector(self.workdir / "metrics.jsonl")
+                collector.start()
+                metrics = collector.address
+            paths = live.prepare()
+            fetched = live.mirror(client.Endpoint(base=store), paths["service"])
+            endpoint, child, startup = live.serve(fetched)
+            live.score(endpoint, fetched)
+            live.corroborate(paths["golden_service"])
+            live.reject(paths["service"])
+            started = time.monotonic()
+            drill = live.rollback()
+            transcript.record(
+                "monitor and rollback drill",
+                started,
+                ok=drill["rolled_back"]
+                and drill["champion_before_rollback"]
+                == fixture.PROMOTED_VERSION
+                and drill["champion_after_rollback"] == 1
+                and drill["serves_restored_model"]
+                and drill["audit_has_rollback_check"],
+                **drill,
+            )
+            live.instrument(
+                endpoint=endpoint,
+                child=child,
+                sink=client.Endpoint(base=metrics),
+                rolled=drill["rolled_back"],
+                startup=startup,
+            )
+        except Exception as error:  # noqa: BLE001 -- the transcript must show why it stopped
+            # handled: returned as a failed final step with the error text
+            logger.warning("demo stopped: %s", type(error).__name__)
+            transcript.record(
+                "demo stopped",
+                time.monotonic(),
+                ok=False,
+                error=repr(error)[:500],
+            )
+        finally:
+            for item in live.children:
+                item.halt()
+            for mock in (depot, collector):
+                if mock is not None:
+                    mock.stop()
+        return transcript
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Prepare(Action):
+    """Trains, evaluates, registers and packages for the compose file."""
+
+    name: ClassVar[str] = "prepare"
+
+    def perform(self) -> journal.Transcript:
+        """Prepares the working directory the compose services read.
+
+        Returns:
+            The transcript of the training and packaging steps.
+        """
+        rehearsal = stages.Rehearsal(workdir=self.workdir, data=self.data)
+        rehearsal.prepare()
+        return rehearsal.transcript
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Verify(Action):
+    """Makes the checks the compose test runner makes against containers.
+
+    Attributes:
+        api: Base URL of the running service.
+        golden: Base URL of the service running the golden reference model.
+        metrics: Base URL of the metrics sink.
+    """
+
+    name: ClassVar[str] = "verify"
+
+    api: str
+    golden: str
+    metrics: str
+
+    @classmethod
+    def declare(cls, parser: argparse.ArgumentParser) -> None:
+        """Adds the working directory, data and service URL arguments.
+
+        Args:
+            parser: The subcommand's parser.
+        """
+        # Named, not bare: the slotted dataclass is a new class, so the bare
+        # form's implicit class cell is not a base of `cls` before 3.14.
+        super(Verify, cls).declare(parser)
+        parser.add_argument("--api-url", dest="api", required=True)
+        parser.add_argument("--golden-api-url", dest="golden", required=True)
+        parser.add_argument("--metrics-url", dest="metrics", required=True)
+
+    def perform(self) -> journal.Transcript:
+        """Checks the compose services, prepared by `prepare`.
+
+        `data` holds `fresh.csv`.
+
+        Returns:
+            The transcript; it stops after the first step if the services do
+            not become ready.
+        """
+        rehearsal = stages.Rehearsal(workdir=self.workdir, data=self.data)
+        transcript = rehearsal.transcript
+        api = client.Endpoint(base=self.api)
+        golden = client.Endpoint(base=self.golden)
+        client.Authenticator.install(os.environ, (self.api, self.golden))
         started = time.monotonic()
-        drill = stages.rollback(workdir, data)
+        ready = api.settle() is not None and golden.settle() is not None
+        transcript.record("services ready", started, ok=ready)
+        if not ready:
+            return transcript
+        started = time.monotonic()
+        checks = rehearsal.compare(api, self.workdir / "service" / "model")
+        transcript.record(
+            "predict (online and batch)",
+            started,
+            ok=checks["online_matches_bundle"]
+            and checks["batch_matches_bundle"]
+            and checks["same_digest"],
+            **checks,
+        )
+        started = time.monotonic()
+        report = parity.Goldens.crosscheck(
+            self.golden, fixture.GOLDEN_DIRECTORY, "cross_environment", 30.0
+        )
+        transcript.record(
+            "golden-record parity", started, ok=bool(report["passed"])
+        )
+        started = time.monotonic()
+        drill = rehearsal.rollback()
         transcript.record(
             "monitor and rollback drill",
             started,
-            ok=drill["rolled_back"]
-            and drill["champion_before_rollback"] == fixture.PROMOTED_VERSION
-            and drill["champion_after_rollback"] == 1
-            and drill["serves_restored_model"]
-            and drill["audit_has_rollback_check"],
+            ok=drill["rolled_back"] and drill["champion_after_rollback"] == 1,
             **drill,
         )
-        stages.instrument(
-            transcript,
-            base=base,
-            process=process,
-            data=data,
-            metrics_url=metrics_url,
-            rolled_back=drill["rolled_back"],
-            startup=startup,
+        started = time.monotonic()
+        accepted = client.Endpoint(base=self.metrics).push(
+            {"drift_rollback_drill": (1.0, "bool")}, "v1"
         )
-    except Exception as error:  # noqa: BLE001 -- the transcript must show why it stopped
-        # handled: returned as failed finding/problem/refusal with error text
-        transcript.record(
-            "demo stopped", time.monotonic(), ok=False, error=repr(error)[:500]
-        )
-    finally:
-        for process in processes:
-            client.halt(process)
-        for mock in (own_store, own_sink):
-            if mock is not None:
-                mock.stop()
-    return transcript
-
-
-def verify(
-    api: str,
-    golden_api: str,
-    workdir: pathlib.Path,
-    data: pathlib.Path,
-    metrics_url: str,
-) -> journal.Transcript:
-    """Makes the checks the compose test runner makes against containers.
-
-    Args:
-        api: Base URL of the running service.
-        golden_api: Base URL of the service running the golden reference model.
-        workdir: Working directory prepared by `prepare`.
-        data: Directory holding `fresh.csv`.
-        metrics_url: Base URL of the metrics sink.
-
-    Returns:
-        The transcript; it stops after the first step if the services do not
-        become ready.
-    """
-    transcript = journal.Transcript()
-    client.authenticate(os.environ, (api, golden_api))
-    started = time.monotonic()
-    ready = (
-        client.settle(api) is not None and client.settle(golden_api) is not None
-    )
-    transcript.record("services ready", started, ok=ready)
-    if not ready:
+        transcript.record("ship metrics", started, ok=accepted == 1)
         return transcript
-    started = time.monotonic()
-    checks = stages.compare(api, workdir / "service" / "model", data, workdir)
-    transcript.record(
-        "predict (online and batch)",
-        started,
-        ok=checks["online_matches_bundle"]
-        and checks["batch_matches_bundle"]
-        and checks["same_digest"],
-        **checks,
-    )
-    started = time.monotonic()
-    report = parity.crosscheck(
-        golden_api, fixture.GOLDEN_DIRECTORY, "cross_environment", 30.0
-    )
-    transcript.record(
-        "golden-record parity", started, ok=bool(report["passed"])
-    )
-    started = time.monotonic()
-    drill = stages.rollback(workdir, data)
-    transcript.record(
-        "monitor and rollback drill",
-        started,
-        ok=drill["rolled_back"] and drill["champion_after_rollback"] == 1,
-        **drill,
-    )
-    started = time.monotonic()
-    accepted = client.push(
-        metrics_url, {"drift_rollback_drill": (1.0, "bool")}, "v1"
-    )
-    transcript.record("ship metrics", started, ok=accepted == 1)
-    return transcript
-
-
-def main(arguments: list[str] | None = None) -> int:
-    """Runs the command line (`run`, `prepare` or `verify`).
-
-    Writes `transcript-<action>.json` into the working directory.
-
-    Args:
-        arguments: Command-line arguments; None reads `sys.argv`.
-
-    Returns:
-        0 if every recorded step held, otherwise 1.
-    """
-    parser = argparse.ArgumentParser(
-        description=__doc__.split("\n\n")[0]  # pyright: ignore[reportOptionalMemberAccess]  # the module docstring is always present
-    )
-    actions = parser.add_subparsers(dest="action", required=True)
-    for name in ("run", "prepare", "verify"):
-        action = actions.add_parser(name)
-        action.add_argument("--workdir", type=pathlib.Path, required=True)
-        action.add_argument(
-            "--data", type=pathlib.Path, default=fixture.DATA_DIRECTORY
-        )
-    actions.choices["run"].add_argument("--store-url")
-    actions.choices["run"].add_argument("--metrics-url")
-    actions.choices["verify"].add_argument("--api-url", required=True)
-    actions.choices["verify"].add_argument("--golden-api-url", required=True)
-    actions.choices["verify"].add_argument("--metrics-url", required=True)
-    options = parser.parse_args(arguments)
-    if options.action == "prepare":
-        log = journal.Transcript()
-        stages.prepare(options.workdir, options.data, log)
-        transcript = log
-    elif options.action == "verify":
-        transcript = verify(
-            options.api_url,
-            options.golden_api_url,
-            options.workdir,
-            options.data,
-            options.metrics_url,
-        )
-    else:
-        transcript = run(
-            options.workdir,
-            options.data,
-            options.store_url,
-            options.metrics_url,
-        )
-    options.workdir.mkdir(parents=True, exist_ok=True)
-    (options.workdir / f"transcript-{options.action}.json").write_text(
-        json.dumps(transcript.encode(), indent=2, sort_keys=True, default=str),
-        encoding="utf-8",
-        newline="\n",
-    )
-    print("DEMO PASSED" if transcript.passed else "DEMO FAILED", flush=True)
-    return 0 if transcript.passed else 1

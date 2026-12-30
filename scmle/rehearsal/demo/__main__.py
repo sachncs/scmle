@@ -4,4 +4,4 @@ import sys
 
 from scmle.rehearsal.demo import command
 
-sys.exit(command.main())
+sys.exit(command.Action.main())

@@ -1,11 +1,14 @@
 """The transcript: what the demo did and whether each step held."""
 
 import dataclasses
+import logging
 import time
 from typing import Any
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Step:
     """One recorded step of the demo.
 
@@ -45,8 +48,14 @@ class Transcript:
             **detail: Measured values and findings, kept on the step and
                 printed.
         """
-        step = Step(name, ok, round(time.monotonic() - started, 3), detail)
+        step = Step(
+            name=name,
+            ok=ok,
+            seconds=round(time.monotonic() - started, 3),
+            detail=detail,
+        )
         self.steps.append(step)
+        logger.info("demo step %s held: %s", name, ok)
         print(
             f"[{'ok' if ok else 'FAIL'}] {name} ({step.seconds}s)", flush=True
         )

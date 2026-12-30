@@ -55,7 +55,7 @@ def test_the_native_demo_passes_every_step(tmp_path, capsys, monkeypatch):
     # Enforces website/src/pages/docs/local.astro:37.
     def train(seconds):
         monkeypatch.setitem(fixture.FAST_OPTIONS, "budget", seconds)
-        return demo.run(tmp_path / f"demo-{seconds}")
+        return demo.Run(workdir=tmp_path / f"demo-{seconds}").perform()
 
     transcript, ignored = budget.attempt(
         train, fixture.FAST_OPTIONS["budget"], stopped
