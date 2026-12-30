@@ -15,16 +15,19 @@ from collections.abc import Callable
 from collections.abc import Sequence
 import dataclasses
 import json
+import logging
 import pathlib
 
 from scmle import durability
 from scmle.contracts import errors
 from scmle.contracts import observability
 
+logger = logging.getLogger(__name__)
+
 Send = Callable[[list[observability.Sample]], int]
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Flush:
     """What a flush did.
 
@@ -56,9 +59,10 @@ class Spool:
             size: Number of samples per send.
 
         Raises:
-            ValueError: If ``size`` is not positive.
+            errors.InputError: If ``size`` is not positive.
         """
         if size < 1:
+            logger.debug("spool refused: batch size %d is not positive", size)
             raise errors.InputError("size must be positive")
         self.path = pathlib.Path(path)
         self.send = send
@@ -103,6 +107,7 @@ class Spool:
         )
         if text:
             durability.disk.append(self.path, text)
+        logger.debug("spooled %d samples", len(samples))
         return len(samples)
 
     def flush(self) -> Flush:
@@ -137,12 +142,22 @@ class Spool:
                 # handled: send failure stops flush; error string returned in
                 # Flush
                 error = f"{type(failure).__name__}: {failure}"
+                logger.warning(
+                    "spool flush stopped: send raised %s",
+                    type(failure).__name__,
+                )
                 break
             if accepted != len(batch):
                 error = f"destination accepted {accepted} of {len(batch)}"
+                logger.warning(
+                    "spool flush stopped: destination accepted %d of %d",
+                    accepted,
+                    len(batch),
+                )
                 break
             lines = lines[len(batch) :]
             sent += len(batch)
             text = "".join(line + "\n" for line in lines)
             durability.disk.write(self.path, text.encode("utf-8"))
-        return Flush(sent, len(lines), error)
+        logger.info("spool flush sent %d samples, %d remain", sent, len(lines))
+        return Flush(sent=sent, remaining=len(lines), error=error)
