@@ -18,16 +18,31 @@ module holds both:
 from collections.abc import Callable
 from collections.abc import Mapping
 import concurrent.futures
+import dataclasses
+import logging
 import queue
 import threading
 import time
 from typing import Any
+from typing import Self
 
 from scmle.contracts import errors
 from scmle.inference import guard
 
-# One queued call: the future it settles and the work that settles it.
-Job = tuple[concurrent.futures.Future[Any], Callable[[], Any]]
+logger = logging.getLogger(__name__)
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Job:
+    """One queued call.
+
+    Attributes:
+        future: The future the call settles.
+        call: The work that settles it.
+    """
+
+    future: concurrent.futures.Future[Any]
+    call: Callable[[], Any]
 
 
 class Crew(concurrent.futures.ThreadPoolExecutor):
@@ -65,8 +80,10 @@ class Crew(concurrent.futures.ThreadPoolExecutor):
             ConfigError: If `size` is below one or `retire` not positive.
         """
         if size is not None and size < 1:
+            logger.debug("refusing a crew of fewer than one thread")
             raise errors.ConfigError("a crew needs at least one thread")
         if retire is not None and retire <= 0:
+            logger.debug("refusing a retire time that is not positive")
             raise errors.ConfigError("the retire time must be positive")
         super().__init__(max_workers=size, thread_name_prefix=name)
         self.size = size
@@ -98,8 +115,9 @@ class Crew(concurrent.futures.ThreadPoolExecutor):
         future: concurrent.futures.Future[Any] = concurrent.futures.Future()
         with self.guard:
             if self.closed:
+                logger.debug("refusing a call: the crew is shut down")
                 raise errors.OrderError("the crew is shut down")
-            self.jobs.put((future, lambda: fn(*args, **kwargs)))
+            self.jobs.put(Job(future=future, call=lambda: fn(*args, **kwargs)))
             room = self.size is None or len(self.threads) < self.size
             if self.idle == 0 and room:
                 thread = threading.Thread(
@@ -126,15 +144,14 @@ class Crew(concurrent.futures.ThreadPoolExecutor):
                 continue
             if job is None:
                 return
-            future, call = job
-            if future.set_running_or_notify_cancel():
+            if job.future.set_running_or_notify_cancel():
                 try:
-                    result = call()
+                    result = job.call()
                 except BaseException as error:  # noqa: BLE001
                     # handled: set on the future; its result() raises it
-                    future.set_exception(error)
+                    job.future.set_exception(error)
                 else:
-                    future.set_result(result)
+                    job.future.set_result(result)
             with self.guard:
                 self.idle += 1
 
@@ -177,7 +194,7 @@ class Crew(concurrent.futures.ThreadPoolExecutor):
                 if job is not None:
                     waiting.append(job)
             for job in waiting:
-                job[0].cancel()
+                job.future.cancel()
             threads = list(self.threads)
             for ignored in threads:
                 self.jobs.put(None)
@@ -220,12 +237,34 @@ class Capacity:
             guard.STRIKES * admission.timeout if patience is None else patience
         )
         if chosen <= 0:
+            logger.debug("refusing a patience that is not positive")
             raise errors.ConfigError("the patience must be positive")
         self.admission = admission
         self.serial = serial
         self.patience = chosen
         self.since: float | None = None
         self.lock = threading.Lock()
+
+    @classmethod
+    def enlist(
+        cls, workers: int, timeout: float, serial: Callable[[], bool]
+    ) -> Self:
+        """Admission control on a `Crew`, with the `Capacity` that judges it.
+
+        Daemon workers: a call that never returns cannot hold the process
+        at exit, and the replica keeps serving on the other workers.
+
+        Args:
+            workers: Requests allowed in flight, and threads that score them.
+            timeout: Seconds one scoring call may take.
+            serial: Tells whether the served model serializes scoring.
+
+        Returns:
+            The capacity; its `admission` is the server's admission control.
+        """
+        admission = guard.Admission(workers, timeout)
+        admission.pool = Crew(workers)
+        return cls(admission, serial)
 
     def blocked(self) -> str | None:
         """Why no call can run now, and since when that has been so.
@@ -280,24 +319,3 @@ class Capacity:
             if since is not None and time.monotonic() - since >= self.patience:
                 return False
         return self.admission.alive
-
-
-def enlist(
-    workers: int, timeout: float, serial: Callable[[], bool]
-) -> Capacity:
-    """Admission control on a `Crew`, with the `Capacity` that judges it.
-
-    Daemon workers: a call that never returns cannot hold the process at
-    exit, and the replica keeps serving on the other workers.
-
-    Args:
-        workers: Requests allowed in flight, and threads that score them.
-        timeout: Seconds one scoring call may take.
-        serial: Tells whether the served model serializes scoring.
-
-    Returns:
-        The capacity; its `admission` is the server's admission control.
-    """
-    admission = guard.Admission(workers, timeout)
-    admission.pool = Crew(workers)
-    return Capacity(admission, serial)

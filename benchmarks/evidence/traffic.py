@@ -35,8 +35,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 # startup objective of docs/SERVICE_SLO.md, so a slow start is measured
 # against the objective instead of ending the measurement.
 WAIT = 60.0
-# The drain time `scmle serve` defaults to (`web.patience`): request I/O
-# twice plus the scoring timeout, the longest an admitted request takes.
+# The drain time `scmle serve` defaults to (`web.Service.patience`): request
+# I/O twice plus the scoring timeout, the longest an admitted request takes.
 DRAIN = 2 * 10.0 + server.SCORING_TIMEOUT_SECONDS
 # Slack on top of a wait that is already the longest the service may take.
 MARGIN = 10.0

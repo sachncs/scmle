@@ -177,7 +177,7 @@ def test_a_crew_is_an_executor():
 
 
 def test_enlist_puts_the_admission_on_a_crew():
-    capacity = workers.enlist(3, 2.0, lambda: False)
+    capacity = workers.Capacity.enlist(3, 2.0, lambda: False)
     try:
         assert isinstance(capacity.admission.pool, workers.Crew)
         assert capacity.admission.capacity == 3

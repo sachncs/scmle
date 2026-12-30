@@ -23,7 +23,7 @@ from scmle.serving.server import contract
 from scmle.serving.server import handler
 from scmle.serving.server import workers
 
-LOGGER = logging.getLogger("scmle.serving")
+logger = logging.getLogger(__name__)
 # Seconds a connection may take to send its request body or read the answer
 # (the request I/O timeout, docs/SERVICE_SLO.md "Request I/O"); a body not
 # received in time is answered 408 and never takes a scoring slot. It bounds
@@ -90,7 +90,7 @@ class Watch:
         try:
             self.monitor.tally(time.time(), route, status, seconds)
         except Exception:  # monitoring must not change a response
-            LOGGER.exception("the signal monitor failed on a request")
+            logger.exception("the signal monitor failed on a request")
 
     def feed(self, records: list[dict[str, Any]]) -> None:
         """Passes on the rows of a scored batch.
@@ -103,7 +103,7 @@ class Watch:
         try:
             self.monitor.sense(time.time(), pandas.DataFrame(records))
         except Exception:  # monitoring must not change a response
-            LOGGER.exception("the signal monitor failed on features")
+            logger.exception("the signal monitor failed on features")
 
     def follow(self, model: scmle.artifacts.bundle.Bundle) -> None:
         """Passes on the training reference of the bundle now served.
@@ -116,10 +116,130 @@ class Watch:
         try:
             self.monitor.adopt(model.reference)
         except Exception:  # monitoring must not change serving
-            LOGGER.exception("the signal monitor failed on a new bundle")
+            logger.exception("the signal monitor failed on a new bundle")
 
 
-class Service(contract.Server, Watch):
+class Staging(contract.Server, Watch):
+    """Loads, warms and swaps the bundle a `Service` serves.
+
+    Attributes:
+        loader: Loads the bundle in the background, or None.
+        gateway: The access gateway whose audit log records activations.
+        draining: Whether `Service.stop` is draining.
+        loading: The thread running the first load, or None.
+        swap: Serializes reloads.
+    """
+
+    loader: contract.Loader | None
+    gateway: access.Gateway | None
+    draining: bool
+    loading: threading.Thread | None
+    swap: threading.Lock
+
+    def boot(self) -> None:
+        """Runs the loader, then the warm-up; failure is kept as readiness.
+
+        Raises:
+            ScmleError: If the adapter has no loader.
+        """
+        loader = self.loader
+        if loader is None:
+            logger.debug("refusing to boot: there is no loader")
+            raise errors.ScmleError("no loader to run")
+        try:
+            self.loaded = loader(self.readiness)
+        except Exception as error:  # handled: kept as readiness
+            logger.exception("verification or load failed")
+            self.readiness.fail(self.publish(error))
+            self.announce()
+            return
+        self.follow(self.loaded)
+        self.warm()
+        self.announce()
+
+    def announce(self) -> None:
+        """Audits the outcome of verify, load and warm-up (activation).
+
+        Does nothing without a gateway that has an audit log.
+        """
+        gateway = self.gateway
+        if gateway is None or gateway.audit is None:
+            return
+        snapshot = self.readiness.snapshot()
+        if snapshot["ready"]:
+            gateway.audit.activation(self.bundle.info.version, self.digest)
+        else:
+            gateway.audit.record(
+                audit.ACTIVATION,
+                actor="service",
+                outcome=audit.DENIED,
+                reason=str(snapshot.get("reason", "not ready")),
+            )
+
+    def reload(self, loader: contract.Loader | None = None) -> str:
+        """Loads and warms a new bundle, then serves it instead of the old.
+
+        The old bundle answers until the new one is warmed up, and a
+        request already scoring finishes on it. The new load's readiness
+        replaces the old (a failed first load is recovered); a failure
+        changes nothing and propagates.
+
+        Args:
+            loader: Loads the replacement, as `loader` in `__init__`; the
+                adapter's own by default.
+
+        Returns:
+            The artifact digest now served.
+
+        Raises:
+            ConfigError: If there is no loader to reload from.
+            UnreadyError: If the first load is still running or the server
+                is draining.
+        """
+        chosen = self.loader if loader is None else loader
+        if chosen is None:
+            logger.debug("refusing to reload: there is no loader")
+            raise errors.ConfigError("no loader to reload the bundle from")
+        with self.swap:
+            if self.draining or (self.loading and self.loading.is_alive()):
+                logger.debug("refusing to reload while loading or draining")
+                raise guard.UnreadyError(
+                    "cannot reload while the first load runs or while draining"
+                )
+            staged = guard.Readiness()
+            fresh = chosen(staged)
+            staged.begin(guard.Phase.WARMING)
+            staged.complete(guard.Phase.WARMING, self.rehearse(fresh))
+            before = self.identity().get("artifact_digest")
+            self.loaded = fresh
+            self.readiness = staged
+            self.follow(fresh)
+            self.announce()
+        logger.info("reloaded the bundle: %s -> %s", before, self.digest)
+        return self.digest
+
+    @staticmethod
+    def publish(error: Exception) -> str:
+        """The reason a failed load gives at the public `/readyz`.
+
+        ERR-20: an `InputError` (once a bare ValueError, TypeError or
+        RuntimeError) is published by type name only, so its message (paths,
+        values) stays private.
+
+        Args:
+            error: Why verification or loading failed.
+
+        Returns:
+            `<category>: <message>` for a package error, else the type name.
+        """
+        if isinstance(error, errors.ScmleError) and not isinstance(
+            error, errors.InputError
+        ):
+            return f"{error.category}: {error}"
+        return type(error).__name__
+
+
+class Service(Staging):
     """JSON-over-HTTP serving on a background thread.
 
     Endpoints:
@@ -188,8 +308,10 @@ class Service(contract.Server, Watch):
                 not positive.
         """
         if (bundle is None) == (loader is None):
+            logger.debug("refusing a service without one bundle or loader")
             raise errors.ConfigError("give exactly one of bundle and loader")
         if min(payload, batch, timeout) <= 0:
+            logger.debug("refusing request bounds that are not positive")
             raise errors.InputError(
                 "request bounds and timeouts must be positive"
             )
@@ -205,14 +327,14 @@ class Service(contract.Server, Watch):
         self.payload = payload
         self.batch = batch
         self.timeout = timeout
-        self.capacity = workers.enlist(
+        self.capacity = workers.Capacity.enlist(
             max_concurrent, scoring_timeout_seconds, self.serial
         )
         self.admission = self.capacity.admission
         self.httpd: Listener | None = None
         self.thread: threading.Thread | None = None
         self.loading: threading.Thread | None = None
-        self.drain = patience(timeout, scoring_timeout_seconds, drain)
+        self.drain = self.patience(timeout, scoring_timeout_seconds, drain)
         self.draining = False
         self.swap = threading.Lock()
 
@@ -236,6 +358,7 @@ class Service(contract.Server, Watch):
             ScmleError: If the server is not running.
         """
         if self.httpd is None:
+            logger.debug("refusing an address: the server is not running")
             raise errors.ScmleError("server is not running")
         return f"http://{self.host}:{self.httpd.server_address[1]}"
 
@@ -255,45 +378,6 @@ class Service(contract.Server, Watch):
             "on_null": self.missing,
             "on_unseen": self.unseen,
         }
-
-    def boot(self) -> None:
-        """Runs the loader, then the warm-up; failure is kept as readiness.
-
-        Raises:
-            ScmleError: If the adapter has no loader.
-        """
-        loader = self.loader
-        if loader is None:
-            raise errors.ScmleError("no loader to run")
-        try:
-            self.loaded = loader(self.readiness)
-        except Exception as error:
-            LOGGER.exception("verification or load failed")
-            self.readiness.fail(publish(error))
-            self.announce()
-            return
-        self.follow(self.loaded)
-        self.warm()
-        self.announce()
-
-    def announce(self) -> None:
-        """Audits the outcome of verify, load and warm-up (activation).
-
-        Does nothing without a gateway that has an audit log.
-        """
-        gateway = self.gateway
-        if gateway is None or gateway.audit is None:
-            return
-        snapshot = self.readiness.snapshot()
-        if snapshot["ready"]:
-            gateway.audit.activation(self.bundle.info.version, self.digest)
-        else:
-            gateway.audit.record(
-                audit.ACTIVATION,
-                actor="service",
-                outcome=audit.DENIED,
-                reason=str(snapshot.get("reason", "not ready")),
-            )
 
     def score(self, request: serving.Inquiry) -> dict[str, Any]:
         """Scores a parsed request.
@@ -322,46 +406,6 @@ class Service(contract.Server, Watch):
         self.feed(request.records)
         return response
 
-    def reload(self, loader: contract.Loader | None = None) -> str:
-        """Loads and warms a new bundle, then serves it instead of the old.
-
-        The old bundle answers until the new one is warmed up, and a
-        request already scoring finishes on it. The new load's readiness
-        replaces the old (a failed first load is recovered); a failure
-        changes nothing and propagates.
-
-        Args:
-            loader: Loads the replacement, as `loader` in `__init__`; the
-                adapter's own by default.
-
-        Returns:
-            The artifact digest now served.
-
-        Raises:
-            ConfigError: If there is no loader to reload from.
-            UnreadyError: If the first load is still running or the server
-                is draining.
-        """
-        chosen = self.loader if loader is None else loader
-        if chosen is None:
-            raise errors.ConfigError("no loader to reload the bundle from")
-        with self.swap:
-            if self.draining or (self.loading and self.loading.is_alive()):
-                raise guard.UnreadyError(
-                    "cannot reload while the first load runs or while draining"
-                )
-            staged = guard.Readiness()
-            fresh = chosen(staged)
-            staged.begin(guard.Phase.WARMING)
-            staged.complete(guard.Phase.WARMING, self.rehearse(fresh))
-            before = self.identity().get("artifact_digest")
-            self.loaded = fresh
-            self.readiness = staged
-            self.follow(fresh)
-            self.announce()
-        LOGGER.info("reloaded the bundle: %s -> %s", before, self.digest)
-        return self.digest
-
     def start(self) -> None:
         """Binds the socket and serves in a daemon thread.
 
@@ -372,6 +416,7 @@ class Service(contract.Server, Watch):
             ScmleError: If the server is already running.
         """
         if self.httpd is not None:
+            logger.debug("refusing to start: the server is already running")
             raise errors.ScmleError("server is already running")
         self.draining = False
         responder = functools.partial(handler.Responder, adapter=self)
@@ -407,47 +452,28 @@ class Service(contract.Server, Watch):
         self.admission.close()
         self.httpd = self.thread = None
 
+    @staticmethod
+    def patience(request: float, scoring: float, chosen: float | None) -> float:
+        """The time `Service.stop` gives the requests in flight.
 
-def publish(error: Exception) -> str:
-    """The reason a failed load gives at the public `/readyz`.
+        Args:
+            request: The request I/O timeout, in seconds.
+            scoring: The scoring timeout, in seconds.
+            chosen: The drain time asked for, or None for the default.
 
-    ERR-20: an `InputError` (once a bare ValueError, TypeError or
-    RuntimeError) is published by type name only, so its message (paths,
-    values) stays private.
+        Returns:
+            `chosen`, or by default the longest an admitted request can still
+            take: `request` to read its body, `scoring` (after which it is
+            answered 504) and `request` to write the answer, so every request
+            that can still finish does.
 
-    Args:
-        error: Why verification or loading failed.
-
-    Returns:
-        `<category>: <message>` for a package error, else the type name.
-    """
-    if isinstance(error, errors.ScmleError) and not isinstance(
-        error, errors.InputError
-    ):
-        return f"{error.category}: {error}"
-    return type(error).__name__
-
-
-def patience(request: float, scoring: float, chosen: float | None) -> float:
-    """The time `Service.stop` gives the requests in flight.
-
-    Args:
-        request: The request I/O timeout, in seconds.
-        scoring: The scoring timeout, in seconds.
-        chosen: The drain time asked for, or None for the default.
-
-    Returns:
-        `chosen`, or by default the longest an admitted request can still
-        take: `request` to read its body, `scoring` (after which it is
-        answered 504) and `request` to write the answer, so every request
-        that can still finish does.
-
-    Raises:
-        InputError: If `chosen` is not positive.
-    """
-    if chosen is not None and chosen <= 0:
-        raise errors.InputError("the drain time must be positive")
-    return 2 * request + scoring if chosen is None else chosen
+        Raises:
+            InputError: If `chosen` is not positive.
+        """
+        if chosen is not None and chosen <= 0:
+            logger.debug("refusing a drain time that is not positive")
+            raise errors.InputError("the drain time must be positive")
+        return 2 * request + scoring if chosen is None else chosen
 
 
 class Listener(server.ThreadingHTTPServer):
@@ -546,7 +572,7 @@ class Listener(server.ThreadingHTTPServer):
         # The crew answers the connections already handed to it, then ends.
         self.crew.shutdown(wait=False)
         if not self.drain(grace):
-            LOGGER.warning(
+            logger.warning(
                 "%d request(s) still in flight after %.1f s of draining",
                 self.flight,
                 grace,

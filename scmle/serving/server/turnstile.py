@@ -21,9 +21,12 @@ timeout, and SRV-1 (a hung call leaves the replica serving) still holds.
 
 from collections.abc import Generator
 import contextlib
+import logging
 import threading
 
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 # Seconds a caller waits for its turn before it presumes the holder hung.
 # A healthy queue is at most MAX_CONCURRENT_REQUESTS - 1 = 7 calls ahead of
@@ -54,6 +57,7 @@ class Turnstile:
             ConfigError: If `wait` is not positive.
         """
         if wait <= 0:
+            logger.debug("refusing a turnstile wait that is not positive")
             raise errors.ConfigError("the turnstile wait must be positive")
         self.wait = wait
         self.lock = threading.Lock()
@@ -74,11 +78,20 @@ class Turnstile:
                 # Only the first caller to give up on this lock replaces
                 # it; the others then wait their turn on the new one.
                 if self.lock is current:
+                    logger.warning(
+                        "a model call held its turn over %.1f s; "
+                        "leaving it behind",
+                        self.wait,
+                    )
                     self.lock = threading.Lock()
 
     @contextlib.contextmanager
     def hold(self) -> Generator[None, None, None]:
-        """Holds a turn for the duration of the block."""
+        """Holds a turn for the duration of the block.
+
+        Yields:
+            Nothing; the turn is released when the block ends.
+        """
         held = self.take()
         try:
             yield
