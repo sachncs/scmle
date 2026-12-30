@@ -1,0 +1,20 @@
+"""Stress tests: drift, corruption and novelty, each as one verdict.
+
+The holistic tests of plan/research/ml_testing.md section 2.9 that ask how
+a fitted model meets data unlike its development rows:
+
+* `drift`: per-feature and multivariate covariate drift (I1) and drift
+  and training-serving skew in a serving log (I11);
+* `corruption`: every corruption type at severities 1, 3 and 5, with
+  silent mis-prediction failing outright (I6);
+* `novelty`: the out-of-distribution flag calibrated at fit (I8), label
+  shift estimation (I2), label-free performance estimation under shift
+  with its caveat (I10) and calibration under input noise (J5).
+
+Each test is a `scmle.evaluation.holistic.probe.Probe` registered under
+its catalogue id.
+"""
+
+import logging
+
+logger = logging.getLogger(__name__)
