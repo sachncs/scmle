@@ -38,24 +38,65 @@ class Trace:
     package: str = "scmle"
     constants: tuple[type, ...] = CONSTANTS
 
-    def steady(self, value: Any) -> bool:
+    def steady(self, value: Any, seen: frozenset[int] = frozenset()) -> bool:
         """Whether a module value is a constant whose text can be hashed.
 
-        Numbers, text, enums, tuples and frozen sets, mappings and lists of
-        them, and dataclass instances (such as a settings object) qualify;
-        so does None.
+        Numbers, text, enums and None qualify, and so do tuples, frozen
+        sets, lists, mappings and dataclass instances (such as a settings
+        object) whose every member, key and field qualifies in turn. A
+        container of live objects (modules, functions, classes, instances,
+        as in `sys.modules`) does not: its text names memory addresses or
+        changes with what a process has imported, so hashing it would make
+        a certificate key differ between processes.
 
         Args:
             value: The module value.
+            seen: Identities of the containers already being checked, so a
+                container that holds itself ends the walk.
 
         Returns:
             True when the value's text is hashed as a constant.
         """
+        if id(value) in seen:
+            return True
+        inner = seen | {id(value)}
+        if isinstance(value, Mapping):
+            return all(
+                self.steady(k, inner) and self.steady(v, inner)
+                for k, v in value.items()
+            )
+        if isinstance(value, tuple | list | frozenset):
+            return all(self.steady(e, inner) for e in value)
         if value is None or isinstance(value, self.constants):
             return True
-        if isinstance(value, Mapping | list):
-            return True
-        return dataclasses.is_dataclass(value) and not isinstance(value, type)
+        if dataclasses.is_dataclass(value) and not isinstance(value, type):
+            return all(
+                self.steady(getattr(value, f.name), inner)
+                for f in dataclasses.fields(value)
+            )
+        return False
+
+    def members(self, value: Any) -> list[Any]:
+        """The package functions and classes a container holds directly.
+
+        A registry (a mapping from kind to subclass) is not a constant, but
+        the code it dispatches to is on the path, so its package members are
+        followed instead of its text being hashed.
+
+        Args:
+            value: Any object.
+
+        Returns:
+            The package code among the keys and values of a mapping or the
+            items of a tuple, list or frozen set; empty for anything else.
+        """
+        if isinstance(value, Mapping):
+            items = [*value.keys(), *value.values()]
+        elif isinstance(value, tuple | list | frozenset):
+            items = list(value)
+        else:
+            return []
+        return [e for e in items if self.owned(e)]
 
     def owned(self, value: Any) -> bool:
         """Whether a function or class is defined inside the package.
@@ -193,6 +234,8 @@ class Trace:
                     elif self.steady(target):
                         name = ".".join(dotted)
                         parts[f"{item.__module__}:{name}"] = repr(target)
+                    else:
+                        queue.extend(self.members(target))
         logger.debug("trace hashed %d parts", len(parts))
         text = "\n".join(f"{k}={v}" for k, v in sorted(parts.items()))
         return hashlib.sha256(text.encode("utf-8")).hexdigest()

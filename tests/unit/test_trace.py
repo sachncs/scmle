@@ -7,6 +7,7 @@ Each test writes a small module that pretends to live in the package, so
 import ast
 import importlib.util
 import inspect
+import os
 import sys
 import textwrap
 
@@ -81,6 +82,8 @@ def reach(*entries):
                 target = inspect.unwrap(value) if callable(value) else value
                 if trace.Trace().owned(target):
                     queue.append(target)
+                elif not trace.Trace().steady(target):
+                    queue.extend(trace.Trace().members(target))
     return reached
 
 
@@ -128,6 +131,42 @@ def test_a_constant_entry_is_part_of_the_hash(tmp_path):
     finally:
         sys.modules.pop("scmle.tracedemo", None)
     assert one != two
+
+
+def test_a_mapping_of_live_objects_is_not_steady():
+    # sys.modules once reached the screen certificate key this way: its text
+    # changes with what a process has imported.
+    tracer = trace.Trace()
+    assert not tracer.steady({"os": os, "sys": sys})
+    assert not tracer.steady({"dedent": textwrap.dedent})
+    assert not tracer.steady({"kind": trace.Trace})
+    assert not tracer.steady([1, textwrap.dedent])
+    assert not tracer.steady((1, (2, object())))
+    assert not tracer.steady(trace.Trace(constants=(int, type)))
+
+
+def test_a_plain_mapping_of_numbers_and_text_is_steady():
+    tracer = trace.Trace()
+    assert tracer.steady({"ceiling": 0.95, "name": "screen", "folds": 5})
+    assert tracer.steady({"nested": {"a": [1, 2.5, ("x", None)]}})
+    assert tracer.steady(frozenset({1, 2}))
+    looped: list = [1]
+    looped.append(looped)
+    assert tracer.steady(looped)
+
+
+def test_editing_code_a_registry_dispatches_to_moves_the_hash(traced):
+    registry = (
+        BASE.replace("total = helper(x)", "total = KINDS['one'](x)")
+        + "\n\nKINDS = {'one': elsewhere}\n"
+    )
+    edited = registry.replace("return x * 100", "return x * 200")
+    assert traced(edited) != traced(registry)
+
+
+def test_a_mapping_of_modules_is_refused_as_an_entry():
+    with pytest.raises(ValueError, match="package code or constants"):
+        trace.Trace().digest({"sys": sys})
 
 
 def test_entries_outside_the_package_are_refused():
