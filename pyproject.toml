@@ -39,9 +39,10 @@ dependencies = [
     "joblib>=1.5",
     "threadpoolctl>=3.6",
     "psutil>=5.9; sys_platform == 'win32'",
-    "aif360>=0.6.1",
+    "aif360[optimaltransport,reductions]>=0.6.1",
     "adversarial-robustness-toolbox>=1.20.1",
     "shap>=0.51",
+    "blackboxauditing>=0.1.54",
 ]
 
 [project.optional-dependencies]

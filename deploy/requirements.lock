@@ -10,6 +10,9 @@ annotated-types==0.8.0 \
     --hash=sha256:13b2beaad985e05e2d6407ee4c4f35590b11f8d693a258a561055cac8f64cab7 \
     --hash=sha256:f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0
     # via pydantic
+blackboxauditing==0.1.54 \
+    --hash=sha256:02824682f4ac3a89e606d3dc7e99481d09e82655513511e9406268f8b17be3d6
+    # via scmle
 cloudpickle==3.1.2 \
     --hash=sha256:7fda9eb655c9c230dab534f1983763de5835249750e85fbcef43aaa30a9a2414 \
     --hash=sha256:9acb47f6afd73f60dc1df93bb801b472f05ff42fa6c84167d25cb206be1fbf4a
@@ -170,6 +173,14 @@ cycler==0.12.1 \
     --hash=sha256:85cef7cff222d8644161529808465972e51340599459b8ac3ccbac5a854e0d30 \
     --hash=sha256:88bb128f02ba341da8ef447245a9e138fae777f6a23943da4540077d3601eb1c
     # via matplotlib
+fairlearn==0.15.0 ; python_full_version < '3.12' \
+    --hash=sha256:4f4656c25af384fc3369db719231680c4e83beb2e6e075e5dc3c2b27d06455c9 \
+    --hash=sha256:dfdfbddc3b86d2a8e4e04e282bb29d7603f28559a28abeca97847bf5e0f79f80
+    # via aif360
+fairlearn==0.16.0 ; python_full_version >= '3.12' \
+    --hash=sha256:2080686e7d329b34bacf9ae12c4fcca193ba920a61dd6e571642596cb55999bf \
+    --hash=sha256:f267897dfe8f04bff100b7cd986240886409b07ec84d71f9747a470056619643
+    # via aif360
 fonttools==4.67.0 \
     --hash=sha256:0781fe22583529e1e98bb8a3a33040632e202a4c427ed7e65412c41a21b8ebcb \
     --hash=sha256:07a2f36b3263faadf5b7b548f62fd3cac401e490189c82b16f7139ac0df91cd4 \
@@ -456,11 +467,23 @@ matplotlib==3.11.2 \
     --hash=sha256:f25446b2981717dca9786bac841cb3fd7efb568e3e3c755dd980481c5cb9228d \
     --hash=sha256:f2ac30cf5eb5dff1b584627ae0b0e1186551a4f69ae3c75073911da497a29170 \
     --hash=sha256:fea03cf56568cc1cba08b470be6a0559e71c3a5b688d54b7179bb35ba23d0821
-    # via aif360
+    # via
+    #   aif360
+    #   blackboxauditing
 narwhals==2.27.1 \
     --hash=sha256:aed93076a3ea42d9c32c88e4eb5ea422a21937011cbe1f480f9572a523c82094 \
     --hash=sha256:d057df13f5852b8e157596e82eb5e955fad267425df5e420e0ee9863da483b31
-    # via scikit-learn
+    # via
+    #   fairlearn
+    #   scikit-learn
+networkx==3.6.1 ; python_full_version < '3.12' \
+    --hash=sha256:26b7c357accc0c8cde558ad486283728b65b6a95d85ee1cd66bafab4c8168509 \
+    --hash=sha256:d47fbf302e7d9cbbb9e2555a0d267983d2aa476bac30e90dfbe5669bd57f3762
+    # via blackboxauditing
+networkx==3.7 ; python_full_version >= '3.12' \
+    --hash=sha256:e3fd2c13a7814cee3746340d8d7f8598a67f16a58bf47fb7f8793fab6efca1b0 \
+    --hash=sha256:fd77a511bd90f39f3d016351345b52cf5319b813bdca01de3f755d3cca62e96a
+    # via blackboxauditing
 numba==0.53.1 ; python_full_version < '3.12' and platform_machine == 'x86_64' and sys_platform == 'darwin' \
     --hash=sha256:9cd4e5216acdc66c4e9dab2dfd22ddb5bef151185c070d4a3cd8e78638aff5b0
     # via shap
@@ -570,10 +593,13 @@ numpy==2.4.6 ; python_full_version < '3.12' \
     # via
     #   adversarial-robustness-toolbox
     #   aif360
+    #   blackboxauditing
     #   contourpy
+    #   fairlearn
     #   matplotlib
     #   numba
     #   pandas
+    #   pot
     #   scikit-learn
     #   scipy
     #   scmle
@@ -648,9 +674,12 @@ numpy==2.5.4 ; python_full_version >= '3.12' \
     # via
     #   adversarial-robustness-toolbox
     #   aif360
+    #   blackboxauditing
     #   contourpy
+    #   fairlearn
     #   matplotlib
     #   pandas
+    #   pot
     #   scikit-learn
     #   scipy
     #   scmle
@@ -723,6 +752,8 @@ pandas==3.0.6 \
     --hash=sha256:ff51a4459ed036e93d1eb1bb5e6e7b28685d3cb6b7c12b91c05b31024e234729
     # via
     #   aif360
+    #   blackboxauditing
+    #   fairlearn
     #   scmle
     #   shap
 pillow==13.0.0 \
@@ -810,6 +841,39 @@ pillow==13.0.0 \
     --hash=sha256:ff3fe9eb621fbb9db4c4be33ab946f6bac5f98ab50ca8d3260503653656c961b \
     --hash=sha256:ffea6b2986a797c84b6d1d27d4f43e0b83c73fc16281a930891cd237cf0d08fe
     # via matplotlib
+pot==0.9.7.post1 \
+    --hash=sha256:00631ab4254a9c95ea36077219b3a1c74e05f3138ab20bdd862a4aa3e0e66dad \
+    --hash=sha256:052eafe9702d513053252928f546372bbd2ad832b6ed88f0c3e9ecf531d4b220 \
+    --hash=sha256:130e58407efd718858ba5e4b16a1a2f15dff57438072f57438cb42dcdc818596 \
+    --hash=sha256:19767a51178fdc112f6fe2ac974e817d762854e2a52808accb7f516bc1eb139d \
+    --hash=sha256:1c131c77b8d00650a2055bf8ff506d3bf0b58a3c4da61bd5e938923d0f31ccf9 \
+    --hash=sha256:25987352b09ed5a78a88e477911d4fcabad0511e78285024697633cdaac8bad5 \
+    --hash=sha256:2edd70845047ac2d378487b980a2bffb5ff58e9b92b7133896ff5753f6300cec \
+    --hash=sha256:3aa55921c7cec5e2691c23046e3561613b3f62f914360b718670332848c7e969 \
+    --hash=sha256:3bbe5c434b90551040c39ac11f052ab7fa15ecdd0f8df65933ffe364dcbd320e \
+    --hash=sha256:4331e7f22a85b628f5cd4078e5ddeee51471a3aaeebfe5dbbe8a0392140a275d \
+    --hash=sha256:45f0e17026331ad4d415e7925164958d07f7cc37600b08f93485d5fb35f04bd0 \
+    --hash=sha256:576322307d4e66d53ec2fcf1fb1ad6f192f5fc3949e0821f28ab50fe301dd527 \
+    --hash=sha256:65413e7b67b5d22cb30f2f1f7ef4bdfa5d1a2b4bd3fdc1d456de75e857e6578e \
+    --hash=sha256:83c0da92bc4ef3ee3c7efc7fdbe8258adf43cc06314667514b18f01209204a11 \
+    --hash=sha256:a0e78ff0dfa41e3995202745476ca1f52997ed5849e3c16b83ceb99c68a54f2e \
+    --hash=sha256:a2e8b622f03ba61768dbe2e312a6acf6ec88f05515f8d0472aee7b7b99130165 \
+    --hash=sha256:a9612a6e9cdbecd1a29260440a370104e71a453bcde95a9f1d4f4040692969c0 \
+    --hash=sha256:a99d8fc539c9beb2da9e4026b6d832db98691d6b2c3359ddfadfdbc07d581bbb \
+    --hash=sha256:b549328f8f0049afd414e3aa544f20faca25edc8b386b278f06ea08dbcd96bf0 \
+    --hash=sha256:b5b1a2c7abb3f394a4e07f0bf8b44b4f3d10412f13c614a1444a298d2de82660 \
+    --hash=sha256:c7be23e9446487d43bbf46e32c84ecfa66e1bc41b864b7461a1aaf68dad4275f \
+    --hash=sha256:c8ed55ed24a1219095cb13a32849132118286dc2abe2a1135ee1a350bf2efc08 \
+    --hash=sha256:d8d4f50d63b9a0794942abfb36f443680f230cf7ed39422b75574f345ab84eff \
+    --hash=sha256:daff93ca510e36513d2cd8757b1928643673e4aa427c661785b536b9f8484859 \
+    --hash=sha256:db1fb86d05e771cec2a32582ace133ab91109c31715e08fa950592aa762dab8a \
+    --hash=sha256:e490cf59febfddf3147807dd0c6033df4cf50d9d56707305d0569a2e0b7076af \
+    --hash=sha256:e98ef4f39f9d22af12759a98b354c35a4a009242971b886b933a9bf29012845f \
+    --hash=sha256:f46a15affb9233ac97a6d9354b0359e3a1d7488c52a0cd5cfef16973d3a6b439 \
+    --hash=sha256:f8b239d9b96779fa5961224dded3bd50b2bddd5198210e348874b071a3a9cbf9 \
+    --hash=sha256:fc15552029f2769a57064c1eb23c60322308c5dba4b75e507b82e11de856c31f \
+    --hash=sha256:fd931e1613470a02dcc2e7d5d12e7655b074f96acd0864bcd4f0fcb686653b7f
+    # via aif360
 psutil==7.2.2 ; sys_platform == 'win32' \
     --hash=sha256:0746f5f8d406af344fd547f1c8daa5f5c33dbc293bb8d6a16d80b4bb88f59372 \
     --hash=sha256:11fe5a4f613759764e79c65cf11ebdf26e33d6dd34336f8a337aa2996d71c841 \
@@ -1043,6 +1107,7 @@ scikit-learn==1.9.1 \
     # via
     #   adversarial-robustness-toolbox
     #   aif360
+    #   fairlearn
     #   scmle
     #   shap
 scipy==1.17.1 ; python_full_version < '3.12' \
@@ -1110,6 +1175,8 @@ scipy==1.17.1 ; python_full_version < '3.12' \
     # via
     #   adversarial-robustness-toolbox
     #   aif360
+    #   fairlearn
+    #   pot
     #   scikit-learn
     #   scmle
     #   shap
@@ -1178,6 +1245,8 @@ scipy==1.18.1 ; python_full_version >= '3.12' \
     # via
     #   adversarial-robustness-toolbox
     #   aif360
+    #   fairlearn
+    #   pot
     #   scikit-learn
     #   scmle
     #   shap
