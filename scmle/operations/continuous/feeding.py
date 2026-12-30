@@ -11,7 +11,8 @@ import pandas
 from scmle import durability
 from scmle.contracts import errors
 from scmle.governance import deployment_ledger
-import scmle.governance.loop
+import scmle.governance.loop.cycle
+import scmle.governance.loop.terms
 from scmle.operations.continuous import policies
 from scmle.operations.continuous import records
 
@@ -30,7 +31,7 @@ class Feeding:
         proposed: The batch of the last retrain proposal, if any.
     """
 
-    loop: scmle.governance.loop.Loop
+    loop: scmle.governance.loop.cycle.Loop
     directory: pathlib.Path
     policy: policies.Policy
     retrain: Callable[[], str | None] | None
@@ -128,7 +129,7 @@ class Feeding:
         self.retain("business_outcomes", outcomes)
         return self.loop.mature(losses, challengers=paired or None)
 
-    def advance(self) -> scmle.governance.loop.Outcome:
+    def advance(self) -> scmle.governance.loop.terms.Outcome:
         """Steps the loop and writes new proposals to the history.
 
         Returns:

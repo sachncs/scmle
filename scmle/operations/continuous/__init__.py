@@ -1,6 +1,6 @@
 """Continuous evaluation on top of the closed loop.
 
-What this adds to `scmle.governance.loop.Loop`, and what it leaves alone:
+What this adds to `scmle.governance.loop.cycle.Loop`, and what it leaves alone:
 
 * **Feeding.** Delayed labels and observed business outcomes become losses in
   [0, 1] and go to `Loop.mature`, for the model in service and for each

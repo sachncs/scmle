@@ -15,6 +15,7 @@ from scmle.contracts import tasks
 from scmle.monitoring import abtest
 from scmle.monitoring import events
 from scmle.pipeline.stages import examination
+from scmle.pipeline.stages import packaging
 from scmle.pipeline.stages import profiling
 
 
@@ -200,7 +201,7 @@ def test_a_failed_attestation_check_keeps_its_reason(monkeypatch, caplog):
         sign=lambda key: None, verify=lambda key: False, encode=dict
     )
     monkeypatch.setattr(policies.Policy, "derive", lambda self: policy)
-    monkeypatch.setattr(stages.Packaging, "index", lambda *args: index)
+    monkeypatch.setattr(packaging.Packaging, "index", lambda *args: index)
     outcome = types.SimpleNamespace(encode=dict)
     monkeypatch.setattr(verdict.Verdict, "assess", lambda *args: outcome)
     monkeypatch.setattr(guard.Guard, "check", lambda self, outcome: outcome)
@@ -223,7 +224,7 @@ def test_a_failed_attestation_check_keeps_its_reason(monkeypatch, caplog):
     store = types.SimpleNamespace(write=lambda name, document: None)
     evaluation = {"test_metrics": {}}
     with caplog.at_level("WARNING", logger=stages.__name__):
-        stages.Packaging().release(context, store, evaluation)
+        packaging.Packaging().release(context, store, evaluation)
     assert any(
         "release attestation" in r.getMessage()
         and "release_attestation" in r.getMessage()
@@ -238,9 +239,10 @@ def test_a_malformed_policy_amendment_is_refused_not_applied(tmp_path):
 
     from scmle.contracts import errors
     from scmle.governance import deployment_ledger
-    from scmle.governance import loop
+    from scmle.governance.loop import cycle
+    from scmle.governance.loop import terms
 
-    policy = loop.Preregistration(
+    policy = terms.Preregistration(
         reference=0.1,
         tolerance=0.05,
         target=0.6,
@@ -250,12 +252,12 @@ def test_a_malformed_policy_amendment_is_refused_not_applied(tmp_path):
         scope="m:s",
     )
     charter = types.SimpleNamespace(charter_hash="a" * 64)
-    opened = loop.Loop.open(tmp_path / "deploy", charter, policy)
+    opened = cycle.Loop.open(tmp_path / "deploy", charter, policy)
     opened.ledger.commit(
         deployment_ledger.OBSERVE_SUMMARY,
         {"policy_amendment": [["min_matured", 7]]},
     )
     with pytest.raises(errors.ArtifactError, match="policy amendment"):
-        loop.Loop.resume(tmp_path / "deploy")
+        cycle.Loop.resume(tmp_path / "deploy")
     with pytest.raises(errors.ArtifactError, match="policy amendment"):
-        loop.Loop.open(tmp_path / "deploy", charter, policy)
+        cycle.Loop.open(tmp_path / "deploy", charter, policy)

@@ -4,9 +4,11 @@ from collections.abc import Callable
 from collections.abc import Mapping
 from collections.abc import Sequence
 import datetime
+import logging
 from pathlib import Path
 import types
 from typing import Any
+from typing import Self
 
 from scmle.contracts import signing
 from scmle.governance import deployment_ledger
@@ -17,11 +19,11 @@ from scmle.governance.loop import intake
 from scmle.governance.loop import terms
 from scmle.monitoring import labels
 
+logger = logging.getLogger(__name__)
+
 
 class Loop(intake.Intake, alarms.Alarms, guard.Gatekeeper):
     """One deployment's closed loop (see the package docstring)."""
-
-    __module__ = "scmle.governance.loop"  # the path pinned signatures name
 
     @classmethod
     def open(
@@ -35,7 +37,7 @@ class Loop(intake.Intake, alarms.Alarms, guard.Gatekeeper):
         system_keys: Sequence[str | bytes] = (),
         today: Callable[[], datetime.date] = datetime.date.today,
         single_use_attestations: bool = False,
-    ) -> "Loop":
+    ) -> Self:
         """Opens the loop of a deployment, creating its ledger on first use.
 
         Creates the directory if needed, loads the saved state (halting if it
@@ -80,10 +82,10 @@ class Loop(intake.Intake, alarms.Alarms, guard.Gatekeeper):
                 raise deployment_ledger.MisuseError(
                     "ledger belongs to a different charter"
                 )
-            recorded = terms.Preregistration.decode(terms.amend(ledger))
-            if terms.jsonify(recorded.encode()) != terms.jsonify(
-                policy.encode()
-            ):
+            recorded = terms.Preregistration.decode(
+                terms.Preregistration.amended(ledger)
+            )
+            if cls.jsonify(recorded.encode()) != cls.jsonify(policy.encode()):
                 raise deployment_ledger.MisuseError(
                     "ledger was opened with a different policy"
                 )
@@ -91,7 +93,7 @@ class Loop(intake.Intake, alarms.Alarms, guard.Gatekeeper):
             ledger = deployment_ledger.Ledger.create(
                 path,
                 charter_hash=charter.charter_hash,
-                policy=terms.jsonify(policy.encode()),
+                policy=cls.jsonify(policy.encode()),
                 alpha_promo=policy.promotion["alpha"],
                 horizon=policy.promotion.get("horizon"),
                 system_keys=sorted(set(fingerprints)),
@@ -115,7 +117,7 @@ class Loop(intake.Intake, alarms.Alarms, guard.Gatekeeper):
         system_keys: Sequence[str | bytes] = (),
         today: Callable[[], datetime.date] = datetime.date.today,
         single_use_attestations: bool = False,
-    ) -> "Loop":
+    ) -> Self:
         """Opens an existing deployment from what its ledger records.
 
         The charter hash and the policy (with its recorded amendments) are
@@ -140,7 +142,9 @@ class Loop(intake.Intake, alarms.Alarms, guard.Gatekeeper):
         """
         path = Path(deploy_dir) / deployment_ledger.FILE_NAME
         ledger = deployment_ledger.Ledger.load(path)
-        policy = terms.Preregistration.decode(terms.amend(ledger))
+        policy = terms.Preregistration.decode(
+            terms.Preregistration.amended(ledger)
+        )
         charter = types.SimpleNamespace(
             charter_hash=ledger.header["charter_hash"]
         )
@@ -170,12 +174,13 @@ class Loop(intake.Intake, alarms.Alarms, guard.Gatekeeper):
             escalation and mechanism are described by `Outcome`.
         """
         if not self.recheck():
+            logger.warning("deployment ledger fails verification; halted")
             self.save()
             return terms.Outcome(
-                terms.HALTED,
-                (("halt", terms.HALT_LEDGER),),
-                None,
-                self.mechanism,
+                status=terms.HALTED,
+                events=(("halt", terms.HALT_LEDGER),),
+                escalation=None,
+                mechanism=self.mechanism,
             )
         first_row = len(self.ledger.rows)
         now = self.batch - 1
@@ -205,7 +210,13 @@ class Loop(intake.Intake, alarms.Alarms, guard.Gatekeeper):
             if self.halted
             else (terms.OK if used else terms.INSUFFICIENT_LABELS)
         )
-        return terms.Outcome(status, events, newest, self.mechanism)
+        logger.debug("loop step ends %s", status)
+        return terms.Outcome(
+            status=status,
+            events=events,
+            escalation=newest,
+            mechanism=self.mechanism,
+        )
 
     def decide(self) -> terms.Escalation | None:
         """Applies the decision map to what the monitors now say.

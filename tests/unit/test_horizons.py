@@ -14,7 +14,7 @@ import pytest
 from benchmarks.qualification import streams
 from scmle.decision import anytime
 from scmle.governance import deployment_ledger
-import scmle.governance.loop
+import scmle.governance.loop.terms
 from scmle.monitoring import sequential_tests
 from scmle.monitoring import spending
 from tests.unit import test_loop
@@ -185,7 +185,7 @@ class TestLoop:
         stream = streams.simulate(test_loop.spec(batches=6, seed=3))
         test_loop.feed(loop, stream)
         assert loop.halted
-        assert loop.reason == scmle.governance.loop.HALT_HORIZON
+        assert loop.reason == scmle.governance.loop.terms.HALT_HORIZON
         alarms = [
             r["body"]
             for r in test_loop.rows(loop, deployment_ledger.ALARM)

@@ -240,8 +240,12 @@ def test_a_valid_signature_proves_neither_custody_rotation_nor_review():
     owner = "release-engineering"
     ring = keyring.Keyring(
         (
-            keyring.Credential("old", owner, "2026-10-01T00:00:00+00:00"),
-            keyring.Credential("new", owner, "2026-11-01T00:00:00+00:00"),
+            keyring.Credential(
+                key_id="old", owner=owner, created="2026-10-01T00:00:00+00:00"
+            ),
+            keyring.Credential(
+                key_id="new", owner=owner, created="2026-11-01T00:00:00+00:00"
+            ),
         )
     )
     payload = {"release": "candidate-1"}

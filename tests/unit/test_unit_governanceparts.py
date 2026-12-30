@@ -164,9 +164,11 @@ def test_the_first_allowing_envelope_is_spent_and_others_are_listed():
 
 def test_distill_counts_and_hashes_sorted_ids():
     expected = hashlib.sha256(b"1\x1f2\x1f3").hexdigest()[:16]
-    assert ledger.distill([3, 1, 2]) == {"rows": 3, "digest": expected}
-    assert ledger.distill(["2", 1, 3]) == ledger.distill([1, 2, 3])
-    assert ledger.distill([])["rows"] == 0
+    assert ledger.Access.distill([3, 1, 2]) == {"rows": 3, "digest": expected}
+    assert ledger.Access.distill(["2", 1, 3]) == ledger.Access.distill(
+        [1, 2, 3]
+    )
+    assert ledger.Access.distill([])["rows"] == 0
 
 
 def manifest(
@@ -187,14 +189,17 @@ def trial(seen, status=experiments.Termination.OK):
 
 def faithful(split):
     return [
-        {"fit": ledger.distill(list(a)), "evaluate": ledger.distill(list(b))}
+        {
+            "fit": ledger.Access.distill(list(a)),
+            "evaluate": ledger.Access.distill(list(b)),
+        }
         for a, b in split.manifest.folds
     ]
 
 
 def test_observed_access_matching_the_manifest_is_clean():
     split = types.SimpleNamespace(manifest=manifest())
-    out = ledger.access(split, [trial(faithful(split))])
+    out = ledger.Access(split=split, trials=[trial(faithful(split))]).observe()
     assert out == {
         "folds_checked": 2,
         "folds_mismatched": 0,
@@ -206,7 +211,7 @@ def test_observed_access_counts_mismatches_and_extra_folds():
     split = types.SimpleNamespace(manifest=manifest())
     seen = faithful(split)
     wrong = [seen[1], seen[0], seen[0]]
-    out = ledger.access(split, [trial(wrong)])
+    out = ledger.Access(split=split, trials=[trial(wrong)]).observe()
     assert out == {
         "folds_checked": 3,
         "folds_mismatched": 3,
@@ -216,13 +221,18 @@ def test_observed_access_counts_mismatches_and_extra_folds():
 
 def test_overlapping_partitions_count_as_test_rows_seen():
     split = types.SimpleNamespace(manifest=manifest(test=(12,)))
-    out = ledger.access(split, [])
+    out = ledger.Access(split=split, trials=[]).observe()
     assert out["test_rows_seen"] is True
     assert out["folds_checked"] == 0
 
 
 def test_itemize_lists_four_operations():
-    out = ledger.itemize(manifest(), 5, True, 1)
+    out = ledger.Access(
+        split=types.SimpleNamespace(manifest=manifest()),
+        trials=[trial([])] * 5,
+        opens=1,
+        threshold=True,
+    ).itemize()
     assert [o["operation"] for o in out] == [
         "cross_validation",
         "final_refit",
@@ -250,7 +260,12 @@ def test_compose_verifies_a_clean_run():
     failed = trial(
         [{"fit": {}, "evaluate": {}}], experiments.Termination.FAILED
     )
-    out = ledger.compose(split, [trial(faithful(split)), failed], 1, False)
+    out = ledger.Access(
+        split=split,
+        trials=[trial(faithful(split)), failed],
+        opens=1,
+        threshold=False,
+    ).compose()
     assert out["partitions"] == {
         "development_rows": 3,
         "locked_test_rows": 1,
@@ -265,7 +280,9 @@ def test_compose_flags_each_broken_guarantee():
     split = types.SimpleNamespace(
         manifest=manifest(folds=(((0, 5), (1,)),), test=(12,))
     )
-    out = ledger.compose(split, [], 2, True)
+    out = ledger.Access(
+        split=split, trials=[], opens=2, threshold=True
+    ).compose()
     verified = out["verified"]
     assert verified["observed_fit_and_scoring_rows_match_the_manifest"] is False
     assert verified["no_observed_access_to_test_rows"] is False

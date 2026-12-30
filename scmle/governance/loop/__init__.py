@@ -1,6 +1,6 @@
 """The closed loop: drift, retrain, gated promotion and asking a person.
 
-    loop = Loop.open(deploy_dir, charter, policy)
+    loop = cycle.Loop.open(deploy_dir, charter, policy)
     routing = loop.observe(batch, predictions, decisions)
     loop.mature(losses)                    # outcomes arrive, with delay
     result = loop.step()                   # alarms, proposals, escalations
@@ -55,58 +55,6 @@ challengers and the rollback watch; `intake` routing and matured outcomes;
 and `cycle` the `Loop` that joins them.
 """
 
-from scmle.governance.loop.cycle import Loop
-from scmle.governance.loop.terms import amend
-from scmle.governance.loop.terms import Consequence
-from scmle.governance.loop.terms import ESCALATING_ROLLBACKS
-from scmle.governance.loop.terms import Escalation
-from scmle.governance.loop.terms import HALT_HORIZON
-from scmle.governance.loop.terms import HALT_LEDGER
-from scmle.governance.loop.terms import HALT_SELECTIVE
-from scmle.governance.loop.terms import HALT_STATE
-from scmle.governance.loop.terms import HALT_UNVERIFIED
-from scmle.governance.loop.terms import HALTED
-from scmle.governance.loop.terms import Hooks
-from scmle.governance.loop.terms import INSUFFICIENT_LABELS
-from scmle.governance.loop.terms import jsonify
-from scmle.governance.loop.terms import LABEL_MECHANISM_FILE
-from scmle.governance.loop.terms import LOOSER
-from scmle.governance.loop.terms import NUMERIC_ORIENTATION
-from scmle.governance.loop.terms import Observation
-from scmle.governance.loop.terms import OK
-from scmle.governance.loop.terms import Outcome
-from scmle.governance.loop.terms import Preregistration
-from scmle.governance.loop.terms import RefusalError
-from scmle.governance.loop.terms import RISK_COVERAGE_FILE
-from scmle.governance.loop.terms import STATE_FILE
-from scmle.governance.loop.terms import STATE_VERSION
-from scmle.governance.loop.terms import TIGHTER
+import logging
 
-__all__ = [
-    "ESCALATING_ROLLBACKS",
-    "HALTED",
-    "HALT_HORIZON",
-    "HALT_LEDGER",
-    "HALT_SELECTIVE",
-    "HALT_STATE",
-    "HALT_UNVERIFIED",
-    "INSUFFICIENT_LABELS",
-    "LABEL_MECHANISM_FILE",
-    "LOOSER",
-    "NUMERIC_ORIENTATION",
-    "OK",
-    "RISK_COVERAGE_FILE",
-    "STATE_FILE",
-    "STATE_VERSION",
-    "TIGHTER",
-    "Consequence",
-    "Escalation",
-    "Hooks",
-    "Loop",
-    "Observation",
-    "Outcome",
-    "Preregistration",
-    "RefusalError",
-    "amend",
-    "jsonify",
-]
+logger = logging.getLogger(__name__)

@@ -33,8 +33,8 @@ def test_attestation_binds_model_provenance_and_sbom_digests():
     assert record.verify(provenance, sbom)
     assert record.encode()["digests"] == {
         "manifest": "model-digest",
-        "provenance": attestation.checksum(provenance),
-        "sbom": attestation.checksum(sbom),
+        "provenance": attestation.Attestation.checksum(provenance),
+        "sbom": attestation.Attestation.checksum(sbom),
     }
 
 

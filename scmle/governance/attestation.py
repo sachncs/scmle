@@ -5,6 +5,7 @@ import dataclasses
 import hashlib
 import hmac
 import json
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Self
@@ -14,56 +15,13 @@ from scmle.contracts import records
 from scmle.contracts.signing import SIGNATURE_ALGORITHM
 from scmle.contracts.signing import Signer
 
-
-def checksum(record: Mapping[str, Any]) -> str:
-    """Returns the SHA-256 digest of a JSON-native governance record.
-
-    Args:
-        record: The record; keys are sorted and the JSON is compact.
-
-    Returns:
-        The hex digest of the canonical JSON.
-    """
-    serialized = json.dumps(
-        record,
-        ensure_ascii=True,
-        separators=(",", ":"),
-        sort_keys=True,
-    )
-    return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
-
-
-def mandatory(record: Mapping[str, Any], path: str) -> str:
-    """Returns a required string from a nested governance record.
-
-    Args:
-        record: The record to read.
-        path: Dot-separated path of the field.
-
-    Returns:
-        The non-empty string at that path.
-
-    Raises:
-        ValueError: If the path is absent or its value is not non-empty
-            text.
-    """
-    value: Any = record
-    for component in path.split("."):
-        if not isinstance(value, Mapping) or component not in value:
-            raise errors.InputError(f"missing attestation field: {path}")
-        value = value[component]
-    if not isinstance(value, str) or not value.strip():
-        raise errors.InputError(
-            f"attestation field must be non-empty text: {path}"
-        )
-    return value
-
+logger = logging.getLogger(__name__)
 
 SUBJECTS = ("manifest", "provenance", "sbom")
 """The names of the attested digests under `digests`."""
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Attestation:
     """Immutable digest binding for one packaged release candidate.
 
@@ -75,7 +33,7 @@ class Attestation:
             the `sbom`.
         signed: Whether the provenance says the bundle is signed.
         signature: The HMAC over `preimage`, or None if unsigned.
-        schema_version: The layout the attestation is stored (and signed)
+        version: The layout the attestation is stored (and signed)
             in.
         current: The one schema version the kind reads and writes.
     """
@@ -86,7 +44,51 @@ class Attestation:
     digests: Mapping[str, str]
     signed: bool
     signature: str | None = None
-    schema_version: int = current
+    version: int = current
+
+    @staticmethod
+    def checksum(record: Mapping[str, Any]) -> str:
+        """Returns the SHA-256 digest of a JSON-native governance record.
+
+        Args:
+            record: The record; keys are sorted and the JSON is compact.
+
+        Returns:
+            The hex digest of the canonical JSON.
+        """
+        serialized = json.dumps(
+            record,
+            ensure_ascii=True,
+            separators=(",", ":"),
+            sort_keys=True,
+        )
+        return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def mandatory(record: Mapping[str, Any], path: str) -> str:
+        """Returns a required string from a nested governance record.
+
+        Args:
+            record: The record to read.
+            path: Dot-separated path of the field.
+
+        Returns:
+            The non-empty string at that path.
+
+        Raises:
+            ValueError: If the path is absent or its value is not non-empty
+                text.
+        """
+        value: Any = record
+        for component in path.split("."):
+            if not isinstance(value, Mapping) or component not in value:
+                raise errors.InputError(f"missing attestation field: {path}")
+            value = value[component]
+        if not isinstance(value, str) or not value.strip():
+            raise errors.InputError(
+                f"attestation field must be non-empty text: {path}"
+            )
+        return value
 
     def __post_init__(self) -> None:
         """Rejects incomplete identity or signature claims.
@@ -95,9 +97,9 @@ class Attestation:
             TypeError: If `signed` is not a bool.
             ValueError: If the run or a digest is not non-blank text, a digest
                 is missing, the signature, when given, is not non-blank
-                text, or `schema_version` is not the current version.
+                text, or `version` is not the current version.
         """
-        records.Version(self.current, "attestation").check(self.schema_version)
+        records.Version(self.current, "attestation").check(self.version)
         values = {"run": self.run} | {
             f"digests.{name}": self.digests.get(name) for name in SUBJECTS
         }
@@ -141,11 +143,11 @@ class Attestation:
         ):
             raise errors.InputError("provenance.signature.present must be bool")
         record = cls(
-            run=mandatory(provenance, "run_id"),
+            run=cls.mandatory(provenance, "run_id"),
             digests={
-                "manifest": mandatory(provenance, "model.manifest_sha256"),
-                "provenance": checksum(provenance),
-                "sbom": checksum(sbom),
+                "manifest": cls.mandatory(provenance, "model.manifest_sha256"),
+                "provenance": cls.checksum(provenance),
+                "sbom": cls.checksum(sbom),
             },
             signed=signature["present"],
         )
@@ -209,11 +211,11 @@ class Attestation:
                 )
             signature_value = value
         return cls(
-            run=mandatory(values, "run"),
-            digests={name: mandatory(digests, name) for name in SUBJECTS},
+            run=cls.mandatory(values, "run"),
+            digests={name: cls.mandatory(digests, name) for name in SUBJECTS},
             signed=values.get("signed", False),
             signature=signature_value,
-            schema_version=values[records.KEY],
+            version=values[records.KEY],
         )
 
     def preimage(self) -> dict[str, Any]:
@@ -227,7 +229,7 @@ class Attestation:
             "digests": {name: self.digests[name] for name in SUBJECTS},
             "signed": self.signed,
         }
-        return {records.KEY: self.schema_version, **record}
+        return {records.KEY: self.version, **record}
 
     def encode(self) -> dict[str, Any]:
         """Returns a JSON-compatible attestation record."""
@@ -262,13 +264,15 @@ class Attestation:
             fresh = type(self).assemble(provenance, sbom, signing_key)
         except (TypeError, ValueError):
             # handled: malformed records give False, documented
+            logger.debug("attestation source records are malformed")
             return False
         expected = dataclasses.replace(
-            fresh, signature=None, schema_version=self.schema_version
+            fresh, signature=None, version=self.version
         )
         if fresh.signature is not None:
             expected = expected.sign(signing_key)
         if self.preimage() != expected.preimage():
+            logger.debug("attestation of run %s no longer matches", self.run)
             return False
         if self.signature is None:
             return expected.signature is None

@@ -13,6 +13,7 @@ import datetime
 import enum
 import hmac
 import json
+import logging
 import os
 from pathlib import Path
 import tempfile
@@ -28,6 +29,8 @@ from scmle.contracts import signing
 
 VERSION = 2  # of the registry and of a signature envelope
 
+logger = logging.getLogger(__name__)
+
 
 class State(enum.StrEnum):
     """Lifecycle state of a signing key identifier."""
@@ -37,46 +40,7 @@ class State(enum.StrEnum):
     REVOKED = "revoked"
 
 
-def require(value: object, field_name: str) -> str:
-    """Returns a non-empty string suitable for a key record.
-
-    Args:
-        value: The candidate text.
-        field_name: The field name, for the error message.
-
-    Returns:
-        `value` with surrounding whitespace removed.
-
-    Raises:
-        ValueError: If `value` is not a string or is blank.
-    """
-    if not isinstance(value, str) or not value.strip():
-        raise errors.InputError(f"{field_name} must not be empty")
-    return value.strip()
-
-
-def parse(value: str, field_name: str) -> datetime.datetime:
-    """Parses an offset-aware ISO-8601 timestamp.
-
-    Args:
-        value: The timestamp text; a ``Z`` means UTC.
-        field_name: The field name, for the error message.
-
-    Returns:
-        The timestamp as a timezone-aware datetime.
-
-    Raises:
-        ValueError: If the timestamp is malformed or has no timezone.
-    """
-    timestamp = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))  # noqa: FURB162 -- keeps the exact set of accepted inputs
-    if timestamp.tzinfo is None or timestamp.utcoffset() is None:
-        raise errors.InputError(
-            f"{field_name} must include timezone information"
-        )
-    return timestamp
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Credential:
     """Public lifecycle metadata for one externally-held signing secret.
 
@@ -100,39 +64,77 @@ class Credential:
     reason: str = ""
     successor: str | None = None
 
+    @staticmethod
+    def require(value: object, field: str) -> str:
+        """Returns a non-empty string suitable for a key record.
+
+        Args:
+            value: The candidate text.
+            field: The field name, for the error message.
+
+        Returns:
+            `value` with surrounding whitespace removed.
+
+        Raises:
+            ValueError: If `value` is not a string or is blank.
+        """
+        if not isinstance(value, str) or not value.strip():
+            raise errors.InputError(f"{field} must not be empty")
+        return value.strip()
+
+    @staticmethod
+    def parse(value: str, field: str) -> datetime.datetime:
+        """Parses an offset-aware ISO-8601 timestamp.
+
+        Args:
+            value: The timestamp text; a ``Z`` means UTC.
+            field: The field name, for the error message.
+
+        Returns:
+            The timestamp as a timezone-aware datetime.
+
+        Raises:
+            ValueError: If the timestamp is malformed or has no timezone.
+        """
+        text = value.replace("Z", "+00:00")
+        timestamp = datetime.datetime.fromisoformat(text)
+        if timestamp.tzinfo is None or timestamp.utcoffset() is None:
+            raise errors.InputError(
+                f"{field} must include timezone information"
+            )
+        return timestamp
+
     def __post_init__(self) -> None:
         """Validates lifecycle fields and time boundaries.
 
-        A `state` given as text is converted to `State`.
-
         Raises:
+            TypeError: If the state is not a `State` value.
             ValueError: If the key id, owner or a timestamp is invalid, the key
-                expires at or before its creation, the state is not a
-                `State` value, a non-active key has no change time or
-                reason, the change precedes creation, or the replacement key
-                is blank or the key itself.
+                expires at or before its creation, a non-active key has no
+                change time or reason, the change precedes creation, or the
+                replacement key is blank or the key itself.
         """
-        require(self.key_id, "key_id")
-        require(self.owner, "owner")
-        created = parse(self.created, "created")
+        self.require(self.key_id, "key_id")
+        self.require(self.owner, "owner")
+        created = self.parse(self.created, "created")
         if self.expires is not None:
-            expires = parse(self.expires, "expires")
+            expires = self.parse(self.expires, "expires")
             if expires <= created:
                 raise errors.InputError("expires must be after created")
-        state: Any = self.state  # may be text from a persisted record
+        state: object = self.state
         if not isinstance(state, State):
-            object.__setattr__(self, "state", State(state))
+            raise errors.KindError("state must be a State")
         if self.state is not State.ACTIVE:
             if self.changed is None:
                 raise errors.InputError("non-active keys require changed")
-            parse(self.changed, "changed")
-            require(self.reason, "reason")
+            self.parse(self.changed, "changed")
+            self.require(self.reason, "reason")
         if self.changed is not None:
-            changed = parse(self.changed, "changed")
+            changed = self.parse(self.changed, "changed")
             if changed < created:
                 raise errors.InputError("changed must not precede created")
         if self.successor is not None:
-            require(self.successor, "successor")
+            self.require(self.successor, "successor")
             if self.successor == self.key_id:
                 raise errors.InputError("successor must differ from key_id")
 
@@ -146,10 +148,12 @@ class Credential:
             True if the key is active, already created and not yet expired at
             that time.
         """
-        observed = parse(observed_at, "observed_at")
-        created = parse(self.created, "created")
+        observed = self.parse(observed_at, "observed_at")
+        created = self.parse(self.created, "created")
         expires = (
-            parse(self.expires, "expires") if self.expires is not None else None
+            self.parse(self.expires, "expires")
+            if self.expires is not None
+            else None
         )
         return (
             self.state is State.ACTIVE
@@ -180,13 +184,13 @@ class Credential:
         Returns:
             True if the signature is acceptable under the key's lifecycle.
         """
-        signed = parse(signed_at, "signed_at")
-        observed = parse(observed_at, "observed_at")
-        created = parse(self.created, "created")
+        signed = self.parse(signed_at, "signed_at")
+        observed = self.parse(observed_at, "observed_at")
+        created = self.parse(self.created, "created")
         if self.state is State.REVOKED or signed < created:
             return False
         if self.expires is not None:
-            expires = parse(self.expires, "expires")
+            expires = self.parse(self.expires, "expires")
             if signed >= expires:
                 return False
             if observed >= expires and not historical:
@@ -195,7 +199,7 @@ class Credential:
             return True
         if not historical or self.changed is None:
             return False
-        changed = parse(self.changed, "changed")
+        changed = self.parse(self.changed, "changed")
         return signed < changed
 
     def encode(self) -> dict[str, Any]:
@@ -250,7 +254,7 @@ class Credential:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Wrapper:
     """A signature plus the metadata needed to evaluate its lifecycle.
 
@@ -278,9 +282,9 @@ class Wrapper:
             ValueError: If the key id or value is blank, the timestamp is
                 invalid, or the algorithm is unsupported.
         """
-        require(self.key_id, "key_id")
-        parse(self.issued, "issued")
-        require(self.value, "value")
+        Credential.require(self.key_id, "key_id")
+        Credential.parse(self.issued, "issued")
+        Credential.require(self.value, "value")
         if self.algorithm != signing.SIGNATURE_ALGORITHM:
             raise errors.InputError("unsupported signature algorithm")
 
@@ -473,6 +477,7 @@ class Roster:
                 if replacement.state is not State.ACTIVE:
                     raise errors.InputError("replacement key must be active")
             self.records[key_id] = updated
+            logger.info("signing key %s is now %s", key_id, state.value)
             return updated
 
 
@@ -510,6 +515,7 @@ class Keyring(Roster):
         """
         record = self.get(key_id)
         if not record.signs(signed_at):
+            logger.debug("signing key %s may not sign now", key_id)
             raise errors.InputError(f"signing key cannot sign: {key_id}")
         return Wrapper(
             key_id=key_id,
@@ -547,8 +553,14 @@ class Keyring(Roster):
         record = self.records.get(envelope.key_id)
         secret = secrets.get(envelope.key_id)
         if record is None or secret is None:
+            logger.debug(
+                "signing key %s is unknown or not held", envelope.key_id
+            )
             return False
         if not record.verifies(envelope.issued, observed_at, historical):
+            logger.debug(
+                "signing key %s does not accept this signature", envelope.key_id
+            )
             return False
         expected = signing.Signer(key=secret).mac(payload)
         return hmac.compare_digest(envelope.value, expected)
@@ -667,6 +679,4 @@ __all__ = [
     "Roster",
     "State",
     "Wrapper",
-    "parse",
-    "require",
 ]

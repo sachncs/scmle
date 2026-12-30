@@ -21,11 +21,13 @@ def case_threshold():
     weights = numpy.linspace(0.5, 2.0, 1500)
     small = streams.draw_calibration(40, 0.05, seed=4)
     return {
-        "plain": escalation.select(data["score"], data["loss"], 0.05, 0.1),
-        "weighted": escalation.select(
+        "plain": escalation.Threshold.select(
+            data["score"], data["loss"], 0.05, 0.1
+        ),
+        "weighted": escalation.Threshold.select(
             data["score"], data["loss"], 0.05, 0.1, weights
         ),
-        "grid": escalation.select(
+        "grid": escalation.Threshold.select(
             data["score"],
             data["loss"],
             0.1,
@@ -33,10 +35,14 @@ def case_threshold():
             grid=[0.9, 0.7, 0.5, 0.3],
             minimum=5,
         ),
-        "small": escalation.select(small["score"], small["loss"], 0.05, 0.1),
-        "p": [escalation.binomial(e, 50, 0.1) for e in (0, 3, 10)],
-        "curve": escalation.sweep(data["score"], data["loss"], points=11),
-        "curve_w": escalation.sweep(data["score"], data["loss"], weights, 11),
+        "small": escalation.Threshold.select(
+            small["score"], small["loss"], 0.05, 0.1
+        ),
+        "p": [escalation.Step.binomial(e, 50, 0.1) for e in (0, 3, 10)],
+        "curve": escalation.Curve.sweep(data["score"], data["loss"], points=11),
+        "curve_w": escalation.Curve.sweep(
+            data["score"], data["loss"], weights, 11
+        ),
     }
 
 
@@ -44,17 +50,17 @@ def case_scores_and_routes():
     rng = numpy.random.default_rng(1)
     score = rng.random(40)
     return {
-        "score": escalation.ambiguity(
+        "score": escalation.Routing.ambiguity(
             [1, 2, 3, 0, 4, 1], [False, False, True, False, False, True]
         ),
         "route": [
-            escalation.route(score, 0.5, 0.2),
-            escalation.route(score, 0.5, 0.9),
-            escalation.route(score, 0.5, 0.2, True),
-            escalation.route(score, 0.5, 0.5, False, score < 0.8),
+            escalation.Routing.route(score, 0.5, 0.2),
+            escalation.Routing.route(score, 0.5, 0.9),
+            escalation.Routing.route(score, 0.5, 0.2, True),
+            escalation.Routing.route(score, 0.5, 0.5, False, score < 0.8),
         ],
         "chow": [
-            escalation.adjudicate(
+            escalation.Comparison.adjudicate(
                 1 - score * 0.5, score, 0.5, review, 10.0, tol
             )
             for review, tol in ((1.0, 0.1), (4.0, 0.5))

@@ -3,7 +3,7 @@
     controller = Controller(deploy_dir, retrain=train_and_stage)
     result = controller.tick(inbox)          # run from cron or a workflow
 
-A tick applies the new files in an inbox to `scmle.governance.loop.Loop`
+A tick applies the new files in an inbox to `scmle.governance.loop.cycle.Loop`
 (``inbox/batches/*.csv`` are served cases, ``inbox/labels/*.csv`` are arrived
 losses, with optional paired losses of challengers), steps the loop, and
 journals what it did in the deployment ledger. It decides nothing itself:
@@ -47,7 +47,8 @@ import pandas
 from scmle.contracts import errors
 from scmle.governance import deployment_ledger
 from scmle.governance import envelope
-import scmle.governance.loop
+import scmle.governance.loop.cycle
+import scmle.governance.loop.terms
 
 BATCHES = "batches"
 LABELS = "labels"
@@ -138,7 +139,7 @@ class Intake:
     crash-test checkpoint.
     """
 
-    loop: scmle.governance.loop.Loop
+    loop: scmle.governance.loop.cycle.Loop
     checkpoint: Checkpoint | None
 
     # -------------------------------------------------------------- journal
@@ -433,9 +434,9 @@ class Controller(Intake):
         self.retrain = retrain
         self.policy = policy or Limits()
         self.checkpoint = checkpoint
-        self.loop = scmle.governance.loop.Loop.resume(
+        self.loop = scmle.governance.loop.cycle.Loop.resume(
             deploy_dir,
-            hooks=scmle.governance.loop.Hooks(retrain=self.train),
+            hooks=scmle.governance.loop.terms.Hooks(retrain=self.train),
             verification_keys=verification_keys,
             system_keys=system_keys,
             today=today,
@@ -569,7 +570,8 @@ class Controller(Intake):
             )
         starved = self.trailing(
             lambda body: (
-                body["status"] == scmle.governance.loop.INSUFFICIENT_LABELS
+                body["status"]
+                == scmle.governance.loop.terms.INSUFFICIENT_LABELS
             )
         )
         if starved >= self.policy.unlabelled:

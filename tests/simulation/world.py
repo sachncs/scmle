@@ -15,7 +15,8 @@ import pandas
 
 from benchmarks.qualification import streams
 from scmle.governance import deployment_ledger
-from scmle.governance import loop
+from scmle.governance.loop import cycle
+from scmle.governance.loop import terms
 import scmle.operations.controller
 
 PERSON_KEY = "person-key"
@@ -57,7 +58,7 @@ def make_policy(**changes):
         "maturity": 0,
     }
     values.update(changes)
-    return loop.Preregistration(**values)
+    return terms.Preregistration(**values)
 
 
 def make_stream(**changes):
@@ -91,7 +92,7 @@ class World:
         self.inbox = self.root / "inbox"
         (self.inbox / "batches").mkdir(parents=True)
         (self.inbox / "labels").mkdir(parents=True)
-        loop.Loop.open(
+        cycle.Loop.open(
             self.deploy,
             CHARTER,
             policy or make_policy(),

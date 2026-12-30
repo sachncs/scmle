@@ -82,7 +82,8 @@ from scmle.data import reference
 from scmle.decision import anytime
 from scmle.evaluation import coverage
 from scmle.governance import escalation
-import scmle.governance.loop
+import scmle.governance.loop.cycle
+import scmle.governance.loop.terms
 import scmle.governance.loop.warrant
 from scmle.monitoring import labels
 from scmle.monitoring import sequential_tests
@@ -611,7 +612,7 @@ def run_mnar_loop(seed: int) -> dict[str, Any]:
         )
     )
     charter = types.SimpleNamespace(charter_hash="c" * 64)
-    policy = scmle.governance.loop.Preregistration(
+    policy = scmle.governance.loop.terms.Preregistration(
         reference=R_REF,
         tolerance=DELTA,
         target=0.6,
@@ -620,11 +621,11 @@ def run_mnar_loop(seed: int) -> dict[str, Any]:
         maturity=0,
     )
     with tempfile.TemporaryDirectory() as directory:
-        loop = scmle.governance.loop.Loop.open(
+        loop = scmle.governance.loop.cycle.Loop.open(
             directory,
             charter,
             policy,
-            hooks=scmle.governance.loop.Hooks(retrain=lambda: "x"),
+            hooks=scmle.governance.loop.terms.Hooks(retrain=lambda: "x"),
         )
         for step in range(stream.spec.batches):
             frame = pandas.DataFrame(
@@ -832,7 +833,7 @@ def gate_h9(replicates: int, base: int = 0) -> dict[str, Any]:
     grid = numpy.linspace(1.0, 0.0, escalation.DEFAULT_GRID)
     for index in range(runs):
         data = streams.draw_calibration(2000, R_STAR, base + index)
-        result = escalation.select(
+        result = escalation.Threshold.select(
             data["score"], data["loss"], R_STAR, DELTA_CONF
         )
         if result.saturated:
@@ -902,7 +903,7 @@ def gate_h10(replicates: int, base: int = 0) -> dict[str, Any]:
                 else None
             ),
         }
-    escalate = escalation.route(numpy.ones(10), 0.5, 1.0, halted=True)
+    escalate = escalation.Routing.route(numpy.ones(10), 0.5, 1.0, halted=True)
     return {
         "replicates": replicates,
         "by_rise": rows,
@@ -955,8 +956,8 @@ def sources() -> dict[str, list[Any]]:
             sequential_tests.Confidence,
             streams.simulate,
             run_mnar_loop,
-            scmle.governance.loop.Loop.step,
-            scmle.governance.loop.Loop.decide,
+            scmle.governance.loop.cycle.Loop.step,
+            scmle.governance.loop.cycle.Loop.decide,
             gate_h6,
         ],
         "H7": [labels.Estimate.matured, streams.simulate, gate_h7],
@@ -967,12 +968,12 @@ def sources() -> dict[str, list[Any]]:
             gate_h8,
         ],
         "H9": [
-            escalation.select,
-            escalation.binomial,
+            escalation.Threshold.select,
+            escalation.Step.binomial,
             streams.draw_calibration,
             gate_h9,
         ],
-        "H10": [sequential_tests.Mixture, escalation.route, gate_h10],
+        "H10": [sequential_tests.Mixture, escalation.Routing.route, gate_h10],
     }
 
 
@@ -995,7 +996,7 @@ def certify_all() -> dict[str, Any]:
         hash, charter inputs, what was not measured and, per gate, the
         measurement with its code hash and seed range; H1 and H2, which
         the loop's L1 retrain reads, also carry `method_hash`
-        (`warrant.fingerprint()`).
+        (`warrant.Retraining.fingerprint()`).
     """
     document: dict[str, Any] = {
         "version": 1,
@@ -1018,7 +1019,7 @@ def certify_all() -> dict[str, Any]:
         "gates": {},
     }
     digests = current_digests()
-    method = scmle.governance.loop.warrant.fingerprint()
+    method = scmle.governance.loop.warrant.Retraining.fingerprint()
     for name, (runner, runs) in RUNNERS.items():
         measured = runner(runs, 0)
         measured["code_hash"] = digests[name]

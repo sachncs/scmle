@@ -6,7 +6,8 @@ import pytest
 
 from scmle import cli
 from scmle.governance import deployment_ledger
-from scmle.governance import loop
+from scmle.governance.loop import cycle
+from scmle.governance.loop import terms
 
 KEY = "person-key"
 
@@ -16,7 +17,7 @@ def run(*arguments):
 
 
 def policy_file(tmp_path):
-    policy = loop.Preregistration(
+    policy = terms.Preregistration(
         reference=0.1,
         tolerance=0.05,
         target=0.6,
@@ -69,7 +70,7 @@ def test_the_cli_runs_a_batch_through_step_and_a_reply(tmp_path, capsys):
     assert run("loop", "verify", deploy) == 0
     assert json.loads(capsys.readouterr().out)["ok"] is True
 
-    resumed = loop.Loop.resume(deploy)
+    resumed = cycle.Loop.resume(deploy)
     resumed.escalate("needs_a_person", {"why": "test"})
     capsys.readouterr()
     assert run("loop", "pending", deploy) == 0
@@ -119,7 +120,7 @@ def test_a_refused_reply_and_a_broken_ledger_fail(tmp_path, capsys):
         "--charter-hash",
         "a" * 64,
     )
-    loop.Loop.resume(deploy).escalate("needs_a_person", {})
+    cycle.Loop.resume(deploy).escalate("needs_a_person", {})
     answer = deployment_ledger.Attestation.create(
         KEY,
         escalation="esc-1",
@@ -153,8 +154,8 @@ def test_a_refused_reply_and_a_broken_ledger_fail(tmp_path, capsys):
 
 
 def test_a_policy_file_needs_only_the_reference_risk():
-    policy = loop.Preregistration.decode({"reference": 0.1})
+    policy = terms.Preregistration.decode({"reference": 0.1})
     assert policy.critical == ()
     assert policy.reference == 0.1
     with pytest.raises(TypeError, match="reference_risk"):
-        loop.Preregistration.decode({"reference_risk": 0.1})
+        terms.Preregistration.decode({"reference_risk": 0.1})

@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from collections.abc import Mapping
+import logging
 from typing import Any
 
 from scmle.contracts import qualification
@@ -10,6 +11,8 @@ from scmle.governance import deployment_ledger
 from scmle.governance import never_list
 from scmle.governance.loop import memory
 from scmle.governance.loop import terms
+
+logger = logging.getLogger(__name__)
 
 
 class Desk(memory.Memory):
@@ -25,16 +28,16 @@ class Desk(memory.Memory):
             terms.Escalation(
                 id=str(row["id"]),
                 question=row["question"],
-                question_hash=str(row["question_hash"]),
+                digest=str(row["question_hash"]),
                 evidence=tuple(row["evidence"]),
-                proposed_default=str(row["proposed_default"]),
+                fallback=str(row["proposed_default"]),
             )
             for row in self.ledger.pending()
         ]
 
     def escalate(
         self,
-        action: never_list.Forbidden | str,
+        action: str,
         detail: Mapping[str, Any],
         evidence: tuple[str, ...] = (),
         proposed_default: str | None = None,
@@ -42,7 +45,8 @@ class Desk(memory.Memory):
         """Writes an escalation row for a system-level question.
 
         Args:
-            action: The never-list action or other question name.
+            action: The never-list action (a `never_list.Forbidden`, which is
+                text) or other question name.
             detail: Facts that identify the question.
             evidence: Names of the evidence files the person should read.
             proposed_default: What happens if nobody answers; the policy's
@@ -52,12 +56,10 @@ class Desk(memory.Memory):
             The new escalation, or None if an identical question is already
             pending.
         """
-        name = (
-            action.value if isinstance(action, never_list.Forbidden) else action
-        )
+        name = str(action)
         question = {
             "action": name,
-            "detail": terms.jsonify(dict(detail)),
+            "detail": self.jsonify(dict(detail)),
             "scope": self.policy.scope,
         }
         if self.guard.outstanding(question) is not None:
@@ -75,6 +77,7 @@ class Desk(memory.Memory):
             },
         )
         self.escalation[identity] = self.batch
+        logger.info("escalation %s opened for %s", identity, name)
         return next(e for e in self.survey() if e.id == identity)
 
     def suspend(self, reason: str, detail: Mapping[str, Any]) -> None:
@@ -96,10 +99,11 @@ class Desk(memory.Memory):
                 "phase": deployment_ledger.ENTER,
                 "reason": reason,
                 "batch": self.batch,
-                "detail": terms.jsonify(dict(detail)),
+                "detail": self.jsonify(dict(detail)),
             },
         )
         self.reason = reason
+        logger.info("loop halted: %s", reason)
         self.record(reason)
         if self.hooks.incident is not None:
             self.hooks.incident(reason)
@@ -157,7 +161,7 @@ class Desk(memory.Memory):
             )
         if attestation.escalation != escalation_id:
             raise terms.RefusalError("the reply answers a different escalation")
-        if attestation.digests["question"] != target.question_hash:
+        if attestation.digests["question"] != target.digest:
             raise terms.RefusalError(
                 "the reply is bound to a different question"
             )
@@ -188,12 +192,13 @@ class Desk(memory.Memory):
         self.ledger.commit(deployment_ledger.ATTESTATION, attestation.encode())
         self.save()
         allowed = attestation.decision in never_list.ALLOWING
+        logger.info("escalation %s answered", escalation_id)
         return terms.Consequence(
-            qualification.Tier.ATTESTED
+            tier=qualification.Tier.ATTESTED
             if allowed
             else qualification.Tier.UNVERIFIED,
-            attestation.decision,
-            not allowed,
+            decision=attestation.decision,
+            safe_default_applies=not allowed,
         )
 
     def perform(
@@ -250,4 +255,5 @@ class Desk(memory.Memory):
                         "tier": qualification.Tier.UNVERIFIED.value,
                     },
                 )
+                logger.info("escalation %s timed out", identity)
         return None

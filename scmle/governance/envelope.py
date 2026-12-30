@@ -37,11 +37,14 @@ from collections.abc import Callable
 from collections.abc import Mapping
 import datetime
 import enum
+import logging
 from typing import Any
 
 from scmle.contracts import errors
 from scmle.governance import deployment_ledger
 from scmle.governance import never_list
+
+logger = logging.getLogger(__name__)
 
 
 class Action(enum.StrEnum):
@@ -127,10 +130,12 @@ class Guard:
                 verify.
         """
         if not self.verifies(envelope):
+            logger.debug("envelope %s does not verify", envelope.identifier)
             raise RefusedError(
                 "grant", "the signature does not verify under a known key"
             )
         row = self.ledger.commit(deployment_ledger.ENVELOPE, envelope.encode())
+        logger.info("envelope %s granted", envelope.identifier)
         self.wrote()
         return row
 
@@ -151,6 +156,7 @@ class Guard:
             deployment_ledger.ENVELOPE_REVOKED,
             {"envelope_id": envelope_id, "reason": reason},
         )
+        logger.info("envelope %s revoked", envelope_id)
         self.wrote()
         return row
 
@@ -245,6 +251,7 @@ class Guard:
                 envelope allows it; nothing is written.
         """
         if action.value in {item.value for item in never_list.Forbidden}:
+            logger.debug("%s is on the never list", action.value)
             raise RefusedError(action.value, "it is on the never list")
         reasons = []
         for identity, grant in self.ledger.envelopes.items():
@@ -260,9 +267,11 @@ class Guard:
                         "detail": dict(detail or {}),
                     },
                 )
+                logger.info("envelope %s spent on %s", identity, action.value)
                 self.wrote()
                 return identity
             reasons.append(f"{identity}: {reason}")
+        logger.debug("no envelope allows %s", action.value)
         raise RefusedError(
             action.value, "; ".join(reasons) or "no envelope was granted"
         )

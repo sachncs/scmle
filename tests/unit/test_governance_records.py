@@ -160,7 +160,15 @@ CASES = {
         {"max_probability_error"},
     ),
     "threshold": (
-        escalation.Threshold(0.5, 0.9, 0.01, 0.02, 0.05, False, ()),
+        escalation.Threshold(
+            tau=0.5,
+            coverage=0.9,
+            risk=0.01,
+            target=0.02,
+            delta=0.05,
+            weighted=False,
+            steps=(),
+        ),
         {"target"},
         {"r_star"},
     ),

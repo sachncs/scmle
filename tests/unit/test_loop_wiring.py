@@ -12,7 +12,7 @@ from scmle.contracts import data
 from scmle.contracts import tasks
 from scmle.governance import deployment_ledger
 from scmle.governance import never_list
-import scmle.governance.loop
+import scmle.governance.loop.terms
 import scmle.governance.registry
 import scmle.models.registry
 from scmle.operations import lifecycle
@@ -43,7 +43,8 @@ def test_a_halt_writes_one_open_incident_row(tmp_path):
     assert len(incidents) == 1
     assert incidents[0]["body"]["status"] == "open"
     assert (
-        incidents[0]["body"]["reason"] == scmle.governance.loop.HALT_SELECTIVE
+        incidents[0]["body"]["reason"]
+        == scmle.governance.loop.terms.HALT_SELECTIVE
     )
     loop.ledger.verify()
 
@@ -55,8 +56,8 @@ def test_the_open_incident_hook_runs_after_the_ledger_row(tmp_path):
         text = (tmp_path / "deploy" / deployment_ledger.FILE_NAME).read_text()
         seen.append((reason, text.count('"kind": "incident"')))
 
-    halted_loop(tmp_path, scmle.governance.loop.Hooks(incident=hook))
-    assert seen == [(scmle.governance.loop.HALT_SELECTIVE, 1)]
+    halted_loop(tmp_path, scmle.governance.loop.terms.Hooks(incident=hook))
+    assert seen == [(scmle.governance.loop.terms.HALT_SELECTIVE, 1)]
 
 
 def feedback_groups(gamma):
@@ -69,7 +70,7 @@ def feedback_groups(gamma):
 def read_mechanism(loop):
     return json.loads(
         (
-            loop.directory / scmle.governance.loop.LABEL_MECHANISM_FILE
+            loop.directory / scmle.governance.loop.terms.LABEL_MECHANISM_FILE
         ).read_text()
     )
 

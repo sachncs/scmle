@@ -1,11 +1,15 @@
 """Alarm decisions: halts, investigations and replaced monitors."""
 
+import logging
+
 from scmle.decision import anytime
 from scmle.governance import deployment_ledger
 from scmle.governance.loop import contest
 from scmle.governance.loop import terms
 from scmle.governance.loop import warrant
 from scmle.monitoring import sequential_tests
+
+logger = logging.getLogger(__name__)
 
 
 class Alarms(contest.Contest):
@@ -16,9 +20,9 @@ class Alarms(contest.Contest):
 
         A naive alarm under an unverified mechanism halts and escalates; an
         L1 alarm writes an alarm row, then a retrain request if
-        `warrant.refusal` finds none, else an investigation escalation with
-        its reason; a selective-risk alarm
-        halts and escalates. Each crossed alarm is replaced by a fresh one.
+        `warrant.Retraining.refusal` finds none, else an investigation
+        escalation with its reason; a selective-risk alarm halts and
+        escalates. Each crossed alarm is replaced by a fresh one.
 
         Args:
             batch: Index of the newest observed batch.
@@ -57,7 +61,8 @@ class Alarms(contest.Contest):
                     "mechanism": self.mechanism.value,
                 },
             )
-            reason = warrant.refusal(self.policy)
+            logger.info("L1 alarm at batch %d", batch)
+            reason = warrant.Retraining(policy=self.policy).refusal()
             if reason:
                 newest = (
                     self.escalate(
@@ -75,27 +80,40 @@ class Alarms(contest.Contest):
                 self.policy.scale,
                 self.policy.horizon,
             )
-        if verified and bool(self.selective.test.crossed):
-            self.ledger.commit(
-                deployment_ledger.ALARM,
-                {
-                    "rule": "selective_risk",
-                    "reason": terms.HALT_SELECTIVE,
-                    "batch": batch,
-                },
-            )
-            self.suspend(terms.HALT_SELECTIVE, {"batch": batch})
-            newest = (
-                self.escalate("halt_selective_risk", {"batch": batch}) or newest
-            )
-            self.selective = sequential_tests.Tripwire(
-                self.policy.target,
-                0.0,
-                self.policy.delta,
-                self.policy.scale,
-                self.policy.horizon,
-            )
+        if verified:
+            newest = self.breach(batch) or newest
         return newest
+
+    def breach(self, batch: int) -> terms.Escalation | None:
+        """Halts and escalates a crossed selective-risk alarm and replaces it.
+
+        Args:
+            batch: Index of the newest observed batch.
+
+        Returns:
+            The escalation opened, or None if the alarm has not crossed or an
+            identical question is already pending.
+        """
+        if not bool(self.selective.test.crossed):
+            return None
+        self.ledger.commit(
+            deployment_ledger.ALARM,
+            {
+                "rule": "selective_risk",
+                "reason": terms.HALT_SELECTIVE,
+                "batch": batch,
+            },
+        )
+        self.suspend(terms.HALT_SELECTIVE, {"batch": batch})
+        opened = self.escalate("halt_selective_risk", {"batch": batch})
+        self.selective = sequential_tests.Tripwire(
+            self.policy.target,
+            0.0,
+            self.policy.delta,
+            self.policy.scale,
+            self.policy.horizon,
+        )
+        return opened
 
     def screen(self, batch: int) -> terms.Escalation | None:
         """Escalates a crossed coverage or novelty test and replaces it.

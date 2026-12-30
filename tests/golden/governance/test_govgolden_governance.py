@@ -33,6 +33,7 @@ from scmle.governance import sbom
 from scmle.governance import uncertainty_feed
 from scmle.governance.deployment_ledger import grants
 from scmle.governance.deployment_ledger import kinds
+from scmle.governance.loop import memory
 from scmle.governance.loop import terms
 from scmle.governance.loop import warrant
 import scmle.governance.reliability
@@ -105,12 +106,20 @@ class TestAttestation:
         golden.check(
             "governance_attestation",
             {
-                "checksum": attestation.checksum({"b": 1, "a": [1, "é"]}),
+                "checksum": attestation.Attestation.checksum(
+                    {"b": 1, "a": [1, "é"]}
+                ),
                 "mandatory": [
-                    golden.attempt(attestation.mandatory, provenance, p)
+                    golden.attempt(
+                        attestation.Attestation.mandatory, provenance, p
+                    )
                     for p in ["run_id", "model.manifest_sha256", "x.y"]
                 ]
-                + [golden.attempt(attestation.mandatory, {"a": " "}, "a")],
+                + [
+                    golden.attempt(
+                        attestation.Attestation.mandatory, {"a": " "}, "a"
+                    )
+                ],
                 "signed": record,
                 "unsigned": unsigned.encode(),
                 "preimage": made.preimage(),
@@ -296,9 +305,9 @@ class TestNeverList:
         guard = never_list.Guard(
             book, today=lambda: TODAY, keys={grants.Grant.thumbprint(KEY): KEY}
         )
-        action = never_list.Forbidden.MOVE_CHAMPION
+        action = never_list.Forbidden.CHAMPION
         detail = {"model": "churn", "version": 2}
-        question = never_list.interrogate(action, detail, "v1:s")
+        question = action.question(detail, "v1:s")
         first = golden.attempt(guard.require, action, detail, "v1:s")
         waiting = guard.outstanding(question)
         digest = signing.Signer.digest(question)
@@ -329,22 +338,26 @@ class TestEscalation:
         golden.check(
             "governance_escalation_scores",
             {
-                "ambiguity": escalation.ambiguity(
+                "ambiguity": escalation.Routing.ambiguity(
                     [1, 2, 4, 0, numpy.inf, numpy.nan, 1],
                     [False, False, False, False, False, False, True],
                 ),
                 "mismatch": golden.attempt(
-                    escalation.ambiguity, [1, 2], [True]
+                    escalation.Routing.ambiguity, [1, 2], [True]
                 ),
                 "binomial": [
-                    escalation.binomial(0, 10, 0.5),
-                    escalation.binomial(3, 40, 0.05),
-                    escalation.binomial(0, 0, 0.5),
+                    escalation.Step.binomial(0, 10, 0.5),
+                    escalation.Step.binomial(3, 40, 0.05),
+                    escalation.Step.binomial(0, 0, 0.5),
                 ],
-                "temper": escalation.temper([0.2, 0.9], [0, 1], [1.0, 2.0]),
+                "temper": dataclasses.astuple(
+                    escalation.Calibration.temper(
+                        [0.2, 0.9], [0, 1], [1.0, 2.0]
+                    )
+                ),
                 "space": [
-                    escalation.space(None)[:5],
-                    escalation.space([0.5, 0.1]),
+                    escalation.Calibration.space(None)[:5],
+                    escalation.Calibration.space([0.5, 0.1]),
                 ],
             },
         )
@@ -353,43 +366,45 @@ class TestEscalation:
         data = streams.draw_calibration(2000, 0.05, seed=1)
         few = streams.draw_calibration(20, 0.05, seed=2)
         weights = numpy.full(2000, 2.0)
-        chosen = escalation.select(data["score"], data["loss"], 0.05, 0.1)
-        weighted = escalation.select(
+        chosen = escalation.Threshold.select(
+            data["score"], data["loss"], 0.05, 0.1
+        )
+        weighted = escalation.Threshold.select(
             data["score"], data["loss"], 0.05, 0.1, weights=weights
         )
-        g, losses, w = escalation.temper(data["score"], data["loss"])
+        calibration = escalation.Calibration.temper(data["score"], data["loss"])
         golden.check(
             "governance_escalation_select",
             {
                 "chosen": chosen.encode(),
                 "weighted": weighted.encode(),
-                "saturated": escalation.select(
+                "saturated": escalation.Threshold.select(
                     few["score"], few["loss"], 0.05, 0.1
                 ).encode(),
-                "probe": escalation.probe(0.7, g, losses, w, 10, 0.05, 0.1),
+                "probe": calibration.probe(0.7, 10, 0.05, 0.1),
                 "invalid": golden.attempt(
-                    escalation.select, [0.1, 0.9], [0, 1], 0.0, 0.1
+                    escalation.Threshold.select, [0.1, 0.9], [0, 1], 0.0, 0.1
                 ),
             },
         )
 
     def test_sweep(self, golden):
         data = streams.draw_calibration(500, 0.05, seed=4)
-        curve = escalation.sweep(data["score"], data["loss"], points=11)
+        curve = escalation.Curve.sweep(data["score"], data["loss"], points=11)
         golden.check(
             "governance_escalation_sweep",
             {
                 "curve": curve.encode(),
-                "adjudicate": escalation.adjudicate(
+                "adjudicate": escalation.Comparison.adjudicate(
                     data["score"], data["score"], 0.6, 1.0, 5.0
                 ),
-                "route": escalation.route(
+                "route": escalation.Routing.route(
                     numpy.array([0.1, 0.5, 0.7, 0.9, 0.95]), 0.6, 0.4
                 ),
-                "halted": escalation.route(
+                "halted": escalation.Routing.route(
                     numpy.array([0.1, 0.9]), 0.6, 1.0, halted=True
                 ),
-                "blocked": escalation.route(
+                "blocked": escalation.Routing.route(
                     numpy.array([0.8, 0.9]),
                     0.6,
                     1.0,
@@ -446,11 +461,11 @@ class TestKeyring:
                 "file": path.read_text(),
                 "reread": keyring.Keyring.read(path).encode() == ring.encode(),
                 "require": [
-                    golden.attempt(keyring.require, v, "f")
+                    golden.attempt(keyring.Credential.require, v, "f")
                     for v in ["a", " ", 3]
                 ],
                 "parse": [
-                    golden.attempt(keyring.parse, v, "t")
+                    golden.attempt(keyring.Credential.parse, v, "t")
                     for v in ["2026-10-21T00:00:00Z", seen, "2026-10-21"]
                 ],
                 "naive": golden.attempt(
@@ -479,8 +494,8 @@ class TestLedger:
         split = types.SimpleNamespace(manifest=self.manifest())
         seen = [
             {
-                "fit": ledger.distill(list(a)),
-                "evaluate": ledger.distill(list(b)),
+                "fit": ledger.Access.distill(list(a)),
+                "evaluate": ledger.Access.distill(list(b)),
             }
             for a, b in split.manifest.folds
         ]
@@ -493,11 +508,20 @@ class TestLedger:
         golden.check(
             "governance_ledger_compose",
             {
-                "distill": [ledger.distill([3, 1, 2]), ledger.distill([])],
-                "access": ledger.access(split, [good]),
-                "itemize": ledger.itemize(split.manifest, 5, True, 1),
-                "clean": ledger.compose(split, [good], 1, False),
-                "broken": ledger.compose(broken, [], 2, True),
+                "distill": [
+                    ledger.Access.distill([3, 1, 2]),
+                    ledger.Access.distill([]),
+                ],
+                "access": ledger.Access(split=split, trials=[good]).observe(),
+                "itemize": ledger.Access(
+                    split=split, trials=[good] * 5, opens=1, threshold=True
+                ).itemize(),
+                "clean": ledger.Access(
+                    split=split, trials=[good], opens=1, threshold=False
+                ).compose(),
+                "broken": ledger.Access(
+                    split=broken, trials=[], opens=2, threshold=True
+                ).compose(),
             },
         )
 
@@ -516,7 +540,7 @@ class TestTerms:
                 "scale": policy.scale,
                 "roundtrip": terms.Preregistration.decode(record) == policy,
                 "admit": terms.Preregistration.admit(record),
-                "jsonify": terms.jsonify(
+                "jsonify": memory.Memory.jsonify(
                     {"a": numpy.float64(0.5), "b": (1, 2), "c": numpy.arange(3)}
                 ),
                 "invalid": [
@@ -547,7 +571,7 @@ class TestLoop:
                 "rows": Book().rows(loop.ledger),
                 "tau": loop.tau,
                 "halted": loop.halted,
-                "amend": terms.amend(loop.ledger),
+                "amend": terms.Preregistration.amended(loop.ledger),
             },
         )
 
@@ -559,10 +583,10 @@ class TestModelCard:
         golden.check(
             "governance_modelcard_caveat",
             {
-                "missing": model_card.caveat(None),
-                "blocked": model_card.caveat({"blocked": True}),
-                "clear": model_card.caveat({"blocked": False}),
-                "odd": model_card.caveat({"other": 1}),
+                "missing": model_card.Card.caveat(None),
+                "blocked": model_card.Card.caveat({"blocked": True}),
+                "clear": model_card.Card.caveat({"blocked": False}),
+                "odd": model_card.Card.caveat({"other": 1}),
             },
         )
 
@@ -588,7 +612,7 @@ class TestRegistry:
         folder = tmp_path / "bundle"
         folder.mkdir()
         (folder / "model_manifest.json").write_text('{"files": 1}')
-        content = registry.identify(folder)
+        content = registry.Store.identify(folder)
         store = registry.Registry(tmp_path / "registry")
         first = store.enroll(
             "churn", folder, content, True, {"auc": 0.8}, {}, "r1"
@@ -596,7 +620,7 @@ class TestRegistry:
         same = store.enroll("churn", folder, content, True, {}, {}, "r1")
         (folder / "model_manifest.json").write_text('{"files": 2}')
         second = store.enroll(
-            "churn", folder, registry.identify(folder), True, {}, {}, "r2"
+            "churn", folder, registry.Store.identify(folder), True, {}, {}, "r2"
         )
         approval = self.sanction(content=content).sign(KEY)
         unapproved = golden.attempt(store.promote, "churn", 1)
@@ -633,7 +657,7 @@ class TestRegistry:
                 "dict": signed.encode(),
                 "preimage": signed.preimage(),
                 "verify": [signed.verify(KEY), signed.verify("x")],
-                "load": registry.Sanction.load(signed.encode()) == signed,
+                "load": registry.Sanction.decode(signed.encode()) == signed,
                 "rejected": golden.attempt(
                     self.sanction, decision=registry.Verdict.REJECTED
                 ),
@@ -722,16 +746,17 @@ class TestReview:
                     claims=(self.claim(review.Kind.METRIC, "m", passed=False),),
                 ),
                 "require": [
-                    golden.attempt(review.require, v, "f") for v in ["a", "", 1]
+                    golden.attempt(review.Recomputation.require, v, "f")
+                    for v in ["a", "", 1]
                 ],
                 "separation": [
-                    golden.attempt(review.separation, "a", ("b",)),
-                    golden.attempt(review.separation, "a", ("A",)),
+                    golden.attempt(review.Signoff.separation, "a", ("b",)),
+                    golden.attempt(review.Signoff.separation, "a", ("A",)),
                 ],
-                "vet": golden.attempt(review.vet, ()),
+                "vet": golden.attempt(review.Recomputation.vet, ()),
                 "enforce": [
-                    golden.attempt(review.enforce, {}),
-                    golden.attempt(review.enforce, {"clone": "x"}),
+                    golden.attempt(review.Signoff.enforce, {}),
+                    golden.attempt(review.Signoff.enforce, {"clone": "x"}),
                 ],
             },
         )
@@ -742,24 +767,19 @@ class TestSbom:
 
     def test_sbom(self, golden):
         distributions = {"numpy": "2.0.0", "Scikit_Learn": "1.5.0"}
+        inventory = sbom.Sbom(
+            distributions=distributions, software="1.2.3", observed=NOW
+        )
         golden.check(
             "governance_sbom",
             {
-                "component": sbom.componentize("Scikit_Learn", "1.5.0"),
-                "build": sbom.build(
-                    distributions,
-                    run_id="run-1",
-                    software_version="1.2.3",
-                    observed_at=NOW,
-                ),
-                "catalogue": sbom.catalogue(
-                    distributions,
-                    model_name="churn",
-                    model_version="3",
-                    bundle_digest="sha256:" + "b" * 64,
-                    base_image="python@sha256:" + "a" * 64,
-                    software_version="1.2.3",
-                    observed_at=NOW,
+                "component": sbom.Sbom.componentize("Scikit_Learn", "1.5.0"),
+                "build": inventory.build("run-1"),
+                "catalogue": inventory.catalogue(
+                    model="churn",
+                    version="3",
+                    digest="sha256:" + "b" * 64,
+                    image="python@sha256:" + "a" * 64,
                 ),
             },
             masks=("serialNumber",),
@@ -780,7 +800,7 @@ class TestCard:
             snapshot="snap-1",
             use="scoring",
             excluded=("credit decisions",),
-            limitations=model_card.caveat({"blocked": False}),
+            limitations=model_card.Card.caveat({"blocked": False}),
             features=("age", "plan"),
             evaluation={"test": {"roc_auc": 0.81234567890123}},
             resources={"seconds": 1.5},
@@ -811,11 +831,17 @@ class TestWarrant:
         golden.check(
             "governance_loop_warrant",
             {
-                "fingerprint": len(warrant.fingerprint()),
-                "certified": warrant.refusal(policy),
-                "mismatched": warrant.refusal(other),
-                "absent": warrant.refusal(policy, tmp_path),
-                "examine": golden.attempt(warrant.examine, policy, tmp_path),
+                "fingerprint": len(warrant.Retraining.fingerprint()),
+                "certified": warrant.Retraining(policy=policy).refusal(),
+                "mismatched": warrant.Retraining(policy=other).refusal(),
+                "absent": warrant.Retraining(
+                    policy=policy, directory=tmp_path
+                ).refusal(),
+                "examine": golden.attempt(
+                    warrant.Retraining(
+                        policy=policy, directory=tmp_path
+                    ).examine
+                ),
             },
         )
 

@@ -10,7 +10,7 @@
   rows (sampled at ``sample_rate``, at most ``capacity`` of them);
 * model performance: the mean loss of cases whose outcome has arrived
   (delayed labels) against ``reference_loss`` plus a tolerance, using the same
-  names as `scmle.governance.loop.Preregistration`.
+  names as `scmle.governance.loop.terms.Preregistration`.
 
 A window with too few samples is ``insufficient_data``: it is reported and
 never treated as healthy. Nothing here decides what to do; the classifier

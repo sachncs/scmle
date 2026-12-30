@@ -101,7 +101,7 @@
      "followup": "method (self, specs: collections.abc.Sequence[scmle.operations.continuous.Indicator], before: collections.abc.Mapping[str, collections.abc.Sequence[float]], after: collections.abc.Mapping[str, collections.abc.Sequence[float]], **options: Any) -> dict[str, typing.Any]",
      "replace": "method (self, challenger: str, release: scmle.deploy.release_state.reconcile.Registry, plane: scmle.deploy.control.Platform, candidate: scmle.deploy.gate.Candidate, key: str | bytes, *, health: collections.abc.Callable[[scmle.deploy.observation.Observation, int], list[str]] | None = None, steps: tuple[int, ...] = (100,), comparison: scmle.monitoring.champion.Comparison | None = None) -> scmle.operations.continuous.Replacement"
     },
-    "signature": "(loop: scmle.governance.loop.Loop, directory: str | pathlib.Path, policy: scmle.operations.continuous.Policy = Policy(mode='recommend', outcomes=100, staleness=None, cooldown=20), retrain: collections.abc.Callable[[], str | None] | None = None, clock: collections.abc.Callable[[], float] = <built-in function time>) -> None"
+    "signature": "(loop: scmle.governance.loop.cycle.Loop, directory: str | pathlib.Path, policy: scmle.operations.continuous.Policy = Policy(mode='recommend', outcomes=100, staleness=None, cooldown=20), retrain: collections.abc.Callable[[], str | None] | None = None, clock: collections.abc.Callable[[], float] = <built-in function time>) -> None"
    },
    "History": {
     "bases": [

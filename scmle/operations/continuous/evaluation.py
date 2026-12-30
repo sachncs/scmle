@@ -12,7 +12,7 @@ from scmle.deploy import control
 from scmle.deploy import gate
 from scmle.deploy import release_state
 from scmle.governance import deployment_ledger
-import scmle.governance.loop
+import scmle.governance.loop.cycle
 import scmle.monitoring.champion
 from scmle.operations.continuous import policies
 from scmle.operations.continuous import promotion
@@ -57,7 +57,7 @@ class Evaluation(retraining.Retraining):
 
     def __init__(
         self,
-        loop: scmle.governance.loop.Loop,
+        loop: scmle.governance.loop.cycle.Loop,
         directory: str | pathlib.Path,
         policy: policies.Policy = policies.Policy(),  # noqa: B008
         retrain: Callable[[], str | None] | None = None,

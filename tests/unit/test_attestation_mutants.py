@@ -12,19 +12,21 @@ from tests.unit.test_attestation import records
 def test_canonical_digest_is_compact_sorted_ascii_sha256():
     expected = hashlib.sha256(b'{"a":[1,2],"b":"caf\\u00e9"}').hexdigest()
 
-    assert attestation.checksum({"b": "café", "a": [1, 2]}) == (expected)
+    assert attestation.Attestation.checksum({"b": "café", "a": [1, 2]}) == (
+        expected
+    )
 
 
 def test_required_text_rejects_a_blank_value_and_a_non_mapping_step():
     with pytest.raises(ValueError, match="non-empty text: a"):
-        attestation.mandatory({"a": "  "}, "a")
+        attestation.Attestation.mandatory({"a": "  "}, "a")
     with pytest.raises(ValueError, match="non-empty text: a"):
-        attestation.mandatory({"a": 5}, "a")
+        attestation.Attestation.mandatory({"a": 5}, "a")
     with pytest.raises(ValueError, match=r"missing attestation field: a.b"):
-        attestation.mandatory({"a": "text"}, "a.b")
+        attestation.Attestation.mandatory({"a": "text"}, "a.b")
     with pytest.raises(ValueError, match="missing attestation field: x"):
-        attestation.mandatory({"y": "v"}, "x")
-    assert attestation.mandatory({"a": {"b": "ok"}}, "a.b") == "ok"
+        attestation.Attestation.mandatory({"y": "v"}, "x")
+    assert attestation.Attestation.mandatory({"a": {"b": "ok"}}, "a.b") == "ok"
 
 
 DIGESTS = {"manifest": "m", "provenance": "p", "sbom": "s"}
@@ -117,4 +119,4 @@ def test_unsigned_dict_is_exactly_the_schema_two_record():
 
 def test_a_version_one_record_is_refused():
     with pytest.raises(ValueError, match="schema version 1; this build"):
-        build_record(schema_version=1)
+        build_record(version=1)

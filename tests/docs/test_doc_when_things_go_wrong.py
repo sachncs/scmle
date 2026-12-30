@@ -19,8 +19,9 @@ from scmle.contracts import qualification
 from scmle.contracts import tasks
 from scmle.deploy import livetests
 from scmle.governance import deployment_ledger
-from scmle.governance import loop
 from scmle.governance import never_list
+from scmle.governance.loop import cycle
+from scmle.governance.loop import terms
 from scmle.operations import lifecycle
 from scmle.pipeline import planner
 from tests import support_release
@@ -50,7 +51,7 @@ def policy(tmp_path):
     Returns:
         The path of the policy file.
     """
-    settings = loop.Preregistration(
+    settings = terms.Preregistration(
         reference=0.1,
         tolerance=0.05,
         target=0.6,
@@ -84,8 +85,8 @@ def opened(tmp_path):
         "a" * 64,
     )
     assert code == cli.EXIT_OK
-    loop.Loop.resume(deploy).escalate("needs_a_person", {"why": "test"})
-    (pending,) = loop.Loop.resume(deploy).survey()
+    cycle.Loop.resume(deploy).escalate("needs_a_person", {"why": "test"})
+    (pending,) = cycle.Loop.resume(deploy).survey()
     return deploy, pending
 
 
@@ -223,7 +224,7 @@ def test_a_second_reply_to_the_same_escalation_is_refused(tmp_path, caplog):
     answer = deployment_ledger.Attestation.create(
         KEY,
         escalation=pending.id,
-        digests={"question": pending.question_hash},
+        digests={"question": pending.digest},
         decision="approve",
         statement="ok",
         evidence="ticket",
@@ -258,8 +259,8 @@ def test_every_one_of_the_eleven_never_list_actions_needs_a_person(tmp_path):
     Also enforces website/src/learn/when-things-go-wrong.html:345.
     """
     assert len(never_list.Forbidden) == 11
-    settings = loop.Preregistration(reference=0.1, tau=0.5, scope="m:s")
-    guarded = loop.Loop.open(
+    settings = terms.Preregistration(reference=0.1, tau=0.5, scope="m:s")
+    guarded = cycle.Loop.open(
         tmp_path / "deploy",
         types.SimpleNamespace(charter_hash="a" * 64),
         settings,

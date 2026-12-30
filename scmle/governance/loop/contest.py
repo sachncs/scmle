@@ -1,6 +1,7 @@
 """Challengers: registration, paired evidence, promotion and rollback."""
 
 from fractions import Fraction
+import logging
 import math
 from typing import Any
 
@@ -11,6 +12,8 @@ from scmle.governance import deployment_ledger
 from scmle.governance.loop import risk
 from scmle.governance.loop import terms
 from scmle.monitoring import sequential_tests
+
+logger = logging.getLogger(__name__)
 
 
 class Contest(risk.Risk):
@@ -43,6 +46,7 @@ class Contest(risk.Risk):
             "batches": 0,
         }
         self.queue.append(name)
+        logger.info("challenger %s registered", name)
         self.save()
         return len(self.queue)
 
@@ -161,6 +165,7 @@ class Contest(risk.Risk):
             self.tau = min(1.0, self.tau + self.policy.step)
         self.watch = None
         self.rollbacks += 1
+        logger.info("rollback proposed against %s", watch["previous"])
         if self.rollbacks >= terms.ESCALATING_ROLLBACKS:
             return self.escalate(
                 "two_consecutive_rollbacks", {"batch": self.batch - 1}
@@ -214,6 +219,9 @@ class Contest(risk.Risk):
             )
             self.queue.pop(0)
             del self.active[name]
+            logger.info(
+                "challenger %s decided: rejected=%s", name, step.rejected
+            )
             if step.rejected:
                 self.rollbacks = 0
                 self.ledger.commit(

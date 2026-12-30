@@ -8,7 +8,8 @@ import pandas
 
 from scmle.deploy import release_state
 from scmle.governance import deployment_ledger
-import scmle.governance.loop
+import scmle.governance.loop.cycle
+import scmle.governance.loop.terms
 from scmle.operations import continuous
 from scmle.operations import signals
 from tests import support_release
@@ -37,10 +38,10 @@ def make_loop(tmp_path, **changes):
         "promotion": {"alpha": "1/20", "delta": 0.0},
     }
     values.update(changes)
-    return scmle.governance.loop.Loop.open(
+    return scmle.governance.loop.cycle.Loop.open(
         tmp_path / "deploy",
         CHARTER,
-        scmle.governance.loop.Preregistration(**values),
+        scmle.governance.loop.terms.Preregistration(**values),
         verification_keys={
             deployment_ledger.Grant.thumbprint(HUMAN_KEY): HUMAN_KEY
         },
@@ -53,7 +54,7 @@ def reply_to(escalation, decision="approve"):
     return deployment_ledger.Attestation.create(
         HUMAN_KEY,
         escalation=escalation.id,
-        digests={"question": escalation.question_hash},
+        digests={"question": escalation.digest},
         decision=decision,
         statement="reviewed the evidence",
         evidence="ticket-9",

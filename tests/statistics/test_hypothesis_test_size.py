@@ -96,7 +96,7 @@ def test_binomial_p_values_match_scipy_exact_tests():
         ).pvalue
         two = stats.binomtest(covered, rows, rate).pvalue
         found = {
-            "escalation": escalation.binomial(covered, rows, rate),
+            "escalation": escalation.Step.binomial(covered, rows, rate),
             "undercoverage": coverage.Binomial(
                 covered=covered, rows=rows
             ).deficit(nominal=rate),
@@ -122,7 +122,7 @@ def test_exact_binomial_tests_never_exceed_their_level_at_the_boundary():
         "undercoverage": lambda c: coverage.Binomial(
             covered=c, rows=rows
         ).deficit(nominal=rate),
-        "escalation": lambda c: escalation.binomial(c, rows, rate),
+        "escalation": lambda c: escalation.Step.binomial(c, rows, rate),
         "floor": lambda c: coverage_confirm.Choice.shortfall(c, rows, rate),
         "srm": lambda c: design.Allocation(probability=rate).mismatch(c, rows),
     }
