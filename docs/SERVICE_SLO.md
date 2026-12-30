@@ -15,7 +15,7 @@ TLS belongs to the ingress.
 | `GET /readyz` | 200 only after **verify, load and warm-up** finished, in that order. Otherwise 503 with the phase, the steps done and, after a failure, the reason. A bundle that is unsigned, tampered with or the wrong digest leaves the service alive and never ready. |
 | `GET /health` | Status, model version, model checksum, artifact digest (503 until ready). Kept for existing probes. |
 | `GET /schema` | Input schema, `schema_digest`, request and response schemas, limits and policies (503 until ready). |
-| `POST /predict`, `POST /v1/predict` | Score records. Request schema version 1. |
+| `POST /predict` | Score records. Request schema version 1. |
 
 `/livez` is for the orchestrator's restart decision, `/readyz` for its routing
 decision. Do not point both at the same path.

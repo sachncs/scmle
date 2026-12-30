@@ -53,13 +53,6 @@
    "reject"
   ]
  },
- "PREDICT_PATHS": {
-  "kind": "tuple",
-  "value": [
-   "/predict",
-   "/v1/predict"
-  ]
- },
  "PolicyError": {
   "bases": [
    "scmle.contracts.errors.DataError"
@@ -93,6 +86,10 @@
    "diagnostics",
    "rows"
   ]
+ },
+ "ROUTE": {
+  "kind": "constant",
+  "value": "/predict"
  },
  "SCHEMA_VERSION": {
   "kind": "constant",

@@ -107,7 +107,7 @@ def test_predict_works_with_the_scope_and_not_without(service, reference):
     # Enforces website/src/pages/docs/threat-model.astro:19.
     adapter, ignored, clock = service
     payload = {"records": record_of(reference)}
-    ok = call(adapter.address, "/v1/predict", bearer(clock), payload)
+    ok = call(adapter.address, "/predict", bearer(clock), payload)
     assert ok[0] == 200 and ok[1]["record_count"] == 1
     read_only = bearer(clock, scope="model:read")
     status, body, ignored = call(

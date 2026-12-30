@@ -46,7 +46,6 @@ DEFAULT_ROUTES: Mapping[tuple[str, str], str] = {
     ("GET", "/health"): SCOPE_READ,
     ("GET", "/schema"): SCOPE_READ,
     ("POST", "/predict"): SCOPE_PREDICT,
-    ("POST", "/v1/predict"): SCOPE_PREDICT,
 }
 MAX_TRACKED_CLIENTS = 10_000
 

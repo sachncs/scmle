@@ -417,10 +417,13 @@ def test_a_running_server_scores_and_tells_the_monitor(running):
     assert status == 200
     assert body["predictions"] == [1]
     assert body["request_id"] == "abc-1"
-    status, body, ignored = post(running, {"records": [ROW]}, "/v1/predict")
+    status, body, ignored = post(running, {"records": [ROW]}, "/predict")
     assert status == 200
     assert running.monitor.frames == [1, 1]
     assert ("/predict", 200) in running.monitor.requests
+    status, body, ignored = post(running, {"records": [ROW]}, "/v1/predict")
+    assert status == 404
+    assert running.monitor.frames == [1, 1]
 
 
 def test_a_server_refuses_a_bad_request_id(running):

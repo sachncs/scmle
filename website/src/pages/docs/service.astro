@@ -7,7 +7,7 @@ const endpoints = [
   ["<code>GET /readyz</code>", "200 only after <strong>verify, load and warm-up</strong> finished, in that order. Otherwise 503 with the phase, the steps done and, after a failure, the reason. A bundle that is unsigned, tampered with or the wrong digest leaves the service alive and never ready."],
   ["<code>GET /health</code>", "Status, model version, model checksum, artifact digest (503 until ready). Kept for existing probes."],
   ["<code>GET /schema</code>", "Input schema, <code>schema_digest</code>, request and response schemas, limits and policies (503 until ready)."],
-  ["<code>POST /predict</code>, <code>POST /v1/predict</code>", "Score records. Request schema version 1."],
+  ["<code>POST /predict</code>", "Score records. Request schema version 1."],
 ];
 const policies = [
   ["Null in a feature", "Default policy <code>impute</code>: the fitted imputers handle it and the row's <code>rows[i].missing</code> lists the column. Policy <code>reject</code> (<code>--on-null reject</code>, <code>on_null=\"reject\"</code>): 422 <code>data_policy</code>."],
@@ -51,7 +51,7 @@ const objectives = [
 
   <h2>Schema version 1</h2>
   <p><strong>Request.</strong> A <code>records</code> list of objects, plus an optional <code>schema_version</code> (<code>"1"</code>) and an optional <code>expected_schema_digest</code> (<code>"sha256:..."</code>). Unknown fields are refused. Every record must carry every required feature; a feature that is unknown for a record is sent as <code>null</code>, never omitted.</p>
-  <pre><code class="language-text">{`POST /v1/predict
+  <pre><code class="language-text">{`POST /predict
 {
   "records": [{"age": 41, "plan": "pro", "tenure": null}],
   "schema_version": "1",

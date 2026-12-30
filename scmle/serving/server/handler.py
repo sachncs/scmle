@@ -309,7 +309,7 @@ class Responder(Exchange):
     def accept(self) -> None:
         """Routes a POST to scoring under the admission limit."""
         adapter = self.adapter
-        if self.path not in serving.PREDICT_PATHS:
+        if self.path != serving.ROUTE:
             self.fail(404, "not found", "request")
             return
         # Not `health`: draining takes the service out of rotation, but a

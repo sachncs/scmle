@@ -176,15 +176,19 @@ def test_the_artifact_digest_names_the_saved_manifest(bundle, tmp_path):
     )
 
 
-def test_the_versioned_path_and_unknown_versions(golden, running):
+def test_one_predict_route_and_unknown_versions(golden, running):
     # Enforces docs/SERVICE_SLO.md:48.
     # Enforces docs/SERVICE_SLO.md:36.
     # Enforces website/src/pages/docs/service.astro:53.
     # Enforces website/src/pages/docs/service.astro:61.
     status, body = call(
-        f"{running.address}/v1/predict", {"records": golden.records[:1]}
+        f"{running.address}/predict", {"records": golden.records[:1]}
     )
     assert status == 200 and body["schema_version"] == "1"
+    status, body = call(
+        f"{running.address}/v1/predict", {"records": golden.records[:1]}
+    )
+    assert status == 404
     status, body = call(
         f"{running.address}/predict",
         {"schema_version": "2", "records": golden.records[:1]},

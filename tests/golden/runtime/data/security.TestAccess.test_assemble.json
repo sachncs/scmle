@@ -18,10 +18,6 @@
    [
     "POST",
     "/predict"
-   ],
-   [
-    "POST",
-    "/v1/predict"
    ]
   ]
  ],

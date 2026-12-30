@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 SCHEMA_VERSION = "1"
 SUPPORTED_VERSIONS = (SCHEMA_VERSION,)
-PREDICT_PATHS = ("/predict", "/v1/predict")
+ROUTE = "/predict"
 NULL_POLICIES = ("impute", "reject")
 UNSEEN_POLICIES = ("report", "reject")
 

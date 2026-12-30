@@ -166,7 +166,7 @@ with a signing key (`SCMLE_SIGNING_KEY` when running `scmle package`).
 * `GET /health`: model version, checksum and artifact digest.
 * `GET /schema`: input schema, schema digest, request and response schemas,
   limits and policies.
-* `POST /predict` (or `/v1/predict`) with `{{"records": [{{...}}]}}`:
+* `POST /predict` with `{{"records": [{{...}}]}}`:
   predictions with the model version and artifact digest; rows that break the
   schema get a 422 with the reason. See `docs/SERVICE_SLO.md` in the scmle
   repository for the limits.
