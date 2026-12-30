@@ -57,7 +57,7 @@ def test_the_text_kind_is_registered_under_its_modality():
     assert kinds.KINDS["text"] is text.TEXT
     assert isinstance(text.TEXT, kinds.Kind)
     assert isinstance(text.TEXT, document.Document)
-    assert prepared.resolve(modalities.Modality.TEXT) == "text"
+    assert prepared.Preparer.resolve(modalities.Modality.TEXT) == "text"
 
 
 def test_the_text_kind_reads_plain_text_into_keyed_rows(tmp_path):
@@ -137,7 +137,7 @@ def trained(tmp_path_factory):
     run = project.Modality(
         adapter, KEY, directory=root / "run", experimental_opt_in=True
     ).train(BUDGET)
-    package.seal(run, adapter, root / "package", KEY)
+    package.Package.seal(run, adapter, root / "package", KEY)
     return run, adapter, root / "package"
 
 
@@ -146,7 +146,7 @@ def test_a_sealed_package_predicts_what_the_run_predicts(trained):
     run, adapter, directory = trained
     model = package.Model.load(adapter, directory, KEY)
     samples = adapter.samples[:7]
-    rows_of = prepared.tabulate(adapter).iloc[:7][list(model.names)]
+    rows_of = prepared.Table.tabulate(adapter).frame.iloc[:7][list(model.names)]
 
     assert model.modality == "document"
     assert list(model.predict(samples)) == list(run.bundle.predict(rows_of))
@@ -171,7 +171,7 @@ def test_a_package_refuses_another_key_modality_or_tampering(trained, tmp_path):
             KEY,
         )
     with pytest.raises(errors.InputError, match="exists"):
-        package.seal(run, adapter, directory, KEY)
+        package.Package.seal(run, adapter, directory, KEY)
     copy = tmp_path / "copy"
     shutil.copytree(directory, copy)
     manifest = copy / package.BUNDLE / layout.MANIFEST_FILE
@@ -191,7 +191,7 @@ def test_explanation_stability_is_measured_for_the_modality(trained):
     adapter, directory = trained[1:]
     model = package.Model.load(adapter, directory, KEY)
 
-    found = explanation.explain(model, adapter.samples[:12])
+    found = explanation.Explainer(model=model).explain(adapter.samples[:12])
 
     assert found["modality"] == "document"
     stability = found["stability"]
@@ -208,10 +208,14 @@ def test_independent_ground_truth_is_required_when_asked(trained):
     adapter, directory = trained[1:]
     model = package.Model.load(adapter, directory, KEY)
     with pytest.raises(errors.InputError, match="ground-truth"):
-        explanation.explain(model, adapter.samples[:4], independent=True)
+        explanation.Explainer(model=model).explain(
+            adapter.samples[:4], independent=True
+        )
 
     witness = package.Model.load(Referenced(corpus()), directory, KEY)
-    found = explanation.explain(witness, witness.adapter.samples[:4])
+    found = explanation.Explainer(model=witness).explain(
+        witness.adapter.samples[:4]
+    )
 
     suite = found["independent_ground_truth"]
     assert suite["status"] == "available"

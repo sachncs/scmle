@@ -61,21 +61,19 @@ def test_a_blocked_curation_is_refused_before_any_row_is_made():
     )
     dataset = geospatial.Dataset(features=features, crs="")
     with pytest.raises(errors.InputError, match="blocking"):
-        prepared.screen(
-            scmle.pipeline.kinds.preparers.geospatial.Geospatial(
-                dataset, block_size=1.0
-            )
-        )
+        scmle.pipeline.kinds.preparers.geospatial.Geospatial(
+            dataset, block_size=1.0
+        ).screen()
 
 
 def test_the_opt_in_is_refused_by_capability():
     """Without the opt-in a modality run is refused by name."""
     with pytest.raises(capabilities.UnsupportedError) as caught:
-        prepared.consent(False, "document")
+        prepared.Preparer.consent(False, "document")
     assert caught.value.details["modality"] == "document"
     with pytest.raises(errors.KindError, match="experimental_opt_in"):
-        prepared.consent(1, "document")  # type: ignore[arg-type]
+        prepared.Preparer.consent(1, "document")  # type: ignore[arg-type]
     with pytest.raises(errors.InputError, match="signing key"):
-        prepared.vet("", 1)
+        prepared.Preparer.vet("", 1)
     with pytest.raises(errors.KindError, match="seed"):
-        prepared.vet("key", True)
+        prepared.Preparer.vet("key", True)

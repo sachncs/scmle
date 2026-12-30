@@ -21,10 +21,12 @@ import abc
 from collections.abc import Iterable
 import dataclasses
 import hashlib
+import logging
 import pathlib
 from typing import Any
 from typing import ClassVar
 from typing import Protocol
+from typing import Self
 
 import numpy
 import pandas
@@ -35,6 +37,8 @@ from scmle.data.readers import streaming
 from scmle.data.readers import tabular
 from scmle.pipeline import pricing
 from scmle.pipeline.kinds import rows
+
+logger = logging.getLogger(__name__)
 
 SOURCE = "path"
 """The manifest column naming each file, relative to the manifest."""
@@ -72,7 +76,7 @@ class Trace(Protocol):
         ...
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Description:
     """A file's features and content digest, for a kind that pairs by them.
 
@@ -86,63 +90,74 @@ class Description:
     digest: str
     envelope: tuple[float, ...] = ()
 
+    @classmethod
+    def read(cls, path: pathlib.Path, features: dict[str, float]) -> Self:
+        """Describes a file by its features and its SHA-256, read in chunks.
 
-def digest(path: pathlib.Path) -> str:
-    """The SHA-256 of a file, read in chunks.
+        Args:
+            path: The file.
+            features: Feature name to finite value.
 
-    Args:
-        path: The file.
-
-    Returns:
-        The hex digest.
-    """
-    with path.open("rb") as handle:
-        return hashlib.file_digest(handle, "sha256").hexdigest()
+        Returns:
+            The description, its digest the file's hex SHA-256.
+        """
+        with path.open("rb") as handle:
+            digest = hashlib.file_digest(handle, "sha256").hexdigest()
+        return cls(features=features, digest=digest)
 
 
-def near(
-    envelopes: numpy.ndarray, masks: numpy.ndarray, radius: float
-) -> list[tuple[int, int]]:
-    """The pairs of rows whose envelopes are within a radius.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Envelopes:
+    """The envelopes of several files, compared for near-copies.
 
-    The distance is the root-mean-square difference over the cells either
-    row marks informative; cells neither marks are left out, so a quiet
-    band two clips share does not make them alike. Rows are compared a
-    `BLOCK` at a time.
-
-    Args:
-        envelopes: Rows by cells. Cells a row does not mark hold the same
-            value in every row.
+    Attributes:
+        rows: Rows by cells. Cells a row does not mark hold the same value
+            in every row.
         masks: Rows by cells; True where a row's cell is informative.
-        radius: Largest root-mean-square difference of two near-copies.
-
-    Returns:
-        Each linked pair, the first row before the second.
     """
-    norms = numpy.square(envelopes).sum(axis=1)
-    marked = masks.astype(numpy.float64)
-    counts = marked.sum(axis=1)
-    found: list[tuple[int, int]] = []
-    for start in range(0, len(envelopes), BLOCK):
-        stop = start + BLOCK
-        union = (
-            counts[start:stop, None]
-            + counts[None, :]
-            - marked[start:stop] @ marked.T
-        )
-        distance = (
-            norms[start:stop, None]
-            + norms[None, :]
-            - 2.0 * envelopes[start:stop] @ envelopes.T
-        ) / numpy.maximum(union, 1.0)
-        found.extend(
-            (int(start + first), int(second))
-            for first, second in zip(
-                *numpy.nonzero(distance <= radius * radius), strict=True
+
+    rows: numpy.ndarray
+    masks: numpy.ndarray
+
+    def near(self, radius: float) -> list[tuple[int, int]]:
+        """The pairs of rows whose envelopes are within a radius.
+
+        The distance is the root-mean-square difference over the cells
+        either row marks informative; cells neither marks are left out, so
+        a quiet band two clips share does not make them alike. Rows are
+        compared a `BLOCK` at a time.
+
+        Args:
+            radius: Largest root-mean-square difference of two near-copies.
+
+        Returns:
+            Each linked pair, the first row before the second.
+        """
+        envelopes = self.rows
+        norms = numpy.square(envelopes).sum(axis=1)
+        marked = self.masks.astype(numpy.float64)
+        counts = marked.sum(axis=1)
+        found: list[tuple[int, int]] = []
+        for start in range(0, len(envelopes), BLOCK):
+            stop = start + BLOCK
+            union = (
+                counts[start:stop, None]
+                + counts[None, :]
+                - marked[start:stop] @ marked.T
             )
-            if start + first < second
-        )
-    return found
+            distance = (
+                norms[start:stop, None]
+                + norms[None, :]
+                - 2.0 * envelopes[start:stop] @ envelopes.T
+            ) / numpy.maximum(union, 1.0)
+            found.extend(
+                (int(start + first), int(second))
+                for first, second in zip(
+                    *numpy.nonzero(distance <= radius * radius), strict=True
+                )
+                if start + first < second
+            )
+        return found
 
 
 class Media(rows.Rows):
@@ -195,10 +210,11 @@ class Media(rows.Rows):
             features: The feature rows.
 
         Returns:
-            The linked pairs (`near`), over the cells `mask` marks.
+            The linked pairs (`Envelopes.near`), over the cells `mask` marks.
         """
         envelopes = numpy.asarray([trace.envelope for trace in traces])
-        return near(envelopes, self.mask(envelopes), self.radius)
+        found = Envelopes(rows=envelopes, masks=self.mask(envelopes))
+        return found.near(self.radius)
 
     def mask(self, envelopes: numpy.ndarray) -> numpy.ndarray:
         """Marks the informative envelope cells.
@@ -409,8 +425,7 @@ class Media(rows.Rows):
                 f"manifest columns clash with the {self.name} rows",
                 {"columns": clashes},
             )
-        tied = rows.unite(
-            len(traces),
+        tied = rows.Forest(len(traces)).unite(
             self.pairs(traces, features),
             [trace.digest for trace in traces],
             *self.keys(spec, listed, traces),
@@ -419,6 +434,7 @@ class Media(rows.Rows):
         dropped = {SOURCE} - roles | self.consumed
         kept = listed.drop(columns=[c for c in listed.columns if c in dropped])
         frame = pandas.concat([kept, features], axis=1)
+        logger.info("described %d %s files", len(traces), self.name)
         return frame.assign(**{rows.KEY: tied}), None
 
     def cost(

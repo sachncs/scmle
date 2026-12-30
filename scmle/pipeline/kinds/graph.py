@@ -21,6 +21,7 @@ splitter holds out the latest-seen nodes and trains only on earlier ones
 from collections.abc import Sequence
 import dataclasses
 from datetime import datetime
+import logging
 import math
 import pathlib
 
@@ -32,6 +33,8 @@ from scmle.contracts import tasks
 from scmle.data.modalities import graph
 from scmle.data.readers import streaming
 from scmle.pipeline.kinds import rows
+
+logger = logging.getLogger(__name__)
 
 IDENTITY = "node"
 """The node table's column of node ids."""
@@ -61,46 +64,7 @@ EXAMPLES = 5
 """Identities quoted in an error, so a message stays readable."""
 
 
-def locate(
-    root: pathlib.Path, stem: str, suffixes: Sequence[str]
-) -> pathlib.Path:
-    """Finds the one file of a stem in a graph directory.
-
-    Args:
-        root: The graph directory.
-        stem: `nodes` or `edges`.
-        suffixes: The suffixes looked for, in order.
-
-    Returns:
-        The first file `<stem><suffix>` that exists.
-
-    Raises:
-        DataError: If none exists.
-    """
-    for suffix in suffixes:
-        path = root / f"{stem}{suffix}"
-        if path.is_file():
-            return path
-    raise errors.DataError(
-        f"graph directory {root} has no {stem} file "
-        f"({', '.join(stem + suffix for suffix in suffixes)})",
-        {"uri": str(root), "stem": stem},
-    )
-
-
-def moment(value: datetime | None) -> float:
-    """A time as seconds since the epoch; an unknown time is the latest.
-
-    Args:
-        value: The time, or None for an untimed node or edge.
-
-    Returns:
-        Its POSIX timestamp, or infinity.
-    """
-    return math.inf if value is None else value.timestamp()
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Structure:
     """The edges of a graph indexed for as-of structural features.
 
@@ -118,6 +82,18 @@ class Structure:
     inward: dict[str, numpy.ndarray]
     weights: dict[str, list[tuple[float, float, str]]]
 
+    @staticmethod
+    def moment(value: datetime | None) -> float:
+        """A time as seconds since the epoch; an unknown time is the latest.
+
+        Args:
+            value: The time, or None for an untimed node or edge.
+
+        Returns:
+            Its POSIX timestamp, or infinity.
+        """
+        return math.inf if value is None else value.timestamp()
+
     @classmethod
     def index(cls, edges: Sequence[graph.Edge]) -> "Structure":
         """Indexes edges by node.
@@ -132,7 +108,7 @@ class Structure:
         inward: dict[str, list[float]] = {}
         weights: dict[str, list[tuple[float, float, str]]] = {}
         for edge in edges:
-            at = -math.inf if edge.time is None else moment(edge.time)
+            at = -math.inf if edge.time is None else cls.moment(edge.time)
             outward.setdefault(edge.source, []).append(at)
             inward.setdefault(edge.target, []).append(at)
             weights.setdefault(edge.source, []).append(
@@ -142,9 +118,9 @@ class Structure:
                 (at, edge.weight, edge.source)
             )
         return cls(
-            {node: numpy.sort(times) for node, times in outward.items()},
-            {node: numpy.sort(times) for node, times in inward.items()},
-            {node: sorted(items) for node, items in weights.items()},
+            outward={node: numpy.sort(at) for node, at in outward.items()},
+            inward={node: numpy.sort(at) for node, at in inward.items()},
+            weights={node: sorted(items) for node, items in weights.items()},
         )
 
     def degree(self, node: str, at: float) -> int:
@@ -206,6 +182,33 @@ class Graph(rows.Rows):
     role = "time"
     evidence = "tests/unit/test_kind_graph.py"
 
+    @staticmethod
+    def locate(
+        root: pathlib.Path, stem: str, suffixes: Sequence[str]
+    ) -> pathlib.Path:
+        """Finds the one file of a stem in a graph directory.
+
+        Args:
+            root: The graph directory.
+            stem: `nodes` or `edges`.
+            suffixes: The suffixes looked for, in order.
+
+        Returns:
+            The first file `<stem><suffix>` that exists.
+
+        Raises:
+            DataError: If none exists.
+        """
+        for suffix in suffixes:
+            path = root / f"{stem}{suffix}"
+            if path.is_file():
+                return path
+        raise errors.DataError(
+            f"graph directory {root} has no {stem} file "
+            f"({', '.join(stem + suffix for suffix in suffixes)})",
+            {"uri": str(root), "stem": stem},
+        )
+
     def load(
         self, spec: tasks.Config
     ) -> tuple[pandas.DataFrame, tuple[graph.Edge, ...]]:
@@ -230,7 +233,9 @@ class Graph(rows.Rows):
                 f"edge file: {root}",
                 {"uri": str(root)},
             )
-        listing = rows.catalogue(locate(root, "nodes", TABLES), IDENTITY)
+        listing = rows.Rows.catalogue(
+            self.locate(root, "nodes", TABLES), IDENTITY
+        )
         if IDENTITY not in listing.columns:
             raise errors.DataError(
                 f"the node table needs a '{IDENTITY}' column",
@@ -253,7 +258,9 @@ class Graph(rows.Rows):
                 {"reserved": sorted(reserved)},
             )
         try:
-            edges = graph.Edgelist(time=TIME).read(locate(root, "edges", LISTS))
+            edges = graph.Edgelist(time=TIME).read(
+                self.locate(root, "edges", LISTS)
+            )
         except graph.GraphError as error:
             raise errors.DataError(str(error), {"uri": str(root)}) from error
         known = set(identities)
@@ -339,7 +346,7 @@ class Graph(rows.Rows):
         structure = Structure.index(edges)
         values = numpy.asarray(
             [
-                structure.describe(node, moment(at))
+                structure.describe(node, Structure.moment(at))
                 for node, at in zip(listing[IDENTITY], times, strict=True)
             ],
             dtype=float,
@@ -372,6 +379,7 @@ class Graph(rows.Rows):
             DataError: See `load` and `times`.
         """
         listing, edges = self.load(spec)
+        logger.info("read %d nodes and %d edges", len(listing), len(edges))
         times = self.times(spec, listing, edges)
         frame = self.rows(listing, edges, times)
         if spec.data.time or all(at is None for at in times):

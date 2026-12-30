@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 from typing import TYPE_CHECKING
 
@@ -18,6 +19,8 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from sklearn.linear_model import LogisticRegression
+
+logger = logging.getLogger(__name__)
 
 
 class Document(prepared.Preparer):
@@ -67,10 +70,10 @@ class Document(prepared.Preparer):
         """
         result = self.dataset.split(seed=seed)
         return prepared.Partitions(
-            result.train,
-            result.validation,
-            result.test,
-            {
+            train=result.train,
+            validation=result.validation,
+            test=result.test,
+            groups={
                 "train": tuple(
                     sorted({sample.identifier for sample in result.train})
                 ),
@@ -102,9 +105,9 @@ class Document(prepared.Preparer):
             dtype=numpy.float64,
         )
         return prepared.Batch(
-            tuple(self.sample(sample) for sample in samples),
-            ("character_count", "token_count"),
-            rows,
+            sample_ids=tuple(self.sample(sample) for sample in samples),
+            feature_names=("character_count", "token_count"),
+            values=rows,
         )
 
     def sample(self, sample: document.Sample) -> str:
@@ -149,11 +152,11 @@ class Document(prepared.Preparer):
             spans, source-span occlusion scores and limitations.
 
         Raises:
-            TypeError: If `sample` is not a `Sample`.
+            KindError: If `sample` is not a `Sample`.
         """
         if not isinstance(sample, document.Sample):
             raise errors.KindError("sample must be a Sample")
-        raw_occlusion = self.mask(sample, model)
+        occlusion = self.mask(sample, model)
         return {
             "status": "available",
             "method": "document_span_provenance",
@@ -173,7 +176,7 @@ class Document(prepared.Preparer):
                 }
                 for span in sample.provenance
             ],
-            "raw_input_occlusion": raw_occlusion,
+            "raw_input_occlusion": occlusion,
             "limitations": [
                 (
                     "Span provenance and occlusion identify source context; "
@@ -201,10 +204,8 @@ class Document(prepared.Preparer):
             spaces (full score minus masked score), plus the baseline and
             limitations.
         """
-        original_features = self.features((sample,)).values
-        selected_class, original_score = scoring.anchor(
-            model, original_features
-        )
+        scorer = scoring.Scorer(model)
+        chosen, original = scorer.anchor(self.features((sample,)).values)
         spans: list[dict[str, object]] = []
         citations = sample.citations()
         for provenance in sample.provenance:
@@ -212,12 +213,12 @@ class Document(prepared.Preparer):
             characters[provenance.start : provenance.end] = " " * (
                 provenance.end - provenance.start
             )
-            masked_content = "".join(characters)
-            if not masked_content.strip():
-                masked_content = "."
-            masked_sample = document.Sample(
+            content = "".join(characters)
+            if not content.strip():
+                content = "."
+            masked = document.Sample(
                 identifier=sample.identifier,
-                content=masked_content,
+                content=content,
                 format=sample.format,
                 uri=sample.uri,
                 encoding=sample.encoding,
@@ -225,8 +226,7 @@ class Document(prepared.Preparer):
                 label=sample.label,
                 provenance=sample.provenance,
             )
-            masked_features = self.features((masked_sample,)).values
-            masked_score = scoring.score(model, masked_features, selected_class)
+            score = scorer.score(self.features((masked,)).values, chosen)
             spans.append(
                 {
                     "kind": provenance.kind,
@@ -242,8 +242,8 @@ class Document(prepared.Preparer):
                         ),
                         None,
                     ),
-                    "score_delta_from_full": original_score - masked_score,
-                    "masked_content_hash": masked_sample.content_hash,
+                    "score_delta_from_full": original - score,
+                    "masked_content_hash": masked.content_hash,
                 }
             )
         return {
@@ -275,15 +275,14 @@ class Document(prepared.Preparer):
             The drift report as a JSON-native mapping.
 
         Raises:
-            TypeError: If `observed` is not a `Document`.
+            KindError: If `observed` is not a `Document`.
         """
         if not isinstance(observed, Document):
             raise errors.KindError(
                 "observed adapter must be a DocumentPreparer"
             )
-        current = self.dataset.curate()
-        report = documents.Monitor(current).observe(observed.dataset)
-        return report.encode()
+        monitor = documents.Monitor(self.dataset.curate())
+        return monitor.observe(observed.dataset).encode()
 
     def remarks(self) -> tuple[str, ...]:
         """Describes the bounded document representation.

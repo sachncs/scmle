@@ -53,6 +53,13 @@ class Witness:
         )
 
 
+class Blind:
+    """A preparer that holds no independent reference."""
+
+    def corroborate(self, sample, feature_names):
+        return None
+
+
 class Stub:
     """The parts of a verified package that `explain` reads."""
 
@@ -61,7 +68,7 @@ class Stub:
 
     def __init__(self, model, adapter=None):
         self.model = model
-        self.adapter = adapter
+        self.adapter = Blind() if adapter is None else adapter
 
     def tabulate(self, samples):
         return pandas.DataFrame(list(samples), columns=list(NAMES))
@@ -79,7 +86,9 @@ def test_a_piecewise_constant_model_does_not_pass_vacuously(estimator):
     table, labels = rows()
     estimator.fit(table, labels)
 
-    found = explanation.explain(Stub(Fitted(estimator)), table[:20])
+    found = explanation.Explainer(model=Stub(Fitted(estimator))).explain(
+        table[:20]
+    )
 
     stability = found["stability"]
     assert stability["uninformative"] > 0
@@ -92,7 +101,9 @@ def test_a_smooth_model_is_informative_for_every_sample():
     table, labels = rows()
     estimator = LogisticRegression().fit(table, labels)
 
-    found = explanation.explain(Stub(Fitted(estimator)), table[:20])
+    found = explanation.Explainer(model=Stub(Fitted(estimator))).explain(
+        table[:20]
+    )
 
     stability = found["stability"]
     assert stability["uninformative"] == 0
@@ -104,11 +115,10 @@ def test_independent_references_need_informative_attributions():
     """A constant model cannot satisfy the independent ground-truth option."""
     table = rows()[0]
 
-    found = explanation.explain(Stub(Constant(), Witness()), table[:4])
+    explainer = explanation.Explainer(model=Stub(Constant(), Witness()))
+    found = explainer.explain(table[:4])
     assert found["independent_ground_truth"]["passed"] is True
     assert found["stability"]["uninformative"] == 4
 
     with pytest.raises(errors.InputError, match="informative"):
-        explanation.explain(
-            Stub(Constant(), Witness()), table[:4], independent=True
-        )
+        explainer.explain(table[:4], independent=True)

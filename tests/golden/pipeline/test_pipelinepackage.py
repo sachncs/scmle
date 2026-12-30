@@ -21,13 +21,13 @@ class TestPackage:
     def test_fingerprint(self, golden, tmp_path):
         bundle = tmp_path / "bundle"
         bundle.mkdir()
-        empty = golden.attempt(package.fingerprint, bundle)
+        empty = golden.attempt(package.Package.fingerprint, bundle)
         (bundle / layout.MANIFEST_FILE).write_text('{"a": 1}', "utf-8")
         golden.place(tmp_path)
         golden.check(
             {
                 "empty": empty,
-                "fingerprint": package.fingerprint(bundle),
+                "fingerprint": package.Package.fingerprint(bundle),
                 "manifest": layout.MANIFEST_FILE,
             }
         )
@@ -44,11 +44,13 @@ class TestExplanation:
         gradients[1] = 0.0
         golden.check(
             {
-                "screen": explanation.screen(
+                "screen": explanation.Explainer.screen(
                     stacked, gradients, stacked.mean(axis=(0, 1))
                 ),
                 "require": [
-                    golden.attempt(explanation.require, suite, blank, 3)
+                    golden.attempt(
+                        explanation.Explainer.require, suite, blank, 3
+                    )
                     for suite, blank in (
                         ({"status": "available", "passed": True}, 0),
                         ({"status": "available", "passed": True}, 1),

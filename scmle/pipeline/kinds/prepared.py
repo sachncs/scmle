@@ -3,31 +3,34 @@
 A preparer (`Preparer`, or anything with the same five members, `Source`)
 already holds its samples in memory and turns them into a bounded numeric
 feature matrix (`Batch`). The built-in preparers, one per modality, are in
-`kinds.preparers`. `tabulate` makes that matrix one table row per sample,
-with the sample's label in `TARGET` and its cohort in `rows.KEY`, so the
-shared stages profile, split, train, evaluate and package it as they do
-any table: the cohort column is declared as the run's group, which keeps
+`kinds.preparers`. `Table.tabulate` makes that matrix one table row per
+sample, with the sample's label in `TARGET` and its cohort in `rows.KEY`,
+so the shared stages profile, split, train, evaluate and package it as they
+do any table: the cohort column is declared as the run's group, which keeps
 every cohort on one side of the locked split and of every fold.
 
-The run is declared under the kind of the preparer's modality (`resolve`),
-so it crosses the capability registry with that kind's experimental
-records; a modality with no registered kind (a caller's own
-extension) is refused by name rather than run under another kind. Those
-records are experimental, so the run lists its candidate models in
+The run is declared under the kind of the preparer's modality
+(`Preparer.resolve`), so it crosses the capability registry with that
+kind's experimental records; a modality with no registered kind (a caller's
+own extension) is refused by name rather than run under another kind.
+Those records are experimental, so the run lists its candidate models in
 `models.experimental`, which the caller's explicit opt-in on
 `project.Modality` stands behind, and every family those records do not
-declare in `models.exclude.families` (`admit`). A preparer whose curation
-found a blocking defect is refused before any row is made (`screen`).
+declare in `models.exclude.families` (`Table.admit`). A preparer whose
+curation found a blocking defect is refused before any row is made
+(`dossier.Curator.screen`).
 """
 
 from __future__ import annotations
 
 import abc
 import dataclasses
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import get_args
 from typing import Protocol
+from typing import Self
 from typing import TYPE_CHECKING
 
 import numpy
@@ -50,6 +53,8 @@ if TYPE_CHECKING:
     from scmle.data.modalities import curation
     from scmle.explainability import quality
 
+logger = logging.getLogger(__name__)
+
 TARGET = "label"
 """The column a sample's label is written to."""
 
@@ -60,7 +65,7 @@ RANK = 2
 """Rank of a feature matrix: one row per sample, one column per feature."""
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Batch:
     """A finite, bounded feature matrix tied to stable sample identities.
 
@@ -107,7 +112,7 @@ class Batch:
         object.__setattr__(self, "values", frozen)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Partitions:
     """Leakage-aware train, validation, and test partitions.
 
@@ -299,205 +304,200 @@ class Preparer(dossier.Curator):
         """
         return tuple(self.sample(sample) for sample in samples)
 
+    @staticmethod
+    def drift(
+        reference: curation.Curation, current: curation.Curation
+    ) -> dict[str, object]:
+        """Compares the curation of reference and observed data.
 
-def drift(
-    reference: curation.Curation, current: curation.Curation
-) -> dict[str, object]:
-    """Compares the curation of reference and observed data.
+        Args:
+            reference: Curation of the reference dataset.
+            current: Curation of the newly observed dataset.
 
-    Args:
-        reference: Curation of the reference dataset.
-        current: Curation of the newly observed dataset.
+        Returns:
+            Mapping with both dataset hashes, the sample count change (observed
+            minus reference) and, per profile key, whether its value differs.
+        """
+        return {
+            "reference_hash": reference.dataset_hash,
+            "observed_hash": current.dataset_hash,
+            "sample_count_delta": current.samples - reference.samples,
+            "profile_delta": {
+                key: current.profile.get(key) != reference.profile.get(key)
+                for key in sorted(set(current.profile) | set(reference.profile))
+            },
+        }
 
-    Returns:
-        Mapping with both dataset hashes, the sample count change (observed
-        minus reference) and, per profile key, whether its value differs.
-    """
-    return {
-        "reference_hash": reference.dataset_hash,
-        "observed_hash": current.dataset_hash,
-        "sample_count_delta": current.samples - reference.samples,
-        "profile_delta": {
-            key: current.profile.get(key) != reference.profile.get(key)
-            for key in sorted(set(current.profile) | set(reference.profile))
-        },
-    }
+    @staticmethod
+    def unavailable(method: str, reason: str) -> dict[str, object]:
+        """Reports that one explanation method cannot run on a sample.
 
+        Args:
+            method: The explanation method.
+            reason: Why it cannot run.
 
-def unavailable(method: str, reason: str) -> dict[str, object]:
-    """Reports that one explanation method cannot run on a sample.
+        Returns:
+            Mapping with status "not_available", the method and the reason.
+        """
+        return {"status": "not_available", "method": method, "reason": reason}
 
-    Args:
-        method: The explanation method.
-        reason: Why it cannot run.
+    @staticmethod
+    def consent(opted: bool, modality: str) -> None:
+        """Checks that the caller acknowledged the experimental status.
 
-    Returns:
-        Mapping with status "not_available", the method and the reason.
-    """
-    return {"status": "not_available", "method": method, "reason": reason}
+        `project.Modality` and `non_tabular.Modeler` both refuse a run without
+        it, because every non-tabular kind's capability records are
+        experimental.
 
+        Args:
+            opted: The caller's `experimental_opt_in`.
+            modality: The modality the run would be built under, by name.
 
-def screen(source: dossier.Curator) -> None:
-    """Refuses a preparer whose curation has an unresolved blocking finding.
+        Raises:
+            KindError: If the acknowledgement is not a bool.
+            UnsupportedError: If it is not given.
+        """
+        if not isinstance(opted, bool):
+            raise errors.KindError("experimental_opt_in must be bool")
+        if not opted:
+            raise capabilities.UnsupportedError(
+                "non-tabular modelling is experimental; set "
+                "experimental_opt_in=True explicitly",
+                {"modality": modality, "status": "experimental"},
+            )
 
-    Args:
-        source: The preparer.
+    @staticmethod
+    def vet(key: str | bytes, seed: int) -> None:
+        """Checks the run arguments every modality surface shares.
 
-    Raises:
-        InputError: If its curation is not release-ready; the details name
-            the unresolved findings and the modality.
-    """
-    report = source.curate()
-    if not report.release:
-        findings = [finding.identifier for finding in report.blockers]
-        raise errors.InputError(
-            f"unresolved blocking curation findings: {findings}",
+        Args:
+            key: Key that signs the package.
+            seed: Seed of the split and the model.
+
+        Raises:
+            InputError: If the signing key is empty.
+            KindError: If the seed is not an integer (a bool is refused).
+        """
+        if not key:
+            raise errors.InputError("signing key must not be empty")
+        if isinstance(seed, bool) or not isinstance(seed, int):
+            raise errors.KindError("seed must be an integer")
+
+    @staticmethod
+    def resolve(modality: object) -> tasks.DatasetModality:
+        """The registered kind a preparer's modality trains under.
+
+        Args:
+            modality: The preparer's declared dataset family; its text names
+                the kind.
+
+        Returns:
+            The modality name, which is a registered non-tabular kind.
+
+        Raises:
+            UnsupportedError: If no non-tabular kind is registered under the
+                modality's name.
+        """
+        name = str(modality)
+        for declared in get_args(tasks.DatasetModality):
+            if declared == name != kinds.TABULAR.name and name in kinds.KINDS:
+                return declared
+        raise capabilities.UnsupportedError(
+            f"modality {name!r} has no registered kind to train under",
             {
-                "modality": source.modality.value,
-                "blockers": findings,
+                "status": "unsupported",
+                "modality": name,
+                "kinds": sorted(set(kinds.KINDS) - {kinds.TABULAR.name}),
             },
         )
 
 
-def consent(opted: bool, modality: str) -> None:
-    """Checks that the caller acknowledged the experimental status.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Table:
+    """The rows a preparer's samples make for the shared engine.
 
-    `project.Modality` and `non_tabular.Modeler` both refuse a run without
-    it, because every non-tabular kind's capability records are
-    experimental.
-
-    Args:
-        opted: The caller's `experimental_opt_in`.
-        modality: The modality the run would be built under, by name.
-
-    Raises:
-        KindError: If the acknowledgement is not a bool.
-        UnsupportedError: If it is not given.
+    Attributes:
+        frame: One row per sample: its features, `TARGET` and `rows.KEY`.
     """
-    if not isinstance(opted, bool):
-        raise errors.KindError("experimental_opt_in must be bool")
-    if not opted:
-        raise capabilities.UnsupportedError(
-            "non-tabular modelling is experimental; set "
-            "experimental_opt_in=True explicitly",
-            {"modality": modality, "status": "experimental"},
+
+    frame: pandas.DataFrame = dataclasses.field(repr=False)
+
+    @classmethod
+    def tabulate(cls, source: Source) -> Self:
+        """One table row per sample: its features, label and cohort.
+
+        Args:
+            source: The preparer.
+
+        Returns:
+            The table whose frame holds the feature columns in the preparer's
+            order, then `TARGET`, then `rows.KEY`; an unlabelled sample's label
+            is missing.
+
+        Raises:
+            InputError: If a feature is named `TARGET` or `rows.KEY`, or the
+                matrix does not have one row per sample.
+        """
+        samples = source.samples
+        matrix = source.features(samples)
+        clashes = sorted({TARGET, rows.KEY} & set(matrix.feature_names))
+        if clashes:
+            raise errors.InputError(
+                f"features {clashes} are named like a reserved column",
+                {"reserved": [TARGET, rows.KEY]},
+            )
+        if numpy.shape(matrix.values)[0] != len(samples):
+            raise errors.InputError(
+                "the feature matrix needs one row per sample"
+            )
+        frame = pandas.DataFrame(
+            numpy.asarray(matrix.values, dtype=numpy.float64),
+            columns=list(matrix.feature_names),
         )
-
-
-def vet(key: str | bytes, seed: int) -> None:
-    """Checks the run arguments every modality surface shares.
-
-    Args:
-        key: Key that signs the package.
-        seed: Seed of the split and the model.
-
-    Raises:
-        InputError: If the signing key is empty.
-        KindError: If the seed is not an integer (a bool is refused).
-    """
-    if not key:
-        raise errors.InputError("signing key must not be empty")
-    if isinstance(seed, bool) or not isinstance(seed, int):
-        raise errors.KindError("seed must be an integer")
-
-
-def resolve(modality: object) -> tasks.DatasetModality:
-    """The registered kind a preparer's modality trains under.
-
-    Args:
-        modality: The preparer's declared dataset family; its text names
-            the kind.
-
-    Returns:
-        The modality name, which is a registered non-tabular kind.
-
-    Raises:
-        UnsupportedError: If no non-tabular kind is registered under the
-            modality's name.
-    """
-    name = str(modality)
-    for declared in get_args(tasks.DatasetModality):
-        if declared == name != kinds.TABULAR.name and name in kinds.KINDS:
-            return declared
-    raise capabilities.UnsupportedError(
-        f"modality {name!r} has no registered kind to train under",
-        {
-            "status": "unsupported",
-            "modality": name,
-            "kinds": sorted(set(kinds.KINDS) - {kinds.TABULAR.name}),
-        },
-    )
-
-
-def tabulate(source: Source) -> pandas.DataFrame:
-    """One table row per sample: its features, label and cohort.
-
-    Args:
-        source: The preparer.
-
-    Returns:
-        The feature columns in the preparer's order, then `TARGET`, then
-        `rows.KEY`; an unlabelled sample's label is missing.
-
-    Raises:
-        InputError: If a feature is named `TARGET` or `rows.KEY`, or the
-            matrix does not have one row per sample.
-    """
-    samples = source.samples
-    matrix = source.features(samples)
-    clashes = sorted({TARGET, rows.KEY} & set(matrix.feature_names))
-    if clashes:
-        raise errors.InputError(
-            f"features {clashes} are named like a reserved column",
-            {"reserved": [TARGET, rows.KEY]},
+        frame[TARGET] = pandas.Series(source.labels(samples), dtype=object)
+        frame[rows.KEY] = list(source.cohorts(samples))
+        logger.info(
+            "tabulated %d samples of %d features",
+            len(samples),
+            len(matrix.feature_names),
         )
-    if numpy.shape(matrix.values)[0] != len(samples):
-        raise errors.InputError("the feature matrix needs one row per sample")
-    frame = pandas.DataFrame(
-        numpy.asarray(matrix.values, dtype=numpy.float64),
-        columns=list(matrix.feature_names),
-    )
-    frame[TARGET] = pandas.Series(source.labels(samples), dtype=object)
-    frame[rows.KEY] = list(source.cohorts(samples))
-    return frame
+        return cls(frame=frame)
 
+    def admit(self) -> tasks.Candidates:
+        """The candidates an opted-in run of the rows considers.
 
-def admit(frame: pandas.DataFrame) -> tasks.Candidates:
-    """The candidates an opted-in run of the rows considers.
+        The non-tabular kinds declare capability records only for the families
+        of `rows.FAMILIES`, so a candidate of any other family (the
+        deep-learning adapters an installed extra registers, for example)
+        would be refused by the capability gate before training. Such a
+        family is excluded when one of its candidates would otherwise serve
+        the rows, and only candidates of a declared family are listed as
+        experimental.
 
-    The non-tabular kinds declare capability records only for the families
-    of `rows.FAMILIES`, so a candidate of any other family (the
-    deep-learning adapters an installed extra registers, for example)
-    would be refused by the capability gate before training. Such a
-    family is excluded when one of its candidates would otherwise serve
-    the rows, and only candidates of a declared family are listed as
-    experimental.
-
-    Args:
-        frame: The rows `tabulate` made.
-
-    Returns:
-        As experimental, every standalone automatic candidate of a
-        declared family that serves the rows' task (binary for two
-        distinct labels, else multiclass) at their size, by name; as
-        excluded, the undeclared family of every other such candidate.
-    """
-    distinct = frame[TARGET].dropna().nunique()
-    task = tasks.Task.BINARY if distinct <= BINARY else tasks.Task.MULTICLASS
-    serving = [
-        adapter
-        for adapter in registry.Catalog.stock().adapters.values()
-        if adapter.candidate
-        and adapter.capabilities.standalone
-        and adapter.objection(task, len(frame)) is None
-    ]
-    return tasks.Candidates(
-        families=sorted(
-            {adapter.family for adapter in serving} - set(rows.FAMILIES)
-        ),
-        experimental=sorted(
-            adapter.name
-            for adapter in serving
-            if adapter.family in rows.FAMILIES
-        ),
-    )
+        Returns:
+            As experimental, every standalone automatic candidate of a
+            declared family that serves the rows' task (binary for two
+            distinct labels, else multiclass) at their size, by name; as
+            excluded, the undeclared family of every other such candidate.
+        """
+        distinct = self.frame[TARGET].dropna().nunique()
+        task = (
+            tasks.Task.BINARY if distinct <= BINARY else tasks.Task.MULTICLASS
+        )
+        serving = [
+            adapter
+            for adapter in registry.Catalog.stock().adapters.values()
+            if adapter.candidate
+            and adapter.capabilities.standalone
+            and adapter.objection(task, len(self.frame)) is None
+        ]
+        return tasks.Candidates(
+            families=sorted(
+                {adapter.family for adapter in serving} - set(rows.FAMILIES)
+            ),
+            experimental=sorted(
+                adapter.name
+                for adapter in serving
+                if adapter.family in rows.FAMILIES
+            ),
+        )

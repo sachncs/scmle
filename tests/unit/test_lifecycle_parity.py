@@ -62,7 +62,7 @@ def test_tabulate_gives_one_row_per_sample_with_label_and_cohort():
     adapter = document.Document(corpus(10))
     batch = adapter.features(adapter.samples)
 
-    frame = prepared.tabulate(adapter)
+    frame = prepared.Table.tabulate(adapter).frame
 
     assert list(frame.columns) == [
         *batch.feature_names,
@@ -83,29 +83,29 @@ def test_tabulate_refuses_a_feature_named_like_a_reserved_column():
         def features(self, samples):
             batch = super().features(samples)
             return prepared.Batch(
-                batch.sample_ids,
-                (rows.KEY, *batch.feature_names[1:]),
-                batch.values,
+                sample_ids=batch.sample_ids,
+                feature_names=(rows.KEY, *batch.feature_names[1:]),
+                values=batch.values,
             )
 
     with pytest.raises(errors.InputError, match="reserved"):
-        prepared.tabulate(Shadowing(corpus(6)))
+        prepared.Table.tabulate(Shadowing(corpus(6)))
 
 
 def test_a_modality_without_a_kind_is_refused_by_name():
     """A caller's extension has no registered kind, so it cannot train."""
     extension = modalities.Bespoke(name="acme/point-cloud")
     with pytest.raises(capabilities.UnsupportedError) as caught:
-        prepared.resolve(extension.value)
+        prepared.Preparer.resolve(extension.value)
     assert caught.value.details["modality"] == "extension:acme/point-cloud"
     assert "text" in caught.value.details["kinds"]
 
 
 def test_admit_lists_experimental_candidates_for_the_label_task():
     """The opt-in lists every standalone candidate serving the task."""
-    frame = prepared.tabulate(document.Document(corpus(10)))
+    table = prepared.Table.tabulate(document.Document(corpus(10)))
 
-    models = prepared.admit(frame)
+    models = table.admit()
 
     assert models.experimental
     assert models.experimental == sorted(models.experimental)

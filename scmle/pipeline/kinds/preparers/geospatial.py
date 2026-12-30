@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import functools
+import logging
 from typing import Any
 from typing import TYPE_CHECKING
 
@@ -23,6 +24,7 @@ if TYPE_CHECKING:
 
     from sklearn.linear_model import LogisticRegression
 
+logger = logging.getLogger(__name__)
 
 MINIMUM = 3
 """Fewest blocks a derived side leaves: one each for training, validation
@@ -123,7 +125,7 @@ class Geospatial(prepared.Preparer):
         """
         report = self.dataset.curate()
         profile = dict(report.profile)
-        quality_findings = list(report.findings)
+        findings = list(report.findings)
         if not self.dataset.crs.strip():
             profile["spatial_boundary_leakage"] = {
                 "status": "blocked_missing_crs",
@@ -133,7 +135,7 @@ class Geospatial(prepared.Preparer):
             leakage = self.dataset.straddle(self.side)
             profile["spatial_boundary_leakage"] = leakage.encode()
             if leakage.crossing:
-                quality_findings.append(
+                findings.append(
                     curation.Curation.flaw(
                         "quality.geospatial-boundary-leakage",
                         data.Severity.WARNING,
@@ -150,7 +152,7 @@ class Geospatial(prepared.Preparer):
         return dataclasses.replace(
             report,
             profile=profile,
-            findings=tuple(quality_findings),
+            findings=tuple(findings),
         )
 
     def split(self, seed: int) -> prepared.Partitions:
@@ -165,10 +167,10 @@ class Geospatial(prepared.Preparer):
         """
         result = self.dataset.tile(self.side, seed=seed)
         return prepared.Partitions(
-            result.train,
-            result.validation,
-            result.test,
-            result.tiles(),
+            train=result.train,
+            validation=result.validation,
+            test=result.test,
+            groups=result.tiles(),
         )
 
     def features(
@@ -193,9 +195,9 @@ class Geospatial(prepared.Preparer):
         )
         extracted = dataset.prepare()
         return prepared.Batch(
-            tuple(extracted.identifiers),
-            extracted.names,
-            extracted.materialize(),
+            sample_ids=tuple(extracted.identifiers),
+            feature_names=extracted.names,
+            values=extracted.materialize(),
         )
 
     def sample(self, sample: geospatial.Placemark) -> str:
@@ -243,22 +245,22 @@ class Geospatial(prepared.Preparer):
             replaced by the bounds midpoint.
 
         Raises:
-            TypeError: If `sample` is not a `Placemark`.
+            KindError: If `sample` is not a `Placemark`.
         """
         if not isinstance(sample, geospatial.Placemark):
             raise errors.KindError("sample must be a Placemark")
-        feature_index = next(
+        position = next(
             index
             for index, item in enumerate(self.dataset.features)
             if item.identifier == sample.identifier
         )
         extracted = self.dataset.prepare()
         values = numpy.asarray(
-            extracted.materialize()[feature_index], dtype=numpy.float64
+            extracted.materialize()[position], dtype=numpy.float64
         )
         decision = numpy.asarray(model.decision_function(values[None]))
-        anchored = scoring.anchor(model, values[None], decision)
-        feature_terms = scoring.rank(
+        anchored = scoring.Scorer(model).anchor(values[None], decision)
+        terms = scoring.Scorer.rank(
             (name, float(values[index] * coefficients[index]))
             for index, name in enumerate(feature_names)
         )
@@ -269,13 +271,13 @@ class Geospatial(prepared.Preparer):
             "crs": self.dataset.crs,
             "geometry_type": sample.kind,
             "bounds": list(sample.bounds),
-            "feature_terms": [[name, value] for name, value in feature_terms],
+            "feature_terms": [[name, value] for name, value in terms],
             "decision_score": float(decision.reshape(-1)[0]),
             "spatial_units_preserved": True,
             "raw_input_occlusion": {
                 "status": "available",
                 "method": "raw_geospatial_coordinate_axis_occlusion",
-                "axes": axes(self, sample, model, anchored),
+                "axes": self.axes(sample, model, anchored),
                 "crs": self.dataset.crs,
                 "baseline": "centroid replacement in source CRS units",
                 "feature_space_only": False,
@@ -295,7 +297,7 @@ class Geospatial(prepared.Preparer):
             the bounds differ.
 
         Raises:
-            TypeError: If `observed` is not a `Geospatial`.
+            KindError: If `observed` is not a `Geospatial`.
         """
         if not isinstance(observed, Geospatial):
             raise errors.KindError(
@@ -318,45 +320,37 @@ class Geospatial(prepared.Preparer):
         """
         return REMARKS
 
+    def axes(
+        self,
+        sample: geospatial.Placemark,
+        model: LogisticRegression,
+        anchored: tuple[int, float],
+    ) -> list[dict[str, object]]:
+        """Scores the feature with each coordinate axis set to its midpoint.
 
-def axes(
-    preparer: Geospatial,
-    sample: geospatial.Placemark,
-    model: LogisticRegression,
-    anchored: tuple[int, float],
-) -> list[dict[str, object]]:
-    """Scores the feature with each coordinate axis set to its midpoint.
+        Args:
+            sample: Geospatial feature to explain.
+            model: Fitted classifier.
+            anchored: The tracked class and the unmasked feature's score.
 
-    Args:
-        preparer: Preparer that featurizes the masked feature.
-        sample: Geospatial feature to explain.
-        model: Fitted classifier.
-        anchored: The tracked class and the unmasked feature's score for it.
-
-    Returns:
-        For the x and then the y axis, the midpoint used, the score change
-        (unmasked minus masked) and the masked geometry's hash.
-    """
-    selected_class, original_score = anchored
-    minimum_x, minimum_y, maximum_x, maximum_y = sample.bounds
-    baselines = ("x", "y")
-    baseline_values = (
-        (minimum_x + maximum_x) / 2,
-        (minimum_y + maximum_y) / 2,
-    )
-    raw_axes: list[dict[str, object]] = []
-    for axis, axis_name, baseline in zip(
-        (0, 1), baselines, baseline_values, strict=True
-    ):
-        masked_sample = sample.substituted(axis, baseline)
-        masked_values = preparer.features((masked_sample,)).values
-        masked_score = scoring.score(model, masked_values, selected_class)
-        raw_axes.append(
-            {
-                "axis": axis_name,
-                "baseline_value": baseline,
-                "score_delta_from_full": original_score - masked_score,
-                "masked_geometry_hash": masked_sample.geometry_hash,
-            }
-        )
-    return raw_axes
+        Returns:
+            For the x and then the y axis, the midpoint used, the score
+            change (unmasked minus masked) and the masked geometry's hash.
+        """
+        chosen, original = anchored
+        left, bottom, right, top = sample.bounds
+        scorer = scoring.Scorer(model)
+        found: list[dict[str, object]] = []
+        middle = ((left + right) / 2, (bottom + top) / 2)
+        for axis, name, baseline in zip((0, 1), "xy", middle, strict=True):
+            masked = sample.substituted(axis, baseline)
+            score = scorer.score(self.features((masked,)).values, chosen)
+            found.append(
+                {
+                    "axis": name,
+                    "baseline_value": baseline,
+                    "score_delta_from_full": original - score,
+                    "masked_geometry_hash": masked.geometry_hash,
+                }
+            )
+        return found

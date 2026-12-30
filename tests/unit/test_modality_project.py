@@ -108,13 +108,13 @@ def test_built_in_modality_stays_experimental(ran):
     Also enforces website/src/learn/breadth.html:27.
     """
     project = ran[0]
-    name = prepared.resolve(project.adapter.modality.value)
-    frame = prepared.tabulate(project.adapter)
+    name = prepared.Preparer.resolve(project.adapter.modality.value)
+    table = prepared.Table.tabulate(project.adapter)
 
     assert {record.status for record in kinds.KINDS[name].declare()} == {
         capabilities.Status.EXPERIMENTAL
     }
-    assert prepared.admit(frame).experimental
+    assert table.admit().experimental
 
 
 class TestAdmission:
@@ -140,7 +140,7 @@ class TestAdmission:
     def test_with_the_extra_deep_learning_is_excluded(self):
         """The installed extra's deep-learning family is never planned."""
         extras.Extras.need("deeplearning")
-        admitted = prepared.admit(self.frame())
+        admitted = prepared.Table(frame=self.frame()).admit()
 
         self.check(admitted)
         assert "deep_learning" in admitted.families
@@ -148,7 +148,7 @@ class TestAdmission:
     def test_without_the_extra_nothing_undeclared_is_listed(self, monkeypatch):
         """With every extra hidden the listing holds declared families only."""
         extras.Extras.hide(monkeypatch)
-        admitted = prepared.admit(self.frame())
+        admitted = prepared.Table(frame=self.frame()).admit()
 
         self.check(admitted)
         assert "deep_learning" not in admitted.families

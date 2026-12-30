@@ -176,10 +176,10 @@ Each is exit code 2 and appears as `blocked: <message>`.
 
 One stop that looks like a block is not one (From the code):
 `unresolved blocking curation findings: [...]` comes from `project.Modality`
-(`kinds.prepared.screen`) for documents, images, audio, video, graphs and maps
-before the engine runs, when the data checks found a blocking issue. It
-is an input error, not `blocked:`, and nothing is packaged. Read the finding
-ids and fix the data.
+(`kinds.dossier.Curator.screen`) for documents, images, audio, video,
+graphs and maps before the engine runs, when the data checks found a
+blocking issue. It is an input error, not `blocked:`, and nothing is
+packaged. Read the finding ids and fix the data.
 
 ## A run fails or is interrupted
 

@@ -11,6 +11,7 @@ and declared groups stay on one side of every split (MM-10).
 from collections.abc import Callable
 from collections.abc import Iterable
 import itertools
+import logging
 import pathlib
 from typing import Any
 
@@ -21,6 +22,8 @@ from scmle.data.modalities import image
 from scmle.data.modalities.image import descriptor
 from scmle.data.modalities.image import linkage
 from scmle.pipeline.kinds import media
+
+logger = logging.getLogger(__name__)
 
 REGIONS = 4
 """Regions per side an occlusion explanation masks: 16 regions, each a
@@ -94,9 +97,8 @@ class Image(media.Media):
             pixels=pixels, width=sample.width, height=sample.height
         ).describe()
         names = descriptor.Descriptor.names()
-        return media.Description(
-            dict(zip(names, values.tolist(), strict=True)),
-            media.digest(path),
+        return media.Description.read(
+            path, features=dict(zip(names, values.tolist(), strict=True))
         )
 
     def pairs(
@@ -145,8 +147,8 @@ class Image(media.Media):
         height, width = source.shape[:2]
         bounds = [
             (top, bottom, left, right)
-            for top, bottom in steps(height)
-            for left, right in steps(width)
+            for top, bottom in self.steps(height)
+            for left, right in self.steps(width)
         ]
         pictures = [source]
         for top, bottom, left, right in bounds:
@@ -181,22 +183,22 @@ class Image(media.Media):
         ]
         return tuple(sorted(terms, key=lambda term: (-abs(term[1]), term[0])))
 
+    @staticmethod
+    def steps(length: int) -> list[tuple[int, int]]:
+        """Cuts a side into `REGIONS` spans.
 
-def steps(length: int) -> list[tuple[int, int]]:
-    """Cuts a side into `REGIONS` spans.
+        Args:
+            length: Pixels along the side.
 
-    Args:
-        length: Pixels along the side.
-
-    Returns:
-        The start and end of each non-empty span.
-    """
-    cuts = numpy.linspace(0, length, REGIONS + 1).round().astype(int)
-    return [
-        (int(start), int(end))
-        for start, end in itertools.pairwise(cuts)
-        if end > start
-    ]
+        Returns:
+            The start and end of each non-empty span.
+        """
+        cuts = numpy.linspace(0, length, REGIONS + 1).round().astype(int)
+        return [
+            (int(start), int(end))
+            for start, end in itertools.pairwise(cuts)
+            if end > start
+        ]
 
 
 IMAGE = Image()

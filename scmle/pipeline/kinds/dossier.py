@@ -17,6 +17,7 @@ from collections.abc import Mapping
 import dataclasses
 import hmac
 import json
+import logging
 from pathlib import Path
 from typing import Any
 from typing import cast
@@ -30,6 +31,8 @@ from scmle.data.modalities import curation
 from scmle.data.modalities import document
 from scmle.governance import attestation
 
+logger = logging.getLogger(__name__)
+
 SCHEMA = 2
 """The layout version a curation record is written and signed in."""
 
@@ -37,30 +40,64 @@ SHA256 = 64
 """Characters of a hexadecimal SHA-256 digest (256 bits, 4 bits each)."""
 
 
-def unseal(signature: object) -> str:
-    """Restores the stored signature value of a curation record.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Signature:
+    """The stored `signature` entry of a signed record.
 
-    Args:
-        signature: The record's `signature` entry.
-
-    Returns:
-        The signature value.
-
-    Raises:
-        ValueError: If the entry is missing, names another algorithm or
-            holds a value that is not a SHA-256 digest.
+    Attributes:
+        value: The HMAC-SHA256 value, a lowercase SHA-256 hex digest.
     """
-    if not isinstance(signature, Mapping):
-        raise errors.InputError("modality curation signature is missing")
-    if signature.get("algorithm") != signing.SIGNATURE_ALGORITHM:
-        raise errors.InputError("unsupported modality curation signature")
-    value = signature.get("value")
-    if not isinstance(value, str) or not hashlike(value):
-        raise errors.InputError("modality curation signature is invalid")
-    return value
+
+    value: str
+
+    @staticmethod
+    def hashlike(value: str) -> bool:
+        """Checks for a canonical lowercase SHA-256 digest.
+
+        Args:
+            value: Text to check.
+
+        Returns:
+            True if `value` is 64 lowercase hexadecimal characters, else
+            False.
+        """
+        return len(value) == SHA256 and all(
+            character in "0123456789abcdef" for character in value
+        )
+
+    def encode(self) -> dict[str, object]:
+        """Converts the signature to its stored entry.
+
+        Returns:
+            The algorithm and the value.
+        """
+        return {"algorithm": signing.SIGNATURE_ALGORITHM, "value": self.value}
+
+    @classmethod
+    def decode(cls, signature: object) -> Self:
+        """Restores the stored signature entry of a record.
+
+        Args:
+            signature: The record's `signature` entry.
+
+        Returns:
+            The signature.
+
+        Raises:
+            InputError: If the entry is missing, names another algorithm or
+                holds a value that is not a SHA-256 digest.
+        """
+        if not isinstance(signature, Mapping):
+            raise errors.InputError("modality curation signature is missing")
+        if signature.get("algorithm") != signing.SIGNATURE_ALGORITHM:
+            raise errors.InputError("unsupported modality curation signature")
+        value = signature.get("value")
+        if not isinstance(value, str) or not cls.hashlike(value):
+            raise errors.InputError("modality curation signature is invalid")
+        return cls(value=value)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Curation:
     """Signed curation evidence for a dataset without a model claim.
 
@@ -108,9 +145,9 @@ class Curation:
             ("digests.dataset", self.digests["dataset"]),
             ("path", self.path),
         )
-        for field_name, value in identity:
+        for field, value in identity:
             if not isinstance(value, str) or not value.strip():
-                raise errors.InputError(f"{field_name} must be non-empty")
+                raise errors.InputError(f"{field} must be non-empty")
         samples: object = self.samples
         signature: object = self.signature
         if (
@@ -123,7 +160,7 @@ class Curation:
             raise errors.InputError(
                 "unsupported modality curation schema version"
             )
-        if not isinstance(signature, str) or not hashlike(signature):
+        if not isinstance(signature, str) or not Signature.hashlike(signature):
             raise errors.InputError("signature must be a SHA-256 digest")
         self.agree()
 
@@ -135,12 +172,9 @@ class Curation:
                 modality, dataset hash or sample count, or is not finite
                 JSON.
         """
-        roundtrip = normalise(self.curation, "curation")
-        normalized_card = normalise(self.card, "card")
-        for name, record in (
-            ("curation", roundtrip),
-            ("card", normalized_card),
-        ):
+        roundtrip = self.normalise(self.curation, "curation")
+        card = self.normalise(self.card, "card")
+        for name, record in (("curation", roundtrip), ("card", card)):
             if "modality" in record and record.get("modality") != self.modality:
                 raise errors.InputError(f"{name} does not match modality")
             digest, samples = curation.Datasheet.identify(record)
@@ -150,7 +184,35 @@ class Curation:
                 raise errors.InputError(f"{name} does not match sample_count")
         object.__setattr__(self, "digests", dict(self.digests))
         object.__setattr__(self, "curation", roundtrip)
-        object.__setattr__(self, "card", normalized_card)
+        object.__setattr__(self, "card", card)
+
+    @staticmethod
+    def normalise(value: Mapping[str, object], name: str) -> dict[str, object]:
+        """Normalises a finite JSON object or rejects the evidence boundary.
+
+        Args:
+            value: Mapping to normalise.
+            name: Field name used in error messages.
+
+        Returns:
+            A new dictionary of JSON-native values with sorted keys.
+
+        Raises:
+            KindError: If `value` is not a mapping.
+            InputError: If `value` is not JSON-native, has non-finite
+                numbers, or does not serialise to an object.
+        """
+        if not isinstance(value, Mapping):
+            raise errors.KindError(f"{name} must be a mapping")
+        try:
+            normalised = json.loads(
+                json.dumps(dict(value), allow_nan=False, sort_keys=True)
+            )
+        except (TypeError, ValueError) as error:
+            raise errors.InputError(f"{name} must be JSON-native") from error
+        if not isinstance(normalised, dict):
+            raise errors.InputError(f"{name} must serialize to an object")
+        return normalised
 
     def preimage(self) -> dict[str, object]:
         """Builds the exact curation content covered by the signature.
@@ -172,20 +234,20 @@ class Curation:
     @property
     def digest(self) -> str:
         """The deterministic digest of the unsigned evidence."""
-        return attestation.checksum(self.preimage())
+        return attestation.Attestation.checksum(self.preimage())
 
-    def verify(self, signing_key: str | bytes) -> bool:
+    def verify(self, key: str | bytes) -> bool:
         """Checks the persisted curation signature.
 
         An empty string key raises ValueError from the signing helper.
 
         Args:
-            signing_key: Key the signature should have been made with.
+            key: Key the signature should have been made with.
 
         Returns:
             True if the signature matches the unsigned evidence, else False.
         """
-        expected = signing.Signer(key=signing_key).mac(self.preimage())
+        expected = signing.Signer(key=key).mac(self.preimage())
         return hmac.compare_digest(self.signature, expected)
 
     def encode(self) -> dict[str, object]:
@@ -198,10 +260,7 @@ class Curation:
         record = self.preimage()
         record["digest"] = self.digest
         record["path"] = self.path
-        record["signature"] = {
-            "algorithm": signing.SIGNATURE_ALGORITHM,
-            "value": self.signature,
-        }
+        record["signature"] = Signature(value=self.signature).encode()
         return record
 
     @classmethod
@@ -251,7 +310,7 @@ class Curation:
             curation=evidence,
             card=card,
             path=cast("str", path),
-            signature=unseal(layout.get("signature")),
+            signature=Signature.decode(layout.get("signature")).value,
             version=version,
         )
         digest = layout.get("digest")
@@ -269,7 +328,7 @@ class Curation:
             ValueError: If it is not a SHA-256 digest or differs from the
                 digest of this result's content.
         """
-        if not isinstance(digest, str) or not hashlike(digest):
+        if not isinstance(digest, str) or not Signature.hashlike(digest):
             raise errors.InputError("modality curation digest is invalid")
         if not hmac.compare_digest(digest, self.digest):
             raise errors.InputError(
@@ -297,12 +356,12 @@ class Curation:
         return cls.decode(record)
 
     @classmethod
-    def load(cls, path: str | Path, signing_key: str | bytes) -> Self:
+    def load(cls, path: str | Path, key: str | bytes) -> Self:
         """Reads curation evidence and requires a valid content signature.
 
         Args:
             path: JSON file written from `encode`.
-            signing_key: Key the signature should have been made with.
+            key: Key the signature should have been made with.
 
         Returns:
             The parsed result with a verified signature.
@@ -311,7 +370,7 @@ class Curation:
             ValueError: If the signature does not verify.
         """
         result = cls.read(path)
-        if not result.verify(signing_key):
+        if not result.verify(key):
             raise errors.InputError(
                 "modality curation signature does not verify"
             )
@@ -355,8 +414,28 @@ class Curator(abc.ABC):
             cover.
         """
 
+    def screen(self) -> None:
+        """Refuses a source whose curation has an unresolved blocking finding.
 
-@dataclasses.dataclass(frozen=True, slots=True)
+        Raises:
+            InputError: If its curation is not release-ready; the details
+                name the unresolved findings and the modality.
+        """
+        report = self.curate()
+        if not report.release:
+            findings = [finding.identifier for finding in report.blockers]
+            logger.debug(
+                "curation of %s has %d blocking findings",
+                self.modality.value,
+                len(findings),
+            )
+            raise errors.InputError(
+                f"unresolved blocking curation findings: {findings}",
+                {"modality": self.modality.value, "blockers": findings},
+            )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Extension(Curator):
     """Adapts arbitrary caller-owned records to the curation-only contract.
 
@@ -391,7 +470,7 @@ class Extension(Curator):
         """
         if not isinstance(self.extension, modalities.Bespoke):
             raise errors.KindError("extension must be Bespoke")
-        if not hashlike(self.identity):
+        if not Signature.hashlike(self.identity):
             raise errors.InputError("identity must be a SHA-256 hex digest")
         if not callable(self.callback):
             raise errors.KindError("callback must be callable")
@@ -435,8 +514,7 @@ class Extension(Curator):
             raise errors.KindError(
                 "curation_callback must return a curation report"
             )
-        expected_modality = self.extension.value
-        if report.modality != expected_modality:
+        if report.modality != self.extension.value:
             raise errors.InputError(
                 "curation report modality does not match extension"
             )
@@ -459,54 +537,10 @@ class Extension(Curator):
         return self.limitations
 
 
-def hashlike(value: str) -> bool:
-    """Checks for a canonical lowercase SHA-256 digest.
-
-    Args:
-        value: Text to check.
-
-    Returns:
-        True if `value` is 64 lowercase hexadecimal characters, else False.
-    """
-    return len(value) == SHA256 and all(
-        character in "0123456789abcdef" for character in value
-    )
-
-
-def normalise(value: Mapping[str, object], name: str) -> dict[str, object]:
-    """Normalizes a finite JSON object or rejects the evidence boundary.
-
-    Args:
-        value: Mapping to normalize.
-        name: Field name used in error messages.
-
-    Returns:
-        A new dictionary of JSON-native values with sorted keys.
-
-    Raises:
-        TypeError: If `value` is not a mapping.
-        ValueError: If `value` is not JSON-native, has non-finite numbers, or
-            does not serialize to an object.
-    """
-    if not isinstance(value, Mapping):
-        raise errors.KindError(f"{name} must be a mapping")
-    try:
-        normalized = json.loads(
-            json.dumps(dict(value), allow_nan=False, sort_keys=True)
-        )
-    except (TypeError, ValueError) as error:
-        raise errors.InputError(f"{name} must be JSON-native") from error
-    if not isinstance(normalized, dict):
-        raise errors.InputError(f"{name} must serialize to an object")
-    return normalized
-
-
 __all__ = [
     "SCHEMA",
     "Curation",
     "Curator",
     "Extension",
-    "hashlike",
-    "normalise",
-    "unseal",
+    "Signature",
 ]

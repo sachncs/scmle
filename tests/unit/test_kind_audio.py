@@ -392,7 +392,9 @@ def test_the_noise_probe_decodes_only_the_frames_it_scores(tmp_path):
 
     tracemalloc.start()
     try:
-        probe = preparer.perturb(sample, model, 0.0)
+        probe = scmle.pipeline.kinds.preparers.audio.Probe(
+            preparer=preparer, sample=sample, model=model
+        ).perturb(0.0)
         peak = tracemalloc.get_traced_memory()[1]
     finally:
         tracemalloc.stop()

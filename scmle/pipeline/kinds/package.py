@@ -1,10 +1,10 @@
 """A signed modality package on the kinds path, and prediction from it.
 
 A run trained from an in-memory preparer (`project.Modality.train`) packages
-a bundle that reads feature rows. `seal` writes that bundle signed, next to
-a signed record (`Package`) binding it to the preparer's modality, dataset
-identity and feature names, so a served model is the one trained on that
-modality's representation. `Model.load` checks the record's signature, its
+a bundle that reads feature rows. `Package.seal` writes that bundle signed,
+next to a signed record (`Package`) binding it to the preparer's modality,
+dataset identity and feature names, so a served model is the one trained on
+that modality's representation. `Model.load` checks the record's signature, its
 modality and features against the preparer it is given, and the bundle's
 manifest digest against the record before the bundle (which verifies its own
 signature) is unpickled; `Model.predict` then turns new samples into rows
@@ -19,6 +19,7 @@ import dataclasses
 import hashlib
 import hmac
 import json
+import logging
 import pathlib
 from typing import Any
 from typing import Protocol
@@ -38,6 +39,9 @@ from scmle.pipeline.kinds import dossier
 
 if TYPE_CHECKING:
     from scmle.artifacts import results
+    from scmle.explainability import quality
+
+logger = logging.getLogger(__name__)
 
 SCHEMA = 1
 """The layout version a package record is written and signed in."""
@@ -75,34 +79,14 @@ class Origin(Protocol):
         """Builds the feature matrix of samples, one row each, in order."""
         ...
 
-
-def tabulate(origin: Origin, samples: Sequence[Any]) -> pandas.DataFrame:
-    """The feature rows of samples, as a bundle reads them.
-
-    Args:
-        origin: The preparer.
-        samples: The samples, at least one.
-
-    Returns:
-        One row per sample, its columns the preparer's feature names.
-
-    Raises:
-        InputError: If there is no sample or the matrix does not have one
-            row per sample.
-    """
-    values = tuple(samples)
-    if not values:
-        raise errors.InputError("samples must not be empty")
-    matrix = origin.features(values)
-    if numpy.shape(matrix.values)[0] != len(values):
-        raise errors.InputError("the feature matrix needs one row per sample")
-    return pandas.DataFrame(
-        numpy.asarray(matrix.values, dtype=numpy.float64),
-        columns=list(matrix.feature_names),
-    )
+    def corroborate(
+        self, sample: Any, feature_names: Sequence[str]
+    ) -> quality.Truth | None:
+        """Gives a sample's independently authored expected top features."""
+        ...
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Package:
     """The signed record binding a bundle to a modality and its features.
 
@@ -134,9 +118,9 @@ class Package:
             raise errors.InputError(
                 "package digests must hold the dataset and the bundle"
             )
-        if not dossier.hashlike(str(self.digests["bundle"])):
+        if not dossier.Signature.hashlike(str(self.digests["bundle"])):
             raise errors.InputError("package bundle digest must be a SHA-256")
-        if not dossier.hashlike(str(self.signature)):
+        if not dossier.Signature.hashlike(str(self.signature)):
             raise errors.InputError("package signature must be a SHA-256")
         names: tuple[object, ...] = tuple(self.names)
         if not names or len(set(names)) != len(names):
@@ -172,7 +156,7 @@ class Package:
         expected = signing.Signer(key=key).mac(self.preimage())
         return hmac.compare_digest(self.signature, expected)
 
-    def record(self) -> records.Layout:
+    def encode(self) -> records.Layout:
         """The record as written: the preimage and its signature.
 
         Returns:
@@ -181,18 +165,15 @@ class Package:
         """
         return {
             **self.preimage(),
-            "signature": {
-                "algorithm": signing.SIGNATURE_ALGORITHM,
-                "value": self.signature,
-            },
+            "signature": dossier.Signature(value=self.signature).encode(),
         }
 
     @classmethod
-    def parse(cls, record: Mapping[str, object]) -> Self:
+    def decode(cls, record: Mapping[str, object]) -> Self:
         """Restores a record without trusting its signature.
 
         Args:
-            record: Mapping produced by `record`.
+            record: Mapping produced by `encode`.
 
         Returns:
             The record (its signature not yet verified).
@@ -213,7 +194,7 @@ class Package:
             modality=str(record.get("modality", "")),
             digests={str(k): str(v) for k, v in digests.items()},
             names=tuple(str(name) for name in features),
-            signature=dossier.unseal(record.get("signature")),
+            signature=dossier.Signature.decode(record.get("signature")).value,
         )
 
     @classmethod
@@ -237,84 +218,88 @@ class Package:
         record = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(record, Mapping):
             raise errors.InputError("modality package record must be an object")
-        package = cls.parse(record)
+        package = cls.decode(record)
         if not package.verify(key):
             raise errors.InputError(
                 "modality package signature does not verify"
             )
         return package
 
+    @staticmethod
+    def fingerprint(directory: pathlib.Path) -> str:
+        """The SHA-256 digest of a bundle's manifest.
 
-def fingerprint(directory: pathlib.Path) -> str:
-    """The SHA-256 digest of a bundle's manifest.
+        Args:
+            directory: The bundle directory.
 
-    Args:
-        directory: The bundle directory.
+        Returns:
+            The hex digest of its manifest file's bytes.
 
-    Returns:
-        The hex digest of its manifest file's bytes.
+        Raises:
+            InputError: If the bundle has no manifest.
+        """
+        manifest = directory / layout.MANIFEST_FILE
+        if not manifest.is_file():
+            raise errors.InputError(f"no bundle manifest at {manifest}")
+        return hashlib.sha256(manifest.read_bytes()).hexdigest()
 
-    Raises:
-        InputError: If the bundle has no manifest.
-    """
-    manifest = directory / layout.MANIFEST_FILE
-    if not manifest.is_file():
-        raise errors.InputError(f"no bundle manifest at {manifest}")
-    return hashlib.sha256(manifest.read_bytes()).hexdigest()
+    @classmethod
+    def seal(
+        cls,
+        run: results.Run,
+        origin: Origin,
+        directory: str | pathlib.Path,
+        key: str | bytes,
+    ) -> Self:
+        """Writes a run's bundle signed, with the record binding it.
 
+        Args:
+            run: A run trained from the preparer's rows.
+            origin: The preparer the run was trained from.
+            directory: The package directory; it must not exist.
+            key: Non-empty key that signs the bundle and the record.
 
-def seal(
-    run: results.Run,
-    origin: Origin,
-    directory: str | pathlib.Path,
-    key: str | bytes,
-) -> Package:
-    """Writes a run's bundle signed, with the record binding it.
+        Returns:
+            The signed record, also written to `RECORD` in `directory`.
 
-    Args:
-        run: A run trained from the preparer's rows.
-        origin: The preparer the run was trained from.
-        directory: The package directory; it must not exist.
-        key: Non-empty key that signs the bundle and the record.
-
-    Returns:
-        The signed record, also written to `RECORD` in `directory`.
-
-    Raises:
-        InputError: If the key is empty, the directory exists, or the
-            bundle does not read exactly the preparer's features.
-    """
-    if not key:
-        raise errors.InputError("signing key must not be empty")
-    root = pathlib.Path(directory)
-    if root.exists():
-        raise errors.InputError(f"package directory already exists: {root}")
-    names = tuple(origin.features(origin.samples[:1]).feature_names)
-    if tuple(run.bundle.features) != names:
-        raise errors.InputError(
-            "the run's bundle does not read the preparer's features",
-            {"bundle": list(run.bundle.features), "features": list(names)},
+        Raises:
+            InputError: If the key is empty, the directory exists, or the
+                bundle does not read exactly the preparer's features.
+        """
+        if not key:
+            raise errors.InputError("signing key must not be empty")
+        root = pathlib.Path(directory)
+        if root.exists():
+            raise errors.InputError(f"package directory already exists: {root}")
+        names = tuple(origin.features(origin.samples[:1]).feature_names)
+        if tuple(run.bundle.features) != names:
+            raise errors.InputError(
+                "the run's bundle does not read the preparer's features",
+                {"bundle": list(run.bundle.features), "features": list(names)},
+            )
+        written = run.bundle.save(root / BUNDLE, key)
+        digests = {"dataset": origin.digest, "bundle": cls.fingerprint(written)}
+        unsigned = cls(
+            modality=origin.modality.value,
+            digests=digests,
+            names=names,
+            signature="0" * dossier.SHA256,
         )
-    written = run.bundle.save(root / BUNDLE, key)
-    digests = {"dataset": origin.digest, "bundle": fingerprint(written)}
-    unsigned = Package(
-        modality=origin.modality.value,
-        digests=digests,
-        names=names,
-        signature="0" * dossier.SHA256,
-    )
-    package = dataclasses.replace(
-        unsigned, signature=signing.Signer(key=key).mac(unsigned.preimage())
-    )
-    (root / RECORD).write_text(
-        json.dumps(package.record(), indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-        newline="\n",
-    )
-    return package
+        package = dataclasses.replace(
+            unsigned, signature=signing.Signer(key=key).mac(unsigned.preimage())
+        )
+        (root / RECORD).write_text(
+            json.dumps(package.encode(), indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+        logger.info(
+            "sealed a %s package of %d features", package.modality, len(names)
+        )
+        return package
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Model:
     """A verified modality package that predicts from raw samples.
 
@@ -342,7 +327,7 @@ class Model:
         Args:
             origin: The preparer for new samples; its modality and features
                 must be the package's.
-            directory: The package directory `seal` wrote.
+            directory: The package directory `Package.seal` wrote.
             key: The key the record and the bundle were signed with.
 
         Returns:
@@ -363,7 +348,7 @@ class Model:
             raise errors.InputError(
                 "adapter features do not match the package's"
             )
-        if fingerprint(root / BUNDLE) != package.digests["bundle"]:
+        if Package.fingerprint(root / BUNDLE) != package.digests["bundle"]:
             raise errors.InputError("bundle manifest does not match package")
         loaded = bundle.Bundle.load(root / BUNDLE, signing_key=key)
         if tuple(loaded.features) != package.names:
@@ -395,10 +380,22 @@ class Model:
             One row per sample, in the package's feature order.
 
         Raises:
-            InputError: If there is no sample or the preparer's features
-                differ from the package's.
+            InputError: If there is no sample, the matrix does not have one
+                row per sample, or the preparer's features differ from the
+                package's.
         """
-        frame = tabulate(self.adapter, samples)
+        values = tuple(samples)
+        if not values:
+            raise errors.InputError("samples must not be empty")
+        matrix = self.adapter.features(values)
+        if numpy.shape(matrix.values)[0] != len(values):
+            raise errors.InputError(
+                "the feature matrix needs one row per sample"
+            )
+        frame = pandas.DataFrame(
+            numpy.asarray(matrix.values, dtype=numpy.float64),
+            columns=list(matrix.feature_names),
+        )
         if tuple(frame.columns) != self.names:
             raise errors.InputError(
                 "new sample feature schema does not match package"
@@ -458,7 +455,4 @@ __all__ = [
     "Model",
     "Origin",
     "Package",
-    "fingerprint",
-    "seal",
-    "tabulate",
 ]

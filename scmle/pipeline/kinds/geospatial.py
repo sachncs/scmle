@@ -13,6 +13,7 @@ declared group.
 The kind is experimental for the reasons in `REASONS`.
 """
 
+import logging
 import pathlib
 
 import numpy
@@ -26,6 +27,8 @@ from scmle.data.modalities.geospatial import tables
 from scmle.data.readers import streaming
 from scmle.pipeline import pricing
 from scmle.pipeline.kinds import rows
+
+logger = logging.getLogger(__name__)
 
 PARSE = 3e-4
 """Seconds to read and measure one feature: observed at 2.3e-5 s for a point
@@ -205,6 +208,9 @@ class Geospatial(rows.Rows):
                 "; the blocks are smaller than the range, so held-out "
                 "scores may be optimistic"
             )
+        logger.info(
+            "spatial blocks of side %g: %d blocks", side, len(set(places))
+        )
         return list(places), note
 
     def cost(
