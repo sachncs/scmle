@@ -22,19 +22,27 @@ A slot whose run could not start because another run holds the workflow is
 `deferred` and stays due for the next tick.
 """
 
+import abc
 import dataclasses
 import json
+import logging
 from typing import Any
+from typing import ClassVar
 
 from scmle.contracts import errors
 from scmle.storage import objectstore
 from scmle.workflow import definition
 import scmle.workflow.executor
 
+logger = logging.getLogger(__name__)
+
+# The `skip` policy still runs a slot this late, as a fraction of the
+# interval: a tick that wakes within a tenth of an interval of its slot is
+# on time, anything later is a missed slot.
 GRACE_FRACTION = 0.1
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Tick:
     """What one tick did.
 
@@ -61,6 +69,110 @@ class Tick:
         }
 
 
+class Catchup(abc.ABC):
+    """A backfill policy: which due slots a tick runs.
+
+    Each subclass handles one `definition.Backfill` token and registers
+    itself under it.
+
+    Attributes:
+        schedule: The schedule whose slots are chosen.
+    """
+
+    kinds: ClassVar[dict[definition.Backfill, type["Catchup"]]] = {}
+
+    def __init_subclass__(cls, *, token: definition.Backfill) -> None:
+        """Registers a policy under its token.
+
+        Args:
+            token: The `backfill` value the policy handles.
+        """
+        super().__init_subclass__()
+        Catchup.kinds[token] = cls
+
+    def __init__(self, schedule: definition.Schedule) -> None:
+        """Initializes the policy.
+
+        Args:
+            schedule: The schedule whose slots are chosen.
+        """
+        self.schedule = schedule
+
+    @classmethod
+    def of(cls, schedule: definition.Schedule) -> "Catchup":
+        """Builds the policy a schedule declares.
+
+        Args:
+            schedule: The schedule.
+
+        Returns:
+            The policy registered under the schedule's `backfill`.
+        """
+        return cls.kinds[schedule.backfill](schedule)
+
+    @abc.abstractmethod
+    def choose(self, slots: list[float], now: float) -> list[float]:
+        """Picks the slots to run.
+
+        Args:
+            slots: The due slots, oldest first.
+            now: Current time in epoch seconds.
+
+        Returns:
+            The slots to run, oldest first; the rest are missed.
+        """
+
+
+class Burst(Catchup, token=definition.Backfill.RUN_ALL):
+    """Runs every due slot in order, up to the schedule's `burst`."""
+
+    def choose(self, slots: list[float], now: float) -> list[float]:  # noqa: ARG002 -- Catchup.choose
+        """Picks the oldest due slots, up to `burst` of them.
+
+        Args:
+            slots: The due slots, oldest first.
+            now: Unused: every due slot counts.
+
+        Returns:
+            The first `burst` slots.
+        """
+        return slots[: self.schedule.burst]
+
+
+class Latest(Catchup, token=definition.Backfill.LATEST_ONLY):
+    """Runs the newest due slot."""
+
+    def choose(self, slots: list[float], now: float) -> list[float]:  # noqa: ARG002 -- Catchup.choose
+        """Picks the newest due slot.
+
+        Args:
+            slots: The due slots, oldest first.
+            now: Unused: the newest slot runs however late.
+
+        Returns:
+            The newest slot, or nothing when none is due.
+        """
+        return slots[-1:]
+
+
+class Grace(Catchup, token=definition.Backfill.SKIP):
+    """Runs the newest due slot only while it is within the grace period."""
+
+    def choose(self, slots: list[float], now: float) -> list[float]:
+        """Picks the newest due slot if it is no older than the grace period.
+
+        Args:
+            slots: The due slots, oldest first.
+            now: Current time in epoch seconds.
+
+        Returns:
+            The newest slot when ``now`` is within `GRACE_FRACTION` of an
+            interval of it, otherwise nothing.
+        """
+        grace = self.schedule.interval * GRACE_FRACTION
+        return [slot for slot in slots[-1:] if now - slot <= grace]
+
+
 class Scheduler:
     """Drives a scheduled workflow through an executor.
 
@@ -69,6 +181,7 @@ class Scheduler:
         schedule: The workflow's schedule.
         store: Where the scheduler keeps its position.
         key: Object key of the scheduler's state.
+        catchup: The schedule's backfill policy.
     """
 
     def __init__(
@@ -91,6 +204,7 @@ class Scheduler:
         self.schedule: definition.Schedule = workflow.schedule
         self.store = store
         self.key = f"workflows/{workflow.name}/schedule/state.json"
+        self.catchup = Catchup.of(workflow.schedule)
 
     def load(self) -> float | None:
         """Reads the newest slot already dealt with.
@@ -153,14 +267,7 @@ class Scheduler:
         """
         now = executor.clock()
         slots = self.due(now)
-        policy = self.schedule.backfill
-        grace = self.schedule.interval * GRACE_FRACTION
-        if policy is definition.Backfill.RUN_ALL:
-            chosen = slots[: self.schedule.burst]
-        elif policy is definition.Backfill.LATEST_ONLY:
-            chosen = slots[-1:]
-        else:
-            chosen = [s for s in slots[-1:] if now - s <= grace]
+        chosen = self.catchup.choose(slots, now)
         missed = [s for s in slots if s not in chosen]
         ran: list[tuple[float, str]] = []
         deferred: list[float] = []
@@ -172,6 +279,7 @@ class Scheduler:
                 scmle.workflow.executor.CapacityError,
             ):
                 # handled: slot recorded as deferred
+                logger.info("slot %d deferred: the workflow is busy", slot)
                 deferred.append(slot)
                 break
             ran.append((slot, record["state"]))
@@ -182,4 +290,13 @@ class Scheduler:
             settled = [s for s in slots if s < deferred[0]]
             if settled:
                 self.save(settled[-1], {"ran": progressed, "missed": missed})
-        return Tick(tuple(ran), tuple(missed), tuple(deferred))
+        logger.info(
+            "schedule %s: %d slots ran, %d missed, %d deferred",
+            self.workflow.name,
+            len(ran),
+            len(missed),
+            len(deferred),
+        )
+        return Tick(
+            ran=tuple(ran), missed=tuple(missed), deferred=tuple(deferred)
+        )

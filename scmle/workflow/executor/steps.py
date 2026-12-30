@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 import functools
+import logging
 from typing import Any
 from typing import TypeGuard
 
@@ -10,8 +11,9 @@ from scmle.runtime import retry
 from scmle.workflow import definition
 from scmle.workflow.executor import context
 from scmle.workflow.executor import heartbeat
-from scmle.workflow.executor import records
 from scmle.workflow.executor import status
+
+logger = logging.getLogger(__name__)
 
 # Retries for writing a step's success record after the handler succeeded:
 # store writes only, never the handler (ERR-7). Policy: three attempts over
@@ -20,49 +22,52 @@ WRITES = retry.Retries(
     attempts=3, base_delay_seconds=1.0, factor=2.0, max_delay_seconds=4.0
 )
 
-
-def ledger(saved: Mapping[str, Any] | None) -> list[float]:
-    """The spend of a step's earlier attempts in this run, one per attempt.
-
-    The record's `spend` list only grows: a re-run step starts from it, so
-    what a failed attempt spent stays in the run's tally even when the
-    drive dies before it writes the run record (STG-12). A record written
-    before the list existed counts as one attempt of its `cost`.
-
-    Args:
-        saved: The step's stored record, or None.
-
-    Returns:
-        A new list of the spend of every earlier attempt.
-    """
-    if saved is None:
-        return []
-    if "spend" in saved:
-        return [float(amount) for amount in saved["spend"]]
-    return [float(saved["cost"])] if "cost" in saved else []
-
-
-def done(
-    saved: Mapping[str, Any] | None, key: str
-) -> TypeGuard[Mapping[str, Any]]:
-    """Whether a step already succeeded under the same idempotency key.
-
-    Args:
-        saved: The step's stored record, or None.
-        key: The idempotency key of this attempt.
-
-    Returns:
-        True when the record is a success under `key`.
-    """
-    return (
-        saved is not None
-        and saved["state"] == status.Phase.SUCCEEDED
-        and saved["idempotency_key"] == key
-    )
+# Characters a failed attempt keeps of a non-framework error's text: enough
+# for the exception line and a short message, short enough that a record
+# never carries a library's multi-kilobyte dump or a row echoed in it.
+CUT = 300
 
 
 class Steps(heartbeat.Heartbeat):
     """Runs one step with its retries and records what it did."""
+
+    @staticmethod
+    def ledger(saved: Mapping[str, Any] | None) -> list[float]:
+        """The spend of a step's earlier attempts in this run, one per attempt.
+
+        The record's `spend` list only grows: a re-run step starts from it, so
+        what a failed attempt spent stays in the run's tally even when the
+        drive dies before it writes the run record (STG-12). A record that
+        never ran an attempt (skipped, waiting) has no list and no spend.
+
+        Args:
+            saved: The step's stored record, or None.
+
+        Returns:
+            A new list of the spend of every earlier attempt.
+        """
+        if saved is None:
+            return []
+        return [float(amount) for amount in saved.get("spend", ())]
+
+    @staticmethod
+    def done(
+        saved: Mapping[str, Any] | None, key: str
+    ) -> TypeGuard[Mapping[str, Any]]:
+        """Whether a step already succeeded under the same idempotency key.
+
+        Args:
+            saved: The step's stored record, or None.
+            key: The idempotency key of this attempt.
+
+        Returns:
+            True when the record is a success under `key`.
+        """
+        return (
+            saved is not None
+            and saved["state"] == status.Phase.SUCCEEDED
+            and saved["idempotency_key"] == key
+        )
 
     def key(
         self,
@@ -81,12 +86,12 @@ class Steps(heartbeat.Heartbeat):
             The hex digest of the run id, step name, parameters and the digests
             of the upstream outputs.
         """
-        return records.distill(
+        return self.distill(
             [
                 run_id,
                 step.name,
                 dict(step.parameters),
-                {k: records.distill(v) for k, v in sorted(upstream.items())},
+                {k: self.distill(v) for k, v in sorted(upstream.items())},
             ]
         )
 
@@ -123,7 +128,7 @@ class Steps(heartbeat.Heartbeat):
         """Records a failed attempt.
 
         A framework error keeps its whole text in a failed attempt; any other
-        is cut to 300 characters. ERR-20: an InputError was a bare ValueError
+        is cut to `CUT` characters. ERR-20: an InputError was a bare ValueError
         (or TypeError, RuntimeError) and is still cut like one. A retryable
         attempt keeps its whole text.
 
@@ -142,7 +147,7 @@ class Steps(heartbeat.Heartbeat):
             not isinstance(error, errors.ScmleError)
             or isinstance(error, errors.InputError)
         ):
-            text = text[:300]
+            text = text[:CUT]
         attempts.append(
             {
                 "attempt": attempt,
@@ -160,7 +165,7 @@ class Steps(heartbeat.Heartbeat):
         attempt: int,
         key: str,
         upstream: Mapping[str, Mapping[str, Any]],
-        run_spent: float,
+        accrued: float,
     ) -> context.Context:
         """Builds what the handler sees for one attempt, timed from now.
 
@@ -170,21 +175,21 @@ class Steps(heartbeat.Heartbeat):
             attempt: The attempt number, from 1.
             key: The step's idempotency key.
             upstream: Outputs of the steps it depends on, by step name.
-            run_spent: Cost of the run before this attempt.
+            accrued: Cost of the run before this attempt.
 
         Returns:
             The context of the attempt.
         """
         return context.Context(
-            run_id,
-            step,
-            attempt,
-            key,
-            upstream,
-            self.store,
-            self.timer(),
-            self.timer,
-            accrued=run_spent,
+            run=run_id,
+            step=step,
+            attempt=attempt,
+            key=key,
+            upstream=upstream,
+            store=self.store,
+            started=self.timer(),
+            clock=self.timer,
+            accrued=accrued,
             budget=self.workflow.budget,
         )
 
@@ -231,7 +236,7 @@ class Steps(heartbeat.Heartbeat):
         run_id: str,
         step: definition.Step,
         upstream: Mapping[str, Mapping[str, Any]],
-        run_spent: float,
+        accrued: float,
     ) -> context.Outcome:
         """Runs one step with its retries.
 
@@ -243,7 +248,7 @@ class Steps(heartbeat.Heartbeat):
             run_id: The run.
             step: The step.
             upstream: Outputs of the steps it depends on, by step name.
-            run_spent: Cost of the run before this step.
+            accrued: Cost of the run before this step.
 
         Returns:
             The final step state value, the handler's outputs (empty on failure)
@@ -252,14 +257,15 @@ class Steps(heartbeat.Heartbeat):
         """
         key = self.key(run_id, step, upstream)
         saved = self.step(run_id, step.name)
-        if done(saved, key):
+        if self.done(saved, key):
+            logger.info("step %s already succeeded under its key", step.name)
             return status.Phase.SUCCEEDED.value, saved["outputs"], 0.0
         handler = self.handlers[step.name]
         attempts: list[Mapping[str, Any]] = []
-        earlier = len(spend := ledger(saved))
-        last_error = ""
+        earlier = len(spend := self.ledger(saved))
+        reason = ""
         for attempt in range(1, step.retries.attempts + 1):
-            spent = run_spent + sum(spend[earlier:])
+            spent = accrued + sum(spend[earlier:])
             current = self.begin(run_id, step, attempt, key, upstream, spent)
             self.stash(
                 run_id,
@@ -277,14 +283,17 @@ class Steps(heartbeat.Heartbeat):
                 # handled: transient error saved in attempts and retried; FAILED
                 # step record
                 spend.append(round(current.spent, 6))
-                last_error = self.note(attempts, attempt, error, "retryable")
+                reason = self.note(attempts, attempt, error, "retryable")
+                logger.warning(
+                    "step %s attempt %d failed transiently", step.name, attempt
+                )
                 if attempt < step.retries.attempts:
                     self.sleep(step.retries.delay(attempt))
             except Exception as error:  # noqa: BLE001 -- handler boundary
                 # handled: handler exception saved in attempts; step recorded
                 # FAILED with error, its text cut by `note`.
                 spend.append(round(current.spent, 6))
-                last_error = self.note(attempts, attempt, error, "failed")
+                reason = self.note(attempts, attempt, error, "failed")
                 break
             else:
                 spend.append(round(current.spent, 6))
@@ -295,13 +304,16 @@ class Steps(heartbeat.Heartbeat):
                     result,
                     sum(spend[earlier:]),
                 )
+        logger.info(
+            "step %s failed after %d attempts", step.name, len(attempts)
+        )
         self.stash(
             run_id,
             step,
             status.Phase.FAILED,
             idempotency_key=key,
             attempts=attempts,
-            error=last_error,
+            error=reason,
             spend=spend,
             cost=round(sum(spend), 6),
         )
