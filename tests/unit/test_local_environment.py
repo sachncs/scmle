@@ -137,7 +137,7 @@ def test_the_lock_matches_the_project_dependencies():
     )["project"]["dependencies"]
     lock = (ROOT / "deploy" / "requirements.lock").read_text(encoding="utf-8")
     for requirement in project:
-        name = re.split(r"[<>=;\s]", requirement)[0].lower().replace("_", "-")
+        name = re.split(r"[\[<>=;\s]", requirement)[0].lower().replace("_", "-")
         if name == "psutil":
             continue  # win32 only: the lock keeps its marker
         assert f"\n{name}==" in "\n" + lock, name
@@ -171,7 +171,7 @@ def test_the_object_store_round_trips_and_checks_digests(tmp_path):
     try:
         data = b"model bytes"
         etag = mocks.deposit(store.address, "models/a/b.bin", data)
-        assert etag == provenance.checksum(data)
+        assert etag == provenance.Digest.of(data)
         assert mocks.download(store.address, "models/a/b.bin", etag) == data
         with pytest.raises(errors.ArtifactError, match="does not match"):
             mocks.download(
@@ -297,12 +297,12 @@ def test_a_folder_survives_the_object_store_round_trip(tmp_path):
     store = mocks.Depot(tmp_path / "store")
     store.start()
     try:
-        etags = demo.sync(store.address, source, "svc/v1")
+        etags = demo.Endpoint(base=store.address).sync(source, "svc/v1")
         target = tmp_path / "target"
-        demo.download(store.address, "svc/v1", etags, target)
+        demo.Endpoint(base=store.address).download("svc/v1", etags, target)
         assert (target / "model" / "a.bin").read_bytes() == b"abc"
         etags["serve.py"] = "sha256:" + "3" * 64
         with pytest.raises(errors.ArtifactError):
-            demo.download(store.address, "svc/v1", etags, target)
+            demo.Endpoint(base=store.address).download("svc/v1", etags, target)
     finally:
         store.stop()
