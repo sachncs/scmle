@@ -1336,7 +1336,7 @@
 # scmle.runners.checkpoint.Condition.ABSENT: one word: structure.compound counts every all-caps name as compound
 # scmle.runners.checkpoint.Condition.CORRUPT: one word: structure.compound counts every all-caps name as compound
 # scmle.runners.checkpoint.Condition.LOADED: one word: structure.compound counts every all-caps name as compound
-# scmle.runners.local.Container.MOUNT: one word: structure.compound counts every all-caps name as compound
+# scmle.runners.spawn.Container.MOUNT: one word: structure.compound counts every all-caps name as compound
 # scmle.storage.conformance.Conformance.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
 # scmle.storage.stores.SqliteExperimentStore.COLUMNS: one word: structure.compound counts every all-caps name as compound
 # scmle.trail.chain.Verification.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
