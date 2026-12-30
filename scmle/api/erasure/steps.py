@@ -369,7 +369,8 @@ class Table:
         Raises:
             InputError: If no format reads the suffix.
         """
-        for kind in (Table, *cls.formats):
+        kinds: list[type[Table]] = [Table, *cls.formats]
+        for kind in kinds:
             if path.name.lower().endswith(kind.suffixes):
                 return kind()
         logger.debug("refused a source of unknown format: %s", path.suffix)
