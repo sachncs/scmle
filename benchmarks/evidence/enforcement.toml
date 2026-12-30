@@ -284,8 +284,8 @@ test = "tests/unit/test_security_service.py::test_no_unauthenticated_server_can_
 falsifies = "a server binds beyond loopback without a gateway"
 [[probe.edit]]
 path = "scmle/security/access.py"
-old = "    if gateway is None and not local(host):"
-new = "    if False:"
+old = "        if gateway is None and not self.local():"
+new = "        if False:"
 
 [[probe]]
 doc = "docs/WHEN_THINGS_GO_WRONG.md"
@@ -297,7 +297,7 @@ falsifies = "one never-list action (signing an attestation) runs without one"
 path = "scmle/governance/never_list.py"
 old = '''        self.require(action, detail, scope, proposed_default)
         return do()'''
-new = '''        if action is not Forbidden.SELF_ATTEST:
+new = '''        if action is not Forbidden.ATTEST:
             self.require(action, detail, scope, proposed_default)
         return do()'''
 
@@ -759,8 +759,8 @@ test = "tests/unit/test_security_service.py::test_no_unauthenticated_server_can_
 falsifies = "a server binds beyond loopback without a gateway"
 [[probe.edit]]
 path = "scmle/security/access.py"
-old = "    if gateway is None and not local(host):"
-new = "    if False:"
+old = "        if gateway is None and not self.local():"
+new = "        if False:"
 
 [[probe]]
 doc = "website/src/pages/docs/threat-model.astro"

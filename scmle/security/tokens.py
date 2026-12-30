@@ -1,53 +1,45 @@
-"""Bearer-token verification: JWT with HS256 or RS256, key ids and rotation.
+"""Bearer-token keys: JWK keys for HS256 or RS256, key sets and revocations.
 
-Only the standard library is used. HS256 is an HMAC; RS256 is verified with
-the RSASSA-PKCS1-v1_5 check of RFC 8017 (public exponentiation and an exact
-comparison with the encoded digest), so only public keys are ever needed to
-verify. Tokens are refused unless every one of these holds:
+Only the standard library is used. HS256 is an HMAC (`Symmetric`); RS256 is
+verified with the RSASSA-PKCS1-v1_5 check of RFC 8017 (`Rsa`: public
+exponentiation and an exact comparison with the encoded digest), so only
+public keys are ever needed to verify. A key is valid from `activation` to
+`expires`; a retired key is rotated out by setting its `expires`. A key set
+(`Keystore`) is replaced as a whole on rotation, and `Revocations` lists the
+tokens, subjects and keys no longer accepted. `scmle.security.jwt`
+checks a token against both.
 
-* the header names an allowed algorithm (never `none`) and a `kid`;
-* the `kid` names a key in the key set, the key's algorithm equals the
-  header's (no algorithm confusion) and the key is inside its validity window
-  (`not_before` to `expires`); a retired key is rotated out by setting its
-  `expires`, so tokens signed with it stop verifying then;
-* the signature is correct;
-* `iss` and `aud` match, `sub` is present, `exp` is in the future and `nbf` /
-  `iat` are not in the future (a small leeway is allowed);
-* the token, its `jti` or its subject is not revoked;
-* a key bound to a tenant (the JWK field `tenant`) verifies only tokens
-  whose tenant claim names that tenant, so a token cannot be carried from
-  one tenant to another even where a key was wrongly shared.
-
-The failure reason is a short code for the audit log; the caller is never
-told which check failed (see `scmle.security.access`).
+The failure codes below name the check a token failed, for the audit log
+only; the caller is never told which check failed (see
+`scmle.security.access`).
 """
 
+import abc
 import base64
 import binascii
-from collections.abc import Callable
 from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
 import hashlib
 import hmac
 import json
+import logging
 import pathlib
-import time
 from typing import Any
+from typing import ClassVar
 from typing import Self
 
 from scmle.contracts import errors
 
+logger = logging.getLogger(__name__)
+
 HS256 = "HS256"
 RS256 = "RS256"
 ALGORITHMS = (HS256, RS256)
-MAX_TOKEN_BYTES = 8192
 MIN_RSA_BITS = 2048
 MIN_HMAC_BYTES = 32
 MAX_KID_LENGTH = 128
 MIN_RSA_EXPONENT = 3
-TOKEN_PARTS = 3  # header, payload and signature
-DEFAULT_LEEWAY_SECONDS = 30.0
 SHA256_DIGEST_INFO = bytes.fromhex("3031300d060960864801650304020105000420")
 
 # Failure codes (audit reasons).
@@ -88,84 +80,109 @@ class TokenError(errors.ScmleError):
         self.reason = reason
 
 
-def unbase(text: str) -> bytes:
-    """Decodes one base64url segment; padding is optional.
+class Segment(str):
+    """One base64url segment of a compact token; padding is optional."""
 
-    Args:
-        text: The segment.
+    __slots__ = ()
 
-    Returns:
-        The decoded bytes.
+    def __new__(cls, text: object) -> Self:
+        """Wraps the text of a segment.
 
-    Raises:
-        TokenError: If the segment is not base64url.
-    """
-    try:
-        padded = text + "=" * (-len(text) % 4)
-        return base64.urlsafe_b64decode(padded.encode("ascii"))
-    except (binascii.Error, UnicodeError, ValueError) as error:
-        raise TokenError(MALFORMED) from error
+        Args:
+            text: The segment's text.
+
+        Returns:
+            The segment.
+
+        Raises:
+            TokenError: `malformed` if `text` is not a string.
+        """
+        if not isinstance(text, str):
+            raise TokenError(MALFORMED)
+        return super().__new__(cls, text)
+
+    @classmethod
+    def pack(cls, raw: bytes) -> Self:
+        """Encodes bytes as an unpadded base64url segment.
+
+        Args:
+            raw: The bytes.
+
+        Returns:
+            The segment.
+        """
+        return cls(base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii"))
+
+    def decode(self) -> bytes:  # type: ignore[override]
+        """Decodes the segment.
+
+        Returns:
+            The decoded bytes.
+
+        Raises:
+            TokenError: If the segment is not base64url.
+        """
+        try:
+            padded = self + "=" * (-len(self) % 4)
+            return base64.urlsafe_b64decode(padded.encode("ascii"))
+        except (binascii.Error, UnicodeError, ValueError) as error:
+            raise TokenError(MALFORMED) from error
+
+    def number(self) -> int:
+        """Decodes the segment as a big-endian unsigned integer.
+
+        Returns:
+            The integer.
+
+        Raises:
+            TokenError: If the segment is not base64url.
+        """
+        return int.from_bytes(self.decode(), "big")
 
 
-def pack(raw: bytes) -> str:
-    """Encodes bytes as an unpadded base64url segment.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Key(abc.ABC):
+    """One key that may verify tokens; a subclass per algorithm.
 
-    Args:
-        raw: The bytes.
-
-    Returns:
-        The segment.
-    """
-    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
-
-
-def unpack(text: str) -> int:
-    """Decodes a big-endian unsigned integer from a base64url segment.
-
-    Args:
-        text: The segment.
-
-    Returns:
-        The integer. The `TokenError` that `unbase` raises for a
-        segment that is not base64url is not caught.
-    """
-    return int.from_bytes(unbase(text), "big")
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class Key:
-    """One key that may verify tokens.
+    Each subclass registers itself under its `algorithm`, and names the JWK
+    key type (`kty`) it is read from.
 
     Attributes:
+        kinds: Each key class by the algorithm it verifies.
+        algorithm: The algorithm a subclass verifies.
+        kty: The JWK key type a subclass is read from.
         kid: Key id named by token headers.
-        algorithm: `HS256` or `RS256`.
-        secret: HMAC secret (HS256 only).
-        modulus: RSA modulus (RS256 only).
-        exponent: RSA public exponent (RS256 only).
         activation: Epoch seconds before which the key is not yet valid.
         expires: Epoch seconds from which the key no longer verifies.
         tenant: The one tenant whose tokens the key may verify, or None for
             a key not bound to a tenant.
     """
 
+    kinds: ClassVar[dict[str, type["Key"]]] = {}
+    algorithm: ClassVar[str]
+    kty: ClassVar[str]
+
     kid: str
-    algorithm: str
-    secret: bytes = b""
-    modulus: int = 0
-    exponent: int = 0
     activation: float | None = None
     expires: float | None = None
     tenant: str | None = None
 
+    def __init_subclass__(cls, **options: Any) -> None:
+        """Registers a key class under its algorithm.
+
+        Args:
+            **options: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**options)
+        Key.kinds[cls.algorithm] = cls
+
     def __post_init__(self) -> None:
-        """Validates the key id, algorithm and key material.
+        """Validates the key id, tenant and key material.
 
         Raises:
             ConfigError: If the `kid` is empty or over 128 characters, the
-                algorithm is not `HS256` or `RS256`, an HS256 secret is under
-                32 bytes, an RS256 modulus is under 2048 bits, or the RSA
-                exponent is even or below 3, or the tenant is given but is
-                not a non-empty string.
+                tenant is given but is not a non-empty string, or the key
+                material is too weak (`check`).
         """
         if not self.kid or len(self.kid) > MAX_KID_LENGTH:
             raise errors.ConfigError("a key needs a kid of 1-128 characters")
@@ -174,25 +191,46 @@ class Key:
             raise errors.ConfigError(
                 "a key's tenant must be a non-empty string"
             )
-        if self.algorithm == HS256:
-            if len(self.secret) < MIN_HMAC_BYTES:
-                raise errors.ConfigError(
-                    f"an HS256 secret needs at least {MIN_HMAC_BYTES} bytes"
-                )
-        elif self.algorithm == RS256:
-            if self.modulus.bit_length() < MIN_RSA_BITS:
-                raise errors.ConfigError(
-                    f"an RS256 modulus needs at least {MIN_RSA_BITS} bits"
-                )
-            if self.exponent < MIN_RSA_EXPONENT or self.exponent % 2 == 0:
-                raise errors.ConfigError("the RSA exponent must be odd, >= 3")
-        else:
-            raise errors.ConfigError(
-                f"algorithm must be one of {ALGORITHMS}, not {self.algorithm!r}"
-            )
+        self.check()
 
     @classmethod
-    def jwk(cls, entry: Mapping[str, Any]) -> Self:
+    def kind(cls, algorithm: object) -> type["Key"]:
+        """Looks up the key class of an algorithm.
+
+        Args:
+            algorithm: The algorithm's name, such as a token header's `alg`.
+
+        Returns:
+            The key class verifying it.
+
+        Raises:
+            ConfigError: If no key class verifies `algorithm`.
+        """
+        found = cls.kinds.get(algorithm) if isinstance(algorithm, str) else None
+        if found is None:
+            raise errors.ConfigError(
+                f"algorithm must be one of {ALGORITHMS}, not {algorithm!r}"
+            )
+        return found
+
+    @staticmethod
+    def instant(value: Any) -> float | None:
+        """Converts a validity bound to a float unless it is absent.
+
+        Args:
+            value: A number or None.
+
+        Returns:
+            The float, or None when `value` is None.
+
+        Raises:
+            ValueError: If `value` is not a number.
+            TypeError: If `value` cannot be converted to a float.
+        """
+        return None if value is None else float(value)
+
+    @classmethod
+    def jwk(cls, entry: Mapping[str, Any]) -> "Key":
         """Builds a key from a JWK object.
 
         `kty` `oct` (field `k`) gives HS256, `RSA` (fields `n`, `e`) gives
@@ -215,23 +253,52 @@ class Key:
             kid = str(entry["kid"])
             kind = entry["kty"]
             window: dict[str, Any] = {
-                "activation": coerce(entry.get("nbf")),
-                "expires": coerce(entry.get("exp")),
+                "activation": cls.instant(entry.get("nbf")),
+                "expires": cls.instant(entry.get("exp")),
                 "tenant": entry.get("tenant"),
             }
-            if kind == "oct":
-                return cls(kid, HS256, secret=unbase(entry["k"]), **window)
-            if kind == "RSA":
-                return cls(
-                    kid,
-                    RS256,
-                    modulus=unpack(entry["n"]),
-                    exponent=unpack(entry["e"]),
-                    **window,
-                )
+            for member in cls.kinds.values():
+                if member.kty == kind:
+                    return member(kid=kid, **member.material(entry), **window)
         except (KeyError, TypeError, ValueError, TokenError) as error:
             raise errors.ConfigError("malformed JWK entry") from error
         raise errors.ConfigError(f"unsupported JWK type {kind!r}")
+
+    @classmethod
+    @abc.abstractmethod
+    def material(cls, entry: Mapping[str, Any]) -> dict[str, Any]:
+        """Reads the key material of a JWK object.
+
+        Args:
+            entry: The JWK object.
+
+        Returns:
+            The key material fields of this key class.
+
+        Raises:
+            KeyError: If a key field is missing.
+            TokenError: If a key field is not base64url.
+        """
+
+    @abc.abstractmethod
+    def check(self) -> None:
+        """Refuses key material too weak to verify tokens.
+
+        Raises:
+            ConfigError: If the key material is too weak.
+        """
+
+    @abc.abstractmethod
+    def verify(self, signing: bytes, signature: bytes) -> bool:
+        """Checks a signature.
+
+        Args:
+            signing: The signed bytes (`header.payload`).
+            signature: The signature bytes.
+
+        Returns:
+            True if `signature` is valid for `signing` under this key.
+        """
 
     def validate(self, now: float) -> None:
         """Raises if the key is outside its validity window.
@@ -248,19 +315,136 @@ class Key:
         if self.expires is not None and now >= self.expires:
             raise TokenError(KEY_EXPIRED)
 
-    def verify(self, signing_input: bytes, signature: bytes) -> bool:
-        """Checks a signature.
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Symmetric(Key):
+    """An HS256 key: an HMAC-SHA256 secret, read from a JWK of type `oct`.
+
+    Attributes:
+        secret: The HMAC secret.
+    """
+
+    algorithm: ClassVar[str] = HS256
+    kty: ClassVar[str] = "oct"
+
+    secret: bytes
+
+    @classmethod
+    def material(cls, entry: Mapping[str, Any]) -> dict[str, Any]:
+        """Reads the secret (field `k`) of a JWK object.
 
         Args:
-            signing_input: The signed bytes (`header.payload`).
+            entry: The JWK object.
+
+        Returns:
+            The `secret` field.
+
+        Raises:
+            KeyError: If `k` is missing.
+            TokenError: If `k` is not base64url.
+        """
+        return {"secret": Segment(entry["k"]).decode()}
+
+    def check(self) -> None:
+        """Refuses a secret shorter than `MIN_HMAC_BYTES`.
+
+        Raises:
+            ConfigError: If the secret is under 32 bytes.
+        """
+        if len(self.secret) < MIN_HMAC_BYTES:
+            raise errors.ConfigError(
+                f"an HS256 secret needs at least {MIN_HMAC_BYTES} bytes"
+            )
+
+    def verify(self, signing: bytes, signature: bytes) -> bool:
+        """Checks an HMAC-SHA256 signature in constant time.
+
+        Args:
+            signing: The signed bytes (`header.payload`).
             signature: The signature bytes.
 
         Returns:
-            True if `signature` is valid for `signing_input` under this key.
+            True if `signature` is valid for `signing` under this key.
         """
-        if self.algorithm == HS256:
-            expected = hmac.new(self.secret, signing_input, "sha256").digest()
-            return hmac.compare_digest(expected, signature)
+        expected = hmac.new(self.secret, signing, "sha256").digest()
+        return hmac.compare_digest(expected, signature)
+
+    def sign(self, claims: Mapping[str, Any]) -> str:
+        """Mints an HS256 token (for the local demo and for tests).
+
+        Args:
+            claims: The claims.
+
+        Returns:
+            The compact JWT, its header naming this key's `kid`.
+        """
+        header = {"alg": HS256, "typ": "JWT", "kid": self.kid}
+        body = ".".join(
+            Segment.pack(json.dumps(part, sort_keys=True).encode())
+            for part in (header, dict(claims))
+        )
+        signature = hmac.new(self.secret, body.encode("ascii"), "sha256")
+        return f"{body}.{Segment.pack(signature.digest())}"
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Rsa(Key):
+    """An RS256 public key, read from a JWK of type `RSA`.
+
+    Attributes:
+        modulus: The RSA modulus.
+        exponent: The RSA public exponent.
+    """
+
+    algorithm: ClassVar[str] = RS256
+    kty: ClassVar[str] = "RSA"
+
+    modulus: int
+    exponent: int
+
+    @classmethod
+    def material(cls, entry: Mapping[str, Any]) -> dict[str, Any]:
+        """Reads the modulus (field `n`) and exponent (`e`) of a JWK object.
+
+        Args:
+            entry: The JWK object.
+
+        Returns:
+            The `modulus` and `exponent` fields.
+
+        Raises:
+            KeyError: If `n` or `e` is missing.
+            TokenError: If `n` or `e` is not base64url.
+        """
+        return {
+            "modulus": Segment(entry["n"]).number(),
+            "exponent": Segment(entry["e"]).number(),
+        }
+
+    def check(self) -> None:
+        """Refuses a short modulus or a weak exponent.
+
+        Raises:
+            ConfigError: If the modulus is under 2048 bits, or the exponent
+                is even or below 3.
+        """
+        if self.modulus.bit_length() < MIN_RSA_BITS:
+            raise errors.ConfigError(
+                f"an RS256 modulus needs at least {MIN_RSA_BITS} bits"
+            )
+        if self.exponent < MIN_RSA_EXPONENT or self.exponent % 2 == 0:
+            raise errors.ConfigError("the RSA exponent must be odd, >= 3")
+
+    def verify(self, signing: bytes, signature: bytes) -> bool:
+        """Checks an RSASSA-PKCS1-v1_5 SHA-256 signature (RFC 8017).
+
+        Args:
+            signing: The signed bytes (`header.payload`).
+            signature: The signature bytes.
+
+        Returns:
+            True if `signature` is valid for `signing` under this key.
+        """
         width = (self.modulus.bit_length() + 7) // 8
         if len(signature) != width:
             return False
@@ -270,22 +454,10 @@ class Key:
         recovered = pow(value, self.exponent, self.modulus).to_bytes(
             width, "big"
         )
-        digest = hashlib.sha256(signing_input).digest()
+        digest = hashlib.sha256(signing).digest()
         padding = b"\xff" * (width - len(SHA256_DIGEST_INFO) - 32 - 3)
         expected = b"\x00\x01" + padding + b"\x00" + SHA256_DIGEST_INFO + digest
         return hmac.compare_digest(recovered, expected)
-
-
-def coerce(value: Any) -> float | None:
-    """Converts a value to a float unless it is absent.
-
-    Args:
-        value: A number or None.
-
-    Returns:
-        The float, or None when `value` is None.
-    """
-    return None if value is None else float(value)
 
 
 class Keystore:
@@ -376,7 +548,7 @@ class Revocations:
     Attributes:
         tokens: Revoked `jti` values.
         subjects: Revoked `sub` values.
-        key_ids: Revoked `kid` values.
+        keys: Revoked `kid` values.
     """
 
     def __init__(
@@ -411,15 +583,33 @@ class Revocations:
         """
         try:
             document = json.loads(pathlib.Path(path).read_text("utf-8"))
-            return cls(
-                document.get("tokens", ()),
-                document.get("subjects", ()),
-                document.get("key_ids", ()),
-            )
-        except (OSError, ValueError, AttributeError) as error:
+            return cls.decode(document)
+        except (OSError, ValueError, errors.ConfigError) as error:
             raise errors.ConfigError(
                 f"cannot read revocations {path}"
             ) from error
+
+    @classmethod
+    def decode(cls, document: Any) -> Self:
+        """Builds a list from a parsed revocation document.
+
+        Args:
+            document: The parsed JSON; an object with optional `tokens`,
+                `subjects` and `key_ids`.
+
+        Returns:
+            The list.
+
+        Raises:
+            ConfigError: If the document is not an object.
+        """
+        if not isinstance(document, dict):
+            raise errors.ConfigError("the revocation list is not an object")
+        return cls(
+            document.get("tokens", ()),
+            document.get("subjects", ()),
+            document.get("key_ids", ()),
+        )
 
     def revokes(
         self, header: Mapping[str, Any], claims: Mapping[str, Any]
@@ -438,279 +628,3 @@ class Revocations:
             or claims.get("sub") in self.subjects
             or (claims.get("jti") is not None and claims["jti"] in self.tokens)
         )
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class Principal:
-    """A verified caller.
-
-    Attributes:
-        subject: The token's `sub`.
-        tenant: The token's tenant claim if it is a non-empty string, else
-            None.
-        scopes: Granted scopes.
-        token: The token's `jti`, or None.
-        key_id: The key that verified it.
-        expires: Token expiry, epoch seconds.
-    """
-
-    subject: str
-    tenant: str | None
-    scopes: frozenset[str]
-    token: str | None
-    key_id: str
-    expires: float
-
-
-class Verifier:
-    """Verifies bearer tokens against a key set and a revocation list.
-
-    Attributes:
-        keys: Trusted keys; replace to rotate.
-        issuer: Required `iss`.
-        audience: Required member of `aud`.
-        revocations: A list, a callable returning the current list, or None.
-        claim: Name of the tenant claim.
-        leeway: Clock skew tolerated, in seconds.
-        clock: Source of epoch seconds.
-    """
-
-    def __init__(
-        self,
-        keys: Keystore,
-        issuer: str,
-        audience: str,
-        *,
-        revocations: Revocations | Callable[[], Revocations] | None = None,
-        claim: str = "tenant",
-        leeway_seconds: float = DEFAULT_LEEWAY_SECONDS,
-        clock: Callable[[], float] = time.time,
-    ) -> None:
-        """Initializes the verifier.
-
-        Args:
-            keys: Trusted keys. Replace `keys` to rotate.
-            issuer: Required `iss`.
-            audience: Required member of `aud`.
-            revocations: A list, or a callable returning the current list
-                (so a file can be re-read).
-            claim: Name of the tenant claim.
-            leeway_seconds: Clock skew tolerated on `exp`, `nbf`, `iat`.
-            clock: Source of epoch seconds (injectable for tests).
-
-        Raises:
-            ConfigError: If issuer or audience is empty or leeway negative.
-        """
-        if not issuer or not audience or leeway_seconds < 0:
-            raise errors.ConfigError(
-                "issuer and audience are required; leeway cannot be negative"
-            )
-        self.keys = keys
-        self.issuer = issuer
-        self.audience = audience
-        self.revocations = revocations
-        self.claim = claim
-        self.leeway = leeway_seconds
-        self.clock = clock
-
-    def denylist(self) -> Revocations | None:
-        """Returns the revocation list now in force.
-
-        Returns:
-            The list, or None if no revocations are configured.
-
-        Raises:
-            TokenError: `revocation_unavailable` if the callable raises
-                `ConfigError`.
-        """
-        if callable(self.revocations):
-            try:
-                return self.revocations()
-            except errors.ConfigError as error:
-                raise TokenError(REVOCATION_UNAVAILABLE) from error
-        return self.revocations
-
-    def verify(self, token: str) -> Principal:
-        """Verifies a token.
-
-        Args:
-            token: The compact JWT, without the `Bearer ` prefix.
-
-        Returns:
-            The verified caller.
-
-        Raises:
-            TokenError: If any check fails; `reason` names it.
-        """
-        if not token or len(token) > MAX_TOKEN_BYTES:
-            raise TokenError(MALFORMED)
-        parts = token.split(".")
-        if len(parts) != TOKEN_PARTS or not all(parts):
-            raise TokenError(MALFORMED)
-        header = self.parse(parts[0])
-        algorithm = header.get("alg")
-        kid = header.get("kid")
-        if algorithm not in ALGORITHMS:
-            raise TokenError(BAD_ALGORITHM)
-        if not isinstance(kid, str) or not kid:
-            raise TokenError(UNKNOWN_KEY)
-        key = self.keys.get(kid)
-        if key.algorithm != algorithm:
-            raise TokenError(BAD_ALGORITHM)
-        now = self.clock()
-        key.validate(now)
-        signing_input = f"{parts[0]}.{parts[1]}".encode("ascii", "replace")
-        if not key.verify(signing_input, unbase(parts[2])):
-            raise TokenError(BAD_SIGNATURE)
-        claims = self.parse(parts[1])
-        return self.admit(header, claims, key, now)
-
-    def parse(self, segment: str) -> dict[str, Any]:
-        """Parses a JSON object from a base64url segment.
-
-        Args:
-            segment: A token segment.
-
-        Returns:
-            The JSON object.
-
-        Raises:
-            TokenError: `malformed` if the segment is not a JSON object.
-        """
-        try:
-            value = json.loads(unbase(segment))
-        except (ValueError, UnicodeError) as error:
-            raise TokenError(MALFORMED) from error
-        if not isinstance(value, dict):
-            raise TokenError(MALFORMED)
-        return value
-
-    def admit(
-        self,
-        header: Mapping[str, Any],
-        claims: Mapping[str, Any],
-        key: Key,
-        now: float,
-    ) -> Principal:
-        """Checks the claims of a token whose signature is valid.
-
-        The checks run in order: issuer, audience, subject, expiry, `nbf` and
-        `iat`, then revocation.
-
-        Args:
-            header: The token's header.
-            claims: The token's claims.
-            key: The key that verified the signature.
-            now: Epoch seconds.
-
-        Returns:
-            The verified caller.
-
-        Raises:
-            TokenError: If the issuer or audience differs, `sub` or `exp` is
-                missing, `exp`, `nbf` or `iat` is not a number, the token is
-                expired or not yet valid, it is revoked, the revocation list
-                is unavailable, or the key is bound to a tenant the token
-                does not name.
-        """
-        if claims.get("iss") != self.issuer:
-            raise TokenError(BAD_ISSUER)
-        audience = claims.get("aud")
-        audiences = [audience] if isinstance(audience, str) else audience
-        if not isinstance(audiences, list) or self.audience not in audiences:
-            raise TokenError(BAD_AUDIENCE)
-        subject = claims.get("sub")
-        if not isinstance(subject, str) or not subject:
-            raise TokenError(MISSING_CLAIM, "sub")
-        expiry = quantify(claims, "exp")
-        if expiry is None:
-            raise TokenError(MISSING_CLAIM, "exp")
-        if now >= expiry + self.leeway:
-            raise TokenError(EXPIRED)
-        for name in ("nbf", "iat"):
-            value = quantify(claims, name)
-            if value is not None and value > now + self.leeway:
-                raise TokenError(NOT_YET_VALID, name)
-        revocations = self.denylist()
-        if revocations is not None and revocations.revokes(header, claims):
-            raise TokenError(REVOKED)
-        claimed = claims.get(self.claim)
-        tenant = claimed if isinstance(claimed, str) and claimed else None
-        if key.tenant is not None and tenant != key.tenant:
-            raise TokenError(WRONG_TENANT)
-        scopes = collect(claims)
-        return Principal(
-            subject=subject,
-            tenant=tenant,
-            scopes=scopes,
-            token=str(claims["jti"]) if "jti" in claims else None,
-            key_id=key.kid,
-            expires=float(expiry),
-        )
-
-
-def quantify(claims: Mapping[str, Any], name: str) -> float | None:
-    """Reads an optional numeric claim.
-
-    Args:
-        claims: The token's claims.
-        name: The claim name.
-
-    Returns:
-        The claim as a float, or None if absent.
-
-    Raises:
-        TokenError: `malformed` if the claim is not a number.
-    """
-    if name not in claims:
-        return None
-    value = claims[name]
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        raise TokenError(MALFORMED, name)
-    return float(value)
-
-
-def collect(claims: Mapping[str, Any]) -> frozenset[str]:
-    """Collects scopes from `scope` (space separated) or `scp` (list).
-
-    Args:
-        claims: The token's claims.
-
-    Returns:
-        The union of both; empty if neither is present.
-    """
-    found: set[str] = set()
-    text = claims.get("scope")
-    if isinstance(text, str):
-        found.update(text.split())
-    listed = claims.get("scp")
-    if isinstance(listed, list):
-        found.update(item for item in listed if isinstance(item, str))
-    return frozenset(found)
-
-
-def sign(secret: bytes, kid: str, claims: Mapping[str, Any]) -> str:
-    """Mints an HS256 token (for the local demo and for tests).
-
-    Args:
-        secret: HMAC secret of at least `MIN_HMAC_BYTES` bytes.
-        kid: Key id to put in the header.
-        claims: The claims.
-
-    Returns:
-        The compact JWT.
-
-    Raises:
-        ConfigError: If the secret is too short.
-    """
-    if len(secret) < MIN_HMAC_BYTES:
-        raise errors.ConfigError(
-            f"an HS256 secret needs at least {MIN_HMAC_BYTES} bytes"
-        )
-    header = {"alg": HS256, "typ": "JWT", "kid": kid}
-    body = ".".join(
-        pack(json.dumps(part, sort_keys=True).encode())
-        for part in (header, dict(claims))
-    )
-    signature = hmac.new(secret, body.encode("ascii"), "sha256").digest()
-    return f"{body}.{pack(signature)}"

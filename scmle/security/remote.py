@@ -3,20 +3,20 @@
 `tokens.Keystore.read` and `Revocations.read` read files. This
 module adds the pull side, with the standard library only:
 
-* `discover` reads an OpenID Connect discovery document and checks that its
-  `issuer` is exactly the issuer asked for;
+* `Fetcher.discover` reads an OpenID Connect discovery document and checks
+  that its `issuer` is exactly the issuer asked for;
 * `Keystore` is a key set backed by a JWKS URL: cached for `ttl`
-  seconds, refetched once for an unknown `kid` (at most every `min_refresh`
+  seconds, refetched once for an unknown `kid` (at most every `cooldown`
   seconds, so a stream of forged `kid` values cannot drive fetches), served
-  stale for at most `max_stale` seconds when the source is down, and after
+  stale for at most `staleness` seconds when the source is down, and after
   that trusting nothing (`KEYS_UNAVAILABLE`);
 * `Revocations` is a callable for `Verifier(revocations=...)`:
   every replica that pulls the same URL sees a new revocation within `ttl`
-  seconds plus its fetch time. When the source stays down past `max_stale`
+  seconds plus its fetch time. When the source stays down past `staleness`
   seconds the verifier raises `REVOCATION_UNAVAILABLE` and accepts no token
   (fail closed).
 
-Limits. Only `https` URLs are fetched unless `allow_http` is set (tests, a
+Limits. Only `https` URLs are fetched unless `http` is set (tests, a
 local mock identity provider). The documents are not signed: their integrity
 is that of the TLS connection to the origin, so the origin must be trusted.
 Distribution is by pull, so a revocation reaches a replica after at most the
@@ -36,7 +36,7 @@ import urllib.request
 from scmle.contracts import errors
 from scmle.security import tokens
 
-LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 KEYS_UNAVAILABLE = "keys_unavailable"
 TIMEOUT_SECONDS = 5.0
@@ -47,81 +47,94 @@ DEFAULT_MAX_STALE = 3600.0
 DISCOVERY_PATH = "/.well-known/openid-configuration"
 
 
-def retrieve(
-    url: str,
-    *,
-    timeout: float = TIMEOUT_SECONDS,
-    max_bytes: int = MAX_BYTES,
-    allow_http: bool = False,
-) -> Any:
-    """Fetches and parses one JSON document.
+class Fetcher:
+    """Fetches JSON documents over https, with a timeout and a size bound.
 
-    Args:
-        url: Where to fetch it; only ``https`` unless ``allow_http`` is set.
+    A key set or revocation list takes any callable with the same signature
+    as `__call__`, so tests can serve fixed documents.
+
+    Attributes:
         timeout: Seconds to wait for the connection and for each read.
-        max_bytes: Largest body accepted.
-        allow_http: Permit plain http (tests only).
-
-    Returns:
-        The parsed JSON value.
-
-    Raises:
-        ConfigError: For a disallowed scheme, a failed request, an oversized
-            body or a body that is not JSON.
+        limit: Largest body accepted, in bytes.
     """
-    scheme = urllib.parse.urlparse(url).scheme
-    if scheme != "https" and not (allow_http and scheme == "http"):
-        raise errors.ConfigError(f"only https URLs are fetched, not {url!r}")
-    request = urllib.request.Request(  # noqa: S310 -- the scheme was checked above
-        url, headers={"Accept": "application/json"}
-    )
-    try:
-        with urllib.request.urlopen(  # noqa: S310 -- the scheme was checked above  # nosec B310
-            request, timeout=timeout
-        ) as response:
-            body = response.read(max_bytes + 1)
-    except (urllib.error.URLError, OSError, ValueError) as error:
-        raise errors.ConfigError(f"cannot fetch {url}") from error
-    if len(body) > max_bytes:
-        raise errors.ConfigError(f"{url} is larger than {max_bytes} bytes")
-    try:
-        return json.loads(body.decode("utf-8"))
-    except ValueError as error:
-        raise errors.ConfigError(f"{url} is not JSON") from error
 
+    def __init__(
+        self, *, timeout: float = TIMEOUT_SECONDS, limit: int = MAX_BYTES
+    ) -> None:
+        """Initializes the fetcher.
 
-def discover(
-    issuer: str,
-    *,
-    allow_http: bool = False,
-    fetch: Callable[..., Any] = retrieve,
-) -> dict[str, Any]:
-    """Fetches the discovery document of `issuer`, checked to name that issuer.
+        Args:
+            timeout: Seconds to wait for the connection and for each read.
+            limit: Largest body accepted, in bytes.
+        """
+        self.timeout = timeout
+        self.limit = limit
 
-    The document is read from the issuer URL (without a trailing slash) plus
-    ``/.well-known/openid-configuration``.
+    def __call__(self, url: str, *, http: bool = False) -> Any:
+        """Fetches and parses one JSON document.
 
-    Args:
-        issuer: The issuer URL.
-        allow_http: Permit plain http (tests only).
-        fetch: The JSON fetcher.
+        Args:
+            url: Where to fetch it; only ``https`` unless ``http`` is set.
+            http: Permit plain http (tests only).
 
-    Returns:
-        The discovery document.
+        Returns:
+            The parsed JSON value.
 
-    Raises:
-        ConfigError: If it cannot be fetched (raised by the fetcher), is not
-            an object, names an issuer that is not exactly `issuer`, or has no
-            text `jwks_uri`.
-    """
-    document = fetch(issuer.rstrip("/") + DISCOVERY_PATH, allow_http=allow_http)
-    if not isinstance(document, dict):
-        raise errors.ConfigError("the discovery document is not an object")
-    if document.get("issuer") != issuer:
-        raise errors.ConfigError("the discovery document names another issuer")
-    if not isinstance(document.get("jwks_uri"), str):
-        raise errors.ConfigError("the discovery document has no jwks_uri")
-    return document
+        Raises:
+            ConfigError: For a disallowed scheme, a failed request, an
+                oversized body or a body that is not JSON.
+        """
+        scheme = urllib.parse.urlparse(url).scheme
+        if scheme != "https" and not (http and scheme == "http"):
+            raise errors.ConfigError(
+                f"only https URLs are fetched, not {url!r}"
+            )
+        request = urllib.request.Request(  # noqa: S310 -- the scheme was checked above
+            url, headers={"Accept": "application/json"}
+        )
+        try:
+            with urllib.request.urlopen(  # noqa: S310 -- the scheme was checked above  # nosec B310
+                request, timeout=self.timeout
+            ) as response:
+                body = response.read(self.limit + 1)
+        except (urllib.error.URLError, OSError, ValueError) as error:
+            raise errors.ConfigError(f"cannot fetch {url}") from error
+        if len(body) > self.limit:
+            raise errors.ConfigError(f"{url} is larger than {self.limit} bytes")
+        try:
+            return json.loads(body.decode("utf-8"))
+        except ValueError as error:
+            raise errors.ConfigError(f"{url} is not JSON") from error
+
+    def discover(self, issuer: str, *, http: bool = False) -> dict[str, Any]:
+        """Fetches the discovery document of `issuer`, checked to name it.
+
+        The document is read from the issuer URL (without a trailing slash)
+        plus ``/.well-known/openid-configuration``.
+
+        Args:
+            issuer: The issuer URL.
+            http: Permit plain http (tests only).
+
+        Returns:
+            The discovery document.
+
+        Raises:
+            ConfigError: If it cannot be fetched, is not an object, names an
+                issuer that is not exactly `issuer`, or has no text
+                `jwks_uri`.
+        """
+        document = self(issuer.rstrip("/") + DISCOVERY_PATH, http=http)
+        if not isinstance(document, dict):
+            raise errors.ConfigError("the discovery document is not an object")
+        if document.get("issuer") != issuer:
+            raise errors.ConfigError(
+                "the discovery document names another issuer"
+            )
+        if not isinstance(document.get("jwks_uri"), str):
+            raise errors.ConfigError("the discovery document has no jwks_uri")
+        logger.info("discovered the key set of issuer %s", issuer)
+        return document
 
 
 class Keystore(tokens.Keystore):
@@ -147,7 +160,7 @@ class Keystore(tokens.Keystore):
         staleness: float = DEFAULT_MAX_STALE,
         clock: Callable[[], float] = time.time,
         http: bool = False,
-        fetch: Callable[..., Any] = retrieve,
+        fetch: Callable[..., Any] | None = None,
     ) -> None:
         """Fetches the key set once; it must succeed.
 
@@ -160,7 +173,7 @@ class Keystore(tokens.Keystore):
                 fail; beyond that no key is trusted.
             clock: Epoch seconds (injectable for tests).
             http: Permit plain http (tests only).
-            fetch: The JSON fetcher (injectable).
+            fetch: The JSON fetcher (injectable); a `Fetcher` by default.
 
         Raises:
             ConfigError: If the first fetch fails or the document is not a
@@ -172,9 +185,8 @@ class Keystore(tokens.Keystore):
         self.staleness = staleness
         self.clock = clock
         self.http = http
-        self.fetcher = fetch
+        self.fetcher = fetch or Fetcher()
         self.fetched = 0.0
-        self.started = False
         loaded = self.load()
         super().__init__(list(loaded.keys.values()))
         self.fetched = self.clock()
@@ -189,9 +201,7 @@ class Keystore(tokens.Keystore):
             ConfigError: If the fetch fails or the document is not a valid
                 JWKS.
         """
-        return tokens.Keystore.jwks(
-            self.fetcher(self.uri, allow_http=self.http)
-        )
+        return tokens.Keystore.jwks(self.fetcher(self.uri, http=self.http))
 
     def refresh(self) -> bool:
         """Replaces the keys from the JWKS document.
@@ -203,7 +213,7 @@ class Keystore(tokens.Keystore):
         try:
             loaded = self.load()
         except errors.ConfigError as error:
-            LOGGER.warning(
+            logger.warning(
                 "WARNING key set %s did not refresh; the cached keys stay in "
                 "use: %s",
                 self.uri,
@@ -243,28 +253,6 @@ class Keystore(tokens.Keystore):
         return super().get(kid)
 
 
-def revoked(document: Any) -> tokens.Revocations:
-    """Builds a revocation list from a fetched document.
-
-    Args:
-        document: The parsed JSON; an object with optional `tokens`,
-            `subjects` and `key_ids`.
-
-    Returns:
-        The revocation list.
-
-    Raises:
-        ConfigError: If the document is not an object.
-    """
-    if not isinstance(document, dict):
-        raise errors.ConfigError("the revocation list is not an object")
-    return tokens.Revocations(
-        document.get("tokens", ()),
-        document.get("subjects", ()),
-        document.get("key_ids", ()),
-    )
-
-
 class Revocations:
     """A pulled revocation list, usable as `Verifier(revocations=...)`.
 
@@ -287,7 +275,7 @@ class Revocations:
         staleness: float = DEFAULT_MAX_STALE,
         clock: Callable[[], float] = time.time,
         http: bool = False,
-        fetch: Callable[..., Any] = retrieve,
+        fetch: Callable[..., Any] | None = None,
     ) -> None:
         """Creates the puller; the first call fetches.
 
@@ -299,14 +287,14 @@ class Revocations:
                 to fail.
             clock: Epoch seconds.
             http: Permit plain http (tests only).
-            fetch: The JSON fetcher.
+            fetch: The JSON fetcher; a `Fetcher` by default.
         """
         self.url = url
         self.ttl = ttl
         self.staleness = staleness
         self.clock = clock
         self.http = http
-        self.fetcher = fetch
+        self.fetcher = fetch or Fetcher()
         self.current: tokens.Revocations | None = None
         self.fetched = 0.0
 
@@ -317,24 +305,26 @@ class Revocations:
             The cached list while it is younger than `ttl`; otherwise a freshly
             fetched list, or the cached one if the fetch failed or the
             document was malformed and the cached list is younger than
-            `ttl + max_stale` (each call then tries again to fetch).
+            `ttl + staleness` (each call then tries again to fetch).
 
         Raises:
             ConfigError: If the fetch fails or the list is malformed and
-                there is no cached list younger than `ttl + max_stale`
+                there is no cached list younger than `ttl + staleness`
                 (including on the first call).
         """
         now = self.clock()
         if self.current is not None and now - self.fetched < self.ttl:
             return self.current
         try:
-            fresh = revoked(self.fetcher(self.url, allow_http=self.http))
+            fresh = tokens.Revocations.decode(
+                self.fetcher(self.url, http=self.http)
+            )
         except errors.ConfigError as error:
             if (
                 self.current is not None
                 and now - self.fetched < self.ttl + self.staleness
             ):
-                LOGGER.warning(
+                logger.warning(
                     "WARNING revocation list %s did not refresh; the cached "
                     "list is used until it is %ss stale: %s",
                     self.url,

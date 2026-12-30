@@ -122,6 +122,10 @@ scmle/operations/metrics.py poll documented module: docs/OPERATIONS.md module ta
 scmle/operations/respond.py Desk documented module: docs/OPERATIONS.md module table (operations)
 scmle/operations/respond.py expire documented module: docs/OPERATIONS.md module table (operations)
 scmle/security/access.py rotate documented extension surface: docs/API_STABILITY.md (Gateway, security surface); key rotation audited
+scmle/security/containers.py Zlib registered by Reader.__init_subclass__; Reader.blobs opens zlib streams through Reader.members
+scmle/security/containers.py Gzip registered by Reader.__init_subclass__; Reader.blobs opens gzip streams through Reader.members
+scmle/security/containers.py Bzip registered by Reader.__init_subclass__; Reader.blobs opens bz2 streams through Reader.members
+scmle/security/containers.py Xz registered by Reader.__init_subclass__; Reader.blobs opens xz streams through Reader.members
 scmle/security/remote.py Revocations documented in the module docstring of scmle/security/remote.py as the pull side of Verifier(revocations=...)
 scmle/unsupervised/clustering.py discover documented: docs/BREADTH.md (clustering slice)
 scmle/unsupervised/clustering.py compare documented: docs/BREADTH.md (clustering slice)

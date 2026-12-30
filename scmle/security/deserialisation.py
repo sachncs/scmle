@@ -33,8 +33,11 @@ import ast
 from collections.abc import Iterator
 import dataclasses
 import json
+import logging
 import pathlib
 import sys
+
+logger = logging.getLogger(__name__)
 
 AUTHENTICATED = "authenticated"
 FORWARDED = "forwarded"
@@ -54,25 +57,7 @@ MODULE = "<module>"
 SOURCES = ("filename", "file", "data", "f", "path", "stream")
 
 
-def value(node: ast.expr) -> object:
-    """A constant's value, or the last name of an attribute or name.
-
-    Args:
-        node: The expression.
-
-    Returns:
-        The literal value, the trailing identifier, or None.
-    """
-    if isinstance(node, ast.Constant):
-        return node.value
-    if isinstance(node, ast.Attribute):
-        return node.attr
-    if isinstance(node, ast.Name):
-        return node.id
-    return None
-
-
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Sink:
     """A function that turns bytes into objects and may run code doing so.
 
@@ -88,6 +73,25 @@ class Sink:
     safe: tuple[object, ...] = ()
     default: bool = False
 
+    @staticmethod
+    def literal(node: ast.expr) -> object:
+        """A constant's value, or the last name of an attribute or name.
+
+        Args:
+            node: The expression.
+
+        Returns:
+            The literal value, the trailing identifier, or None.
+        """
+        match node:
+            case ast.Constant(value=found):
+                return found
+            case ast.Attribute(attr=found):
+                return found
+            case ast.Name(id=found):
+                return found
+        return None
+
     def harmless(self, call: ast.Call) -> bool:
         """Whether this call is made safe by its own arguments.
 
@@ -102,38 +106,61 @@ class Sink:
             return False
         for each in call.keywords:
             if each.arg == self.keyword:
-                return value(each.value) in self.safe
+                return self.literal(each.value) in self.safe
         return self.default
 
 
 SINKS = {
     each.name: each
     for each in (
-        Sink("pickle.load"),
-        Sink("pickle.loads"),
-        Sink("pickle.Unpickler"),
-        Sink("cloudpickle.load"),
-        Sink("cloudpickle.loads"),
-        Sink("dill.load"),
-        Sink("dill.loads"),
-        Sink("joblib.load"),
-        Sink("marshal.load"),
-        Sink("marshal.loads"),
-        Sink("shelve.open"),
-        Sink("jsonpickle.decode"),
-        Sink("pandas.read_pickle"),
-        Sink("torch.load", "weights_only", (True,)),
-        Sink("yaml.load", "Loader", SAFE_LOADERS),
-        Sink("yaml.unsafe_load"),
-        Sink("yaml.full_load"),
-        Sink("numpy.load", "allow_pickle", (False,), default=True),
-        Sink("keras.models.load_model", "safe_mode", (True,), default=True),
-        Sink("keras.saving.load_model", "safe_mode", (True,), default=True),
+        Sink(name="pickle.load"),
+        Sink(name="pickle.loads"),
+        Sink(name="pickle.Unpickler"),
+        Sink(name="cloudpickle.load"),
+        Sink(name="cloudpickle.loads"),
+        Sink(name="dill.load"),
+        Sink(name="dill.loads"),
+        Sink(name="joblib.load"),
+        Sink(name="marshal.load"),
+        Sink(name="marshal.loads"),
+        Sink(name="shelve.open"),
+        Sink(name="jsonpickle.decode"),
+        Sink(name="pandas.read_pickle"),
+        Sink(
+            name="torch.load",
+            keyword="weights_only",
+            safe=(True,),
+        ),
+        Sink(
+            name="yaml.load",
+            keyword="Loader",
+            safe=SAFE_LOADERS,
+        ),
+        Sink(name="yaml.unsafe_load"),
+        Sink(name="yaml.full_load"),
+        Sink(
+            name="numpy.load",
+            keyword="allow_pickle",
+            safe=(False,),
+            default=True,
+        ),
+        Sink(
+            name="keras.models.load_model",
+            keyword="safe_mode",
+            safe=(True,),
+            default=True,
+        ),
+        Sink(
+            name="keras.saving.load_model",
+            keyword="safe_mode",
+            safe=(True,),
+            default=True,
+        ),
     )
 }
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Site:
     """One call to a deserialiser.
 
@@ -180,21 +207,23 @@ class Module:
         self.tree = tree
         self.names: dict[str, str] = {}
         for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                for alias in node.names:
-                    if alias.asname:
-                        self.names[alias.asname] = alias.name
-                    else:
-                        root = alias.name.split(".")[0]
-                        self.names[root] = root
-            elif isinstance(node, ast.ImportFrom) and node.module:
-                for alias in node.names:
-                    self.names[alias.asname or alias.name] = (
-                        f"{node.module}.{alias.name}"
-                    )
+            match node:
+                case ast.Import(names=aliases):
+                    for alias in aliases:
+                        if alias.asname:
+                            self.names[alias.asname] = alias.name
+                        else:
+                            root = alias.name.split(".")[0]
+                            self.names[root] = root
+                case ast.ImportFrom(module=str(origin), names=aliases):
+                    for alias in aliases:
+                        self.names[alias.asname or alias.name] = (
+                            f"{origin}.{alias.name}"
+                        )
         for node in tree.body:
-            if isinstance(node, ast.FunctionDef | ast.ClassDef):
-                self.names.setdefault(node.name, f"{name}.{node.name}")
+            match node:
+                case ast.FunctionDef(name=local) | ast.ClassDef(name=local):
+                    self.names.setdefault(local, f"{name}.{local}")
 
     def resolve(self, node: ast.expr) -> str:
         """The qualified name an expression such as `a.b.c` stands for.
@@ -220,12 +249,13 @@ class Module:
             `(name, node)`, `Class.method` for methods.
         """
         for node in self.tree.body:
-            if isinstance(node, ast.FunctionDef):
-                yield node.name, node
-            elif isinstance(node, ast.ClassDef):
-                for item in node.body:
-                    if isinstance(item, ast.FunctionDef):
-                        yield f"{node.name}.{item.name}", item
+            match node:
+                case ast.FunctionDef(name=local):
+                    yield local, node
+                case ast.ClassDef(name=owner, body=body):
+                    for item in body:
+                        if isinstance(item, ast.FunctionDef):
+                            yield f"{owner}.{item.name}", item
 
     def sink(self, call: ast.Call) -> Sink | None:
         """The deserialiser a call reaches, unless its arguments make it safe.
@@ -273,7 +303,7 @@ class Module:
         Returns:
             The reader when every binding is from one reader, else "".
         """
-        found = {self.reader(each) for each in binds(function, name)}
+        found = {self.reader(each) for each in self.binds(function, name)}
         if len(found) == 1 and "" not in found:
             return found.pop()
         return ""
@@ -307,7 +337,7 @@ class Module:
             True when every binding of `name` is `io.BytesIO()` and a dump
             writes to it in the same function.
         """
-        bound = list(binds(function, name))
+        bound = list(self.binds(function, name))
         empty = bool(bound) and all(
             isinstance(each, ast.Call)
             and self.resolve(each.func) == BUFFER
@@ -324,83 +354,36 @@ class Module:
         )
         return empty and dumped
 
+    @staticmethod
+    def binds(function: ast.AST, name: str) -> Iterator[ast.expr]:
+        """The values assigned to `name` in a function, element-wise.
 
-def binds(function: ast.AST, name: str) -> Iterator[ast.expr]:
-    """The values assigned to `name` in a function, element-wise.
+        A tuple target yields `value[index]` as an `ast.Subscript`, so that
+        a reader's result position can be checked.
 
-    A tuple target yields `value[index]` as an `ast.Subscript`, so that a
-    reader's result position can be checked.
+        Args:
+            function: The function.
+            name: The local name.
 
-    Args:
-        function: The function.
-        name: The local name.
-
-    Yields:
-        Each value expression bound to `name`.
-    """
-    for node in ast.walk(function):
-        if not isinstance(node, ast.Assign):
-            continue
-        for target in node.targets:
-            if isinstance(target, ast.Name) and target.id == name:
-                yield node.value
-            elif isinstance(target, ast.Tuple):
-                for index, element in enumerate(target.elts):
-                    if isinstance(element, ast.Name) and element.id == name:
-                        yield ast.Subscript(
-                            node.value, ast.Constant(index), ast.Load()
-                        )
-
-
-def source(call: ast.Call) -> ast.expr | None:
-    """The argument a deserialiser reads from: the first, or a keyword.
-
-    Args:
-        call: The deserialiser call.
-
-    Returns:
-        The argument expression, or None when there is none.
-    """
-    if call.args:
-        return call.args[0]
-    for each in call.keywords:
-        if each.arg in SOURCES:
-            return each.value
-    return None
-
-
-def parameters(function: ast.AST) -> list[str]:
-    """A function's positional parameter names, `self` and `cls` dropped.
-
-    Args:
-        function: The function, or a module, which has none.
-
-    Returns:
-        The names, in order.
-    """
-    if not isinstance(function, ast.FunctionDef):
-        return []
-    names = [a.arg for a in function.args.posonlyargs + function.args.args]
-    return [n for n in names if n not in {"self", "cls"}]
-
-
-def argument(call: ast.Call, position: int, name: str) -> ast.expr | None:
-    """The expression a call passes for one parameter.
-
-    Args:
-        call: The call.
-        position: The parameter's position, `self` excluded.
-        name: The parameter's name.
-
-    Returns:
-        The argument, or None when the call does not pass it.
-    """
-    for each in call.keywords:
-        if each.arg == name:
-            return each.value
-    if position < len(call.args):
-        return call.args[position]
-    return None
+        Yields:
+            Each value expression bound to `name`.
+        """
+        for node in ast.walk(function):
+            if not isinstance(node, ast.Assign):
+                continue
+            for target in node.targets:
+                match target:
+                    case ast.Name(id=found) if found == name:
+                        yield node.value
+                    case ast.Tuple(elts=elements):
+                        for index, element in enumerate(elements):
+                            if (
+                                isinstance(element, ast.Name)
+                                and element.id == name
+                            ):
+                                yield ast.Subscript(
+                                    node.value, ast.Constant(index), ast.Load()
+                                )
 
 
 class Package:
@@ -424,6 +407,57 @@ class Package:
             dotted = ".".join(p for p in parts if p != "__init__")
             tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
             self.modules[dotted] = Module(dotted, tree)
+
+    @staticmethod
+    def source(call: ast.Call) -> ast.expr | None:
+        """The argument a deserialiser reads from: the first, or a keyword.
+
+        Args:
+            call: The deserialiser call.
+
+        Returns:
+            The argument expression, or None when there is none.
+        """
+        if call.args:
+            return call.args[0]
+        for each in call.keywords:
+            if each.arg in SOURCES:
+                return each.value
+        return None
+
+    @staticmethod
+    def parameters(function: ast.AST) -> list[str]:
+        """A function's positional parameter names, `self` and `cls` dropped.
+
+        Args:
+            function: The function, or a module, which has none.
+
+        Returns:
+            The names, in order.
+        """
+        if not isinstance(function, ast.FunctionDef):
+            return []
+        names = [a.arg for a in function.args.posonlyargs + function.args.args]
+        return [n for n in names if n not in {"self", "cls"}]
+
+    @staticmethod
+    def argument(call: ast.Call, position: int, name: str) -> ast.expr | None:
+        """The expression a call passes for one parameter.
+
+        Args:
+            call: The call.
+            position: The parameter's position, `self` excluded.
+            name: The parameter's name.
+
+        Returns:
+            The argument, or None when the call does not pass it.
+        """
+        for each in call.keywords:
+            if each.arg == name:
+                return each.value
+        if position < len(call.args):
+            return call.args[position]
+        return None
 
     def sites(self) -> list[Site]:
         """Every deserialisation call site, with its verdict.
@@ -449,12 +483,12 @@ class Package:
                         verdict, reason = self.judge(module, local, scope, node)
                         found.append(
                             Site(
-                                module.name,
-                                local,
-                                node.lineno,
-                                called.name,
-                                verdict,
-                                reason,
+                                module=module.name,
+                                function=local,
+                                line=node.lineno,
+                                sink=called.name,
+                                verdict=verdict,
+                                reason=reason,
                             )
                         )
         return sorted(found, key=lambda s: (s.module, s.line))
@@ -473,13 +507,13 @@ class Package:
         Returns:
             The verdict and why.
         """
-        given = source(call)
+        given = self.source(call)
         name = module.wrapped(given)
         if name:
             origin = module.authentic(scope, name)
             if origin:
                 return AUTHENTICATED, f"bytes from {origin}"
-            if name in parameters(scope):
+            if name in self.parameters(scope):
                 return self.forward(module, local, scope, name)
             return UNAUTHENTICATED, f"bytes {name} of unknown origin"
         if isinstance(given, ast.Name) and module.roundtrip(scope, given.id):
@@ -510,7 +544,7 @@ class Package:
                         and caller.resolve(node.func) == target
                     ):
                         continue
-                    given = argument(node, position, name)
+                    given = self.argument(node, position, name)
                     origin = (
                         caller.authentic(enclosing, given.id)
                         if isinstance(given, ast.Name)
@@ -536,7 +570,7 @@ class Package:
             and why.
         """
         found = self.callers(
-            f"{module.name}.{local}", parameters(scope).index(name), name
+            f"{module.name}.{local}", self.parameters(scope).index(name), name
         )
         if not found:
             return UNAUTHENTICATED, f"{name} comes from no caller"
@@ -549,35 +583,26 @@ class Package:
         readers = ", ".join(sorted({pair[1] for pair in found}))
         return FORWARDED, f"{len(found)} calls pass bytes from {readers}"
 
+    @classmethod
+    def main(cls, arguments: list[str] | None = None) -> int:
+        """Writes every site as JSON; exits 1 when any is unauthenticated.
 
-def scan(root: pathlib.Path) -> list[Site]:
-    """Every deserialisation call site in a package.
+        Args:
+            arguments: Command-line arguments; None reads `sys.argv`.
 
-    Args:
-        root: The package directory.
-
-    Returns:
-        The sites with their verdicts.
-    """
-    return Package(root).sites()
-
-
-def main(arguments: list[str] | None = None) -> int:
-    """Prints every site as JSON; exits 1 when any is unauthenticated.
-
-    Args:
-        arguments: Command-line arguments; None reads `sys.argv`.
-
-    Returns:
-        0 when every site is authenticated, forwarded or a round trip.
-    """
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("package", type=pathlib.Path)
-    options = parser.parse_args(arguments)
-    found = scan(options.package)
-    print(json.dumps([dataclasses.asdict(s) for s in found], indent=2))  # noqa: T201 - the report is the output
-    return int(any(s.verdict == UNAUTHENTICATED for s in found))
+        Returns:
+            0 when every site is authenticated, forwarded or a round trip.
+        """
+        parser = argparse.ArgumentParser(description=__doc__)
+        parser.add_argument("package", type=pathlib.Path)
+        options = parser.parse_args(arguments)
+        found = cls(options.package).sites()
+        unsafe = sum(s.verdict == UNAUTHENTICATED for s in found)
+        logger.info("%d sites, %d unauthenticated", len(found), unsafe)
+        listed = [dataclasses.asdict(s) for s in found]
+        sys.stdout.write(json.dumps(listed, indent=2) + "\n")
+        return int(unsafe > 0)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(Package.main())

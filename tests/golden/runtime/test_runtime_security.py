@@ -9,6 +9,7 @@ import pandas
 from scmle.security import access
 from scmle.security import audit
 from scmle.security import deserialisation
+from scmle.security import jwt
 from scmle.security import leaks
 from scmle.security import remote
 from scmle.security import tokens
@@ -28,7 +29,7 @@ class Clock:
         return self.now
 
 
-class Fetch:
+class Fetch(remote.Fetcher):
     """A fake fetcher serving fixed JSON documents by URL."""
 
     def __init__(self, documents):
@@ -63,10 +64,8 @@ class Tokens:
 
     @staticmethod
     def verifier(**options):
-        keys = tokens.Keystore([tokens.Key("k1", tokens.HS256, secret=SECRET)])
-        return tokens.Verifier(
-            keys, "issuer", "service", clock=Clock(), **options
-        )
+        keys = tokens.Keystore([tokens.Symmetric(kid="k1", secret=SECRET)])
+        return jwt.Verifier(keys, "issuer", "service", clock=Clock(), **options)
 
 
 class TestTokens:
@@ -77,21 +76,41 @@ class TestTokens:
             revocations=tokens.Revocations(tokens=["bad"], subjects=["eve"])
         )
         cases = {
-            "good": tokens.sign(SECRET, "k1", Tokens.claims()),
-            "expired": tokens.sign(SECRET, "k1", Tokens.claims(exp=NOW - 100)),
-            "future": tokens.sign(SECRET, "k1", Tokens.claims(nbf=NOW + 500)),
-            "issuer": tokens.sign(SECRET, "k1", Tokens.claims(iss="x")),
-            "audience": tokens.sign(SECRET, "k1", Tokens.claims(aud="x")),
-            "audiences": tokens.sign(
-                SECRET, "k1", Tokens.claims(aud=["x", "service"])
+            "good": tokens.Symmetric(kid="k1", secret=SECRET).sign(
+                Tokens.claims()
             ),
-            "nosubject": tokens.sign(SECRET, "k1", Tokens.claims(sub=None)),
-            "revoked": tokens.sign(SECRET, "k1", Tokens.claims(jti="bad")),
-            "subject": tokens.sign(SECRET, "k1", Tokens.claims(sub="eve")),
-            "unknownkey": tokens.sign(SECRET, "k9", Tokens.claims()),
-            "badsignature": tokens.sign(b"z" * 40, "k1", Tokens.claims()),
-            "scopes": tokens.sign(
-                SECRET, "k1", Tokens.claims(scope=None, scp=["a", "b"])
+            "expired": tokens.Symmetric(kid="k1", secret=SECRET).sign(
+                Tokens.claims(exp=NOW - 100)
+            ),
+            "future": tokens.Symmetric(kid="k1", secret=SECRET).sign(
+                Tokens.claims(nbf=NOW + 500)
+            ),
+            "issuer": tokens.Symmetric(kid="k1", secret=SECRET).sign(
+                Tokens.claims(iss="x")
+            ),
+            "audience": tokens.Symmetric(kid="k1", secret=SECRET).sign(
+                Tokens.claims(aud="x")
+            ),
+            "audiences": tokens.Symmetric(kid="k1", secret=SECRET).sign(
+                Tokens.claims(aud=["x", "service"])
+            ),
+            "nosubject": tokens.Symmetric(kid="k1", secret=SECRET).sign(
+                Tokens.claims(sub=None)
+            ),
+            "revoked": tokens.Symmetric(kid="k1", secret=SECRET).sign(
+                Tokens.claims(jti="bad")
+            ),
+            "subject": tokens.Symmetric(kid="k1", secret=SECRET).sign(
+                Tokens.claims(sub="eve")
+            ),
+            "unknownkey": tokens.Symmetric(kid="k9", secret=SECRET).sign(
+                Tokens.claims()
+            ),
+            "badsignature": tokens.Symmetric(kid="k1", secret=b"z" * 40).sign(
+                Tokens.claims()
+            ),
+            "scopes": tokens.Symmetric(kid="k1", secret=SECRET).sign(
+                Tokens.claims(scope=None, scp=["a", "b"])
             ),
             "malformed": "abc.def",
             "garbage": "a.b.c",
@@ -109,9 +128,11 @@ class TestTokens:
                     name: getattr(self.error(verifier, token), "reason", None)
                     for name, token in cases.items()
                 },
-                "short": golden.attempt(tokens.sign, b"short", "k", {}),
+                "short": golden.attempt(
+                    tokens.Symmetric, kid="k", secret=b"short"
+                ),
                 "verifier": golden.attempt(
-                    tokens.Verifier, Tokens.verifier().keys, "", "a"
+                    jwt.Verifier, Tokens.verifier().keys, "", "a"
                 ),
                 "emptystore": golden.attempt(tokens.Keystore, []),
             }
@@ -140,11 +161,11 @@ class TestTokens:
             json.dumps({"tokens": ["a"], "subjects": ["b"], "key_ids": ["c"]})
         )
         loaded = tokens.Revocations.read(revoked)
-        key = tokens.Key(
-            "k", tokens.HS256, secret=SECRET, activation=NOW, expires=NOW + 10
+        key = tokens.Symmetric(
+            kid="k", secret=SECRET, activation=NOW, expires=NOW + 10
         )
         name = min(support_identity.KEYS)
-        rsaverifier = tokens.Verifier(
+        rsaverifier = jwt.Verifier(
             store,
             support_identity.ISSUER,
             support_identity.AUDIENCE,
@@ -163,10 +184,8 @@ class TestTokens:
                 "read": sorted(tokens.Keystore.read(path).keys),
                 "algorithms": sorted(k.algorithm for k in store.keys.values()),
                 "unknown": golden.attempt(store.get, "nope"),
-                "short": golden.attempt(
-                    tokens.Key, "k", tokens.HS256, secret=b"x"
-                ),
-                "algorithm": golden.attempt(tokens.Key, "k", "none"),
+                "short": golden.attempt(tokens.Symmetric, kid="k", secret=b"x"),
+                "algorithm": golden.attempt(tokens.Key.kind, "none"),
                 "duplicate": golden.attempt(tokens.Keystore, [key, key]),
                 "early": golden.attempt(key.validate, NOW - 1),
                 "valid": golden.attempt(key.validate, NOW + 1),
@@ -183,24 +202,30 @@ class TestTokens:
                 ],
                 "jwkerror": golden.attempt(tokens.Key.jwk, {"kty": "EC"}),
                 "codec": [
-                    tokens.pack(b"\x00\xffhello"),
-                    tokens.unbase(tokens.pack(b"\x00\xffhello")),
-                    tokens.unpack("AQAB"),
+                    tokens.Segment.pack(b"\x00\xffhello"),
+                    tokens.Segment.pack(b"\x00\xffhello").decode(),
+                    tokens.Segment("AQAB").number(),
                 ],
-                "badbase": golden.attempt(tokens.unbase, "***"),
+                "badbase": golden.attempt(tokens.Segment("***").decode),
                 "collect": sorted(
-                    tokens.collect(
-                        {"scope": "a b", "scp": ["c"], "permissions": ["d"]}
-                    )
+                    jwt.Claims(
+                        mapping={
+                            "scope": "a b",
+                            "scp": ["c"],
+                            "permissions": ["d"],
+                        }
+                    ).scopes()
                 ),
                 "quantify": [
-                    tokens.quantify({"exp": 5}, "exp"),
-                    golden.attempt(tokens.quantify, {"exp": "x"}, "exp"),
+                    jwt.Claims(mapping={"exp": 5}).number("exp"),
+                    golden.attempt(
+                        jwt.Claims(mapping={"exp": "x"}).number, "exp"
+                    ),
                 ],
                 "coerce": [
-                    tokens.coerce(3),
-                    tokens.coerce(None),
-                    golden.attempt(tokens.coerce, "x"),
+                    tokens.Key.instant(3),
+                    tokens.Key.instant(None),
+                    golden.attempt(tokens.Key.instant, "x"),
                 ],
             }
         )
@@ -219,12 +244,14 @@ class TestAccess:
             throttle=access.Limiter(1.0, 1, clock=clock),
             audit=log,
         )
-        good = "Bearer " + tokens.sign(SECRET, "k1", Tokens.claims())
-        reader = "Bearer " + tokens.sign(
-            SECRET, "k1", Tokens.claims(scope="model:read", sub="bob")
+        good = "Bearer " + tokens.Symmetric(kid="k1", secret=SECRET).sign(
+            Tokens.claims()
         )
-        other = "Bearer " + tokens.sign(
-            SECRET, "k1", Tokens.claims(tenant="other", sub="carl")
+        reader = "Bearer " + tokens.Symmetric(kid="k1", secret=SECRET).sign(
+            Tokens.claims(scope="model:read", sub="bob")
+        )
+        other = "Bearer " + tokens.Symmetric(kid="k1", secret=SECRET).sign(
+            Tokens.claims(tenant="other", sub="carl")
         )
         requests = [
             ("GET", "/livez", None, "r1"),
@@ -259,7 +286,7 @@ class TestAccess:
         clock.now = 10.0
         takes.append(limiter.take("a"))
         gateway.rotate(
-            tokens.Keystore([tokens.Key("k2", tokens.HS256, secret=SECRET)]),
+            tokens.Keystore([tokens.Symmetric(kid="k2", secret=SECRET)]),
             "ops",
             "scheduled",
         )
@@ -270,7 +297,7 @@ class TestAccess:
                 "audit": log.rows(),
                 "accessrows": len(log.rows(audit.ACCESS)),
                 "local": {
-                    h: access.local(h)
+                    h: access.Address(host=h).local()
                     for h in [
                         "127.0.0.1",
                         "localhost",
@@ -281,9 +308,13 @@ class TestAccess:
                     ]
                 },
                 "insist": [
-                    golden.attempt(access.insist, "127.0.0.1", None),
-                    golden.attempt(access.insist, "0.0.0.0", None),
-                    golden.attempt(access.insist, "0.0.0.0", gateway),
+                    golden.attempt(
+                        access.Address(host="127.0.0.1").insist, None
+                    ),
+                    golden.attempt(access.Address(host="0.0.0.0").insist, None),
+                    golden.attempt(
+                        access.Address(host="0.0.0.0").insist, gateway
+                    ),
                 ],
                 "limiter": golden.attempt(access.Limiter, 0.0, 1),
             }
@@ -298,18 +329,20 @@ class TestAccess:
             "SCMLE_TENANT": "acme",
             "SCMLE_AUDIT_FILE": str(tmp_path / "audit.jsonl"),
         }
-        built = access.assemble(full)
+        built = access.Gateway.assemble(full)
         golden.check(
             {
-                "none": access.assemble({}),
+                "none": access.Gateway.assemble({}),
                 "config": access.Config.load(full),
                 "configured": access.Config.load(full).configured,
-                "missing": golden.attempt(access.assemble, base),
+                "missing": golden.attempt(access.Gateway.assemble, base),
                 "short": golden.attempt(
-                    access.assemble, {**full, "SCMLE_AUTH_HS256_SECRET": "x"}
+                    access.Gateway.assemble,
+                    {**full, "SCMLE_AUTH_HS256_SECRET": "x"},
                 ),
                 "tenant": golden.attempt(
-                    access.assemble, {**full, "SCMLE_TENANT": "Bad Tenant!"}
+                    access.Gateway.assemble,
+                    {**full, "SCMLE_TENANT": "Bad Tenant!"},
                 ),
                 "built": [
                     built.tenant,
@@ -328,8 +361,13 @@ class TestAudit:
     def test_log(self, golden, tmp_path):
         path = tmp_path / "audit.jsonl"
         log = audit.Log.open(path, clock=Clock())
-        principal = tokens.Principal(
-            "alice", "acme", frozenset({"model:read"}), "t1", "k1", NOW + 5
+        principal = jwt.Principal(
+            subject="alice",
+            tenant="acme",
+            scopes=frozenset({"model:read"}),
+            token="t1",
+            key_id="k1",
+            expires=NOW + 5,
         )
         rows = [
             log.activation("v1", "sha256:abc", note="x"),
@@ -389,13 +427,15 @@ class TestDeserialisation:
                 return joblib.load(path)
         """)
         )
-        sites = deserialisation.scan(package)
+        sites = deserialisation.Package(package).sites()
         out = tmp_path / "out.txt"
         golden.check(
             {
                 "sites": sites,
                 "verdicts": deserialisation.VERDICTS,
-                "main": self.run(deserialisation.main, [str(package)], out),
+                "main": self.run(
+                    deserialisation.Package.main, [str(package)], out
+                ),
             }
         )
 
@@ -421,8 +461,8 @@ class TestLeaks:
                 "amount": [1.123456789012, 2.0, 3.5],
             }
         )
-        found = leaks.probes(
-            frame, {"colour": ["red"]}, secrets=["hunter2-secret"], floor=2
+        found = leaks.Frame(frame).probes(
+            {"colour": ["red"]}, secrets=["hunter2-secret"], floor=2
         )
         folder = tmp_path / "run"
         folder.mkdir()
@@ -433,7 +473,7 @@ class TestLeaks:
             pickle.dumps({"amount": 1.123456789012})
         )
         (folder / "clean.txt").write_text("nothing here")
-        report = leaks.scan(folder, found)
+        report = leaks.Report.scan(folder, found)
         summary = report.encode()
         for finding in summary.get("findings", []):
             finding.pop("label", None)
@@ -449,11 +489,19 @@ class TestLeaks:
                 "leaks": sorted(
                     [f.path, f.kind, f.column, f.form] for f in report.leaks()
                 ),
-                "precise": [leaks.precise(1.5), leaks.precise(1.123456789012)],
-                "long": [leaks.long(12), leaks.long(1234567890123)],
-                "missing": golden.attempt(leaks.scan, tmp_path / "none", []),
+                "precise": [
+                    leaks.Real.precise(1.5),
+                    leaks.Real.precise(1.123456789012),
+                ],
+                "long": [
+                    leaks.Integer.long(12),
+                    leaks.Integer.long(1234567890123),
+                ],
+                "missing": golden.attempt(
+                    leaks.Report.scan, tmp_path / "none", []
+                ),
                 "main": TestDeserialisation.run(
-                    leaks.main,
+                    leaks.Report.main,
                     [
                         str(folder),
                         "--data",
@@ -478,7 +526,7 @@ class TestRemote:
                     "kty": "oct",
                     "kid": "r1",
                     "alg": "HS256",
-                    "k": tokens.pack(SECRET),
+                    "k": tokens.Segment.pack(SECRET),
                 }
             ]
         }
@@ -496,7 +544,7 @@ class TestRemote:
                 },
             }
         )
-        discovered = remote.discover("https://idp", fetch=fetch)
+        discovered = fetch.discover("https://idp")
         store = remote.Keystore("https://idp/jwks", clock=clock, fetch=fetch)
         known = store.get("r1").kid
         unknown = golden.attempt(store.get, "zz")
@@ -513,18 +561,19 @@ class TestRemote:
                 "refreshed": refreshed,
                 "calls": fetch.calls,
                 "revoked": sorted(revocations.tokens),
-                "documents": golden.attempt(remote.revoked, {"tokens": "bad"}),
-                "http": golden.attempt(remote.retrieve, "http://idp/x"),
+                "documents": golden.attempt(
+                    tokens.Revocations.decode, {"tokens": "bad"}
+                ),
+                "http": golden.attempt(remote.Fetcher(), "http://idp/x"),
                 "mismatch": golden.attempt(
-                    remote.discover,
-                    "https://other",
-                    fetch=Fetch(
+                    Fetch(
                         {
                             "https://other/.well-known/openid-configuration": {
                                 "issuer": "https://idp"
                             }
                         }
-                    ),
+                    ).discover,
+                    "https://other",
                 ),
             }
         )

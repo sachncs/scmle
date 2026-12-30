@@ -5,12 +5,13 @@ import json
 import pytest
 
 from scmle.contracts import errors
+from scmle.security import jwt
 from scmle.security import tokens
 from tests import support_identity
 
 
 def verifier(clock, *keys, revocations=None, **options):
-    return tokens.Verifier(
+    return jwt.Verifier(
         tokens.Keystore([tokens.Key.jwk(k) for k in keys]),
         support_identity.ISSUER,
         support_identity.AUDIENCE,
@@ -21,10 +22,8 @@ def verifier(clock, *keys, revocations=None, **options):
 
 
 def hs_token(clock, kid="hs-1", header=None, **claims):
-    return tokens.sign(
-        support_identity.HS_SECRET,
-        kid,
-        support_identity.claims_at(clock.now, **claims),
+    return tokens.Symmetric(kid=kid, secret=support_identity.HS_SECRET).sign(
+        support_identity.claims_at(clock.now, **claims)
     )
 
 
@@ -55,10 +54,10 @@ def test_a_valid_rs256_token_gives_a_principal():
 def test_scopes_may_arrive_as_a_list():
     clock = support_identity.Clock()
     check = verifier(clock, support_identity.hs_jwk("hs-1"))
-    token = tokens.sign(
-        support_identity.HS_SECRET,
-        "hs-1",
-        support_identity.claims_at(clock.now, scope=None, scp=["model:read"]),
+    token = tokens.Symmetric(
+        kid="hs-1", secret=support_identity.HS_SECRET
+    ).sign(
+        support_identity.claims_at(clock.now, scope=None, scp=["model:read"])
     )
     assert check.verify(token).scopes == {"model:read"}
 
@@ -76,9 +75,9 @@ def test_a_tampered_payload_is_refused():
     clock = support_identity.Clock()
     check = verifier(clock, support_identity.hs_jwk("hs-1"))
     head, body, signature = hs_token(clock).split(".")
-    claims = json.loads(tokens.unbase(body))
+    claims = json.loads(tokens.Segment(body).decode())
     claims["scope"] = "model:admin"
-    changed = tokens.pack(json.dumps(claims).encode())
+    changed = tokens.Segment.pack(json.dumps(claims).encode())
     assert refused(check, f"{head}.{changed}.{signature}") == (
         tokens.BAD_SIGNATURE
     )
@@ -98,7 +97,9 @@ def test_the_none_algorithm_and_confusion_attacks_are_refused():
     )
     assert refused(check, unsigned) == tokens.BAD_ALGORITHM
     # An HS256 token naming the RSA key's kid: the key's algorithm must win.
-    confused = tokens.sign(support_identity.HS_SECRET, "rs-1", claims)
+    confused = tokens.Symmetric(
+        kid="rs-1", secret=support_identity.HS_SECRET
+    ).sign(claims)
     assert refused(check, confused) == tokens.BAD_ALGORITHM
     # A token without a kid cannot choose a key.
     anonymous = support_identity.compact(
@@ -119,7 +120,7 @@ def test_malformed_tokens_are_refused(token):
 def test_expired_and_future_tokens_are_refused():
     # Enforces website/src/pages/docs/threat-model.astro:20.
     clock = support_identity.Clock()
-    check = verifier(clock, support_identity.hs_jwk("hs-1"), leeway_seconds=0)
+    check = verifier(clock, support_identity.hs_jwk("hs-1"), leeway=0)
     old = hs_token(clock, exp=int(clock.now) - 1)
     assert refused(check, old) == tokens.EXPIRED
     later = hs_token(clock, nbf=int(clock.now) + 60)
@@ -130,7 +131,7 @@ def test_expired_and_future_tokens_are_refused():
 
 def test_the_leeway_is_bounded():
     clock = support_identity.Clock()
-    check = verifier(clock, support_identity.hs_jwk("hs-1"), leeway_seconds=30)
+    check = verifier(clock, support_identity.hs_jwk("hs-1"), leeway=30)
     assert check.verify(hs_token(clock, exp=int(clock.now) - 10))
     assert refused(check, hs_token(clock, exp=int(clock.now) - 31)) == (
         tokens.EXPIRED
@@ -234,16 +235,16 @@ def test_rotation_keeps_old_tokens_until_the_old_key_expires():
 
 def test_weak_or_malformed_keys_are_refused():
     with pytest.raises(errors.ConfigError, match="32 bytes"):
-        tokens.Key("k", tokens.HS256, secret=b"short")
+        tokens.Symmetric(kid="k", secret=b"short")
     with pytest.raises(errors.ConfigError, match="2048"):
-        tokens.Key("k", tokens.RS256, modulus=2**1024 + 1, exponent=3)
+        tokens.Rsa(kid="k", modulus=2**1024 + 1, exponent=3)
     with pytest.raises(errors.ConfigError):
-        tokens.Key("k", "ES256")
+        tokens.Key.kind("ES256")
     with pytest.raises(errors.ConfigError):
         tokens.Key.jwk({"kty": "EC", "kid": "k"})
     with pytest.raises(errors.ConfigError):
         tokens.Keystore([])
-    twin = tokens.Key("k", tokens.HS256, secret=support_identity.HS_SECRET)
+    twin = tokens.Symmetric(kid="k", secret=support_identity.HS_SECRET)
     with pytest.raises(errors.ConfigError, match="unique"):
         tokens.Keystore([twin, twin])
 
@@ -267,7 +268,7 @@ def test_a_key_set_loads_from_a_jwks_file(tmp_path):
 
 def test_a_short_hs256_secret_cannot_mint():
     with pytest.raises(errors.ConfigError):
-        tokens.sign(b"short", "k", {})
+        tokens.Symmetric(kid="k", secret=b"short").sign({})
 
 
 def test_a_non_numeric_validity_bound_is_a_config_error():

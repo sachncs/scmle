@@ -221,7 +221,7 @@ class Serve(command.Command):
             model,
             args.host,
             args.port,
-            gateway=access.assemble(os.environ),
+            gateway=access.Gateway.assemble(os.environ),
             monitor=monitor,
             drain=args.drain_seconds,
         )

@@ -8,6 +8,7 @@ import threading
 import pytest
 
 from scmle.contracts import errors
+from scmle.security import jwt
 from scmle.security import remote
 from scmle.security import tokens
 from tests import support_identity
@@ -67,7 +68,7 @@ def test_discovery_reads_the_jwks_uri_of_the_named_issuer():
     documents = Documents()
     with serve(documents) as base:
         provider(base, documents)
-        found = remote.discover(base, allow_http=True)
+        found = remote.Fetcher().discover(base, http=True)
         assert found["jwks_uri"] == f"{base}/jwks.json"
 
 
@@ -79,27 +80,25 @@ def test_discovery_refuses_a_document_for_another_issuer():
             "https://evil.test"
         )
         with pytest.raises(errors.ConfigError):
-            remote.discover(base, allow_http=True)
+            remote.Fetcher().discover(base, http=True)
 
 
 def test_plain_http_and_other_schemes_are_refused_by_default():
     for url in ("http://127.0.0.1:1/x", "file:///etc/passwd", "ftp://x/y"):
         with pytest.raises(errors.ConfigError):
-            remote.retrieve(url)
+            remote.Fetcher()(url)
 
 
 def test_a_fetch_failure_or_a_non_json_body_is_a_config_error():
     documents = Documents()
     with serve(documents) as base:
         with pytest.raises(errors.ConfigError):
-            remote.retrieve(f"{base}/missing", allow_http=True)
+            remote.Fetcher()(f"{base}/missing", http=True)
         documents.routes["/text"] = "not an object"
-        assert remote.retrieve(f"{base}/text", allow_http=True) == (
-            "not an object"
-        )
+        assert remote.Fetcher()(f"{base}/text", http=True) == ("not an object")
         documents.broken = True
         with pytest.raises(errors.ConfigError):
-            remote.retrieve(f"{base}/jwks.json", allow_http=True)
+            remote.Fetcher()(f"{base}/jwks.json", http=True)
 
 
 def test_a_verifier_accepts_a_token_signed_by_a_fetched_key():
@@ -108,7 +107,7 @@ def test_a_verifier_accepts_a_token_signed_by_a_fetched_key():
     with serve(documents) as base:
         provider(base, documents)
         keys = remote.Keystore(f"{base}/jwks.json", clock=clock, http=True)
-        check = tokens.Verifier(
+        check = jwt.Verifier(
             keys,
             support_identity.ISSUER,
             support_identity.AUDIENCE,
@@ -212,7 +211,7 @@ def test_two_replicas_see_a_revocation_within_the_ttl():
                 f"{base}/revoked.json", ttl=30, clock=clock, http=True
             )
             replicas.append(
-                tokens.Verifier(
+                jwt.Verifier(
                     keys,
                     support_identity.ISSUER,
                     support_identity.AUDIENCE,
@@ -249,7 +248,7 @@ def test_a_revocation_source_that_stays_down_stops_accepting_tokens():
             clock=clock,
             http=True,
         )
-        check = tokens.Verifier(
+        check = jwt.Verifier(
             keys,
             support_identity.ISSUER,
             support_identity.AUDIENCE,

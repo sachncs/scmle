@@ -186,7 +186,7 @@ def settings(environ: Mapping[str, str]) -> dict[str, Any]:
         ),
         "on_null": environ.get("SCMLE_ON_NULL", "impute"),
         "on_unseen": environ.get("SCMLE_ON_UNSEEN", "report"),
-        "gateway": access.assemble(environ),
+        "gateway": access.Gateway.assemble(environ),
         "drain": (number(environ, "SCMLE_DRAIN_SECONDS", 0.0) or None),
     }
 

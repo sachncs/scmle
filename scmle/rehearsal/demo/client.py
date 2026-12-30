@@ -178,9 +178,7 @@ def authenticate(environ: Mapping[str, str], prefixes: tuple[str, ...]) -> bool:
     if not secret:
         return False
     now = time.time()
-    token = tokens.sign(
-        secret.encode(),
-        "env",
+    token = tokens.Symmetric(kid="env", secret=secret.encode()).sign(
         {
             "iss": environ.get("SCMLE_AUTH_ISSUER", ""),
             "aud": environ.get("SCMLE_AUTH_AUDIENCE", ""),

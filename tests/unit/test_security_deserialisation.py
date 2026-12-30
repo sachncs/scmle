@@ -22,7 +22,10 @@ def package(tmp_path, **modules):
 
 
 def verdicts(root):
-    return [(s.key, s.sink, s.verdict) for s in deserialisation.scan(root)]
+    return [
+        (s.key, s.sink, s.verdict)
+        for s in deserialisation.Package(root).sites()
+    ]
 
 
 def test_a_path_or_unknown_bytes_is_unauthenticated(tmp_path):
@@ -150,7 +153,7 @@ def test_a_helper_is_forwarded_only_when_every_caller_authenticates(
         ),
         encoding="utf-8",
     )
-    [site] = deserialisation.scan(root)
+    [site] = deserialisation.Package(root).sites()
     assert site.verdict == "unauthenticated"
     assert site.reason == "data is not authenticated in pkg.other:bad"
 
@@ -166,7 +169,7 @@ def test_an_unused_helper_is_unauthenticated(tmp_path):
             return joblib.load(io.BytesIO(data))
         """,
     )
-    [site] = deserialisation.scan(root)
+    [site] = deserialisation.Package(root).sites()
     assert (site.verdict, site.reason) == (
         "unauthenticated",
         "data comes from no caller",
@@ -224,7 +227,7 @@ def test_import_aliases_and_from_imports_are_resolved(tmp_path):
 
 
 def test_every_site_in_the_package_is_authenticated():
-    found = deserialisation.scan(ROOT / "scmle")
+    found = deserialisation.Package(ROOT / "scmle").sites()
     assert len(found) == 6
     assert [s for s in found if s.verdict == "unauthenticated"] == []
     assert {s.key: s.verdict for s in found} == {
@@ -251,7 +254,7 @@ def test_the_command_prints_sites_and_fails_on_an_unauthenticated_one(
             return joblib.load(p)
         """,
     )
-    assert deserialisation.main([str(root)]) == 1
+    assert deserialisation.Package.main([str(root)]) == 1
     printed = json.loads(capsys.readouterr().out)
     assert printed == [
         {
@@ -263,4 +266,4 @@ def test_the_command_prints_sites_and_fails_on_an_unauthenticated_one(
             "reason": "reads p, not authenticated bytes",
         }
     ]
-    assert deserialisation.main([str(ROOT / "scmle")]) == 0
+    assert deserialisation.Package.main([str(ROOT / "scmle")]) == 0

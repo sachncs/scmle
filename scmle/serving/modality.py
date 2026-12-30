@@ -308,7 +308,7 @@ class Service:
         """Binds the socket and serves in a daemon thread.
 
         A non-loopback host without a gateway is refused with a
-        `ConfigError` by `access.insist`.
+        `ConfigError` by `access.Address.insist`.
 
         Raises:
             ScmleError: If the server is already running.
@@ -316,7 +316,7 @@ class Service:
         if self.httpd is not None:
             raise errors.ScmleError("server is already running")
         handler = functools.partial(Responder, adapter=self)
-        access.insist(self.host, self.gateway)
+        access.Address(host=self.host).insist(self.gateway)
         self.httpd = server.ThreadingHTTPServer((self.host, self.port), handler)
         self.thread = threading.Thread(
             target=self.httpd.serve_forever,

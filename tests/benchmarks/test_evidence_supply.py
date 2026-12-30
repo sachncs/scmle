@@ -664,9 +664,9 @@ def test_a_real_run_on_a_planted_table_is_scanned(tmp_path):
         == ""
     )
     [schema] = store.rglob("model/schema.json")
-    levels = leaks.declared(schema)
-    report = leaks.scan(
-        store, leaks.probes(made["frame"], levels, made["secrets"])
+    levels = leaks.Frame.declared(schema)
+    report = leaks.Report.scan(
+        store, leaks.Frame(made["frame"]).probes(levels, made["secrets"])
     )
     assert report.files > 20
     assert report.probes["row"] >= 2 * supply.ROWS
@@ -700,8 +700,8 @@ def test_a_real_run_on_a_planted_table_is_scanned(tmp_path):
         json.dumps({"planted": str(made["frame"]["name"].iloc[0])}),
         encoding="utf-8",
     )
-    planted = leaks.scan(
-        store, leaks.probes(made["frame"], levels, made["secrets"])
+    planted = leaks.Report.scan(
+        store, leaks.Frame(made["frame"]).probes(levels, made["secrets"])
     ).leaks()
     assert any(
         f.kind == "category" and f.path.endswith("planted.json")
@@ -766,8 +766,8 @@ def test_every_corpus_task_runs_and_adversarial_validation_quotes_no_cell(
         # a skipped diagnostic writes no cell, so a clean scan of it is empty
         ran = supply.Artifacts().diagnosed(store, task)
         assert ran[supply.ADVERSARY] == "ran", ran
-        report = leaks.scan(
-            store, leaks.probes(made["frame"], {}, made["secrets"])
+        report = leaks.Report.scan(
+            store, leaks.Frame(made["frame"]).probes({}, made["secrets"])
         )
         assert not [
             (f.kind, f.column)

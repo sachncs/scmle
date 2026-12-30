@@ -19,19 +19,24 @@ namespace of its own tenant (`scmle.storage.tenancy`).
 from collections.abc import Callable
 from collections.abc import Mapping
 import dataclasses
+import functools
 import hashlib
-import http
 import ipaddress
+import logging
 import threading
 import time
 from typing import Any
+from typing import ClassVar
 from typing import NoReturn
 
 from scmle.contracts import errors
+from scmle.security import jwt
 from scmle.security import tokens
 import scmle.security.audit
 from scmle.storage import objectstore
 from scmle.storage import tenancy
+
+logger = logging.getLogger(__name__)
 
 PUBLIC_PATHS = frozenset({"/livez", "/readyz"})
 SCOPE_READ = "model:read"
@@ -43,115 +48,140 @@ DEFAULT_ROUTES: Mapping[tuple[str, str], str] = {
     ("POST", "/predict"): SCOPE_PREDICT,
     ("POST", "/v1/predict"): SCOPE_PREDICT,
 }
-SAFE_MESSAGES = {
-    401: "authentication required",
-    403: "forbidden",
-    429: "too many requests",
-}
-SAFE_CATEGORIES = {401: "unauthenticated", 403: "forbidden", 429: "overloaded"}
 MAX_TRACKED_CLIENTS = 10_000
 
 
-def local(host: str) -> bool:
-    """Reports whether a bind address is reachable only from this machine.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Address:
+    """The address a server binds.
 
-    Args:
+    Attributes:
         host: A host name or IP address.
-
-    Returns:
-        True for `localhost` and for loopback IP addresses; False for any other
-        name or address, including a string that is not an IP address.
     """
-    if host == "localhost":
-        return True
-    try:
-        return ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        # handled: non-IP host string returns False, documented
-        return False
 
+    host: str
 
-def insist(host: str, gateway: "Gateway | None") -> None:
-    """Refuses to expose a backend without authentication.
+    def local(self) -> bool:
+        """Reports whether the address is reachable only from this machine.
 
-    A server may run without a gateway only on a loopback address.
+        Returns:
+            True for `localhost` and for loopback IP addresses; False for any
+            other name or address, including a string that is not an IP
+            address.
+        """
+        if self.host == "localhost":
+            return True
+        try:
+            return ipaddress.ip_address(self.host).is_loopback
+        except ValueError:
+            # handled: non-IP host string returns False, documented
+            return False
 
-    Args:
-        host: The address the server binds.
-        gateway: The configured gateway, if any.
+    def insist(self, gateway: "Gateway | None") -> None:
+        """Refuses to expose a backend without authentication.
 
-    Raises:
-        ConfigError: If `host` is reachable from other machines and there is
-            no gateway.
-    """
-    if gateway is None and not local(host):
-        raise errors.ConfigError(
-            f"refusing to listen on {host!r} without authentication: set "
-            "SCMLE_AUTH_KEYS_FILE (or SCMLE_AUTH_HS256_SECRET) with "
-            "SCMLE_AUTH_ISSUER and SCMLE_AUTH_AUDIENCE, or bind a loopback "
-            "address"
-        )
+        A server may run without a gateway only on a loopback address.
+
+        Args:
+            gateway: The configured gateway, if any.
+
+        Raises:
+            ConfigError: If the address is reachable from other machines and
+                there is no gateway.
+        """
+        if gateway is None and not self.local():
+            raise errors.ConfigError(
+                f"refusing to listen on {self.host!r} without "
+                "authentication: set SCMLE_AUTH_KEYS_FILE (or "
+                "SCMLE_AUTH_HS256_SECRET) with SCMLE_AUTH_ISSUER and "
+                "SCMLE_AUTH_AUDIENCE, or bind a loopback address"
+            )
 
 
 class DeniedError(errors.ScmleError):
     """A request was refused before it reached the model.
 
+    A subclass per HTTP status names the fixed, caller-safe message and the
+    response headers.
+
     Attributes:
         status: HTTP status (401, 403 or 429).
+        message: The fixed message a caller sees.
+        label: The fixed error category a caller sees.
         reason: Precise cause for the audit log; never sent to the caller.
         backoff: Seconds to wait, for 429.
         principal: The verified caller, if authentication had succeeded.
     """
 
     category = "auth"
+    status: ClassVar[int]
+    message: ClassVar[str]
+    label: ClassVar[str]
 
     def __init__(
         self,
-        status: int,
         reason: str,
+        *,
         backoff: float | None = None,
-        principal: tokens.Principal | None = None,
+        principal: jwt.Principal | None = None,
     ) -> None:
         """Initializes the refusal.
 
         Args:
-            status: HTTP status.
             reason: Cause for the audit log.
             backoff: Seconds until the caller may retry.
             principal: The verified caller, when the refusal came after
                 authentication (for the audit row).
-
-        Raises:
-            KeyError: If ``status`` is not 401, 403 or 429.
         """
-        super().__init__(SAFE_MESSAGES[status])
+        super().__init__(self.message)
         self.principal = principal
-        self.status = status
         self.reason = reason
         self.backoff = backoff
 
     @property
     def body(self) -> dict[str, Any]:
         """The fixed, caller-safe error body."""
-        return {
-            "error": SAFE_MESSAGES[self.status],
-            "category": SAFE_CATEGORIES[self.status],
-        }
+        return {"error": self.message, "category": self.label}
+
+    @property
+    def headers(self) -> dict[str, str]:  # handled: a 403 sends none
+        """The response headers for the refusal; none by default."""
+        return {}
+
+
+class UnauthenticatedError(DeniedError):
+    """Missing or invalid credentials (401)."""
+
+    status = 401
+    message = "authentication required"
+    label = "unauthenticated"
 
     @property
     def headers(self) -> dict[str, str]:
-        """The response headers for the refusal.
+        """The bearer challenge."""
+        return {"WWW-Authenticate": 'Bearer realm="scmle"'}
 
-        A 401 carries the bearer challenge, a 429 a ``Retry-After`` of
-        ``backoff`` rounded up to whole seconds (at least 1), and a 403
-        none.
-        """
-        if self.status == http.HTTPStatus.UNAUTHORIZED:
-            return {"WWW-Authenticate": 'Bearer realm="scmle"'}
-        if self.status == http.HTTPStatus.TOO_MANY_REQUESTS:
-            wait = max(1, int(-(-(self.backoff or 1.0) // 1)))
-            return {"Retry-After": str(wait)}
-        return {}
+
+class ForbiddenError(DeniedError):
+    """A verified caller may not take this route (403)."""
+
+    status = 403
+    message = "forbidden"
+    label = "forbidden"
+
+
+class ThrottledError(DeniedError):
+    """Too many requests, or too many failed attempts (429)."""
+
+    status = 429
+    message = "too many requests"
+    label = "overloaded"
+
+    @property
+    def headers(self) -> dict[str, str]:
+        """A ``Retry-After`` of `backoff` rounded up to whole seconds (>= 1)."""
+        wait = max(1, int(-(-(self.backoff or 1.0) // 1)))
+        return {"Retry-After": str(wait)}
 
 
 class Limiter:
@@ -243,7 +273,7 @@ class Gateway:
 
     def __init__(
         self,
-        verifier: tokens.Verifier,
+        verifier: jwt.Verifier,
         *,
         tenant: str | None = None,
         routes: Mapping[tuple[str, str], str] = DEFAULT_ROUTES,
@@ -271,6 +301,50 @@ class Gateway:
         self.throttle = throttle or Limiter(2.0, 10)
         self.audit = audit
 
+    @classmethod
+    def assemble(cls, environ: Mapping[str, str]) -> "Gateway | None":
+        """Builds the gateway the environment asks for.
+
+        The keys come from `Config.keystore`. The revocation file, if named,
+        is re-read on each token verification rather than here. The audit
+        log is opened from the audit file (in memory if none is named).
+
+        Args:
+            environ: The environment (`SCMLE_AUTH_*`, `SCMLE_TENANT`,
+                `SCMLE_AUDIT_FILE`).
+
+        Returns:
+            The gateway, or None if no key source is configured.
+
+        Raises:
+            ConfigError: If keys are configured without an issuer and audience,
+                the key file or inline secret is unusable (for example an HS256
+                secret under 32 bytes), `SCMLE_TENANT` is not a valid tenant
+                name, or a key is bound to another tenant than `SCMLE_TENANT`.
+        """
+        settings = Config.load(environ)
+        if not settings.configured:
+            return None
+        if not settings.issuer or not settings.audience:
+            raise errors.ConfigError(
+                "SCMLE_AUTH_ISSUER and SCMLE_AUTH_AUDIENCE are required with "
+                "authentication keys"
+            )
+        keys = settings.keystore()
+        source: Callable[[], tokens.Revocations] | None = None
+        if settings.revocations:
+            source = functools.partial(
+                tokens.Revocations.read, settings.revocations
+            )
+        verifier = jwt.Verifier(
+            keys, settings.issuer, settings.audience, revocations=source
+        )
+        log = scmle.security.audit.Log.open(settings.audit or None)
+        logger.info(
+            "authentication gateway assembled with %d keys", len(keys.keys)
+        )
+        return cls(verifier, tenant=settings.tenant or None, audit=log)
+
     def check(
         self,
         method: str,
@@ -278,7 +352,7 @@ class Gateway:
         authorization: str | None,
         remote: str,
         request_id: str,
-    ) -> tokens.Principal | None:
+    ) -> jwt.Principal | None:
         """Decides whether a request may proceed.
 
         Args:
@@ -302,6 +376,13 @@ class Gateway:
         try:
             principal = self.decide(method, route, authorization, remote)
         except DeniedError as denied:
+            logger.debug(
+                "refused %s %s with %d: %s",
+                method,
+                route,
+                denied.status,
+                denied.reason,
+            )
             if self.audit is not None:
                 self.audit.access(
                     denied.principal,
@@ -329,7 +410,7 @@ class Gateway:
         route: str,
         authorization: str | None,
         remote: str,
-    ) -> tokens.Principal:
+    ) -> jwt.Principal:
         """Decides without auditing.
 
         Checks in order: the credentials, the route table, the scope, the
@@ -356,46 +437,50 @@ class Gateway:
             if scheme.lower() == "bearer" and separator and value.strip():
                 token = value.strip()
         if token is None:
-            self.refuse(401, "no_credentials", remote)
+            self.refuse("no_credentials", remote)
         try:
             principal = self.verifier.verify(token or "")
         except tokens.TokenError as error:
             # handled: token error goes to refuse(), which raises DeniedError
             # 401
-            self.refuse(401, error.reason, remote)
+            self.refuse(error.reason, remote)
         required = self.routes.get((method, route))
         if required is None:
-            raise DeniedError(403, "route_not_allowed", None, principal)
+            raise ForbiddenError("route_not_allowed", principal=principal)
         if required not in principal.scopes:
-            raise DeniedError(403, f"missing_scope:{required}", None, principal)
+            raise ForbiddenError(
+                f"missing_scope:{required}", principal=principal
+            )
         if self.tenant is not None and principal.tenant != self.tenant:
-            raise DeniedError(403, "tenant_mismatch", None, principal)
+            raise ForbiddenError("tenant_mismatch", principal=principal)
         wait = self.limiter.take(principal.subject)
         if wait is not None:
-            raise DeniedError(429, "rate_limited", wait, principal)
+            raise ThrottledError(
+                "rate_limited", backoff=wait, principal=principal
+            )
         return principal
 
-    def refuse(self, status: int, reason: str, remote: str) -> NoReturn:
-        """Counts a refused attempt, then raises (429 when guessing).
+    def refuse(self, reason: str, remote: str) -> NoReturn:
+        """Counts a failed authentication, then raises (429 when guessing).
 
         Args:
-            status: The status to refuse with.
             reason: The precise cause, for the audit log.
             remote: The peer address, counted against the failure limit.
 
         Raises:
-            DeniedError: With the given status, or with 429 if the client has
-                made too many refused attempts.
+            UnauthenticatedError: Always, unless the client has made too many
+                failed attempts.
+            ThrottledError: If the client has made too many failed attempts.
         """
         # A fixed-size key, so the limiter never stores the raw address.
         client = hashlib.sha256(remote.encode()).hexdigest()[:16]
         wait = self.throttle.take(client)
         if wait is not None:
-            raise DeniedError(429, "too_many_failures", wait)
-        raise DeniedError(status, reason)
+            raise ThrottledError("too_many_failures", backoff=wait)
+        raise UnauthenticatedError(reason)
 
     def confine(
-        self, store: objectstore.Depot, principal: tokens.Principal
+        self, store: objectstore.Depot, principal: jwt.Principal
     ) -> tenancy.Tenancy:
         """Gives a verified caller the namespace of its own tenant.
 
@@ -417,13 +502,15 @@ class Gateway:
         """
         tenant = principal.tenant
         if tenant is None:
-            raise DeniedError(403, "no_tenant", None, principal)
+            raise ForbiddenError("no_tenant", principal=principal)
         if self.tenant is not None and tenant != self.tenant:
-            raise DeniedError(403, "tenant_mismatch", None, principal)
+            raise ForbiddenError("tenant_mismatch", principal=principal)
         try:
             return tenancy.Tenancy(store, tenant)
         except tenancy.TenantError:
-            raise DeniedError(403, "invalid_tenant", None, principal) from None
+            raise ForbiddenError(
+                "invalid_tenant", principal=principal
+            ) from None
 
     def rotate(self, keys: tokens.Keystore, actor: str, reason: str) -> None:
         """Replaces the verifier's trusted keys and audits the change.
@@ -448,7 +535,7 @@ class Gateway:
             )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Config:
     """Authentication settings read from the environment.
 
@@ -500,72 +587,39 @@ class Config:
         """Whether any key source is configured."""
         return bool(self.jwks or self.secret)
 
+    def keystore(self) -> tokens.Keystore:
+        """Loads the configured keys, checked against the tenant.
 
-def assemble(environ: Mapping[str, str]) -> Gateway | None:
-    """Builds the gateway the environment asks for.
+        A keys file takes precedence over an inline HS256 secret, which
+        becomes the key `env`.
 
-    A keys file takes precedence over an inline HS256 secret. The revocation
-    file, if named, is re-read on each token verification rather than here.
-    The audit log is opened from the audit file (in memory if none is named).
+        Returns:
+            The trusted keys.
 
-    Args:
-        environ: The environment (`SCMLE_AUTH_*`, `SCMLE_TENANT`,
-            `SCMLE_AUDIT_FILE`).
-
-    Returns:
-        The gateway, or None if no key source is configured.
-
-    Raises:
-        ConfigError: If keys are configured without an issuer and audience,
-            the key file or inline secret is unusable (for example an HS256
-            secret under 32 bytes), `SCMLE_TENANT` is not a valid tenant
-            name, or a key is bound to another tenant than `SCMLE_TENANT`.
-    """
-    settings = Config.load(environ)
-    if not settings.configured:
-        return None
-    if not settings.issuer or not settings.audience:
-        raise errors.ConfigError(
-            "SCMLE_AUTH_ISSUER and SCMLE_AUTH_AUDIENCE are required with "
-            "authentication keys"
-        )
-    if settings.jwks:
-        keys = tokens.Keystore.read(settings.jwks)
-    else:
-        keys = tokens.Keystore(
-            [tokens.Key("env", tokens.HS256, secret=settings.secret.encode())]
-        )
-    if settings.tenant:
-        try:
-            tenancy.Tenant(name=settings.tenant)
-        except tenancy.TenantError as error:
-            raise errors.ConfigError(str(error)) from error
-        foreign = sorted(
-            key.kid
-            for key in keys.keys.values()
-            if key.tenant not in (None, settings.tenant)
-        )
-        if foreign:
-            raise errors.ConfigError(
-                f"keys {foreign} are bound to another tenant than "
-                f"{settings.tenant!r}"
+        Raises:
+            ConfigError: If the key file or inline secret is unusable (for
+                example an HS256 secret under 32 bytes), the tenant is not a
+                valid tenant name, or a key is bound to another tenant.
+        """
+        if self.jwks:
+            keys = tokens.Keystore.read(self.jwks)
+        else:
+            keys = tokens.Keystore(
+                [tokens.Symmetric(kid="env", secret=self.secret.encode())]
             )
-    revocation_source: Callable[[], tokens.Revocations] | None = None
-    if settings.revocations:
-        path = settings.revocations
-
-        def revocations() -> tokens.Revocations:
-            """Reads the revocation list from its file.
-
-            Returns:
-                The revocations currently in the file.
-            """
-            return tokens.Revocations.read(path)
-
-        revocation_source = revocations
-
-    verifier = tokens.Verifier(
-        keys, settings.issuer, settings.audience, revocations=revocation_source
-    )
-    log = scmle.security.audit.Log.open(settings.audit or None)
-    return Gateway(verifier, tenant=settings.tenant or None, audit=log)
+        if self.tenant:
+            try:
+                tenancy.Tenant(name=self.tenant)
+            except tenancy.TenantError as error:
+                raise errors.ConfigError(str(error)) from error
+            foreign = sorted(
+                key.kid
+                for key in keys.keys.values()
+                if key.tenant not in (None, self.tenant)
+            )
+            if foreign:
+                raise errors.ConfigError(
+                    f"keys {foreign} are bound to another tenant than "
+                    f"{self.tenant!r}"
+                )
+        return keys

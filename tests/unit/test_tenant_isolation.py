@@ -8,6 +8,7 @@ import pytest
 from scmle.contracts import errors
 from scmle.contracts import experiments
 from scmle.security import access
+from scmle.security import jwt
 from scmle.security import tokens
 from scmle.storage import conformance
 from scmle.storage import objectstore
@@ -245,7 +246,7 @@ def bound(kid, tenant):
 
 
 def verifier(clock, *entries):
-    return tokens.Verifier(
+    return jwt.Verifier(
         tokens.Keystore([tokens.Key.jwk(entry) for entry in entries]),
         support_identity.ISSUER,
         support_identity.AUDIENCE,
@@ -254,10 +255,8 @@ def verifier(clock, *entries):
 
 
 def token(clock, kid="hs-1", **claims):
-    return tokens.sign(
-        support_identity.HS_SECRET,
-        kid,
-        support_identity.claims_at(clock.now, **claims),
+    return tokens.Symmetric(kid=kid, secret=support_identity.HS_SECRET).sign(
+        support_identity.claims_at(clock.now, **claims)
     )
 
 
@@ -365,8 +364,8 @@ def environment(tmp_path, tenant, *entries):
 def test_the_environment_refuses_a_key_of_another_tenant(tmp_path):
     entries = (bound("hs-1", "acme"), bound("hs-2", "globex"))
     with pytest.raises(errors.ConfigError, match=r"\['hs-2'\]"):
-        access.assemble(environment(tmp_path, "acme", *entries))
-    gate = access.assemble(
+        access.Gateway.assemble(environment(tmp_path, "acme", *entries))
+    gate = access.Gateway.assemble(
         environment(tmp_path, "acme", entries[0], support_identity.hs_jwk("x"))
     )
     assert gate is not None and gate.tenant == "acme"
@@ -374,6 +373,6 @@ def test_the_environment_refuses_a_key_of_another_tenant(tmp_path):
 
 def test_the_environment_refuses_an_invalid_tenant_name(tmp_path):
     with pytest.raises(errors.ConfigError):
-        access.assemble(
+        access.Gateway.assemble(
             environment(tmp_path, "Acme", support_identity.hs_jwk("hs-1"))
         )

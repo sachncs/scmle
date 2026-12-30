@@ -34,13 +34,8 @@ CONTRACT = (
     "Secret",
 )
 SECURITY = {
-    "scmle.security.tokens": (
-        "Key",
-        "Keystore",
-        "Principal",
-        "Revocations",
-        "Verifier",
-    ),
+    "scmle.security.tokens": ("Key", "Keystore", "Revocations"),
+    "scmle.security.jwt": ("Principal", "Verifier"),
     "scmle.security.access": ("DeniedError", "Gateway", "Limiter"),
     "scmle.security.audit": ("Log",),
 }

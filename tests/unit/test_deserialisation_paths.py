@@ -241,7 +241,7 @@ CASES = [
 
 
 def test_every_site_has_an_attack():
-    sites = deserialisation.scan(ROOT / "scmle")
+    sites = deserialisation.Package(ROOT / "scmle").sites()
     assert {s.key for s in sites} == set(ATTACKS)
     assert {s.key for s in sites if s.verdict == "roundtrip"} == ROUNDTRIP
 

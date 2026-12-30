@@ -193,7 +193,7 @@ class Service(contract.Server, Watch):
             raise errors.InputError(
                 "request bounds and timeouts must be positive"
             )
-        access.insist(host, gateway)
+        access.Address(host=host).insist(gateway)
         super().__init__(bundle, on_null, on_unseen, warmup_records)
         self.gateway = gateway
         self.monitor = monitor

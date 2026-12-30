@@ -21,6 +21,7 @@ import pytest
 from scmle import envelope
 from scmle.contracts import artifacts
 from scmle.contracts import errors
+from scmle.security import containers
 from scmle.security import leaks
 
 NAME = "Quorvelle Ambrintide"
@@ -45,7 +46,7 @@ DECLARED = {"colour": ["green", RARE]}
 
 
 def test_probes_split_rows_rare_levels_cells_and_secrets():
-    found = leaks.probes(table(), DECLARED, [SECRET], floor=5)
+    found = leaks.Frame(table()).probes(DECLARED, [SECRET], floor=5)
     kinds = sorted((p.kind, p.column, p.text) for p in found)
     assert kinds == [
         ("category", "colour", RARE),
@@ -63,15 +64,15 @@ def test_probes_split_rows_rare_levels_cells_and_secrets():
 
 def test_a_common_level_is_a_row_unless_declared():
     frame = pandas.DataFrame({"colour": ["green"] * 6})
-    assert leaks.probes(frame, {"colour": ["green"]}) == []
-    [probe] = leaks.probes(frame, {"colour": []})
+    assert leaks.Frame(frame).probes({"colour": ["green"]}) == []
+    [probe] = leaks.Frame(frame).probes({"colour": []})
     assert (probe.kind, probe.text) == ("row", "green")
-    [probe] = leaks.probes(frame, {})
+    [probe] = leaks.Frame(frame).probes({})
     assert (probe.kind, probe.text) == ("row", "green")
 
 
 def test_a_probe_has_every_text_form_and_never_shows_its_value():
-    probe = leaks.Probe('Ann "O" <B>', "row", "name")
+    probe = leaks.Probe(text='Ann "O" <B>', kind="row", column="name")
     raw = b'Ann "O" <B>'
     assert probe.forms() == {
         "utf-8": raw,
@@ -90,7 +91,7 @@ def test_a_probe_has_every_text_form_and_never_shows_its_value():
     )
     assert probe.label(salt) != hashlib.sha256(raw).hexdigest()[:12]
     assert probe.label(b"t" * leaks.SALT) != probe.label(salt)
-    plain = leaks.Probe("plainvalue", "row")
+    plain = leaks.Probe(text="plainvalue", kind="row")
     assert list(plain.forms()) == [
         "utf-8",
         "utf-16",
@@ -102,8 +103,12 @@ def test_a_probe_has_every_text_form_and_never_shows_its_value():
 
 
 def test_a_number_is_searched_as_its_repr_and_its_bytes():
-    probe = leaks.Probe(
-        "0.1234567890123456", "cell", "a", 0, 0.1234567890123456
+    probe = leaks.Real(
+        text="0.1234567890123456",
+        kind="cell",
+        column="a",
+        row=0,
+        number=0.1234567890123456,
     )
     assert probe.forms() == {
         "repr": b"0.1234567890123456",
@@ -112,13 +117,21 @@ def test_a_number_is_searched_as_its_repr_and_its_bytes():
 
 
 def test_an_integer_is_searched_as_its_text_and_its_bytes():
-    probe = leaks.Probe("1234567890123", "cell", "account", 0, 1234567890123)
+    probe = leaks.Integer(
+        text="1234567890123",
+        kind="cell",
+        column="account",
+        row=0,
+        number=1234567890123,
+    )
     assert probe.forms() == {
         "decimal": b"1234567890123",
         "int64": struct.pack("<q", 1234567890123),
         "float64": struct.pack("<d", 1234567890123.0),
     }
-    wide = leaks.Probe(str(1 << 64), "cell", "account", 0, 1 << 64)
+    wide = leaks.Integer(
+        text=str(1 << 64), kind="cell", column="account", row=0, number=1 << 64
+    )
     assert list(wide.forms()) == ["decimal", "float64"]
 
 
@@ -127,14 +140,14 @@ def test_long_integer_identifiers_are_cells_and_are_found(tmp_path):
     frame = pandas.DataFrame(
         {"account": numpy.array(accounts, dtype="int64"), "age": range(6)}
     )
-    found = leaks.probes(frame, {})
+    found = leaks.Frame(frame).probes({})
     assert sorted((p.kind, p.column, p.row, p.number) for p in found) == [
         ("cell", "account", row, number) for row, number in enumerate(accounts)
     ]
     folder = tmp_path / "run"
     folder.mkdir()
     (folder / "ids.json").write_text(json.dumps(accounts), encoding="utf-8")
-    report = leaks.scan(folder, found)
+    report = leaks.Report.scan(folder, found)
     assert sorted((f.path, f.kind, f.row, f.form) for f in report.findings) == [
         ("ids.json", "cell", row, "decimal") for row in range(6)
     ]
@@ -144,9 +157,9 @@ def test_long_integer_identifiers_are_cells_and_are_found(tmp_path):
 
 def test_labels_are_stable_within_a_scan_and_unrelated_across_scans(tmp_path):
     folder = written(tmp_path / "run")
-    chosen = leaks.probes(table(), DECLARED, [SECRET])
-    first = leaks.scan(folder, chosen)
-    second = leaks.scan(folder, chosen)
+    chosen = leaks.Frame(table()).probes(DECLARED, [SECRET])
+    first = leaks.Report.scan(folder, chosen)
+    second = leaks.Report.scan(folder, chosen)
     secrets = {f.label for f in first.findings if f.kind == "secret"}
     assert len(secrets) == 1
     assert secrets.isdisjoint(f.label for f in second.findings)
@@ -166,7 +179,7 @@ def test_labels_are_stable_within_a_scan_and_unrelated_across_scans(tmp_path):
     ],
 )
 def test_only_precise_numbers_are_cells(number, expected):
-    assert leaks.precise(number) is expected
+    assert leaks.Real.precise(number) is expected
 
 
 def written(folder):
@@ -210,7 +223,9 @@ def written(folder):
 
 def test_every_container_and_form_is_searched(tmp_path):
     folder = written(tmp_path / "run")
-    report = leaks.scan(folder, leaks.probes(table(), DECLARED, [SECRET]))
+    report = leaks.Report.scan(
+        folder, leaks.Frame(table()).probes(DECLARED, [SECRET])
+    )
     found = sorted((f.path, f.kind, f.column, f.form) for f in report.leaks())
     assert found == [
         ("board.parquet", "row", "name", "utf-8"),
@@ -240,7 +255,7 @@ def test_a_lone_cell_is_reported_but_not_a_leak(tmp_path):
     (folder / "minimum.json").write_text(
         json.dumps({"min": 0.1234567890123456}), encoding="utf-8"
     )
-    report = leaks.scan(folder, leaks.probes(table(), DECLARED))
+    report = leaks.Report.scan(folder, leaks.Frame(table()).probes(DECLARED))
     assert [(f.kind, f.column) for f in report.findings] == [("cell", "a")]
     assert report.leaks() == []
 
@@ -250,7 +265,7 @@ def test_a_short_value_is_counted_unsearchable_not_dropped(tmp_path):
     folder.mkdir()
     (folder / "a.txt").write_text("Bo", encoding="utf-8")
     frame = pandas.DataFrame({"name": ["Bo", "Alexandria"]})
-    report = leaks.scan(folder, leaks.probes(frame, {}))
+    report = leaks.Report.scan(folder, leaks.Frame(frame).probes({}))
     assert report.probes == {"row": 2, "category": 0, "secret": 0, "cell": 0}
     assert report.unsearchable == {
         "row": 1,
@@ -268,7 +283,7 @@ def test_a_damaged_container_is_still_searched_as_bytes(tmp_path):
     (folder / "broken.zip").write_bytes(b"PK\x03\x04" + NAME.encode())
     (folder / "broken.parquet").write_bytes(b"PAR1" + NAME.encode())
     (folder / "broken.sqlite").write_bytes(b"SQLite format 3\x00" + b"x")
-    report = leaks.scan(folder, leaks.probes(table(), DECLARED))
+    report = leaks.Report.scan(folder, leaks.Frame(table()).probes(DECLARED))
     assert sorted(f.path for f in report.leaks()) == [
         "broken.parquet",
         "broken.zip",
@@ -284,12 +299,18 @@ def nested(data, times):
 
 
 def test_nesting_stops_at_the_depth_limit(tmp_path):
-    (tmp_path / "deep.gz").write_bytes(nested(NAME.encode(), leaks.DEPTH + 1))
-    report = leaks.scan(tmp_path / "deep.gz", leaks.probes(table(), DECLARED))
+    (tmp_path / "deep.gz").write_bytes(
+        nested(NAME.encode(), containers.DEPTH + 1)
+    )
+    report = leaks.Report.scan(
+        tmp_path / "deep.gz", leaks.Frame(table()).probes(DECLARED)
+    )
     assert report.leaks() == []
-    (tmp_path / "shallow.gz").write_bytes(nested(NAME.encode(), leaks.DEPTH))
-    report = leaks.scan(
-        tmp_path / "shallow.gz", leaks.probes(table(), DECLARED)
+    (tmp_path / "shallow.gz").write_bytes(
+        nested(NAME.encode(), containers.DEPTH)
+    )
+    report = leaks.Report.scan(
+        tmp_path / "shallow.gz", leaks.Frame(table()).probes(DECLARED)
     )
     assert [f.path for f in report.leaks()] == ["shallow.gz"]
 
@@ -299,7 +320,7 @@ def test_environment_secrets_are_read_by_name(monkeypatch):
     monkeypatch.setenv("PLAIN_SETTING", "not-a-secret")
     monkeypatch.setenv("CUSTOM", "custom-secret-value")
     monkeypatch.setenv("EMPTY_PASSWORD", "")
-    found = leaks.environment(["CUSTOM"])
+    found = leaks.Frame.environment(["CUSTOM"])
     assert "token-value-123" in found
     assert "custom-secret-value" in found
     assert "not-a-secret" not in found
@@ -317,15 +338,18 @@ def test_declared_levels_come_from_the_bundle_schema(tmp_path):
         ),
         encoding="utf-8",
     )
-    assert leaks.declared(schema) == {"colour": ["red", "green"], "size": []}
+    assert leaks.Frame.declared(schema) == {
+        "colour": ["red", "green"],
+        "size": [],
+    }
     schema.write_text("{", encoding="utf-8")
     with pytest.raises(errors.InputError, match="cannot read schema"):
-        leaks.declared(schema)
+        leaks.Frame.declared(schema)
 
 
 def test_scanning_nothing_is_an_error(tmp_path):
     with pytest.raises(errors.InputError, match="nothing to scan"):
-        leaks.scan(tmp_path / "missing", [])
+        leaks.Report.scan(tmp_path / "missing", [])
 
 
 def test_the_command_exits_one_on_a_leak_and_prints_no_value(
@@ -341,7 +365,7 @@ def test_the_command_exits_one_on_a_leak_and_prints_no_value(
     )
     monkeypatch.setenv("SCMLE_TEST_SIGNING_KEY", SECRET)
     assert (
-        leaks.main(
+        leaks.Report.main(
             [
                 str(folder),
                 "--data",
@@ -364,7 +388,7 @@ def test_the_command_exits_one_on_a_leak_and_prints_no_value(
     clean = tmp_path / "clean"
     clean.mkdir()
     (clean / "ok.json").write_text("{}", encoding="utf-8")
-    assert leaks.main([str(clean), "--data", str(data)]) == 0
+    assert leaks.Report.main([str(clean), "--data", str(data)]) == 0
 
 
 def test_the_scanner_uses_the_anonymity_floor_without_a_copy():
@@ -376,7 +400,9 @@ def test_the_scanner_uses_the_anonymity_floor_without_a_copy():
         {"colour": [k for k, n in counts.items() for ignored in range(n)]}
     )
 
-    found = {p.text for p in leaks.probes(frame, {"colour": list(counts)})}
+    found = {
+        p.text for p in leaks.Frame(frame).probes({"colour": list(counts)})
+    }
 
     assert "rare" in found
     assert "common" not in found

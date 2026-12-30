@@ -16,6 +16,7 @@ from scmle.deploy import verify
 from scmle.governance import deployment_ledger
 from scmle.security import access
 from scmle.security import audit
+from scmle.security import jwt
 from scmle.security import tokens
 from scmle.serving import runtime
 from scmle.serving import server
@@ -35,7 +36,7 @@ def reference():
 
 
 def make_gateway(clock, **options):
-    check = tokens.Verifier(
+    check = jwt.Verifier(
         tokens.Keystore(
             [
                 tokens.Key.jwk(support_identity.hs_jwk("hs-1")),
@@ -51,10 +52,8 @@ def make_gateway(clock, **options):
 
 
 def bearer(clock, **claims):
-    return tokens.sign(
-        support_identity.HS_SECRET,
-        "hs-1",
-        support_identity.claims_at(clock.now, **claims),
+    return tokens.Symmetric(kid="hs-1", secret=support_identity.HS_SECRET).sign(
+        support_identity.claims_at(clock.now, **claims)
     )
 
 
@@ -217,7 +216,7 @@ def test_audit_records_activation_access_and_admin_in_a_valid_chain(
     clock = support_identity.Clock()
     path = tmp_path / "audit.jsonl"
     log = audit.Log.open(path, clock=clock)
-    check = tokens.Verifier(
+    check = jwt.Verifier(
         tokens.Keystore([tokens.Key.jwk(support_identity.hs_jwk("hs-1"))]),
         support_identity.ISSUER,
         support_identity.AUDIENCE,
@@ -316,7 +315,7 @@ def test_the_runtime_default_host_needs_authentication():
     plain = runtime.settings({})
     assert plain["host"] == "0.0.0.0" and plain["gateway"] is None  # nosec B104
     with pytest.raises(errors.ConfigError, match="without authentication"):
-        access.insist(plain["host"], plain["gateway"])
+        access.Address(host=plain["host"]).insist(plain["gateway"])
     secured = runtime.settings(
         {
             "SCMLE_AUTH_HS256_SECRET": support_identity.HS_SECRET.decode(),
@@ -325,16 +324,16 @@ def test_the_runtime_default_host_needs_authentication():
             "SCMLE_TENANT": "acme",
         }
     )
-    access.insist(secured["host"], secured["gateway"])
+    access.Address(host=secured["host"]).insist(secured["gateway"])
     assert secured["gateway"].tenant == "acme"
 
 
 def test_authentication_settings_need_an_issuer_and_audience():
     with pytest.raises(errors.ConfigError, match="ISSUER"):
-        access.assemble(
+        access.Gateway.assemble(
             {"SCMLE_AUTH_HS256_SECRET": support_identity.HS_SECRET.decode()}
         )
-    assert access.assemble({}) is None
+    assert access.Gateway.assemble({}) is None
 
 
 def test_the_shipped_compose_file_publishes_no_port_and_secures_the_apis():

@@ -11,13 +11,16 @@ newest rows were not removed (compare `head` with a copy kept elsewhere).
 """
 
 from collections.abc import Callable
+import logging
 import pathlib
 import threading
 import time
 from typing import Any
 
 from scmle.governance import deployment_ledger
-from scmle.security import tokens
+from scmle.security import jwt
+
+logger = logging.getLogger(__name__)
 
 ACTIVATION = "activation"
 ACCESS = "access"
@@ -104,6 +107,7 @@ class Log:
                 refuses the row.
         """
         if event not in EVENTS:
+            logger.debug("refused an audit row of unknown event %s", event)
             raise deployment_ledger.MisuseError(
                 f"audit event must be one of {EVENTS}"
             )
@@ -135,7 +139,7 @@ class Log:
 
     def access(
         self,
-        principal: tokens.Principal | None,
+        principal: jwt.Principal | None,
         route: str,
         outcome: str,
         status: int,

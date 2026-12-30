@@ -15,6 +15,7 @@ from scmle.governance import deployment_ledger
 from scmle.runners import roles
 from scmle.security import access
 from scmle.security import audit
+from scmle.security import jwt
 from scmle.security import tokens
 from scmle.serving import server
 from scmle.storage import objectstore
@@ -33,7 +34,7 @@ def reference():
 
 
 def gateway(clock, log=None, **options):
-    check = tokens.Verifier(
+    check = jwt.Verifier(
         tokens.Keystore([tokens.Key.jwk(support_identity.hs_jwk("hs-1"))]),
         support_identity.ISSUER,
         support_identity.AUDIENCE,
@@ -44,10 +45,8 @@ def gateway(clock, log=None, **options):
 
 
 def bearer(clock, **claims):
-    return tokens.sign(
-        support_identity.HS_SECRET,
-        "hs-1",
-        support_identity.claims_at(clock.now, **claims),
+    return tokens.Symmetric(kid="hs-1", secret=support_identity.HS_SECRET).sign(
+        support_identity.claims_at(clock.now, **claims)
     )
 
 
@@ -280,7 +279,7 @@ def test_the_revocation_file_named_by_the_environment_is_read_per_request(
     """
     revoked = tmp_path / "revoked.json"
     revoked.write_text(json.dumps({"tokens": [], "subjects": []}))
-    gate = access.assemble(
+    gate = access.Gateway.assemble(
         {
             "SCMLE_AUTH_HS256_SECRET": support_identity.HS_SECRET.decode(),
             "SCMLE_AUTH_ISSUER": support_identity.ISSUER,
@@ -289,7 +288,9 @@ def test_the_revocation_file_named_by_the_environment_is_read_per_request(
         }
     )
     claims = support_identity.claims_at(time.time())
-    header = "Bearer " + tokens.sign(support_identity.HS_SECRET, "env", claims)
+    header = "Bearer " + tokens.Symmetric(
+        kid="env", secret=support_identity.HS_SECRET
+    ).sign(claims)
 
     def status():
         try:
