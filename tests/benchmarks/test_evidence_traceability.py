@@ -37,7 +37,7 @@ def trained(tmp_path_factory):
     """
     folder = test_trail_origin.train(tmp_path_factory.mktemp("trained"))
     bundle = test_trail_origin.bundle(folder)
-    manifest = origin.load(bundle)
+    manifest = origin.Bundle(path=bundle).manifest()
     manifest["tree"] = "clean"
     test_trail_origin.resign(bundle, manifest)
     return folder
@@ -307,7 +307,7 @@ def dirty(monkeypatch):
     def git(repository, *arguments):
         return subprocess.CompletedProcess(arguments, 0, " M scmle/x.py\n", "")
 
-    monkeypatch.setattr(origin, "git", git)
+    monkeypatch.setattr(origin.Repository, "git", git)
 
 
 def test_a_dirty_tree_is_refused_before_training(tmp_path, monkeypatch):
@@ -327,7 +327,7 @@ def test_a_dirty_tree_is_refused_before_training(tmp_path, monkeypatch):
 
 def test_a_failing_git_status_is_an_error(monkeypatch):
     monkeypatch.setattr(
-        origin,
+        origin.Repository,
         "git",
         lambda *a: subprocess.CompletedProcess(a, 128, "", "not a repo"),
     )
@@ -380,17 +380,17 @@ def test_train_reports_a_failing_command(tmp_path, monkeypatch):
 
 def outcome(bundle) -> replica.Rebuilt:
     return replica.Rebuilt(
-        str(bundle),
-        "Python 3",
-        1,
-        "c" * 40,
-        ("model_manifest.json",),
-        (),
-        {"auc": 0.9},
-        {"auc": 0.9},
-        {"absolute": 0.0, "relative": 0.0},
-        replica.TOLERANCE,
-        1.0,
+        bundle=str(bundle),
+        python="Python 3",
+        pins=1,
+        commit="c" * 40,
+        members=("model_manifest.json",),
+        differing=(),
+        original={"auc": 0.9},
+        replayed={"auc": 0.9},
+        gap={"absolute": 0.0, "relative": 0.0},
+        tolerance=replica.TOLERANCE,
+        seconds=1.0,
     )
 
 
@@ -407,7 +407,9 @@ def bundles(trained, tmp_path, monkeypatch):
 def test_main_rebuild_writes_a_record_and_passes(
     bundles, tmp_path, monkeypatch
 ):
-    monkeypatch.setattr(replica, "rebuild", lambda bundle, **o: outcome(bundle))
+    monkeypatch.setattr(
+        replica.Rebuilt, "rebuild", lambda bundle, **o: outcome(bundle)
+    )
     record = tmp_path / "rebuilt.json"
     assert (
         traceability.main(["--rebuild", str(bundles), "--record", str(record)])
@@ -423,14 +425,14 @@ def test_main_rebuild_writes_a_record_and_passes(
 def test_main_rebuild_records_a_tampered_bundle_and_exits_one(
     bundles, tmp_path, monkeypatch
 ):
-    real = replica.rebuild
+    real = replica.Rebuilt.rebuild
 
     def rebuild(bundle, **options):
         if "binary" in bundle.parts:
             return real(bundle, **options)
         return outcome(bundle)
 
-    monkeypatch.setattr(replica, "rebuild", rebuild)
+    monkeypatch.setattr(replica.Rebuilt, "rebuild", rebuild)
     traceability.corrupt(
         traceability.run(bundles / "binary") / "model" / "pipeline.joblib"
     )

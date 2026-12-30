@@ -38,7 +38,7 @@ def folder(tmp_path):
 
 def reseal(folder):
     """Re-derives and re-chains the trail after a seeded edit."""
-    return chain.seal(folder, KEYS)
+    return chain.Chain(folder, KEYS).seal()
 
 
 def edit_json(path, change):
@@ -50,7 +50,7 @@ def edit_json(path, change):
 
 def audit_rows(folder):
     """The registry audit rows."""
-    return records.scan(folder / "retained/registry/audit.jsonl")
+    return records.File(folder / "retained/registry/audit.jsonl").scan()
 
 
 def write_rows(path, rows):
@@ -76,13 +76,13 @@ def kinds(report):
 
 
 def test_the_committed_trail_verifies_from_its_own_folder():
-    report = chain.verify(EVIDENCE / "trail", KEYS)
+    report = chain.Chain(EVIDENCE / "trail", KEYS).verify()
     assert report.ok, [f.encode() for f in report.findings]
     assert report.steps == len(trace.KINDS)
 
 
 def test_every_step_names_the_records_it_rests_on(folder):
-    document = records.read(folder / records.TRAIL_FILE)
+    document = records.File(folder / records.TRAIL_FILE).read()
     assert [s["kind"] for s in document["steps"]] == list(trace.KINDS)
     for step in document["steps"]:
         for relative, held in step["records"].items():
@@ -91,11 +91,11 @@ def test_every_step_names_the_records_it_rests_on(folder):
                 if relative == records.INPUTS
                 else folder / records.RETAINED / relative
             )
-            assert records.checksum(path) == held
+            assert records.File(path).checksum() == held
 
 
 def test_the_joins_hold_across_the_records(folder):
-    document = records.read(folder / records.TRAIL_FILE)
+    document = records.File(folder / records.TRAIL_FILE).read()
     facts = {s["kind"]: s["facts"] for s in document["steps"]}
     charter = facts["question"]["charter_hash"]
     assert document["charter_hash"] == charter
@@ -106,10 +106,10 @@ def test_the_joins_hold_across_the_records(folder):
 
 
 def test_the_reports_are_deterministic(folder):
-    first = chain.verify(folder, KEYS)
-    second = chain.verify(folder, KEYS)
+    first = chain.Chain(folder, KEYS).verify()
+    second = chain.Chain(folder, KEYS).verify()
     assert first == second
-    stored = records.read(folder / records.EXPLORATORY)
+    stored = records.File(folder / records.EXPLORATORY).read()
     body = {k: v for k, v in stored.items() if k != "sha256"}
     assert stored["sha256"] == signing.Signer.digest(body)
 
@@ -128,12 +128,12 @@ def test_the_trail_digest_is_the_canonical_signer_digest(folder):
         ).encode("utf-8")
     ).hexdigest()
     assert signing.Signer.digest(value) == formula
-    document = records.read(folder / records.TRAIL_FILE)
+    document = records.File(folder / records.TRAIL_FILE).read()
     for step in document["steps"]:
         body = {k: v for k, v in step.items() if k != "hash"}
         assert signing.Signer.digest(body) == step["hash"]
     for name in (records.EXPLORATORY, records.EXPERIMENTS):
-        stored = records.read(folder / name)
+        stored = records.File(folder / name).read()
         body = {k: v for k, v in stored.items() if k != "sha256"}
         assert signing.Signer.digest(body) == stored["sha256"]
 
@@ -143,33 +143,33 @@ def test_a_report_edited_after_sealing_is_not_reproducible(folder):
         folder / records.EXPERIMENTS,
         lambda d: d.__setitem__("selected_model", "dummy"),
     )
-    assert trace.MISMATCH in kinds(chain.verify(folder, KEYS))
+    assert trace.MISMATCH in kinds(chain.Chain(folder, KEYS).verify())
 
 
 def test_a_deleted_record_is_a_missing_link(folder):
     (folder / "retained/deployment/deployment_ledger.jsonl").unlink()
-    assert trace.MISSING_LINK in kinds(chain.verify(folder, KEYS))
+    assert trace.MISSING_LINK in kinds(chain.Chain(folder, KEYS).verify())
     assert trace.MISSING_LINK in kinds(reseal(folder))
 
 
 def test_a_step_removed_and_rechained_is_a_missing_link(folder):
     path = folder / records.TRAIL_FILE
-    document = records.read(path)
+    document = records.File(path).read()
     document["steps"] = [
         s for s in document["steps"] if s["kind"] != "approval"
     ]
-    document["steps"] = chain.link(
+    document["steps"] = chain.Chain.link(
         tuple(
             {k: v for k, v in s.items() if k not in ("prev", "hash")}
             for s in document["steps"]
         )
     )
     document["head"] = document["steps"][-1]["hash"]
-    document["builder_signature"] = chain.sign(
-        document["head"], document["retained"], KEYS["analyst"]
+    document["builder_signature"] = chain.Chain(folder, KEYS).sign(
+        document["head"], document["retained"]
     )
-    records.write(path, document)
-    report = chain.verify(folder, KEYS)
+    records.File(path).write(document)
+    report = chain.Chain(folder, KEYS).verify()
     assert trace.MISSING_LINK in kinds(report)
     assert any(f.step == "approval" for f in report.findings)
 
@@ -177,7 +177,7 @@ def test_a_step_removed_and_rechained_is_a_missing_link(folder):
 def test_a_trail_of_another_format_is_refused(folder):
     path = folder / records.TRAIL_FILE
     edit_json(path, lambda d: d.update(format=1))
-    report = chain.verify(folder, KEYS)
+    report = chain.Chain(folder, KEYS).verify()
     assert any(
         f.kind == trace.MISMATCH
         and f.detail == "trail.json has format 1; this build reads format 2"
@@ -188,12 +188,12 @@ def test_a_trail_of_another_format_is_refused(folder):
 def test_an_edited_step_breaks_the_chain(folder):
     path = folder / records.TRAIL_FILE
     edit_json(path, lambda d: d["steps"][2]["facts"].update(signed=False))
-    assert trace.BROKEN_CHAIN in kinds(chain.verify(folder, KEYS))
+    assert trace.BROKEN_CHAIN in kinds(chain.Chain(folder, KEYS).verify())
 
 
 def test_an_edited_deployment_ledger_row_breaks_its_chain(folder):
     path = folder / "retained/deployment/deployment_ledger.jsonl"
-    rows = records.scan(path)
+    rows = records.File(path).scan()
     rows[2]["body"]["cases"] = 1
     write_rows(path, rows)
     assert trace.BROKEN_CHAIN in kinds(reseal(folder))
@@ -201,7 +201,7 @@ def test_an_edited_deployment_ledger_row_breaks_its_chain(folder):
 
 def test_an_edited_claim_ledger_row_breaks_its_chain(folder):
     path = folder / "retained/run/hypothesis_ledger.jsonl"
-    rows = records.scan(path)
+    rows = records.File(path).scan()
     rows[3]["body"]["source"] = "edited"
     write_rows(path, rows)
     assert trace.BROKEN_CHAIN in kinds(reseal(folder))
@@ -212,7 +212,7 @@ def test_a_record_replaced_after_sealing_is_tampered(folder):
         folder / "retained/run/evaluation.json",
         lambda d: d["metrics"].update(roc_auc=0.99),
     )
-    assert trace.TAMPERED in kinds(chain.verify(folder, KEYS))
+    assert trace.TAMPERED in kinds(chain.Chain(folder, KEYS).verify())
 
 
 def test_an_unsigned_stakeholder_section_is_an_unsigned_step(folder):
@@ -227,7 +227,7 @@ def test_an_unsigned_stakeholder_section_is_an_unsigned_step(folder):
 
 def test_a_wrong_reviewer_key_is_an_unsigned_step(folder):
     wrong = dict(KEYS, reviewer="not-the-reviewer-key")
-    report = chain.verify(folder, wrong)
+    report = chain.Chain(folder, wrong).verify()
     assert trace.UNSIGNED in kinds(report)
 
 
@@ -265,7 +265,7 @@ def test_self_approval_is_an_unapproved_step(folder):
     path = folder / "retained/registry/audit.jsonl"
     rows = audit_rows(folder)
     record = promotion_row(rows)["approval_record"]
-    record["reviewer"] = records.read(folder / records.INPUTS)["builder"]
+    record["reviewer"] = records.File(folder / records.INPUTS).read()["builder"]
     record.pop("signature")
     record["signature"] = signing.Signer(key=KEYS["reviewer"]).mac(record)
     write_rows(path, rows)
@@ -296,7 +296,7 @@ def test_outcomes_outside_the_approved_expectation_are_reported(folder):
     edit_json(folder / "retained/deployment/observed_outcomes.json", worsen)
     report = reseal(folder)
     assert trace.OUTSIDE in kinds(report)
-    tracking = records.read(folder / records.OUTCOME_TRACKING)
+    tracking = records.File(folder / records.OUTCOME_TRACKING).read()
     assert tracking["status"] == outcomes.ABOVE
     assert "not a forecast" in tracking["uncertainty"]
 
@@ -313,10 +313,10 @@ def test_a_feed_that_disagrees_with_the_ledger_is_reported(folder):
 
 def test_a_failed_quality_threshold_is_reported(folder):
     path = folder / records.INPUTS
-    record = records.read(path)
+    record = records.File(path).read()
     record["reviewer"]["thresholds"][0]["value"] = 10**6
     path.write_text(
-        json.dumps(inputs.sign(record, KEYS), indent=2) + "\n",
+        json.dumps(inputs.Inputs(record=record).sign(KEYS), indent=2) + "\n",
         encoding="utf-8",
     )
     report = reseal(folder)
@@ -341,38 +341,52 @@ def test_the_charter_hash_must_agree_across_records(folder):
 
 
 def test_inputs_structure_problems_are_listed():
-    record = copy.deepcopy(records.read(EVIDENCE / "trail" / records.INPUTS))
-    assert inputs.lint(record) == []
+    record = copy.deepcopy(
+        records.File(EVIDENCE / "trail" / records.INPUTS).read()
+    )
+    assert inputs.Inputs(record=record).lint() == []
     record["stakeholder"].pop("expectation")
     record["reviewer"]["thresholds"][0]["op"] = "~"
-    found = inputs.lint(record)
+    found = inputs.Inputs(record=record).lint()
     assert any("expectation" in item for item in found)
     assert any("operator" in item for item in found)
 
 
 def test_the_interval_and_the_status_follow_the_expectation():
     costs = {"c_00": 0.0, "c_01": 5.0, "c_10": 1.0, "c_11": 0.0}
-    assert outcomes.optimise(costs) == pytest.approx(1 / 6)
+    assert outcomes.Costs(cells=costs).optimise() == pytest.approx(1 / 6)
     feed = {
         "threshold": 1 / 6,
         "batches": [{"batch": 0, "probability": [0.9] * 40, "label": [1] * 40}],
     }
     expectation = {"low": 0.0, "high": 0.5}
-    assert outcomes.track(feed, costs, expectation, 10)["status"] == "within"
     assert (
-        outcomes.track(feed, costs, expectation, 100)["status"]
+        outcomes.Costs(cells=costs).track(feed, expectation, 10)["status"]
+        == "within"
+    )
+    assert (
+        outcomes.Costs(cells=costs).track(feed, expectation, 100)["status"]
         == "insufficient"
     )
     feed["batches"][0]["probability"] = [0.0] * 40
-    assert outcomes.track(feed, costs, expectation, 10)["status"] == "above"
+    assert (
+        outcomes.Costs(cells=costs).track(feed, expectation, 10)["status"]
+        == "above"
+    )
     low_range = {"low": 9.0, "high": 10.0}
     feed["batches"][0]["probability"] = [0.9] * 40
-    assert outcomes.track(feed, costs, low_range, 10)["status"] == "below"
-    assert outcomes.track(None, costs, expectation, 10)["status"] == "absent"
+    assert (
+        outcomes.Costs(cells=costs).track(feed, low_range, 10)["status"]
+        == "below"
+    )
+    assert (
+        outcomes.Costs(cells=costs).track(None, expectation, 10)["status"]
+        == "absent"
+    )
 
 
 def test_show_prints_every_step(folder):
-    text = show.render(folder)
+    text = show.Page.read(folder).render()
     for title in trace.TITLES.values():
         assert title in text
     assert "Predict `survived`" in text

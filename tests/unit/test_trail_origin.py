@@ -28,7 +28,8 @@ FIELDS = ["data hash", "configuration", "commit", "environment"]
 
 def checkout():
     """Whether `ROOT` is a git checkout with a commit, which tracing needs."""
-    return origin.git(ROOT, "rev-parse", "--verify", "HEAD").returncode == 0
+    found = origin.Repository(path=ROOT).git("rev-parse", "--verify", "HEAD")
+    return found.returncode == 0
 
 
 def environment():
@@ -108,7 +109,7 @@ def folder(trained, tmp_path):
     """
     copy = tmp_path / "copy"
     shutil.copytree(trained, copy)
-    manifest = origin.load(bundle(copy))
+    manifest = origin.Bundle(path=bundle(copy)).manifest()
     manifest["tree"] = "clean"
     resign(bundle(copy), manifest)
     return copy
@@ -121,7 +122,7 @@ def bundle(folder):
 def check(folder, **kwargs):
     kwargs.setdefault("repository", ROOT)
     kwargs.setdefault("key", KEY)
-    return origin.trace(bundle(folder), **kwargs)
+    return origin.Report.trace(bundle(folder), **kwargs)
 
 
 def resign(path, manifest):
@@ -158,7 +159,7 @@ def test_a_real_bundle_traces_to_all_four_fields(folder):
     assert report.signed
     assert report.data == str(folder / "data.csv")
     assert report.run == str(bundle(folder).parent)
-    record = report.dump()
+    record = report.encode()
     assert record["traced"] is True
     assert set(record["checks"]) == set(FIELDS)
     assert record["checks"]["environment"]["value"].endswith(" pins")
@@ -167,10 +168,10 @@ def test_a_real_bundle_traces_to_all_four_fields(folder):
 def test_the_run_directory_defaults_to_the_bundles_parent(folder):
     copy = folder.parent / "saved"
     shutil.copytree(bundle(folder), copy)
-    alone = origin.trace(copy, repository=ROOT, key=KEY)
+    alone = origin.Report.trace(copy, repository=ROOT, key=KEY)
     assert alone.run == ""
     assert failed(alone) == ["data hash", "configuration"]
-    given = origin.trace(
+    given = origin.Report.trace(
         copy, run=bundle(folder).parent, repository=ROOT, key=KEY
     )
     assert given.traced
@@ -217,7 +218,7 @@ def test_a_changed_configuration_fails_only_the_configuration(folder):
 
 
 def test_an_unknown_commit_fails_only_the_commit(folder):
-    manifest = origin.load(bundle(folder))
+    manifest = origin.Bundle(path=bundle(folder)).manifest()
     manifest["commit"] = "0" * 40
     resign(bundle(folder), manifest)
     report = check(folder)
@@ -227,7 +228,7 @@ def test_an_unknown_commit_fails_only_the_commit(folder):
 
 @pytest.mark.parametrize("tree", ["dirty", "unknown", None])
 def test_a_dirty_or_unknown_tree_fails_only_the_commit(folder, tree):
-    manifest = origin.load(bundle(folder))
+    manifest = origin.Bundle(path=bundle(folder)).manifest()
     if tree is None:
         del manifest["tree"]
     else:
@@ -243,7 +244,7 @@ def test_a_dirty_or_unknown_tree_fails_only_the_commit(folder, tree):
 
 
 def test_a_short_commit_is_not_a_commit(folder):
-    manifest = origin.load(bundle(folder))
+    manifest = origin.Bundle(path=bundle(folder)).manifest()
     manifest["commit"] = manifest["commit"][:12]
     resign(bundle(folder), manifest)
     assert check(folder).checks[2].problems == (
@@ -252,7 +253,7 @@ def test_a_short_commit_is_not_a_commit(folder):
 
 
 def test_a_version_other_than_the_commits_fails_the_commit(folder):
-    manifest = origin.load(bundle(folder))
+    manifest = origin.Bundle(path=bundle(folder)).manifest()
     manifest["scmle"] = "9.9.9"
     manifest["environment"]["scmle"] = "9.9.9"
     resign(bundle(folder), manifest)
@@ -262,7 +263,7 @@ def test_a_version_other_than_the_commits_fails_the_commit(folder):
 
 
 def test_a_pin_that_disagrees_fails_only_the_environment(folder):
-    manifest = origin.load(bundle(folder))
+    manifest = origin.Bundle(path=bundle(folder)).manifest()
     manifest["environment"]["scikit-learn"] = "0.0.1"
     resign(bundle(folder), manifest)
     report = check(folder)
@@ -274,7 +275,7 @@ def test_a_pin_that_disagrees_fails_only_the_environment(folder):
 
 
 def test_an_absent_field_is_not_present(folder):
-    manifest = origin.load(bundle(folder))
+    manifest = origin.Bundle(path=bundle(folder)).manifest()
     manifest["commit"] = ""
     resign(bundle(folder), manifest)
     report = check(folder)
@@ -286,7 +287,7 @@ def test_an_absent_field_is_not_present(folder):
 
 
 def test_an_unsigned_edit_breaks_the_integrity(folder):
-    manifest = origin.load(bundle(folder))
+    manifest = origin.Bundle(path=bundle(folder)).manifest()
     manifest["dataset"] = "0" * 16
     (bundle(folder) / layout.MANIFEST_FILE).write_text(json.dumps(manifest))
     report = check(folder)
@@ -310,7 +311,7 @@ def test_a_corrupted_member_breaks_the_integrity(folder):
 
 def test_a_folder_without_a_manifest_is_refused(tmp_path):
     with pytest.raises(errors.ArtifactError, match="no readable"):
-        origin.trace(tmp_path)
+        origin.Report.trace(tmp_path)
 
 
 def test_a_missing_run_is_refused(folder):
@@ -329,4 +330,4 @@ def test_a_missing_run_is_refused(folder):
     ],
 )
 def test_normalize(name, expected):
-    assert origin.normalize(name) == expected
+    assert origin.Environment.normalize(name) == expected

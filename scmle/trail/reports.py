@@ -6,6 +6,8 @@ same ``sha256``. A reviewer who doubts a report recomputes it.
 """
 
 from collections import Counter
+import dataclasses
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -19,187 +21,212 @@ import scmle.contracts.experiments
 import scmle.contracts.records
 from scmle.trail import records
 
-BAR_WIDTH = 30
+logger = logging.getLogger(__name__)
+
+WIDTH = 30
 
 
-def stamp(body: dict[str, Any]) -> dict[str, Any]:
-    """Adds the digest of ``body`` under ``sha256``.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Reporter:
+    """Computes the derived reports of one trail folder.
 
-    Args:
-        body: The report content.
-
-    Returns:
-        A copy of the body with a `sha256` entry.
-    """
-    return {**body, "sha256": signing.Signer.digest(body)}
-
-
-def exploratory(directory: Path) -> dict[str, Any]:
-    """Reports what the data looked like and what exploration was allowed to do.
-
-    Reads the run's curation report, dataset manifest, feasibility verdict,
-    hypothesis ledger and claims. The report states that only the exploration
-    rows were profiled.
-
-    Args:
+    Attributes:
         directory: The trail folder.
-
-    Returns:
-        The report with its digest: dataset identity, profiled rows, feature
-        and dropped columns, quality and risk findings, feasibility, ledger row
-        counts by kind and the confirmation outcome with its checks by tier.
+        width: The length of a full text bar in the experiment ranking.
     """
-    base = directory / records.RETAINED / "run"
-    curation = scmle.contracts.records.Version(
-        profiles.Curation.current, "Curation"
-    ).load(records.read(base / "curation_report.json"))
-    manifest = provenance.Manifest.decode(
-        records.read(base / "dataset_manifest.json")
-    )
-    feasibility = scmle.assurance.charter.feasibility.Feasibility.decode(
-        records.read(base / "feasibility.json")
-    ).encode()
-    claims = scmle.contracts.records.Version(
-        confirm.Confirmation.current, "Confirmation"
-    ).load(records.read(base / "confirmed_claims.json"))
-    ledger = records.scan(base / "hypothesis_ledger.jsonl")
-    kinds = Counter(row["kind"] for row in ledger)
-    tiers = Counter(check["tier"] for check in claims["checks"])
-    findings = curation["findings"]["quality"] + curation["findings"]["risk"]
-    body = {
-        "kind": "exploratory_report",
-        "dataset": {
-            "data_hash": manifest.digests["data"],
-            "schema_hash": manifest.digests["schema"],
-            "rows": manifest.rows,
-            "columns": manifest.columns,
-            "target": manifest.target,
-        },
-        "profiled_rows": curation["rows"]["profiled"],
-        "profiled_set": "exploration rows only",
-        "feature_columns": sorted(curation["features"]),
-        "dropped_columns": curation["dropped"],
-        "findings": [
-            {
-                "severity": str(item.get("severity", "")),
-                "message": str(item.get("evidence", {}).get("message", "")),
-                "disposition": str(item.get("disposition", "")),
-            }
-            for item in findings
-        ],
-        "feasibility": {
-            key: feasibility[key]
-            for key in sorted(feasibility)
-            if key != scmle.contracts.records.KEY
-        },
-        "ledger_rows": dict(sorted(kinds.items())),
-        "confirmation": {
-            "outcome": claims["outcome"],
-            "checks_by_tier": dict(sorted(tiers.items())),
-        },
-    }
-    return stamp(body)
 
+    directory: Path
+    width: int = WIDTH
 
-def bar(score: float, top: float) -> str:
-    """Draws a text bar.
+    @property
+    def base(self) -> Path:
+        """The retained run records."""
+        return self.directory / records.RETAINED / "run"
 
-    Args:
-        score: The score; negative values count as zero.
-        top: The score that fills the bar.
+    @staticmethod
+    def stamp(body: dict[str, Any]) -> dict[str, Any]:
+        """Adds the digest of ``body`` under ``sha256``.
 
-    Returns:
-        A string of `#` up to `BAR_WIDTH` long, empty if `top` is not positive.
-    """
-    filled = round(BAR_WIDTH * max(score, 0.0) / top) if top > 0 else 0
-    return "#" * filled
+        Args:
+            body: The report content.
 
+        Returns:
+            A copy of the body with a `sha256` entry.
+        """
+        return {**body, "sha256": signing.Signer.digest(body)}
 
-def entry(path: Path) -> scmle.contracts.records.Layout:
-    """Reads one trial checkpoint, of either key layout, as a ranking row.
+    def exploratory(self) -> dict[str, Any]:
+        """Reports what the data looked like and what exploration could do.
 
-    Args:
-        path: A `trials/trial_*.json` file.
+        Reads the run's curation report, dataset manifest, feasibility
+        verdict, hypothesis ledger and claims. The report states that only the
+        exploration rows were profiled.
 
-    Returns:
-        The trial id, model, strategy, status, mean score, its spread and
-        the number of folds.
-    """
-    trial = scmle.contracts.records.Version(
-        scmle.contracts.experiments.Trial.current, "Trial"
-    ).load(records.read(path))
-    return {
-        "trial": trial["identifier"],
-        "model": trial["model"],
-        "strategy": trial["strategy"],
-        "status": trial["status"],
-        "score": trial["score"],
-        "spread": trial["deviation"],
-        "folds": len(trial.get("folds", [])),
-    }
+        Returns:
+            The report with its digest: dataset identity, profiled rows,
+            feature and dropped columns, quality and risk findings,
+            feasibility, ledger row counts by kind and the confirmation
+            outcome with its checks by tier.
+        """
+        base = self.base
+        curation = scmle.contracts.records.Version(
+            profiles.Curation.current, "Curation"
+        ).load(records.File(base / "curation_report.json").read())
+        manifest = provenance.Manifest.decode(
+            records.File(base / "dataset_manifest.json").read()
+        )
+        feasibility = scmle.assurance.charter.feasibility.Feasibility.decode(
+            records.File(base / "feasibility.json").read()
+        ).encode()
+        claims = scmle.contracts.records.Version(
+            confirm.Confirmation.current, "Confirmation"
+        ).load(records.File(base / "confirmed_claims.json").read())
+        ledger = records.File(base / "hypothesis_ledger.jsonl").scan()
+        kinds = Counter(row["kind"] for row in ledger)
+        tiers = Counter(check["tier"] for check in claims["checks"])
+        findings = (
+            curation["findings"]["quality"] + curation["findings"]["risk"]
+        )
+        body = {
+            "kind": "exploratory_report",
+            "dataset": {
+                "data_hash": manifest.digests["data"],
+                "schema_hash": manifest.digests["schema"],
+                "rows": manifest.rows,
+                "columns": manifest.columns,
+                "target": manifest.target,
+            },
+            "profiled_rows": curation["rows"]["profiled"],
+            "profiled_set": "exploration rows only",
+            "feature_columns": sorted(curation["features"]),
+            "dropped_columns": curation["dropped"],
+            "findings": [
+                {
+                    "severity": str(item.get("severity", "")),
+                    "message": str(item.get("evidence", {}).get("message", "")),
+                    "disposition": str(item.get("disposition", "")),
+                }
+                for item in findings
+            ],
+            "feasibility": {
+                key: feasibility[key]
+                for key in sorted(feasibility)
+                if key != scmle.contracts.records.KEY
+            },
+            "ledger_rows": dict(sorted(kinds.items())),
+            "confirmation": {
+                "outcome": claims["outcome"],
+                "checks_by_tier": dict(sorted(tiers.items())),
+            },
+        }
+        return self.stamp(body)
 
+    def bar(self, score: float, top: float) -> str:
+        """Draws a text bar.
 
-def experiments(directory: Path) -> dict[str, Any]:
-    """Ranks the scored candidates the search tried, with their spread.
+        Args:
+            score: The score; negative values count as zero.
+            top: The score that fills the bar.
 
-    The comparison states whether the selected model's lead over the best
-    other scored candidate is larger than the larger of the two candidates'
-    cross-validation score standard deviations. Candidates that are not `ok`
-    or have no score are listed separately.
+        Returns:
+            A string of `#` up to `width` long, empty if `top` is not
+            positive.
+        """
+        filled = round(self.width * max(score, 0.0) / top) if top > 0 else 0
+        return "#" * filled
 
-    Args:
-        directory: The trail folder.
+    def trials(self) -> list[scmle.contracts.records.Layout]:
+        """Reads every trial checkpoint, of either key layout, as ranking rows.
 
-    Returns:
-        The report with its digest: the scored trials ranked by descending
-        score, the trials that were not scored, the lead over the runner-up
-        and whether it exceeds the spread (both None unless the selected trial
-        and another trial are scored), the score of the best ``dummy`` model
-        or None, the cross-validation interval, the test metrics and a
-        reading.
-    """
-    base = directory / records.RETAINED / "run"
-    evaluation = results.Evaluation.read(records.read(base / "evaluation.json"))
-    rows = [entry(p) for p in sorted((base / "trials").glob("trial_*.json"))]
-    done = [r for r in rows if r["status"] == "ok" and r["score"] is not None]
-    done.sort(key=lambda r: (-r["score"], r["trial"]))
-    top = done[0]["score"] if done else 1.0
-    for rank, row in enumerate(done, start=1):
-        row["rank"] = rank
-        row["bar"] = bar(row["score"], top)
-    selected = evaluation["selected"]["trial"]
-    chosen = next((r for r in done if r["trial"] == selected), None)
-    others = [r for r in done if r["trial"] != selected]
-    lead = None
-    separated = None
-    if chosen is not None and others:
-        runner = others[0]
-        lead = chosen["score"] - runner["score"]
-        separated = lead > max(chosen["spread"], runner["spread"])
-    dummy = [r for r in done if r["model"] == "dummy"]
-    body = {
-        "kind": "experiment_comparison",
-        "metric": evaluation["metric"],
-        "selection_policy": evaluation["policy"],
-        "selected_trial": selected,
-        "selected_model": evaluation["selected"]["model"],
-        "ranked": done,
-        "not_scored": [
-            {"trial": r["trial"], "model": r["model"], "status": r["status"]}
-            for r in rows
-            if r not in done
-        ],
-        "lead_over_runner_up": lead,
-        "lead_exceeds_spread": separated,
-        "baseline_score": dummy[0]["score"] if dummy else None,
-        "cv_interval": evaluation["confidence"].get("interval"),
-        "test_metrics": evaluation["metrics"],
-        "reading": (
-            "Cross-validation scores overlap across the top candidates: "
-            "the lead of the selected model is "
-            + ("larger than" if separated else "not larger than")
-            + " the larger fold spread. The test metrics were opened once "
-            "after selection was frozen."
-        ),
-    }
-    return stamp(body)
+        Returns:
+            Per `trials/trial_*.json` file, in name order: the trial id,
+            model, strategy, status, mean score, its spread and the number of
+            folds.
+        """
+        rows = []
+        for path in sorted((self.base / "trials").glob("trial_*.json")):
+            trial = scmle.contracts.records.Version(
+                scmle.contracts.experiments.Trial.current, "Trial"
+            ).load(records.File(path).read())
+            rows.append(
+                {
+                    "trial": trial["identifier"],
+                    "model": trial["model"],
+                    "strategy": trial["strategy"],
+                    "status": trial["status"],
+                    "score": trial["score"],
+                    "spread": trial["deviation"],
+                    "folds": len(trial.get("folds", [])),
+                }
+            )
+        return rows
+
+    def experiments(self) -> dict[str, Any]:
+        """Ranks the scored candidates the search tried, with their spread.
+
+        The comparison states whether the selected model's lead over the best
+        other scored candidate is larger than the larger of the two
+        candidates' cross-validation score standard deviations. Candidates
+        that are not `ok` or have no score are listed separately.
+
+        Returns:
+            The report with its digest: the scored trials ranked by
+            descending score, the trials that were not scored, the lead over
+            the runner-up and whether it exceeds the spread (both None unless
+            the selected trial and another trial are scored), the score of the
+            best ``dummy`` model or None, the cross-validation interval, the
+            test metrics and a reading.
+        """
+        base = self.base
+        evaluation = results.Evaluation.read(
+            records.File(base / "evaluation.json").read()
+        )
+        rows = self.trials()
+        done = [
+            r for r in rows if r["status"] == "ok" and r["score"] is not None
+        ]
+        done.sort(key=lambda r: (-r["score"], r["trial"]))
+        top = done[0]["score"] if done else 1.0
+        for rank, row in enumerate(done, start=1):
+            row["rank"] = rank
+            row["bar"] = self.bar(row["score"], top)
+        selected = evaluation["selected"]["trial"]
+        chosen = next((r for r in done if r["trial"] == selected), None)
+        others = [r for r in done if r["trial"] != selected]
+        lead = None
+        separated = None
+        if chosen is not None and others:
+            runner = others[0]
+            lead = chosen["score"] - runner["score"]
+            separated = lead > max(chosen["spread"], runner["spread"])
+        dummy = [r for r in done if r["model"] == "dummy"]
+        body = {
+            "kind": "experiment_comparison",
+            "metric": evaluation["metric"],
+            "selection_policy": evaluation["policy"],
+            "selected_trial": selected,
+            "selected_model": evaluation["selected"]["model"],
+            "ranked": done,
+            "not_scored": [
+                {
+                    "trial": r["trial"],
+                    "model": r["model"],
+                    "status": r["status"],
+                }
+                for r in rows
+                if r not in done
+            ],
+            "lead_over_runner_up": lead,
+            "lead_exceeds_spread": separated,
+            "baseline_score": dummy[0]["score"] if dummy else None,
+            "cv_interval": evaluation["confidence"].get("interval"),
+            "test_metrics": evaluation["metrics"],
+            "reading": (
+                "Cross-validation scores overlap across the top candidates: "
+                "the lead of the selected model is "
+                + ("larger than" if separated else "not larger than")
+                + " the larger fold spread. The test metrics were opened once "
+                "after selection was frozen."
+            ),
+        }
+        return self.stamp(body)

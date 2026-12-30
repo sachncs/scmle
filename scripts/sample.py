@@ -280,7 +280,7 @@ class Sample:
         """
         store = registry.Registry(self.work / "registry")
         evaluation = results.Evaluation.read(
-            records.read(run / "evaluation.json")
+            records.File(run / "evaluation.json").read()
         )
         record = store.register(
             MODEL,
@@ -333,13 +333,15 @@ class Sample:
         bundle = store.load(MODEL, version, KEYS["analyst"])
         frame = pandas.read_csv(data)
         split = manifest.Manifest.decode(
-            records.read(run / "split_manifest.json")
+            records.File(run / "split_manifest.json").read()
         )
         rows = frame.iloc[sorted(split.sets.final)].reset_index(drop=True)
         features = rows.drop(columns=["survived", "boat", "body"])
         probability = bundle.predict_proba(features)[:, 1]
-        costs = records.read(self.work / "framing" / "decision_cost_model.json")
-        cut = outcomes.optimise(costs)
+        costs = records.File(
+            self.work / "framing" / "decision_cost_model.json"
+        ).read()
+        cut = outcomes.Costs(cells=costs).optimise()
         label = rows["survived"].astype(int).tolist()
         spent = self.charge(costs, cut, probability.tolist(), label)
         scale = max(spent) or 1.0
@@ -363,7 +365,9 @@ class Sample:
         (self.work / "policy.json").write_text(
             json.dumps(policy), encoding="utf-8"
         )
-        charter = records.read(run / "analysis_charter.json")["charter_hash"]
+        charter = records.File(run / "analysis_charter.json").read()[
+            "charter_hash"
+        ]
         self.scmle(
             "loop",
             "init",
@@ -415,7 +419,8 @@ class Sample:
             json.dumps(feed, indent=1) + "\n", encoding="utf-8"
         )
         self.scmle("loop", "verify", str(deploy))
-        mean, low, high = outcomes.interval(spent)
+        interval = outcomes.Interval.estimate(spent)
+        mean, low, high = interval.mean, interval.low, interval.high
         return {
             "deploy": deploy,
             "steps": steps,
@@ -463,7 +468,7 @@ class Sample:
         """
         low, high = replayed["interval"]
         feasibility = scmle.assurance.charter.feasibility.Feasibility.decode(
-            records.read(run / "feasibility.json")
+            records.File(run / "feasibility.json").read()
         )
         scope = (
             f"The confirmation set ({feasibility.confirmation} rows) was "
@@ -476,7 +481,7 @@ class Sample:
         )
         ceiling = round(high + 0.005, 2)
         reviewed = {
-            name: records.checksum(run / name.removeprefix("run/"))
+            name: records.File(run / name.removeprefix("run/")).checksum()
             for name in (
                 "run/evaluation.json",
                 "run/feasibility.json",
@@ -485,9 +490,9 @@ class Sample:
                 "run/dataset_manifest.json",
             )
         }
-        reviewed["framing/decision_cost_model.json"] = records.checksum(
+        reviewed["framing/decision_cost_model.json"] = records.File(
             self.work / "framing" / "decision_cost_model.json"
-        )
+        ).checksum()
         record = {
             "model": MODEL,
             "version": version,
@@ -591,7 +596,7 @@ class Sample:
             },
         }
         path = self.work / "inputs.json"
-        records.write(path, inputs.sign(record, KEYS))
+        records.File(path).write(inputs.Inputs(record=record).sign(KEYS))
         return path
 
     def seal(self, run: Path, deploy: Path, statements: Path) -> str:
@@ -643,7 +648,9 @@ class Sample:
         run = self.train(data)
         store, version = self.register(run)
         replayed = self.replay(run, data, store, version)
-        charter = records.read(run / "analysis_charter.json")["charter_hash"]
+        charter = records.File(run / "analysis_charter.json").read()[
+            "charter_hash"
+        ]
         statements = self.statements(run, replayed, version, charter)
         verified = self.seal(run, replayed["deploy"], statements)
         (self.output / "keys.json").write_text(
@@ -664,7 +671,7 @@ class Sample:
             "replay_mean_cost": replayed["mean"],
             "replay_interval": replayed["interval"],
         }
-        records.write(self.output / "summary.json", summary)
+        records.File(self.output / "summary.json").write(summary)
         return summary
 
     @classmethod

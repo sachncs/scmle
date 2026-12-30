@@ -90,12 +90,12 @@ def test_the_environment_has_the_recorded_architecture(
     one the bundle was trained on, not whichever uv finds first."""
     commands = []
     monkeypatch.setattr(
-        replica,
+        replica.Replica,
         "execute",
-        lambda command, what, **options: commands.append(command),
+        lambda self, command, what, **options: commands.append(command),
     )
     monkeypatch.setattr(
-        replica, "checkout", lambda *arguments: tmp_path / "source"
+        replica.Replica, "checkout", lambda *arguments: tmp_path / "source"
     )
     manifest = {
         "python": "3.14.8",
@@ -103,7 +103,7 @@ def test_the_environment_has_the_recorded_architecture(
         "environment": {"numpy": "2.5.4"},
         "commit": "c" * 40,
     }
-    replica.provision(manifest, tmp_path, tmp_path)
+    replica.Replica(manifest=manifest).provision(tmp_path, tmp_path)
     venv = commands[0]
     assert venv[1:3] == ["venv", "--python"]
     assert venv[3] == wanted
@@ -113,96 +113,126 @@ def test_requirements_pin_everything_but_scmle_sorted():
     manifest = {
         "environment": {"scmle": "0.1.0", "pandas": "3.0.6", "numpy": "2.5.4"}
     }
-    assert replica.requirements(manifest) == ["numpy==2.5.4", "pandas==3.0.6"]
+    found = replica.Replica(manifest=manifest)
+    assert found.requirements() == ["numpy==2.5.4", "pandas==3.0.6"]
 
 
 def test_requirements_need_an_environment():
     with pytest.raises(errors.ArtifactError, match="no environment"):
-        replica.requirements({"environment": {}})
+        replica.Replica(manifest={"environment": {}}).requirements()
 
 
 def test_gap_is_zero_for_equal_metrics():
-    assert replica.gap({"a": 0.5, "b": 0.0}, {"a": 0.5, "b": 0.0}) == {
+    assert replica.Metrics(values={"a": 0.5, "b": 0.0}).gap(
+        replica.Metrics(values={"a": 0.5, "b": 0.0})
+    ) == {
         "absolute": 0.0,
         "relative": 0.0,
     }
 
 
 def test_gap_is_relative_to_the_larger_magnitude():
-    assert replica.gap({"a": 0.5}, {"a": 0.4}) == pytest.approx(
-        {"absolute": 0.1, "relative": 0.2}
-    )
+    assert replica.Metrics(values={"a": 0.5}).gap(
+        replica.Metrics(values={"a": 0.4})
+    ) == pytest.approx({"absolute": 0.1, "relative": 0.2})
 
 
 def test_gap_is_infinite_for_a_metric_one_side_lacks():
-    assert replica.gap({"a": 1.0}, {"b": 1.0})["relative"] == math.inf
+    assert (
+        replica.Metrics(values={"a": 1.0}).gap(
+            replica.Metrics(values={"b": 1.0})
+        )["relative"]
+        == math.inf
+    )
 
 
 def test_gap_skips_a_metric_undefined_on_both_sides():
     nan = float("nan")
-    assert replica.gap({"a": nan}, {"a": nan})["relative"] == 0.0
-    assert replica.gap({"a": nan}, {"a": 1.0})["relative"] == math.inf
+    assert (
+        replica.Metrics(values={"a": nan}).gap(
+            replica.Metrics(values={"a": nan})
+        )["relative"]
+        == 0.0
+    )
+    assert (
+        replica.Metrics(values={"a": nan}).gap(
+            replica.Metrics(values={"a": 1.0})
+        )["relative"]
+        == math.inf
+    )
 
 
 def test_members_add_the_manifest_and_a_present_signature(tmp_path):
     manifest = {"files": {"pipeline.joblib": "x"}}
-    assert replica.members(tmp_path, manifest) == [
+    found = origin.Bundle(path=tmp_path)
+    assert found.members(manifest) == [
         "model_manifest.json",
         "pipeline.joblib",
     ]
     (tmp_path / "signature.json").write_text("{}", encoding="utf-8")
-    assert replica.members(tmp_path, manifest)[-1] == "signature.json"
+    assert found.members(manifest)[-1] == "signature.json"
 
 
 def test_threads_follow_the_manifest_and_drop_the_callers_path(monkeypatch):
     monkeypatch.setenv("PYTHONPATH", "/elsewhere")
     monkeypatch.setenv("OMP_NUM_THREADS", "8")
     monkeypatch.delenv("OPENBLAS_NUM_THREADS", raising=False)
-    variables = replica.threads({"threads": {"openmp": 1, "other": 3}})
+    variables = replica.Replica(
+        manifest={"threads": {"openmp": 1, "other": 3}},
+    ).threads()
     assert variables["OMP_NUM_THREADS"] == "1"
     assert "PYTHONPATH" not in variables
     assert "OPENBLAS_NUM_THREADS" not in variables
 
 
 def test_interpreter_is_inside_the_environment(tmp_path):
-    found = replica.interpreter(tmp_path)
+    found = replica.Replica.interpreter(tmp_path)
     assert found.parent.parent == tmp_path
     assert found.name in {"python", "python.exe"}
 
 
 def report(data):
-    return origin.Report("b", "r", str(data), (), (), True)
+    return origin.Report(
+        bundle="b",
+        run="r",
+        data=str(data),
+        checks=(),
+        integrity=(),
+        signed=True,
+    )
 
 
 def test_stage_copies_a_relative_source_into_the_workspace(tmp_path):
     data = tmp_path / "verified.csv"
     data.write_text("a\n1\n", encoding="utf-8")
     work = tmp_path / "work"
-    replica.stage(report(data), "inputs/data.csv", work)
+    report(data).stage("inputs/data.csv", work)
     assert (work / "inputs" / "data.csv").read_text("utf-8") == "a\n1\n"
 
 
 def test_stage_refuses_an_in_memory_run(tmp_path):
     with pytest.raises(errors.InputError, match="in-memory frame"):
-        replica.stage(report(tmp_path / "x.csv"), "", tmp_path)
+        report(tmp_path / "x.csv").stage("", tmp_path)
 
 
 def test_stage_refuses_an_absolute_source_elsewhere(tmp_path):
     with pytest.raises(errors.InputError, match="place the verified data"):
-        replica.stage(report(tmp_path / "x.csv"), "/data/y.csv", tmp_path)
+        report(tmp_path / "x.csv").stage("/data/y.csv", tmp_path)
 
 
 def test_stage_keeps_an_absolute_source_that_is_the_verified_file(tmp_path):
     data = tmp_path / "x.csv"
     data.write_text("a\n", encoding="utf-8")
-    replica.stage(report(data), str(data), tmp_path / "work")
+    report(data).stage(str(data), tmp_path / "work")
     assert not (tmp_path / "work").exists()
 
 
 def test_checkout_clones_the_commit_and_leaves_the_repository(tmp_path):
     source = tmp_path / "source"
     first = repository(source)
-    target = replica.checkout(first, source, tmp_path / "clone")
+    target = replica.Replica(manifest={"commit": first}).checkout(
+        source, tmp_path / "clone"
+    )
     assert (target / "f.txt").read_text("utf-8") == "one"
     assert (source / "f.txt").read_text("utf-8") == "two"
 
@@ -210,13 +240,17 @@ def test_checkout_clones_the_commit_and_leaves_the_repository(tmp_path):
 def test_checkout_of_an_unknown_commit_fails(tmp_path):
     repository(tmp_path / "source")
     with pytest.raises(errors.ArtifactError, match="checking out"):
-        replica.checkout("0" * 40, tmp_path / "source", tmp_path / "clone")
+        replica.Replica(manifest={"commit": "0" * 40}).checkout(
+            tmp_path / "source", tmp_path / "clone"
+        )
 
 
 def test_checkout_of_a_folder_that_is_not_a_repository_fails(tmp_path):
     (tmp_path / "plain").mkdir()
     with pytest.raises(errors.ArtifactError, match="cloning the repository"):
-        replica.checkout("0" * 40, tmp_path / "plain", tmp_path / "clone")
+        replica.Replica(manifest={"commit": "0" * 40}).checkout(
+            tmp_path / "plain", tmp_path / "clone"
+        )
 
 
 def test_compare_names_nested_members_and_extras(tmp_path):
@@ -228,13 +262,15 @@ def test_compare_names_nested_members_and_extras(tmp_path):
     (rebuilt / "parts" / "b.json").write_text("3", encoding="utf-8")
     (rebuilt / "parts" / "extra.bin").write_bytes(b"x")
     names = ["a.json", "parts/b.json"]
-    assert replica.compare(original, rebuilt, names) == (
+    found = origin.Bundle(path=original)
+    assert found.compare(rebuilt, names) == (
         "parts/b.json",
         "parts/extra.bin",
     )
     (rebuilt / "parts" / "b.json").write_text("2", encoding="utf-8")
     (rebuilt / "parts" / "extra.bin").unlink()
-    assert replica.compare(original, rebuilt, names) == ()
+    found = origin.Bundle(path=original)
+    assert found.compare(rebuilt, names) == ()
 
 
 def test_reproduced_needs_identical_bytes_or_metrics_within_tolerance():
@@ -242,7 +278,7 @@ def test_reproduced_needs_identical_bytes_or_metrics_within_tolerance():
     moved = {"absolute": 1e-3, "relative": 1e-3}
     assert not rebuilt(differing=("a.json",), gap=moved).reproduced
     assert rebuilt(differing=("a.json",)).reproduced
-    record = rebuilt(differing=("a.json",), gap=moved).dump()
+    record = rebuilt(differing=("a.json",), gap=moved).encode()
     assert record["identical"] is False
     assert record["within"] is False
     assert record["reproduced"] is False
@@ -252,7 +288,7 @@ def test_reproduced_needs_identical_bytes_or_metrics_within_tolerance():
 def test_an_untraced_bundle_is_not_rebuilt(tmp_path):
     (tmp_path / "model_manifest.json").write_text("{}", encoding="utf-8")
     with pytest.raises(errors.ArtifactError, match="does not trace") as caught:
-        replica.rebuild(tmp_path, repository=test_trail_origin.ROOT)
+        replica.Rebuilt.rebuild(tmp_path, repository=test_trail_origin.ROOT)
     assert "data hash: absent" in str(caught.value)
 
 
@@ -262,13 +298,13 @@ def test_an_untraced_bundle_is_not_rebuilt(tmp_path):
 )
 def test_a_real_bundle_rebuilds_byte_identical(trained, tmp_path):
     bundle = next((trained / "runs").glob("run_*")) / "model"
-    tree = origin.load(bundle).get("tree")
+    tree = origin.Bundle(path=bundle).manifest().get("tree")
     if tree != environment.CLEAN:
         pytest.skip(
             f"the tree changed while the bundle trained (recorded {tree!r}), "
             "so no commit holds the code that ran"
         )
-    result = replica.rebuild(
+    result = replica.Rebuilt.rebuild(
         bundle,
         repository=test_trail_origin.ROOT,
         key=test_trail_origin.KEY,
@@ -278,8 +314,9 @@ def test_a_real_bundle_rebuilds_byte_identical(trained, tmp_path):
     assert result.identical
     assert result.gap == {"absolute": 0.0, "relative": 0.0}
     assert result.original == result.replayed
-    assert result.commit == origin.load(bundle)["commit"]
-    assert result.pins == len(origin.load(bundle)["environment"]) - 1
+    manifest = origin.Bundle(path=bundle).manifest()
+    assert result.commit == manifest["commit"]
+    assert result.pins == len(manifest["environment"]) - 1
     assert "model_manifest.json" in result.members
     assert "signature.json" in result.members
 
@@ -292,11 +329,11 @@ def test_the_command_line_traces_a_bundle(
     copy = tmp_path / "copy"
     shutil.copytree(trained, copy)
     bundle = next((copy / "runs").glob("run_*")) / "model"
-    manifest = origin.load(bundle)
+    manifest = origin.Bundle(path=bundle).manifest()
     manifest["tree"] = "clean"
     test_trail_origin.resign(bundle, manifest)
     monkeypatch.setenv("SCMLE_SIGNING_KEY", test_trail_origin.KEY)
-    code = __main__.main(
+    code = __main__.Command.main(
         ["trace", str(bundle), "--repository", str(test_trail_origin.ROOT)]
     )
     assert code == 0
@@ -304,7 +341,7 @@ def test_the_command_line_traces_a_bundle(
 
 
 def test_the_command_line_reports_an_error_with_code_two(tmp_path, capsys):
-    assert __main__.main(["trace", str(tmp_path)]) == 2
+    assert __main__.Command.main(["trace", str(tmp_path)]) == 2
     assert "no readable" in capsys.readouterr().err
 
 
@@ -316,7 +353,7 @@ def test_the_command_line_exits_one_for_an_untraced_bundle(
     (copy / "data.csv").unlink()
     bundle = next((copy / "runs").glob("run_*")) / "model"
     assert (
-        __main__.main(
+        __main__.Command.main(
             ["trace", str(bundle), "--repository", str(test_trail_origin.ROOT)]
         )
         == 1

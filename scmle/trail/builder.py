@@ -1,67 +1,81 @@
 """Builds a trail folder from the records of one deployed model."""
 
 from collections.abc import Mapping
+import dataclasses
+import logging
 from pathlib import Path
 import shutil
 
 from scmle.trail import chain
 from scmle.trail import records
 
-
-def collect(source: Path, target: Path, names: tuple[str, ...]) -> None:
-    """Copies the named files that exist, keeping their relative paths.
-
-    Args:
-        source: Directory the files are read from.
-        target: Directory the files are copied into; subdirectories are created
-            as needed.
-        names: Paths relative to `source`; those that are not files are skipped.
-    """
-    for name in names:
-        found = source / name
-        if found.is_file():
-            destination = target / name
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(found, destination)
+logger = logging.getLogger(__name__)
 
 
-def build(
-    output: str | Path,
-    *,
-    run_dir: str | Path,
-    framing_dir: str | Path,
-    registry_dir: str | Path,
-    deployment_dir: str | Path,
-    inputs_file: str | Path,
-    keys: Mapping[str, str | bytes | None],
-) -> chain.Verification:
-    """Copies the retained records and `inputs.json`, and seals the trail.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Builder:
+    """The record folders of one deployed model a trail is built from.
 
-    Only the files named in `records` that exist are copied; missing ones are
-    skipped, and the trial files are taken from `run_dir/trials`.
-
-    Args:
-        output: Trail folder to write (created if absent).
-        run_dir: The charter run directory.
-        framing_dir: The ``scmle frame`` output directory.
-        registry_dir: The local registry root.
-        deployment_dir: The loop's deployment directory, which also holds
+    Attributes:
+        run: The charter run directory.
+        framing: The ``scmle frame`` output directory.
+        registry: The local registry root.
+        deployment: The loop's deployment directory, which also holds
             ``observed_outcomes.json``.
-        inputs_file: The signed ``inputs.json``; it must exist.
-        keys: Keys by role (``analyst`` signs the trail; the others are used
-            to check the signed sections of `inputs.json`).
-
-    Returns:
-        The verification of the trail just written.
+        inputs: The signed ``inputs.json``; it must exist.
     """
-    folder = Path(output)
-    base = folder / records.RETAINED
-    collect(Path(run_dir), base / "run", records.RUN_FILES)
-    for trial in sorted((Path(run_dir) / "trials").glob("trial_*.json")):
-        collect(Path(run_dir), base / "run", (f"trials/{trial.name}",))
-    collect(Path(framing_dir), base / "framing", records.FRAMING_FILES)
-    collect(Path(registry_dir), base / "registry", records.REGISTRY_FILES)
-    collect(Path(deployment_dir), base / "deployment", records.DEPLOYMENT_FILES)
-    folder.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(inputs_file, folder / records.INPUTS)
-    return chain.seal(folder, keys)
+
+    run: Path
+    framing: Path
+    registry: Path
+    deployment: Path
+    inputs: Path
+
+    @staticmethod
+    def collect(source: Path, target: Path, names: tuple[str, ...]) -> None:
+        """Copies the named files that exist, keeping their relative paths.
+
+        Args:
+            source: Directory the files are read from.
+            target: Directory the files are copied into; subdirectories are
+                created as needed.
+            names: Paths relative to `source`; those that are not files are
+                skipped.
+        """
+        for name in names:
+            found = source / name
+            if found.is_file():
+                destination = target / name
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(found, destination)
+
+    def build(
+        self, output: str | Path, keys: Mapping[str, str | bytes | None]
+    ) -> chain.Verification:
+        """Copies the retained records and `inputs.json`, and seals the trail.
+
+        Only the files named in `records` that exist are copied; missing ones
+        are skipped, and the trial files are taken from `run/trials`.
+
+        Args:
+            output: Trail folder to write (created if absent).
+            keys: Keys by role (``analyst`` signs the trail; the others are
+                used to check the signed sections of `inputs.json`).
+
+        Returns:
+            The verification of the trail just written.
+        """
+        folder = Path(output)
+        base = folder / records.RETAINED
+        self.collect(self.run, base / "run", records.RUN_FILES)
+        for trial in sorted((self.run / "trials").glob("trial_*.json")):
+            self.collect(self.run, base / "run", (f"trials/{trial.name}",))
+        self.collect(self.framing, base / "framing", records.FRAMING_FILES)
+        self.collect(self.registry, base / "registry", records.REGISTRY_FILES)
+        self.collect(
+            self.deployment, base / "deployment", records.DEPLOYMENT_FILES
+        )
+        folder.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(self.inputs, folder / records.INPUTS)
+        logger.info("copied the retained records into a trail folder")
+        return chain.Chain(folder, keys).seal()

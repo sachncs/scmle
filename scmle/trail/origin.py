@@ -2,7 +2,7 @@
 
 A bundle's manifest names the hash of the data it was trained on, the hash
 of the run configuration, the git commit of the scmle source and every
-installed distribution. `trace` checks that each is present and that each
+installed distribution. `Report.trace` checks that each is present and that each
 can be verified against something other than the manifest itself:
 
 * data hash: the run's dataset manifest records the same hash, the source
@@ -25,8 +25,8 @@ import abc
 from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
-import hashlib
 import json
+import logging
 from pathlib import Path
 import re
 import shutil
@@ -43,6 +43,9 @@ from scmle.artifacts.bundle import seal
 from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.data.readers import tabular
+import scmle.trail.records
+
+logger = logging.getLogger(__name__)
 
 # Policy: `git` answers in milliseconds; a hung git (a lock, a network
 # filesystem) must not stall a check, so give up after this long.
@@ -59,66 +62,163 @@ DISTRIBUTIONS = {"imblearn": "imbalanced-learn", "sklearn": "scikit-learn"}
 VERSIONS = {"scmle": "scmle", "sklearn": "scikit-learn", "pandas": "pandas"}
 
 
-def normalize(name: str) -> str:
-    """The normalized distribution name a bundle's pins are keyed by.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Repository:
+    """A git repository a bundle's commit is looked up in.
 
-    Args:
-        name: A distribution or import name.
-
-    Returns:
-        The lower-case name with `_` and `.` replaced by `-`, mapped through
-        `DISTRIBUTIONS`.
+    Attributes:
+        path: The repository directory.
     """
-    plain = re.sub(r"[-_.]+", "-", name).lower()
-    return DISTRIBUTIONS.get(plain, plain)
+
+    path: Path
+
+    @classmethod
+    def running(cls) -> "Repository":
+        """The repository holding the running scmle source.
+
+        Returns:
+            The parent of the `scmle` package directory.
+        """
+        return cls(path=Path(scmle.__file__).resolve().parent.parent)
+
+    def git(self, *arguments: str) -> subprocess.CompletedProcess[str]:
+        """Runs one read-only git command in the repository.
+
+        Args:
+            *arguments: The git arguments.
+
+        Returns:
+            The finished process; a missing commit shows as a non-zero code.
+
+        Raises:
+            ArtifactError: If git is not installed or does not answer within
+                `GIT_SECONDS`.
+        """
+        executable = shutil.which("git")
+        if executable is None:
+            logger.debug("refused to check a commit without git")
+            raise errors.ArtifactError(
+                "git is not installed; cannot check commit"
+            )
+        try:
+            return subprocess.run(  # noqa: S603 -- fixed git arguments  # nosec B603
+                [executable, "-C", str(self.path), *arguments],
+                capture_output=True,
+                text=True,
+                timeout=GIT_SECONDS,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as error:
+            logger.debug("git did not finish: %s", type(error).__name__)
+            raise errors.ArtifactError(f"git failed: {error}") from error
 
 
-def checksum(path: Path) -> str:
-    """The SHA-256 of a file's bytes.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Bundle:
+    """A model bundle directory and its manifest.
 
-    Args:
-        path: The file.
-
-    Returns:
-        The hex digest.
+    Attributes:
+        path: The bundle directory.
     """
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+
+    path: Path
+
+    def manifest(self) -> dict[str, Any]:
+        """Reads the bundle's manifest.
+
+        Returns:
+            The parsed manifest.
+
+        Raises:
+            ArtifactError: If the directory holds no readable manifest.
+        """
+        path = self.path / layout.MANIFEST_FILE
+        try:
+            found = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError) as error:
+            logger.debug("refused a bundle without a readable manifest")
+            raise errors.ArtifactError(
+                f"{self.path} holds no readable {layout.MANIFEST_FILE}: {error}"
+            ) from error
+        if not isinstance(found, dict):
+            logger.debug("refused a manifest that is not a JSON object")
+            raise errors.ArtifactError(f"{path} is not a JSON object")
+        return found
+
+    def inspect(
+        self, manifest: Mapping[str, Any], key: Any
+    ) -> tuple[list[str], bool]:
+        """Checks the stored files against the manifest and its signature.
+
+        Args:
+            manifest: The bundle's parsed manifest.
+            key: The signing key, or None to use the environment's.
+
+        Returns:
+            The integrity problems and whether a signature verified.
+        """
+        problems = []
+        for name, digest in sorted(dict(manifest.get("files", {})).items()):
+            path = self.path / name
+            if not path.is_file():
+                problems.append(f"{name} is missing from the bundle")
+            elif scmle.trail.records.File(path).checksum() != digest:
+                problems.append(f"{name} does not match its manifest digest")
+        try:
+            signed = seal.Signature.verify(self.path, key)
+        except errors.ArtifactError as error:
+            # handled: recorded as an integrity problem; the bundle is unsigned
+            problems.append(str(error))
+            signed = False
+        return problems, signed
+
+    def members(self, manifest: Mapping[str, Any]) -> list[str]:
+        """The bundle members a rebuild compares.
+
+        Args:
+            manifest: The bundle's parsed manifest.
+
+        Returns:
+            Every file the manifest digests, the manifest itself and, when the
+            bundle is signed, the signature.
+        """
+        names = {*dict(manifest.get("files", {})), layout.MANIFEST_FILE}
+        if (self.path / seal.SIGNATURE_FILE).is_file():
+            names.add(seal.SIGNATURE_FILE)
+        return sorted(names)
+
+    def compare(self, rebuilt: Path, names: list[str]) -> tuple[str, ...]:
+        """The members whose bytes differ between the bundle and a rebuild.
+
+        Args:
+            rebuilt: The rebuilt bundle directory.
+            names: The members to compare (`members`).
+
+        Returns:
+            The members that differ or that only one side has, and any file
+            the rebuilt bundle has beyond `names` at any depth (as a path
+            relative to the bundle), sorted.
+        """
+        extra = {
+            path.relative_to(rebuilt).as_posix()
+            for path in rebuilt.rglob("*")
+            if path.is_file()
+        } - set(names)
+        differing = set()
+        for name in names:
+            sides = [self.path / name, rebuilt / name]
+            digests = [
+                scmle.trail.records.File(side).checksum()
+                if side.is_file()
+                else ""
+                for side in sides
+            ]
+            if digests[0] != digests[1]:
+                differing.add(name)
+        return tuple(sorted(differing | extra))
 
 
-def git(repository: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
-    """Runs one read-only git command in a repository.
-
-    Args:
-        repository: The repository directory.
-        *arguments: The git arguments.
-
-    Returns:
-        The finished process; a missing commit shows as a non-zero code.
-
-    Raises:
-        ArtifactError: If git is not installed or does not answer within
-            `GIT_SECONDS`.
-    """
-    executable = shutil.which("git")
-    if executable is None:
-        raise errors.ArtifactError("git is not installed; cannot check commit")
-    try:
-        return subprocess.run(  # noqa: S603 -- fixed git arguments  # nosec B603
-            [executable, "-C", str(repository), *arguments],
-            capture_output=True,
-            text=True,
-            timeout=GIT_SECONDS,
-            check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired) as error:
-        raise errors.ArtifactError(f"git failed: {error}") from error
-
-
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Records:
     """The bundle and the run records a check reads.
 
@@ -184,7 +284,11 @@ class Records:
         roots = [*(self.run.parents if self.run else ()), Path.cwd()]
         found = [root / written for root in roots if (root / written).is_file()]
         raw = dict(dataset.get("lineage", {}).get("digests", {})).get(RAW)
-        matching = [path for path in found if raw and checksum(path) == raw]
+        matching = [
+            path
+            for path in found
+            if raw and scmle.trail.records.File(path).checksum() == raw
+        ]
         chosen = matching or found
         return chosen[0] if chosen else None
 
@@ -259,7 +363,7 @@ class Data(Link):
             return [*problems, f"the training data ({uri}) cannot be found"]
         lineage = dict(dict(dataset.get("lineage", {})).get("digests", {}))
         raw = str(lineage.get(RAW, ""))
-        if raw and checksum(path) != raw:
+        if raw and scmle.trail.records.File(path).checksum() != raw:
             problems.append(f"{path} does not hash to the recorded raw source")
         if self.parsable(records, dataset):
             try:
@@ -361,12 +465,11 @@ class Commit(Link):
         commit = str(records.manifest.get(self.key, ""))
         if not COMMIT.fullmatch(commit):
             return [f"{commit!r} is not a full commit id"]
-        found = git(
-            records.repository, "cat-file", "-e", f"{commit}^{{commit}}"
-        )
+        repository = Repository(path=records.repository)
+        found = repository.git("cat-file", "-e", f"{commit}^{{commit}}")
         if found.returncode != 0:
             return [f"commit {commit} is not in {records.repository}"]
-        shown = git(records.repository, "show", f"{commit}:pyproject.toml")
+        shown = repository.git("show", f"{commit}:pyproject.toml")
         if shown.returncode != 0:
             return [f"commit {commit} has no pyproject.toml"]
         try:
@@ -385,6 +488,20 @@ class Environment(Link):
 
     name = "environment"
     key = "environment"
+
+    @staticmethod
+    def normalize(name: str) -> str:
+        """The normalized distribution name a bundle's pins are keyed by.
+
+        Args:
+            name: A distribution or import name.
+
+        Returns:
+            The lower-case name with `_` and `.` replaced by `-`, mapped
+            through `DISTRIBUTIONS`.
+        """
+        plain = re.sub(r"[-_.]+", "-", name).lower()
+        return DISTRIBUTIONS.get(plain, plain)
 
     def value(self, records: Records) -> str:
         """The number of pinned distributions.
@@ -410,7 +527,7 @@ class Environment(Link):
             run lock that differs from the pins.
         """
         pins = {
-            normalize(name): str(version)
+            self.normalize(name): str(version)
             for name, version in dict(
                 records.manifest.get(self.key) or {}
             ).items()
@@ -419,13 +536,13 @@ class Environment(Link):
         if not records.manifest.get("python"):
             problems.append("the manifest records no Python version")
         expected = {
-            normalize(VERSIONS[key]): str(records.manifest.get(key, ""))
+            self.normalize(VERSIONS[key]): str(records.manifest.get(key, ""))
             for key in VERSIONS
         }
         for name, version in dict(
             records.manifest.get("libraries", {})
         ).items():
-            expected[normalize(name)] = str(version)
+            expected[self.normalize(name)] = str(version)
         for name, version in sorted(expected.items()):
             if pins.get(name) != version:
                 problems.append(
@@ -445,7 +562,7 @@ class Environment(Link):
 LINKS: tuple[Link, ...] = (Data(), Configuration(), Commit(), Environment())
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Check:
     """The outcome for one trace field.
 
@@ -470,7 +587,7 @@ class Check:
         return self.present and not self.problems
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Report:
     """Whether one bundle traces to its four fields.
 
@@ -513,7 +630,7 @@ class Report:
             )
         return found
 
-    def dump(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """A JSON-ready record.
 
         Returns:
@@ -538,127 +655,106 @@ class Report:
             "traced": self.traced,
         }
 
+    def stage(self, uri: str, workspace: Path) -> None:
+        """Puts the verified data where the configuration names it.
 
-def inspect(
-    bundle: Path, manifest: Mapping[str, Any], key: Any
-) -> tuple[list[str], bool]:
-    """Checks the stored files against the manifest and its signature.
+        Args:
+            uri: The data source in the run's configuration.
+            workspace: The working directory of the retraining.
 
-    Args:
-        bundle: The bundle directory.
-        manifest: Its parsed manifest.
-        key: The signing key, or None to use the environment's.
+        Raises:
+            InputError: If the run read an in-memory frame, or names an
+                absolute path that does not hold the verified file.
+        """
+        if not uri:
+            logger.debug("refused to stage the data of an in-memory run")
+            raise errors.InputError(
+                "the run read an in-memory frame; only a run that read a file "
+                "can be retrained from its configuration"
+            )
+        written = Path(uri)
+        if written.is_absolute():
+            if written.resolve() != Path(self.data).resolve():
+                logger.debug("refused an absolute source elsewhere")
+                raise errors.InputError(
+                    f"the configuration names {written}; place the verified "
+                    f"data ({self.data}) there to retrain"
+                )
+            return
+        target = workspace / written
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(self.data, target)
 
-    Returns:
-        The integrity problems and whether a signature verified.
-    """
-    problems = []
-    for name, digest in sorted(dict(manifest.get("files", {})).items()):
-        path = bundle / name
-        if not path.is_file():
-            problems.append(f"{name} is missing from the bundle")
-        elif checksum(path) != digest:
-            problems.append(f"{name} does not match its manifest digest")
-    try:
-        signed = seal.Signature.verify(bundle, key)
-    except errors.ArtifactError as error:
-        # handled: recorded as an integrity problem; the bundle is unsigned
-        problems.append(str(error))
-        signed = False
-    return problems, signed
+    @classmethod
+    def trace(
+        cls,
+        bundle: str | Path,
+        *,
+        run: str | Path | None = None,
+        repository: str | Path | None = None,
+        data: str | Path | None = None,
+        key: str | bytes | None = None,
+        links: Sequence[Link] = LINKS,
+    ) -> "Report":
+        """Checks that a bundle traces to data, configuration, commit, env.
 
+        Args:
+            bundle: The bundle directory (``model/`` of a run, or a saved
+                copy).
+            run: The run directory that built it; defaults to the bundle's
+                parent when that holds a ``config.json``.
+            repository: The git repository the commit is looked up in;
+                defaults to the one holding the running scmle source.
+            data: A data file to rehash in place of the run's recorded source
+                (for a run that read an in-memory frame, or a moved file).
+            key: The signing key; defaults to ``$SCMLE_SIGNING_KEY``.
+            links: The fields to check.
 
-def load(bundle: Path) -> dict[str, Any]:
-    """Reads a bundle's manifest.
+        Returns:
+            The report.
 
-    Args:
-        bundle: The bundle directory.
-
-    Returns:
-        The parsed manifest.
-
-    Raises:
-        ArtifactError: If the directory holds no readable manifest.
-    """
-    path = bundle / layout.MANIFEST_FILE
-    try:
-        found = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as error:
-        raise errors.ArtifactError(
-            f"{bundle} holds no readable {layout.MANIFEST_FILE}: {error}"
-        ) from error
-    if not isinstance(found, dict):
-        raise errors.ArtifactError(f"{path} is not a JSON object")
-    return found
-
-
-def source() -> Path:
-    """The repository holding the running scmle source.
-
-    Returns:
-        The parent of the `scmle` package directory.
-    """
-    return Path(scmle.__file__).resolve().parent.parent
-
-
-def trace(
-    bundle: str | Path,
-    *,
-    run: str | Path | None = None,
-    repository: str | Path | None = None,
-    data: str | Path | None = None,
-    key: str | bytes | None = None,
-    links: Sequence[Link] = LINKS,
-) -> Report:
-    """Checks that a bundle traces to data, configuration, commit, environment.
-
-    Args:
-        bundle: The bundle directory (``model/`` of a run, or a saved copy).
-        run: The run directory that built it; defaults to the bundle's
-            parent when that holds a ``config.json``.
-        repository: The git repository the commit is looked up in; defaults
-            to the one holding the running scmle source.
-        data: A data file to rehash in place of the run's recorded source
-            (for a run that read an in-memory frame, or a moved file).
-        key: The signing key; defaults to ``$SCMLE_SIGNING_KEY``.
-        links: The fields to check.
-
-    Returns:
-        The report.
-
-    Raises:
-        ArtifactError: If the bundle has no readable manifest.
-        InputError: If `run` or `data` is given but does not exist.
-    """
-    folder = Path(bundle)
-    manifest = load(folder)
-    if run is None and (folder.parent / CONFIG).is_file():
-        run = folder.parent
-    for given in (run, data):
-        if given is not None and not Path(given).exists():
-            raise errors.InputError(f"{given} does not exist")
-    records = Records(
-        folder,
-        manifest,
-        Path(run) if run is not None else None,
-        Path(repository) if repository is not None else source(),
-        Path(data) if data is not None else None,
-    )
-    integrity, signed = inspect(folder, manifest, key)
-    checks = tuple(
-        Check(
-            link.name,
-            link.value(records),
-            tuple(link.check(records)) if link.value(records) else (),
+        Raises:
+            ArtifactError: If the bundle has no readable manifest.
+            InputError: If `run` or `data` is given but does not exist.
+        """
+        folder = Bundle(path=Path(bundle))
+        manifest = folder.manifest()
+        if run is None and (folder.path.parent / CONFIG).is_file():
+            run = folder.path.parent
+        for given in (run, data):
+            if given is not None and not Path(given).exists():
+                logger.debug("refused a run or data path that does not exist")
+                raise errors.InputError(f"{given} does not exist")
+        records = Records(
+            bundle=folder.path,
+            manifest=manifest,
+            run=Path(run) if run is not None else None,
+            repository=(
+                Path(repository)
+                if repository is not None
+                else Repository.running().path
+            ),
+            data=Path(data) if data is not None else None,
         )
-        for link in links
-    )
-    located = records.locate()
-    return Report(
-        str(folder),
-        str(records.run or ""),
-        str(located or ""),
-        checks,
-        tuple(integrity),
-        signed,
-    )
+        integrity, signed = folder.inspect(manifest, key)
+        checks = tuple(
+            Check(
+                name=link.name,
+                value=link.value(records),
+                problems=(
+                    tuple(link.check(records)) if link.value(records) else ()
+                ),
+            )
+            for link in links
+        )
+        located = records.locate()
+        report = cls(
+            bundle=str(folder.path),
+            run=str(records.run or ""),
+            data=str(located or ""),
+            checks=checks,
+            integrity=tuple(integrity),
+            signed=signed,
+        )
+        logger.info("traced a bundle: %s", report.traced)
+        return report

@@ -6,16 +6,23 @@ was built from). Everything a reviewer needs is inside it; nothing is read
 from the machine that produced the model.
 """
 
+import abc
 from collections.abc import Mapping
+import dataclasses
 import hashlib
 import json
-import operator
+import logging
 from pathlib import Path
 from typing import Any
+from typing import ClassVar
 
 from scmle.contracts import errors
 
+logger = logging.getLogger(__name__)
+
 FORMAT = 2
+# A megabyte: large enough to amortise reads, small enough to stay resident.
+CHUNK = 1 << 20
 TRAIL_FILE = "trail.json"
 RETAINED = "retained"
 REPORTS = "reports"
@@ -52,139 +59,283 @@ DEPLOYMENT_FILES = (
     "loop_state.json",
     "observed_outcomes.json",
 )
-OPERATORS = {
-    ">=": operator.ge,
-    "<=": operator.le,
-    ">": operator.gt,
-    "<": operator.lt,
-    "==": operator.eq,
-}
 
 
-def checksum(path: Path) -> str:
-    """Digests a file's bytes.
+class File:
+    """One file of a trail folder, read and written as JSON.
 
-    Args:
+    Attributes:
         path: The file.
-
-    Returns:
-        The hex SHA-256 digest.
     """
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    __slots__ = ("path",)
+
+    def __init__(self, path: Path) -> None:
+        """Binds the file.
+
+        Args:
+            path: The file.
+        """
+        self.path = path
+
+    def checksum(self) -> str:
+        """Digests the file's bytes, a megabyte at a time.
+
+        Returns:
+            The hex SHA-256 digest.
+        """
+        digest = hashlib.sha256()
+        with self.path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(CHUNK), b""):
+                digest.update(chunk)
+        return digest.hexdigest()
+
+    def read(self) -> Any:
+        """Reads the file as JSON.
+
+        Returns:
+            The parsed JSON value. A missing file raises `FileNotFoundError` and
+            text that is not JSON raises `ValueError`.
+        """
+        return json.loads(self.path.read_text(encoding="utf-8"))
+
+    def scan(self) -> list[dict[str, Any]]:
+        """Reads the file as JSON lines.
+
+        Returns:
+            One parsed object per non-blank line.
+        """
+        return [
+            json.loads(line)
+            for line in self.path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+
+    def write(self, value: Any) -> None:
+        """Writes sorted, indented JSON with a trailing newline.
+
+        Args:
+            value: A JSON-serializable value; the file's directory is created.
+        """
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(
+            json.dumps(value, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
 
 
-def read(path: Path) -> Any:
-    """Reads a JSON file.
+class Operator(abc.ABC):
+    """A comparison a criterion names by its symbol.
 
-    Args:
-        path: The file.
-
-    Returns:
-        The parsed JSON value. A missing file raises `FileNotFoundError` and
-        text that is not JSON raises `ValueError`.
+    Each subclass registers under its `symbol` in `known`.
     """
-    return json.loads(path.read_text(encoding="utf-8"))
+
+    known: ClassVar[dict[str, type["Operator"]]] = {}
+    symbol: ClassVar[str]
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers an operator under its symbol.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        Operator.known[cls.symbol] = cls
+
+    @classmethod
+    def named(cls, symbol: str) -> "Operator":
+        """The operator a symbol names.
+
+        Args:
+            symbol: One of `>=`, `<=`, `>`, `<`, `==`.
+
+        Returns:
+            The operator.
+
+        Raises:
+            InputError: For an unknown symbol.
+        """
+        if symbol not in cls.known:
+            logger.debug("refused unknown operator %r", symbol)
+            raise errors.InputError(f"unknown operator {symbol!r}")
+        return cls.known[symbol]()
+
+    @abc.abstractmethod
+    def holds(self, value: Any, bound: Any) -> bool:
+        """Applies the comparison.
+
+        Args:
+            value: The observed value.
+            bound: The value compared against.
+
+        Returns:
+            The result of `value symbol bound`; incomparable types raise
+            `TypeError`.
+        """
 
 
-def scan(path: Path) -> list[dict[str, Any]]:
-    """Reads a JSON-lines file.
+class Least(Operator):
+    """At least the bound."""
 
-    Args:
-        path: The file.
+    symbol = ">="
 
-    Returns:
-        One parsed object per non-blank line.
+    def holds(self, value: Any, bound: Any) -> bool:
+        """Tests `value >= bound`.
+
+        Args:
+            value: The observed value.
+            bound: The value compared against.
+
+        Returns:
+            Whether the value is at least the bound.
+        """
+        return bool(value >= bound)
+
+
+class Most(Operator):
+    """At most the bound."""
+
+    symbol = "<="
+
+    def holds(self, value: Any, bound: Any) -> bool:
+        """Tests `value <= bound`.
+
+        Args:
+            value: The observed value.
+            bound: The value compared against.
+
+        Returns:
+            Whether the value is at most the bound.
+        """
+        return bool(value <= bound)
+
+
+class Above(Operator):
+    """Strictly above the bound."""
+
+    symbol = ">"
+
+    def holds(self, value: Any, bound: Any) -> bool:
+        """Tests `value > bound`.
+
+        Args:
+            value: The observed value.
+            bound: The value compared against.
+
+        Returns:
+            Whether the value is above the bound.
+        """
+        return bool(value > bound)
+
+
+class Below(Operator):
+    """Strictly below the bound."""
+
+    symbol = "<"
+
+    def holds(self, value: Any, bound: Any) -> bool:
+        """Tests `value < bound`.
+
+        Args:
+            value: The observed value.
+            bound: The value compared against.
+
+        Returns:
+            Whether the value is below the bound.
+        """
+        return bool(value < bound)
+
+
+class Equal(Operator):
+    """Equal to the bound."""
+
+    symbol = "=="
+
+    def holds(self, value: Any, bound: Any) -> bool:
+        """Tests `value == bound`.
+
+        Args:
+            value: The observed value.
+            bound: The value compared against.
+
+        Returns:
+            Whether the value equals the bound.
+        """
+        return bool(value == bound)
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Pointer:
+    """A ``file#dotted.path`` reference into a trail's records.
+
+    Attributes:
+        name: The file, relative to ``retained/``, or the name of a derived
+            report.
+        dotted: Path components separated by dots; numbers index lists. Empty
+            for the whole document.
     """
-    return [
-        json.loads(line)
-        for line in path.read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
 
+    name: str
+    dotted: str
 
-def write(path: Path, value: Any) -> None:
-    """Writes sorted, indented JSON with a trailing newline.
+    @classmethod
+    def parse(cls, spec: str) -> "Pointer":
+        """Splits ``file#dotted.path``.
 
-    Args:
-        path: The file; its directory is created.
-        value: A JSON-serializable value.
-    """
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(value, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-        newline="\n",
-    )
+        Args:
+            spec: The file name, optionally followed by `#` and a dotted path.
 
+        Returns:
+            The pointer.
+        """
+        name, separator, dotted = spec.partition("#")
+        return cls(name=name, dotted=dotted if separator else "")
 
-def lookup(document: Any, dotted: str) -> Any:
-    """Follows ``a.b.0.c`` through mappings and lists.
+    def follow(self, document: Any) -> Any:
+        """Follows the dotted path through mappings and lists.
 
-    A list index that is not an integer raises `ValueError` and one out of
-    range raises `IndexError`.
+        A list index that is not an integer raises `ValueError` and one out of
+        range raises `IndexError`.
 
-    Args:
-        document: A parsed JSON value.
-        dotted: Path components separated by dots; numbers index lists.
+        Args:
+            document: A parsed JSON value.
 
-    Returns:
-        The value at the path.
+        Returns:
+            The value at the path, or the document for an empty path.
 
-    Raises:
-        KeyError: If a mapping lacks a component, or the path continues into
-            a value that is neither a mapping nor a list.
-    """
-    value = document
-    for part in dotted.split("."):
-        if isinstance(value, Mapping):
-            value = value[part]
-        elif isinstance(value, list):
-            value = value[int(part)]
-        else:
-            raise KeyError(dotted)
-    return value
+        Raises:
+            KeyError: If a mapping lacks a component, or the path continues into
+                a value that is neither a mapping nor a list.
+        """
+        if not self.dotted:
+            return document
+        value = document
+        for part in self.dotted.split("."):
+            if isinstance(value, Mapping):
+                value = value[part]
+            elif isinstance(value, list):
+                value = value[int(part)]
+            else:
+                raise KeyError(self.dotted)
+        return value
 
+    def resolve(self, directory: Path, derived: Mapping[str, Any]) -> Any:
+        """Reads the value the pointer names.
 
-def compare(value: Any, op: str, bound: Any) -> bool:
-    """Applies one of the comparison operators in ``OPERATORS``.
+        The file is relative to ``retained/``; a name that is a key of
+        `derived` (the tracer uses ``exploratory``, ``experiments`` and
+        ``outcomes``) names that derived report instead.
 
-    Args:
-        value: The observed value.
-        op: One of `>=`, `<=`, `>`, `<`, `==`.
-        bound: The value compared against.
+        Args:
+            directory: The trail folder.
+            derived: The derived reports by pseudo-file name.
 
-    Returns:
-        The result of `value op bound`.
-
-    Raises:
-        ValueError: For an unknown operator.
-    """
-    if op not in OPERATORS:
-        raise errors.InputError(f"unknown operator {op!r}")
-    return bool(OPERATORS[op](value, bound))
-
-
-def resolve(directory: Path, spec: str, derived: Mapping[str, Any]) -> Any:
-    """Reads ``file#dotted.path``.
-
-    The file is relative to ``retained/``; a name that is a key of `derived`
-    (the tracer uses ``exploratory``, ``experiments`` and ``outcomes``) names
-    that derived report instead.
-
-    Args:
-        directory: The trail folder.
-        spec: The file name, optionally followed by `#` and a dotted path.
-        derived: The derived reports by pseudo-file name.
-
-    Returns:
-        The whole document, or the value at the dotted path. A path missing in
-        the document raises `KeyError` (see `lookup` for the list-index
-        errors) and a missing file raises `FileNotFoundError`.
-    """
-    parts = spec.partition("#")
-    name, dotted = parts[0], parts[2]
-    if name in derived:
-        document = derived[name]
-    else:
-        document = read(directory / RETAINED / name)
-    return lookup(document, dotted) if dotted else document
+        Returns:
+            The whole document, or the value at the dotted path. A path missing
+            in the document raises `KeyError` (see `follow` for the list-index
+            errors) and a missing file raises `FileNotFoundError`.
+        """
+        if self.name in derived:
+            return self.follow(derived[self.name])
+        return self.follow(File(directory / RETAINED / self.name).read())

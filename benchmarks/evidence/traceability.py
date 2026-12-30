@@ -6,7 +6,7 @@ Plan section 5, claim C6 "Reproducible and traceable", two clauses:
   environment": each task kind in `reproducibility.TASKS` is trained by the
   real command line (``python -m scmle run data.csv ...``, a fresh process
   in its own folder, reading a file) and its signed bundle is checked with
-  `scmle.trail.origin.trace`: each of the four fields must be present and
+  `scmle.trail.origin.Report.trace`: each of the four fields must be present and
   verify against records other than the manifest (the data file rehashed,
   ``config.json`` rehashed, the commit looked up in this repository, the
   pins matched with the manifest's own version records). So that a pass
@@ -14,7 +14,7 @@ Plan section 5, claim C6 "Reproducible and traceable", two clauses:
   of the first bundle's run and must be caught by exactly the field it
   breaks.
 * "rebuild on a clean runner": each bundle is rebuilt by
-  `scmle.trail.replica.rebuild` from its manifest alone (a new virtual
+  `scmle.trail.replica.Rebuilt.rebuild` from its manifest alone (a new virtual
   environment at the manifest's Python with exactly its pins, scmle from
   its commit, a retraining in that environment) and compared byte for byte
   and by locked-test metrics within `cross_platform_tol`. `--write` does it
@@ -115,7 +115,7 @@ def edit(bundle: pathlib.Path, key: str, value: Any, sign: bool) -> None:
         value: Its new value.
         sign: Whether to sign the changed manifest again.
     """
-    manifest = origin.load(bundle)
+    manifest = origin.Bundle(path=bundle).manifest()
     manifest[key] = value
     if sign:
         resign(bundle, manifest)
@@ -162,7 +162,7 @@ def recommit(folder: pathlib.Path) -> None:
 def repin(folder: pathlib.Path) -> None:
     """Pins scikit-learn at a version the manifest does not record."""
     bundle = run(folder) / "model"
-    pins = dict(origin.load(bundle)["environment"])
+    pins = dict(origin.Bundle(path=bundle).manifest()["environment"])
     pins["scikit-learn"] = "0.0.1"
     edit(bundle, "environment", pins, sign=True)
 
@@ -285,7 +285,9 @@ def clean() -> bool:
     Raises:
         ArtifactError: If git fails.
     """
-    status = origin.git(ROOT, "status", "--porcelain", "--untracked-files=no")
+    status = origin.Repository(path=ROOT).git(
+        "status", "--porcelain", "--untracked-files=no"
+    )
     if status.returncode != 0:
         raise errors.ArtifactError(f"git status failed: {status.stderr}")
     return not status.stdout.strip()
@@ -319,16 +321,18 @@ def check(bundle: pathlib.Path) -> dict[str, Any]:
         bundle: The bundle directory.
 
     Returns:
-        `origin.Report.dump` of it, checked in this repository.
+        `origin.Report.encode` of it, checked in this repository.
     """
-    return origin.trace(bundle, repository=ROOT, key=SIGNING_KEY).dump()
+    return origin.Report.trace(
+        bundle, repository=ROOT, key=SIGNING_KEY
+    ).encode()
 
 
 def failing(record: dict[str, Any]) -> list[str]:
     """The fields of a trace record that do not verify.
 
     Args:
-        record: An `origin.Report.dump` record.
+        record: An `origin.Report.encode` record.
 
     Returns:
         `INTEGRITY` when the manifest is not intact or its signature did not
@@ -413,18 +417,18 @@ def rebuild(runs: dict[str, pathlib.Path]) -> dict[str, Any]:
         runs: Task kind to run directory.
 
     Returns:
-        Task kind to `replica.Rebuilt.dump`, or to `unbuilt` of the error
+        Task kind to `replica.Rebuilt.encode`, or to `unbuilt` of the error
         for a bundle that does not trace or whose rebuild fails.
     """
     found = {}
     for kind, directory in runs.items():
         try:
-            found[kind] = replica.rebuild(
+            found[kind] = replica.Rebuilt.rebuild(
                 directory / "model",
                 repository=ROOT,
                 key=SIGNING_KEY,
                 tolerance=tolerance(),
-            ).dump()
+            ).encode()
         except (errors.ArtifactError, errors.InputError) as error:
             found[kind] = unbuilt(error)
     return found
