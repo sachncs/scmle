@@ -36,6 +36,7 @@ import pandas
 from scmle.assurance.admissibility import provenance
 from scmle.contracts import errors
 from scmle.contracts import qualification
+from scmle.data.relational import schema
 
 logger = logging.getLogger(__name__)
 
@@ -234,6 +235,21 @@ class Timing(abc.ABC):
         del permissive
         return True
 
+    def declare(self, view: "View") -> schema.Table | None:
+        """The relational engine's declaration of a view's table.
+
+        Args:
+            view: The view, naming its table and event-time column.
+
+        Returns:
+            The table known `delay` days after each event, or None when the
+            rule declares no recording delay (the engine has no rule like
+            it).
+        """
+        if self.delay is None:
+            return None
+        return schema.Table(name=view.name, event=view.time, delay=self.delay)
+
     def filter(self, joined: pandas.DataFrame) -> pandas.DataFrame:
         """Keeps the joined rows known and happened by each cutoff.
 
@@ -306,6 +322,25 @@ class Transaction(Timing):
         if self.check is not None and self.check.passed:
             return qualification.Tier.CONFIRMED
         return Timing.tier(self, today)
+
+    def declare(self, view: "View") -> schema.Table | None:
+        """The relational engine's declaration of a view's table.
+
+        Args:
+            view: The view, naming its table and event-time column.
+
+        Returns:
+            The table timed by its recorded-time column, falling back to the
+            event time plus `delay`; None when the rule declares no delay.
+        """
+        if self.delay is None:
+            return None
+        return schema.Table(
+            name=view.name,
+            event=view.time,
+            known=self.recorded,
+            delay=self.delay,
+        )
 
     def known(
         self, rows: pandas.DataFrame, event: numpy.ndarray
@@ -413,6 +448,19 @@ class Unversioned(Timing):
             `permissive`.
         """
         return permissive
+
+    def declare(self, view: "View") -> schema.Table | None:
+        """The relational engine's declaration of a view's table.
+
+        Args:
+            view: The view, naming its table and event-time column.
+
+        Returns:
+            A static table when the view has no event time; None when it has
+            one, since the view windows and orders its rows by that time but
+            shows them at every cutoff, while a static table has no times.
+        """
+        return None if view.time else schema.Table(name=view.name)
 
     def filter(self, joined: pandas.DataFrame) -> pandas.DataFrame:
         """Keeps every joined row: the table is read as it is now.

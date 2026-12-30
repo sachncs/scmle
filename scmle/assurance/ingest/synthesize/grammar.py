@@ -4,6 +4,7 @@ Proposals are made from the declared sources, nests and windows alone,
 before any row is read, so the family size is fixed in advance.
 """
 
+from collections.abc import Collection
 from collections.abc import Sequence
 import dataclasses
 import logging
@@ -221,6 +222,25 @@ class Feature:
             tier,
         )
 
+    def obstacle(
+        self, primitives: Collection[str], tables: Sequence[object | None]
+    ) -> str | None:
+        """Why the relational engine cannot recompute the feature.
+
+        Args:
+            primitives: The primitives the engine computes.
+            tables: The engine's declaration of each source, None for one
+                whose time rule it has no like of.
+
+        Returns:
+            The reason, or None when the engine computes the same feature.
+        """
+        if self.primitive not in primitives:
+            return f"the engine has no {self.primitive}"
+        if tables[self.source] is None:
+            return "the engine has no time rule like its view's"
+        return None
+
     def evaluate(self, context: evaluation.Context) -> pandas.Series:
         """Computes the feature for every target row.
 
@@ -260,6 +280,22 @@ class Nested(Feature):
             f"{self.primitive}(per-row {self.inner}({self.value}) "
             f"in {self.caption(self.window)})"
         )
+
+    def obstacle(
+        self,
+        primitives: Collection[str],  # noqa: ARG002 -- Feature.obstacle
+        tables: Sequence[object | None],  # noqa: ARG002 -- Feature.obstacle
+    ) -> str | None:
+        """Why the relational engine cannot recompute the feature.
+
+        Args:
+            primitives: The primitives the engine computes.
+            tables: The engine's declaration of each source.
+
+        Returns:
+            Always the reason: the engine has no depth-2 nest.
+        """
+        return "the engine has no depth-2 nest"
 
     def views(self, context: evaluation.Context) -> list[asof_view.View]:
         """Lists the views the feature reads.

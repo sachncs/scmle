@@ -207,7 +207,7 @@ def test_each_view_timing_maps_to_its_engine_table():
         "non_versioned": asof_view.Unversioned(),
     }
     found = {
-        (mode, event): synthesis.Agreement.timing(
+        (mode, event): rule.declare(
             asof_view.View(rows, "customer_id", rule, event, "o", True)
         )
         for mode, rule in rules.items()
@@ -226,11 +226,11 @@ def test_each_view_timing_maps_to_its_engine_table():
     }
     unread = asof_view.Transaction(recorded="recorded")
     view = asof_view.View(rows, "customer_id", unread, "created", "o")
-    assert synthesis.Agreement.timing(view) is None
+    assert view.rule.declare(view) is None
     feature = grammar.Feature(
         name="f", source=0, primitive="sum", value="amount", window=7.0
     )
-    assert synthesis.Agreement.reason(feature, [None]) == (
+    assert feature.obstacle(synthesis.PRIMITIVES, [None]) == (
         "the engine has no time rule like its view's"
     )
     nested = grammar.Nested(
@@ -242,10 +242,12 @@ def test_each_view_timing_maps_to_its_engine_table():
         nest=0,
         inner="sum",
     )
-    assert synthesis.Agreement.reason(nested, [schema.Table(name="o")]) == (
+    assert nested.obstacle(synthesis.PRIMITIVES, [schema.Table(name="o")]) == (
         "the engine has no depth-2 nest"
     )
-    assert synthesis.Agreement.reason(feature, [schema.Table(name="o")]) is None
+    assert (
+        feature.obstacle(synthesis.PRIMITIVES, [schema.Table(name="o")]) is None
+    )
 
 
 def test_a_feature_the_engine_disagrees_with_stops_the_run(

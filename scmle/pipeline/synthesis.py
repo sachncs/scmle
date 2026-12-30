@@ -374,51 +374,6 @@ class Agreement:
     spec: ingest.Ingestion
     moment: str
 
-    @staticmethod
-    def timing(view: asof_view.View) -> schema.Table | None:
-        """The engine's declaration of a view's table and time rule.
-
-        Args:
-            view: The as-of view.
-
-        Returns:
-            The table, or None when the engine has no rule like the view's:
-            a `non_versioned` view with an event time (the synthesizer
-            windows and orders its rows by that time but shows them at every
-            cutoff, while the engine's static table has no times) or a
-            versioned view without a recording delay.
-        """
-        rule = view.rule
-        if rule.mode == asof_view.NON_VERSIONED:
-            return None if view.time else schema.Table(name=view.name)
-        if rule.delay is None:
-            return None
-        known = rule.recorded if rule.mode == asof_view.TRANSACTION else None
-        return schema.Table(
-            name=view.name, event=view.time, known=known, delay=rule.delay
-        )
-
-    @staticmethod
-    def reason(
-        feature: grammar.Feature, tables: list[schema.Table | None]
-    ) -> str | None:
-        """Why the engine cannot recompute a synthesized feature.
-
-        Args:
-            feature: The synthesized feature.
-            tables: The engine's declaration of each source, from `timing`.
-
-        Returns:
-            The reason, or None when the engine computes the same feature.
-        """
-        if feature.kind == "nested":
-            return "the engine has no depth-2 nest"
-        if feature.primitive not in PRIMITIVES:
-            return f"the engine has no {feature.primitive}"
-        if tables[feature.source] is None:
-            return "the engine has no time rule like its view's"
-        return None
-
     def confirm(
         self,
         found: selection.Selection,
@@ -429,9 +384,9 @@ class Agreement:
     ) -> dict[str, Any]:
         """Recomputes the kept features with the relational engine.
 
-        Every kept feature the engine can compute (`reason`) is computed
-        again by `engine.Engine.features` from the same extracts, at the same
-        cutoffs, and must equal the synthesizer's within `AGREEMENT`.
+        A kept feature the engine can compute (`grammar.Feature.obstacle`) is
+        computed again by `engine.Engine.features` from the same extracts and
+        cutoffs and must equal the synthesizer's value within `AGREEMENT`.
 
         Args:
             found: The synthesis result.
@@ -450,12 +405,14 @@ class Agreement:
             InputError: If a target row has no moment.
         """
         spec = self.spec
-        tables = [self.timing(s.view) for s in sources]
+        tables = [s.view.rule.declare(s.view) for s in sources]
         kept = grammar.Grammar(
             sources=sources, nests=nests, windows=spec.windows
         ).propose()
         kept = [f for f in kept if f.name in found.frame.columns]
-        unchecked = {f.name: r for f in kept if (r := self.reason(f, tables))}
+        unchecked = {
+            f.name: r for f in kept if (r := f.obstacle(PRIMITIVES, tables))
+        }
         checked = [f for f in kept if f.name not in unchecked]
         aggregates = [
             engine.Aggregate(

@@ -309,7 +309,7 @@ class TestIngest:
             "non_versioned": asof_view.Unversioned(),
         }
         found = {
-            f"{mode}/{event}": synthesis.Agreement.timing(
+            f"{mode}/{event}": rule.declare(
                 asof_view.View(orders, "customer_id", rule, event, "o", True)
             )
             for mode, rule in rules.items()
@@ -317,7 +317,7 @@ class TestIngest:
             if mode == "non_versioned" or event
         }
         unread = asof_view.Transaction(recorded="recorded")
-        found["unread"] = synthesis.Agreement.timing(
+        found["unread"] = unread.declare(
             asof_view.View(orders, "customer_id", unread, "created", "o")
         )
         feature = grammar.Feature(
@@ -336,12 +336,12 @@ class TestIngest:
             {
                 "timing": found,
                 "reason": [
-                    synthesis.Agreement.reason(feature, [None]),
-                    synthesis.Agreement.reason(
-                        nested, [schema.Table(name="o")]
+                    feature.obstacle(synthesis.PRIMITIVES, [None]),
+                    nested.obstacle(
+                        synthesis.PRIMITIVES, [schema.Table(name="o")]
                     ),
-                    synthesis.Agreement.reason(
-                        feature, [schema.Table(name="o")]
+                    feature.obstacle(
+                        synthesis.PRIMITIVES, [schema.Table(name="o")]
                     ),
                 ],
             }
