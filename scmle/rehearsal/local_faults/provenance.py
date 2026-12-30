@@ -2,6 +2,7 @@
 
 import dataclasses
 import logging
+from typing import ClassVar
 
 from scmle.contracts import errors
 from scmle.contracts import lineage
@@ -20,6 +21,14 @@ class Provenance(workspace.Workspace):
     """Bad signatures, duplicate events, lineage gaps, rejections, snapshots."""
 
     __slots__ = ()
+
+    handles: ClassVar[dict[reliability.Contingency, str]] = {
+        reliability.Contingency.INVALID_SIGNATURE: "forge",
+        reliability.Contingency.DUPLICATE_EVENT: "duplicate",
+        reliability.Contingency.INCOMPLETE_LINEAGE: "orphan",
+        reliability.Contingency.REJECTED_APPROVAL: "reject",
+        reliability.Contingency.CHANGED_SNAPSHOT: "mutate",
+    }
 
     def forge(
         self,

@@ -293,6 +293,31 @@ def test_execute_refuses_a_value_that_is_not_a_scenario(runner):
         runner.execute("timeout")
 
 
+def test_every_scenario_has_one_registered_handler():
+    assert set(workspace.Workspace.handlers) == set(reliability.Contingency)
+    assert all(
+        callable(getattr(executor.Executor, name))
+        for name in workspace.Workspace.handlers.values()
+    )
+
+
+def test_a_second_handler_for_a_scenario_is_refused():
+    with pytest.raises(errors.InputError, match="needs one handler"):
+
+        class Again(workspace.Workspace):
+            __slots__ = ()
+            handles = {reliability.Contingency.TIMEOUT: "again"}
+
+            def again(self):
+                return ()
+
+    with pytest.raises(errors.InputError, match="needs one handler"):
+
+        class Missing(workspace.Workspace):
+            __slots__ = ()
+            handles = {reliability.Contingency.TIMEOUT: "expire"}
+
+
 def test_a_handler_failure_is_reported_as_a_reliability_error(tmp_path):
     class Broken(executor.Executor):
         __slots__ = ()

@@ -7,6 +7,7 @@ import logging
 import os
 import pathlib
 import tempfile
+from typing import ClassVar
 
 from scmle import durability
 from scmle.contracts import reliability
@@ -27,6 +28,14 @@ class Resources(workspace.Workspace):
     """A full disk, a corrupt artifact, memory, partial writes, dependencies."""
 
     __slots__ = ()
+
+    handles: ClassVar[dict[reliability.Contingency, str]] = {
+        reliability.Contingency.DISK_FULL: "fill",
+        reliability.Contingency.CORRUPT_ARTIFACT: "corrupt",
+        reliability.Contingency.MEMORY_EXHAUSTION: "starve",
+        reliability.Contingency.PARTIAL_WRITE: "truncate",
+        reliability.Contingency.DEPENDENCY_MISMATCH: "mismatch",
+    }
 
     @staticmethod
     def cap(payload: bytes) -> None:

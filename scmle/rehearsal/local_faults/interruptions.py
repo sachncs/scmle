@@ -3,6 +3,7 @@
 import hashlib
 import json
 import logging
+from typing import ClassVar
 from typing import NoReturn
 
 from scmle.contracts import errors
@@ -18,6 +19,14 @@ class Interruptions(workspace.Workspace):
     """Process death, a stale checkpoint, worker loss, timeout and retries."""
 
     __slots__ = ()
+
+    handles: ClassVar[dict[reliability.Contingency, str]] = {
+        reliability.Contingency.PROCESS_DEATH: "kill",
+        reliability.Contingency.STALE_CHECKPOINT: "rebind",
+        reliability.Contingency.WORKER_LOSS: "lose",
+        reliability.Contingency.TIMEOUT: "expire",
+        reliability.Contingency.RETRY_EXHAUSTION: "exhaust",
+    }
 
     @staticmethod
     def unreachable() -> NoReturn:
