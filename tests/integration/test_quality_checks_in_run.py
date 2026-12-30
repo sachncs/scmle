@@ -28,8 +28,8 @@ def test_noisy_labels_and_a_shifted_reference_are_reported(tmp_path):
     frame(500, seed=9, shift=2.0).drop(columns="y").to_parquet(reference)
 
     result = scmle.api.project.Project(
-        frame(flip_every=6),
-        "y",
+        data=frame(flip_every=6),
+        target="y",
         metric="roc_auc",
         budget=45,
         reference=str(reference),
@@ -87,8 +87,8 @@ def test_clean_data_with_a_matching_reference_reports_nothing(tmp_path):
     frame(500, seed=9).drop(columns="y").to_parquet(reference)
 
     result = scmle.api.project.Project(
-        frame(),
-        "y",
+        data=frame(),
+        target="y",
         metric="roc_auc",
         budget=45,
         reference=str(reference),

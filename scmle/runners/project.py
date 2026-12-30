@@ -273,8 +273,8 @@ class Workload:
                     raise
                 logger.info("saved run already completed; starting a new one")
         started = scmle.api.project.Project(
-            data,
-            spec["target"],
+            data=data,
+            target=spec["target"],
             directory=workdir,
             **self.configure(spec.get("options", {})),
         )

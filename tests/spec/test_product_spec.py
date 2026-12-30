@@ -67,8 +67,8 @@ def frame():
 def run(frame, tmp_path_factory):
     """One complete run with every default feature enabled."""
     project = scmle.api.project.Project(
-        frame,
-        "y",
+        data=frame,
+        target="y",
         task="classification",
         metric="roc_auc",
         budget=600,
@@ -614,7 +614,7 @@ def test_l311_l321_decision_policy_examples():
     frame = pandas.DataFrame({"x": rng.normal(size=300)})
     frame["c"] = rng.choice([f"k{i}" for i in range(200)], 300)
     frame["y"] = (rng.random(300) < 0.05).astype(int)
-    plan = scmle.api.project.Project(frame, "y", budget=60).plan()
+    plan = scmle.api.project.Project(data=frame, target="y", budget=60).plan()
     names = set(plan.candidates)
     assert (
         "dummy" in names and "logistic_regression" in names
@@ -1152,8 +1152,8 @@ def test_l739_l747_first_sprint_outcomes(run):
 def test_l751_l761_frozen_api(frame, tmp_path):
     """The API as written, incl. approved plans and the classification alias."""
     project = scmle.api.project.Project(
-        frame,
-        "y",
+        data=frame,
+        target="y",
         task="classification",
         budget=600,
         metric="roc_auc",
@@ -1224,8 +1224,8 @@ def test_l765_l778_future_expansion_commitments(frame, tmp_path):
     gaps = [min(held) - max(fit) for fit, held in split.manifest.folds]
     assert all(gap > 5 for gap in gaps)  # time-series: embargo is honoured
     profile = scmle.api.project.Project(
-        series.drop(columns="a").assign(b=numpy.arange(120.0) % 7),
-        "y",
+        data=series.drop(columns="a").assign(b=numpy.arange(120.0) % 7),
+        target="y",
         timestamp="t",
     )
     profile.plan()
@@ -1254,7 +1254,7 @@ def test_l765_l778_future_expansion_commitments(frame, tmp_path):
 
     rejecting = policies.Callback(lambda review: False)
     gated = scmle.api.project.Project(
-        frame, "y", directory=tmp_path, checkpoints=(rejecting,)
+        data=frame, target="y", directory=tmp_path, checkpoints=(rejecting,)
     )
     with pytest.raises(errors.BlockedError):
         gated.run()  # human approval: a rejection stops the run
@@ -1295,8 +1295,8 @@ def test_l786_l801_risks_have_mitigations_and_candidates_are_whole_pipelines(
     from scmle.preparation import strategies
 
     registry = scmle.models.registry.Catalog.stock()
-    plan = scmle.api.project.Project(frame, "y").plan()
-    profile = scmle.api.project.Project(frame, "y")
+    plan = scmle.api.project.Project(data=frame, target="y").plan()
+    profile = scmle.api.project.Project(data=frame, target="y")
     profile.plan()
     feature_plan = profile.profile.plan
     candidate = strategies.Strategy.lookup("default").build(

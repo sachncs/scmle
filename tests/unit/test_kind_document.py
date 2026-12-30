@@ -304,8 +304,8 @@ def test_a_document_run_trains_tests_explains_and_packages(
 ):
     root = folders(tmp_path / "corpus")
     run = project.Project(
-        str(root),
-        "label",
+        data=str(root),
+        target="label",
         budget=120,
         modality="document",
         models=support.optin(tasks.Task.BINARY),
@@ -340,8 +340,8 @@ def test_a_numeric_document_label_is_a_regression(tmp_path, monkeypatch):
     path = tmp_path / "listing.csv"
     pandas.DataFrame({"text": texts, "score": scores}).to_csv(path, index=False)
     run = project.Project(
-        str(path),
-        "score",
+        data=str(path),
+        target="score",
         budget=120,
         modality="document",
         models=support.optin(tasks.Task.REGRESSION),

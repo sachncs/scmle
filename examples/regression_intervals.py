@@ -28,8 +28,8 @@ def main() -> None:
     # short budget still leaves room (a skipped calibration is logged as a
     # `conformal.skipped` event in the run's events.jsonl).
     result = scmle.api.project.Project(
-        make_dataset(800, 0),
-        "price",
+        data=make_dataset(800, 0),
+        target="price",
         metric="rmse",
         budget=120,
         search=tasks.Search(leaders=0),

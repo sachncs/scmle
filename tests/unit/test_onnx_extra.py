@@ -1,6 +1,6 @@
 """The ONNX export without its extra refuses and names the extra.
 
-Enforces docs/TUTORIAL.md:489-491: where skl2onnx or onnxruntime cannot be
+Enforces docs/TUTORIAL.md:501-503: where skl2onnx or onnxruntime cannot be
 imported (the free-threaded Python 3.14 build has no onnxruntime wheel), the
 export raises an `ArtifactError` that names the missing `onnx` extra.
 """
@@ -20,7 +20,7 @@ class TestOnnxExtra:
     def test_the_export_refuses_naming_the_extra(
         self, monkeypatch, tmp_path, missing
     ):
-        """Enforces docs/TUTORIAL.md:489-491."""
+        """Enforces docs/TUTORIAL.md:501-503."""
         real = importlib.import_module
 
         def absent(name, *args, **kwargs):

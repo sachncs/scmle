@@ -763,7 +763,7 @@ def main():
         data["survived"].sample(frac=1, random_state=1).to_numpy()
     )
     project = scmle.api.project.Project(
-        data,
+        data=data,
         target="survived",
         unavailable=["boat", "body"],
         budget=120,

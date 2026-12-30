@@ -220,8 +220,8 @@ def run_frames(
     started = time.monotonic()
     try:
         project = scmle.api.project.Project(
-            train,
-            target,
+            data=train,
+            target=target,
             task="regression" if kind == "regression" else "classification",
             metric=record.metric,
             budget=budget_s,

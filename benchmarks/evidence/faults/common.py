@@ -115,7 +115,7 @@ def launch(
 
     folder = tempfile.mkdtemp(prefix="faults-")
     settings = {"directory": folder, "budget": BUDGET, **FAST, **options}
-    project = scmle.api.project.Project(frame, target, **settings)
+    project = scmle.api.project.Project(data=frame, target=target, **settings)
     if adjust is not None:
         project.spec = adjust(project.spec)
         project.orchestrator.spec = project.spec

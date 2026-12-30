@@ -731,8 +731,8 @@ def product(
     with tempfile.TemporaryDirectory() as folder:
         try:
             result = scmle.api.project.Project(
-                train,
-                target,
+                data=train,
+                target=target,
                 task="regression" if name == "regression" else "classification",
                 metric=scmle_runner.METRICS[name],
                 budget=BUDGET,

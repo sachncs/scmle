@@ -307,8 +307,8 @@ def overrun(spent: bool, part: str = "simulated") -> Any:
 
     frame, target, options = common.clean("binary", part)
     project = scmle.api.project.Project(
-        frame,
-        target,
+        data=frame,
+        target=target,
         budget=common.BUDGET,
         directory=tempfile.mkdtemp(prefix="faults-"),
         **{**common.FAST, **options},

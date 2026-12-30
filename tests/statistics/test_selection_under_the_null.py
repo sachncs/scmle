@@ -130,8 +130,8 @@ def test_a_run_on_pure_noise_does_not_claim_skill_over_the_baseline(tmp_path):
     claims = 0
     for seed in range(runs):
         result = scmle.api.project.Project(
-            noise_table(seed),
-            "y",
+            data=noise_table(seed),
+            target="y",
             directory=tmp_path / f"run_{seed}",
             folds=5,
             seed=seed,

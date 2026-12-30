@@ -44,8 +44,8 @@ def declared_estimand() -> Estimand:
 def project_with_estimation(output_dir) -> scmle.api.project.Project:
     """Build the deterministic project used by artifact-binding tests."""
     return scmle.api.project.Project(
-        estimation_frame(),
-        "outcome",
+        data=estimation_frame(),
+        target="outcome",
         task="regression",
         budget=30,
         estimand=declared_estimand(),
@@ -61,8 +61,8 @@ def test_project_run_persists_separate_estimation_evidence(tmp_path):
     Also enforces website/src/pages/docs/modeling.astro:231.
     """
     project = scmle.api.project.Project(
-        estimation_frame(),
-        "outcome",
+        data=estimation_frame(),
+        target="outcome",
         task="regression",
         budget=30,
         estimand=declared_estimand(),
@@ -148,8 +148,8 @@ def test_project_dispatches_and_serializes_bayesian_ate(tmp_path):
         ),
     )
     project = scmle.api.project.Project(
-        frame,
-        "outcome",
+        data=frame,
+        target="outcome",
         task="uplift",
         treatment="treatment",
         budget=30,
@@ -303,7 +303,7 @@ def test_estimation_fails_closed_without_both_declarations(tmp_path):
     Also enforces website/src/pages/docs/modeling.astro:167.
     """
     project = scmle.api.project.Project(
-        estimation_frame(), "outcome", directory=tmp_path
+        data=estimation_frame(), target="outcome", directory=tmp_path
     )
 
     with pytest.raises(errors.ConfigError, match="declare both"):
@@ -317,8 +317,8 @@ def test_partial_estimation_declaration_is_rejected(tmp_path):
     """
     with pytest.raises(errors.ConfigError, match="both"):
         scmle.api.project.Project(
-            estimation_frame(),
-            "outcome",
+            data=estimation_frame(),
+            target="outcome",
             estimand=declared_estimand(),
             directory=tmp_path,
         )
@@ -338,8 +338,8 @@ def test_incompatible_likelihood_fails_before_model_selection(tmp_path):
         assumptions=("the conditional mean is linear",),
     )
     project = scmle.api.project.Project(
-        estimation_frame(),
-        "outcome",
+        data=estimation_frame(),
+        target="outcome",
         task="regression",
         budget=30,
         estimand=estimand,
@@ -376,8 +376,8 @@ def test_ipw_declaration_binds_the_project_treatment_column(tmp_path):
     )
 
     project = scmle.api.project.Project(
-        frame,
-        "outcome",
+        data=frame,
+        target="outcome",
         estimand=estimand,
         policy=policy,
         directory=tmp_path,
@@ -390,8 +390,8 @@ def test_ipw_declaration_binds_the_project_treatment_column(tmp_path):
 def test_project_rejects_missing_cluster_and_missingness_columns(tmp_path):
     """Project declarations fail closed before estimation consumes rows."""
     project = scmle.api.project.Project(
-        estimation_frame(),
-        "outcome",
+        data=estimation_frame(),
+        target="outcome",
         estimand=declared_estimand(),
         policy=Config(
             estimator="linear", covariance="clustered", cluster="missing"
@@ -404,8 +404,8 @@ def test_project_rejects_missing_cluster_and_missingness_columns(tmp_path):
     missing_frame = estimation_frame()
     missing_frame.loc[0, "signal"] = numpy.nan
     project = scmle.api.project.Project(
-        missing_frame,
-        "outcome",
+        data=missing_frame,
+        target="outcome",
         estimand=declared_estimand(),
         policy=Config(estimator="linear"),
         directory=tmp_path,
@@ -419,8 +419,8 @@ def test_complete_case_binds_missingness_and_run_artifact_to_result(tmp_path):
     frame = estimation_frame()
     frame.loc[0, "signal"] = numpy.nan
     project = scmle.api.project.Project(
-        frame,
-        "outcome",
+        data=frame,
+        target="outcome",
         task="regression",
         budget=30,
         estimand=declared_estimand(),
@@ -449,8 +449,8 @@ def test_project_estimation_records_file_source_identity(tmp_path):
     frame = estimation_frame()
     frame.to_csv(source, index=False)
     project = scmle.api.project.Project(
-        source,
-        "outcome",
+        data=source,
+        target="outcome",
         estimand=declared_estimand(),
         policy=Config(estimator="linear"),
         directory=tmp_path / "runs",

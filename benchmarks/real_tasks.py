@@ -192,7 +192,9 @@ def project(
     kw.setdefault("budget", BUDGET)
     kw.setdefault("workers", 2)
     kw.setdefault("leakage", "warn")  # public tables, see run_benchmarks
-    return scmle.api.project.Project(frame, target, directory=root, **kw)
+    return scmle.api.project.Project(
+        data=frame, target=target, directory=root, **kw
+    )
 
 
 BUDGET = 150
@@ -570,8 +572,8 @@ def streaming_case(root: pathlib.Path) -> Row:
         data = fetch_covtype(as_frame=True).frame
         data.to_parquet(path)
     result = scmle.api.project.Project(
-        str(path),
-        "Cover_Type",
+        data=str(path),
+        target="Cover_Type",
         task="classification",
         budget=BUDGET,
         workers=2,

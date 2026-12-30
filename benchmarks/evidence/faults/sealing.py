@@ -583,8 +583,8 @@ def revisit(fault: str) -> Any:
     folder = Path(tempfile.mkdtemp(prefix="faults-"))
     approve = fault == "opened"
     project = scmle.api.project.Project(
-        frame,
-        target,
+        data=frame,
+        target=target,
         budget=common.BUDGET,
         directory=folder,
         checkpoints=(common.reviewer(approve=approve),),

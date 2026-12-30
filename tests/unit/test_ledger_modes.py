@@ -227,7 +227,7 @@ class TestSetting:
     def test_the_project_passes_it_to_the_configuration(self) -> None:
         """`Project(mode=...)` sets `Config.mode`."""
         frame = pandas.DataFrame({"a": [0.0, 1.0], "y": [0, 1]})
-        built = project.Project(frame, "y", mode="promotion")
+        built = project.Project(data=frame, target="y", mode="promotion")
         assert built.configure(frame).mode == "promotion"
 
 

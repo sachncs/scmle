@@ -341,8 +341,8 @@ def run(
     with environment({"SCMLE_SIGNING_KEY": key}):
         try:
             scmle.api.project.Project(
-                frame,
-                "y",
+                data=frame,
+                target="y",
                 task=task,
                 directory=folder,
                 budget=budget,

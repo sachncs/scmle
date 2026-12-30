@@ -167,8 +167,8 @@ def one_run(
     frame = draw_frame(rows, seed + index, signal)
     started = time.monotonic()
     run = scmle.api.project.Project(
-        frame,
-        "y",
+        data=frame,
+        target="y",
         directory=directory,
         folds=folds,
         seed=seed + index,

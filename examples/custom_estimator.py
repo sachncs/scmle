@@ -38,7 +38,7 @@ def main() -> None:
         cost=1,  # budgets under 300 s only search cheap models
     ).register(replace=True)
     result = scmle.api.project.Project(
-        make_dataset(), "y", metric="roc_auc", budget=60
+        data=make_dataset(), target="y", metric="roc_auc", budget=60
     ).run()
     board = result.leaderboard()
     LOGGER.info("\n%s", board[board.model == "gaussian_nb"])

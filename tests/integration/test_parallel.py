@@ -63,6 +63,8 @@ def test_parallel_run_matches_sequential_run(binary_frame, tmp_path):
 
 
 def test_workers_participate_in_the_config_hash(binary_frame):
-    one = scmle.api.project.Project(binary_frame, "y").spec.digest()
-    two = scmle.api.project.Project(binary_frame, "y", workers=2).spec.digest()
+    one = scmle.api.project.Project(data=binary_frame, target="y").spec.digest()
+    two = scmle.api.project.Project(
+        data=binary_frame, target="y", workers=2
+    ).spec.digest()
     assert one != two

@@ -252,8 +252,8 @@ def test_smote_variants_are_evaluated_on_the_original_folds_when_installed(
 def test_missing_sampling_extra_is_explained_in_the_plan(monkeypatch):
     monkeypatch.setattr(importlib.util, "find_spec", lambda name: None)
     plan = scmle.api.project.Project(
-        numeric_imbalanced(),
-        "y",
+        data=numeric_imbalanced(),
+        target="y",
         strategies=tasks.Strategies(names=["smote"]),
     ).plan()
     decision = next(d for d in plan.decisions if d.technique == "smote")
@@ -262,7 +262,7 @@ def test_missing_sampling_extra_is_explained_in_the_plan(monkeypatch):
 
 def test_jitter_augmentation_must_be_requested_explicitly(tmp_path):
     frame = numeric_imbalanced()
-    default_plan = scmle.api.project.Project(frame, "y").plan()
+    default_plan = scmle.api.project.Project(data=frame, target="y").plan()
     assert not any(
         d.technique == "jitter_augment" for d in default_plan.decisions
     )
@@ -279,7 +279,9 @@ def test_copula_augmentation_is_opt_in_and_judged_on_original_folds(tmp_path):
     frame = numeric_imbalanced()
     assert not any(
         d.technique == "copula_augment"
-        for d in scmle.api.project.Project(frame, "y").plan().decisions
+        for d in scmle.api.project.Project(data=frame, target="y")
+        .plan()
+        .decisions
     )
     opted = tasks.Strategies(names=["copula_augment"], leaders=1)
     result = run(frame, tmp_path, strategies=opted, metric="pr_auc")

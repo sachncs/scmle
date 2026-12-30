@@ -186,8 +186,8 @@ def test_explicit_deep_model_project_packages_and_predicts(
 ):
     """An opt-in tabular deep model uses normal package/predict APIs."""
     project = scmle.api.project.Project(
-        binary_frame,
-        "y",
+        data=binary_frame,
+        target="y",
         budget=600,
         directory=tmp_path,
         enforcement="cooperative",

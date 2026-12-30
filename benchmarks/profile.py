@@ -78,8 +78,8 @@ def measure(rows: int) -> dict[str, object]:
     before = peak() / 2**30
     with tempfile.TemporaryDirectory() as folder:
         project = scmle.api.project.Project(
-            frame,
-            "y",
+            data=frame,
+            target="y",
             directory=folder,
             search=tasks.Search(leaders=0),
             strategies=tasks.Strategies(leaders=0),

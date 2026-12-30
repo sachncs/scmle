@@ -269,8 +269,8 @@ def test_the_featuriser_cost_decoder_and_capabilities(tmp_path):
 def test_a_graph_run_trains_tests_explains_and_packages(tmp_path, monkeypatch):
     root = network(tmp_path / "g", count=200)
     run = project.Project(
-        str(root),
-        "label",
+        data=str(root),
+        target="label",
         budget=120,
         modality="graph",
         models=support.optin(tasks.Task.BINARY),
@@ -293,8 +293,8 @@ def test_a_numeric_node_label_is_a_regression(tmp_path, monkeypatch):
     nodes = nodes.rename(columns={"signal": "measure"})
     nodes.to_csv(root / "nodes.csv", index=False)
     run = project.Project(
-        str(root),
-        "label",
+        data=str(root),
+        target="label",
         budget=120,
         modality="graph",
         models=support.optin(tasks.Task.REGRESSION),

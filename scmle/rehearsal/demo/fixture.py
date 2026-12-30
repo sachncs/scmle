@@ -83,8 +83,8 @@ class Fixture:
         logger.info("training the %s demo model", name)
         frame = pandas.read_csv(data)
         return scmle.api.project.Project(
-            frame,
-            self.target,
+            data=frame,
+            target=self.target,
             directory=str(tempfile.mkdtemp(prefix=name)),
             **FAST_OPTIONS,
         ).run()

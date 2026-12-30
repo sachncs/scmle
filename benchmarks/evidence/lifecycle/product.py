@@ -318,8 +318,8 @@ class Product:
         frame = table.frame.iloc[table.explored()].reset_index(drop=True)
         dropped = [c for c in table.columns() if c not in config.features]
         return project.Project(
-            frame,
-            table.name,
+            data=frame,
+            target=table.name,
             task=TASKS[table.project.kind],
             metric=METRICS[config.metric],
             budget=self.config.budget,

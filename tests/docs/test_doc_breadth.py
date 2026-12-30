@@ -339,8 +339,8 @@ def test_an_experimental_kind_without_the_opt_in_is_refused(tmp_path):
     """
     manifest = test_kind_audio.collection(tmp_path, count=30)
     declared = project.Project(
-        str(manifest),
-        "label",
+        data=str(manifest),
+        target="label",
         budget=60,
         modality="audio",
         directory=str(tmp_path / "runs"),

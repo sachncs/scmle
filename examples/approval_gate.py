@@ -35,8 +35,8 @@ def main() -> None:
     """Shows a rejected selection leaving the run BLOCKED, test set locked."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     project = scmle.api.project.Project(
-        make_dataset(),
-        "y",
+        data=make_dataset(),
+        target="y",
         budget=60,
         checkpoints=(policies.Callback(reviewer),),
     )

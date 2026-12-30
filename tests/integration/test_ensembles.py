@@ -105,7 +105,7 @@ def test_stacking_needs_two_members():
 def test_ensemble_can_be_disabled_and_is_planned(binary_frame, tmp_path):
     off = support.make_project(binary_frame, "y", directory=tmp_path).run()
     assert not any(t.model == "stacking" for t in off.trials)
-    plan = scmle.api.project.Project(binary_frame, "y").plan()
+    plan = scmle.api.project.Project(data=binary_frame, target="y").plan()
     decision = next(d for d in plan.decisions if d.technique == "stacking")
     assert decision.action == "include"
 

@@ -386,7 +386,7 @@ def project(lab: Lab, frame: pandas.DataFrame, **settings: Any) -> Any:
 
     chosen = {"budget": BUDGET, **options(), **settings}
     return scmle.api.project.Project(
-        frame, "y", directory=lab.folder / "runs", **chosen
+        data=frame, target="y", directory=lab.folder / "runs", **chosen
     )
 
 

@@ -52,8 +52,8 @@ def main() -> None:
         ]
     )
     project = scmle.api.project.Project(
-        make_dataset(),
-        "demand",
+        data=make_dataset(),
+        target="demand",
         metric="rmse",
         timestamp="day",
         group="store",

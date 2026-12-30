@@ -157,7 +157,9 @@ def test_enter_records_a_decision():
 @pytest.fixture(scope="module")
 def preview():
     frame = pandas.DataFrame({"a": numpy.arange(40.0), "y": [0, 1] * 20})
-    made = scmle.api.project.Project(frame, "y").orchestrator.start()
+    made = scmle.api.project.Project(
+        data=frame, target="y"
+    ).orchestrator.start()
     yield made
     made.close()
 

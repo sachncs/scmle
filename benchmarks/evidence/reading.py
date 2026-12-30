@@ -767,7 +767,7 @@ def hygiene(
     """
     with tempfile.TemporaryDirectory() as folder:
         spec = scmle.api.project.Project(
-            frame, target, directory=folder, **options
+            data=frame, target=target, directory=folder, **options
         ).spec
     data = spec.data
     rows = frame.loc[frame[data.target].notna()].reset_index(drop=True)

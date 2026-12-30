@@ -104,8 +104,8 @@ def attempt(task: roster.Task, budget: int = BUDGET) -> dict[str, Any]:
         record["rows"] = len(frame)
         with tempfile.TemporaryDirectory() as folder:
             result = scmle.api.project.Project(
-                frame,
-                target,
+                data=frame,
+                target=target,
                 budget=budget,
                 directory=folder,
                 **options,

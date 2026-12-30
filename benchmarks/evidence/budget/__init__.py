@@ -252,8 +252,8 @@ def table(arguments: list[str]) -> int:
     started = time.monotonic()
     try:
         run = scmle.api.project.Project(
-            frame,
-            target,
+            data=frame,
+            target=target,
             budget=int(budget),
             enforcement="hard",
             directory=Path(directory),

@@ -547,8 +547,8 @@ def attempt(case: Case) -> dict[str, Any]:
     try:
         with tempfile.TemporaryDirectory() as folder:
             project = scmle.api.project.Project(
-                frame,
-                case.table.target,
+                data=frame,
+                target=case.table.target,
                 task=case.table.task,  # type: ignore[arg-type]
                 leakage="block",
                 cutoff=case.cutoff or None,

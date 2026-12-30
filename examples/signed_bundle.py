@@ -40,7 +40,7 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     data = make_dataset()
     result = scmle.api.project.Project(
-        data, "approved", metric="roc_auc", budget=60
+        data=data, target="approved", metric="roc_auc", budget=60
     ).run()
     with tempfile.TemporaryDirectory() as directory:
         bundle_directory = pathlib.Path(directory) / "approval"

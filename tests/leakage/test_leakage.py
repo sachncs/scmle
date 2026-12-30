@@ -150,8 +150,8 @@ def test_test_set_is_opened_exactly_once_per_run(binary_frame, tmp_path):
 
 def run_default(frame, directory):
     return scmle.api.project.Project(
-        frame,
-        "y",
+        data=frame,
+        target="y",
         budget=600,
         directory=directory,
         validation="random",  # Stratified splits legitimately use labels.

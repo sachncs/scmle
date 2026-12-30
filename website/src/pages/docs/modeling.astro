@@ -77,7 +77,7 @@ def main():
 
     # The opt-in is part of the hashed project configuration and the run plan.
     project = Project(
-        data,
+        data=data,
         target="label",
         models=Candidates(
             experimental=["torch_ft_transformer", "torch_jepa"],

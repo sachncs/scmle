@@ -76,8 +76,8 @@ def test_a_planted_value_in_a_failing_diagnostic_reaches_no_run_file(
         ),
     )
     run = project.Project(
-        frame,
-        "y",
+        data=frame,
+        target="y",
         directory=tmp_path,
         budget=30,
         enforcement=enforcement,

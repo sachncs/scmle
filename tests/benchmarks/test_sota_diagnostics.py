@@ -21,7 +21,7 @@ def outcome(tmp_path_factory):
     root = tmp_path_factory.mktemp("runs")
     result, used = budget.attempt(
         lambda seconds: scmle.api.project.Project(
-            data, "y", budget=seconds, seed=3, directory=root
+            data=data, target="y", budget=seconds, seed=3, directory=root
         ).run(),
         BUDGET_SECONDS,
     )

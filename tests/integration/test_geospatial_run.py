@@ -80,8 +80,8 @@ def test_a_geojson_file_runs_through_the_shared_engine(
     path.write_text(json.dumps(document(0, regression)), "utf-8")
     task = tasks.Task.REGRESSION if regression else tasks.Task.BINARY
     result = project.Project(
-        str(path),
-        "y",
+        data=str(path),
+        target="y",
         budget=60,
         modality="geospatial",
         enforcement="cooperative",
@@ -117,8 +117,8 @@ def test_without_the_opt_in_the_experimental_kind_is_refused(
     path = tmp_path / "fields.geojson"
     path.write_text(json.dumps(document(0, False)), "utf-8")
     declared = project.Project(
-        str(path),
-        "y",
+        data=str(path),
+        target="y",
         budget=60,
         modality="geospatial",
         enforcement="cooperative",

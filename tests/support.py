@@ -78,7 +78,7 @@ def make_project(data, target, **kwargs):
     kwargs.setdefault("ensemble", NO_ENSEMBLE)
     kwargs.setdefault("models", FAST_MODELS)  # PyTorch trains slowly
     kwargs.setdefault("enforcement", "cooperative")  # fast, in-process
-    return scmle.api.project.Project(data, target, **kwargs)
+    return scmle.api.project.Project(data=data, target=target, **kwargs)
 
 
 class HungryClassifier(dummy.DummyClassifier):

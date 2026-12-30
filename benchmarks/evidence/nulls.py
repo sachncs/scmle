@@ -543,8 +543,8 @@ def run(task: Null, budget: int = BUDGET) -> dict[str, Any]:
         try:
             frame = task.draw()
             result = scmle.api.project.Project(
-                frame,
-                task.target(),
+                data=frame,
+                target=task.target(),
                 task="regression"
                 if task.kind == "regression"
                 else "classification",

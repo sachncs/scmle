@@ -53,8 +53,8 @@ def test_a_project_trained_on_the_weights_selects_more_evenly():
 
     def gap(weight_column):
         result = scmle.api.project.Project(
-            frame,
-            "y",
+            data=frame,
+            target="y",
             metric="roc_auc",
             budget=60,
             weight=weight_column,
@@ -72,8 +72,8 @@ def test_the_fairness_option_reweights_development_rows_automatically():
 
     def run(mitigation):
         result = scmle.api.project.Project(
-            frame,
-            "y",
+            data=frame,
+            target="y",
             metric="roc_auc",
             budget=60,
             sensitive=["group"],
@@ -102,8 +102,8 @@ def test_the_fairness_option_reweights_development_rows_automatically():
 def test_reweighing_cannot_be_combined_with_a_weight_column():
     with pytest.raises(ValueError, match=r"data\.weight\b"):
         scmle.api.project.Project(
-            biased().assign(w=1.0),
-            "y",
+            data=biased().assign(w=1.0),
+            target="y",
             weight="w",
             sensitive=["group"],
             fairness=tasks.Parity(mitigation="reweighing"),
@@ -120,8 +120,8 @@ def test_a_regression_project_reweights_by_outcome_bins():
 
     def run(mitigation):
         result = scmle.api.project.Project(
-            frame,
-            "y",
+            data=frame,
+            target="y",
             task="regression",
             budget=60,
             sensitive=["group"],

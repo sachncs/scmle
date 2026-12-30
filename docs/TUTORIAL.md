@@ -33,7 +33,7 @@ if __name__ == "__main__":
 
     logging.basicConfig(level=logging.INFO)
     project = scmle.api.project.Project(
-        "customers.parquet", target="churn", metric="roc_auc", budget=60
+        data="customers.parquet", target="churn", metric="roc_auc", budget=60
     )
     logging.info(project.plan().summary())  # nothing is trained or written
     result = project.run()
@@ -57,8 +57,8 @@ from scmle.contracts import tasks
 
 data = pandas.read_parquet("customers.parquet")
 project = scmle.api.project.Project(
-    data,
-    "churn",
+    data=data,
+    target="churn",
     decision=tasks.Threshold(  # tune the cutoff to your costs
         objective="cost",
         alarm=1,
@@ -78,10 +78,10 @@ import scmle.api.project
 
 data = pandas.read_parquet("customers.parquet")
 scmle.api.project.Project(
-    data, "churn", group="customer_id"
+    data=data, target="churn", group="customer_id"
 )  # no customer in both
 scmle.api.project.Project(
-    data, "churn", timestamp="event_time"
+    data=data, target="churn", timestamp="event_time"
 )  # train on the past
 ```
 
@@ -134,7 +134,7 @@ graph = tasks.Derivation(
     ]
 )
 project = scmle.api.project.Project(
-    data, "y", timestamp="day", group="unit", graph=graph
+    data=data, target="y", timestamp="day", group="unit", graph=graph
 )
 ```
 
@@ -168,7 +168,7 @@ def reviewer(review):  # review.gate is PLANNING or SELECTING
 
 data = pandas.read_parquet("customers.parquet")
 project = scmle.api.project.Project(
-    data, "churn", checkpoints=(policies.Callback(reviewer),)
+    data=data, target="churn", checkpoints=(policies.Callback(reviewer),)
 )
 ```
 
@@ -206,7 +206,7 @@ from scmle.contracts import errors
 
 if __name__ == "__main__":
     project = scmle.api.project.Project(
-        "customers.parquet", "churn", budget=120
+        data="customers.parquet", target="churn", budget=120
     )
     threading.Timer(10, project.cancel).start()  # the interruption
     try:
@@ -267,7 +267,9 @@ from scmle.operations import lifecycle
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     data = pandas.read_parquet("customers.parquet")
-    result = scmle.api.project.Project(data[:400], "churn", budget=60).run()
+    result = scmle.api.project.Project(
+        data=data[:400], target="churn", budget=60
+    ).run()
     fresh_labeled_rows = data[400:]  # outcomes that arrived later
 
     store = registry.Registry("registry")
@@ -371,7 +373,9 @@ data = pandas.read_parquet("customers.parquet")
 
 # Skip whole families, or single models.
 project = scmle.api.project.Project(
-    data, "churn", models=tasks.Candidates(families=["deep_learning"])
+    data=data,
+    target="churn",
+    models=tasks.Candidates(families=["deep_learning"]),
 )
 
 # Prefer the simpler model unless the best is credibly better.
@@ -379,8 +383,8 @@ selection = tasks.Selection(uncertainty="bayesian", rope=0.005)
 
 # Series data: rolling-origin validation and delayed columns.
 project = scmle.api.project.Project(
-    data,
-    "churn",
+    data=data,
+    target="churn",
     timestamp="event_time",
     validation="rolling",
     span=30,
@@ -389,30 +393,34 @@ project = scmle.api.project.Project(
 )
 
 scmle.evaluation.metrics.CATALOG.enrol("business_cost", cost, maximize=False)
-project = scmle.api.project.Project(data, "churn", metric="business_cost")
+project = scmle.api.project.Project(
+    data=data, target="churn", metric="business_cost"
+)
 
 # Domain rules and responsibility.
 project = scmle.api.project.Project(
-    data,
-    "churn",
+    data=data,
+    target="churn",
     sensitive=["age"],
     constraints={"tenure": -1},
     weight="monthly_spend",  # rows count by weight when training
 )
 
 # Rows without a label: set aside, or self-train when it measurably helps.
-project = scmle.api.project.Project(data, "churn", unlabeled="pseudo_label")
+project = scmle.api.project.Project(
+    data=data, target="churn", unlabeled="pseudo_label"
+)
 # result.bundle.prioritize(pool, count=20) -> rows to label next
 
 # Time to an event with censored rows (target = time, event = 0/1).
 project = scmle.api.project.Project(
-    data, "tenure", task="survival", event="churn"
+    data=data, target="tenure", task="survival", event="churn"
 )
 # result.bundle.predict_survival(rows, times=[3, 6, 12]) -> P(no event yet)
 
 # Ordered labels: predictions come back as your labels, in order.
 project = scmle.api.project.Project(
-    data, "plan", task="ordinal", order=["basic", "plus", "pro"]
+    data=data, target="plan", task="ordinal", order=["basic", "plus", "pro"]
 )
 ```
 
@@ -430,7 +438,9 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     data = pandas.read_parquet("customers.parquet")
     features = data.drop(columns="churn")
-    result = scmle.api.project.Project(data[:300], "churn", budget=120).run()
+    result = scmle.api.project.Project(
+        data=data[:300], target="churn", budget=120
+    ).run()
     result.bundle.save("artifacts/early", signing_key="tutorial-signing-key")
 
     # Deployment. Any model: a hardened service folder (Dockerfile pinned by
@@ -475,7 +485,9 @@ import scmle.api.project
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     data = pandas.read_parquet("customers.parquet").drop(columns="churn")
-    result = scmle.api.project.Project(data, "monthly_spend", budget=120).run()
+    result = scmle.api.project.Project(
+        data=data, target="monthly_spend", budget=120
+    ).run()
     rows = data.drop(columns="monthly_spend").head(5)
     logging.info(result.bundle.interval(rows, coverage=0.9))
     # Adaptive width:

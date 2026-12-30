@@ -59,7 +59,7 @@ def main():
     table = sklearn.datasets.load_breast_cancer(as_frame=True).frame
     table.to_parquet("cancer.parquet")
     project = scmle.api.project.Project(
-        "cancer.parquet", target="target", metric="roc_auc", budget=60
+        data="cancer.parquet", target="target", metric="roc_auc", budget=60
     )
     logging.info(project.plan().summary())  # inspect before any training
     result = project.run()  # profile, split, search, test, package

@@ -118,8 +118,8 @@ def run_one(
         cv_scores: list[float] = []
         for seed in range(seeds):
             project = scmle.api.project.Project(
-                frame,
-                dataset.target,
+                data=frame,
+                target=dataset.target,
                 task=dataset.task,
                 metric=dataset.metric,
                 budget=budget,

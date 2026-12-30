@@ -67,15 +67,15 @@ HOST = ("machine", "components", "serialNumber")
 class TestProject:
     def test_definition(self, golden, trained):
         definition = scmle.api.project.Definition(
-            trained.frame, "y", identifiers=["id"], seed=0
+            data=trained.frame, target="y", identifiers=["id"], seed=0
         )
         golden.check(
             "projectdefinition",
             {
                 "describe": definition.describe(trained.frame),
                 "configure": scmle.api.project.Project(
-                    trained.frame,
-                    "y",
+                    data=trained.frame,
+                    target="y",
                     identifiers=["id"],
                     seed=0,
                 ).configure(trained.frame),
@@ -176,14 +176,14 @@ class TestProject:
             {
                 "target": golden.outcome(
                     scmle.api.project.Project,
-                    frame,
-                    "absent",
+                    data=frame,
+                    target="absent",
                     directory=tmp_path,
                 ),
                 "budget": golden.outcome(
                     scmle.api.project.Project,
-                    frame,
-                    "y",
+                    data=frame,
+                    target="y",
                     budget=-1,
                     directory=tmp_path,
                 ),

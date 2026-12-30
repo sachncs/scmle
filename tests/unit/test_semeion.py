@@ -73,8 +73,8 @@ def kill(supervisor, function, argument):
 
 def test_a_semeion_shaped_table_yields_a_model(tmp_path):
     result = project.Project(
-        table(),
-        "Class",
+        data=table(),
+        target="Class",
         budget=BUDGET,
         directory=tmp_path,
         task="classification",
@@ -88,8 +88,8 @@ def test_a_first_chunk_killed_at_its_ceiling_refuses_at_the_gate(
     monkeypatch.setattr(limits.Supervisor, "run", kill)
     with pytest.raises(errors.BlockedError) as raised:
         project.Project(
-            table(),
-            "Class",
+            data=table(),
+            target="Class",
             budget=BUDGET,
             directory=tmp_path,
             task="classification",

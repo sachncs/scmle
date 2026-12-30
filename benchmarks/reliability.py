@@ -168,7 +168,7 @@ def fast_project(
     kwargs.setdefault("budget", 120)
     kwargs.setdefault("leakage", "warn")  # the checks set it themselves
     return scmle.api.project.Project(
-        data, target, directory=directory, **kwargs
+        data=data, target=target, directory=directory, **kwargs
     )
 
 

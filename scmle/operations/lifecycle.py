@@ -566,7 +566,7 @@ class Staging:
         options.setdefault("task", current.schema.task)
         options.setdefault("metric", current.info.metric)
         challenger_run = scmle.api.project.Project(
-            train, target, directory=self.workspace, **options
+            data=train, target=target, directory=self.workspace, **options
         ).run()
         comparison = champion.Referee(current, challenger_run.bundle).compare(
             holdout.drop(columns=[target]), holdout[target]
