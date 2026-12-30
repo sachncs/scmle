@@ -444,19 +444,13 @@ class Cohorts(splitters.Splitter):
         Returns:
             The split without `KEY` in its development or locked rows.
         """
-        locked = split.test
-        if isinstance(locked, lockbox.Resident):
-            locked = dataclasses.replace(
-                locked,
-                features=locked.features.drop(columns=[KEY], errors="ignore"),
-            )
         return splitters.Split(
             dataclasses.replace(
                 split.manifest, notes=(*split.manifest.notes, *notes)
             ),
             split.features.drop(columns=[KEY], errors="ignore"),
             split.target,
-            locked,
+            split.test.drop([KEY]),
         )
 
 

@@ -252,6 +252,27 @@ def test_locked_test_set_opens_once(frame):
         locked.open(locked.mint(), "b")
 
 
+def test_a_resident_lock_drops_columns_and_keeps_its_seal(frame):
+    locked = split(frame).test
+    locked.bind("b")
+    dropped = locked.drop(["g", "absent"])
+    assert list(dropped.features.columns) == ["x", "t"]
+    assert "g" in locked.features.columns
+    assert (dropped.ids, dropped.binding) == (locked.ids, locked.binding)
+    features = dropped.open(locked.mint(), "b")[0]
+    assert "g" not in features.columns
+
+
+def test_a_lock_holding_rows_elsewhere_drops_nothing():
+    class Remote(lockbox.Lockbox):
+        ids = (1, 2)
+        opened = False
+        mint = bind = open = close = None
+
+    held = Remote()
+    assert held.drop(["g"]) is held
+
+
 def temporal_spec(embargo):
     return tasks.Config(
         data=tasks.Dataset(uri="m", target="y", time="t"),

@@ -6,9 +6,11 @@ separate process, is `scmle.assurance.custody.vault.Vault`.
 """
 
 import abc
+from collections.abc import Sequence
 import dataclasses
 import logging
 import secrets
+from typing import Self
 
 import pandas
 
@@ -72,6 +74,21 @@ class Lockbox(abc.ABC):
     @abc.abstractmethod
     def close(self) -> None:
         """Releases any resource held for the lock."""
+
+    def drop(self, columns: Sequence[str]) -> Self:
+        """Gives the lock without the named feature columns.
+
+        A holder whose rows live outside this process keeps them as they
+        were sealed, so this default returns the lock itself.
+
+        Args:
+            columns: Feature columns to drop; absent ones are ignored.
+
+        Returns:
+            This lock.
+        """
+        del columns
+        return self
 
     def __len__(self) -> int:
         """Returns the number of test rows.
@@ -167,3 +184,17 @@ class Resident(Lockbox):
 
     def close(self) -> None:
         """Nothing to release: the rows live in this process."""
+
+    def drop(self, columns: Sequence[str]) -> Self:
+        """Gives a copy of the lock without the named feature columns.
+
+        Args:
+            columns: Feature columns to drop; absent ones are ignored.
+
+        Returns:
+            A copy with the same rows, token, binding and release state.
+        """
+        return dataclasses.replace(
+            self,
+            features=self.features.drop(columns=list(columns), errors="ignore"),
+        )
