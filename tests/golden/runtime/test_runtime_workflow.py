@@ -58,11 +58,11 @@ class Flows:
 
     @staticmethod
     def pipeline(schedule=None, name="scmle-pipeline"):
-        flow = definition.scaffold(
+        flow = definition.Workflow.scaffold(
             name=name,
             approvers=("ml-owner", "second"),
             schedule=schedule,
-            cost_budget=100.0,
+            budget=100.0,
         )
         steps = tuple(
             dataclasses.replace(
@@ -79,7 +79,11 @@ class Flows:
             for step in flow.steps
         )
         return definition.Workflow(
-            flow.name, flow.version, steps, flow.schedule, budget=flow.budget
+            name=flow.name,
+            version=flow.version,
+            steps=steps,
+            schedule=flow.schedule,
+            budget=flow.budget,
         )
 
     @staticmethod
@@ -88,7 +92,7 @@ class Flows:
             flow,
             store,
             handlers.table(flow),
-            approver_keys=KEYS,
+            approvers=KEYS,
             clock=clock,
             sleep=clock.sleep,
             **options,
@@ -127,13 +131,15 @@ class TestDefinition:
     """Workflow definitions."""
 
     def test_scaffold(self, golden):
-        flow = definition.scaffold()
-        scheduled = definition.scaffold(
+        flow = definition.Workflow.scaffold()
+        scheduled = definition.Workflow.scaffold(
             schedule=definition.Schedule(
-                3600.0, 0.0, definition.Backfill.LATEST_ONLY
+                interval=3600.0,
+                start=0.0,
+                backfill=definition.Backfill.LATEST_ONLY,
             ),
             version="2",
-            cost_budget=50.0,
+            budget=50.0,
         )
         golden.check(
             {
@@ -151,9 +157,9 @@ class TestDefinition:
                 "kinds": [k.value for k in definition.Kind],
                 "backfill": [b.value for b in definition.Backfill],
                 "vet": [
-                    definition.vet("ok-name_1", "step"),
-                    golden.attempt(definition.vet, "bad name", "step"),
-                    golden.attempt(definition.vet, "x" * 65, "step"),
+                    definition.Name("ok-name_1", "step"),
+                    golden.attempt(definition.Name, "bad name", "step"),
+                    golden.attempt(definition.Name, "x" * 65, "step"),
                 ],
             }
         )
@@ -163,36 +169,53 @@ class TestDefinition:
         step = definition.Step
         cases = {
             "cycle": lambda: definition.Workflow(
-                "w",
-                "1",
-                (step("a", kind.INGEST, ("b",)), step("b", kind.TRAIN, ("a",))),
+                name="w",
+                version="1",
+                steps=(
+                    step(name="a", kind=kind.INGEST, needs=("b",)),
+                    step(name="b", kind=kind.TRAIN, needs=("a",)),
+                ),
             ),
             "unknown": lambda: definition.Workflow(
-                "w", "1", (step("a", kind.INGEST, ("zzz",)),)
+                name="w",
+                version="1",
+                steps=(step(name="a", kind=kind.INGEST, needs=("zzz",)),),
             ),
             "duplicate": lambda: definition.Workflow(
-                "w", "1", (step("a", kind.INGEST), step("a", kind.TRAIN))
+                name="w",
+                version="1",
+                steps=(
+                    step(name="a", kind=kind.INGEST),
+                    step(name="a", kind=kind.TRAIN),
+                ),
             ),
             "ungated": lambda: definition.Workflow(
-                "w",
-                "1",
-                (
-                    step("a", kind.TRAIN),
+                name="w",
+                version="1",
+                steps=(
+                    step(name="a", kind=kind.TRAIN),
                     step(
-                        "b",
-                        kind.BATCH_PREDICT,
-                        ("a",),
+                        name="b",
+                        kind=kind.BATCH_PREDICT,
+                        needs=("a",),
                         effect=definition.APPROVED,
                     ),
                 ),
             ),
-            "approvers": lambda: step("approve", kind.APPROVAL),
-            "selfdependency": lambda: step("a", kind.TRAIN, ("a",)),
-            "interval": lambda: definition.Schedule(0),
-            "concurrency": lambda: definition.Workflow(
-                "w", "1", (step("a", kind.TRAIN),), concurrency=0
+            "approvers": lambda: step(name="approve", kind=kind.APPROVAL),
+            "selfdependency": lambda: step(
+                name="a", kind=kind.TRAIN, needs=("a",)
             ),
-            "empty": lambda: definition.Workflow("w", "1", ()),
+            "interval": lambda: definition.Schedule(interval=0),
+            "concurrency": lambda: definition.Workflow(
+                name="w",
+                version="1",
+                steps=(step(name="a", kind=kind.TRAIN),),
+                concurrency=0,
+            ),
+            "empty": lambda: definition.Workflow(
+                name="w", version="1", steps=()
+            ),
         }
         golden.check({k: golden.attempt(v) for k, v in cases.items()})
 
@@ -206,7 +229,7 @@ class TestExecutor:
         handlers = Handlers()
         flow = Flows.pipeline()
         executor = Flows.executor(store, flow, handlers, clock)
-        record = executor.start("req-1", requested_by="alice")
+        record = executor.start("req-1", requester="alice")
         selfapproval = golden.attempt(
             executor.decide,
             record["run_id"],
@@ -222,7 +245,7 @@ class TestExecutor:
         refused = golden.attempt(executor.ratify, forged)
         executor.ratify(signed)
         done = executor.resume(record["run_id"])
-        again = executor.start("req-1", requested_by="alice")
+        again = executor.start("req-1", requester="alice")
         golden.check(
             {
                 "waiting": Flows.scrub(record),
@@ -235,8 +258,10 @@ class TestExecutor:
                 "step": Flows.scrub(
                     executor.step(record["run_id"], "batch_predict")
                 ),
-                "identify": scmle.workflow.executor.identify(flow, "req-1"),
-                "distill": scmle.workflow.executor.distill({"b": 1, "a": [2]}),
+                "identify": flow.identify("req-1"),
+                "distill": scmle.workflow.executor.records.Records.distill(
+                    {"b": 1, "a": [2]}
+                ),
                 "records": Flows.dump(store, "workflows/"),
                 "sleeps": clock.sleeps,
             }
@@ -248,7 +273,7 @@ class TestExecutor:
         handlers = Handlers(failing=("train",))
         flow = Flows.pipeline()
         executor = Flows.executor(store, flow, handlers, clock)
-        record = executor.start("req-2", requested_by="alice")
+        record = executor.start("req-2", requester="alice")
         handlers.failing.clear()
         resumed = executor.resume(record["run_id"])
         golden.check(
@@ -259,12 +284,14 @@ class TestExecutor:
                 "sleeps": clock.sleeps,
                 "nohandler": golden.attempt(
                     scmle.workflow.executor.Executor,
-                    definition.scaffold(),
+                    definition.Workflow.scaffold(),
                     store,
                     {},
                 ),
                 "parse": golden.attempt(
-                    scmle.workflow.executor.parse, "k", b"not json"
+                    scmle.workflow.executor.records.Records.parse,
+                    "k",
+                    b"not json",
                 ),
             }
         )
@@ -278,7 +305,9 @@ class TestScheduler:
         out = {}
         for policy in definition.Backfill:
             flow = Flows.pipeline(
-                definition.Schedule(3600.0, 0.0, policy),
+                definition.Schedule(
+                    interval=3600.0, start=0.0, backfill=policy
+                ),
                 name=f"wf-{policy.value.replace('_', '-')}",
             )
             clock = Clock(5 * 3600.0 + 2000.0)

@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from collections.abc import Mapping
+import logging
 import threading
 import time
 from typing import Any
@@ -14,8 +15,9 @@ from scmle.workflow.executor import context
 from scmle.workflow.executor import failures
 from scmle.workflow.executor import leases
 from scmle.workflow.executor import loop
-from scmle.workflow.executor import records
 from scmle.workflow.executor import status
+
+logger = logging.getLogger(__name__)
 
 
 class Executor(loop.Loop):
@@ -25,14 +27,14 @@ class Executor(loop.Loop):
         workflow: The definition.
         store: Durable state.
         handlers: Step name to handler.
-        approver_keys: Approver identity to the key their decisions are signed
+        approvers: Approver identity to the key their decisions are signed
             with.
         clock: Returns epoch seconds.
         timer: Returns monotonic seconds, for how long a step has run, so a
             step of the wall clock neither fails nor extends a step (CON-20);
             `time.monotonic` unless replaced, as tests do.
         sleep: Waits between retries.
-        lease_seconds: Validity of a run lease.
+        tenure: Validity of a run lease.
         owner: Name written into the lease.
         guard: Serializes writes of step records.
         fences: The fencing token of each run lease this executor holds.
@@ -45,10 +47,10 @@ class Executor(loop.Loop):
         store: objectstore.Depot,
         handlers: Mapping[str, context.Handler],
         *,
-        approver_keys: Mapping[str, str] | None = None,
+        approvers: Mapping[str, str] | None = None,
         clock: Callable[[], float] = time.time,
         sleep: Callable[[float], None] = time.sleep,
-        lease_seconds: float = leases.LEASE_SECONDS,
+        tenure: float = leases.LEASE_SECONDS,
         owner: str = "executor",
     ) -> None:
         """Initializes the executor.
@@ -57,13 +59,13 @@ class Executor(loop.Loop):
             workflow: The definition.
             store: Durable state.
             handlers: Step name to handler. Every non-approval step needs one.
-            approver_keys: Approver identity to the HMAC key their decisions
+            approvers: Approver identity to the HMAC key their decisions
                 are signed with (held by the approver, not by the system
                 under approval).
             clock: Callable returning the current time in epoch seconds,
                 for records and lease expiry, which other processes read.
             sleep: Callable taking a delay in seconds, called between retries.
-            lease_seconds: Validity of a run lease.
+            tenure: Validity of a run lease.
             owner: Name written into the lease.
 
         Raises:
@@ -79,18 +81,18 @@ class Executor(loop.Loop):
         self.workflow = workflow
         self.store = store
         self.handlers = dict(handlers)
-        self.approvers = dict(approver_keys or {})
+        self.approvers = dict(approvers or {})
         self.clock = clock
         self.timer = time.monotonic
         self.sleep = sleep
-        self.tenure = lease_seconds
+        self.tenure = tenure
         self.owner = owner
         self.guard = threading.Lock()
         self.fences = {}
         self.granted = {}
 
     def start(
-        self, trigger_key: str, requested_by: str = "scheduler"
+        self, trigger: str, requester: str = "scheduler"
     ) -> dict[str, Any]:
         """Starts a run for a trigger, or continues the one it already is.
 
@@ -102,19 +104,19 @@ class Executor(loop.Loop):
         with a different workflow definition).
 
         Args:
-            trigger_key: Identifies the trigger (a schedule slot, a request).
-            requested_by: Who asked; they cannot approve their own run.
+            trigger: Identifies the trigger (a schedule slot, a request).
+            requester: Who asked; they cannot approve their own run.
 
         Returns:
             The run record when this call stops (finished or waiting).
         """
-        run_id = records.identify(self.workflow, trigger_key)
+        run_id = self.workflow.identify(trigger)
         existing = self.record(run_id)
         if existing is not None and existing["state"] in {
             s.value for s in status.FINISHED
         }:
             return existing
-        return self.drive(run_id, trigger_key, requested_by)
+        return self.drive(run_id, trigger, requester)
 
     def resume(self, run_id: str) -> dict[str, Any]:
         """Continues a run (after an approval, a crash or a failure).
@@ -141,14 +143,14 @@ class Executor(loop.Loop):
         return self.drive(run_id, record["trigger_key"], record["requested_by"])
 
     def drive(
-        self, run_id: str, trigger_key: str, requested_by: str
+        self, run_id: str, trigger: str, requester: str
     ) -> dict[str, Any]:
         """Runs the steps under the lease.
 
         Args:
             run_id: The run.
-            trigger_key: Identifies the trigger; stored on a new run.
-            requested_by: Who asked; stored on a new run.
+            trigger: Identifies the trigger; stored on a new run.
+            requester: Who asked; stored on a new run.
 
         Returns:
             The run record when the run stops. Another executor holding the
@@ -176,8 +178,8 @@ class Executor(loop.Loop):
                 "workflow": self.workflow.name,
                 "workflow_version": self.workflow.version,
                 "workflow_digest": self.workflow.digest(),
-                "trigger_key": trigger_key,
-                "requested_by": requested_by,
+                "trigger_key": trigger,
+                "requested_by": requester,
                 "state": status.Progress.RUNNING.value,
                 "cost": 0.0,
                 "started_at": self.clock(),
@@ -193,8 +195,10 @@ class Executor(loop.Loop):
             record["state"] = machine.state.value
             bucket = self.bucket(run_id)
             bucket.keep("run.json", record)
+            logger.info("run %s: driving its steps", run_id)
             record = self.execute(run_id, record, machine)
             bucket.keep("run.json", record)
+            logger.info("run %s: stopped %s", run_id, record["state"])
             return record
         finally:
             self.relinquish(run_id)

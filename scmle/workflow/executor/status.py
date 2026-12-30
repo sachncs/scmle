@@ -1,6 +1,9 @@
 """Where a run and its steps are."""
 
 import enum
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class Progress(enum.StrEnum):

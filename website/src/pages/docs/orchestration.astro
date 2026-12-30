@@ -8,7 +8,7 @@ const executor = [
   ["Duplicate invocation", "<code>start</code> with a finished trigger returns the record and runs nothing. A second executor on a run in flight gets <code>BusyError</code> (lease)."],
   ["Partial failure", "The failing step is retried under its policy; dependents are <code>skipped</code>; independent steps finish. <code>resume</code> re-runs only what has not succeeded, and is an explicit act: <code>start</code> never retries a failed run."],
   ["Interrupted job", "<code>PreemptedError</code> (or any <code>TransientError</code>) is retried with the same key and the declared backoff. The runner handler runs training through a <code>Runner</code>, whose own checkpoints make the retry a resume."],
-  ["Crashed executor", "Its lease expires (<code>lease_seconds</code>); another executor takes the run over and re-runs the step that was in flight."],
+  ["Crashed executor", "Its lease expires (<code>tenure</code>); another executor takes the run over and re-runs the step that was in flight."],
   ["Timeouts", "Cooperative: handlers call <code>context.check()</code>."],
   ["Cost", "<code>context.spend</code> raises past the step's or the run's budget. A run over budget stops its remaining steps (<code>budget_stopped</code>)."],
   ["Concurrency", "<code>max_concurrent_runs</code> by leases; <code>max_parallel</code> and per-group limits for steps."],

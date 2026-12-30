@@ -72,9 +72,16 @@ def test_a_deferred_slot_stays_due_and_runs_on_a_later_tick(store):
 
     Also enforces website/src/pages/docs/orchestration.astro:31.
     """
-    schedule = definition.Schedule(3600.0, 0.0, definition.Backfill.LATEST_ONLY)
+    schedule = definition.Schedule(
+        interval=3600.0, start=0.0, backfill=definition.Backfill.LATEST_ONLY
+    )
     base = test_workflow.pipeline()
-    flow = definition.Workflow(base.name, base.version, base.steps, schedule)
+    flow = definition.Workflow(
+        name=base.name,
+        version=base.version,
+        steps=base.steps,
+        schedule=schedule,
+    )
     clock = test_workflow.Clock(3600.0 + 1.0)
     recorder = test_workflow.Recorder(clock)
     executor = test_workflow.executor_for(store, flow, recorder, clock)

@@ -7,7 +7,7 @@ attempts, outputs, idempotency key, cost), ``approvals/<step>.json`` and
 leaves a consistent record and a new one continues from it.
 
 * **Durable run id.** The run id is derived from the workflow name and the
-  caller's `trigger_key` (a schedule slot, a request id), so invoking the
+  caller's `trigger` (a schedule slot, a request id), so invoking the
   same trigger twice is the same run.
 * **Idempotency keys.** A step's key hashes the run id, the step, its
   parameters and the digests of its upstream outputs. A step that already
@@ -52,6 +52,8 @@ run), `steps` (one step and its retries), `approvals`,
 `loop` (the run loop) and `runs` (`Executor`).
 """
 
+import logging
+
 from scmle.workflow.executor.context import Context
 from scmle.workflow.executor.context import Handler
 from scmle.workflow.executor.context import Outcome
@@ -65,22 +67,19 @@ from scmle.workflow.executor.failures import PreemptedError
 from scmle.workflow.executor.leases import CHANGED
 from scmle.workflow.executor.leases import LEASE_ATTEMPTS
 from scmle.workflow.executor.leases import LEASE_SECONDS
-from scmle.workflow.executor.leases import LOGGER
-from scmle.workflow.executor.records import distill
-from scmle.workflow.executor.records import identify
-from scmle.workflow.executor.records import parse
 from scmle.workflow.executor.runs import Executor
 from scmle.workflow.executor.status import FINISHED
 from scmle.workflow.executor.status import Phase
 from scmle.workflow.executor.status import Progress
 from scmle.workflow.executor.steps import WRITES
 
+logger = logging.getLogger(__name__)
+
 __all__ = [
     "CHANGED",
     "FINISHED",
     "LEASE_ATTEMPTS",
     "LEASE_SECONDS",
-    "LOGGER",
     "WRITES",
     "ApprovalError",
     "BudgetError",
@@ -95,7 +94,4 @@ __all__ = [
     "Phase",
     "PreemptedError",
     "Progress",
-    "distill",
-    "identify",
-    "parse",
 ]

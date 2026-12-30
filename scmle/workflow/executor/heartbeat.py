@@ -2,10 +2,13 @@
 
 from collections.abc import Generator
 import contextlib
+import logging
 import threading
 
 from scmle.workflow.executor import failures
 from scmle.workflow.executor import leases
+
+logger = logging.getLogger(__name__)
 
 
 class Heartbeat(leases.Leases):
@@ -50,7 +53,5 @@ class Heartbeat(leases.Leases):
             try:
                 self.renew(run_id)
             except failures.EvictionError:
-                leases.LOGGER.warning(
-                    "WARNING run %s: the lease was lost", run_id
-                )
+                logger.warning("run %s: the lease was lost", run_id)
                 return

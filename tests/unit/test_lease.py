@@ -32,14 +32,14 @@ def clock():
 
 
 def build(store, clock, owner="executor"):
-    step = definition.Step("a", definition.Kind.TRAIN, ())
-    workflow = definition.Workflow("flow", "1", (step,))
+    step = definition.Step(name="a", kind=definition.Kind.TRAIN, needs=())
+    workflow = definition.Workflow(name="flow", version="1", steps=(step,))
     return runs.Executor(
         workflow,
         store,
         {"a": lambda c: {}},
         clock=clock,
-        lease_seconds=60.0,
+        tenure=60.0,
         owner=owner,
     )
 

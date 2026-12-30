@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 import concurrent.futures
+import logging
 from typing import Any
 from typing import TYPE_CHECKING
 
@@ -14,6 +15,8 @@ from scmle.workflow.executor import status
 
 if TYPE_CHECKING:
     import scmle.pipeline.engine
+
+logger = logging.getLogger(__name__)
 
 
 class Loop(approvals.Approvals):
@@ -40,11 +43,11 @@ class Loop(approvals.Approvals):
         # the stored run cost covers every step the last drive settled, the
         # step records cover any it recorded after its last run write.
         record["cost"] = max(record.get("cost", 0.0), self.tally(run_id))
-        group_use: dict[str, int] = {}
-        in_flight: dict[
+        usage: dict[str, int] = {}
+        running: dict[
             concurrent.futures.Future[context.Outcome], definition.Step
         ] = {}
-        budget_hit = False
+        exhausted = False
         with (
             self.pulse(run_id),
             concurrent.futures.ThreadPoolExecutor(
@@ -55,25 +58,23 @@ class Loop(approvals.Approvals):
                 self.renew(run_id)
                 budget = self.workflow.budget
                 if budget is not None and record["cost"] > budget:
-                    budget_hit = True
+                    exhausted = True
                 changed = self.dispatch(
                     run_id,
                     record,
                     states,
                     outputs,
-                    group_use,
-                    in_flight,
+                    usage,
+                    running,
                     pool,
-                    budget_hit=budget_hit,
+                    exhausted=exhausted,
                 )
-                if not in_flight and not changed:
+                if not running and not changed:
                     break
-                if not in_flight:
+                if not running:
                     continue
-                self.collect(record, states, outputs, group_use, in_flight)
-        return self.close(
-            run_id, record, states, machine, budget_hit=budget_hit
-        )
+                self.collect(record, states, outputs, usage, running)
+        return self.close(run_id, record, states, machine, exhausted=exhausted)
 
     def dispatch(
         self,
@@ -81,13 +82,13 @@ class Loop(approvals.Approvals):
         record: Mapping[str, Any],
         states: dict[str, str],
         outputs: dict[str, Mapping[str, Any]],
-        group_use: dict[str, int],
-        in_flight: dict[
+        usage: dict[str, int],
+        running: dict[
             concurrent.futures.Future[context.Outcome], definition.Step
         ],
         pool: concurrent.futures.Executor,
         *,
-        budget_hit: bool,
+        exhausted: bool,
     ) -> bool:
         """Starts, skips or settles every pending step that is ready.
 
@@ -101,16 +102,16 @@ class Loop(approvals.Approvals):
             record: The run record; its cost is the cost so far.
             states: Step state value by step name, updated in place.
             outputs: Step outputs by step name, updated in place.
-            group_use: Running steps per concurrency group, updated in place.
-            in_flight: Running steps by their future, updated in place.
+            usage: Running steps per concurrency group, updated in place.
+            running: Running steps by their future, updated in place.
             pool: Executor that runs the steps.
-            budget_hit: Whether the run budget is already exceeded, in which
+            exhausted: Whether the run budget is already exceeded, in which
                 case nothing new starts.
 
         Returns:
             True when a step was skipped or an approval step left waiting.
         """
-        if budget_hit:
+        if exhausted:
             return False
         changed = False
         steps = [self.workflow.step(name) for name in self.workflow.order()]
@@ -128,23 +129,23 @@ class Loop(approvals.Approvals):
             if states[step.name] == status.Phase.PENDING.value
         ]
         for step in engine.NAMES.ready(succeeded, pending):
-            if not self.admit(step, states, group_use):
+            if not self.admit(step, states, usage):
                 continue
             if step.kind is definition.Kind.APPROVAL:
                 changed = (
                     self.adjudicate(run_id, step, states, outputs) or changed
                 )
                 continue
-            if len(in_flight) >= self.workflow.parallel:
+            if len(running) >= self.workflow.parallel:
                 continue
             states[step.name] = status.Phase.RUNNING.value
             group = step.concurrency
             if group is not None:
-                group_use[group] = group_use.get(group, 0) + 1
+                usage[group] = usage.get(group, 0) + 1
             # STG-12: a step sees the spend so far plus the declared cost
             # of the steps still running, so steps started together cannot
             # pass the run's budget between them.
-            reserved = sum(s.budget or 0.0 for s in in_flight.values())
+            reserved = sum(s.budget or 0.0 for s in running.values())
             future = pool.submit(
                 self.process,
                 run_id,
@@ -152,7 +153,7 @@ class Loop(approvals.Approvals):
                 {d: outputs[d] for d in step.needs},
                 record["cost"] + reserved,
             )
-            in_flight[future] = step
+            running[future] = step
         return changed
 
     def collect(
@@ -160,8 +161,8 @@ class Loop(approvals.Approvals):
         record: dict[str, Any],
         states: dict[str, str],
         outputs: dict[str, Mapping[str, Any]],
-        group_use: dict[str, int],
-        in_flight: dict[
+        usage: dict[str, int],
+        running: dict[
             concurrent.futures.Future[context.Outcome], definition.Step
         ],
     ) -> None:
@@ -171,22 +172,22 @@ class Loop(approvals.Approvals):
             record: The run record; its cost is increased in place.
             states: Step state value by step name, updated in place.
             outputs: Step outputs by step name, updated in place.
-            group_use: Running steps per concurrency group, updated in place.
-            in_flight: Running steps by their future; finished ones are
+            usage: Running steps per concurrency group, updated in place.
+            running: Running steps by their future; finished ones are
                 removed in place.
         """
         done = concurrent.futures.wait(
-            in_flight, return_when=concurrent.futures.FIRST_COMPLETED
+            running, return_when=concurrent.futures.FIRST_COMPLETED
         ).done
         for future in done:
-            step = in_flight.pop(future)
+            step = running.pop(future)
             state, result, cost = future.result()
             states[step.name] = state
             record["cost"] = round(record["cost"] + cost, 6)
             if state == status.Phase.SUCCEEDED.value:
                 outputs[step.name] = result
             if step.concurrency is not None:
-                group_use[step.concurrency] -= 1
+                usage[step.concurrency] -= 1
 
     def close(
         self,
@@ -195,7 +196,7 @@ class Loop(approvals.Approvals):
         states: dict[str, str],
         machine: state.Machine[status.Progress],
         *,
-        budget_hit: bool,
+        exhausted: bool,
     ) -> dict[str, Any]:
         """Settles the run's final state once no step can run any more.
 
@@ -204,12 +205,12 @@ class Loop(approvals.Approvals):
             record: The run record, updated in place.
             states: Step state value by step name.
             machine: The run's state, moved to where the run ends.
-            budget_hit: Whether the run budget was exceeded during the run.
+            exhausted: Whether the run budget was exceeded during the run.
 
         Returns:
             The run record with its final state, step states and end time.
         """
-        if budget_hit or (
+        if exhausted or (
             self.workflow.budget is not None
             and record["cost"] > self.workflow.budget
         ):

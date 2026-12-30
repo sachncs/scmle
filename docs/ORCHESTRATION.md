@@ -16,7 +16,7 @@ duplicate names are refused when the object is built.
 
 **Automatic versus approved.** A step with `effect="approved"` may only
 exist behind an `approval` step it depends on; the definition refuses
-otherwise. `scaffold()` is ingest, train, evaluate, then monitor and
+otherwise. `Workflow.scaffold()` is ingest, train, evaluate, then monitor and
 an approval in parallel, then batch prediction (approved).
 
 ## The local executor
@@ -30,7 +30,7 @@ State lives in a `Depot` under `workflows/<name>/runs/<run id>/`.
 | Duplicate invocation | `start` with a finished trigger returns the record and runs nothing; a second executor on a run in flight gets `BusyError` (lease) |
 | Partial failure | a step that raises a transient error is retried under its policy, and any other error fails it at once; dependents are `skipped`; independent steps finish; `resume` re-runs only what has not succeeded (an explicit act; `start` never retries a failed run) |
 | Interrupted job | `PreemptedError` (or any `TransientError`) is retried with the same key and the declared backoff; `delegate` runs training through a `Runner`, whose own checkpoints make the retry a resume |
-| Crashed executor | its lease expires (`lease_seconds`); another executor takes the run over and re-runs the step that was in flight |
+| Crashed executor | its lease expires (`tenure`); another executor takes the run over and re-runs the step that was in flight |
 | Timeouts | cooperative: handlers call `context.check()` |
 | Cost | `context.spend` raises past the step's or the run's budget; a run over budget stops its remaining steps (`budget_stopped`) |
 | Concurrency | `concurrency` by leases, `parallel` and per-group limits for steps |

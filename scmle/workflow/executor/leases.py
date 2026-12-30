@@ -10,11 +10,11 @@ from scmle.storage import objectstore
 from scmle.workflow.executor import failures
 from scmle.workflow.executor import records
 
+logger = logging.getLogger(__name__)
 LEASE_SECONDS = 300.0
 # Tries at taking a lease that changes hands under us (deleted between the
 # failed create and the read); more means someone else keeps winning.
 LEASE_ATTEMPTS = 3
-LOGGER = logging.getLogger(__name__)
 # A conditional write on a lease that changed or vanished under us.
 CHANGED = (objectstore.ConflictError, objectstore.AbsentError)
 # The expiry a relinquished lease is stored with: the epoch, before any
@@ -77,7 +77,7 @@ class Leases(records.Records):
             version = None
         else:
             version = meta.version
-            stored = records.parse(key, data).get("fence", 0)
+            stored = self.parse(key, data).get("fence", 0)
             if stored > fence:
                 raise failures.EvictionError(
                     f"{key} was written under fence {stored}, ours {fence}"
@@ -150,7 +150,7 @@ class Leases(records.Records):
                 # handled: lease vanished mid-read; bounded retry then
                 # BusyError
                 continue
-            held = records.parse(key, data)
+            held = self.parse(key, data)
             if held["expires"] > self.clock():
                 raise self.refuse(run_id, f"is held by {held['owner']}")
             fence = int(held.get("fence", 0)) + 1
@@ -204,7 +204,7 @@ class Leases(records.Records):
             raise failures.EvictionError(
                 f"the lease on run {run_id} is gone"
             ) from None
-        held = records.parse(self.base(run_id) + "lock", data)
+        held = self.parse(self.base(run_id) + "lock", data)
         token = self.tokens().get(run_id)
         if (
             fence is None
@@ -266,9 +266,8 @@ class Leases(records.Records):
                 expected=meta.version,
             )
         except (failures.EvictionError, *CHANGED):
-            LOGGER.warning(
-                "WARNING run %s: the lease was no longer ours at release",
-                run_id,
+            logger.warning(
+                "run %s: the lease was no longer ours at release", run_id
             )
         finally:
             self.fences.pop(run_id, None)

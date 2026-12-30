@@ -20,13 +20,17 @@ import dataclasses
 import enum
 import hashlib
 import json
+import logging
 from typing import Any
 from typing import ClassVar
+from typing import Self
 
 from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.runtime import engine
 from scmle.runtime import retry
+
+logger = logging.getLogger(__name__)
 
 NAME_CHARACTERS = frozenset(
     "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
@@ -70,28 +74,38 @@ class Backfill(enum.StrEnum):
     SKIP = "skip"
 
 
-def vet(name: str, what: str) -> str:
-    """Returns `name` if it is 1-64 letters, digits, `-` or `_`.
+class Name(str):
+    """A validated step or workflow name: 1-64 letters, digits, `-` or `_`."""
 
-    Args:
-        name: The candidate name.
-        what: What the name is, for the error message.
+    __slots__ = ()
 
-    Returns:
-        `name`, unchanged.
+    def __new__(cls, text: str, what: str) -> Self:
+        """Checks a candidate name.
 
-    Raises:
-        ConfigError: If the name is empty, longer than 64 characters or holds
-            another character.
-    """
-    if not name or len(name) > MAX_NAME_LENGTH or set(name) - NAME_CHARACTERS:
-        raise errors.ConfigError(
-            f"{what} must be 1-64 characters of letters, digits, - and _"
-        )
-    return name
+        Args:
+            text: The candidate name.
+            what: What the name is, for the error message.
+
+        Returns:
+            The name, unchanged in value.
+
+        Raises:
+            ConfigError: If the name is empty, longer than 64 characters or
+                holds another character.
+        """
+        if (
+            not text
+            or len(text) > MAX_NAME_LENGTH
+            or set(text) - NAME_CHARACTERS
+        ):
+            logger.debug("refused a %s: not a valid name", what)
+            raise errors.ConfigError(
+                f"{what} must be 1-64 characters of letters, digits, - and _"
+            )
+        return super().__new__(cls, text)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Step:
     """One unit of work.
 
@@ -148,7 +162,7 @@ class Step:
             ConfigError: If a value is out of range or an approval step has
                 no approvers.
         """
-        vet(self.name, "step name")
+        Name(self.name, "step name")
         if self.timeout <= 0 or self.expiry <= 0:
             raise errors.ConfigError("timeouts must be positive")
         if self.budget is not None and self.budget <= 0:
@@ -195,7 +209,7 @@ class Step:
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Schedule:
     """When runs start.
 
@@ -221,7 +235,7 @@ class Schedule:
             raise errors.ConfigError("interval and burst must be positive")
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Workflow:
     """The definition.
 
@@ -265,7 +279,7 @@ class Workflow:
             ConfigError: On duplicate names, unknown or cyclic dependencies,
                 an approved step with no approval upstream, or bad limits.
         """
-        vet(self.name, "workflow name")
+        Name(self.name, "workflow name")
         if not self.version or not self.steps:
             raise errors.ConfigError("a workflow needs a version and steps")
         if self.concurrency < 1 or self.parallel < 1:
@@ -418,50 +432,72 @@ class Workflow:
         text = json.dumps(self.encode(), sort_keys=True)
         return hashlib.sha256(text.encode()).hexdigest()
 
+    def identify(self, trigger: str) -> str:
+        """Derives the durable run id of a trigger.
 
-def scaffold(
-    name: str = "scmle-pipeline",
-    version: str = "1",
-    schedule: Schedule | None = None,
-    approvers: Sequence[str] = ("ml-owner",),
-    cost_budget: float | None = None,
-) -> Workflow:
-    """Builds the usual pipeline: ingest through approval to publication.
+        Args:
+            trigger: Identifies the trigger (a schedule slot, a request).
 
-    Batch prediction publishes results to consumers, so it is an approved action
-    behind the approval step; monitoring is automatic.
+        Returns:
+            The workflow name and a 16-character digest of its name, version
+            and the trigger, truncated to 64 characters.
+        """
+        text = json.dumps(
+            [self.name, self.version, trigger], sort_keys=True, default=str
+        )
+        short = hashlib.sha256(text.encode()).hexdigest()[:16]
+        return f"{self.name}-{short}"[:64]
 
-    Args:
-        name: Workflow name.
-        version: Version label.
-        schedule: When runs start, if scheduled.
-        approvers: Identities that may decide the approval step.
-        cost_budget: Ceiling for one run's total cost, if any.
+    @classmethod
+    def scaffold(
+        cls,
+        name: str = "scmle-pipeline",
+        version: str = "1",
+        schedule: Schedule | None = None,
+        approvers: Sequence[str] = ("ml-owner",),
+        budget: float | None = None,
+    ) -> Self:
+        """Builds the usual pipeline: ingest through approval to publication.
 
-    Returns:
-        The workflow.
-    """
-    return Workflow(
-        name=name,
-        version=version,
-        schedule=schedule,
-        budget=cost_budget,
-        steps=(
-            Step("ingest", Kind.INGEST),
-            Step("train", Kind.TRAIN, ("ingest",), concurrency="train"),
-            Step("evaluate", Kind.EVALUATE, ("train",)),
-            Step("monitor", Kind.MONITOR, ("evaluate",)),
-            Step(
-                "approve",
-                Kind.APPROVAL,
-                ("evaluate",),
-                approvers=tuple(approvers),
+        Batch prediction publishes results to consumers, so it is an approved
+        action behind the approval step; monitoring is automatic.
+
+        Args:
+            name: Workflow name.
+            version: Version label.
+            schedule: When runs start, if scheduled.
+            approvers: Identities that may decide the approval step.
+            budget: Ceiling for one run's total cost, if any.
+
+        Returns:
+            The workflow.
+        """
+        return cls(
+            name=name,
+            version=version,
+            schedule=schedule,
+            budget=budget,
+            steps=(
+                Step(name="ingest", kind=Kind.INGEST),
+                Step(
+                    name="train",
+                    kind=Kind.TRAIN,
+                    needs=("ingest",),
+                    concurrency="train",
+                ),
+                Step(name="evaluate", kind=Kind.EVALUATE, needs=("train",)),
+                Step(name="monitor", kind=Kind.MONITOR, needs=("evaluate",)),
+                Step(
+                    name="approve",
+                    kind=Kind.APPROVAL,
+                    needs=("evaluate",),
+                    approvers=tuple(approvers),
+                ),
+                Step(
+                    name="batch_predict",
+                    kind=Kind.BATCH_PREDICT,
+                    needs=("approve", "monitor"),
+                    effect=APPROVED,
+                ),
             ),
-            Step(
-                "batch_predict",
-                Kind.BATCH_PREDICT,
-                ("approve", "monitor"),
-                effect=APPROVED,
-            ),
-        ),
-    )
+        )

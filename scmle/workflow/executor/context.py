@@ -3,14 +3,17 @@
 from collections.abc import Callable
 from collections.abc import Mapping
 import dataclasses
+import logging
 from typing import Any
 
 from scmle.storage import objectstore
 from scmle.workflow import definition
 from scmle.workflow.executor import failures
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(slots=True)
+
+@dataclasses.dataclass(slots=True, kw_only=True)
 class Context:
     """What a handler sees.
 

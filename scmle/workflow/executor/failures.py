@@ -1,7 +1,11 @@
 """The errors a run raises: leases, limits, deadlines, budgets, approvals."""
 
+import logging
+
 from scmle.contracts import errors
 from scmle.runtime import retry
+
+logger = logging.getLogger(__name__)
 
 
 class BusyError(errors.ScmleError):

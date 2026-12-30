@@ -51,21 +51,25 @@ def quick(attempts=3):
 def task(name, *needs, **changes):
     values = {"retries": quick(), "timeout": 50.0}
     values.update(changes)
-    return definition.Step(name, definition.Kind.TRAIN, tuple(needs), **values)
+    return definition.Step(
+        name=name, kind=definition.Kind.TRAIN, needs=tuple(needs), **values
+    )
 
 
 def gate(name, *needs, expires=100.0):
     return definition.Step(
-        name,
-        definition.Kind.APPROVAL,
-        tuple(needs),
+        name=name,
+        kind=definition.Kind.APPROVAL,
+        needs=tuple(needs),
         approvers=("boss", "peer"),
         expiry=expires,
     )
 
 
 def flow(*items, **changes):
-    return definition.Workflow("flow", "1", tuple(items), **changes)
+    return definition.Workflow(
+        name="flow", version="1", steps=tuple(items), **changes
+    )
 
 
 @pytest.fixture
@@ -89,7 +93,7 @@ def build(store, clock, workflow, handlers=None, **options):
         workflow,
         store,
         handlers,
-        approver_keys=KEYS,
+        approvers=KEYS,
         clock=clock,
         sleep=clock.sleep,
         **options,
@@ -103,14 +107,14 @@ def build(store, clock, workflow, handlers=None, **options):
 
 def frame(store, clock, step=None, **changes):
     return context.Context(
-        "run",
-        step or task("a", budget=10.0),
-        1,
-        "key",
-        {},
-        store,
-        clock(),
-        clock,
+        run="run",
+        step=step or task("a", budget=10.0),
+        attempt=1,
+        key="key",
+        upstream={},
+        store=store,
+        started=clock(),
+        clock=clock,
         **changes,
     )
 
@@ -153,7 +157,7 @@ def test_a_context_without_budgets_never_refuses_spending(store, clock):
 
 
 def test_a_parse_returns_a_json_object():
-    assert records.parse("k", b'{"a": 1}') == {"a": 1}
+    assert records.Records.parse("k", b'{"a": 1}') == {"a": 1}
 
 
 @pytest.mark.parametrize(
@@ -166,30 +170,32 @@ def test_a_parse_returns_a_json_object():
 )
 def test_a_parse_refuses_what_is_not_a_json_object(data, message):
     with pytest.raises(errors.ArtifactError, match=message) as caught:
-        records.parse("k", data)
+        records.Records.parse("k", data)
     assert caught.value.details["key"] == "k"
 
 
 def test_a_distill_is_the_sha256_of_sorted_json():
 
     expected = hashlib.sha256(b'{"a": 1, "b": 2}').hexdigest()
-    assert records.distill({"b": 2, "a": 1}) == expected
-    assert records.distill({"a": 1, "b": 2}) == expected
+    assert records.Records.distill({"b": 2, "a": 1}) == expected
+    assert records.Records.distill({"a": 1, "b": 2}) == expected
     assert len(expected) == 64
 
 
 def test_a_run_id_is_the_name_and_sixteen_digest_characters():
     workflow = flow(task("a"))
-    run = records.identify(workflow, "slot-1")
-    digest = records.distill(["flow", "1", "slot-1"])
+    run = workflow.identify("slot-1")
+    digest = records.Records.distill(["flow", "1", "slot-1"])
     assert run == f"flow-{digest[:16]}"
-    assert records.identify(workflow, "slot-1") == run
-    assert records.identify(workflow, "slot-2") != run
+    assert workflow.identify("slot-1") == run
+    assert workflow.identify("slot-2") != run
 
 
 def test_a_run_id_of_a_long_name_is_cut_to_sixty_four_characters():
-    workflow = definition.Workflow("w" * 60, "1", (task("a"),))
-    assert len(records.identify(workflow, "x")) == 64
+    workflow = definition.Workflow(
+        name="w" * 60, version="1", steps=(task("a"),)
+    )
+    assert len(workflow.identify("x")) == 64
 
 
 def test_records_read_keys_under_the_run_prefix(store, clock):
@@ -223,7 +229,7 @@ def test_the_lease_constants_are_the_documented_policy():
 
 
 def test_a_lease_body_expires_after_its_validity_or_at_the_floor(store, clock):
-    executor = build(store, clock, flow(task("a")), lease_seconds=60.0)
+    executor = build(store, clock, flow(task("a")), tenure=60.0)
     body = json.loads(executor.lease("r1", 4))
     assert body == {
         "owner": "executor",
@@ -236,7 +242,7 @@ def test_a_lease_body_expires_after_its_validity_or_at_the_floor(store, clock):
 
 
 def test_acquiring_a_free_run_takes_fence_one(store, clock):
-    executor = build(store, clock, flow(task("a")), lease_seconds=60.0)
+    executor = build(store, clock, flow(task("a")), tenure=60.0)
     executor.acquire("r1")
     assert executor.fences == {"r1": 1}
     assert lock(store) == {
@@ -248,7 +254,7 @@ def test_acquiring_a_free_run_takes_fence_one(store, clock):
 
 
 def test_a_valid_lease_held_by_another_refuses(store, clock):
-    first = build(store, clock, flow(task("a")), lease_seconds=60.0)
+    first = build(store, clock, flow(task("a")), tenure=60.0)
     second = build(store, clock, flow(task("a")), owner="other")
     first.acquire("r1")
     clock.now += 59.9
@@ -258,7 +264,7 @@ def test_a_valid_lease_held_by_another_refuses(store, clock):
 
 
 def test_an_expired_lease_is_taken_over_with_a_higher_fence(store, clock):
-    first = build(store, clock, flow(task("a")), lease_seconds=60.0)
+    first = build(store, clock, flow(task("a")), tenure=60.0)
     second = build(store, clock, flow(task("a")), owner="other")
     first.acquire("r1")
     clock.now += 60.0
@@ -283,7 +289,7 @@ def test_hold_refuses_a_missing_lease_or_an_unknown_run(store, clock):
 
 
 def test_renewing_a_lease_moves_its_expiry_and_never_back(store, clock):
-    executor = build(store, clock, flow(task("a")), lease_seconds=60.0)
+    executor = build(store, clock, flow(task("a")), tenure=60.0)
     executor.acquire("r1")
     clock.now += 30.0
     executor.renew("r1")
@@ -310,7 +316,7 @@ def test_relinquish_expires_our_lease_keeps_its_fence_and_forgets_it(
 
 
 def test_relinquish_leaves_a_lease_another_now_holds(store, clock, caplog):
-    first = build(store, clock, flow(task("a")), lease_seconds=60.0)
+    first = build(store, clock, flow(task("a")), tenure=60.0)
     second = build(store, clock, flow(task("a")), owner="other")
     first.acquire("r1")
     clock.now += 61.0
@@ -325,7 +331,7 @@ def test_relinquish_leaves_a_lease_another_now_holds(store, clock, caplog):
 def test_a_fenced_write_carries_the_fence_and_refuses_after_eviction(
     store, clock
 ):
-    first = build(store, clock, flow(task("a")), lease_seconds=60.0)
+    first = build(store, clock, flow(task("a")), tenure=60.0)
     second = build(store, clock, flow(task("a")), owner="other")
     first.acquire("r1")
     key = "workflows/flow/runs/r1/run.json"
@@ -349,7 +355,7 @@ def test_an_unleased_write_is_stored_plainly(store, clock):
 
 
 def test_scan_lists_only_runs_with_a_valid_lease(store, clock):
-    executor = build(store, clock, flow(task("a")), lease_seconds=60.0)
+    executor = build(store, clock, flow(task("a")), tenure=60.0)
     executor.acquire("r1")
     clock.now += 30.0
     executor.acquire("r2")
@@ -360,12 +366,14 @@ def test_scan_lists_only_runs_with_a_valid_lease(store, clock):
 
 
 def test_a_heartbeat_ends_when_the_lease_is_lost(store, clock, caplog):
-    executor = build(store, clock, flow(task("a")), lease_seconds=0.03)
+    executor = build(store, clock, flow(task("a")), tenure=0.03)
     executor.acquire("r1")
     store.delete("workflows/flow/runs/r1/lock")
     # Another test may leave the `scmle` package logger above WARNING (a CLI
     # run with --log-level ERROR); pin the lease logger's own level.
-    with caplog.at_level(logging.WARNING, logger=leases.LOGGER.name):
+    with caplog.at_level(
+        logging.WARNING, logger="scmle.workflow.executor.heartbeat"
+    ):
         with executor.pulse("r1"):
             pass
         executor.beat("r1", threading.Event())
@@ -393,8 +401,8 @@ def test_an_idempotency_key_hashes_run_step_parameters_and_upstream(
     executor = build(store, clock, flow(task("a")))
     step = task("a", parameters={"p": 1})
     key = executor.key("r1", step, {"b": {"x": 1}})
-    expected = records.distill(
-        ["r1", "a", {"p": 1}, {"b": records.distill({"x": 1})}]
+    expected = records.Records.distill(
+        ["r1", "a", {"p": 1}, {"b": records.Records.distill({"x": 1})}]
     )
     assert key == expected
     assert executor.key("r2", step, {"b": {"x": 1}}) != key
@@ -570,7 +578,7 @@ def test_a_decision_is_signed_over_its_payload(store, clock):
 
 def test_an_approval_run_waits_then_finishes_once_approved(store, clock):
     executor = build(store, clock, gated())
-    record = executor.start("t1", requested_by="dev")
+    record = executor.start("t1", requester="dev")
     assert record["state"] == "waiting_approval"
     assert record["steps"] == {
         "a": "succeeded",
@@ -592,7 +600,7 @@ def test_an_approval_run_waits_then_finishes_once_approved(store, clock):
 
 def test_a_rejected_approval_ends_the_run_rejected(store, clock):
     executor = build(store, clock, gated())
-    record = executor.start("t1", requested_by="dev")
+    record = executor.start("t1", requester="dev")
     executor.ratify(
         executor.decide(record["run_id"], "ok", "peer", "reject", KEYS["peer"])
     )
@@ -604,7 +612,7 @@ def test_a_rejected_approval_ends_the_run_rejected(store, clock):
 
 def test_an_approval_expires_only_after_its_window(store, clock):
     executor = build(store, clock, gated())
-    record = executor.start("t1", requested_by="dev")
+    record = executor.start("t1", requester="dev")
     since = executor.step(record["run_id"], "ok")["waiting_since"]
     assert since == 1000.0
     clock.now += 100.0
@@ -624,7 +632,7 @@ def test_an_approval_expires_only_after_its_window(store, clock):
 )
 def test_ratify_refuses_bad_decisions(store, clock, change, message):
     executor = build(store, clock, gated())
-    record = executor.start("t1", requested_by="dev")
+    record = executor.start("t1", requester="dev")
     signed = executor.decide(
         record["run_id"], "ok", "boss", "approve", KEYS["boss"]
     )
@@ -634,7 +642,7 @@ def test_ratify_refuses_bad_decisions(store, clock, change, message):
 
 def test_ratify_refuses_the_requester_and_odd_decisions(store, clock):
     executor = build(store, clock, gated())
-    record = executor.start("t1", requested_by="boss")
+    record = executor.start("t1", requester="boss")
     run = record["run_id"]
     own = executor.decide(run, "ok", "boss", "approve", KEYS["boss"])
     with pytest.raises(failures.ApprovalError, match="their own run"):
@@ -655,11 +663,11 @@ def test_a_decision_from_an_approver_without_a_key_does_not_verify(
         workflow,
         store,
         {"a": lambda c: {}, "b": lambda c: {}},
-        approver_keys={"peer": KEYS["peer"]},
+        approvers={"peer": KEYS["peer"]},
         clock=clock,
         sleep=clock.sleep,
     )
-    record = executor.start("t1", requested_by="dev")
+    record = executor.start("t1", requester="dev")
     signed = executor.decide(record["run_id"], "ok", "boss", "approve", "k")
     with pytest.raises(failures.ApprovalError, match="does not verify"):
         executor.ratify(signed)
@@ -802,7 +810,7 @@ def test_starting_a_finished_trigger_returns_its_record(store, clock):
     calls = []
     workflow = flow(task("a"))
     executor = build(store, clock, workflow, {"a": lambda c: calls.append(1)})
-    first = executor.start("t1", requested_by="dev")
+    first = executor.start("t1", requester="dev")
     assert first["requested_by"] == "dev"
     assert first["trigger_key"] == "t1"
     assert first["workflow_version"] == "1"
@@ -822,11 +830,11 @@ def test_resume_of_an_unknown_run_is_a_config_error(store, clock):
 
 def test_a_run_started_with_another_definition_is_refused(store, clock):
     executor = build(store, clock, gated())
-    record = executor.start("t1", requested_by="dev")
+    record = executor.start("t1", requester="dev")
     changed = definition.Workflow(
-        "flow",
-        "1",
-        (
+        name="flow",
+        version="1",
+        steps=(
             task("a", parameters={"x": 1}),
             gate("ok", "a"),
             task("b", "ok", effect="approved"),
@@ -854,7 +862,7 @@ def test_a_run_held_by_another_executor_is_busy(store, clock):
     workflow = flow(task("a"), concurrency=2)
     executor = build(store, clock, workflow)
     holder = build(store, clock, workflow, owner="other")
-    run = records.identify(workflow, "t1")
+    run = workflow.identify("t1")
     holder.acquire(run)
     with pytest.raises(failures.BusyError, match="held by other"):
         executor.start("t1")
@@ -911,10 +919,10 @@ def test_a_bucket_keeps_a_runs_records_under_its_prefix(store, clock):
         "outputs": {"v": 1},
         "cost": 2.0,
     }
-    assert kept == {**stored, "product": records.distill({"v": 1})}
+    assert kept == {**stored, "product": records.Records.distill({"v": 1})}
     assert bucket.restore(0, "a", None, {}) == (
         {"v": 1},
-        records.distill({"v": 1}),
+        records.Records.distill({"v": 1}),
     )
     failed = bucket.record(1, "b", status.Phase.FAILED, 0.0, error="no")
     assert failed["product"] is None

@@ -14,6 +14,7 @@ from collections.abc import Mapping
 import enum
 import hashlib
 import json
+import logging
 import threading
 from typing import Any
 
@@ -23,60 +24,7 @@ from scmle.storage import objectstore
 from scmle.workflow import definition
 from scmle.workflow.executor import context
 
-
-def parse(key: str, data: bytes) -> records.Layout:
-    """Decodes a stored run, step, approval or lease record.
-
-    Args:
-        key: The object key, named in the error.
-        data: The stored bytes.
-
-    Returns:
-        The record.
-
-    Raises:
-        ArtifactError: If the bytes are not a JSON object; a raw
-            `JSONDecodeError` used to escape with no key (ERR-17).
-    """
-    try:
-        record = json.loads(data)
-    except (UnicodeDecodeError, json.JSONDecodeError) as error:
-        raise errors.ArtifactError(
-            f"workflow record {key} is corrupt: {error}", {"key": key}
-        ) from error
-    if not isinstance(record, dict):
-        raise errors.ArtifactError(
-            f"workflow record {key} is not a JSON object", {"key": key}
-        )
-    return record
-
-
-def distill(value: Any) -> str:
-    """Digests a value as canonical JSON.
-
-    Args:
-        value: A JSON-serializable value; other types are converted with `str`.
-
-    Returns:
-        The hex SHA-256 of the key-sorted JSON.
-    """
-    text = json.dumps(value, sort_keys=True, default=str)
-    return hashlib.sha256(text.encode()).hexdigest()
-
-
-def identify(workflow: definition.Workflow, trigger_key: str) -> str:
-    """Derives the durable run id of a trigger.
-
-    Args:
-        workflow: The workflow.
-        trigger_key: Identifies the trigger (a schedule slot, a request).
-
-    Returns:
-        The workflow name and a 16-character digest of its name, version and the
-        trigger key, truncated to 64 characters.
-    """
-    short = distill([workflow.name, workflow.version, trigger_key])[:16]
-    return f"{workflow.name}-{short}"[:64]
+logger = logging.getLogger(__name__)
 
 
 class Bucket:
@@ -155,7 +103,10 @@ class Bucket:
         if made is not None:
             body["outputs"] = made
         self.keep(f"steps/{name}.json", body)
-        return {**body, "product": None if made is None else distill(made)}
+        return {
+            **body,
+            "product": None if made is None else Records.distill(made),
+        }
 
     def restore(
         self,
@@ -180,7 +131,7 @@ class Bucket:
         saved = self.fetch(f"steps/{name}.json")
         if saved is None or saved["state"] != "succeeded":
             return None
-        return saved["outputs"], distill(saved["outputs"])
+        return saved["outputs"], Records.distill(saved["outputs"])
 
     def finish(self) -> None:
         """Writes nothing: the run record written last is the run's end."""
@@ -218,6 +169,49 @@ class Records:
     fences: dict[str, int]
     granted: dict[str, str]
 
+    @staticmethod
+    def parse(key: str, data: bytes) -> records.Layout:
+        """Decodes a stored run, step, approval or lease record.
+
+        Args:
+            key: The object key, named in the error.
+            data: The stored bytes.
+
+        Returns:
+            The record.
+
+        Raises:
+            ArtifactError: If the bytes are not a JSON object; a raw
+                `JSONDecodeError` used to escape with no key (ERR-17).
+        """
+        try:
+            record = json.loads(data)
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            logger.debug("workflow record %s is corrupt", key)
+            raise errors.ArtifactError(
+                f"workflow record {key} is corrupt: {error}", {"key": key}
+            ) from error
+        if not isinstance(record, dict):
+            logger.debug("workflow record %s is not a JSON object", key)
+            raise errors.ArtifactError(
+                f"workflow record {key} is not a JSON object", {"key": key}
+            )
+        return record
+
+    @staticmethod
+    def distill(value: Any) -> str:
+        """Digests a value as canonical JSON.
+
+        Args:
+            value: A JSON-serializable value; other types are converted with
+                `str`.
+
+        Returns:
+            The hex SHA-256 of the key-sorted JSON.
+        """
+        text = json.dumps(value, sort_keys=True, default=str)
+        return hashlib.sha256(text.encode()).hexdigest()
+
     def base(self, run_id: str) -> str:
         """Builds the key prefix of a run.
 
@@ -246,7 +240,7 @@ class Records:
         except objectstore.AbsentError:
             # handled: missing object returned as None, documented
             return None
-        return parse(key, data)
+        return self.parse(key, data)
 
     def write(self, key: str, record: Mapping[str, Any]) -> None:
         """Stores a JSON record, unfenced (`Leases.write` fences it).

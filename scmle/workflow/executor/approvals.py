@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 import hmac
+import logging
 from typing import Any
 
 from scmle.contracts import signing
@@ -9,6 +10,8 @@ from scmle.workflow import definition
 from scmle.workflow.executor import failures
 from scmle.workflow.executor import status
 from scmle.workflow.executor import steps
+
+logger = logging.getLogger(__name__)
 
 
 class Approvals(steps.Steps):
@@ -18,14 +21,14 @@ class Approvals(steps.Steps):
         self,
         step: definition.Step,
         states: Mapping[str, str],
-        group_use: Mapping[str, int],
+        usage: Mapping[str, int],
     ) -> bool:
         """Checks that the step's parents succeeded and its group has room.
 
         Args:
             step: The pending step.
             states: Step state value by step name.
-            group_use: Running steps per concurrency group.
+            usage: Running steps per concurrency group.
 
         Returns:
             True when every step it depends on succeeded and its
@@ -34,9 +37,7 @@ class Approvals(steps.Steps):
         if any(states[d] != status.Phase.SUCCEEDED for d in step.needs):
             return False
         group = step.concurrency
-        return group is None or group_use.get(group, 0) < self.workflow.quota(
-            group
-        )
+        return group is None or usage.get(group, 0) < self.workflow.quota(group)
 
     def adjudicate(
         self,
@@ -164,6 +165,7 @@ class Approvals(steps.Steps):
         if bucket.fetch(f"approvals/{name}.json"):
             raise failures.ApprovalError("a decision is already recorded")
         bucket.keep(f"approvals/{name}.json", decision)
+        logger.info("run %s: recorded a decision on step %s", run_id, name)
 
     def settle(self, run_id: str, step: definition.Step) -> status.Phase:
         """Determines the approval step's state now.

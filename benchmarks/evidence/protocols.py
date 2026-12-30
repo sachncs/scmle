@@ -433,9 +433,9 @@ class Field:
 LEASES = "scmle.workflow.executor.leases:Leases"
 LOOP = ("fetch", "hold", "put")
 WORKFLOW = definition.Workflow(
-    "protocol",
-    "1",
-    (definition.Step("work", definition.Kind.TRAIN),),
+    name="protocol",
+    version="1",
+    steps=(definition.Step(name="work", kind=definition.Kind.TRAIN),),
 )
 RUN = "run"
 
@@ -850,7 +850,7 @@ class Lease(Model):
                 gate,
                 {"work": rest},
                 clock=lambda: float(moment[0]),
-                lease_seconds=float(self.ticks),
+                tenure=float(self.ticks),
                 owner=owner,
             )
             for owner in self.owners

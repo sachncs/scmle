@@ -7,3 +7,7 @@ ids, idempotency keys and a human-approval gate; `schedule` decides which
 runs are due, including after a missed schedule; `handlers` holds the step
 handlers.
 """
+
+import logging
+
+logger = logging.getLogger(__name__)
