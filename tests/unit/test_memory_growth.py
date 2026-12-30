@@ -68,8 +68,8 @@ frame["y"] = (signal + rng.normal(size=rows) > 0.5).astype(int)
 kept = {"dummy", "logistic_regression", "decision_tree"}
 with tempfile.TemporaryDirectory() as directory:
     scmle.api.project.Project(
-        frame,
-        "y",
+        data=frame,
+        target="y",
         directory=directory,
         folds=3,
         search=tasks.Search(leaders=0),

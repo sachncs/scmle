@@ -157,7 +157,7 @@ def test_an_unguarded_training_script_names_the_guard(tmp_path):
         "table = sklearn.datasets.load_breast_cancer(as_frame=True).frame\n"
         "table.to_parquet('cancer.parquet')\n"
         "project = scmle.api.project.Project(\n"
-        "    'cancer.parquet', target='target', metric='roc_auc', budget=60\n"
+        "    data='cancer.parquet', target='target', metric='roc_auc', budget=60\n"
         ")\n"
         "project.run()\n"
     )

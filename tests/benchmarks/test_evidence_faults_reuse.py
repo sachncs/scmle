@@ -10,8 +10,8 @@ class Stub:
 
     seen: dict[str, object] = {}
 
-    def __init__(self, frame, target, **settings):
-        del frame, target
+    def __init__(self, *, data, target, **settings):
+        del data, target
         Stub.seen = settings
 
     def run(self):
