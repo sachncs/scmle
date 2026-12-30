@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 import hmac
+import logging
 from typing import Any
 
 from scmle.assurance.charter import contracts
@@ -13,6 +14,8 @@ from scmle.trail import inputs
 from scmle.trail import records
 from scmle.trail.trace import finding
 from scmle.trail.trace import reader
+
+logger = logging.getLogger(__name__)
 
 
 class Planning(reader.Reader):
@@ -166,11 +169,12 @@ class Planning(reader.Reader):
     def stakeholder(self) -> None:
         """Derives the KPIs, acceptance criteria and approved expectation."""
         name = "stakeholder"
-        found = inputs.lint(self.inputs)
+        statements = inputs.Inputs(record=self.inputs)
+        found = statements.lint()
         for detail in found:
             self.problem(finding.MISSING_LINK, name, f"inputs.json: {detail}")
-        problem = inputs.diagnose(
-            self.inputs, "stakeholder", self.keys.get("stakeholder")
+        problem = statements.diagnose(
+            "stakeholder", self.keys.get("stakeholder")
         )
         if problem:
             self.problem(finding.UNSIGNED, name, problem)

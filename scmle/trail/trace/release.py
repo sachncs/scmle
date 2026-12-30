@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 import dataclasses
+import logging
 from typing import Any
 
 from scmle.contracts import errors
@@ -12,6 +13,8 @@ from scmle.trail import records
 from scmle.trail.trace import finding
 from scmle.trail.trace import reader
 
+logger = logging.getLogger(__name__)
+
 
 class Release(reader.Reader):
     """Derives the approved release and the production deployment."""
@@ -20,7 +23,7 @@ class Release(reader.Reader):
     def sanction(record: Mapping[str, Any]) -> registry.Sanction:
         """Rebuilds a stored approval, requiring every signed field.
 
-        `registry.Sanction.load` would default a missing `independent` to
+        `registry.Sanction.decode` would default a missing `independent` to
         True; a trail reads only what was signed.
 
         Args:
@@ -40,7 +43,7 @@ class Release(reader.Reader):
         ]
         if missing:
             raise KeyError(missing[0].name)
-        return registry.Sanction.load(record)
+        return registry.Sanction.decode(record)
 
     def approval(self) -> None:
         """Derives the registered version, its approval and release state.

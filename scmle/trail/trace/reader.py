@@ -3,12 +3,15 @@
 from collections.abc import Callable
 from collections.abc import Mapping
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
 from scmle.contracts import errors
 from scmle.trail import records
 from scmle.trail.trace import finding
+
+logger = logging.getLogger(__name__)
 
 
 class Reader:
@@ -58,7 +61,10 @@ class Reader:
             step: The step kind it belongs to.
             detail: One sentence.
         """
-        self.findings.append(finding.Finding(kind, step, detail))
+        logger.debug("trail step %s has a %s finding", step, kind)
+        self.findings.append(
+            finding.Finding(kind=kind, step=step, detail=detail)
+        )
 
     def need(self, relative: str, step: str) -> Path | None:
         """Finds a retained record, recording a finding when it is absent.
@@ -96,7 +102,7 @@ class Reader:
         value = None
         if path is not None:
             try:
-                value = records.read(path)
+                value = records.File(path).read()
             except (json.JSONDecodeError, UnicodeDecodeError):
                 # handled: recorded as trace problem
                 self.problem(
@@ -159,7 +165,7 @@ class Reader:
         if path is None:
             return None
         try:
-            return records.scan(path)
+            return records.File(path).scan()
         except (json.JSONDecodeError, UnicodeDecodeError):
             # handled: recorded as trace problem
             self.problem(
@@ -193,7 +199,7 @@ class Reader:
                 else self.base / relative
             )
             if path.is_file():
-                held[relative] = records.checksum(path)
+                held[relative] = records.File(path).checksum()
         self.steps[kind] = {
             "kind": kind,
             "title": finding.TITLES[kind],
@@ -223,10 +229,12 @@ class Reader:
             observed: Any = None
             passed = False
             try:
-                observed = records.resolve(
-                    self.directory, item["path"], self.derived
+                observed = records.Pointer.parse(item["path"]).resolve(
+                    self.directory, self.derived
                 )
-                passed = records.compare(observed, item["op"], item["value"])
+                passed = records.Operator.named(item["op"]).holds(
+                    observed, item["value"]
+                )
             except (KeyError, FileNotFoundError, ValueError, TypeError):
                 # handled: recorded as trace problem
                 self.problem(
@@ -263,12 +271,12 @@ class Reader:
             fresh: The report recomputed from the retained records.
             files: Records the step rests on.
         """
-        stored_path = self.directory / relative
-        if not stored_path.is_file():
+        path = self.directory / relative
+        if not path.is_file():
             self.problem(finding.MISSING_LINK, name, f"{relative} is absent")
         else:
             try:
-                stored = records.read(stored_path)
+                stored = records.File(path).read()
             except (json.JSONDecodeError, UnicodeDecodeError):
                 # handled: unparseable stored file reported as mismatch problem
                 stored = None

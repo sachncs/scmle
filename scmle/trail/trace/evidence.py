@@ -1,6 +1,7 @@
 """The evidence steps of a trail: reports, quality, selection and outcomes."""
 
 from collections.abc import Mapping
+import logging
 from typing import Any
 
 from scmle.artifacts import claims_audit
@@ -14,6 +15,8 @@ from scmle.trail import records
 from scmle.trail import reports
 from scmle.trail.trace import finding
 from scmle.trail.trace import reader
+
+logger = logging.getLogger(__name__)
 
 MINIMUM_CASES = 100
 CUT_TOLERANCE = 1e-9  # the served threshold must equal the chartered cut
@@ -34,7 +37,7 @@ class Evidence(reader.Reader):
             base + "confirmed_claims.json",
         ]
         try:
-            fresh = reports.exploratory(self.directory)
+            fresh = reports.Reporter(directory=self.directory).exploratory()
         except (OSError, ValueError, KeyError):
             # handled: recorded as trace problem
             self.problem(
@@ -54,7 +57,7 @@ class Evidence(reader.Reader):
         trials = sorted((self.base / "run" / "trials").glob("trial_*.json"))
         files += [f"run/trials/{p.name}" for p in trials]
         try:
-            fresh = reports.experiments(self.directory)
+            fresh = reports.Reporter(directory=self.directory).experiments()
         except (OSError, ValueError, KeyError):
             # handled: recorded as trace problem
             self.problem(
@@ -68,14 +71,14 @@ class Evidence(reader.Reader):
     def quality(self) -> None:
         """Derives the domain thresholds, which the reviewer signs."""
         name = "quality"
-        problem = inputs.diagnose(
-            self.inputs, "reviewer", self.keys.get("reviewer")
+        problem = inputs.Inputs(record=self.inputs).diagnose(
+            "reviewer", self.keys.get("reviewer")
         )
         if problem:
             self.problem(finding.UNSIGNED, name, problem)
         section = self.inputs.get("reviewer", {})
-        results = self.evaluate(section.get("thresholds", []), name)
-        for item in results:
+        checked = self.evaluate(section.get("thresholds", []), name)
+        for item in checked:
             if not item["passed"]:
                 self.problem(
                     finding.NOT_MET,
@@ -92,7 +95,7 @@ class Evidence(reader.Reader):
                     name,
                     f"reviewed record {relative} is absent",
                 )
-            elif records.checksum(path) != held:
+            elif records.File(path).checksum() != held:
                 self.problem(
                     finding.TAMPERED,
                     name,
@@ -103,7 +106,7 @@ class Evidence(reader.Reader):
             [records.INPUTS, *sorted(reviewed)],
             {
                 "reviewer": section.get("name"),
-                "thresholds": results,
+                "thresholds": checked,
                 "statement": section.get("evidence", {}).get("statement"),
                 "signed": problem is None,
             },
@@ -123,12 +126,12 @@ class Evidence(reader.Reader):
         if chosen is not None:
             self.run = str(chosen["run"])
         if manifest is not None:
-            self.content = records.checksum(manifest)
+            self.content = records.File(manifest).checksum()
             facts["content"] = self.content
-        run_dir = self.base / "run"
-        if run_dir.is_dir():
+        folder = self.base / "run"
+        if folder.is_dir():
             verdict = claims_audit.Audit(
-                run_dir, key=self.keys.get("analyst")
+                folder, key=self.keys.get("analyst")
             ).verify()
             facts["audit"] = [[f.name, f.status] for f in verdict.findings]
             for found in verdict.findings:
@@ -213,10 +216,9 @@ class Evidence(reader.Reader):
         expectation = self.inputs.get("stakeholder", {}).get("expectation", {})
         tracking: dict[str, Any] = {"status": outcomes.ABSENT, "cases": 0}
         if isinstance(feed, dict) and isinstance(cost, dict) and expectation:
+            chartered = outcomes.Costs(cells=cost)
             try:
-                tracking = outcomes.track(
-                    feed, cost, expectation, MINIMUM_CASES
-                )
+                tracking = chartered.track(feed, expectation, MINIMUM_CASES)
             except (KeyError, ValueError, TypeError):
                 # handled: recorded as trace problem
                 self.problem(
@@ -224,17 +226,16 @@ class Evidence(reader.Reader):
                     name,
                     "the outcome feed cannot be evaluated",
                 )
-            expected_cut = outcomes.optimise(cost)
-            if (
-                abs(float(feed.get("threshold", -1)) - expected_cut)
-                > CUT_TOLERANCE
-            ):
+            cut = chartered.optimise()
+            if abs(float(feed.get("threshold", -1)) - cut) > CUT_TOLERANCE:
                 self.problem(
                     finding.IDENTITY,
                     name,
                     "the served decision rule is not the chartered cut",
                 )
-        tracking = reports.stamp({"kind": "outcome_tracking", **tracking})
+        tracking = reports.Reporter.stamp(
+            {"kind": "outcome_tracking", **tracking}
+        )
         self.derived["outcomes"] = tracking
         self.recompute(
             name,

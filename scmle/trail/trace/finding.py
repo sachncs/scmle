@@ -1,6 +1,9 @@
 """The kinds of problem a trail can have, its step kinds and `Finding`."""
 
 import dataclasses
+import logging
+
+logger = logging.getLogger(__name__)
 
 MISSING_LINK = "missing_link"
 BROKEN_CHAIN = "broken_chain"
@@ -37,7 +40,7 @@ TITLES = {
 }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Finding:
     """One problem the trail has.
 
