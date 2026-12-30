@@ -6303,3 +6303,86 @@ Nothing keeps an alias: replace the old name to migrate.
 - `review.Signoff.decode` no longer defaults a missing `claims`; the record must carry it
 - `never_list.Guard.require(proposed_default=)`, `Guard.perform(proposed_default=)` -> `fallback=` (the ledger key stays `proposed_default`)
 - `loop.memory.Memory.restore` refuses a `loop_state.json` whose `version` is not `terms.STATE_VERSION` with `ArtifactError`
+
+### Pipeline group follow-ups
+
+- `preparers.{audio.Audio,document.Document,graph.Graph,image.Image,video.Footage}.curate` are removed -> the default `prepared.Preparer.curate`, which returns `self.dataset.curate()`; `curate` is no longer abstract on `Preparer`
+- `rows.Cohorts.strip` no longer tests for `lockbox.Resident` -> `splitters.Lockbox.drop(columns)` (a copy without the columns on `Resident`, the lock itself elsewhere)
+- `planning.Blueprint.locate(record)` -> `capabilities.Coordinate.decode(record)`
+- `scoring.Appraisal.anchor` -> `summary.Summary.anchor`; `scoring.MATRIX_DIMENSIONS` -> `summary.MATRIX`
+- `summary.Remote` is removed and `summary.Summary.sweep` -> `summary.Served.sweep`: `Served` is a `suite.Suite` whose `compute` (the new `Suite.compute` hook `Suite.run` calls per member) runs in the served process
+- `local_faults.Executor.execute` dispatches through `workspace.Workspace.handlers`, which each scenario class fills from its `handles` when it is defined
+- `trail.trace.evidence.Evidence.observe` reads `outcomes.Status.read(tracking).problems()`; the statuses are `outcomes.Within`, `Above`, `Below`, `Insufficient` and `Absent`
+- `python -m scmle.governance ADDRESS` (the test-set vault worker) -> `python -m scmle.assurance.custody ADDRESS`
+- `synthesis.Agreement.timing(view)` -> `view.rule.declare(view)` (`asof_view.Timing.declare`, overridden by `Transaction` and `Unversioned`); `synthesis.Agreement.reason(feature, tables)` -> `feature.obstacle(synthesis.PRIMITIVES, tables)` (`grammar.Feature.obstacle`, overridden by `Nested`)
+
+### `scmle.governance` (attestation, escalation, keyring, ledger, loop)
+
+- `attestation.checksum`, `mandatory` -> `attestation.Attestation.checksum`, `Attestation.mandatory`
+- `escalation.binomial` -> `Step.binomial`; `temper`, `space`, `probe` -> `Calibration.temper`, `.space`, `.probe`; `select` -> `Threshold.select`; `sweep` -> `Curve.sweep`; `adjudicate` -> `Comparison.adjudicate`; `ambiguity`, `route` -> `Routing.ambiguity`, `Routing.route`
+- `keyring.parse`, `require` -> `keyring.Credential.parse`, `Credential.require`; a `Credential` state given as text raises `KindError`
+- `ledger.access(split, trials)`, `compose`, `distill`, `itemize` -> `ledger.Access(split=, trials=)` with `.observe()`, `.compose()`, `.itemize()`, `.evaluated()` and `Access.distill`
+- the `scmle.governance.loop` re-export facade is removed: import each loop module (`loop.alarms`, `loop.memory`, `loop.terms`, ...) directly; `alarms.Alarms.breach` is new
+- `loop.terms.VERSION` -> `terms.Preregistration.current`; `terms.amend` -> `Preregistration.amended`; `terms.jsonify` -> `loop.memory.Memory.jsonify`
+- `loop.warrant.examine`, `fingerprint`, `refusal` -> `warrant.Retraining.examine`, `.fingerprint`, `.refusal`
+- `model_card.caveat` -> `model_card.Card.caveat`
+- `never_list.interrogate` -> `never_list.Forbidden.question`
+- `registry.Sanction.load` -> `Sanction.decode`; `registry.identify` -> `registry.Store.identify`
+- `reliability.Harness.write` is removed (see above); `Harness.check` is new
+- `review.enforce`, `separation` -> `review.Signoff.enforce`, `Signoff.separation`; `review.require`, `vet` -> `review.Recomputation.require`, `Recomputation.vet`
+- `sbom.build`, `catalogue`, `componentize`, `timestamp` -> methods of `sbom.Sbom`
+
+### `scmle.security`
+
+- `tokens.Principal`, `tokens.Verifier` -> `scmle.security.jwt.Principal`, `jwt.Verifier`; `tokens.DEFAULT_LEEWAY_SECONDS`, `MAX_TOKEN_BYTES`, `TOKEN_PARTS` -> `jwt.LEEWAY`, `jwt.LIMIT`, `jwt.PARTS`
+- `tokens.sign(secret, kid, claims)` -> `tokens.Symmetric(kid=, secret=).sign(claims)`; the key-algorithm ladder -> the `tokens.Key` subclasses (`Symmetric`, `Rsa`) registered through `__init_subclass__`, with `Key.check`, `.material`, `.verify`; `tokens.pack`, `unbase`, `unpack` -> `tokens.Segment.pack`, `Segment(text).decode()`, `Segment(text).number()`; `tokens.coerce` -> `tokens.Key.instant`; `tokens.quantify`, `collect` -> `jwt.Claims.number`, `jwt.Claims.scopes`
+- `remote.retrieve(url, allow_http=)`, `discover(issuer, allow_http=)` -> `remote.Fetcher()(url, http=)`, `Fetcher().discover(issuer, http=)`; `remote.revoked` -> `tokens.Revocations.decode`; `remote.LOGGER` -> `remote.logger`
+- `access.assemble` -> `access.Gateway.assemble`; `access.insist(host, gateway)`, `local` -> `access.Address(host=).insist(gateway)`, `Address.local`; `access.SAFE_CATEGORIES`, `SAFE_MESSAGES` -> the `access.DeniedError` subclasses `UnauthenticatedError`, `ForbiddenError` and `ThrottledError`, each with its own `message`, category and `headers`
+- `leaks.Reader`, `Archive`, `Database`, `Envelope`, `Parquet`, `Stream`, `DEPTH`, `LIMIT`, `ENVELOPE`, `blobs` -> `scmle.security.containers` (`Stream` split into `Zlib`, `Gzip`, `Bzip`, `Xz`; `Reader.blobs`)
+- `leaks.probes(frame, ...)`, `cells`, `strings`, `declared`, `environment` -> `leaks.Frame(frame).probes(...)`, `.cells`, `.strings`, `Frame.declared`, `Frame.environment`; `leaks.scan`, `search`, `main` -> `leaks.Report.scan`, `.search`, `Report.main`; `leaks.precise`, `long` -> `leaks.Real.precise`, `leaks.Integer.long`; `leaks.Probe` is keyword-only, with the numeric probes as `Integer` and `Real`
+- `deserialisation.scan(root)`, `main`, `source`, `parameters`, `argument` -> `deserialisation.Package(root).sites()`, `Package.main`, `.source`, `.parameters`, `.argument`; `binds` -> `Module.binds`; `value` -> `Sink.literal`
+
+### `scmle.pipeline` (kinds, preparers, knowledge, orchestrator, planner)
+
+- `kinds.dossier.hashlike`, `normalise` -> `dossier.Signature.hashlike`, `dossier.Curation.normalise`; `dossier.unseal` -> `dossier.Signature.decode`; `prepared.screen` -> `dossier.Curator.screen`
+- `kinds.explanation.Witness`, `corroborate`, `explain`, `frame`, `repeat`, `require`, `screen`, `slopes` -> `explanation.Explainer` and its methods
+- `kinds.graph.locate`, `moment` -> `graph.Graph.locate`, `graph.Structure.moment`; `kinds.image.steps` -> `image.Image.steps`; `kinds.text.named` -> `text.Text.named`
+- `kinds.media.digest`, `near` -> `media.Description.read`, `media.Envelopes.near`
+- `kinds.package.fingerprint`, `seal` -> `package.Package.fingerprint`, `Package.seal`; `Package.parse`, `Package.record` -> `Package.decode`, `Package.encode`; `tabulate` -> `prepared.Table.tabulate`
+- `kinds.prepared.admit`, `tabulate` -> `prepared.Table.admit`, `Table.tabulate`; `consent`, `drift`, `resolve`, `unavailable`, `vet` -> `prepared.Preparer` static methods
+- `kinds.raster.blocks`, `declared`, `span` -> `raster.Raster` methods
+- `kinds.rows.unite` -> `rows.Forest(...).unite()` (with `Forest.join`, `Forest.root`); `rows.purge`, `strip` -> `rows.Cohorts.purge`, `Cohorts.strip`; `rows.catalogue` -> `rows.Rows.catalogue`
+- `preparers.audio.mute`, `scenario`, `timeline` and `Audio.perturb`, `Audio.silence` -> `audio.Probe` methods
+- `preparers.geospatial.axes` -> `Geospatial.axes`
+- `preparers.graph.knockouts` -> `Graph.knockouts`; `Graph.neighbourhood` -> `graph.Neighbourhood` (`around`, `links`, `encode`)
+- `preparers.raster` helpers (`admit`, `decoding`, `flaws`, `metadata`, `partition`, `regions`, `summary`, `survey`, `Nodata`, `Pixels`, `Survey`) and `Imagery.headers` -> `preparers.tiles` (`Tiles`, `Bands`) and `Imagery.regions`
+- `preparers.scoring.anchor`, `rank`, `score` -> `scoring.Scorer` methods
+- `preparers.video.frames`, `occlusion` and `Footage.blank` -> `video.Occlusion` (`blank`, `darken`, `slots`) and `video.Blackout`; `video.groups` -> `Footage.groups`
+- `knowledge.fingerprint` -> `knowledge.Recommender.fingerprint`; `planner.ruleset` -> `planner.Planner.ruleset`; the planner's re-exports of `rules.Budget` and `Situation` are removed
+- `orchestrator.lock`, `confine`, `bind`, `recall`, `enlist`, `declare` -> methods of `orchestrator.Conductor`, the base of `Orchestrator`
+
+### `scmle.pipeline` (core and stages)
+
+- `products.canonize`, `describe`, `digest`, `mask`, `settle`, `untimed` -> `products.Canon.checksum`, `.describe`, `.digest`, `.mask`, `.settle`, `.untimed`; `products.require` -> `products.Product.require`; `Product.apply` no longer falls back to a board without `made`
+- `policies.describe` -> `policies.Review.describe`; `recommendations.recommend`, `ruleset` -> `recommendations.Advisor.recommend`, `Advisor.ruleset`; `roster.describe`, `enrol` -> `roster.Roster.describe`, `Roster.enrol`; `services.start` -> `services.Services.start`; `rules.committee`, `outlasts`, `shape`, `window` -> `rules.Situation` methods
+- `stages.admission.amend`, `announce`, `attested`, `prune`, `register` and `Admission.qualify` -> `admission.Quarantine` methods; `admission.select` -> `Admission.select`
+- `stages.assessment.dispatch`, `pool`, `prepare`, `withhold` -> `assessment.Order` methods; `relabel`, `train` and `Assessment.refit`, `Assessment.ship` -> `assessment.Refitting`; `assessment.stamp` -> `Assessment.stamp`
+- `stages.modes.Account.replay` -> the `modes.Row` subclasses (`Opening`, `Open`, `Decision`) registered through `__init_subclass__`
+- `stages.cost.foldcost`, `refitcost`, `labelcost`, `affordable`, `late`, `width`, `seal`, `hold`, `halt`, `meter`, `dimensions` -> `cost.Schedule(board=)` methods; `Examination.ration` -> `Schedule.ration()`; `examination.pace(governor, keep)` -> `Schedule(board=).origin(keep=)`; `examination.DIAGNOSTIC_BUDGET_SHARE`, `DIAGNOSTIC_MIN_SECONDS` -> `cost.DIAGNOSTIC_BUDGET_SHARE`, `cost.DIAGNOSTIC_MIN_SECONDS`
+- `stages.defaults.seal(board, stage)` -> `defaults.Sealer(stage=).guard(board)`; `sealing`, `enclose` -> `Sealer.kind`, `Sealer.enclose`; `SEALED` -> `Enclosed.made`; `confine`, `transfer`, `sequence` -> `Confined.derive`, `.adopt`, `.enrol`, `Confined.absorb`, `Confined.sequence`
+- `stages.pacing.begin` -> `pacing.Watch.begin`; `pacing.now` is removed
+- `stages.exploration.governing(...)`, `govern(board, rules)`, `confirmatory` -> `exploration.Choice(...).resolve()`, `Choice.govern(spec, rules)`, `Escrow.confirmatory`
+- `stages.diagnosis.recipe` and `Diagnosis.decompose`, `sensitivity`, `revalidate` -> the `diagnosis.Resampling` mixin
+- the survival, uplift and multitarget checks of `Labelling.confirm` -> `labelling.Requirement.of(task).check(...)` (`Survival`, `Uplift`, `Multitarget`)
+- `stages.documentation.persist(board, store)` -> `persist(store)`
+- `stages.planning.observe`, `devise`, `requisition` -> `Planning` methods; `planning.advise` is removed: call `recommendations.Advisor.recommend`; `planning.fingerprint` -> `planning.Blueprint.fingerprint`; `planning.LOGGER`, `releasing.LOGGER`, `screening.LOGGER` -> `logger`
+- `stages.scoring.slicers`, `decisional`, `appraise`, `choose` -> `scoring.Appraisal(board=)` methods; `scoring.pin(trial, decision)` -> `selecting.Choice.pin(decision)`
+- `stages.selecting.earn` -> `Selection.earn`; `codify` -> `Pick.codify`; `frontier(rows, chosen, sign)` -> `Pick.frontier(rows, chosen, sign).front`; `Selection.announce` -> `Pick.announce`; `Candidate.dominates` and `Candidate.measure` are new
+- the stage records (`Intake`, `Resolution`, `Custody`, `Claims`, `Escrow`, `Estimand`, `Diagnostics`, `Part`, `Pseudolabels`, `Remedy`, `Readings`, `Decision`, `Package`, `Partition`, `Robustness`, `Verdict`, `Reserve`, `Screen`, `Choice`, `Blueprint`, `Pick`, `Candidate`) are keyword-only
+
+### Causal, packaging and record types
+
+- `scmle.assurance.charter.causal.Control(kind=...)` -> `causal.Outcome(...)` and `causal.Exposure(...)` (one registered subclass per stored kind; `Control.decode` dispatches on the stored `kind`); `causal.NEGATIVE_CONTROL_KINDS` is removed
+- `identification.run.analysis.INTERVAL_GATES`, `DESIGN_GATES`, `BATTERY_GATES`, `SENSITIVITY_GATES` -> `estimator.Estimator.gates` (a `run.estimator.Gates` on each strategy subclass)
+- `identification.run.adjustment.Backdoor.caveats` -> `Estimator.unsupported` (with `Estimator.exposure`, `.outcome` and `.negatives`)
+- `scmle.deploy.packaging.pin`, `furnish`, `write` -> `packaging.Service.pin`, `.furnish`, `.write`; `Service.catalogue` and `Service.describe` are new
