@@ -398,7 +398,7 @@ class Responder(server.BaseHTTPRequestHandler):
     def transmit(
         self,
         status: int,
-        payload: dict[str, object],
+        payload: Mapping[str, object],
         request_id: str,
         headers: dict[str, str] | None = None,
     ) -> None:

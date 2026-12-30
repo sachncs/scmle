@@ -327,7 +327,7 @@ class Draft:
     fields: dict[str, provenance.Filling]
     checks: tuple[Probe, ...]
     questions: tuple[scmle.assurance.framing.questions.Question, ...]
-    robust: tuple[dict[str, Any], ...]
+    robust: tuple[scmle.assurance.framing.questions.Robust, ...]
     pending: tuple[str, ...]
     baseline: dict[str, Any] | None
     refusal: dict[str, Any] | None

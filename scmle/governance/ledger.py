@@ -11,11 +11,24 @@ import dataclasses
 import hashlib
 import logging
 from typing import Any
+from typing import TypedDict
 
 from scmle.contracts import experiments
 from scmle.data.splitting import splitters
 
 logger = logging.getLogger(__name__)
+
+
+class Distilled(TypedDict):
+    """The rows of one partition, as trials record them.
+
+    Attributes:
+        rows: The row count.
+        digest: The first 16 hex characters of the sorted rows' SHA-256.
+    """
+
+    rows: int
+    digest: str
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -36,7 +49,7 @@ class Access:
     threshold: bool = False
 
     @staticmethod
-    def distill(row_ids: list[Any]) -> dict[str, Any]:
+    def distill(row_ids: list[Any]) -> Distilled:
         """Row count and digest in the format trials record.
 
         Args:

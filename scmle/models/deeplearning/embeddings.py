@@ -9,7 +9,6 @@ ones that cost a forward pass.
 import collections
 import importlib
 import logging
-from typing import Any
 from typing import ClassVar
 
 import numpy
@@ -78,7 +77,7 @@ class Embedder:
         return True
 
     @classmethod
-    def describe(cls) -> dict[str, Any]:
+    def describe(cls) -> dict[str, int]:
         """Which models are loaded and how many strings each has cached.
 
         Returns:

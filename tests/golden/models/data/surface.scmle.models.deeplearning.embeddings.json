@@ -19,7 +19,7 @@
    },
    "describe": {
     "kind": "classmethod",
-    "signature": "(cls) -> dict[str, typing.Any]"
+    "signature": "(cls) -> dict[str, int]"
    },
    "embed": {
     "kind": "method",

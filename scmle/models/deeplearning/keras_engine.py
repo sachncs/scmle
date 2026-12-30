@@ -10,6 +10,8 @@ import logging
 import os
 from typing import Any
 from typing import cast
+from typing import NotRequired
+from typing import TypedDict
 
 import numpy
 from sklearn import base
@@ -19,6 +21,20 @@ logger = logging.getLogger(__name__)
 STALL_IMPROVEMENT = 0.01
 MIN_ROWS_FOR_VALIDATION = 30
 MIN_EPOCHS_FOR_TREND = 3
+
+
+class Verdict(TypedDict):
+    """The verdict on a training run's losses.
+
+    Attributes:
+        verdict: `diverged`, `stalled` or `ok`.
+        steps: The number of epochs.
+        improvement: The relative loss improvement, unless the run diverged.
+    """
+
+    verdict: str
+    steps: int
+    improvement: NotRequired[float]
 
 
 class Trainer(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
@@ -190,7 +206,7 @@ class Trainer(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships n
         return self
 
     @staticmethod
-    def verdict(losses: list[float]) -> dict[str, Any]:
+    def verdict(losses: list[float]) -> Verdict:
         """Names a failed run: non-finite loss, or no progress at all.
 
         Args:

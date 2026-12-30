@@ -1,6 +1,13 @@
 {
  "all": null,
  "classes": {
+  "Finding": {
+   "bases": [
+    "dict"
+   ],
+   "methods": {},
+   "signature": null
+  },
   "GateError": {
    "bases": [
     "Exception"
@@ -19,13 +26,13 @@
   ]
  },
  "functions": {
-  "advisories": "(report: dict[str, typing.Any]) -> tuple[list[dict[str, typing.Any]], set[str], str]",
+  "advisories": "(report: dict[str, typing.Any]) -> tuple[list[scmle.deploy.vuln_gate.Finding], set[str], str]",
   "deserialize": "(path: pathlib.Path) -> Any",
   "enforce": "(policy: dict[str, typing.Any], today: datetime.date) -> dict[str, str]",
   "evaluate": "(report: Any, policy: dict[str, typing.Any], sbom: dict[str, Any] | None = None, today: datetime.date | None = None) -> dict[str, typing.Any]",
-  "interpret": "(report: Any) -> tuple[list[dict[str, typing.Any]], set[str], str]",
+  "interpret": "(report: Any) -> tuple[list[scmle.deploy.vuln_gate.Finding], set[str], str]",
   "main": "(arguments: list[str] | None = None) -> int",
-  "parse": "(report: dict[str, typing.Any]) -> tuple[list[dict[str, typing.Any]], set[str], str]",
+  "parse": "(report: dict[str, typing.Any]) -> tuple[list[scmle.deploy.vuln_gate.Finding], set[str], str]",
   "prune": "(items: list[dict[str, typing.Any]], key: str, today: datetime.date) -> dict[str, str]"
  }
 }

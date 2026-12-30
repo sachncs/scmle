@@ -20,6 +20,7 @@ import json
 from pathlib import Path
 import sys
 from typing import Any
+from typing import TypedDict
 
 SEVERITIES = ("UNKNOWN", "LOW", "MEDIUM", "HIGH", "CRITICAL")
 DEFAULT_POLICY: dict[str, Any] = {
@@ -35,6 +36,25 @@ DEFAULT_POLICY: dict[str, Any] = {
         }
     ],
 }
+
+
+class Finding(TypedDict):
+    """One vulnerability a scanner reported, as the verdict lists it.
+
+    Attributes:
+        id: The advisory identifier.
+        aliases: Other identifiers of the same advisory.
+        package: The affected `name==version`.
+        severity: The upper-cased severity, or None when the scanner gives
+            none (pip-audit).
+        fixed: Versions that fix it.
+    """
+
+    id: str
+    aliases: list[str]
+    package: str
+    severity: str | None
+    fixed: list[str]
 
 
 class GateError(Exception):
@@ -61,7 +81,7 @@ def deserialize(path: Path) -> Any:
 
 def advisories(
     report: dict[str, Any],
-) -> tuple[list[dict[str, Any]], set[str], str]:
+) -> tuple[list[Finding], set[str], str]:
     """Parses a pip-audit report.
 
     Args:
@@ -77,7 +97,7 @@ def advisories(
     dependencies = report.get("dependencies")
     if not isinstance(dependencies, list):
         raise GateError("pip-audit report has no 'dependencies' list")
-    findings: list[dict[str, Any]] = []
+    findings: list[Finding] = []
     scanned = set()
     for dependency in dependencies:
         name = str(dependency.get("name", "")).lower().replace("_", "-")
@@ -99,7 +119,7 @@ def advisories(
 
 def parse(
     report: dict[str, Any],
-) -> tuple[list[dict[str, Any]], set[str], str]:
+) -> tuple[list[Finding], set[str], str]:
     """Parses a Trivy report.
 
     Args:
@@ -115,7 +135,7 @@ def parse(
     results = report.get("Results")
     if not isinstance(results, list):
         raise GateError("Trivy report has no 'Results' list")
-    findings: list[dict[str, Any]] = []
+    findings: list[Finding] = []
     scanned = set()
     for result in results:
         for package in result.get("Packages", []) or []:
@@ -139,7 +159,7 @@ def parse(
     return findings, scanned, "trivy"
 
 
-def interpret(report: Any) -> tuple[list[dict[str, Any]], set[str], str]:
+def interpret(report: Any) -> tuple[list[Finding], set[str], str]:
     """Detects the scanner format and parses it.
 
     Args:

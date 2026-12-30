@@ -199,7 +199,8 @@ class Promotion(approval.Approval, rollout.Rollout):
             entry = self.entry(state, model)
             production = environment == status.PRODUCTION_ENVIRONMENT
             if production:
-                stored = entry["versions"][str(version)]["approval"]
+                track = entry["versions"][str(version)]
+                stored = track["approval"]  # pyright: ignore[reportTypedDictNotRequiredAccess]  # only an approved version reaches production, and approving stores it
                 self.store.promote(
                     model,
                     version,

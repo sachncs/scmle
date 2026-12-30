@@ -3,6 +3,7 @@
 import dataclasses
 import logging
 from typing import Any
+from typing import TypedDict
 
 import numpy
 
@@ -15,6 +16,20 @@ from scmle.evaluation.parameter_estimation.method import Method
 from scmle.evaluation.parameter_estimation.resampling import Bootstrap
 
 logger = logging.getLogger(__name__)
+
+
+class Reprior(TypedDict):
+    """A Bayesian fit's sensitivity to the prior precision.
+
+    Attributes:
+        status: `evaluated`.
+        method: The sensitivity method's name.
+        alternatives: The coefficient change under each alternative precision.
+    """
+
+    status: str
+    method: str
+    alternatives: list[dict[str, Any]]
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -40,7 +55,7 @@ class Perturbation:
     estimand: Estimand
     clusters: numpy.ndarray | None = None
 
-    def reprior(self, prior: Prior) -> dict[str, Any]:
+    def reprior(self, prior: Prior) -> Reprior:
         """Refits a Bayesian model under weaker and stronger prior precision.
 
         Args:

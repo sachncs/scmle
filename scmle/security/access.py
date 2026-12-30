@@ -25,9 +25,9 @@ import ipaddress
 import logging
 import threading
 import time
-from typing import Any
 from typing import ClassVar
 from typing import NoReturn
+from typing import TypedDict
 
 from scmle.contracts import errors
 from scmle.security import jwt
@@ -98,6 +98,18 @@ class Address:
             )
 
 
+class Body(TypedDict):
+    """The fixed, caller-safe error body of a refused request.
+
+    Attributes:
+        error: The error message.
+        category: The refusal's category.
+    """
+
+    error: str
+    category: str
+
+
 class DeniedError(errors.ScmleError):
     """A request was refused before it reached the model.
 
@@ -139,7 +151,7 @@ class DeniedError(errors.ScmleError):
         self.backoff = backoff
 
     @property
-    def body(self) -> dict[str, Any]:
+    def body(self) -> Body:
         """The fixed, caller-safe error body."""
         return {"error": self.message, "category": self.label}
 

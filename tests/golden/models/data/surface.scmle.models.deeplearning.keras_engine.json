@@ -119,9 +119,17 @@
    },
    "verdict": {
     "kind": "staticmethod",
-    "signature": "(losses: list[float]) -> dict[str, typing.Any]"
+    "signature": "(losses: list[float]) -> scmle.models.deeplearning.keras_engine.Verdict"
    }
   },
   "signature": "(hidden_sizes: tuple[int, ...] = (64,), dropout: float = 0.1, learning_rate: float = 0.001, l2: float = 1e-05, epochs: int = 100, batch_size: int = 128, patience: int = 10, validation_fraction: float = 0.1, random_state: int = 0) -> None"
+ },
+ "Verdict": {
+  "bases": [
+   "builtins.dict"
+  ],
+  "kind": "class",
+  "members": {},
+  "signature": "<no signature>"
  }
 }

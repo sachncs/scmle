@@ -25,6 +25,7 @@ import logging
 import math
 from typing import Any
 from typing import Self
+from typing import TypedDict
 
 import numpy
 import pandas
@@ -244,6 +245,22 @@ class Dictionary(Suspect):
         return out
 
 
+class Recoding(TypedDict):
+    """One sentinel code recoded to missing.
+
+    Attributes:
+        column: The column.
+        value: The code.
+        recoded: Cells recoded.
+        kind: The finding's kind.
+    """
+
+    column: str
+    value: float | str
+    recoded: int
+    kind: str
+
+
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Sentinels:
     """Sentinel findings and the cells they cover.
@@ -354,7 +371,7 @@ class Sentinels:
 
     def nullify(
         self, frame: pandas.DataFrame
-    ) -> tuple[pandas.DataFrame, list[dict[str, Any]]]:
+    ) -> tuple[pandas.DataFrame, list[Recoding]]:
         """Replaces reported codes by missing values and logs each recode.
 
         Args:
@@ -365,7 +382,7 @@ class Sentinels:
         """
         mask = self.coded(frame)
         out = frame.copy()
-        log = []
+        log: list[Recoding] = []
         for finding in self.findings:
             cells = mask[finding.column]
             column = out[finding.column]

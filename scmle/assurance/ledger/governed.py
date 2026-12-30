@@ -30,6 +30,7 @@ import json
 import logging
 from pathlib import Path
 from typing import Any
+from typing import TypedDict
 
 import numpy
 import pandas
@@ -482,6 +483,18 @@ class Explored:
         )
 
 
+class Agreement(TypedDict):
+    """The guarded answer for one column.
+
+    Attributes:
+        agreement: The estimate of the column's agreement.
+        origin: `train` or `holdout`, the set the value came from.
+    """
+
+    agreement: float
+    origin: str
+
+
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Replication:
     """The agreement queries a charter run asks on `C` under `thresholdout`.
@@ -600,7 +613,7 @@ class Replication:
         missing = numpy.isnan(values) | numpy.isnan(codes)
         return numpy.where(missing, UNDECIDED, agree)
 
-    def analyst(self, guard: thresholdout.Thresholdout) -> dict[str, Any]:
+    def analyst(self, guard: thresholdout.Thresholdout) -> dict[str, Agreement]:
         """Asks one agreement query per survivor column.
 
         Args:
@@ -609,7 +622,7 @@ class Replication:
         Returns:
             Column to its answered agreement and the set it came from.
         """
-        found: dict[str, Any] = {}
+        found: dict[str, Agreement] = {}
         for column in self.columns:
             answer = guard.query(functools.partial(self.score, column))
             found[column] = {"agreement": answer.value, "origin": answer.origin}

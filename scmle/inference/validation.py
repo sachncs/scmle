@@ -1,7 +1,7 @@
 """Schema validation of inference input against a bundle's contract."""
 
 import logging
-from typing import Any
+from typing import TypedDict
 
 import pandas
 
@@ -11,6 +11,18 @@ from scmle.contracts import errors
 logger = logging.getLogger(__name__)
 
 MAX_REPORTED_UNSEEN = 20
+
+
+class Facts(TypedDict):
+    """What one incoming row lacks or holds that training never saw.
+
+    Attributes:
+        missing: Feature columns that are null in the row.
+        unseen: Categorical column to the value never seen in training.
+    """
+
+    missing: list[str]
+    unseen: dict[str, str]
 
 
 class Validator:
@@ -63,7 +75,7 @@ class Validator:
             unseen=unseen,
         )
 
-    def describe(self, frame: pandas.DataFrame) -> list[dict[str, Any]]:
+    def describe(self, frame: pandas.DataFrame) -> list[Facts]:
         """Describes each row: its null features and its unseen categories.
 
         Args:

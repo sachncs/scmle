@@ -15,6 +15,7 @@ import dataclasses
 import logging
 from typing import Any
 from typing import ClassVar
+from typing import TypedDict
 
 import numpy
 from numpy.typing import ArrayLike
@@ -60,6 +61,22 @@ class Question:
         record = dataclasses.asdict(self)
         record["verdicts"] = list(self.verdicts)
         return record
+
+
+class Robust(TypedDict):
+    """An unknown whose plausible range never changes the decision.
+
+    Attributes:
+        slot: The slot's name.
+        low: Lowest plausible value.
+        high: Highest plausible value.
+        verdict: The rule preferred over the whole range.
+    """
+
+    slot: str
+    low: float
+    high: float
+    verdict: str
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -116,7 +133,7 @@ class Unknown:
     @staticmethod
     def ask(
         unknowns: Sequence["Unknown"], derivable: Collection[str] = ()
-    ) -> tuple[list[Question], list[dict[str, Any]]]:
+    ) -> tuple[list[Question], list[Robust]]:
         """Decides which unknowns need a question and which are robust.
 
         Args:
@@ -128,7 +145,7 @@ class Unknown:
             range leaves the verdict unchanged, with that verdict.
         """
         questions: list[Question] = []
-        robust: list[dict[str, Any]] = []
+        robust: list[Robust] = []
         for unknown in unknowns:
             if unknown.name in derivable:
                 continue

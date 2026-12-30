@@ -25,6 +25,7 @@ import sys
 import threading
 import time
 from typing import Any
+from typing import TypedDict
 import urllib.request
 
 from scmle.artifacts import bundle
@@ -191,7 +192,21 @@ def settings(environ: Mapping[str, str]) -> dict[str, Any]:
     }
 
 
-def cadence(environ: Mapping[str, str]) -> dict[str, Any]:
+class Cadence(TypedDict):
+    """How often the serving signals are written, and where.
+
+    Attributes:
+        path: The signals file, or None.
+        interval: Seconds between writes.
+        window: Seconds of the signal window.
+    """
+
+    path: str | None
+    interval: float
+    window: float
+
+
+def cadence(environ: Mapping[str, str]) -> Cadence:
     """Reads where and how often the evaluated signals are written.
 
     Args:

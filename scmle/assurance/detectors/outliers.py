@@ -24,7 +24,7 @@ from collections.abc import Callable
 from collections.abc import Mapping
 import dataclasses
 import logging
-from typing import Any
+from typing import TypedDict
 
 import numpy
 import pandas
@@ -59,6 +59,18 @@ class Pedigree:
 Contract = Callable[[pandas.DataFrame], pandas.Series]
 
 
+class Summary(TypedDict):
+    """The JSON summary of a triage.
+
+    Attributes:
+        counts: Rows per class.
+        tier: `attested` if any provenance was used, else `unverified`.
+    """
+
+    counts: dict[str, int]
+    tier: str
+
+
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Triage:
     """Class of every row.
@@ -84,7 +96,7 @@ class Triage:
         counted = self.classes.value_counts()
         return {name: int(counted.get(name, 0)) for name in CLASSES}
 
-    def summary(self) -> dict[str, Any]:
+    def summary(self) -> Summary:
         """Summarises the triage.
 
         Returns:

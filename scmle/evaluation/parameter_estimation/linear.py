@@ -2,6 +2,7 @@
 
 import logging
 from typing import Any
+from typing import TypedDict
 
 import numpy
 from scipy import optimize
@@ -15,6 +16,18 @@ from scmle.evaluation.parameter_estimation.method import Method
 from scmle.evaluation.parameter_estimation.report import Fit
 
 logger = logging.getLogger(__name__)
+
+
+class Convergence(TypedDict):
+    """How a closed-form fit converged.
+
+    Attributes:
+        converged: Whether the fit converged.
+        iterations: Iterations it took.
+    """
+
+    converged: bool
+    iterations: int
 
 
 class Linear(Method, kind="linear"):
@@ -102,7 +115,7 @@ class Linear(Method, kind="linear"):
     @staticmethod
     def solve(
         design: numpy.ndarray, values: numpy.ndarray
-    ) -> tuple[numpy.ndarray, dict[str, Any]]:
+    ) -> tuple[numpy.ndarray, Convergence]:
         """Solves the Gaussian likelihood using a full-rank normal equation.
 
         Args:

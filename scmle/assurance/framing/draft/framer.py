@@ -234,7 +234,7 @@ class Framer:
     ) -> tuple[
         dict[str, Any] | None,
         list[questions.Question],
-        list[dict[str, Any]],
+        list[questions.Robust],
     ]:
         """Profiles the baseline on `X` and asks for the unknown threshold.
 
@@ -251,7 +251,7 @@ class Framer:
         """
         profile = None
         asked: list[questions.Question] = []
-        robust: list[dict[str, Any]] = []
+        robust: list[questions.Robust] = []
         column = self.column
         if column and column in self.sample.columns and self.cost:
             profile = baseline.Selectivity.gauge(

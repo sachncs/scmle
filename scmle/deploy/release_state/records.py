@@ -2,7 +2,10 @@
 
 from collections.abc import Sequence
 import json
+import logging
 from typing import Any
+from typing import NotRequired
+from typing import TypedDict
 
 from scmle import durability
 from scmle.contracts import errors
@@ -11,6 +14,47 @@ from scmle.deploy import control
 from scmle.deploy.release_state import status
 from scmle.governance import deployment_ledger
 from scmle.governance import registry
+
+logger = logging.getLogger(__name__)
+
+
+class Track(TypedDict):
+    """One version's release state and how it got there.
+
+    Attributes:
+        state: The current release state's value.
+        history: Each move, with its `from` and `to` states, the time `at`
+            and the `reason`.
+        approval: The approval record, once the version is approved.
+    """
+
+    state: str
+    history: list[dict[str, str]]
+    approval: NotRequired[dict[str, Any]]
+
+
+class Entry(TypedDict):
+    """One model's entry in the state file.
+
+    Attributes:
+        versions: The track of each version, by version number as text.
+        environments: What runs in each environment, by its name.
+    """
+
+    versions: dict[str, Track]
+    environments: dict[str, dict[str, Any]]
+
+
+class Document(TypedDict):
+    """The release state file.
+
+    Attributes:
+        format: The file format (`status.STATE_FORMAT`).
+        models: Each model's entry, by model name.
+    """
+
+    format: int
+    models: dict[str, Entry]
 
 
 class Records:
@@ -35,7 +79,7 @@ class Records:
 
     # -- the state file --------------------------------------------------
 
-    def read(self) -> dict[str, Any]:
+    def read(self) -> Document:
         """Loads the state file (empty when new).
 
         Returns:
@@ -47,13 +91,14 @@ class Records:
         """
         path = self.store.root / status.STATE_FILE
         if not path.exists():
-            return {"format": status.STATE_FORMAT, "models": {}}
+            return Document(format=status.STATE_FORMAT, models={})
         state = json.loads(path.read_text(encoding="utf-8"))
         if state.get("format") != status.STATE_FORMAT:
+            logger.debug("refused a release state of another format")
             raise errors.ArtifactError("unsupported release state format")
-        return dict(state)
+        return Document(format=state["format"], models=state["models"])
 
-    def write(self, state: dict[str, Any]) -> None:
+    def write(self, state: Document) -> None:
         """Writes the state atomically.
 
         Args:
@@ -64,7 +109,7 @@ class Records:
             json.dumps(state, indent=2, sort_keys=True).encode("utf-8"),
         )
 
-    def entry(self, state: dict[str, Any], model: str) -> dict[str, Any]:
+    def entry(self, state: Document, model: str) -> Entry:
         """Returns the model's entry in ``state``, creating it when absent.
 
         Args:
@@ -75,10 +120,9 @@ class Records:
         Returns:
             The entry, holding the model's `versions` and `environments`.
         """
-        entry: dict[str, Any] = state["models"].setdefault(
-            model, {"versions": {}, "environments": {}}
+        return state["models"].setdefault(
+            model, Entry(versions={}, environments={})
         )
-        return entry
 
     def lookup(self, model: str, version: int) -> status.State:
         """Returns the release state of a registered version.
@@ -140,7 +184,7 @@ class Records:
 
     def move(
         self,
-        entry: dict[str, Any],
+        entry: Entry,
         version: int,
         target: status.State,
         reason: str,
@@ -156,7 +200,7 @@ class Records:
             current: The state the version is in, recorded as the origin.
         """
         record = entry["versions"].setdefault(
-            str(version), {"state": current.value, "history": []}
+            str(version), Track(state=current.value, history=[])
         )
         record["history"].append(
             {

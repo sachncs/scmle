@@ -9,6 +9,7 @@ most so the cause can be inspected.
 import dataclasses
 import logging
 from typing import Any
+from typing import TypedDict
 
 import numpy
 import pandas
@@ -114,6 +115,18 @@ class Odds:
             "sample sizes and clipped; descriptive, on the capped sample; "
             "weights for a bundle are estimated by tilt",
         }
+
+
+class Distance(TypedDict):
+    """How separable the two sets are on one feature.
+
+    Attributes:
+        feature: The feature.
+        distance: Its distance between the sets, in [0, 1].
+    """
+
+    feature: str
+    distance: float
 
 
 class Adversary(diagnostics.Diagnostic):
@@ -296,7 +309,7 @@ class Adversary(diagnostics.Diagnostic):
         old: pandas.DataFrame,
         new: pandas.DataFrame,
         inputs: diagnostics.Input,
-    ) -> list[dict[str, Any]]:
+    ) -> list[Distance]:
         """Ranks features by how separable the two sets are on that feature.
 
         Numeric features use `2 * |AUC - 0.5|` of the single feature as a

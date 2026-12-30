@@ -289,7 +289,7 @@ class Server(abc.ABC):
         )
         return response
 
-    def enforce(self, rows: list[dict[str, Any]]) -> None:
+    def enforce(self, rows: list[validation.Facts]) -> None:
         """Applies the null and unseen-category policies to scored rows.
 
         Args:

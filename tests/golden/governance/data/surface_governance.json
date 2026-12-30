@@ -852,12 +852,19 @@
     ],
     "methods": {
      "compose": "method (self) -> dict[str, typing.Any]",
-     "distill": "staticmethod (row_ids: list[typing.Any]) -> dict[str, typing.Any]",
+     "distill": "staticmethod (row_ids: list[typing.Any]) -> scmle.governance.ledger.Distilled",
      "evaluated": "property",
      "itemize": "method (self) -> list[collections.abc.Mapping[str, object]]",
      "observe": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(*, split: scmle.data.splitting.splitters.partitions.Split, trials: collections.abc.Sequence[scmle.contracts.experiments.Trial], opens: int = 1, threshold: bool = False) -> None"
+   },
+   "Distilled": {
+    "bases": [
+     "dict"
+    ],
+    "methods": {},
+    "signature": null
    }
   },
   "constants": {},

@@ -26,6 +26,7 @@ import threading
 import time
 from typing import Any
 from typing import ClassVar
+from typing import TypedDict
 import uuid
 
 from scmle.contracts import errors
@@ -70,6 +71,24 @@ class DeadlineError(errors.ScmleError):
     """The request exceeded its time limit."""
 
     category = "timeout"
+
+
+class Snapshot(TypedDict):
+    """The readiness state `/readyz` reports.
+
+    Attributes:
+        ready: Whether verify, load and warm-up all finished.
+        phase: The current phase's name.
+        completed: Seconds since start at which each step completed.
+        notes: Per-step notes.
+        reason: The failure reason, or None unless failed.
+    """
+
+    ready: bool
+    phase: str
+    completed: dict[str, float]
+    notes: dict[str, str]
+    reason: str | None
 
 
 class Readiness:
@@ -151,7 +170,7 @@ class Readiness:
         with self.lock:
             return self.phase is Phase.READY
 
-    def snapshot(self) -> dict[str, Any]:
+    def snapshot(self) -> Snapshot:
         """Reports the state for `/readyz`.
 
         Returns:

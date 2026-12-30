@@ -24,6 +24,7 @@ import json
 import pathlib
 import sys
 from typing import Any
+from typing import TypedDict
 
 from scmle.contracts import errors
 from scmle.contracts import signing
@@ -75,9 +76,23 @@ def statement(
     }
 
 
+class Envelope(TypedDict):
+    """A statement wrapped with its signature.
+
+    Attributes:
+        statement: The signed statement.
+        algorithm: The signature algorithm.
+        signature: The signature, or None when no key could be resolved.
+    """
+
+    statement: Mapping[str, Any]
+    algorithm: str
+    signature: str | None
+
+
 def envelope(
     body: Mapping[str, Any], signing_key: str | bytes | None
-) -> dict[str, Any]:
+) -> Envelope:
     """Wraps a statement with its signature; unsigned without a key.
 
     Args:
@@ -182,7 +197,7 @@ def stamp(
     builder: str,
     base_image: str,
     signing_key: str | bytes | None,
-) -> dict[str, Any]:
+) -> Envelope:
     """Writes `provenance.json` for a packaged service folder.
 
     The materials are those files of `MATERIAL_FILES` that exist in the folder.
@@ -252,7 +267,7 @@ def bind(
     image_digest: str,
     base_image_lock: Mapping[str, str],
     signing_key: str | bytes | None,
-) -> dict[str, Any]:
+) -> Envelope:
     """Writes `image-attestation.json`, binding an image to its provenance.
 
     Args:

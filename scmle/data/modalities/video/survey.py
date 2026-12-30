@@ -215,6 +215,7 @@ class Survey:
         )
         findings = self.synchronization()
         findings.extend(self.drift(formats, codecs, dimensions))
+        temporal = self.timeline()
         profile = {
             "formats": formats,
             "codecs": codecs,
@@ -228,9 +229,8 @@ class Survey:
             ),
             "label_counts": labels,
             "conflicting_label_groups": list(conflicts),
+            "temporal": temporal,
         }
-        temporal = self.timeline()
-        profile["temporal"] = temporal
         if temporal["status"] == "mixed":
             findings.append(
                 Curation.flaw(

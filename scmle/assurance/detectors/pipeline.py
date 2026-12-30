@@ -199,7 +199,7 @@ class Findings:
     order: tuple[str, ...]
     results: Mapping[str, Any]
     status: Mapping[str, Mapping[str, certificates.Authority]]
-    log: tuple[dict[str, Any], ...]
+    log: tuple[sentinels.Recoding, ...]
     skipped: Mapping[str, str]
 
     @classmethod

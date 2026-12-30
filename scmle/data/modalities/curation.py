@@ -9,6 +9,7 @@ import random
 from typing import Any
 from typing import ClassVar
 from typing import Self
+from typing import TypedDict
 
 from scmle.contracts import data
 from scmle.contracts import errors
@@ -39,6 +40,20 @@ DATASHEET = records.Spelling(
     renames={"sample_count": "samples", "intended_use": "use"}, groups=DIGESTS
 )
 """The dataset card's stored single-word keys."""
+
+
+class Conflict(TypedDict):
+    """One item that sources label differently.
+
+    Attributes:
+        identity: The item's identity.
+        sources: The sources that labelled it, sorted.
+        labels: The label buckets they gave, sorted.
+    """
+
+    identity: str
+    sources: list[str]
+    labels: list[str]
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -170,7 +185,7 @@ class Curation:
     def conflict(
         cls,
         items: Iterable[tuple[str, str, Any]],
-    ) -> tuple[dict[str, object], ...]:
+    ) -> tuple[Conflict, ...]:
         """Returns duplicate identities carrying more than one known label.
 
         Each item contains an identity, source, and optional label.
@@ -194,7 +209,7 @@ class Curation:
             )
             record["sources"].add(source)
             record["labels"].add(cls.bucket(label))
-        conflicts: list[dict[str, object]] = [
+        conflicts: list[Conflict] = [
             {
                 "identity": identity,
                 "sources": sorted(record["sources"]),
