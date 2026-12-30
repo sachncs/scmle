@@ -16,7 +16,6 @@ import numpy
 from scmle.contracts import errors
 from scmle.contracts import modalities
 from scmle.data.modalities import audio
-from scmle.data.modalities import curation
 from scmle.pipeline.kinds import prepared
 
 if TYPE_CHECKING:
@@ -100,6 +99,7 @@ class Audio(prepared.Preparer):
     """
 
     modality = modalities.Modality.AUDIO
+    dataset: audio.Dataset
 
     def __init__(self, dataset: audio.Dataset) -> None:
         """Binds an immutable audio dataset.
@@ -118,14 +118,6 @@ class Audio(prepared.Preparer):
     def samples(self) -> tuple[audio.Sample, ...]:
         """The audio samples in the dataset."""
         return self.dataset.samples
-
-    def curate(self) -> curation.Curation:
-        """Builds codec, signal shape, duration, and label evidence.
-
-        Returns:
-            The curation report for the dataset.
-        """
-        return self.dataset.curate()
 
     def split(self, seed: int) -> prepared.Partitions:
         """Splits by speaker/session group.

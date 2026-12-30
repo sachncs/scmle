@@ -51,6 +51,7 @@ if TYPE_CHECKING:
     from sklearn.linear_model import LogisticRegression
 
     from scmle.data.modalities import curation
+    from scmle.data.modalities import document
     from scmle.explainability import quality
 
 logger = logging.getLogger(__name__)
@@ -169,6 +170,21 @@ class Preparer(dossier.Curator):
     """Polymorphic boundary between a dataset family and the kinds path."""
 
     modality: ClassVar[modalities.ModalityIdentity]  # pyright: ignore[reportIncompatibleMethodOverride]  # each adapter sets a class attribute, which satisfies the abstract Curator.modality property
+    dataset: Any
+    """The dataset the adapter wraps; the default `curate` asks it for its
+    curation report."""
+
+    def curate(self) -> curation.Curation | document.Curation:
+        """Builds the wrapped dataset's own curation report.
+
+        An adapter whose dataset does not build its own report, or that adds
+        evidence of its own, overrides this.
+
+        Returns:
+            The report `self.dataset.curate()` builds.
+        """
+        report: curation.Curation | document.Curation = self.dataset.curate()
+        return report
 
     @abc.abstractmethod
     def split(self, seed: int) -> Partitions:

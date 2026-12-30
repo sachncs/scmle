@@ -96,7 +96,6 @@ def test_a_fairness_flag_comes_with_counts_and_prevalence_and_decides_nothing():
 def test_the_core_leaves_a_new_family_semantics_to_its_adapter():
     # Enforces website/src/pages/docs/extensions.astro:8.
     assert prepared.Preparer.__abstractmethods__ == {
-        "curate",
         "digest",
         "features",
         "label",

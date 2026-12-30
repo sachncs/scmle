@@ -159,6 +159,7 @@ class Tiles(prepared.Preparer):
     """
 
     modality = modalities.Modality.RASTER
+    dataset: tuple[geospatial.Tile, ...]
 
     def __init__(
         self,

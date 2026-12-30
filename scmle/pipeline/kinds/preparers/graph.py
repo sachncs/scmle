@@ -11,7 +11,6 @@ import numpy
 
 from scmle.contracts import errors
 from scmle.contracts import modalities
-from scmle.data.modalities import curation
 from scmle.data.modalities import graph
 from scmle.pipeline.kinds import prepared
 from scmle.pipeline.kinds.preparers import scoring
@@ -214,6 +213,7 @@ class Graph(prepared.Preparer):
     """
 
     modality = modalities.Modality.GRAPH
+    dataset: graph.Dataset
 
     def __init__(self, dataset: graph.Dataset) -> None:
         """Binds a validated graph with declared node features.
@@ -232,14 +232,6 @@ class Graph(prepared.Preparer):
     def samples(self) -> tuple[graph.Node, ...]:
         """The canonical graph nodes."""
         return self.dataset.nodes
-
-    def curate(self) -> curation.Curation:
-        """Builds topology, feature, and label evidence.
-
-        Returns:
-            The curation report for the graph.
-        """
-        return self.dataset.curate()
 
     def split(self, seed: int) -> prepared.Partitions:
         """Splits nodes inductively and retains partition-local edge evidence.

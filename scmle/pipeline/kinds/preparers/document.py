@@ -31,6 +31,7 @@ class Document(prepared.Preparer):
     """
 
     modality = modalities.Modality.DOCUMENT
+    dataset: document.Dataset
 
     def __init__(self, dataset: document.Dataset) -> None:
         """Binds an immutable document dataset.
@@ -49,14 +50,6 @@ class Document(prepared.Preparer):
     def samples(self) -> tuple[document.Sample, ...]:
         """The document samples in the dataset."""
         return self.dataset.samples
-
-    def curate(self) -> document.Curation:
-        """Builds document profiling and label evidence.
-
-        Returns:
-            The curation report for the dataset.
-        """
-        return self.dataset.curate()
 
     def split(self, seed: int) -> prepared.Partitions:
         """Splits by document identity to prevent chunk leakage.

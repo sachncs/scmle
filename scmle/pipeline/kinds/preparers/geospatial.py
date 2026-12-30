@@ -63,6 +63,7 @@ class Geospatial(prepared.Preparer):
     """
 
     modality = modalities.Modality.GEOSPATIAL
+    dataset: geospatial.Dataset
 
     def __init__(
         self, dataset: geospatial.Dataset, block_size: float | None = None
@@ -150,9 +151,7 @@ class Geospatial(prepared.Preparer):
                     )
                 )
         return dataclasses.replace(
-            report,
-            profile=profile,
-            findings=tuple(findings),
+            report, profile=profile, findings=tuple(findings)
         )
 
     def split(self, seed: int) -> prepared.Partitions:

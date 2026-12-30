@@ -10,7 +10,6 @@ import numpy
 
 from scmle.contracts import errors
 from scmle.contracts import modalities
-from scmle.data.modalities import curation
 from scmle.data.modalities import image
 from scmle.models import images
 from scmle.pipeline.kinds import prepared
@@ -35,6 +34,7 @@ class Image(prepared.Preparer):
     """
 
     modality = modalities.Modality.IMAGE
+    dataset: image.Dataset
 
     def __init__(self, dataset: image.Dataset) -> None:
         """Binds an immutable image dataset.
@@ -53,14 +53,6 @@ class Image(prepared.Preparer):
     def samples(self) -> tuple[image.Sample, ...]:
         """The image samples in the dataset."""
         return self.dataset.samples
-
-    def curate(self) -> curation.Curation:
-        """Builds image dimension, encoding, duplicate, and label evidence.
-
-        Returns:
-            The curation report for the dataset.
-        """
-        return self.dataset.curate()
 
     def split(self, seed: int) -> prepared.Partitions:
         """Splits by capture group to prevent identity leakage.

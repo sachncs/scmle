@@ -293,3 +293,11 @@ def test_curation_is_signed_on_the_kinds_path(tmp_path):
     assert loaded.samples == 10
     with pytest.raises(errors.InputError, match="signature"):
         dossier.Curation.load(made.path, "another-key")
+
+
+def test_a_preparer_wrapping_a_dataset_inherits_its_curation():
+    """`Preparer.curate` returns the wrapped dataset's own report."""
+    adapter = scmle.pipeline.kinds.preparers.document.Document(corpus(10))
+
+    assert "curate" not in vars(type(adapter))
+    assert adapter.curate() == adapter.dataset.curate()

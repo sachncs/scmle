@@ -11,7 +11,6 @@ import numpy
 
 from scmle.contracts import errors
 from scmle.contracts import modalities
-from scmle.data.modalities import curation
 from scmle.data.modalities import video
 from scmle.pipeline.kinds import prepared
 
@@ -77,6 +76,7 @@ class Footage(prepared.Preparer):
     """
 
     modality = modalities.Modality.VIDEO
+    dataset: video.Dataset
 
     def __init__(
         self,
@@ -119,14 +119,6 @@ class Footage(prepared.Preparer):
     def samples(self) -> tuple[video.Sample, ...]:
         """The video samples in the dataset."""
         return self.dataset.samples
-
-    def curate(self) -> curation.Curation:
-        """Builds encoding, shape, timing, and label evidence.
-
-        Returns:
-            The curation report for the dataset.
-        """
-        return self.dataset.curate()
 
     def split(self, seed: int) -> prepared.Partitions:
         """Splits by subject/session/camera group, or by time with a cutoff.
