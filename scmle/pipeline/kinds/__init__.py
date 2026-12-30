@@ -136,7 +136,7 @@ EXPERIMENTAL = (
         ),
         (
             "experimental tabular FT-Transformer only",
-            "requires explicit models.experimental_models opt-in",
+            "requires explicit models.experimental opt-in",
             ("not a text, image, audio, video, or multimodal transformer"),
             "no production support guarantee",
         ),
@@ -161,7 +161,7 @@ EXPERIMENTAL = (
                 "experimental tabular numeric representation plus "
                 "supervised head only"
             ),
-            "requires explicit models.experimental_models opt-in",
+            "requires explicit models.experimental opt-in",
             ("not a text, image, audio, video, graph, or multimodal JEPA"),
             "no production support guarantee",
         ),

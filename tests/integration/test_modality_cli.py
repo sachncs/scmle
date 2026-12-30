@@ -2,7 +2,7 @@
 
 Each kind reads its source through `kinds.KINDS`, and every kind but
 tabular is experimental, so the run's `--config` file opts the task's
-automatic candidates in (`models.experimental_models`). A kind whose
+automatic candidates in (`models.experimental`). A kind whose
 optional library or program is missing skips, naming it.
 """
 
