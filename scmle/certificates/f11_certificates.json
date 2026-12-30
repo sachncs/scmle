@@ -641,7 +641,7 @@
         "rate": 0.001,
         "upper": 0.0031445178378896837
       },
-      "code_hash": "729b28b4da92b3b0539b1255c317774764668774918c6695a149754d6633dccb",
+      "code_hash": "69ddc946912243a38db6cfdf8b76ed626f416da283d8cbdd345251e35d62a418",
       "false_rollback": {
         "rate": 0.0005,
         "rollbacks": 1,
@@ -667,7 +667,7 @@
       "promote_bound": 0.0338,
       "replicates": 2000,
       "rollback_bound": 0.0169,
-      "seconds": 91.4,
+      "seconds": 128.1,
       "seeds": [
         0,
         2000
