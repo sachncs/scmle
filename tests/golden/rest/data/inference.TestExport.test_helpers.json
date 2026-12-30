@@ -7,7 +7,7 @@
   false,
   {
    "error": "ArtifactError",
-   "message": "ONNX export cannot express the function transformer 'log1p'; scmle.deploy.packaging.scaffold(bundle, directory) packages any model as a ready-to-run service instead"
+   "message": "ONNX export cannot express the function transformer 'log1p'; scmle.deploy.packaging.Service.scaffold(bundle, directory) packages any model as a ready-to-run service instead"
   }
  ],
  "constants": {
@@ -165,6 +165,6 @@
  "unwrap": "Pipeline",
  "unwrap_bad": {
   "error": "ArtifactError",
-  "message": "ONNX export is not supported for object; scmle.deploy.packaging.scaffold(bundle, directory) packages any model as a ready-to-run service instead"
+  "message": "ONNX export is not supported for object; scmle.deploy.packaging.Service.scaffold(bundle, directory) packages any model as a ready-to-run service instead"
  }
 }

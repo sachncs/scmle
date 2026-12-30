@@ -40,7 +40,7 @@ WRAPPERS = (
     resampling.Density,
 )
 SCAFFOLD = (
-    "scmle.deploy.packaging.scaffold(bundle, directory) packages any "
+    "scmle.deploy.packaging.Service.scaffold(bundle, directory) packages any "
     "model as a ready-to-run service instead"
 )
 """What every refusal suggests in place of an ONNX export."""

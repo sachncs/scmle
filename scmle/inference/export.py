@@ -100,8 +100,8 @@ class Runtime:
             logger.debug("refusing an ONNX export: the extra is missing")
             raise errors.ArtifactError(
                 f"ONNX export: {HINT}; "
-                "scmle.deploy.packaging.scaffold(bundle, directory) packages "
-                "any model as a ready-to-run service without it"
+                "scmle.deploy.packaging.Service.scaffold(bundle, directory) "
+                "packages any model as a ready-to-run service without it"
             ) from error
         return cls(convert=convert, runtime=runtime)
 
