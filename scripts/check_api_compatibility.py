@@ -233,7 +233,7 @@ EXTENSION_SURFACES = {
     ),
     "scmle.workflow.schedule": (schedule, ("Scheduler", "Tick")),
     "scmle.pipeline.kinds": (kinds, ("Kind", "Tabular")),
-    "scmle.pipeline.kinds.rows": (rows, ("Cohorts", "Rows", "unite")),
+    "scmle.pipeline.kinds.rows": (rows, ("Cohorts", "Forest", "Rows")),
     "scmle.pipeline.kinds.media": (media, ("Description", "Media")),
     "scmle.pipeline.kinds.audio": (audio, ("Audio",)),
     "scmle.pipeline.kinds.document": (document, ("Document",)),

@@ -23,7 +23,7 @@ override = "none; the unit check runs only when the ingest plan sets unit, and r
 variables = ["unit", "target_table", "tolerances.key", "tolerances.null", "tolerances.link", "queries", "scanned", "seconds", "features", "reconcile", "reconciliation", "store", "cardinality"]
 
 [policy.checkpoints]
-site = "scmle.pipeline.orchestrator:Orchestrator.consult"
+site = "scmle.pipeline.orchestrator:Conductor.consult"
 error = "BlockedError"
 claim = "C8"
 passes = "Every checkpoint registered for the completed stage's state approves its review."
@@ -41,7 +41,7 @@ override = "Set leakage_policy to 'warn' (the default), which logs warnings inst
 variables = ["leakage"]
 
 [admissibility.quarantine_all]
-site = "scmle.pipeline.stages.admission:Admission.qualify"
+site = "scmle.pipeline.stages.admission:Quarantine.qualify"
 error = "BlockedError"
 claim = "C2"
 passes = "At least one feature of the feature plan is not quarantined by admissibility."
@@ -565,7 +565,7 @@ override = "none; add data over more places or lower validation.folds."
 variables = ["validation.folds", "validation.seed", "data.target", "STEPS"]
 
 [split.cohorts.purge]
-site = "scmle.pipeline.kinds.rows:purge"
+site = "scmle.pipeline.kinds.rows:Cohorts.purge"
 error = "BlockedError"
 claim = "C2, C5"
 passes = "Under a time-ordered split of a non-tabular kind's rows, dropping the development rows whose cohort (copies, near-copies, chunks of one document, a declared group with validation.entities unseen) has a held-out row leaves development rows and leaves every fold a training and a validation row."

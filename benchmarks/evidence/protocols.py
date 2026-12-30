@@ -1574,7 +1574,7 @@ class Journal(Model):
 
 
 ENGINE = "scmle.pipeline.engine:Pipeline.advance"
-ORCHESTRATOR = "scmle.pipeline.orchestrator:Orchestrator.consult"
+ORCHESTRATOR = "scmle.pipeline.orchestrator:Conductor.consult"
 ERASURE = "scmle.api.erasure.erasures:Erasure.execute"
 
 
