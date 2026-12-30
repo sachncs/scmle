@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from collections.abc import Sequence
+import logging
 import math
 from typing import Any
 
@@ -13,6 +14,8 @@ from scmle.governance import deployment_ledger
 from scmle.governance import escalation
 from scmle.governance.loop import contest
 from scmle.governance.loop import terms
+
+logger = logging.getLogger(__name__)
 
 
 class Intake(contest.Contest):
@@ -91,7 +94,10 @@ class Intake(contest.Contest):
         )
         self.batch += 1
         self.save()
-        return terms.Observation(self.batch - 1, routing, actions)
+        logger.debug("observed batch %d of %d cases", self.batch - 1, size)
+        return terms.Observation(
+            batch=self.batch - 1, routing=routing, actions=actions
+        )
 
     def pend(
         self,
@@ -127,7 +133,7 @@ class Intake(contest.Contest):
             "covered": {},
             "challenger_losses": {},
         }
-        self.batches.append(terms.jsonify(record))
+        self.batches.append(self.jsonify(record))
 
     def route(
         self, frame: pandas.DataFrame, decisions: Sequence[Any]
@@ -155,13 +161,13 @@ class Intake(contest.Contest):
                 if "set_size" in frame
                 else numpy.ones(len(frame))
             )
-            score = escalation.ambiguity(sizes, novel)
+            score = escalation.Routing.ambiguity(sizes, novel)
         high = numpy.isin(
             numpy.asarray(decisions, dtype=object),
             list(self.policy.critical),
         )
         blocked = (novel | under) & high
-        routing = escalation.route(
+        routing = escalation.Routing.route(
             score, self.tau, self.policy.escalation, self.halted, blocked
         )
         return novel, score, blocked, routing
@@ -180,8 +186,6 @@ class Intake(contest.Contest):
         if name in frame:
             return numpy.asarray(frame[name], dtype=bool)
         return numpy.zeros(len(frame), dtype=bool)
-
-    # ---------------------------------------------------------------- mature
 
     def mature(
         self,

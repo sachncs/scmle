@@ -123,8 +123,8 @@ def test_review_fails_closed_for_blocked_or_failed_claims():
     assert not blocked.accepted("abc1234", (review.Kind.METRIC,), "release-key")
 
     failed_claim = claim(review.Kind.METRIC, "metric.roc_auc")
-    failed_claim = review.Recomputation(
-        **{**failed_claim.encode(), "passed": False}
+    failed_claim = review.Recomputation.decode(
+        {**failed_claim.encode(), "passed": False}
     )
     failed_record = {
         **make_review().encode(),

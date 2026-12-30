@@ -4,16 +4,22 @@ from collections.abc import Callable
 from collections.abc import Mapping
 import datetime
 import json
+import logging
 import math
 from pathlib import Path
 from typing import Any
 
+import numpy
+
+from scmle.contracts import errors
 from scmle.decision import anytime
 from scmle.governance import deployment_ledger
 from scmle.governance import never_list
 from scmle.governance.loop import terms
 from scmle.monitoring import labels
 from scmle.monitoring import sequential_tests
+
+logger = logging.getLogger(__name__)
 
 
 class Memory:
@@ -31,7 +37,7 @@ class Memory:
     ) -> None:
         """Builds a loop from parts that `Loop.open` assembles.
 
-        Hooks the guard's ``on_write`` callback to `save` and creates
+        Hooks the guard's `observer` callback to `save` and creates
         the monitors. It does not load the saved state; `Loop.open` does.
 
         Args:
@@ -119,6 +125,31 @@ class Memory:
             tests["coverage_test"] = self.test
         return tests
 
+    @classmethod
+    def jsonify(cls, value: Any) -> Any:
+        """Converts numpy scalars and arrays inside a structure for JSON.
+
+        Args:
+            value: A scalar, array, dict, list or tuple, possibly nested.
+
+        Returns:
+            The structure with numpy arrays as lists, numpy scalars as Python
+            values, tuples as lists, dict keys as strings and non-finite
+            Python floats (also those inside arrays) as None. A non-finite
+            numpy scalar is returned as the Python float, not None.
+        """
+        if isinstance(value, numpy.ndarray):
+            return [cls.jsonify(item) for item in value.tolist()]
+        if isinstance(value, numpy.generic):
+            return value.item()
+        if isinstance(value, dict):
+            return {str(k): cls.jsonify(v) for k, v in value.items()}
+        if isinstance(value, list | tuple):
+            return [cls.jsonify(v) for v in value]
+        if isinstance(value, float) and not math.isfinite(value):
+            return None
+        return value
+
     @property
     def statefile(self) -> Path:
         """The state file."""
@@ -167,18 +198,28 @@ class Memory:
         }
         temporary = self.statefile.with_suffix(".tmp")
         temporary.write_text(
-            json.dumps(terms.jsonify(state), sort_keys=True),
+            json.dumps(self.jsonify(state), sort_keys=True),
             encoding="utf-8",
             newline="\n",
         )
         temporary.replace(self.statefile)
 
     def restore(self) -> None:
-        """Reads the state file; halts if it does not match the ledger."""
+        """Reads the state file; halts if it does not match the ledger.
+
+        Raises:
+            ArtifactError: If the state file is not at the current version.
+        """
         if not self.statefile.exists():
             self.frozen = self.ledger.halted
             return
         state = json.loads(self.statefile.read_text(encoding="utf-8"))
+        if state.get("version") != terms.STATE_VERSION:
+            logger.debug("refused a loop state file at another version")
+            raise errors.ArtifactError(
+                f"{terms.STATE_FILE} is at version {state.get('version')!r}; "
+                f"this build reads only version {terms.STATE_VERSION}"
+            )
         if state["ledger_head"] != self.ledger.head:
             self.frozen = True
             self.reason = terms.HALT_STATE
@@ -189,7 +230,7 @@ class Memory:
         self.reason = state["halt_reason"]
         self.naive_flag = state["naive_flag"]
         self.calibrated = state["calibrated"]
-        self.feedback = state.get("feedback")
+        self.feedback = state["feedback"]
         self.rollbacks = state["consecutive_rollbacks"]
         self.escalation = dict(state["escalation_batch"])
         self.queue = list(state["queue"])
@@ -234,6 +275,7 @@ class Memory:
             self.ledger.verify()
         except deployment_ledger.MisuseError:
             # handled: loop halted with reason; returns False
+            logger.warning("ledger verification failed; the loop halts")
             self.frozen = True
             self.reason = terms.HALT_LEDGER
             return False

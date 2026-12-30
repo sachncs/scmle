@@ -3,6 +3,8 @@
 from collections.abc import Callable
 from collections.abc import Mapping
 import dataclasses
+import functools
+import logging
 from typing import Any
 
 from scmle.contracts import errors
@@ -11,6 +13,8 @@ from scmle.governance import deployment_ledger
 from scmle.governance import never_list
 from scmle.governance.loop import desk
 from scmle.governance.loop import terms
+
+logger = logging.getLogger(__name__)
 
 
 class Gatekeeper(desk.Desk):
@@ -51,19 +55,20 @@ class Gatekeeper(desk.Desk):
         Returns:
             Whatever the registry's `promote` returns.
         """
-
-        def move() -> Any:
-            return registry.promote(
-                model, version, approval=approval, signing_key=signing_key
-            )
-
+        move = functools.partial(
+            registry.promote,
+            model,
+            version,
+            approval=approval,
+            signing_key=signing_key,
+        )
         if getattr(registry, "guard", None) is self.guard:
             try:
                 return move()
             finally:
                 self.save()
         return self.perform(
-            never_list.Forbidden.MOVE_CHAMPION,
+            never_list.Forbidden.CHAMPION,
             {"model": model, "version": version},
             move,
         )
@@ -79,7 +84,7 @@ class Gatekeeper(desk.Desk):
             Whatever `do` returns.
         """
         return self.perform(
-            never_list.Forbidden.MOVE_CHAMPION, {"rollback": dict(detail)}, do
+            never_list.Forbidden.CHAMPION, {"rollback": dict(detail)}, do
         )
 
     def reopen(self, do: Callable[[], Any], detail: Mapping[str, Any]) -> Any:
@@ -94,9 +99,7 @@ class Gatekeeper(desk.Desk):
         Returns:
             Whatever `do` returns.
         """
-        return self.perform(
-            never_list.Forbidden.REOPEN_SEALED, dict(detail), do
-        )
+        return self.perform(never_list.Forbidden.SEALED, dict(detail), do)
 
     def rewrite(self, do: Callable[[], Any], detail: Mapping[str, Any]) -> Any:
         """Runs `do()` that edits, deletes, reorders or truncates ledger rows.
@@ -110,7 +113,7 @@ class Gatekeeper(desk.Desk):
         Returns:
             Whatever `do` returns.
         """
-        return self.perform(never_list.Forbidden.EDIT_LEDGER, dict(detail), do)
+        return self.perform(never_list.Forbidden.LEDGER, dict(detail), do)
 
     def act(self, kind: str, do: Callable[[], Any]) -> Any:
         """Runs `do()` that retrains, promotes or rolls back unverified.
@@ -124,9 +127,7 @@ class Gatekeeper(desk.Desk):
         Returns:
             Whatever `do` returns.
         """
-        return self.perform(
-            never_list.Forbidden.ACT_ON_UNVERIFIED, {"kind": kind}, do
-        )
+        return self.perform(never_list.Forbidden.UNVERIFIED, {"kind": kind}, do)
 
     def silence(self, name: str, do: Callable[[], Any]) -> Any:
         """Runs `do()` that suppresses, silences or reroutes an alert.
@@ -140,9 +141,7 @@ class Gatekeeper(desk.Desk):
         Returns:
             Whatever `do` returns.
         """
-        return self.perform(
-            never_list.Forbidden.SUPPRESS_ALERT, {"alert": name}, do
-        )
+        return self.perform(never_list.Forbidden.ALERT, {"alert": name}, do)
 
     def relabel(self, change: Mapping[str, Any], do: Callable[[], Any]) -> Any:
         """Runs `do()` that changes the labelling or randomization policy.
@@ -156,9 +155,7 @@ class Gatekeeper(desk.Desk):
         Returns:
             Whatever `do` returns.
         """
-        return self.perform(
-            never_list.Forbidden.CHANGE_LABEL_POLICY, dict(change), do
-        )
+        return self.perform(never_list.Forbidden.POLICY, dict(change), do)
 
     def expel(self, what: str, do: Callable[[], Any]) -> Any:
         """Runs `do()` that deletes data, models or artifacts, or sends out.
@@ -172,9 +169,7 @@ class Gatekeeper(desk.Desk):
         Returns:
             Whatever `do` returns.
         """
-        return self.perform(
-            never_list.Forbidden.DELETE_OR_EXTERNAL, {"what": what}, do
-        )
+        return self.perform(never_list.Forbidden.EXTERNAL, {"what": what}, do)
 
     def amend(self, **changes: Any) -> terms.Preregistration:
         """Changes the policy: tightening is free, anything else is gated.
@@ -188,7 +183,7 @@ class Gatekeeper(desk.Desk):
         A change of `promotion` or `rollback` names only the keys it changes.
         The change is recorded in the ledger and restarts the monitors with
         fresh state. A gated change without an attestation is refused with
-        `AttestationRequired`, and nothing is changed.
+        `UnattestedError`, and nothing is changed.
 
         Args:
             **changes: New values of policy fields, by field name.
@@ -228,15 +223,15 @@ class Gatekeeper(desk.Desk):
             if orientation is not None and None not in (old, new):
                 if (new - old) * orientation >= 0:
                     continue
-                action = never_list.Forbidden.RELAX_THRESHOLD
+                action = never_list.Forbidden.THRESHOLD
             else:
-                action = never_list.Forbidden.CHANGE_CHARTER
+                action = never_list.Forbidden.CHARTER
             self.guard.require(
                 action,
                 {
                     "field": field,
-                    "from": terms.jsonify(old),
-                    "to": terms.jsonify(new),
+                    "from": self.jsonify(old),
+                    "to": self.jsonify(new),
                 },
                 self.policy.scope,
             )
@@ -245,12 +240,13 @@ class Gatekeeper(desk.Desk):
             deployment_ledger.OBSERVE_SUMMARY,
             {
                 "policy_amendment": {
-                    records.KEY: terms.VERSION,
-                    **terms.jsonify(changes),
+                    records.KEY: terms.Preregistration.current,
+                    **self.jsonify(changes),
                 },
                 "batch": self.batch,
             },
         )
+        logger.info("policy amended: %s", sorted(changes))
         self.policy = updated
         self.arm()
         self.save()

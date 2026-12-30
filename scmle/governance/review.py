@@ -7,9 +7,8 @@ import datetime
 import enum
 import hmac
 import json
-import os
+import logging
 from pathlib import Path
-import tempfile
 from typing import Any
 from typing import ClassVar
 from typing import Self
@@ -18,6 +17,8 @@ from scmle import durability
 from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.contracts import signing
+
+logger = logging.getLogger(__name__)
 
 
 class Verdict(enum.StrEnum):
@@ -37,25 +38,7 @@ class Kind(enum.StrEnum):
     SECURITY = "security"
 
 
-def require(value: object, field_name: str) -> str:
-    """Returns a non-empty release-review string.
-
-    Args:
-        value: The candidate text.
-        field_name: The field name, for the error message.
-
-    Returns:
-        `value` with surrounding whitespace removed.
-
-    Raises:
-        ValueError: If `value` is not a string or is blank.
-    """
-    if not isinstance(value, str) or not value.strip():
-        raise errors.InputError(f"{field_name} must not be empty")
-    return value.strip()
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Recomputation:
     """One independently recomputed claim in a release review.
 
@@ -80,12 +63,9 @@ class Recomputation:
     def __post_init__(self) -> None:
         """Checks the claim's identity and independent evidence link.
 
-        A `kind` given as text is converted to a `Kind`.
-
         Raises:
-            TypeError: If `passed` is not a bool.
-            ValueError: If a text field is blank or not a string, or the kind
-                is not a valid `Kind` value.
+            TypeError: If `kind` is not a `Kind` or `passed` is not a bool.
+            ValueError: If a text field is blank or not a string.
         """
         for field_name in (
             "criterion",
@@ -94,15 +74,57 @@ class Recomputation:
             "uri",
             "notes",
         ):
-            require(getattr(self, field_name), field_name)
-        kind: Any = self.kind  # may be text from a persisted record
-        if not isinstance(kind, Kind):
-            object.__setattr__(self, "kind", Kind(kind))
+            self.require(getattr(self, field_name), field_name)
+        if not isinstance(self.kind, Kind):
+            raise errors.KindError("kind must be a Kind")
         if not isinstance(self.passed, bool):
             raise errors.KindError("passed must be bool")
 
+    @staticmethod
+    def require(value: object, field_name: str) -> str:
+        """Returns a non-empty release-review string.
+
+        Args:
+            value: The candidate text.
+            field_name: The field name, for the error message.
+
+        Returns:
+            `value` with surrounding whitespace removed.
+
+        Raises:
+            InputError: If `value` is not a string or is blank.
+        """
+        if not isinstance(value, str) or not value.strip():
+            raise errors.InputError(f"{field_name} must not be empty")
+        return value.strip()
+
+    @classmethod
+    def vet(cls, claims: tuple["Recomputation", ...]) -> None:
+        """Checks the claims are present, typed and about distinct criteria.
+
+        Args:
+            claims: The claims of a review.
+
+        Raises:
+            KindError: If a claim is not a `Recomputation`.
+            InputError: If there are no claims or a criterion repeats.
+        """
+        if not claims:
+            raise errors.InputError("claims must not be empty")
+        if not all(isinstance(item, cls) for item in claims):
+            raise errors.KindError("claims must contain Recomputation values")
+        criteria = [claim.criterion for claim in claims]
+        if len(criteria) != len(set(criteria)):
+            raise errors.InputError(
+                "claims must not contain duplicate criteria"
+            )
+
     def encode(self) -> dict[str, Any]:
-        """Returns a deterministic JSON-native claim."""
+        """Returns a deterministic JSON-native claim.
+
+        Returns:
+            The claim's fields, with the kind as its value.
+        """
         return {
             "criterion": self.criterion,
             "kind": self.kind.value,
@@ -139,69 +161,7 @@ class Recomputation:
         )
 
 
-def separation(reviewer: str, implementers: tuple[object, ...]) -> None:
-    """Checks the implementers are named and do not include the reviewer.
-
-    Args:
-        reviewer: Identity of the reviewer.
-        implementers: Identities of the implementers.
-
-    Raises:
-        ValueError: If there are no implementers, one is not non-empty text, or
-            the reviewer is one of them.
-    """
-    if not implementers:
-        raise errors.InputError("implementers must not be empty")
-    if any(
-        not isinstance(item, str) or not item.strip() for item in implementers
-    ):
-        raise errors.InputError("implementers must contain non-empty values")
-    if reviewer in implementers:
-        raise errors.InputError("reviewer must be independent of implementers")
-
-
-def vet(claims: tuple[Recomputation, ...]) -> None:
-    """Checks the claims are present, typed and about distinct criteria.
-
-    Args:
-        claims: The claims of a review.
-
-    Raises:
-        TypeError: If a claim is not a `Recomputation`.
-        ValueError: If there are no claims or a criterion repeats.
-    """
-    if not claims:
-        raise errors.InputError("claims must not be empty")
-    if not all(isinstance(item, Recomputation) for item in claims):
-        raise errors.KindError("claims must contain Recomputation values")
-    claim_ids = [claim.criterion for claim in claims]
-    if len(claim_ids) != len(set(claim_ids)):
-        raise errors.InputError("claims must not contain duplicate criteria")
-
-
-def enforce(artifact_digests: Mapping[Any, Any]) -> None:
-    """Checks the artifact digests are present and named.
-
-    Args:
-        artifact_digests: Digest of each reviewed artifact, by name.
-
-    Raises:
-        ValueError: If there are none or a name or digest is not non-empty
-            text.
-    """
-    if not artifact_digests:
-        raise errors.InputError("digests.artifacts must not be empty")
-    if any(
-        not isinstance(name, str)
-        or not name.strip()
-        or not isinstance(digest, str)
-        or not digest.strip()
-        for name, digest in artifact_digests.items()
-    ):
-        raise errors.InputError("digests.artifacts must contain named digests")
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Signoff:
     """Signed proof that an independent reviewer checked a release.
 
@@ -220,7 +180,7 @@ class Signoff:
         observed: When the review was made.
         decision: The reviewer's verdict.
         signature: The HMAC over `preimage`, or None if unsigned.
-        schema_version: The layout the review is stored (and signed) in.
+        version: The layout the review is stored (and signed) in.
         current: The one schema version the kind reads and writes.
     """
 
@@ -236,44 +196,91 @@ class Signoff:
     observed: str
     decision: Verdict
     signature: str | None = None
-    schema_version: int = current
+    version: int = current
 
     def __post_init__(self) -> None:
         """Rejects reviews that cannot establish independence or replay.
 
-        A `decision` given as text is converted to a `Verdict`.
-
         Raises:
-            TypeError: If a claim is not a `Recomputation`.
+            TypeError: If a claim is not a `Recomputation` or the decision is
+                not a `Verdict`.
             ValueError: If an identity or digest field is missing, there are no
                 implementers, the reviewer is one of them, commands, claims or
                 artifact digests are empty or malformed, a criterion repeats,
-                the decision is not a valid `Verdict` value, the
-                signature is blank, or the observation time is not an ISO 8601
-                time or has no timezone.
+                the signature is blank, or the observation time is not an ISO
+                8601 time or has no timezone.
         """
         for field_name in ("release", "commit", "reviewer", "observed"):
-            require(getattr(self, field_name), field_name)
+            Recomputation.require(getattr(self, field_name), field_name)
         for name in ("clone", "environment"):
-            require(self.digests.get(name), f"digests.{name}")
-        separation(self.reviewer, self.implementers)
+            Recomputation.require(self.digests.get(name), f"digests.{name}")
+        self.separation(self.reviewer, self.implementers)
         if not self.commands or any(not item.strip() for item in self.commands):
             raise errors.InputError(
                 "commands must contain reproducible commands"
             )
-        vet(self.claims)
-        enforce(self.digests.get("artifacts") or {})
-        decision: Any = self.decision  # may be text from a persisted record
-        if not isinstance(decision, Verdict):
-            object.__setattr__(self, "decision", Verdict(decision))
+        Recomputation.vet(self.claims)
+        self.enforce(self.digests.get("artifacts") or {})
+        if not isinstance(self.decision, Verdict):
+            raise errors.KindError("decision must be a Verdict")
         if self.signature is not None:
-            require(self.signature, "signature")
+            Recomputation.require(self.signature, "signature")
         timestamp = datetime.datetime.fromisoformat(
             self.observed.replace("Z", "+00:00")  # noqa: FURB162 -- keeps the exact set of accepted inputs
         )
         if timestamp.tzinfo is None or timestamp.utcoffset() is None:
             raise errors.InputError(
                 "observed must include timezone information"
+            )
+
+    @staticmethod
+    def separation(reviewer: str, implementers: tuple[object, ...]) -> None:
+        """Checks the implementers are named and do not include the reviewer.
+
+        Args:
+            reviewer: Identity of the reviewer.
+            implementers: Identities of the implementers.
+
+        Raises:
+            InputError: If there are no implementers, one is not non-empty
+                text, or the reviewer is one of them.
+        """
+        if not implementers:
+            raise errors.InputError("implementers must not be empty")
+        if any(
+            not isinstance(item, str) or not item.strip()
+            for item in implementers
+        ):
+            raise errors.InputError(
+                "implementers must contain non-empty values"
+            )
+        if reviewer in implementers:
+            raise errors.InputError(
+                "reviewer must be independent of implementers"
+            )
+
+    @staticmethod
+    def enforce(digests: Mapping[Any, Any]) -> None:
+        """Checks the artifact digests are present and named.
+
+        Args:
+            digests: Digest of each reviewed artifact, by name.
+
+        Raises:
+            InputError: If there are none or a name or digest is not non-empty
+                text.
+        """
+        if not digests:
+            raise errors.InputError("digests.artifacts must not be empty")
+        if any(
+            not isinstance(name, str)
+            or not name.strip()
+            or not isinstance(digest, str)
+            or not digest.strip()
+            for name, digest in digests.items()
+        ):
+            raise errors.InputError(
+                "digests.artifacts must contain named digests"
             )
 
     def preimage(self) -> dict[str, Any]:
@@ -297,10 +304,14 @@ class Signoff:
             "observed": self.observed,
             "decision": self.decision.value,
         }
-        return {records.KEY: self.schema_version, **record}
+        return {records.KEY: self.version, **record}
 
     def encode(self) -> dict[str, Any]:
-        """Returns a persisted review record."""
+        """Returns a persisted review record.
+
+        Returns:
+            The signed content, plus the signature when there is one.
+        """
         record = self.preimage()
         if self.signature is not None:
             record["signature"] = self.signature
@@ -310,8 +321,8 @@ class Signoff:
     def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a review from a persisted JSON-native record.
 
-        A missing key (other than `claims` and `signature`) raises
-        `KeyError`, and the validation of `__post_init__` applies.
+        A missing key (other than `signature`) raises `KeyError`, and the
+        validation of `__post_init__` applies.
 
         Args:
             record: A mapping with the review's fields.
@@ -322,9 +333,7 @@ class Signoff:
         Raises:
             ValueError: If the version is not the current one.
         """
-        values = records.Version(cls.current, "review").load(
-            {"claims": [], **record}
-        )
+        values = records.Version(cls.current, "review").load(record)
         digests = values["digests"]
         return cls(
             release=str(values["release"]),
@@ -338,18 +347,22 @@ class Signoff:
             implementers=tuple(values["implementers"]),
             commands=tuple(values["commands"]),
             claims=tuple(
-                Recomputation.decode(item) for item in values.get("claims", ())
+                Recomputation.decode(item) for item in values["claims"]
             ),
             observed=str(values["observed"]),
             decision=Verdict(values["decision"]),
             signature=str(values["signature"])
             if values.get("signature") is not None
             else None,
-            schema_version=values[records.KEY],
+            version=values[records.KEY],
         )
 
     def canonize(self) -> str:
-        """Returns canonical unsigned review content."""
+        """Returns canonical unsigned review content.
+
+        Returns:
+            The signed content as compact JSON with sorted keys.
+        """
         return json.dumps(
             self.preimage(),
             ensure_ascii=True,
@@ -391,32 +404,11 @@ class Signoff:
     def write(self, path: str | Path) -> None:
         """Persists the review atomically and flushes its directory entry.
 
-        The temporary file is removed and the error re-raised if writing
-        fails.
-
         Args:
             path: The file to write; parent directories are created.
         """
-        target = Path(path)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        descriptor, temporary_name = tempfile.mkstemp(
-            prefix=f".{target.name}.", suffix=".tmp", dir=target.parent
-        )
-        os.close(descriptor)
-        temporary = Path(temporary_name)
-        try:
-            with temporary.open("w", encoding="utf-8", newline="\n") as stream:
-                stream.write(
-                    json.dumps(self.encode(), indent=2, sort_keys=True) + "\n"
-                )
-                stream.flush()
-                os.fsync(stream.fileno())
-            temporary.replace(target)
-            durability.disk.flush(target.parent)
-        except Exception:
-            if temporary.exists():
-                temporary.unlink()
-            raise
+        text = json.dumps(self.encode(), indent=2, sort_keys=True) + "\n"
+        durability.disk.write(path, text.encode("utf-8"))
 
     @classmethod
     def read(cls, path: str | Path) -> Self:
@@ -442,7 +434,7 @@ class Signoff:
     def accepted(
         self,
         source_commit: str,
-        required_kinds: Iterable[Kind | str],
+        required_kinds: Iterable[Kind],
         signing_key: str | bytes,
     ) -> bool:
         """Returns whether this signed review satisfies release proof gates.
@@ -460,20 +452,16 @@ class Signoff:
             True if the review is of that commit, approved, correctly signed,
             every claim passed and every required kind is covered.
         """
-        if self.commit != require(source_commit, "source_commit"):
+        commit = Recomputation.require(source_commit, "source_commit")
+        if (
+            self.commit != commit
+            or self.decision is not Verdict.APPROVED
+            or not self.verify(signing_key)
+            or not all(claim.passed for claim in self.claims)
+        ):
             return False
-        if self.decision is not Verdict.APPROVED:
-            return False
-        if not self.verify(signing_key):
-            return False
-        if not all(claim.passed for claim in self.claims):
-            return False
-        available = {claim.kind for claim in self.claims}
-        required = {
-            item if isinstance(item, Kind) else Kind(item)
-            for item in required_kinds
-        }
-        return required.issubset(available)
+        required = {Kind(item) for item in required_kinds}
+        return required.issubset({claim.kind for claim in self.claims})
 
 
 __all__ = [
@@ -481,5 +469,4 @@ __all__ = [
     "Recomputation",
     "Signoff",
     "Verdict",
-    "require",
 ]

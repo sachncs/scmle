@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 import dataclasses
 import datetime
+import logging
 from typing import Any
 from typing import ClassVar
 
@@ -10,6 +11,8 @@ import scmle.artifacts.bundle
 from scmle.contracts import data
 from scmle.contracts import errors
 from scmle.contracts import records
+
+logger = logging.getLogger(__name__)
 
 EXCLUSIONS = (
     (
@@ -36,41 +39,7 @@ ARTIFACTS = (
 """The evidence files a card points a reviewer to."""
 
 
-def caveat(release: object) -> tuple[str, ...]:
-    """Returns the limitations a card states for a release evaluation.
-
-    Args:
-        release: The evaluation's `release_evaluation` entry, if any.
-
-    Returns:
-        The fixed limitations (human review, snapshot scope, associational
-        explanations) and, when the release evaluation is missing or
-        blocked, a statement that its status is unknown or that it is
-        blocked.
-    """
-    limitations = [
-        "This machine-generated card requires human review before release.",
-        (
-            "Evaluation results describe the declared snapshot and split; "
-            "they do not establish production-population performance."
-        ),
-        "Associational explanations are not causal claims.",
-    ]
-    if not isinstance(release, dict) or "blocked" not in release:
-        # ERR-23: a missing evaluation read as "not blocked".
-        limitations.append(
-            "No release evaluation was recorded, so the release status is "
-            "unknown; treat the model as not approved for release."
-        )
-    elif release["blocked"]:
-        limitations.append(
-            "The release evaluation is blocked until explicit success "
-            "criteria and reviewed evidence are present."
-        )
-    return tuple(limitations)
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Card:
     """Reviewable context for one packaged model.
 
@@ -96,7 +65,6 @@ class Card:
     artifacts: tuple[str, ...]
     support: str
     status: str = "machine_generated_unreviewed"
-    schema_version: int = current
     generated: str = dataclasses.field(
         default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat()
     )
@@ -105,8 +73,8 @@ class Card:
         """Checks the fields required for a useful review record.
 
         Raises:
-            ValueError: If a required text field is blank, the schema version is
-                below 1, or the out-of-scope or limitations list is empty.
+            InputError: If a required text field is blank, or the out-of-scope
+                or limitations list is empty.
         """
         for name in (
             "model",
@@ -123,12 +91,44 @@ class Card:
         ):
             if not getattr(self, name).strip():
                 raise errors.InputError(f"{name} must not be empty")
-        if self.schema_version < 1:
-            raise errors.InputError("schema_version must be positive")
         if not self.excluded:
             raise errors.InputError("out_of_scope must not be empty")
         if not self.limitations:
             raise errors.InputError("limitations must not be empty")
+
+    @staticmethod
+    def caveat(release: object) -> tuple[str, ...]:
+        """Returns the limitations a card states for a release evaluation.
+
+        Args:
+            release: The evaluation's `release_evaluation` entry, if any.
+
+        Returns:
+            The fixed limitations (human review, snapshot scope, associational
+            explanations) and, when the release evaluation is missing or
+            blocked, a statement that its status is unknown or that it is
+            blocked.
+        """
+        limitations = [
+            "This machine-generated card requires human review before release.",
+            (
+                "Evaluation results describe the declared snapshot and split; "
+                "they do not establish production-population performance."
+            ),
+            "Associational explanations are not causal claims.",
+        ]
+        if not isinstance(release, dict) or "blocked" not in release:
+            # ERR-23: a missing evaluation read as "not blocked".
+            limitations.append(
+                "No release evaluation was recorded, so the release status is "
+                "unknown; treat the model as not approved for release."
+            )
+        elif release["blocked"]:
+            limitations.append(
+                "The release evaluation is blocked until explicit success "
+                "criteria and reviewed evidence are present."
+            )
+        return tuple(limitations)
 
     @classmethod
     def assemble(
@@ -173,7 +173,7 @@ class Card:
                 "the packaged schema and preprocessing pipeline."
             ),
             excluded=EXCLUSIONS,
-            limitations=caveat(release),
+            limitations=cls.caveat(release),
             features=tuple(
                 dict.fromkeys(
                     (

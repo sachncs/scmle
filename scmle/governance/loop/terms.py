@@ -4,11 +4,9 @@ from collections.abc import Callable
 from collections.abc import Mapping
 import dataclasses
 from fractions import Fraction
-import math
+import logging
 from typing import Any
 from typing import ClassVar
-
-import numpy
 
 from scmle.contracts import errors
 from scmle.contracts import qualification
@@ -16,6 +14,8 @@ from scmle.contracts import records
 from scmle.governance import deployment_ledger
 from scmle.governance import escalation
 from scmle.monitoring import labels
+
+logger = logging.getLogger(__name__)
 
 STATE_FILE = "loop_state.json"
 RISK_COVERAGE_FILE = "risk_coverage.json"
@@ -62,11 +62,7 @@ class RefusalError(errors.ArtifactError):
     """A reply was not recorded, and why."""
 
 
-VERSION = 2
-"""The loop policy's one stored version."""
-
-
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Preregistration:
     """Pre-registered inputs of the loop (changed only by `Loop.amend`).
 
@@ -238,7 +234,7 @@ class Preregistration:
         record["promotion"] = dict(self.promotion)
         record["rollback"] = dict(self.rollback)
         record["critical"] = list(self.critical)
-        return {records.KEY: VERSION, **record}
+        return {records.KEY: self.current, **record}
 
     @classmethod
     def decode(cls, record: Mapping[str, Any]) -> "Preregistration":
@@ -261,8 +257,47 @@ class Preregistration:
         values["critical"] = tuple(values.get("critical", ()))
         return cls(**values)
 
-    @staticmethod
-    def admit(record: Mapping[str, Any]) -> records.Layout:
+    @classmethod
+    def amended(cls, ledger: deployment_ledger.Ledger) -> Mapping[str, Any]:
+        """Returns the ledger's policy with every recorded amendment applied.
+
+        Only amendment rows carry `policy_amendment`; other observe summaries
+        have none and change nothing. The header and every amendment must be
+        at the current version, and an amendment of the promotion or rollback
+        replaces only the keys it names.
+
+        Args:
+            ledger: The verified deployment ledger.
+
+        Returns:
+            The header policy updated by each amendment in ledger order, at the
+            current version.
+
+        Raises:
+            ValueError: If the header or an amendment is not at the current
+                version.
+            ArtifactError: If an amendment is not a mapping. `dict.update`
+                applied a list of pairs as if it were one, so malformed rows
+                changed the policy without a word (ERR-23).
+        """
+        effective = cls.admit(ledger.header["policy"])
+        for row in ledger.rows:
+            if row["kind"] != deployment_ledger.OBSERVE_SUMMARY:
+                continue
+            change = row["body"].get("policy_amendment", {})
+            if not isinstance(change, Mapping):
+                raise errors.ArtifactError(
+                    f"ledger row {row['seq']} has a policy amendment that is "
+                    f"not a mapping: {type(change).__name__}"
+                )
+            for key, value in cls.admit(change).items():
+                effective[key] = (
+                    {**effective[key], **value} if key in GROUPS else value
+                )
+        return effective
+
+    @classmethod
+    def admit(cls, record: Mapping[str, Any]) -> records.Layout:
         """Checks the version of a stored policy, or of an amendment of one.
 
         Args:
@@ -275,33 +310,33 @@ class Preregistration:
         Raises:
             ValueError: If the version is not the current one.
         """
-        values = records.Version(VERSION, "policy").load(record)
+        values = records.Version(cls.current, "policy").load(record)
         for group in GROUPS:
             if not values.get(group, True):
                 del values[group]
         return values
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Escalation:
     """A question waiting for a person.
 
     Attributes:
         id: Escalation id (``esc-<row>``).
         question: The question, JSON-ready.
-        question_hash: Its hash; a reply must carry it.
+        digest: Its hash; a reply must carry it.
         evidence: References to the evidence.
-        proposed_default: What happens if nobody answers.
+        fallback: What happens if nobody answers.
     """
 
     id: str
     question: Mapping[str, Any]
-    question_hash: str
+    digest: str
     evidence: tuple[str, ...]
-    proposed_default: str
+    fallback: str
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Observation:
     """What `observe` decided for a batch.
 
@@ -317,7 +352,7 @@ class Observation:
     actions: tuple[Any, ...]
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Outcome:
     """What a `step` found and did.
 
@@ -338,7 +373,7 @@ class Outcome:
     mechanism: labels.Mechanism
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Consequence:
     """What recording a reply means for the dependent decision.
 
@@ -355,79 +390,17 @@ class Consequence:
     safe_default_applies: bool
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Hooks:
     """Callbacks that act in the world; all optional.
 
     Attributes:
         retrain: Trains and stages a challenger and returns its name, or
             None if it staged none.
-        open_incident: Called with the reason when the loop halts, after the
+        incident: Called with the reason when the loop halts, after the
             loop has written its own `incident` ledger row
             (`Loop.record`); the loop needs no hook for that.
     """
 
     retrain: Callable[[], str | None] | None = None
     incident: Callable[[str], None] | None = None
-
-
-def jsonify(value: Any) -> Any:
-    """Converts numpy scalars and arrays inside a structure for JSON.
-
-    Args:
-        value: A scalar, array, dict, list or tuple, possibly nested.
-
-    Returns:
-        The structure with numpy arrays as lists, numpy scalars as Python
-        values, tuples as lists, dict keys as strings and non-finite Python
-        floats (also those inside arrays) as None. A non-finite numpy scalar
-        is returned as the Python float, not None.
-    """
-    if isinstance(value, numpy.ndarray):
-        return [jsonify(item) for item in value.tolist()]
-    if isinstance(value, numpy.generic):
-        return value.item()
-    if isinstance(value, dict):
-        return {str(k): jsonify(v) for k, v in value.items()}
-    if isinstance(value, list | tuple):
-        return [jsonify(v) for v in value]
-    if isinstance(value, float) and not math.isfinite(value):
-        return None
-    return value
-
-
-def amend(ledger: deployment_ledger.Ledger) -> Mapping[str, Any]:
-    """Returns the ledger's policy with every recorded amendment applied.
-
-    Only amendment rows carry `policy_amendment`; other observe summaries
-    have none and change nothing. The header and every amendment are moved
-    to the current version first (a ledger may mix versions), and an
-    amendment of the promotion or rollback replaces only the keys it names.
-
-    Args:
-        ledger: The verified deployment ledger.
-
-    Returns:
-        The header policy updated by each amendment in ledger order, at the
-        current version.
-
-    Raises:
-        ArtifactError: If an amendment is not a mapping. `dict.update`
-            applied a list of pairs as if it were one, so malformed rows
-            changed the policy without a word (ERR-23).
-    """
-    effective = Preregistration.admit(ledger.header["policy"])
-    for row in ledger.rows:
-        if row["kind"] != deployment_ledger.OBSERVE_SUMMARY:
-            continue
-        change = row["body"].get("policy_amendment", {})
-        if not isinstance(change, Mapping):
-            raise errors.ArtifactError(
-                f"ledger row {row['seq']} has a policy amendment that is not "
-                f"a mapping: {type(change).__name__}"
-            )
-        for key, value in Preregistration.admit(change).items():
-            effective[key] = (
-                {**effective[key], **value} if key in GROUPS else value
-            )
-    return effective

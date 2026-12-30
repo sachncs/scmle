@@ -1,6 +1,7 @@
 """Risk estimates, threshold calibration and the feedback test."""
 
 import json
+import logging
 from typing import Any
 
 import numpy
@@ -15,6 +16,8 @@ from scmle.governance import never_list
 from scmle.governance.loop import desk
 from scmle.governance.loop import terms
 from scmle.monitoring import labels
+
+logger = logging.getLogger(__name__)
 
 
 class Risk(desk.Desk):
@@ -98,7 +101,7 @@ class Risk(desk.Desk):
         The first calibration, and any raise of `tau`, is free. Lowering `tau`
         after the first calibration relaxes the rule and needs an attestation
         (the relax-threshold action; without one the guard raises
-        `AttestationRequired` and `tau` is unchanged), except as the
+        `UnattestedError` and `tau` is unchanged), except as the
         recalibration that ends a halt, which must itself pass the
         fixed-sequence test (`tau` finite). While the ledger stays halted,
         `tau` is not changed. Every call also clears the in-memory halt that
@@ -115,13 +118,13 @@ class Risk(desk.Desk):
             `risk_coverage.json` first, then to the ledger: as the halt
             release when it ends a halt, otherwise as an observation summary.
         """
-        result = escalation.select(
+        result = escalation.Threshold.select(
             score, loss, self.policy.target, self.policy.delta, weights
         )
-        curve = escalation.sweep(score, loss, weights)
+        curve = escalation.Curve.sweep(score, loss, weights)
         (self.directory / terms.RISK_COVERAGE_FILE).write_text(
             json.dumps(
-                terms.jsonify(
+                self.jsonify(
                     {"curve": curve.encode(), "threshold": result.encode()}
                 )
             ),
@@ -134,7 +137,7 @@ class Risk(desk.Desk):
                 deployment_ledger.HALT,
                 {
                     "phase": deployment_ledger.RELEASE,
-                    "recalibration": terms.jsonify(result.encode()),
+                    "recalibration": self.jsonify(result.encode()),
                     "batch": self.batch,
                 },
             )
@@ -142,7 +145,7 @@ class Risk(desk.Desk):
             released = True
         elif result.tau < self.tau and self.calibrated:
             self.guard.require(
-                never_list.Forbidden.RELAX_THRESHOLD,
+                never_list.Forbidden.THRESHOLD,
                 {"tau_from": self.tau, "tau_to": result.tau},
                 self.policy.scope,
             )
@@ -150,14 +153,15 @@ class Risk(desk.Desk):
             self.ledger.commit(
                 deployment_ledger.OBSERVE_SUMMARY,
                 {
-                    "calibration": terms.jsonify(result.encode()),
+                    "calibration": self.jsonify(result.encode()),
                     "batch": self.batch,
                 },
             )
         if not self.ledger.halted or released:
             self.tau = result.tau
         self.calibrated = True
-        self.frozen = self.frozen and released is False and False
+        self.frozen = False
+        logger.info("threshold calibrated; halt released: %s", released)
         self.save()
         return result
 
@@ -205,7 +209,7 @@ class Risk(desk.Desk):
         }
         self.ledger.commit(
             deployment_ledger.OBSERVE_SUMMARY,
-            {"feedback_test": terms.jsonify(self.feedback)},
+            {"feedback_test": self.jsonify(self.feedback)},
         )
         if verdict == "loop_detected":
             self.escalate(

@@ -131,7 +131,7 @@ review.write("release/independent-review.json")
 
 assert review.accepted(
     source_commit=os.environ["RELEASE"],
-    required_kinds=("metric", "fairness", "explanation"),
+    required_kinds=(Kind.METRIC, Kind.FAIRNESS, Kind.EXPLANATION),
     signing_key="rehearsal-review-key",
 )`}</code></pre>
   <p>For a reviewer who has checked out the exact source, the persisted record can be verified without opening the application:</p>

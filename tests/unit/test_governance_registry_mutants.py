@@ -68,11 +68,15 @@ def test_the_version_must_be_positive():
     assert review(version=1).version == 1
 
 
-def test_a_decision_given_as_text_is_converted_and_a_bad_one_is_refused():
-    converted = review(decision="rejected")
-    assert converted.decision is registry.Verdict.REJECTED
+def test_a_decision_given_as_text_is_refused_and_decode_converts_it():
+    with pytest.raises(TypeError, match=r"^decision must be a Verdict$"):
+        review(decision="rejected")
+    record = {**review().encode(), "decision": "rejected"}
+    assert (
+        registry.Sanction.decode(record).decision is registry.Verdict.REJECTED
+    )
     with pytest.raises(ValueError):
-        review(decision="maybe")
+        registry.Sanction.decode({**record, "decision": "maybe"})
 
 
 def test_evidence_must_be_present_and_every_reference_non_blank():
@@ -167,7 +171,7 @@ def test_validate_target_checks_identity_decision_independence_and_signature():
             match=r"^promotion approval does not match bundle identity$",
         ):
             good.validate(*args, KEY)
-    rejected = review(decision="rejected").sign(KEY)
+    rejected = review(decision=registry.Verdict.REJECTED).sign(KEY)
     with pytest.raises(
         ValueError, match=r"^promotion was rejected by the reviewer$"
     ):
@@ -189,15 +193,23 @@ def test_validate_target_checks_identity_decision_independence_and_signature():
 
 
 def test_a_version_record_defaults_to_an_unsigned_unaddressed_one():
-    record = registry.Release("m", 1, "t", {}, {}, "r", "m/v1")
+    record = registry.Release(
+        model="m",
+        version=1,
+        registered_at="t",
+        metrics={},
+        config={},
+        run_id="r",
+        path="m/v1",
+    )
     assert record.content_id == "" and record.signed is False
 
 
 def test_the_content_id_is_the_hash_of_the_manifest(trained, tmp_path):
     root = trained.save(tmp_path / "b", signing_key=KEY)
     expected = bundle.Manifest.checksum(root / bundle.MANIFEST_FILE)
-    assert registry.identify(root) == expected
-    assert registry.identify(str(root)) == expected
+    assert registry.Store.identify(root) == expected
+    assert registry.Store.identify(str(root)) == expected
 
 
 def test_a_new_store_creates_its_root_and_has_an_empty_index(tmp_path):
@@ -260,7 +272,7 @@ def test_registering_records_the_version_the_index_and_the_audit(
     assert record.model == "m" and record.version == 1
     assert record.metrics == {"auc": 0.9} and record.config == {"seed": 1}
     assert record.run_id == "run-7" and record.path == "m/v1"
-    assert record.content_id == registry.identify(root)
+    assert record.content_id == registry.Store.identify(root)
     assert record.signed is True and record.registered_at
     assert (store.root / "m" / "v1" / bundle.MANIFEST_FILE).is_file()
     index = store.read()
@@ -471,7 +483,7 @@ def test_a_guard_is_asked_for_the_champion_move_with_the_exact_request(
     store.promote("churn", 2, approval=sanction(2), signing_key=KEY)
     assert guard.calls == [
         (
-            never_list.Forbidden.MOVE_CHAMPION,
+            never_list.Forbidden.CHAMPION,
             {"model": "churn", "version": 2},
             "scope-9",
             (),

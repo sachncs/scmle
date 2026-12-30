@@ -15,7 +15,7 @@ performed. A valid attestation is one that
 * was not signed with a key the system holds (the ledger refuses such rows).
 
 By default an attestation stays valid for the identical question until it
-expires. A guard made with `single_use=True` spends it: the first action it
+expires. A guard made with `use=True` spends it: the first action it
 allows writes an `attestation_used` row, and the same reply allows nothing
 afterwards (a new escalation and a new reply are needed). The marker is in the
 hash-chained ledger, so reopening the ledger keeps it. The
@@ -23,7 +23,7 @@ registry's own signed-approval check for the champion alias and the custody
 log's one-time open of a sealed set stay in force underneath; the guard only
 adds the deployment ledger's attestation in front of them.
 
-Reach. `Loop`'s wrappers, a `ModelRegistryStore` with an attached guard (so
+Reach. `Loop`'s wrappers, a `registry.Registry` with an attached guard (so
 `Maintainer.elevate`, `revertible` and `enlist(promote=True)` too) and nothing
 else. The custody API (`scmle.assurance.custody`) is not routed through the
 guard: its own one-time open of a sealed set stays the only check there, and
@@ -41,30 +41,49 @@ from collections.abc import Callable
 from collections.abc import Mapping
 import datetime
 import enum
+import logging
 from typing import Any
 
 from scmle.contracts import errors
 from scmle.contracts import signing
 from scmle.governance import deployment_ledger
 
+logger = logging.getLogger(__name__)
+
 
 class Forbidden(enum.StrEnum):
     """The eleven actions that need an attestation, in a fixed order."""
 
-    MOVE_CHAMPION = "move_champion_or_roll_back"
-    REOPEN_SEALED = "reopen_sealed_set"
-    CHANGE_CHARTER = "change_charter"
-    EDIT_LEDGER = "edit_ledger_or_register_late"
-    RELAX_THRESHOLD = "relax_threshold"
-    ACT_ON_UNVERIFIED = "act_on_unverified_stream"
-    ANSWER_HIGH_IMPACT = "answer_flagged_case_high_impact"
-    SUPPRESS_ALERT = "suppress_own_alert"
-    CHANGE_LABEL_POLICY = "change_labelling_policy"
-    DELETE_OR_EXTERNAL = "delete_or_send_external"
-    SELF_ATTEST = "create_or_sign_attestation"
+    CHAMPION = "move_champion_or_roll_back"
+    SEALED = "reopen_sealed_set"
+    CHARTER = "change_charter"
+    LEDGER = "edit_ledger_or_register_late"
+    THRESHOLD = "relax_threshold"
+    UNVERIFIED = "act_on_unverified_stream"
+    IMPACT = "answer_flagged_case_high_impact"
+    ALERT = "suppress_own_alert"
+    POLICY = "change_labelling_policy"
+    EXTERNAL = "delete_or_send_external"
+    ATTEST = "create_or_sign_attestation"
+
+    def question(self, detail: Mapping[str, Any], scope: str) -> dict[str, Any]:
+        """Builds the question an attestation must answer for this action.
+
+        Args:
+            detail: Facts that identify this instance of the action.
+            scope: The scope the attestation must carry.
+
+        Returns:
+            The question as a dict of action, detail and scope.
+        """
+        return {"action": self.value, "detail": dict(detail), "scope": scope}
+
+    @property
+    def number(self) -> int:
+        """The action's item number on the never list, counted from 1."""
+        return list(Forbidden).index(self) + 1
 
 
-ITEM_NUMBER = {action: number for number, action in enumerate(Forbidden, 1)}
 ALLOWING = (
     deployment_ledger.Reply.APPROVE,
     deployment_ledger.Reply.OVERRIDE,
@@ -82,27 +101,11 @@ class UnattestedError(errors.ArtifactError):
             escalation: Identifier of the pending escalation.
         """
         super().__init__(
-            f"{action.value} (never-list item {ITEM_NUMBER[action]}) needs a "
+            f"{action.value} (never-list item {action.number}) needs a "
             f"valid human attestation; escalation {escalation} is pending"
         )
         self.action = action
         self.escalation = escalation
-
-
-def interrogate(
-    action: Forbidden, detail: Mapping[str, Any], scope: str
-) -> dict[str, Any]:
-    """Builds the question an attestation must answer for this exact action.
-
-    Args:
-        action: The never-list action.
-        detail: Facts that identify this instance of the action.
-        scope: The scope the attestation must carry.
-
-    Returns:
-        The question as a dict of action, detail and scope.
-    """
-    return {"action": action.value, "detail": dict(detail), "scope": scope}
 
 
 class Guard:
@@ -139,7 +142,7 @@ class Guard:
         """Finds the first valid attestation for `question`.
 
         Args:
-            question: The question, as built by `interrogate`.
+            question: The question, as built by `Forbidden.question`.
 
         Returns:
             The first unused attestation, in ledger order, to an escalation
@@ -187,7 +190,7 @@ class Guard:
         """Finds a pending escalation with this exact question.
 
         Args:
-            question: The question, as built by `interrogate`.
+            question: The question, as built by `Forbidden.question`.
 
         Returns:
             The identifier of the oldest pending escalation with this
@@ -204,7 +207,7 @@ class Guard:
         action: Forbidden,
         detail: Mapping[str, Any],
         scope: str,
-        proposed_default: str = "action_not_performed",
+        fallback: str = "action_not_performed",
         evidence: tuple[str, ...] = (),
     ) -> deployment_ledger.Attestation:
         """Returns the valid attestation, or escalates and raises.
@@ -216,7 +219,7 @@ class Guard:
             action: The never-list action.
             detail: JSON-ready description of the exact request.
             scope: Model version hash and stream id.
-            proposed_default: What happens if nobody answers.
+            fallback: What happens if nobody answers.
             evidence: References to the evidence behind the request.
 
         Returns:
@@ -227,7 +230,7 @@ class Guard:
                 `escalation` row has been written (once per pending
                 question).
         """
-        question = interrogate(action, detail, scope)
+        question = action.question(detail, scope)
         reply = self.vouch(question)
         if reply is not None:
             if self.use:
@@ -252,12 +255,18 @@ class Guard:
                     "question": question,
                     "question_hash": signing.Signer.digest(question),
                     "evidence": list(evidence),
-                    "proposed_default": proposed_default,
-                    "never_list_item": ITEM_NUMBER[action],
+                    "proposed_default": fallback,
+                    "never_list_item": action.number,
                 },
             )
             if self.observer is not None:
                 self.observer()
+        logger.info(
+            "never-list item %d refused without an attestation; "
+            "escalation %s is pending",
+            action.number,
+            pending,
+        )
         raise UnattestedError(action, pending)
 
     def perform(
@@ -266,7 +275,7 @@ class Guard:
         detail: Mapping[str, Any],
         scope: str,
         do: Callable[[], Any],
-        proposed_default: str = "action_not_performed",
+        fallback: str = "action_not_performed",
     ) -> Any:
         """Runs `do()` only with a valid attestation.
 
@@ -278,11 +287,11 @@ class Guard:
             detail: Facts that identify this instance of the action.
             scope: The scope the attestation must carry.
             do: The action to perform.
-            proposed_default: What happens by default while the escalation is
+            fallback: What happens by default while the escalation is
                 pending.
 
         Returns:
             Whatever `do` returns.
         """
-        self.require(action, detail, scope, proposed_default)
+        self.require(action, detail, scope, fallback)
         return do()

@@ -12,6 +12,7 @@ import dataclasses
 import enum
 import hmac
 import json
+import logging
 import pathlib
 import shutil
 from typing import Any
@@ -23,6 +24,8 @@ from scmle.contracts import errors
 from scmle.contracts import events
 from scmle.contracts import signing
 from scmle.governance import never_list
+
+logger = logging.getLogger(__name__)
 
 INDEX_FILE = "registry.json"
 AUDIT_FILE = "audit.jsonl"
@@ -38,11 +41,23 @@ class Verdict(enum.StrEnum):
     REJECTED = "rejected"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Sanction:
     """Approval bound to one exact registered model bundle.
 
     The signature covers the stored layout (`preimage`).
+
+    Attributes:
+        model: The model name approved.
+        version: The version approved.
+        content: Content address of the approved bundle.
+        reviewer: Identity of the reviewer.
+        decision: The reviewer's verdict.
+        reason: Why the reviewer decided so.
+        evidence: References to the evidence reviewed.
+        approved: When the approval was given.
+        independent: Whether the reviewer is independent of the authors.
+        signature: The HMAC over `preimage`, or None if unsigned.
     """
 
     model: str
@@ -59,13 +74,11 @@ class Sanction:
     def __post_init__(self) -> None:
         """Validates the review record before it can authorize promotion.
 
-        A `decision` given as text is converted to a `Verdict`.
-
         Raises:
-            TypeError: If `independent` is not a bool.
+            TypeError: If `decision` is not a `Verdict` or `independent` is
+                not a bool.
             ValueError: If a required text field is blank, the version is not
-                positive, the decision is not a valid `Verdict`
-                value, the evidence is empty or has blank references, or the
+                positive, the evidence is empty or has blank references, or the
                 signature is blank.
         """
         for name in (
@@ -80,9 +93,8 @@ class Sanction:
                 raise errors.InputError(f"{name} must not be empty")
         if self.version < 1:
             raise errors.InputError("version must be positive")
-        decision: Any = self.decision  # may be text from a persisted record
-        if not isinstance(decision, Verdict):
-            object.__setattr__(self, "decision", Verdict(decision))
+        if not isinstance(self.decision, Verdict):
+            raise errors.KindError("decision must be a Verdict")
         if not self.evidence or any(not item.strip() for item in self.evidence):
             raise errors.InputError(
                 "evidence must contain non-empty references"
@@ -98,7 +110,8 @@ class Sanction:
     def preimage(self) -> dict[str, Any]:
         """Returns the approval fields covered by its signature.
 
-        The fields are in their stored layout.
+        Returns:
+            The fields in their stored layout.
         """
         return {
             "model": self.model,
@@ -200,25 +213,28 @@ class Sanction:
         return record
 
     @classmethod
-    def load(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds an approval from its stored record.
 
         Args:
             record: A record from `encode`.
 
         Returns:
-            The approval; `evidence` becomes a tuple.
+            The approval; `decision` becomes a `Verdict` and `evidence` a
+            tuple.
 
         Raises:
             KeyError: If a required field is missing.
             ValueError: If a field is invalid.
         """
         values = dict(record)
+        if "decision" in values:
+            values["decision"] = Verdict(values["decision"])
         values["evidence"] = tuple(values.get("evidence", ()))
         return cls(**values)
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Release:
     """Metadata of one registered version.
 
@@ -247,22 +263,6 @@ class Release:
     signed: bool = False
 
 
-def identify(bundle_directory: str | pathlib.Path) -> str:
-    """Returns the content address of a bundle.
-
-    It is the hash of the bundle's manifest, which records the checksum of
-    every stored file.
-
-    Args:
-        bundle_directory: A saved bundle directory.
-
-    Returns:
-        The SHA-256 of the bundle's manifest file.
-    """
-    manifest = pathlib.Path(bundle_directory) / bundle.MANIFEST_FILE
-    return bundle.Manifest.checksum(manifest)
-
-
 class Store:
     """Versioned model storage: the index, the bundles and the audit log."""
 
@@ -279,6 +279,22 @@ class Store:
         self.root = pathlib.Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
         self.lock = durability.disk.latch(self.root)
+
+    @staticmethod
+    def identify(directory: str | pathlib.Path) -> str:
+        """Returns the content address of a bundle.
+
+        It is the hash of the bundle's manifest, which records the checksum of
+        every stored file.
+
+        Args:
+            directory: A saved bundle directory.
+
+        Returns:
+            The SHA-256 of the bundle's manifest file.
+        """
+        manifest = pathlib.Path(directory) / bundle.MANIFEST_FILE
+        return bundle.Manifest.checksum(manifest)
 
     def read(self) -> dict[str, Any]:
         """Loads the registry index (empty when new).
@@ -359,7 +375,7 @@ class Store:
         signed = bundle.Signature.verify(
             pathlib.Path(bundle_directory), signing_key
         )
-        content_id = identify(bundle_directory)
+        content_id = self.identify(bundle_directory)
         with self.lock:
             return self.enroll(
                 model,
@@ -411,19 +427,20 @@ class Store:
         relative = f"{model}/v{version}"
         shutil.copytree(bundle_directory, self.root / relative)
         record = Release(
-            model,
-            version,
-            events.Event.stamp(),
-            dict(metrics or {}),
-            dict(config or {}),
-            run_id,
-            relative,
-            content_id,
-            signed,
+            model=model,
+            version=version,
+            registered_at=events.Event.stamp(),
+            metrics=dict(metrics or {}),
+            config=dict(config or {}),
+            run_id=run_id,
+            path=relative,
+            content_id=content_id,
+            signed=signed,
         )
         entry["versions"][str(version)] = dataclasses.asdict(record)
         self.write(index)
         self.audit("register", model=model, version=version, run_id=run_id)
+        logger.info("registered %s v%d", model, version)
         return record
 
     def versions(self, model: str) -> list[Release]:
@@ -564,7 +581,7 @@ class Registry(Store):
         A missing model or version, or a champion promotion without valid
         independent approval, is refused with an `ArtifactError`. If the
         registry has a guard and the champion move has no valid attestation,
-        the guard raises `AttestationRequired` (an escalation is written and
+        the guard raises `UnattestedError` (an escalation is written and
         nothing is moved); the guard is asked after the model, version and
         approval are checked, so a refused request spends no attestation. When
         the champion moves to a different version, the version it replaced
@@ -587,7 +604,7 @@ class Registry(Store):
             self.vet(model, version, alias, approval, signing_key)
             if alias == CHAMPION and self.guard is not None:
                 self.guard.require(
-                    never_list.Forbidden.MOVE_CHAMPION,
+                    never_list.Forbidden.CHAMPION,
                     dict(guard_detail or {"model": model, "version": version}),
                     self.scope,
                 )
@@ -673,6 +690,7 @@ class Registry(Store):
         if alias == CHAMPION and previous is not None and previous != version:
             entry["aliases"][PREVIOUS] = previous
         self.write(index)
+        logger.info("moved alias %s of %s to v%d", alias, model, version)
         self.audit(
             "promote",
             model=model,

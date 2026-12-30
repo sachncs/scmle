@@ -1,19 +1,19 @@
 """Artifact-backed execution boundary for reliability fault evidence."""
 
 from collections.abc import Callable
-import contextlib
 import dataclasses
 import hashlib
-import os
+import logging
 import pathlib
-import tempfile
 
 from scmle import durability
 from scmle.contracts import errors
 from scmle.contracts import reliability
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True, slots=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Emission:
     """One artifact emitted by an injected reliability scenario.
 
@@ -21,6 +21,12 @@ class Emission:
     itself. The caller supplies the scenario-specific executor. This boundary
     makes the executor's output durable, content-addressed, and compatible
     with the release-blocking reliability registry.
+
+    Attributes:
+        kind: The evidence type, a path-safe name.
+        content: The artifact's bytes.
+        outcome: The outcome the scenario observed.
+        observation: What the executor saw.
     """
 
     kind: str
@@ -32,8 +38,8 @@ class Emission:
         """Checks that the evidence can be persisted and reviewed.
 
         Raises:
-            TypeError: If `outcome` is not an `Outcome`.
-            ValueError: If the evidence type is blank or not a path-safe name,
+            KindError: If `outcome` is not an `Outcome`.
+            InputError: If the evidence type is blank or not a path-safe name,
                 the content is not non-empty bytes, or the observation is blank.
         """
         if not self.kind.strip():
@@ -137,31 +143,12 @@ class Harness:
                 "fault executor failed before evidence was recorded",
                 {"scenario": scenario.value, "execution_id": self.execution},
             ) from error
-        if not isinstance(artifacts, tuple) or not all(
-            isinstance(item, Emission) for item in artifacts
-        ):
-            raise errors.KindError("executor must return Emission values")
-        requirements = self.registry.plans[scenario].requirements
-        evidence_types = tuple(item.kind for item in artifacts)
-        if len(evidence_types) != len(set(evidence_types)):
-            raise errors.InputError(
-                "executor returned duplicate evidence types; "
-                "no artifacts were published"
-            )
-        unexpected = sorted(set(evidence_types) - set(requirements))
-        if unexpected:
-            raise errors.InputError(
-                "executor evidence does not match the scenario contract; "
-                "no artifacts were published ("
-                f"unexpected={','.join(unexpected)}"
-                ")"
-            )
         evidence: list[reliability.Evidence] = []
-        for artifact in artifacts:
+        for artifact in self.check(scenario, artifacts):
             path = self.root / (
                 f"{self.execution}-{scenario.value}-{artifact.kind}.bin"
             )
-            self.write(path, artifact.content)
+            durability.disk.write(path, artifact.content)
             evidence.append(
                 reliability.Evidence(
                     kind=artifact.kind,
@@ -174,7 +161,50 @@ class Harness:
                     observation=artifact.observation,
                 )
             )
+        logger.info(
+            "recorded %d evidence artifacts for scenario %s",
+            len(evidence),
+            scenario.value,
+        )
         return self.registry.log(scenario, tuple(evidence))
+
+    def check(
+        self, scenario: reliability.Contingency, artifacts: object
+    ) -> tuple[Emission, ...]:
+        """Checks an executor's artifacts against the scenario's contract.
+
+        Args:
+            scenario: The fault scenario that ran.
+            artifacts: What the executor returned.
+
+        Returns:
+            The artifacts, each of a distinct declared evidence type.
+
+        Raises:
+            KindError: If `artifacts` is not a tuple of `Emission` values.
+            InputError: If an evidence type repeats or the scenario does not
+                declare it.
+        """
+        if not isinstance(artifacts, tuple) or not all(
+            isinstance(item, Emission) for item in artifacts
+        ):
+            raise errors.KindError("executor must return Emission values")
+        requirements = self.registry.plans[scenario].requirements
+        kinds = tuple(item.kind for item in artifacts)
+        if len(kinds) != len(set(kinds)):
+            raise errors.InputError(
+                "executor returned duplicate evidence types; "
+                "no artifacts were published"
+            )
+        unexpected = sorted(set(kinds) - set(requirements))
+        if unexpected:
+            raise errors.InputError(
+                "executor evidence does not match the scenario contract; "
+                "no artifacts were published ("
+                f"unexpected={','.join(unexpected)}"
+                ")"
+            )
+        return artifacts
 
     @staticmethod
     def digest(path: str | pathlib.Path) -> str:
@@ -191,27 +221,3 @@ class Harness:
             for chunk in iter(lambda: handle.read(1 << 20), b""):
                 digest.update(chunk)
         return digest.hexdigest()
-
-    @staticmethod
-    def write(path: pathlib.Path, content: bytes) -> None:
-        """Writes an evidence artifact using flush, fsync, and replace.
-
-        Args:
-            path: The destination; parent directories are created.
-            content: The bytes to write.
-        """
-        path.parent.mkdir(parents=True, exist_ok=True)
-        descriptor, temporary_name = tempfile.mkstemp(
-            dir=path.parent, prefix=f".{path.name}.", suffix=".tmp"
-        )
-        try:
-            with os.fdopen(descriptor, "wb") as handle:
-                handle.write(content)
-                handle.flush()
-                os.fsync(handle.fileno())
-            pathlib.Path(temporary_name).replace(path)
-            durability.disk.flush(path.parent)
-        except Exception:
-            with contextlib.suppress(FileNotFoundError):
-                pathlib.Path(temporary_name).unlink()
-            raise

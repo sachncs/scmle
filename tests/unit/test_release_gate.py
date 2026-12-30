@@ -12,6 +12,7 @@ from scmle.contracts import errors
 from scmle.deploy import gate
 from scmle.deploy import livetests
 import scmle.deploy.record
+from scmle.governance import registry
 from tests import support_release
 
 
@@ -240,7 +241,11 @@ MODEL_FAILURES = {
     "unsigned": ({"model": support_release.version(signed=False)}, "unsigned"),
     "unapproved": ({"approval": None}, "has no approval"),
     "rejected": (
-        {"approval": support_release.approval(decision="rejected")},
+        {
+            "approval": support_release.approval(
+                decision=registry.Verdict.REJECTED
+            )
+        },
         "rejected by the reviewer",
     ),
     "not independent": (
