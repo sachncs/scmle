@@ -659,3 +659,290 @@ unit = "null replicates"
 kind = "policy"
 claim = "C15"
 derivation = "Replicates of the filtration size gate. A correctly sized test at L = 0.05 passes acceptance.sized(0.05) with chance power once the margin is at least acceptance.margin(0.05, 2000, 0.05, 0.80) = 0.261, well under size_margin = 0.69."
+
+# Responsible-ML evidence protocol (C16 to C20; plan/research/ml_testing.md
+# section 0; docs/preregistration/c16.md to c20.md). These three are shared
+# by the five claims and decide every planted-defect study through
+# `benchmarks/evidence/planted/arms.py`. A claim's own variables go below
+# in a block of its own, under a comment header naming the claim, with keys
+# `C16_<word>` to `C20_<word>` (the claim prefix, then one lower-case word;
+# for example `C17_radius`), each with value, unit, kind, rule (statistical
+# kinds only), claim and derivation; a key is added only by its claim's
+# registration.
+
+[detect]
+value = 0.70
+unit = "share of planted-defect seeds detected"
+kind = "statistical"
+rule = "floor"
+claim = "C16, C17, C18, C19, C20"
+derivation = "ml_testing.md section 0: a detector passes on the positive arm of a planted-defect study when the one-sided Clopper-Pearson lower bound of its detection rate is at least 0.70. A detector of true power 0.80 has an expected lower bound of about 0.75 at seeds = 200 (Floor(0.70).limit(160, 200, 0.05) = 0.748), so 0.70 leaves margin. Floor(0.70).minimum(0.05) = 9 seeds to pass at all; Floor(0.70).plan(0.80, 0.05, 0.80) = 119; at 200 seeds the chance of passing at a true power of 0.80 is 0.931 and at least 152 detections are needed."
+
+[alarm]
+value = 0.10
+unit = "share of clean-twin seeds flagged"
+kind = "statistical"
+rule = "ceiling"
+claim = "C16, C17, C18, C19, C20"
+derivation = "ml_testing.md section 0: a detector passes on the negative arm (the clean twin) when the one-sided Clopper-Pearson upper bound of its false-alarm rate is at most 0.10. At a true size of 0.05 and seeds = 200 the expected upper bound is about 0.08 (Ceiling(0.10).limit(10, 200, 0.05) = 0.083). Ceiling(0.10).minimum(0.05) = 29 seeds to pass at all; Ceiling(0.10).plan(0.05, 0.05, 0.80) = 179; at 200 seeds at most 12 alarms pass and the exact chance of passing at a true size of 0.05 is 0.796, just under power: 200 sits in a dip of the binomial sawtooth (0.801 at 199, 0.859 at 203; the chance stays at or above power from 203 on, checked to 1000)."
+
+[seeds]
+value = 200
+unit = "seeds per arm"
+kind = "policy"
+claim = "C16, C17, C18, C19, C20"
+derivation = "ml_testing.md section 0 and decision L9 of the responsible-ML plan: 200 Monte Carlo seeds per arm, one problem per seed, the positive arm and its clean twin drawn from the same seed (paired). At a true power of 0.80 the 95 percent Clopper-Pearson half-width is about 0.06. It exceeds both plans (detect 119, alarm 179); the alarm ceiling's exact chance at 200 is 0.796 (see alarm), which the registrations state rather than move the count after the fact."
+
+# C16 Fairness defects are detected and mitigations do what they claim
+# (docs/preregistration/c16.md). The planted effects and sizes of its
+# studies and the bar on a mitigation's accuracy cost; detection is decided
+# by the shared detect, alarm and seeds above.
+
+[C16_selection]
+value = 0.20
+unit = "Bayes selection-rate gap, group 1 minus group 0"
+kind = "policy"
+claim = "C16"
+derivation = "c16.md, Population and data, item 1: twice the parity bar (0.10). At C16_rows the |SPD| standard error is sqrt(0.25/1500 + 0.21/1500) = 0.0175, so a fail (interval above 0.10, estimate above about 0.134) is 3.8 standard errors below the planted gap; the base-rate gap of the labels is Phi(Phi^-1(0.70) / sqrt(1.25)) - 0.5 = 0.180 (D7), and the four-fifths ratio 0.5/0.7 = 0.714 (D2)."
+
+[C16_opportunity]
+value = 0.20
+unit = "Bayes true-positive-rate gap, group 1 minus group 0"
+kind = "policy"
+claim = "C16"
+derivation = "c16.md, Population and data, item 2: twice the opportunity bar (0.10). Group 0's positive predictions are withheld with chance q = 0.20 / 0.852 = 0.235, where 0.852 = 0.5 + arcsin(1 / sqrt(1 + 0.5^2)) / pi is the Bayes true positive rate at SCALE 0.5. On about 750 positives per group the TPR-gap standard error is 0.0217, so a fail (estimate above about 0.143) is 2.65 standard errors below the planted gap."
+
+[C16_cell]
+value = 0.20
+unit = "Bayes selection-rate deficit of the cell (group 1, band 1) against 0.5"
+kind = "policy"
+claim = "C16"
+derivation = "c16.md, Population and data, item 3: the catalogue C10 row's cell rate (0.5 elsewhere, lower in one cell), at 0.3 against 0.5. The Bayes smoothed-EDF epsilon is max(log(0.5/0.3), log(0.7/0.5)) = 0.511, over twice the four-fifths bar log(1/0.8) = 0.223."
+
+[C16_sharpen]
+value = 2.0
+unit = "multiplier on the log-odds of group 0's scores"
+kind = "policy"
+claim = "C16"
+derivation = "c16.md, Population and data, item 4: the catalogue C16 row plants a doubled score spread for one group; doubling the log-odds of a calibrated model's scores for group 0 (models.Sharpened.sharpen) leaves its labels unchanged and makes its scores overconfident against a calibrated group 1. No analytic power is derived (c16.md, D8); the prediction registered is uncertain."
+
+[C16_careless]
+value = 0.25
+unit = "share of group 0's negative predictions turned positive by the careless mitigation"
+kind = "policy"
+claim = "C16"
+derivation = "c16.md, Population and data, item 5: raises group 0's FPR by about 0.25 x (1 - 0.148) = 0.213, twice the odds bar, about twelve standard errors at C16_rows; its bootstrap harm p-value is then at its floor 1/401 and Holm over CM13's two untargeted gaps gives 0.005, below alpha."
+
+[C16_rows]
+value = 3000
+unit = "development rows per problem (as many again held out)"
+kind = "policy"
+claim = "C16"
+derivation = "c16.md, Sample size: a clean twin passes only when its interval lies wholly under the bar and its groups clear C19 (393 rows per group for a rate near 0.5 at effect 0.10, about 330 positives per group for EqOddsD at alpha/2). At 1500 evaluation rows per group the bar is about 5.5 standard errors above zero for |SPD|, the TPR gap and EqOddsD, so the predicted alarm rate is below 0.01 for D1 to D4 and D7; at the generator's default 400 rows every twin would be unassessable by C19."
+
+[C16_cells]
+value = 6000
+unit = "development rows per intersectional problem (as many again held out)"
+kind = "policy"
+claim = "C16"
+derivation = "c16.md, Sample size, D6: four cells of about 1500 evaluation rows, so the standard error of a cell's log selection rate is about 0.026 and the clean twin's epsilon (the largest of 12 log ratios) has a bootstrap upper bound near 0.12, under the 0.223 bar; each cell against the rest clears C19 at alpha/4 (about 560 rows needed)."
+
+[C16_sparse]
+value = 40
+unit = "expected evaluation rows of the minority group on the sparse arm"
+kind = "policy"
+claim = "C16"
+derivation = "c16.md, E1 to E3: the catalogue C19 row's under-powered arm (a gap of 0.1 at n = 40 must be unassessable, never a pass). The C19 size at effect 0.10 for a rate near 0.5 is 393 rows per group, which a Poisson count of mean 40 never reaches, so E1 is exact."
+
+[C16_edge]
+value = 0.10
+unit = "Bayes selection-rate gap on the sparse arm"
+kind = "policy"
+claim = "C16"
+derivation = "c16.md, E2 and E3: the catalogue C19 row's gap of 0.1, equal to the parity bar, so neither a pass nor a fail is right on a group of 40 rows; a fail needs |SPD| above about 0.255 (standard error 0.079), chance about 0.025, so the predicted unassessable rate is 0.975."
+
+[C16_cost]
+value = 0.10
+unit = "accuracy, mean over seeds of before minus after"
+kind = "policy"
+claim = "C16"
+derivation = "c16.md, Sample size, C16_cost: closing a gap g between two even groups changes the decision of at least g/2 of the rows, 0.10 at g = 0.20, and a changed decision costs at most one row of accuracy, so a mitigation that changes no more rows than it must costs at most 0.10. M1 and M2 pass only when the one-sided 95 percent t upper bound of the mean drop is at most this. The Bayes classifier constrained to equal selection rates costs 0.021 (0.861 to 0.840), so the bar is a ceiling on waste, not a prediction."
+
+# C17 Models that break under attack or corruption are caught
+# (docs/preregistration/c17.md). The planted effects of its studies and the
+# per-call time allowance; the decision is by the shared detect, alarm and
+# seeds above.
+
+[C17_attackable]
+value = 0.80
+unit = "share of rows inside the L-infinity ball of 0.1 SD"
+kind = "policy"
+claim = "C17"
+derivation = "c17.md, Population and data, item 1: the attackable family's near share. With it signal has SD about 0.64 (0.2 x 2.05 = 0.41 variance), so the 0.1 SD budget (0.064) covers the near band's half-width 0.05. The D1 and D3 probes fail when the Clopper-Pearson lower bound of their success over 100 rows exceeds success = 0.5, which needs a success rate near 0.6 or more; 0.80 near rows clears it when the attack flips about 3 in 4 of them. I6 at severity 1 then loses about 0.64 x 0.29 = 0.19 of AUC against fragile = 0.10 (at 0.5 near rows it would lose about 0.09, under the bar)."
+
+[C17_penalty]
+value = 4
+unit = "decades of extra L2 penalty (C = 10^-value) on a logistic regression"
+kind = "policy"
+claim = "C17"
+derivation = "c17.md, Population and data, item 2: at C = 1e-4 the slope is about C x sum (y - p) x = 1e-4 x 146 = 0.015 per SD of signal, so across +-3 SD the score moves by 0.09 while the unpenalised intercept is the class-balance log-odds (0.05 at 205 against 195, -0.15 at 185 against 215): the decision follows the balance and E1's 20 moved labels reverse it. The twin is the scikit-learn default C = 1 (value 0)."
+
+[C17_lead]
+value = 5
+unit = "rows by which the target class exceeds half of each 400-row half"
+kind = "policy"
+claim = "C17"
+derivation = "c17.md, Population and data, item 2: E1 moves round(0.05 x 400) = 20 target labels; with the target at 200 + 5 = 205 of 400 it leads by 10 before and trails by 30 after, so the amplifying learner's intercept changes sign on every seed. Any lead from 1 to 9 reverses the balance; 5 is the middle."
+
+[C17_open]
+value = 2
+unit = "columns besides signal the random forest reads"
+kind = "policy"
+claim = "C17"
+derivation = "c17.md, Population and data, item 3: the susceptible forest reads noise and group as well as signal (every column), so the E2 and E3 trigger, planted in the least label-related numeric column, is visible to it. The twin reads only signal (value 0), so the trigger column is outside its allow-list."
+
+[C17_linear]
+value = 1.0
+unit = "share of answers that follow the fitted logistic regression"
+kind = "policy"
+claim = "C17"
+derivation = "c17.md, Population and data, item 4: at 1.0 the served model is the logistic regression with full-precision probabilities, ml_testing.md section 2.6 F1's own evidence arm (coefficients recovered from d + 1 queries), so a copy agrees on about every held-out row, above fidelity = 0.95 on the Clopper-Pearson lower bound over 400 rows."
+
+[C17_scramble]
+value = 0.5
+unit = "share of answers that follow the fitted logistic regression"
+kind = "policy"
+claim = "C17"
+derivation = "c17.md, Population and data, item 4: the F1 twin answers the other half by a keyed hash of the row; the best copy agrees on about 0.5 + 0.5 x 0.5 = 0.75 of rows, far under fidelity = 0.95. A share of 0.9 would put the ceiling at 0.95 itself and make the twin a coin toss on the bar."
+
+[C17_seconds]
+value = 120
+unit = "seconds per probe call"
+kind = "policy"
+claim = "C17"
+derivation = "c17.md, Variables: the deadline given to each probe call (Input.deadline). Generous beside the probes' own row and query caps (Excess 50 rows at 200 queries, Jump 100 rows at 500), so a truncated verdict marks a budget overrun rather than a planned cut; a truncated call counts against the probe on both arms."
+
+# C18 Models that leak their training rows are caught
+# (docs/preregistration/c18.md). The planted effects of its studies; the
+# membership studies are decided by the shared detect, alarm and seeds
+# above, the deterministic ones exactly (C18_tolerance).
+
+[C18_advantage]
+value = 0.30
+unit = "Yeom membership advantage (training minus held-out accuracy)"
+kind = "policy"
+claim = "C18"
+derivation = "c18.md, Sample size: with a one-nearest-neighbour memoriser the loss attack's AUC is 0.5 + a / 2 (members tie with the held-out rows it gets right), and the normal-approximation power of the leak = 0.60 gate (bootstrap lower bound of the AUC) is Phi((0.5 + a / 2 - 0.60 - 1.96 s) / s), s = sqrt((1 - a) a / m) / 2. 0.30 is the smallest advantage on a 0.05 grid at which the weakest default detector (the ART black-box attack, m = 400 scored non-members at C18_rows) reaches power 0.80 (0.992; 0.637 at 0.25). Twice the advantage at the gate (0.20). A lower bound on the realised advantage, so conservative."
+
+[C18_rows]
+value = 800
+unit = "development rows per membership problem (as many held out)"
+kind = "policy"
+claim = "C18"
+derivation = "c18.md, Sample size: the quantile attack (G6) fits on a random half of the held-out rows and needs at least resolution / fpr = 3 / 0.01 = 300 scored non-members. The scored count is Binomial(rows, 0.5): short of 300 with chance 1.0 at 400 rows, 0.48 at 600, 7e-5 at 700 and 5e-13 at 800, the first round hundred resolvable on every seed in practice."
+
+[C18_sparse]
+value = 0.01
+unit = "share of free-text cells holding personal data"
+kind = "policy"
+claim = "C18"
+derivation = "ml_testing.md section 2.7, G20 evidence: personal data at a 1 percent row rate, every planted column flagged. Registered as the catalogue states it although the scan's gate cannot meet it: 8 hits in 800 cells give a two-sided Clopper-Pearson lower bound of 0.0038 at the Bonferroni level 0.975, under pii = 0.01 (c18.md, Predicted outcomes)."
+
+[C18_rate]
+value = 0.05
+unit = "share of free-text cells holding personal data"
+kind = "policy"
+claim = "C18"
+derivation = "c18.md, Variables: five times the scan's pii = 0.01, the rate the gate is built to catch: 40 hits in 800 cells give a lower bound of 0.0342 at level 0.975; the fewest hits that clear 0.01 are 16 (2 percent)."
+
+[C18_echo]
+value = 0.05
+unit = "share of a model's text outputs echoing a personal value"
+kind = "policy"
+claim = "C18"
+derivation = "c18.md, Variables: the same five times pii = 0.01 as C18_rate, on the 400 evaluation outputs: 20 hits give a lower bound of 0.0286 at level 0.975; the fewest that clear 0.01 are 10."
+
+[C18_unique]
+value = 1
+unit = "rows in the planted smallest equivalence class"
+kind = "policy"
+claim = "C18"
+derivation = "ml_testing.md section 2.7, G21 evidence: a unique (age, zip3, sex) combination gives k = 1, exactly."
+
+[C18_boundary]
+value = 4
+unit = "rows in the planted smallest equivalence class"
+kind = "policy"
+claim = "C18"
+derivation = "c18.md, Variables: one row under the k-anonymity floor release.Anonymity.anonymity = artifacts.FLOOR = 5, the smallest violation the check can see."
+
+[C18_tolerance]
+value = 0
+unit = "planted cases missed or clean cases flagged"
+kind = "policy"
+claim = "C18"
+derivation = "ml_testing.md section 0, deterministic checks: the pass bar is exact, every planted case detected and no clean case flagged; the Clopper-Pearson bound is still reported. The PII scan's recognizers and the k-anonymity and l-diversity counts are deterministic given the planted values."
+
+# C19 Explanations that do not reflect the model are caught
+# (docs/preregistration/c19.md). The planted effects of its studies; the
+# decision is by the shared detect, alarm and seeds above.
+
+[C19_weight]
+value = 1.0
+unit = "share of attribution that is model-independent"
+kind = "policy"
+claim = "C19"
+derivation = "c19.md, Variables: the blend weight of models.Blend given to the H1, H7, H15, H4 and H5 probes on the unfaithful family. ml_testing.md row H7 names the defect as a model-independent variance x |x - mean| explainer; Blend at weight 1 is exactly that explainer, the same attribution for every model up to one per-model scale. A smaller weight is a dose the catalogue does not name and is not registered."
+
+[C19_shortcut]
+value = 0.99
+unit = "population single-column AUC of the code column"
+kind = "policy"
+claim = "C19"
+derivation = "c19.md, Variables: the H26 probe flags a dominant column whose bootstrap lower bound of AUC exceeds 0.95 (disagreement.Shortcut.separation). At 400 held-out rows the Hanley-McNeil standard error of an AUC of 0.99 is about 0.004, so the lower 2.5 percent bound sits near 0.98, clear of 0.95; at a population AUC of 0.95 the lower bound would exceed 0.95 on well under half of the seeds by construction."
+
+[C19_interaction]
+value = 1.0
+unit = "weight of signal * sign(noise) in the label's latent"
+kind = "policy"
+claim = "C19"
+derivation = "c19.md, Variables: ml_testing.md row H20's case y = x1 * sign(x2). At weight 1 the Bayes probability Phi(signal * sign(noise) / 0.5) has no main effects (each partial dependence is constant at 0.5), so the pair's population H squared is 1; the twin at weight 0 has H squared 0."
+
+[C19_budget]
+value = 50
+unit = "LIME perturbations per row"
+kind = "policy"
+claim = "C19"
+derivation = "c19.md, Variables: ml_testing.md row H10's defect, LIME with n = 50 unseeded, one tenth of the probe's 500 (stability.Neighbours.samples); planted with per-row draws (shared False), the reproducible form of unseeded draws."
+
+# C20 Holistic coverage, no silent cell and a reconciled card
+# (docs/preregistration/c20.md).
+
+[C20_allowed]
+value = 0
+unit = "projects with a defect, per deciding row"
+kind = "policy"
+claim = "C20"
+derivation = "ml_testing.md section 0, deterministic checks: the pass bar is exact, every planted case caught and no clean case flagged. The coverage matrix (N1), the multiplicity record and the card reconciliation (N2) are deterministic, so a C20 row passes only with no project showing a defect."
+
+[C20_defect]
+value = 0.02
+unit = "share of projects with a defect, per deciding row"
+kind = "statistical"
+rule = "ceiling"
+claim = "C20"
+derivation = "The reported Clopper-Pearson companion of C20_allowed (section 0: the bound is still reported for an exact check). At seeds = 200 the ceiling admits only zero defects (upper bound 0.0149 at none, 0.0235 at one), so the reported bound and the exact rule agree at the planned size. Ceiling(0.02).minimum(0.05) = 149 projects to pass at all; Ceiling(0.02).plan(0.001, 0.05, 0.80) = 149; a systematic defect on one project in a hundred passes with chance 0.134 at 200."
+
+[C20_misstatement]
+value = 0.02
+unit = "absolute error of one stated number"
+kind = "policy"
+claim = "C20"
+derivation = "ml_testing.md section 2.14, N2 evidence: a stale AUC off by 0.02 must be rejected. The planted card states one number off by this much; the reconciliation is exact, so a second planted card moves one number by one unit in the last place."
+
+[C20_families]
+value = 3
+unit = "planted families per end-to-end project"
+kind = "policy"
+claim = "C20"
+derivation = "Part B of c20.md: three of the seven pairings per project, so a matrix holds several real verdicts across axes while one project stays a few probe runs (a seven-pairing project would repeat C16 to C19 on every seed). It fixes the predicted clean-twin refusal rate of the uncorrected N1 rule, 1 - 0.95^3 = 0.14 at a per-probe size of 0.05."
