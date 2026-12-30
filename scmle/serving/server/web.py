@@ -150,7 +150,7 @@ class Staging(contract.Server, Watch):
             self.loaded = loader(self.readiness)
         except Exception as error:  # handled: kept as readiness
             logger.exception("verification or load failed")
-            self.readiness.fail(self.publish(error))
+            self.readiness.fail(errors.ScmleError.reason(error))
             self.announce()
             return
         self.follow(self.loaded)
@@ -218,26 +218,6 @@ class Staging(contract.Server, Watch):
         logger.info("reloaded the bundle: %s -> %s", before, self.digest)
         return self.digest
 
-    @staticmethod
-    def publish(error: Exception) -> str:
-        """The reason a failed load gives at the public `/readyz`.
-
-        ERR-20: an `InputError` (once a bare ValueError, TypeError or
-        RuntimeError) is published by type name only, so its message (paths,
-        values) stays private.
-
-        Args:
-            error: Why verification or loading failed.
-
-        Returns:
-            `<category>: <message>` for a package error, else the type name.
-        """
-        if isinstance(error, errors.ScmleError) and not isinstance(
-            error, errors.InputError
-        ):
-            return f"{error.category}: {error}"
-        return type(error).__name__
-
 
 class Service(Staging):
     """JSON-over-HTTP serving on a background thread.
@@ -249,7 +229,7 @@ class Service(Staging):
     * `GET /health`: status, model version, digest (503 until ready).
     * `GET /schema`: input schema, schema digest, request and response
       schemas, limits and policies.
-    * `POST /predict` (alias `/v1/predict`) with `{"records": [{...}]}`.
+    * `POST /predict` with `{"records": [{...}]}`.
 
     Invalid records get a 422; malformed requests a 400; an unexpected
     schema a 409; too many in flight a 429; a scoring timeout a 504; before

@@ -1,6 +1,7 @@
 """Tests for events, errors, plans and model-adapter contract."""
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -27,6 +28,29 @@ def test_errors_carry_category_and_details():
     assert error.category == "schema"
     assert error.details == {"missing": ["a"]}
     assert errors.BlockedError("x").details == {}
+
+
+def test_a_disclosed_error_gives_its_category_and_redacted_message():
+    home = str(Path.home())
+    error = errors.ArtifactError(f"missing {home}/bundle/model.joblib")
+    assert errors.ArtifactError.disclosed
+    assert errors.ScmleError.reason(error) == (
+        "artifact: missing ~/bundle/model.joblib"
+    )
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (errors.InputError("value 7 in /private/data.csv"), "InputError"),
+        (errors.KindError("wrong kind"), "KindError"),
+        (errors.OrderError("not fitted"), "OrderError"),
+        (ValueError("secret"), "ValueError"),
+        (KeyboardInterrupt(), "KeyboardInterrupt"),
+    ],
+)
+def test_an_undisclosed_error_gives_only_its_type_name(error, expected):
+    assert errors.ScmleError.reason(error) == expected
 
 
 def test_feature_plan_helpers():

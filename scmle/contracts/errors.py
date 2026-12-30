@@ -35,10 +35,15 @@ class ScmleError(Exception):
 
     Attributes:
         category: Stable machine-readable error category.
+        disclosed: Whether the whole text may be shown to a caller outside
+            the process (a public endpoint, a stored failed attempt). A
+            subclass whose message can carry the caller's own paths or
+            values sets it to False.
         details: Structured context for the failure.
     """
 
     category = "internal"
+    disclosed = True
 
     def __init__(
         self, message: str = "", details: dict[str, Any] | None = None
@@ -51,6 +56,23 @@ class ScmleError(Exception):
         """
         super().__init__(message)
         self.details: dict[str, Any] = details or {}
+
+    @classmethod
+    def reason(cls, error: BaseException) -> str:
+        """Turns any exception into the reason a caller may be shown.
+
+        Args:
+            error: The exception.
+
+        Returns:
+            `<category>: <message>` for an error whose class is `disclosed`,
+            with the message passed through `REDACTOR`; the type name alone
+            for any other error, a framework one included, so its message
+            stays private.
+        """
+        if getattr(error, "disclosed", False):
+            return f"{error.category}: {REDACTOR.text(str(error))}"
+        return type(error).__name__
 
 
 class ConfigError(ScmleError):
@@ -70,10 +92,12 @@ class InputError(DataError, ValueError):
 
     It is also a `ValueError`, so code that catches `ValueError` still works
     while a module moves to it; a gate catches `InputError` alone and lets a
-    plain `ValueError`, which marks a defect, propagate (ERR-20).
+    plain `ValueError`, which marks a defect, propagate (ERR-20). Its
+    message names the caller's values and paths, so it is not `disclosed`.
     """
 
     category = "input"
+    disclosed = False
 
 
 class KindError(InputError, TypeError):

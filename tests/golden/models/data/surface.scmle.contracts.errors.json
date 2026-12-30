@@ -119,6 +119,10 @@
    "category": {
     "kind": "constant",
     "value": "input"
+   },
+   "disclosed": {
+    "kind": "constant",
+    "value": false
    }
   },
   "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
@@ -213,6 +217,14 @@
    "category": {
     "kind": "constant",
     "value": "internal"
+   },
+   "disclosed": {
+    "kind": "constant",
+    "value": true
+   },
+   "reason": {
+    "kind": "classmethod",
+    "signature": "(cls, error: BaseException) -> str"
    }
   },
   "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"

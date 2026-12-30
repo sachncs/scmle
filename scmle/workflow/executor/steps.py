@@ -1,10 +1,9 @@
-"""One step: its key, its record, its retries and what earlier runs saved."""
+"""One step: its key, its record and its retries."""
 
 from collections.abc import Mapping
 import functools
 import logging
 from typing import Any
-from typing import TypeGuard
 
 from scmle.contracts import errors
 from scmle.runtime import retry
@@ -30,44 +29,6 @@ CUT = 300
 
 class Steps(heartbeat.Heartbeat):
     """Runs one step with its retries and records what it did."""
-
-    @staticmethod
-    def ledger(saved: Mapping[str, Any] | None) -> list[float]:
-        """The spend of a step's earlier attempts in this run, one per attempt.
-
-        The record's `spend` list only grows: a re-run step starts from it, so
-        what a failed attempt spent stays in the run's tally even when the
-        drive dies before it writes the run record (STG-12). A record that
-        never ran an attempt (skipped, waiting) has no list and no spend.
-
-        Args:
-            saved: The step's stored record, or None.
-
-        Returns:
-            A new list of the spend of every earlier attempt.
-        """
-        if saved is None:
-            return []
-        return [float(amount) for amount in saved.get("spend", ())]
-
-    @staticmethod
-    def done(
-        saved: Mapping[str, Any] | None, key: str
-    ) -> TypeGuard[Mapping[str, Any]]:
-        """Whether a step already succeeded under the same idempotency key.
-
-        Args:
-            saved: The step's stored record, or None.
-            key: The idempotency key of this attempt.
-
-        Returns:
-            True when the record is a success under `key`.
-        """
-        return (
-            saved is not None
-            and saved["state"] == status.Phase.SUCCEEDED
-            and saved["idempotency_key"] == key
-        )
 
     def key(
         self,
@@ -127,10 +88,9 @@ class Steps(heartbeat.Heartbeat):
     ) -> str:
         """Records a failed attempt.
 
-        A framework error keeps its whole text in a failed attempt; any other
-        is cut to `CUT` characters. ERR-20: an InputError was a bare ValueError
-        (or TypeError, RuntimeError) and is still cut like one. A retryable
-        attempt keeps its whole text.
+        An error whose class is `disclosed` (`errors.ScmleError`) keeps its
+        whole text in a failed attempt; any other, an InputError included, is
+        cut to `CUT` characters. A retryable attempt keeps its whole text.
 
         Args:
             attempts: The step's attempts so far, appended to in place.
@@ -143,10 +103,7 @@ class Steps(heartbeat.Heartbeat):
         """
         failure = errors.Failure.of(error)
         text = failure.text
-        if state == "failed" and (
-            not isinstance(error, errors.ScmleError)
-            or isinstance(error, errors.InputError)
-        ):
+        if state == "failed" and not getattr(error, "disclosed", False):
             text = text[:CUT]
         attempts.append(
             {
@@ -231,6 +188,40 @@ class Steps(heartbeat.Heartbeat):
         )
         WRITES.call(save, sleep=self.sleep)
 
+    def abandon(
+        self,
+        run_id: str,
+        step: definition.Step,
+        key: str,
+        attempts: list[Mapping[str, Any]],
+        reason: str,
+        spend: list[float],
+    ) -> None:
+        """Writes the record of a step that failed.
+
+        Args:
+            run_id: The run.
+            step: The step.
+            key: The step's idempotency key.
+            attempts: The step's attempts, none of which succeeded.
+            reason: The last attempt's error text, cut by `note`.
+            spend: The spend of every attempt in the run, earlier drives'
+                included; the record's cost is their sum.
+        """
+        logger.info(
+            "step %s failed after %d attempts", step.name, len(attempts)
+        )
+        self.stash(
+            run_id,
+            step,
+            status.Phase.FAILED,
+            idempotency_key=key,
+            attempts=attempts,
+            error=reason,
+            spend=spend,
+            cost=round(sum(spend), 6),
+        )
+
     def process(
         self,
         run_id: str,
@@ -304,17 +295,5 @@ class Steps(heartbeat.Heartbeat):
                     result,
                     sum(spend[earlier:]),
                 )
-        logger.info(
-            "step %s failed after %d attempts", step.name, len(attempts)
-        )
-        self.stash(
-            run_id,
-            step,
-            status.Phase.FAILED,
-            idempotency_key=key,
-            attempts=attempts,
-            error=reason,
-            spend=spend,
-            cost=round(sum(spend), 6),
-        )
+        self.abandon(run_id, step, key, attempts, reason, spend)
         return status.Phase.FAILED.value, {}, sum(spend[earlier:])
