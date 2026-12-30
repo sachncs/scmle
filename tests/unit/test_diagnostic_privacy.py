@@ -39,8 +39,8 @@ class Leaky(diagnostics.Diagnostic):
 
 
 def test_a_failing_diagnostic_records_its_type_and_frames_not_its_message():
-    reports = scmle.pipeline.suite.run(
-        make_inputs(tasks.Task.BINARY), (Leaky(),)
+    reports = scmle.pipeline.suite.Suite(members=(Leaky(),)).run(
+        make_inputs(tasks.Task.BINARY)
     )
 
     report = reports["leaky"]
@@ -65,9 +65,15 @@ def test_a_planted_value_in_a_failing_diagnostic_reaches_no_run_file(
     frame = pandas.DataFrame(
         {"feature": rng.normal(size=200), "y": [0, 1] * 100}
     )
-    lineup = scmle.pipeline.suite.lineup
+    lineup = scmle.pipeline.suite.Suite.lineup
     monkeypatch.setattr(
-        scmle.pipeline.suite, "lineup", lambda: (*lineup(), Leaky())
+        scmle.pipeline.suite.Suite,
+        "lineup",
+        classmethod(
+            lambda cls, **limits: cls(
+                members=(*lineup().members, Leaky()), **limits
+            )
+        ),
     )
     run = project.Project(
         frame,

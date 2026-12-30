@@ -91,7 +91,7 @@ def test_a_lost_trial_records_its_failure():
 
     with pytest.raises(ValueError) as caught:
         chained()
-    trial = trials.lose(Payload(), caught.value)
+    trial = trials.Payload.lose(Payload(), caught.value)
     assert trial.error == "WorkerLost: ValueError: bad input"
     assert trial.failure["causes"] == ["ZeroDivisionError: division by zero"]
     assert json.loads(trial.encode()["failure"])["kind"] == "ValueError"
@@ -112,7 +112,7 @@ def test_a_failed_trial_stores_no_absolute_path():
         task=None,
         featurise=None,
     )
-    trial = trials.evaluate(payload)
+    trial = trials.Payload.evaluate(payload)
     record = json.dumps(trial.encode(), default=str)
     failure = trial.failure
     assert trial.error.startswith("ValueError: Input X contains NaN")

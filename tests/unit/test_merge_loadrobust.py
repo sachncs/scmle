@@ -48,7 +48,7 @@ def test_a_signalled_trial_names_its_exit_code(number):
 
 
 def outcome(status, error=""):
-    """A trial result with the fields `training.starved` reads."""
+    """A trial result with the fields `training.Training.starved` reads."""
     return types.SimpleNamespace(status=status, error=error)
 
 
@@ -73,7 +73,7 @@ FINISHED = outcome(experiments.Termination.OK)
     [[SKIPPED], [CLOSED], [KILLED], [SKIPPED, CLOSED, KILLED]],
 )
 def test_a_first_chunk_out_of_time_is_starved(outcomes):
-    assert training.starved(outcomes)
+    assert training.Training.starved(outcomes)
 
 
 @pytest.mark.parametrize(
@@ -81,7 +81,7 @@ def test_a_first_chunk_out_of_time_is_starved(outcomes):
     [[], [CRASHED], [KILLED, CRASHED], [CLOSED, FINISHED]],
 )
 def test_a_first_chunk_with_another_ending_is_not_starved(outcomes):
-    assert not training.starved(outcomes)
+    assert not training.Training.starved(outcomes)
 
 
 def test_the_markers_are_the_messages_the_runtime_writes():

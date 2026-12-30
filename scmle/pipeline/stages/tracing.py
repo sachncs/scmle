@@ -1,6 +1,7 @@
 """The content-linked graph of a completed package."""
 
 import hashlib
+import logging
 from typing import Any
 
 import scmle.artifacts.bundle
@@ -11,6 +12,8 @@ from scmle.pipeline.stages import bracketing
 from scmle.pipeline.stages import ingestion
 from scmle.pipeline.stages import profiling
 from scmle.pipeline.stages import selecting
+
+logger = logging.getLogger(__name__)
 
 
 class Tracing(bracketing.Bracketing):
@@ -40,12 +43,12 @@ class Tracing(bracketing.Bracketing):
             with an explanations node when explanation files exist.
         """
         split = board.get(profiling.Partition).split
-        selected = products.require(
+        selected = products.Product.require(
             board.get(selecting.Choice).selected, "selected"
         )
         graph = lineage.Graph()
         checksum = scmle.artifacts.bundle.Manifest.checksum
-        split_parent = self.originate(board, store, graph)
+        parent = self.originate(board, store, graph)
 
         self.extend(
             graph,
@@ -55,18 +58,16 @@ class Tracing(bracketing.Bracketing):
                 digest=split.manifest.fingerprint,
                 attributes={"artifact": "validation_manifest.json"},
             ),
-            (split_parent, "partitions"),
+            (parent, "partitions"),
         )
-        pipeline_path = store.path("model/pipeline.joblib")
-        model_manifest_path = store.path(
-            f"model/{scmle.artifacts.bundle.MANIFEST_FILE}"
-        )
+        pipeline = store.path("model/pipeline.joblib")
+        manifest = store.path(f"model/{scmle.artifacts.bundle.MANIFEST_FILE}")
         self.extend(
             graph,
             lineage.Node(
                 identifier="model",
                 kind=lineage.Kind.MODEL,
-                digest=checksum(pipeline_path),
+                digest=checksum(pipeline),
                 attributes={"model_family": selected.model},
             ),
             ("split", "trains"),
@@ -87,7 +88,7 @@ class Tracing(bracketing.Bracketing):
             lineage.Node(
                 identifier="bundle",
                 kind=lineage.Kind.BUNDLE,
-                digest=checksum(model_manifest_path),
+                digest=checksum(manifest),
                 attributes={
                     "artifact": "model/" + scmle.artifacts.bundle.MANIFEST_FILE
                 },
@@ -139,14 +140,14 @@ class Tracing(bracketing.Bracketing):
             project declares one, else the curation.
         """
         manifest = board.get(ingestion.Intake).manifest
-        raw_digest = manifest.lineage.digests.get(
+        digest = manifest.lineage.digests.get(
             "raw-source", manifest.digests["data"]
         )
         graph.add(
             lineage.Node(
                 identifier="raw-source",
                 kind=lineage.Kind.RAW_SOURCE,
-                digest=raw_digest,
+                digest=digest,
                 attributes={"uri": manifest.uri},
             )
         )
@@ -212,25 +213,25 @@ class Tracing(bracketing.Bracketing):
         Returns:
             Whether the node was added.
         """
-        explanation_paths = sorted(
+        paths = sorted(
             store.path("explanations").glob("*.json")
             if store.path("explanations").exists()
             else ()
         )
-        if explanation_paths:
-            explanation_identity = hashlib.sha256(
+        if paths:
+            identity = hashlib.sha256(
                 "\n".join(
                     f"{path.name}:"
                     f"{scmle.artifacts.bundle.Manifest.checksum(path)}"
-                    for path in explanation_paths
+                    for path in paths
                 ).encode("utf-8")
             ).hexdigest()
             graph.add(
                 lineage.Node(
                     identifier="explanations",
                     kind=lineage.Kind.EXPLANATION,
-                    digest=explanation_identity,
-                    attributes={"artifact_count": str(len(explanation_paths))},
+                    digest=identity,
+                    attributes={"artifact_count": str(len(paths))},
                 )
             )
             graph.connect(
@@ -247,7 +248,7 @@ class Tracing(bracketing.Bracketing):
                     relationship="contextualizes",
                 )
             )
-        return bool(explanation_paths)
+        return bool(paths)
 
     def lineage(self, store: Any) -> dict[str, str]:
         """Returns checksums of the artifacts a run produced, for lineage.

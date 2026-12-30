@@ -75,7 +75,7 @@ def runner(monkeypatch, budget, reserve):
 def test_each_job_gets_the_window_left_when_it_is_dispatched(monkeypatch):
     built, backend = runner(monkeypatch, budget=45, reserve=10)
     jobs = [
-        trials.Job(f"t{index}", "dummy", {}, None, "smote")
+        trials.Job(trial=f"t{index}", model="dummy", strategy="smote")
         for index in range(5)
     ]
     results = built.dispatch(jobs)
@@ -88,7 +88,7 @@ def test_each_job_gets_the_window_left_when_it_is_dispatched(monkeypatch):
 
 
 def test_a_strategy_search_the_window_cannot_hold_is_skipped_on_record():
-    from scmle.pipeline import strategy_search
+    from scmle.pipeline import strategist
 
     governor = limits.Governor(tasks.Resources(budget=10), started=0.0)
     recorded = []
@@ -112,6 +112,6 @@ def test_a_strategy_search_the_window_cannot_hold_is_skipped_on_record():
     leader = experiments.Trial(
         "t1", "knn", experiments.Termination.OK, "accuracy", 0.9, 0.0, [0.9]
     )
-    strategy_search.Strategist(board, runner).search([leader])
+    strategist.Strategist(board, runner).search([leader])
     assert recorded and recorded[0][0] == "strategy search for knn"
     assert "trial window" in recorded[0][1]

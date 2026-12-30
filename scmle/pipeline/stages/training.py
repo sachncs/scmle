@@ -1,15 +1,16 @@
 """The training stage."""
 
 import dataclasses
+import logging
 from typing import ClassVar
 from typing import Self
 
 from scmle.contracts import errors
 from scmle.contracts import experiments
 from scmle.pipeline import engine
-from scmle.pipeline import ensemble_search
 from scmle.pipeline import products
-from scmle.pipeline import strategy_search
+from scmle.pipeline import stacking
+from scmle.pipeline import strategist
 from scmle.pipeline import trials
 from scmle.pipeline import tuning
 import scmle.pipeline.journal
@@ -22,33 +23,10 @@ from scmle.pipeline.stages import reservation
 import scmle.runtime.limits
 import scmle.runtime.state
 
-
-def starved(outcomes: list[experiments.Trial]) -> bool:
-    """Whether every trial of a first chunk ended for want of time.
-
-    A trial is starved when it was skipped, or when it failed because the
-    trial window closed before it or it was killed at its hard time
-    ceiling (`limits.CLOSED`, `limits.CEILING`). A trial that failed for
-    any other reason (a crash, a bad input) is not.
-
-    Args:
-        outcomes: The first chunk's trial results, at least one.
-
-    Returns:
-        True when there is an outcome and every one is starved.
-    """
-    markers = (scmle.runtime.limits.CLOSED, scmle.runtime.limits.CEILING)
-    return bool(outcomes) and all(
-        outcome.status is experiments.Termination.SKIPPED
-        or (
-            outcome.status is experiments.Termination.FAILED
-            and any(marker in (outcome.error or "") for marker in markers)
-        )
-        for outcome in outcomes
-    )
+logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Search(products.Kept):
     """The trials of the candidate search and what was decided on the way.
 
@@ -74,13 +52,16 @@ class Search(products.Kept):
             KindError: If `board` is not a run's board.
         """
         if not isinstance(board, engine.Board):
+            logger.debug("search refused a %s", type(board).__name__)
             raise errors.KindError("a search applies to a run's board")
         with board.journal.lock:
             board.journal.trials = self.trials
             board.journal.outcomes = self.outcomes
             board.journal.counter = self.counter
             board.journal.skipped = self.skipped
-        super().apply(board)
+        # Named, not `super()`: a slotted dataclass is a new class, which
+        # zero-argument `super()` rejects before Python 3.14.
+        products.Kept.apply(self, board)
 
     def record(self) -> object:
         """The JSON form `rebuild` makes the search again from.
@@ -110,8 +91,8 @@ class Search(products.Kept):
         if not isinstance(record, dict):
             return None
         return cls(
-            [experiments.Trial.decode(t) for t in record["trials"]],
-            [
+            trials=[experiments.Trial.decode(t) for t in record["trials"]],
+            outcomes=[
                 experiments.Decision(
                     technique=d["technique"],
                     action=experiments.Edict(d["action"]),
@@ -119,8 +100,8 @@ class Search(products.Kept):
                 )
                 for d in record["outcomes"]
             ],
-            int(record["counter"]),
-            [dict(s) for s in record["skipped"]],
+            counter=int(record["counter"]),
+            skipped=[dict(s) for s in record["skipped"]],
         )
 
     @classmethod
@@ -135,10 +116,10 @@ class Search(products.Kept):
         """
         with journal.lock:
             return cls(
-                list(journal.trials),
-                list(journal.outcomes),
-                journal.counter,
-                list(journal.skipped),
+                trials=list(journal.trials),
+                outcomes=list(journal.outcomes),
+                counter=journal.counter,
+                skipped=list(journal.skipped),
             )
 
 
@@ -155,6 +136,31 @@ class Training(interface.Stage):
         scmle.runtime.state.Progress.TRAINING
     )
 
+    @staticmethod
+    def starved(outcomes: list[experiments.Trial]) -> bool:
+        """Whether every trial of a first chunk ended for want of time.
+
+        A trial is starved when it was skipped, or when it failed because the
+        trial window closed before it or it was killed at its hard time
+        ceiling (`limits.CLOSED`, `limits.CEILING`). A trial that failed for
+        any other reason (a crash, a bad input) is not.
+
+        Args:
+            outcomes: The first chunk's trial results, at least one.
+
+        Returns:
+            True when there is an outcome and every one is starved.
+        """
+        markers = (scmle.runtime.limits.CLOSED, scmle.runtime.limits.CEILING)
+        return bool(outcomes) and all(
+            outcome.status is experiments.Termination.SKIPPED
+            or (
+                outcome.status is experiments.Termination.FAILED
+                and any(marker in (outcome.error or "") for marker in markers)
+            )
+            for outcome in outcomes
+        )
+
     def describe(self, board: engine.Board) -> str:
         """Reports the number of candidates.
 
@@ -164,7 +170,9 @@ class Training(interface.Stage):
         Returns:
             The candidate count as text.
         """
-        plan = products.require(board.get(planning.Blueprint).plan, "plan")
+        plan = products.Product.require(
+            board.get(planning.Blueprint).plan, "plan"
+        )
         return f"{len(plan.candidates)} candidates"
 
     def execute(self, board: engine.Board) -> Search:
@@ -192,8 +200,8 @@ class Training(interface.Stage):
         partition = board.get(profiling.Partition)
         if governor.reserve.shape is None:
             governor.reserve.provision(
-                *cost.dimensions(
-                    board.services.spec, partition.frame, partition.task
+                *cost.Schedule(board=board).dimensions(
+                    partition.frame, partition.task
                 ),
                 board.get(ingestion.Intake).kind.cost,
             )
@@ -206,20 +214,28 @@ class Training(interface.Stage):
         runner = trials.Runner(
             board, partition, board.get(ingestion.Intake).kind.featurise
         )
-        plan = products.require(board.get(planning.Blueprint).plan, "plan")
+        plan = products.Product.require(
+            board.get(planning.Blueprint).plan, "plan"
+        )
         names = plan.candidates
         for start in range(0, len(names), runner.workers):
             board.services.check()
             chunk = names[start : start + runner.workers]
             ids = board.journal.allocate(len(chunk))
             jobs = [
-                trials.Job(trial_id, name)
-                for trial_id, name in zip(ids, chunk, strict=True)
+                trials.Job(trial=identifier, model=name)
+                for identifier, name in zip(ids, chunk, strict=True)
             ]
             outcomes = runner.dispatch(jobs, first=start == 0)
-            if start == 0 and starved(outcomes):
+            if start == 0 and self.starved(outcomes):
                 prepared = board.services.elapsed()
                 smallest = governor.reserve.smallest(prepared)
+                logger.debug(
+                    "no first trial fitted after %.1f s of preparation; the "
+                    "smallest budget that fits is about %s s",
+                    prepared,
+                    smallest,
+                )
                 raise errors.BlockedError(
                     f"preparation took {prepared:.1f} s and left no time "
                     f"for a first trial ({outcomes[0].error}); the smallest "
@@ -231,11 +247,7 @@ class Training(interface.Stage):
                 )
             for outcome in outcomes:
                 board.journal.transcribe(outcome)
-        strategy_search.Strategist(board, runner).search(
-            list(board.journal.trials)
-        )
+        strategist.Strategist(board, runner).search(list(board.journal.trials))
         tuning.Tuner(board, runner).tune(list(board.journal.trials))
-        ensemble_search.Stacker(board, runner).search(
-            list(board.journal.trials)
-        )
+        stacking.Stacker(board, runner).search(list(board.journal.trials))
         return Search.copy(board.journal)

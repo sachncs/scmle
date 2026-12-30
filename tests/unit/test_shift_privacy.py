@@ -31,7 +31,7 @@ def planted():
 
 
 def test_a_free_text_input_is_compared_and_never_quoted():
-    reports = suite.run(planted(), suite=(shift.Adversary(),))
+    reports = suite.Suite(members=(shift.Adversary(),)).run(planted())
 
     written = json.dumps(reports["adversarial_validation"])
     assert SECRET not in written

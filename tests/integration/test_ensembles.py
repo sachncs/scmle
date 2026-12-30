@@ -125,11 +125,11 @@ def test_stack_resumes_without_recomputation(
         )
     )
     calls = []
-    real = trials.evaluate
+    real = trials.Payload.evaluate
     monkeypatch.setattr(
-        trials,
+        trials.Payload,
         "evaluate",
-        lambda p: calls.append(p.job.identifier) or real(p),
+        lambda p: calls.append(p.job.trial) or real(p),
     )
     resumed = scmle.api.project.Project.resume(directory, data=binary_frame)
     assert calls == [] and resumed.state == "COMPLETED"

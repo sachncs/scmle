@@ -47,7 +47,7 @@ EVERYTHING = frozenset(tasks.Task)
 # robustness 1.34, error analysis 1.30), rounded up to 1.5.
 MARGIN = 1.5
 
-# Seconds that may pass between `suite.run` admitting a diagnostic (granting
+# Seconds that may pass between `Suite.run` admitting a diagnostic (granting
 # a deadline at least `least` from then) and the diagnostic reading the clock
 # to start; `Diagnostic.starts` forgives this much so an admitted report is
 # not refused for the time it took to reach it. Derivation: on a served
@@ -81,7 +81,7 @@ class Input:
             finish; diagnostics check it before each unit of work and
             reduce or skip what cannot fit, saying so (None = no limit).
         pace: Seconds one prediction over the evaluation rows takes, as
-            timed by `suite.run` (None = not timed).
+            timed by `Suite.run` (None = not timed).
     """
 
     estimator: Any
@@ -212,7 +212,7 @@ class Diagnostic(abc.ABC):
     def starts(self, inputs: Input) -> bool:
         """Whether the smallest useful report still fits before the deadline.
 
-        `suite.run` admits a diagnostic with a deadline at least `least`
+        `Suite.run` admits a diagnostic with a deadline at least `least`
         after admission; checking `least` again at a later clock reading
         would refuse it for the time it took to start. The check forgives
         `DISPATCH_SECONDS` of that delay, so only a genuine lack of time

@@ -175,8 +175,8 @@ def test_error_analysis_ranks_regression_residuals():
 
 
 def test_suite_selects_by_task_and_isolates_failures():
-    suite = scmle.pipeline.suite.lineup()
-    binary = scmle.pipeline.suite.run(make_inputs(tasks.Task.BINARY), suite)
+    suite = scmle.pipeline.suite.Suite.lineup()
+    binary = suite.run(make_inputs(tasks.Task.BINARY))
     assert set(binary) == {
         "classification_report",
         "calibration",
@@ -191,9 +191,7 @@ def test_suite_selects_by_task_and_isolates_failures():
         "robustness",
         "adversarial_validation",
     }
-    regression = scmle.pipeline.suite.run(
-        make_inputs(tasks.Task.REGRESSION), suite
-    )
+    regression = suite.run(make_inputs(tasks.Task.REGRESSION))
     assert set(regression) == {
         "residuals",
         "error_analysis",
@@ -213,10 +211,9 @@ def test_suite_selects_by_task_and_isolates_failures():
         def compute(self, inputs):
             raise RuntimeError("boom")
 
-    reports = scmle.pipeline.suite.run(
-        make_inputs(tasks.Task.BINARY),
-        (Broken(), diagnostics.Calibration()),
-    )
+    reports = scmle.pipeline.suite.Suite(
+        members=(Broken(), diagnostics.Calibration())
+    ).run(make_inputs(tasks.Task.BINARY))
     # C9 changed this contract on purpose: a failure's message is withheld
     # from the report, because library messages quote cell values and the
     # report is written to the run folder. ERR-19 is kept by the type and
@@ -431,19 +428,17 @@ def test_run_suite_ends_by_the_run_deadline_not_its_own_allowance():
             return {}
 
     finish = diagnostics.Input.clock() + 5.0
-    scmle.pipeline.suite.run(
-        make_inputs(tasks.Task.BINARY), (Probe(),), 100.0, deadline=finish
-    )
+    scmle.pipeline.suite.Suite(
+        members=(Probe(),), total=100.0, deadline=finish
+    ).run(make_inputs(tasks.Task.BINARY))
 
     assert seen and seen[0] <= finish
 
 
 def test_run_suite_records_every_diagnostic_skipped_after_the_deadline():
-    reports = scmle.pipeline.suite.run(
-        make_inputs(tasks.Task.BINARY),
-        scmle.pipeline.suite.lineup(),
-        deadline=diagnostics.Input.clock() - 1.0,
-    )
+    reports = scmle.pipeline.suite.Suite.lineup(
+        deadline=diagnostics.Input.clock() - 1.0
+    ).run(make_inputs(tasks.Task.BINARY))
 
     assert reports and all(
         body["skipped"] and body["available"] is False and body["reason"]
@@ -459,11 +454,10 @@ def test_run_suite_skips_what_cannot_fit_and_runs_what_can():
         def compute(self, inputs):
             raise AssertionError("must not start")
 
-    reports = scmle.pipeline.suite.run(
-        make_inputs(tasks.Task.BINARY),
-        (Slow(), diagnostics.Calibration()),
+    reports = scmle.pipeline.suite.Suite(
+        members=(Slow(), diagnostics.Calibration()),
         deadline=diagnostics.Input.clock() + 30.0,
-    )
+    ).run(make_inputs(tasks.Task.BINARY))
 
     assert reports["slow"]["skipped"]
     assert "needs" in reports["slow"]["reason"]

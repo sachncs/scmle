@@ -39,11 +39,9 @@ class Heavy(diagnostics.Diagnostic):
 
 @pytest.mark.parametrize(("task", "diagnostic"), PAIRS)
 def test_suite_runs_calibration_with_a_generous_deadline(task, diagnostic):
-    reports = scmle.pipeline.suite.run(
-        test_diagnostics.make_inputs(task, rows=4000),
-        (diagnostic, Heavy()),
-        30.0,
-    )
+    reports = scmle.pipeline.suite.Suite(
+        members=(diagnostic, Heavy()), total=30.0
+    ).run(test_diagnostics.make_inputs(task, rows=4000))
 
     assert "brier_score" in reports["calibration"], reports["calibration"]
 

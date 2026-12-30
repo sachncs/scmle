@@ -1,6 +1,8 @@
 """The test scores, diagnostics and evaluation record of the final model."""
 
 from collections.abc import Callable
+import dataclasses
+import logging
 from typing import Any
 from typing import cast
 
@@ -25,6 +27,8 @@ from scmle.pipeline.stages import scoring
 from scmle.pipeline.stages import selecting
 from scmle.runtime import deadline
 
+logger = logging.getLogger(__name__)
+
 BASELINE = "dummy"
 # Seconds past `diagnostics.MARGIN` times its share before a served
 # diagnostic is cut off (`Remote`): a fresh process pays first-call costs
@@ -40,8 +44,8 @@ STALL_SECONDS = 0.65
 class Remote:
     """Stands in for a diagnostic whose report is computed by a `Server`.
 
-    `suite.run` schedules it as it would the diagnostic, by its name, tasks
-    and cost model; only `compute` runs in the served process, killed once
+    `suite.Suite.run` schedules it as it would the diagnostic, by its name,
+    tasks and cost model; only `compute` runs in the served process, killed once
     the diagnostic has run `diagnostics.MARGIN` times its share plus
     `STALL_SECONDS`. The margin covers the largest measured-over-predicted
     ratio of the cost models (1.46); a diagnostic further past its share is
@@ -144,72 +148,69 @@ class Remote:
             return diagnostics.Diagnostic.skipped(str(error))
 
 
-def sweep(
-    inputs: diagnostics.Input,
-    lineup: tuple[diagnostics.Diagnostic, ...],
-    limit: tuple[float | None, float | None],
-    resources: tasks.Resources,
-    forgo: Callable[[str, str], None],
-) -> dict[str, records.Layout]:
-    """Runs the diagnostic suite, each diagnostic under a hard deadline.
-
-    Under hard enforcement the evaluation data is sent once to a served
-    process (`deadline.Server`) and every diagnostic's `compute` runs there
-    (`Remote`), killed past its deadline, so the suite ends by its end plus
-    `limits.SLACK_SECONDS` whatever a diagnostic does. When the data cannot
-    be served, or under cooperative enforcement, the suite runs in this
-    process under cooperative deadlines only; the former is recorded.
-
-    Args:
-        inputs: The fitted model and the evaluation data.
-        lineup: The diagnostics to run.
-        limit: The suite's allowance in seconds and the monotonic time it
-            must end by (either None = no limit), as `suite.run` takes them.
-        resources: The run's resource limits (enforcement, memory, CPUs).
-        forgo: Records work reduced or skipped (`Journal.forgo`).
-
-    Returns:
-        The reports by name, as `suite.run` returns them.
-    """
-    total, finish = limit
-    if resources.enforcement != "hard":
-        return suite.run(inputs, lineup, total, finish)
-    ends = [
-        bound
-        for bound in (
-            None if total is None else diagnostics.Input.clock() + total,
-            finish,
-        )
-        if bound is not None
-    ]
-    end = min(ends) if ends else None
-    server = deadline.Server(inputs, lineup, resources.memory, resources.cpu)
-    try:
-        if (end is None or diagnostics.Input.clock() < end) and server.ready(
-            end
-        ) is not None:
-            forgo(
-                "hard deadline of the diagnostics",
-                f"{server.refused}; they ran in this process, under "
-                "cooperative deadlines only",
-            )
-        remote = tuple(Remote(server, at, end) for at in range(len(lineup)))
-        return suite.run(
-            inputs,
-            cast("tuple[diagnostics.Diagnostic, ...]", remote),
-            total,
-            finish,
-        )
-    finally:
-        server.stop()
-
-
 class Summary(reporting.Reporting):
     """The test scores, diagnostic reports and evaluation record.
 
     Part of `Assessment`, which inherits these methods unchanged;
     abstract, never run on its own.
     """
+
+    @staticmethod
+    def sweep(
+        inputs: diagnostics.Input,
+        plan: suite.Suite,
+        resources: tasks.Resources,
+        forgo: Callable[[str, str], None],
+    ) -> dict[str, records.Layout]:
+        """Runs the diagnostic suite, each diagnostic under a hard deadline.
+
+        Under hard enforcement the evaluation data is sent once to a served
+        process (`deadline.Server`) and every diagnostic's `compute` runs
+        there (`Remote`), killed past its deadline, so the suite ends by
+        its end plus `limits.SLACK_SECONDS` whatever a diagnostic does.
+        When the data cannot be served, or under cooperative enforcement,
+        the suite runs in this process under cooperative deadlines only;
+        the former is recorded.
+
+        Args:
+            inputs: The fitted model and the evaluation data.
+            plan: The diagnostics to run with the suite's allowance and
+                the monotonic time it must end by.
+            resources: The run's resource limits (enforcement, memory,
+                CPUs).
+            forgo: Records work reduced or skipped (`Journal.forgo`).
+
+        Returns:
+            The reports by name, as `suite.Suite.run` returns them.
+        """
+        if resources.enforcement != "hard":
+            return plan.run(inputs)
+        end = plan.finish()
+        server = deadline.Server(
+            inputs, plan.members, resources.memory, resources.cpu
+        )
+        try:
+            if (
+                end is None or diagnostics.Input.clock() < end
+            ) and server.ready(end) is not None:
+                logger.info(
+                    "diagnostics run in this process: the data could not "
+                    "be served"
+                )
+                forgo(
+                    "hard deadline of the diagnostics",
+                    f"{server.refused}; they ran in this process, under "
+                    "cooperative deadlines only",
+                )
+            remote = tuple(
+                Remote(server, at, end) for at in range(len(plan.members))
+            )
+            return dataclasses.replace(
+                plan,
+                members=cast("tuple[diagnostics.Diagnostic, ...]", remote),
+            ).run(inputs)
+        finally:
+            server.stop()
 
     def measure(
         self,
@@ -229,13 +230,13 @@ class Summary(reporting.Reporting):
         Returns:
             The test metrics.
         """
-        selected = products.require(
+        selected = products.Product.require(
             board.get(selecting.Choice).selected, "selected"
         )
         partition = board.get(profiling.Partition)
         task = partition.task
         metric = partition.metric
-        test_metrics = board.services.catalog.evaluate(
+        scores = board.services.catalog.evaluate(
             pipeline, features, target, task
         )
         board.journal.track(
@@ -243,9 +244,9 @@ class Summary(reporting.Reporting):
             selected_model=selected.model,
             metric=metric.name,
             cv_score=selected.score,
-            test_metrics=test_metrics,
+            test_metrics=scores,
         )
-        return test_metrics
+        return scores
 
     def examine(
         self,
@@ -256,8 +257,8 @@ class Summary(reporting.Reporting):
     ) -> examination.Readings:
         """Runs the diagnostic suite on the test rows and writes its reports.
 
-        Each diagnostic runs under a hard deadline (`sweep`); one cut off
-        there, or skipped for time, is recorded with `forgo`.
+        Each diagnostic runs under a hard deadline (`Summary.sweep`); one cut
+        off there, or skipped for time, is recorded with `forgo`.
 
         Args:
             board: The run's board.
@@ -275,7 +276,7 @@ class Summary(reporting.Reporting):
         custody = board.find(exploration.Custody)
         clustered = custody is not None and custody.column is not None
         governor = board.services.governor
-        reports = sweep(
+        reports = self.sweep(
             diagnostics.Input(
                 estimator=pipeline,
                 features=features,
@@ -294,28 +295,29 @@ class Summary(reporting.Reporting):
                 reference=split.features,
                 sensitive=tuple(data.sensitive),
             ),
-            suite.lineup(),
-            (
-                self.ration(board),
-                governor.until("finish") - cost.hold(board),
+            suite.Suite.lineup(
+                total=cost.Schedule(board=board).ration(),
+                deadline=governor.until("finish")
+                - cost.Schedule(board=board).hold(),
             ),
             board.services.spec.resources,
             # The journal is looked up only when a note is recorded.
             lambda work, reason: board.journal.forgo(work, reason),  # noqa: PLW0108
         )
-        for name, report_body in reports.items():
-            board.journal.write(f"diagnostics/{name}.json", report_body)
-            if report_body.get("skipped") is True:
+        for name, body in reports.items():
+            board.journal.write(f"diagnostics/{name}.json", body)
+            if body.get("skipped") is True:
                 board.journal.forgo(
-                    f"diagnostic {name}", report_body.get("reason", "")
+                    f"diagnostic {name}", body.get("reason", "")
                 )
-            elif report_body.get("truncated"):
+            elif body.get("truncated"):
                 board.journal.forgo(
                     f"diagnostic {name} (cut short)",
-                    str(report_body.get("reason", "")),
+                    str(body.get("reason", "")),
                 )
         return examination.Readings(
-            scoring.anchor(pipeline, features, task), reports
+            scores=scoring.Appraisal.anchor(pipeline, features, task),
+            diagnostics=reports,
         )
 
     def document(
@@ -323,7 +325,7 @@ class Summary(reporting.Reporting):
         board: engine.Board,
         pipeline: Any,
         rows: tuple[pandas.DataFrame, pandas.Series],
-        test_metrics: records.Layout,
+        scores: records.Layout,
         judged: tuple[examination.Pseudolabels, examination.Remedy],
         verdict: records.Layout,
     ) -> records.Layout:
@@ -333,7 +335,7 @@ class Summary(reporting.Reporting):
             board: The run's board.
             pipeline: The final pipeline.
             rows: The test features and labels.
-            test_metrics: The test metrics.
+            scores: The test metrics.
             judged: The final fit's self-training judgement and the
                 group-threshold remedy.
             verdict: The decision threshold (`decision`) and its net benefit
@@ -345,7 +347,7 @@ class Summary(reporting.Reporting):
         partition = board.get(profiling.Partition)
         split = partition.split
         choice = board.get(selecting.Choice)
-        selected = products.require(choice.selected, "selected")
+        selected = products.Product.require(choice.selected, "selected")
         task = partition.task
         metric = partition.metric
         features, target = rows
@@ -365,7 +367,7 @@ class Summary(reporting.Reporting):
             "fit_health": self.diagnose(board, selected),
             "cv_confidence": self.assure(board),
             "baseline_cv_score": self.baseline(board),
-            "test_metrics": test_metrics,
+            "test_metrics": scores,
             "weighted_test_metrics": self.weigh(
                 board, pipeline, features, target
             ),
@@ -383,7 +385,7 @@ class Summary(reporting.Reporting):
                 r.encode()
                 for r in criteria.Criterion.check(
                     board.services.spec.problem.criteria,
-                    test_metrics,
+                    scores,
                     board.services.catalog,
                 )
             ],
@@ -428,7 +430,7 @@ class Summary(reporting.Reporting):
         """
         partition = board.get(profiling.Partition)
         split = partition.split
-        selected = products.require(
+        selected = products.Product.require(
             board.get(selecting.Choice).selected, "selected"
         )
         metric = partition.metric

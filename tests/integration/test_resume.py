@@ -132,9 +132,9 @@ def test_resume_of_tuned_run_recomputes_nothing(
         )
     )
     calls = []
-    real = trials.evaluate
+    real = trials.Payload.evaluate
     monkeypatch.setattr(
-        trials,
+        trials.Payload,
         "evaluate",
         lambda *a, **k: calls.append(1) or real(*a, **k),
     )

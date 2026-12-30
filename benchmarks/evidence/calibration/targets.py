@@ -5,8 +5,8 @@ other task's metrics get one world, pre-registered before any
 measurement. Every world draws the five Gaussian features of
 `coverage.PLAN` (`signal` is their `coverage` weighting, `SLOPES` the
 weighting of a fixed, deliberately imperfect `Predictor`), and the product
-interval is run as the diagnostic suite runs it (`suite.run`, which keeps a
-failure as the report's `error`):
+interval is run as the diagnostic suite runs it (`suite.Suite.run`, which
+keeps a failure as the report's `error`):
 
 * survival: event times exponential with hazard `exp(signal)`, censored by
   an independent exponential of rate `CENSOR`; the predictor's risk is
@@ -403,7 +403,7 @@ def measure(
     )
     with sklearn.config_context():
         coverage.prepare()
-        report = suite.run(inputs, (bootstrap.Uncertainty(),))
+        report = suite.Suite(members=(bootstrap.Uncertainty(),)).run(inputs)
         found = report[bootstrap.Uncertainty.name]
         if "error" in found:
             return {"error": str(found["error"])}

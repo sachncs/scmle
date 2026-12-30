@@ -1,6 +1,7 @@
 """Profiling and curation of the development rows."""
 
 import dataclasses
+import logging
 from typing import Any
 
 import pandas
@@ -18,8 +19,10 @@ from scmle.pipeline import profiler
 from scmle.pipeline.stages import ingestion
 from scmle.pipeline.stages import labelling
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Portrait(products.Derived):
     """The development rows' profile and the curation report built on it.
 
@@ -97,7 +100,7 @@ class Surveying(labelling.Labelling):
             # as a pair; the test rows enter as multiplicity counts only.
             counted=frame,
         )
-        profile = graft(spec, profile)
+        profile = self.graft(spec, profile)
         if notes:
             profile = dataclasses.replace(
                 profile,
@@ -143,12 +146,12 @@ class Surveying(labelling.Labelling):
             The portrait: the profile and its curation report.
         """
         intake = board.get(ingestion.Intake)
-        source_rows = (
+        source = (
             intake.stream[1].rows if intake.stream is not None else len(frame)
         )
         curation = scmle.contracts.data.Curation(
             manifest=intake.manifest,
-            source=source_rows,
+            source=source,
             rows=len(development),
             read=intake.read,
             streamed=intake.stream is not None,
@@ -181,13 +184,13 @@ class Surveying(labelling.Labelling):
                 "dataset_card.json",
             ),
             {
-                "source_rows": source_rows,
+                "source_rows": source,
                 "profiled_rows": len(development),
                 "quality_findings": len(profile.quality),
                 "risk_findings": len(profile.risks),
             },
         )
-        return Portrait(profile, curation)
+        return Portrait(profile=profile, curation=curation)
 
     @staticmethod
     def annotate(
@@ -250,48 +253,48 @@ class Surveying(labelling.Labelling):
             evidence=(*profile.evidence, *evidence),
         )
 
+    @staticmethod
+    def graft(
+        spec: tasks.Config, profile: scmle.contracts.data.Portrait
+    ) -> scmle.contracts.data.Portrait:
+        """Adds the feature graph to the profile's feature plan.
 
-def graft(
-    spec: tasks.Config, profile: scmle.contracts.data.Portrait
-) -> scmle.contracts.data.Portrait:
-    """Adds the feature graph to the profile's feature plan.
+        Row-wise nodes become numeric model features computed inside the
+        pipeline; ordered nodes are already columns of the profiled frame. Raw
+        columns the graph reads but the model does not use are recorded as
+        `extra_inputs`, so inference knows what the caller must supply.
 
-    Row-wise nodes become numeric model features computed inside the
-    pipeline; ordered nodes are already columns of the profiled frame. Raw
-    columns the graph reads but the model does not use are recorded as
-    `extra_inputs`, so inference knows what the caller must supply.
+        Args:
+            spec: Project specification.
+            profile: Profile whose plan lacks the graph.
 
-    Args:
-        spec: Project specification.
-        profile: Profile whose plan lacks the graph.
-
-    Returns:
-        A profile whose feature plan carries the graph, or `profile` itself if
-        the specification has no feature graph nodes.
-    """
-    graph = spec.derivation
-    if not graph.nodes:
-        return profile
-    derivation = feature_graph.Graph(nodes=tuple(graph.nodes))
-    ordered, rowwise = derivation.segregate()
-    plan = profile.plan
-    computed = {n.name for n in graph.nodes} | plan.engineered
-    needed = derivation.roots(computed)
-    if ordered:
-        needed += [
-            c
-            for c in (spec.data.group, spec.data.time)
-            if c and c not in needed
-        ]
-    used = set(plan.features) | {n.name for n in rowwise}
-    extra = tuple(
-        dict.fromkeys([*plan.extras, *(c for c in needed if c not in used)])
-    )
-    new_plan = dataclasses.replace(
-        plan,
-        numeric=plan.numeric + tuple(n.name for n in rowwise),
-        derived=plan.derived + tuple(rowwise),
-        series=tuple(ordered),
-        extras=extra,
-    )
-    return dataclasses.replace(profile, plan=new_plan)
+        Returns:
+            A profile whose feature plan carries the graph, or `profile`
+            itself if the specification has no feature graph nodes.
+        """
+        graph = spec.derivation
+        if not graph.nodes:
+            return profile
+        derivation = feature_graph.Graph(nodes=tuple(graph.nodes))
+        ordered, rowwise = derivation.segregate()
+        plan = profile.plan
+        computed = {n.name for n in graph.nodes} | plan.engineered
+        needed = derivation.roots(computed)
+        if ordered:
+            needed += [
+                c
+                for c in (spec.data.group, spec.data.time)
+                if c and c not in needed
+            ]
+        used = set(plan.features) | {n.name for n in rowwise}
+        extra = tuple(
+            dict.fromkeys([*plan.extras, *(c for c in needed if c not in used)])
+        )
+        widened = dataclasses.replace(
+            plan,
+            numeric=plan.numeric + tuple(n.name for n in rowwise),
+            derived=plan.derived + tuple(rowwise),
+            series=tuple(ordered),
+            extras=extra,
+        )
+        return dataclasses.replace(profile, plan=widened)

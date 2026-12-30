@@ -16,7 +16,7 @@ def payload(weighted):
         {"x": [1.0, 2.0, 3.0, 4.0], "w": [1, 2, 3, 4.0]}
     )
     return trials.Payload(
-        job=trials.Job("t", "dummy"),
+        job=trials.Job(trial="t", model="dummy"),
         adapter=None,
         strategy=None,
         plan=data.Blueprint(numeric=("x",), categorical=(), weight="w"),
@@ -33,13 +33,13 @@ def payload(weighted):
 
 
 def test_the_weights_of_the_scored_rows_are_passed_to_the_scorer():
-    found = trials.weigh(payload(True), numpy.array([1, 3]))
+    found = payload(True).weigh(numpy.array([1, 3]))
 
     assert list(found["sample_weight"]) == [2.0, 4.0]
 
 
 def test_unweighted_selection_passes_nothing():
-    assert trials.weigh(payload(False), numpy.array([1, 3])) == {}
+    assert payload(False).weigh(numpy.array([1, 3])) == {}
 
 
 def test_a_weighted_score_equals_the_hand_computed_one():

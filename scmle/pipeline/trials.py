@@ -1,8 +1,8 @@
 """Trial execution: cross-validate complete candidate pipelines.
 
-A trial is described by a picklable `Payload` and evaluated by the
-module-level `evaluate`, so the same code runs in-process or in a
-worker process depending on the execution backend.
+A trial is described by a picklable `Payload` and evaluated by
+`Payload.evaluate`, so the same code runs in-process or in a worker
+process depending on the execution backend.
 """
 
 from collections.abc import Mapping
@@ -10,6 +10,7 @@ from collections.abc import Sequence
 import dataclasses
 import hashlib
 import importlib.metadata
+import logging
 import platform
 import time
 from typing import Any
@@ -36,8 +37,14 @@ from scmle.runtime import limits
 if TYPE_CHECKING:
     from scmle.pipeline.stages import profiling
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True, slots=True)
+# Fitted rows each fold's training score is computed on, at most
+# (`Payload.crossfit`).
+TRAIN_SCORE_ROWS = 2000
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Job:
     """What to evaluate.
 
@@ -57,7 +64,7 @@ class Job:
     strategy: str = experiments.DEFAULT_STRATEGY
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Payload:
     """Everything a worker needs to evaluate one job, with no shared state.
 
@@ -98,228 +105,216 @@ class Payload:
     weighted: bool = False
     featurise: preprocessing.Featuriser | None = None
 
+    @staticmethod
+    def summarise(rows: pandas.Index) -> dict[str, Any]:
+        """Summarizes the rows a fit or scoring call received.
 
-TRAIN_SCORE_ROWS = 2000
+        Args:
+            rows: Index of the rows.
 
+        Returns:
+            A dict with the row count and a 16-character digest of the
+            sorted row ids.
+        """
+        ordered = sorted(map(str, rows))
+        digest = hashlib.sha256("\x1f".join(ordered).encode()).hexdigest()
+        return {"rows": len(ordered), "digest": digest[:16]}
 
-def summarise(row_ids: pandas.Index) -> dict[str, Any]:
-    """Summarizes the rows a fit or scoring call received.
+    @staticmethod
+    def requirements(adapter: models.Model) -> dict[str, Any]:
+        """Lists the Python version and the library versions a model needs.
 
-    Args:
-        row_ids: Index of the rows.
+        Args:
+            adapter: The model adapter, whose `requires` names the
+                libraries.
 
-    Returns:
-        A dict with the row count and a 16-character digest of the sorted row
-        ids.
-    """
-    ordered = sorted(map(str, row_ids))
-    digest = hashlib.sha256("\x1f".join(ordered).encode()).hexdigest()
-    return {"rows": len(ordered), "digest": digest[:16]}
+        Returns:
+            A dict with `python` and `libraries` (name to installed version,
+            or `unknown` if not installed).
+        """
+        needed = {}
+        for module in adapter.requires:
+            try:
+                needed[module] = importlib.metadata.version(module)
+            except importlib.metadata.PackageNotFoundError:
+                # handled: uninstalled library recorded as 'unknown', documented
+                needed[module] = "unknown"
+        return {"python": platform.python_version(), "libraries": needed}
 
+    def weigh(self, positions: numpy.ndarray) -> dict[str, numpy.ndarray]:
+        """Builds scorer keyword arguments carrying the rows' weights.
 
-def requirements(adapter: models.Model) -> dict[str, Any]:
-    """Lists the Python version and the library versions a model needs.
+        Args:
+            positions: Row positions in the development data.
 
-    Args:
-        adapter: The model adapter, whose `requires` names the libraries.
+        Returns:
+            `{"sample_weight": ...}` with the weight column's values at
+            those positions, or an empty dict when the trial is not
+            weighted.
+        """
+        if not self.weighted:
+            return {}
+        column = self.plan.weight
+        values = self.features[column].iloc[positions].to_numpy(dtype=float)
+        return {"sample_weight": values}
 
-    Returns:
-        A dict with `python` and `libraries` (name to installed version, or
-        `unknown` if not installed).
-    """
-    needed = {}
-    for module in adapter.requires:
-        try:
-            needed[module] = importlib.metadata.version(module)
-        except importlib.metadata.PackageNotFoundError:
-            # handled: uninstalled library recorded as 'unknown', documented
-            needed[module] = "unknown"
-    return {"python": platform.python_version(), "libraries": needed}
+    def crossfit(
+        self, pipeline: Any, result: experiments.Trial
+    ) -> tuple[list[Any], list[Any]]:
+        """Fits a clone of the pipeline on each fold and scores it.
 
+        Args:
+            pipeline: The unfitted candidate pipeline.
+            result: The trial; gains the rows each fold fitted and
+                evaluated.
 
-def weigh(
-    payload: Payload, positions: numpy.ndarray
-) -> dict[str, numpy.ndarray]:
-    """Builds scorer keyword arguments carrying the rows' weights.
-
-    Args:
-        payload: The trial payload.
-        positions: Row positions in the development data.
-
-    Returns:
-        `{"sample_weight": ...}` with the weight column's values at those
-        positions, or an empty dict when the trial is not weighted.
-    """
-    if not payload.weighted:
-        return {}
-    column = payload.plan.weight
-    values = payload.features[column].iloc[positions].to_numpy(dtype=float)
-    return {"sample_weight": values}
-
-
-def crossfit(
-    payload: Payload, pipeline: Any, result: experiments.Trial
-) -> tuple[list[Any], list[Any]]:
-    """Fits a clone of the pipeline on each fold and scores it.
-
-    Args:
-        payload: The job, its data and folds.
-        pipeline: The unfitted candidate pipeline.
-        result: The trial; gains the rows each fold fitted and evaluated.
-
-    Returns:
-        The raw held-out scores and the raw training scores (on at most
-        `TRAIN_SCORE_ROWS` fitted rows), one per fold.
-    """
-    scorer = payload.metric.scorer(payload.positive)
-    raw_scores = []
-    raw_train_scores = []
-    with threadpoolctl.threadpool_limits(limits=payload.threadcap):
-        for fit_list, evaluate_list in payload.folds[: payload.job.folds]:
-            fit = numpy.asarray(fit_list)
-            evaluate = numpy.asarray(evaluate_list)
-            candidate = cast("models.Estimator", base.clone(pipeline))
-            candidate.fit(payload.features.iloc[fit], payload.target.iloc[fit])
-            sample = fit[:TRAIN_SCORE_ROWS]
-            raw_scores.append(
-                scorer(
-                    candidate,
-                    payload.features.iloc[evaluate],
-                    payload.target.iloc[evaluate],
-                    **weigh(payload, evaluate),
+        Returns:
+            The raw held-out scores and the raw training scores (on at most
+            `TRAIN_SCORE_ROWS` fitted rows), one per fold.
+        """
+        scorer = self.metric.scorer(self.positive)
+        held = []
+        seen = []
+        with threadpoolctl.threadpool_limits(limits=self.threadcap):
+            for fitted, evaluated in self.folds[: self.job.folds]:
+                fit = numpy.asarray(fitted)
+                evaluate = numpy.asarray(evaluated)
+                candidate = cast("models.Estimator", base.clone(pipeline))
+                candidate.fit(self.features.iloc[fit], self.target.iloc[fit])
+                sample = fit[:TRAIN_SCORE_ROWS]
+                held.append(
+                    scorer(
+                        candidate,
+                        self.features.iloc[evaluate],
+                        self.target.iloc[evaluate],
+                        **self.weigh(evaluate),
+                    )
                 )
-            )
-            raw_train_scores.append(
-                scorer(
-                    candidate,
-                    payload.features.iloc[sample],
-                    payload.target.iloc[sample],
-                    **weigh(payload, sample),
+                seen.append(
+                    scorer(
+                        candidate,
+                        self.features.iloc[sample],
+                        self.target.iloc[sample],
+                        **self.weigh(sample),
+                    )
                 )
-            )
-            result.access.append(
-                {
-                    "fit": summarise(payload.features.index.take(fit)),
-                    "evaluate": summarise(
-                        payload.features.index.take(evaluate)
-                    ),
-                }
-            )
-    return raw_scores, raw_train_scores
+                result.access.append(
+                    {
+                        "fit": self.summarise(self.features.index.take(fit)),
+                        "evaluate": self.summarise(
+                            self.features.index.take(evaluate)
+                        ),
+                    }
+                )
+        return held, seen
 
+    def evaluate(self) -> experiments.Trial:
+        """Cross-validates the job; never raises for model failures.
 
-def evaluate(payload: Payload) -> experiments.Trial:
-    """Cross-validates one job; never raises for model failures.
-
-    Args:
-        payload: Self-contained description of the work.
-
-    Returns:
-        An `OK` result with fold scores, or a `FAILED` one describing the
-        error, so one broken candidate never ends the run.
-    """
-    job, metric = payload.job, payload.metric
-    folds = payload.folds[: job.folds]
-    started = time.monotonic()
-    result = experiments.Trial(
-        job.trial,
-        job.model,
-        experiments.Termination.FAILED,
-        metric.name,
-        params=dict(job.params),
-        strategy=job.strategy,
-        evaluation={
-            "metric": metric.name,
-            "folds": len(folds),
-            "seed": payload.seed,
-            "weighted": payload.weighted,
-        },
-        runtime=requirements(payload.adapter),
-    )
-    try:
-        pipeline = payload.strategy.build(
-            payload.plan,
-            payload.adapter,
-            payload.task,
-            payload.seed,
-            job.params,
-            featurise=payload.featurise,
+        Returns:
+            An `OK` result with fold scores, or a `FAILED` one describing
+            the error, so one broken candidate never ends the run.
+        """
+        job, metric = self.job, self.metric
+        folds = self.folds[: job.folds]
+        started = time.monotonic()
+        result = experiments.Trial(
+            job.trial,
+            job.model,
+            experiments.Termination.FAILED,
+            metric.name,
+            params=dict(job.params),
+            strategy=job.strategy,
+            evaluation={
+                "metric": metric.name,
+                "folds": len(folds),
+                "seed": self.seed,
+                "weighted": self.weighted,
+            },
+            runtime=Payload.requirements(self.adapter),
         )
-        raw_scores, raw_train_scores = crossfit(payload, pipeline, result)
-        scores = [metric.naturalise(float(s)) for s in raw_scores]
-        result.folds = scores
-        result.training = [
-            metric.naturalise(float(s)) for s in raw_train_scores
-        ]
-        result.score = float(numpy.mean(scores))
-        result.deviation = float(numpy.std(scores))
-        result.status = experiments.Termination.OK
-    except Exception as error:  # noqa: BLE001 -- isolation: any model failure is data
-        # handled: model failure stored in the FAILED trial, with its trace
+        try:
+            pipeline = self.strategy.build(
+                self.plan,
+                self.adapter,
+                self.task,
+                self.seed,
+                job.params,
+                featurise=self.featurise,
+            )
+            held, seen = self.crossfit(pipeline, result)
+            scores = [metric.naturalise(float(s)) for s in held]
+            result.folds = scores
+            result.training = [metric.naturalise(float(s)) for s in seen]
+            result.score = float(numpy.mean(scores))
+            result.deviation = float(numpy.std(scores))
+            result.status = experiments.Termination.OK
+        except Exception as error:  # noqa: BLE001 -- isolation: any model failure is data
+            # handled: model failure stored in the FAILED trial, with its trace
+            logger.warning(
+                "trial %s of %s failed with %s",
+                job.trial,
+                job.model,
+                type(error).__qualname__,
+            )
+            failure = errors.Failure.of(error)
+            result.error = failure.text
+            result.failure = failure.encode()
+        result.seconds = time.monotonic() - started
+        return result
+
+    def lose(self, error: Exception) -> experiments.Trial:
+        """Builds a failed result for the trial whose worker was lost.
+
+        Args:
+            error: The error that reported the loss.
+
+        Returns:
+            A `FAILED` result whose error starts with `WorkerLost`.
+        """
+        job = self.job
         failure = errors.Failure.of(error)
-        result.error = failure.text
-        result.failure = failure.encode()
-    result.seconds = time.monotonic() - started
-    return result
-
-
-def lose(payload: Payload, error: Exception) -> experiments.Trial:
-    """Builds a failed result for a trial whose worker was lost.
-
-    Args:
-        payload: The payload that was being evaluated.
-        error: The error that reported the loss.
-
-    Returns:
-        A `FAILED` result whose error starts with `WorkerLost`.
-    """
-    job = payload.job
-    failure = errors.Failure.of(error)
-    return experiments.Trial(
-        job.trial,
-        job.model,
-        experiments.Termination.FAILED,
-        payload.metric.name,
-        params=dict(job.params),
-        strategy=job.strategy,
-        error=f"WorkerLost: {failure.text}",
-        failure=failure.encode(),
-    )
-
-
-def supervise(payload: Payload) -> experiments.Trial:
-    """Evaluates a job in a supervised process under hard limits.
-
-    A trial killed for exceeding a limit, or lost with its process, becomes a
-    `FAILED` result so the run continues.
-
-    Args:
-        payload: Self-contained description of the work.
-
-    Returns:
-        The trial result, `FAILED` with a `TrialError` message if a limit
-        was exceeded.
-    """
-    supervisor = limits.Supervisor(
-        ceiling=payload.ceiling, memory=payload.memory
-    )
-    try:
-        trial: experiments.Trial = supervisor.run(evaluate, payload)
-    except limits.TrialError as error:
-        # handled: limit breach returned as FAILED trial with TrialError
-        # text
-        job = payload.job
+        logger.warning("trial %s lost its worker", job.trial)
         return experiments.Trial(
             job.trial,
             job.model,
             experiments.Termination.FAILED,
-            payload.metric.name,
+            self.metric.name,
             params=dict(job.params),
             strategy=job.strategy,
-            error=f"TrialError: {error}",
-            failure=errors.Failure.of(error).encode(),
+            error=f"WorkerLost: {failure.text}",
+            failure=failure.encode(),
         )
-    return trial
+
+    def supervise(self) -> experiments.Trial:
+        """Evaluates the job in a supervised process under hard limits.
+
+        A trial killed for exceeding a limit, or lost with its process,
+        becomes a `FAILED` result so the run continues.
+
+        Returns:
+            The trial result, `FAILED` with a `TrialError` message if a
+            limit was exceeded.
+        """
+        supervisor = limits.Supervisor(ceiling=self.ceiling, memory=self.memory)
+        try:
+            trial: experiments.Trial = supervisor.run(Payload.evaluate, self)
+        except limits.TrialError as error:
+            # handled: limit breach returned as FAILED trial with TrialError
+            # text
+            logger.warning("trial %s exceeded a hard limit", self.job.trial)
+            job = self.job
+            return experiments.Trial(
+                job.trial,
+                job.model,
+                experiments.Termination.FAILED,
+                self.metric.name,
+                params=dict(job.params),
+                strategy=job.strategy,
+                error=f"TrialError: {error}",
+                failure=errors.Failure.of(error).encode(),
+            )
+        return trial
 
 
 class Runner:
@@ -403,23 +398,25 @@ class Runner:
 
     def run(
         self,
-        trial_id: str,
-        model_name: str,
+        trial: str,
+        model: str,
         params: Mapping[str, Any] | None = None,
-        fold_count: int | None = None,
+        folds: int | None = None,
     ) -> experiments.Trial:
         """Evaluates a single candidate.
 
         Args:
-            trial_id: Identifier for the result.
-            model_name: Registered model to evaluate.
+            trial: Identifier for the result.
+            model: Registered model to evaluate.
             params: Hyperparameter overrides.
-            fold_count: Evaluate only the first N folds; None for all.
+            folds: Evaluate only the first N folds; None for all.
 
         Returns:
             The trial result.
         """
-        job = Job(trial_id, model_name, dict(params or {}), fold_count)
+        job = Job(
+            trial=trial, model=model, params=dict(params or {}), folds=folds
+        )
         return self.dispatch([job])[0]
 
     def dispatch(
@@ -450,7 +447,7 @@ class Runner:
             else:
                 pending.append(index)
         governor = self.board.services.governor
-        function = supervise if governor.hard else evaluate
+        function = Payload.supervise if governor.hard else Payload.evaluate
         size = max(self.workers, 1)
         for start in range(0, len(pending), size):
             slots = pending[start : start + size]
@@ -461,7 +458,9 @@ class Runner:
                 continue
             self.board.services.check()
             payloads = [self.payload(jobs[index]) for index in slots]
-            outputs = self.board.services.backend.map(function, payloads, lose)
+            outputs = self.board.services.backend.map(
+                function, payloads, Payload.lose
+            )
             for index, output in zip(slots, outputs, strict=True):
                 results[index] = output
         return [r for r in results if r is not None]
@@ -512,27 +511,6 @@ class Runner:
             },
             runtime=dict(checkpoint.runtime),
             training=list(checkpoint.training[:wanted]),
-        )
-
-    def skip(
-        self, trial_id: str, model_name: str, reason: str
-    ) -> experiments.Trial:
-        """Creates a `SKIPPED` result.
-
-        Args:
-            trial_id: Identifier for the result.
-            model_name: Registered model that was not evaluated.
-            reason: Why it was skipped.
-
-        Returns:
-            The result, with the reason as its error text.
-        """
-        return experiments.Trial(
-            trial_id,
-            model_name,
-            experiments.Termination.SKIPPED,
-            self.metric.name,
-            error=reason,
         )
 
     def forgo(self, job: Job, reason: str) -> experiments.Trial:

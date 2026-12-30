@@ -4,9 +4,10 @@ After screening, the top models are each combined with every applicable data
 strategy (class weighting, resampling, feature engineering) and cross-validated
 on the *original* validation folds. A strategy is adopted only if the shared
 folds make it credibly better than the same model's default pipeline
-(`odds`, `CONFIDENCE`); every verdict is written to the decision log.
+(`Strategist.odds`, `CONFIDENCE`); every verdict is written to the decision log.
 """
 
+import logging
 import math
 
 from scmle.contracts import experiments
@@ -14,6 +15,8 @@ from scmle.evaluation import comparison
 from scmle.pipeline import engine
 from scmle.pipeline import trials
 from scmle.preparation import strategies
+
+logger = logging.getLogger(__name__)
 
 # A variant of a model's default pipeline (a data strategy, tuned
 # hyperparameters, an ensemble) is adopted only when the correlated Bayesian
@@ -30,44 +33,6 @@ from scmle.preparation import strategies
 # test ROC AUC it raised from 0.890 to 0.902, so it is not used.
 ERROR = 0.05
 CONFIDENCE = 1.0 - ERROR
-
-
-def plain(trial: experiments.Trial) -> bool:
-    """Whether a trial is its model's default pipeline.
-
-    Args:
-        trial: A trial.
-
-    Returns:
-        True for the default strategy with no hyperparameter overrides.
-    """
-    return trial.strategy == experiments.DEFAULT_STRATEGY and not trial.params
-
-
-def odds(
-    variant: experiments.Trial, reference: experiments.Trial, sign: int
-) -> float:
-    """The probability that a variant beats its reference.
-
-    Args:
-        variant: The variant's trial.
-        reference: The trial it must beat, scored on the same folds.
-        sign: 1 when larger scores are better, -1 otherwise.
-
-    Returns:
-        `comparison.Comparison.pair`'s posterior probability that the variant is
-        better; 0 when the two were not scored on the same, enough folds or
-        a score is not finite.
-    """
-    first, second = variant.folds, reference.folds
-    if len(first) != len(second) or len(first) < comparison.MIN_FOLDS:
-        return 0.0
-    if not all(math.isfinite(s) for s in [*first, *second]):
-        return 0.0
-    verdict = comparison.Comparison.pair(
-        [sign * s for s in first], [sign * s for s in second]
-    )
-    return verdict.superior
 
 
 class Strategist:
@@ -95,6 +60,46 @@ class Strategist:
         self.task = runner.task
         self.profile = runner.profile
 
+    @staticmethod
+    def plain(trial: experiments.Trial) -> bool:
+        """Whether a trial is its model's default pipeline.
+
+        Args:
+            trial: A trial.
+
+        Returns:
+            True for the default strategy with no hyperparameter overrides.
+        """
+        return (
+            trial.strategy == experiments.DEFAULT_STRATEGY and not trial.params
+        )
+
+    @staticmethod
+    def odds(
+        variant: experiments.Trial, reference: experiments.Trial, sign: int
+    ) -> float:
+        """The probability that a variant beats its reference.
+
+        Args:
+            variant: The variant's trial.
+            reference: The trial it must beat, scored on the same folds.
+            sign: 1 when larger scores are better, -1 otherwise.
+
+        Returns:
+            `comparison.Comparison.pair`'s posterior probability that the
+            variant is better; 0 when the two were not scored on the same,
+            enough folds or a score is not finite.
+        """
+        first, second = variant.folds, reference.folds
+        if len(first) != len(second) or len(first) < comparison.MIN_FOLDS:
+            return 0.0
+        if not all(math.isfinite(s) for s in [*first, *second]):
+            return 0.0
+        verdict = comparison.Comparison.pair(
+            [sign * s for s in first], [sign * s for s in second]
+        )
+        return verdict.superior
+
     def search(self, screened: list[experiments.Trial]) -> None:
         """Runs the search; results and verdicts go to the board.
 
@@ -111,15 +116,14 @@ class Strategist:
             if adapter.family == "baseline"
         )
         sign = 1 if self.metric.maximize else -1
-        default_trials = [
+        defaults = [
             t
             for t in screened
             if t.status is experiments.Termination.OK
-            and not t.params
-            and t.strategy == experiments.DEFAULT_STRATEGY
+            and self.plain(t)
             and t.model not in baselines
         ]
-        leaders = sorted(default_trials, key=lambda t: -sign * t.score)[
+        leaders = sorted(defaults, key=lambda t: -sign * t.score)[
             : spec.leaders
         ]
         for leader in leaders:
@@ -159,8 +163,8 @@ class Strategist:
                 )
         ids = self.board.journal.allocate(len(chosen))
         jobs = [
-            trials.Job(trial_id, leader.model, {}, None, name)
-            for trial_id, name in zip(ids, chosen, strict=True)
+            trials.Job(trial=identifier, model=leader.model, strategy=name)
+            for identifier, name in zip(ids, chosen, strict=True)
         ]
         for outcome in self.runner.dispatch(jobs):
             self.board.journal.transcribe(outcome)
@@ -189,11 +193,17 @@ class Strategist:
             return
         sign = 1 if self.metric.maximize else -1
         gain = sign * (outcome.score - leader.score)
-        chance = odds(outcome, leader, sign)
+        chance = self.odds(outcome, leader, sign)
         verdict = (
             experiments.Edict.INCLUDE
             if chance >= CONFIDENCE
             else experiments.Edict.REJECT
+        )
+        logger.info(
+            "strategy %s: %s at probability better %.3f",
+            technique,
+            verdict.value,
+            chance,
         )
         self.board.journal.enter(
             technique,

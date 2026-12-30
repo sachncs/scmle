@@ -10,7 +10,7 @@ first-trial gate (`train.first_trial`) then refused only a chunk whose
 every trial was skipped, so a chunk whose every trial was killed for want
 of time ran on until selection found no successful trial. The gate now
 also counts trials that failed because the window closed or the ceiling
-killed them (`training.starved`).
+killed them (`training.Training.starved`).
 
 The table here has semeion's shape at a smaller size: binary columns, ten
 balanced classes whose pixels are drawn from class prototypes.

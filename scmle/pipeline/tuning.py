@@ -7,6 +7,7 @@ cross-validation; the rest are recorded as pruned.
 """
 
 import itertools
+import logging
 import math
 import operator
 
@@ -16,6 +17,8 @@ from scmle.pipeline import engine
 from scmle.pipeline import hyperband
 from scmle.pipeline import products
 from scmle.pipeline import trials
+
+logger = logging.getLogger(__name__)
 
 
 class Tuner(hyperband.Hyperband):
@@ -51,7 +54,7 @@ class Tuner(hyperband.Hyperband):
 
         Only successful default-hyperparameter trials compete, under the
         default strategy or one the strategy search adopted on evidence
-        (`strategy_search.Strategist.judge`), and only tunable models are
+        (`strategist.Strategist.judge`), and only tunable models are
         kept.
 
         Args:
@@ -106,7 +109,7 @@ class Tuner(hyperband.Hyperband):
                 optimizer seed.
         """
         board, search = self.board, self.search
-        space = products.require(
+        space = products.Product.require(
             board.services.registry.get(name).space,
             f"{name}.space",
         )
@@ -119,19 +122,22 @@ class Tuner(hyperband.Hyperband):
         if search.pruning == "hyperband":
             self.hyperband(name, strategy, optimizer)
             return
-        batch_size = max(
-            hyperband.MIN_BATCH, math.ceil(search.configurations / 3)
-        )
+        largest = max(hyperband.MIN_BATCH, math.ceil(search.configurations / 3))
         remaining = search.configurations
         while remaining > 0:
             reason = board.services.governor.skip(first=False)
             if reason:
+                logger.info(
+                    "tuning %s stops with %d configurations left",
+                    name,
+                    remaining,
+                )
                 board.journal.forgo(
                     f"tuning {name}: {remaining} configurations", reason
                 )
                 return
             board.services.check()
-            size = min(batch_size, remaining)
+            size = min(largest, remaining)
             remaining -= size
             self.batch(name, strategy, optimizer, size)
 
@@ -153,34 +159,50 @@ class Tuner(hyperband.Hyperband):
             optimizer: Source of configurations; told every score.
             size: Number of configurations in the batch.
         """
-        multi_fold = len(self.runner.folds) > 1
-        rung_folds = 1 if multi_fold else None
+        pruned = len(self.runner.folds) > 1
+        rung = 1 if pruned else None
         proposals = list(
             map(operator.call, itertools.repeat(optimizer.ask, size))
         )
         ids = self.board.journal.allocate(len(proposals))
-        first_rung = self.runner.dispatch(
+        first = self.runner.dispatch(
             [
-                trials.Job(trial_id, name, params, rung_folds, strategy)
-                for trial_id, params in zip(ids, proposals, strict=True)
+                trials.Job(
+                    trial=identifier,
+                    model=name,
+                    params=params,
+                    folds=rung,
+                    strategy=strategy,
+                )
+                for identifier, params in zip(ids, proposals, strict=True)
             ]
         )
-        survivors = self.promote(first_rung) if multi_fold else None
+        survivors = self.promote(first) if pruned else None
+        if survivors is not None:
+            logger.info(
+                "tuning %s: %d of %d configurations pass the first rung",
+                name,
+                len(survivors),
+                len(first),
+            )
         finished = {}
         if survivors:
-            winners = [t for t in first_rung if t.identifier in survivors]
+            winners = [t for t in first if t.identifier in survivors]
             finished = {
                 t.identifier: t
                 for t in self.runner.dispatch(
                     [
                         trials.Job(
-                            t.identifier, t.model, t.params, None, t.strategy
+                            trial=t.identifier,
+                            model=t.model,
+                            params=t.params,
+                            strategy=t.strategy,
                         )
                         for t in winners
                     ]
                 )
             }
-        for trial in first_rung:
+        for trial in first:
             if trial.status is not experiments.Termination.OK:
                 self.board.journal.transcribe(trial)
             elif survivors is None:
@@ -192,17 +214,17 @@ class Tuner(hyperband.Hyperband):
                 trial.error = "pruned after the first rung"
                 self.complete(trial, optimizer)
 
-    def promote(self, first_rung: list[experiments.Trial]) -> set[str]:
+    def promote(self, first: list[experiments.Trial]) -> set[str]:
         """Selects the first-rung trials that advance.
 
         Args:
-            first_rung: Results of the first rung.
+            first: Results of the first rung.
 
         Returns:
             The ids of the best successful trials, keeping at least one and
             dropping the configured prune fraction.
         """
-        ok = [t for t in first_rung if t.status is experiments.Termination.OK]
+        ok = [t for t in first if t.status is experiments.Termination.OK]
         keep = max(1, math.ceil(len(ok) * (1 - self.search.discard)))
         sign = 1 if self.metric.maximize else -1
         ranked = sorted(ok, key=lambda t: -sign * t.score)
