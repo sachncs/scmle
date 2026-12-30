@@ -1,11 +1,18 @@
-"""The bad-release scenario, on a control plane made of local processes."""
+"""The bad-release scenario, on a control plane made of local processes.
+
+`Processes` is the control plane, `Rig` the registered versions on it and
+`Restore` the scenario, which registers itself under its fault id.
+"""
 
 from collections.abc import Mapping
+import dataclasses
 import http
 import json
+import logging
 import pathlib
 import time
 from typing import Any
+from typing import Self
 
 import numpy
 
@@ -22,6 +29,8 @@ from scmle.operations import signals
 from scmle.rehearsal import demo
 from scmle.rehearsal.faults import harness
 
+logger = logging.getLogger(__name__)
+
 
 class Processes(control.Platform):
     """Revisions are local service processes; the interface is the same.
@@ -31,6 +40,15 @@ class Processes(control.Platform):
     earlier revisions; ``route`` points the single entry at one of
     them; ``observe`` reports the revision that holds the traffic, with its
     readiness from ``/readyz``.
+
+    Attributes:
+        provider: Name of the platform.
+        fleet: The fleet that owns the processes.
+        images: The registered service folders by artifact digest.
+        revisions: The running instances by revision name.
+        digests: The artifact digest of each revision.
+        primary: The revision that holds the traffic, or None.
+        count: Revisions deployed so far.
     """
 
     provider = "local"
@@ -42,13 +60,13 @@ class Processes(control.Platform):
             fleet: The fleet that owns the processes.
         """
         self.fleet = fleet
-        self.images: dict[str, pathlib.Path] = {}
+        self.images: dict[str, harness.Folder] = {}
         self.revisions: dict[str, harness.Instance] = {}
         self.digests: dict[str, str] = {}
         self.primary: str | None = None
         self.count = 0
 
-    def enroll(self, folder: pathlib.Path) -> str:
+    def enroll(self, folder: harness.Folder) -> str:
         """Starts a folder's service once to learn its digest and registers it.
 
         The service is started, its ``/health`` ``artifact_digest`` is read, and
@@ -64,11 +82,8 @@ class Processes(control.Platform):
             ScmleError: If the service does not become ready.
         """
         probe = self.fleet.start(folder)
-        if harness.boot(probe) is None:
-            raise errors.ScmleError("the image does not start")
-        digest = str(
-            demo.retrieve(f"{probe.base}/health")[1]["artifact_digest"]
-        )
+        probe.ensure("the image does not start")
+        digest = str(probe.endpoint().get("/health")[1]["artifact_digest"])
         probe.process.kill()
         probe.process.wait(timeout=15)
         self.images[digest] = folder
@@ -107,6 +122,7 @@ class Processes(control.Platform):
             len(allocation) != 1
             or sum(allocation.values()) != harness.FULL_TRAFFIC_PERCENT
         ):
+            logger.debug("refused a traffic split across revisions")
             raise control.Unsupported("only all traffic to one revision")
         self.primary = next(iter(allocation))
 
@@ -120,13 +136,11 @@ class Processes(control.Platform):
             True if it answers with status 200; False otherwise.
         """
         try:
-            return (
-                demo.retrieve(f"{self.revisions[revision].base}/readyz", 2.0)[0]
-                == http.HTTPStatus.OK
-            )
+            status = self.revisions[revision].endpoint().get("/readyz", 2.0)[0]
         except OSError:
             # handled: documented False when not ready
             return False
+        return status == http.HTTPStatus.OK
 
     def observe(self) -> observation.Observation:
         """What is running and where traffic goes.
@@ -140,6 +154,7 @@ class Processes(control.Platform):
             ArtifactError: If nothing is deployed.
         """
         if self.primary is None:
+            logger.debug("refused to observe an empty plane")
             raise errors.ArtifactError("nothing is deployed")
         return observation.Observation(
             provider=self.provider,
@@ -147,244 +162,259 @@ class Processes(control.Platform):
             revision=self.primary,
             image_digest=self.digests[self.primary],
             ready=self.ready(self.primary),
-            traffic=(observation.Traffic(self.primary, 100),),
-            observed=demo.now(),
+            traffic=(observation.Traffic(revision=self.primary, percent=100),),
+            observed=demo.Fixture.now(),
             revisions=tuple(sorted(self.digests.items())),
         )
 
-    def base(self) -> str:
-        """URL of the revision that holds the traffic.
+    def serving(self) -> harness.Instance:
+        """The instance of the revision that holds the traffic.
 
         Returns:
-            The base URL of the primary revision.
+            The instance of the primary revision.
 
         Raises:
             ArtifactError: If nothing is deployed.
         """
         if self.primary is None:
+            logger.debug(
+                "refused to name the serving revision of an empty plane"
+            )
             raise errors.ArtifactError("nothing is deployed")
-        return self.revisions[self.primary].base
+        return self.revisions[self.primary]
 
 
-def register(
-    store: registry.Registry,
-    release: release_state.Registry,
-    spec: dict[str, Any],
-    work: pathlib.Path,
-    label: str,
-) -> registry.Release:
-    """Registers and approves one signed bundle.
-
-    Args:
-        store: The model registry.
-        release: The release registry.
-        spec: The reference model's specification.
-        work: Directory in which the bundle is saved, under `label`.
-        label: Name of the bundle, also used as the run id.
-
-    Returns:
-        The record of the registered version.
-    """
-    exported = parity.handwrite(spec).save(work / label, demo.DEMO_SIGNING_KEY)
-    record = store.register(
-        harness.MODEL,
-        exported,
-        metrics={},
-        run_id=label,
-        signing_key=demo.DEMO_SIGNING_KEY,
-    )
-    release.approve(
-        harness.MODEL,
-        record.version,
-        demo.sanction(record, f"recovery run {label}", "recovery-run"),
-        demo.DEMO_SIGNING_KEY,
-    )
-    return record
-
-
-def degradation(
-    plane: Processes,
-    watch: signals.Monitor,
-    rng: numpy.random.Generator,
-    known_good: list[Any] | None,
-) -> tuple[int | None, float | None]:
-    """Feeds noisy delayed labels to the monitor until it flags the release.
-
-    Args:
-        plane: The process plane whose service is asked for predictions.
-        watch: The monitor that receives the labelled outcomes.
-        rng: Source of the label noise.
-        known_good: The answers of the good release, which stand in for the
-            truth; labelling stops being possible without them.
-
-    Returns:
-        The number of labelled cases served when the loss was first classified
-        as model performance and the `time.monotonic()` of that moment, or
-        `(None, None)` if it never was.
-    """
-    for step in range(60):
-        served = harness.predict(plane.base(), 3)[1].get("predictions") or []
-        if not known_good or len(served) != len(known_good):
-            # A request that failed or came back short has no labels to
-            # compare with; it must not abort the run with a mismatch.
-            continue
-        truth = [
-            p if rng.random() > harness.LABEL_NOISE_RATE else 1 - p
-            for p in known_good
-        ]
-        watch.observe(float(step), signals.misses(served, truth))
-        verdict = classify.classify(watch.evaluate(float(step)))
-        if verdict.verdict is classify.Verdict.MODEL_PERFORMANCE:
-            return (step + 1) * 3, time.monotonic()
-    return None, None
-
-
-def assemble(
-    fleet: harness.Fleet, base: pathlib.Path
-) -> tuple[
-    release_state.Registry,
-    Processes,
-    list[registry.Release],
-    list[str],
-]:
-    """Registers three versions and enrolls their images on a process plane.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Rig:
+    """Three registered versions of the recovery model on a process plane.
 
     The versions are the golden model, its inverted (wrong) copy and a third
-    copy of the golden model, each signed, registered and approved.
+    copy of the golden model, each signed, registered and approved, with
+    their images enrolled on the plane in the same order.
 
-    Args:
-        fleet: The fleet that owns the processes.
-        base: The scratch folder; the model registry lives in ``registry``.
-
-    Returns:
-        The release registry (over a fresh deployment ledger, with
-        time-scaled polling), the plane, the three registered versions and
-        their image digests, in that order.
+    Attributes:
+        release: The release registry, over a fresh deployment ledger, with
+            time-scaled polling.
+        plane: The process plane that runs the images.
+        versions: The three registered versions.
+        images: Their image digests, in the same order.
     """
-    store = registry.Registry(base / "registry")
-    ledger = deployment_ledger.Ledger.create(
-        None, charter_hash="recovery", policy={}, alpha_promo="1/20"
-    )
-    release = release_state.Registry(
-        store,
-        ledger,
-        control.Polling(attempts=40, delay=recovery.scaled(0.5)),
-    )
-    good_spec = harness.specify()
-    third_spec = {**good_spec, "model_version": "golden-3"}
-    versions = [
-        register(store, release, good_spec, base, "v1"),
-        register(store, release, harness.invert(), base, "v2"),
-        register(store, release, third_spec, base, "v3"),
-    ]
-    plane = Processes(fleet)
-    images = [
-        plane.enroll(harness.export(base / "img1", good_spec)),
-        plane.enroll(harness.export(base / "img2", harness.invert())),
-        plane.enroll(harness.export(base / "img3", third_spec)),
-    ]
-    return release, plane, versions, images
+
+    release: release_state.Registry
+    plane: Processes
+    versions: tuple[registry.Release, ...]
+    images: tuple[str, ...]
+
+    @classmethod
+    def assemble(cls, fleet: harness.Fleet, base: pathlib.Path) -> Self:
+        """Registers three versions and enrolls their images on a new plane.
+
+        Args:
+            fleet: The fleet that owns the processes.
+            base: The scratch folder; the model registry lives in
+                ``registry``.
+
+        Returns:
+            The rig.
+        """
+        store = registry.Registry(base / "registry")
+        ledger = deployment_ledger.Ledger.create(
+            None, charter_hash="recovery", policy={}, alpha_promo="1/20"
+        )
+        release = release_state.Registry(
+            store,
+            ledger,
+            control.Polling(
+                attempts=40, delay=recovery.Scale.read().stretch(0.5)
+            ),
+        )
+        golden = harness.Golden()
+        specs = {
+            "1": golden.specify(),
+            "2": golden.invert(),
+            "3": {**golden.specify(), "model_version": "golden-3"},
+        }
+        versions = tuple(
+            cls.register(store, release, spec, base, f"v{label}")
+            for label, spec in specs.items()
+        )
+        plane = Processes(fleet)
+        images = tuple(
+            plane.enroll(harness.Folder.export(base / f"img{label}", spec))
+            for label, spec in specs.items()
+        )
+        logger.info("registered and enrolled %d versions", len(versions))
+        return cls(
+            release=release, plane=plane, versions=versions, images=images
+        )
+
+    @staticmethod
+    def register(
+        store: registry.Registry,
+        release: release_state.Registry,
+        spec: dict[str, Any],
+        work: pathlib.Path,
+        label: str,
+    ) -> registry.Release:
+        """Registers and approves one signed bundle.
+
+        Args:
+            store: The model registry.
+            release: The release registry.
+            spec: The reference model's specification.
+            work: Directory in which the bundle is saved, under `label`.
+            label: Name of the bundle, also used as the run id.
+
+        Returns:
+            The record of the registered version.
+        """
+        exported = (
+            parity.Model(spec=spec)
+            .handwrite()
+            .save(work / label, demo.DEMO_SIGNING_KEY)
+        )
+        record = store.register(
+            harness.MODEL,
+            exported,
+            metrics={},
+            run_id=label,
+            signing_key=demo.DEMO_SIGNING_KEY,
+        )
+        release.approve(
+            harness.MODEL,
+            record.version,
+            demo.Fixture().sanction(
+                record, f"recovery run {label}", "recovery-run"
+            ),
+            demo.DEMO_SIGNING_KEY,
+        )
+        return record
+
+    def promote(self, index: int) -> release_state.Outcome:
+        """Promotes one registered version of the recovery model to production.
+
+        Args:
+            index: The position of the version in `versions`.
+
+        Returns:
+            The release registry's outcome.
+        """
+        return self.release.promote(
+            harness.MODEL,
+            self.versions[index].version,
+            self.plane,
+            harness.ENVIRONMENT,
+            self.images[index],
+            signing_key=demo.DEMO_SIGNING_KEY,
+        )
+
+    def answers(self) -> Any:
+        """The predictions the revision holding the traffic serves.
+
+        Returns:
+            The ``predictions`` of a ``/predict`` call with three golden
+            records, or None if it did not answer with them.
+        """
+        return self.plane.serving().predict()[1].get("predictions")
+
+    def degradation(
+        self,
+        watch: signals.Monitor,
+        rng: numpy.random.Generator,
+        known: list[Any] | None,
+    ) -> tuple[int | None, float | None]:
+        """Feeds noisy delayed labels to the monitor until it flags the release.
+
+        Args:
+            watch: The monitor that receives the labelled outcomes.
+            rng: Source of the label noise.
+            known: The answers of the good release, which stand in for the
+                truth; labelling stops being possible without them.
+
+        Returns:
+            The number of labelled cases served when the loss was first
+            classified as model performance and the `time.monotonic()` of
+            that moment, or `(None, None)` if it never was.
+        """
+        for step in range(60):
+            served = self.answers() or []
+            if not known or len(served) != len(known):
+                # A request that failed or came back short has no labels to
+                # compare with; it must not abort the run with a mismatch.
+                continue
+            truth = [
+                p if rng.random() > harness.LABEL_NOISE_RATE else 1 - p
+                for p in known
+            ]
+            watch.observe(float(step), signals.Monitor.misses(served, truth))
+            verdict = classify.Classification.classify(
+                watch.evaluate(float(step))
+            )
+            if verdict.verdict is classify.Verdict.MODEL_PERFORMANCE:
+                logger.info("the loss signal flagged the bad release")
+                return (step + 1) * 3, time.monotonic()
+        return None, None
+
+    def recover(
+        self, known: list[Any] | None
+    ) -> tuple[int | None, float | None, release_state.Outcome, Any, bool]:
+        """Detects the bad release from delayed labels and rolls it back.
+
+        The delayed labels are the good model's answers with 5% noise.
+
+        Args:
+            known: The answers of the good release.
+
+        Returns:
+            The labelled cases served at detection (or None), the seconds
+            from detection to the confirmed rollback (or None), the rollback
+            outcome, the predictions served afterwards, and whether registry,
+            ledger and runtime agree.
+        """
+        rng = numpy.random.default_rng(3)
+        watch = signals.Monitor(
+            signals.Window(window=1000.0, minimum=30),
+            signals.Thresholds(loss=0.05, tolerance=0.05),
+        )
+        cases, moment = self.degradation(watch, rng, known)
+        rolled = self.release.rollback(
+            harness.MODEL,
+            harness.ENVIRONMENT,
+            self.plane,
+            signing_key=demo.DEMO_SIGNING_KEY,
+        )
+        elapsed = time.monotonic() - moment if moment else None
+        restored = self.answers()
+        consistent = self.release.reconcile(
+            harness.MODEL, harness.ENVIRONMENT, self.plane.observe()
+        ).consistent
+        return cases, elapsed, rolled, restored, consistent
+
+    def withhold(
+        self, index: int, base: pathlib.Path
+    ) -> tuple[release_state.Outcome, bool, Any]:
+        """Tries to promote a version whose image is broken so it never readies.
+
+        Args:
+            index: The position of the version in `versions`; its image's
+                folder is replaced by a tampered copy.
+            base: The scratch folder that receives the tampered copy.
+
+        Returns:
+            The promotion outcome, whether the release registry read the same
+            before and after it, and the predictions served afterwards.
+        """
+        image = self.images[index]
+        self.plane.images[image] = self.plane.images[image].corrupt(
+            base / f"img{index + 1}-broken"
+        )
+        before = json.dumps(self.release.read(), sort_keys=True)
+        unready = self.promote(index)
+        after = json.dumps(self.release.read(), sort_keys=True)
+        return unready, before == after, self.answers()
 
 
-def promote(
-    release: release_state.Registry,
-    plane: Processes,
-    record: registry.Release,
-    image: str,
-) -> release_state.Outcome:
-    """Promotes a registered version of the recovery model to production.
-
-    Args:
-        release: The release registry.
-        plane: The process plane that runs the image.
-        record: The registered version.
-        image: The digest of the version's image.
-
-    Returns:
-        The release registry's outcome.
-    """
-    return release.promote(
-        harness.MODEL,
-        record.version,
-        plane,
-        harness.ENVIRONMENT,
-        image,
-        signing_key=demo.DEMO_SIGNING_KEY,
-    )
-
-
-def recover(
-    release: release_state.Registry,
-    plane: Processes,
-    known_good: list[Any] | None,
-) -> tuple[int | None, float | None, release_state.Outcome, Any, bool]:
-    """Detects the bad release from delayed labels and rolls it back.
-
-    The delayed labels are the good model's answers with 5% noise.
-
-    Args:
-        release: The release registry.
-        plane: The process plane serving the bad release.
-        known_good: The answers of the good release.
-
-    Returns:
-        The labelled cases served at detection (or None), the seconds from
-        detection to the confirmed rollback (or None), the rollback outcome,
-        the predictions served afterwards, and whether registry, ledger and
-        runtime agree.
-    """
-    rng = numpy.random.default_rng(3)
-    watch = signals.Monitor(
-        signals.Window(window=1000.0, minimum=30),
-        signals.Thresholds(loss=0.05, tolerance=0.05),
-    )
-    detected_after, detected_at = degradation(plane, watch, rng, known_good)
-    rolled = release.rollback(
-        harness.MODEL,
-        harness.ENVIRONMENT,
-        plane,
-        signing_key=demo.DEMO_SIGNING_KEY,
-    )
-    elapsed = time.monotonic() - detected_at if detected_at else None
-    restored = harness.predict(plane.base())[1].get("predictions")
-    consistent = release.reconcile(
-        harness.MODEL, harness.ENVIRONMENT, plane.observe()
-    ).consistent
-    return detected_after, elapsed, rolled, restored, consistent
-
-
-def withhold(
-    release: release_state.Registry,
-    plane: Processes,
-    record: registry.Release,
-    image: str,
-    base: pathlib.Path,
-) -> tuple[release_state.Outcome, bool, Any]:
-    """Tries to promote a version whose image is broken so it never readies.
-
-    Args:
-        release: The release registry.
-        plane: The process plane; the image's folder is replaced by a
-            tampered copy.
-        record: The registered version.
-        image: The digest of the version's image.
-        base: The scratch folder that receives the tampered copy.
-
-    Returns:
-        The promotion outcome, whether the release registry read the same
-        before and after it, and the predictions served afterwards.
-    """
-    plane.images[image] = harness.corrupt(
-        plane.images[image], base / "img3-broken"
-    )
-    before = json.dumps(release.read(), sort_keys=True)
-    unready = promote(release, plane, record, image)
-    after = json.dumps(release.read(), sort_keys=True)
-    still = harness.predict(plane.base())[1].get("predictions")
-    return unready, before == after, still
-
-
-def restore() -> recovery.Outcome:
+class Restore(harness.Scenario):
     """Promotes a wrong release, detects it from labels and rolls it back.
 
     A good and an inverted-coefficient version are promoted in turn. Noisy
@@ -393,61 +423,63 @@ def restore() -> recovery.Outcome:
     rolled back and the registry, ledger and runtime are reconciled. A third
     release whose image cannot become ready must then be refused, leave the
     registry unchanged and leave the previous revision serving.
-
-    Returns:
-        The recovery result of this fault: its checks, its RTO and RPO
-        measurements and the details observed.
     """
-    with harness.stage("release", "bad_release", "local processes") as (
-        fleet,
-        base,
-        result,
-    ):
-        release, plane, versions, images = assemble(fleet, base)
-        first = promote(release, plane, versions[0], images[0])
-        known_good = harness.predict(plane.base())[1].get("predictions")
-        promoted = promote(release, plane, versions[1], images[1])
-        wrong = harness.predict(plane.base())[1].get("predictions")
-        detected_after, elapsed, rolled, restored, consistent = recover(
-            release, plane, known_good
-        )
-        unready, unchanged, still = withhold(
-            release, plane, versions[2], images[2], base
-        )
+
+    fault = "bad_release"
+    prefix = "release"
+    environment = "local processes"
+
+    def play(
+        self, fleet: harness.Fleet, base: pathlib.Path, result: recovery.Outcome
+    ) -> None:
+        """Promotes, detects, rolls back and refuses an unready release.
+
+        Args:
+            fleet: The fleet that owns what the scenario starts.
+            base: The scenario's scratch folder.
+            result: The result to fill in.
+        """
+        rig = Rig.assemble(fleet, base)
+        first = rig.promote(0)
+        known = rig.answers()
+        promoted = rig.promote(1)
+        wrong = rig.answers()
+        cases, elapsed, rolled, restored, consistent = rig.recover(known)
+        unready, unchanged, still = rig.withhold(2, base)
         result.checks = {
             "the first and the bad release were promoted": first.done
             and promoted.done,
             "the known good release answered the labelling requests": bool(
-                known_good
+                known
             ),
-            "the bad release served different answers": wrong != known_good,
+            "the bad release served different answers": wrong != known,
             "the loss signal classified it as model performance": (
-                detected_after is not None
+                cases is not None
             ),
             "the rollback was confirmed by the platform": rolled.done,
-            "the rolled-back service answers as before": restored == known_good,
+            "the rolled-back service answers as before": restored == known,
             "registry, ledger and runtime agree after the rollback": consistent,
             "a release that never becomes ready was not promoted": (
                 not unready.done and unready.restored is True
             ),
             "the refused release changed nothing in the registry": unchanged,
-            "the previous revision still serves": still == known_good,
+            "the previous revision still serves": still == known,
         }
         result.measurements = [
             recovery.Measurement(
-                "service",
-                elapsed,
-                0,
-                "from the labelled-outcome window classifying the release as "
-                "model performance to the platform confirming the previous "
-                "revision with all traffic (rollback and read-back). Detection "
-                "delay is reported separately. " + harness.METHOD_CLOCK,
+                component="service",
+                rto=elapsed,
+                lost=0,
+                method="from the labelled-outcome window classifying the "
+                "release as model performance to the platform confirming the "
+                "previous revision with all traffic (rollback and read-back). "
+                "Detection delay is reported separately. "
+                + harness.METHOD_CLOCK,
             )
         ]
         result.detail = {
-            "detected_after_labelled_cases": detected_after,
+            "detected_after_labelled_cases": cases,
             "rollback": rolled.encode(),
             "unready_release": unready.encode(),
             "control_plane": "Processes: revisions are local processes",
         }
-    return result

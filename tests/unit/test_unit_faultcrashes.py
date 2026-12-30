@@ -41,7 +41,7 @@ def test_the_writers_acknowledge_each_unit_on_stdout():
 def test_stress_loses_no_acknowledged_atomic_write(tmp_path):
     fleet = harness.Fleet()
     try:
-        state = crashes.stress(fleet, tmp_path)
+        state = crashes.Kill().stress(fleet, tmp_path)
     finally:
         assert fleet.close() == 0
     assert state["trials"] == 10
@@ -54,7 +54,7 @@ def test_stress_loses_no_acknowledged_atomic_write(tmp_path):
 
 
 def test_a_killed_job_resumes_without_repeating_finished_steps():
-    result = crashes.resume()
+    result = crashes.Interruption().run()
     passed(result)
     assert result.fault == "job_interruption"
     assert result.detail["handler_calls"] == [
@@ -72,7 +72,7 @@ def test_a_killed_job_resumes_without_repeating_finished_steps():
 
 
 def test_a_killed_audit_writer_reopens_with_a_verified_chain():
-    result = crashes.resilience()
+    result = crashes.Continuity().run()
     passed(result)
     assert result.fault == "audit_log_continuity"
     assert result.detail == {
@@ -86,7 +86,7 @@ def test_a_killed_audit_writer_reopens_with_a_verified_chain():
 
 
 def test_a_killed_service_restarts_with_the_same_answers():
-    result = crashes.process()
+    result = crashes.Kill().run()
     passed(result)
     assert result.fault == "process_kill"
     assert len(result.detail["service_rto_seconds_per_trial"]) == 3

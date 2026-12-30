@@ -28,11 +28,10 @@ def nothing_left_behind():
     assert "scmle-recovery-" not in listing, "a scenario left a process behind"
 
 
-@pytest.mark.parametrize("fault_id", sorted(faults.SCENARIOS))
+@pytest.mark.parametrize("fault_id", sorted(faults.Scenario.registry))
 def test_each_local_fault_recovers_within_its_objectives(fault_id):
-    result = recovery.Runner({fault_id: faults.SCENARIOS[fault_id]}).run(
-        [fault_id]
-    )
+    scenario = faults.Scenario.registry[fault_id]()
+    result = recovery.Runner({fault_id: scenario.run}).run([fault_id])
     found = next(r for r in result["results"] if r["fault"] == fault_id)
     assert found["status"] == recovery.PASSED, found["problems"]
     assert found["measurements"], "a recovery without a measurement"
@@ -45,11 +44,11 @@ def test_each_local_fault_recovers_within_its_objectives(fault_id):
 
 def test_the_local_scenarios_are_exactly_the_runnable_faults():
     runnable = {f.id for f in recovery.CATALOGUE if f.local}
-    assert set(faults.SCENARIOS) == runnable
+    assert set(faults.Scenario.registry) == runnable
 
 
 def test_the_wrong_key_is_never_printed_by_the_scenario_report():
-    result = faults.impersonate()
+    result = faults.Impersonation().run()
     result.judge()
     text = str(result.encode())
     assert (

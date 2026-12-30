@@ -1,12 +1,19 @@
-"""Scenarios where the service must refuse: bad bundles, keys and schemas."""
+"""Scenarios where the service must refuse: bad bundles, keys and schemas.
+
+`Restart` replaces an instance under load, `Impersonation` starts it under a
+wrong key, `Rotation` re-signs its bundle under a rotated key, `Tampering`
+corrupts its bundle and `Reshape` sends it the wrong schema; each registers
+itself under its fault id.
+"""
 
 import http
 import json
+import logging
+import pathlib
 import shutil
 import threading
 import time
 
-from scmle.contracts import errors
 from scmle.operations import classify
 from scmle.operations import recovery
 from scmle.operations import signals
@@ -14,12 +21,22 @@ from scmle.rehearsal import demo
 from scmle.rehearsal.faults import harness
 from scmle.security import audit
 
+logger = logging.getLogger(__name__)
+
 DRAIN_REQUESTS = 3
 DRAIN_SECONDS = 10.0
 
 
 class Client(threading.Thread):
-    """Sends requests to whatever instance the router points at."""
+    """Sends requests to whatever instance the router points at.
+
+    Attributes:
+        router: Maps ``current`` to the instance that receives requests.
+        halt: Set to stop sending.
+        sent: Requests sent so far.
+        failed: Requests that did not answer 200.
+        gap: The longest run of failures, in seconds.
+    """
 
     def __init__(self, router: dict[str, harness.Instance]) -> None:
         """Starts idle; ``start`` begins sending.
@@ -36,18 +53,18 @@ class Client(threading.Thread):
 
     def run(self) -> None:
         """Sends one request every 50 ms until stopped."""
-        gap_start: float | None = None
+        opened: float | None = None
         while not self.halt.is_set():
-            status = harness.predict(self.router["current"].base, 1)[0]
+            status = self.router["current"].predict(1)[0]
             self.sent += 1
             now = time.monotonic()
             if status == http.HTTPStatus.OK:
-                if gap_start is not None:
-                    self.gap = max(self.gap, now - gap_start)
-                    gap_start = None
+                if opened is not None:
+                    self.gap = max(self.gap, now - opened)
+                    opened = None
             else:
                 self.failed += 1
-                gap_start = gap_start or now
+                opened = opened or now
             time.sleep(0.05)
 
     def drain(self) -> None:
@@ -64,41 +81,50 @@ class Client(threading.Thread):
             time.sleep(0.05)
 
 
-def restart() -> recovery.Outcome:
+class Restart(harness.Scenario):
     """Replaces an instance under client load: a tampered copy, then a good one.
 
     The tampered replacement must stay alive but unready and never receive
     traffic. The good replacement takes over once its ``/readyz`` is 200; the
     old instance is then terminated and the failures a client saw are counted.
-
-    Returns:
-        The recovery result of this fault: its checks, its RTO and RPO
-        measurements and the details observed.
-
-    Raises:
-        ScmleError: If the first instance did not become ready.
     """
-    with harness.stage(
-        "rolling", "unhealthy_container_rolling_restart", "local subprocess"
-    ) as (fleet, base, result):
-        service = harness.export(base / "service", harness.specify())
-        broken = harness.corrupt(service, base / "broken")
+
+    fault = "unhealthy_container_rolling_restart"
+    prefix = "rolling"
+    environment = "local subprocess"
+
+    def play(
+        self, fleet: harness.Fleet, base: pathlib.Path, result: recovery.Outcome
+    ) -> None:
+        """Replaces the instance twice while a client keeps sending.
+
+        Args:
+            fleet: The fleet that owns what the scenario starts.
+            base: The scenario's scratch folder.
+            result: The result to fill in.
+
+        Raises:
+            ScmleError: If the first instance did not become ready.
+        """
+        service = harness.Folder.export(
+            base / "service", harness.Golden().specify()
+        )
+        broken = service.corrupt(base / "broken")
         old = fleet.start(service)
-        if harness.boot(old) is None:
-            raise errors.ScmleError("the first instance did not become ready")
+        old.ensure("the first instance did not become ready")
         router = {"current": old}
         client = Client(router)
         try:
             client.start()
             time.sleep(0.5)
             bad = fleet.start(broken)
-            verdict = harness.failing(bad)
-            admitted = verdict["readyz"] == http.HTTPStatus.OK
+            verdict = bad.failing()
+            admitted = verdict.readyz == http.HTTPStatus.OK
             bad.process.kill()
             started = time.monotonic()
             new = fleet.start(service)
-            became_ready = harness.boot(new)
-            if became_ready is not None:
+            ready = new.boot()
+            if ready is not None:
                 router["current"] = new
                 client.drain()
             old.process.terminate()
@@ -111,112 +137,129 @@ def restart() -> recovery.Outcome:
         window = time.monotonic() - started
         result.checks = {
             "the unready replacement stayed alive and unready": (
-                harness.unready(verdict)
+                verdict.unready()
             ),
             "the unready replacement was never given traffic": not admitted,
-            "the ready replacement took over": became_ready is not None,
+            "the ready replacement took over": ready is not None,
             "no request failed during the replacement": client.failed == 0,
         }
         result.measurements = [
             recovery.Measurement(
-                "service",
-                client.gap,
-                client.failed,
-                "a client sends one /predict every 50 ms to the instance "
-                "the runner has declared current; RTO is the longest run of "
-                "failures, RPO is failed requests; the runner stands in for "
-                "the orchestrator: it switches only after /readyz is 200",
+                component="service",
+                rto=client.gap,
+                lost=client.failed,
+                method="a client sends one /predict every 50 ms to the "
+                "instance the runner has declared current; RTO is the longest "
+                "run of failures, RPO is failed requests; the runner stands "
+                "in for the orchestrator: it switches only after /readyz is "
+                "200",
             )
         ]
         result.detail = {
             "requests_sent": client.sent,
             "requests_failed": client.failed,
-            "unready_replacement": verdict,
+            "unready_replacement": verdict.encode(),
             "replacement_ready_seconds": None
-            if became_ready is None
-            else round(became_ready, 2),
+            if ready is None
+            else round(ready, 2),
             "window_seconds": round(window, 2),
         }
-    return result
 
 
-def impersonate() -> recovery.Outcome:
-    """A wrong signing key leaves the service unready until corrected.
+class Impersonation(harness.Scenario):
+    """A wrong signing key leaves the service unready until corrected."""
 
-    Returns:
-        The recovery result of this fault: its checks, its RTO and RPO
-        measurements and the details observed.
-    """
-    with harness.stage(
-        "credentials", "invalid_credentials", "local subprocess"
-    ) as (fleet, base, result):
-        service = harness.export(base / "service", harness.specify())
+    fault = "invalid_credentials"
+    prefix = "credentials"
+    environment = "local subprocess"
+
+    def play(
+        self, fleet: harness.Fleet, base: pathlib.Path, result: recovery.Outcome
+    ) -> None:
+        """Starts the service under a wrong key, then under the right one.
+
+        Args:
+            fleet: The fleet that owns what the scenario starts.
+            base: The scenario's scratch folder.
+            result: The result to fill in.
+        """
+        service = harness.Folder.export(
+            base / "service", harness.Golden().specify()
+        )
         wrong = fleet.start(service, key=harness.WRONG_KEY)
-        verdict = harness.failing(wrong)
+        verdict = wrong.failing()
         detected = time.monotonic()
         wrong.process.kill()
         wrong.process.wait(timeout=15)
         right = fleet.start(service, key=demo.DEMO_SIGNING_KEY)
-        seconds = harness.boot(right)
+        seconds = right.boot()
         elapsed = time.monotonic() - detected
         served = (
-            harness.predict(right.base)[0] == http.HTTPStatus.OK
+            right.predict()[0] == http.HTTPStatus.OK
             if seconds is not None
             else False
         )
         result.checks = {
             "the wrong key leaves the service alive and unready": (
-                harness.unready(verdict)
+                verdict.unready()
             ),
             "the failure reason is reported without the key": harness.WRONG_KEY
-            not in json.dumps(verdict),
+            not in json.dumps(verdict.encode()),
             "the corrected key serves": served,
         }
         result.measurements = [
             recovery.Measurement(
-                "secrets",
-                elapsed if seconds is not None else None,
-                0,
-                "from the service reporting the credential failure to the "
-                "first 200 from /predict under the corrected key (restart "
+                component="secrets",
+                rto=elapsed if seconds is not None else None,
+                lost=0,
+                method="from the service reporting the credential failure to "
+                "the first 200 from /predict under the corrected key (restart "
                 "included). " + harness.METHOD_CLOCK,
             )
         ]
-        result.detail = {"with_wrong_key": verdict}
-    return result
+        result.detail = {"with_wrong_key": verdict.encode()}
 
 
-def rekey() -> recovery.Outcome:
+class Rotation(harness.Scenario):
     """A bundle re-signed under a rotated key is refused under the old key.
 
     The service is shown to run under the old key, the re-signed bundle to be
     unready under the old key and to serve under the rotated key, and the
     rotation to be recorded in an audit ledger.
-
-    Returns:
-        The recovery result of this fault: its checks, its RTO and RPO
-        measurements and the details observed.
     """
-    with harness.stage(
-        "rotation", "secret_rotation_recovery", "local subprocess"
-    ) as (fleet, base, result):
-        old_service = harness.export(
-            base / "old", harness.specify(), demo.DEMO_SIGNING_KEY
+
+    fault = "secret_rotation_recovery"
+    prefix = "rotation"
+    environment = "local subprocess"
+
+    def play(
+        self, fleet: harness.Fleet, base: pathlib.Path, result: recovery.Outcome
+    ) -> None:
+        """Rotates the signing key and records the rotation.
+
+        Args:
+            fleet: The fleet that owns what the scenario starts.
+            base: The scenario's scratch folder.
+            result: The result to fill in.
+        """
+        golden = harness.Golden()
+        previous = harness.Folder.export(
+            base / "old", golden.specify(), demo.DEMO_SIGNING_KEY
         )
-        first = fleet.start(old_service, key=demo.DEMO_SIGNING_KEY)
-        before = harness.boot(first)
+        first = fleet.start(previous, key=demo.DEMO_SIGNING_KEY)
+        before = first.boot()
         first.process.kill()
         first.process.wait(timeout=15)
-        new_service = harness.export(
-            base / "new", harness.specify(), harness.ROTATED_KEY
+        rotated = harness.Folder.export(
+            base / "new", golden.specify(), harness.ROTATED_KEY
         )
-        stale = fleet.start(new_service, key=demo.DEMO_SIGNING_KEY)
-        verdict = harness.failing(stale)
+        stale = fleet.start(rotated, key=demo.DEMO_SIGNING_KEY)
+        verdict = stale.failing()
         detected = time.monotonic()
         stale.process.kill()
         stale.process.wait(timeout=15)
-        fresh = fleet.start(new_service, key=harness.ROTATED_KEY)
-        seconds = harness.boot(fresh)
+        fresh = fleet.start(rotated, key=harness.ROTATED_KEY)
+        seconds = fresh.boot()
         elapsed = time.monotonic() - detected
         log = audit.Log.open(base / "audit.jsonl")
         log.admin("operator-1", "key_rotation", from_key="old", to_key="new")
@@ -224,150 +267,166 @@ def rekey() -> recovery.Outcome:
         result.checks = {
             "the service ran under the old key": before is not None,
             "the rotated bundle is refused under the old key": (
-                verdict["readyz"] == http.HTTPStatus.SERVICE_UNAVAILABLE
-                and verdict["predict"] == http.HTTPStatus.SERVICE_UNAVAILABLE
+                verdict.readyz == http.HTTPStatus.SERVICE_UNAVAILABLE
+                and verdict.predict == http.HTTPStatus.SERVICE_UNAVAILABLE
             ),
             "the rotated key serves": seconds is not None
-            and harness.predict(fresh.base)[0] == http.HTTPStatus.OK,
+            and fresh.predict()[0] == http.HTTPStatus.OK,
             "the rotation is in the audit ledger": bool(log.rows("admin")),
         }
         result.measurements = [
             recovery.Measurement(
-                "secrets",
-                elapsed if seconds is not None else None,
-                0,
-                "from the stale key being refused to the first 200 under "
-                "the rotated key with the re-signed bundle. "
+                component="secrets",
+                rto=elapsed if seconds is not None else None,
+                lost=0,
+                method="from the stale key being refused to the first 200 "
+                "under the rotated key with the re-signed bundle. "
                 + harness.METHOD_CLOCK,
             )
         ]
-        result.detail = {"stale_key_verdict": verdict}
-    return result
+        result.detail = {"stale_key_verdict": verdict.encode()}
 
 
-def bundle() -> recovery.Outcome:
-    """A tampered bundle never serves; a digest-checked copy restores it.
+class Tampering(harness.Scenario):
+    """A tampered bundle never serves; a digest-checked copy restores it."""
 
-    Returns:
-        The recovery result of this fault: its checks, its RTO and RPO
-        measurements and the details observed.
-    """
-    with harness.stage("corrupt", "corrupted_bundle", "local subprocess") as (
-        fleet,
-        base,
-        result,
-    ):
-        service = harness.export(base / "service", harness.specify())
-        expected = harness.digest(service)
+    fault = "corrupted_bundle"
+    prefix = "corrupt"
+    environment = "local subprocess"
+
+    def play(
+        self, fleet: harness.Fleet, base: pathlib.Path, result: recovery.Outcome
+    ) -> None:
+        """Serves a tampered bundle, then restores a pristine copy.
+
+        Args:
+            fleet: The fleet that owns what the scenario starts.
+            base: The scenario's scratch folder.
+            result: The result to fill in.
+        """
+        service = harness.Folder.export(
+            base / "service", harness.Golden().specify()
+        )
+        expected = service.digest()
         pristine = base / "pristine"
-        shutil.copytree(service, pristine)
-        tampered = harness.corrupt(service, base / "tampered")
+        shutil.copytree(service.path, pristine)
+        tampered = service.corrupt(base / "tampered")
         broken = fleet.start(tampered)
-        verdict = harness.failing(broken)
+        verdict = broken.failing()
         detected = time.monotonic()
         broken.process.kill()
         broken.process.wait(timeout=15)
-        differs = harness.digest(tampered) != expected
-        shutil.rmtree(tampered)
-        shutil.copytree(pristine, tampered)
-        restored = harness.digest(tampered) == expected
+        differs = tampered.digest() != expected
+        shutil.rmtree(tampered.path)
+        shutil.copytree(pristine, tampered.path)
+        restored = tampered.digest() == expected
         fixed = fleet.start(tampered)
-        seconds = harness.boot(fixed)
+        seconds = fixed.boot()
         elapsed = time.monotonic() - detected
         result.checks = {
-            "the tampered bundle was alive but never ready": (
-                harness.unready(verdict)
-            ),
+            "the tampered bundle was alive but never ready": verdict.unready(),
             "the tampered bundle's digest differs": differs,
             "the restored copy has the recorded digest": restored,
             "the restored bundle serves": seconds is not None
-            and harness.predict(fixed.base)[0] == http.HTTPStatus.OK,
+            and fixed.predict()[0] == http.HTTPStatus.OK,
         }
         result.measurements = [
             recovery.Measurement(
-                "service",
-                elapsed if seconds is not None else None,
-                0,
-                "from the service reporting the tampered bundle to the first "
-                "200 after restoring a copy whose digest equals the recorded "
-                "one. " + harness.METHOD_CLOCK,
+                component="service",
+                rto=elapsed if seconds is not None else None,
+                lost=0,
+                method="from the service reporting the tampered bundle to the "
+                "first 200 after restoring a copy whose digest equals the "
+                "recorded one. " + harness.METHOD_CLOCK,
             )
         ]
-        result.detail = {"tampered_verdict": verdict}
-    return result
+        result.detail = {"tampered_verdict": verdict.encode()}
 
 
-def refuse(url: str) -> tuple[float, list[int], classify.Classification]:
-    """Sends 40 requests missing a required column and classifies them.
-
-    Args:
-        url: The ``/predict`` URL of the service.
-
-    Returns:
-        The `time.monotonic()` just before the first request, the status of
-        each request and the classification of the signals they produced.
-    """
-    missing = [
-        {k: v for k, v in r.items() if k != "age"} for r in harness.records(3)
-    ]
-    started = time.monotonic()
-    watch = signals.Monitor(signals.Window(minimum=30))
-    statuses = []
-    for step in range(40):
-        code = demo.post(url, {"records": missing})[0]
-        statuses.append(code)
-        watch.tally(100.0 + step, "/predict", code, 0.01)
-    return started, statuses, classify.classify(watch.evaluate(140.0))
-
-
-def reshape() -> recovery.Outcome:
+class Reshape(harness.Scenario):
     """Requests with a wrong schema digest, version or column are refused.
 
     A different expected digest and an unserved schema version are checked to
     be refused with 409, records missing a column with 422, and the refusals
     to classify as data quality. The service must stay ready, and a caller
     that reads ``/schema`` and sends the digest must get a 200.
-
-    Returns:
-        The recovery result of this fault: its checks, its RTO and RPO
-        measurements and the details observed.
-
-    Raises:
-        ScmleError: If the service did not become ready.
     """
-    with harness.stage("schema", "incompatible_schema", "local subprocess") as (
-        fleet,
-        base,
-        result,
-    ):
-        service = harness.export(base / "service", harness.specify())
+
+    fault = "incompatible_schema"
+    prefix = "schema"
+    environment = "local subprocess"
+
+    def refuse(
+        self, running: harness.Instance
+    ) -> tuple[float, list[int], classify.Classification]:
+        """Sends 40 requests missing a required column and classifies them.
+
+        Args:
+            running: The service instance.
+
+        Returns:
+            The `time.monotonic()` just before the first request, the status
+            of each request and the classification of the signals they
+            produced.
+        """
+        missing = [
+            {k: v for k, v in r.items() if k != "age"}
+            for r in harness.Golden().records(3)
+        ]
+        started = time.monotonic()
+        watch = signals.Monitor(signals.Window(minimum=30))
+        statuses = []
+        for step in range(40):
+            code = running.endpoint().post("/predict", {"records": missing})[0]
+            statuses.append(code)
+            watch.tally(100.0 + step, "/predict", code, 0.01)
+        return (
+            started,
+            statuses,
+            classify.Classification.classify(watch.evaluate(140.0)),
+        )
+
+    def play(
+        self, fleet: harness.Fleet, base: pathlib.Path, result: recovery.Outcome
+    ) -> None:
+        """Sends wrong schemas, then recovers by reading ``/schema``.
+
+        Args:
+            fleet: The fleet that owns what the scenario starts.
+            base: The scenario's scratch folder.
+            result: The result to fill in.
+
+        Raises:
+            ScmleError: If the service did not become ready.
+        """
+        golden = harness.Golden()
+        service = harness.Folder.export(base / "service", golden.specify())
         running = fleet.start(service)
-        if harness.boot(running) is None:
-            raise errors.ScmleError("the service did not become ready")
-        url = f"{running.base}/predict"
-        wrong_digest = demo.post(
-            url,
+        running.ensure()
+        endpoint = running.endpoint()
+        digest = endpoint.post(
+            "/predict",
             {
-                "records": harness.records(1),
+                "records": golden.records(1),
                 "expected_schema_digest": "sha256:" + "0" * 64,
             },
         )[0]
-        wrong_version = demo.post(
-            url, {"records": harness.records(1), "schema_version": "9"}
+        version = endpoint.post(
+            "/predict", {"records": golden.records(1), "schema_version": "9"}
         )[0]
-        started, statuses, verdict = refuse(url)
-        digest = demo.retrieve(f"{running.base}/schema")[1]["schema_digest"]
-        adapted = demo.post(
-            url,
-            {"records": harness.records(1), "expected_schema_digest": digest},
+        started, statuses, verdict = self.refuse(running)
+        served = endpoint.get("/schema")[1]["schema_digest"]
+        adapted = endpoint.post(
+            "/predict",
+            {"records": golden.records(1), "expected_schema_digest": served},
         )[0]
         elapsed = time.monotonic() - started
-        ready = demo.retrieve(f"{running.base}/readyz")[0] == http.HTTPStatus.OK
+        ready = endpoint.get("/readyz")[0] == http.HTTPStatus.OK
         result.checks = {
             "a different expected schema digest is refused with 409": (
-                wrong_digest == http.HTTPStatus.CONFLICT
+                digest == http.HTTPStatus.CONFLICT
             ),
-            "an unserved schema version is refused with 409": wrong_version
+            "an unserved schema version is refused with 409": version
             == http.HTTPStatus.CONFLICT,
             "a record missing a required column is refused with 422": set(
                 statuses
@@ -382,19 +441,18 @@ def reshape() -> recovery.Outcome:
         }
         result.measurements = [
             recovery.Measurement(
-                "service",
-                elapsed,
-                0,
-                "from the first refused request to a 200 after the client "
-                "read /schema and sent its digest; the service itself was "
-                "never down. " + harness.METHOD_CLOCK,
+                component="service",
+                rto=elapsed,
+                lost=0,
+                method="from the first refused request to a 200 after the "
+                "client read /schema and sent its digest; the service itself "
+                "was never down. " + harness.METHOD_CLOCK,
             )
         ]
         result.detail = {
             "classification": verdict.encode(),
             "statuses": {
-                "expected_schema_digest": wrong_digest,
-                "schema_version": wrong_version,
+                "expected_schema_digest": digest,
+                "schema_version": version,
             },
         }
-    return result

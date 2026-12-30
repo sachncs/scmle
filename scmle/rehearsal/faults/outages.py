@@ -1,7 +1,13 @@
-"""Scenarios where a dependency goes away: the object store, a metrics sink."""
+"""Scenarios where a dependency goes away: the object store, a metrics sink.
+
+`Disconnect` stops the object store and `Blackout` the metrics sink; each
+registers itself under its fault id.
+"""
 
 import dataclasses
 import http
+import logging
+import pathlib
 import time
 
 from scmle.contracts import errors
@@ -13,39 +19,50 @@ from scmle.operations import spool
 from scmle.rehearsal import demo
 from scmle.rehearsal.faults import harness
 
+logger = logging.getLogger(__name__)
 
-def disconnect() -> recovery.Outcome:
-    """The store goes away; the service keeps serving; access returns.
 
-    Returns:
-        The recovery result of this fault: its checks, its RTO and RPO
-        measurements and the details observed.
+class Disconnect(harness.Scenario):
+    """The store goes away; the service keeps serving; access returns."""
 
-    Raises:
-        ScmleError: If the service did not become ready.
-    """
-    with harness.stage(
-        "store", "lost_object_store_access", "local emulator + subprocess"
-    ) as (fleet, base, result):
-        service = harness.export(base / "service", harness.specify())
-        port = demo.unused()
+    fault = "lost_object_store_access"
+    prefix = "store"
+    environment = "local emulator + subprocess"
+
+    def play(
+        self, fleet: harness.Fleet, base: pathlib.Path, result: recovery.Outcome
+    ) -> None:
+        """Stops the store under a running service, then brings it back.
+
+        Args:
+            fleet: The fleet that owns what the scenario starts.
+            base: The scenario's scratch folder.
+            result: The result to fill in.
+
+        Raises:
+            ScmleError: If the service did not become ready.
+        """
+        service = harness.Folder.export(
+            base / "service", harness.Golden().specify()
+        )
+        port = demo.Child.unused()
         store = mocks.Depot(base / "objects", port=port)
         fleet.serve(store)
         url = store.address
-        etags = demo.sync(url, service, "models/m/v1")
+        endpoint = demo.Endpoint(base=url)
+        etags = endpoint.sync(service.path, "models/m/v1")
         fetched = base / "fetched"
-        demo.download(url, "models/m/v1", etags, fetched)
-        running = fleet.start(fetched)
-        if harness.boot(running) is None:
-            raise errors.ScmleError("the service did not become ready")
+        endpoint.download("models/m/v1", etags, fetched)
+        running = fleet.start(harness.Folder(path=fetched))
+        running.ensure()
         store.stop()
-        fetch_failed = False
+        unreachable = False
         try:
-            mocks.download(url, "models/m/v1/serve.py", timeout=2.0)
+            mocks.Remote(base=url, timeout=2.0).download("models/m/v1/serve.py")
         except OSError:
-            # handled: recorded as fetch_failed check
-            fetch_failed = True
-        served_during = harness.predict(running.base)[0] == http.HTTPStatus.OK
+            # handled: recorded as the fetch-failed check
+            unreachable = True
+        served = running.predict()[0] == http.HTTPStatus.OK
         restored = time.monotonic()
         again = mocks.Depot(base / "objects", port=port)
         fleet.serve(again)
@@ -55,69 +72,72 @@ def disconnect() -> recovery.Outcome:
         }
         lost = sum(not found for found in intact.values())
         second = base / "refetched"
-        demo.download(url, "models/m/v1", etags, second)
-        same = provenance.digest(second / "model") == provenance.digest(
-            service / "model"
-        )
-        replacement = fleet.start(second)
-        seconds = harness.boot(replacement)
+        endpoint.download("models/m/v1", etags, second)
+        same = provenance.Digest.directory(
+            second / "model"
+        ) == provenance.Digest.directory(service.path / "model")
+        replacement = fleet.start(harness.Folder(path=second))
+        seconds = replacement.boot()
         elapsed = time.monotonic() - restored
         victim = again.root.joinpath("models", "m", "v1", "serve.py")
         victim.write_bytes(victim.read_bytes() + b"# altered")
         mismatch = False
         try:
-            mocks.download(
-                url, "models/m/v1/serve.py", expected=etags["serve.py"]
+            mocks.Remote(base=url).download(
+                "models/m/v1/serve.py", expected=etags["serve.py"]
             )
         except errors.ArtifactError:
-            # handled: recorded as mismatch check
+            # handled: recorded as the mismatch check
             mismatch = True
         result.checks = {
-            "the fetch failed while the store was down": fetch_failed,
-            "the running service kept serving": served_during,
+            "the fetch failed while the store was down": unreachable,
+            "the running service kept serving": served,
             "the bundle fetched after recovery has the original digest": same,
             "an altered object is refused by its digest": mismatch,
         }
         result.measurements = [
             recovery.Measurement(
-                "object_store",
-                elapsed if seconds is not None else None,
-                lost,
-                "from the emulator being started again on the same port and "
-                "root to a refetched, digest-verified bundle serving; RPO is "
-                "uploaded objects missing from the root afterwards. "
-                + harness.METHOD_CLOCK,
+                component="object_store",
+                rto=elapsed if seconds is not None else None,
+                lost=lost,
+                method="from the emulator being started again on the same "
+                "port and root to a refetched, digest-verified bundle "
+                "serving; RPO is uploaded objects missing from the root "
+                "afterwards. " + harness.METHOD_CLOCK,
             )
         ]
         result.detail = {"objects": len(etags)}
-    return result
 
 
-def blackout() -> recovery.Outcome:
-    """The metrics sink is down; samples are spooled and drained later.
+class Blackout(harness.Scenario):
+    """The metrics sink is down; samples are spooled and drained later."""
 
-    Returns:
-        The recovery result of this fault: its checks, its RTO and RPO
-        measurements and the details observed.
+    fault = "dependency_outage"
+    prefix = "spool"
+    environment = "local emulator"
 
-    Raises:
-        ScmleError: If the service did not become ready.
-    """
-    with harness.stage("spool", "dependency_outage", "local emulator") as (
-        fleet,
-        base,
-        result,
-    ):
-        service = harness.export(base / "service", harness.specify())
+    def play(
+        self, fleet: harness.Fleet, base: pathlib.Path, result: recovery.Outcome
+    ) -> None:
+        """Spools samples while the sink is down, then drains them into it.
+
+        Args:
+            fleet: The fleet that owns what the scenario starts.
+            base: The scenario's scratch folder.
+            result: The result to fill in.
+
+        Raises:
+            ScmleError: If the service did not become ready.
+        """
+        service = harness.Folder.export(
+            base / "service", harness.Golden().specify()
+        )
         running = fleet.start(service)
-        if harness.boot(running) is None:
-            raise errors.ScmleError("the service did not become ready")
-        port = demo.unused()
-        url = f"http://127.0.0.1:{port}"
-
-        def send(samples: list[observability.Sample]) -> int:
-            return mocks.transmit(url, samples, timeout=2.0)
-
+        running.ensure()
+        port = demo.Child.unused()
+        send = mocks.Remote(
+            base=f"http://127.0.0.1:{port}", timeout=2.0
+        ).transmit
         stamp = "2026-11-05T10:00:00+00:00"
         samples = [
             observability.Sample(
@@ -132,9 +152,9 @@ def blackout() -> recovery.Outcome:
         first = spool.Spool(base / "spool.jsonl", send, size=20)
         first.add(samples)
         down = first.flush()
-        serving_during = (
-            harness.predict(running.base)[0] == http.HTTPStatus.OK
-            and demo.retrieve(f"{running.base}/readyz")[0] == http.HTTPStatus.OK
+        serving = (
+            running.predict()[0] == http.HTTPStatus.OK
+            and running.endpoint().get("/readyz")[0] == http.HTTPStatus.OK
         )
         restarted = spool.Spool(base / "spool.jsonl", send, size=20)
         survived = restarted.pending()
@@ -149,20 +169,20 @@ def blackout() -> recovery.Outcome:
             "the failed flush kept every sample": down.sent == 0
             and down.remaining == harness.SPOOLED_SAMPLES
             and down.error is not None,
-            "serving and readiness were unaffected": serving_during,
+            "serving and readiness were unaffected": serving,
             "a restarted spool still held every sample": survived
             == harness.SPOOLED_SAMPLES,
             "the spool drained": done.remaining == 0 and done.error is None,
         }
         result.measurements = [
             recovery.Measurement(
-                "telemetry_spool",
-                elapsed,
-                lost,
-                "50 samples spooled while the sink was down, the spool object "
-                "recreated (a restart), the sink started, then flushed; RTO is "
-                "the flush time, RPO is sample names absent from the sink",
+                component="telemetry_spool",
+                rto=elapsed,
+                lost=lost,
+                method="50 samples spooled while the sink was down, the spool "
+                "object recreated (a restart), the sink started, then "
+                "flushed; RTO is the flush time, RPO is sample names absent "
+                "from the sink",
             )
         ]
         result.detail = {"flush_while_down": dataclasses.asdict(down)}
-    return result
