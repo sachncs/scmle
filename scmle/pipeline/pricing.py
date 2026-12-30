@@ -4,6 +4,7 @@ Admission (`budget.Reserve`) refuses a run whose preparation cannot fit
 its budget; `Price` predicts that preparation from the table's shape.
 """
 
+import dataclasses
 import logging
 import math
 
@@ -82,6 +83,7 @@ DECLINE_CLASS_SECONDS = 2.4e-5
 SLACK = 1e-6
 
 
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Parts:
     """The prices of preparation's parts, which `Price` adds up.
 
@@ -89,15 +91,21 @@ class Parts:
     the label-noise check (`noise`) and a leakage screen that declines
     before proposing (`dismiss`, `declines`), each a wall-second price of
     the table's shape and the run's budget.
+
+    Attributes:
+        rows: Development rows (rows profiled).
+        columns: Feature columns.
+        classes: Classes of the target; below two means regression.
+        budget: The run's time budget in seconds.
     """
 
-    @staticmethod
-    def rest(rows: int, columns: int = 0) -> float:
-        """Predicts an upper bound on the seconds of the uncapped profiling.
+    rows: int = 0
+    columns: int = 0
+    classes: int = 0
+    budget: float = 0.0
 
-        Args:
-            rows: Rows profiled.
-            columns: Feature columns.
+    def rest(self) -> float:
+        """Predicts an upper bound on the seconds of the uncapped profiling.
 
         Returns:
             `REST_MARGIN x (REST_BASE + REST_ROW x rows + REST_COLUMN x columns
@@ -105,72 +113,63 @@ class Parts:
         """
         return REST_MARGIN * (
             REST_BASE
-            + REST_ROW * rows
-            + REST_COLUMN * columns
-            + REST_CELL * rows * columns
+            + REST_ROW * self.rows
+            + REST_COLUMN * self.columns
+            + REST_CELL * self.rows * self.columns
         )
 
-    @staticmethod
-    def declines(columns: int, budget: float) -> bool:
+    def declines(self) -> bool:
         """Whether the leakage screen surely declines before proposing.
-
-        Args:
-            columns: Feature columns.
-            budget: The run's time budget in seconds.
 
         Returns:
             Whether even `settings.Cost.undercut` of `KEPT` of them is over its
             share.
         """
-        least = settings.Cost.undercut(math.ceil(KEPT * columns))
-        return least > budget * settings.SCREEN_SHARE
+        least = settings.Cost.undercut(math.ceil(KEPT * self.columns))
+        return least > self.budget * settings.SCREEN_SHARE
 
-    @staticmethod
-    def dismiss(columns: int, classes: int) -> float:
+    def dismiss(self) -> float:
         """Bounds the seconds of a screen that declines before proposing.
-
-        Args:
-            columns: Feature columns.
-            classes: Classes of the target; 0 for regression.
 
         Returns:
             `settings.SCAN_SECONDS` plus, a column, `DECLINE_SECONDS` and
             `DECLINE_CLASS_SECONDS` a class.
         """
-        rate = DECLINE_SECONDS + DECLINE_CLASS_SECONDS * classes
-        return settings.SCAN_SECONDS + rate * columns
+        rate = DECLINE_SECONDS + DECLINE_CLASS_SECONDS * self.classes
+        return settings.SCAN_SECONDS + rate * self.columns
 
-    @staticmethod
-    def gauge(rows: int, columns: int, classes: int, budget: float) -> float:
+    def gauge(self) -> float:
         """Predicts the seconds of the difficulty baselines as they will run.
 
-        `fingerprint.gauge` skips, before reading a row, when its allowance
-        (`fingerprint.SHARE` of the budget) does not afford
+        `fingerprint.Fingerprint.gauge` skips, before reading a row, when its
+        allowance (`fingerprint.SHARE` of the budget) does not afford
         `fingerprint.MIN_DIFFICULTY_ROWS` rows of the plan's features. Fewer
         features afford more rows, so the skip is certain only when it holds
         at the least share of the columns a plan keeps (`KEPT`).
 
-        Args:
-            rows: Development rows.
-            columns: Feature columns.
-            classes: Classes of the target; below two means regression.
-            budget: The run's time budget in seconds.
-
         Returns:
-            0.0 for a sure skip, else the smaller of `fingerprint.cost` and the
-            allowance.
+            0.0 for a sure skip, else the smaller of
+            `fingerprint.Shape.cost` and the allowance.
         """
-        allowance = budget * fingerprint.SHARE
-        ways = classes if classes >= inspection.MIN_BALANCE_CLASSES else 1
-        afforded = fingerprint.affordable(
-            math.ceil(KEPT * columns), ways, allowance
+        allowance = self.budget * fingerprint.SHARE
+        ways = (
+            self.classes
+            if self.classes >= inspection.MIN_BALANCE_CLASSES
+            else 1
         )
-        if afforded < min(fingerprint.MIN_DIFFICULTY_ROWS, rows):
+        afforded = fingerprint.Shape.affordable(
+            columns=math.ceil(KEPT * self.columns),
+            classes=ways,
+            allowance=allowance,
+        )
+        if afforded.rows < min(fingerprint.MIN_DIFFICULTY_ROWS, self.rows):
             return 0.0
-        return min(fingerprint.cost(rows, columns, classes), allowance)
+        shape = fingerprint.Shape(
+            rows=self.rows, columns=self.columns, classes=self.classes
+        )
+        return min(shape.cost(), allowance)
 
-    @staticmethod
-    def noise(rows: int, columns: int, classes: int, budget: float) -> float:
+    def noise(self) -> float:
         """Predicts the seconds of the label-noise check as it will run.
 
         The check samples the rows, and on a table too wide for
@@ -180,31 +179,29 @@ class Parts:
         those rows and columns are priced by `label_noise.Budget.cost`, the
         single cost model the admission and this estimate share.
 
-        Args:
-            rows: Development rows.
-            columns: Feature columns.
-            classes: Classes of the target.
-            budget: The run's time budget in seconds.
-
         Returns:
             `label_noise.Budget.cost` of the rows and columns checked, or 0.0
             when the check will be skipped.
         """
         limit, width = label_noise.Budget(
-            columns=columns, classes=classes
-        ).plan(budget * label_noise.SHARE)
+            columns=self.columns, classes=self.classes
+        ).plan(self.budget * label_noise.SHARE)
         if width == 0:
             return 0.0
-        return label_noise.Budget(columns=width, classes=classes).cost(
-            min(rows, limit)
+        return label_noise.Budget(columns=width, classes=self.classes).cost(
+            min(self.rows, limit)
         )
 
 
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Price(Parts):
-    """Data preparation's wall seconds: bounded (`estimate`), central."""
+    """Data preparation's wall seconds: bounded (`estimate`), central.
 
-    @staticmethod
-    def sift(rows: int, columns: int, classes: int, budget: float) -> float:
+    `estimate` and `point` take the shape as arguments, so either is the
+    preparation cost model `budget.Reserve.provision` calls.
+    """
+
+    def sift(self) -> float:
         """Predicts the seconds of the leakage screen as it will run.
 
         The screen declines a scan before proposing anything when its shape
@@ -221,64 +218,55 @@ class Price(Parts):
         squeezed to a sure decline. The run gives the screen this allotment
         (`allot`).
 
-        Args:
-            rows: Development rows.
-            columns: Feature columns.
-            classes: Classes of the target; below two means regression.
-            budget: The run's time budget in seconds.
-
         Returns:
             `dismiss` for a sure decline (`declines`); else `spare`, held
             between the least scan and the smaller of `Shape.bound` and
             the share, or that smaller when `spare` is under the least scan.
         """
-        gone = Price.dismiss(columns, classes)
-        if Price.declines(columns, budget):
+        gone = self.dismiss()
+        if self.declines():
             return gone
-        least = max(settings.Cost.undercut(math.ceil(KEPT * columns)), gone)
-        limit = budget * settings.SCREEN_SHARE
-        full = max(
-            min(
-                Shape(rows=rows, columns=columns, classes=classes).bound(),
-                limit,
-            ),
-            gone,
+        least = max(
+            settings.Cost.undercut(math.ceil(KEPT * self.columns)), gone
         )
-        room = Price.spare(rows, columns, classes, budget)
+        limit = self.budget * settings.SCREEN_SHARE
+        full = max(min(self.shape().bound(), limit), gone)
+        room = self.spare()
         if room < least:
             return full
         return min(full, room)
 
-    @staticmethod
-    def spare(rows: int, columns: int, classes: int, budget: float) -> float:
+    def shape(self) -> Shape:
+        """The screen's shape of the table, which `Shape.bound` prices.
+
+        Returns:
+            The rows, columns and classes as a screening shape.
+        """
+        return Shape(rows=self.rows, columns=self.columns, classes=self.classes)
+
+    def spare(self) -> float:
         """Predicts the seconds the minimum run leaves the leakage screen.
 
         The minimum run (`budget.Reserve.minimum`) is the first honest trial
         (`budget.Shape.cheapest`), the reserve's floor (`budget.Shape.floor`)
         and preparation: besides the screen, `rest`, `gauge` and `noise`.
 
-        Args:
-            rows: Development rows.
-            columns: Feature columns.
-            classes: Classes of the target; below two means regression.
-            budget: The run's time budget in seconds.
-
         Returns:
             The budget less all of that and `SLACK`; negative: it cannot fit.
         """
-        taken = Price.rest(rows, columns) + Price.gauge(
-            rows, columns, classes, budget
-        )
-        if classes >= inspection.MIN_BALANCE_CLASSES:
-            taken += Price.noise(rows, columns, classes, budget)
+        taken = self.rest() + self.gauge()
+        if self.classes >= inspection.MIN_BALANCE_CLASSES:
+            taken += self.noise()
         shape = scmle.runtime.budget.Shape(
-            rows=rows, columns=columns, classes=classes
+            rows=self.rows, columns=self.columns, classes=self.classes
         )
-        taken += shape.cheapest() + sum(shape.floor(budget).values())
-        return budget - taken - SLACK
+        taken += shape.cheapest() + sum(shape.floor(self.budget).values())
+        return self.budget - taken - SLACK
 
-    @staticmethod
-    def estimate(rows: int, columns: int, classes: int, budget: float) -> float:
+    @classmethod
+    def estimate(
+        cls, rows: int, columns: int, classes: int, budget: float
+    ) -> float:
         """Predicts an upper bound on the seconds of data preparation.
 
         Preparation is reading and profiling the development rows: the leakage
@@ -308,16 +296,16 @@ class Price(Parts):
                 "estimate needs non-negative rows, columns and classes and a "
                 f"positive budget, got {rows}, {columns}, {classes}, {budget}"
             )
-        total = Price.rest(rows, columns) + Price.sift(
-            rows, columns, classes, budget
-        )
-        total += Price.gauge(rows, columns, classes, budget)
+        price = cls(rows=rows, columns=columns, classes=classes, budget=budget)
+        total = price.rest() + price.sift() + price.gauge()
         if classes >= inspection.MIN_BALANCE_CLASSES:
-            total += Price.noise(rows, columns, classes, budget)
+            total += price.noise()
         return total
 
-    @staticmethod
-    def point(rows: int, columns: int, classes: int, budget: float) -> float:
+    @classmethod
+    def point(
+        cls, rows: int, columns: int, classes: int, budget: float
+    ) -> float:
         """Predicts the central seconds of data preparation, not a bound.
 
         `estimate` stacks two conservative prices: `rest` is its fit times
@@ -347,16 +335,18 @@ class Price(Parts):
         Raises:
             InputError: As `estimate` does.
         """
-        upper = Price.estimate(rows, columns, classes, budget)
-        gone = Price.dismiss(columns, classes)
+        upper = cls.estimate(rows, columns, classes, budget)
+        price = cls(rows=rows, columns=columns, classes=classes, budget=budget)
+        gone = price.dismiss()
         least = max(settings.Cost.undercut(math.ceil(KEPT * columns)), gone)
-        priced = Price.sift(rows, columns, classes, budget)
-        sifted = gone if Price.declines(columns, budget) else min(priced, least)
-        central = Price.rest(rows, columns) / REST_MARGIN + sifted
-        return min(upper - Price.rest(rows, columns) - priced + central, upper)
+        priced = price.sift()
+        sifted = gone if price.declines() else min(priced, least)
+        central = price.rest() / REST_MARGIN + sifted
+        return min(upper - price.rest() - priced + central, upper)
 
-    @staticmethod
+    @classmethod
     def allot(
+        cls,
         spec: tasks.Config,
         frame: pandas.DataFrame,
         task: tasks.Task,
@@ -365,8 +355,8 @@ class Price(Parts):
         """Returns the seconds the leakage screen may take, under its share.
 
         Admission priced the screen at `sift` of the shape the reservation
-        stage saw (`cost.dimensions`: labelled rows, every column but the
-        targets, the classes); the screen gets no more, or preparation could
+        stage saw (`cost.Schedule.dimensions`: labelled rows, every column but
+        the targets, the classes); the screen gets no more, or preparation could
         outrun the estimate the run was admitted on. `spare` does not grow
         with rows above `fingerprint.MIN_DIFFICULTY_ROWS` (below it the
         baselines' skip can lift it), so it is read at the whole data's rows
@@ -392,12 +382,10 @@ class Price(Parts):
             int(frame[data.target].nunique()) if task.classification else 0
         )
         budget = spec.resources.budget
-        room = Price.spare(rows, columns, classes, budget)
-        limit = budget * settings.SCREEN_SHARE
-        full = min(
-            Shape(rows=rows, columns=columns, classes=classes).bound(),
-            limit,
-        )
-        if Price.declines(columns, budget) or room >= full:
+        price = cls(rows=rows, columns=columns, classes=classes, budget=budget)
+        room = price.spare()
+        full = min(price.shape().bound(), budget * settings.SCREEN_SHARE)
+        if price.declines() or room >= full:
+            logger.debug("the leakage screen keeps its share")
             return None
         return max(room, 0.0)

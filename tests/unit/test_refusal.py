@@ -168,7 +168,8 @@ def test_the_rest_margin_is_the_upper_prediction_bound_of_the_ratios():
     seconds = fit(MEASURED)[2]
     plain = numpy.array(
         [
-            pricing.Price.rest(row[1], row[2]) / pricing.REST_MARGIN
+            pricing.Price(rows=row[1], columns=row[2]).rest()
+            / pricing.REST_MARGIN
             for row in MEASURED
         ]
     )
@@ -189,7 +190,7 @@ def test_the_rest_misses_are_few_and_the_recorded_ones():
     missed = sorted(
         row[0]
         for row in MEASURED
-        if pricing.Price.rest(row[1], row[2]) < row[4]
+        if pricing.Price(rows=row[1], columns=row[2]).rest() < row[4]
     )
     assert len(missed) <= math.ceil(pricing.REST_ALPHA * len(MEASURED))
     assert missed == ["har", "isolet"]
@@ -203,7 +204,8 @@ def test_the_rest_bounds_four_of_the_five_wide_validation_tables():
     missed = sorted(
         name
         for name, rows, columns, ignored, wall, *ignored in MEASURED
-        if name in validation and pricing.Price.rest(rows, columns) < wall
+        if name in validation
+        and pricing.Price(rows=rows, columns=columns).rest() < wall
     )
     assert missed == ["isolet"]
 
@@ -217,16 +219,25 @@ def test_kept_is_the_least_share_of_columns_inspection_kept():
 
 def test_a_sure_decline_is_a_measured_decline_within_its_price():
     for name, rows, columns, classes, *ignored, declined, seconds in MEASURED:
-        price = pricing.Price.sift(rows, columns, classes, 30)
-        if pricing.Price.declines(columns, 30):
-            assert price == pricing.Price.dismiss(columns, classes), name
+        price = pricing.Price(
+            rows=rows, columns=columns, classes=classes, budget=30
+        ).sift()
+        if pricing.Price(columns=columns, budget=30).declines():
+            assert (
+                price
+                == pricing.Price(columns=columns, classes=classes).dismiss()
+            ), name
             assert declined, name
             assert seconds <= price, name
     # Since wave 8 priced proposing by column kind, a shape alone proves a
     # decline at 30 s only for arcene. Bioresponse still declines on its
     # data (0.47 s) and Internet-Advertisements now runs (2.12 s); both are
     # priced as screens that may run.
-    sure = [row[0] for row in MEASURED if pricing.Price.declines(row[2], 30)]
+    sure = [
+        row[0]
+        for row in MEASURED
+        if pricing.Price(columns=row[2], budget=30).declines()
+    ]
     assert sure == ["arcene"]
 
 
@@ -240,7 +251,9 @@ def test_every_measured_decline_is_within_the_price_of_a_decline():
         "isolet",
     ]
     for name, ignored, columns, classes, *ignored, seconds in declined:
-        assert seconds <= pricing.Price.dismiss(columns, classes), name
+        assert (
+            seconds <= pricing.Price(columns=columns, classes=classes).dismiss()
+        ), name
     assert max(row[7] for row in declined) > SCAN_SECONDS
 
 
@@ -248,11 +261,13 @@ def test_a_screen_that_may_run_is_priced_at_its_share():
     # gina at 30 s: the lower bound of its proposing work is under the
     # share, and the screen did run (2.5 s).
     rows, columns, classes = WIDE["gina"]
-    assert pricing.Price.sift(rows, columns, classes, 30) == pytest.approx(
-        30 * SCREEN_SHARE
-    )
+    assert pricing.Price(
+        rows=rows, columns=columns, classes=classes, budget=30
+    ).sift() == pytest.approx(30 * SCREEN_SHARE)
     # A roomy budget never prices a sure decline.
-    assert pricing.Price.sift(rows, columns, classes, 600) == pytest.approx(
+    assert pricing.Price(
+        rows=rows, columns=columns, classes=classes, budget=600
+    ).sift() == pytest.approx(
         min(
             planning.Shape(rows=rows, columns=columns, classes=classes).bound(),
             600 * SCREEN_SHARE,
@@ -262,29 +277,38 @@ def test_a_screen_that_may_run_is_priced_at_its_share():
 
 def test_the_baselines_skip_exactly_when_gauge_would_at_every_kept_width():
     for name, rows, columns, classes, *ignored in MEASURED:
-        price = pricing.Price.gauge(rows, columns, classes, 30)
+        price = pricing.Price(
+            rows=rows, columns=columns, classes=classes, budget=30
+        ).gauge()
         if price:
             assert price <= 30 * fingerprint.SHARE + 1e-9, name
             continue
         ways = classes if classes >= 2 else 1
         widest = math.ceil(pricing.KEPT * columns)
         for width in (widest, columns):
-            afforded = fingerprint.affordable(
+            afforded = fingerprint.Shape.affordable(
                 width, ways, 30 * fingerprint.SHARE
-            )
+            ).rows
             assert afforded < min(fingerprint.MIN_DIFFICULTY_ROWS, rows), name
 
 
 def test_preparation_is_smaller_where_its_parts_surely_stop():
     rows, columns, classes = WIDE["internet_advertisements"]
     capped = (
-        pricing.Price.rest(rows, columns)
+        pricing.Price(rows=rows, columns=columns).rest()
         + min(
             planning.Shape(rows=rows, columns=columns, classes=classes).bound(),
             30 * SCREEN_SHARE,
         )
-        + min(fingerprint.cost(rows, columns, classes), 30 * fingerprint.SHARE)
-        + pricing.Price.noise(rows, columns, classes, 30)
+        + min(
+            fingerprint.Shape(
+                rows=rows, columns=columns, classes=classes
+            ).cost(),
+            30 * fingerprint.SHARE,
+        )
+        + pricing.Price(
+            rows=rows, columns=columns, classes=classes, budget=30
+        ).noise()
     )
     assert pricing.Price.estimate(rows, columns, classes, 30) < capped
 
@@ -500,7 +524,8 @@ def test_the_retry_margin_is_the_upper_prediction_bound_of_a_rerun():
     seconds = fit(MEASURED)[2]
     plain = numpy.array(
         [
-            pricing.Price.rest(row[1], row[2]) / pricing.REST_MARGIN
+            pricing.Price(rows=row[1], columns=row[2]).rest()
+            / pricing.REST_MARGIN
             for row in MEASURED
         ]
     )

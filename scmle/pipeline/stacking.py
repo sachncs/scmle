@@ -6,10 +6,14 @@ cross-validated like any other candidate. An ensemble is adopted only if it
 beats its best member.
 """
 
+import logging
+
 from scmle.contracts import experiments
 from scmle.models import ensembles
 from scmle.pipeline import engine
 from scmle.pipeline import trials
+
+logger = logging.getLogger(__name__)
 
 COMBINERS = (ensembles.Stacking.name, ensembles.Blending.name)
 
@@ -108,8 +112,8 @@ class Stacker:
                 )
                 continue
             self.board.services.check()
-            trial_id = self.board.journal.allocate(1)[0]
-            outcome = self.runner.run(trial_id, combiner, params)
+            identifier = self.board.journal.allocate(1)[0]
+            outcome = self.runner.run(identifier, combiner, params)
             self.board.journal.transcribe(outcome)
             self.judge(
                 combiner,
@@ -145,6 +149,11 @@ class Stacker:
             return
         sign = 1 if self.metric.maximize else -1
         gain = sign * (outcome.score - leader.score)
+        logger.info(
+            "%s %s its best member",
+            combiner,
+            "beats" if gain > 0 else "does not beat",
+        )
         self.board.journal.enter(
             combiner,
             experiments.Edict.INCLUDE if gain > 0 else experiments.Edict.REJECT,

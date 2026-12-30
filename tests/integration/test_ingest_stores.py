@@ -13,7 +13,7 @@ from scmle.assurance.ingest.synthesize import grammar
 from scmle.contracts import errors
 from scmle.data.relational import engine
 from scmle.data.relational import schema
-from scmle.pipeline import ingest_stage
+from scmle.pipeline import synthesis
 
 CUSTOMERS = 120
 # The synthesizer's value primitives the engine also computes.
@@ -117,7 +117,8 @@ def target():
 
 def run(document, tmp_path, name):
     spec = ingest.Ingestion(features=40, windows=(30.0, 90.0), lag=1.0)
-    return ingest_stage.run(document, spec, target(), tmp_path / name)
+    recipe = synthesis.Recipe(document=document, spec=spec)
+    return recipe.run(target(), tmp_path / name)
 
 
 def test_every_store_gives_the_same_features(tmp_path):
@@ -195,7 +196,7 @@ def test_the_engine_recomputes_every_feature_it_can(tmp_path, monkeypatch):
         "orders__std__amount__90d": "the engine has no std",
         "orders__nunique__amount__90d": "the engine has no nunique",
     }
-    assert report["tolerance"] == ingest_stage.AGREEMENT
+    assert report["tolerance"] == synthesis.AGREEMENT
 
 
 def test_each_view_timing_maps_to_its_engine_table():
@@ -206,7 +207,7 @@ def test_each_view_timing_maps_to_its_engine_table():
         "non_versioned": asof_view.Unversioned(),
     }
     found = {
-        (mode, event): ingest_stage.timing(
+        (mode, event): synthesis.Agreement.timing(
             asof_view.View(rows, "customer_id", rule, event, "o", True)
         )
         for mode, rule in rules.items()
@@ -225,11 +226,11 @@ def test_each_view_timing_maps_to_its_engine_table():
     }
     unread = asof_view.Transaction(recorded="recorded")
     view = asof_view.View(rows, "customer_id", unread, "created", "o")
-    assert ingest_stage.timing(view) is None
+    assert synthesis.Agreement.timing(view) is None
     feature = grammar.Feature(
         name="f", source=0, primitive="sum", value="amount", window=7.0
     )
-    assert ingest_stage.reason(feature, [None]) == (
+    assert synthesis.Agreement.reason(feature, [None]) == (
         "the engine has no time rule like its view's"
     )
     nested = grammar.Nested(
@@ -241,10 +242,10 @@ def test_each_view_timing_maps_to_its_engine_table():
         nest=0,
         inner="sum",
     )
-    assert ingest_stage.reason(nested, [schema.Table(name="o")]) == (
+    assert synthesis.Agreement.reason(nested, [schema.Table(name="o")]) == (
         "the engine has no depth-2 nest"
     )
-    assert ingest_stage.reason(feature, [schema.Table(name="o")]) is None
+    assert synthesis.Agreement.reason(feature, [schema.Table(name="o")]) is None
 
 
 def test_a_feature_the_engine_disagrees_with_stops_the_run(
@@ -270,9 +271,9 @@ def test_a_run_table_without_a_moment_is_refused(tmp_path, monkeypatch):
     frame.loc[3, "moment"] = numpy.nan
     spec = ingest.Ingestion(features=40, windows=(30.0, 90.0), lag=1.0)
     with pytest.raises(errors.InputError, match="1 missing moments"):
-        ingest_stage.run(
-            plan(found["database"], "database"), spec, frame, tmp_path / "r"
-        )
+        synthesis.Recipe(
+            document=plan(found["database"], "database"), spec=spec
+        ).run(frame, tmp_path / "r")
 
 
 def test_a_many_to_one_view_whose_key_repeats_stops_the_run(tmp_path):
@@ -316,7 +317,8 @@ def test_a_plan_file_names_exactly_one_store(tmp_path):
         path = tmp_path / "plan.json"
         path.write_text(json.dumps(document))
         if ok:
-            assert ingest_stage.recipe(str(path))["store"]["kind"] == "csv"
+            recipe = synthesis.Recipe.read(str(path), ingest.Ingestion())
+            assert recipe.document["store"]["kind"] == "csv"
             continue
         with pytest.raises(errors.ConfigError, match="one of `database`"):
-            ingest_stage.recipe(str(path))
+            synthesis.Recipe.read(str(path), ingest.Ingestion())

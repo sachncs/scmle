@@ -10,14 +10,14 @@ profiling take (`cost`). Ingestion reads through it, profiling surveys and
 splits through it, and packaging decodes through it.
 
 Each kind also declares its own capability records (`declare`), which
-`roster.enrol` enrols by iterating `KINDS`. `Tabular` is the first kind;
+`roster.Roster.enrol` enrols by iterating `KINDS`. `Tabular` is the first kind;
 the others become table rows (`rows.Rows`, and `media.Media` for files).
 A new kind is a class in `kinds/<name>.py` with these seven methods, added
-to `KINDS` under its modality name; `pick` resolves the kind a data block
+to `KINDS` under its modality name; `KINDS.pick` resolves the kind a data block
 declares and refuses one that has none.
 """
 
-from collections.abc import Mapping
+import logging
 from typing import Any
 from typing import Protocol
 from typing import runtime_checkable
@@ -41,6 +41,8 @@ from scmle.pipeline.kinds import raster
 from scmle.pipeline.kinds import text
 from scmle.pipeline.kinds import video
 from scmle.preparation import preprocessing
+
+logger = logging.getLogger(__name__)
 
 GIGABYTE = 1e9
 """Bytes in the gigabyte `data.memory` is stated in."""
@@ -118,120 +120,6 @@ TABULAR_BETA_EVALUATIONS = {
     tasks.Task.UPLIFT: capabilities.Evaluation.UPLIFT,
 }
 """Canonical evaluation contract for each tabular task path."""
-
-
-def fairnesses(task: tasks.Task) -> tuple[capabilities.Fairness, ...]:
-    """Lists the fairness declarations a tabular task path is registered with.
-
-    Args:
-        task: The task type.
-
-    Returns:
-        No fairness constraint, plus mitigation for binary, multiclass and
-        regression tasks.
-    """
-    if task in (
-        tasks.Task.BINARY,
-        tasks.Task.MULTICLASS,
-        tasks.Task.REGRESSION,
-    ):
-        return (
-            capabilities.Fairness.NONE,
-            capabilities.Fairness.MITIGATION,
-        )
-    return (capabilities.Fairness.NONE,)
-
-
-def advertise(
-    task: tasks.Task,
-    model_family: str,
-    fairness: capabilities.Fairness,
-) -> capabilities.Capability:
-    """Builds the supported library-inference capability of one tabular path.
-
-    Args:
-        task: The task type.
-        model_family: The model family name.
-        fairness: The fairness declaration.
-
-    Returns:
-        The supported capability, with its failure modes, evidence link and
-        limitations.
-    """
-    return capabilities.Capability(
-        key=capabilities.Coordinate(
-            modality=capabilities.Modality.TABULAR,
-            task=task,
-            family=model_family,
-            evaluation=TABULAR_BETA_EVALUATIONS[task],
-            uncertainty=capabilities.Uncertainty.NONE,
-            fairness=fairness,
-            explainability=capabilities.Explainability.NONE,
-            inference=capabilities.Inference.LIBRARY,
-        ),
-        status=capabilities.Status.SUPPORTED,
-        extras=(
-            ("deeplearning",) if model_family == "deep_learning" else ("core",)
-        ),
-        resources=capabilities.Resources(memory=1.0),
-        modes=(
-            "malformed or schema-incompatible input",
-            "model-family dependency unavailable",
-            "resource limits exceeded",
-        ),
-        links=("tests/integration/test_capability_gate.py",),
-        limitations=(
-            "tabular modality only",
-            "library inference only",
-            "no portable explanation contract",
-            "no predictive uncertainty contract",
-        ),
-    )
-
-
-def preview(
-    task: tasks.Task,
-    model_family: str,
-    fairness: capabilities.Fairness,
-    failure_modes: tuple[str, ...],
-    evidence_links: tuple[str, ...],
-    limitations: tuple[str, ...],
-) -> capabilities.Capability:
-    """Builds the experimental capability of one deep tabular path.
-
-    Args:
-        task: The task type.
-        model_family: The model family name.
-        fairness: The fairness declaration.
-        failure_modes: Known failures of the path.
-        evidence_links: Tests that evidence the path.
-        limitations: User-visible boundaries of the path.
-
-    Returns:
-        The experimental capability, which needs the deeplearning extra, 4 GB
-        of memory and at most 100,000 rows.
-    """
-    return capabilities.Capability(
-        key=capabilities.Coordinate(
-            modality=capabilities.Modality.TABULAR,
-            task=task,
-            family=model_family,
-            evaluation=capabilities.Evaluation.STANDARD,
-            uncertainty=capabilities.Uncertainty.NONE,
-            fairness=fairness,
-            explainability=capabilities.Explainability.NONE,
-            inference=capabilities.Inference.LIBRARY,
-        ),
-        status=capabilities.Status.EXPERIMENTAL,
-        extras=("deeplearning",),
-        resources=capabilities.Resources(
-            memory=4.0,
-            rows=100_000,
-        ),
-        modes=failure_modes,
-        links=evidence_links,
-        limitations=limitations,
-    )
 
 
 EXPERIMENTAL = (
@@ -401,7 +289,7 @@ class Kind(Protocol):
         """Declares the kind's capability records.
 
         Returns:
-            Every record the kind runs with, which `roster.enrol` enrols.
+            Every record the kind runs with, which `roster.Roster.enrol` enrols.
         """
         ...
 
@@ -431,6 +319,120 @@ class Tabular:
             return False
         size = streaming.Feed.locate(data.uri).footprint()
         return size > data.memory * GIGABYTE
+
+    @staticmethod
+    def fairnesses(task: tasks.Task) -> tuple[capabilities.Fairness, ...]:
+        """Lists the fairness declarations a tabular task path registers.
+
+        Args:
+            task: The task type.
+
+        Returns:
+            No fairness constraint, plus mitigation for binary, multiclass and
+            regression tasks.
+        """
+        if task in (
+            tasks.Task.BINARY,
+            tasks.Task.MULTICLASS,
+            tasks.Task.REGRESSION,
+        ):
+            return (
+                capabilities.Fairness.NONE,
+                capabilities.Fairness.MITIGATION,
+            )
+        return (capabilities.Fairness.NONE,)
+
+    @staticmethod
+    def advertise(
+        task: tasks.Task,
+        family: str,
+        fairness: capabilities.Fairness,
+    ) -> capabilities.Capability:
+        """Builds the supported library-inference capability of a tabular path.
+
+        Args:
+            task: The task type.
+            family: The model family name.
+            fairness: The fairness declaration.
+
+        Returns:
+            The supported capability, with its failure modes, evidence link and
+            limitations.
+        """
+        return capabilities.Capability(
+            key=capabilities.Coordinate(
+                modality=capabilities.Modality.TABULAR,
+                task=task,
+                family=family,
+                evaluation=TABULAR_BETA_EVALUATIONS[task],
+                uncertainty=capabilities.Uncertainty.NONE,
+                fairness=fairness,
+                explainability=capabilities.Explainability.NONE,
+                inference=capabilities.Inference.LIBRARY,
+            ),
+            status=capabilities.Status.SUPPORTED,
+            extras=(
+                ("deeplearning",) if family == "deep_learning" else ("core",)
+            ),
+            resources=capabilities.Resources(memory=1.0),
+            modes=(
+                "malformed or schema-incompatible input",
+                "model-family dependency unavailable",
+                "resource limits exceeded",
+            ),
+            links=("tests/integration/test_capability_gate.py",),
+            limitations=(
+                "tabular modality only",
+                "library inference only",
+                "no portable explanation contract",
+                "no predictive uncertainty contract",
+            ),
+        )
+
+    @staticmethod
+    def preview(
+        task: tasks.Task,
+        family: str,
+        fairness: capabilities.Fairness,
+        modes: tuple[str, ...],
+        links: tuple[str, ...],
+        limitations: tuple[str, ...],
+    ) -> capabilities.Capability:
+        """Builds the experimental capability of one deep tabular path.
+
+        Args:
+            task: The task type.
+            family: The model family name.
+            fairness: The fairness declaration.
+            modes: Known failures of the path.
+            links: Tests that evidence the path.
+            limitations: User-visible boundaries of the path.
+
+        Returns:
+            The experimental capability, which needs the deeplearning extra,
+            4 GB of memory and at most 100,000 rows.
+        """
+        return capabilities.Capability(
+            key=capabilities.Coordinate(
+                modality=capabilities.Modality.TABULAR,
+                task=task,
+                family=family,
+                evaluation=capabilities.Evaluation.STANDARD,
+                uncertainty=capabilities.Uncertainty.NONE,
+                fairness=fairness,
+                explainability=capabilities.Explainability.NONE,
+                inference=capabilities.Inference.LIBRARY,
+            ),
+            status=capabilities.Status.EXPERIMENTAL,
+            extras=("deeplearning",),
+            resources=capabilities.Resources(
+                memory=4.0,
+                rows=100_000,
+            ),
+            modes=modes,
+            links=links,
+            limitations=limitations,
+        )
 
     def read(
         self, spec: tasks.Config
@@ -563,20 +565,22 @@ class Tabular:
             links and limitations.
         """
         supported = (
-            advertise(task, family, fairness)
+            self.advertise(task, family, fairness)
             for task, families in TABULAR_BETA_TASK_FAMILIES
             for family in families
-            for fairness in fairnesses(task)
+            for fairness in self.fairnesses(task)
         )
         experimental = (
-            preview(task, family, fairness, failures, evidence, limitations)
+            self.preview(
+                task, family, fairness, failures, evidence, limitations
+            )
             for family, failures, evidence, limitations in EXPERIMENTAL
             for task in (
                 tasks.Task.BINARY,
                 tasks.Task.MULTICLASS,
                 tasks.Task.REGRESSION,
             )
-            for fairness in fairnesses(task)
+            for fairness in self.fairnesses(task)
         )
         return (*supported, *experimental)
 
@@ -584,45 +588,52 @@ class Tabular:
 TABULAR = Tabular()
 """The tabular kind; rows given in memory are read as a table."""
 
-KINDS: Mapping[str, Kind] = {
-    kind.name: kind
-    for kind in (
-        TABULAR,
-        document.DOCUMENT,
-        text.TEXT,
-        graph.GRAPH,
-        image.IMAGE,
-        video.VIDEO,
-        audio.AUDIO,
-        raster.RASTER,
-        geospatial.GEOSPATIAL,
-    )
-}
-"""Every registered kind, by the modality name a data block declares."""
+
+class Roster(dict[str, Kind]):
+    """Every registered kind, by the modality name a data block declares."""
+
+    def pick(self, data: tasks.Dataset) -> Kind:
+        """The kind of a declared data source.
+
+        Args:
+            data: The data block.
+
+        Returns:
+            The kind registered for its modality.
+
+        Raises:
+            UnsupportedError: If no kind is registered for the modality.
+        """
+        found = self.get(data.modality)
+        if found is None:
+            logger.debug("no kind is registered for the declared modality")
+            raise capabilities.UnsupportedError(
+                "file-backed modality has no registered ingestion adapter",
+                {
+                    "status": "unsupported",
+                    "reason": "file-backed modality has no ingestion adapter",
+                    "modality": data.modality,
+                    "uri": data.uri,
+                    "supported_modalities": sorted(self),
+                },
+            )
+        return found
 
 
-def pick(data: tasks.Dataset) -> Kind:
-    """The kind of a declared data source.
-
-    Args:
-        data: The data block.
-
-    Returns:
-        The kind registered for its modality.
-
-    Raises:
-        UnsupportedError: If no kind is registered for the modality.
-    """
-    found = KINDS.get(data.modality)
-    if found is None:
-        raise capabilities.UnsupportedError(
-            "file-backed modality has no registered ingestion adapter",
-            {
-                "status": "unsupported",
-                "reason": "file-backed modality has no ingestion adapter",
-                "modality": data.modality,
-                "uri": data.uri,
-                "supported_modalities": sorted(KINDS),
-            },
+KINDS = Roster(
+    {
+        kind.name: kind
+        for kind in (
+            TABULAR,
+            document.DOCUMENT,
+            text.TEXT,
+            graph.GRAPH,
+            image.IMAGE,
+            video.VIDEO,
+            audio.AUDIO,
+            raster.RASTER,
+            geospatial.GEOSPATIAL,
         )
-    return found
+    }
+)
+"""Every registered kind, by the modality name a data block declares."""

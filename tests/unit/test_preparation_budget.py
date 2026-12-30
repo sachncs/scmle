@@ -116,27 +116,37 @@ def test_ml_difficulty_cost_follows_the_fitted_model():
         fingerprint.BASE_SECONDS
         + fingerprint.CELL_SECONDS * 2000 * 10 * 8**fingerprint.CLASS_POWER
     )
-    assert fingerprint.cost(5000, 10, 8) == pytest.approx(expected)
-    assert fingerprint.cost(2000, 10, 2) < fingerprint.cost(2000, 10, 3)
+    assert fingerprint.Shape(
+        rows=5000, columns=10, classes=8
+    ).cost() == pytest.approx(expected)
+    assert (
+        fingerprint.Shape(rows=2000, columns=10, classes=2).cost()
+        < fingerprint.Shape(rows=2000, columns=10, classes=3).cost()
+    )
 
 
 def test_ml_difficulty_subsamples_to_fit_its_allowance():
     frame = xor()
     spec, profile = portrait(frame)
     plan = profile.plan
-    allowance = fingerprint.cost(500, len(plan.features), 2)
-    result = fingerprint.gauge(frame, spec, tasks.Task.BINARY, plan, allowance)
+    allowance = fingerprint.Shape(
+        rows=500, columns=len(plan.features), classes=2
+    ).cost()
+    table = fingerprint.Fingerprint(
+        frame=frame, spec=spec, task=tasks.Task.BINARY, plan=plan
+    )
+    result = table.gauge(allowance)
     assert result["available"] and result["rows"] == 500
-    full = fingerprint.gauge(frame, spec, tasks.Task.BINARY, plan)
+    full = table.gauge()
     assert full["rows"] == fingerprint.DIFFICULTY_ROWS
 
 
 def test_ml_difficulty_skips_with_a_reason_when_nothing_fits():
     frame = xor()
     spec, profile = portrait(frame)
-    result = fingerprint.gauge(
-        frame, spec, tasks.Task.BINARY, profile.plan, 0.01
-    )
+    result = fingerprint.Fingerprint(
+        frame=frame, spec=spec, task=tasks.Task.BINARY, plan=profile.plan
+    ).gauge(0.01)
     assert result["available"] is False and result["skipped"] is True
     assert "allowance" in result["reason"]
 
@@ -171,8 +181,14 @@ def test_estimate_bounds_the_capped_parts_by_their_share():
     rows, columns, classes = 1600, 30, 2
     total = pricing.Price.estimate(rows, columns, classes, budget)
     shares = (settings.SCREEN_SHARE + fingerprint.SHARE) * budget
-    checked = pricing.Price.noise(rows, columns, classes, budget)
-    assert 0 < total <= pricing.Price.rest(rows, columns) + shares + checked
+    checked = pricing.Price(
+        rows=rows, columns=columns, classes=classes, budget=budget
+    ).noise()
+    assert (
+        0
+        < total
+        <= pricing.Price(rows=rows, columns=columns).rest() + shares + checked
+    )
     assert pricing.Price.estimate(rows, columns, 0, budget) < total
     tiny = pricing.Price.estimate(100, 2, 2, budget)
     assert tiny < total
@@ -205,7 +221,9 @@ def test_the_label_noise_check_is_priced_by_its_own_cost_model(
         allowance
     )
     checked = min(rows, label_noise.MAX_ROWS, admitted)
-    priced = pricing.Price.noise(rows, columns, classes, budget)
+    priced = pricing.Price(
+        rows=rows, columns=columns, classes=classes, budget=budget
+    ).noise()
     assert priced == pytest.approx(
         label_noise.Budget(columns=columns, classes=classes).cost(checked)
     )
@@ -219,18 +237,28 @@ def test_the_label_noise_cost_bounds_the_measured_checks():
     assert label_noise.Budget(columns=970, classes=2).cost(638) >= 2.91
     assert label_noise.Budget(columns=1776, classes=2).cost(348) >= 2.21
     assert label_noise.Budget(columns=970, classes=2).cost(2522) >= 8.8
-    assert pricing.Price.noise(2522, 970, 2, 60) >= 2.91
+    assert (
+        pricing.Price(rows=2522, columns=970, classes=2, budget=60).noise()
+        >= 2.91
+    )
 
 
 def test_a_skipped_label_noise_check_is_free():
-    assert pricing.Price.noise(2522, 970, 10, 30) == 0.0  # no MIN_ROWS rows fit
-    assert pricing.Price.noise(1274, 256, 10, 60) > pricing.Price.noise(
-        1274, 256, 2, 60
+    assert (
+        pricing.Price(rows=2522, columns=970, classes=10, budget=30).noise()
+        == 0.0
+    )  # no MIN_ROWS rows fit
+    assert (
+        pricing.Price(rows=1274, columns=256, classes=10, budget=60).noise()
+        > pricing.Price(rows=1274, columns=256, classes=2, budget=60).noise()
     )
 
 
 def test_the_rest_grows_with_the_columns():
-    assert pricing.Price.rest(2522, 970) > 2 * pricing.Price.rest(2522, 0)
+    assert (
+        pricing.Price(rows=2522, columns=970).rest()
+        > 2 * pricing.Price(rows=2522, columns=0).rest()
+    )
 
 
 @pytest.mark.parametrize(

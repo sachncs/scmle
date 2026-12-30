@@ -149,8 +149,9 @@ def test_preparation_estimate_grows_at_most_its_shares_of_the_budget(shape):
     # the budget (`pricing.Price.dismiss`).
     rows, width, classes = shape
     shares = settings.SCREEN_SHARE + fingerprint.SHARE + label_noise.SHARE
-    fixed = pricing.Price.rest(rows, width) + pricing.Price.dismiss(
-        width, classes
+    fixed = (
+        pricing.Price(rows=rows, columns=width).rest()
+        + pricing.Price(columns=width, classes=classes).dismiss()
     )
     for allowed in numpy.geomspace(1, 1e7, 60):
         estimated = pricing.Price.estimate(rows, width, classes, float(allowed))
@@ -188,7 +189,9 @@ def test_a_wide_table_checks_label_noise_on_a_column_sample(seconds):
         )
         > allowance
     )
-    assert pricing.Price.noise(100, 10_000, 2, seconds) == pytest.approx(
+    assert pricing.Price(
+        rows=100, columns=10_000, classes=2, budget=seconds
+    ).noise() == pytest.approx(
         label_noise.Budget(columns=width, classes=2).cost(min(100, limit))
     )
 
@@ -223,5 +226,11 @@ def test_label_noise_is_skipped_only_when_one_column_does_not_fit():
         0,
     )
     assert (
-        pricing.Price.noise(100, 10_000, 2, allowance / label_noise.SHARE) == 0
+        pricing.Price(
+            rows=100,
+            columns=10_000,
+            classes=2,
+            budget=allowance / label_noise.SHARE,
+        ).noise()
+        == 0
     )

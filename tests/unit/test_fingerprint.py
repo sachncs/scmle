@@ -5,10 +5,25 @@ import pandas
 import pytest
 
 from scmle.contracts import tasks
+from scmle.contracts.data import profiles
 from scmle.data.readers import tabular
 from scmle.data.validation import columns
 from scmle.pipeline import fingerprint
 from scmle.pipeline import profiler
+
+
+class Tables:
+    """Fingerprints of plain numeric tables."""
+
+    @staticmethod
+    def fingerprint(frame, numeric):
+        """The fingerprint of `frame` whose numeric features are `numeric`."""
+        return fingerprint.Fingerprint(
+            frame=frame,
+            spec=tasks.Config(data=tasks.Dataset(uri="m", target="y")),
+            task=tasks.Task.BINARY,
+            plan=profiles.Blueprint(numeric=numeric, categorical=()),
+        )
 
 
 def profile_of(frame, task=tasks.Task.BINARY, **data_overrides):
@@ -49,10 +64,10 @@ def test_redundant_pairs_detects_near_duplicates_only():
             "c": rng.normal(size=500),
         }
     )
-    pairs = fingerprint.redundant(frame, ("a", "b", "c"))
+    pairs = Tables.fingerprint(frame, ("a", "b", "c")).redundant()
     assert [(p["a"], p["b"]) for p in pairs] == [("a", "b")]
     assert pairs[0]["correlation"] > 0.99
-    assert fingerprint.redundant(frame, ("a",)) == []
+    assert Tables.fingerprint(frame, ("a",)).redundant() == []
 
 
 def test_order_drift_flags_trending_data_not_stationary_data():
@@ -61,9 +76,9 @@ def test_order_drift_flags_trending_data_not_stationary_data():
     trending = pandas.DataFrame(
         {"x": rng.normal(size=600) + numpy.linspace(0, 6, 600)}
     )
-    assert fingerprint.ordering(stationary, ("x",)) < 0.1
-    assert fingerprint.ordering(trending, ("x",)) > 0.25
-    assert fingerprint.ordering(stationary.head(40), ("x",)) == 0.0
+    assert Tables.fingerprint(stationary, ("x",)).ordering() < 0.1
+    assert Tables.fingerprint(trending, ("x",)).ordering() > 0.25
+    assert Tables.fingerprint(stationary.head(40), ("x",)).ordering() == 0.0
 
 
 def frame_with_everything(rows=600):
@@ -180,7 +195,9 @@ def test_ml_difficulty_fails_closed_when_scores_are_all_undefined(
     task = tasks.Task.BINARY
     plan = profiler.Profiler(spec).profile(frame, manifest, task, 0.25).plan
 
-    result = fingerprint.gauge(frame, spec, task, plan)
+    result = fingerprint.Fingerprint(
+        frame=frame, spec=spec, task=task, plan=plan
+    ).gauge()
 
     assert result == {
         "available": False,

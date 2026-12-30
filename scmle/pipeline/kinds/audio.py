@@ -9,6 +9,7 @@ within `spectrum.RADIUS` over the bands above the floor) share a cohort,
 which the shared splitter keeps on one side of every split (MM-10).
 """
 
+import logging
 import pathlib
 
 import numpy
@@ -16,6 +17,8 @@ import pandas
 
 from scmle.data.modalities.audio import spectrum
 from scmle.pipeline.kinds import media
+
+logger = logging.getLogger(__name__)
 
 SECONDS = 0.05
 """Seconds to describe one clip, an upper bound set by observation: a

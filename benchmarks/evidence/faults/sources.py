@@ -322,7 +322,7 @@ def stage(unit: str) -> Any:
         The stage output.
     """
     from scmle.assurance.charter import ingest
-    from scmle.pipeline import ingest_stage
+    from scmle.pipeline import synthesis
 
     with tempfile.TemporaryDirectory() as folder:
         document = {
@@ -335,8 +335,8 @@ def stage(unit: str) -> Any:
             "views": [],
         }
         frame = pandas.DataFrame({"customer_id": range(10), "moment": 1.0})
-        return ingest_stage.run(
-            document, ingest.Ingestion(), frame, Path(folder) / "run"
+        return synthesis.Recipe(document=document, spec=ingest.Ingestion()).run(
+            frame, Path(folder) / "run"
         )
 
 

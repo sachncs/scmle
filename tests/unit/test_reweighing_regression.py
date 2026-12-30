@@ -63,8 +63,10 @@ def test_binned_weights_make_group_and_outcome_level_independent():
 
 
 def test_regression_is_registered_with_mitigation():
-    assert kinds.fairnesses(tasks.Task.REGRESSION) == (
+    assert kinds.Tabular.fairnesses(tasks.Task.REGRESSION) == (
         capabilities.Fairness.NONE,
         capabilities.Fairness.MITIGATION,
     )
-    assert kinds.fairnesses(tasks.Task.ORDINAL) == (capabilities.Fairness.NONE,)
+    assert kinds.Tabular.fairnesses(tasks.Task.ORDINAL) == (
+        capabilities.Fairness.NONE,
+    )

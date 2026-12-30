@@ -29,6 +29,7 @@ from collections.abc import Sequence
 import contextlib
 import dataclasses
 import enum
+import logging
 import time
 from typing import Any
 from typing import ClassVar
@@ -47,6 +48,8 @@ from scmle.runtime import engine
 from scmle.runtime import limits
 from scmle.runtime import state
 from scmle.runtime import tracing
+
+logger = logging.getLogger(__name__)
 
 BoardT = TypeVar("BoardT", contravariant=True)  # noqa: PLC0105 -- no underscores (naming rule)
 MadeT = TypeVar("MadeT")
@@ -277,7 +280,7 @@ class Node(Protocol[BoardT]):
         """
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Lap:
     """What one stage cost.
 
@@ -404,11 +407,12 @@ class Pipeline(Generic[HolderT]):
                 if restored is not None:
                     reason = f"{reason} (restored from its record)"
                 machine.transition(stage.state, reason)
-            lap = Lap(0.0, 0.0)
+            lap = Lap(seconds=0.0, memory=0.0)
             made: products.Product | None = None
             if restored is not None:
                 restored.apply(board)
                 self.restored.append(name)
+                logger.info("stage %s restored from its record", name)
             else:
                 started = time.perf_counter()
                 with (
@@ -421,6 +425,7 @@ class Pipeline(Generic[HolderT]):
                 if stage.makes is not None and not isinstance(
                     made, stage.makes
                 ):
+                    logger.error("stage %s returned the wrong product", name)
                     raise errors.KindError(
                         f"{name} returned {type(made).__name__}, not the "
                         f"{stage.makes.__name__} it makes"
@@ -428,7 +433,8 @@ class Pipeline(Generic[HolderT]):
                 if made is not None:
                     made.apply(board)
                 lap = Lap(
-                    time.perf_counter() - started, limits.Table.watermark()
+                    seconds=time.perf_counter() - started,
+                    memory=limits.Table.watermark(),
                 )
                 self.timings[name] = lap
             following = stages[index + 1] if index + 1 < len(stages) else None
@@ -497,6 +503,7 @@ class Pipeline(Generic[HolderT]):
                 keyboard.
             ScmleError: If a stage fails; any other exception is wrapped in it.
         """
+        logger.info("running %d stages", len(self.stages))
         try:
             self.advance(board, machine, review)
             machine.transition(

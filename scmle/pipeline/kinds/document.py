@@ -23,6 +23,7 @@ and serve as they do for a table.
 from collections.abc import Sequence
 import importlib
 import io
+import logging
 import pathlib
 import re
 
@@ -35,6 +36,8 @@ from scmle.data.modalities import document
 from scmle.data.modalities.document import likeness
 from scmle.data.readers import streaming
 from scmle.pipeline.kinds import rows
+
+logger = logging.getLogger(__name__)
 
 TEXT = "text"
 """The column of a document's text, in a listing and in the rows."""
@@ -60,60 +63,6 @@ linearly with the text (0.17 ms per KB). The bound covers documents up to
 about 15 KB at that rate; longer corpora are dominated by TF-IDF fitting,
 which the trial budget governs.
 """
-
-
-def paginate(raw: bytes) -> list[str]:
-    """Reads the page texts of a PDF with the optional `pypdf` library.
-
-    Args:
-        raw: The PDF file.
-
-    Returns:
-        The text of each page, in page order.
-
-    Raises:
-        ImportError: If `pypdf` is not installed; the reader turns it into
-            a `DependencyError`.
-    """
-    pdf = importlib.import_module("pypdf")
-    return [
-        page.extract_text() or ""
-        for page in pdf.PdfReader(io.BytesIO(raw)).pages
-    ]
-
-
-def gather(root: pathlib.Path) -> list[tuple[pathlib.Path, str | None]]:
-    """Lists the documents of a directory of class folders.
-
-    Args:
-        root: The directory.
-
-    Returns:
-        Each document file with its label: the name of its class folder, or
-        None for a file at the top. Files are sorted by path; other
-        suffixes and hidden files are skipped.
-
-    Raises:
-        DataError: If the directory holds no document.
-    """
-    found = sorted(
-        path
-        for path in root.rglob("*")
-        if path.is_file()
-        and path.suffix.lower() in SUFFIXES
-        and not any(
-            part.startswith(".") for part in path.relative_to(root).parts
-        )
-    )
-    if not found:
-        raise errors.DataError(
-            f"no document ({', '.join(sorted(SUFFIXES))}) under {root}",
-            {"uri": str(root)},
-        )
-    return [
-        (path, path.parent.name if path.parent != root else None)
-        for path in found
-    ]
 
 
 class Document(rows.Rows):
@@ -145,8 +94,63 @@ class Document(rows.Rows):
                 `paginate`.
             kin: The near-duplicate clustering; the default thresholds.
         """
-        self.reader = reader or document.Reader(pdf=paginate)
+        self.reader = reader or document.Reader(pdf=self.paginate)
         self.kin = kin or likeness.Resemblance()
+
+    @staticmethod
+    def paginate(raw: bytes) -> list[str]:
+        """Reads the page texts of a PDF with the optional `pypdf` library.
+
+        Args:
+            raw: The PDF file.
+
+        Returns:
+            The text of each page, in page order.
+
+        Raises:
+            ImportError: If `pypdf` is not installed; the reader turns it into
+                a `DependencyError`.
+        """
+        pdf = importlib.import_module("pypdf")
+        return [
+            page.extract_text() or ""
+            for page in pdf.PdfReader(io.BytesIO(raw)).pages
+        ]
+
+    @staticmethod
+    def gather(root: pathlib.Path) -> list[tuple[pathlib.Path, str | None]]:
+        """Lists the documents of a directory of class folders.
+
+        Args:
+            root: The directory.
+
+        Returns:
+            Each document file with its label: the name of its class folder, or
+            None for a file at the top. Files are sorted by path; other
+            suffixes and hidden files are skipped.
+
+        Raises:
+            DataError: If the directory holds no document.
+        """
+        found = sorted(
+            path
+            for path in root.rglob("*")
+            if path.is_file()
+            and path.suffix.lower() in SUFFIXES
+            and not any(
+                part.startswith(".") for part in path.relative_to(root).parts
+            )
+        )
+        if not found:
+            logger.debug("a document directory holds no document")
+            raise errors.DataError(
+                f"no document ({', '.join(sorted(SUFFIXES))}) under {root}",
+                {"uri": str(root)},
+            )
+        return [
+            (path, path.parent.name if path.parent != root else None)
+            for path in found
+        ]
 
     def load(
         self, spec: tasks.Config
@@ -171,7 +175,7 @@ class Document(rows.Rows):
                 f"document source not found: {source}", {"uri": str(source)}
             )
         if source.is_dir():
-            listed = gather(source)
+            listed = self.gather(source)
             samples = [
                 self.reader.load(entry[0], str(entry[0].relative_to(source)))
                 for entry in listed
@@ -180,7 +184,7 @@ class Document(rows.Rows):
                 {spec.data.target: [entry[1] for entry in listed]}
             )
             return samples, extra
-        listing = rows.catalogue(source, IDENTITY)
+        listing = rows.Rows.catalogue(source, IDENTITY)
         if PATH not in listing.columns and TEXT not in listing.columns:
             raise errors.DataError(
                 f"a document listing needs a '{PATH}' or '{TEXT}' column",
@@ -292,8 +296,7 @@ class Document(rows.Rows):
                 {"conflicts": [dict(item) for item in conflicts[:10]]},
             )
         clusters = self.kin.cluster([sample.content for sample in samples])
-        key = rows.unite(
-            len(samples),
+        key = rows.Forest(len(samples)).unite(
             (),
             [sample.identifier for sample in samples],
             clusters,
@@ -343,4 +346,4 @@ DOCUMENT = Document()
 """The document kind."""
 
 
-__all__ = ["DOCUMENT", "Document", "gather", "paginate"]
+__all__ = ["DOCUMENT", "Document"]

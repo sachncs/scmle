@@ -6,6 +6,7 @@ keeps the best `1/eta` at every rung.
 """
 
 import itertools
+import logging
 import math
 import operator
 
@@ -15,6 +16,8 @@ from scmle.contracts import tasks
 from scmle.optimization import optimizers
 from scmle.pipeline import engine
 from scmle.pipeline import trials
+
+logger = logging.getLogger(__name__)
 
 MIN_BATCH = 2
 MIN_FOLDS = 2
@@ -83,6 +86,7 @@ class Hyperband:
                 return
             reason = self.board.services.governor.skip(first=False)
             if reason:
+                logger.info("tuning %s stopped for the budget", name)
                 self.board.journal.forgo(
                     f"tuning {name}: {remaining} configurations", reason
                 )
@@ -94,6 +98,13 @@ class Hyperband:
             )
             size = min(share, remaining)
             remaining -= size
+            logger.debug(
+                "tuning %s: bracket %d of %d with %d configurations",
+                name,
+                index + 1,
+                len(brackets),
+                size,
+            )
             self.ascend(name, strategy, optimizer, size, rungs)
 
     def ascend(
@@ -119,8 +130,14 @@ class Hyperband:
         ids = self.board.journal.allocate(len(proposals))
         current = self.runner.dispatch(
             [
-                trials.Job(trial_id, name, params, rungs[0], strategy)
-                for trial_id, params in zip(ids, proposals, strict=True)
+                trials.Job(
+                    trial=identifier,
+                    model=name,
+                    params=params,
+                    folds=rungs[0],
+                    strategy=strategy,
+                )
+                for identifier, params in zip(ids, proposals, strict=True)
             ]
         )
         sign = 1 if self.metric.maximize else -1
@@ -135,7 +152,11 @@ class Hyperband:
                 for t in self.runner.dispatch(
                     [
                         trials.Job(
-                            t.identifier, t.model, t.params, rung, t.strategy
+                            trial=t.identifier,
+                            model=t.model,
+                            params=t.params,
+                            folds=rung,
+                            strategy=t.strategy,
                         )
                         for t in winners
                     ]

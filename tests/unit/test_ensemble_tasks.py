@@ -13,7 +13,7 @@ from scmle.contracts import experiments
 from scmle.contracts import tasks
 from scmle.models import ensembles
 from scmle.models import registry
-from scmle.pipeline import ensemble_search
+from scmle.pipeline import stacking
 
 
 def trial(trial_id, model, score):
@@ -31,7 +31,7 @@ def trial(trial_id, model, score):
     )
 
 
-class Search(ensemble_search.Stacker):
+class Search(stacking.Stacker):
     def __init__(self, task):
         self.entered = []
         self.ran = []

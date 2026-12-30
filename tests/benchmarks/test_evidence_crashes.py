@@ -666,7 +666,7 @@ def record(
         "product": product,
         "needs": needs,
     }
-    body["digest"] = archive.digest(body)
+    body["digest"] = archive.Directory.digest(body)
     path = folder / f"{index:02d}-{name.lower()}.json"
     path.write_text(json.dumps(body), encoding="utf-8")
     return path
@@ -679,7 +679,7 @@ def test_a_stage_record_compares_whether_its_digests_hold(
     envelope.Envelope(meta={"product": "P"}, payload=payload).seal(
         tmp_path / "00-planning.product"
     )
-    made = products.digest(payload)
+    made = products.Canon.checksum(payload)
     first = record(tmp_path, 0, "Planning", made, {})
     second = record(tmp_path, 1, "Train", None, {"Planning": made})
     assert json.loads(crashes.attest(first, first.read_bytes())) == {

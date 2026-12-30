@@ -87,7 +87,7 @@ def test_every_added_gate_is_registered_and_injected(gate: str) -> None:
 def test_the_stale_entries_point_at_their_raising_sites() -> None:
     gates = registry.load()
     assert gates["ingest.stage.run"].site == (
-        "scmle.pipeline.ingest_stage:synthesis"
+        "scmle.pipeline.synthesis:Recipe.synthesis"
     )
     assert gates["split.resident.journal"].site == (
         "scmle.assurance.custody.journal:Journal.read"

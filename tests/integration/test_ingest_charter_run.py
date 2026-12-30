@@ -328,15 +328,15 @@ def test_a_total_the_extract_does_not_reproduce_stops_the_run(tmp_path):
 
 
 def run_with_corrupted_extract(tmp_path, monkeypatch, damage):
-    from scmle.pipeline import ingest_stage
+    from scmle.pipeline import synthesis
 
-    real = ingest_stage.read
+    real = synthesis.Entry.read
 
     def corrupted(entry, factory):
         frame = real(entry, factory)
-        return damage(frame) if entry["table"] == "orders" else frame
+        return damage(frame) if entry.record["table"] == "orders" else frame
 
-    monkeypatch.setattr(ingest_stage, "read", corrupted)
+    monkeypatch.setattr(synthesis.Entry, "read", corrupted)
     return run_reconciled(tmp_path, 0)
 
 

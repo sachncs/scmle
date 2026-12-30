@@ -5,7 +5,7 @@ import pytest
 
 from scmle.assurance.charter import ingest
 from scmle.contracts import errors
-from scmle.pipeline import ingest_stage
+from scmle.pipeline import grouping
 
 
 def spec():
@@ -40,7 +40,7 @@ def duplicated_table():
 
 def test_duplicates_under_different_keys_share_a_group():
     frame = duplicated_table()
-    groups, document = ingest_stage.resolve(frame, spec())
+    groups, document = grouping.Grouping(entity=spec()).resolve(frame)
     assert len(groups) == len(frame)
     for first in range(0, len(frame), 2):
         assert groups.iloc[first] == groups.iloc[first + 1]
@@ -50,11 +50,11 @@ def test_duplicates_under_different_keys_share_a_group():
 
 def test_distinct_people_are_not_merged():
     frame = duplicated_table()
-    groups, ignored = ingest_stage.resolve(frame, spec())
+    groups, ignored = grouping.Grouping(entity=spec()).resolve(frame)
     assert not groups.eq(groups.iloc[0]).all()
 
 
 def test_a_missing_entity_field_is_a_config_error():
     frame = duplicated_table().drop(columns=["email"])
     with pytest.raises(errors.ConfigError, match="email"):
-        ingest_stage.resolve(frame, spec())
+        grouping.Grouping(entity=spec()).resolve(frame)

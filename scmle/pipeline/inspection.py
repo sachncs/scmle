@@ -1,11 +1,13 @@
 """The column checks of a dataset profile.
 
 `Inspection` decides which columns become features and why the others do
-not, checks the weights, counts duplicates and label conflicts, derives
-calendar features, describes each feature's association with the target
-and runs the leakage screen. `profiler.Profiler` assembles the portrait
+not and checks the weights; its base `Findings` counts duplicates and label
+conflicts, derives calendar features, checks the class balance and runs
+the leakage screen. `profiler.Profiler` assembles the portrait
 from them.
 """
+
+import logging
 
 import numpy
 import pandas
@@ -17,6 +19,8 @@ from scmle.contracts import records
 from scmle.contracts import tasks
 from scmle.data.readers import streaming
 from scmle.data.validation import columns
+
+logger = logging.getLogger(__name__)
 
 HIGH_MISSING_DROP = 0.95
 HIGH_MISSING_WARN = 0.30
@@ -48,35 +52,12 @@ OPTIONAL_COLUMN_ROLES = (
 )
 
 
-def disqualify(
-    kind: columns.Family, series: pandas.Series, stats: records.Layout
-) -> str | None:
-    """Finds why a column cannot be a feature.
-
-    Args:
-        kind: The column's kind.
-        series: The column.
-        stats: The column's statistics, with `missing_rate` and `n_unique`.
-
-    Returns:
-        `missing >95%` when the missing rate exceeds `HIGH_MISSING_DROP`,
-        `constant` for a column with at most one distinct value, otherwise
-        the reason given by `kind.rationale`; None when the column
-        can be a feature.
-    """
-    if stats["missing_rate"] > HIGH_MISSING_DROP:
-        return "missing >95%"
-    if stats["n_unique"] <= 1:
-        return "constant"
-    return kind.rationale(series)
-
-
 MIN_BALANCE_ROWS = 100
 MIN_BALANCE_CLASSES = 2
 
 
-class Inspection:
-    """The column checks of a profiler.
+class Findings:
+    """The row checks of a profiler: duplicates, balance, dates, leakage.
 
     Attributes:
         spec: Project specification describing column roles.
@@ -85,120 +66,6 @@ class Inspection:
 
     spec: tasks.Config
     texts: tuple[str, ...] = ()
-
-    def exclude(self, frame: pandas.DataFrame) -> dict[str, str]:
-        """Maps configured non-feature columns to why they are excluded.
-
-        Args:
-            frame: The dataset.
-
-        Returns:
-            A dict from column name to the reason it is not a feature.
-
-        Raises:
-            DataError: If a configured column is absent from the data, or
-                the weight column fails `check`.
-        """
-        data = self.spec.data
-        roles = dict.fromkeys(data.identifiers, "id column")
-        roles |= dict.fromkeys(data.excluded, "excluded by user")
-        roles |= dict.fromkeys(
-            data.unavailable,
-            "not available at prediction time (feature-availability contract)",
-        )
-        if data.group:
-            roles[data.group] = "group column (used for splitting only)"
-        if data.time and not data.temporal:
-            roles[data.time] = "time column (used for splitting only)"
-        for extra in data.targets[1:]:
-            roles[extra] = "additional target (multi-target task)"
-        if streaming.SPLIT_COLUMN in frame.columns:
-            roles[streaming.SPLIT_COLUMN] = "split side chosen while streaming"
-        for attribute, reason in OPTIONAL_COLUMN_ROLES:
-            column = getattr(data, attribute)
-            if column:
-                roles[column] = reason
-        for column in roles:
-            if column not in frame.columns:
-                raise errors.DataError(
-                    f"configured column '{column}' not found in dataset"
-                )
-        if data.weight:
-            self.check(frame[data.weight])
-        return roles
-
-    def check(self, weights: pandas.Series) -> None:
-        """Requires finite, non-negative weights with a positive total.
-
-        Args:
-            weights: The weight column.
-
-        Raises:
-            DataError: If the weight column cannot weight training rows.
-        """
-        numeric = pandas.to_numeric(weights, errors="coerce").to_numpy(float)
-        name = self.spec.data.weight
-        if not numpy.isfinite(numeric).all():
-            raise errors.DataError(
-                f"weight column '{name}' has missing or non-numeric values"
-            )
-        if (numeric < 0).any() or numeric.sum() <= 0:
-            raise errors.DataError(
-                f"weight column '{name}' must be non-negative with a "
-                "positive total"
-            )
-
-    def inspect(
-        self, frame: pandas.DataFrame, roles: dict[str, str]
-    ) -> tuple[
-        dict[str, records.Layout],
-        dict[str, str],
-        dict[str, list[str]],
-        list[str],
-    ]:
-        """Computes statistics and decides which columns become features.
-
-        Args:
-            frame: The dataset.
-            roles: Columns already excluded by configuration.
-
-        Returns:
-            Per-column statistics, dropped-column reasons, feature columns
-            grouped by kind name, and quality findings.
-        """
-        statistics: dict[str, records.Layout] = {}
-        dropped = dict(roles)
-        features: dict[str, list[str]] = {
-            "numeric": [],
-            "categorical": [],
-            "datetime": [],
-            "text": [],
-        }
-        quality: list[str] = []
-        for name in frame.columns:
-            if name == self.spec.data.target:
-                continue
-            series = frame[name]
-            kind = (
-                columns.Text()
-                if name in self.texts
-                else columns.Family.categorize(series)
-            )
-            stats = kind.statistics(series)
-            statistics[name] = stats
-            if name in dropped:
-                continue
-            reason = disqualify(kind, series, stats)
-            if reason is not None:
-                dropped[name] = reason
-                quality.append(f"column '{name}' dropped: {reason}")
-                continue
-            features[kind.name].append(name)
-            if stats["missing_rate"] > HIGH_MISSING_WARN:
-                quality.append(
-                    f"column '{name}' is {stats['missing_rate']:.0%} missing"
-                )
-        return statistics, dropped, features, quality
 
     @staticmethod
     def derive(
@@ -286,14 +153,14 @@ class Inspection:
     def dupes(
         self,
         frame: pandas.DataFrame,
-        feature_columns: list[str],
+        features: list[str],
         task: tasks.Task,
     ) -> list[str]:
         """Reports duplicate rows and, for classification, label conflicts.
 
         Args:
             frame: The dataset.
-            feature_columns: Feature columns that define a combination.
+            features: Feature columns that define a combination.
             task: Resolved task type.
 
         Returns:
@@ -306,10 +173,10 @@ class Inspection:
         if not duplicates:
             return []
         findings = [f"{duplicates} duplicate rows"]
-        if feature_columns and task.classification:
-            labels = frame.groupby(
-                feature_columns, dropna=False, observed=True
-            )[data.target].nunique()
+        if features and task.classification:
+            labels = frame.groupby(features, dropna=False, observed=True)[
+                data.target
+            ].nunique()
             conflicts = int((labels > 1).sum())
             if conflicts:
                 findings.append(
@@ -320,7 +187,7 @@ class Inspection:
     def screen(
         self,
         frame: pandas.DataFrame,
-        feature_columns: list[str],
+        features: list[str],
         task: tasks.Task,
         counted: pandas.DataFrame | None = None,
     ) -> Screen | None:
@@ -333,7 +200,7 @@ class Inspection:
 
         Args:
             frame: The development rows.
-            feature_columns: Feature columns to screen.
+            features: Feature columns to screen.
             task: Resolved task type.
             counted: Every row the split saw, development and test, which
                 the duplication test counts (`vetting.Vetting.vet`); None counts
@@ -355,7 +222,7 @@ class Inspection:
             data.target, kind, self.spec.validation.seed
         ).vet(
             frame,
-            feature_columns,
+            features,
             data.group,
             data.time,
             time_budget_seconds=self.spec.resources.budget,
@@ -363,3 +230,148 @@ class Inspection:
             known=data.known,
             counted=counted,
         )
+
+
+class Inspection(Findings):
+    """The column checks of a profiler: roles, weights and eligibility."""
+
+    def exclude(self, frame: pandas.DataFrame) -> dict[str, str]:
+        """Maps configured non-feature columns to why they are excluded.
+
+        Args:
+            frame: The dataset.
+
+        Returns:
+            A dict from column name to the reason it is not a feature.
+
+        Raises:
+            DataError: If a configured column is absent from the data, or
+                the weight column fails `check`.
+        """
+        data = self.spec.data
+        roles = dict.fromkeys(data.identifiers, "id column")
+        roles |= dict.fromkeys(data.excluded, "excluded by user")
+        roles |= dict.fromkeys(
+            data.unavailable,
+            "not available at prediction time (feature-availability contract)",
+        )
+        if data.group:
+            roles[data.group] = "group column (used for splitting only)"
+        if data.time and not data.temporal:
+            roles[data.time] = "time column (used for splitting only)"
+        for extra in data.targets[1:]:
+            roles[extra] = "additional target (multi-target task)"
+        if streaming.SPLIT_COLUMN in frame.columns:
+            roles[streaming.SPLIT_COLUMN] = "split side chosen while streaming"
+        for attribute, reason in OPTIONAL_COLUMN_ROLES:
+            column = getattr(data, attribute)
+            if column:
+                roles[column] = reason
+        for column in roles:
+            if column not in frame.columns:
+                logger.debug("a configured column is absent from the data")
+                raise errors.DataError(
+                    f"configured column '{column}' not found in dataset"
+                )
+        if data.weight:
+            self.check(frame[data.weight])
+        return roles
+
+    def check(self, weights: pandas.Series) -> None:
+        """Requires finite, non-negative weights with a positive total.
+
+        Args:
+            weights: The weight column.
+
+        Raises:
+            DataError: If the weight column cannot weight training rows.
+        """
+        numeric = pandas.to_numeric(weights, errors="coerce").to_numpy(float)
+        name = self.spec.data.weight
+        if not numpy.isfinite(numeric).all():
+            raise errors.DataError(
+                f"weight column '{name}' has missing or non-numeric values"
+            )
+        if (numeric < 0).any() or numeric.sum() <= 0:
+            raise errors.DataError(
+                f"weight column '{name}' must be non-negative with a "
+                "positive total"
+            )
+
+    @staticmethod
+    def disqualify(
+        kind: columns.Family, series: pandas.Series, stats: records.Layout
+    ) -> str | None:
+        """Finds why a column cannot be a feature.
+
+        Args:
+            kind: The column's kind.
+            series: The column.
+            stats: The column's statistics, with `missing_rate` and `n_unique`.
+
+        Returns:
+            `missing >95%` when the missing rate exceeds `HIGH_MISSING_DROP`,
+            `constant` for a column with at most one distinct value, otherwise
+            the reason given by `kind.rationale`; None when the column
+            can be a feature.
+        """
+        if stats["missing_rate"] > HIGH_MISSING_DROP:
+            return "missing >95%"
+        if stats["n_unique"] <= 1:
+            return "constant"
+        return kind.rationale(series)
+
+    def inspect(
+        self, frame: pandas.DataFrame, roles: dict[str, str]
+    ) -> tuple[
+        dict[str, records.Layout],
+        dict[str, str],
+        dict[str, list[str]],
+        list[str],
+    ]:
+        """Computes statistics and decides which columns become features.
+
+        Args:
+            frame: The dataset.
+            roles: Columns already excluded by configuration.
+
+        Returns:
+            Per-column statistics, dropped-column reasons, feature columns
+            grouped by kind name, and quality findings.
+        """
+        statistics: dict[str, records.Layout] = {}
+        dropped = dict(roles)
+        features: dict[str, list[str]] = {
+            "numeric": [],
+            "categorical": [],
+            "datetime": [],
+            "text": [],
+        }
+        quality: list[str] = []
+        for name in frame.columns:
+            if name == self.spec.data.target:
+                continue
+            series = frame[name]
+            kind = (
+                columns.Text()
+                if name in self.texts
+                else columns.Family.categorize(series)
+            )
+            stats = kind.statistics(series)
+            statistics[name] = stats
+            if name in dropped:
+                continue
+            reason = self.disqualify(kind, series, stats)
+            if reason is not None:
+                dropped[name] = reason
+                quality.append(f"column '{name}' dropped: {reason}")
+                continue
+            features[kind.name].append(name)
+            if stats["missing_rate"] > HIGH_MISSING_WARN:
+                quality.append(
+                    f"column '{name}' is {stats['missing_rate']:.0%} missing"
+                )
+        logger.debug(
+            "%d columns profiled, %d dropped", len(statistics), len(dropped)
+        )
+        return statistics, dropped, features, quality

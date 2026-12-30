@@ -57,14 +57,18 @@ def table(rows, columns, seed=0):
 
 def least(columns, classes):
     kept = settings.Cost.undercut(math.ceil(pricing.KEPT * columns))
-    return max(kept, pricing.Price.dismiss(columns, classes))
+    return max(kept, pricing.Price(columns=columns, classes=classes).dismiss())
 
 
 def test_the_screen_is_priced_at_what_the_minimum_run_spares():
     rows, columns, classes = ADVERTISEMENTS
-    price = pricing.Price.sift(rows, columns, classes, 30)
+    price = pricing.Price(
+        rows=rows, columns=columns, classes=classes, budget=30
+    ).sift()
     assert price == pytest.approx(
-        pricing.Price.spare(rows, columns, classes, 30)
+        pricing.Price(
+            rows=rows, columns=columns, classes=classes, budget=30
+        ).spare()
     )
     assert least(columns, classes) <= price < 30 * settings.SCREEN_SHARE
     # The screen this table gets runs inside the price, scan and all.
@@ -87,7 +91,9 @@ def test_a_screen_that_took_its_whole_share_would_not_fit():
     reserve = budget.Reserve(30)
     reserve.provision(rows, columns, classes, pricing.Price.estimate)
     estimated = pricing.Price.estimate(rows, columns, classes, 30)
-    price = pricing.Price.sift(rows, columns, classes, 30)
+    price = pricing.Price(
+        rows=rows, columns=columns, classes=classes, budget=30
+    ).sift()
     reserve.admit(estimated)
     with pytest.raises(errors.BlockedError):
         reserve.admit(estimated - price + 30 * settings.SCREEN_SHARE)
@@ -98,9 +104,13 @@ def test_a_screen_that_cannot_be_spared_its_least_scan_is_refused():
     # scan, so it is priced at its share and refused, not admitted with a
     # screen squeezed to a sure decline.
     rows, columns, classes = (3751, 1776, 2)
-    room = pricing.Price.spare(rows, columns, classes, 30)
+    room = pricing.Price(
+        rows=rows, columns=columns, classes=classes, budget=30
+    ).spare()
     assert 0 < room < least(columns, classes)
-    price = pricing.Price.sift(rows, columns, classes, 30)
+    price = pricing.Price(
+        rows=rows, columns=columns, classes=classes, budget=30
+    ).sift()
     assert price == pytest.approx(30 * settings.SCREEN_SHARE)
     reserve = budget.Reserve(30)
     reserve.provision(rows, columns, classes, pricing.Price.estimate)
@@ -110,7 +120,9 @@ def test_a_screen_that_cannot_be_spared_its_least_scan_is_refused():
 
 def test_a_roomy_budget_keeps_the_whole_share():
     rows, columns, classes = ADVERTISEMENTS
-    assert pricing.Price.sift(rows, columns, classes, 600) == pytest.approx(
+    assert pricing.Price(
+        rows=rows, columns=columns, classes=classes, budget=600
+    ).sift() == pytest.approx(
         min(
             planning.Shape(rows=rows, columns=columns, classes=classes).bound(),
             600 * settings.SCREEN_SHARE,
@@ -126,7 +138,9 @@ def test_the_run_gives_the_screen_the_price_it_was_admitted_at():
     frame = table(20, columns)
     allotted = pricing.Price.allot(config(30), frame, tasks.Task.BINARY, rows)
     assert allotted == pytest.approx(
-        pricing.Price.sift(rows, columns, classes, 30)
+        pricing.Price(
+            rows=rows, columns=columns, classes=classes, budget=30
+        ).sift()
     )
 
 
@@ -138,7 +152,12 @@ def test_the_allotment_read_at_more_rows_is_never_above_the_price():
             for seconds in (10, 30, 60, 120):
                 previous = None
                 for rows in range(fingerprint.MIN_DIFFICULTY_ROWS, 8000, 50):
-                    room = pricing.Price.spare(rows, columns, classes, seconds)
+                    room = pricing.Price(
+                        rows=rows,
+                        columns=columns,
+                        classes=classes,
+                        budget=seconds,
+                    ).spare()
                     if previous is not None:
                         assert room <= previous + 1e-9, (rows, columns)
                     previous = room
@@ -160,7 +179,9 @@ def test_sieve_runs_the_screen_at_its_allotment(monkeypatch):
     )
     limit = seen["time_budget_seconds"] * settings.SCREEN_SHARE
     assert limit == pytest.approx(
-        pricing.Price.sift(rows, columns, classes, 30)
+        pricing.Price(
+            rows=rows, columns=columns, classes=classes, budget=30
+        ).sift()
     )
     assert found.rationale.startswith("work limit of 3.9 s")
     assert "30 s time budget" in found.rationale
@@ -171,7 +192,9 @@ def test_a_squeezed_screen_declines_within_its_reading():
     # 0.19 s, under its least scan, so the real screen declines before
     # proposing, and says so with the run's own budget.
     rows, columns, seconds = 300, 200, 8
-    room = pricing.Price.spare(rows, columns, 2, seconds)
+    room = pricing.Price(
+        rows=rows, columns=columns, classes=2, budget=seconds
+    ).spare()
     assert 0 < room < least(columns, 2)
     frame = table(rows, columns)
     names = [c for c in frame.columns if c != "y"]
@@ -201,11 +224,21 @@ def test_every_squeezed_shape_is_admitted(monkeypatch):
                 for seconds in range(8, 90):
                     # `planning.Shape.bound` is slow; only a room under the share
                     # and over the least scan can be the price.
-                    room = pricing.Price.spare(rows, columns, classes, seconds)
+                    room = pricing.Price(
+                        rows=rows,
+                        columns=columns,
+                        classes=classes,
+                        budget=seconds,
+                    ).spare()
                     share = seconds * settings.SCREEN_SHARE
                     if not least(columns, classes) <= room < share:
                         continue
-                    price = pricing.Price.sift(rows, columns, classes, seconds)
+                    price = pricing.Price(
+                        rows=rows,
+                        columns=columns,
+                        classes=classes,
+                        budget=seconds,
+                    ).sift()
                     if price != room:
                         continue
                     squeezed += 1

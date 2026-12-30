@@ -26,6 +26,7 @@ other stage runs again and its record is replaced.
 import enum
 import hashlib
 import json
+import logging
 import pathlib
 import time
 from typing import Self
@@ -39,36 +40,12 @@ from scmle.contracts import records
 from scmle.contracts import tasks
 from scmle.pipeline import products
 
+logger = logging.getLogger(__name__)
+
 SCHEMA_VERSION = 1
 FOLDER = "stages"
 SUFFIX = ".product"
 MARKER = "complete.json"
-
-
-def digest(body: records.Layout) -> str:
-    """Hashes a record body as canonical JSON.
-
-    Args:
-        body: The record without its `digest`.
-
-    Returns:
-        The hex SHA-256 digest.
-    """
-    text = json.dumps(body, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
-def saved(directory: pathlib.Path) -> tasks.Config:
-    """Reads the configuration a run was created with.
-
-    Args:
-        directory: The run directory.
-
-    Returns:
-        The specification in its `config.json`.
-    """
-    text = (directory / "config.json").read_text(encoding="utf-8")
-    return tasks.Config.model_validate_json(text)
 
 
 class Directory:
@@ -98,6 +75,32 @@ class Directory:
         self.started = time.monotonic() - spent
         self.finished: dict[str, records.Layout] = {}
 
+    @staticmethod
+    def digest(body: records.Layout) -> str:
+        """Hashes a record body as canonical JSON.
+
+        Args:
+            body: The record without its `digest`.
+
+        Returns:
+            The hex SHA-256 digest.
+        """
+        text = json.dumps(body, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def saved(directory: pathlib.Path) -> tasks.Config:
+        """Reads the configuration a run was created with.
+
+        Args:
+            directory: The run directory.
+
+        Returns:
+            The specification in its `config.json`.
+        """
+        text = (directory / "config.json").read_text(encoding="utf-8")
+        return tasks.Config.model_validate_json(text)
+
     @classmethod
     def open(cls, directory: pathlib.Path, spec: tasks.Config) -> Self:
         """The records of an interrupted run, carrying the seconds it spent.
@@ -118,7 +121,7 @@ class Directory:
                 another configuration or record format.
         """
         config = spec.digest()
-        stored = saved(directory).digest()
+        stored = cls.saved(directory).digest()
         if stored != config:
             raise errors.ConfigError(
                 "cannot resume: configuration differs from the saved run",
@@ -132,6 +135,11 @@ class Directory:
         spent = max((float(r["elapsed"]) for r in found), default=0.0)
         opened = cls(directory, config, spent)
         opened.keep(found)
+        logger.info(
+            "resuming a run with %d stage records and %.1f s spent",
+            len(found),
+            spent,
+        )
         return opened
 
     def keep(self, found: list[records.Layout]) -> None:
@@ -214,7 +222,7 @@ class Directory:
             "product": product,
             "needs": dict(needs or {}),
         }
-        body["digest"] = digest(body)
+        body["digest"] = self.digest(body)
         text = json.dumps(body, indent=2, sort_keys=True)
         durability.disk.write(self.path(index, name), text.encode())
         return body
@@ -246,7 +254,8 @@ class Directory:
                     "start a new run",
                     {"record": str(path)},
                 )
-            if digest(body) != stated or body.get("config") != self.config:
+            if self.digest(body) != stated or body.get("config") != self.config:
+                logger.debug("stage record %s refused", path.name)
                 raise errors.BlockedError(
                     f"stage record {path} was edited or belongs to another "
                     "configuration; the run cannot be resumed",
@@ -290,6 +299,8 @@ class Directory:
         ):
             return None
         made = makes.load(self.path(index, name, SUFFIX), product)
+        if made is not None:
+            logger.debug("stage %s restored from its record", name)
         return None if made is None else (made, product)
 
     def finish(self) -> None:
@@ -300,9 +311,10 @@ class Directory:
             "elapsed": self.elapsed(),
             "time": events.Event.stamp(),
         }
-        body["digest"] = digest(body)
+        body["digest"] = self.digest(body)
         text = json.dumps(body, indent=2, sort_keys=True)
         durability.disk.write(self.directory / MARKER, text.encode())
+        logger.info("run marked complete")
 
     def complete(self) -> bool:
         """Whether the run wrote its completion marker."""

@@ -10,7 +10,8 @@ from scmle.assurance.charter import ingest
 from scmle.assurance.ingest import asof_view
 from scmle.assurance.ingest.synthesize import grammar
 from scmle.data.relational import schema
-from scmle.pipeline import ingest_stage
+from scmle.pipeline import grouping
+from scmle.pipeline import synthesis
 
 CUSTOMERS = 40
 
@@ -137,24 +138,19 @@ class TestIngest:
         golden.place(tmp_path)
         out = {
             "database": Views.output(
-                ingest_stage.run(
-                    Store.plan({"database": str(database)}),
-                    SPEC,
-                    Store.targets(),
-                    tmp_path / "database",
-                )
+                synthesis.Recipe(
+                    document=Store.plan({"database": str(database)}), spec=SPEC
+                ).run(Store.targets(), tmp_path / "database")
             ),
             "csv": golden.attempt(
                 lambda: Views.output(
-                    ingest_stage.run(
-                        Store.plan(
+                    synthesis.Recipe(
+                        document=Store.plan(
                             {"store": {"kind": "csv", "path": str(folder)}},
                             role="parent",
                         ),
-                        SPEC,
-                        Store.targets(),
-                        None,
-                    )
+                        spec=SPEC,
+                    ).run(Store.targets(), None)
                 )
             ),
         }
@@ -186,7 +182,9 @@ class TestIngest:
         }
         out = {
             name: golden.attempt(
-                ingest_stage.run, document, SPEC, frame, tmp_path / name
+                synthesis.Recipe(document=document, spec=SPEC).run,
+                frame,
+                tmp_path / name,
             )
             for name, (document, frame) in cases.items()
         }
@@ -196,7 +194,9 @@ class TestIngest:
             ("absent", {"path": "absent-folder"}),
         ):
             document = Store.plan({"store": store})
-            out[name] = golden.attempt(ingest_stage.locate, document)
+            out[name] = golden.attempt(
+                synthesis.Recipe(document=document, spec=SPEC).locate
+            )
         golden.check(out)
 
     def test_recipe(self, golden, tmp_path):
@@ -219,10 +219,13 @@ class TestIngest:
         )
         golden.check(
             {
-                "single": ingest_stage.recipe(str(single)),
-                "both": golden.attempt(ingest_stage.recipe, str(both)),
+                "single": synthesis.Recipe.read(str(single), SPEC).document,
+                "both": golden.attempt(synthesis.Recipe.read, str(both), SPEC),
                 "locate": type(
-                    ingest_stage.locate(Store.plan({"database": str(database)}))
+                    synthesis.Recipe(
+                        document=Store.plan({"database": str(database)}),
+                        spec=SPEC,
+                    ).locate()
                 ),
             }
         )
@@ -233,7 +236,7 @@ class TestIngest:
         golden.check(
             {
                 "role": [
-                    golden.attempt(ingest_stage.role, entry)
+                    golden.attempt(synthesis.Entry(record=entry).role)
                     for entry in (
                         orders,
                         customers,
@@ -247,20 +250,25 @@ class TestIngest:
                     )
                 ],
                 "identifier": [
-                    golden.attempt(ingest_stage.identifier, value, "table")
+                    golden.attempt(
+                        synthesis.Entry(record={"table": value}).table
+                    )
                     for value in ("orders", "_x9", "9x", "a b", None, "a;drop")
                 ],
                 "decode": [
-                    golden.attempt(ingest_stage.decode, entry["rule"], SPEC)
+                    golden.attempt(synthesis.Entry(record=entry).rule, SPEC)
                     for entry in (orders, customers)
                 ]
                 + [
                     golden.attempt(
-                        ingest_stage.decode, {"mode": "sometimes"}, SPEC
+                        synthesis.Entry(
+                            record={"table": "t", "rule": {"mode": "sometimes"}}
+                        ).rule,
+                        SPEC,
                     )
                 ],
                 "configure": golden.attempt(
-                    ingest_stage.configure, document, SPEC
+                    synthesis.Recipe(document=document, spec=SPEC).configure
                 ),
             }
         )
@@ -272,13 +280,20 @@ class TestIngest:
         golden.check(
             {
                 "kept": golden.attempt(
-                    ingest_stage.hold,
-                    [orders, customers],
+                    synthesis.Recipe(
+                        document={**document, "views": [orders, customers]},
+                        spec=SPEC,
+                    ).hold,
                     [tables["orders"], tables["customers"]],
                 ),
                 "repeated": golden.attempt(
-                    ingest_stage.hold,
-                    [{**orders, "cardinality": "many_to_one"}],
+                    synthesis.Recipe(
+                        document={
+                            **document,
+                            "views": [{**orders, "cardinality": "many_to_one"}],
+                        },
+                        spec=SPEC,
+                    ).hold,
                     [tables["orders"]],
                 ),
             }
@@ -294,7 +309,7 @@ class TestIngest:
             "non_versioned": asof_view.Unversioned(),
         }
         found = {
-            f"{mode}/{event}": ingest_stage.timing(
+            f"{mode}/{event}": synthesis.Agreement.timing(
                 asof_view.View(orders, "customer_id", rule, event, "o", True)
             )
             for mode, rule in rules.items()
@@ -302,7 +317,7 @@ class TestIngest:
             if mode == "non_versioned" or event
         }
         unread = asof_view.Transaction(recorded="recorded")
-        found["unread"] = ingest_stage.timing(
+        found["unread"] = synthesis.Agreement.timing(
             asof_view.View(orders, "customer_id", unread, "created", "o")
         )
         feature = grammar.Feature(
@@ -321,9 +336,13 @@ class TestIngest:
             {
                 "timing": found,
                 "reason": [
-                    ingest_stage.reason(feature, [None]),
-                    ingest_stage.reason(nested, [schema.Table(name="o")]),
-                    ingest_stage.reason(feature, [schema.Table(name="o")]),
+                    synthesis.Agreement.reason(feature, [None]),
+                    synthesis.Agreement.reason(
+                        nested, [schema.Table(name="o")]
+                    ),
+                    synthesis.Agreement.reason(
+                        feature, [schema.Table(name="o")]
+                    ),
                 ],
             }
         )
@@ -351,15 +370,14 @@ class TestIngest:
             ),
             column="entity_group",
         )
-        groups, document = ingest_stage.resolve(frame, entity)
+        groups, document = grouping.Grouping(entity=entity).resolve(frame)
         golden.check(
             {
                 "groups": groups,
                 "document": document,
                 "missing": golden.attempt(
-                    ingest_stage.resolve,
+                    grouping.Grouping(entity=entity).resolve,
                     frame.drop(columns=["email"]),
-                    entity,
                 ),
             }
         )

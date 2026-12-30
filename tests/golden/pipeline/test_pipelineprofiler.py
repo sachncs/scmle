@@ -51,13 +51,25 @@ class TestForecast:
             for budget in BUDGETS:
                 key = f"{rows}x{width}x{classes}@{budget}"
                 out[key] = {
-                    "rest": pricing.Price.rest(rows, width),
-                    "sift": pricing.Price.sift(rows, width, classes, budget),
-                    "declines": pricing.Price.declines(width, budget),
-                    "dismiss": pricing.Price.dismiss(width, classes),
-                    "spare": pricing.Price.spare(rows, width, classes, budget),
-                    "gauge": pricing.Price.gauge(rows, width, classes, budget),
-                    "noise": pricing.Price.noise(rows, width, classes, budget),
+                    "rest": pricing.Price(rows=rows, columns=width).rest(),
+                    "sift": pricing.Price(
+                        rows=rows, columns=width, classes=classes, budget=budget
+                    ).sift(),
+                    "declines": pricing.Price(
+                        columns=width, budget=budget
+                    ).declines(),
+                    "dismiss": pricing.Price(
+                        columns=width, classes=classes
+                    ).dismiss(),
+                    "spare": pricing.Price(
+                        rows=rows, columns=width, classes=classes, budget=budget
+                    ).spare(),
+                    "gauge": pricing.Price(
+                        rows=rows, columns=width, classes=classes, budget=budget
+                    ).gauge(),
+                    "noise": pricing.Price(
+                        rows=rows, columns=width, classes=classes, budget=budget
+                    ).noise(),
                     "estimate": pricing.Price.estimate(
                         rows, width, classes, budget
                     ),
@@ -124,10 +136,10 @@ class TestInspection:
                     "missing_rate": float(series.isna().mean()),
                     "n_unique": int(series.nunique()),
                 }
-                out[f"{kind.name}/{name}"] = inspection.disqualify(
+                out[f"{kind.name}/{name}"] = inspection.Inspection.disqualify(
                     kind, series, stats
                 )
-        out["missing"] = inspection.disqualify(
+        out["missing"] = inspection.Inspection.disqualify(
             columns.Family.kinds[0],
             frame["a"],
             {"missing_rate": 0.99, "n_unique": 5},

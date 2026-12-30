@@ -192,7 +192,7 @@ def test_all_missing_columns_are_reported_as_missing_not_constant():
     from scmle.pipeline import inspection
 
     assert (
-        inspection.disqualify(
+        inspection.Inspection.disqualify(
             columns.Quantitative(),
             pandas.Series([numpy.nan] * 10),
             {"n_unique": 0, "missing_rate": 1.0},

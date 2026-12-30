@@ -20,7 +20,7 @@ from scmle.contracts import records
 from scmle.contracts import tasks
 from scmle.storage import stores
 
-LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
 @dataclasses.dataclass
@@ -67,7 +67,7 @@ class Journal:
             if self.store is not None:
                 self.store.write(relative, payload)
 
-    def write_text(self, relative: str, text: str) -> None:
+    def save(self, relative: str, text: str) -> None:
         """Writes a text artifact if the run is persisted.
 
         Args:
@@ -115,7 +115,7 @@ class Journal:
         """
         with self.lock:
             self.skipped.append({"work": work, "reason": reason})
-            LOGGER.warning("%s skipped or reduced: %s", work, reason)
+            logger.warning("%s skipped or reduced: %s", work, reason)
             self.emit(
                 "budget.skipped",
                 f"{work} skipped or reduced: {reason}",
