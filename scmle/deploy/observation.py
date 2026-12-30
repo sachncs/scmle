@@ -8,6 +8,7 @@ and nothing else; none of them reads a provider response directly.
 """
 
 import dataclasses
+import logging
 import re
 from typing import Any
 from typing import ClassVar
@@ -16,11 +17,13 @@ from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.deploy import contract
 
+logger = logging.getLogger(__name__)
+
 REVISION_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}")
 FULL_TRAFFIC = 100  # traffic shares are percentages that sum to this
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Traffic:
     """The share of traffic one revision receives.
 
@@ -48,7 +51,7 @@ class Traffic:
             raise errors.ConfigError("percent must be between 0 and 100")
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Observation:
     """The running state of one service.
 

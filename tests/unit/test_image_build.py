@@ -94,21 +94,27 @@ def test_the_dockerfile_refuses_an_unpinned_base_and_an_unhashed_wheel(
 def test_the_wheel_is_named_with_its_hash(tmp_path):
     wheel = tmp_path / "scmle-1.2.0-py3-none-any.whl"
     wheel.write_bytes(b"wheel bytes")
-    assert packaging.arguments(wheel) == {
+    assert packaging.Build(wheel=wheel, tag="t").arguments() == {
         "WHEEL": "scmle-1.2.0-py3-none-any.whl",
         "WHEEL_SHA256": hashlib.sha256(b"wheel bytes").hexdigest(),
     }
     with pytest.raises(errors.ArtifactError, match="not an scmle wheel"):
-        packaging.arguments(tmp_path / "other-1.0-py3-none-any.whl")
+        packaging.Build(
+            wheel=tmp_path / "other-1.0-py3-none-any.whl", tag="t"
+        ).arguments()
     with pytest.raises(errors.ArtifactError, match="cannot read"):
-        packaging.arguments(tmp_path / "scmle-9.0-py3-none-any.whl")
+        packaging.Build(
+            wheel=tmp_path / "scmle-9.0-py3-none-any.whl", tag="t"
+        ).arguments()
 
 
 def test_the_build_command_passes_the_wheel_context_and_its_hash(tmp_path):
     wheel = tmp_path / "scmle-1.2.0-py3-none-any.whl"
     wheel.write_bytes(b"w")
     sha = hashlib.sha256(b"w").hexdigest()
-    assert packaging.recipe(wheel, "scmle:1.2.0", context=ROOT) == [
+    assert packaging.Build(
+        wheel=wheel, tag="scmle:1.2.0", context=ROOT
+    ).recipe() == [
         "docker",
         "build",
         "--build-context",
@@ -121,9 +127,9 @@ def test_the_build_command_passes_the_wheel_context_and_its_hash(tmp_path):
         "scmle:1.2.0",
         str(ROOT),
     ]
-    pinned = packaging.recipe(
-        wheel, "t", base="python:3.13-slim", platform="linux/arm64"
-    )
+    pinned = packaging.Build(
+        wheel=wheel, tag="t", base="python:3.13-slim", platform="linux/arm64"
+    ).recipe()
     assert pinned[8:12] == [
         "--build-arg",
         "BASE_IMAGE=python@" + base_image.PINNED["python:3.13-slim"],
@@ -131,8 +137,11 @@ def test_the_build_command_passes_the_wheel_context_and_its_hash(tmp_path):
         "linux/arm64",
     ]
     with pytest.raises(errors.ConfigError, match="no recorded pin"):
-        packaging.recipe(wheel, "t", base="python:3.9-slim")
-    assert packaging.main(["image", "--wheel", "nope.whl", "--tag", "t"]) == 1
+        packaging.Build(wheel=wheel, tag="t", base="python:3.9-slim").recipe()
+    assert (
+        packaging.Command.main(["image", "--wheel", "nope.whl", "--tag", "t"])
+        == 1
+    )
 
 
 def test_a_generated_service_dockerfile_defaults_to_the_pin(tmp_path):
@@ -151,10 +160,14 @@ def test_a_generated_service_dockerfile_defaults_to_the_pin(tmp_path):
 
 
 def test_the_pinned_command_prints_the_build_argument(capsys):
-    assert base_image.main(["pinned", "--image", "python:3.12-slim"]) == 0
+    assert (
+        base_image.Command.main(["pinned", "--image", "python:3.12-slim"]) == 0
+    )
     pin = base_image.PINNED["python:3.12-slim"]
     assert capsys.readouterr().out == f"python@{pin}\n"
-    assert base_image.main(["pinned", "--image", "python:3.9-slim"]) == 1
+    assert (
+        base_image.Command.main(["pinned", "--image", "python:3.9-slim"]) == 1
+    )
     assert "is not pinned" in capsys.readouterr().err
 
 
@@ -216,22 +229,31 @@ def registry():
 
 
 def test_resolving_follows_the_bearer_challenge_of_a_real_registry(registry):
-    assert base_image.origin(registry) == f"http://{registry}"
-    assert base_image.origin("ghcr.io") == "https://ghcr.io"
-    assert base_image.query(f"{registry}/library/multi:1", timeout=5) == DIGEST
-    record = base_image.resolve(f"{registry}/library/multi:1")
-    assert record["digest"] == DIGEST
+    assert base_image.Client.origin(registry) == f"http://{registry}"
+    assert base_image.Client.origin("ghcr.io") == "https://ghcr.io"
+    assert (
+        base_image.Image.parse(f"{registry}/library/multi:1").query(timeout=5)
+        == DIGEST
+    )
+    record = base_image.Lock.resolve(f"{registry}/library/multi:1")
+    assert record.digest == DIGEST
     with pytest.raises(errors.ArtifactError, match="not a multi-architecture"):
-        base_image.query(f"{registry}/library/single:1", timeout=5)
+        base_image.Image.parse(f"{registry}/library/single:1").query(timeout=5)
     with pytest.raises(errors.ArtifactError, match="answered 404"):
-        base_image.query(f"{registry}/library/gone:1", timeout=5)
+        base_image.Image.parse(f"{registry}/library/gone:1").query(timeout=5)
 
 
 def test_a_challenge_must_be_bearer_over_http_or_https():
     base = "https://registry.example"
     with pytest.raises(errors.ArtifactError, match="unsupported registry"):
-        base_image.authorize('Basic realm="https://x"', base, 1)
+        base_image.Client(base=base, timeout=1).authorize(
+            'Basic realm="https://x"'
+        )
     with pytest.raises(errors.ArtifactError, match="unsupported registry"):
-        base_image.authorize('Bearer realm="file:///etc/passwd"', base, 1)
+        base_image.Client(base=base, timeout=1).authorize(
+            'Bearer realm="file:///etc/passwd"'
+        )
     with pytest.raises(errors.ArtifactError, match="unsupported registry"):
-        base_image.authorize('Bearer realm="http://evil/token"', base, 1)
+        base_image.Client(base=base, timeout=1).authorize(
+            'Bearer realm="http://evil/token"'
+        )

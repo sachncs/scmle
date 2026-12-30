@@ -20,13 +20,13 @@ GOLDEN = ROOT / "deploy" / "local" / "golden"
 
 @pytest.fixture(scope="module")
 def golden():
-    return parity.goldens(GOLDEN)
+    return parity.Goldens.load(GOLDEN)
 
 
 @pytest.fixture(scope="module")
 def bundle(golden, tmp_path_factory):
     folder = tmp_path_factory.mktemp("isolation")
-    parity.handwrite(golden.spec).save(folder / "bundle")
+    parity.Model(spec=golden.spec).handwrite().save(folder / "bundle")
     return scmle.artifacts.bundle.Bundle.load(folder / "bundle", trusted=True)
 
 

@@ -10,10 +10,14 @@ library and bound to a port chosen by the caller.
     python -m scmle.deploy.mocks metrics-sink --file metrics.jsonl --port 9100
 """
 
+import abc
 import argparse
+import dataclasses
 from http import server
 import json
+import logging
 import pathlib
+import sys
 import threading
 import time
 from typing import Any
@@ -25,34 +29,15 @@ from scmle.contracts import errors
 from scmle.contracts import observability
 from scmle.deploy import provenance
 
+logger = logging.getLogger(__name__)
+
 MAX_OBJECT_BYTES = 256 * 1024 * 1024
 MAX_METRICS_BYTES = 1024 * 1024
 MINIMUM_KEY_PARTS = 2  # an object path is a bucket and at least a key
 DIGEST_HEADER = "X-Content-SHA256"
 
 
-def sanitize(raw: str) -> pathlib.PurePosixPath:
-    """Validates an object path of the form `bucket/key...`.
-
-    Args:
-        raw: Request path, optionally with a query string.
-
-    Returns:
-        The path without the query string and leading slashes, with at least a
-        bucket and a key component.
-
-    Raises:
-        ValueError: If the path escapes the store or lacks a bucket and key.
-    """
-    path = pathlib.PurePosixPath(raw.split("?", 1)[0].lstrip("/"))
-    if len(path.parts) < MINIMUM_KEY_PARTS or any(
-        part in {"", ".", ".."} or "\\" in part for part in path.parts
-    ):
-        raise errors.InputError("path must be /<bucket>/<key> without '..'")
-    return path
-
-
-class Stub:
+class Stub(abc.ABC):
     """A background HTTP server with a lifecycle.
 
     Attributes:
@@ -60,7 +45,22 @@ class Stub:
         port: Port to bind; 0 lets the system choose.
         httpd: The running server, or None when stopped.
         thread: The serving thread, or None when stopped.
+        name: The service's command-line name.
+        known: Every registered service by name.
     """
+
+    name: ClassVar[str] = ""
+    known: ClassVar[dict[str, type["Stub"]]] = {}
+
+    def __init_subclass__(cls, **keywords: Any) -> None:
+        """Registers a concrete service under its command-line name.
+
+        Args:
+            **keywords: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**keywords)
+        if cls.name:
+            Stub.known[cls.name] = cls
 
     def __init__(self, host: str = "127.0.0.1", port: int = 0) -> None:
         """Remembers where to bind; nothing listens until `start`.
@@ -74,16 +74,34 @@ class Stub:
         self.httpd: server.ThreadingHTTPServer | None = None
         self.thread: threading.Thread | None = None
 
+    @classmethod
+    @abc.abstractmethod
+    def options(cls, parser: argparse.ArgumentParser) -> None:
+        """Adds the service's own command-line arguments.
+
+        Args:
+            parser: The service's subcommand parser.
+        """
+
+    @classmethod
+    @abc.abstractmethod
+    def build(cls, options: argparse.Namespace) -> "Stub":
+        """Builds the service from its parsed arguments.
+
+        Args:
+            options: The parsed arguments.
+
+        Returns:
+            The service, not yet started.
+        """
+
+    @abc.abstractmethod
     def handler(self) -> type[server.BaseHTTPRequestHandler]:
-        """Builds the request handler class; subclasses provide it.
+        """Builds the request handler class.
 
         Returns:
             The handler class the server uses for every request.
-
-        Raises:
-            NotImplementedError: Always, in this base class.
         """
-        raise NotImplementedError
 
     @property
     def address(self) -> str:
@@ -132,6 +150,29 @@ class Handler(server.BaseHTTPRequestHandler):
 
     store: ClassVar["Depot"]
 
+    @staticmethod
+    def sanitize(raw: str) -> pathlib.PurePosixPath:
+        """Validates an object path of the form `bucket/key...`.
+
+        Args:
+            raw: Request path, optionally with a query string.
+
+        Returns:
+            The path without the query string and leading slashes, with at
+            least a bucket and a key component.
+
+        Raises:
+            InputError: If the path escapes the store or lacks a bucket and
+                key.
+        """
+        path = pathlib.PurePosixPath(raw.split("?", 1)[0].lstrip("/"))
+        if len(path.parts) < MINIMUM_KEY_PARTS or any(
+            part in {"", ".", ".."} or "\\" in part for part in path.parts
+        ):
+            logger.debug("refused an object path outside the store")
+            raise errors.InputError("path must be /<bucket>/<key> without '..'")
+        return path
+
     def reply(self, status: int, body: bytes, headers: dict[str, str]) -> None:
         """Sends a response.
 
@@ -167,7 +208,7 @@ class Handler(server.BaseHTTPRequestHandler):
             not a valid `/<bucket>/<key>`.
         """
         try:
-            relative = sanitize(self.path)
+            relative = self.sanitize(self.path)
         except ValueError as error:
             # handled: 400 response sent; None documented
             self.problem(400, str(error))
@@ -188,7 +229,7 @@ class Handler(server.BaseHTTPRequestHandler):
             self.problem(413, "object size not allowed")
             return
         body = self.rfile.read(length)
-        digest = provenance.checksum(body)
+        digest = provenance.Digest.of(body)
         claimed = self.headers.get(DIGEST_HEADER)
         if claimed is not None and claimed != digest:
             self.problem(400, "content digest mismatch")
@@ -208,7 +249,7 @@ class Handler(server.BaseHTTPRequestHandler):
             entries = [
                 {
                     "key": p.relative_to(self.store.root).as_posix(),
-                    "etag": provenance.fingerprint(p),
+                    "etag": provenance.Digest.file(p),
                     "size": p.stat().st_size,
                 }
                 for p in sorted(base.rglob("*"))
@@ -228,7 +269,7 @@ class Handler(server.BaseHTTPRequestHandler):
             200,
             body,
             {
-                "ETag": provenance.checksum(body),
+                "ETag": provenance.Digest.of(body),
                 "Content-Type": "application/octet-stream",
             },
         )
@@ -257,6 +298,8 @@ class Depot(Stub):
         root: Directory under which objects are stored.
     """
 
+    name = "object-store"
+
     def __init__(
         self, root: str | pathlib.Path, host: str = "127.0.0.1", port: int = 0
     ) -> None:
@@ -270,6 +313,27 @@ class Depot(Stub):
         super().__init__(host, port)
         self.root = pathlib.Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
+
+    @classmethod
+    def options(cls, parser: argparse.ArgumentParser) -> None:
+        """Adds `--root`.
+
+        Args:
+            parser: The service's subcommand parser.
+        """
+        parser.add_argument("--root", required=True)
+
+    @classmethod
+    def build(cls, options: argparse.Namespace) -> "Depot":
+        """Builds the object store from its parsed arguments.
+
+        Args:
+            options: The parsed arguments.
+
+        Returns:
+            The object store, not yet started.
+        """
+        return cls(options.root, options.host, options.port)
 
     def handler(self) -> type[server.BaseHTTPRequestHandler]:
         """Builds the request handler bound to this store.
@@ -344,18 +408,13 @@ class Sink(server.BaseHTTPRequestHandler):
             # handled: 400 response with error
             self.reply(400, {"error": f"invalid sample: {error}"})
             return
-        with self.sink.lock, self.append() as handle:
+        with (
+            self.sink.lock,
+            self.sink.file.open("a", encoding="utf-8", newline="\n") as handle,
+        ):
             for sample in samples:
                 handle.write(json.dumps(sample) + "\n")
         self.reply(200, {"accepted": len(samples)})
-
-    def append(self) -> Any:
-        """Opens the sample file for appending.
-
-        Returns:
-            The open text file.
-        """
-        return self.sink.file.open("a", encoding="utf-8", newline="\n")
 
     def log_message(
         self,
@@ -378,6 +437,8 @@ class Collector(Stub):
         lock: Guards reads and appends of the file.
     """
 
+    name = "metrics-sink"
+
     def __init__(
         self, file: str | pathlib.Path, host: str = "127.0.0.1", port: int = 0
     ) -> None:
@@ -392,6 +453,27 @@ class Collector(Stub):
         self.file = pathlib.Path(file)
         self.file.parent.mkdir(parents=True, exist_ok=True)
         self.lock = threading.Lock()
+
+    @classmethod
+    def options(cls, parser: argparse.ArgumentParser) -> None:
+        """Adds `--file`.
+
+        Args:
+            parser: The service's subcommand parser.
+        """
+        parser.add_argument("--file", required=True)
+
+    @classmethod
+    def build(cls, options: argparse.Namespace) -> "Collector":
+        """Builds the metrics sink from its parsed arguments.
+
+        Args:
+            options: The parsed arguments.
+
+        Returns:
+            The metrics sink, not yet started.
+        """
+        return cls(options.file, options.host, options.port)
 
     def samples(self) -> list[dict[str, Any]]:
         """Reads every stored sample.
@@ -423,123 +505,140 @@ class Collector(Stub):
         return Responder
 
 
-def deposit(base: str, path: str, data: bytes, timeout: float = 30.0) -> str:
-    """Uploads `data` to `base/path`.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Remote:
+    """A client of a mock object store or metrics sink.
 
-    Args:
-        base: Base URL of the object store.
-        path: Object path, `<bucket>/<key>`.
-        data: Object bytes.
-        timeout: Seconds to wait.
-
-    Returns:
-        The etag the store computed (the SHA-256 digest of the bytes).
-
-    Raises:
-        ArtifactError: If the store's digest differs from the local one.
+    Attributes:
+        base: Base URL of the service.
+        timeout: Seconds to wait for each request.
     """
-    local = provenance.checksum(data)
-    request = urllib.request.Request(  # noqa: S310 -- the mock endpoint is an http URL from the caller
-        f"{base.rstrip('/')}/{path.lstrip('/')}",
-        data,
-        {DIGEST_HEADER: local},
-        method="PUT",
-    )
-    with urllib.request.urlopen(request, timeout=timeout) as reply:  # noqa: S310 -- the mock endpoint is an http URL from the caller  # nosec B310
-        etag = str(reply.headers.get("ETag"))
-    if etag != local:
-        raise errors.ArtifactError("object store stored different bytes")
-    return etag
+
+    base: str
+    timeout: float = 30.0
+
+    def address(self, path: str) -> str:
+        """Joins the base URL and a path.
+
+        Args:
+            path: The path under the base URL.
+
+        Returns:
+            The full URL.
+        """
+        return f"{self.base.rstrip('/')}/{path.lstrip('/')}"
+
+    def deposit(self, path: str, data: bytes) -> str:
+        """Uploads `data` to `base/path`.
+
+        Args:
+            path: Object path, `<bucket>/<key>`.
+            data: Object bytes.
+
+        Returns:
+            The etag the store computed (the SHA-256 digest of the bytes).
+
+        Raises:
+            ArtifactError: If the store's digest differs from the local one.
+        """
+        local = provenance.Digest.of(data)
+        request = urllib.request.Request(  # noqa: S310 -- the mock endpoint is an http URL from the caller
+            self.address(path), data, {DIGEST_HEADER: local}, method="PUT"
+        )
+        with urllib.request.urlopen(request, timeout=self.timeout) as reply:  # noqa: S310 -- the mock endpoint is an http URL from the caller  # nosec B310
+            etag = str(reply.headers.get("ETag"))
+        if etag != local:
+            raise errors.ArtifactError("object store stored different bytes")
+        return etag
+
+    def download(self, path: str, expected: str | None = None) -> bytes:
+        """Downloads `base/path`, refusing bytes whose digest is not `expected`.
+
+        Args:
+            path: Object path, `<bucket>/<key>`.
+            expected: Digest the bytes must have, or None to check only
+                against the store's etag.
+
+        Returns:
+            The object bytes.
+
+        Raises:
+            ArtifactError: If the digest differs from `expected` or the
+                store's etag.
+        """
+        address = self.address(path)
+        with urllib.request.urlopen(address, timeout=self.timeout) as reply:  # noqa: S310 -- the mock endpoint is an http URL from the caller  # nosec B310
+            body: bytes = reply.read()
+            etag = reply.headers.get("ETag")
+        actual = provenance.Digest.of(body)
+        if actual != etag or (expected is not None and actual != expected):
+            raise errors.ArtifactError(f"{path} does not match its digest")
+        return body
+
+    def transmit(self, samples: list[observability.Sample]) -> int:
+        """Sends samples to a sink.
+
+        Args:
+            samples: The samples to send.
+
+        Returns:
+            How many samples the sink accepted.
+        """
+        request = urllib.request.Request(  # noqa: S310 -- the mock endpoint is an http URL from the caller
+            self.address("metrics"),
+            json.dumps([sample.encode() for sample in samples]).encode(),
+            {"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=self.timeout) as reply:  # noqa: S310 -- the mock endpoint is an http URL from the caller  # nosec B310
+            return int(json.loads(reply.read())["accepted"])
 
 
-def download(
-    base: str, path: str, expected: str | None = None, timeout: float = 30.0
-) -> bytes:
-    """Downloads `base/path`, refusing bytes whose digest is not `expected`.
+class Command:
+    """The `python -m scmle.deploy.mocks` command line."""
 
-    Args:
-        base: Base URL of the object store.
-        path: Object path, `<bucket>/<key>`.
-        expected: Digest the bytes must have, or None to check only against the
-            store's etag.
-        timeout: Seconds to wait.
+    @classmethod
+    def parser(cls) -> argparse.ArgumentParser:
+        """The command line's parser.
 
-    Returns:
-        The object bytes.
+        Returns:
+            A parser with one subcommand per registered `Stub`.
+        """
+        found = argparse.ArgumentParser(
+            description=__doc__.split("\n\n")[0]  # pyright: ignore[reportOptionalMemberAccess]  # the module docstring is always present
+        )
+        actions = found.add_subparsers(dest="service", required=True)
+        for name, kind in Stub.known.items():
+            action = actions.add_parser(name)
+            kind.options(action)
+            action.add_argument("--host", default="127.0.0.1")
+            action.add_argument("--port", type=int, required=True)
+        return found
 
-    Raises:
-        ArtifactError: If the digest differs from `expected` or the store's
-            etag.
-    """
-    url = f"{base.rstrip('/')}/{path.lstrip('/')}"
-    with urllib.request.urlopen(url, timeout=timeout) as reply:  # noqa: S310 -- the mock endpoint is an http URL from the caller  # nosec B310
-        body: bytes = reply.read()
-        etag = reply.headers.get("ETag")
-    actual = provenance.checksum(body)
-    if actual != etag or (expected is not None and actual != expected):
-        raise errors.ArtifactError(f"{path} does not match its digest")
-    return body
+    @classmethod
+    def main(cls, arguments: list[str] | None = None) -> int:
+        """Runs one mock service until interrupted.
 
+        Args:
+            arguments: Command-line arguments; None reads `sys.argv`.
 
-def transmit(
-    base: str, samples: list[observability.Sample], timeout: float = 30.0
-) -> int:
-    """Sends samples to a sink.
-
-    Args:
-        base: Base URL of the metrics sink.
-        samples: The samples to send.
-        timeout: Seconds to wait.
-
-    Returns:
-        How many samples the sink accepted.
-    """
-    request = urllib.request.Request(  # noqa: S310 -- the mock endpoint is an http URL from the caller
-        f"{base.rstrip('/')}/metrics",
-        json.dumps([sample.encode() for sample in samples]).encode(),
-        {"Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(request, timeout=timeout) as reply:  # noqa: S310 -- the mock endpoint is an http URL from the caller  # nosec B310
-        return int(json.loads(reply.read())["accepted"])
-
-
-def main(arguments: list[str] | None = None) -> int:
-    """Runs one mock service until interrupted.
-
-    Args:
-        arguments: Command-line arguments; None reads `sys.argv`.
-
-    Returns:
-        0 after the service is stopped by a keyboard interrupt.
-    """
-    parser = argparse.ArgumentParser(
-        description=__doc__.split("\n\n")[0]  # pyright: ignore[reportOptionalMemberAccess]  # the module docstring is always present
-    )
-    actions = parser.add_subparsers(dest="service", required=True)
-    store = actions.add_parser("object-store")
-    store.add_argument("--root", required=True)
-    sink = actions.add_parser("metrics-sink")
-    sink.add_argument("--file", required=True)
-    for action in (store, sink):
-        action.add_argument("--host", default="127.0.0.1")
-        action.add_argument("--port", type=int, required=True)
-    options = parser.parse_args(arguments)
-    service: Stub = (
-        Depot(options.root, options.host, options.port)
-        if options.service == "object-store"
-        else Collector(options.file, options.host, options.port)
-    )
-    service.start()
-    print(f"{options.service} listening on {service.address}", flush=True)  # noqa: T201 -- command-line output
-    try:
-        while True:
-            time.sleep(3600)
-    except KeyboardInterrupt:
-        # handled: Ctrl-C stops service cleanly (CLI)
-        service.stop()
-    return 0
+        Returns:
+            0 after the service is stopped by a keyboard interrupt.
+        """
+        options = cls.parser().parse_args(arguments)
+        service = Stub.known[options.service].build(options)
+        service.start()
+        logger.info("started one mock service")
+        sys.stdout.write(f"{options.service} listening on {service.address}\n")
+        sys.stdout.flush()
+        try:
+            while True:
+                time.sleep(3600)
+        except KeyboardInterrupt:
+            # handled: Ctrl-C stops service cleanly (CLI)
+            service.stop()
+        return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(Command.main())

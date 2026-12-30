@@ -31,13 +31,15 @@ POSIX = pytest.mark.skipif(
 
 @pytest.fixture(scope="module")
 def golden():
-    return parity.goldens(GOLDEN)
+    return parity.Goldens.load(GOLDEN)
 
 
 @pytest.fixture(scope="module")
 def folder(golden, tmp_path_factory):
     root = tmp_path_factory.mktemp("service")
-    return pathlib.Path(parity.handwrite(golden.spec).save(root / "bundle"))
+    return pathlib.Path(
+        parity.Model(spec=golden.spec).handwrite().save(root / "bundle")
+    )
 
 
 @pytest.fixture

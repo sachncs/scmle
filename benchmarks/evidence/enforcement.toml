@@ -396,8 +396,8 @@ test = "tests/unit/test_continuous_evaluation.py::test_production_replacement_ne
 falsifies = "production needs no staging record"
 [[probe.edit]]
 path = "scmle/deploy/gate.py"
-old = '''        return ["production needs a staging deployment record"]'''
-new = "        return []"
+old = '''            return ["production needs a staging deployment record"]'''
+new = "            return []"
 
 [[probe]]
 doc = "website/src/learn/trail.html"
@@ -436,10 +436,10 @@ test = "tests/unit/test_deploy_cli.py::test_live_writes_results_and_fails_when_a
 falsifies = "a /predict without a token that is answered is not a failure"
 [[probe.edit]]
 path = "scmle/deploy/livetests.py"
-old = '''        if reply.status not in DENIED:
-            problems.append(f"/predict with {label} answered {reply.status}")'''
-new = '''        if False:
-            problems.append(f"/predict with {label} answered {reply.status}")'''
+old = '''            if reply.status not in DENIED:
+                problems.append('''
+new = '''            if False:
+                problems.append('''
 
 [[probe]]
 doc = "website/src/learn/when-things-go-wrong.html"
@@ -449,10 +449,10 @@ test = "tests/unit/test_release_gate.py::test_each_seeded_live_failure_fails_its
 falsifies = "a /predict without a token that is answered is not a failure"
 [[probe.edit]]
 path = "scmle/deploy/livetests.py"
-old = '''        if reply.status not in DENIED:
-            problems.append(f"/predict with {label} answered {reply.status}")'''
-new = '''        if False:
-            problems.append(f"/predict with {label} answered {reply.status}")'''
+old = '''            if reply.status not in DENIED:
+                problems.append('''
+new = '''            if False:
+                problems.append('''
 
 [[probe]]
 doc = "website/src/pages/docs/api.astro"

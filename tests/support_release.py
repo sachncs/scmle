@@ -41,10 +41,12 @@ def fetch_from(document):
         auth = labels.get(headers.get("Authorization", ""), "none")
         found = table.get((method, path, auth))
         if found is None:
-            return livetests.Response(404, {}, b"{}")
+            return livetests.Response(status=404, headers={}, body=b"{}")
         raw = found["body"]
         data = raw if isinstance(raw, bytes) else json.dumps(raw).encode()
-        return livetests.Response(found["status"], found["headers"], data)
+        return livetests.Response(
+            status=found["status"], headers=found["headers"], body=data
+        )
 
     return fetch
 
@@ -65,16 +67,16 @@ def target(document=None, **changes):
 
 
 def golden():
-    loaded = parity.goldens(GOLDEN)
-    return loaded, parity.read(GOLDEN / "expected.json")
+    loaded = parity.Goldens.load(GOLDEN)
+    return loaded, parity.Goldens.read(GOLDEN / "expected.json")
 
 
 def run_live(document=None, **changes):
     document = document or recorded()
     loaded, expected = golden()
-    return livetests.check(
-        fetch_from(document), target(document, **changes), loaded, expected
-    )
+    return livetests.Session(
+        fetch=fetch_from(document), target=target(document, **changes)
+    ).check(loaded, expected)
 
 
 def version(signed=True):
@@ -114,7 +116,7 @@ def seen(**changes):
         "revision": "serve:12",
         "image_digest": CONTAINER,
         "ready": True,
-        "traffic": (observation.Traffic("serve:12", 100),),
+        "traffic": (observation.Traffic(revision="serve:12", percent=100),),
         "observed": NOW,
     }
     values.update(changes)
@@ -136,7 +138,7 @@ def candidate(environment="staging", **changes):
         "requester": "author",
         "approver": "release-manager",
         "approved": NOW,
-        "scan": gate.Scan(CONTAINER, True, SCAN_REPORT),
+        "scan": gate.Scan(digest=CONTAINER, passed=True, report=SCAN_REPORT),
         "checks": checks,
         "observation": seen(),
     }
@@ -145,6 +147,6 @@ def candidate(environment="staging", **changes):
 
 
 def staging_record():
-    decision = gate.certify(candidate("staging"), KEY, NOW)
+    decision = gate.Decision.certify(candidate("staging"), KEY, NOW)
     assert decision.allowed, decision.reasons
     return decision.record

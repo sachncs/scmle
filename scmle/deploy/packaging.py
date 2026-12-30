@@ -53,7 +53,7 @@ import pathlib
 from scmle.serving import runtime
 
 if __name__ == "__main__":
-    runtime.run(pathlib.Path(__file__).parent, os.environ)
+    runtime.Host.run(pathlib.Path(__file__).parent, os.environ)
 '''
 
 DOCKERFILE = """\
@@ -185,53 +185,6 @@ environment the model was built in; `sbom.cdx.json` is the CycloneDX SBOM;
 """
 
 
-def scaffold(
-    bundle: Any,
-    destination: str | pathlib.Path,
-    scmle_pin: str | None = None,
-    signing_key: str | bytes | None = None,
-) -> pathlib.Path:
-    """Writes a deployable service folder for `bundle`.
-
-    The folder holds the saved bundle in `model`, `requirements.txt`,
-    `requirements.lock`, `environment.lock`, `serve.py`, `Dockerfile`,
-    `.dockerignore`, an executable `build.sh`, `vuln-policy.json`,
-    `sbom.cdx.json`, `provenance.json` and `README.md`. Missing parent
-    directories are created.
-
-    Args:
-        bundle: A `Bundle`.
-        destination: Folder to write; it must not already contain a `model`
-            entry.
-        scmle_pin: Requirement line for the framework itself; defaults to
-            the exact version that built the bundle.
-        signing_key: HMAC key that signs the bundle and the provenance
-            statement; defaults to `$SCMLE_SIGNING_KEY`. Without a key the
-            folder is unsigned and refuses to load in production.
-
-    Returns:
-        The destination as a path.
-
-    Raises:
-        ArtifactError: If `destination/model` already exists.
-    """
-    root = pathlib.Path(destination)
-    if (root / "model").exists():
-        logger.debug("refused a folder that already holds a service")
-        raise errors.ArtifactError(f"{root} already holds a service")
-    root.mkdir(parents=True, exist_ok=True)
-    bundle.save(root / "model", signing_key)
-    info = bundle.info
-    python_minor = ".".join(info.python.split(".")[:2])
-    service = Service(root=root, info=info, image=f"python:{python_minor}-slim")
-    closure = service.pin(scmle_pin)
-    bundle.pin(root / "environment.lock")
-    service.furnish()
-    digest = service.catalogue(closure, signing_key)
-    service.describe(digest)
-    return root
-
-
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Service:
     """The service folder of one bundle, written one part at a time.
@@ -250,11 +203,60 @@ class Service:
     info: Any
     image: str
 
-    def pin(self, scmle_pin: str | None) -> dict[str, str]:
+    @classmethod
+    def scaffold(
+        cls,
+        bundle: Any,
+        destination: str | pathlib.Path,
+        pin: str | None = None,
+        key: str | bytes | None = None,
+    ) -> pathlib.Path:
+        """Writes a deployable service folder for `bundle`.
+
+        The folder holds the saved bundle in `model`, `requirements.txt`,
+        `requirements.lock`, `environment.lock`, `serve.py`, `Dockerfile`,
+        `.dockerignore`, an executable `build.sh`, `vuln-policy.json`,
+        `sbom.cdx.json`, `provenance.json` and `README.md`. Missing parent
+        directories are created.
+
+        Args:
+            bundle: A `Bundle`.
+            destination: Folder to write; it must not already contain a
+                `model` entry.
+            pin: Requirement line for the framework itself; defaults to the
+                exact version that built the bundle.
+            key: HMAC key that signs the bundle and the provenance statement;
+                defaults to `$SCMLE_SIGNING_KEY`. Without a key the folder is
+                unsigned and refuses to load in production.
+
+        Returns:
+            The destination as a path.
+
+        Raises:
+            ArtifactError: If `destination/model` already exists.
+        """
+        root = pathlib.Path(destination)
+        if (root / "model").exists():
+            logger.debug("refused a folder that already holds a service")
+            raise errors.ArtifactError(f"{root} already holds a service")
+        root.mkdir(parents=True, exist_ok=True)
+        bundle.save(root / "model", key)
+        info = bundle.info
+        minor = ".".join(info.python.split(".")[:2])
+        service = cls(root=root, info=info, image=f"python:{minor}-slim")
+        closure = service.pin(pin)
+        bundle.pin(root / "environment.lock")
+        service.furnish()
+        digest = service.catalogue(closure, key)
+        service.describe(digest)
+        logger.info("wrote a service folder for one bundle")
+        return root
+
+    def pin(self, requirement: str | None) -> dict[str, str]:
         """Writes `requirements.txt` and the locked runtime closure.
 
         Args:
-            scmle_pin: Requirement line for the framework itself, or None
+            requirement: Requirement line for the framework itself, or None
                 for the exact version that built the bundle.
 
         Returns:
@@ -263,7 +265,7 @@ class Service:
         from scmle.deploy import lockfile  # noqa: PLC0415 -- lazy, see Service
 
         info = self.info
-        framework = scmle_pin or f"scmle=={info.scmle}"
+        framework = requirement or f"scmle=={info.scmle}"
         pins = [framework]
         pins += [f"scikit-learn=={info.sklearn}", f"pandas=={info.pandas}"]
         pins += [
@@ -272,7 +274,7 @@ class Service:
         self.write("requirements.txt", "\n".join(pins) + "\n")
 
         unresolved: list[str] = []
-        closure = lockfile.transitive(
+        closure = lockfile.Closure.resolve(
             ["scmle", "scikit-learn", "pandas", *info.libraries],
             versions={
                 **info.environment,
@@ -292,17 +294,17 @@ class Service:
                 "dependencies not followed (not installed where this was "
                 f"packaged): {', '.join(unresolved)}"
             )
-        lock_text = lockfile.render(closure, header)
-        if scmle_pin and "==" not in scmle_pin:
-            lock_text = (
+        text = closure.render(header)
+        if requirement and "==" not in requirement:
+            text = (
                 "\n".join(
-                    scmle_pin if line.startswith("scmle==") else line
-                    for line in lock_text.splitlines()
+                    requirement if line.startswith("scmle==") else line
+                    for line in text.splitlines()
                 )
                 + "\n"
             )
-        self.write("requirements.lock", lock_text)
-        return closure
+        self.write("requirements.lock", text)
+        return closure.versions
 
     def furnish(self) -> None:
         """Writes the server script, the container files and the policy."""
@@ -316,7 +318,7 @@ class Service:
             "Dockerfile",
             DOCKERFILE.format(
                 image=image,
-                digest=base_image.pinned(image),
+                digest=base_image.Image.pinned(image),
                 placeholder=base_image.PLACEHOLDER,
             ),
         )
@@ -335,14 +337,14 @@ class Service:
         )
 
     def catalogue(
-        self, closure: dict[str, str], signing_key: str | bytes | None
+        self, closure: dict[str, str], key: str | bytes | None
     ) -> str:
         """Writes the SBOM and the signed provenance statement.
 
         Args:
             closure: The runtime closure, name to exact version (`pin`).
-            signing_key: HMAC key that signs the provenance statement, or
-                None for `$SCMLE_SIGNING_KEY`.
+            key: HMAC key that signs the provenance statement, or None for
+                `$SCMLE_SIGNING_KEY`.
 
         Returns:
             The digest of the saved bundle the statement binds.
@@ -352,17 +354,13 @@ class Service:
         from scmle.governance import sbom  # noqa: PLC0415 -- lazy, see Service
 
         info, image = self.info, self.image
-        digest = provenance.digest(self.root / "model")
+        digest = provenance.Digest.directory(self.root / "model")
         found = sbom.Sbom(distributions=closure, software=info.scmle).catalogue(
             model=info.model, version=info.version, digest=digest, image=image
         )
         self.write("sbom.cdx.json", json.dumps(found, indent=2) + "\n")
-        attest.stamp(
-            self.root,
-            digest,
-            builder=f"scmle package {info.scmle}",
-            base_image=image,
-            signing_key=signing_key,
+        attest.Folder(path=self.root, key=key).stamp(
+            digest, builder=f"scmle package {info.scmle}", base=image
         )
         return digest
 
@@ -399,42 +397,13 @@ class Service:
         (self.root / name).write_text(text, encoding="utf-8", newline="\n")
 
 
-def arguments(wheel: str | pathlib.Path) -> dict[str, str]:
-    """Builds the build arguments that name the scmle wheel and its hash.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Build:
+    """One build of the scmle image from a wheel.
 
-    Args:
-        wheel: The wheel file (`scmle-<version>-py3-none-any.whl`).
-
-    Returns:
-        `WHEEL` (the file name) and `WHEEL_SHA256` (its hex SHA-256), which
-        the image's `pip install --require-hashes` checks.
-
-    Raises:
-        ArtifactError: If the file is missing or is not an scmle wheel.
-    """
-    path = pathlib.Path(wheel)
-    if not WHEEL.fullmatch(path.name):
-        raise errors.ArtifactError(f"{path.name} is not an scmle wheel")
-    try:
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    except OSError as error:
-        raise errors.ArtifactError(f"cannot read {path}") from error
-    return {"WHEEL": path.name, "WHEEL_SHA256": digest}
-
-
-def recipe(
-    wheel: str | pathlib.Path,
-    tag: str,
-    *,
-    context: str | pathlib.Path = ".",
-    base: str | None = None,
-    platform: str | None = None,
-    client: str = "docker",
-) -> list[str]:
-    """Builds the `docker build` command of the scmle image.
-
-    Args:
-        wheel: The scmle wheel to install.
+    Attributes:
+        wheel: The scmle wheel to install
+            (`scmle-<version>-py3-none-any.whl`).
         tag: The image tag to build.
         context: The source tree that holds `Dockerfile` and
             `deploy/requirements.lock`.
@@ -442,116 +411,169 @@ def recipe(
             Dockerfile's; it must be pinned in `base_image.PINNED`.
         platform: Target platform (for example `linux/arm64`).
         client: The Docker CLI.
-
-    Returns:
-        The argument vector.
-
-    Raises:
-        ArtifactError: If the wheel is not an scmle wheel.
-        ConfigError: If `base` has no recorded pin.
     """
-    from scmle.deploy import base_image  # noqa: PLC0415 -- lazy, see Service
 
-    path = pathlib.Path(wheel).resolve()
-    values = arguments(path)
-    if base is not None:
-        digest = base_image.pinned(base)
-        if digest == base_image.PLACEHOLDER:
-            raise errors.ConfigError(f"{base} has no recorded pin")
-        values["BASE_IMAGE"] = f"{base.rsplit(':', 1)[0]}@{digest}"
-    command = [client, "build", "--build-context", f"wheels={path.parent}"]
-    for name, value in values.items():
-        command += ["--build-arg", f"{name}={value}"]
-    command += ["--platform", platform] if platform else []
-    return [*command, "--tag", tag, str(context)]
+    wheel: str | pathlib.Path
+    tag: str
+    context: str | pathlib.Path = "."
+    base: str | None = None
+    platform: str | None = None
+    client: str = "docker"
+
+    def arguments(self) -> dict[str, str]:
+        """Builds the build arguments that name the scmle wheel and its hash.
+
+        Returns:
+            `WHEEL` (the file name) and `WHEEL_SHA256` (its hex SHA-256),
+            which the image's `pip install --require-hashes` checks.
+
+        Raises:
+            ArtifactError: If the file is missing or is not an scmle wheel.
+        """
+        path = pathlib.Path(self.wheel)
+        if not WHEEL.fullmatch(path.name):
+            logger.debug("refused a file that is not an scmle wheel")
+            raise errors.ArtifactError(f"{path.name} is not an scmle wheel")
+        try:
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError as error:
+            raise errors.ArtifactError(f"cannot read {path}") from error
+        return {"WHEEL": path.name, "WHEEL_SHA256": digest}
+
+    def recipe(self) -> list[str]:
+        """Builds the `docker build` command of the scmle image.
+
+        Returns:
+            The argument vector.
+
+        Raises:
+            ArtifactError: If the wheel is not an scmle wheel.
+            ConfigError: If `base` has no recorded pin.
+        """
+        from scmle.deploy import base_image  # noqa: PLC0415 -- lazy, see Service
+
+        path = pathlib.Path(self.wheel).resolve()
+        values = dataclasses.replace(self, wheel=path).arguments()
+        if self.base is not None:
+            digest = base_image.Image.pinned(self.base)
+            if digest == base_image.PLACEHOLDER:
+                logger.debug("refused a base image with no recorded pin")
+                raise errors.ConfigError(f"{self.base} has no recorded pin")
+            values["BASE_IMAGE"] = f"{self.base.rsplit(':', 1)[0]}@{digest}"
+        command = [
+            self.client,
+            "build",
+            "--build-context",
+            f"wheels={path.parent}",
+        ]
+        for name, value in values.items():
+            command += ["--build-arg", f"{name}={value}"]
+        command += ["--platform", self.platform] if self.platform else []
+        return [*command, "--tag", self.tag, str(self.context)]
+
+    def run(self) -> str:
+        """Builds the image, then checks it runs `scmle --help` as non-root.
+
+        Returns:
+            The image id.
+
+        Raises:
+            ArtifactError: If the wheel or base is refused (`recipe`), the
+                build fails or the built image does not run `scmle --help`
+                as user 10001.
+            ConfigError: If `base` has no recorded pin.
+        """
+        command = self.recipe()
+        client, tag = self.client, self.tag
+        try:
+            subprocess.run(command, check=True, timeout=BUILD_SECONDS)  # noqa: S603 -- a fixed argument vector, no shell  # nosec B603
+            found = subprocess.run(  # noqa: S603 -- a fixed argument vector, no shell  # nosec B603
+                [
+                    client,
+                    "run",
+                    "--rm",
+                    "--read-only",
+                    "--cap-drop",
+                    "ALL",
+                    tag,
+                    *SMOKE,
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=BUILD_SECONDS,
+            )
+            identity = subprocess.run(  # noqa: S603 -- a fixed argument vector, no shell  # nosec B603
+                [client, "image", "inspect", "--format", "{{.Id}}", tag],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.strip()
+        except (OSError, subprocess.SubprocessError) as error:
+            raise errors.ArtifactError(
+                f"building {tag} failed: {error}"
+            ) from error
+        user, usage = [*found.stdout.split("\n", 1), ""][:2]
+        if user.strip() != "10001" or "usage" not in usage.lower():
+            raise errors.ArtifactError(
+                f"{tag} runs as {user.strip()!r}, not 10001, or has no scmle"
+            )
+        logger.info("built and smoke-tested one image")
+        return identity
 
 
-def build(command: list[str], tag: str, client: str = "docker") -> str:
-    """Builds the image, then checks that it runs `scmle --help` as non-root.
+class Command:
+    """The `python -m scmle.deploy.packaging` command line."""
 
-    Args:
-        command: The build command (`recipe`).
-        tag: The tag it builds.
-        client: The Docker CLI.
+    @classmethod
+    def parser(cls) -> argparse.ArgumentParser:
+        """The command line's parser.
 
-    Returns:
-        The image id.
-
-    Raises:
-        ArtifactError: If the build fails or the built image does not run
-            `scmle --help` as user 10001.
-    """
-    try:
-        subprocess.run(command, check=True, timeout=BUILD_SECONDS)  # noqa: S603 -- a fixed argument vector, no shell  # nosec B603
-        found = subprocess.run(  # noqa: S603 -- a fixed argument vector, no shell  # nosec B603
-            [
-                client,
-                "run",
-                "--rm",
-                "--read-only",
-                "--cap-drop",
-                "ALL",
-                tag,
-                *SMOKE,
-            ],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=BUILD_SECONDS,
+        Returns:
+            A parser with the `image` subcommand.
+        """
+        found = argparse.ArgumentParser(description="Build the scmle image.")
+        actions = found.add_subparsers(dest="action", required=True)
+        image = actions.add_parser(
+            "image", help="build and smoke-test the image"
         )
-        identity = subprocess.run(  # noqa: S603 -- a fixed argument vector, no shell  # nosec B603
-            [client, "image", "inspect", "--format", "{{.Id}}", tag],
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout.strip()
-    except (OSError, subprocess.SubprocessError) as error:
-        raise errors.ArtifactError(f"building {tag} failed: {error}") from error
-    user, usage = [*found.stdout.split("\n", 1), ""][:2]
-    if user.strip() != "10001" or "usage" not in usage.lower():
-        raise errors.ArtifactError(
-            f"{tag} runs as {user.strip()!r}, not 10001, or has no scmle"
-        )
-    return identity
+        image.add_argument("--wheel", required=True)
+        image.add_argument("--tag", required=True)
+        image.add_argument("--context", default=".")
+        image.add_argument("--base", default=None)
+        image.add_argument("--platform", default=None)
+        image.add_argument("--client", default="docker")
+        return found
 
+    @classmethod
+    def main(cls, options: list[str] | None = None) -> int:
+        """Runs the command line: `image` builds and smoke-tests the image.
 
-def main(options: list[str] | None = None) -> int:
-    """Runs the command line: `image` builds and smoke-tests the scmle image.
+        Args:
+            options: Command-line arguments; None reads `sys.argv`.
 
-    Args:
-        options: Command-line arguments; None reads `sys.argv`.
-
-    Returns:
-        0 when the image is built and runs, otherwise 1 (the error goes to
-        stderr).
-    """
-    parser = argparse.ArgumentParser(description="Build the scmle image.")
-    actions = parser.add_subparsers(dest="action", required=True)
-    image = actions.add_parser("image", help="build and smoke-test the image")
-    image.add_argument("--wheel", required=True)
-    image.add_argument("--tag", required=True)
-    image.add_argument("--context", default=".")
-    image.add_argument("--base", default=None)
-    image.add_argument("--platform", default=None)
-    image.add_argument("--client", default="docker")
-    parsed = parser.parse_args(options)
-    try:
-        command = recipe(
-            parsed.wheel,
-            parsed.tag,
+        Returns:
+            0 when the image is built and runs, otherwise 1 (the error goes
+            to stderr).
+        """
+        parsed = cls.parser().parse_args(options)
+        build = Build(
+            wheel=parsed.wheel,
+            tag=parsed.tag,
             context=parsed.context,
             base=parsed.base,
             platform=parsed.platform,
             client=parsed.client,
         )
-        identity = build(command, parsed.tag, parsed.client)
-    except errors.ScmleError as error:
-        # handled: reported on stderr, exit status 1
-        print(f"error: {error}", file=sys.stderr)  # noqa: T201 -- command-line output
-        return 1
-    print(f"{parsed.tag} {identity}")  # noqa: T201 -- command-line output
-    return 0
+        try:
+            identity = build.run()
+        except errors.ScmleError as error:
+            # handled: reported on stderr, exit status 1
+            sys.stderr.write(f"error: {error}\n")
+            return 1
+        sys.stdout.write(f"{parsed.tag} {identity}\n")
+        return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(Command.main())

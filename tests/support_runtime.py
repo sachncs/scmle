@@ -74,7 +74,7 @@ class MemoryPlane(control.Platform):
             image_digest=self.digests[primary],
             ready=not self.pending,
             traffic=tuple(
-                observation.Traffic(name, percent)
+                observation.Traffic(revision=name, percent=percent)
                 for name, percent in self.served.items()
             ),
             observed=support_release.NOW,

@@ -21,13 +21,13 @@ GOLDEN = pathlib.Path(__file__).resolve().parents[2] / "deploy" / "local"
 
 @pytest.fixture(scope="module")
 def golden():
-    return parity.goldens(GOLDEN / "golden")
+    return parity.Goldens.load(GOLDEN / "golden")
 
 
 @pytest.fixture(scope="module")
 def bundle(golden, tmp_path_factory):
     folder = tmp_path_factory.mktemp("golden")
-    parity.handwrite(golden.spec).save(folder / "bundle")
+    parity.Model(spec=golden.spec).handwrite().save(folder / "bundle")
     return scmle.artifacts.bundle.Bundle.load(folder / "bundle", trusted=True)
 
 

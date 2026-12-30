@@ -19,8 +19,10 @@ provided.
 
 import argparse
 from collections.abc import Mapping
+import dataclasses
 import hmac
 import json
+import logging
 import pathlib
 import sys
 from typing import Any
@@ -29,6 +31,8 @@ from typing import TypedDict
 from scmle.contracts import errors
 from scmle.contracts import signing
 from scmle.deploy import provenance
+
+logger = logging.getLogger(__name__)
 
 STATEMENT_TYPE = "https://in-toto.io/Statement/v1"
 SERVICE_PREDICATE = "https://scmle.dev/attestation/service-provenance/v1"
@@ -45,37 +49,6 @@ MATERIAL_FILES = (
 )
 
 
-def statement(
-    subject_name: str,
-    subject_digest: str,
-    predicate_type: str,
-    predicate: Mapping[str, Any],
-) -> dict[str, Any]:
-    """Builds an unsigned statement about one subject.
-
-    Args:
-        subject_name: Name of the subject.
-        subject_digest: SHA-256 digest of the subject, with or without the
-            `sha256:` prefix.
-        predicate_type: URI of the predicate type.
-        predicate: Predicate content; copied.
-
-    Returns:
-        An in-toto style statement with one subject.
-    """
-    return {
-        "_type": STATEMENT_TYPE,
-        "subject": [
-            {
-                "name": subject_name,
-                "digest": {"sha256": subject_digest.removeprefix("sha256:")},
-            }
-        ],
-        "predicateType": predicate_type,
-        "predicate": dict(predicate),
-    }
-
-
 class Envelope(TypedDict):
     """A statement wrapped with its signature.
 
@@ -90,286 +63,344 @@ class Envelope(TypedDict):
     signature: str | None
 
 
-def envelope(
-    body: Mapping[str, Any], signing_key: str | bytes | None
-) -> Envelope:
-    """Wraps a statement with its signature; unsigned without a key.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Statement:
+    """An unsigned in-toto style statement about one subject.
 
-    Args:
-        body: The statement to sign.
-        signing_key: Signing key, or None to resolve it from the environment.
-
-    Returns:
-        A dict with the `statement`, the signature `algorithm` and the
-        `signature`, which is None when no key could be resolved.
+    Attributes:
+        body: The statement: its type, subject, predicate type and predicate.
     """
-    key = signing.Signer.keying(signing_key)
-    return {
-        "statement": dict(body),
-        "algorithm": signing.SIGNATURE_ALGORITHM,
-        "signature": None if key is None else signing.Signer(key=key).mac(body),
-    }
 
+    body: dict[str, Any]
 
-def authenticate(
-    document: Mapping[str, Any], signing_key: str | bytes | None
-) -> tuple[dict[str, Any], bool]:
-    """Checks a signed statement.
+    @classmethod
+    def make(
+        cls,
+        name: str,
+        digest: str,
+        kind: str,
+        predicate: Mapping[str, Any],
+    ) -> "Statement":
+        """Builds an unsigned statement about one subject.
 
-    Args:
-        document: A document produced by `envelope`.
-        signing_key: Signing key, or None to resolve it from the environment.
+        Args:
+            name: Name of the subject.
+            digest: SHA-256 digest of the subject, with or without the
+                `sha256:` prefix.
+            kind: URI of the predicate type.
+            predicate: Predicate content; copied.
 
-    Returns:
-        The statement and whether its signature was verified. A statement
-        without a signature, or checked without a key, is returned as
-        unverified; the caller decides whether that is acceptable.
-
-    Raises:
-        ArtifactError: If the document is malformed or its signature is present
-            and wrong.
-    """
-    body = document.get("statement")
-    if (
-        not isinstance(body, dict)
-        or body.get("_type") != STATEMENT_TYPE
-        or not body.get("subject")
-    ):
-        raise errors.ArtifactError("attestation is not a valid statement")
-    if document.get("algorithm") != signing.SIGNATURE_ALGORITHM:
-        raise errors.ArtifactError("unsupported attestation algorithm")
-    recorded = document.get("signature")
-    key = signing.Signer.keying(signing_key)
-    if recorded is None or key is None:
-        return body, False
-    expected = signing.Signer(key=key).mac(body)
-    if not isinstance(recorded, str) or not hmac.compare_digest(
-        recorded, expected
-    ):
-        raise errors.ArtifactError(
-            "attestation signature is invalid: the statement was modified "
-            "or signed with a different key"
+        Returns:
+            An in-toto style statement with one subject.
+        """
+        return cls(
+            body={
+                "_type": STATEMENT_TYPE,
+                "subject": [
+                    {
+                        "name": name,
+                        "digest": {"sha256": digest.removeprefix("sha256:")},
+                    }
+                ],
+                "predicateType": kind,
+                "predicate": dict(predicate),
+            }
         )
-    return body, True
 
+    def envelope(self, key: str | bytes | None) -> Envelope:
+        """Wraps the statement with its signature; unsigned without a key.
 
-def parse(path: pathlib.Path) -> dict[str, Any]:
-    """Reads an attestation file.
+        Args:
+            key: Signing key, or None to resolve it from the environment.
 
-    Args:
-        path: Path of the JSON file.
-
-    Returns:
-        The parsed JSON object.
-
-    Raises:
-        ArtifactError: If the file cannot be read or parsed, or does not hold a
-            JSON object.
-    """
-    try:
-        document = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as error:
-        raise errors.ArtifactError(f"cannot read {path.name}") from error
-    if not isinstance(document, dict):
-        raise errors.ArtifactError(f"{path.name} is not an object")
-    return document
-
-
-def persist(path: pathlib.Path, document: Mapping[str, Any]) -> None:
-    """Writes an attestation file deterministically.
-
-    Keys are sorted and the file ends with a newline.
-
-    Args:
-        path: Destination file.
-        document: The document to write.
-    """
-    path.write_text(
-        json.dumps(document, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-        newline="\n",
-    )
-
-
-def stamp(
-    folder: pathlib.Path,
-    bundle_digest: str,
-    builder: str,
-    base_image: str,
-    signing_key: str | bytes | None,
-) -> Envelope:
-    """Writes `provenance.json` for a packaged service folder.
-
-    The materials are those files of `MATERIAL_FILES` that exist in the folder.
-
-    Args:
-        folder: Service folder.
-        bundle_digest: Manifest digest of the model bundle (the subject).
-        builder: Identifier of the builder, recorded in the predicate.
-        base_image: Pinned base image, recorded in the predicate.
-        signing_key: Signing key, or None to resolve it from the environment.
-
-    Returns:
-        The signed (or unsigned, without a key) document that was written.
-    """
-    materials = [
-        {
-            "name": name,
-            "digest": {
-                "sha256": provenance.fingerprint(folder / name).removeprefix(
-                    "sha256:"
-                )
-            },
+        Returns:
+            A dict with the `statement`, the signature `algorithm` and the
+            `signature`, which is None when no key could be resolved.
+        """
+        resolved = signing.Signer.keying(key)
+        return {
+            "statement": dict(self.body),
+            "algorithm": signing.SIGNATURE_ALGORITHM,
+            "signature": (
+                None
+                if resolved is None
+                else signing.Signer(key=resolved).mac(self.body)
+            ),
         }
-        for name in MATERIAL_FILES
-        if (folder / name).exists()
-    ]
-    body = statement(
-        "model",
-        bundle_digest,
-        SERVICE_PREDICATE,
-        {
-            "builder": builder,
-            "base_image": base_image,
-            "materials": materials,
-        },
-    )
-    document = envelope(body, signing_key)
-    persist(folder / PROVENANCE_FILE, document)
-    return document
 
+    @classmethod
+    def authenticate(
+        cls, document: Mapping[str, Any], key: str | bytes | None
+    ) -> tuple["Statement", bool]:
+        """Checks a signed statement.
 
-def discrepancies(folder: pathlib.Path, body: Mapping[str, Any]) -> list[str]:
-    """Lists materials of a service statement that differ from the folder.
+        Args:
+            document: A document produced by `envelope`.
+            key: Signing key, or None to resolve it from the environment.
 
-    Args:
-        folder: Service folder to check.
-        body: The verified statement, whose predicate lists the materials.
+        Returns:
+            The statement and whether its signature was verified. A statement
+            without a signature, or checked without a key, is returned as
+            unverified; the caller decides whether that is acceptable.
 
-    Returns:
-        One message per material that is missing or whose digest has changed;
-        empty if all match.
-    """
-    problems = []
-    for item in body.get("predicate", {}).get("materials", []):
-        path = folder / str(item.get("name", ""))
-        if not path.is_file():
-            problems.append(f"{item.get('name')} is missing")
-        elif provenance.fingerprint(path) != "sha256:" + str(
-            item.get("digest", {}).get("sha256")
+        Raises:
+            ArtifactError: If the document is malformed or its signature is
+                present and wrong.
+        """
+        body = document.get("statement")
+        if (
+            not isinstance(body, dict)
+            or body.get("_type") != STATEMENT_TYPE
+            or not body.get("subject")
         ):
-            problems.append(f"{item.get('name')} was modified")
-    return problems
+            logger.debug("refused an attestation that is not a statement")
+            raise errors.ArtifactError("attestation is not a valid statement")
+        if document.get("algorithm") != signing.SIGNATURE_ALGORITHM:
+            logger.debug("refused an unsupported attestation algorithm")
+            raise errors.ArtifactError("unsupported attestation algorithm")
+        recorded = document.get("signature")
+        resolved = signing.Signer.keying(key)
+        if recorded is None or resolved is None:
+            return cls(body=body), False
+        expected = signing.Signer(key=resolved).mac(body)
+        if not isinstance(recorded, str) or not hmac.compare_digest(
+            recorded, expected
+        ):
+            logger.debug("refused an attestation whose signature is invalid")
+            raise errors.ArtifactError(
+                "attestation signature is invalid: the statement was modified "
+                "or signed with a different key"
+            )
+        return cls(body=body), True
+
+    @property
+    def subject(self) -> str:
+        """The subject's digest, as `sha256:<hex>`."""
+        return "sha256:" + str(self.body["subject"][0]["digest"].get("sha256"))
+
+    @staticmethod
+    def read(path: pathlib.Path) -> dict[str, Any]:
+        """Reads an attestation file.
+
+        Args:
+            path: Path of the JSON file.
+
+        Returns:
+            The parsed JSON object.
+
+        Raises:
+            ArtifactError: If the file cannot be read or parsed, or does not
+                hold a JSON object.
+        """
+        try:
+            document = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError) as error:
+            raise errors.ArtifactError(f"cannot read {path.name}") from error
+        if not isinstance(document, dict):
+            raise errors.ArtifactError(f"{path.name} is not an object")
+        return document
 
 
-def bind(
-    folder: pathlib.Path,
-    image_digest: str,
-    base_image_lock: Mapping[str, str],
-    signing_key: str | bytes | None,
-) -> Envelope:
-    """Writes `image-attestation.json`, binding an image to its provenance.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Folder:
+    """A service folder and the key its statements are signed with.
 
-    Args:
-        folder: Service folder holding `provenance.json`, which must exist.
-        image_digest: Digest of the built image (the subject).
-        base_image_lock: The base image lock record (image and digest).
-        signing_key: Signing key, or None to resolve it from the environment.
-
-    Returns:
-        The signed (or unsigned, without a key) document that was written.
+    Attributes:
+        path: The service folder.
+        key: Signing key, or None to resolve it from the environment.
     """
-    provenance_digest = provenance.fingerprint(folder / PROVENANCE_FILE)
-    body = statement(
-        "image",
-        image_digest,
-        IMAGE_PREDICATE,
-        {
-            "provenance_sha256": provenance_digest.removeprefix("sha256:"),
-            "base_image": dict(base_image_lock),
-        },
-    )
-    document = envelope(body, signing_key)
-    persist(folder / IMAGE_ATTESTATION_FILE, document)
-    return document
 
+    path: pathlib.Path
+    key: str | bytes | None = None
 
-def vouch(
-    folder: pathlib.Path,
-    image_digest: str,
-    signing_key: str | bytes | None,
-    require_signature: bool = True,
-) -> dict[str, Any]:
-    """Verifies that `image_digest` was attested for this folder.
+    def persist(self, name: str, statement: Statement) -> Envelope:
+        """Signs a statement and writes it into the folder deterministically.
 
-    Args:
-        folder: Service folder holding the attestation and provenance files.
-        image_digest: Digest the image is expected to have, as `sha256:<hex>`.
-        signing_key: Signing key, or None to resolve it from the environment.
-        require_signature: Whether an unsigned or unverifiable attestation is
-            refused.
+        Keys are sorted and the file ends with a newline.
 
-    Returns:
-        The verified attestation statement.
+        Args:
+            name: The file's name inside the folder.
+            statement: The statement to sign and write.
 
-    Raises:
-        ArtifactError: If the attestation file cannot be read or is not a
-            valid statement, the signature is wrong or (when required)
-            missing, the image digest differs, or the provenance file is not
-            the one attested.
-    """
-    body, signed = authenticate(
-        parse(folder / IMAGE_ATTESTATION_FILE), signing_key
-    )
-    if require_signature and not signed:
-        raise errors.ArtifactError("image attestation is not verified")
-    recorded = body["subject"][0]["digest"].get("sha256")
-    if "sha256:" + str(recorded) != image_digest:
-        raise errors.ArtifactError(
-            "image attestation is for a different image digest"
+        Returns:
+            The signed (or unsigned, without a key) document that was written.
+        """
+        document = statement.envelope(self.key)
+        (self.path / name).write_text(
+            json.dumps(document, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+            newline="\n",
         )
-    attested = body["predicate"].get("provenance_sha256")
-    if "sha256:" + str(attested) != provenance.fingerprint(
-        folder / PROVENANCE_FILE
-    ):
-        raise errors.ArtifactError("provenance file differs from the attested")
-    return body
+        return document
 
+    def stamp(self, digest: str, builder: str, base: str) -> Envelope:
+        """Writes `provenance.json` for the packaged service folder.
 
-def main(arguments: list[str] | None = None) -> int:
-    """Runs the command line used by the generated `build.sh`.
+        The materials are those files of `MATERIAL_FILES` that exist in the
+        folder.
 
-    Args:
-        arguments: Command-line arguments; None reads `sys.argv`.
+        Args:
+            digest: Manifest digest of the model bundle (the subject).
+            builder: Identifier of the builder, recorded in the predicate.
+            base: Pinned base image, recorded in the predicate.
 
-    Returns:
-        0 after the image attestation is written, 1 if an input cannot be read
-        or the attestation cannot be made (the error goes to stderr).
-    """
-    parser = argparse.ArgumentParser(
-        description=__doc__.split("\n\n")[0]  # pyright: ignore[reportOptionalMemberAccess]  # the module docstring is always present
-    )
-    actions = parser.add_subparsers(dest="action", required=True)
-    image = actions.add_parser("image", help="attest a built image")
-    image.add_argument("--folder", type=pathlib.Path, required=True)
-    image.add_argument("--metadata", type=pathlib.Path, required=True)
-    image.add_argument("--lock", type=pathlib.Path, required=True)
-    options = parser.parse_args(arguments)
-    try:
-        metadata = json.loads(options.metadata.read_text(encoding="utf-8"))
-        digest = metadata["containerimage.digest"]
-        lock = json.loads(options.lock.read_text(encoding="utf-8"))
-        document = bind(
-            options.folder, digest, lock, signing.Signer.keying(None)
+        Returns:
+            The signed (or unsigned, without a key) document that was written.
+        """
+        materials = [
+            {
+                "name": name,
+                "digest": {
+                    "sha256": provenance.Digest.file(
+                        self.path / name
+                    ).removeprefix("sha256:")
+                },
+            }
+            for name in MATERIAL_FILES
+            if (self.path / name).exists()
+        ]
+        statement = Statement.make(
+            "model",
+            digest,
+            SERVICE_PREDICATE,
+            {"builder": builder, "base_image": base, "materials": materials},
         )
-    except (OSError, KeyError, ValueError, errors.ScmleError) as error:
-        # handled: error printed to stderr, exit code 1, documented
-        print(f"error: {error}", file=sys.stderr)  # noqa: T201 -- command-line output
-        return 1
-    signed = document["signature"] is not None
-    print(f"attested {digest} (signed={signed})")  # noqa: T201 -- command-line output
-    return 0
+        return self.persist(PROVENANCE_FILE, statement)
+
+    def discrepancies(self, statement: Statement) -> list[str]:
+        """Lists materials of a service statement that differ from the folder.
+
+        Args:
+            statement: The verified statement, whose predicate lists the
+                materials.
+
+        Returns:
+            One message per material that is missing or whose digest has
+            changed; empty if all match.
+        """
+        problems = []
+        for item in statement.body.get("predicate", {}).get("materials", []):
+            path = self.path / str(item.get("name", ""))
+            if not path.is_file():
+                problems.append(f"{item.get('name')} is missing")
+            elif provenance.Digest.file(path) != "sha256:" + str(
+                item.get("digest", {}).get("sha256")
+            ):
+                problems.append(f"{item.get('name')} was modified")
+        return problems
+
+    def bind(self, image: str, lock: Mapping[str, str]) -> Envelope:
+        """Writes `image-attestation.json`, binding an image to its provenance.
+
+        Args:
+            image: Digest of the built image (the subject); the folder's
+                `provenance.json` must exist.
+            lock: The base image lock record (image and digest).
+
+        Returns:
+            The signed (or unsigned, without a key) document that was written.
+        """
+        digest = provenance.Digest.file(self.path / PROVENANCE_FILE)
+        statement = Statement.make(
+            "image",
+            image,
+            IMAGE_PREDICATE,
+            {
+                "provenance_sha256": digest.removeprefix("sha256:"),
+                "base_image": dict(lock),
+            },
+        )
+        return self.persist(IMAGE_ATTESTATION_FILE, statement)
+
+    def vouch(self, image: str, required: bool = True) -> Statement:
+        """Verifies that `image` was attested for this folder.
+
+        Args:
+            image: Digest the image is expected to have, as `sha256:<hex>`.
+            required: Whether an unsigned or unverifiable attestation is
+                refused.
+
+        Returns:
+            The verified attestation statement.
+
+        Raises:
+            ArtifactError: If the attestation file cannot be read or is not a
+                valid statement, the signature is wrong or (when required)
+                missing, the image digest differs, or the provenance file is
+                not the one attested.
+        """
+        statement, signed = Statement.authenticate(
+            Statement.read(self.path / IMAGE_ATTESTATION_FILE), self.key
+        )
+        if required and not signed:
+            logger.debug("refused an image attestation that is not verified")
+            raise errors.ArtifactError("image attestation is not verified")
+        if statement.subject != image:
+            logger.debug("refused an attestation for another image digest")
+            raise errors.ArtifactError(
+                "image attestation is for a different image digest"
+            )
+        attested = statement.body["predicate"].get("provenance_sha256")
+        if "sha256:" + str(attested) != provenance.Digest.file(
+            self.path / PROVENANCE_FILE
+        ):
+            logger.debug("refused a provenance file that was not attested")
+            raise errors.ArtifactError(
+                "provenance file differs from the attested"
+            )
+        return statement
+
+
+class Command:
+    """The command line the generated `build.sh` runs."""
+
+    @classmethod
+    def parser(cls) -> argparse.ArgumentParser:
+        """The command line's parser.
+
+        Returns:
+            A parser with the `image` subcommand.
+        """
+        found = argparse.ArgumentParser(
+            description=__doc__.split("\n\n")[0]  # pyright: ignore[reportOptionalMemberAccess]  # the module docstring is always present
+        )
+        actions = found.add_subparsers(dest="action", required=True)
+        image = actions.add_parser("image", help="attest a built image")
+        image.add_argument("--folder", type=pathlib.Path, required=True)
+        image.add_argument("--metadata", type=pathlib.Path, required=True)
+        image.add_argument("--lock", type=pathlib.Path, required=True)
+        return found
+
+    @classmethod
+    def main(cls, arguments: list[str] | None = None) -> int:
+        """Runs the command line used by the generated `build.sh`.
+
+        Args:
+            arguments: Command-line arguments; None reads `sys.argv`.
+
+        Returns:
+            0 after the image attestation is written, 1 if an input cannot be
+            read or the attestation cannot be made (the error goes to
+            stderr).
+        """
+        options = cls.parser().parse_args(arguments)
+        try:
+            metadata = json.loads(options.metadata.read_text(encoding="utf-8"))
+            digest = metadata["containerimage.digest"]
+            lock = json.loads(options.lock.read_text(encoding="utf-8"))
+            folder = Folder(
+                path=options.folder, key=signing.Signer.keying(None)
+            )
+            document = folder.bind(digest, lock)
+        except (OSError, KeyError, ValueError, errors.ScmleError) as error:
+            # handled: error printed to stderr, exit code 1, documented
+            sys.stderr.write(f"error: {error}\n")
+            return 1
+        signed = document["signature"] is not None
+        logger.info("attested one image")
+        sys.stdout.write(f"attested {digest} (signed={signed})\n")
+        return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(Command.main())

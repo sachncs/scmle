@@ -4,23 +4,26 @@ A `Platform` is the thin interface the registry's promotion, staged
 traffic allocation and rollback go through. An implementation knows one
 platform (or is a test double); it can read what runs
 (`observe`), start a new revision of an image digest (`deploy`) and send
-traffic to revisions (`set_traffic`). It never decides anything and never
+traffic to revisions (`route`). It never decides anything and never
 touches the registry.
 
-The registry changes only after `confirm` sees the platform report what was
-asked for: the revision exists, runs the expected image digest, is ready and
-holds the requested share of traffic. A platform that does not confirm in
-time is treated as not having done it.
+The registry changes only after `Platform.confirm` sees the platform report
+what was asked for: the revision exists, runs the expected image digest, is
+ready and holds the requested share of traffic. A platform that does not
+confirm in time is treated as not having done it.
 """
 
 import abc
 from collections.abc import Callable
 from collections.abc import Mapping
 import dataclasses
+import logging
 import time
 
 from scmle.contracts import errors
 from scmle.deploy import observation
+
+logger = logging.getLogger(__name__)
 
 
 class UnconfirmedError(errors.ScmleError):
@@ -35,7 +38,7 @@ class Unsupported(errors.ScmleError):
     category = "runtime"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Polling:
     """How long to wait for the platform to settle.
 
@@ -104,87 +107,87 @@ class Platform(abc.ABC):
             Unsupported: If the platform cannot make that split.
         """
 
+    def confirm(
+        self,
+        check: Callable[[observation.Observation], list[str]],
+        policy: Polling | None = None,
+    ) -> observation.Observation:
+        """Reads the platform until ``check`` finds nothing wrong.
 
-def confirm(
-    plane: Platform,
-    check: Callable[[observation.Observation], list[str]],
-    policy: Polling | None = None,
-) -> observation.Observation:
-    """Reads the platform until ``check`` finds nothing wrong.
+        An observation that cannot be read counts as a failed attempt.
 
-    An observation that cannot be read counts as a failed attempt.
+        Args:
+            check: Returns the reasons an observation is not yet what was
+                asked; an empty list means it is.
+            policy: Attempts and delay; the defaults of `Polling` if None.
 
-    Args:
-        plane: The platform.
-        check: Returns the reasons an observation is not yet what was asked; an
-            empty list means it is.
-        policy: Attempts and delay; the defaults of `Polling` if None.
+        Returns:
+            The confirming observation.
 
-    Returns:
-        The confirming observation.
-
-    Raises:
-        UnconfirmedError: If the last read still differs, with its reasons.
-    """
-    policy = policy or Polling()
-    reasons: list[str] = []
-    for attempt in range(policy.attempts):
-        if attempt:
-            policy.sleep(policy.delay)
-        try:
-            seen = plane.observe()
-        except errors.ArtifactError as error:
-            # handled: kept as reason; UnconfirmedError raised after attempts
-            reasons = [f"the platform's state cannot be read yet: {error}"]
-            continue
-        reasons = check(seen)
-        if not reasons:
-            return seen
-    raise UnconfirmedError(
-        "the platform did not confirm: " + "; ".join(reasons),
-        {"reasons": reasons},
-    )
+        Raises:
+            UnconfirmedError: If the last read still differs, with its
+                reasons.
+        """
+        policy = policy or Polling()
+        reasons: list[str] = []
+        for attempt in range(policy.attempts):
+            if attempt:
+                policy.sleep(policy.delay)
+            try:
+                seen = self.observe()
+            except errors.ArtifactError as error:
+                # handled: kept as a reason; raised after the last attempt
+                reasons = [f"the platform's state cannot be read yet: {error}"]
+                continue
+            reasons = check(seen)
+            if not reasons:
+                return seen
+        logger.warning(
+            "the platform did not confirm after %d reads", policy.attempts
+        )
+        raise UnconfirmedError(
+            "the platform did not confirm: " + "; ".join(reasons),
+            {"reasons": reasons},
+        )
 
 
-def expecting(
-    revision: str, image_digest: str, percent: int
-) -> Callable[[observation.Observation], list[str]]:
-    """Builds a `confirm` check for one revision.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Expectation:
+    """A `Platform.confirm` check for one revision.
 
-    Args:
+    Attributes:
         revision: Identifier of the revision expected.
-        image_digest: Image digest the revision must run.
+        digest: Image digest the revision must run.
         percent: Share of traffic the revision must hold.
-
-    Returns:
-        A function that takes an observation and returns the reasons it does not
-        show ``revision`` running ``image_digest`` at ``percent`` of the traffic
-        with the service ready; empty if it does.
     """
 
-    def check(seen: observation.Observation) -> list[str]:
+    revision: str
+    digest: str
+    percent: int
+
+    def __call__(self, seen: observation.Observation) -> list[str]:
         """Compares one observation with the expectation.
 
         Args:
             seen: The observation to check.
 
         Returns:
-            The reasons the observation differs from what was expected; empty if
-            it matches.
+            The reasons the observation does not show the revision running
+            the digest at the percent of the traffic with the service ready;
+            empty if it does.
         """
+        revision = self.revision
         reasons = []
         digest = seen.distill(revision)
         if digest is None:
             reasons.append(f"revision {revision} is not reported")
-        elif digest != image_digest:
+        elif digest != self.digest:
             reasons.append(f"revision {revision} runs {digest}")
-        if seen.portion(revision) != percent:
+        if seen.portion(revision) != self.percent:
             reasons.append(
                 f"revision {revision} holds {seen.portion(revision)}% "
-                f"of traffic, not {percent}%"
+                f"of traffic, not {self.percent}%"
             )
         if not seen.ready:
             reasons.append("the platform does not report the service ready")
         return reasons
-
-    return check

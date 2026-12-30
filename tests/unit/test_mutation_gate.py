@@ -2,7 +2,6 @@
 
 import dataclasses
 
-from scmle.deploy import gate
 from scmle.deploy import livetests
 from tests import support_release
 
@@ -11,7 +10,7 @@ def test_an_unsigned_model_is_named() -> None:
     candidate = support_release.candidate(
         model=support_release.version(signed=False)
     )
-    assert gate.veto(candidate, support_release.KEY) == [
+    assert candidate.veto(support_release.KEY) == [
         "the model artifact is unsigned"
     ]
 
@@ -23,6 +22,6 @@ def test_every_missing_staging_check_is_listed() -> None:
     )
     candidate = support_release.candidate("production", record=thin)
     missing = ", ".join(livetests.CHECK_NAMES[1:])
-    assert gate.audit(candidate, support_release.KEY) == [
+    assert candidate.audit(support_release.KEY) == [
         f"staging evidence is missing: {missing}"
     ]

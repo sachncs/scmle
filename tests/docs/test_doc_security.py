@@ -20,8 +20,8 @@ def test_a_python_version_mismatch_is_refused_unless_allowed(tmp_path):
 
     Also enforces website/src/pages/docs/threat-model.astro:8.
     """
-    golden = parity.goldens(ROOT / "deploy" / "local" / "golden")
-    directory = parity.handwrite(golden.spec).save(tmp_path / "m")
+    golden = parity.Goldens.load(ROOT / "deploy" / "local" / "golden")
+    directory = parity.Model(spec=golden.spec).handwrite().save(tmp_path / "m")
     path = directory / bundle.MANIFEST_FILE
     manifest = json.loads(path.read_text())
     assert manifest["python"] == platform.python_version()

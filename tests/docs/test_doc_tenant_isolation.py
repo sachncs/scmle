@@ -29,8 +29,8 @@ MARKER = 0.918273645546372
 
 @pytest.fixture(scope="module")
 def reference():
-    golden = parity.goldens(ROOT / "deploy" / "local" / "golden")
-    return parity.handwrite(golden.spec)
+    golden = parity.Goldens.load(ROOT / "deploy" / "local" / "golden")
+    return parity.Model(spec=golden.spec).handwrite()
 
 
 def gateway(clock, log=None, **options):

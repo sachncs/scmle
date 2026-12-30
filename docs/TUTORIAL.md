@@ -435,10 +435,10 @@ if __name__ == "__main__":
 
     # Deployment. Any model: a hardened service folder (Dockerfile pinned by
     # digest at build time, locked requirements, SBOM, signed provenance).
-    # Sign with signing_key= or $SCMLE_SIGNING_KEY; production refuses
-    # unsigned folders.
-    scmle.deploy.packaging.scaffold(
-        result.bundle, "service", signing_key="tutorial-signing-key"
+    # Sign with key= or $SCMLE_SIGNING_KEY; production refuses unsigned
+    # folders.
+    scmle.deploy.packaging.Service.scaffold(
+        result.bundle, "service", key="tutorial-signing-key"
     )
     # scmle serve service/model --port 8000
 
