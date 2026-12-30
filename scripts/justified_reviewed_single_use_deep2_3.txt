@@ -46,5 +46,4 @@ scmle/pipeline/fingerprint.py aim single-use target block (cardinality, then ent
 scmle/pipeline/fingerprint.py characterise single-use feature block (largest cardinality, mean outlier rate, scale magnitudes, mean entropy) with two empty-plan fallbacks; inlined into imprint (75 lines) it would pass the 80-line function budget
 scmle/pipeline/fingerprint.py absence single-use missing-value block (overall rate, columns, rows, patterns) with the empty-frame fallbacks; inlined into imprint (75 lines) it would pass the 80-line function budget
 scmle/pipeline/fingerprint.py relate single-use relations block (redundant numeric pairs, largest target association); inlined into imprint (75 lines) it would pass the 80-line function budget
-scmle/api/non_tabular.py invariant single-use fixed capability of each exact built-in adapter type (exact type match, not isinstance, so subclasses fall through); tested directly, and inlined it would put six branches into entitle
 scmle/governance/ledger.py itemize single-use the four fitted operations of a run and the rows each saw, 50 lines; inlined into compose (56 lines) it would pass the 80-line function budget
