@@ -1,5 +1,6 @@
 """Conformal calibration of the bundle's intervals and sets."""
 
+import logging
 from typing import Any
 from typing import cast
 
@@ -19,6 +20,8 @@ from scmle.pipeline.stages import cost
 from scmle.pipeline.stages import documentation
 from scmle.pipeline.stages import profiling
 from scmle.preparation import strategies
+
+logger = logging.getLogger(__name__)
 
 MARGINLESS = (
     tasks.Task.SURVIVAL,
@@ -46,6 +49,7 @@ class Calibration(documentation.Documentation):
             board: The run's board that receives the event.
             reason: Why calibration was skipped.
         """
+        logger.info("conformal calibration is skipped")
         board.journal.emit(
             "conformal.skipped",
             f"conformal calibration skipped: {reason}",
@@ -79,37 +83,39 @@ class Calibration(documentation.Documentation):
         task = board.get(profiling.Partition).task
         if task in MARGINLESS:
             return None
-        reason = cost.halt(board, selected, "conformal calibration")
+        reason = cost.Schedule(board=board).halt(
+            selected, "conformal calibration"
+        )
         if reason:
             self.waive(board, reason)
             return None
         classes = list(bundle.classes or ())
-        entity_column = self.grouping(board)
-        held = self.holdout(board, selected, classes, entity_column)
+        column = self.grouping(board)
+        held = self.holdout(board, selected, classes, column)
         if held is None:
             return None
-        held_labels, held_scores, held_entities, fold_models = held
-        if entity_column is not None:
+        labels, scores, entities, ensemble = held
+        if column is not None:
             chosen = conformal.Calibrator.representatives(
-                held_entities,
+                entities,
                 board.services.random.generator(
                     board.services.spec.validation.seed, "conformal.entity", 0
                 ),
             )
-            held_labels = [held_labels[i] for i in chosen]
-            held_scores = [held_scores[i] for i in chosen]
-            fold_models = []
+            labels = [labels[i] for i in chosen]
+            scores = [scores[i] for i in chosen]
+            ensemble = []
             board.journal.emit(
                 "conformal.entity_wise",
                 f"calibrated on one score for each of {len(chosen)} "
                 "entities (unit_of_prediction: new_entity)",
                 data={"entities": len(chosen)},
             )
-        if len(held_labels) < conformal.MIN_CALIBRATION_ROWS:
+        if len(labels) < conformal.MIN_CALIBRATION_ROWS:
             self.waive(
                 board,
-                f"only {len(held_labels)} "
-                f"{'entities' if entity_column else 'held-out rows'}; need "
+                f"only {len(labels)} "
+                f"{'entities' if column else 'held-out rows'}; need "
                 f"{conformal.MIN_CALIBRATION_ROWS}",
             )
             return None
@@ -117,13 +123,13 @@ class Calibration(documentation.Documentation):
             self.retain(
                 board,
                 bundle,
-                fold_models,
-                numpy.asarray(held_labels, dtype=float),
-                numpy.asarray(held_scores, dtype=float),
+                ensemble,
+                numpy.asarray(labels, dtype=float),
+                numpy.asarray(scores, dtype=float),
             )
-            return conformal.Regression.calibrate(held_labels, held_scores)
+            return conformal.Regression.calibrate(labels, scores)
         return conformal.Classification.classify(
-            held_labels, numpy.asarray(held_scores), classes
+            labels, numpy.asarray(scores), classes
         )
 
     def holdout(
@@ -131,7 +137,7 @@ class Calibration(documentation.Documentation):
         board: engine.Board,
         selected: experiments.Trial,
         classes: list[Any],
-        entity_column: str | None,
+        column: str | None,
     ) -> tuple[list[Any], list[Any], list[Any], list[Any]] | None:
         """Scores each fold's held-out rows with a model refit without them.
 
@@ -140,7 +146,7 @@ class Calibration(documentation.Documentation):
             selected: The selected trial, rebuilt for each fold; the budget
                 is checked before each fold.
             classes: The bundle's classes, in order (empty for regression).
-            entity_column: The entity column when calibration is entity-wise,
+            column: The entity column when calibration is entity-wise,
                 else None.
 
         Returns:
@@ -148,10 +154,10 @@ class Calibration(documentation.Documentation):
             in `classes` order), entities and, for regression, the fold
             models; None when the time budget ran out (recorded).
         """
-        held_labels: list[Any] = []
-        held_scores: list[Any] = []
-        held_entities: list[Any] = []
-        fold_models: list[Any] = []
+        labels: list[Any] = []
+        scores: list[Any] = []
+        entities: list[Any] = []
+        ensemble: list[Any] = []
         partition = board.get(profiling.Partition)
         task = partition.task
         split = partition.split
@@ -162,34 +168,36 @@ class Calibration(documentation.Documentation):
             board.services.spec.validation.seed,
             selected.params,
         )
-        for fit_positions, evaluate_positions in split.manifest.folds:
-            reason = cost.halt(board, selected, "conformal calibration")
+        for positions, heldout in split.manifest.folds:
+            reason = cost.Schedule(board=board).halt(
+                selected, "conformal calibration"
+            )
             if reason:
                 self.waive(board, reason)
                 return None
-            fit = numpy.asarray(fit_positions)
-            evaluate = numpy.asarray(evaluate_positions)
+            fit = numpy.asarray(positions)
+            evaluate = numpy.asarray(heldout)
             candidate = cast(
                 "scmle.contracts.models.Estimator", base.clone(template)
             ).fit(split.features.iloc[fit], split.target.iloc[fit])
             rows = split.features.iloc[evaluate]
-            held_labels.extend(split.target.iloc[evaluate])
-            if entity_column is not None:
-                held_entities.extend(rows[entity_column].astype(str))
+            labels.extend(split.target.iloc[evaluate])
+            if column is not None:
+                entities.extend(rows[column].astype(str))
             if task is tasks.Task.REGRESSION:
-                held_scores.extend(candidate.predict(rows))
-                fold_models.append(candidate)
+                scores.extend(candidate.predict(rows))
+                ensemble.append(candidate)
                 continue
             known = list(candidate.classes_)
             probabilities = candidate.predict_proba(rows)
-            held_scores.extend(
+            scores.extend(
                 [
                     probabilities[i, known.index(c)] if c in known else 0.0
                     for c in classes
                 ]
                 for i in range(len(rows))
             )
-        return held_labels, held_scores, held_entities, fold_models
+        return labels, scores, entities, ensemble
 
     def grouping(self, board: engine.Board) -> str | None:
         """Returns the group column when the charter's unit is a new entity.

@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 import dataclasses
+import logging
 from typing import Any
 from typing import ClassVar
 
@@ -31,11 +32,13 @@ from scmle.preparation import strategies
 from scmle.runtime import deadline
 import scmle.runtime.state
 
+logger = logging.getLogger(__name__)
+
 MANDATORY = "the evaluation needs it, so it runs anyway and cannot be stopped"
 """What `pacing.Watch.admit` records for a step that cannot be bounded."""
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, kw_only=True)
 class Exam(products.Derived):
     """The final model and its one test-set evaluation; never written.
 
@@ -96,123 +99,12 @@ class Exam(products.Derived):
         return {"evaluation": self.evaluation, "opened": bool(self.rows)}
 
 
-class Assessment(summary.Summary):
-    """Refits the frozen candidate and opens the locked test set once.
+class Refitting(summary.Summary):
+    """The final fit of the frozen candidate and its refit on every row.
 
-    The steps whose time scales with the data are bounded where they can
-    be, against the stage's end (the run's end less the packaging reserve,
-    `cost.hold`): the refit on every row runs in a served process killed at
-    that end, the development refit shipped in its place (`dispatch`);
-    pseudo-labelling is refused before it starts when its priced cost does
-    not fit (`relabel`); the serving measurement times fewer rows
-    (`cost.meter`); the diagnostics run under hard deadlines
-    (`summary.sweep`); the streamed pass (`relearn`) stops within one
-    batch of the stage's end, on record (`remedy.Remedy.relearn`). Two
-    cannot be bounded, because the evaluation needs them: the development
-    refit (priced when the trial was selected, `cost.affordable`) and
-    scoring the test rows (`measure`). Each runs to completion in this
-    process; one that starts priced past the stage's end is noted before it
-    starts (`pacing.Watch.admit`), and a late stage is noted when it ends
-    (`pacing.Watch.close`), so no overrun is silent.
+    Part of `Assessment`, which inherits these methods unchanged;
+    abstract, never run on its own.
     """
-
-    recorded: ClassVar[str] = "FinalEvaluationStage"
-    requires: ClassVar[tuple[type, ...]] = (selecting.Selection,)
-    makes: ClassVar[type[products.Product] | None] = Exam
-    state: ClassVar[scmle.runtime.state.Progress] = (
-        scmle.runtime.state.Progress.TESTING
-    )
-
-    def describe(self, board: engine.Board) -> str:
-        """Names the selected model.
-
-        Args:
-            board: The run's board, holding the selected trial.
-
-        Returns:
-            The text "final one-time test evaluation of" and the model name.
-        """
-        selected = products.require(
-            board.get(selecting.Choice).selected, "selected"
-        )
-        return f"final one-time test evaluation of {selected.model}"
-
-    def execute(self, board: engine.Board) -> Exam:
-        """Refits on all development data and evaluates on the test set.
-
-        A forecast is first backtested (`Examination.backtest`), blocking a
-        short panel before the test set is opened. Reuses the selection's
-        refit if there is one. Applies pseudo-labeling, streamed training,
-        the decision threshold and the fairness mitigation, registers the
-        coverage claim, then opens the locked rows once, after the selection
-        is frozen (`unlock`). The bundle's model is the choice refit on
-        every row (`ship`). Each step is timed; a stage ending past the
-        packaging reserve is noted (`pacing.Watch`).
-
-        Args:
-            board: The run's board; its journal records events and files.
-
-        Returns:
-            The final model, the test rows and the evaluation, with the
-            pseudo-labels, the remedy, the decision and the readings.
-        """
-        board.services.check()
-        watch = pacing.begin(
-            board,
-            self.recorded,
-            board.services.governor.until("finish") - cost.hold(board),
-        )
-        rolling = watch.run("backtest", self.backtest, board)
-        split = board.get(profiling.Partition).split
-        selected = products.require(
-            board.get(selecting.Choice).selected, "selected"
-        )
-        pipeline, pseudolabels = train(self, board, watch, selected)
-        pipeline, threshold = watch.run(
-            "choose", scoring.choose, board, pipeline
-        )
-        unmitigated = pipeline
-        pipeline, remedy = watch.run(
-            "mitigate", self.mitigate, board, selected, pipeline, threshold
-        )
-        claim = self.pledge(board)
-        rows = watch.run("unlock", self.unlock, board, threshold)
-        locked = split.test
-        remedy = self.corroborate(remedy, unmitigated, pipeline, *rows)
-        usage = watch.run("meter", cost.meter, board, pipeline, split.features)
-        watch.admit("measure", 0.0, f"it is unpriced; {MANDATORY}")
-        scores = watch.run("measure", self.measure, board, pipeline, *rows)
-        shipped, refit = watch.run(
-            "ship", self.ship, board, pipeline, rows, pseudolabels, watch.due
-        )
-        readings = watch.run("examine", self.examine, board, pipeline, *rows)
-        benefit = watch.run(
-            "appraise", scoring.appraise, board, pipeline, *rows, threshold
-        )
-        decision = examination.Decision(threshold, benefit, claim)
-        watch.run("decide", self.decide, board, pipeline, *rows, decision)
-        evaluation = watch.run(
-            "document",
-            self.document,
-            board,
-            pipeline,
-            rows,
-            scores,
-            (pseudolabels, remedy),
-            {"decision": threshold, "net_benefit": benefit},
-        )
-        watch.close()
-        evaluation.update(stamp(board, usage, locked, rolling, refit, readings))
-        return Exam(
-            evaluation,
-            pipeline,
-            shipped,
-            rows,
-            pseudolabels,
-            remedy,
-            decision,
-            readings,
-        )
 
     def refit(
         self,
@@ -265,9 +157,9 @@ class Assessment(summary.Summary):
         conservative estimate for the served model. The refit is skipped,
         on record, when a charter governs the run (its confirmatory claim
         is about the evaluated model itself), when training was streamed,
-        or when its priced cost would not end before `due` (`withhold`).
+        or when its priced cost would not end before `due` (`Order.withhold`).
         Under hard enforcement it runs in a served process killed at `due`
-        (`dispatch`); a refit cut off there is recorded the same way, and
+        (`Order.dispatch`); a refit cut off there is recorded the same way, and
         `evaluated` is shipped in its place.
 
         Args:
@@ -283,16 +175,16 @@ class Assessment(summary.Summary):
             The model to serve and the record of the refit (`refit`, the
             `rows` it was fitted on and the `reason` it was skipped).
         """
-        reason = withhold(board, len(rows[0]))
+        reason = Order.withhold(board, len(rows[0]))
         fitted = None
         if not reason:
-            fitted, reason = dispatch(
-                prepare(board, rows, pseudolabels),
+            fitted, reason = Order.prepare(board, rows, pseudolabels).dispatch(
                 due,
                 board.services.spec.resources,
-                lambda step, why: board.journal.forgo(step, why),  # noqa: PLW0108
+                board.journal.forgo,
             )
         if fitted is None:
+            logger.info("the refit on every row was not shipped")
             reason = f"{reason}; the development refit is shipped instead"
             board.journal.forgo("refit on every row", reason)
             return evaluated, {
@@ -302,6 +194,7 @@ class Assessment(summary.Summary):
             }
         count = len(board.get(profiling.Partition).split.features)
         count += len(rows[0])
+        logger.info("the model refit on all %d rows is shipped", count)
         board.journal.emit(
             "model.shipped",
             f"selected model refit on all {count} rows to serve",
@@ -312,6 +205,211 @@ class Assessment(summary.Summary):
             "rows": count,
             "reason": "",
         }
+
+    def train(
+        self,
+        board: engine.Board,
+        watch: pacing.Watch,
+        selected: experiments.Trial,
+    ) -> tuple[Any, examination.Pseudolabels]:
+        """The final fit: the development refit, pseudo-labels, streamed pass.
+
+        The development refit (when selection made none) cannot be bounded:
+        the evaluation needs the model, and the fit does not read the clock.
+        It is noted before it starts when priced past the stage's end. The
+        streamed pass reads the clock before each batch and stops within one
+        batch of the stage's end, on record (`remedy.Remedy.relearn`).
+        Pseudo-labelling reads the clock only before each fold of its
+        judgement, and its final self-training not at all, so the whole step
+        is priced (`cost.Schedule.labelcost`) and refused, on record, when it
+        would not end by the stage's end; the outcome is then that of a
+        judgement abandoned for time: no pseudo-labels.
+
+        Args:
+            board: The run's board.
+            watch: The stage's watch, which prices and times the steps.
+            selected: The selected trial.
+
+        Returns:
+            The pipeline to carry forward and the judgement's record.
+        """
+        if selected.identifier not in board.get(selecting.Choice).refits:
+            watch.admit(
+                "refit",
+                cost.Schedule(board=board).refitcost(selected),
+                MANDATORY,
+            )
+        task = board.get(profiling.Partition).task
+        pipeline = watch.run("refit", self.refit, board, selected, task)
+        pipeline, pseudolabels = self.relabel(board, watch, selected, pipeline)
+        return watch.run("relearn", self.relearn, board, pipeline), pseudolabels
+
+    def relabel(
+        self,
+        board: engine.Board,
+        watch: pacing.Watch,
+        selected: experiments.Trial,
+        pipeline: Any,
+    ) -> tuple[Any, examination.Pseudolabels]:
+        """Pseudo-labels the final fit when its priced cost fits the stage.
+
+        Args:
+            board: The run's board.
+            watch: The stage's watch, which prices and times the step.
+            selected: The selected trial.
+            pipeline: The fitted final model.
+
+        Returns:
+            The pipeline to carry forward and the judgement's record (see
+            `train`).
+        """
+        data = board.services.spec.data
+        unlabeled = board.get(labelling.Resolution).unlabeled
+        if (
+            data.unlabeled == "pseudo_label"
+            and unlabeled is not None
+            and watch.admit(
+                "pseudolabel",
+                cost.Schedule(board=board).labelcost(selected, len(unlabeled)),
+                "it is skipped; the final fit has no pseudo-labels",
+            )
+        ):
+            return pipeline, examination.Pseudolabels(
+                record={
+                    "unlabeled_rows": len(unlabeled),
+                    "confidence": data.confidence,
+                    "outcome": None,
+                    "used": False,
+                }
+            )
+        judged: tuple[Any, examination.Pseudolabels] = watch.run(
+            "pseudolabel", self.pseudolabel, board, selected, pipeline
+        )
+        return judged
+
+
+class Assessment(Refitting):
+    """Refits the frozen candidate and opens the locked test set once.
+
+    The steps whose time scales with the data are bounded where they can
+    be, against the stage's end (the run's end less the packaging reserve,
+    `cost.Schedule.hold`): the refit on every row runs in a served process
+    killed at that end, the development refit shipped in its place
+    (`Order.dispatch`); pseudo-labelling is refused before it starts when
+    its priced cost does not fit (`relabel`); the serving measurement times
+    fewer rows (`cost.Schedule.meter`); the diagnostics run under hard
+    deadlines (`summary.Summary.sweep`); the streamed pass (`relearn`) stops
+    within one batch of the stage's end, on record
+    (`remedy.Remedy.relearn`). Two cannot be bounded, because the evaluation
+    needs them: the development refit (priced when the trial was selected,
+    `cost.Schedule.affordable`) and scoring the test rows (`measure`). Each
+    runs to completion in this process; one that starts priced past the
+    stage's end is noted before it starts (`pacing.Watch.admit`), and a late
+    stage is noted when it ends (`pacing.Watch.close`), so no overrun is
+    silent.
+    """
+
+    recorded: ClassVar[str] = "FinalEvaluationStage"
+    requires: ClassVar[tuple[type, ...]] = (selecting.Selection,)
+    makes: ClassVar[type[products.Product] | None] = Exam
+    state: ClassVar[scmle.runtime.state.Progress] = (
+        scmle.runtime.state.Progress.TESTING
+    )
+
+    def describe(self, board: engine.Board) -> str:
+        """Names the selected model.
+
+        Args:
+            board: The run's board, holding the selected trial.
+
+        Returns:
+            The text "final one-time test evaluation of" and the model name.
+        """
+        selected = products.Product.require(
+            board.get(selecting.Choice).selected, "selected"
+        )
+        return f"final one-time test evaluation of {selected.model}"
+
+    def execute(self, board: engine.Board) -> Exam:
+        """Refits on all development data and evaluates on the test set.
+
+        A forecast is first backtested (`Examination.backtest`), blocking a
+        short panel before the test set is opened. Reuses the selection's
+        refit if there is one. Applies pseudo-labeling, streamed training,
+        the decision threshold and the fairness mitigation, registers the
+        coverage claim, then opens the locked rows once, after the selection
+        is frozen (`unlock`). The bundle's model is the choice refit on
+        every row (`ship`). Each step is timed; a stage ending past the
+        packaging reserve is noted (`pacing.Watch`).
+
+        Args:
+            board: The run's board; its journal records events and files.
+
+        Returns:
+            The final model, the test rows and the evaluation, with the
+            pseudo-labels, the remedy, the decision and the readings.
+        """
+        board.services.check()
+        schedule = cost.Schedule(board=board)
+        appraisal = scoring.Appraisal(board=board)
+        watch = pacing.Watch.begin(
+            board,
+            self.recorded,
+            board.services.governor.until("finish") - schedule.hold(),
+        )
+        rolling = watch.run("backtest", self.backtest, board)
+        split = board.get(profiling.Partition).split
+        selected = products.Product.require(
+            board.get(selecting.Choice).selected, "selected"
+        )
+        pipeline, pseudolabels = self.train(board, watch, selected)
+        pipeline, threshold = watch.run("choose", appraisal.choose, pipeline)
+        unmitigated = pipeline
+        pipeline, remedy = watch.run(
+            "mitigate", self.mitigate, board, selected, pipeline, threshold
+        )
+        claim = self.pledge(board)
+        rows = watch.run("unlock", self.unlock, board, threshold)
+        locked = split.test
+        remedy = self.corroborate(remedy, unmitigated, pipeline, *rows)
+        usage = watch.run("meter", schedule.meter, pipeline, split.features)
+        watch.admit("measure", 0.0, f"it is unpriced; {MANDATORY}")
+        scores = watch.run("measure", self.measure, board, pipeline, *rows)
+        shipped, refit = watch.run(
+            "ship", self.ship, board, pipeline, rows, pseudolabels, watch.due
+        )
+        readings = watch.run("examine", self.examine, board, pipeline, *rows)
+        benefit = watch.run(
+            "appraise", appraisal.appraise, pipeline, *rows, threshold
+        )
+        decision = examination.Decision(
+            threshold=threshold, benefit=benefit, claim=claim
+        )
+        watch.run("decide", self.decide, board, pipeline, *rows, decision)
+        evaluation = watch.run(
+            "document",
+            self.document,
+            board,
+            pipeline,
+            rows,
+            scores,
+            (pseudolabels, remedy),
+            {"decision": threshold, "net_benefit": benefit},
+        )
+        watch.close()
+        evaluation.update(
+            self.stamp(board, usage, locked, rolling, refit, readings)
+        )
+        return Exam(
+            evaluation=evaluation,
+            pipeline=pipeline,
+            shipped=shipped,
+            rows=rows,
+            pseudolabels=pseudolabels,
+            remedy=remedy,
+            decision=decision,
+            readings=readings,
+        )
 
     def unlock(
         self,
@@ -332,18 +430,16 @@ class Assessment(summary.Summary):
             The test features and labels.
         """
         split = board.get(profiling.Partition).split
-        selected = products.require(
-            board.get(selecting.Choice).selected, "selected"
-        )
+        binding = board.get(selecting.Choice).pin(decision)
         if not isinstance(split.test, custodian.Custodian):
             split.test = custodian.Custodian(
                 split.test,
                 journal.Journal.locate(board.services.workspace.directory),
             )
         locked = split.test
-        binding = scoring.pin(selected, decision)
         locked.bind(binding)
         features, target = locked.open(locked.mint(), binding)
+        logger.info("the locked test set is opened once")
         if (
             board.services.spec.data.weight == tasks.FAIRNESS_WEIGHT
             and tasks.FAIRNESS_WEIGHT not in features
@@ -361,8 +457,48 @@ class Assessment(summary.Summary):
         )
         return features, target
 
+    @staticmethod
+    def stamp(
+        board: engine.Board,
+        usage: Any,
+        locked: Any,
+        rolling: records.Layout | None,
+        refit: records.Layout,
+        readings: examination.Readings,
+    ) -> records.Layout:
+        """The evaluation record's entries after the decision.
 
-@dataclasses.dataclass(frozen=True)
+        The resource limits are read here, at the end of the final evaluation;
+        packaging reads them again at its own end (`packaging.Packaging`).
+
+        Args:
+            board: The run's board, holding the governor and the journal.
+            usage: The serving measurement (`cost.Schedule.meter`).
+            locked: The test rows' custodian, which knows if they were opened.
+            rolling: The forecast backtest's record, or None.
+            refit: The record of the refit on every row (`Assessment.ship`).
+            readings: The reference scores and diagnostic reports.
+
+        Returns:
+            The entries from `resources` to `reproducibility`, in order.
+        """
+        return {
+            "resources": usage.encode(),
+            "resource_limits": board.services.governor.report(),
+            "skipped_for_time": board.journal.skipped,
+            "test_set_opened": locked.opened,
+            "rolling": rolling,
+            "shipped": refit,
+            "diagnostics": sorted(readings.diagnostics),
+            "elapsed_seconds": board.services.elapsed(),
+            "reproducibility": (
+                "same seed/data/environment replays; threaded backends may "
+                "differ"
+            ),
+        }
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Order:
     """A refit on every row, as the served process receives it.
 
@@ -381,6 +517,169 @@ class Order:
     unlabeled: pandas.DataFrame | None = None
     confidence: float = 0.0
     selftrain: bool = False
+
+    def dispatch(
+        self,
+        due: float | None,
+        resources: Any,
+        forgo: Callable[[str, str], None],
+    ) -> tuple[Any, str]:
+        """Fits an order, killed at `due` under hard enforcement.
+
+        Under hard enforcement the order is sent once to a served process
+        (`deadline.Server`), over a pipe only this process holds, and the fit
+        runs there, killed once `due` passes, so it ends by `due` plus
+        `limits.SLACK_SECONDS` whatever the fit does; the fitted pipeline comes
+        back over that pipe. When the order cannot be served (it does not
+        pickle) it is fitted here, on record, bounded only by the price checked
+        before it (`Order.withhold`); under cooperative enforcement it is fitted
+        here.
+
+        Args:
+            due: Monotonic time it must end by (None = no limit).
+            resources: The run's resource limits (enforcement, memory, CPUs).
+            forgo: Records work done without its hard deadline.
+
+        Returns:
+            The fitted pipeline and "", or None and why it was cut off.
+        """
+        if resources.enforcement != "hard":
+            return Fitter().fit(self), ""
+        server = deadline.Server(
+            self, (Fitter(),), resources.memory, resources.cpu
+        )
+        try:
+            refused = server.ready(due)
+            if refused is not None:
+                forgo(
+                    "hard deadline of the refit on every row",
+                    f"{refused}; it ran in this process, bounded by its price "
+                    "only",
+                )
+                return Fitter().fit(self), ""
+            if server.process is None:
+                return None, (
+                    f"{deadline.CUT}: the served process was not ready by the "
+                    "refit's deadline"
+                )
+            try:
+                return server.call(0, "fit", {}, due), ""
+            except deadline.CutError as error:
+                # handled: returned as the reason; `ship` records it
+                return None, str(error)
+            except deadline.CallError as error:
+                # handled: the served fit raised or its model would not come
+                # back; fitted here, on record, so a real fault raises as it
+                # does under cooperative enforcement
+                forgo(
+                    "hard deadline of the refit on every row",
+                    f"the served refit failed ({error}); it ran in this "
+                    "process, bounded by its price only",
+                )
+                return Fitter().fit(self), ""
+        finally:
+            server.stop()
+
+    @classmethod
+    def prepare(
+        cls,
+        board: engine.Board,
+        rows: tuple[pandas.DataFrame, pandas.Series],
+        pseudolabels: examination.Pseudolabels,
+    ) -> "Order":
+        """The refit of the frozen choice on development and test rows.
+
+        Args:
+            board: The run's board, holding the split and the selection.
+            rows: The opened test rows and labels.
+            pseudolabels: The final fit's self-training judgement; the refit
+                self-trains again when the pseudo-labels were used.
+
+        Returns:
+            The order, with a new unfitted pipeline.
+        """
+        partition = board.get(profiling.Partition)
+        selected = products.Product.require(
+            board.get(selecting.Choice).selected, "selected"
+        )
+        features, target = cls.pool(partition.split, rows)
+        model = strategies.Strategy.lookup(selected.strategy).build(
+            partition.profile.plan,
+            board.services.registry.get(selected.model),
+            partition.task,
+            board.services.spec.validation.seed,
+            selected.params,
+            featurise=board.get(ingestion.Intake).kind.featurise,
+        )
+        return cls(
+            model=model,
+            features=features,
+            target=target,
+            unlabeled=board.get(labelling.Resolution).unlabeled,
+            confidence=board.services.spec.data.confidence,
+            selftrain=bool((pseudolabels.record or {}).get("used")),
+        )
+
+    @staticmethod
+    def withhold(board: engine.Board, tested: int) -> str | None:
+        """Why the selected model must not be refit on every row, or None.
+
+        Args:
+            board: The run's board, holding the split, selection and governor.
+            tested: Number of test rows the refit would add.
+
+        Returns:
+            The reason: a charter governs the run, training was streamed, or
+            the refit would not end before the packaging reserve.
+        """
+        if board.services.spec.charter is not None:
+            return "a charter governs the run"
+        if (
+            board.get(ingestion.Intake).stream is not None
+            and board.services.spec.data.training == "stream"
+        ):
+            return "training was streamed"
+        split = board.get(profiling.Partition).split
+        selected = products.Product.require(
+            board.get(selecting.Choice).selected, "selected"
+        )
+        developed = max(len(split.features), 1)
+        return board.services.governor.overdue(
+            cost.Schedule(board=board).refitcost(selected)
+            * (developed + tested)
+            / developed,
+            cost.Schedule(board=board).hold(),
+        )
+
+    @staticmethod
+    def pool(
+        split: Any, rows: tuple[pandas.DataFrame, pandas.Series]
+    ) -> tuple[pandas.DataFrame, pandas.Series]:
+        """Development and test rows together, in their ingested order.
+
+        Args:
+            split: The split, holding the development rows and the manifest.
+            rows: The opened test features and labels.
+
+        Returns:
+            Every row's features and labels, ordered by row id.
+        """
+        order = numpy.argsort(
+            numpy.concatenate([split.manifest.training, split.manifest.test]),
+            kind="stable",
+        )
+        parts = [split.features, rows[0], split.target, rows[1]]
+        parts = [part.copy(deep=False) for part in parts]
+        for part in parts:
+            # `pandas.concat` compares the parts' `attrs`, which fails when a
+            # user's frame keeps a Series there; the pooled rows need none.
+            part.attrs = {}
+        features = pandas.concat(parts[:2], ignore_index=True)
+        target = pandas.concat(parts[2:], ignore_index=True)
+        return (
+            features.iloc[order].reset_index(drop=True),
+            target.iloc[order].reset_index(drop=True),
+        )
 
 
 class Fitter:
@@ -401,284 +700,3 @@ class Fitter:
                 unlabeled=order.unlabeled, confidence=order.confidence
             ).selftrain(fitted, order.features, order.target)[0]
         return fitted
-
-
-def dispatch(
-    order: Order,
-    due: float | None,
-    resources: Any,
-    forgo: Callable[[str, str], None],
-) -> tuple[Any, str]:
-    """Fits an order, killed at `due` under hard enforcement.
-
-    Under hard enforcement the order is sent once to a served process
-    (`deadline.Server`), over a pipe only this process holds, and the fit
-    runs there, killed once `due` passes, so it ends by `due` plus
-    `limits.SLACK_SECONDS` whatever the fit does; the fitted pipeline comes
-    back over that pipe. When the order cannot be served (it does not
-    pickle) it is fitted here, on record, bounded only by the price checked
-    before it (`withhold`); under cooperative enforcement it is fitted
-    here.
-
-    Args:
-        order: The refit.
-        due: Monotonic time it must end by (None = no limit).
-        resources: The run's resource limits (enforcement, memory, CPUs).
-        forgo: Records work done without its hard deadline.
-
-    Returns:
-        The fitted pipeline and "", or None and why it was cut off.
-    """
-    if resources.enforcement != "hard":
-        return Fitter().fit(order), ""
-    server = deadline.Server(
-        order, (Fitter(),), resources.memory, resources.cpu
-    )
-    try:
-        refused = server.ready(due)
-        if refused is not None:
-            forgo(
-                "hard deadline of the refit on every row",
-                f"{refused}; it ran in this process, bounded by its price only",
-            )
-            return Fitter().fit(order), ""
-        if server.process is None:
-            return None, (
-                f"{deadline.CUT}: the served process was not ready by the "
-                "refit's deadline"
-            )
-        try:
-            return server.call(0, "fit", {}, due), ""
-        except deadline.CutError as error:
-            # handled: returned as the reason; `ship` records it
-            return None, str(error)
-        except deadline.CallError as error:
-            # handled: the served fit raised or its model would not come
-            # back; fitted here, on record, so a real fault raises as it
-            # does under cooperative enforcement
-            forgo(
-                "hard deadline of the refit on every row",
-                f"the served refit failed ({error}); it ran in this process, "
-                "bounded by its price only",
-            )
-            return Fitter().fit(order), ""
-    finally:
-        server.stop()
-
-
-def prepare(
-    board: engine.Board,
-    rows: tuple[pandas.DataFrame, pandas.Series],
-    pseudolabels: examination.Pseudolabels,
-) -> Order:
-    """The refit of the frozen choice on development and test rows.
-
-    Args:
-        board: The run's board, holding the split and the selection.
-        rows: The opened test rows and labels.
-        pseudolabels: The final fit's self-training judgement; the refit
-            self-trains again when the pseudo-labels were used.
-
-    Returns:
-        The order, with a new unfitted pipeline.
-    """
-    partition = board.get(profiling.Partition)
-    selected = products.require(
-        board.get(selecting.Choice).selected, "selected"
-    )
-    features, target = pool(partition.split, rows)
-    model = strategies.Strategy.lookup(selected.strategy).build(
-        partition.profile.plan,
-        board.services.registry.get(selected.model),
-        partition.task,
-        board.services.spec.validation.seed,
-        selected.params,
-        featurise=board.get(ingestion.Intake).kind.featurise,
-    )
-    return Order(
-        model,
-        features,
-        target,
-        board.get(labelling.Resolution).unlabeled,
-        board.services.spec.data.confidence,
-        bool((pseudolabels.record or {}).get("used")),
-    )
-
-
-def withhold(board: engine.Board, tested: int) -> str | None:
-    """Why the selected model must not be refit on every row, or None.
-
-    Args:
-        board: The run's board, holding the split, selection and governor.
-        tested: Number of test rows the refit would add.
-
-    Returns:
-        The reason: a charter governs the run, training was streamed, or
-        the refit would not end before the packaging reserve.
-    """
-    if board.services.spec.charter is not None:
-        return "a charter governs the run"
-    if (
-        board.get(ingestion.Intake).stream is not None
-        and board.services.spec.data.training == "stream"
-    ):
-        return "training was streamed"
-    split = board.get(profiling.Partition).split
-    selected = products.require(
-        board.get(selecting.Choice).selected, "selected"
-    )
-    developed = max(len(split.features), 1)
-    return board.services.governor.overdue(
-        cost.refitcost(board, selected) * (developed + tested) / developed,
-        cost.hold(board),
-    )
-
-
-def train(
-    stage: Assessment,
-    board: engine.Board,
-    watch: pacing.Watch,
-    selected: experiments.Trial,
-) -> tuple[Any, examination.Pseudolabels]:
-    """The final fit: the development refit, pseudo-labels, streamed pass.
-
-    The development refit (when selection made none) cannot be bounded:
-    the evaluation needs the model, and the fit does not read the clock.
-    It is noted before it starts when priced past the stage's end. The
-    streamed pass reads the clock before each batch and stops within one
-    batch of the stage's end, on record (`remedy.Remedy.relearn`).
-    Pseudo-labelling reads the clock only before each fold of its
-    judgement, and its final self-training not at all, so the whole step is
-    priced (`cost.labelcost`) and refused, on record, when it would not end
-    by the stage's end; the outcome is then that of a judgement abandoned
-    for time: no pseudo-labels.
-
-    Args:
-        stage: The final evaluation, whose methods run the steps.
-        board: The run's board.
-        watch: The stage's watch, which prices and times the steps.
-        selected: The selected trial.
-
-    Returns:
-        The pipeline to carry forward and the judgement's record.
-    """
-    if selected.identifier not in board.get(selecting.Choice).refits:
-        watch.admit("refit", cost.refitcost(board, selected), MANDATORY)
-    task = board.get(profiling.Partition).task
-    pipeline = watch.run("refit", stage.refit, board, selected, task)
-    pipeline, pseudolabels = relabel(stage, board, watch, selected, pipeline)
-    return watch.run("relearn", stage.relearn, board, pipeline), pseudolabels
-
-
-def relabel(
-    stage: Assessment,
-    board: engine.Board,
-    watch: pacing.Watch,
-    selected: experiments.Trial,
-    pipeline: Any,
-) -> tuple[Any, examination.Pseudolabels]:
-    """Pseudo-labels the final fit when its priced cost fits the stage.
-
-    Args:
-        stage: The final evaluation, whose `pseudolabel` runs the step.
-        board: The run's board.
-        watch: The stage's watch, which prices and times the step.
-        selected: The selected trial.
-        pipeline: The fitted final model.
-
-    Returns:
-        The pipeline to carry forward and the judgement's record (see
-        `train`).
-    """
-    data = board.services.spec.data
-    unlabeled = board.get(labelling.Resolution).unlabeled
-    if (
-        data.unlabeled == "pseudo_label"
-        and unlabeled is not None
-        and watch.admit(
-            "pseudolabel",
-            cost.labelcost(board, selected, len(unlabeled)),
-            "it is skipped; the final fit has no pseudo-labels",
-        )
-    ):
-        return pipeline, examination.Pseudolabels(
-            {
-                "unlabeled_rows": len(unlabeled),
-                "confidence": data.confidence,
-                "outcome": None,
-                "used": False,
-            }
-        )
-    judged: tuple[Any, examination.Pseudolabels] = watch.run(
-        "pseudolabel", stage.pseudolabel, board, selected, pipeline
-    )
-    return judged
-
-
-def stamp(
-    board: engine.Board,
-    usage: Any,
-    locked: Any,
-    rolling: records.Layout | None,
-    refit: records.Layout,
-    readings: examination.Readings,
-) -> records.Layout:
-    """The evaluation record's entries after the decision.
-
-    The resource limits are read here, at the end of the final evaluation;
-    packaging reads them again at its own end (`packaging.Packaging`).
-
-    Args:
-        board: The run's board, holding the governor and the journal.
-        usage: The serving measurement (`cost.meter`).
-        locked: The test rows' custodian, which knows if they were opened.
-        rolling: The forecast backtest's record, or None.
-        refit: The record of the refit on every row (`Assessment.ship`).
-        readings: The reference scores and diagnostic reports.
-
-    Returns:
-        The entries from `resources` to `reproducibility`, in order.
-    """
-    return {
-        "resources": usage.encode(),
-        "resource_limits": board.services.governor.report(),
-        "skipped_for_time": board.journal.skipped,
-        "test_set_opened": locked.opened,
-        "rolling": rolling,
-        "shipped": refit,
-        "diagnostics": sorted(readings.diagnostics),
-        "elapsed_seconds": board.services.elapsed(),
-        "reproducibility": (
-            "same seed/data/environment replays; threaded backends may differ"
-        ),
-    }
-
-
-def pool(
-    split: Any, rows: tuple[pandas.DataFrame, pandas.Series]
-) -> tuple[pandas.DataFrame, pandas.Series]:
-    """Development and test rows together, in their ingested order.
-
-    Args:
-        split: The split, holding the development rows and the manifest.
-        rows: The opened test features and labels.
-
-    Returns:
-        Every row's features and labels, ordered by row id.
-    """
-    order = numpy.argsort(
-        numpy.concatenate([split.manifest.training, split.manifest.test]),
-        kind="stable",
-    )
-    parts = [split.features, rows[0], split.target, rows[1]]
-    parts = [part.copy(deep=False) for part in parts]
-    for part in parts:
-        # `pandas.concat` compares the parts' `attrs`, which fails when a
-        # user's frame keeps a Series there; the pooled rows need none.
-        part.attrs = {}
-    features = pandas.concat(parts[:2], ignore_index=True)
-    target = pandas.concat(parts[2:], ignore_index=True)
-    return (
-        features.iloc[order].reset_index(drop=True),
-        target.iloc[order].reset_index(drop=True),
-    )

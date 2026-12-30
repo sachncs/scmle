@@ -26,13 +26,13 @@ There are two kinds, and every product is one of them:
   the stages after it can tell whether their inputs changed.
 
 Both kinds are digested by the canonical JSON of what they hold, measured
-durations and host readings left out (`untimed`), so two clean runs on the
+durations and host readings left out (`Canon.untimed`), so two clean runs on the
 same input name the same digests. A kept product with a field that has no
 JSON form (a fitted model) is digested by its pickled bytes instead. A
 reason a run gave for work it skipped to keep its time budget quotes the
 seconds it estimated and had left; a kept product keeps that message for
 its reports, but its digest holds only the message's wording with every
-figure masked (`settle`), so the digest names which work was skipped and
+figure masked (`Canon.settle`), so the digest names which work was skipped and
 why, not how loaded the host was.
 """
 
@@ -41,9 +41,12 @@ import dataclasses
 import hashlib
 import io
 import json
+import logging
 import pathlib
 import pickle  # nosec B403 -- for PicklingError only
 import re
+from typing import cast
+from typing import Protocol
 from typing import Self
 from typing import TypeVar
 
@@ -53,6 +56,8 @@ from scmle import durability
 from scmle import envelope
 from scmle.contracts import errors
 from scmle.contracts import signing
+
+logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
 TIMING = "seconds"
@@ -85,7 +90,7 @@ nothing: every stage record carries the configuration hash, and a record
 of another configuration is refused before any digest is compared
 (`archive.Archive.read`)."""
 FIGURE = re.compile(r"\d+(?:\.\d+)?")
-"""A number in a message: masked in the digest of a skip reason (`mask`).
+"""A number in a message: masked in the digest of a skip reason (`Canon.mask`).
 
 Not a tuned threshold: the figures a budget skip quotes (seconds needed,
 seconds left, seconds reserved, rows timed) are readings of the clock and
@@ -100,172 +105,187 @@ JSON = b"{"
 envelope starts with `envelope.MAGIC` instead."""
 
 
-def untimed(value: object) -> object:
-    """Drops measured durations and host readings, at any depth.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Canon:
+    """JSON-ready data as a product digests it.
 
-    A mapping entry goes when its key ends in `TIMING` or is one of
-    `READINGS`.
-
-    Args:
-        value: JSON-ready data.
-
-    Returns:
-        The data without measured durations or readings.
+    Attributes:
+        value: The JSON-ready data.
     """
-    if isinstance(value, dict):
-        return {
-            key: untimed(item)
-            for key, item in value.items()
-            if not str(key).endswith(TIMING) and str(key) not in READINGS
-        }
-    if isinstance(value, list | tuple):
-        return [untimed(item) for item in value]
-    return value
 
+    value: object
 
-def describe(value: object) -> object:
-    """The JSON form of a product field, as its own records write it.
+    def untimed(self) -> object:
+        """Drops measured durations and host readings, at any depth.
 
-    Args:
-        value: A field value.
+        A mapping entry goes when its key ends in `TIMING` or is one of
+        `READINGS`.
 
-    Returns:
-        JSON-ready data: `encode()` for a record type, the fields of a
-        dataclass, containers element by element, plain values as they
-        are.
-
-    Raises:
-        KindError: If some part has no JSON form (a fitted model, a
-            function).
-    """
-    if value is None or isinstance(value, bool | int | float | str):
+        Returns:
+            The data without measured durations or readings.
+        """
+        value = self.value
+        if isinstance(value, dict):
+            return {
+                key: Canon(value=item).untimed()
+                for key, item in value.items()
+                if not str(key).endswith(TIMING) and str(key) not in READINGS
+            }
+        if isinstance(value, list | tuple):
+            return [Canon(value=item).untimed() for item in value]
         return value
-    if isinstance(value, dict):
-        return {str(key): describe(item) for key, item in value.items()}
-    if isinstance(value, list | tuple):
-        return [describe(item) for item in value]
-    convert = getattr(value, "encode", None)
-    if callable(convert):
-        return describe(convert())
-    if dataclasses.is_dataclass(value) and not isinstance(value, type):
-        return {
-            field.name: describe(getattr(value, field.name))
-            for field in dataclasses.fields(value)
-        }
-    raise errors.KindError(f"{type(value).__name__} has no JSON form")
 
+    def digest(self) -> str:
+        """The digest of the data, durations and readings left out.
 
-def canonize(value: object) -> str:
-    """The digest of JSON-ready data, durations and readings left out.
-
-    Args:
-        value: JSON-ready data.
-
-    Returns:
-        The hex SHA-256 digest of its canonical JSON.
-    """
-    text = json.dumps(
-        untimed(value),
-        sort_keys=True,
-        separators=(",", ":"),
-        default=str,
-    )
-    return digest(text.encode("utf-8"))
-
-
-def mask(text: str) -> str:
-    """The stable code of a skip reason: its wording, figures masked.
-
-    Args:
-        text: The human message, such as "needs about 0.2 s but 0.0 s
-            remain before the run's end".
-
-    Returns:
-        The message with every number replaced by `MASK` ("needs about # s
-        but # s remain before the run's end").
-    """
-    return FIGURE.sub(MASK, text)
-
-
-def settle(value: object) -> object:
-    """Replaces every skip reason by its stable code (`mask`), at any depth.
-
-    A skip reason is the `reason` of a skipped-work entry (a mapping with
-    `work` and `reason`, as `journal.Journal.forgo` writes it) and the
-    `error` of a trial whose status is `SKIPPED`.
-
-    Args:
-        value: JSON-ready data.
-
-    Returns:
-        The data with each skip reason masked; everything else as it was.
-    """
-    if isinstance(value, list | tuple):
-        return [settle(item) for item in value]
-    if not isinstance(value, dict):
-        return value
-    settled = {key: settle(item) for key, item in value.items()}
-    reason = settled.get("reason")
-    if "work" in settled and isinstance(reason, str):
-        settled["reason"] = mask(reason)
-    error = settled.get("error")
-    if settled.get("status") == SKIPPED and isinstance(error, str):
-        settled["error"] = mask(error)
-    return settled
-
-
-def require(value: T | None, name: str) -> T:
-    """Returns a product field, failing loudly if its stage has not run.
-
-    Args:
-        value: The possibly unset field.
-        name: Field name used in the error message.
-
-    Returns:
-        `value`, narrowed to non-None.
-
-    Raises:
-        ScmleError: If the producing stage has not executed.
-    """
-    if value is None:
-        raise errors.ScmleError(
-            f"'{name}' is unavailable: its stage has not run yet"
+        Returns:
+            The hex SHA-256 digest of its canonical JSON.
+        """
+        text = json.dumps(
+            self.untimed(),
+            sort_keys=True,
+            separators=(",", ":"),
+            default=str,
         )
-    return value
+        return self.checksum(text.encode("utf-8"))
+
+    def settle(self) -> object:
+        """Replaces every skip reason by its stable code (`mask`), at any depth.
+
+        A skip reason is the `reason` of a skipped-work entry (a mapping with
+        `work` and `reason`, as `journal.Journal.forgo` writes it) and the
+        `error` of a trial whose status is `SKIPPED`.
+
+        Returns:
+            The data with each skip reason masked; everything else as it was.
+        """
+        value = self.value
+        if isinstance(value, list | tuple):
+            return [Canon(value=item).settle() for item in value]
+        if not isinstance(value, dict):
+            return value
+        settled = {
+            key: Canon(value=item).settle() for key, item in value.items()
+        }
+        reason = settled.get("reason")
+        if "work" in settled and isinstance(reason, str):
+            settled["reason"] = self.mask(reason)
+        error = settled.get("error")
+        if settled.get("status") == SKIPPED and isinstance(error, str):
+            settled["error"] = self.mask(error)
+        return settled
+
+    @classmethod
+    def describe(cls, value: object) -> object:
+        """The JSON form of a product field, as its own records write it.
+
+        Args:
+            value: A field value.
+
+        Returns:
+            JSON-ready data: `encode()` for a record type, the fields of a
+            dataclass, containers element by element, plain values as they
+            are.
+
+        Raises:
+            KindError: If some part has no JSON form (a fitted model, a
+                function).
+        """
+        if value is None or isinstance(value, bool | int | float | str):
+            return value
+        if isinstance(value, dict):
+            return {str(key): cls.describe(item) for key, item in value.items()}
+        if isinstance(value, list | tuple):
+            return [cls.describe(item) for item in value]
+        convert = getattr(value, "encode", None)
+        if callable(convert):
+            return cls.describe(convert())
+        if dataclasses.is_dataclass(value) and not isinstance(value, type):
+            return {
+                field.name: cls.describe(getattr(value, field.name))
+                for field in dataclasses.fields(value)
+            }
+        raise errors.KindError(f"{type(value).__name__} has no JSON form")
+
+    @staticmethod
+    def mask(text: str) -> str:
+        """The stable code of a skip reason: its wording, figures masked.
+
+        Args:
+            text: The human message, such as "needs about 0.2 s but 0.0 s
+                remain before the run's end".
+
+        Returns:
+            The message with every number replaced by `MASK` ("needs about #
+            s but # s remain before the run's end").
+        """
+        return FIGURE.sub(MASK, text)
+
+    @staticmethod
+    def checksum(payload: bytes) -> str:
+        """Hashes product bytes.
+
+        Args:
+            payload: The bytes.
+
+        Returns:
+            The hex SHA-256 digest.
+        """
+        return hashlib.sha256(payload).hexdigest()
 
 
-def digest(payload: bytes) -> str:
-    """Hashes product bytes.
+class Holder(Protocol):
+    """A board that holds products by type (`engine.Board`).
 
-    Args:
-        payload: The bytes.
-
-    Returns:
-        The hex SHA-256 digest.
+    Attributes:
+        made: The latest product of each type applied to the board.
     """
-    return hashlib.sha256(payload).hexdigest()
+
+    made: dict[type["Product"], "Product"]
 
 
 @dataclasses.dataclass(frozen=True)
 class Product(abc.ABC):
     """What one stage made; the board holds it by type."""
 
+    @staticmethod
+    def require(value: T | None, name: str) -> T:
+        """Returns a product field, failing loudly if its stage has not run.
+
+        Args:
+            value: The possibly unset field.
+            name: Field name used in the error message.
+
+        Returns:
+            `value`, narrowed to non-None.
+
+        Raises:
+            ScmleError: If the producing stage has not executed.
+        """
+        if value is None:
+            logger.debug("refusing to read %s before its stage ran", name)
+            raise errors.ScmleError(
+                f"'{name}' is unavailable: its stage has not run yet"
+            )
+        return value
+
     def apply(self, board: object) -> None:
         """Holds the product on the board, replacing one of the same type.
 
-        A board that keeps a `made` mapping (`engine.Board`) holds the
-        latest product of each type there, which is what a stage reading a
-        product (`get`) finds; on another board this does nothing. A
-        product whose stage also changes the run's services or journal (the
-        governor, the capabilities, the trials) sets them in its own
-        `apply`, so a restored product changes them as the stage did.
+        The board keeps the latest product of each type in its `made`
+        mapping (`engine.Board`, `Holder`), which is what a stage reading a
+        product (`get`) finds. A product whose stage also changes the run's
+        services or journal (the governor, the capabilities, the trials)
+        sets them in its own `apply`, so a restored product changes them as
+        the stage did.
 
         Args:
             board: The run's board.
+
+        Raises:
+            AttributeError: If the board keeps no `made` mapping.
         """
-        made = getattr(board, "made", None)
-        if isinstance(made, dict):
-            made[type(self)] = self
+        cast("Holder", board).made[type(self)] = self
 
     def close(self) -> None:  # noqa: B027 -- most products hold nothing open
         """Releases what the product holds open; most hold nothing.
@@ -311,7 +331,7 @@ class Kept(Product):
     """
 
     def summary(self) -> object:
-        """Every field in its JSON form (`describe`), by name.
+        """Every field in its JSON form (`Canon.describe`), by name.
 
         Returns:
             The fields; the digest leaves out durations and readings.
@@ -321,7 +341,7 @@ class Kept(Product):
                 digested by its pickled bytes.
         """
         return {
-            field.name: describe(getattr(self, field.name))
+            field.name: Canon.describe(getattr(self, field.name))
             for field in dataclasses.fields(self)
         }
 
@@ -380,13 +400,13 @@ class Kept(Product):
 
         Returns:
             The digest of the summary (durations and readings left out,
-            skip reasons masked by `settle`), else of `fallback`.
+            skip reasons masked by `Canon.settle`), else of `fallback`.
         """
         try:
-            return canonize(settle(self.summary()))
+            return Canon(value=Canon(value=self.summary()).settle()).digest()
         except errors.KindError:
             # handled: a fitted model has no JSON form; its bytes name it
-            return digest(fallback)
+            return Canon.checksum(fallback)
 
     def save(self, path: pathlib.Path) -> str | None:
         """Writes the product next to the stage record.
@@ -527,7 +547,7 @@ class Derived(Product):
             The digest of the canonical JSON of `summary`, durations and
             readings left out.
         """
-        return canonize(self.summary())
+        return Canon(value=self.summary()).digest()
 
     @classmethod
     def load(

@@ -31,21 +31,20 @@ from scmle.pipeline import pricing
 logger = logging.getLogger(__name__)
 
 SEVERE_IMBALANCE = 10.0
-# Most math-library (OpenMP, BLAS) threads preparation runs under; the
-# run's `resources.cpu` lowers it further, never raises it. Every cost model
-# that prices preparation (`pricing.Price.rest`, `label_noise.Budget.cost`,
-# `fingerprint.cost`, `planning.Shape.bound`) was fitted at OMP_NUM_THREADS=1,
-# yet a run without `cpu` profiled under every core: madelon and philippine
-# (C14) took 11.7 s and 16.1 s of a 30 s budget. Remeasured 2026-12-04
-# (`label_noise.Noise.contradict`, the costliest step, five repeats each, median
-# seconds at 1 / 2 / 4 / 12 threads, laptop of 12 cores at load average
-# 24-67): 572 x 500 4.2 / 11.8 / 10.8 / 7.8; 929 x 308 2.3 / 1.9 / 3.2 /
-# 13.6; 4,000 x 30 0.57 / 4.7 / 9.6 / -. One thread was fastest or within
-# the spread of the fastest on every shape: at the at most
-# `label_noise.MAX_ROWS` rows
-# preparation fits, the boosted model's per-feature binning dispatch and
-# the threads' contention cost more than they parallelize. Results do not
-# depend on the cap (the histogram sums run per feature, in order; checked
+# Most math-library (OpenMP, BLAS) threads preparation runs under; the run's
+# `resources.cpu` lowers it further, never raises it. Every cost model that
+# prices preparation (`pricing.Price.rest`, `label_noise.Budget.cost`,
+# `fingerprint.Shape.cost`, `planning.Shape.bound`) was fitted at
+# OMP_NUM_THREADS=1, yet a run without `cpu` profiled under every core: madelon
+# and philippine (C14) took 11.7 s and 16.1 s of a 30 s budget. Remeasured
+# 2026-12-04 (`label_noise.Noise.contradict`, the costliest step, five repeats
+# each, median seconds at 1 / 2 / 4 / 12 threads, laptop of 12 cores at load
+# average 24-67): 572 x 500 4.2 / 11.8 / 10.8 / 7.8; 929 x 308 2.3 / 1.9 / 3.2 /
+# 13.6; 4,000 x 30 0.57 / 4.7 / 9.6 / -. One thread was fastest or within the
+# spread of the fastest on every shape: at the at most `label_noise.MAX_ROWS`
+# rows preparation fits, the boosted model's per-feature binning dispatch and
+# the threads' contention cost more than they parallelize. Results do not depend
+# on the cap (the histogram sums run per feature, in order; checked
 # byte-identical by `tests/unit/test_prepare_threads.py`).
 THREADS = 1
 
@@ -349,8 +348,8 @@ class Profiler(Assay):
         frame: pandas.DataFrame,
         manifest: scmle.contracts.data.Manifest,
         task: tasks.Task,
-        read_seconds: float = 0.0,
-        total_rows: int | None = None,
+        seconds: float = 0.0,
+        total: int | None = None,
         counted: pandas.DataFrame | None = None,
     ) -> scmle.contracts.data.Portrait:
         """Profiles the dataset.
@@ -363,8 +362,8 @@ class Profiler(Assay):
                 locked test rows must not influence any statistic).
             manifest: Identity of the whole dataset.
             task: Resolved task type.
-            read_seconds: Time spent reading the data (operational cost).
-            total_rows: Rows in the whole dataset when `frame` is a subset.
+            seconds: Time spent reading the data (operational cost).
+            total: Rows in the whole dataset when `frame` is a subset.
             counted: Every row the split saw (development and test), whose
                 records the leakage screen's duplication test counts, so a
                 copy and its source on opposite sides of the split are seen
@@ -381,9 +380,7 @@ class Profiler(Assay):
         with threadpoolctl.threadpool_limits(
             limits=self.cap(self.spec.resources.cpu)
         ):
-            return self.portray(
-                frame, manifest, task, read_seconds, total_rows, counted
-            )
+            return self.portray(frame, manifest, task, seconds, total, counted)
 
     def draft(
         self,
@@ -439,8 +436,8 @@ class Profiler(Assay):
         frame: pandas.DataFrame,
         manifest: scmle.contracts.data.Manifest,
         task: tasks.Task,
-        read_seconds: float,
-        total_rows: int | None,
+        seconds: float,
+        total: int | None,
         counted: pandas.DataFrame | None = None,
     ) -> scmle.contracts.data.Portrait:
         """Profiles the dataset under the thread cap `profile` applies.
@@ -449,8 +446,8 @@ class Profiler(Assay):
             frame: The rows to profile.
             manifest: Identity of the whole dataset.
             task: Resolved task type.
-            read_seconds: Time spent reading the data.
-            total_rows: Rows in the whole dataset when `frame` is a subset.
+            seconds: Time spent reading the data.
+            total: Rows in the whole dataset when `frame` is a subset.
             counted: Every row the split saw, as `profile` describes.
 
         Returns:
@@ -482,35 +479,35 @@ class Profiler(Assay):
         quality += notes
         self.describe(frame, statistics, features, task)
         screened = usable + features["datetime"] + features["text"]
-        report = self.sieve(frame, screened, task, total_rows, counted)
+        report = self.sieve(frame, screened, task, total, counted)
         risks, notes = self.expose(report)
         quality += notes
-        target_summary, target_risks = self.summarize(target, task)
-        base_plan = self.draft(target, features, statistics, dropped)
-        dataset_statistics = fingerprint.imprint(
-            frame,
-            self.spec,
-            task,
-            base_plan,
-            statistics,
+        summary, hazards = self.summarize(target, task)
+        drafted = self.draft(target, features, statistics, dropped)
+        overview = fingerprint.Fingerprint(
+            frame=frame,
+            spec=self.spec,
+            task=task,
+            plan=drafted,
+            statistics=statistics,
+        ).imprint(
             self.count(frame),
-            read_seconds,
+            seconds,
             len(risks),
-            total_rows,
+            total,
             self.spec.resources.budget * fingerprint.SHARE,
         )
-        difficulty = dataset_statistics["ml_difficulty"]
-        if difficulty.get("skipped"):
+        if (difficulty := overview["ml_difficulty"]).get("skipped"):
             quality.append(f"ml_difficulty skipped: {difficulty['reason']}")
-        feature_plan = self.extend(base_plan, derived, stamps, gaps)
+        plan = self.extend(drafted, derived, stamps, gaps)
         return scmle.contracts.data.Portrait(
             manifest=manifest,
             statistics=statistics,
             quality=tuple(quality),
-            risks=tuple(risks + target_risks),
-            summary=target_summary,
-            plan=feature_plan,
-            overview=dataset_statistics,
+            risks=tuple(risks + hazards),
+            summary=summary,
+            plan=plan,
+            overview=overview,
             missingness=tuple(f.encode() for f in gaps),
             leakage={} if report is None else report.encode(),
         )

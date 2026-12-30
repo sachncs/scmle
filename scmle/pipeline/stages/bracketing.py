@@ -1,6 +1,7 @@
 """Quantile brackets and interval coverage of the package."""
 
 import dataclasses
+import logging
 from typing import Any
 
 import numpy
@@ -25,8 +26,10 @@ from scmle.pipeline.stages import scoring
 from scmle.pipeline.stages import selecting
 from scmle.preparation import preprocessing
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Uncertainty:
     """The bundle's uncertainty evidence and its coverage on the test rows.
 
@@ -92,6 +95,7 @@ class Bracketing(diagnosis.Diagnosis):
         pending = board.get(selecting.Choice).ledger
         if pending is None:
             return
+        logger.info("opening the confirmation set once the bundle is frozen")
         task = board.get(profiling.Partition).task
         claim = board.get(examination.Decision).claim
         runner = None
@@ -128,38 +132,29 @@ class Bracketing(diagnosis.Diagnosis):
         task = partition.task
         if task is not tasks.Task.REGRESSION:
             return None
-        selected = products.require(
+        selected = products.Product.require(
             board.get(selecting.Choice).selected, "selected"
         )
-        if cost.halt(board, selected, "quantile intervals"):
+        if cost.Schedule(board=board).halt(selected, "quantile intervals"):
             return None
         split = partition.split
-        plan = partition.profile.plan
-        adapter = board.services.registry.get("hist_gradient_boosting")
-        seed = board.services.spec.validation.seed
-
-        def build(level: float) -> Any:
-            return preprocessing.Candidate(plan=plan).instantiate(
-                adapter,
-                task,
-                seed,
-                {"loss": "quantile", "quantile": level},
-                featurise=board.get(ingestion.Intake).kind.featurise,
-            )
-
         observed: list[float] = []
         lows: list[float] = []
         highs: list[float] = []
-        for fit_positions, evaluate_positions in split.manifest.folds:
-            if cost.halt(board, selected, "quantile intervals"):
+        for positions, held in split.manifest.folds:
+            if cost.Schedule(board=board).halt(selected, "quantile intervals"):
                 return None
-            fit = numpy.asarray(fit_positions)
-            evaluate = numpy.asarray(evaluate_positions)
-            train_x = split.features.iloc[fit]
-            train_y = split.target.iloc[fit]
+            fit = numpy.asarray(positions)
+            evaluate = numpy.asarray(held)
+            features = split.features.iloc[fit]
+            target = split.target.iloc[fit]
             low, high = quantile.Quantiles(
-                lower=build(quantile.LOWER_LEVEL).fit(train_x, train_y),
-                upper=build(quantile.UPPER_LEVEL).fit(train_x, train_y),
+                lower=self.quantify(board, quantile.LOWER_LEVEL).fit(
+                    features, target
+                ),
+                upper=self.quantify(board, quantile.UPPER_LEVEL).fit(
+                    features, target
+                ),
             ).corridor(split.features.iloc[evaluate])
             observed.extend(split.target.iloc[evaluate])
             lows.extend(low)
@@ -167,9 +162,32 @@ class Bracketing(diagnosis.Diagnosis):
         if len(observed) < conformal.MIN_CALIBRATION_ROWS:
             return None
         return quantile.Intervals(
-            lower=build(quantile.LOWER_LEVEL).fit(split.features, split.target),
-            upper=build(quantile.UPPER_LEVEL).fit(split.features, split.target),
+            lower=self.quantify(board, quantile.LOWER_LEVEL).fit(
+                split.features, split.target
+            ),
+            upper=self.quantify(board, quantile.UPPER_LEVEL).fit(
+                split.features, split.target
+            ),
             band=quantile.Band.calibrate(observed, lows, highs),
+        )
+
+    def quantify(self, board: engine.Board, level: float) -> Any:
+        """Builds an unfitted boosted quantile model on the standard plan.
+
+        Args:
+            board: The run's board, holding the plan, task and registry.
+            level: The quantile the model predicts.
+
+        Returns:
+            The unfitted pipeline.
+        """
+        partition = board.get(profiling.Partition)
+        return preprocessing.Candidate(plan=partition.profile.plan).instantiate(
+            board.services.registry.get("hist_gradient_boosting"),
+            partition.task,
+            board.services.spec.validation.seed,
+            {"loss": "quantile", "quantile": level},
+            featurise=board.get(ingestion.Intake).kind.featurise,
         )
 
     def gauge(
@@ -182,10 +200,10 @@ class Bracketing(diagnosis.Diagnosis):
         Measures nothing without held-out test rows, or, on record, when
         the measurement (`cost.GAUGE_COLUMN` per feature column: the
         bundle validates every column of the rows it predicts) would not
-        end with the certification still to come left (`cost.seal`). The
-        quantile coverage curve is measured when the bundle has quantile
-        models; the coverage report, when one is measured, is written with
-        its event.
+        end with the certification still to come left
+        (`cost.Schedule.seal`). The quantile coverage curve is measured when
+        the bundle has quantile models; the coverage report, when one is
+        measured, is written with its event.
 
         Args:
             board: The run's board, holding the test rows and the claim.
@@ -195,17 +213,18 @@ class Bracketing(diagnosis.Diagnosis):
         Returns:
             The bundle's uncertainty evidence with what was measured.
         """
+        bare = Uncertainty(conformal=bundle.conformal, quantile=bundle.quantile)
         rows = board.get(assessment.Exam).rows
         if rows is None:
-            return Uncertainty(bundle.conformal, bundle.quantile)
+            return bare
         held = bundle.conformal is not None or bundle.quantile is not None
         reason = held and board.services.governor.overdue(
-            cost.GAUGE_COLUMN * cost.width(board),
-            cost.seal(board, built=True),
+            cost.GAUGE_COLUMN * cost.Schedule(board=board).width(),
+            cost.Schedule(board=board).seal(built=True),
         )
         if reason:
             board.journal.forgo("coverage measurement", reason)
-            return Uncertainty(bundle.conformal, bundle.quantile)
+            return bare
         curve = (
             bundle.quantile.covering(*rows, scoring.COVERAGE_LEVELS)
             if bundle.quantile is not None
@@ -216,17 +235,17 @@ class Bracketing(diagnosis.Diagnosis):
         # quantiles of the development rows, any other keeps its values as
         # text, and a column the rows lack maps to None.
         split = board.get(profiling.Partition).split
-        test_features = rows[0]
+        released = rows[0]
         slices = {
             column: (
                 coverage_slices.Column(
-                    values=test_features[column],
+                    values=released[column],
                     reference=split.features.get(column),
                 ).bucket()
-                if column in test_features.columns
+                if column in released.columns
                 else None
             )
-            for column in scoring.slicers(board)
+            for column in scoring.Appraisal(board=board).slicers()
         }
         measured = coverage_run.Served.report(
             bundle,
@@ -244,4 +263,4 @@ class Bracketing(diagnosis.Diagnosis):
                 ("coverage_report.json",),
                 {"methods": sorted(measured["methods"])},
             )
-        return Uncertainty(bundle.conformal, bundle.quantile, curve, measured)
+        return dataclasses.replace(bare, curve=curve, report=measured)

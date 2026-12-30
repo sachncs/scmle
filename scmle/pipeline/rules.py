@@ -9,14 +9,18 @@ and the `Planner` that applies it.
 import abc
 from collections.abc import Callable
 import dataclasses
+import logging
 
 from scmle.contracts import data
 from scmle.contracts import experiments
 from scmle.contracts import models
 from scmle.contracts import tasks
+import scmle.contracts.models
 from scmle.models.sklearn import classical
 from scmle.pipeline import pricing
 from scmle.runtime import budget
+
+logger = logging.getLogger(__name__)
 
 EXPENSIVE_COST = 3
 FAST_EXCEPTIONS = frozenset(
@@ -31,7 +35,7 @@ FAST_EXCEPTIONS = frozenset(
 """Boosted learners cheap enough to keep on a tight budget, one per task."""
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Situation:
     """Facts available to planning rules.
 
@@ -53,83 +57,74 @@ class Situation:
     history: tuple[experiments.Precedent, ...] = ()
     cost: Callable[[int, int, int, float], float] = pricing.Price.estimate
 
+    def shape(self) -> tuple[int, int, int]:
+        """Returns the profiled table's shape the cost models read.
 
-def shape(context: Situation) -> tuple[int, int, int]:
-    """Returns the profiled table's shape the cost models read.
+        Returns:
+            Development rows, feature columns and target classes (0 when the
+            profile counts none).
+        """
+        rows = self.profile.manifest.rows
+        columns = len(self.profile.plan.features)
+        classes = int(self.profile.summary.get("n_classes", 0) or 0)
+        return rows, columns, classes
 
-    Args:
-        context: Planning facts.
+    def window(self) -> float:
+        """Estimates the trial window of a run on the profiled table.
 
-    Returns:
-        Development rows, feature columns and target classes (0 when the
-        profile counts none).
-    """
-    rows = context.profile.manifest.rows
-    columns = len(context.profile.plan.features)
-    classes = int(context.profile.summary.get("n_classes", 0) or 0)
-    return rows, columns, classes
+        Returns:
+            The budget less the preparation estimate and the post-training
+            reserve (`budget.Shape.reservation`), never below zero.
+        """
+        rows, columns, classes = self.shape()
+        seconds = self.spec.resources.budget
+        table = budget.Shape(rows=rows, columns=columns, classes=classes)
+        held = sum(table.reservation(seconds).values())
+        prepared = self.cost(rows, columns, classes, seconds)
+        return max(seconds - prepared - held, 0.0)
 
+    @staticmethod
+    def committee(rows: int, columns: int, classes: int) -> int:
+        """Fits per default boosted model on a table of `rows` x `columns`.
 
-def window(context: Situation) -> float:
-    """Estimates the trial window of a run on the profiled table.
+        `classical.Boosted` averages `Boosted.convene` fits of the labels it
+        trains on; a cross-validated trial trains on the `(FOLDS - 1) /
+        FOLDS` of the rows outside one fold. The regressor fits once.
 
-    Args:
-        context: Planning facts.
+        Args:
+            rows: Development rows.
+            columns: Feature columns.
+            classes: Target classes (0 for regression).
 
-    Returns:
-        The budget less the preparation estimate and the post-training
-        reserve (`budget.Shape.reservation`), never below zero.
-    """
-    rows, columns, classes = shape(context)
-    seconds = context.spec.resources.budget
-    table = budget.Shape(rows=rows, columns=columns, classes=classes)
-    held = sum(table.reservation(seconds).values())
-    prepared = context.cost(rows, columns, classes, seconds)
-    return max(seconds - prepared - held, 0.0)
+        Returns:
+            `classical.Boosted.convene` of a fold's fit for a classifier,
+            else 1.
+        """
+        if not classes:
+            return 1
+        fold = rows * (budget.FOLDS - 1) // budget.FOLDS
+        return classical.Boosted.convene(fold, columns, classes)
 
+    def outlasts(self, adapter: scmle.contracts.models.Model) -> bool:
+        """Whether a boosted learner's default trial would outlast the window.
 
-def committee(rows: int, columns: int, classes: int) -> int:
-    """Fits per default boosted model on a table of `rows` x `columns`.
+        Such a trial is killed when the window closes and leaves no model, so
+        on a wide table under a tight budget the cheaper learners run first.
 
-    `classical.Boosted` averages `Boosted.convene` fits of the labels it
-    trains on; a cross-validated trial trains on the `(FOLDS - 1) / FOLDS`
-    of the rows outside one fold. The regressor fits once.
+        Args:
+            adapter: A candidate.
 
-    Args:
-        rows: Development rows.
-        columns: Feature columns.
-        classes: Target classes (0 for regression).
-
-    Returns:
-        `classical.Boosted.convene` of a fold's fit for a classifier, else 1.
-    """
-    if not classes:
-        return 1
-    fold = rows * (budget.FOLDS - 1) // budget.FOLDS
-    return classical.Boosted.convene(fold, columns, classes)
-
-
-def outlasts(context: Situation, adapter: models.Model) -> bool:
-    """Whether a boosted learner's default trial would outlast the window.
-
-    Such a trial is killed when the window closes and leaves no model, so on
-    a wide table under a tight budget the cheaper learners run first.
-
-    Args:
-        context: Planning facts.
-        adapter: A candidate.
-
-    Returns:
-        True for a learner of `FAST_EXCEPTIONS` whose estimated default
-        trial (`budget.Shape.boosted`) is longer than the trial window
-        (`window`).
-    """
-    if adapter.name not in FAST_EXCEPTIONS:
-        return False
-    rows, columns, classes = shape(context)
-    members = committee(rows, columns, classes)
-    table = budget.Shape(rows=rows, columns=columns, classes=classes)
-    return table.boosted(members) > window(context)
+        Returns:
+            True for a learner of `FAST_EXCEPTIONS` whose estimated default
+            trial (`budget.Shape.boosted`) is longer than the trial window
+            (`window`).
+        """
+        if adapter.name not in FAST_EXCEPTIONS:
+            return False
+        rows, columns, classes = self.shape()
+        members = self.committee(rows, columns, classes)
+        table = budget.Shape(rows=rows, columns=columns, classes=classes)
+        return table.boosted(members) > self.window()
 
 
 class Refiner(abc.ABC):
@@ -185,10 +180,10 @@ class Memory(Refiner):
         rows = context.profile.manifest.rows
         width = max(len(context.profile.plan.features), 1)
         limit = context.spec.resources.memory
-        base_gb = rows * width * 8 / 1024**3
+        base = rows * width * 8 / 1024**3
         kept = []
         for adapter in candidates:
-            estimate = base_gb * adapter.capabilities.factor
+            estimate = base * adapter.capabilities.factor
             if estimate > limit:
                 decisions.append(
                     experiments.Decision(
@@ -228,9 +223,9 @@ class Budget(Refiner):
             then the `FAST_EXCEPTIONS` and then the rest in their order, so a
             trial window that closes early skips a weak model, not the
             boosted learner. A boosted learner that would outlast the whole
-            window (`outlasts`) goes last instead, after the linear learners
-            (the trial `budget.Shape.cheapest` bounds) and the rest by cost,
-            so the window holds an honest model first.
+            window (`Situation.outlasts`) goes last instead, after the linear
+            learners (the trial `budget.Shape.cheapest` bounds) and the rest
+            by cost, so the window holds an honest model first.
         """
         if not context.spec.brief:
             return candidates
@@ -262,7 +257,7 @@ class Budget(Refiner):
             else:
                 kept.append(adapter)
         first = [a for a in kept if a.family == "baseline"]
-        late = [a for a in kept if outlasts(context, a)]
+        late = [a for a in kept if context.outlasts(a)]
         first += [
             a for a in kept if a.name in FAST_EXCEPTIONS and a not in late
         ]
@@ -275,7 +270,7 @@ class Budget(Refiner):
                     action=experiments.Edict.INCLUDE,
                     reason=(
                         f"{', '.join(a.name for a in late)} would outlast the "
-                        f"{window(context):.1f} s trial window on "
+                        f"{context.window():.1f} s trial window on "
                         f"{len(context.profile.plan.features)} columns; the "
                         "cheaper learners run first"
                     ),
@@ -410,7 +405,7 @@ class Cardinality(Refiner):
             if a.capabilities.categorical
             and a.nominals([0])
             and a.family != "baseline"
-            and not (context.spec.brief and outlasts(context, a))
+            and not (context.spec.brief and context.outlasts(a))
         ]
         if native:
             decisions.append(
@@ -433,10 +428,9 @@ class Cardinality(Refiner):
                     reason="no compatible model handles categoricals natively",
                 )
             )
-        strategies_spec = context.spec.effective()
+        strategies = context.spec.effective()
         enabled = (
-            "target_encoding" in strategies_spec.names
-            and strategies_spec.leaders > 0
+            "target_encoding" in strategies.names and strategies.leaders > 0
         )
         decisions.append(
             experiments.Decision(

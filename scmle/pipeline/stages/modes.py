@@ -66,7 +66,7 @@ OPENING = "opening"
 DECISION = "decision"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Budget:
     """The levels and declared horizons a mode builds its streams from.
 
@@ -177,14 +177,27 @@ class Book:
 class Mode(abc.ABC):
     """One ledger mode: its decision streams and its exploration ledger.
 
+    Every subclass registers itself under its `name`, in definition order.
+
     Attributes:
         name: The setting's value (`Config.mode`).
         exploration: The exploration rule the mode imposes, or None to keep
             the rule the specification or the charter names.
+        kinds: Every registered mode class, by name.
     """
 
     name: ClassVar[str]
     exploration: ClassVar[str | None] = None
+    kinds: ClassVar[dict[str, type["Mode"]]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a mode under its name.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        Mode.kinds[cls.name] = cls
 
     @classmethod
     def choose(cls, name: str) -> "Mode":
@@ -199,10 +212,12 @@ class Mode(abc.ABC):
         Raises:
             ConfigError: If no mode has that name.
         """
-        kind = MODES.get(name)
+        kind = Mode.kinds.get(name)
         if kind is None:
+            logger.debug("refusing the unknown ledger mode %r", name)
             raise errors.ConfigError(
-                f"the ledger mode must be one of {tuple(MODES)}, not {name!r}"
+                f"the ledger mode must be one of {tuple(Mode.kinds)}, not "
+                f"{name!r}"
             )
         return kind()
 
@@ -367,9 +382,127 @@ class Full(Mode):
         )
 
 
-MODES: Mapping[str, type[Mode]] = {
-    kind.name: kind for kind in (Off, Decisions, Promotion, Full)
-}
+class Row:
+    """One kind of account row, replayed into the account that reads it.
+
+    Every subclass registers itself under its `kind`; a row of a kind no
+    subclass names changes nothing when it is replayed.
+
+    Attributes:
+        kind: The row's ``kind`` field.
+        kinds: Every registered row class, by kind.
+    """
+
+    kind: ClassVar[str] = ""
+    kinds: ClassVar[dict[str, type["Row"]]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a row kind.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        Row.kinds[cls.kind] = cls
+
+    @classmethod
+    def pick(cls, kind: object) -> "Row":
+        """Builds the row of a stored kind.
+
+        Args:
+            kind: The stored row's ``kind`` field.
+
+        Returns:
+            The registered row of that kind, or a base row that replays
+            nothing.
+        """
+        found = Row.kinds.get(kind) if isinstance(kind, str) else None
+        return (found or Row)()
+
+    def replay(  # handled: a row of an unregistered kind changes nothing
+        self,
+        account: "Account",
+        body: Any,
+    ) -> None:
+        """Replays the row's content into the account.
+
+        Args:
+            account: The account being read.
+            body: The row's content.
+        """
+
+
+class Open(Row):
+    """The first row: the mode and the budget the account was opened under."""
+
+    kind = OPEN
+
+    def replay(self, account: "Account", body: Any) -> None:
+        """Checks that the account is read under its own mode and budget.
+
+        Args:
+            account: The account being read.
+            body: The ``open`` row's content.
+
+        Raises:
+            LedgerError: If the account was opened under another mode or
+                budget (logged).
+        """
+        if body == account.header():
+            return
+        logger.error(
+            "refusing the account %s: it was opened as %s, not %s",
+            account.path,
+            body,
+            account.header(),
+        )
+        raise records.LedgerError(
+            f"the account {account.path} was opened under mode and budget "
+            f"{body}; another mode or budget cannot restore its level"
+        )
+
+
+class Opening(Row):
+    """A confirmation fold opened for a frozen candidate."""
+
+    kind = OPENING
+
+    def replay(self, account: "Account", body: Any) -> None:
+        """Records the fold as opened for its candidate.
+
+        Args:
+            account: The account being read.
+            body: The ``opening`` row's content.
+        """
+        account.opened[str(body["fold"])] = str(body["candidate"])
+
+
+class Decision(Row):
+    """A decision decided in the mode's streams."""
+
+    kind = DECISION
+
+    def replay(self, account: "Account", body: Any) -> None:
+        """Replays a stored decision through the account's streams.
+
+        Args:
+            account: The account being read.
+            body: The ``decision`` row's content.
+
+        Raises:
+            LedgerError: If the replayed status or level differs.
+        """
+        evidence = online_fdr.Evidence(**body["evidence"])
+        verdict = account.book.decide(str(body["kind"]), evidence)
+        replayed = (verdict.status, str(verdict.step.level))
+        if replayed != (body["status"], body["level"]):
+            raise records.LedgerError(
+                f"the account {account.path} replays a decision as "
+                f"{replayed}, not as stored ({body['status']}, "
+                f"{body['level']})"
+            )
+        if body.get("fold") is not None:
+            account.decided.add(str(body["fold"]))
 
 
 class Account:
@@ -519,42 +652,8 @@ class Account:
             raise records.LedgerError(
                 f"the account {self.path} must start with one 'open' row"
             )
-        if kind == OPEN and body != self.header():
-            logger.error(
-                "refusing the account %s: it was opened as %s, not %s",
-                self.path,
-                body,
-                self.header(),
-            )
-            raise records.LedgerError(
-                f"the account {self.path} was opened under mode and budget "
-                f"{body}; another mode or budget cannot restore its level"
-            )
-        if kind == OPENING:
-            self.opened[str(body["fold"])] = str(body["candidate"])
-        if kind == DECISION:
-            self.replay(body)
+        Row.pick(kind).replay(self, body)
         self.rows.append(dict(row))
-
-    def replay(self, body: Mapping[str, Any]) -> None:
-        """Replays a stored decision through the streams.
-
-        Args:
-            body: The ``decision`` row's content.
-
-        Raises:
-            LedgerError: If the replayed status or level differs.
-        """
-        evidence = online_fdr.Evidence(**body["evidence"])
-        verdict = self.book.decide(str(body["kind"]), evidence)
-        replayed = (verdict.status, str(verdict.step.level))
-        if replayed != (body["status"], body["level"]):
-            raise records.LedgerError(
-                f"the account {self.path} replays a decision as {replayed}, "
-                f"not as stored ({body['status']}, {body['level']})"
-            )
-        if body.get("fold") is not None:
-            self.decided.add(str(body["fold"]))
 
     def decide(
         self,

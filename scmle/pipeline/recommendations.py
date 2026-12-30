@@ -7,8 +7,10 @@ They are advice, never automatic actions.
 
 import abc
 import dataclasses
+import inspect
 import logging
 from typing import Any
+from typing import ClassVar
 
 from scmle.contracts import data
 from scmle.contracts import tasks
@@ -21,7 +23,7 @@ DUPLICATE_SHARE = 0.10
 SEVERE_IMBALANCE = 10.0
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Recommendation:
     """One piece of advice.
 
@@ -45,7 +47,59 @@ class Recommendation:
 
 
 class Advisor(abc.ABC):
-    """Produces recommendations from one aspect of the profile."""
+    """Produces recommendations from one aspect of the profile.
+
+    Every concrete subclass registers itself in definition order, which is
+    the order its advice is collected in (`ruleset`).
+
+    Attributes:
+        rules: Every registered rule class, in definition order.
+    """
+
+    rules: ClassVar[list[type["Advisor"]]] = []
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a concrete rule.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        if not inspect.isabstract(cls):
+            Advisor.rules.append(cls)
+
+    @classmethod
+    def ruleset(cls) -> tuple["Advisor", ...]:
+        """Returns the standard recommendation rules.
+
+        Returns:
+            One instance of each registered rule, in the order they are
+            applied.
+        """
+        return tuple(rule() for rule in Advisor.rules)
+
+    @classmethod
+    def recommend(
+        cls,
+        profile: data.Portrait,
+        spec: tasks.Config,
+        rules: tuple["Advisor", ...] | None = None,
+    ) -> tuple[Recommendation, ...]:
+        """Collects the recommendations of every rule.
+
+        Args:
+            profile: Profile of the development partition.
+            spec: The project specification in force.
+            rules: Rules to apply; the standard ones (`ruleset`) by default.
+
+        Returns:
+            All applicable recommendations, in rule order.
+        """
+        found: list[Recommendation] = []
+        for rule in rules if rules is not None else cls.ruleset():
+            found.extend(rule.advise(profile, spec))
+        logger.debug("%d recommendations from the profile", len(found))
+        return tuple(found)
 
     @abc.abstractmethod
     def advise(
@@ -85,20 +139,20 @@ class Imbalance(Advisor):
             return []
         advice = [
             Recommendation(
-                "imbalance",
-                f"the target is imbalanced ({ratio:.1f}:1); accuracy hides "
-                "failures on the rare class, so rank models by pr_auc or "
-                "log_loss rather than accuracy",
-                "metric",
+                topic="imbalance",
+                message=f"the target is imbalanced ({ratio:.1f}:1); accuracy "
+                "hides failures on the rare class, so rank models by pr_auc "
+                "or log_loss rather than accuracy",
+                setting="metric",
             )
         ]
         if spec.decision.objective == "none":
             advice.append(
                 Recommendation(
-                    "imbalance",
-                    "choose a decision threshold from your real costs "
+                    topic="imbalance",
+                    message="choose a decision threshold from your real costs "
                     "instead of the default 0.5",
-                    "decision.objective",
+                    setting="decision.objective",
                 )
             )
         return advice
@@ -131,11 +185,11 @@ class Missingness(Advisor):
             return []
         return [
             Recommendation(
-                "missing values",
-                "some data is missing at a high rate; check whether it is "
-                "missing for a reason that will also hold at prediction "
+                topic="missing values",
+                message="some data is missing at a high rate; check whether it "
+                "is missing for a reason that will also hold at prediction "
                 "time, and whether the source can be improved",
-                "data.excluded",
+                setting="data.excluded",
             )
         ]
 
@@ -161,21 +215,22 @@ class Leakage(Advisor):
             return []
         advice = [
             Recommendation(
-                "leakage",
-                "possible leakage (a statistical suspicion, not proof) in "
+                topic="leakage",
+                message="possible leakage (a statistical suspicion, not proof) "
+                "in "
                 + ", ".join(suspects)
                 + ". List columns that are only known after the outcome in "
                 "data.unavailable",
-                "data.unavailable",
+                setting="data.unavailable",
             )
         ]
         if spec.leakage != "block":
             advice.append(
                 Recommendation(
-                    "leakage",
-                    "set leakage='block' to refuse to train while a "
+                    topic="leakage",
+                    message="set leakage='block' to refuse to train while a "
                     "certified suspicion is unresolved",
-                    "leakage",
+                    setting="leakage",
                 )
             )
         return advice
@@ -204,12 +259,12 @@ class Duplication(Advisor):
             return []
         return [
             Recommendation(
-                "duplicates",
-                f"{share:.0%} of rows are exact duplicates; duplicates can "
-                "appear in both training and validation folds and inflate "
+                topic="duplicates",
+                message=f"{share:.0%} of rows are exact duplicates; duplicates "
+                "can appear in both training and validation folds and inflate "
                 "scores. Deduplicate, or set data.group if rows "
                 "belong to the same entity",
-                "data.group",
+                setting="data.group",
             )
         ]
 
@@ -237,46 +292,10 @@ class Scarcity(Advisor):
             return []
         return [
             Recommendation(
-                "small data",
-                f"only {rows} development rows: scores are noisy, so treat "
-                "small differences between models as ties and prefer the "
+                topic="small data",
+                message=f"only {rows} development rows: scores are noisy, so "
+                "treat small differences between models as ties and prefer the "
                 "'one_standard_error' selection rule",
-                "selection.uncertainty",
+                setting="selection.uncertainty",
             )
         ]
-
-
-def ruleset() -> tuple[Advisor, ...]:
-    """Returns the standard recommendation rules.
-
-    Returns:
-        One instance of each standard rule, in the order they are applied.
-    """
-    return (
-        Imbalance(),
-        Missingness(),
-        Leakage(),
-        Duplication(),
-        Scarcity(),
-    )
-
-
-def recommend(
-    profile: data.Portrait,
-    spec: tasks.Config,
-    rules: tuple[Advisor, ...] | None = None,
-) -> tuple[Recommendation, ...]:
-    """Collects the recommendations of every rule.
-
-    Args:
-        profile: Profile of the development partition.
-        spec: The project specification in force.
-        rules: Rules to apply; the standard ones by default.
-
-    Returns:
-        All applicable recommendations, in rule order.
-    """
-    found: list[Recommendation] = []
-    for rule in rules if rules is not None else ruleset():
-        found.extend(rule.advise(profile, spec))
-    return tuple(found)

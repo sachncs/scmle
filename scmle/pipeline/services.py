@@ -14,6 +14,7 @@ The clock and the random streams are objects so a test can replace them
 
 import dataclasses
 import datetime
+import logging
 import threading
 import time
 from typing import Any
@@ -36,6 +37,8 @@ from scmle.runtime import randomness
 from scmle.runtime import resource_observation
 from scmle.runtime import scheduler
 from scmle.storage import stores
+
+logger = logging.getLogger(__name__)
 
 
 class Clock:
@@ -76,7 +79,7 @@ class Random:
         ).spawn()
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, kw_only=True)
 class Services:
     """The fixed inputs and collaborators of one run.
 
@@ -116,7 +119,7 @@ class Services:
     # The module is named in full: this field's name would shadow it while
     # Python 3.11 to 3.13 evaluate the annotation in the class body.
     capabilities: scmle.contracts.capabilities.Registry = dataclasses.field(
-        default_factory=roster.enrol
+        default_factory=roster.Roster().enrol
     )
     observation: resource_observation.Observation | None = None
     store: scmle.artifacts.store.Workspace | None = None
@@ -173,60 +176,61 @@ class Services:
                 "run cancelled", {"run_dir": self.directory}
             )
 
+    @classmethod
+    def start(
+        cls,
+        spec: tasks.Config,
+        registry: scmle.models.registry.Catalog,
+        policy: selection.Selector,
+        *,
+        store: scmle.artifacts.store.Workspace | None = None,
+        capabilities: scmle.contracts.capabilities.Registry | None = None,
+        started: float | None = None,
+        **fields: Any,
+    ) -> "Services":
+        """Builds the services of a run, observing its runtime resources.
 
-def start(
-    spec: tasks.Config,
-    registry: scmle.models.registry.Catalog,
-    policy: selection.Selector,
-    *,
-    store: scmle.artifacts.store.Workspace | None = None,
-    capability_registry: scmle.contracts.capabilities.Registry | None = None,
-    started: float | None = None,
-    **fields: Any,
-) -> Services:
-    """Builds the services of a run, observing its runtime resources.
+        The resource facts are observed and bound to the capability registry,
+        the execution backend is chosen from the resource specification and the
+        governor's clock starts the time budget.
 
-    The resource facts are observed and bound to the capability registry,
-    the execution backend is chosen from the resource specification and the
-    governor's clock starts the time budget.
+        Args:
+            spec: Project specification.
+            registry: Model registry.
+            policy: Model selection policy.
+            store: Run directory, or None for a preview.
+            capabilities: Declared capabilities, or None for the
+                tabular beta registry.
+            started: Monotonic time the time budget counts from (kept across
+                a resume), or None for now.
+            **fields: The other `Services` fields.
 
-    Args:
-        spec: Project specification.
-        registry: Model registry.
-        policy: Model selection policy.
-        store: Run directory, or None for a preview.
-        capability_registry: Declared capabilities, or None for the
-            tabular beta registry.
-        started: Monotonic time the time budget counts from (kept across
-            a resume), or None for now.
-        **fields: The other `Services` fields.
-
-    Returns:
-        The services, with the metric catalog.
-    """
-    observation = resource_observation.Observation.observe(
-        store.directory if store is not None else None
-    )
-    declared = capability_registry or roster.enrol()
-    declared.bind(observation.environment)
-    governor = (
-        limits.Governor(spec.resources)
-        if started is None
-        else limits.Governor(spec.resources, started)
-    )
-    return Services(
-        spec,
-        registry,
-        metrics.CATALOG,
-        policy,
-        governor,
-        capabilities=declared,
-        observation=observation,
-        store=store,
-        backend=scheduler.Executor.select(
-            limits.Governor(spec.resources).workers,
-            spec.resources.executor,
-            spec.resources.cluster,
-        ),
-        **fields,
-    )
+        Returns:
+            The services, with the metric catalog.
+        """
+        observation = resource_observation.Observation.observe(
+            store.directory if store is not None else None
+        )
+        declared = capabilities or roster.Roster().enrol()
+        declared.bind(observation.environment)
+        governor = (
+            limits.Governor(spec.resources)
+            if started is None
+            else limits.Governor(spec.resources, started)
+        )
+        return cls(
+            spec=spec,
+            registry=registry,
+            catalog=metrics.CATALOG,
+            policy=policy,
+            governor=governor,
+            capabilities=declared,
+            observation=observation,
+            store=store,
+            backend=scheduler.Executor.select(
+                limits.Governor(spec.resources).workers,
+                spec.resources.executor,
+                spec.resources.cluster,
+            ),
+            **fields,
+        )

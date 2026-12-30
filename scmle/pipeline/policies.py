@@ -9,6 +9,7 @@ Every verdict is an audit event.
 import abc
 from collections.abc import Callable
 import dataclasses
+import logging
 from typing import Any
 
 from scmle.pipeline import engine
@@ -17,8 +18,10 @@ from scmle.pipeline.stages import planning
 from scmle.pipeline.stages import selecting
 from scmle.runtime import state
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Review:
     """What a reviewer is shown at a gate.
 
@@ -32,8 +35,41 @@ class Review:
     summary: str
     details: dict[str, Any]
 
+    @classmethod
+    def describe(cls, gate: state.Progress, board: engine.Board) -> "Review":
+        """Builds the review shown at `gate`.
 
-@dataclasses.dataclass(frozen=True)
+        Args:
+            gate: The stage that just completed.
+            board: The run's board holding that stage's product.
+
+        Returns:
+            A review summarizing the execution plan at the gate after
+            planning, or the selected model and strategy (with its
+            cross-validation score) at any other gate.
+
+        Raises:
+            OrderError: If the board holds no blueprint (after planning) or
+                no choice (at any other gate).
+            ScmleError: If the blueprint has no plan or the choice no trial.
+        """
+        if gate is state.Progress.PLANNING:
+            plan = products.Product.require(
+                board.get(planning.Blueprint).plan, "plan"
+            )
+            return cls(gate=gate, summary=plan.summary(), details=plan.encode())
+        selected = products.Product.require(
+            board.get(selecting.Choice).selected, "selected"
+        )
+        return cls(
+            gate=gate,
+            summary=f"selected {selected.model}/{selected.strategy} "
+            f"(cv {selected.score:.4f}); the test set is still locked",
+            details=selected.encode(),
+        )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Approval:
     """A reviewer's verdict.
 
@@ -103,35 +139,4 @@ class Callback(Reviewer):
         verdict = self.decide(review)
         if isinstance(verdict, Approval):
             return verdict
-        return Approval(bool(verdict), "callback")
-
-
-def describe(gate: state.Progress, board: engine.Board) -> Review:
-    """Builds the review shown at `gate`.
-
-    Args:
-        gate: The stage that just completed.
-        board: The run's board holding that stage's product.
-
-    Returns:
-        A review summarizing the execution plan at the gate after planning,
-        or the selected model and strategy (with its cross-validation
-        score) at any other gate.
-
-    Raises:
-        OrderError: If the board holds no blueprint (after planning) or no
-            choice (at any other gate).
-        ScmleError: If the blueprint has no plan or the choice no trial.
-    """
-    if gate is state.Progress.PLANNING:
-        plan = products.require(board.get(planning.Blueprint).plan, "plan")
-        return Review(gate, plan.summary(), plan.encode())
-    selected = products.require(
-        board.get(selecting.Choice).selected, "selected"
-    )
-    return Review(
-        gate,
-        f"selected {selected.model}/{selected.strategy} "
-        f"(cv {selected.score:.4f}); the test set is still locked",
-        selected.encode(),
-    )
+        return Approval(approved=bool(verdict), reviewer="callback")
