@@ -137,11 +137,15 @@ def test_the_build_command_passes_the_wheel_context_and_its_hash(tmp_path):
 
 def test_a_generated_service_dockerfile_defaults_to_the_pin(tmp_path):
     info = types.SimpleNamespace(model="m", version="1")
-    packaging.furnish(tmp_path, info, "python:3.12-slim")
+    packaging.Service(
+        root=tmp_path, info=info, image="python:3.12-slim"
+    ).furnish()
     text = (tmp_path / "Dockerfile").read_text(encoding="utf-8")
     pin = base_image.PINNED["python:3.12-slim"]
     assert f"ARG BASE_IMAGE=python:3.12-slim@{pin}\n" in text
-    packaging.furnish(tmp_path, info, "python:3.9-slim")
+    packaging.Service(
+        root=tmp_path, info=info, image="python:3.9-slim"
+    ).furnish()
     text = (tmp_path / "Dockerfile").read_text(encoding="utf-8")
     assert f"ARG BASE_IMAGE=python:3.9-slim@{PLACEHOLDER}\n" in text
 

@@ -7,7 +7,15 @@
  },
  "scmle.deploy.attest": {
   "all": null,
-  "classes": {},
+  "classes": {
+   "Envelope": {
+    "bases": [
+     "dict"
+    ],
+    "methods": {},
+    "signature": null
+   }
+  },
   "constants": {
    "IMAGE_ATTESTATION_FILE": "image-attestation.json",
    "IMAGE_PREDICATE": "https://scmle.dev/attestation/image-binding/v1",
@@ -25,13 +33,13 @@
   },
   "functions": {
    "authenticate": "(document: collections.abc.Mapping[str, typing.Any], signing_key: str | bytes | None) -> tuple[dict[str, typing.Any], bool]",
-   "bind": "(folder: pathlib.Path, image_digest: str, base_image_lock: collections.abc.Mapping[str, str], signing_key: str | bytes | None) -> dict[str, typing.Any]",
+   "bind": "(folder: pathlib.Path, image_digest: str, base_image_lock: collections.abc.Mapping[str, str], signing_key: str | bytes | None) -> scmle.deploy.attest.Envelope",
    "discrepancies": "(folder: pathlib.Path, body: collections.abc.Mapping[str, typing.Any]) -> list[str]",
-   "envelope": "(body: collections.abc.Mapping[str, typing.Any], signing_key: str | bytes | None) -> dict[str, typing.Any]",
+   "envelope": "(body: collections.abc.Mapping[str, typing.Any], signing_key: str | bytes | None) -> scmle.deploy.attest.Envelope",
    "main": "(arguments: list[str] | None = None) -> int",
    "parse": "(path: pathlib.Path) -> dict[str, typing.Any]",
    "persist": "(path: pathlib.Path, document: collections.abc.Mapping[str, typing.Any]) -> None",
-   "stamp": "(folder: pathlib.Path, bundle_digest: str, builder: str, base_image: str, signing_key: str | bytes | None) -> dict[str, typing.Any]",
+   "stamp": "(folder: pathlib.Path, bundle_digest: str, builder: str, base_image: str, signing_key: str | bytes | None) -> scmle.deploy.attest.Envelope",
    "statement": "(subject_name: str, subject_digest: str, predicate_type: str, predicate: collections.abc.Mapping[str, typing.Any]) -> dict[str, typing.Any]",
    "vouch": "(folder: pathlib.Path, image_digest: str, signing_key: str | bytes | None, require_signature: bool = True) -> dict[str, typing.Any]"
   }
@@ -760,7 +768,26 @@
  },
  "scmle.deploy.packaging": {
   "all": null,
-  "classes": {},
+  "classes": {
+   "Service": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "root",
+     "info",
+     "image"
+    ],
+    "methods": {
+     "catalogue": "method (self, closure: dict[str, str], signing_key: str | bytes | None) -> str",
+     "describe": "method (self, digest: str) -> None",
+     "furnish": "method (self) -> None",
+     "pin": "method (self, scmle_pin: str | None) -> dict[str, str]",
+     "write": "method (self, name: str, text: str) -> None"
+    },
+    "signature": "(*, root: pathlib.Path, info: Any, image: str) -> None"
+   }
+  },
   "constants": {
    "BUILD_SCRIPT": "#!/usr/bin/env bash\n# Build, scan and attest the image. Needs Docker with buildx, network access\n# to the registry and to the vulnerability database, and pip-audit.\n# Set SCMLE_SIGNING_KEY to sign the image attestation.\nset -euo pipefail\ncd \"$(dirname \"$0\")\"\nIMAGE=\"${{IMAGE:-{name}:{version}}}\"\nPLATFORM=\"${{PLATFORM:-linux/amd64}}\"   # repeat with linux/arm64\n\npython -m scmle.deploy.context check .\npython -m scmle.deploy.base_image resolve --image {image} \\\n  --output base-image.lock.json\nBASE=\"$(python -m scmle.deploy.base_image argument \\\n  --lock base-image.lock.json)\"\n\ndocker buildx build --platform \"$PLATFORM\" \\\n  --build-arg BASE_IMAGE=\"$BASE\" \\\n  --metadata-file build-metadata.json --load -t \"$IMAGE\" .\n\npip-audit --requirement requirements.lock --no-deps --disable-pip \\\n  --format json --output scan.json || true\npython -m scmle.deploy.vuln_gate scan.json --policy vuln-policy.json \\\n  --sbom sbom.cdx.json\n\npython -m scmle.deploy.attest image --folder . \\\n  --metadata build-metadata.json --lock base-image.lock.json\necho \"built, scanned and attested $IMAGE\"\n",
    "BUILD_SECONDS": 1200.0,
@@ -776,12 +803,9 @@
   "functions": {
    "arguments": "(wheel: str | pathlib.Path) -> dict[str, str]",
    "build": "(command: list[str], tag: str, client: str = 'docker') -> str",
-   "furnish": "(root: pathlib.Path, info: Any, image: str) -> None",
    "main": "(options: list[str] | None = None) -> int",
-   "pin": "(root: pathlib.Path, info: Any, scmle_pin: str | None) -> dict[str, str]",
    "recipe": "(wheel: str | pathlib.Path, tag: str, *, context: str | pathlib.Path = '.', base: str | None = None, platform: str | None = None, client: str = 'docker') -> list[str]",
-   "scaffold": "(bundle: Any, destination: str | pathlib.Path, scmle_pin: str | None = None, signing_key: str | bytes | None = None) -> pathlib.Path",
-   "write": "(path: pathlib.Path, text: str) -> None"
+   "scaffold": "(bundle: Any, destination: str | pathlib.Path, scmle_pin: str | None = None, signing_key: str | bytes | None = None) -> pathlib.Path"
   }
  },
  "scmle.deploy.parity": {
@@ -1069,23 +1093,44 @@
  "scmle.deploy.release_state.records": {
   "all": null,
   "classes": {
+   "Document": {
+    "bases": [
+     "dict"
+    ],
+    "methods": {},
+    "signature": null
+   },
+   "Entry": {
+    "bases": [
+     "dict"
+    ],
+    "methods": {},
+    "signature": null
+   },
    "Records": {
     "bases": [
      "object"
     ],
     "methods": {
      "body": "method (self, model: str, version: int, environment: str, plane: scmle.deploy.control.Platform, event: str, revision: str | None, image_digest: str, reasons: list[str], restored: bool | None = None) -> dict[str, typing.Any]",
-     "entry": "method (self, state: dict[str, typing.Any], model: str) -> dict[str, typing.Any]",
+     "entry": "method (self, state: scmle.deploy.release_state.records.Document, model: str) -> scmle.deploy.release_state.records.Entry",
      "environment": "method (self, model: str, environment: str) -> dict[str, Any] | None",
      "log": "method (self, body: dict[str, typing.Any]) -> None",
      "lookup": "method (self, model: str, version: int) -> scmle.deploy.release_state.status.State",
-     "move": "method (self, entry: dict[str, typing.Any], version: int, target: scmle.deploy.release_state.status.State, reason: str, current: scmle.deploy.release_state.status.State) -> None",
-     "read": "method (self) -> dict[str, typing.Any]",
+     "move": "method (self, entry: scmle.deploy.release_state.records.Entry, version: int, target: scmle.deploy.release_state.status.State, reason: str, current: scmle.deploy.release_state.status.State) -> None",
+     "read": "method (self) -> scmle.deploy.release_state.records.Document",
      "settle": "method (self, event: str, model: str, version: int, environment: str, plane: scmle.deploy.control.Platform, revision: str | None, image_digest: str, reasons: collections.abc.Sequence[str] = (), restored: bool | None = None) -> scmle.deploy.release_state.Outcome",
      "states": "method (self, model: str) -> dict[int, scmle.deploy.release_state.status.State]",
-     "write": "method (self, state: dict[str, typing.Any]) -> None"
+     "write": "method (self, state: scmle.deploy.release_state.records.Document) -> None"
     },
     "signature": "(store: scmle.governance.registry.Registry, ledger: scmle.governance.deployment_ledger.Ledger | None = None, policy: scmle.deploy.control.Polling | None = None) -> None"
+   },
+   "Track": {
+    "bases": [
+     "dict"
+    ],
+    "methods": {},
+    "signature": null
    }
   },
   "constants": {},

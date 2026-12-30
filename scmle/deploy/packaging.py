@@ -22,8 +22,10 @@ The folder is built to be deployed, not just to run:
 """
 
 import argparse
+import dataclasses
 import hashlib
 import json
+import logging
 import pathlib
 import re
 import stat
@@ -32,6 +34,8 @@ import sys
 from typing import Any
 
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 WHEEL = re.compile(r"scmle-[A-Za-z0-9_.+!-]+-py3-none-any\.whl")
 # Seconds an image build may take: a cold build downloads about 150 MB of
@@ -211,154 +215,188 @@ def scaffold(
     Raises:
         ArtifactError: If `destination/model` already exists.
     """
-    # Imported here so that `python -m scmle.deploy.<tool>`, which the
-    # generated build.sh runs, does not find its module already loaded by the
-    # package import.
-    from scmle.deploy import attest  # noqa: PLC0415 -- lazy, see above
-    from scmle.deploy import provenance  # noqa: PLC0415 -- lazy, see above
-    from scmle.governance import sbom  # noqa: PLC0415 -- lazy, see above
-    from scmle.serving import runtime  # noqa: PLC0415 -- lazy, see above
-
     root = pathlib.Path(destination)
     if (root / "model").exists():
+        logger.debug("refused a folder that already holds a service")
         raise errors.ArtifactError(f"{root} already holds a service")
     root.mkdir(parents=True, exist_ok=True)
     bundle.save(root / "model", signing_key)
     info = bundle.info
     python_minor = ".".join(info.python.split(".")[:2])
-    image = f"python:{python_minor}-slim"
-
-    closure = pin(root, info, scmle_pin)
+    service = Service(root=root, info=info, image=f"python:{python_minor}-slim")
+    closure = service.pin(scmle_pin)
     bundle.pin(root / "environment.lock")
-    furnish(root, info, image)
-    digest = provenance.digest(root / "model")
-    service_sbom = sbom.Sbom(
-        distributions=closure, software=info.scmle
-    ).catalogue(
-        model=info.model, version=info.version, digest=digest, image=image
-    )
-    write(root / "sbom.cdx.json", json.dumps(service_sbom, indent=2) + "\n")
-    attest.stamp(
-        root,
-        digest,
-        builder=f"scmle package {info.scmle}",
-        base_image=image,
-        signing_key=signing_key,
-    )
-    write(
-        root / "README.md",
-        README.format(
-            name=info.model,
-            version=info.version,
-            scmle=info.scmle,
-            python=info.python,
-            digest=digest,
-            grace=runtime.GRACE,
-            linger=runtime.WINDOW,
-            drain=runtime.DRAIN,
-        ),
-    )
+    service.furnish()
+    digest = service.catalogue(closure, signing_key)
+    service.describe(digest)
     return root
 
 
-def pin(root: pathlib.Path, info: Any, scmle_pin: str | None) -> dict[str, str]:
-    """Writes `requirements.txt` and the locked runtime closure.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Service:
+    """The service folder of one bundle, written one part at a time.
 
-    Args:
-        root: The service folder.
-        info: The bundle's build information.
-        scmle_pin: Requirement line for the framework itself, or None for
-            the exact version that built the bundle.
+    The modules the parts import are imported inside the methods, so that
+    `python -m scmle.deploy.<tool>`, which the generated build.sh runs, does
+    not find its module already loaded by the package import.
 
-    Returns:
-        The runtime closure, name to exact version.
-    """
-    # Imported lazily for the reason given in `scaffold`.
-    from scmle.deploy import lockfile  # noqa: PLC0415 -- lazy, see scaffold
-
-    framework = scmle_pin or f"scmle=={info.scmle}"
-    pins = [framework]
-    pins += [f"scikit-learn=={info.sklearn}", f"pandas=={info.pandas}"]
-    pins += [f"{name}=={version}" for name, version in info.libraries.items()]
-    write(root / "requirements.txt", "\n".join(pins) + "\n")
-
-    unresolved: list[str] = []
-    closure = lockfile.transitive(
-        ["scmle", "scikit-learn", "pandas", *info.libraries],
-        versions={
-            **info.environment,
-            "scikit-learn": info.sklearn,
-            "pandas": info.pandas,
-            **info.libraries,
-            "scmle": info.scmle,
-        },
-        unresolved=unresolved,
-    )
-    header = [
-        "scmle runtime lock: exact pins, install with --no-deps",
-        f"python {info.python}; built on {info.platform or 'unknown'}",
-    ]
-    if unresolved:
-        header.append(
-            "dependencies not followed (not installed where this was "
-            f"packaged): {', '.join(unresolved)}"
-        )
-    lock_text = lockfile.render(closure, header)
-    if scmle_pin and "==" not in scmle_pin:
-        lock_text = (
-            "\n".join(
-                scmle_pin if line.startswith("scmle==") else line
-                for line in lock_text.splitlines()
-            )
-            + "\n"
-        )
-    write(root / "requirements.lock", lock_text)
-    return closure
-
-
-def furnish(root: pathlib.Path, info: Any, image: str) -> None:
-    """Writes the server script, the container build files and the policy.
-
-    Args:
+    Attributes:
         root: The service folder.
         info: The bundle's build information.
         image: The base image reference, before its digest is resolved.
     """
-    # Imported lazily for the reason given in `scaffold`.
-    from scmle.deploy import base_image  # noqa: PLC0415 -- lazy, see scaffold
-    from scmle.deploy import context  # noqa: PLC0415 -- lazy, see scaffold
-    from scmle.deploy import vuln_gate  # noqa: PLC0415 -- lazy, see scaffold
 
-    write(root / "serve.py", SERVER)
-    write(
-        root / "Dockerfile",
-        DOCKERFILE.format(
-            image=image,
-            digest=base_image.pinned(image),
-            placeholder=base_image.PLACEHOLDER,
-        ),
-    )
-    write(root / ".dockerignore", "\n".join(context.IGNORED) + "\n")
-    build = root / "build.sh"
-    write(
-        build,
-        BUILD_SCRIPT.format(name=info.model, version=info.version, image=image),
-    )
-    build.chmod(build.stat().st_mode | stat.S_IXUSR)
-    write(
-        root / "vuln-policy.json",
-        json.dumps(vuln_gate.DEFAULT_POLICY, indent=2) + "\n",
-    )
+    root: pathlib.Path
+    info: Any
+    image: str
 
+    def pin(self, scmle_pin: str | None) -> dict[str, str]:
+        """Writes `requirements.txt` and the locked runtime closure.
 
-def write(path: pathlib.Path, text: str) -> None:
-    """Writes UTF-8 text with Unix newlines.
+        Args:
+            scmle_pin: Requirement line for the framework itself, or None
+                for the exact version that built the bundle.
 
-    Args:
-        path: The file to write.
-        text: The content.
-    """
-    path.write_text(text, encoding="utf-8", newline="\n")
+        Returns:
+            The runtime closure, name to exact version.
+        """
+        from scmle.deploy import lockfile  # noqa: PLC0415 -- lazy, see Service
+
+        info = self.info
+        framework = scmle_pin or f"scmle=={info.scmle}"
+        pins = [framework]
+        pins += [f"scikit-learn=={info.sklearn}", f"pandas=={info.pandas}"]
+        pins += [
+            f"{name}=={version}" for name, version in info.libraries.items()
+        ]
+        self.write("requirements.txt", "\n".join(pins) + "\n")
+
+        unresolved: list[str] = []
+        closure = lockfile.transitive(
+            ["scmle", "scikit-learn", "pandas", *info.libraries],
+            versions={
+                **info.environment,
+                "scikit-learn": info.sklearn,
+                "pandas": info.pandas,
+                **info.libraries,
+                "scmle": info.scmle,
+            },
+            unresolved=unresolved,
+        )
+        header = [
+            "scmle runtime lock: exact pins, install with --no-deps",
+            f"python {info.python}; built on {info.platform or 'unknown'}",
+        ]
+        if unresolved:
+            header.append(
+                "dependencies not followed (not installed where this was "
+                f"packaged): {', '.join(unresolved)}"
+            )
+        lock_text = lockfile.render(closure, header)
+        if scmle_pin and "==" not in scmle_pin:
+            lock_text = (
+                "\n".join(
+                    scmle_pin if line.startswith("scmle==") else line
+                    for line in lock_text.splitlines()
+                )
+                + "\n"
+            )
+        self.write("requirements.lock", lock_text)
+        return closure
+
+    def furnish(self) -> None:
+        """Writes the server script, the container files and the policy."""
+        from scmle.deploy import base_image  # noqa: PLC0415 -- lazy, see Service
+        from scmle.deploy import context  # noqa: PLC0415 -- lazy, see Service
+        from scmle.deploy import vuln_gate  # noqa: PLC0415 -- lazy, see Service
+
+        image, info = self.image, self.info
+        self.write("serve.py", SERVER)
+        self.write(
+            "Dockerfile",
+            DOCKERFILE.format(
+                image=image,
+                digest=base_image.pinned(image),
+                placeholder=base_image.PLACEHOLDER,
+            ),
+        )
+        self.write(".dockerignore", "\n".join(context.IGNORED) + "\n")
+        self.write(
+            "build.sh",
+            BUILD_SCRIPT.format(
+                name=info.model, version=info.version, image=image
+            ),
+        )
+        build = self.root / "build.sh"
+        build.chmod(build.stat().st_mode | stat.S_IXUSR)
+        self.write(
+            "vuln-policy.json",
+            json.dumps(vuln_gate.DEFAULT_POLICY, indent=2) + "\n",
+        )
+
+    def catalogue(
+        self, closure: dict[str, str], signing_key: str | bytes | None
+    ) -> str:
+        """Writes the SBOM and the signed provenance statement.
+
+        Args:
+            closure: The runtime closure, name to exact version (`pin`).
+            signing_key: HMAC key that signs the provenance statement, or
+                None for `$SCMLE_SIGNING_KEY`.
+
+        Returns:
+            The digest of the saved bundle the statement binds.
+        """
+        from scmle.deploy import attest  # noqa: PLC0415 -- lazy, see Service
+        from scmle.deploy import provenance  # noqa: PLC0415 -- lazy, see Service
+        from scmle.governance import sbom  # noqa: PLC0415 -- lazy, see Service
+
+        info, image = self.info, self.image
+        digest = provenance.digest(self.root / "model")
+        found = sbom.Sbom(distributions=closure, software=info.scmle).catalogue(
+            model=info.model, version=info.version, digest=digest, image=image
+        )
+        self.write("sbom.cdx.json", json.dumps(found, indent=2) + "\n")
+        attest.stamp(
+            self.root,
+            digest,
+            builder=f"scmle package {info.scmle}",
+            base_image=image,
+            signing_key=signing_key,
+        )
+        return digest
+
+    def describe(self, digest: str) -> None:
+        """Writes the README of the folder.
+
+        Args:
+            digest: The digest of the saved bundle.
+        """
+        from scmle.serving import runtime  # noqa: PLC0415 -- lazy, see Service
+
+        info = self.info
+        self.write(
+            "README.md",
+            README.format(
+                name=info.model,
+                version=info.version,
+                scmle=info.scmle,
+                python=info.python,
+                digest=digest,
+                grace=runtime.GRACE,
+                linger=runtime.WINDOW,
+                drain=runtime.DRAIN,
+            ),
+        )
+
+    def write(self, name: str, text: str) -> None:
+        """Writes UTF-8 text with Unix newlines into the folder.
+
+        Args:
+            name: The file's name inside the folder.
+            text: The content.
+        """
+        (self.root / name).write_text(text, encoding="utf-8", newline="\n")
 
 
 def arguments(wheel: str | pathlib.Path) -> dict[str, str]:
@@ -412,7 +450,7 @@ def recipe(
         ArtifactError: If the wheel is not an scmle wheel.
         ConfigError: If `base` has no recorded pin.
     """
-    from scmle.deploy import base_image  # noqa: PLC0415 -- lazy, see scaffold
+    from scmle.deploy import base_image  # noqa: PLC0415 -- lazy, see Service
 
     path = pathlib.Path(wheel).resolve()
     values = arguments(path)
