@@ -15,8 +15,8 @@
     "entities": "21ac811ec031a198fa2f8e4af8e0c730ae45748d964da5bc2062e8a9c32d50b9",
     "grain": "42ac76d9fc9d46cc8d1a894c83f8502c12420246701c854a249e8fc5ce4fe57e",
     "joins": "cc63141098284e9b292262ec6f99a949788038544b85ceadf5c59447222f75ae",
-    "point_in_time": "8d107130a012febc8e303b204ccbe3e138997451b9d738244f657cd17564ea18",
-    "reconcile": "5057d3dcb76fc661e7aa46822e6736cc66439306c030204695dd7686a0ab8afa",
+    "point_in_time": "27969f2c847474ce78d52d9773a5aa19e67ff7965df702fc35d0b0d95a19eee7",
+    "reconcile": "086fe69d2b77c9d1a6adccae9bf62dd9bbcb2ade9822a004f175b6195c1d7b5d",
     "torn_read": "f30c429039761c4e9c561dada981f8db9d9d27f4e8a0b9c39b9f3990b597a626"
   },
   "development_seed_base": 10000,
@@ -105,7 +105,7 @@
     "seed_offset": 0,
     "tolerance": 0.0
   },
-  "seconds": 57.7,
+  "seconds": 43.2,
   "torn_read": {
     "batch_rows": 5,
     "detected": 500,
