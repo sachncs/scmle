@@ -1,4 +1,4 @@
-"""Starts the test-set vault: `python -m scmle.governance ADDRESS`."""
+"""Starts the test-set vault: `python -m scmle.assurance.custody ADDRESS`."""
 
 import logging
 

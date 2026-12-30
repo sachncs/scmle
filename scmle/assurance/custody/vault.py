@@ -162,7 +162,7 @@ class Vault(splitters.Lockbox):
         self.ids = tuple(ids)
         self.token = secrets.token_hex(16)
         self.opened = False
-        helper = ipc.Helper.launch("scmle.governance")
+        helper = ipc.Helper.launch("scmle.assurance.custody")
         self.process, parent = helper.process, helper.channel
         self.channel = parent
         parent.send((self.token, (features, target)))

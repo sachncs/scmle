@@ -52,7 +52,6 @@
  "scmle/deploy/verify.py",
  "scmle/deploy/vuln_gate.py",
  "scmle/governance/__init__.py",
- "scmle/governance/__main__.py",
  "scmle/governance/attestation.py",
  "scmle/governance/deployment_ledger/__init__.py",
  "scmle/governance/deployment_ledger/chain.py",
