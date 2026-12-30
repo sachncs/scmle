@@ -4,7 +4,8 @@ The cost of one served case is the cell ``c[action][outcome]`` of the
 chartered decision-cost model. The observed mean cost per case gets a normal
 approximation interval; that interval, not the mean, is compared with the
 range the stakeholder approved. The statement it returns says what the
-interval does and does not show.
+interval does and does not show. `Status` reads the comparison's outcome back
+and says which trail problem it raises.
 """
 
 from collections.abc import Mapping
@@ -12,6 +13,9 @@ import dataclasses
 import logging
 import math
 from typing import Any
+from typing import ClassVar
+
+from scmle.trail.trace import finding
 
 logger = logging.getLogger(__name__)
 
@@ -151,3 +155,140 @@ class Costs:
             "source": feed.get("source", ""),
             "uncertainty": UNCERTAINTY.format(n=len(every)),
         }
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Status:
+    """The outcome of one comparison, read from its tracking record.
+
+    Each subclass that sets `label` stands for the record's `status` of that
+    name and says which trail problems the outcome raises; defining it
+    registers it in `labels`.
+
+    Attributes:
+        tracking: The record `Costs.track` returned.
+        label: The `status` value the class stands for.
+        labels: Every registered class, by its label.
+    """
+
+    label: ClassVar[str]
+    labels: ClassVar[dict[str, type["Status"]]] = {}
+
+    tracking: Mapping[str, Any]
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a subclass that sets `label` under it.
+
+        Args:
+            **kwargs: Passed on to the parent hook.
+        """
+        # Named, not bare: the slotted dataclass is a new class, so the bare
+        # form's implicit class cell is not a base of `cls` before 3.14.
+        super(Status, cls).__init_subclass__(**kwargs)
+        if "label" in vars(cls):
+            Status.labels[cls.label] = cls
+
+    @classmethod
+    def read(cls, tracking: Mapping[str, Any]) -> "Status":
+        """The outcome the record's `status` names.
+
+        Args:
+            tracking: The record `Costs.track` returned.
+
+        Returns:
+            The registered class of that label, holding the record.
+
+        Raises:
+            KeyError: If the status is not a registered label.
+        """
+        return cls.labels[str(tracking["status"])](tracking=tracking)
+
+    def problems(
+        self,  # handled: an outcome within the range raises no problem
+    ) -> tuple[tuple[str, str], ...]:
+        """The trail problems the outcome raises.
+
+        Returns:
+            Each problem's finding kind and message; none in this base.
+        """
+        return ()
+
+
+class Within(Status):
+    """The interval overlaps the approved range."""
+
+    __slots__ = ()
+
+    label = WITHIN
+
+
+class Outside(Status):
+    """The interval lies wholly to one side of the approved range."""
+
+    __slots__ = ()
+
+    def problems(self) -> tuple[tuple[str, str], ...]:
+        """Reports the observed cost as outside the approved range.
+
+        Returns:
+            One `finding.OUTSIDE` problem naming the mean, its interval, the
+            side and the range.
+        """
+        record = self.tracking
+        low, high = record["interval"]
+        message = (
+            f"observed cost per case {record['mean_cost']:.3f} "
+            f"(95% interval {low:.3f} to {high:.3f}) is {self.label} the "
+            f"approved range {record['approved_range']}"
+        )
+        return ((finding.OUTSIDE, message),)
+
+
+class Above(Outside):
+    """The interval lies wholly over the approved range."""
+
+    __slots__ = ()
+
+    label = ABOVE
+
+
+class Below(Outside):
+    """The interval lies wholly under the approved range."""
+
+    __slots__ = ()
+
+    label = BELOW
+
+
+class Unobserved(Status):
+    """Too few outcomes, or none, to compare with the approved range."""
+
+    __slots__ = ()
+
+    def problems(self) -> tuple[tuple[str, str], ...]:
+        """Reports that no observed outcome can be compared.
+
+        Returns:
+            One `finding.MISSING_LINK` problem naming the status.
+        """
+        message = (
+            f"outcome status is {self.label}: no observed outcome can be "
+            "compared with the expectation"
+        )
+        return ((finding.MISSING_LINK, message),)
+
+
+class Insufficient(Unobserved):
+    """Fewer cases than the comparison needs."""
+
+    __slots__ = ()
+
+    label = INSUFFICIENT
+
+
+class Absent(Unobserved):
+    """No feed or no batches."""
+
+    __slots__ = ()
+
+    label = ABSENT

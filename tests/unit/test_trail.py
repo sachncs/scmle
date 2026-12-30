@@ -463,3 +463,30 @@ def test_a_deployment_row_of_the_wrong_kind_is_a_broken_chain(tmp_path):
     tracer.deployment()
     found = [f for f in tracer.findings if f.kind == trace.BROKEN_CHAIN]
     assert found and "malformed open row 0" in found[0].detail
+
+
+def test_each_outcome_status_raises_its_own_problems():
+    measured = {
+        "mean_cost": 2.0,
+        "interval": [1.5, 2.5],
+        "approved_range": [0.0, 1.0],
+    }
+    assert set(outcomes.Status.labels) == {
+        outcomes.WITHIN,
+        outcomes.ABOVE,
+        outcomes.BELOW,
+        outcomes.INSUFFICIENT,
+        outcomes.ABSENT,
+    }
+    assert outcomes.Status.read({"status": outcomes.WITHIN}).problems() == ()
+    ((kind, message),) = outcomes.Status.read(
+        {"status": outcomes.ABOVE, **measured}
+    ).problems()
+    assert kind == trace.OUTSIDE
+    assert "2.000 (95% interval 1.500 to 2.500) is above" in message
+    for status in (outcomes.INSUFFICIENT, outcomes.ABSENT):
+        ((kind, message),) = outcomes.Status.read(
+            {"status": status, "cases": 0}
+        ).problems()
+        assert kind == trace.MISSING_LINK
+        assert message.startswith(f"outcome status is {status}:")

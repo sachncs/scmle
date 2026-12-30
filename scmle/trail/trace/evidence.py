@@ -254,20 +254,5 @@ class Evidence(reader.Reader):
             approved_range=tracking.get("approved_range"),
         )
         self.steps[name]["requires"] = ["stakeholder", "deployment"]
-        status = tracking["status"]
-        if status in (outcomes.ABOVE, outcomes.BELOW):
-            self.problem(
-                finding.OUTSIDE,
-                name,
-                f"observed cost per case {tracking['mean_cost']:.3f} "
-                f"(95% interval {tracking['interval'][0]:.3f} to "
-                f"{tracking['interval'][1]:.3f}) is {status} the approved "
-                f"range {tracking['approved_range']}",
-            )
-        elif status in (outcomes.INSUFFICIENT, outcomes.ABSENT):
-            self.problem(
-                finding.MISSING_LINK,
-                name,
-                f"outcome status is {status}: no observed outcome can be "
-                "compared with the expectation",
-            )
+        for kind, message in outcomes.Status.read(tracking).problems():
+            self.problem(kind, name, message)
