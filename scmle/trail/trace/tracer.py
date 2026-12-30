@@ -73,7 +73,7 @@ class Derived:
         tracer.quality()
         tracer.approval()
         tracer.deployment()
-        logger.info(
+        logger.debug(
             "derived %d trail steps with %d findings",
             len(finding.KINDS),
             len(tracer.findings),

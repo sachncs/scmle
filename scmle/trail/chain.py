@@ -349,7 +349,7 @@ class Chain:
         for item in problems:
             if item not in unique:
                 unique.append(item)
-        logger.info("verified a trail with %d findings", len(unique))
+        logger.debug("verified a trail with %d findings", len(unique))
         return Verification(
             directory=str(self.folder),
             head=str(document.get("head", "")),
