@@ -76,6 +76,10 @@ class Input:
             dependent (resampling then draws contiguous blocks).
         reference: Development rows the model was trained on, for
             diagnostics that compare them with the evaluation rows.
+        labels: The development target aligned row for row with
+            `reference`, for diagnostics that need the training labels
+            (membership inference, label-flip and poisoning checks); None
+            when the caller does not pass it.
         sensitive: Columns whose groups outcomes are compared across.
         deadline: Monotonic time (on `Input.clock`) by which the diagnostic must
             finish; diagnostics check it before each unit of work and
@@ -94,6 +98,7 @@ class Input:
     groups: pandas.Series | None = None
     temporal: bool = False
     reference: pandas.DataFrame | None = None
+    labels: pandas.Series | None = None
     sensitive: tuple[str, ...] = ()
     deadline: float | None = None
     pace: float | None = None
