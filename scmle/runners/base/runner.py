@@ -2,15 +2,14 @@
 
 import abc
 import json
-from typing import TYPE_CHECKING
+import logging
 
 from scmle.runners import roles
 from scmle.runners.base import job
 from scmle.runners.base import ledger
 from scmle.storage import objectstore
 
-if TYPE_CHECKING:
-    from collections.abc import Callable
+logger = logging.getLogger(__name__)
 
 
 class Runner(abc.ABC):
@@ -23,7 +22,8 @@ class Runner(abc.ABC):
         clock: Time source.
         interval: Seconds between status polls.
         reason: Why the supervisor stopped the current attempt, if it did.
-        watcher: Returns the stop reason of the current attempt, or None.
+        started: Monotonic start of the current attempt.
+        meter: The cost meter of the current run, once it runs.
     """
 
     kind = "runner"
@@ -51,7 +51,8 @@ class Runner(abc.ABC):
         self.clock = clock or job.Clock()
         self.interval = interval
         self.reason: job.Progress | None = None
-        self.watcher: Callable[[], job.Progress | None] = lambda: None
+        self.started = 0.0
+        self.meter: job.Meter | None = None
 
     @abc.abstractmethod
     def submit(self, spec: job.Job, attempt: int) -> job.Ticket:
@@ -85,38 +86,18 @@ class Runner(abc.ABC):
             reason: Why it is stopped.
         """
 
-    def locate(self, run_id: str) -> str:
-        """Builds the key of a run's manifest.
+    def key(self, run_id: str, name: str) -> str:
+        """Builds the key of one of a run's records.
 
         Args:
             run_id: The run.
+            name: `manifest`, `spec` or `result` (where the workload leaves
+                its result).
 
         Returns:
             The object key.
         """
-        return f"runs/{run_id}/manifest.json"
-
-    def spec_key(self, run_id: str) -> str:
-        """Builds the key of a run's spec.
-
-        Args:
-            run_id: The run.
-
-        Returns:
-            The object key.
-        """
-        return f"runs/{run_id}/spec.json"
-
-    def result_key(self, run_id: str) -> str:
-        """Builds the key where a workload leaves its result.
-
-        Args:
-            run_id: The run.
-
-        Returns:
-            The object key.
-        """
-        return f"runs/{run_id}/result.json"
+        return f"runs/{run_id}/{name}.json"
 
     def save(self, manifest: ledger.Manifest) -> None:
         """Writes the manifest atomically.
@@ -125,7 +106,7 @@ class Runner(abc.ABC):
             manifest: The manifest to store.
         """
         body = json.dumps(manifest.encode(), indent=2, sort_keys=True)
-        self.store.put(self.locate(manifest.identifier), body.encode())
+        self.store.put(self.key(manifest.identifier, "manifest"), body.encode())
 
     def load(self, run_id: str) -> ledger.Manifest | None:
         """Reads a run's manifest.
@@ -137,7 +118,7 @@ class Runner(abc.ABC):
             The stored manifest, or None if the run has none.
         """
         try:
-            data = self.store.get(self.locate(run_id))[0]
+            data = self.store.get(self.key(run_id, "manifest"))[0]
         except objectstore.AbsentError:
             # handled: documented None when run has no manifest
             return None
@@ -158,13 +139,15 @@ class Runner(abc.ABC):
         Raises:
             ConflictError: If the id exists with a different spec.
         """
-        roles.check(spec.identity, self.identity)
+        roles.Identities(training=spec.identity, serving=self.identity).check()
         body = json.dumps(spec.encode(), indent=2, sort_keys=True).encode()
+        key = self.key(spec.identifier, "spec")
         try:
-            self.store.put(self.spec_key(spec.identifier), body, exclusive=True)
+            self.store.put(key, body, exclusive=True)
         except objectstore.ExistsError:
-            stored = self.store.get(self.spec_key(spec.identifier))[0]
+            stored = self.store.get(key)[0]
             if stored != body:
+                logger.debug("refused run %s: spec differs", spec.identifier)
                 raise job.ConflictError(
                     f"run {spec.identifier} exists with a different spec"
                 ) from None
@@ -173,6 +156,7 @@ class Runner(abc.ABC):
             return existing
         manifest = ledger.Manifest.begin(spec, self.kind)
         self.save(manifest)
+        logger.info("registered run %s on %s", spec.identifier, self.kind)
         return manifest
 
     def run(self, spec: job.Job) -> ledger.Manifest:
@@ -225,25 +209,15 @@ class Runner(abc.ABC):
             failure, timeout or budget stop), or None if the attempt was
             interrupted or failed retryably and another attempt may follow.
         """
-        started = self.clock.now()
+        self.started = self.clock.now()
+        self.meter = meter
         self.reason = None
-
-        def watch() -> job.Progress | None:
-            """Checks the budget and the timeout of the running attempt.
-
-            Returns:
-                The reason the attempt must stop (`BUDGET_STOPPED` or
-                `TIMED_OUT`), or None if it may continue; the reason is also
-                kept as `reason`.
-            """
-            elapsed = self.clock.now() - started
-            self.reason = meter.verdict(elapsed) or self.reason
-            return self.reason
-
-        self.watcher = watch
         handle = self.submit(spec, number)
         record = ledger.Attempt(
-            number, handle.identifier, job.State.RUNNING.value, job.stamp()
+            attempt=number,
+            job_id=handle.identifier,
+            state=job.State.RUNNING.value,
+            started_at=job.Clock.stamp(),
         )
         manifest.attempts.append(record)
         self.save(manifest)
@@ -253,15 +227,15 @@ class Runner(abc.ABC):
             if status.state in job.TERMINAL:
                 stopped = self.reason
                 break
-            stopped = watch()
+            stopped = self.watch()
             if stopped is not None:
                 self.cancel(handle, stopped.value)
                 status = self.confirm(handle)
                 break
             self.clock.sleep(self.interval)
-        elapsed = self.clock.now() - started
+        elapsed = self.clock.now() - self.started
         record.seconds = round(elapsed, 3)
-        record.ended_at = job.stamp()
+        record.ended_at = job.Clock.stamp()
         record.state = status.state.value
         record.reason = stopped.value if stopped else status.reason
         before = meter.spent
@@ -269,6 +243,19 @@ class Runner(abc.ABC):
         record.cost = round(manifest.cost - before, 6)
         self.save(manifest)
         return stopped if stopped is not None else status.outcome()
+
+    def watch(self) -> job.Progress | None:
+        """Checks the budget and the timeout of the running attempt.
+
+        Returns:
+            The reason the attempt must stop (`BUDGET_STOPPED` or
+            `TIMED_OUT`), or None if it may continue (or no run is metered);
+            the reason is also kept as `reason`.
+        """
+        if self.meter is not None:
+            elapsed = self.clock.now() - self.started
+            self.reason = self.meter.verdict(elapsed) or self.reason
+        return self.reason
 
     def confirm(self, handle: job.Ticket) -> job.Status:
         """Polls a cancelled attempt a few times for its terminal state.
@@ -288,7 +275,7 @@ class Runner(abc.ABC):
                 return status
             self.clock.sleep(self.interval)
             status = self.poll(handle)
-        return job.Status(job.State.CANCELLED, "cancel requested")
+        return job.Status(state=job.State.CANCELLED, reason="cancel requested")
 
     def finish(
         self, spec: job.Job, manifest: ledger.Manifest, state: job.Progress
@@ -308,8 +295,9 @@ class Runner(abc.ABC):
         manifest.seal(
             self.store,
             state,
-            result=self.result_key(spec.identifier),
-            own=self.locate(spec.identifier),
+            result=self.key(spec.identifier, "result"),
+            own=self.key(spec.identifier, "manifest"),
         )
         self.save(manifest)
+        logger.info("run %s ended %s", spec.identifier, manifest.state)
         return manifest

@@ -1,6 +1,7 @@
 """Runner interface: local, AWS and GCP adapters, resume, retries, budget."""
 
 import json
+import os
 
 import pytest
 
@@ -141,14 +142,16 @@ def test_a_run_that_ends_without_a_result_is_a_failure(store):
 def test_the_cost_budget_stops_a_runaway_job(store):
     clock = support_runners.FakeClock()
     slow = support_runners.toy_workload(clock, steps=1000)
-    budget = base.Budget(0.2, RATE)
+    budget = base.Budget(ceiling=0.2, rate=RATE)
     manifest = local_runner(store, clock, slow).run(
         spec_for("runaway", budget=budget)
     )
     assert manifest.state == "budget_stopped"
     assert len(manifest.attempts) == 1
     assert manifest.cost > 0.2
-    assert manifest.cost <= 0.2 + RATE.cost(base.Resources(1, 1024), 60)
+    assert manifest.cost <= 0.2 + RATE.cost(
+        base.Resources(cpu=1, memory_mb=1024), 60
+    )
     steps = [c["step"] for c in manifest.checkpoints]
     assert max(steps) < 1000 and steps == sorted(steps)
     again = local_runner(store, clock, slow).run(
@@ -164,7 +167,9 @@ def test_the_budget_accumulates_across_attempts(store):
         clock,
         interruptions=lambda attempt, step: step % 2 == 0 and attempt < 3,
     )
-    manifest = runner.run(spec_for("spend", budget=base.Budget(0.3, RATE)))
+    manifest = runner.run(
+        spec_for("spend", budget=base.Budget(ceiling=0.3, rate=RATE))
+    )
     assert manifest.state == "budget_stopped"
     assert [a.state for a in manifest.attempts] == [
         "interrupted",
@@ -204,7 +209,10 @@ def test_a_crashed_supervisor_continues_the_numbering(store):
     manifest = runner.register(spec)
     manifest.attempts.append(
         base.Attempt(
-            1, "local-resumed-1", "running", "2026-01-01T00:00:00+00:00"
+            attempt=1,
+            job_id="local-resumed-1",
+            state="running",
+            started_at="2026-01-01T00:00:00+00:00",
         )
     )
     runner.save(manifest)
@@ -234,17 +242,19 @@ def test_training_cannot_run_as_serving_or_touch_released_bundles(store):
 def test_role_tables_are_separate():
     # Enforces docs/TENANT_ISOLATION.md:56.
     # Enforces website/src/pages/docs/tenant-isolation.astro:34.
-    roles.separate(roles.TRAINING_ROLE, roles.SERVING_ROLE)
-    both = roles.Role("serving", roles.SERVING_ROLE.reads, ("runs/",))
+    roles.TRAINING_ROLE.separate(roles.SERVING_ROLE)
+    both = roles.Role(
+        name="serving", reads=roles.SERVING_ROLE.reads, writes=("runs/",)
+    )
     with pytest.raises(errors.ConfigError):
-        roles.separate(roles.TRAINING_ROLE, both)
+        roles.TRAINING_ROLE.separate(both)
     with pytest.raises(errors.ConfigError):
-        roles.separate(
-            roles.Role("training", (), ("bundles/",)), roles.SERVING_ROLE
+        roles.Role(name="training", reads=(), writes=("bundles/",)).separate(
+            roles.SERVING_ROLE
         )
     with pytest.raises(errors.ConfigError):
-        roles.separate(
-            roles.TRAINING_ROLE, roles.Role("training", (), ("audit/",))
+        roles.TRAINING_ROLE.separate(
+            roles.Role(name="training", reads=(), writes=("audit/",))
         )
     wrapped = roles.Store(
         objectstore.Disk("/tmp/unused-role-store"),
@@ -270,7 +280,7 @@ def test_specialised_compute_needs_a_declared_reason_and_specs_are_validated():
         with pytest.raises(errors.ConfigError):
             spec_for(**bad)
     with pytest.raises(errors.ConfigError):
-        base.Budget(0, RATE)
+        base.Budget(ceiling=0, rate=RATE)
 
 
 def test_checkpoints_skip_a_damaged_newest_one(store):
@@ -317,29 +327,30 @@ def test_the_entrypoint_checks_the_spec_digest_and_the_store_scheme(tmp_path):
         support_runners.run_container(store, {"SCMLE_RUN_ID": "nope"}, work)
         == 1
     )
-    assert entrypoint.mount(tmp_path.as_uri()).scheme == "file"
+    shared = entrypoint.Entrypoint(os.environ)
+    assert shared.mount(tmp_path.as_uri()).scheme == "file"
     with pytest.raises(errors.ConfigError):
-        entrypoint.mount("ftp://host/x")
+        shared.mount("ftp://host/x")
     with pytest.raises(errors.ConfigError):
-        entrypoint.resolve("no_colon")
-    assert callable(entrypoint.resolve("tests.support_runners:current"))
+        entrypoint.Entrypoint({"SCMLE_WORKLOAD": "no_colon"}).resolve()
+    named = {"SCMLE_WORKLOAD": "tests.support_runners:current"}
+    assert callable(entrypoint.Entrypoint(named).resolve())
 
 
 def test_reproducibility_is_reported_against_declared_tolerances():
-    tolerances = reproducibility.Tolerances({"auc": 0.01}, default=0.0)
-    report = reproducibility.compare(
+    tolerances = reproducibility.Tolerances(absolute={"auc": 0.01}, default=0.0)
+    report = tolerances.compare(
         {"auc": 0.90, "loss": 0.30},
         {"auc": 0.905, "loss": 0.31},
-        tolerances,
         place="cloud-a",
     )
     rows = {row["metric"]: row for row in report["metrics"]}
     assert rows["auc"]["within"] and not rows["loss"]["within"]
     assert not report["within_tolerance"] and report["place"] == "cloud-a"
-    missing = reproducibility.compare({"a": 1}, {}, tolerances, place="cloud-b")
+    missing = tolerances.compare({"a": 1}, {}, place="cloud-b")
     assert not missing["within_tolerance"]
     with pytest.raises(errors.ConfigError):
-        reproducibility.Tolerances({"a": -1})
+        reproducibility.Tolerances(absolute={"a": -1})
 
 
 def test_a_checkpoint_load_tells_absent_damaged_and_outage_apart(
@@ -377,11 +388,11 @@ def test_a_resume_past_damaged_checkpoints_leaves_a_record(store):
     checkpoints = checkpoint.Store(store, "d")
     store.put(checkpoints.key(1), b"not json")
     context = local.Context(
-        roles.Store(store, roles.TRAINING_ROLE),
-        "d",
-        2,
-        spec_for("d"),
-        checkpoints,
+        store=roles.Store(store, roles.TRAINING_ROLE),
+        run="d",
+        attempt=2,
+        spec=spec_for("d"),
+        checkpoints=checkpoints,
     )
     assert context.resume() is None
     assert [r.key for r in checkpoints.skipped] == [checkpoints.key(1)]
@@ -392,11 +403,11 @@ def test_a_resume_past_damaged_checkpoints_leaves_a_record(store):
     clean = checkpoint.Store(store, "e")
     clean.save(1, {"w": 1})
     local.Context(
-        roles.Store(store, roles.TRAINING_ROLE),
-        "e",
-        1,
-        spec_for("e"),
-        clean,
+        store=roles.Store(store, roles.TRAINING_ROLE),
+        run="e",
+        attempt=1,
+        spec=spec_for("e"),
+        checkpoints=clean,
     ).resume()
     assert not store.exists(clean.ledger)
 

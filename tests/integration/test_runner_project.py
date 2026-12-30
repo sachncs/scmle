@@ -1,6 +1,5 @@
 """A real Project run as a job: durable workdir, restore and resume."""
 
-import functools
 import json
 import pathlib
 import tempfile
@@ -52,7 +51,7 @@ def test_workdir_sync_pushes_changes_and_restores(tmp_path):
     assert other.restore() == 2
     assert (target / "a.txt").read_text() == "changed"
     assert (target / "sub" / "b.txt").read_text() == "two"
-    assert project.locate(target) is None
+    assert project.Workload.locate(target) is None
 
 
 def spec_of(seconds, run_id="churn-1"):
@@ -136,9 +135,7 @@ def test_a_cancelled_project_is_interrupted_and_the_retry_resumes_it(tmp_path):
             if len(attempts) == 1:
                 threading.Timer(3.0, started.cancel).start()
 
-        workload = functools.partial(
-            project.project, sync_seconds=1.0, on_start=cancel_first_attempt
-        )
+        workload = project.Workload(interval=1.0, hook=cancel_first_attempt)
         store, manifest = submit(tmp_path, seconds, workload)
         return store, manifest, attempts
 

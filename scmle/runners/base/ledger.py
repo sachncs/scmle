@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 import dataclasses
+import logging
 from typing import Any
 from typing import ClassVar
 
@@ -10,10 +11,10 @@ from scmle.runners import checkpoint
 from scmle.runners.base import job
 from scmle.storage import objectstore
 
-MANIFEST_FORMAT = 2  # the one format this build reads and writes
+logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(slots=True)
+@dataclasses.dataclass(slots=True, kw_only=True)
 class Attempt:
     """The record of one attempt in the manifest.
 
@@ -42,7 +43,7 @@ class Attempt:
     reason: str = ""
 
 
-@dataclasses.dataclass(slots=True)
+@dataclasses.dataclass(slots=True, kw_only=True)
 class Manifest:
     """The durable record of a run.
 
@@ -66,7 +67,7 @@ class Manifest:
         current: The one schema version the kind reads and writes.
     """
 
-    current: ClassVar[int] = 2
+    current: ClassVar[int] = 2  # the one format this build reads and writes
 
     identifier: str
     runner: str
@@ -88,7 +89,7 @@ class Manifest:
             A dict of all fields plus the manifest format number.
         """
         record = dataclasses.asdict(self)
-        record["format"] = MANIFEST_FORMAT
+        record["format"] = self.current
         return record
 
     @classmethod
@@ -102,10 +103,10 @@ class Manifest:
             The manifest.
 
         Raises:
-            InputError: If the format is not `MANIFEST_FORMAT`.
+            InputError: If the format is not `current`.
         """
         fields = dict(record)
-        records.Version(MANIFEST_FORMAT, "run manifest").check(
+        records.Version(cls.current, "run manifest").check(
             fields.pop("format", None)
         )
         fields["attempts"] = [Attempt(**a) for a in fields["attempts"]]
@@ -132,7 +133,7 @@ class Manifest:
             },
             identity=spec.identity,
             budget=None if spec.budget is None else spec.budget.ceiling,
-            started=job.stamp(),
+            started=job.Clock.stamp(),
         )
 
     def seal(
@@ -170,6 +171,7 @@ class Manifest:
                 meta = store.get(result)[1]
             except objectstore.AbsentError:
                 # handled: run marked FAILED with reason
+                logger.warning("run %s ended without a result", self.identifier)
                 state = job.Progress.FAILED
                 self.attempts[-1].reason = "job ended without a result"
             else:
@@ -180,4 +182,4 @@ class Manifest:
             if meta.key != own
         ]
         self.state = state.value
-        self.ended = job.stamp()
+        self.ended = job.Clock.stamp()

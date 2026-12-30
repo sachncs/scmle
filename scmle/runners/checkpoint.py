@@ -26,7 +26,7 @@ from typing import Any
 from scmle.contracts import errors
 from scmle.storage import objectstore
 
-LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
 STEP_WIDTH = 10
@@ -49,7 +49,7 @@ class Condition(enum.Enum):
     LOADED = "loaded"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Checkpoint:
     """One verified checkpoint.
 
@@ -63,8 +63,22 @@ class Checkpoint:
     state: Any
     sha256: str
 
+    @staticmethod
+    def checksum(step: int, state: Any) -> str:
+        """Digests the canonical JSON of a step and its state.
 
-@dataclasses.dataclass(frozen=True, slots=True)
+        Args:
+            step: Step number.
+            state: JSON-serializable state.
+
+        Returns:
+            The hex SHA-256 digest.
+        """
+        body = json.dumps({"step": step, "state": state}, sort_keys=True)
+        return hashlib.sha256(body.encode()).hexdigest()
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Reading:
     """The result of reading one checkpoint.
 
@@ -80,19 +94,19 @@ class Reading:
     checkpoint: Checkpoint | None = None
     reason: str = ""
 
+    @classmethod
+    def damage(cls, key: str, reason: str) -> "Reading":
+        """Logs a corrupt checkpoint and builds its reading.
 
-def checksum(step: int, state: Any) -> str:
-    """Digests the canonical JSON of a step and its state.
+        Args:
+            key: Object key of the checkpoint.
+            reason: Why it was rejected.
 
-    Args:
-        step: Step number.
-        state: JSON-serializable state.
-
-    Returns:
-        The hex SHA-256 digest.
-    """
-    body = json.dumps({"step": step, "state": state}, sort_keys=True)
-    return hashlib.sha256(body.encode()).hexdigest()
+        Returns:
+            A `CORRUPT` reading.
+        """
+        logger.warning("checkpoint %s is %s; passed over", key, reason)
+        return cls(key=key, condition=Condition.CORRUPT, reason=reason)
 
 
 class Store:
@@ -145,7 +159,7 @@ class Store:
         if step < 0:
             raise CheckpointError("step must not be negative")
         try:
-            digest = checksum(step, state)
+            digest = Checkpoint.checksum(step, state)
             body = json.dumps(
                 {"step": step, "state": state, "sha256": digest},
                 sort_keys=True,
@@ -153,7 +167,7 @@ class Store:
         except (TypeError, ValueError) as error:
             raise CheckpointError("state is not JSON-serializable") from error
         self.store.put(self.key(step), body)
-        return Checkpoint(step, state, digest)
+        return Checkpoint(step=step, state=state, sha256=digest)
 
     def steps(self) -> list[int]:
         """Lists the steps that have an object.
@@ -191,10 +205,10 @@ class Store:
             data = self.store.get(key)[0]
         except objectstore.AbsentError:
             # handled: an absent checkpoint is an ABSENT reading
-            return Reading(key, Condition.ABSENT)
+            return Reading(key=key, condition=Condition.ABSENT)
         except objectstore.MismatchError as error:
             # handled: a corrupt object is a DAMAGED reading; damage logs it
-            return damage(key, f"corrupt object: {error}")
+            return Reading.damage(key, f"corrupt object: {error}")
         try:
             document = json.loads(data)
             state = document["state"]
@@ -202,12 +216,20 @@ class Store:
             stored = document["step"]
         except (ValueError, KeyError, TypeError) as error:
             # handled: a malformed record is a DAMAGED reading; damage logs it
-            return damage(key, f"malformed: {type(error).__name__}: {error}")
+            return Reading.damage(
+                key, f"malformed: {type(error).__name__}: {error}"
+            )
         if stored != step:
-            return damage(key, f"does not verify: holds step {stored!r}")
-        if digest != checksum(step, state):
-            return damage(key, "does not verify: digest mismatch")
-        return Reading(key, Condition.LOADED, Checkpoint(step, state, digest))
+            return Reading.damage(
+                key, f"does not verify: holds step {stored!r}"
+            )
+        if digest != Checkpoint.checksum(step, state):
+            return Reading.damage(key, "does not verify: digest mismatch")
+        return Reading(
+            key=key,
+            condition=Condition.LOADED,
+            checkpoint=Checkpoint(step=step, state=state, sha256=digest),
+        )
 
     def latest(self) -> Checkpoint | None:
         """Finds the newest checkpoint that verifies (corrupt ones are skipped).
@@ -255,17 +277,3 @@ class Store:
         ).encode()
         self.store.put(self.ledger, body)
         return self.ledger
-
-
-def damage(key: str, reason: str) -> Reading:
-    """Logs a corrupt checkpoint and builds its reading.
-
-    Args:
-        key: Object key of the checkpoint.
-        reason: Why it was rejected.
-
-    Returns:
-        A `CORRUPT` reading.
-    """
-    LOGGER.warning("checkpoint %s is %s; passed over", key, reason)
-    return Reading(key, Condition.CORRUPT, reason=reason)

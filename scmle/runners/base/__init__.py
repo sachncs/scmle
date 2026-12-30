@@ -22,6 +22,8 @@ does everything that must not differ between places:
 * **Separate roles.** A job may not run as the serving identity.
 """
 
+import logging
+
 from scmle.runners.base.job import Budget
 from scmle.runners.base.job import Clock
 from scmle.runners.base.job import ConflictError
@@ -35,19 +37,18 @@ from scmle.runners.base.job import Rate
 from scmle.runners.base.job import Resources
 from scmle.runners.base.job import RUN_ID_PATTERN
 from scmle.runners.base.job import SECRET_WORDS
-from scmle.runners.base.job import stamp
 from scmle.runners.base.job import State
 from scmle.runners.base.job import Status
 from scmle.runners.base.job import TERMINAL
 from scmle.runners.base.job import Ticket
 from scmle.runners.base.ledger import Attempt
 from scmle.runners.base.ledger import Manifest
-from scmle.runners.base.ledger import MANIFEST_FORMAT
 from scmle.runners.base.runner import Runner
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "FINAL",
-    "MANIFEST_FORMAT",
     "MAX_RUN_ID_LENGTH",
     "RUN_ID_PATTERN",
     "SECRET_WORDS",
@@ -67,5 +68,4 @@ __all__ = [
     "State",
     "Status",
     "Ticket",
-    "stamp",
 ]

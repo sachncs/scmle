@@ -8,6 +8,7 @@ from scmle.runners import entrypoint
 from scmle.runners import local
 from scmle.runners import project
 from scmle.runners import roles
+from scmle.runners import spawn
 from scmle.runners.base import job
 from scmle.runners.base import runner
 from scmle.runtime import retry
@@ -59,8 +60,8 @@ class Scripted(runner.Runner):
     def submit(self, spec, attempt):
         self.submitted.append(attempt)
         if self.result:
-            self.store.put(self.result_key(spec.identifier), b"{}")
-        return job.Ticket(f"job-{attempt}", attempt)
+            self.store.put(self.key(spec.identifier, "result"), b"{}")
+        return job.Ticket(identifier=f"job-{attempt}", attempt=attempt)
 
     def poll(self, handle):
         if len(self.statuses) > 1:
@@ -76,7 +77,7 @@ class TestJob:
 
     def test_spec(self, golden):
         made = Specs.make(
-            budget=job.Budget(5.0, job.Rate(per_cpu_hour=1.0)),
+            budget=job.Budget(ceiling=5.0, rate=job.Rate(per_cpu_hour=1.0)),
             environment={"MODE": "fast"},
         )
         stored = made.encode()
@@ -84,7 +85,9 @@ class TestJob:
         resources = job.Resources(cpu=2, memory_mb=2048, gpu=1, gpu_reason="x")
         meter = job.Meter(
             Specs.make(
-                budget=job.Budget(2.0, job.Rate(per_cpu_hour=3600.0)),
+                budget=job.Budget(
+                    ceiling=2.0, rate=job.Rate(per_cpu_hour=3600.0)
+                ),
                 timeout=10,
             ),
             spent=1.0,
@@ -106,11 +109,11 @@ class TestJob:
                     meter.spent,
                 ],
                 "outcomes": {
-                    state.value: job.Status(state).outcome()
+                    state.value: job.Status(state=state).outcome()
                     for state in job.State
                 },
                 "retryable": job.Status(
-                    job.State.FAILED, retryable=True
+                    state=job.State.FAILED, retryable=True
                 ).outcome(),
                 "terminal": job.TERMINAL,
                 "final": job.FINAL,
@@ -118,7 +121,9 @@ class TestJob:
                 "invalid": {
                     "cpu": golden.attempt(job.Resources, cpu=0),
                     "gpu": golden.attempt(job.Resources, gpu=1, gpu_reason=" "),
-                    "budget": golden.attempt(job.Budget, 0, job.Rate()),
+                    "budget": golden.attempt(
+                        job.Budget, ceiling=0, rate=job.Rate()
+                    ),
                     "id": golden.attempt(Specs.make, identifier="a b"),
                     "long": golden.attempt(Specs.make, identifier="a" * 65),
                     "timeout": golden.attempt(Specs.make, timeout=0),
@@ -141,24 +146,33 @@ class TestRunner:
         status = job.Status
         scripts = {
             "success": (
-                [status(state.RUNNING), status(state.SUCCEEDED)],
+                [status(state=state.RUNNING), status(state=state.SUCCEEDED)],
                 True,
                 {},
             ),
-            "noresult": ([status(state.SUCCEEDED)], False, {}),
-            "interrupted": ([status(state.INTERRUPTED, "preempted")], True, {}),
+            "noresult": ([status(state=state.SUCCEEDED)], False, {}),
+            "interrupted": (
+                [status(state=state.INTERRUPTED, reason="preempted")],
+                True,
+                {},
+            ),
             "timeout": (
-                [status(state.RUNNING)] * 3
-                + [status(state.CANCELLED, "stopped")],
+                [status(state=state.RUNNING)] * 3
+                + [status(state=state.CANCELLED, reason="stopped")],
                 True,
                 {"timeout": 1.5},
             ),
             "budget": (
-                [status(state.RUNNING)] * 3 + [status(state.CANCELLED)],
+                [status(state=state.RUNNING)] * 3
+                + [status(state=state.CANCELLED)],
                 True,
-                {"budget": job.Budget(1.0, job.Rate(per_cpu_hour=3600.0))},
+                {
+                    "budget": job.Budget(
+                        ceiling=1.0, rate=job.Rate(per_cpu_hour=3600.0)
+                    )
+                },
             ),
-            "failed": ([status(state.FAILED, "bad")], True, {}),
+            "failed": ([status(state=state.FAILED, reason="bad")], True, {}),
         }
         out = {}
         for name, (statuses, result, fields) in scripts.items():
@@ -174,7 +188,7 @@ class TestRunner:
                 "sleeps": made.fake.sleeps,
             }
         store = objectstore.Disk(tmp_path / "success")
-        again = Scripted(store, [status(state.FAILED)])
+        again = Scripted(store, [status(state=state.FAILED)])
         out["again"] = [
             again.run(Specs.make(identifier="run-success")).state,
             again.submitted,
@@ -185,11 +199,11 @@ class TestRunner:
         out["identity"] = golden.attempt(
             again.register, Specs.make(identity="server")
         )
-        out["confirm"] = again.confirm(job.Ticket("j", 1))
+        out["confirm"] = again.confirm(job.Ticket(identifier="j", attempt=1))
         out["keys"] = [
-            again.locate("r"),
-            again.spec_key("r"),
-            again.result_key("r"),
+            again.key("r", "manifest"),
+            again.key("r", "spec"),
+            again.key("r", "result"),
         ]
         out["load"] = again.load("run-success").state
         golden.check(out)
@@ -211,7 +225,9 @@ class TestLocal:
             interruptions=lambda attempt, step: attempt == 1 and step == 3,
         )
         manifest = made.run(
-            Specs.make(budget=job.Budget(10.0, job.Rate(per_cpu_hour=1.0)))
+            Specs.make(
+                budget=job.Budget(ceiling=10.0, rate=job.Rate(per_cpu_hour=1.0))
+            )
         )
         result, ignored = store.get("runs/run-1/result.json")
         keys = sorted(m.key for m in store.catalog("runs/"))
@@ -222,7 +238,7 @@ class TestLocal:
                 "log": log,
                 "keys": keys,
                 "sleeps": fake.sleeps,
-                "anchor": local.anchor(
+                "anchor": spawn.Process.anchor(
                     {
                         "SCMLE_RUN_ID": "r",
                         "OTHER": "x",
@@ -235,8 +251,8 @@ class TestLocal:
     def test_commands(self, golden, tmp_path):
         store = objectstore.Disk(tmp_path / "store")
         golden.place(tmp_path / "store", "<store>")
-        process = local.Process(store, identity="serve")
-        container = local.Container(
+        process = spawn.Process(store, identity="serve")
+        container = spawn.Container(
             store, identity="serve", image="scmle:test", user="1:1"
         )
         spec = Specs.make(resources=job.Resources(cpu=2, memory_mb=1024))
@@ -254,20 +270,20 @@ class TestLocal:
                 "containercommand": container.command(spec, 1),
                 "containeruri": container.uri(),
                 "noimage": golden.attempt(
-                    local.Container, store, identity="s", image=" "
+                    spawn.Container, store, identity="s", image=" "
                 ),
                 "badworkload": golden.attempt(
-                    local.Process, store, identity="s", workload="nocolon"
+                    spawn.Process, store, identity="s", workload="nocolon"
                 ),
                 "badstore": golden.attempt(
-                    local.Process, object(), identity="s"
+                    spawn.Process, object(), identity="s"
                 ),
             }
         )
 
     def test_process(self, golden, tmp_path):
         store = objectstore.Disk(tmp_path / "store")
-        made = local.Process(
+        made = spawn.Process(
             store,
             identity="serve",
             workload="builtins:print",
@@ -318,8 +334,8 @@ class TestCheckpoint:
                 "damaged": json.loads(damaged),
                 "emptylatest": empty.latest(),
                 "emptyrecord": empty.record(1, None),
-                "checksum": checkpoint.checksum(4, {"a": [1, 2]}),
-                "damage": checkpoint.damage("k", "why"),
+                "checksum": checkpoint.Checkpoint.checksum(4, {"a": [1, 2]}),
+                "damage": checkpoint.Reading.damage("k", "why"),
                 "keyformat": store.key(12),
             }
         )
@@ -356,33 +372,36 @@ class TestRoles:
                 "denycatalog": golden.attempt(training.catalog, "bundles/"),
                 "separate": [
                     golden.attempt(
-                        roles.separate, roles.TRAINING_ROLE, roles.SERVING_ROLE
+                        roles.TRAINING_ROLE.separate, roles.SERVING_ROLE
                     ),
                     golden.attempt(
-                        roles.separate,
-                        role("a", (), ("x/",)),
-                        role("a", (), ("y/",)),
+                        role(name="a", reads=(), writes=("x/",)).separate,
+                        role(name="a", reads=(), writes=("y/",)),
                     ),
                     golden.attempt(
-                        roles.separate,
-                        role("a", (), ("x/",)),
-                        role("b", (), ("x/y",)),
+                        role(name="a", reads=(), writes=("x/",)).separate,
+                        role(name="b", reads=(), writes=("x/y",)),
                     ),
                     golden.attempt(
-                        roles.separate,
-                        role("a", (), ("bundles/",)),
-                        role("b", (), ("y/",)),
+                        role(name="a", reads=(), writes=("bundles/",)).separate,
+                        role(name="b", reads=(), writes=("y/",)),
                     ),
                     golden.attempt(
-                        roles.separate,
-                        role("a", (), ("x/",)),
-                        role("b", (), ("runs/",)),
+                        role(name="a", reads=(), writes=("x/",)).separate,
+                        role(name="b", reads=(), writes=("runs/",)),
                     ),
                 ],
                 "check": [
-                    golden.attempt(roles.check, "train", "serve"),
-                    golden.attempt(roles.check, "same", "same"),
-                    golden.attempt(roles.check, "", "serve"),
+                    golden.attempt(
+                        roles.Identities(
+                            training=training, serving=serving
+                        ).check
+                    )
+                    for training, serving in (
+                        ("train", "serve"),
+                        ("same", "same"),
+                        ("", "serve"),
+                    )
                 ],
             }
         )
@@ -434,14 +453,22 @@ class TestEntrypoint:
                     {**environ, "SCMLE_SPEC_DIGEST": "0" * 64},
                     support_runners.toy_workload(fake),
                 ),
-                "respec": entrypoint.respec(store, "run-entry").encode(),
-                "resolve": entrypoint.resolve("json:dumps").__name__,
-                "nocolon": golden.attempt(entrypoint.resolve, "json"),
+                "respec": entrypoint.Entrypoint(environ).respec(store).encode(),
+                "resolve": entrypoint.Entrypoint(
+                    {"SCMLE_WORKLOAD": "json:dumps"}
+                )
+                .resolve()
+                .__name__,
+                "nocolon": golden.attempt(
+                    entrypoint.Entrypoint({"SCMLE_WORKLOAD": "json"}).resolve
+                ),
                 "mount": type(
-                    entrypoint.mount(store.root.as_uri(), {})
+                    entrypoint.Entrypoint({}).mount(store.root.as_uri())
                 ).__name__,
-                "scheme": golden.attempt(entrypoint.mount, "s3://bucket", {}),
-                "verify": golden.attempt(entrypoint.verify, spec, "abc"),
+                "scheme": golden.attempt(
+                    entrypoint.Entrypoint({}).mount, "s3://bucket"
+                ),
+                "verify": golden.attempt(spec.verify, "abc"),
             }
         )
 
@@ -454,7 +481,7 @@ class TestProject:
         nested.mkdir(parents=True)
         (nested / "config.json").write_text("{}")
         (tmp_path / "work" / "other.json").write_text("{}")
-        configured = project.configure(
+        configured = project.Workload.configure(
             {
                 "budget": 10,
                 "search": {"leaders": 0},
@@ -473,8 +500,8 @@ class TestProject:
         restored = project.Mirror(disk, "runs/r/workdir/", target).restore()
         golden.check(
             {
-                "locate": project.locate(tmp_path / "work"),
-                "locatenone": project.locate(tmp_path / "store"),
+                "locate": project.Workload.locate(tmp_path / "work"),
+                "locatenone": project.Workload.locate(tmp_path / "store"),
                 "configured": {
                     k: type(v).__name__ for k, v in configured.items()
                 },

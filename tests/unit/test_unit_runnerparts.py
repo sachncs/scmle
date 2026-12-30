@@ -30,7 +30,9 @@ def spec(**fields):
 
 
 def test_resources_must_be_positive_and_a_gpu_needs_a_reason():
-    assert job.Resources() == job.Resources(1.0, 2048, 0, "")
+    assert job.Resources() == job.Resources(
+        cpu=1.0, memory_mb=2048, gpu=0, gpu_reason=""
+    )
     for bad in ({"cpu": 0}, {"memory_mb": 0}, {"gpu": -1}):
         with pytest.raises(errors.ConfigError, match="must be positive"):
             job.Resources(**bad)
@@ -49,8 +51,8 @@ def test_a_cost_rate_prices_cpu_memory_and_gpu_by_the_hour():
 
 def test_a_cost_budget_must_be_positive():
     with pytest.raises(errors.ConfigError, match="max_cost must be positive"):
-        job.Budget(0, job.Rate())
-    assert job.Budget(0.01, job.Rate()).ceiling == 0.01
+        job.Budget(ceiling=0, rate=job.Rate())
+    assert job.Budget(ceiling=0.01, rate=job.Rate()).ceiling == 0.01
 
 
 def test_the_run_id_must_be_short_and_safe():
@@ -89,11 +91,16 @@ def test_the_stored_form_uses_the_current_keys():
 
 
 def test_a_status_says_how_it_ends_the_run():
-    assert job.Status(job.State.SUCCEEDED).outcome() is job.Progress.SUCCEEDED
-    assert job.Status(job.State.INTERRUPTED).outcome() is None
-    assert job.Status(job.State.FAILED, retryable=True).outcome() is None
-    assert job.Status(job.State.FAILED).outcome() is job.Progress.FAILED
-    assert job.Status(job.State.CANCELLED).outcome() is job.Progress.FAILED
+    assert (
+        job.Status(state=job.State.SUCCEEDED).outcome()
+        is job.Progress.SUCCEEDED
+    )
+    assert job.Status(state=job.State.INTERRUPTED).outcome() is None
+    assert job.Status(state=job.State.FAILED, retryable=True).outcome() is None
+    assert job.Status(state=job.State.FAILED).outcome() is job.Progress.FAILED
+    assert (
+        job.Status(state=job.State.CANCELLED).outcome() is job.Progress.FAILED
+    )
 
 
 def test_terminal_and_final_states():
@@ -108,7 +115,7 @@ def test_terminal_and_final_states():
 
 
 def test_the_meter_adds_attempt_costs_and_stops_at_the_ceiling():
-    budget = job.Budget(2.0, job.Rate(per_cpu_hour=3600.0))
+    budget = job.Budget(ceiling=2.0, rate=job.Rate(per_cpu_hour=3600.0))
     meter = job.Meter(spec(budget=budget, timeout=10), spent=1.0)
     assert meter.estimate(0.5) == 1.5
     assert meter.exceeded(1.0) is False
@@ -127,7 +134,7 @@ def test_the_meter_without_a_budget_only_times_out():
 
 
 def test_stamp_is_utc_to_the_second():
-    text = job.stamp()
+    text = job.Clock.stamp()
     assert text.endswith("+00:00")
     assert len(text) == len("2026-01-01T00:00:00+00:00")
 
@@ -166,8 +173,8 @@ class Scripted(runner.Runner):
     def submit(self, spec, attempt):
         self.submitted.append(attempt)
         if self.result:
-            self.store.put(self.result_key(spec.identifier), b"{}")
-        return job.Ticket(f"job-{attempt}", attempt)
+            self.store.put(self.key(spec.identifier, "result"), b"{}")
+        return job.Ticket(identifier=f"job-{attempt}", attempt=attempt)
 
     def poll(self, handle):
         if len(self.statuses) > 1:
@@ -192,15 +199,19 @@ def quick(**fields):
 
 def test_the_keys_of_a_run():
     made = Scripted(None, [])
-    assert made.locate("r") == "runs/r/manifest.json"
-    assert made.spec_key("r") == "runs/r/spec.json"
-    assert made.result_key("r") == "runs/r/result.json"
+    assert made.key("r", "manifest") == "runs/r/manifest.json"
+    assert made.key("r", "spec") == "runs/r/spec.json"
+    assert made.key("r", "result") == "runs/r/result.json"
     assert made.load is not None
 
 
 def test_a_successful_attempt_ends_the_run(store):
     made = Scripted(
-        store, [job.Status(job.State.RUNNING), job.Status(job.State.SUCCEEDED)]
+        store,
+        [
+            job.Status(state=job.State.RUNNING),
+            job.Status(state=job.State.SUCCEEDED),
+        ],
     )
     manifest = made.run(quick())
     assert manifest.state == job.Progress.SUCCEEDED.value
@@ -213,15 +224,17 @@ def test_a_successful_attempt_ends_the_run(store):
 
 
 def test_a_finished_run_starts_nothing_again(store):
-    made = Scripted(store, [job.Status(job.State.SUCCEEDED)])
+    made = Scripted(store, [job.Status(state=job.State.SUCCEEDED)])
     made.run(quick())
-    again = Scripted(store, [job.Status(job.State.FAILED)])
+    again = Scripted(store, [job.Status(state=job.State.FAILED)])
     assert again.run(quick()).state == "succeeded"
     assert again.submitted == []
 
 
 def test_interrupted_attempts_retry_with_backoff_until_exhausted(store):
-    made = Scripted(store, [job.Status(job.State.INTERRUPTED, "preempted")])
+    made = Scripted(
+        store, [job.Status(state=job.State.INTERRUPTED, reason="preempted")]
+    )
     manifest = made.run(quick())
     assert manifest.state == job.Progress.RETRIES_EXHAUSTED.value
     assert made.submitted == [1, 2, 3]
@@ -230,15 +243,17 @@ def test_interrupted_attempts_retry_with_backoff_until_exhausted(store):
 
 
 def test_a_success_without_a_result_is_recorded_as_failed(store):
-    made = Scripted(store, [job.Status(job.State.SUCCEEDED)], result=False)
+    made = Scripted(
+        store, [job.Status(state=job.State.SUCCEEDED)], result=False
+    )
     manifest = made.run(quick())
     assert manifest.state == job.Progress.FAILED.value
     assert manifest.attempts[-1].reason == "job ended without a result"
 
 
 def test_a_timeout_cancels_the_attempt_and_confirms_it(store):
-    statuses = [job.Status(job.State.RUNNING)] * 3 + [
-        job.Status(job.State.CANCELLED, "stopped")
+    statuses = [job.Status(state=job.State.RUNNING)] * 3 + [
+        job.Status(state=job.State.CANCELLED, reason="stopped")
     ]
     made = Scripted(store, statuses)
     manifest = made.run(quick(timeout=1.5))
@@ -249,14 +264,16 @@ def test_a_timeout_cancels_the_attempt_and_confirms_it(store):
 
 
 def test_confirm_gives_up_after_six_polls(store):
-    made = Scripted(store, [job.Status(job.State.RUNNING)])
-    status = made.confirm(job.Ticket("j", 1))
-    assert status == job.Status(job.State.CANCELLED, "cancel requested")
+    made = Scripted(store, [job.Status(state=job.State.RUNNING)])
+    status = made.confirm(job.Ticket(identifier="j", attempt=1))
+    assert status == job.Status(
+        state=job.State.CANCELLED, reason="cancel requested"
+    )
     assert made.clock_source.sleeps == [1.0] * 5
 
 
 def test_a_clashing_spec_or_the_serving_identity_is_refused(store):
-    made = Scripted(store, [job.Status(job.State.SUCCEEDED)])
+    made = Scripted(store, [job.Status(state=job.State.SUCCEEDED)])
     made.run(quick())
     with pytest.raises(job.ConflictError, match="different spec"):
         made.register(quick(name="other"))
@@ -265,10 +282,11 @@ def test_a_clashing_spec_or_the_serving_identity_is_refused(store):
 
 
 def test_a_budget_stop_is_recorded_with_its_cost(store):
-    budget = job.Budget(1.0, job.Rate(per_cpu_hour=3600.0))
+    budget = job.Budget(ceiling=1.0, rate=job.Rate(per_cpu_hour=3600.0))
     made = Scripted(
         store,
-        [job.Status(job.State.RUNNING)] * 3 + [job.Status(job.State.CANCELLED)],
+        [job.Status(state=job.State.RUNNING)] * 3
+        + [job.Status(state=job.State.CANCELLED)],
     )
     manifest = made.run(quick(budget=budget))
     assert manifest.state == job.Progress.BUDGET_STOPPED.value
@@ -310,18 +328,18 @@ def test_close_stops_the_thread_and_pushes(store, tmp_path):
 
 
 def test_locate_finds_the_first_run_configuration(tmp_path):
-    assert project.locate(tmp_path) is None
+    assert project.Workload.locate(tmp_path) is None
     (tmp_path / "b").mkdir()
     (tmp_path / "a").mkdir()
     (tmp_path / "b" / "config.json").write_text("{}")
     (tmp_path / "a" / "spec.json").write_text("{}")
     (tmp_path / "a" / "other.json").write_text("{}")
-    assert project.locate(tmp_path) == tmp_path / "a"
+    assert project.Workload.locate(tmp_path) == tmp_path / "a"
     assert project.CONFIG_NAMES == ("config.json", "spec.json")
 
 
 def test_configure_builds_the_sections_and_renames_derivation():
-    built = project.configure(
+    built = project.Workload.configure(
         {
             "budget": 60,
             "search": {"configurations": 2},
@@ -333,7 +351,7 @@ def test_configure_builds_the_sections_and_renames_derivation():
     assert built["search"].configurations == 2
     assert isinstance(built["graph"], tasks.Derivation)
     assert "derivation" not in built
-    kept = project.configure({"models": tasks.Candidates()})
+    kept = project.Workload.configure({"models": tasks.Candidates()})
     assert isinstance(kept["models"], tasks.Candidates)
 
 
@@ -355,7 +373,7 @@ def test_summarize_reports_the_run():
         ],
         summary=lambda: "done",
     )
-    assert project.summarize(result, True) == {
+    assert project.Workload.summarize(result, True) == {
         "run_id": "r",
         "state": "complete",
         "resumed": True,

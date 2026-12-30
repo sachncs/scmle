@@ -53,25 +53,27 @@ class TestReproducibility:
     """Tolerances and comparison across places."""
 
     def test_compare(self, golden):
-        tolerances = reproducibility.Tolerances({"auc": 0.01}, default=0.5)
+        tolerances = reproducibility.Tolerances(
+            absolute={"auc": 0.01}, default=0.5
+        )
         out = {
             "lookup": [tolerances.lookup("auc"), tolerances.lookup("other")],
-            "report": reproducibility.compare(
+            "report": tolerances.compare(
                 {"auc": 0.9, "loss": 1.0, "gone": 2.0},
                 {"auc": 0.905, "loss": 1.7, "new": 3.0},
-                tolerances,
                 place="cluster",
             ),
-            "exact": reproducibility.compare(
-                {"a": 1.0},
-                {"a": 1.0},
-                reproducibility.Tolerances({}),
-                place="local",
+            "exact": reproducibility.Tolerances(absolute={}).compare(
+                {"a": 1.0}, {"a": 1.0}, place="local"
             ),
             "invalid": [
-                golden.attempt(reproducibility.Tolerances, {"a": -1.0}),
                 golden.attempt(
-                    reproducibility.Tolerances, {}, default=float("nan")
+                    reproducibility.Tolerances, absolute={"a": -1.0}
+                ),
+                golden.attempt(
+                    reproducibility.Tolerances,
+                    absolute={},
+                    default=float("nan"),
                 ),
             ],
         }

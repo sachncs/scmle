@@ -75,19 +75,21 @@ def launch(environ: dict[str, str]) -> int:
         The exit status.
     """
     support_runners.CURRENT[0] = finish
-    return entrypoint.main(
+    return entrypoint.Entrypoint(
         {**environ, "SCMLE_WORKLOAD": "tests.support_runners:current"}
-    )
+    ).main()
 
 
 def test_mount_confines_to_the_tenant_of_the_given_environment(
     tmp_path, monkeypatch
 ):
     monkeypatch.delenv(tenancy.VARIABLE, raising=False)
-    confined = entrypoint.mount(tmp_path.as_uri(), {tenancy.VARIABLE: TENANT})
+    confined = entrypoint.Entrypoint({tenancy.VARIABLE: TENANT}).mount(
+        tmp_path.as_uri()
+    )
     assert isinstance(confined, tenancy.Tenancy)
     assert confined.tenant == TENANT
-    shared = entrypoint.mount(tmp_path.as_uri(), {})
+    shared = entrypoint.Entrypoint({}).mount(tmp_path.as_uri())
     assert isinstance(shared, objectstore.Disk)
 
 
@@ -95,12 +97,16 @@ def test_mount_follows_the_given_environment_not_the_process(
     tmp_path, monkeypatch
 ):
     monkeypatch.setenv(tenancy.VARIABLE, "other")
-    assert isinstance(entrypoint.mount(tmp_path.as_uri(), {}), objectstore.Disk)
+    assert isinstance(
+        entrypoint.Entrypoint({}).mount(tmp_path.as_uri()), objectstore.Disk
+    )
 
 
 def test_mount_refuses_an_invalid_tenant(tmp_path):
     with pytest.raises(tenancy.TenantError):
-        entrypoint.mount(tmp_path.as_uri(), {tenancy.VARIABLE: "../x"})
+        entrypoint.Entrypoint({tenancy.VARIABLE: "../x"}).mount(
+            tmp_path.as_uri()
+        )
 
 
 def test_a_tenant_job_reads_the_spec_its_confined_runner_registered(

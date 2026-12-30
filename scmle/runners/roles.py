@@ -9,14 +9,17 @@ record). Releasing a bundle is a third act that needs an approval, outside
 both roles.
 
 `Store` enforces a role in process; on shared infrastructure the same
-table is the policy of two distinct identities (`check` refuses to
-run a job with the serving identity).
+table is the policy of two distinct identities (`Identities.check` refuses
+to run a job with the serving identity).
 """
 
 import dataclasses
+import logging
 
 from scmle.contracts import errors
 from scmle.storage import objectstore
+
+logger = logging.getLogger(__name__)
 
 
 class DeniedError(errors.ScmleError):
@@ -25,7 +28,7 @@ class DeniedError(errors.ScmleError):
     category = "role_denied"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Role:
     """What one identity may do.
 
@@ -61,60 +64,68 @@ class Role:
         """
         return key.startswith(self.writes)
 
+    def separate(self, serving: "Role") -> None:
+        """Refuses a serving role that overlaps this training role.
+
+        Args:
+            serving: The serving role.
+
+        Raises:
+            ConfigError: If the two share a name, a write prefix, or if this
+                role can write `bundles/` or serving can write `runs/`.
+        """
+        if self.name == serving.name:
+            raise errors.ConfigError("training and serving need distinct roles")
+        for mine in self.writes:
+            for theirs in serving.writes:
+                if mine.startswith(theirs) or theirs.startswith(mine):
+                    raise errors.ConfigError(
+                        f"training and serving both write {mine!r}/{theirs!r}"
+                    )
+        if any(p.startswith("bundles/") for p in self.writes):
+            raise errors.ConfigError("training must not write released bundles")
+        if any(p.startswith("runs/") for p in serving.writes):
+            raise errors.ConfigError("serving must not write training records")
+
 
 TRAINING_ROLE = Role(
-    "training",
+    name="training",
     reads=("data/", "runs/", "artifacts/"),
     writes=("runs/", "artifacts/", "evidence/"),
 )
 SERVING_ROLE = Role(
-    "serving",
+    name="serving",
     reads=("bundles/", "artifacts/"),
     writes=("audit/",),
 )
 
 
-def separate(training: Role, serving: Role) -> None:
-    """Refuses roles that overlap where they must not.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Identities:
+    """The identity a training job runs as and the one serving uses.
 
-    Args:
-        training: The training role.
-        serving: The serving role.
-
-    Raises:
-        ConfigError: If the two share a name, a write prefix, or if training can
-            write `bundles/` or serving can write `runs/`.
+    Attributes:
+        training: Identity the training job runs as.
+        serving: Identity the serving side uses.
     """
-    if training.name == serving.name:
-        raise errors.ConfigError("training and serving need distinct roles")
-    for mine in training.writes:
-        for theirs in serving.writes:
-            if mine.startswith(theirs) or theirs.startswith(mine):
-                raise errors.ConfigError(
-                    f"training and serving both write {mine!r}/{theirs!r}"
-                )
-    if any(p.startswith("bundles/") for p in training.writes):
-        raise errors.ConfigError("training must not write released bundles")
-    if any(p.startswith("runs/") for p in serving.writes):
-        raise errors.ConfigError("serving must not write training records")
 
+    training: str
+    serving: str
 
-def check(training_identity: str, serving_identity: str) -> None:
-    """Refuses to run training as the serving identity.
+    def check(self) -> None:
+        """Refuses to run training as the serving identity.
 
-    Args:
-        training_identity: Identity the training job runs as.
-        serving_identity: Identity the serving side uses.
-
-    Raises:
-        ConfigError: If the identities are equal or empty.
-    """
-    if not training_identity or not serving_identity:
-        raise errors.ConfigError("both identities must be named")
-    if training_identity == serving_identity:
-        raise errors.ConfigError(
-            "a training job must not run as the serving identity"
-        )
+        Raises:
+            ConfigError: If the identities are equal or empty.
+        """
+        if not self.training or not self.serving:
+            logger.debug("refused identities: one is unnamed")
+            raise errors.ConfigError("both identities must be named")
+        if self.training == self.serving:
+            logger.debug("refused identities: training runs as serving")
+            raise errors.ConfigError(
+                "a training job must not run as the serving identity"
+            )
 
 
 class Store(objectstore.Depot):

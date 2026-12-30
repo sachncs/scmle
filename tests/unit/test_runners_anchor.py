@@ -12,7 +12,7 @@ import pathlib
 import pytest
 
 from scmle.runners import base
-from scmle.runners import local
+from scmle.runners import spawn
 from scmle.runtime import retry
 from scmle.storage import objectstore
 
@@ -34,15 +34,15 @@ def decoy(tmp_path):
 
 def test_anchor_puts_this_scmle_first_on_the_path():
     environ = {"PYTHONPATH": os.pathsep.join(["/elsewhere", "", "/more"])}
-    anchored = local.anchor(environ)
+    anchored = spawn.Process.anchor(environ)
     assert anchored["PYTHONPATH"].split(os.pathsep) == [
-        str(local.SOURCE),
+        str(spawn.SOURCE),
         "/elsewhere",
         "/more",
     ]
     assert environ["PYTHONPATH"] == os.pathsep.join(["/elsewhere", "", "/more"])
-    assert local.anchor({})["PYTHONPATH"] == str(local.SOURCE)
-    assert (local.SOURCE / "scmle" / "runners" / "local.py").is_file()
+    assert spawn.Process.anchor({})["PYTHONPATH"] == str(spawn.SOURCE)
+    assert (spawn.SOURCE / "scmle" / "runners" / "spawn.py").is_file()
 
 
 @pytest.mark.timeout(GUARD_SECONDS)
@@ -52,7 +52,7 @@ def test_a_job_imports_the_supervisors_scmle_over_a_decoy(
     monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(decoy), str(ROOT)]))
     work = tmp_path / "work"
     work.mkdir()
-    runner = local.Process(
+    runner = spawn.Process(
         objectstore.Disk(tmp_path / "store"),
         identity="arn:serve",
         workload="tests.support_jobs:count",

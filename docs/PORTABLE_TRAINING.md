@@ -70,7 +70,7 @@ and runs the workload (`SCMLE_WORKLOAD`, default
 `Project`: it copies the data from the store, mirrors the run directory to
 `runs/<id>/workdir/` every 30 seconds and at the end, and after a restart on an
 empty disk restores it and calls `Project.resume`. A hard kill loses at most
-the trials since the last mirror. `reproducibility.compare` reports each
+the trials since the last mirror. `Tolerances.compare` reports each
 metric of a result against tolerances declared before the runs; a miss is
 published, not hidden.
 

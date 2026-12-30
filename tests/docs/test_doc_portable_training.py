@@ -12,6 +12,7 @@ from scmle.runners import base
 from scmle.runners import entrypoint
 from scmle.runners import local
 from scmle.runners import roles
+from scmle.runners import spawn
 from scmle.storage import objectstore
 from scmle.storage import tenancy
 from tests import support_runners
@@ -25,27 +26,27 @@ def test_check_separation_refuses_each_overlap_on_its_own():
 
     Also enforces website/src/pages/docs/portable-training.astro:29.
     """
-    roles.separate(roles.TRAINING_ROLE, roles.SERVING_ROLE)
+    roles.TRAINING_ROLE.separate(roles.SERVING_ROLE)
     cases = (
         (
-            roles.Role("training", (), ("evidence/",)),
-            roles.Role("serving", (), ("evidence/x/",)),
+            roles.Role(name="training", reads=(), writes=("evidence/",)),
+            roles.Role(name="serving", reads=(), writes=("evidence/x/",)),
             "both write",
         ),
         (
-            roles.Role("training", (), ("bundles/",)),
-            roles.Role("serving", (), ("audit/",)),
+            roles.Role(name="training", reads=(), writes=("bundles/",)),
+            roles.Role(name="serving", reads=(), writes=("audit/",)),
             "released bundles",
         ),
         (
-            roles.Role("training", (), ("artifacts/",)),
-            roles.Role("serving", (), ("runs/",)),
+            roles.Role(name="training", reads=(), writes=("artifacts/",)),
+            roles.Role(name="serving", reads=(), writes=("runs/",)),
             "training records",
         ),
     )
     for training, serving, message in cases:
         with pytest.raises(errors.ConfigError, match=message):
-            roles.separate(training, serving)
+            training.separate(serving)
 
 
 def runners(kind=base.Runner):
@@ -74,7 +75,7 @@ def test_workloads_get_a_training_store_and_no_runner_runs_as_serving(
         training.put("bundles/model/v2", b"x")
     assert not store.exists("bundles/model/v2")
     found = runners()
-    assert {local.Runner, local.Process} <= set(found)
+    assert {local.Runner, spawn.Process} <= set(found)
     # Every runner admits a job through the one base `run`, which refuses
     # the serving identity before anything is stored.
     assert all("run" not in vars(kind) for kind in found)
@@ -87,7 +88,7 @@ def test_workloads_get_a_training_store_and_no_runner_runs_as_serving(
     )
     for runner in (
         local.Runner(store, lambda context: None, identity=SERVE),
-        local.Process(store, identity=SERVE, directory=tmp_path),
+        spawn.Process(store, identity=SERVE, directory=tmp_path),
     ):
         with pytest.raises(errors.ConfigError, match="serving identity"):
             runner.run(spec)
@@ -127,14 +128,14 @@ def test_the_entrypoint_opens_the_tenant_store_checks_the_digest_and_runs(
         context.finish({"metrics": {"ok": 1}})
 
     support_runners.CURRENT[0] = work
-    assert entrypoint.main(environ) == base.Exit.SUCCEEDED
+    assert entrypoint.Entrypoint(environ).main() == base.Exit.SUCCEEDED
     stored = confined.get("runs/entry/result.json")[0]
     assert json.loads(stored) == {"metrics": {"ok": 1}}
     assert not shared.exists("runs/entry/result.json")
     wrong = {**environ, "SCMLE_SPEC_DIGEST": "0" * 64}
-    assert entrypoint.main(wrong) == base.Exit.FAILED
+    assert entrypoint.Entrypoint(wrong).main() == base.Exit.FAILED
     outside = {**environ, "SCMLE_TENANT": "globex"}
-    assert entrypoint.main(outside) == base.Exit.FAILED
+    assert entrypoint.Entrypoint(outside).main() == base.Exit.FAILED
 
 
 def stage(dockerfile, name):

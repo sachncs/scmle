@@ -15,7 +15,7 @@ import pandas
 import pytest
 
 from scmle.runners import base
-from scmle.runners import local
+from scmle.runners import spawn
 from scmle.runtime import retry
 from scmle.storage import objectstore
 
@@ -88,7 +88,7 @@ def test_the_image_runs_scmle_as_a_non_root_user():
 
 
 def test_a_project_runs_inside_the_image(store):
-    runner = local.Container(
+    runner = spawn.Container(
         store, identity="arn:serve", image=IMAGE, interval=0.5
     )
     manifest = runner.run(spec("image-1"))
@@ -109,7 +109,7 @@ def test_a_project_runs_inside_the_image(store):
 def test_a_stopped_container_is_cancelled_and_removed(store):
     options = {**OPTIONS, "budget": 600}
     project = {"data": "data/train.csv", "target": "y", "options": options}
-    runner = local.Container(
+    runner = spawn.Container(
         store,
         identity="arn:serve",
         image=IMAGE,

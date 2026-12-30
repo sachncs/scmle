@@ -7,6 +7,7 @@ import datetime
 import enum
 import hashlib
 import json
+import logging
 import time
 from typing import Any
 from typing import ClassVar
@@ -14,6 +15,8 @@ from typing import ClassVar
 from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.runtime import retry
+
+logger = logging.getLogger(__name__)
 
 MAX_RUN_ID_LENGTH = 64
 RUN_ID_PATTERN = (
@@ -82,7 +85,7 @@ class ConflictError(errors.ScmleError):
     category = "run_conflict"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Resources:
     """What a job asks for.
 
@@ -117,7 +120,7 @@ class Resources:
             )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Rate:
     """Declared prices, per hour, for the cost estimate.
 
@@ -154,12 +157,12 @@ class Rate:
         return hourly * max(0.0, seconds) / 3600.0
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Budget:
     """A ceiling on the estimated cost of a whole run.
 
     Attributes:
-        max_cost: The ceiling (same currency as the rate).
+        ceiling: The ceiling (same currency as the rate).
         rate: The declared prices.
     """
 
@@ -180,7 +183,7 @@ class Budget:
             raise errors.ConfigError("max_cost must be positive")
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Job:
     """One training run, independent of where it runs.
 
@@ -309,7 +312,9 @@ class Job:
                 retries=retry.Retries.decode(fields["retries"]),
                 budget=None
                 if budget is None
-                else Budget(budget["max_cost"], Rate(**budget["rate"])),
+                else Budget(
+                    ceiling=budget["max_cost"], rate=Rate(**budget["rate"])
+                ),
                 environment=fields["environment"],
             )
         except (KeyError, TypeError, AttributeError) as error:
@@ -324,13 +329,27 @@ class Job:
         text = json.dumps(self.encode(), sort_keys=True)
         return hashlib.sha256(text.encode()).hexdigest()
 
+    def verify(self, expected: str | None) -> None:
+        """Checks that this stored spec is the one that was started.
 
-@dataclasses.dataclass(frozen=True, slots=True)
+        Args:
+            expected: The digest the launcher recorded; empty or None skips
+                the check.
+
+        Raises:
+            ConfigError: If `expected` is set and the spec's digest differs.
+        """
+        if expected and self.digest() != expected:
+            logger.debug("refused job %s: digest differs", self.identifier)
+            raise errors.ConfigError("the stored spec is not the one started")
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Ticket:
     """A started attempt.
 
     Attributes:
-        job_id: The runner's identifier of the attempt; the local runner
+        identifier: The runner's identifier of the attempt; the local runner
             uses `local-<run_id>-<attempt>`.
         attempt: Attempt number, from 1.
     """
@@ -339,7 +358,7 @@ class Ticket:
     attempt: int
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Status:
     """What a platform reports about an attempt.
 
@@ -411,11 +430,15 @@ class Exit(enum.IntEnum):
             whose reason names the code.
         """
         if code == cls.SUCCEEDED:
-            return Status(State.SUCCEEDED)
+            return Status(state=State.SUCCEEDED)
         if code < 0 or code in {cls.INTERRUPTED, cls.KILLED}:
-            return Status(State.INTERRUPTED, f"signal (exit {code})")
+            return Status(
+                state=State.INTERRUPTED, reason=f"signal (exit {code})"
+            )
         detail = f"exit {code}" + (f": {reason}" if reason else "")
-        return Status(State.FAILED, detail, retryable=code == cls.TRANSIENT)
+        return Status(
+            state=State.FAILED, reason=detail, retryable=code == cls.TRANSIENT
+        )
 
 
 class Clock:
@@ -444,14 +467,15 @@ class Clock:
         self.now = now
         self.sleep = sleep
 
+    @staticmethod
+    def stamp() -> str:
+        """Formats the current wall-clock time for a record.
 
-def stamp() -> str:
-    """Formats the current time.
-
-    Returns:
-        The current UTC time as an ISO 8601 string with second resolution.
-    """
-    return datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
+        Returns:
+            The current UTC time as an ISO 8601 string with second
+            resolution.
+        """
+        return datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
 
 
 class Meter:

@@ -7,3 +7,7 @@ durable storage); `local` is the adapter that ships (others implement
 `checkpoint` holds the resumable state; `project` runs an `Project` as the
 workload.
 """
+
+import logging
+
+logger = logging.getLogger(__name__)

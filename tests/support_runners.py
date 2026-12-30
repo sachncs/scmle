@@ -55,6 +55,6 @@ def run_container(store, environ, workload):
     CURRENT[0] = workload
     env = {**environ, "SCMLE_WORKLOAD": "tests.support_runners:current"}
     try:
-        return entrypoint.main(env, store)
+        return entrypoint.Entrypoint(env, store).main()
     except Killed:
         return Killed
