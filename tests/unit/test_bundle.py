@@ -179,8 +179,8 @@ def test_a_member_naming_a_missing_module_is_refused(tmp_path, trained):
 
 def test_a_format_1_bundle_is_refused(tmp_path, trained):
     # Enforces docs/API_STABILITY.md:493.
-    # Enforces website/src/pages/docs/api-stability.astro:83.
-    # Enforces website/src/pages/docs/api.astro:534.
+    # Enforces website/src/pages/docs/api-stability.astro:82.
+    # Enforces website/src/pages/docs/api.astro:533.
     directory = trained[0].save(tmp_path / "legacy")
     manifest_path = directory / scmle.artifacts.bundle.MANIFEST_FILE
     manifest = json.loads(manifest_path.read_text())

@@ -174,7 +174,7 @@ def test_check_results_round_trip_and_refuse_unknown_fields():
 
 def test_http_fetch_refuses_a_relative_url():
     with pytest.raises(errors.ConfigError):
-        livetests.fetch("staging.example.test")
+        livetests.Transport.open("staging.example.test")
 
 
 # ---- the gate ----------------------------------------------------------
@@ -182,8 +182,10 @@ def test_http_fetch_refuses_a_relative_url():
 
 def test_a_complete_staging_release_is_admitted_and_certified_with_a_record():
     candidate = support_release.candidate("staging")
-    assert gate.admit(candidate, support_release.KEY).allowed
-    decision = gate.certify(candidate, support_release.KEY, support_release.NOW)
+    assert gate.Decision.admit(candidate, support_release.KEY).allowed
+    decision = gate.Decision.certify(
+        candidate, support_release.KEY, support_release.NOW
+    )
     assert decision.allowed and decision.reasons == ()
     record = decision.record
     assert record.verify(support_release.KEY)
@@ -201,8 +203,8 @@ def test_a_complete_staging_release_is_admitted_and_certified_with_a_record():
 def test_a_record_round_trips_and_detects_tampering(tmp_path):
     record = support_release.staging_record()
     path = tmp_path / "staging.json"
-    scmle.deploy.record.write(path, record)
-    again = scmle.deploy.record.read(path)
+    record.write(path)
+    again = scmle.deploy.record.Record.read(path)
     assert again == record and again.verify(support_release.KEY)
     assert not again.verify("another-key")
     forged = dataclasses.replace(again, approver="someone-else")
@@ -227,7 +229,7 @@ def test_a_record_refuses_malformed_fields():
 
 
 def refused(candidate, expected, certify=False):
-    step = gate.certify if certify else gate.admit
+    step = gate.Decision.certify if certify else gate.Decision.admit
     decision = step(candidate, support_release.KEY)
     assert not decision.allowed
     assert decision.record is None
@@ -290,7 +292,9 @@ SCAN_FAILURES = {
     "failed scan": (
         {
             "scan": gate.Scan(
-                support_release.CONTAINER, False, support_release.SCAN_REPORT
+                digest=support_release.CONTAINER,
+                passed=False,
+                report=support_release.SCAN_REPORT,
             )
         },
         "did not pass",
@@ -298,9 +302,9 @@ SCAN_FAILURES = {
     "scan of another image": (
         {
             "scan": gate.Scan(
-                support_release.OTHER_CONTAINER,
-                True,
-                support_release.SCAN_REPORT,
+                digest=support_release.OTHER_CONTAINER,
+                passed=True,
+                report=support_release.SCAN_REPORT,
             )
         },
         "different image",
@@ -415,7 +419,9 @@ def test_the_platform_must_show_the_candidate_running():
 def test_production_needs_a_matching_signed_staging_record():
     staged = support_release.staging_record()
     good = support_release.candidate("production", record=staged)
-    assert gate.certify(good, support_release.KEY, support_release.NOW).allowed
+    assert gate.Decision.certify(
+        good, support_release.KEY, support_release.NOW
+    ).allowed
     refused(
         support_release.candidate("production"),
         "needs a staging deployment record",
@@ -477,7 +483,7 @@ def test_every_reason_is_reported_not_only_the_first():
     # Enforces docs/GLOSSARY.md:701.
     # Enforces website/src/learn/glossary.html:351.
     # Enforces website/src/pages/docs/cli.astro:141.
-    decision = gate.admit(
+    decision = gate.Decision.admit(
         support_release.candidate(
             "staging",
             model=support_release.version(signed=False),
@@ -489,7 +495,7 @@ def test_every_reason_is_reported_not_only_the_first():
     )
     assert len(decision.reasons) >= 4
     assert (
-        gate.admit(
+        gate.Decision.admit(
             support_release.candidate("staging"), support_release.KEY
         ).encode()["allowed"]
         is True
@@ -497,7 +503,7 @@ def test_every_reason_is_reported_not_only_the_first():
 
 
 def test_an_unusable_signing_key_never_certifies():
-    decision = gate.certify(
+    decision = gate.Decision.certify(
         support_release.candidate("staging"), "", support_release.NOW
     )
     assert not decision.allowed and decision.record is None

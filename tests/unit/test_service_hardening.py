@@ -31,14 +31,14 @@ PLACEHOLDER = "sha256:" + "0" * 64
 
 @pytest.fixture(scope="module")
 def reference():
-    golden = parity.goldens(ROOT / "deploy" / "local" / "golden")
-    return parity.handwrite(golden.spec)
+    golden = parity.Goldens.load(ROOT / "deploy" / "local" / "golden")
+    return parity.Model(spec=golden.spec).handwrite()
 
 
 @pytest.fixture(scope="module")
 def signed_service(reference, tmp_path_factory):
     folder = tmp_path_factory.mktemp("hardening") / "service"
-    packaging.scaffold(reference, folder, signing_key=KEY)
+    packaging.Service.scaffold(reference, folder, key=KEY)
     return folder
 
 
@@ -141,21 +141,21 @@ def test_the_lock_follows_requirements_through_fake_metadata():
         "leaf": [],
     }
     versions = {"app": "1", "lib": "2", "leaf": "3"}
-    closure = lockfile.transitive(
+    closure = lockfile.Closure.resolve(
         ["app"],
         requires=lambda name: graph[name],
         installed=lambda name: versions[name],
     )
-    assert closure == {"app": "1", "leaf": "3", "lib": "2"}
+    assert closure.versions == {"app": "1", "leaf": "3", "lib": "2"}
     unresolved = []
-    closure = lockfile.transitive(
+    closure = lockfile.Closure.resolve(
         ["app"],
         versions={"lib": "9"},
         requires=lambda name: graph[name],
         installed=lambda name: versions[name],
         unresolved=unresolved,
     )
-    assert closure["lib"] == "9"
+    assert closure.versions["lib"] == "9"
 
 
 def test_a_missing_distribution_is_an_error():
@@ -163,7 +163,7 @@ def test_a_missing_distribution_is_an_error():
         raise lockfile.metadata.PackageNotFoundError(name)
 
     with pytest.raises(errors.ArtifactError, match="neither installed"):
-        lockfile.transitive(["ghost"], installed=absent)
+        lockfile.Closure.resolve(["ghost"], installed=absent)
 
 
 def test_the_sbom_lists_libraries_the_model_and_the_base_image(signed_service):
@@ -175,7 +175,7 @@ def test_the_sbom_lists_libraries_the_model_and_the_base_image(signed_service):
         for item in document["components"]
         if item["type"] == "machine-learning-model"
     )
-    digest = provenance.digest(signed_service / "model")
+    digest = provenance.Digest.directory(signed_service / "model")
     assert model["hashes"][0]["content"] == digest.removeprefix("sha256:")
     names = {item["name"] for item in document["components"]}
     assert "numpy" in names and "pytest" not in names
@@ -208,30 +208,34 @@ def test_source_date_epoch_fixes_the_sbom_time(monkeypatch):
 
 
 def test_the_provenance_verifies_and_names_the_bundle(signed_service):
-    document = attest.parse(signed_service / "provenance.json")
-    body, verified = attest.authenticate(document, KEY)
+    document = attest.Statement.read(signed_service / "provenance.json")
+    statement, verified = attest.Statement.authenticate(document, KEY)
+    body = statement.body
     assert verified is True
-    digest = provenance.digest(signed_service / "model")
+    digest = provenance.Digest.directory(signed_service / "model")
     assert body["subject"][0]["digest"]["sha256"] == digest.removeprefix(
         "sha256:"
     )
     names = {item["name"] for item in body["predicate"]["materials"]}
     assert {"Dockerfile", "requirements.lock", "sbom.cdx.json"} <= names
-    assert attest.discrepancies(signed_service, body) == []
+    assert attest.Folder(path=signed_service).discrepancies(statement) == []
     with pytest.raises(errors.ArtifactError, match="signature is invalid"):
-        attest.authenticate(document, "another-key")
+        attest.Statement.authenticate(document, "another-key")
     forged = json.loads(json.dumps(document))
     forged["statement"]["predicate"]["builder"] = "someone else"
     with pytest.raises(errors.ArtifactError, match="signature is invalid"):
-        attest.authenticate(forged, KEY)
-    assert attest.authenticate({**document, "signature": None}, KEY)[1] is False
+        attest.Statement.authenticate(forged, KEY)
+    unsigned = {**document, "signature": None}
+    assert attest.Statement.authenticate(unsigned, KEY)[1] is False
 
 
 def test_production_verification_accepts_a_signed_service(signed_service):
-    verified = verify.inspect(signed_service, production())
+    verified = verify.Verified.inspect(signed_service, production())
     assert verified.signed and verified.verified
     assert verified.production and not verified.trusted
-    assert verified.digest == provenance.digest(signed_service / "model")
+    assert verified.digest == provenance.Digest.directory(
+        signed_service / "model"
+    )
 
 
 def test_trusted_is_refused_in_production_everywhere(
@@ -248,7 +252,7 @@ def test_trusted_is_refused_in_production_everywhere(
     with pytest.raises(
         errors.ArtifactError, match="SCMLE_TRUSTED=1 is refused"
     ):
-        verify.inspect(signed_service, production(SCMLE_TRUSTED="1"))
+        verify.Verified.inspect(signed_service, production(SCMLE_TRUSTED="1"))
     folder = reference.save(tmp_path / "unsigned-bundle")
     monkeypatch.setenv("SCMLE_ENV", "production")
     with pytest.raises(
@@ -272,8 +276,8 @@ def test_verification_happens_before_anything_is_deserialized(
     with (corrupted / "model" / "pipeline.joblib").open("ab") as handle:
         handle.write(b"x")
     with pytest.raises(errors.ArtifactError, match="checksum mismatch"):
-        verify.inspect(corrupted, production())
-    assert verify.inspect(signed_service, production())
+        verify.Verified.inspect(corrupted, production())
+    assert verify.Verified.inspect(signed_service, production())
 
 
 def test_an_unsigned_bundle_never_verifies_in_production(
@@ -284,10 +288,10 @@ def test_an_unsigned_bundle_never_verifies_in_production(
     unsigned = copy_of(signed_service, tmp_path)
     (unsigned / "model" / "signature.json").unlink()
     with pytest.raises(errors.ArtifactError, match="unauthenticated"):
-        verify.inspect(unsigned, production())
+        verify.Verified.inspect(unsigned, production())
     with pytest.raises(errors.ArtifactError, match="unauthenticated"):
-        verify.inspect(unsigned, {"SCMLE_ENV": "staging"})
-    accepted = verify.inspect(
+        verify.Verified.inspect(unsigned, {"SCMLE_ENV": "staging"})
+    accepted = verify.Verified.inspect(
         unsigned, {"SCMLE_ENV": "staging", "SCMLE_TRUSTED": "1"}
     )
     assert accepted.trusted and not accepted.signed
@@ -296,7 +300,7 @@ def test_an_unsigned_bundle_never_verifies_in_production(
 def test_a_wrong_key_is_refused(signed_service):
     # Enforces docs/SECURITY.md:35.
     with pytest.raises(errors.ArtifactError, match="signature is invalid"):
-        verify.inspect(
+        verify.Verified.inspect(
             signed_service,
             {"SCMLE_ENV": "production", "SCMLE_SIGNING_KEY": "wrong"},
         )
@@ -310,8 +314,8 @@ def test_production_needs_verifiable_provenance(signed_service, tmp_path):
     missing = copy_of(signed_service, tmp_path)
     (missing / "provenance.json").unlink()
     with pytest.raises(errors.ArtifactError, match="provenance"):
-        verify.inspect(missing, production())
-    assert verify.inspect(
+        verify.Verified.inspect(missing, production())
+    assert verify.Verified.inspect(
         missing, {"SCMLE_ENV": "staging", "SCMLE_SIGNING_KEY": KEY}
     )
 
@@ -322,7 +326,7 @@ def test_changed_build_materials_are_refused(signed_service, tmp_path):
     with (changed / "requirements.lock").open("a") as handle:
         handle.write("evil-package==1.0\n")
     with pytest.raises(errors.ArtifactError, match="materials changed"):
-        verify.inspect(changed, production())
+        verify.Verified.inspect(changed, production())
 
 
 def test_provenance_for_another_bundle_is_refused(signed_service, tmp_path):
@@ -330,11 +334,11 @@ def test_provenance_for_another_bundle_is_refused(signed_service, tmp_path):
     # Enforces docs/GLOSSARY.md:630.
     # Enforces website/src/learn/glossary.html:314.
     swapped = copy_of(signed_service, tmp_path)
-    attest.stamp(
-        swapped, "sha256:" + "9" * 64, "someone", "python:3.12-slim", KEY
+    attest.Folder(path=swapped, key=KEY).stamp(
+        "sha256:" + "9" * 64, "someone", "python:3.12-slim"
     )
     with pytest.raises(errors.ArtifactError, match="different bundle digest"):
-        verify.inspect(swapped, production())
+        verify.Verified.inspect(swapped, production())
 
 
 def test_an_image_attestation_binds_image_to_provenance(
@@ -343,24 +347,25 @@ def test_an_image_attestation_binds_image_to_provenance(
     folder = copy_of(signed_service, tmp_path)
     image = "sha256:" + "d" * 64
     lock = {"image": "python:3.12-slim", "digest": "sha256:" + "a" * 64}
-    attest.bind(folder, image, lock, KEY)
-    body = attest.vouch(folder, image, KEY)
+    signed = attest.Folder(path=folder, key=KEY)
+    signed.bind(image, lock)
+    body = signed.vouch(image).body
     assert body["predicate"]["base_image"] == lock
     with pytest.raises(errors.ArtifactError, match="different image"):
-        attest.vouch(folder, "sha256:" + "e" * 64, KEY)
+        signed.vouch("sha256:" + "e" * 64)
     with pytest.raises(errors.ArtifactError, match="signature is invalid"):
-        attest.vouch(folder, image, "other-key")
-    attest.bind(folder, image, lock, None)
+        attest.Folder(path=folder, key="other-key").vouch(image)
+    attest.Folder(path=folder).bind(image, lock)
     with pytest.raises(errors.ArtifactError, match="not verified"):
-        attest.vouch(folder, image, KEY)
-    attest.bind(folder, image, lock, KEY)
+        signed.vouch(image)
+    signed.bind(image, lock)
     (folder / "provenance.json").write_text("{}")
     with pytest.raises(errors.ArtifactError, match="provenance file differs"):
-        attest.vouch(folder, image, KEY)
+        signed.vouch(image)
 
 
 def test_the_build_context_holds_no_secret(signed_service):
-    assert context.scan(signed_service, [KEY]) == []
+    assert context.Context.read(signed_service).scan([KEY]) == []
     everything = b"".join(
         path.read_bytes()
         for path in signed_service.rglob("*")
@@ -375,77 +380,93 @@ def test_the_context_scan_finds_planted_secrets(signed_service, tmp_path):
     folder = copy_of(signed_service, tmp_path)
     (folder / ".env").write_text("TOKEN=abc")
     (folder / "id_rsa").write_text("x")
-    assert ".env" not in {p.name for p in context.include(folder)}
-    assert context.scan(folder, [KEY]) == []
+    assert ".env" not in {
+        p.name for p in context.Context.read(folder).include()
+    }
+    assert context.Context.read(folder).scan([KEY]) == []
     (folder / "notes.txt").write_text(f"the key is {KEY}")
     (folder / "deploy.pem.txt").write_text(
         "-----BEGIN RSA PRIVATE KEY-----\nabc"
     )
-    findings = context.scan(folder, [KEY])
+    findings = context.Context.read(folder).scan([KEY])
     assert any(
         "notes.txt" in item and "secret value" in item for item in findings
     )
     assert any("private key" in item for item in findings)
     (folder / ".dockerignore").unlink()
     assert any(
-        ".dockerignore is missing" in item for item in context.scan(folder)
+        ".dockerignore is missing" in item
+        for item in context.Context.read(folder).scan()
     )
-    assert any("credential file" in item for item in context.scan(folder))
+    assert any(
+        "credential file" in item
+        for item in context.Context.read(folder).scan()
+    )
 
 
 def test_a_dockerfile_cannot_bake_in_a_secret(signed_service, tmp_path):
     folder = copy_of(signed_service, tmp_path)
     with (folder / "Dockerfile").open("a") as handle:
         handle.write("ENV API_TOKEN=hunter2\n")
-    assert any("API_TOKEN" in item for item in context.scan(folder))
+    assert any(
+        "API_TOKEN" in item for item in context.Context.read(folder).scan()
+    )
 
 
 def test_the_context_check_command(signed_service, tmp_path):
-    assert context.main(["check", str(signed_service)]) == 0
+    assert context.Command.main(["check", str(signed_service)]) == 0
     folder = copy_of(signed_service, tmp_path)
     (folder / "leak.txt").write_text("-----BEGIN PRIVATE KEY-----")
-    assert context.main(["check", str(folder)]) == 1
+    assert context.Command.main(["check", str(folder)]) == 1
 
 
 def test_base_image_references_are_split_and_validated():
-    assert base_image.decompose("python:3.12-slim") == (
+    official = base_image.Image.parse("python:3.12-slim")
+    assert (official.registry, official.repository, official.tag) == (
         "registry-1.docker.io",
         "library/python",
         "3.12-slim",
     )
-    assert base_image.decompose("ghcr.io/org/app:1.0") == (
+    hosted = base_image.Image.parse("ghcr.io/org/app:1.0")
+    assert (hosted.registry, hosted.repository, hosted.tag) == (
         "ghcr.io",
         "org/app",
         "1.0",
     )
-    assert base_image.decompose("org/app:1.0")[1] == "org/app"
+    assert base_image.Image.parse("org/app:1.0").repository == "org/app"
     for bad in ("python", "python@" + PLACEHOLDER, "python:3.12@sha256:ab"):
         with pytest.raises(errors.ConfigError):
-            base_image.decompose(bad)
+            base_image.Image.parse(bad)
 
 
 def test_resolving_uses_the_registry_digest_and_refuses_the_placeholder():
     digest = "sha256:" + "b" * 64
-    record = base_image.resolve("python:3.12-slim", fetch=lambda image: digest)
-    assert record["digest"] == digest and record["image"] == "python:3.12-slim"
+    record = base_image.Lock.resolve(
+        "python:3.12-slim", fetch=lambda image: digest
+    )
+    assert record.digest == digest and record.image == "python:3.12-slim"
     with pytest.raises(errors.ConfigError, match="placeholder"):
-        base_image.resolve("python:3.12-slim", fetch=lambda image: PLACEHOLDER)
+        base_image.Lock.resolve(
+            "python:3.12-slim", fetch=lambda image: PLACEHOLDER
+        )
     with pytest.raises(errors.ConfigError, match="digest"):
-        base_image.resolve("python:3.12-slim", fetch=lambda image: "latest")
+        base_image.Lock.resolve(
+            "python:3.12-slim", fetch=lambda image: "latest"
+        )
 
 
 def test_the_lock_commands(tmp_path, capsys):
     lock = tmp_path / "base.lock.json"
-    assert base_image.main(["check", "--lock", str(lock)]) == 1
+    assert base_image.Command.main(["check", "--lock", str(lock)]) == 1
     lock.write_text(
         json.dumps({"image": "python:3.12-slim", "digest": PLACEHOLDER})
     )
-    assert base_image.main(["check", "--lock", str(lock)]) == 1
+    assert base_image.Command.main(["check", "--lock", str(lock)]) == 1
     digest = "sha256:" + "c" * 64
     lock.write_text(json.dumps({"image": "python:3.12-slim", "digest": digest}))
-    assert base_image.main(["check", "--lock", str(lock)]) == 0
+    assert base_image.Command.main(["check", "--lock", str(lock)]) == 0
     capsys.readouterr()
-    assert base_image.main(["argument", "--lock", str(lock)]) == 0
+    assert base_image.Command.main(["argument", "--lock", str(lock)]) == 0
     assert capsys.readouterr().out.strip() == f"python@{digest}"
 
 
@@ -467,10 +488,10 @@ TODAY = datetime.date(2026, 11, 5)
 
 
 def test_the_gate_passes_a_clean_report_and_fails_any_pip_audit_finding():
-    clean = vuln_gate.evaluate(audit(), POLICY, today=TODAY)
+    clean = vuln_gate.Policy(document=POLICY, today=TODAY).evaluate(audit())
     assert clean["passed"] and clean["packages_scanned"] == 2
-    found = vuln_gate.evaluate(
-        audit({"id": "PYSEC-1", "fix_versions": ["2.0.1"]}), POLICY, today=TODAY
+    found = vuln_gate.Policy(document=POLICY, today=TODAY).evaluate(
+        audit({"id": "PYSEC-1", "fix_versions": ["2.0.1"]})
     )
     assert not found["passed"] and found["blocking"][0]["id"] == "PYSEC-1"
 
@@ -498,7 +519,7 @@ def test_the_gate_applies_severity_and_expiring_exceptions():
             }
         ]
     }
-    verdict = vuln_gate.evaluate(trivy, POLICY, today=TODAY)
+    verdict = vuln_gate.Policy(document=POLICY, today=TODAY).evaluate(trivy)
     assert [item["id"] for item in verdict["blocking"]] == ["CVE-2"]
     allowed = {
         **POLICY,
@@ -506,27 +527,37 @@ def test_the_gate_applies_severity_and_expiring_exceptions():
             {"id": "CVE-2", "reason": "not reachable", "expires": "2026-12-01"}
         ],
     }
-    assert vuln_gate.evaluate(trivy, allowed, today=TODAY)["passed"]
-    expired = vuln_gate.evaluate(
-        trivy, allowed, today=datetime.date(2027, 1, 1)
-    )
+    assert vuln_gate.Policy(document=allowed, today=TODAY).evaluate(trivy)[
+        "passed"
+    ]
+    expired = vuln_gate.Policy(
+        document=allowed, today=datetime.date(2027, 1, 1)
+    ).evaluate(trivy)
     assert not expired["passed"]
 
 
 def test_the_gate_fails_closed():
     # Enforces website/src/pages/docs/threat-model.astro:18.
     with pytest.raises(vuln_gate.GateError, match="no packages"):
-        vuln_gate.evaluate({"dependencies": []}, POLICY, today=TODAY)
-    with pytest.raises(vuln_gate.GateError, match="unrecognised"):
-        vuln_gate.evaluate({"something": 1}, POLICY, today=TODAY)
-    with pytest.raises(vuln_gate.GateError, match="fail_at_or_above"):
-        vuln_gate.evaluate(audit(), {"fail_at_or_above": "NEVER"}, today=TODAY)
-    with pytest.raises(vuln_gate.GateError, match="lacks 'reason'"):
-        vuln_gate.evaluate(
-            audit(),
-            {**POLICY, "exceptions": [{"id": "x", "expires": "2030-01-01"}]},
-            today=TODAY,
+        vuln_gate.Policy(document=POLICY, today=TODAY).evaluate(
+            {"dependencies": []}
         )
+    with pytest.raises(vuln_gate.GateError, match="unrecognised"):
+        vuln_gate.Policy(document=POLICY, today=TODAY).evaluate(
+            {"something": 1}
+        )
+    with pytest.raises(vuln_gate.GateError, match="fail_at_or_above"):
+        vuln_gate.Policy(
+            document={"fail_at_or_above": "NEVER"}, today=TODAY
+        ).evaluate(audit())
+    with pytest.raises(vuln_gate.GateError, match="lacks 'reason'"):
+        vuln_gate.Policy(
+            document={
+                **POLICY,
+                "exceptions": [{"id": "x", "expires": "2030-01-01"}],
+            },
+            today=TODAY,
+        ).evaluate(audit())
 
 
 def test_the_gate_checks_that_the_scan_covered_the_sbom(signed_service):
@@ -539,11 +570,15 @@ def test_the_gate_checks_that_the_scan_covered_the_sbom(signed_service):
             if item["type"] == "library"
         ]
     }
-    assert vuln_gate.evaluate(covered, POLICY, document, TODAY)["passed"]
+    assert vuln_gate.Policy(document=POLICY, today=TODAY).evaluate(
+        covered, document
+    )["passed"]
     covered["dependencies"] = [
         item for item in covered["dependencies"] if item["name"] != "numpy"
     ]
-    verdict = vuln_gate.evaluate(covered, POLICY, document, TODAY)
+    verdict = vuln_gate.Policy(document=POLICY, today=TODAY).evaluate(
+        covered, document
+    )
     assert not verdict["passed"] and verdict["sbom_components_not_scanned"]
 
 
@@ -575,7 +610,7 @@ def test_the_gate_script_exit_codes(tmp_path):
 
 def test_the_shipped_policy_is_valid():
     policy = json.loads((ROOT / "deploy" / "vuln-policy.json").read_text())
-    vuln_gate.enforce(policy, TODAY)
+    vuln_gate.Policy(document=policy, today=TODAY).enforce()
     assert policy["fail_at_or_above"] == "HIGH"
 
 
@@ -595,18 +630,20 @@ def test_the_framework_may_be_unscanned_only_while_its_exception_lives(
         ]
     }
     assert "scmle" in {item["name"] for item in document["components"]}
-    waived = vuln_gate.evaluate(
-        scanned, vuln_gate.DEFAULT_POLICY, document, TODAY
-    )
+    waived = vuln_gate.Policy(
+        document=vuln_gate.DEFAULT_POLICY, today=TODAY
+    ).evaluate(scanned, document)
     assert waived["passed"] and not waived["sbom_components_not_scanned"]
-    expired = vuln_gate.evaluate(
-        scanned, vuln_gate.DEFAULT_POLICY, document, datetime.date(2028, 1, 1)
-    )
+    expired = vuln_gate.Policy(
+        document=vuln_gate.DEFAULT_POLICY, today=datetime.date(2028, 1, 1)
+    ).evaluate(scanned, document)
     assert not expired["passed"]
     assert expired["sbom_components_not_scanned"] == [
         f"scmle=={scmle.__version__}"
     ]
-    no_waiver = vuln_gate.evaluate(scanned, POLICY, document, TODAY)
+    no_waiver = vuln_gate.Policy(document=POLICY, today=TODAY).evaluate(
+        scanned, document
+    )
     assert not no_waiver["passed"]
 
 
@@ -619,20 +656,20 @@ def test_a_lock_is_refused_rather_than_cut_short(monkeypatch):
         raise metadata.PackageNotFoundError(name)
 
     with pytest.raises(errors.ArtifactError, match="cannot be read"):
-        lockfile.transitive(
+        lockfile.Closure.resolve(
             ["root"], versions={"root": "1.0"}, requires=unreadable
         )
     missed = []
-    closure = lockfile.transitive(
+    closure = lockfile.Closure.resolve(
         ["root"],
         versions={"root": "1.0"},
         requires=unreadable,
         unresolved=missed,
     )
-    assert closure == {"root": "1.0"} and missed == ["root"]
+    assert closure.versions == {"root": "1.0"} and missed == ["root"]
     monkeypatch.setitem(sys.modules, "packaging", None)
     with pytest.raises(errors.ArtifactError, match="install 'packaging'"):
-        lockfile.applies('python_version >= "3.8"')
+        lockfile.Closure.applies('python_version >= "3.8"')
 
 
 def test_a_core_install_can_build_a_runtime_lock():
@@ -644,7 +681,7 @@ def test_a_core_install_can_build_a_runtime_lock():
     root = pathlib.Path(__file__).resolve().parents[2]
     project = tomllib.loads((root / "pyproject.toml").read_text())
     names = [
-        lockfile.canonical(lockfile.NAME_PATTERN.match(item).group(0))
+        lockfile.Closure.canonical(lockfile.NAME_PATTERN.match(item).group(0))
         for item in project["project"]["dependencies"]
     ]
     assert "packaging" in names

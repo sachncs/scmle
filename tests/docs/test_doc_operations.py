@@ -41,7 +41,7 @@ def test_each_data_signal_alone_is_a_data_quality_fault(name):
 
     Also enforces website/src/learn/observability.html:18.
     """
-    verdict = classify.classify(
+    verdict = classify.Classification.classify(
         test_operations_telemetry.window(**{name: "breach"})
     ).verdict
     assert verdict is classify.Verdict.DATA_QUALITY
@@ -63,8 +63,8 @@ def test_every_answer_says_two_periods_cannot_separate_the_model(
     Also enforces website/src/learn/observability.html:34.
     """
     before, after = test_continuous_evaluation.periods(**changes)
-    result = continuous.reassess(
-        test_continuous_evaluation.SPECS, before, after
-    )
+    result = continuous.Scorecard(
+        specs=test_continuous_evaluation.SPECS
+    ).reassess(before, after)
     assert result["overall"] == overall
     assert "cannot separate the model" in result["statement"]

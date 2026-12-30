@@ -9,8 +9,8 @@ import pytest
 from scmle.artifacts import bundle
 from scmle.deploy import provenance
 from scmle.governance import registry
+from scmle.rehearsal.demo import client
 from scmle.rehearsal.demo import fixture
-from scmle.rehearsal.demo import journal
 from scmle.rehearsal.demo import stages
 from scmle.serving.server import web
 
@@ -21,9 +21,9 @@ DATA = ROOT / "deploy" / "local" / "data"
 @pytest.fixture(scope="module")
 def prepared(tmp_path_factory):
     workdir = tmp_path_factory.mktemp("demo")
-    log = journal.Transcript()
-    paths = stages.prepare(workdir, DATA, log)
-    return workdir, paths, log
+    rehearsal = stages.Rehearsal(workdir=workdir, data=DATA)
+    paths = rehearsal.prepare()
+    return workdir, paths, rehearsal.transcript
 
 
 def test_prepare_trains_registers_and_packages(prepared):
@@ -43,7 +43,7 @@ def test_prepare_trains_registers_and_packages(prepared):
     packaged = log.steps[1].detail
     assert packaged["versions"] == [1, 2]
     assert packaged["champion"] == 1
-    assert packaged["bundle_digest"] == provenance.digest(
+    assert packaged["bundle_digest"] == provenance.Digest.directory(
         workdir / "service" / "model"
     )
     assert "provenance.json" in packaged["files"]
@@ -59,8 +59,8 @@ def test_compare_matches_online_and_batch_with_the_bundle(prepared):
     adapter = web.Service(loaded)
     adapter.start()
     try:
-        checks = stages.compare(
-            adapter.address, paths["service"] / "model", DATA, workdir
+        checks = stages.Rehearsal(workdir=workdir, data=DATA).compare(
+            client.Endpoint(base=adapter.address), paths["service"] / "model"
         )
     finally:
         adapter.stop()
@@ -74,7 +74,7 @@ def test_compare_matches_online_and_batch_with_the_bundle(prepared):
 def test_the_rollback_drill_restores_the_good_version(prepared):
     workdir = prepared[0]
     before = os.environ.get("SCMLE_SIGNING_KEY")
-    drill = stages.rollback(workdir, DATA)
+    drill = stages.Rehearsal(workdir=workdir, data=DATA).rollback()
     assert os.environ.get("SCMLE_SIGNING_KEY") == before
     assert drill["champion_before_rollback"] == fixture.PROMOTED_VERSION
     assert drill["rolled_back"] is True

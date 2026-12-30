@@ -27,6 +27,7 @@ from scmle.deploy import release_state
 from scmle.deploy import verify
 from scmle.deploy.contract import deployment
 from scmle.deploy.contract import references
+from scmle.deploy.release_state import rollout
 from scmle.deploy.release_state import status
 from scmle.governance import deployment_ledger
 from tests import support_release
@@ -112,37 +113,44 @@ class TestAttest:
     """In-toto statements, signed envelopes and their files."""
 
     def test_statement(self, golden):
-        body = attest.statement("model", BUNDLE, "urn:p", {"a": 1})
-        golden.check("deploy_attest_statement", body)
+        made = attest.Statement.make("model", BUNDLE, "urn:p", {"a": 1})
+        golden.check("deploy_attest_statement", made.body)
 
     def test_envelope(self, golden):
-        body = attest.statement("model", BUNDLE, "urn:p", {"a": 1})
-        signed = attest.envelope(body, KEY)
-        unsigned = golden.attempt(attest.envelope, body, b"")
+        made = attest.Statement.make("model", BUNDLE, "urn:p", {"a": 1})
+        body = made.body
+        signed = made.envelope(KEY)
+        unsigned = golden.attempt(made.envelope, b"")
         tampered = dict(signed, statement=dict(body, subject=[{"name": "x"}]))
+        found, verified = attest.Statement.authenticate(signed, KEY)
         golden.check(
             "deploy_attest_envelope",
             {
                 "signed": signed,
-                "unsigned": golden.attempt(attest.envelope, body, None),
+                "unsigned": golden.attempt(made.envelope, None),
                 "empty": unsigned,
-                "authentic": attest.authenticate(signed, KEY),
-                "wrong": golden.attempt(attest.authenticate, signed, "other"),
-                "tampered": golden.attempt(attest.authenticate, tampered, KEY),
+                "authentic": (found.body, verified),
+                "wrong": golden.attempt(
+                    attest.Statement.authenticate, signed, "other"
+                ),
+                "tampered": golden.attempt(
+                    attest.Statement.authenticate, tampered, KEY
+                ),
             },
         )
 
     def test_files(self, golden, tmp_path):
         folder = Service(tmp_path / "svc").root
-        stamped = attest.stamp(folder, BUNDLE, "builder-1", "python@x", KEY)
+        signer = attest.Folder(path=folder, key=KEY)
+        stamped = signer.stamp(BUNDLE, "builder-1", "python@x")
         lock = {"image": "python:3.12", "digest": IMAGE}
-        bound = attest.bind(folder, "sha256:" + "c" * 64, lock, KEY)
-        parsed = attest.parse(folder / attest.PROVENANCE_FILE)
-        body, verified = attest.authenticate(parsed, KEY)
-        clean = attest.discrepancies(folder, body)
+        bound = signer.bind("sha256:" + "c" * 64, lock)
+        parsed = attest.Statement.read(folder / attest.PROVENANCE_FILE)
+        found, verified = attest.Statement.authenticate(parsed, KEY)
+        clean = signer.discrepancies(found)
         (folder / "serve.py").write_text("changed\n")
         (folder / "Dockerfile").unlink()
-        dirty = attest.discrepancies(folder, body)
+        dirty = signer.discrepancies(found)
         golden.check(
             "deploy_attest_files",
             {
@@ -151,28 +159,37 @@ class TestAttest:
                 "verified": verified,
                 "clean": clean,
                 "dirty": dirty,
-                "missing": golden.attempt(attest.parse, folder / "none.json"),
+                "missing": golden.attempt(
+                    attest.Statement.read, folder / "none.json"
+                ),
             },
         )
 
     def test_vouch(self, golden, tmp_path):
         folder = Service(tmp_path / "svc").root
         image = "sha256:" + "c" * 64
-        attest.stamp(folder, BUNDLE, "builder-1", "python@x", KEY)
+        signer = attest.Folder(path=folder, key=KEY)
+        signer.stamp(BUNDLE, "builder-1", "python@x")
         lock = {"image": "python:3.12", "digest": IMAGE}
-        attest.bind(folder, image, lock, KEY)
+        signer.bind(image, lock)
+        wrong = attest.Folder(path=folder, key="bad")
         golden.check(
             "deploy_attest_vouch",
             {
-                "good": golden.attempt(attest.vouch, folder, image, KEY),
-                "other": golden.attempt(attest.vouch, folder, IMAGE, KEY),
-                "key": golden.attempt(attest.vouch, folder, image, "bad"),
+                "good": golden.attempt(lambda: signer.vouch(image).body),
+                "other": golden.attempt(signer.vouch, IMAGE),
+                "key": golden.attempt(wrong.vouch, image),
             },
         )
 
 
 class TestBaseImage:
     """Image references, registries and the base image lock."""
+
+    def parts(self, image):
+        """The registry, repository and tag of an image reference."""
+        found = base_image.Image.parse(image)
+        return (found.registry, found.repository, found.tag)
 
     def test_decompose(self, golden):
         images = [
@@ -187,8 +204,8 @@ class TestBaseImage:
             "deploy_baseimage_decompose",
             {
                 image: [
-                    golden.attempt(base_image.decompose, image),
-                    golden.attempt(base_image.pinned, image),
+                    golden.attempt(self.parts, image),
+                    golden.attempt(base_image.Image.pinned, image),
                 ]
                 for image in images
             },
@@ -198,11 +215,13 @@ class TestBaseImage:
         names = ["registry-1.docker.io", "localhost:5000", "ghcr.io"]
         golden.check(
             "deploy_baseimage_origin",
-            {n: golden.attempt(base_image.origin, n) for n in names},
+            {n: golden.attempt(base_image.Client.origin, n) for n in names},
         )
 
     def test_resolve(self, golden, tmp_path):
-        good = base_image.resolve("python:3.12", fetch=lambda image: IMAGE)
+        good = base_image.Lock.resolve(
+            "python:3.12", fetch=lambda image: IMAGE
+        ).encode()
         lock = tmp_path / "lock.json"
         lock.write_text(json.dumps(good))
         placeholder = tmp_path / "placeholder.json"
@@ -216,16 +235,16 @@ class TestBaseImage:
             {
                 "good": good,
                 "placeholder": golden.attempt(
-                    base_image.resolve,
+                    base_image.Lock.resolve,
                     "python:3.12",
                     fetch=lambda image: base_image.PLACEHOLDER,
                 ),
                 "garbage": golden.attempt(
-                    base_image.resolve, "python:3.12", fetch=lambda i: "x"
+                    base_image.Lock.resolve, "python:3.12", fetch=lambda i: "x"
                 ),
-                "peruse": base_image.peruse(lock),
-                "unresolved": golden.attempt(base_image.peruse, placeholder),
-                "absent": golden.attempt(base_image.peruse, tmp_path / "no"),
+                "peruse": base_image.Lock.read(lock).encode(),
+                "unresolved": golden.attempt(base_image.Lock.read, placeholder),
+                "absent": golden.attempt(base_image.Lock.read, tmp_path / "no"),
             },
             masks=("resolved_at",),
         )
@@ -251,14 +270,20 @@ class TestContext:
         golden.check(
             "deploy_context_scan",
             {
-                "patterns": context.patterns(root),
+                "patterns": context.Context.patterns(root),
                 "excluded": {
-                    p: context.excluded(p, ["*.log", "build/"])
+                    p: context.Context(
+                        root=root, ignore=("*.log", "build/")
+                    ).excluded(p)
                     for p in ["a.log", "build/x", "src/a.py", "deep/b.log"]
                 },
-                "include": sorted(str(p) for p in context.include(root)),
-                "scan": context.scan(root, ["s3cr3t-value"]),
-                "main": golden.attempt(context.main, ["check", str(root)]),
+                "include": sorted(
+                    str(p) for p in context.Context.read(root).include()
+                ),
+                "scan": context.Context.read(root).scan(["s3cr3t-value"]),
+                "main": golden.attempt(
+                    context.Command.main, ["check", str(root)]
+                ),
                 "output": capsys.readouterr(),
             },
         )
@@ -381,12 +406,14 @@ class TestControl:
     def test_observation(self, golden):
         seen = support_release.seen(
             traffic=(
-                observation.Traffic("serve:12", 90),
-                observation.Traffic("serve:11", 10),
+                observation.Traffic(revision="serve:12", percent=90),
+                observation.Traffic(revision="serve:11", percent=10),
             ),
             revisions=(("serve:11", "sha256:" + "d" * 64),),
         )
-        check = control.expecting("serve:12", support_release.CONTAINER, 90)
+        check = control.Expectation(
+            revision="serve:12", digest=support_release.CONTAINER, percent=90
+        )
         golden.check(
             "deploy_control_observation",
             {
@@ -394,7 +421,9 @@ class TestControl:
                 "distill": [seen.distill("serve:12"), seen.distill("serve:11")],
                 "portion": [seen.portion("serve:12"), seen.portion("x")],
                 "expecting": check(seen),
-                "wrong": control.expecting("serve:9", IMAGE, 100)(seen),
+                "wrong": control.Expectation(
+                    revision="serve:9", digest=IMAGE, percent=100
+                )(seen),
                 "bad": golden.attempt(
                     observation.Observation,
                     provider="aws",
@@ -402,7 +431,7 @@ class TestControl:
                     revision="r",
                     image_digest=IMAGE,
                     ready=True,
-                    traffic=(observation.Traffic("r", 50),),
+                    traffic=(observation.Traffic(revision="r", percent=50),),
                     observed=NOW,
                 ),
             },
@@ -412,13 +441,15 @@ class TestControl:
         ready = support_release.seen()
         later = support_release.seen(ready=False)
         policy = control.Polling(attempts=2, delay=0.0, sleep=lambda s: None)
-        check = control.expecting("serve:12", support_release.CONTAINER, 100)
+        check = control.Expectation(
+            revision="serve:12", digest=support_release.CONTAINER, percent=100
+        )
         golden.check(
             "deploy_control_confirm",
             {
-                "ready": control.confirm(Plane([later, ready]), check, policy),
+                "ready": Plane([later, ready]).confirm(check, policy),
                 "never": golden.attempt(
-                    control.confirm, Plane([later, later]), check, policy
+                    Plane([later, later]).confirm, check, policy
                 ),
             },
         )
@@ -450,24 +481,24 @@ class TestGate:
             "deploy_gate_admit",
             {
                 name: {
-                    "veto": gate.veto(c, key),
-                    "objections": gate.objections(c, key),
-                    "audit": gate.audit(c, key),
-                    "vet": gate.vet(c),
-                    "absences": gate.absences(c),
-                    "admit": gate.admit(c, key).encode(),
+                    "veto": c.veto(key),
+                    "objections": c.objections(key),
+                    "audit": c.audit(key),
+                    "vet": c.vet(),
+                    "absences": c.absences(),
+                    "admit": gate.Decision.admit(c, key).encode(),
                 }
                 for name, c in cases.items()
             },
         )
 
     def test_certify(self, golden):
-        staging = gate.certify(
+        staging = gate.Decision.certify(
             support_release.candidate("staging"),
             support_release.KEY,
             support_release.NOW,
         )
-        production = gate.certify(
+        production = gate.Decision.certify(
             support_release.candidate("production"),
             support_release.KEY,
             support_release.NOW,
@@ -486,8 +517,14 @@ class TestGate:
             "deploy_livetests_check",
             {
                 "checks": [c.encode() for c in checks],
-                "bearer": [livetests.bearer("t"), livetests.bearer(None)],
-                "prepare": [livetests.prepare("t"), livetests.prepare(None)],
+                "bearer": [
+                    livetests.Session.bearer("t"),
+                    livetests.Session.bearer(None),
+                ],
+                "prepare": [
+                    livetests.Session.prepare("t"),
+                    livetests.Session.prepare(None),
+                ],
                 "wrongmodel": [
                     c.encode()
                     for c in support_release.run_live(model_digest="sha256:0")
@@ -511,9 +548,10 @@ class TestLockfile:
         golden.check(
             "deploy_lockfile_names",
             {
-                "canonical": {n: lockfile.canonical(n) for n in names},
+                "canonical": {n: lockfile.Closure.canonical(n) for n in names},
                 "applies": {
-                    m: golden.attempt(lockfile.applies, m) for m in markers
+                    m: golden.attempt(lockfile.Closure.applies, m)
+                    for m in markers
                 },
             },
         )
@@ -529,7 +567,7 @@ class TestLockfile:
         versions = {"numpy": "2.0.0", "pandas": "2.2.0", "six": "1.16.0"}
         installed = {"python-dateutil": "2.9.0", "app": "0.1"}
         missing = []
-        closure = lockfile.transitive(
+        closure = lockfile.Closure.resolve(
             ["app"],
             versions=versions,
             requires=lambda name: graph.get(name, []),
@@ -539,9 +577,9 @@ class TestLockfile:
         golden.check(
             "deploy_lockfile_closure",
             {
-                "closure": closure,
+                "closure": closure.versions,
                 "unresolved": missing,
-                "render": lockfile.render(closure, ["# header"]),
+                "render": closure.render(["# header"]),
             },
         )
 
@@ -553,7 +591,7 @@ class TestMocks:
         raws = ["a/b.json", "/a/b", "../x", "a/../../b", "", "a//b", "%2e%2e/x"]
         golden.check(
             "deploy_mocks_sanitize",
-            {r: golden.attempt(mocks.sanitize, r) for r in raws},
+            {r: golden.attempt(mocks.Handler.sanitize, r) for r in raws},
         )
 
 
@@ -567,23 +605,29 @@ class TestPackaging:
         golden.check(
             "deploy_packaging_recipe",
             {
-                "arguments": packaging.arguments(wheel),
-                "bad": golden.attempt(packaging.arguments, "dist/other.whl"),
+                "arguments": packaging.Build(wheel=wheel, tag="t").arguments(),
+                "bad": golden.attempt(
+                    packaging.Build(wheel="dist/other.whl", tag="t").arguments
+                ),
                 "absent": golden.attempt(
-                    packaging.arguments, tmp_path / "scmle-9-py3-none-any.whl"
+                    packaging.Build(
+                        wheel=tmp_path / "scmle-9-py3-none-any.whl", tag="t"
+                    ).arguments
                 ),
                 "unpinned": golden.attempt(
-                    packaging.recipe, wheel, "svc:1", base="nothing:1"
+                    packaging.Build(
+                        wheel=wheel, tag="svc:1", base="nothing:1"
+                    ).recipe
                 ),
-                "docker": packaging.recipe(wheel, "svc:1"),
-                "podman": packaging.recipe(
-                    wheel,
-                    "svc:1",
+                "docker": packaging.Build(wheel=wheel, tag="svc:1").recipe(),
+                "podman": packaging.Build(
+                    wheel=wheel,
+                    tag="svc:1",
                     context="ctx",
                     base=base,
                     platform="linux/amd64",
                     client="podman",
-                ),
+                ).recipe(),
             },
         )
 
@@ -603,13 +647,13 @@ class TestParity:
                 "records": len(loaded.records),
                 "process": loaded.process,
                 "environment": loaded.environment,
-                "same": parity.compare(
+                "same": parity.Parity.compare(
                     expected, predictions, probabilities, loaded.process
                 ).encode(),
-                "shifted": parity.compare(
+                "shifted": parity.Parity.compare(
                     expected, predictions, shifted, loaded.environment
                 ).encode(),
-                "expect": parity.expect(loaded.spec, loaded.records),
+                "expect": parity.Model(spec=loaded.spec).expect(loaded.records),
             },
         )
 
@@ -621,16 +665,18 @@ class TestProvenance:
         folder = tmp_path / "bundle"
         folder.mkdir()
         (folder / "model.bin").write_bytes(b"weights")
-        manifest = {"files": {"model.bin": provenance.checksum(b"weights")}}
+        manifest = {"files": {"model.bin": provenance.Digest.of(b"weights")}}
         (folder / provenance.MANIFEST_FILE).write_text(json.dumps(manifest))
         golden.check(
             "deploy_provenance_digests",
             {
-                "checksum": provenance.checksum(b"abc"),
-                "identify": provenance.identify(manifest),
-                "digest": golden.attempt(provenance.digest, folder),
-                "fingerprint": provenance.fingerprint(folder / "model.bin"),
-                "absent": golden.attempt(provenance.digest, tmp_path / "no"),
+                "checksum": provenance.Digest.of(b"abc"),
+                "identify": provenance.Digest.manifest(manifest),
+                "digest": golden.attempt(provenance.Digest.directory, folder),
+                "fingerprint": provenance.Digest.file(folder / "model.bin"),
+                "absent": golden.attempt(
+                    provenance.Digest.directory, tmp_path / "no"
+                ),
             },
         )
 
@@ -641,8 +687,8 @@ class TestRecord:
     def test_roundtrip(self, golden, tmp_path):
         staged = support_release.staging_record()
         path = tmp_path / "record.json"
-        record.write(path, staged)
-        again = record.read(path)
+        staged.write(path)
+        again = record.Record.read(path)
         golden.check(
             "deploy_record_roundtrip",
             {
@@ -651,7 +697,9 @@ class TestRecord:
                 "verify": staged.verify(support_release.KEY),
                 "wrong": staged.verify("other"),
                 "same": again == staged,
-                "absent": golden.attempt(record.read, tmp_path / "no.json"),
+                "absent": golden.attempt(
+                    record.Record.read, tmp_path / "no.json"
+                ),
             },
         )
 
@@ -667,13 +715,17 @@ class TestRelease:
         golden.check(
             "deploy_release_revive",
             {
-                "revive": release.revive(sanction),
-                "rebuild": release.rebuild(seen),
-                "read": release.read(path),
-                "absent": golden.attempt(release.read, tmp_path / "no"),
+                "revive": release.Evidence.revive(sanction),
+                "rebuild": release.Evidence.rebuild(seen),
+                "read": release.Evidence(path=path).load(),
+                "absent": golden.attempt(
+                    release.Evidence(path=tmp_path / "no").load
+                ),
                 "locate": [
-                    release.locate({"scan": "s.json"}, tmp_path, "scan"),
-                    release.locate({}, tmp_path, "scan"),
+                    release.Manifest(
+                        document={"scan": "s.json"}, base=tmp_path
+                    ).locate("scan"),
+                    release.Manifest(document={}, base=tmp_path).locate("scan"),
                 ],
             },
         )
@@ -687,14 +739,17 @@ class TestStatus:
             "deploy_status",
             {
                 "states": [s.value for s in status.State],
-                "halt": golden.attempt(status.halt, 50, ["slow", "errors"]),
+                "halt": golden.attempt(
+                    rollout.Rollout.halt, 50, ["slow", "errors"]
+                ),
                 "predecessor": [
-                    golden.attempt(status.predecessor, None),
+                    golden.attempt(rollout.Rollout.predecessor, None),
                     golden.attempt(
-                        status.predecessor, {"version": 2, "revision": "r2"}
+                        rollout.Rollout.predecessor,
+                        {"version": 2, "revision": "r2"},
                     ),
                 ],
-                "finding": status.Finding("drift", "x").encode(),
+                "finding": status.Finding(kind="drift", detail="x").encode(),
             },
         )
 
@@ -787,7 +842,7 @@ class TestCommands:
             "check": ["check", "--lock", str(lock)],
         }
         codes = {
-            name: golden.attempt(base_image.main, arguments)
+            name: golden.attempt(base_image.Command.main, arguments)
             for name, arguments in commands.items()
         }
         golden.check(
@@ -797,12 +852,12 @@ class TestCommands:
 
     def test_attest(self, golden, tmp_path, capsys):
         folder = Service(tmp_path / "svc").root
-        attest.stamp(folder, BUNDLE, "builder-1", "python@x", None)
+        attest.Folder(path=folder).stamp(BUNDLE, "builder-1", "python@x")
         metadata = tmp_path / "metadata.json"
         metadata.write_text(json.dumps({"containerimage.digest": IMAGE}))
         lock = tmp_path / "lock.json"
         lock.write_text(json.dumps({"image": "python:3.12", "digest": IMAGE}))
-        good = attest.main(
+        good = attest.Command.main(
             [
                 "image",
                 "--folder",
@@ -813,7 +868,7 @@ class TestCommands:
                 str(lock),
             ]
         )
-        bad = attest.main(
+        bad = attest.Command.main(
             [
                 "image",
                 "--folder",
@@ -829,7 +884,9 @@ class TestCommands:
             {
                 "codes": [good, bad],
                 "output": capsys.readouterr(),
-                "written": attest.parse(folder / attest.IMAGE_ATTESTATION_FILE),
+                "written": attest.Statement.read(
+                    folder / attest.IMAGE_ATTESTATION_FILE
+                ),
             },
         )
 
@@ -842,15 +899,15 @@ class TestDepot:
         depot.start()
         try:
             base = depot.address
-            etag = mocks.deposit(base, "/bucket/a/model.bin", b"weights")
-            body = mocks.download(base, "/bucket/a/model.bin", etag)
+            remote = mocks.Remote(base=base)
+            etag = remote.deposit("/bucket/a/model.bin", b"weights")
+            body = remote.download("/bucket/a/model.bin", etag)
             wrong = golden.attempt(
-                mocks.download,
-                base,
+                remote.download,
                 "/bucket/a/model.bin",
                 "sha256:" + "0" * 64,
             )
-            absent = golden.attempt(mocks.download, base, "/bucket/none")
+            absent = golden.attempt(remote.download, "/bucket/none")
         finally:
             depot.stop()
         golden.check(
@@ -884,7 +941,7 @@ class TestVerify:
         ]
         golden.check(
             "deploy_verify_refuse",
-            [golden.attempt(verify.refuse, *c) for c in cases],
+            [golden.attempt(verify.Verified.refuse, *c) for c in cases],
         )
 
 
@@ -915,10 +972,17 @@ class TestDeferredVulnGate:
         golden.check(
             "deploy_vulngate",
             {
-                "interpret": golden.attempt(vuln_gate.interpret, report),
-                "enforce": golden.attempt(vuln_gate.enforce, policy, today),
+                "interpret": golden.attempt(
+                    lambda found: vuln_gate.Report.detect(found).interpret(),
+                    report,
+                ),
+                "enforce": golden.attempt(
+                    vuln_gate.Policy(document=policy, today=today).enforce
+                ),
                 "evaluate": golden.attempt(
-                    vuln_gate.evaluate, report, policy, None, today
+                    vuln_gate.Policy(document=policy, today=today).evaluate,
+                    report,
+                    None,
                 ),
             },
         )

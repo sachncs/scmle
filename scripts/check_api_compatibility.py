@@ -45,6 +45,7 @@ from scmle.runners import checkpoint
 from scmle.runners import local
 from scmle.runners import reproducibility
 from scmle.runners import roles
+from scmle.runners import spawn
 from scmle.runtime import retry
 from scmle.security import access
 from scmle.security import audit
@@ -83,12 +84,11 @@ EXTENSION_SURFACES = {
     "scmle.deploy.control": (
         control,
         (
+            "Expectation",
             "Polling",
             "Platform",
             "UnconfirmedError",
             "Unsupported",
-            "confirm",
-            "expecting",
         ),
     ),
     "scmle.deploy.release_state": (
@@ -108,18 +108,15 @@ EXTENSION_SURFACES = {
             "Candidate",
             "Decision",
             "Scan",
-            "admit",
-            "certify",
-            "fingerprint",
         ),
     ),
     "scmle.deploy.record": (
         record,
-        ("Record", "read", "write"),
+        ("Record",),
     ),
     "scmle.deploy.livetests": (
         livetests,
-        ("Check", "Response", "Target", "fetch", "check"),
+        ("Check", "Response", "Session", "Target", "Transport"),
     ),
     "scmle.deploy.observation": (
         observation,
@@ -206,15 +203,16 @@ EXTENSION_SURFACES = {
             "Exit",
         ),
     ),
-    "scmle.runners.local": (local, ("Runner", "Process", "Container")),
+    "scmle.runners.local": (local, ("Runner",)),
+    "scmle.runners.spawn": (spawn, ("Process", "Container")),
     "scmle.runners.roles": (
         roles,
-        ("Role", "Store", "check", "separate"),
+        ("Role", "Store", "Identities"),
     ),
     "scmle.runners.checkpoint": (checkpoint, ("Store",)),
     "scmle.runners.reproducibility": (
         reproducibility,
-        ("Tolerances", "compare"),
+        ("Tolerances",),
     ),
     "scmle.workflow.definition": (
         definition,
@@ -224,7 +222,6 @@ EXTENSION_SURFACES = {
             "Schedule",
             "Step",
             "Workflow",
-            "scaffold",
         ),
     ),
     "scmle.workflow.executor": (
@@ -260,18 +257,21 @@ EXTENSION_SURFACES = {
     ),
     "scmle.operations.classify": (
         classify,
-        ("Classification", "Verdict", "classify"),
+        ("Classification", "Verdict"),
     ),
     "scmle.operations.continuous": (
         continuous,
         (
+            "Dataset",
             "Decision",
             "Evaluation",
             "History",
+            "Holdback",
             "Indicator",
             "Policy",
             "Replacement",
-            "reassess",
+            "Scorecard",
+            "Trigger",
         ),
     ),
     "scmle.operations.recovery": (
@@ -296,8 +296,7 @@ EXTENSION_SURFACES = {
             "Notifier",
             "Request",
             "Sender",
-            "sign",
-            "verify",
+            "Signature",
         ),
     ),
 }
@@ -307,11 +306,7 @@ EXTENSION_SURFACES = {
 # added since, pinned by the module that defines them. The package root
 # itself exports nothing.
 ROOT_SURFACES = {
-    "scmle.api.clustering": (
-        "Segmentation",
-        "cluster",
-        "evaluate",
-    ),
+    "scmle.api.clustering": ("Segmentation",),
     "scmle.api.erasure": (
         "Deletion",
         "Forgetting",
@@ -325,12 +320,8 @@ ROOT_SURFACES = {
         "Predictor",
         "Scope",
     ),
-    "scmle.api.predict": (
-        "load",
-        "predict",
-    ),
+    "scmle.api.curator": ("Curator",),
     "scmle.api.project": (
-        "Curator",
         "Modality",
         "Project",
     ),

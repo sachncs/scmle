@@ -61,12 +61,12 @@ def service(tmp_path_factory):
     Returns:
         The path of the service folder.
     """
-    golden = parity.goldens(ROOT / "deploy" / "local" / "golden")
+    golden = parity.Goldens.load(ROOT / "deploy" / "local" / "golden")
     target = tmp_path_factory.mktemp("service") / "service"
-    packaging.scaffold(
-        parity.handwrite(golden.spec),
+    packaging.Service.scaffold(
+        parity.Model(spec=golden.spec).handwrite(),
         target,
-        signing_key="artifacts-doc-signing-key",
+        key="artifacts-doc-signing-key",
     )
     return target
 
@@ -186,8 +186,12 @@ def test_the_shipped_gate_policy_blocks_high_with_one_dated_waiver(service):
             "Results": [{"Packages": [package], "Vulnerabilities": [finding]}]
         }
 
-    assert not vuln_gate.evaluate(report("HIGH"), policy, today=today)["passed"]
-    assert vuln_gate.evaluate(report("MEDIUM"), policy, today=today)["passed"]
+    assert not vuln_gate.Policy(document=policy, today=today).evaluate(
+        report("HIGH")
+    )["passed"]
+    assert vuln_gate.Policy(document=policy, today=today).evaluate(
+        report("MEDIUM")
+    )["passed"]
 
 
 # A feature value no digest, id or timestamp of a run record can contain.

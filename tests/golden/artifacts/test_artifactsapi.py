@@ -16,12 +16,11 @@ from scmle.api import curator
 from scmle.api import erasure
 from scmle.api import estimation
 from scmle.api import sequential
-from scmle.api.erasure import erasures
 from scmle.api.erasure import holdings
 from scmle.api.erasure import receipts
 from scmle.api.erasure import steps
 import scmle.api.non_tabular
-import scmle.api.predict
+import scmle.artifacts.bundle
 from scmle.contracts import errors
 from scmle.evaluation import parameter_estimation
 from scmle.governance import registry
@@ -93,7 +92,7 @@ class TestErasure:
                 "again": job.execute(KEY) == receipt,
                 "kept": sorted(p.name for p in world.run.iterdir()),
                 "retired": golden.outcome(
-                    scmle.api.predict.load,
+                    scmle.artifacts.bundle.Bundle.load,
                     world.run / "model",
                     trusted=True,
                 ),
@@ -187,7 +186,7 @@ class TestErasure:
                 "request": job.request(),
                 "receipt": receipt,
                 "mark": json.loads((copy / "retired.json").read_text()),
-                "registration": holdings.registration(copy),
+                "registration": holdings.Survey.registration(copy),
                 "unversioned": golden.outcome(
                     erasure.Retirement,
                     world.base,
@@ -202,15 +201,21 @@ class TestErasure:
     def test_parts(self, golden, trained, tmp_path):
         world = Holding.copy(trained, tmp_path)
         wanted = erasure.Dataset.of(world.base / "people.csv").identities()
-        survey = holdings.scan([world.project], wanted, world.base / "receipts")
+        survey = holdings.Survey.scan(
+            [world.project], wanted, world.base / "receipts"
+        )
+        model = holdings.Survey()
+        model.model(world.run / "model")
+        dossier = holdings.Survey()
+        dossier.dossier(world.run)
         frame = pandas.DataFrame(
             {"id": ["a1", "b2", "a1", "c3"], "x": ["1", "2", "3", "4"]}
         )
         found = {
             "text": [
-                erasures.text("ok", "reason"),
-                golden.outcome(erasures.text, " ", "reason"),
-                golden.outcome(erasures.text, 3, "reason"),
+                steps.Order.text("ok", "reason"),
+                golden.outcome(steps.Order.text, " ", "reason"),
+                golden.outcome(steps.Order.text, 3, "reason"),
             ],
             "survey": {
                 "runs": survey.runs,
@@ -219,24 +224,33 @@ class TestErasure:
                 "logs": survey.logs,
             },
             "read": golden.outcome(
-                holdings.read, world.run / "dataset_manifest.json"
+                holdings.Survey.read, world.run / "dataset_manifest.json"
             ),
             "identities": len(
-                holdings.identities(world.run / "dataset_manifest.json")
+                holdings.Survey.identities(world.run / "dataset_manifest.json")
             ),
-            "model": [s.encode() for s in holdings.model(world.run / "model")],
-            "dossier": [s.encode() for s in holdings.dossier(world.run)],
-            "fingerprint": [steps.fingerprint("a1"), steps.fingerprint(3)],
-            "inventory": steps.inventory(world.base / "people.csv"),
-            "matches": steps.matches(frame, "id", [steps.fingerprint("a1")]),
+            "model": [s.encode() for s in model.plan],
+            "dossier": [s.encode() for s in dossier.plan],
+            "fingerprint": [
+                steps.Purge.fingerprint("a1"),
+                steps.Purge.fingerprint(3),
+            ],
+            "inventory": steps.Step.inventory(world.base / "people.csv"),
+            "matches": steps.Purge(
+                target="", column="id", hashes=(steps.Purge.fingerprint("a1"),)
+            ).matches(frame),
             "load": [
-                steps.Step.load(
+                steps.Step.decode(
                     steps.Mark(
-                        "/b", {"content": "c"}, "/r", "churn", 3
+                        target="/b",
+                        evidence={"content": "c"},
+                        registry="/r",
+                        model="churn",
+                        version=3,
                     ).encode()
                 ),
                 golden.outcome(
-                    steps.Step.load, {"action": "shred", "target": "/x"}
+                    steps.Step.decode, {"action": "shred", "target": "/x"}
                 ),
             ],
             "custody": sorted(erasure.CUSTODY),
@@ -245,12 +259,16 @@ class TestErasure:
             path = tmp_path / f"data{suffix}"
             path.write_bytes(steps.Table.find(path).write(frame))
             purge = steps.Purge(
-                str(path),
-                {},
-                "id",
-                (steps.fingerprint("a1"), steps.fingerprint("z")),
+                target=str(path),
+                column="id",
+                hashes=(
+                    steps.Purge.fingerprint("a1"),
+                    steps.Purge.fingerprint("z"),
+                ),
             )
-            order = steps.Order("forget-x", "ticket", KEY.encode())
+            order = steps.Order(
+                identifier="forget-x", reason="ticket", key=KEY.encode()
+            )
             found[suffix] = [
                 purge.perform(order),
                 purge.perform(order),
@@ -287,13 +305,13 @@ class TestErasure:
                     signed.verify(KEY),
                     signed.verify("another"),
                     receipts.Receipt(**fields).verify(KEY),
-                    receipts.Receipt.load(
+                    receipts.Receipt.decode(
                         {**signed.encode(), "reason": "changed"}
                     ).verify(KEY),
                 ],
                 "tally": signed.tally(),
                 "format": golden.outcome(
-                    receipts.Receipt.load, {**signed.encode(), "format": 2}
+                    receipts.Receipt.decode, {**signed.encode(), "format": 2}
                 ),
                 "bad": golden.outcome(
                     receipts.Receipt.read, tmp_path / "bad.json"
@@ -305,10 +323,10 @@ class TestErasure:
 
 class TestEstimation:
     def test_declarations(self, golden, tmp_path):
-        enabled = estimation.declare(
-            tests.unit.test_unit_estimation.estimand(),
-            tests.unit.test_unit_estimation.policy(),
-        )
+        enabled = estimation.Declaration(
+            estimand=tests.unit.test_unit_estimation.estimand(),
+            policy=tests.unit.test_unit_estimation.policy(),
+        ).encode()
         path = tmp_path / "declaration.json"
         path.write_text(json.dumps(enabled))
         (tmp_path / "s").mkdir()
@@ -317,47 +335,56 @@ class TestEstimation:
         disabled = tests.unit.test_unit_estimation.store(
             tmp_path / "d", tests.unit.test_unit_estimation.disabled()
         )
+        restored = estimation.Envelope.unwrap(disabled, "c").restore()
+        rebuilt = estimation.Declaration.rebuild(
+            json.loads(json.dumps(enabled))
+        )
+        causal = estimation.Declaration.rebuild(
+            json.loads(
+                json.dumps(
+                    estimation.Declaration(
+                        estimand=tests.unit.test_unit_estimation.estimand(),
+                        policy=tests.unit.test_unit_estimation.ate("aipw_ate"),
+                    ).encode()
+                )
+            )
+        )
+        loaded = estimation.Declaration.load(path)
         golden.check(
             "apiestimation",
             {
-                "none": estimation.declare(None, None),
+                "none": estimation.Declaration().encode(),
                 "half": golden.outcome(
-                    estimation.declare,
-                    tests.unit.test_unit_estimation.estimand(),
-                    None,
+                    estimation.Declaration,
+                    estimand=tests.unit.test_unit_estimation.estimand(),
                 ),
                 "enabled": enabled,
-                "fingerprint": estimation.fingerprint(enabled),
-                "unwrap": estimation.unwrap(disabled, "c"),
+                "fingerprint": estimation.Envelope.fingerprint(enabled),
+                "unwrap": estimation.Envelope.unwrap(disabled, "c").record,
                 "wrongconfig": golden.outcome(
-                    estimation.unwrap, disabled, "other"
+                    estimation.Envelope.unwrap, disabled, "other"
                 ),
                 "restore": [
-                    estimation.restore(disabled, "c"),
-                    golden.outcome(estimation.restore, stored, "c"),
+                    [restored.estimand, restored.policy],
+                    golden.outcome(
+                        lambda: estimation.Envelope.unwrap(
+                            stored, "c"
+                        ).restore()
+                    ),
                 ],
-                "rebuild": estimation.rebuild(json.loads(json.dumps(enabled))),
-                "causal": estimation.rebuild(
-                    json.loads(
-                        json.dumps(
-                            estimation.declare(
-                                tests.unit.test_unit_estimation.estimand(),
-                                tests.unit.test_unit_estimation.ate("aipw_ate"),
-                            )
-                        )
-                    )
-                ),
+                "rebuild": [rebuilt.estimand, rebuilt.policy],
+                "causal": [causal.estimand, causal.policy],
                 "decode": golden.outcome(
-                    estimation.decode,
+                    estimation.Declaration.decode,
                     {"bad": 1},
                     errors.ArtifactError,
                     {"path": "p"},
                 ),
-                "load": estimation.load(path),
+                "load": [loaded.estimand, loaded.policy],
                 "unreadable": golden.outcome(
-                    estimation.load, tmp_path / "absent.json"
+                    estimation.Declaration.load, tmp_path / "absent.json"
                 ),
-                "trace": estimation.trace(
+                "trace": estimation.Track.trace(
                     "memory://frame", pandas.DataFrame({"x": [1.0, 2.0]})
                 ),
             },
@@ -391,12 +418,9 @@ class TestEstimation:
             policy=policy,
         )
         result = project.estimate(tmp_path / "artifact")
-        refused = estimation.refuse(
-            tmp_path / "refused",
-            estimand,
-            policy,
-            errors.InputError("too few rows"),
-        )
+        refused = estimation.Declaration(
+            estimand=estimand, policy=policy
+        ).refuse(tmp_path / "refused", errors.InputError("too few rows"))
         golden.check(
             "apiestimate",
             {
@@ -446,7 +470,7 @@ class TestSequential:
                 "digest": result.digest() == restored.digest(),
                 "verify": project.verify(),
                 "tabulate": list(
-                    sequential.tabulate(tmp_path / "panel.csv").shape
+                    sequential.Estimation.tabulate(tmp_path / "panel.csv").shape
                 ),
                 "refused": [
                     golden.outcome(
@@ -484,7 +508,7 @@ class TestClustering:
         )
         frame["id"] = [f"k{n}" for n in range(120)]
         frame["truth"] = numpy.repeat(["a", "b", "c"], 40)
-        segmentation = clustering.cluster(
+        segmentation = clustering.Segmentation.fit(
             frame,
             counts=(2, 3, 4),
             methods=("kmeans", "agglomerative"),
@@ -501,17 +525,21 @@ class TestClustering:
                 "describe": segmentation.describe(),
                 "labels": segmentation.labels[:30],
                 "agreement": segmentation.agreement,
-                "evaluate": clustering.evaluate(
+                "evaluate": clustering.Segmentation.evaluate(
                     saved, frame, truth="truth", trusted=True
                 ),
-                "finite": clustering.finite(
+                "finite": clustering.Segmentation.finite(
                     {"a": float("nan"), "b": [1.0, float("inf")], "c": 2}
                 ),
-                "read": list(clustering.read(frame).columns),
-                "check": golden.outcome(clustering.check, frame, ["absent"]),
-                "agree": clustering.agree(frame, "truth", segmentation.labels),
+                "read": list(clustering.Segmentation.read(frame).columns),
+                "check": golden.outcome(
+                    clustering.Segmentation.check, frame, ["absent"]
+                ),
+                "agree": clustering.Segmentation.agree(
+                    frame, "truth", segmentation.labels
+                ),
                 "unknown": golden.outcome(
-                    clustering.cluster, frame, methods=("nope",)
+                    clustering.Segmentation.fit, frame, methods=("nope",)
                 ),
             },
         )
@@ -525,7 +553,7 @@ class TestCuration:
         )
         result = made.run()
         path = tmp_path / "once.json"
-        curator.emplace(path, b"first")
+        curator.Curator.emplace(path, b"first")
         golden.check(
             "apicurator",
             {
@@ -534,28 +562,26 @@ class TestCuration:
                 ),
                 "run": result,
                 "again": golden.outcome(made.run),
-                "verify": curator.verify(
-                    tmp_path / "modality_curation.json",
-                    tests.unit.test_unit_curator.KEY,
-                    result,
+                "verify": made.verify(result),
+                "emplace": golden.outcome(
+                    curator.Curator.emplace, path, b"second"
                 ),
-                "emplace": golden.outcome(curator.emplace, path, b"second"),
                 "conform": [
-                    curator.conform(
+                    curator.Curator.conform(
                         tests.unit.test_unit_curator.passport(),
                         "document",
                         "h",
                         3,
                     ),
                     golden.outcome(
-                        curator.conform,
+                        curator.Curator.conform,
                         tests.unit.test_unit_curator.passport(modality="image"),
                         "document",
                         "h",
                         3,
                     ),
                     golden.outcome(
-                        curator.conform,
+                        curator.Curator.conform,
                         tests.unit.test_unit_curator.passport(samples=4),
                         "document",
                         "h",
@@ -586,30 +612,30 @@ class TestCuration:
             "raster_adapter",
         ):
             adapter = getattr(tests.unit.test_non_tabular_project, name)()
+            boundary = scmle.api.non_tabular.Boundary.of(adapter)
+            decoded = isinstance(boundary, scmle.api.non_tabular.Decoded)
             tabulated[name] = {
-                "entitle": scmle.api.non_tabular.entitle(adapter),
-                "invariant": scmle.api.non_tabular.invariant(adapter),
+                "entitle": boundary.scope(),
+                "invariant": None if decoded else boundary.scope(),
             }
         golden.check(
             "apicapabilities",
             {
                 "adapters": tabulated,
-                "qualify": scmle.api.non_tabular.qualify(
+                "qualify": scmle.api.non_tabular.Frames(
                     tests.unit.test_non_tabular_project.metadata_video_adapter()
-                ),
-                "delimit": scmle.api.non_tabular.delimit(
+                ).scope(),
+                "delimit": scmle.api.non_tabular.Raster(
                     tests.unit.test_non_tabular_project.raster_adapter()
-                ),
+                ).scope(),
                 "conform": golden.outcome(
-                    scmle.api.non_tabular.conform,
-                    tests.unit.test_non_tabular_project.text_adapter(),
-                    tests.unit.test_non_tabular_project.metadata_video_adapter(),
-                    scmle.api.non_tabular.entitle(
+                    scmle.api.non_tabular.Boundary.of(
                         tests.unit.test_non_tabular_project.text_adapter()
-                    ),
+                    ).conform,
+                    tests.unit.test_non_tabular_project.metadata_video_adapter(),
                 ),
                 "object": golden.outcome(
-                    scmle.api.non_tabular.entitle, object()
+                    scmle.api.non_tabular.Boundary.of, object()
                 ),
                 "optin": golden.outcome(
                     scmle.api.non_tabular.Modeler,

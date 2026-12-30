@@ -28,7 +28,7 @@ def release(tmp_path):
         ),
         encoding="utf-8",
     )
-    digest = provenance.digest(bundle)
+    digest = provenance.Digest.directory(bundle)
     (root / "approval.json").write_text(
         json.dumps(support_release.approval().encode()), encoding="utf-8"
     )
@@ -74,7 +74,7 @@ def write_manifest(root, manifest):
 
 
 def gate(root, stage="certify", *extra):
-    return cli.main(
+    return cli.Registry.main(
         [
             "deploy",
             "gate",
@@ -106,7 +106,7 @@ def test_a_complete_release_is_certified_and_the_record_verifies(
     decision = json.loads(capsys.readouterr().out)
     assert decision["allowed"] is True
     assert decision["record"]["digests"]["model"] == digest
-    code = cli.main(
+    code = cli.Registry.main(
         [
             "deploy",
             "verify-record",
@@ -119,7 +119,7 @@ def test_a_complete_release_is_certified_and_the_record_verifies(
     stored = json.loads(output.read_text())
     stored["approver"] = "someone-else"
     output.write_text(json.dumps(stored), encoding="utf-8")
-    code = cli.main(
+    code = cli.Registry.main(
         [
             "deploy",
             "verify-record",
@@ -192,7 +192,7 @@ def test_a_named_file_that_is_missing_is_a_failure_not_a_pass(release):
     root = release[0]
     (root / "approval.json").unlink()
     assert (
-        cli.main(
+        cli.Registry.main(
             [
                 "deploy",
                 "gate",
@@ -246,9 +246,9 @@ def test_live_writes_results_and_fails_when_a_check_fails(
     (root / "token").write_text("good-token\n", encoding="utf-8")
     document = support_release.recorded(digest)
     monkeypatch.setattr(
-        livetests,
-        "fetch",
-        lambda url, timeout: support_release.fetch_from(document),
+        livetests.Transport,
+        "open",
+        staticmethod(lambda url, timeout: support_release.fetch_from(document)),
     )
     base = [
         "deploy",
@@ -268,7 +268,7 @@ def test_live_writes_results_and_fails_when_a_check_fails(
         "--output",
         str(root / "live.json"),
     ]
-    assert cli.main(base) == cli.EXIT_OK
+    assert cli.Registry.main(base) == cli.EXIT_OK
     assert json.loads(capsys.readouterr().out) == {
         "health": True,
         "schema": True,
@@ -280,7 +280,7 @@ def test_live_writes_results_and_fails_when_a_check_fails(
     for item in document["exchanges"]:
         if item["path"] == "/predict" and item["auth"] == "none":
             item["status"] = 200
-    assert cli.main(base) == cli.EXIT_FAILED
+    assert cli.Registry.main(base) == cli.EXIT_FAILED
     assert json.loads(capsys.readouterr().out)["security"] is False
 
 

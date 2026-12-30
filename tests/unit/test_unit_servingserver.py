@@ -27,7 +27,9 @@ ROW = {"age": 52.0, "balance": 2300.0, "plan": "pro"}
 @pytest.fixture(scope="module")
 def bundle(tmp_path_factory):
     folder = tmp_path_factory.mktemp("golden")
-    parity.handwrite(parity.goldens(GOLDEN).spec).save(folder / "bundle")
+    parity.Model(spec=parity.Goldens.load(GOLDEN).spec).handwrite().save(
+        folder / "bundle"
+    )
     return scmle.artifacts.bundle.Bundle.load(folder / "bundle", trusted=True)
 
 
@@ -120,7 +122,7 @@ def test_a_server_without_a_bundle_is_not_loaded():
 
 
 def test_digests_name_the_manifest_and_the_schema(scorer, bundle):
-    assert scorer.digest == provenance.identify(bundle.info.encode())
+    assert scorer.digest == provenance.Digest.manifest(bundle.info.encode())
     assert scorer.layout.startswith("sha256:")
 
 
@@ -231,7 +233,7 @@ def test_score_file_writes_predictions_and_a_manifest(scorer, tmp_path):
         "artifact_digest": scorer.digest,
         "schema_digest": scorer.layout,
         "rows": 3,
-        "output_sha256": provenance.checksum(content),
+        "output_sha256": provenance.Digest.of(content),
         "rows_with_nulls": 1,
         "rows_with_unseen_categories": 1,
     }
@@ -239,7 +241,9 @@ def test_score_file_writes_predictions_and_a_manifest(scorer, tmp_path):
 
 def test_chunking_does_not_change_the_scores(scorer, tmp_path):
     source = tmp_path / "in.csv"
-    pandas.DataFrame(parity.goldens(GOLDEN).records).to_csv(source, index=False)
+    pandas.DataFrame(parity.Goldens.load(GOLDEN).records).to_csv(
+        source, index=False
+    )
     scorer.score(source, tmp_path / "one.csv", chunk_rows=1)
     scorer.score(source, tmp_path / "all.csv")
     assert (tmp_path / "one.csv").read_bytes() == (

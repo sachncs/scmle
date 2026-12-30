@@ -98,17 +98,17 @@ def test_halt_names_the_share_and_every_reason():
         control.UnconfirmedError,
         match="health stopped the rollout at 25%: slow; errors",
     ):
-        status.halt(25, ["slow", "errors"])
+        rollout.Rollout.halt(25, ["slow", "errors"])
 
 
 def test_predecessor_needs_a_previous_revision():
-    assert status.predecessor({"revision": "r"}) == {"revision": "r"}
+    assert rollout.Rollout.predecessor({"revision": "r"}) == {"revision": "r"}
     with pytest.raises(errors.ConfigError, match="needs a previous revision"):
-        status.predecessor(None)
+        rollout.Rollout.predecessor(None)
 
 
 def test_outcomes_and_reconciliations_dump_their_fields():
-    outcome = status.Outcome(True, (), version=2, revision="r2")
+    outcome = status.Outcome(done=True, reasons=(), version=2, revision="r2")
     assert outcome.encode() == {
         "done": True,
         "reasons": [],
@@ -117,7 +117,9 @@ def test_outcomes_and_reconciliations_dump_their_fields():
         "revision": "r2",
     }
     report = status.Reconciliation(
-        "m", "prod", (status.Finding("not_ready", "x"),)
+        model="m",
+        environment="prod",
+        findings=(status.Finding(kind="not_ready", detail="x"),),
     )
     assert not report.consistent
     assert report.encode() == {
@@ -126,7 +128,9 @@ def test_outcomes_and_reconciliations_dump_their_fields():
         "consistent": False,
         "findings": [{"kind": "not_ready", "detail": "x"}],
     }
-    assert status.Reconciliation("m", "p", ()).consistent
+    assert status.Reconciliation(
+        model="m", environment="p", findings=()
+    ).consistent
     assert status.DisagreementError.category == "runtime"
 
 
@@ -190,7 +194,9 @@ def test_settle_returns_done_only_without_reasons(release, plane):
     done = release.settle(
         "promoted", MODEL, 2, "prod", plane, "r", support_runtime.NEW
     )
-    assert done == status.Outcome(True, (), None, 2, "r")
+    assert done == status.Outcome(
+        done=True, reasons=(), restored=None, version=2, revision="r"
+    )
     refused = release.settle(
         "rejected",
         MODEL,
@@ -202,7 +208,9 @@ def test_settle_returns_done_only_without_reasons(release, plane):
         ["no"],
         False,
     )
-    assert refused == status.Outcome(False, ("no",), False)
+    assert refused == status.Outcome(
+        done=False, reasons=("no",), restored=False
+    )
     body = release.ledger.rows[-1]["body"]
     assert body == {
         "event": "rejected",
@@ -300,15 +308,13 @@ def test_restore_reports_nothing_true_or_false(release, plane):
 
 
 def test_present_checks_the_revision_and_its_digest(plane):
-    check = rollout.Rollout.present("serve-1", support_runtime.OLD)
+    check = rollout.Presence(revision="serve-1", digest=support_runtime.OLD)
     seen = plane.observe()
     assert check(seen) == []
-    assert rollout.Rollout.present("serve-1", support_runtime.NEW)(seen) == [
-        f"revision serve-1 runs {support_runtime.OLD}"
-    ]
-    assert rollout.Rollout.present("serve-9", support_runtime.OLD)(seen) == [
-        "revision serve-9 is not reported"
-    ]
+    wrong = rollout.Presence(revision="serve-1", digest=support_runtime.NEW)
+    assert wrong(seen) == [f"revision serve-1 runs {support_runtime.OLD}"]
+    absent = rollout.Presence(revision="serve-9", digest=support_runtime.OLD)
+    assert absent(seen) == ["revision serve-9 is not reported"]
 
 
 def test_shift_splits_with_the_previous_revision_below_full(release, plane):
@@ -357,7 +363,9 @@ def test_shift_stops_when_health_objects(release, plane):
 
 def test_a_promotion_moves_the_registry_only_after_confirmation(release, plane):
     outcome = ship(release, plane, 1)
-    assert outcome == status.Outcome(True, (), None, 1, "serve-2")
+    assert outcome == status.Outcome(
+        done=True, reasons=(), restored=None, version=1, revision="serve-2"
+    )
     assert release.lookup(MODEL, 1) is status.State.PRODUCTION
     assert release.store.aliases(MODEL)[registry.CHAMPION] == 1
     record = release.environment(MODEL, "production")
@@ -451,7 +459,7 @@ def test_history_appends_the_previous_record_last():
 def test_a_rollback_without_a_known_good_revision_does_nothing(release, plane):
     outcome = release.rollback(MODEL, "production", plane, support_release.KEY)
     assert outcome == status.Outcome(
-        False, ("there is no previous known-good revision",)
+        done=False, reasons=("there is no previous known-good revision",)
     )
     ship(release, plane, 1)
     assert not release.rollback(
@@ -464,7 +472,9 @@ def test_a_confirmed_rollback_restores_the_previous_version(release, plane):
     ship(release, plane, 1)
     ship(release, plane, 2, "sha256:" + "7" * 64)
     outcome = release.rollback(MODEL, "production", plane, support_release.KEY)
-    assert outcome == status.Outcome(True, (), None, 1, "serve-2")
+    assert outcome == status.Outcome(
+        done=True, reasons=(), restored=None, version=1, revision="serve-2"
+    )
     assert release.lookup(MODEL, 1) is status.State.PRODUCTION
     assert release.lookup(MODEL, 2) is status.State.RETIRED
     assert release.store.aliases(MODEL)[registry.CHAMPION] == 1
@@ -525,8 +535,8 @@ def test_every_drift_is_a_finding(release, plane):
         image_digest=support_runtime.OLD,
         ready=False,
         traffic=(
-            observation.Traffic("serve-1", 60),
-            observation.Traffic("serve-2", 40),
+            observation.Traffic(revision="serve-1", percent=60),
+            observation.Traffic(revision="serve-2", percent=40),
         ),
         observed=support_release.NOW,
         revisions=(

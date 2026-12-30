@@ -60,7 +60,7 @@ def surfaces():
 def test_the_deployment_contract_is_pinned_and_every_change_is_reported():
     """Enforces docs/API_STABILITY.md:202.
 
-    Also enforces website/src/pages/docs/api-stability.astro:34.
+    Also enforces website/src/pages/docs/api-stability.astro:33.
     """
     pinned = surfaces()["scmle.deploy.contract"]
     for name in CONTRACT:
@@ -96,7 +96,7 @@ def test_the_governed_data_modules_are_pinned_in_the_snapshot(module):
 def test_a_portrait_has_an_empty_leakage_field_and_writes_its_key():
     """Enforces docs/API_STABILITY.md:54.
 
-    Also enforces website/src/pages/docs/api-stability.astro:62.
+    Also enforces website/src/pages/docs/api-stability.astro:61.
     """
     portrait = data.Portrait(
         manifest=data.Manifest(
@@ -123,7 +123,7 @@ def test_a_multiclass_copy_of_the_target_blocks_in_a_run_screen():
     The screen a run uses lets every mechanism gate, so a suspect blocks for
     a three-class target too, not only for a binary one.
 
-    Also enforces website/src/pages/docs/api-stability.astro:64.
+    Also enforces website/src/pages/docs/api-stability.astro:63.
     Also enforces website/src/pages/docs/artifacts.astro:15.
     """
     rng = numpy.random.default_rng(0)

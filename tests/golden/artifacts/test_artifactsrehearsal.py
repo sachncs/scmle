@@ -103,21 +103,22 @@ class TestHarness:
         service = tmp_path / "service"
         (service / "model").mkdir(parents=True)
         (service / "model" / "pipeline.joblib").write_bytes(b"model")
-        before = harness.digest(service)
+        before = harness.Folder(path=service).digest()
+        reference = harness.Golden()
         golden.check(
             "rehearsalharness",
             {
-                "records": harness.records(2),
-                "specify": harness.specify(),
-                "invert": harness.invert(),
+                "records": reference.records(2),
+                "specify": reference.specify(),
+                "invert": reference.invert(),
                 "digest": before,
                 "unready": [
-                    harness.unready(
-                        {"livez": 200, "readyz": 503, "predict": 503}
-                    ),
-                    harness.unready(
-                        {"livez": 200, "readyz": 200, "predict": 200}
-                    ),
+                    harness.Verdict(
+                        livez=200, readyz=503, predict=503
+                    ).unready(),
+                    harness.Verdict(
+                        livez=200, readyz=200, predict=200
+                    ).unready(),
                 ],
                 "constants": [
                     harness.MODEL,
@@ -160,14 +161,18 @@ class TestDemo:
                 "empty": empty,
                 "transcript": transcript.encode(),
                 "passed": transcript.passed,
-                "sanction": fixture.sanction(release, "fine", "report.json"),
+                "sanction": fixture.Fixture().sanction(
+                    release, "fine", "report.json"
+                ),
                 "headers": [
                     inside.get_header("Authorization"),
                     outside.get_header("Authorization"),
                 ],
-                "authenticate": client.authenticate({}, ("http://a/",)),
-                "anchor": client.anchor({}),
-                "serialize": client.serialize(
+                "authenticate": client.Authenticator.install(
+                    {}, ("http://a/",)
+                ),
+                "anchor": client.Child.anchor({}),
+                "serialize": client.Endpoint.serialize(
                     pandas.DataFrame({1: [1.5, 2.0], "b": ["x", "y"]})
                 ),
                 "constants": [

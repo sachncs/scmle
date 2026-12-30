@@ -21,9 +21,11 @@ KEY = "link-service-signing-key-5d2e"
 
 @pytest.fixture(scope="module")
 def signed_service(tmp_path_factory):
-    golden = parity.goldens(ROOT / "deploy" / "local" / "golden")
+    golden = parity.Goldens.load(ROOT / "deploy" / "local" / "golden")
     folder = tmp_path_factory.mktemp("link") / "service"
-    packaging.scaffold(parity.handwrite(golden.spec), folder, signing_key=KEY)
+    packaging.Service.scaffold(
+        parity.Model(spec=golden.spec).handwrite(), folder, key=KEY
+    )
     return folder
 
 
@@ -37,9 +39,9 @@ def test_the_service_checks_the_bundle_signature_itself(
     shutil.copytree(signed_service, folder)
     (folder / attest.PROVENANCE_FILE).unlink()
     staging = {"SCMLE_ENV": "staging", "SCMLE_SIGNING_KEY": KEY}
-    assert verify.inspect(folder, staging)
+    assert verify.Verified.inspect(folder, staging)
     with pytest.raises(errors.ArtifactError, match="bundle signature"):
-        verify.inspect(
+        verify.Verified.inspect(
             folder,
             {"SCMLE_ENV": "staging", "SCMLE_SIGNING_KEY": "another-key-0000"},
         )

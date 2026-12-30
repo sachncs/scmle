@@ -43,7 +43,7 @@ def seen() -> observation.Observation:
         revision="serve:12",
         image_digest=DIGEST,
         ready=True,
-        traffic=(observation.Traffic("serve:12", 100),),
+        traffic=(observation.Traffic(revision="serve:12", percent=100),),
         observed=NOW,
     )
 
@@ -155,7 +155,9 @@ CASES = {
         {"image_digest", "observed_at"},
     ),
     "parity": (
-        parity.Parity(True, 1, 0.0, 0.01, ()),
+        parity.Parity(
+            passed=True, records=1, error=0.0, tolerance=0.01, mismatches=()
+        ),
         {"error"},
         {"max_probability_error"},
     ),
@@ -244,7 +246,14 @@ CASES = {
         },
     ),
     "retrain": (
-        policies.Decision("none", (), "cooldown", "e-1", None, False),
+        policies.Decision(
+            action="none",
+            reasons=(),
+            withheld="cooldown",
+            escalation="e-1",
+            challenger=None,
+            retrain=False,
+        ),
         {"withheld", "escalation", "retrain"},
         {"held_back", "escalation_id", "alarm_gates_retrain"},
     ),
@@ -254,22 +263,24 @@ CASES = {
         {"http_status", "idempotency_key"},
     ),
     "measurement": (
-        recovery.Measurement("service", 1.5, 0, "probe"),
+        recovery.Measurement(
+            component="service", rto=1.5, lost=0, method="probe"
+        ),
         {"rto", "rpo"},
         {"rto_seconds", "rpo_lost"},
     ),
     "outcome": (
-        recovery.Outcome("process_kill"),
+        recovery.Outcome(fault="process_kill"),
         {"fault"},
         {"fault_id"},
     ),
     "response": (
         respond.Response(
-            "i-1",
-            Verdict(),
-            (delivery(),),
-            "t" * 64,
-            "h" * 64,
+            incident="i-1",
+            classification=Verdict(),
+            deliveries=(delivery(),),
+            digest="t" * 64,
+            head="h" * 64,
         ),
         {"incident", "digests", "head"},
         {"incident_id", "telemetry_digest", "audit_head"},
@@ -280,7 +291,7 @@ CASES = {
         {"run_id", "timeout_seconds", "project_digest"},
     ),
     "step": (
-        definition.scaffold().step("train"),
+        definition.Workflow.scaffold().step("train"),
         {"needs", "timeout", "budget", "concurrency", "expiry"},
         {
             "depends_on",
@@ -291,7 +302,7 @@ CASES = {
         },
     ),
     "workflow": (
-        definition.scaffold(),
+        definition.Workflow.scaffold(),
         {"concurrency", "budget", "limits", "parallel"},
         {"max_concurrent_runs", "cost_budget", "group_limits", "max_parallel"},
     ),
@@ -306,7 +317,7 @@ def test_the_assessment_names_the_incident_path_and_route_once():
 
 
 def test_the_workflow_steps_are_written_with_the_step_keys():
-    written = definition.scaffold().encode()
+    written = definition.Workflow.scaffold().encode()
     train = next(s for s in written["steps"] if s["name"] == "train")
     assert train["needs"] == ["ingest"] and train["concurrency"] == "train"
     restored = definition.Workflow.spelling.read(written)

@@ -104,7 +104,7 @@ def test_the_decision_files_are_written_with_a_randomized_log(tmp_path):
     # Enforces docs/API_STABILITY.md:138.
     # Enforces docs/ARTIFACTS.md:79.
     # Enforces docs/ARTIFACTS.md:82.
-    # Enforces website/src/pages/docs/api-stability.astro:47.
+    # Enforces website/src/pages/docs/api-stability.astro:46.
     # Enforces website/src/pages/docs/artifacts.astro:35.
     # Enforces website/src/pages/docs/cli.astro:35.
     result = run(tmp_path, action="treat", propensity="prop")

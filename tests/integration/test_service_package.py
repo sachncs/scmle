@@ -95,7 +95,7 @@ def wait_for(port, process):
 def test_the_folder_holds_everything_needed_to_run_and_rebuild(boosted):
     bundle, root = boosted[0], boosted[2]
 
-    folder = packaging.scaffold(bundle, root / "complete")
+    folder = packaging.Service.scaffold(bundle, root / "complete")
 
     for name in (
         "model",
@@ -115,7 +115,7 @@ def test_the_folder_holds_everything_needed_to_run_and_rebuild(boosted):
     assert command
     assert importlib.util.find_spec(command[1])
     with pytest.raises(errors.ArtifactError, match="already holds"):
-        packaging.scaffold(bundle, folder)
+        packaging.Service.scaffold(bundle, folder)
 
 
 def test_onnx_refuses_the_boosted_model_and_points_to_the_service(boosted):
@@ -127,7 +127,7 @@ def test_onnx_refuses_the_boosted_model_and_points_to_the_service(boosted):
 
 def test_the_generated_server_scores_rows_like_the_bundle(boosted):
     bundle, frame, root = boosted
-    folder = packaging.scaffold(bundle, root / "running")
+    folder = packaging.Service.scaffold(bundle, root / "running")
     port = unused()
     process = start(folder, port, {"SCMLE_TRUSTED": "1"})
     try:
@@ -178,7 +178,7 @@ def test_the_generated_server_stays_unready_for_an_unsigned_bundle(boosted):
     # Enforces website/src/pages/docs/service.astro:7.
     # Enforces website/src/pages/docs/threat-model.astro:16.
     bundle, root = boosted[0], boosted[2]
-    folder = packaging.scaffold(bundle, root / "untrusted")
+    folder = packaging.Service.scaffold(bundle, root / "untrusted")
     port = unused()
     process = start(folder, port, {})
     try:
@@ -198,7 +198,7 @@ def test_production_serves_only_a_signed_verified_folder(boosted):
     # Enforces website/src/pages/docs/threat-model.astro:16.
     bundle, root = boosted[0], boosted[2]
     key = "package-test-key"
-    folder = packaging.scaffold(bundle, root / "production", signing_key=key)
+    folder = packaging.Service.scaffold(bundle, root / "production", key=key)
     production = {"SCMLE_ENV": "production", "SCMLE_SIGNING_KEY": key}
     port = unused()
     process = start(folder, port, production)
@@ -223,7 +223,7 @@ def test_production_serves_only_a_signed_verified_folder(boosted):
         process.wait(timeout=10)
         process.stderr.close()
 
-    corrupted = packaging.scaffold(bundle, root / "corrupted", signing_key=key)
+    corrupted = packaging.Service.scaffold(bundle, root / "corrupted", key=key)
     with (corrupted / "model" / "pipeline.joblib").open("ab") as handle:
         handle.write(b"x")
     port = unused()
@@ -241,7 +241,7 @@ def test_the_package_command_writes_the_folder(boosted, tmp_path):
     bundle = boosted[0]
     bundle.save(tmp_path / "bundle")
 
-    code = cli.main(
+    code = cli.Registry.main(
         [
             "package",
             str(tmp_path / "bundle"),
@@ -259,7 +259,7 @@ class TestStopping:
 
     def test_the_readme_waits_out_the_linger_and_the_drain(self, boosted):
         bundle, root = boosted[0], boosted[2]
-        folder = packaging.scaffold(bundle, root / "stopping")
+        folder = packaging.Service.scaffold(bundle, root / "stopping")
 
         readme = (folder / "README.md").read_text(encoding="utf-8")
         found = re.search(r"--stop-timeout (\d+)", readme)

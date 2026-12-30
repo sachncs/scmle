@@ -55,7 +55,7 @@ def package():
 
 
 def test_log_json_writes_one_json_object_per_record(package, capsys):
-    status = cli.main(["--log-json", "trail", "show", "/absent/run"])
+    status = cli.Registry.main(["--log-json", "trail", "show", "/absent/run"])
     assert status != cli.EXIT_OK
     lines = [x for x in capsys.readouterr().err.splitlines() if x.strip()]
     records = [json.loads(x) for x in lines]
@@ -66,7 +66,7 @@ def test_log_json_writes_one_json_object_per_record(package, capsys):
 
 
 def test_the_cli_installs_the_convention_handler(package):
-    cli.main(["trail", "show", "/absent/run"])
+    cli.Registry.main(["trail", "show", "/absent/run"])
     installed = [h for h in package.handlers if getattr(h, "convention", 0)]
     assert len(installed) == 1
     assert not isinstance(installed[0].formatter, logs.Lines)
@@ -97,13 +97,11 @@ def test_an_undersized_class_is_reported_as_degraded(caplog):
     assert any("'b'" in r.getMessage() for r in caplog.records)
 
 
-def test_a_missing_resource_module_is_reported_once(monkeypatch, caplog):
-    monkeypatch.setattr(metrics, "resource", None)
-    metrics.forgo.cache_clear()
+def test_a_missing_resource_module_is_reported_once(caplog):
+    process = metrics.Process(None)
     with caplog.at_level(logging.WARNING, logger="scmle.operations.metrics"):
         with pytest.warns(logs.Degraded, match="resource"):
-            peak = metrics.residency()
-        metrics.cpu()
+            peak = process.residency()
+        process.cpu()
     assert peak == 0
     assert len(caplog.records) == 1
-    metrics.forgo.cache_clear()

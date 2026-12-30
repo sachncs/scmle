@@ -10,7 +10,6 @@ import pytest
 from scmle.artifacts import bundle
 from scmle.deploy import mocks
 from scmle.operations import recovery
-from scmle.rehearsal.faults import catalogue
 from scmle.rehearsal.faults import crashes
 from scmle.rehearsal.faults import harness
 from scmle.rehearsal.faults import outages
@@ -42,33 +41,34 @@ def test_harness_constants_are_the_documented_policy():
 
 def test_records_returns_the_first_golden_records():
     loaded = json.loads((ROOT / "deploy/local/golden/records.json").read_text())
-    assert harness.records() == loaded["records"][:3]
-    assert harness.records(1) == loaded["records"][:1]
-    assert len(harness.records(5)) == 5
+    assert harness.Golden().records() == loaded["records"][:3]
+    assert harness.Golden().records(1) == loaded["records"][:1]
+    assert len(harness.Golden().records(5)) == 5
 
 
 def test_invert_negates_every_coefficient():
-    spec = harness.specify()
-    wrong = harness.invert()
+    golden = harness.Golden()
+    spec = golden.specify()
+    wrong = golden.invert()
     assert wrong["model_version"] == "golden-inverted"
     assert wrong["intercept"] == -spec["intercept"]
     assert wrong["coefficients"] == {
         k: -v for k, v in spec["coefficients"].items()
     }
-    assert harness.specify() == spec
+    assert golden.specify() == spec
 
 
 def test_corrupt_appends_to_the_model_file_and_changes_its_digest(tmp_path):
-    folder = harness.export(tmp_path / "svc", harness.specify())
-    assert (folder / "serve.py").is_file()
-    before = harness.digest(folder)
+    folder = harness.Folder.export(tmp_path / "svc", harness.Golden().specify())
+    assert (folder.path / "serve.py").is_file()
+    before = folder.digest()
     assert before.startswith("sha256:")
-    broken = harness.corrupt(folder, tmp_path / "broken")
-    assert broken == tmp_path / "broken"
-    assert harness.digest(broken) != before
-    assert harness.digest(folder) == before
+    broken = folder.corrupt(tmp_path / "broken")
+    assert broken.path == tmp_path / "broken"
+    assert broken.digest() != before
+    assert folder.digest() == before
     assert (
-        (broken / "model" / bundle.MODEL_FILE)
+        (broken.path / "model" / bundle.MODEL_FILE)
         .read_bytes()
         .endswith(b"tampered")
     )
@@ -77,7 +77,7 @@ def test_corrupt_appends_to_the_model_file_and_changes_its_digest(tmp_path):
 def test_an_instance_names_its_base_and_liveness():
     child = subprocess.Popen([sys.executable, "-c", "pass"])
     child.wait()
-    made = harness.Instance(child, 8123, pathlib.Path())
+    made = harness.Instance(process=child, port=8123, folder=pathlib.Path())
     assert made.base == "http://127.0.0.1:8123"
     assert made.alive() is False
 
@@ -103,8 +103,8 @@ def test_interrupt_returns_the_last_acknowledged_unit(tmp_path):
     fleet = harness.Fleet()
     code = "import sys\nfor n in range(1000):\n    print(n, flush=True)\n"
     try:
-        assert harness.interrupt(fleet, code, tmp_path / "x", 5) == 4
-        assert harness.interrupt(fleet, "pass", tmp_path / "y", 5) == -1
+        assert fleet.interrupt(code, tmp_path / "x", 5) == 4
+        assert fleet.interrupt("pass", tmp_path / "y", 5) == -1
     finally:
         fleet.close()
 
@@ -112,26 +112,26 @@ def test_interrupt_returns_the_last_acknowledged_unit(tmp_path):
 def test_predict_and_failing_report_an_unreachable_service():
     child = subprocess.Popen([sys.executable, "-c", "pass"])
     child.wait()
-    port = harness.demo.unused()
-    instance = harness.Instance(child, port, pathlib.Path())
-    assert harness.predict(instance.base) == (0, {})
-    seen = harness.failing(instance, timeout=0.3)
-    assert seen == {
+    port = harness.demo.Child.unused()
+    instance = harness.Instance(process=child, port=port, folder=pathlib.Path())
+    assert instance.predict() == (0, {})
+    seen = instance.failing(timeout=0.3)
+    assert seen.encode() == {
         "readyz": 0,
         "phase": None,
         "reason": None,
         "livez": 0,
         "predict": 0,
     }
-    assert harness.boot(instance, timeout=0.3) is None
+    assert instance.boot(timeout=0.3) is None
 
 
 def run_broken_stage(kept):
-    with harness.stage("t", "fault", "here") as (fleet, base, result):
-        kept["base"] = base
-        kept["result"] = result
-        kept["existed"] = base.is_dir()
-        fleet.child("import time; time.sleep(60)")
+    with harness.Stage("t", "fault", "here") as stage:
+        kept["base"] = stage.folder
+        kept["result"] = stage.result
+        kept["existed"] = stage.folder.is_dir()
+        stage.fleet.child("import time; time.sleep(60)")
         raise RuntimeError("scenario broke")
 
 
@@ -157,18 +157,18 @@ def test_stage_closes_the_fleet_and_removes_the_folder_even_on_error():
     ],
 )
 def test_unready_means_alive_but_refusing(livez, readyz, predict, expected):
-    verdict = {"livez": livez, "readyz": readyz, "predict": predict}
-    assert harness.unready(verdict) is expected
+    verdict = harness.Verdict(livez=livez, readyz=readyz, predict=predict)
+    assert verdict.unready() is expected
 
 
 def test_a_real_service_boots_and_predicts(tmp_path):
-    folder = harness.export(tmp_path / "svc", harness.specify())
+    folder = harness.Folder.export(tmp_path / "svc", harness.Golden().specify())
     fleet = harness.Fleet()
     try:
         running = fleet.start(folder)
         assert running.alive()
-        assert harness.boot(running) is not None
-        status, body = harness.predict(running.base, 2)
+        assert running.boot() is not None
+        status, body = running.predict(2)
         assert status == 200
         assert len(body["predictions"]) == 2
     finally:
@@ -185,7 +185,7 @@ def passed(result):
 
 
 def test_the_object_store_outage_recovers_without_loss():
-    result = outages.disconnect()
+    result = outages.Disconnect().run()
     passed(result)
     assert result.fault == "lost_object_store_access"
     assert result.environment == "local emulator + subprocess"
@@ -197,7 +197,7 @@ def test_the_object_store_outage_recovers_without_loss():
 
 
 def test_a_metrics_outage_spools_and_drains_every_sample():
-    result = outages.blackout()
+    result = outages.Blackout().run()
     passed(result)
     assert result.fault == "dependency_outage"
     measured = result.measurements[0]
@@ -212,24 +212,23 @@ def test_a_metrics_outage_spools_and_drains_every_sample():
 
 
 def test_the_catalogue_maps_every_local_fault_to_its_scenario():
-    assert catalogue.SCENARIOS["process_kill"] is crashes.process
-    assert catalogue.SCENARIOS["bad_release"] is release.restore
-    assert catalogue.SCENARIOS["dependency_outage"] is outages.blackout
-    assert catalogue.SCENARIOS["secret_rotation_recovery"] is service.rekey
-    assert set(catalogue.SCENARIOS) == {
-        f.id for f in recovery.CATALOGUE if f.local
-    }
+    registry = harness.Scenario.registry
+    assert registry["process_kill"] is crashes.Kill
+    assert registry["bad_release"] is release.Restore
+    assert registry["dependency_outage"] is outages.Blackout
+    assert registry["secret_rotation_recovery"] is service.Rotation
+    assert set(registry) == {f.id for f in recovery.CATALOGUE if f.local}
 
 
 def test_run_all_reports_unselected_faults_as_not_run():
-    report = catalogue.rehearse(["no-such-fault"])
+    report = harness.Scenario.rehearse(["no-such-fault"])
     statuses = {r["fault"]: r["status"] for r in report["results"]}
     assert set(statuses.values()) == {recovery.NOT_RUN}
     assert set(statuses) == {f.id for f in recovery.CATALOGUE}
 
 
 def test_run_all_runs_only_the_selected_fault():
-    report = catalogue.rehearse(["job_interruption"])
+    report = harness.Scenario.rehearse(["job_interruption"])
     found = {r["fault"]: r for r in report["results"]}
     assert found["job_interruption"]["status"] == recovery.PASSED
     assert found["process_kill"]["status"] == recovery.NOT_RUN

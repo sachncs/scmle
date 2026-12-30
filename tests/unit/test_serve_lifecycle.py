@@ -90,17 +90,21 @@ def announced(process, seconds):
 
 @pytest.fixture(scope="module")
 def golden():
-    return parity.goldens(GOLDEN)
+    return parity.Goldens.load(GOLDEN)
 
 
 @pytest.fixture(scope="module")
 def folders(golden, tmp_path_factory):
     """Two saved bundles of the golden model: version 1 and version 2."""
     root = tmp_path_factory.mktemp("lifecycle")
-    first = parity.handwrite(golden.spec).save(root / "one")
-    second = parity.handwrite(
-        {**golden.spec, "model_version": "golden-2", "intercept": 1.3}
-    ).save(root / "two")
+    first = parity.Model(spec=golden.spec).handwrite().save(root / "one")
+    second = (
+        parity.Model(
+            spec={**golden.spec, "model_version": "golden-2", "intercept": 1.3}
+        )
+        .handwrite()
+        .save(root / "two")
+    )
     return pathlib.Path(first), pathlib.Path(second)
 
 
@@ -255,7 +259,7 @@ def test_stop_gives_up_on_a_request_after_the_grace(
         started = time.monotonic()
         # Another test may leave `logging.disable` on (as `refusal.main`
         # with `--task` did); `at_level` re-enables WARNING for this logger.
-        with caplog.at_level(logging.WARNING, logger=web.LOGGER.name):
+        with caplog.at_level(logging.WARNING, logger=web.logger.name):
             adapter.stop(grace=0.3)
         assert 0.3 <= time.monotonic() - started < 5
         assert "1 request(s) still in flight after 0.3 s" in caplog.text
@@ -284,7 +288,9 @@ def test_reload_swaps_the_bundle_while_requests_keep_succeeding(
         for thread in threads:
             thread.start()
         time.sleep(0.2)
-        digest = adapter.reload(runtime.fetch(folders[1], trusted=True))
+        digest = adapter.reload(
+            runtime.Directory(path=folders[1], trusted=True)
+        )
         time.sleep(0.2)
         stop.set()
         for thread in threads:
@@ -323,7 +329,9 @@ def test_a_failed_reload_keeps_the_old_bundle_serving(golden, bundle):
         adapter.stop()
     adapter.draining = True
     with pytest.raises(guard.UnreadyError, match="draining"):
-        adapter.reload(runtime.fetch(pathlib.Path("unused"), trusted=True))
+        adapter.reload(
+            runtime.Directory(path=pathlib.Path("unused"), trusted=True)
+        )
 
 
 def test_reload_recovers_a_service_whose_first_load_failed(folders):
@@ -336,7 +344,7 @@ def test_reload_recovers_a_service_whose_first_load_failed(folders):
     try:
         adapter.loading.join(20)
         assert adapter.health()["ready"] is False
-        adapter.reload(runtime.fetch(folders[0], trusted=True))
+        adapter.reload(runtime.Directory(path=folders[0], trusted=True))
         status, body = call(f"{adapter.address}/readyz")
         assert status == 200 and body["model_version"] == "golden-1"
     finally:
@@ -353,7 +361,7 @@ def test_hold_reloads_on_sighup_and_drains_on_sigterm(
     written = tmp_path / "signals.jsonl"
     before = signal.getsignal(signal.SIGTERM)
     reloaded = threading.Event()
-    loader = runtime.fetch(folders[1], trusted=True)
+    loader = runtime.Directory(path=folders[1], trusted=True)
 
     def tracked(readiness):
         model = loader(readiness)
@@ -371,7 +379,11 @@ def test_hold_reloads_on_sighup_and_drains_on_sigterm(
 
     driver = threading.Thread(target=drive)
     driver.start()
-    runtime.hold(adapter, monitor, written, 60.0, tracked)
+    runtime.Host(
+        adapter=adapter,
+        emitter=runtime.Emitter(monitor=monitor, path=written, interval=60.0),
+        loader=tracked,
+    ).hold()
     driver.join(20)
     assert adapter.loaded.info.version == "golden-2"
     assert adapter.httpd is None and adapter.draining
@@ -403,7 +415,13 @@ def test_hold_keeps_serving_out_of_rotation_for_the_linger(golden, bundle):
     driver = threading.Thread(target=drive)
     driver.start()
     started = time.monotonic()
-    runtime.hold(adapter, signals.Monitor(), None, 60.0, linger=1.5)
+    runtime.Host(
+        adapter=adapter,
+        emitter=runtime.Emitter(
+            monitor=signals.Monitor(), path=None, interval=60.0
+        ),
+        linger=1.5,
+    ).hold()
     elapsed = time.monotonic() - started
     driver.join(20)
     status, body = seen["readyz"]
@@ -429,7 +447,13 @@ def test_a_second_stop_signal_ends_the_linger(bundle):
     driver = threading.Thread(target=drive)
     driver.start()
     started = time.monotonic()
-    runtime.hold(adapter, signals.Monitor(), None, 60.0, linger=30.0)
+    runtime.Host(
+        adapter=adapter,
+        emitter=runtime.Emitter(
+            monitor=signals.Monitor(), path=None, interval=60.0
+        ),
+        linger=30.0,
+    ).hold()
     driver.join(20)
     assert time.monotonic() - started < 10
     assert adapter.httpd is None
@@ -441,28 +465,41 @@ def test_the_linger_comes_from_the_environment(monkeypatch):
     monkeypatch.delenv(runtime.LINGER, raising=False)
     probes = contract.Probes()
     window = probes.threshold * (probes.period + probes.timeout)
-    assert runtime.lingering(os.environ) == runtime.WINDOW == window == 36.0
+    assert (
+        runtime.Settings(environ=os.environ).lingering()
+        == runtime.WINDOW
+        == window
+        == 36.0
+    )
     monkeypatch.setenv(runtime.LINGER, "")
-    assert runtime.lingering(os.environ) == window
+    assert runtime.Settings(environ=os.environ).lingering() == window
     monkeypatch.setenv(runtime.LINGER, "0")
-    assert runtime.lingering(os.environ) == 0.0
+    assert runtime.Settings(environ=os.environ).lingering() == 0.0
     monkeypatch.setenv(runtime.LINGER, "4.5")
-    assert runtime.lingering(os.environ) == 4.5
+    assert runtime.Settings(environ=os.environ).lingering() == 4.5
     monkeypatch.setenv(runtime.LINGER, "-1")
     with pytest.raises(errors.ConfigError, match="linger"):
-        runtime.lingering(os.environ)
+        runtime.Settings(environ=os.environ).lingering()
 
 
 def test_hold_refuses_a_bad_interval_and_a_worker_thread(bundle):
     adapter = server.Service(bundle)
     monitor = signals.Monitor()
     with pytest.raises(errors.ConfigError, match="interval"):
-        runtime.hold(adapter, monitor, None, 0)
+        runtime.Host(
+            adapter=adapter,
+            emitter=runtime.Emitter(monitor=monitor, path=None, interval=0),
+        ).hold()
     found = []
 
     def elsewhere():
         try:
-            runtime.hold(adapter, monitor, None, 1.0)
+            runtime.Host(
+                adapter=adapter,
+                emitter=runtime.Emitter(
+                    monitor=monitor, path=None, interval=1.0
+                ),
+            ).hold()
         except errors.ConfigError as error:
             found.append(str(error))
 
@@ -474,14 +511,17 @@ def test_hold_refuses_a_bad_interval_and_a_worker_thread(bundle):
 
 def test_a_failed_refresh_is_logged_and_serving_continues(bundle, caplog):
     adapter = server.Service(bundle)
-    runtime.refresh(adapter, None)
+    runtime.Host(
+        adapter=adapter,
+        emitter=runtime.Emitter(monitor=signals.Monitor()),
+    ).refresh()
     assert "reload failed; the previous bundle keeps serving" in caplog.text
     assert adapter.loaded is bundle
 
 
 def test_the_drain_time_comes_from_the_environment():
-    assert runtime.settings({})["drain"] is None
-    assert runtime.settings({"SCMLE_DRAIN_SECONDS": "12"})[
+    assert runtime.Settings(environ={}).service()["drain"] is None
+    assert runtime.Settings(environ={"SCMLE_DRAIN_SECONDS": "12"}).service()[
         "drain"
     ] == pytest.approx(12.0)
 
@@ -497,7 +537,7 @@ def test_the_serve_command_reloads_and_drains_as_a_process(
         [
             sys.executable,
             "-c",
-            "import sys; from scmle import cli; sys.exit(cli.main())",
+            "import sys; from scmle import cli; sys.exit(cli.Registry.main())",
             "serve",
             str(live),
             "--trusted",
@@ -562,15 +602,17 @@ def test_the_monitor_keeps_the_newest_rows_up_to_its_capacity():
 def test_the_monitor_follows_the_reference_of_the_bundle_served(
     golden, tmp_path
 ):
-    first = parity.handwrite(golden.spec)
+    first = parity.Model(spec=golden.spec).handwrite()
     first.reference = support_ops.profile(seed=1)
-    second = parity.handwrite({**golden.spec, "model_version": "golden-2"})
+    second = parity.Model(
+        spec={**golden.spec, "model_version": "golden-2"}
+    ).handwrite()
     second.reference = support_ops.profile(seed=2)
     folder = pathlib.Path(second.save(tmp_path / "two"))
     monitor = signals.Monitor()
     adapter = server.Service(first, monitor=monitor)
     assert monitor.profile is first.reference
-    adapter.reload(runtime.fetch(folder, trusted=True))
+    adapter.reload(runtime.Directory(path=folder, trusted=True))
     assert adapter.loaded.info.version == "golden-2"
     assert monitor.profile.encode() == second.reference.encode()
     monitor.sense(support_ops.START, support_ops.frame(400, seed=3, shift=25))
@@ -581,12 +623,12 @@ def test_the_monitor_follows_the_reference_of_the_bundle_served(
 def test_a_lazily_loaded_bundle_gives_the_monitor_its_reference(
     golden, tmp_path
 ):
-    model = parity.handwrite(golden.spec)
+    model = parity.Model(spec=golden.spec).handwrite()
     model.reference = support_ops.profile()
     folder = pathlib.Path(model.save(tmp_path / "one"))
     monitor = signals.Monitor()
     adapter = server.Service(
-        loader=runtime.fetch(folder, trusted=True), monitor=monitor
+        loader=runtime.Directory(path=folder, trusted=True), monitor=monitor
     )
     assert monitor.profile is None
     adapter.boot()
@@ -611,7 +653,7 @@ def test_a_monitor_failing_on_a_new_bundle_is_logged(bundle, caplog):
 
 
 def test_the_serve_command_takes_the_signals_window():
-    parser = cli.build()
+    parser = cli.Registry.build()
     args = parser.parse_args(["serve", "model", "--signals-window", "45"])
     assert args.signals_window == 45.0
     assert parser.parse_args(["serve", "model"]).signals_window == 300.0

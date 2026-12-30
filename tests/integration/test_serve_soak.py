@@ -144,11 +144,15 @@ def test_the_minimum_bounds_the_failure_rate():
 
 
 def test_serve_survives_load_reloads_and_drains(tmp_path):
-    golden = parity.goldens(GOLDEN)
-    first = parity.handwrite(golden.spec).save(tmp_path / "one")
-    second = parity.handwrite(
-        {**golden.spec, "model_version": "golden-2", "intercept": 1.3}
-    ).save(tmp_path / "two")
+    golden = parity.Goldens.load(GOLDEN)
+    first = parity.Model(spec=golden.spec).handwrite().save(tmp_path / "one")
+    second = (
+        parity.Model(
+            spec={**golden.spec, "model_version": "golden-2", "intercept": 1.3}
+        )
+        .handwrite()
+        .save(tmp_path / "two")
+    )
     folders = [pathlib.Path(first), pathlib.Path(second)]
     live = tmp_path / "live"
     live.symlink_to(folders[0], target_is_directory=True)
@@ -157,7 +161,7 @@ def test_serve_survives_load_reloads_and_drains(tmp_path):
         [
             sys.executable,
             "-c",
-            "import sys; from scmle import cli; sys.exit(cli.main())",
+            "import sys; from scmle import cli; sys.exit(cli.Registry.main())",
             "serve",
             str(live),
             "--trusted",
@@ -209,7 +213,7 @@ def test_serve_survives_load_reloads_and_drains(tmp_path):
                 live.unlink()
                 live.symlink_to(folders[reloads % 2], target_is_directory=True)
                 process.send_signal(signal.SIGHUP)
-            resident = client.footprint(process)
+            resident = client.Child(process=process).footprint()
             assert resident is not None
             if elapsed >= WARM:
                 samples.append((len(load.outcomes), resident))

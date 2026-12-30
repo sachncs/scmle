@@ -293,7 +293,7 @@ def objectives(folder: pathlib.Path, alpha: float) -> dict[str, Any]:
             profile(replica.address, 1, P95_ONE_SECONDS, alpha),
             profile(replica.address, 100, P95_HUNDRED_SECONDS, alpha),
         ]
-        resident = client.footprint(replica.process)
+        resident = client.Child(process=replica.process).footprint()
         code = replica.terminate(traffic.DRAIN + traffic.MARGIN)
     finally:
         replica.close()
@@ -405,7 +405,7 @@ def drained(
         round tested the drain and no connection was reset.
     """
     setting = "" if linger is None else str(linger)
-    waited = runtime.lingering({runtime.LINGER: setting})
+    waited = runtime.Settings(environ={runtime.LINGER: setting}).lingering()
     replica = traffic.Replica(bundle, {runtime.LINGER: setting})
     try:
         replica.ready()
@@ -551,7 +551,7 @@ def soak(seconds: float) -> dict[str, Any]:
                 replica.address, {"records": records(1)}, CLIENTS
             ) as load:
                 while (elapsed := time.monotonic() - started) < seconds:
-                    resident = client.footprint(replica.process)
+                    resident = client.Child(process=replica.process).footprint()
                     samples.append((elapsed, len(load.outcomes), resident))
                     time.sleep(SAMPLE_SECONDS)
             code = replica.terminate(traffic.DRAIN + traffic.MARGIN)
@@ -601,7 +601,7 @@ def settings(alpha: float) -> dict[str, Any]:
         "probe_timeout": PROBES.timeout,
         "threshold": PROBES.threshold,
         "linger": LINGER,
-        "default_linger": runtime.lingering({}),
+        "default_linger": runtime.Settings(environ={}).lingering(),
         "default": DEFAULT,
         "direct": DIRECT,
         "rows": ROWS,

@@ -93,7 +93,7 @@ def test_a_regression_leak_blocks_under_block(tmp_path):
     # ERR-1: the screen is certified for regression, so the copied target
     # blocks by name; before, regression was uncertified and trained.
     # Enforces docs/API_STABILITY.md:54.
-    # Enforces website/src/pages/docs/api-stability.astro:64.
+    # Enforces website/src/pages/docs/api-stability.astro:63.
     with pytest.raises(
         errors.BlockedError, match="unresolved leakage risk"
     ) as raised:

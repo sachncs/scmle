@@ -28,7 +28,7 @@ def table(rows=240):
 def test_the_api_finds_the_groups_and_saves_a_bundle_that_predicts(tmp_path):
     frame = table()
 
-    result = clustering.cluster(frame, truth="group", **SEARCH)
+    result = clustering.Segmentation.fit(frame, truth="group", **SEARCH)
     folder = result.save(tmp_path / "bundle")
     model = bundle.Bundle.load(folder, trusted=True)
 
@@ -57,16 +57,18 @@ def test_a_row_with_a_gap_still_gets_a_label():
     frame = table()
     frame.loc[0, "x"] = numpy.nan
 
-    result = clustering.cluster(frame, **SEARCH)
+    result = clustering.Segmentation.fit(frame, **SEARCH)
 
     assert result.labels.shape == (240,)
     assert result.agreement == {}
 
 
 def test_evaluate_scores_a_saved_bundle_on_new_rows(tmp_path):
-    folder = clustering.cluster(table(), **SEARCH).save(tmp_path / "b")
+    folder = clustering.Segmentation.fit(table(), **SEARCH).save(tmp_path / "b")
 
-    scores = clustering.evaluate(folder, table(90), truth="group", trusted=True)
+    scores = clustering.Segmentation.evaluate(
+        folder, table(90), truth="group", trusted=True
+    )
 
     assert set(scores) == {
         "silhouette",
@@ -80,7 +82,7 @@ def test_evaluate_scores_a_saved_bundle_on_new_rows(tmp_path):
 
 
 def test_a_bundle_of_another_task_is_refused(tmp_path):
-    folder = clustering.cluster(table(), **SEARCH).save(tmp_path / "b")
+    folder = clustering.Segmentation.fit(table(), **SEARCH).save(tmp_path / "b")
     schema = folder / bundle.SCHEMA_FILE
     text = schema.read_text("utf-8").replace('"clustering"', '"regression"')
     schema.write_text(text, "utf-8")
@@ -90,11 +92,11 @@ def test_a_bundle_of_another_task_is_refused(tmp_path):
     manifest.write_text(json.dumps(record), "utf-8")
 
     with pytest.raises(errors.ArtifactError, match="not a clustering"):
-        clustering.evaluate(folder, table(), trusted=True)
+        clustering.Segmentation.evaluate(folder, table(), trusted=True)
 
 
 def test_saving_never_overwrites_and_leaves_no_partial_folder(tmp_path):
-    result = clustering.cluster(table(), **SEARCH)
+    result = clustering.Segmentation.fit(table(), **SEARCH)
     target = tmp_path / "taken"
     target.mkdir()
     (target / "keep.txt").write_text("mine", "utf-8")
@@ -109,11 +111,11 @@ def test_saving_never_overwrites_and_leaves_no_partial_folder(tmp_path):
 def test_bad_requests_are_refused_before_any_work():
     frame = table()
     with pytest.raises(errors.InputError, match="unknown column"):
-        clustering.cluster(frame, truth="missing", **SEARCH)
+        clustering.Segmentation.fit(frame, truth="missing", **SEARCH)
     with pytest.raises(errors.InputError, match="unknown column"):
-        clustering.cluster(frame, exclude=("nope",), **SEARCH)
+        clustering.Segmentation.fit(frame, exclude=("nope",), **SEARCH)
     with pytest.raises(errors.InputError, match="rounds"):
-        clustering.cluster(frame, counts=(2,), rounds=0)
+        clustering.Segmentation.fit(frame, counts=(2,), rounds=0)
 
 
 def test_the_cli_clusters_then_predicts_with_the_bundle(tmp_path):
@@ -122,7 +124,7 @@ def test_the_cli_clusters_then_predicts_with_the_bundle(tmp_path):
     folder = tmp_path / "bundle"
     output = tmp_path / "labels.csv"
 
-    status = cli.main(
+    status = cli.Registry.main(
         [
             "cluster",
             str(data),
@@ -140,7 +142,7 @@ def test_the_cli_clusters_then_predicts_with_the_bundle(tmp_path):
             "group",
         ]
     )
-    scored = cli.main(
+    scored = cli.Registry.main(
         [
             "predict",
             str(folder),
@@ -165,7 +167,7 @@ def test_the_cli_refuses_a_taken_output(tmp_path, caplog):
     (tmp_path / "taken").mkdir()
     (tmp_path / "taken" / "file").write_text("x", "utf-8")
 
-    status = cli.main(
+    status = cli.Registry.main(
         ["cluster", str(data), "--output", str(tmp_path / "taken")]
     )
 
@@ -188,6 +190,6 @@ def test_python_dash_m_scmle_is_the_console_script():
     )
 
     assert shown.returncode == cli.EXIT_OK
-    assert shown.stdout == cli.build().format_help()
+    assert shown.stdout == cli.Registry.build().format_help()
     assert wrong.returncode == cli.EXIT_USAGE
     assert wrong.stderr.startswith("usage: scmle ")

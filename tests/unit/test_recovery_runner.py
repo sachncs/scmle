@@ -34,7 +34,7 @@ def finished():
 
 
 def test_the_summary_records_the_run_identifier():
-    summary = project.summarize(finished(), resumed=False)
+    summary = project.Workload.summarize(finished(), resumed=False)
     assert summary["run_id"] == "run_1"
     assert summary["selected_model"] == "logistic"
     assert summary["trials"] == [{"model": "logistic", "status": "ok"}]
@@ -65,7 +65,7 @@ def test_a_fleet_service_imports_the_same_scmle_as_the_harness(
     (folder / "serve.py").write_text(SNOOP)
     fleet = harness.Fleet()
     try:
-        fleet.start(folder).process.wait(timeout=60)
+        fleet.start(harness.Folder(path=folder)).process.wait(timeout=60)
     finally:
         fleet.close()
     seen = pathlib.Path((folder / "seen.txt").read_text())
@@ -77,7 +77,7 @@ def test_a_launched_demo_service_imports_the_same_scmle(tmp_path, monkeypatch):
     folder = tmp_path / "svc"
     folder.mkdir()
     (folder / "serve.py").write_text(SNOOP)
-    process = client.launch(folder, demo.unused())
+    process = client.Child.launch(folder, demo.Child.unused()).process
     process.wait(timeout=60)
     process.stderr.close()
     seen = pathlib.Path((folder / "seen.txt").read_text())

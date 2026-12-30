@@ -24,12 +24,12 @@ GOLDEN = ROOT / "deploy" / "local" / "golden"
 
 @pytest.fixture(scope="module")
 def golden():
-    return parity.goldens(GOLDEN)
+    return parity.Goldens.load(GOLDEN)
 
 
 @pytest.fixture
 def bundle(golden):
-    return parity.handwrite(golden.spec)
+    return parity.Model(spec=golden.spec).handwrite()
 
 
 def rows(count, seed=0):
@@ -173,8 +173,8 @@ def test_streamed_output_matches_the_golden_scores(golden, bundle, tmp_path):
     target = tmp_path / "scored.csv"
     count = server.Batcher(bundle).score(source, target, chunk_rows=2)
     scored = pandas.read_csv(target)
-    expected = parity.read(GOLDEN / "expected.json")
-    report = parity.compare(
+    expected = parity.Goldens.read(GOLDEN / "expected.json")
+    report = parity.Parity.compare(
         expected,
         scored["prediction"].tolist(),
         scored[["proba_0", "proba_1"]].to_numpy().tolist(),
@@ -313,10 +313,10 @@ def test_the_batch_command_resumes_from_the_cli(
         "--chunk-rows",
         "4",
     ]
-    assert cli.main(arguments) == cli.EXIT_FAILED
-    assert cli.main(arguments) == cli.EXIT_OK
+    assert cli.Registry.main(arguments) == cli.EXIT_FAILED
+    assert cli.Registry.main(arguments) == cli.EXIT_OK
     assert calls == [4, 4, 4, 1]
     assert len(pandas.read_csv(output)) == 9
     calls.clear()
-    assert cli.main([*arguments, "--restart"]) == cli.EXIT_OK
+    assert cli.Registry.main([*arguments, "--restart"]) == cli.EXIT_OK
     assert calls == [4, 4, 1]

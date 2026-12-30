@@ -44,7 +44,6 @@ from scmle.monitoring import sequential_tests
 from scmle.monitoring import shadow
 from scmle.monitoring import spending
 from scmle.rehearsal.demo import command
-from scmle.rehearsal.faults import catalogue
 from scmle.rehearsal.faults import harness
 from tests.unit.test_claims_audit import KEY
 from tests.unit.test_claims_audit import make_run
@@ -375,9 +374,9 @@ class TestServing:
         golden.check(
             "deferredrehearse",
             {
-                "none": catalogue.rehearse(["no-such-fault"]),
-                "interruption": catalogue.rehearse(["job_interruption"]),
-                "scenarios": sorted(catalogue.SCENARIOS),
+                "none": harness.Scenario.rehearse(["no-such-fault"]),
+                "interruption": harness.Scenario.rehearse(["job_interruption"]),
+                "scenarios": sorted(harness.Scenario.registry),
             },
             masked=(
                 "seconds",
@@ -396,14 +395,17 @@ class TestServing:
 
     def test_export(self, golden, tmp_path, monkeypatch):
         monkeypatch.chdir(ROOT)
-        exported = harness.export(tmp_path / "service", harness.specify())
+        exported = harness.Folder.export(
+            tmp_path / "service", harness.Golden().specify()
+        )
         golden.check(
             "deferredexport",
             {
                 "files": sorted(
-                    str(p.relative_to(exported)) for p in exported.rglob("*")
+                    str(p.relative_to(exported.path))
+                    for p in exported.path.rglob("*")
                 ),
-                "digest": harness.digest(exported),
+                "digest": exported.digest(),
             },
         )
 
@@ -412,7 +414,7 @@ class TestServing:
         # does not depend on the launcher (pytest or python -m pytest).
         monkeypatch.setattr(sys, "argv", ["pytest", "--help"])
         with pytest.raises(SystemExit) as stopped:
-            command.main(["--help"])
+            command.Action.main(["--help"])
         golden.check(
             "deferredcommand",
             {"code": stopped.value.code, "output": capsys.readouterr().out},

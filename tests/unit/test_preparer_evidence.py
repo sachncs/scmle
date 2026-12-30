@@ -545,7 +545,7 @@ def test_geospatial_explanation_is_crs_bound():
 def test_geospatial_curation_records_boundary_leakage_warning():
     """The adapter carries envelope-crossing evidence into curation.
 
-    Also enforces website/src/pages/docs/api.astro:453.
+    Also enforces website/src/pages/docs/api.astro:452.
     Also enforces website/src/pages/docs/data.astro:284.
     """
     adapter = scmle.pipeline.kinds.preparers.geospatial.Geospatial(

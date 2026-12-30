@@ -17,8 +17,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 @pytest.fixture(scope="module")
 def reference():
-    golden = parity.goldens(ROOT / "deploy" / "local" / "golden")
-    return parity.handwrite(golden.spec), golden
+    golden = parity.Goldens.load(ROOT / "deploy" / "local" / "golden")
+    return parity.Model(spec=golden.spec).handwrite(), golden
 
 
 def call(base, path, payload=None):
@@ -99,30 +99,30 @@ def test_the_runtime_writes_evaluated_signals_as_json_lines(tmp_path):
     for second in range(50):
         monitor.tally(1000.0 + second, "/predict", 200, 0.01)
     target = tmp_path / "signals.jsonl"
-    written = runtime.emit(monitor, 1060.0, target)
+    written = runtime.Emitter(monitor=monitor, path=target).emit(1060.0)
     line = json.loads(target.read_text().splitlines()[0])
     assert line["at"] == 1060.0 and line["signals"]
     assert written == len(line["signals"])
     names = {item["name"] for item in line["signals"]}
     assert names  # at least the service signals exist without a profile
-    runtime.emit(monitor, 1061.0, target)
+    runtime.Emitter(monitor=monitor, path=target).emit(1061.0)
     assert len(target.read_text().splitlines()) == 2
 
 
 def test_the_settings_choose_the_signal_file_interval_and_window():
-    chosen = runtime.cadence(
-        {
+    chosen = runtime.Settings(
+        environ={
             "SCMLE_SIGNALS_FILE": "/var/run/signals.jsonl",
             "SCMLE_SIGNALS_INTERVAL": "15",
             "SCMLE_SIGNALS_WINDOW": "120",
         }
-    )
-    assert chosen == {
+    ).cadence()
+    assert chosen.encode() == {
         "path": "/var/run/signals.jsonl",
         "interval": 15.0,
         "window": 120.0,
     }
-    assert runtime.cadence({}) == {
+    assert runtime.Settings(environ={}).cadence().encode() == {
         "path": None,
         "interval": 60.0,
         "window": 300.0,

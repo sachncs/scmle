@@ -1235,20 +1235,24 @@ class Executor(Subject):
         )
         steps = tuple(
             definition.Step(
-                name, kind, (self.STEPS[index - 1],) if index else ()
+                name=name,
+                kind=kind,
+                needs=(self.STEPS[index - 1],) if index else (),
             )
             for index, (name, kind) in enumerate(
                 zip(self.STEPS, kinds, strict=True)
             )
         )
-        flow = definition.Workflow("crashes", "1", steps, parallel=1)
+        flow = definition.Workflow(
+            name="crashes", version="1", steps=steps, parallel=1
+        )
         calls = folder / "calls.txt"
         return executor.Executor(
             flow,
             objectstore.Disk(folder / "store"),
             {step: Handler(step, calls) for step in self.STEPS},
             clock=lambda: clock,
-            lease_seconds=LEASE_SECONDS,
+            tenure=LEASE_SECONDS,
         )
 
     def start(self, folder: Path) -> None:
@@ -1510,7 +1514,7 @@ class Erasure(Subject):
         manifest = None if run is None else run / holdings.DATASET
         if manifest is None or not manifest.is_file():
             raise errors.ArtifactError("the engine reference has no dataset")
-        found = sorted(holdings.identities(manifest))
+        found = sorted(holdings.Survey.identities(manifest))
         (folder / "digests.json").write_text(
             json.dumps(found), encoding="utf-8"
         )

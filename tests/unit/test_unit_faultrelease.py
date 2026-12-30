@@ -27,7 +27,7 @@ def test_an_empty_plane_has_nothing_deployed():
     with pytest.raises(errors.ArtifactError, match="nothing is deployed"):
         plane.observe()
     with pytest.raises(errors.ArtifactError, match="nothing is deployed"):
-        plane.base()
+        plane.serving()
 
 
 @pytest.mark.parametrize(
@@ -45,7 +45,7 @@ def test_the_plane_moves_all_traffic_to_one_revision_only(allocation):
 def test_a_revision_that_was_never_started_is_not_ready():
     plane = release.Processes(harness.Fleet())
     plane.revisions["ghost"] = harness.Instance(
-        None, harness.demo.unused(), pathlib.Path()
+        process=None, port=harness.demo.Child.unused(), folder=pathlib.Path()
     )
     assert plane.ready("ghost") is False
 
@@ -54,7 +54,9 @@ def test_a_plane_deploys_and_observes_real_revisions(tmp_path):
     fleet = harness.Fleet()
     plane = release.Processes(fleet)
     try:
-        folder = harness.export(tmp_path / "img", harness.specify())
+        folder = harness.Folder.export(
+            tmp_path / "img", harness.Golden().specify()
+        )
         digest = plane.enroll(folder)
         assert digest.startswith("sha256:")
         assert plane.images == {digest: folder}
@@ -62,19 +64,19 @@ def test_a_plane_deploys_and_observes_real_revisions(tmp_path):
         second = plane.deploy(digest)
         assert (first, second) == ("local-1", "local-2")
         assert plane.primary == "local-1"
-        assert harness.boot(plane.revisions[first]) is not None
+        assert plane.revisions[first].boot() is not None
         seen = plane.observe()
         assert seen.revision == "local-1"
         assert seen.image_digest == digest
         assert seen.ready is True
         assert seen.revisions == (("local-1", digest), ("local-2", digest))
-        assert plane.base() == plane.revisions[first].base
+        assert plane.serving() is plane.revisions[first]
     finally:
         assert fleet.close() == 0
 
 
 def test_a_bad_release_is_detected_and_rolled_back():
-    result = release.restore()
+    result = release.Restore().run()
     assert result.checks, result
     assert all(result.checks.values()), result.checks
     assert result.fault == "bad_release"

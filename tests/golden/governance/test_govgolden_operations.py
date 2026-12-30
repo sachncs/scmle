@@ -73,7 +73,13 @@ class Window:
             }[state]
             made.append(
                 signals.Signal(
-                    name, category, status, value, threshold, direction, 100
+                    name=name,
+                    category=category,
+                    status=status,
+                    value=value,
+                    threshold=threshold,
+                    direction=direction,
+                    samples=100,
                 )
             )
         return made
@@ -143,11 +149,14 @@ class TestSignals:
         profile = support_ops.profile()
         frames = [support_ops.frame(200, seed=5, missing=0.1, unseen=0.1)]
         rows = support_ops.monitor().evaluate(support_ops.START)
+        judge = signals.Monitor(
+            signals.Window(minimum=30), signals.Thresholds()
+        )
         golden.check(
             "operations_signals_functions",
             {
                 "judge": [
-                    signals.judge(
+                    signals.Signal.judge(
                         "x",
                         signals.Category.INFRASTRUCTURE,
                         0.2,
@@ -156,7 +165,7 @@ class TestSignals:
                         50,
                         30,
                     ),
-                    signals.judge(
+                    signals.Signal.judge(
                         "y",
                         signals.Category.INFRASTRUCTURE,
                         0.95,
@@ -165,7 +174,7 @@ class TestSignals:
                         50,
                         30,
                     ),
-                    signals.judge(
+                    signals.Signal.judge(
                         "z",
                         signals.Category.DATA_QUALITY,
                         None,
@@ -177,19 +186,16 @@ class TestSignals:
                     ),
                 ],
                 "misses": [
-                    signals.misses([1, 0, 1], [1, 1, 1]),
-                    golden.attempt(signals.misses, [1], [1, 2]),
+                    signals.Monitor.misses([1, 0, 1], [1, 1, 1]),
+                    golden.attempt(signals.Monitor.misses, [1], [1, 2]),
                 ],
-                "measure": signals.measure(profile, frames[0]),
-                "quality": [
-                    r.encode()
-                    for r in signals.quality(
-                        profile, frames, signals.Thresholds(), 30
-                    )
+                "measure": judge.measure(profile, frames[0]),
+                "quality": [r.encode() for r in judge.quality(profile, frames)],
+                "convert": [
+                    row.sample(STAMP, {"model_version": "v1"})
+                    for row in rows
+                    if row.value is not None
                 ],
-                "convert": signals.convert(
-                    rows, STAMP, {"model_version": "v1"}
-                ),
                 "window": golden.attempt(signals.Window, sampling=0.0),
             },
         )
@@ -216,21 +222,25 @@ class TestClassify:
             "blind": {name: "unseen" for name, *rest in window.names},
         }
         found = {
-            name: classify.classify(window.rows(**states)).encode()
+            name: classify.Classification.classify(
+                window.rows(**states)
+            ).encode()
             for name, states in cases.items()
         }
-        breach = classify.classify(window.rows(server_error_rate="breach"))
+        breach = classify.Classification.classify(
+            window.rows(server_error_rate="breach")
+        )
         golden.check(
             "operations_classify",
             {
                 "verdicts": [v.value for v in classify.Verdict],
                 "found": found,
-                "notification": classify.notification(
-                    breach, "inc-1", "v1", DIGEST, TRACE, STAMP
+                "notification": breach.notification(
+                    "inc-1", "v1", DIGEST, TRACE, STAMP
                 ),
-                "caveat": classify.caveat(
-                    classify.Verdict.DATA_QUALITY, {}, ["windowed_loss"]
-                ),
+                "caveat": classify.Reading.of(
+                    classify.Verdict.DATA_QUALITY
+                ).caveats({}, ["windowed_loss"]),
             },
         )
 
@@ -239,7 +249,13 @@ class TestCost:
     """Declared-rate cost lines grouped by service and version."""
 
     def test_report(self, golden):
-        rates = cost.Rates(0.000024, 0.0000025, 0.40, 0.12, source="declared")
+        rates = cost.Rates(
+            vcpu_second=0.000024,
+            gib_second=0.0000025,
+            per_thousand_requests=0.40,
+            per_gb_egress=0.12,
+            source="declared",
+        )
         usages = [
             cost.Usage.allocate("serve", "v1", 1.0, 2.0, 3600, 100000, 1.5),
             cost.Usage.allocate("serve", "v2", 1.0, 2.0, 1800, 50000, 0.5),
@@ -248,13 +264,23 @@ class TestCost:
         golden.check(
             "operations_cost",
             {
-                "line": cost.line(usages[0], rates),
-                "report": cost.report(usages, rates),
-                "empty": cost.report([], rates),
+                "line": usages[0].cost(rates),
+                "report": rates.report(usages),
+                "empty": rates.report([]),
                 "bad": [
-                    golden.attempt(cost.Rates, -1.0, 0.0, source="x"),
-                    golden.attempt(cost.Rates, 1.0, 1.0, source=" "),
-                    golden.attempt(cost.Usage, "s", "v", float("nan"), 0.0),
+                    golden.attempt(
+                        cost.Rates, vcpu_second=-1.0, gib_second=0.0, source="x"
+                    ),
+                    golden.attempt(
+                        cost.Rates, vcpu_second=1.0, gib_second=1.0, source=" "
+                    ),
+                    golden.attempt(
+                        cost.Usage,
+                        service="s",
+                        version="v",
+                        vcpu_seconds=float("nan"),
+                        gib_seconds=0.0,
+                    ),
                 ],
             },
         )
@@ -271,7 +297,7 @@ class TestLogs:
         emitted = journal.emit(
             "info", "hello", TRACE, user="u", password="p", api_token="t"
         )
-        header = logs.traceheader(TRACE)
+        header = logs.Trace(TRACE).header()
         golden.check(
             "operations_logs",
             {
@@ -279,14 +305,14 @@ class TestLogs:
                 "lines": lines,
                 "header": header[:36] + header[52:],
                 "extract": [
-                    logs.extract(header),
-                    logs.extract(None),
-                    logs.extract("00-bad-header"),
-                    logs.extract("00-" + "0" * 32 + "-" + "1" * 16 + "-01"),
+                    logs.Trace.parse(header),
+                    logs.Trace.parse(None),
+                    logs.Trace.parse("00-bad-header"),
+                    logs.Trace.parse("00-" + "0" * 32 + "-" + "1" * 16 + "-01"),
                 ],
-                "propagate": logs.propagate(header),
-                "short": golden.attempt(logs.traceheader, "short"),
-                "scrub": logs.scrub(
+                "propagate": logs.Trace.propagate(header),
+                "short": golden.attempt(logs.Trace("short").header),
+                "scrub": journal.scrub(
                     {
                         "token": "x",
                         "nested": {"secret_key": "y", "ok": [1, {"auth": 2}]},
@@ -325,13 +351,13 @@ class TestMetrics:
         golden.check(
             "operations_metrics",
             {
-                "freeze": metrics.freeze({"b": "2", "a": "1"}),
-                "escape": metrics.escape('a"b\\c\nd'),
-                "stringify": metrics.stringify(
-                    (("a", "1"),), (("le", "+Inf"),)
+                "freeze": metrics.Labels.freeze({"b": "2", "a": "1"}),
+                "escape": metrics.Labels.escape('a"b\\c\nd'),
+                "stringify": metrics.Labels((("a", "1"),)).render(
+                    (("le", "+Inf"),)
                 ),
                 "spell": [
-                    metrics.spell(v)
+                    metrics.Sample(v).spell()
                     for v in [
                         1.0,
                         0.5,
@@ -350,7 +376,9 @@ class TestMetrics:
                     str(k): v
                     for k, v in registry.series("requests_total").items()
                 },
-                "requests": service.requests(),
+                "requests": instrumented.total(
+                    metrics.Instrumentation.REQUESTS
+                ),
                 "summary": service.summary(),
                 "servicerender": instrumented.render(),
                 "badname": golden.attempt(registry.increment, "bad name"),
@@ -389,18 +417,20 @@ class TestNotify:
                     "body": request.body,
                 },
                 "verify": [
-                    notify.verify(
-                        "shared-secret", request.headers, request.body, 1000.0
+                    notify.Signature("shared-secret").verify(
+                        request.headers, request.body, 1000.0
                     ),
-                    notify.verify(
-                        "other", request.headers, request.body, 1000.0
+                    notify.Signature("other").verify(
+                        request.headers, request.body, 1000.0
                     ),
-                    notify.verify(
-                        "shared-secret", request.headers, request.body, 9000.0
+                    notify.Signature("shared-secret").verify(
+                        request.headers, request.body, 9000.0
                     ),
-                    notify.verify("shared-secret", {}, request.body, 1000.0),
+                    notify.Signature("shared-secret").verify(
+                        {}, request.body, 1000.0
+                    ),
                 ],
-                "sign": notify.sign("k", "1000", b"{}"),
+                "sign": notify.Signature("k").sign("1000", b"{}"),
                 "retried": retried.encode(),
                 "retrywaits": flaky.waits,
                 "refused": refused.encode(),
@@ -421,7 +451,7 @@ class TestNotify:
                 "bad": [
                     golden.attempt(notify.Sender, "sms", "https://x", "k"),
                     golden.attempt(notify.Sender, "pager", "https://x", ""),
-                    golden.attempt(notify.sign, "", "1", b""),
+                    golden.attempt(notify.Signature, ""),
                 ],
             },
         )
@@ -472,25 +502,33 @@ class TestRecovery:
 
     def test_runner(self, golden, monkeypatch):
         monkeypatch.delenv(recovery.TIME_SCALE_ENV, raising=False)
-        plain = recovery.scaled(3.0)
+        plain = recovery.Scale.read().stretch(3.0)
         monkeypatch.setenv(recovery.TIME_SCALE_ENV, "2.5")
-        stretched = recovery.scaled(3.0)
+        stretched = recovery.Scale.read().stretch(3.0)
         monkeypatch.setenv(recovery.TIME_SCALE_ENV, "-1")
-        negative = golden.attempt(recovery.scale)
+        negative = golden.attempt(recovery.Scale.read)
         monkeypatch.delenv(recovery.TIME_SCALE_ENV)
 
         def good():
             return recovery.Outcome(
-                "process_kill",
+                fault="process_kill",
                 checks={"restarted": True},
-                measurements=[recovery.Measurement("service", 1.0, 0, "timer")],
+                measurements=[
+                    recovery.Measurement(
+                        component="service", rto=1.0, lost=0, method="timer"
+                    )
+                ],
             )
 
         def bad():
             return recovery.Outcome(
-                "corrupted_bundle",
+                fault="corrupted_bundle",
                 checks={"refused": False},
-                measurements=[recovery.Measurement("service", None, None, "x")],
+                measurements=[
+                    recovery.Measurement(
+                        component="service", rto=None, lost=None, method="x"
+                    )
+                ],
             )
 
         ticks = iter(float(i) for i in range(1000))
@@ -505,7 +543,7 @@ class TestRecovery:
                 "negative": negative,
                 "run": runner.run(["process_kill", "corrupted_bundle"]),
                 "measurement": recovery.Measurement(
-                    "ledger", 2.0, 3, "m"
+                    component="ledger", rto=2.0, lost=3, method="m"
                 ).problems(),
             },
         )
@@ -554,7 +592,13 @@ class TestContinuous:
     """Policy decisions, post-promotion checks and dataset records."""
 
     def spec(self, name="m", better="higher", margin=0.0, primary=True):
-        return promotion.Indicator(name, "business", better, margin, primary)
+        return promotion.Indicator(
+            name=name,
+            kind="business",
+            better=better,
+            margin=margin,
+            primary=primary,
+        )
 
     def test_promotion(self, golden):
         rng = numpy.random.default_rng(0)
@@ -562,46 +606,36 @@ class TestContinuous:
         after = {"a": rng.normal(1, 1, 40).tolist(), "b": [0.0] * 40}
         specs = [self.spec("a"), self.spec("b", primary=False)]
         units = [f"u{i}" for i in range(40)]
+        card = promotion.Scorecard(specs=specs, resamples=200)
+        single = promotion.Scorecard(specs=(self.spec(),), resamples=100)
         golden.check(
             "operations_continuous_promotion",
             {
-                "contrast": promotion.contrast(
-                    numpy.arange(50.0), numpy.arange(50.0) + 10, 0.05, 200, 1
+                "contrast": promotion.Scorecard(
+                    specs=(), resamples=200, seed=1
+                ).contrast(numpy.arange(50.0), numpy.arange(50.0) + 10, 0.05),
+                "judge": single.judge(
+                    self.spec(), numpy.zeros(30), numpy.ones(30), 0.05
                 ),
-                "judge": promotion.judge(
-                    self.spec(),
-                    numpy.zeros(30),
-                    numpy.ones(30),
-                    0.05,
-                    30,
-                    100,
-                    0,
+                "scarce": single.judge(
+                    self.spec(), numpy.ones(29), numpy.ones(40), 0.05
                 ),
-                "scarce": promotion.judge(
-                    self.spec(),
-                    numpy.ones(29),
-                    numpy.ones(40),
-                    0.05,
-                    30,
-                    100,
-                    0,
+                "reassess": card.reassess(before, after),
+                "reserve": promotion.Holdback(
+                    fraction=0.2, salt="rel-1"
+                ).reserve(units),
+                "balance": card.balance(
+                    {"a": [0.0] * 10}, {"a": [0.0] * 90}, 0.5, 0.001
                 ),
-                "reassess": promotion.reassess(
-                    specs, before, after, resamples=200
+                "attribute": card.attribute(
+                    "helped", {"flag": False, "p_value": 0.5}
                 ),
-                "reserve": promotion.reserve(units, 0.2, "rel-1"),
-                "balance": promotion.balance(
-                    specs, {"a": [0.0] * 10}, {"a": [0.0] * 90}, 0.5, 0.001
-                ),
-                "attribute": promotion.attribute(
-                    "helped", 0.05, 2, {"flag": False, "p_value": 0.5}
-                ),
-                "check": promotion.check(
-                    specs, before, after, expected_fraction=0.5, resamples=200
-                ),
+                "check": card.check(before, after, fraction=0.5),
                 "invalid": [
-                    golden.attempt(promotion.reassess, [], {}, {}),
-                    golden.attempt(promotion.reserve, units, 1.0, "s"),
+                    golden.attempt(
+                        promotion.Scorecard(specs=[]).reassess, {}, {}
+                    ),
+                    golden.attempt(promotion.Holdback, fraction=1.0, salt="s"),
                 ],
             },
         )
@@ -618,10 +652,7 @@ class TestContinuous:
         policy = policies.Policy(staleness=180.0)
         golden.check(
             "operations_continuous_policies",
-            {
-                name: policies.decide(policy, *args)
-                for name, args in cases.items()
-            },
+            {name: policy.decide(*args) for name, args in cases.items()},
         )
 
     def test_records(self, golden, tmp_path):
@@ -634,11 +665,13 @@ class TestContinuous:
         golden.check(
             "operations_continuous_records",
             {
-                "serialize": records.serialize(frame),
-                "stamp": records.stamp(frame),
+                "serialize": records.Dataset(frame=frame).encode(),
+                "stamp": records.Dataset(frame=frame).stamp(),
                 "history": [first, second],
                 "select": history.select("review"),
-                "absent": golden.attempt(records.load, tmp_path, "0" * 64),
+                "absent": golden.attempt(
+                    records.Dataset.load, tmp_path, "0" * 64
+                ),
             },
         )
 
@@ -656,19 +689,20 @@ class TestLifecycle:
         )
         path = tmp_path / "file.bin"
         path.write_bytes(b"content")
-        timed = lifecycle.bisect(frame, types.SimpleNamespace(time_column="t"))
-        grouped = lifecycle.bisect(
+        cadence = lifecycle.Cadence()
+        timed = cadence.bisect(frame, types.SimpleNamespace(time_column="t"))
+        grouped = cadence.bisect(
             frame.drop(columns="t"), types.SimpleNamespace(group_column="g")
         )
-        plain = lifecycle.bisect(frame[["x"]], types.SimpleNamespace())
+        plain = cadence.bisect(frame[["x"]], types.SimpleNamespace())
         golden.check(
             "operations_lifecycle",
             {
-                "fingerprint": lifecycle.fingerprint(frame),
+                "fingerprint": lifecycle.Ledger.fingerprint(frame),
                 "timed": [timed[0]["x"], timed[1]["x"]],
                 "grouped": [grouped[0]["x"], grouped[1]["x"]],
                 "plain": [plain[0]["x"], plain[1]["x"]],
-                "checksum": controller.checksum(path),
+                "checksum": controller.Feed.checksum(path),
             },
         )
 

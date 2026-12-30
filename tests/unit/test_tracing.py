@@ -29,12 +29,12 @@ PARENT = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
 
 @pytest.fixture(scope="module")
 def golden():
-    return parity.goldens(GOLDEN)
+    return parity.Goldens.load(GOLDEN)
 
 
 @pytest.fixture(scope="module")
 def bundle(golden):
-    return parity.handwrite(golden.spec)
+    return parity.Model(spec=golden.spec).handwrite()
 
 
 @pytest.fixture
@@ -156,10 +156,12 @@ def test_the_cli_switch_enables_tracing_for_the_command(monkeypatch):
         tracing.TRACING, "enable", lambda: seen.append("on") or True
     )
     monkeypatch.setattr(tracing.TRACING, "disable", lambda: seen.append("off"))
-    code = cli.main(["--trace", "batch", "missing-bundle", "missing.csv"])
+    code = cli.Registry.main(
+        ["--trace", "batch", "missing-bundle", "missing.csv"]
+    )
     assert code == cli.EXIT_FAILED
     assert seen == ["on", "off"]
     seen.clear()
     monkeypatch.setenv(tracing.SWITCH, "1")
-    cli.main(["batch", "missing-bundle", "missing.csv"])
+    cli.Registry.main(["batch", "missing-bundle", "missing.csv"])
     assert seen == ["on", "off"]

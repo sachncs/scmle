@@ -23,13 +23,13 @@ GOLDEN = ROOT / "deploy" / "local" / "golden"
 
 @pytest.fixture(scope="module")
 def golden():
-    return parity.goldens(GOLDEN)
+    return parity.Goldens.load(GOLDEN)
 
 
 @pytest.fixture(scope="module")
 def bundle(golden, tmp_path_factory):
     folder = tmp_path_factory.mktemp("golden")
-    parity.handwrite(golden.spec).save(folder / "bundle")
+    parity.Model(spec=golden.spec).handwrite().save(folder / "bundle")
     return scmle.artifacts.bundle.Bundle.load(folder / "bundle", trusted=True)
 
 
@@ -125,9 +125,9 @@ def test_production_refuses_the_published_demo_key_unless_allowed(tmp_path):
     demo = next(iter(verify.PUBLISHED_KEYS))
     production = {"SCMLE_ENV": "production", "SCMLE_SIGNING_KEY": demo}
     with pytest.raises(errors.ArtifactError, match="published demo fixture"):
-        verify.inspect(tmp_path, production)
-    verify.refuse(demo, production=False)
-    verify.refuse(demo, production=True, allowed=True)
+        verify.Verified.inspect(tmp_path, production)
+    verify.Verified.refuse(demo, production=False)
+    verify.Verified.refuse(demo, production=True, allowed=True)
     assert verify.ALLOW_PUBLISHED_KEY == "SCMLE_ALLOW_PUBLISHED_KEY"
 
 

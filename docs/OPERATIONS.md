@@ -52,7 +52,7 @@ cause". Critical severity pages and files a ticket; warning files a ticket.
 
 Each webhook body is signed `sha256=HMAC(secret, timestamp + "." + body)` in
 `X-Scmle-Signature`, with `X-Scmle-Timestamp` and an idempotency key that is
-the same on every retry. A receiver calls `notify.verify`. 5xx, 429
+the same on every retry. A receiver calls `notify.Signature.verify`. 5xx, 429
 and transport errors retry with exponential backoff; other 4xx are final. A
 failed page is returned and written to the audit row, never dropped.
 
@@ -71,8 +71,8 @@ escalation, and trains nothing. Retraining comes from `continuous.Policy`:
 * `recommend` (the default) opens a `retrain_recommendation` escalation with
   `no_retrain` as the proposed default. A challenger is trained only after a
   person's signed, allowing reply (`Retraining.execute`).
-* `trigger` also trains a challenger at once and registers it with the loop.
-  A challenger serves nothing until it wins.
+* `trigger` (`continuous.Trigger`) also trains a challenger at once and
+  registers it with the loop. A challenger serves nothing until it wins.
 
 A primary reason is required (loss above reference plus tolerance with enough
 outcomes, a loop alarm, or age). Drift supports a reason and is never enough
@@ -89,7 +89,7 @@ release registry confirms the runtime. Dataset versions (content digest, with
 a preserved copy), training runs, proposals, replacements and checks are in a
 hash-chained `training_history.jsonl`.
 
-`reassess` compares chosen operational and business metrics
+`Scorecard.reassess` compares chosen operational and business metrics
 before and after with bootstrap intervals, split over the metrics so they hold
 together. A metric is `improved` or `worse` only when its whole interval is
 beyond the declared margin. The answer is `helped`, `harmed` or
@@ -111,7 +111,7 @@ tuned to a result:
 | telemetry_spool | 30 s | 0 samples | destination back to spool drained (duplicates possible) |
 | job_state | 60 s | 0 completed steps | killed run continued, lease wait included |
 
-`faults.rehearse()` runs eleven faults against the real local service (the
+`faults.Scenario.rehearse()` runs eleven faults against the real local service (the
 generated `serve.py` as a subprocess), the local object-store and metrics
 emulators, a real ledger writer and a real workflow executor, and records for
 each component the measured RTO and RPO and how they were measured. In

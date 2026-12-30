@@ -220,7 +220,7 @@ def portrait(**changes):
 
 
 def test_a_portrait_reads_the_leakage_screen():
-    # Enforces website/src/pages/docs/api-stability.astro:62.
+    # Enforces website/src/pages/docs/api-stability.astro:61.
     plain = portrait()
     assert plain.blockers == ()
     assert plain.untested == ()
@@ -250,7 +250,7 @@ def test_a_portrait_normalises_evidence_and_dumps_single_words():
 
 
 def test_blocking_findings_without_a_safe_disposition_hold_release():
-    # Enforces website/src/pages/docs/api.astro:343.
+    # Enforces website/src/pages/docs/api.astro:342.
     # Enforces website/src/pages/docs/data.astro:187.
     # Enforces website/src/pages/docs/extensions.astro:208.
     # Enforces website/src/pages/docs/modalities.astro:41.

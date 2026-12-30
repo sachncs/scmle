@@ -189,7 +189,7 @@ def test_forgetting_a_subject_purges_the_rows_and_retrains(world):
         "utf-8"
     )
     assert "P-0003" not in stored
-    assert steps.fingerprint("P-0003") in stored
+    assert steps.Purge.fingerprint("P-0003") in stored
     assert receipt.steps[0]["action"] == "purge"
     assert receipt.steps[0]["result"]["rows"] == 2
 
@@ -274,7 +274,7 @@ def test_retiring_a_registered_version_refuses_serving(world):
     assert mark["reason"] == "drift"
     assert mark["operation"] == receipt.identifier
     assert mark["content"] == release.content_id
-    code = cli.main(
+    code = cli.Registry.main(
         ["predict", str(copy), str(base / "other.csv"), "--trusted"]
     )
     assert code == cli.EXIT_BLOCKED
@@ -302,18 +302,18 @@ def test_the_cli_forgets_verifies_and_refuses_a_tampered_receipt(world, capsys):
         str(key),
     ]
 
-    assert cli.main([*arguments, "--dry-run"]) == cli.EXIT_OK
+    assert cli.Registry.main([*arguments, "--dry-run"]) == cli.EXIT_OK
     assert (people / "leaderboard.parquet").is_file()
     assert "would remove" in capsys.readouterr().out
-    assert cli.main(arguments) == cli.EXIT_OK
+    assert cli.Registry.main(arguments) == cli.EXIT_OK
     written = next((base / "receipts").glob("forget-*.json"))
     assert f"receipt: {written}" in capsys.readouterr().out
     verify = ["forget", "verify", str(written), "--key-file", str(key)]
-    assert cli.main(verify) == cli.EXIT_OK
+    assert cli.Registry.main(verify) == cli.EXIT_OK
     stored = json.loads(written.read_text("utf-8"))
     stored["reason"] = "nothing happened"
     written.write_text(json.dumps(stored), encoding="utf-8")
-    assert cli.main(verify) == cli.EXIT_FAILED
+    assert cli.Registry.main(verify) == cli.EXIT_FAILED
 
 
 def test_refusals_are_typed_and_change_nothing(world, monkeypatch):

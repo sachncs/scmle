@@ -48,7 +48,7 @@ def fast():
 def pipeline(**changes):
     values = {"approvers": ("ml-owner", "second")}
     values.update(changes)
-    flow = definition.scaffold(**values)
+    flow = definition.Workflow.scaffold(**values)
     steps = tuple(
         dataclasses.replace(
             step,
@@ -59,10 +59,10 @@ def pipeline(**changes):
         for step in flow.steps
     )
     return definition.Workflow(
-        flow.name,
-        flow.version,
-        steps,
-        flow.schedule,
+        name=flow.name,
+        version=flow.version,
+        steps=steps,
+        schedule=flow.schedule,
         budget=flow.budget,
     )
 
@@ -103,7 +103,7 @@ def executor_for(store, workflow, recorder, clock, timer=None, **options):
         workflow,
         store,
         recorder.handlers(workflow),
-        approver_keys=KEYS,
+        approvers=KEYS,
         clock=clock,
         sleep=clock.sleep,
         **options,
@@ -124,7 +124,7 @@ def approve(executor, record, who="ml-owner", decision="approve"):
 
 
 def test_the_standard_pipeline_is_valid_and_ordered():
-    flow = definition.scaffold()
+    flow = definition.Workflow.scaffold()
     assert flow.order() == (
         "ingest",
         "train",
@@ -141,8 +141,8 @@ def test_the_standard_pipeline_is_valid_and_ordered():
         ("batch_predict",),
     )
     assert flow.gated("batch_predict")
-    assert flow.digest() == definition.scaffold().digest()
-    assert flow.digest() != definition.scaffold(version="2").digest()
+    assert flow.digest() == definition.Workflow.scaffold().digest()
+    assert flow.digest() != definition.Workflow.scaffold(version="2").digest()
 
 
 def test_invalid_definitions_are_refused():
@@ -152,45 +152,56 @@ def test_invalid_definitions_are_refused():
     s = definition.Kind
     with pytest.raises(errors.ConfigError, match="cycle"):
         definition.Workflow(
-            "w",
-            "1",
-            (
-                definition.Step("a", s.INGEST, ("b",)),
-                definition.Step("b", s.TRAIN, ("a",)),
+            name="w",
+            version="1",
+            steps=(
+                definition.Step(name="a", kind=s.INGEST, needs=("b",)),
+                definition.Step(name="b", kind=s.TRAIN, needs=("a",)),
             ),
         )
     with pytest.raises(errors.ConfigError, match="unknown"):
         definition.Workflow(
-            "w", "1", (definition.Step("a", s.INGEST, ("zzz",)),)
+            name="w",
+            version="1",
+            steps=(definition.Step(name="a", kind=s.INGEST, needs=("zzz",)),),
         )
     with pytest.raises(errors.ConfigError, match="unique"):
         definition.Workflow(
-            "w",
-            "1",
-            (definition.Step("a", s.INGEST), definition.Step("a", s.TRAIN)),
+            name="w",
+            version="1",
+            steps=(
+                definition.Step(name="a", kind=s.INGEST),
+                definition.Step(name="a", kind=s.TRAIN),
+            ),
         )
     with pytest.raises(errors.ConfigError, match="approved action"):
         definition.Workflow(
-            "w",
-            "1",
-            (
-                definition.Step("a", s.TRAIN),
+            name="w",
+            version="1",
+            steps=(
+                definition.Step(name="a", kind=s.TRAIN),
                 definition.Step(
-                    "b", s.BATCH_PREDICT, ("a",), effect=definition.APPROVED
+                    name="b",
+                    kind=s.BATCH_PREDICT,
+                    needs=("a",),
+                    effect=definition.APPROVED,
                 ),
             ),
         )
     with pytest.raises(errors.ConfigError, match="approvers"):
-        definition.Step("approve", s.APPROVAL)
+        definition.Step(name="approve", kind=s.APPROVAL)
     with pytest.raises(errors.ConfigError):
-        definition.Step("bad name", s.TRAIN)
+        definition.Step(name="bad name", kind=s.TRAIN)
     with pytest.raises(errors.ConfigError):
-        definition.Step("a", s.TRAIN, ("a",))
+        definition.Step(name="a", kind=s.TRAIN, needs=("a",))
     with pytest.raises(errors.ConfigError):
-        definition.Schedule(0)
+        definition.Schedule(interval=0)
     with pytest.raises(errors.ConfigError):
         definition.Workflow(
-            "w", "1", (definition.Step("a", s.TRAIN),), concurrency=0
+            name="w",
+            version="1",
+            steps=(definition.Step(name="a", kind=s.TRAIN),),
+            concurrency=0,
         )
 
 
@@ -202,7 +213,7 @@ def test_a_run_waits_for_approval_and_the_approved_step_follows_it(store):
     recorder = Recorder(clock)
     flow = pipeline()
     executor = executor_for(store, flow, recorder, clock)
-    record = executor.start("req-1", requested_by="alice")
+    record = executor.start("req-1", requester="alice")
     assert record["state"] == "waiting_approval"
     assert record["steps"]["monitor"] == "succeeded"
     assert record["steps"]["batch_predict"] == "pending"
@@ -239,7 +250,7 @@ def test_a_second_executor_cannot_work_on_a_run_in_flight(store):
     seen = []
 
     def during(context):
-        run_id = scmle.workflow.executor.identify(flow, "req-1")
+        run_id = flow.identify("req-1")
         try:
             second.start("req-1", "alice")
         except scmle.workflow.executor.BusyError as error:
@@ -363,7 +374,7 @@ def test_a_crashed_executor_is_taken_over_after_its_lease(store):
     clock = Clock()
     recorder = Recorder(clock)
     flow = pipeline()
-    executor = executor_for(store, flow, recorder, clock, lease_seconds=300.0)
+    executor = executor_for(store, flow, recorder, clock, tenure=300.0)
 
     def dies(context):
         raise support_runners.Killed
@@ -371,7 +382,7 @@ def test_a_crashed_executor_is_taken_over_after_its_lease(store):
     recorder.behaviour["train"] = dies
     with pytest.raises(support_runners.Killed):
         executor.start("req-1", "alice")
-    run_id = scmle.workflow.executor.identify(flow, "req-1")
+    run_id = flow.identify("req-1")
     # A killed process cannot release its lease.
     store.put(
         f"workflows/{flow.name}/runs/{run_id}/lock",
@@ -397,9 +408,9 @@ def test_an_executor_that_outlives_its_lease_cannot_write_over_the_successor(
     clock = Clock()
     slow, fresh = Recorder(clock), Recorder(clock)
     flow = pipeline()
-    first = executor_for(store, flow, slow, clock, lease_seconds=300.0)
+    first = executor_for(store, flow, slow, clock, tenure=300.0)
     second = executor_for(store, flow, fresh, clock, owner="second")
-    run_id = scmle.workflow.executor.identify(flow, "req-1")
+    run_id = flow.identify("req-1")
     lock = f"workflows/{flow.name}/runs/{run_id}/lock"
     taken = []
 
@@ -601,7 +612,7 @@ def test_timeouts_budgets_and_the_run_budget(store):
 
     recorder2.behaviour["ingest"] = spender(4.0)
     recorder2.behaviour["train"] = spender(7.0)
-    flow = pipeline(cost_budget=10.0)
+    flow = pipeline(budget=10.0)
     record = executor_for(store, flow, recorder2, clock2).start("b", "a")
     assert record["state"] == "budget_stopped"
     assert record["cost"] >= 4.0
@@ -617,13 +628,13 @@ def test_a_step_over_its_own_budget_fails(store):
     recorder = Recorder(clock)
     steps = [
         definition.Step(
-            "ingest",
-            definition.Kind.INGEST,
+            name="ingest",
+            kind=definition.Kind.INGEST,
             budget=1.0,
             retries=fast(),
         ),
     ]
-    flow = definition.Workflow("solo", "1", tuple(steps))
+    flow = definition.Workflow(name="solo", version="1", steps=tuple(steps))
     recorder.behaviour["ingest"] = lambda context: context.spend(2.0)
     record = executor_for(store, flow, recorder, clock).start("x", "a")
     assert record["state"] == "failed"
@@ -639,9 +650,13 @@ def test_a_resume_keeps_the_cost_of_steps_that_failed(store):
     clock = Clock()
     recorder = Recorder(clock)
     flow = definition.Workflow(
-        "spend",
-        "1",
-        (definition.Step("a", definition.Kind.INGEST, retries=fast()),),
+        name="spend",
+        version="1",
+        steps=(
+            definition.Step(
+                name="a", kind=definition.Kind.INGEST, retries=fast()
+            ),
+        ),
         budget=10.0,
     )
     broken = {"on": True}
@@ -672,11 +687,11 @@ def test_parallel_steps_reserve_their_declared_cost(store):
     recorder = Recorder(clock)
     kind = definition.Kind.INGEST
     flow = definition.Workflow(
-        "pair",
-        "1",
-        (
-            definition.Step("a", kind, budget=6.0, retries=fast()),
-            definition.Step("b", kind, budget=6.0, retries=fast()),
+        name="pair",
+        version="1",
+        steps=(
+            definition.Step(name="a", kind=kind, budget=6.0, retries=fast()),
+            definition.Step(name="b", kind=kind, budget=6.0, retries=fast()),
         ),
         budget=10.0,
         parallel=2,
@@ -700,13 +715,17 @@ def test_independent_steps_run_in_parallel_and_a_group_limit_holds(store):
     clock = Clock()
     s = definition.Kind
     flow = definition.Workflow(
-        "par",
-        "1",
-        (
-            definition.Step("a", s.INGEST, retries=fast()),
-            definition.Step("b", s.INGEST, retries=fast()),
-            definition.Step("c", s.TRAIN, concurrency="gpu", retries=fast()),
-            definition.Step("d", s.TRAIN, concurrency="gpu", retries=fast()),
+        name="par",
+        version="1",
+        steps=(
+            definition.Step(name="a", kind=s.INGEST, retries=fast()),
+            definition.Step(name="b", kind=s.INGEST, retries=fast()),
+            definition.Step(
+                name="c", kind=s.TRAIN, concurrency="gpu", retries=fast()
+            ),
+            definition.Step(
+                name="d", kind=s.TRAIN, concurrency="gpu", retries=fast()
+            ),
         ),
         parallel=4,
     )
@@ -756,11 +775,13 @@ def test_a_crash_before_the_run_record_keeps_every_attempt_spend(tmp_path):
     store = Crashing(tmp_path / "state")
     clock = Clock()
     flow = definition.Workflow(
-        "crash",
-        "1",
-        (
+        name="crash",
+        version="1",
+        steps=(
             definition.Step(
-                "a", definition.Kind.INGEST, retries=retry.Retries(attempts=1)
+                name="a",
+                kind=definition.Kind.INGEST,
+                retries=retry.Retries(attempts=1),
             ),
         ),
         budget=10.0,
@@ -796,7 +817,7 @@ def test_approval_rules_are_enforced(store):
     clock = Clock()
     recorder = Recorder(clock)
     executor = executor_for(store, pipeline(), recorder, clock)
-    record = executor.start("req-1", requested_by="ml-owner")
+    record = executor.start("req-1", requester="ml-owner")
     good = executor.decide(
         record["run_id"], "approve", "second", "approve", KEYS["second"]
     )
@@ -839,12 +860,12 @@ def test_a_rejection_or_an_expiry_never_reaches_the_approved_step(store):
     clock = Clock()
     recorder = Recorder(clock)
     executor = executor_for(store, pipeline(), recorder, clock)
-    record = executor.start("req-1", requested_by="alice")
+    record = executor.start("req-1", requester="alice")
     approve(executor, record, "second", "reject")
     done = executor.resume(record["run_id"])
     assert done["state"] == "rejected"
     assert "batch_predict" not in recorder.names()
-    late = executor.start("req-2", requested_by="alice")
+    late = executor.start("req-2", requester="alice")
     assert late["state"] == "waiting_approval"
     clock.now += 7201
     expired = executor.resume(late["run_id"])
@@ -859,11 +880,12 @@ def test_a_changed_definition_cannot_continue_an_old_run(store):
     record = first.start("req-1", "alice")
     changed = pipeline()
     changed = definition.Workflow(
-        changed.name, "2", changed.steps, changed.schedule
+        name=changed.name,
+        version="2",
+        steps=changed.steps,
+        schedule=changed.schedule,
     )
-    assert (
-        scmle.workflow.executor.identify(changed, "req-1") != record["run_id"]
-    )
+    assert changed.identify("req-1") != record["run_id"]
     other = executor_for(store, changed, recorder, clock)
     with pytest.raises(errors.ConfigError, match="different workflow"):
         other.resume(record["run_id"])
@@ -871,17 +893,24 @@ def test_a_changed_definition_cannot_continue_an_old_run(store):
 
 def test_every_non_approval_step_needs_a_handler(store):
     with pytest.raises(errors.ConfigError, match="no handler"):
-        scmle.workflow.executor.Executor(definition.scaffold(), store, {})
+        scmle.workflow.executor.Executor(
+            definition.Workflow.scaffold(), store, {}
+        )
 
 
 # ---- schedule -------------------------------------------------------------
 
 
 def scheduled(policy, name=None, **options):
-    schedule = definition.Schedule(3600.0, 0.0, policy, **options)
+    schedule = definition.Schedule(
+        interval=3600.0, start=0.0, backfill=policy, **options
+    )
     flow = pipeline()
     return definition.Workflow(
-        name or flow.name, flow.version, flow.steps, schedule
+        name=name or flow.name,
+        version=flow.version,
+        steps=flow.steps,
+        schedule=schedule,
     )
 
 
@@ -988,18 +1017,18 @@ def test_a_training_step_runs_through_a_runner_and_resumes_inside_it(tmp_path):
             name="train",
             project={"data": "d", "target": "y"},
             identity="train",
-            budget=base.Budget(10.0, base.Rate(per_cpu_hour=1.0)),
+            budget=base.Budget(ceiling=10.0, rate=base.Rate(per_cpu_hour=1.0)),
         )
 
     recorder = Recorder(clock)
     flow = pipeline()
     handlers_ = recorder.handlers(flow)
-    handlers_["train"] = handlers.delegate(runner, spec_for)
+    handlers_["train"] = handlers.Delegate(runner=runner, build=spec_for)
     executor = scmle.workflow.executor.Executor(
         flow,
         objectstore.Disk(tmp_path / "state"),
         handlers_,
-        approver_keys=KEYS,
+        approvers=KEYS,
         clock=clock,
         sleep=clock.sleep,
     )
@@ -1165,7 +1194,7 @@ def transcribe(tmp_path, scenario):
     store = Transcript(tmp_path / scenario)
     clock = Clock()
     recorder = Recorder(clock)
-    flow = pipeline(cost_budget=10.0) if scenario == "budget" else pipeline()
+    flow = pipeline(budget=10.0) if scenario == "budget" else pipeline()
     executor = executor_for(store, flow, recorder, clock)
     if scenario == "approved":
         record = executor.start("req-1", "alice")
@@ -1226,7 +1255,7 @@ def test_records_written_before_the_engine_load_and_resume(tmp_path):
     recorder = Recorder(clock)
     flow = pipeline()
     executor = executor_for(store, flow, recorder, clock)
-    failed = scmle.workflow.executor.identify(flow, "failed")
+    failed = flow.identify("failed")
     assert (
         executor.start("failed", "alice")
         == stored[f"workflows/{flow.name}/runs/{failed}/run.json"]
@@ -1236,7 +1265,7 @@ def test_records_written_before_the_engine_load_and_resume(tmp_path):
     assert recorder.names() == ["evaluate", "monitor"]
     assert healed["cost"] == 3.5
     assert executor.step(failed, "evaluate")["spend"] == [0.5, 0.0]
-    waiting = scmle.workflow.executor.identify(flow, "waiting")
+    waiting = flow.identify("waiting")
     approve(executor, {"run_id": waiting})
     done = executor.resume(waiting)
     assert done["state"] == "succeeded"

@@ -8,9 +8,9 @@ for each thing.
 The pinned names, by module, are:
 
 * `scmle.api.project.Project`, `scmle.artifacts.results.Run` and
-  `scmle.artifacts.bundle.Bundle` for lifecycle and artifacts;
-* `scmle.api.predict.load` and `scmle.api.predict.predict` for inference;
-* `scmle.api.clustering` (`Segmentation`, `cluster`, `evaluate`) for
+  `scmle.artifacts.bundle.Bundle` for lifecycle, artifacts and inference
+  (`Bundle.load(...).predict(...)`);
+* `scmle.api.clustering.Segmentation` (`fit`, `evaluate`) for
   clustering, and `scmle.api.erasure` (`Forgetting`, `Retirement`,
   `Deletion`, `Subject`, `Receipt`, `RetiredError`) for erasure;
 * `Registration` in `scmle.models.custom` and `Repertoire` (its
@@ -264,7 +264,7 @@ Phase 6 lane `pipeline` renamed these pinned names, with no alias:
 | `continuous.RetrainDecision` | `continuous.Decision` |
 | `continuous.RetrainPolicy` | `continuous.Policy` |
 | `continuous.TrainingHistory` | `continuous.History` |
-| `continuous.post_promotion_check` | `continuous.reassess` |
+| `continuous.post_promotion_check` | `continuous.Scorecard.reassess` |
 | `notify.WebhookSender` | `notify.Sender` |
 | `notify.verify_signature` | `notify.verify` |
 | `signals.SignalMonitor` | `signals.Monitor` |
@@ -274,7 +274,7 @@ Phase 6 lane `pipeline` renamed these pinned names, with no alias:
 | `modality_lifecycle.LifecycleCancelledError` | removed with the lifecycle (below) |
 | `definition.CatchUp` | `definition.Backfill` |
 | `definition.StepKind` | `definition.Kind` |
-| `definition.standard_workflow` | `definition.scaffold` |
+| `definition.standard_workflow` | `definition.Workflow.scaffold` |
 | `executor.StepContext` | `executor.Context` |
 
 The fields, methods and keywords of `Step`, `Workflow`, `Retries`, `Window`,
@@ -299,11 +299,11 @@ Phase 6 lane `rest` renamed these pinned names, with no alias:
 | `release_state.RuntimeDisagrees` | `release_state.DisagreementError` |
 | `gate.GateDecision` | `gate.Decision` |
 | `gate.ImageScan` | `gate.Scan` |
-| `gate.model_digest_of` | `gate.fingerprint` |
-| `record.read_record` | `record.read` |
-| `record.write_record` | `record.write` |
-| `livetests.http_fetch` | `livetests.fetch` |
-| `livetests.run_checks` | `livetests.check` |
+| `gate.model_digest_of` | `gate.Candidate.fingerprint` |
+| `record.read_record` | `record.Record.read` |
+| `record.write_record` | `record.Record.write` |
+| `livetests.http_fetch` | `livetests.Transport.open` |
+| `livetests.run_checks` | `livetests.Session.check` |
 | `tokens.RevocationList` | `tokens.Revocations` |
 | `tokens.sign_hs256` | `tokens.sign` |
 | `access.RateLimiter` | `access.Limiter` |
@@ -434,7 +434,7 @@ longer used by `Estimator`. See changelog.d/aipw.md.
 
 ## Training runners
 
-`scmle.runners` (`base`, `local`, `roles`, `checkpoint`,
+`scmle.runners` (`base`, `local`, `spawn`, `roles`, `checkpoint`,
 `reproducibility`) is an extension surface pinned like the others; the
 entrypoint, project workload and fakes are not pinned.
 
@@ -460,11 +460,11 @@ ledgers and registries load unchanged.
 ## Operations surfaces
 
 `scmle.operations.signals` (`Monitor`, `Signal`, `Thresholds`,
-`Window`, `Category`, `Status`), `classify` (`classify`,
-`Classification`, `Verdict`), `notify` (`Sender`, `Notifier`,
-`Request`, `Delivery`, `sign`, `verify`) and `continuous` (`Evaluation`,
-`Policy`, `Decision`, `Indicator`, `Replacement`, `History`,
-`reassess`), `recovery` (`Fault`, `Objective`, `Measurement`,
+`Window`, `Category`, `Status`), `classify` (`Classification`,
+`Verdict`), `notify` (`Sender`, `Notifier`, `Signature`,
+`Request`, `Delivery`) and `continuous` (`Evaluation`,
+`Policy`, `Trigger`, `Decision`, `Indicator`, `Scorecard`, `Holdback`,
+`Replacement`, `History`, `Dataset`), `recovery` (`Fault`, `Objective`, `Measurement`,
 `Result`, `Runner`) and `spool` (`Spool`, `Flush`) are extension
 surfaces pinned like the others. The metrics
 registry, the log writer, the cost report and the response desk are not

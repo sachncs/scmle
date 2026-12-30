@@ -46,7 +46,7 @@ def causal_charter(**changes):
 
 def test_a_charter_without_the_block_keeps_its_hash():
     # Enforces docs/API_STABILITY.md:174.
-    # Enforces website/src/pages/docs/api-stability.astro:74.
+    # Enforces website/src/pages/docs/api-stability.astro:73.
     # Enforces website/src/pages/docs/qualification.astro:67.
     charter = make_charter()
     assert charter.digest == FROZEN_HASH
@@ -166,7 +166,7 @@ def format_four_charter():
 
 def test_a_format_four_causal_charter_keeps_hash_and_signature():
     # Enforces docs/API_STABILITY.md:92.
-    # Enforces website/src/pages/docs/api-stability.astro:74.
+    # Enforces website/src/pages/docs/api-stability.astro:73.
     charter = format_four_charter()
     assert charter.digest == FORMAT_FOUR_HASH
     assert charter.edition == 4

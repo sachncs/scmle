@@ -375,7 +375,7 @@ def test_production_needs_a_signed_untrusted_bundle():
 
 
 def test_a_newer_spec_format_is_refused():
-    # Enforces website/src/pages/docs/api-stability.astro:36.
+    # Enforces website/src/pages/docs/api-stability.astro:35.
     record = spec().encode()
     record["format"] = 3
     with pytest.raises(

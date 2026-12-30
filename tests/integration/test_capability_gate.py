@@ -241,7 +241,7 @@ def test_empty_override_fails_before_model_fitting():
 def test_declared_non_tabular_modality_fails_closed_before_model_fitting():
     """A modality declaration cannot silently inherit tabular support.
 
-    Also enforces website/src/pages/docs/api.astro:45.
+    Also enforces website/src/pages/docs/api.astro:44.
     Also enforces website/src/pages/docs/data.astro:25.
     """
     spec = tasks.Config(

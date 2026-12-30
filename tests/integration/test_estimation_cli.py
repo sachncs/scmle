@@ -49,7 +49,10 @@ def data(tmp_path, table=None):
 
 
 def test_load_reads_the_single_word_layout(tmp_path):
-    estimand, policy = estimation.load(declaration(tmp_path, confidence=0.9))
+    declared = estimation.Declaration.load(
+        declaration(tmp_path, confidence=0.9)
+    )
+    estimand, policy = declared.estimand, declared.policy
 
     assert estimand == Estimand(
         name="slope",
@@ -90,14 +93,14 @@ def test_load_refuses_a_bad_file_with_a_config_error(
     path.write_text(content, encoding="utf-8")
 
     with pytest.raises(errors.ConfigError, match=message) as caught:
-        estimation.load(path)
+        estimation.Declaration.load(path)
 
     assert caught.value.details == {"path": str(path)}
 
 
 def test_load_refuses_a_missing_file(tmp_path):
     with pytest.raises(errors.ConfigError, match="cannot be read"):
-        estimation.load(tmp_path / "absent.json")
+        estimation.Declaration.load(tmp_path / "absent.json")
 
 
 def test_the_estimate_command_writes_the_estimate_and_its_interval(
@@ -106,7 +109,7 @@ def test_the_estimate_command_writes_the_estimate_and_its_interval(
     out = tmp_path / "out"
     caplog.set_level("INFO")
 
-    code = cli.main(
+    code = cli.Registry.main(
         [
             "estimate",
             str(data(tmp_path)),
@@ -137,7 +140,7 @@ def test_a_refused_estimate_exits_blocked_with_its_reasons(tmp_path):
     table = frame()
     table.loc[0, "signal"] = numpy.nan
 
-    code = cli.main(
+    code = cli.Registry.main(
         [
             "estimate",
             str(data(tmp_path, table)),
@@ -168,7 +171,7 @@ def test_a_bad_declaration_is_a_failure_not_a_refusal(tmp_path):
     path = tmp_path / "bad.json"
     path.write_text("[]", encoding="utf-8")
 
-    code = cli.main(
+    code = cli.Registry.main(
         [
             "estimate",
             str(data(tmp_path)),
@@ -186,7 +189,7 @@ def test_a_bad_declaration_is_a_failure_not_a_refusal(tmp_path):
 def test_run_with_an_estimation_keeps_the_estimate_in_the_run(tmp_path):
     out = tmp_path / "runs"
 
-    code = cli.main(
+    code = cli.Registry.main(
         [
             "run",
             str(data(tmp_path)),
@@ -223,7 +226,7 @@ def test_run_with_a_refused_estimation_trains_nothing(tmp_path):
     table = frame()
     table.loc[0, "signal"] = numpy.nan
 
-    code = cli.main(
+    code = cli.Registry.main(
         [
             "run",
             str(data(tmp_path, table)),

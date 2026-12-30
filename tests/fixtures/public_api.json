@@ -5,15 +5,13 @@
     "scmle.api.clustering": {
       "Segmentation": {
         "kind": "class",
-        "signature_sha256": "e6ae5eaa71a04e9ed96116f7c98302d42c5af6087ae743ddebf6f66828a8f355"
-      },
-      "cluster": {
-        "kind": "callable",
-        "signature_sha256": "c2b5b36e733d2361a35980c5ccd262641edd0f8da756457b940bccf69029a9bd"
-      },
-      "evaluate": {
-        "kind": "callable",
-        "signature_sha256": "418d34135142efa874f189f9d2dae6a530a32e457b64aadf4764fe5e77285612"
+        "signature_sha256": "4b4ad21a6166b7a7a26feb53903dfc7f1b69573005a3a4b7d5e8cd1a3a25b3dd"
+      }
+    },
+    "scmle.api.curator": {
+      "Curator": {
+        "kind": "class",
+        "signature_sha256": "6424898a0b48a473538480209d3f0cad71a2620584287b663415b90a92a46d81"
       }
     },
     "scmle.api.erasure": {
@@ -49,28 +47,14 @@
       },
       "Predictor": {
         "kind": "class",
-        "signature_sha256": "c9cc14ad6d001dd5a9c9466f15b8872ff203be0c7475ab1b0a0addf0811ae55a"
+        "signature_sha256": "a044ba161e704544de268fb185b5e5fab85f7f4781841d5d68f85ad1018ce3f7"
       },
       "Scope": {
         "kind": "class",
-        "signature_sha256": "f44f29c603277222eac402bc29acd48775ce01ddbaff2829aaca86f7422c9d31"
-      }
-    },
-    "scmle.api.predict": {
-      "load": {
-        "kind": "callable",
-        "signature_sha256": "41df291eff5553e4f546b718bc09f303d7967d935eebdadbdacba89e1f1420fa"
-      },
-      "predict": {
-        "kind": "callable",
-        "signature_sha256": "96e1b077dcad33bfc01f93e4b4b5469e6b48cafd6bdbc797914bd4a408056c7b"
+        "signature_sha256": "305ba161cafb8411246e68faec65c9c41d921fef4390f375f88bf45ad7c34034"
       }
     },
     "scmle.api.project": {
-      "Curator": {
-        "kind": "class",
-        "signature_sha256": "6424898a0b48a473538480209d3f0cad71a2620584287b663415b90a92a46d81"
-      },
       "Modality": {
         "kind": "class",
         "signature_sha256": "b14a7693c2690c5eeb90f611270b25047f84f69242a19e65d80672aba3cc8111"
@@ -363,15 +347,15 @@
       },
       "Finding": {
         "kind": "class",
-        "signature_sha256": "14b37209d24d102d435c1ceb4de5fb6e025c3e68b9085f2878cb60cc0b6d0128"
+        "signature_sha256": "723d1fc9258ef23f51c7fe32b9a712e36761ceb740ad25b6761265c56596f16e"
       },
       "Outcome": {
         "kind": "class",
-        "signature_sha256": "6a8c7b404d661bb6460a2d4f5f70706698501cb179a259966aa6ac8937c805f7"
+        "signature_sha256": "81c081fe73e7e8c6c536bc3d9e92c1aa80ddacab4d76712fd7669993b21e3076"
       },
       "Reconciliation": {
         "kind": "class",
-        "signature_sha256": "10dfe989d3d6a0e54042019dbbb814587f055fed2251a96e86beabd718a6bc73"
+        "signature_sha256": "efba68683ad62297e2c6577786c8f0338feb696654cb3a04868dcffa5ca7defe"
       },
       "Registry": {
         "kind": "class",
@@ -565,51 +549,59 @@
     "scmle.operations.classify": {
       "Classification": {
         "kind": "class",
-        "signature_sha256": "cb9c110b2367fa18e2007eed6f4dc6db55942a45ff8a88aadbc95b7620fd1fb6"
+        "signature_sha256": "35845f03d194ed5512043a0c1ff2619324bd640a5a54be45d30e08098424f742"
       },
       "Verdict": {
         "kind": "class",
         "signature_sha256": "dded0ee20b1924750ce38726979b3beb6a793a68faf2755ba0e4511cfcc3f97e"
-      },
-      "classify": {
-        "kind": "callable",
-        "signature_sha256": "b962a1ff501b8b828e163296bd5b2eb2ce55b025c4ce34e668a84da29814eb1d"
       }
     },
     "scmle.operations.continuous": {
+      "Dataset": {
+        "kind": "class",
+        "signature_sha256": "e56e54a5fd805e839fb47e27936938917fab3c437eac68b4772aefcf573fe59a"
+      },
       "Decision": {
         "kind": "class",
-        "signature_sha256": "1b9a38201c3306b899019b8288889aad70793f9641e45d2a69ccb8ef36c044fa"
+        "signature_sha256": "84465945df2a661c8132e2bd54a2f8ff4faf162aabe1c89f7d49b63b74d85958"
       },
       "Evaluation": {
         "kind": "class",
-        "signature_sha256": "c0d1d47e6dd3fd9462c2e55766123fe54076a45643354e2a9f704ce785ec0fed"
+        "signature_sha256": "463759fd2acbd1d71ea9a847ab8758a11c4cbb8f93480f67f7bc62b04f4c443f"
       },
       "History": {
         "kind": "class",
         "signature_sha256": "7a318404bd9f75c89a6b65fb564bdb42bd47f48e198e256c784934c1f71a5de4"
       },
+      "Holdback": {
+        "kind": "class",
+        "signature_sha256": "cecd0f28f26d83b15c083bf318b76c2ee84b2e91a657091c1aba400267a4d76c"
+      },
       "Indicator": {
         "kind": "class",
-        "signature_sha256": "27b9bf7953888c98faaff1951eac3baa41a593351b493391ba563c92c7907e4c"
+        "signature_sha256": "8f27f482531326a78a816c9038fef882f6ef98e3b32eb055be5ba40dde99bba7"
       },
       "Policy": {
         "kind": "class",
-        "signature_sha256": "44b8cb2a23e9566ce319fe7c40e4c7b73bdfc75dd471d24dc01b2893f4b4c7fc"
+        "signature_sha256": "6106db37fd889988d630be92f73c531ee06ac9f23dd004b59b160f9f93d3890e"
       },
       "Replacement": {
         "kind": "class",
-        "signature_sha256": "92b6b425add459156a197bcbaefc91b1050fce917ec62c4653199c50fcb21088"
+        "signature_sha256": "2bdeab3a0b768f69d44cbe5a5f0653a4047d4bea1a089661ff529bc138137236"
       },
-      "reassess": {
-        "kind": "callable",
-        "signature_sha256": "1d6ee041f25f6bc33ae5597cdf4cbd4b264f539cf8e567a00512f6795dc34428"
+      "Scorecard": {
+        "kind": "class",
+        "signature_sha256": "8a6242672cb827cbef5afb144018d555fb2a0b7cccf2718cb6cb1ea38b6930b7"
+      },
+      "Trigger": {
+        "kind": "class",
+        "signature_sha256": "6106db37fd889988d630be92f73c531ee06ac9f23dd004b59b160f9f93d3890e"
       }
     },
     "scmle.operations.notify": {
       "Delivery": {
         "kind": "class",
-        "signature_sha256": "61b199417bcafd4c312a72720e62ab3edf13aef48d23a896ad4fba708469416a"
+        "signature_sha256": "fcf7824ceea29612df0c2710d9d0361eb8cc3b5690861a421eef019296a49c49"
       },
       "Notifier": {
         "kind": "class",
@@ -617,37 +609,33 @@
       },
       "Request": {
         "kind": "class",
-        "signature_sha256": "20d875b6856c2b51f4a3e199bb9b4755851ed0577942eb7c8aa47f10a63ff4a7"
+        "signature_sha256": "810c691e747737007d35101a2bc5c299c80d5e289291426b4e6a32fd6175de4b"
       },
       "Sender": {
         "kind": "class",
         "signature_sha256": "543e5244632c7af07b2b035c1a807db60eecea8c04a7a8aa8a0fd328f912417c"
       },
-      "sign": {
-        "kind": "callable",
-        "signature_sha256": "054a3e7cd54b323fb04ff21f086cee13bb064e99cc0c2972c9fe0a9ece472997"
-      },
-      "verify": {
-        "kind": "callable",
-        "signature_sha256": "5b41904b25ac2a8c010ef4fc88e3e2143e5423bde07e22e66d9f2b2323571da8"
+      "Signature": {
+        "kind": "class",
+        "signature_sha256": "7c270f8bd4a844483b531c690a75fb933d65d971d6ea8c6069331b4067fe95ac"
       }
     },
     "scmle.operations.recovery": {
       "Fault": {
         "kind": "class",
-        "signature_sha256": "e248eebe3df2181f510b32559f58dd18cce6c16873029e803ba94034d0dad3b8"
+        "signature_sha256": "d86c124b41fa70b0e7427117796bcab7fd353c4d0cad0c4ae21aab8e581a9da2"
       },
       "Measurement": {
         "kind": "class",
-        "signature_sha256": "285d4f21021235d349a61d9ae3a93b69b9f1847725fd68e53aa02facfef05a18"
+        "signature_sha256": "5b46f56ce570bb5534cd3a876fc44c69912bc1938c207de830512ea126008d91"
       },
       "Objective": {
         "kind": "class",
-        "signature_sha256": "aa97f472dfb3fea3bd67323da7ce6500152f03ff290f3f16c68ac0b19dc09306"
+        "signature_sha256": "d5c5e9a68c670be61123d2f094f8dc6b8755bf0ed506391cdb0af102cb47b7eb"
       },
       "Outcome": {
         "kind": "class",
-        "signature_sha256": "75193b50ea38606e523367b46a466f1d31790eb3f58e33a64007c0c9a82613db"
+        "signature_sha256": "223a05c7fa01c72fdc6c5b48c95b55047c1e6980c706cf9084ff380614b4eacb"
       },
       "Runner": {
         "kind": "class",
@@ -665,7 +653,7 @@
       },
       "Signal": {
         "kind": "class",
-        "signature_sha256": "fb8b545ea85f39ae24950010e031ce545c21615b10ef95d9000acdaf10aea22c"
+        "signature_sha256": "c3bc2bff1634cedddd4313b7460c277a94a0be89ace8f8a8d7de9d9148521b6f"
       },
       "Status": {
         "kind": "class",
@@ -673,11 +661,11 @@
       },
       "Thresholds": {
         "kind": "class",
-        "signature_sha256": "5c3f163749dbbaf2ae524eb65ca84e972a6b0ed378668b804e212a3228fcc31b"
+        "signature_sha256": "2cf391e0ed2266156d49a018bb761da4ac86f3de5a91718246b9c94cd9b5ad52"
       },
       "Window": {
         "kind": "class",
-        "signature_sha256": "49e1a8242dbaafc8015c20196e229875346d7159c8f54388fe6acc212fc64be3"
+        "signature_sha256": "50b2752f2c1c4c432b5d17923debb9d32d01b1a6af2c20324fb9110139c3ccb9"
       }
     },
     "scmle.operations.spool": {
@@ -1097,19 +1085,15 @@
       },
       "Schedule": {
         "kind": "class",
-        "signature_sha256": "09d728d6b799ff53c8810c65eed00f5e80e9d603c3c0745b1d9d318c8385d254"
+        "signature_sha256": "f0cc54957472b5069ffc0657e16b8b9fc21dc2fe0cbb3bbb0d6622669ab8af98"
       },
       "Step": {
         "kind": "class",
-        "signature_sha256": "4e5c478fe5ef2005e33cd7e1fb07b42958d7cf9d1b813206d7e5246a4b7bb6dd"
+        "signature_sha256": "1ef6cff4ebd74846cdba1cd17e7649dac44533aa8e67af2eebf4855ca56bee88"
       },
       "Workflow": {
         "kind": "class",
-        "signature_sha256": "f94fc12692ba01cd4e71ecda2ec55b5e32d2cfb19649dc9fbc0e54751695690b"
-      },
-      "scaffold": {
-        "kind": "callable",
-        "signature_sha256": "280fc87ae13a35e92d6f63df75278d5a20204fc6a2ea928f02c72bec37746551"
+        "signature_sha256": "a6015c8f49069ecc5ec9d3d403d6f37989f255ab8f280cc78d29bd3322bb03b0"
       }
     },
     "scmle.workflow.executor": {
@@ -1119,11 +1103,11 @@
       },
       "Context": {
         "kind": "class",
-        "signature_sha256": "9e814d88f9641f6214bf5fe317450372c1d996432f139db381a7f1a8ab543ec8"
+        "signature_sha256": "84341258672dd82c1768f11badc089969af2b254b4c8cc28295f991242d4b1f6"
       },
       "Executor": {
         "kind": "class",
-        "signature_sha256": "4277bc6db55029260404183bc35ec6ef1184fee57f5217f3bbbdfa929b91c90c"
+        "signature_sha256": "04bb8b55e66324ddd399b8b019b2ffb6e2ab419937bac61b364d39a567f24248"
       },
       "Progress": {
         "kind": "class",

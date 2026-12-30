@@ -170,12 +170,15 @@ def test_the_object_store_round_trips_and_checks_digests(tmp_path):
     store.start()
     try:
         data = b"model bytes"
-        etag = mocks.deposit(store.address, "models/a/b.bin", data)
+        etag = mocks.Remote(base=store.address).deposit("models/a/b.bin", data)
         assert etag == provenance.Digest.of(data)
-        assert mocks.download(store.address, "models/a/b.bin", etag) == data
+        assert (
+            mocks.Remote(base=store.address).download("models/a/b.bin", etag)
+            == data
+        )
         with pytest.raises(errors.ArtifactError, match="does not match"):
-            mocks.download(
-                store.address, "models/a/b.bin", "sha256:" + "1" * 64
+            mocks.Remote(base=store.address).download(
+                "models/a/b.bin", "sha256:" + "1" * 64
             )
         request = urllib.request.Request(
             f"{store.address}/models/a/c.bin",
@@ -208,10 +211,10 @@ def test_the_object_store_round_trips_and_checks_digests(tmp_path):
 
 
 def test_safe_keys_refuse_traversal():
-    assert str(mocks.sanitize("/bucket/a/b")) == "bucket/a/b"
+    assert str(mocks.Handler.sanitize("/bucket/a/b")) == "bucket/a/b"
     for bad in ("/bucket", "/bucket/../x", "/"):
         with pytest.raises(ValueError):
-            mocks.sanitize(bad)
+            mocks.Handler.sanitize(bad)
 
 
 def test_the_metrics_sink_stores_valid_samples_and_refuses_bad_ones(tmp_path):
@@ -226,7 +229,7 @@ def test_the_metrics_sink_stores_valid_samples_and_refuses_bad_ones(tmp_path):
             timestamp="2026-11-05T00:00:00+00:00",
             labels={"model": "churn"},
         )
-        assert mocks.transmit(sink.address, [sample]) == 1
+        assert mocks.Remote(base=sink.address).transmit([sample]) == 1
         stored = json.loads(
             urllib.request.urlopen(f"{sink.address}/metrics").read()
         )
@@ -248,16 +251,20 @@ def test_the_metrics_sink_stores_valid_samples_and_refuses_bad_ones(tmp_path):
 
 
 def test_runtime_settings_read_the_environment_and_reject_garbage():
-    defaults = runtime.settings({})
+    defaults = runtime.Settings(environ={}).service()
     assert defaults["port"] == 8000 and defaults["max_concurrent"] == 8
     assert defaults["on_null"] == "impute"
-    custom = runtime.settings(
-        {"PORT": "9001", "SCMLE_MAX_CONCURRENT": "2", "SCMLE_ON_NULL": "reject"}
-    )
+    custom = runtime.Settings(
+        environ={
+            "PORT": "9001",
+            "SCMLE_MAX_CONCURRENT": "2",
+            "SCMLE_ON_NULL": "reject",
+        }
+    ).service()
     assert custom["port"] == 9001 and custom["max_concurrent"] == 2
     assert custom["on_null"] == "reject"
     with pytest.raises(errors.ConfigError, match="PORT"):
-        runtime.settings({"PORT": "eighty"})
+        runtime.Settings(environ={"PORT": "eighty"}).service()
 
 
 def test_the_container_healthcheck_follows_readiness(tmp_path):
@@ -265,17 +272,19 @@ def test_the_container_healthcheck_follows_readiness(tmp_path):
     from scmle.deploy import parity
     from scmle.serving import server
 
-    golden = parity.goldens(ROOT / "deploy" / "local" / "golden")
-    folder = parity.handwrite(golden.spec).save(tmp_path / "bundle")
+    golden = parity.Goldens.load(ROOT / "deploy" / "local" / "golden")
+    folder = (
+        parity.Model(spec=golden.spec).handwrite().save(tmp_path / "bundle")
+    )
     model = bundle.Bundle.load(folder, trusted=True)
     adapter = server.Service(model, port=0)
     adapter.start()
     try:
         port = str(adapter.httpd.server_address[1])
-        assert runtime.healthcheck({"PORT": port}) == 0
+        assert runtime.Settings(environ={"PORT": port}).healthcheck() == 0
     finally:
         adapter.stop()
-    assert runtime.healthcheck({"PORT": port}) == 1
+    assert runtime.Settings(environ={"PORT": port}).healthcheck() == 1
 
 
 def test_the_transcript_passes_only_when_every_step_does(capsys):

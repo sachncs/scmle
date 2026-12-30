@@ -339,7 +339,7 @@ def test_pairs_enforces_the_match_limit():
 
 
 def test_transform_guards_feature_metadata():
-    # Enforces website/src/pages/docs/api.astro:529.
+    # Enforces website/src/pages/docs/api.astro:528.
     features = [mark("a", 1, 2, properties={"k": 1})]
 
     def shift(feature, source, target):
@@ -373,7 +373,7 @@ def test_transform_guards_feature_metadata():
 
 
 def test_a_dataset_hash_binds_crs_and_ignores_order():
-    # Enforces website/src/pages/docs/api.astro:530.
+    # Enforces website/src/pages/docs/api.astro:529.
     first, second = mark("a", 0, 0), mark("b", 1, 1)
     forward = dataset.Dataset(features=(first, second), crs=" EPSG:4326 ")
     assert forward.crs == "EPSG:4326"
@@ -609,7 +609,7 @@ def test_prepare_features_lists_bounds_and_centroids():
 
 
 def test_envelop_and_straddle_count_blocks():
-    # Enforces website/src/pages/docs/api.astro:453.
+    # Enforces website/src/pages/docs/api.astro:452.
     line = geometry.Placemark(
         identifier="l",
         geometry={"type": "LineString", "coordinates": [[0, 0], [2.5, 0.5]]},
@@ -632,7 +632,7 @@ def test_envelop_and_straddle_count_blocks():
 
 
 def test_tile_keeps_each_block_in_one_partition():
-    # Enforces website/src/pages/docs/api.astro:453.
+    # Enforces website/src/pages/docs/api.astro:452.
     # Enforces website/src/pages/docs/data.astro:355.
     features = tuple(mark(str(i), float(i), 0.0) for i in range(10))
     data = dataset.Dataset(features=features, crs="X")

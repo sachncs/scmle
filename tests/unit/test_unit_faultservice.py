@@ -35,7 +35,9 @@ def test_the_drain_policy_is_three_requests_or_ten_seconds():
 def test_a_client_counts_failures_against_a_dead_instance():
     dead = subprocess.Popen([sys.executable, "-c", "pass"])
     dead.wait()
-    instance = harness.Instance(dead, demo.unused(), pathlib.Path())
+    instance = harness.Instance(
+        process=dead, port=demo.Child.unused(), folder=pathlib.Path()
+    )
     client = service.Client({"current": instance})
     assert (client.sent, client.failed, client.gap) == (0, 0, 0.0)
     client.start()
@@ -72,26 +74,28 @@ def test_drain_returns_once_enough_requests_were_answered():
 
 
 def test_a_rolling_restart_never_routes_to_an_unready_copy():
-    result = service.restart()
+    result = service.Restart().run()
     passed(result)
     assert result.fault == "unhealthy_container_rolling_restart"
     assert result.detail["requests_failed"] == 0
     assert result.detail["requests_sent"] > 0
-    assert harness.unready(result.detail["unready_replacement"])
+    assert harness.Verdict.decode(
+        result.detail["unready_replacement"]
+    ).unready()
     measured = result.measurements[0]
     assert (measured.component, measured.lost) == ("service", 0)
 
 
 def test_a_wrong_key_leaves_the_service_unready_without_leaking_it():
-    result = service.impersonate()
+    result = service.Impersonation().run()
     passed(result)
     assert harness.WRONG_KEY not in str(result.encode())
     assert result.measurements[0].component == "secrets"
-    assert harness.unready(result.detail["with_wrong_key"])
+    assert harness.Verdict.decode(result.detail["with_wrong_key"]).unready()
 
 
 def test_a_rotated_key_serves_and_is_audited():
-    result = service.rekey()
+    result = service.Rotation().run()
     passed(result)
     assert result.fault == "secret_rotation_recovery"
     assert result.measurements[0].component == "secrets"
@@ -99,15 +103,15 @@ def test_a_rotated_key_serves_and_is_audited():
 
 
 def test_a_corrupted_bundle_is_refused_and_restored():
-    result = service.bundle()
+    result = service.Tampering().run()
     passed(result)
     assert result.fault == "corrupted_bundle"
-    assert harness.unready(result.detail["tampered_verdict"])
+    assert harness.Verdict.decode(result.detail["tampered_verdict"]).unready()
     assert result.measurements[0].component == "service"
 
 
 def test_an_incompatible_schema_is_refused_and_recovered():
-    result = service.reshape()
+    result = service.Reshape().run()
     passed(result)
     assert result.detail["statuses"] == {
         "expected_schema_digest": 409,

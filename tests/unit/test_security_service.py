@@ -31,8 +31,8 @@ BAD_TOKEN = "not-a-token-zz"
 
 @pytest.fixture(scope="module")
 def reference():
-    golden = parity.goldens(ROOT / "deploy" / "local" / "golden")
-    return parity.handwrite(golden.spec)
+    golden = parity.Goldens.load(ROOT / "deploy" / "local" / "golden")
+    return parity.Model(spec=golden.spec).handwrite()
 
 
 def make_gateway(clock, **options):
@@ -293,7 +293,7 @@ def test_no_unauthenticated_server_can_listen_beyond_loopback(reference):
     # Enforces docs/WHAT_SCMLE_CANNOT_DO.md:192.
     # Enforces README.md:293.
     # Enforces website/src/learn/what-scmle-cannot-do.html:46-47.
-    # Enforces website/src/pages/docs/api-stability.astro:76.
+    # Enforces website/src/pages/docs/api-stability.astro:75.
     # Enforces website/src/pages/docs/architecture.astro:102.
     # Enforces website/src/pages/docs/tenant-isolation.astro:55.
     # Enforces website/src/pages/docs/threat-model.astro:19.
@@ -312,18 +312,18 @@ def test_no_unauthenticated_server_can_listen_beyond_loopback(reference):
 def test_the_runtime_default_host_needs_authentication():
     # Enforces docs/TENANT_ISOLATION.md:108.
     # Enforces website/src/pages/docs/tenant-isolation.astro:55.
-    plain = runtime.settings({})
+    plain = runtime.Settings(environ={}).service()
     assert plain["host"] == "0.0.0.0" and plain["gateway"] is None  # nosec B104
     with pytest.raises(errors.ConfigError, match="without authentication"):
         access.Address(host=plain["host"]).insist(plain["gateway"])
-    secured = runtime.settings(
-        {
+    secured = runtime.Settings(
+        environ={
             "SCMLE_AUTH_HS256_SECRET": support_identity.HS_SECRET.decode(),
             "SCMLE_AUTH_ISSUER": support_identity.ISSUER,
             "SCMLE_AUTH_AUDIENCE": support_identity.AUDIENCE,
             "SCMLE_TENANT": "acme",
         }
-    )
+    ).service()
     access.Address(host=secured["host"]).insist(secured["gateway"])
     assert secured["gateway"].tenant == "acme"
 
@@ -355,7 +355,7 @@ def test_the_generated_image_does_not_turn_authentication_off(
 ):
     # Enforces website/src/pages/docs/tenant-isolation.astro:55.
     folder = tmp_path / "svc"
-    packaging.scaffold(reference, folder, signing_key=KEY)
+    packaging.Service.scaffold(reference, folder, key=KEY)
     for name in ("Dockerfile", "serve.py", "README.md"):
         text = (folder / name).read_text(encoding="utf-8").lower()
         assert "auth_disabled" not in text and "no-auth" not in text
@@ -363,9 +363,9 @@ def test_the_generated_image_does_not_turn_authentication_off(
 
 def test_a_tampered_artifact_never_loads_in_production(reference, tmp_path):
     folder = tmp_path / "svc"
-    packaging.scaffold(reference, folder, signing_key=KEY)
+    packaging.Service.scaffold(reference, folder, key=KEY)
     environ = {"SCMLE_ENV": "production", "SCMLE_SIGNING_KEY": KEY}
-    assert verify.inspect(folder, environ).signed
+    assert verify.Verified.inspect(folder, environ).signed
     for name in (
         "model/pipeline.joblib",
         "requirements.lock",
@@ -382,15 +382,15 @@ def test_a_tampered_artifact_never_loads_in_production(reference, tmp_path):
             with path.open("ab") as handle:
                 handle.write(b"\n ")
         with pytest.raises(errors.ArtifactError):
-            verify.inspect(copy, environ)
+            verify.Verified.inspect(copy, environ)
     wrong = {**environ, "SCMLE_SIGNING_KEY": "another-key-entirely-0000"}
     with pytest.raises(errors.ArtifactError):
-        verify.inspect(folder, wrong)
+        verify.Verified.inspect(folder, wrong)
 
 
 def test_the_modality_service_is_gated_the_same_way(tmp_path):
     # Enforces docs/API_STABILITY.md:214.
-    # Enforces website/src/pages/docs/api-stability.astro:76.
+    # Enforces website/src/pages/docs/api-stability.astro:75.
     from scmle.api import project
     from scmle.serving import modality
     from tests.unit import test_modality_serving

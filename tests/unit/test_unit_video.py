@@ -222,7 +222,7 @@ def test_numerize_lists_metadata_features():
     [(10, 4, (0, 3, 6, 9)), (3, 8, (0, 1, 2)), (5, 1, (0,)), (1, 2, (0,))],
 )
 def test_stride_spaces_frame_indices_evenly(count, limit, expected):
-    # Enforces website/src/pages/docs/api.astro:399.
+    # Enforces website/src/pages/docs/api.astro:398.
     built = clip("mem://a", metadata=meta(frames=count))
     assert built.stride(limit) == expected
 
@@ -233,7 +233,7 @@ def test_stride_needs_a_positive_limit():
 
 
 def test_summarize_records_frame_statistics_and_indices():
-    # Enforces website/src/pages/docs/api.astro:399.
+    # Enforces website/src/pages/docs/api.astro:398.
     data = dataset.Dataset(samples=(clip("mem://a", metadata=meta(frames=3)),))
     calls = []
 
@@ -283,7 +283,7 @@ def test_summarize_validates_its_arguments():
     ],
 )
 def test_measure_rejects_bad_frames(frame, code):
-    # Enforces website/src/pages/docs/api.astro:399.
+    # Enforces website/src/pages/docs/api.astro:398.
     with pytest.raises(sample.VideoError) as raised:
         clip("mem://a").measure(lambda raw, index: frame, 7, 8)
     assert raised.value.details["code"] == code
@@ -413,7 +413,7 @@ def test_drift_flags_encoding_and_dimensions():
 
 
 def test_timeline_reports_temporal_completeness():
-    # Enforces website/src/pages/docs/api.astro:401.
+    # Enforces website/src/pages/docs/api.astro:400.
     # Enforces website/src/pages/docs/data.astro:362.
     first = clip("mem://a", observation_time=at(2))
     second = clip("mem://b", observation_time=at(1))

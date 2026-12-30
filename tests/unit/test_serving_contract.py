@@ -26,18 +26,18 @@ SHA = r"^sha256:[0-9a-f]{64}$"
 
 @pytest.fixture(scope="module")
 def golden():
-    return parity.goldens(GOLDEN)
+    return parity.Goldens.load(GOLDEN)
 
 
 @pytest.fixture(scope="module")
 def expected():
-    return parity.read(GOLDEN / "expected.json")
+    return parity.Goldens.read(GOLDEN / "expected.json")
 
 
 @pytest.fixture(scope="module")
 def bundle(golden, tmp_path_factory):
     folder = tmp_path_factory.mktemp("golden")
-    parity.handwrite(golden.spec).save(folder / "bundle")
+    parity.Model(spec=golden.spec).handwrite().save(folder / "bundle")
     return scmle.artifacts.bundle.Bundle.load(folder / "bundle", trusted=True)
 
 
@@ -81,7 +81,7 @@ def test_the_reference_matches_the_closed_form_in_process(
     golden, expected, bundle
 ):
     frame = pandas.DataFrame(golden.records)
-    report = parity.compare(
+    report = parity.Parity.compare(
         expected,
         bundle.predict(frame).tolist(),
         bundle.predict_proba(frame).tolist(),
@@ -92,7 +92,7 @@ def test_the_reference_matches_the_closed_form_in_process(
 
 
 def test_the_committed_expected_outputs_are_the_closed_form(golden, expected):
-    recomputed = parity.expect(golden.spec, golden.records)
+    recomputed = parity.Model(spec=golden.spec).expect(golden.records)
     assert recomputed["labels"] == expected["labels"]
     assert recomputed["probability_of_class_1"] == pytest.approx(
         expected["probability_of_class_1"], abs=0, rel=0
@@ -104,11 +104,8 @@ def test_online_serving_matches_the_golden_records(golden, expected, running):
         f"{running.address}/predict", {"records": golden.records}
     )
     assert status == 200
-    report = parity.compare(
-        expected,
-        body["predictions"],
-        body["probabilities"],
-        golden.process,
+    report = parity.Parity.compare(
+        expected, body["predictions"], body["probabilities"], golden.process
     )
     assert report.passed, report.mismatches
     assert headers["X-Request-ID"] == body["request_id"]
@@ -128,7 +125,7 @@ def test_batch_serving_shares_the_online_path(
     assert scored["proba_1"].tolist() == pytest.approx(
         [row[1] for row in online["probabilities"]], abs=1e-12
     )
-    report = parity.compare(
+    report = parity.Parity.compare(
         expected,
         scored["prediction"].tolist(),
         scored[["proba_0", "proba_1"]].to_numpy().tolist(),
@@ -143,7 +140,7 @@ def test_batch_serving_shares_the_online_path(
     assert manifest["rows"] == len(golden.records)
     assert manifest["rows_with_nulls"] == 3
     assert manifest["rows_with_unseen_categories"] == 1
-    assert manifest["output_sha256"] == provenance.fingerprint(destination)
+    assert manifest["output_sha256"] == provenance.Digest.file(destination)
 
 
 def test_every_response_carries_version_and_artifact_digest(
@@ -171,11 +168,11 @@ def test_every_response_carries_version_and_artifact_digest(
 def test_the_artifact_digest_names_the_saved_manifest(bundle, tmp_path):
     folder = bundle.save(tmp_path / "saved")
     loaded = scmle.artifacts.bundle.Bundle.load(folder, trusted=True)
-    assert provenance.digest(folder) == provenance.identify(
+    assert provenance.Digest.directory(folder) == provenance.Digest.manifest(
         loaded.info.encode()
     )
     assert scmle.serving.server.Service(loaded).digest == (
-        provenance.digest(folder)
+        provenance.Digest.directory(folder)
     )
 
 
@@ -689,12 +686,12 @@ def test_the_batch_command_scores_a_file_and_writes_a_manifest(
     pandas.DataFrame(golden.records).to_csv(source, index=False)
     output = tmp_path / "scored.csv"
 
-    refused = cli.main(
+    refused = cli.Registry.main(
         ["batch", str(folder), str(source), "--output", str(output)]
     )
     assert refused == cli.EXIT_FAILED and not output.exists()
 
-    code = cli.main(
+    code = cli.Registry.main(
         [
             "batch",
             str(folder),
@@ -706,14 +703,14 @@ def test_the_batch_command_scores_a_file_and_writes_a_manifest(
     )
     assert code == cli.EXIT_OK
     scored = pandas.read_csv(output)
-    report = parity.compare(
+    report = parity.Parity.compare(
         expected,
         scored["prediction"].tolist(),
         scored[["proba_0", "proba_1"]].to_numpy().tolist(),
         golden.process,
     )
     assert report.passed, report.mismatches
-    strict = cli.main(
+    strict = cli.Registry.main(
         [
             "batch",
             str(folder),
@@ -767,7 +764,7 @@ def test_the_demo_override_is_explicit_and_named():
     from scmle.deploy import verify
 
     demo = next(iter(verify.PUBLISHED_KEYS))
-    verify.refuse(demo, True, allowed=True)
+    verify.Verified.refuse(demo, True, allowed=True)
 
 
 def serve_json(answer):
@@ -793,7 +790,7 @@ def serve_json(answer):
 def test_a_remote_answer_without_predictions_is_reported_as_failed():
     server = serve_json({"model_version": "v1"})
     try:
-        report = parity.crosscheck(
+        report = parity.Goldens.crosscheck(
             f"http://127.0.0.1:{server.server_port}", GOLDEN
         )
     finally:
@@ -808,7 +805,7 @@ def test_a_remote_answer_without_predictions_is_reported_as_failed():
 )
 def test_a_remote_check_refuses_a_url_that_is_not_http_or_https(url):
     with pytest.raises(ValueError, match="http or https"):
-        parity.crosscheck(url, GOLDEN)
+        parity.Goldens.crosscheck(url, GOLDEN)
 
 
 def test_a_timeout_raised_by_the_work_itself_is_not_a_deadline_error():

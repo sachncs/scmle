@@ -45,7 +45,7 @@ def test_an_empty_block_is_an_empty_record_and_still_format_ten():
 
 def test_the_block_changes_the_hash_round_trips_and_needs_format_ten():
     # Enforces docs/API_STABILITY.md:102.
-    # Enforces website/src/pages/docs/api-stability.astro:55.
+    # Enforces website/src/pages/docs/api-stability.astro:54.
     charter = with_cap()
     assert charter.digest != PINNED_HASH
     assert charter.edition == 10
@@ -56,7 +56,7 @@ def test_the_block_changes_the_hash_round_trips_and_needs_format_ten():
 
 def test_a_format_ten_charter_keeps_its_hash_and_signature():
     # Enforces docs/API_STABILITY.md:107.
-    # Enforces website/src/pages/docs/api-stability.astro:51.
+    # Enforces website/src/pages/docs/api-stability.astro:50.
     # Enforces website/src/pages/docs/qualification.astro:67.
     charter = with_cap()
     assert charter.digest == FORMAT_TEN_HASH
@@ -66,7 +66,7 @@ def test_a_format_ten_charter_keeps_its_hash_and_signature():
 
 
 def test_the_block_in_an_older_format_is_refused(tmp_path):
-    # Enforces website/src/pages/docs/api-stability.astro:51.
+    # Enforces website/src/pages/docs/api-stability.astro:50.
     path = tmp_path / "charter.json"
     sealing.File(path=path).inscribe(with_cap(), signing_key="k")
     wrapper = json.loads(path.read_text())
@@ -128,7 +128,7 @@ def test_slice_columns_are_distinct_non_blank_names(bad):
 
 def test_the_confirmation_coverage_flag_needs_format_eleven_and_round_trips():
     # Enforces docs/API_STABILITY.md:107.
-    # Enforces website/src/pages/docs/api-stability.astro:56.
+    # Enforces website/src/pages/docs/api-stability.astro:55.
     spec = uncertainty.Uncertainty(limit=None, slices=(), confirmatory=True)
     charter = make_charter(uncertainty=spec)
     assert charter.edition == 11
@@ -143,7 +143,7 @@ def test_the_confirmation_coverage_flag_needs_format_eleven_and_round_trips():
 
 def test_without_the_flag_a_format_ten_charter_keeps_its_hash():
     # Enforces docs/API_STABILITY.md:107.
-    # Enforces website/src/pages/docs/api-stability.astro:56.
+    # Enforces website/src/pages/docs/api-stability.astro:55.
     off = uncertainty.Uncertainty(
         limit=5_000_000, slices=(), confirmatory=False
     )

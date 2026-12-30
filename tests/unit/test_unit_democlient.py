@@ -29,7 +29,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 GOLDEN = ROOT / "deploy" / "local" / "golden"
 DATA = ROOT / "deploy" / "local" / "data"
 ROW = {"age": 52.0, "balance": 2300.0, "plan": "pro"}
-# Seconds `client.halt` may take: 15 s for a terminated service to exit,
+# Seconds `client.Child.halt` may take: 15 s for a terminated service to exit,
 # then 15 s more after a kill.
 HALT_SECONDS = 30.0
 # The two tests below that spawn services took 5.57 s together (3.63 s and
@@ -52,7 +52,7 @@ SPAWNED_SECONDS = int(
 
 @pytest.fixture(scope="module")
 def golden():
-    return parity.handwrite(parity.goldens(GOLDEN).spec)
+    return parity.Model(spec=parity.Goldens.load(GOLDEN).spec).handwrite()
 
 
 @pytest.fixture(scope="module")
@@ -69,8 +69,8 @@ def running(golden, tmp_path_factory):
 @pytest.fixture(scope="module")
 def service(golden, tmp_path_factory):
     folder = tmp_path_factory.mktemp("service") / "service"
-    return packaging.scaffold(
-        golden, folder, signing_key=fixture.DEMO_SIGNING_KEY
+    return packaging.Service.scaffold(
+        golden, folder, key=fixture.DEMO_SIGNING_KEY
     )
 
 
@@ -96,7 +96,8 @@ def reap(processes):
     Printed output shows in the report of a failing test, so a service that
     never answered leaves its reason there. Each wait is bounded.
     """
-    for item in processes:
+    for child in processes:
+        item = child.process
         if item.poll() is None:
             item.terminate()
         try:
@@ -148,14 +149,16 @@ def test_fixture_constants_are_the_published_demo_values():
 
 
 def test_now_is_an_iso_utc_second():
-    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00", fixture.now())
+    assert re.fullmatch(
+        r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00", fixture.Fixture.now()
+    )
 
 
 def test_sanction_approves_one_version_with_the_demo_key():
     record = registry.Release(
         model="churn",
         version=4,
-        registered_at=fixture.now(),
+        registered_at=fixture.Fixture.now(),
         metrics={},
         config={},
         run_id="r",
@@ -163,7 +166,7 @@ def test_sanction_approves_one_version_with_the_demo_key():
         content_id="a" * 64,
         signed=True,
     )
-    made = fixture.sanction(record, "fine", "report.json")
+    made = fixture.Fixture().sanction(record, "fine", "report.json")
     assert (made.model, made.version, made.content) == ("churn", 4, "a" * 64)
     assert made.reviewer == "demo-reviewer"
     assert made.decision is registry.Verdict.APPROVED
@@ -186,9 +189,9 @@ def test_the_authenticator_adds_a_token_only_to_listed_services():
 
 
 def test_authenticate_installs_a_token_only_with_a_secret():
-    assert client.authenticate({}, ("http://a/",)) is False
+    assert client.Authenticator.install({}, ("http://a/",)) is False
     try:
-        assert client.authenticate(
+        assert client.Authenticator.install(
             {"SCMLE_AUTH_HS256_SECRET": "s" * 32}, ("http://a/",)
         )
     finally:
@@ -196,39 +199,38 @@ def test_authenticate_installs_a_token_only_with_a_secret():
 
 
 def test_retrieve_and_post_return_errors_as_statuses(running):
-    status, body = client.retrieve(f"{running.address}/readyz")
+    endpoint = client.Endpoint(base=running.address)
+    status, body = endpoint.get("/readyz")
     assert status == 200
     assert body["ready"] is True
-    assert client.retrieve(f"{running.address}/nope")[0] == 404
-    status, body = client.post(f"{running.address}/predict", {"records": [ROW]})
+    assert endpoint.get("/nope")[0] == 404
+    status, body = endpoint.post("/predict", {"records": [ROW]})
     assert (status, body["predictions"]) == (200, [1])
-    assert client.post(f"{running.address}/predict", {"records": []})[0] == 400
+    assert endpoint.post("/predict", {"records": []})[0] == 400
 
 
 def test_settle_reports_readiness_or_a_dead_process(running):
-    assert client.settle(running.address, timeout=5.0) >= 0.0
+    endpoint = client.Endpoint(base=running.address)
+    assert endpoint.settle(timeout=5.0) >= 0.0
     done = subprocess.Popen([sys.executable, "-c", "pass"])
     done.wait()
-    assert client.settle(running.address, done, timeout=5.0) is None
-    assert (
-        client.settle(f"http://127.0.0.1:{client.unused()}", timeout=0.3)
-        is None
-    )
+    assert endpoint.settle(client.Child(process=done), timeout=5.0) is None
+    closed = client.Endpoint(base=f"http://127.0.0.1:{client.Child.unused()}")
+    assert closed.settle(timeout=0.3) is None
 
 
-def test_halt_stops_a_process_and_ignores_none():
-    client.halt(None)
+def test_halt_stops_a_process():
     child = subprocess.Popen(
         [sys.executable, "-c", "import time; time.sleep(60)"],
         stderr=subprocess.PIPE,
     )
-    client.halt(child)
+    client.Child(process=child).halt()
     assert child.returncode is not None
     assert child.stderr.closed
 
 
 def test_unused_finds_a_bindable_port():
-    port = client.unused()
+    port = client.Child.unused()
     assert 0 < port < 65536
 
 
@@ -237,30 +239,28 @@ def test_sync_and_download_round_trip_a_folder(depot, tmp_path):
     (folder / "deep").mkdir(parents=True)
     (folder / "a.txt").write_bytes(b"alpha")
     (folder / "deep" / "b.bin").write_bytes(b"beta")
-    etags = client.sync(depot.address, folder, "models/x")
+    store = client.Endpoint(base=depot.address)
+    etags = store.sync(folder, "models/x")
     assert sorted(etags) == ["a.txt", "deep/b.bin"]
-    assert etags["a.txt"] == provenance.checksum(b"alpha")
+    assert etags["a.txt"] == provenance.Digest.of(b"alpha")
     back = tmp_path / "down"
-    client.download(depot.address, "models/x", etags, back)
+    store.download("models/x", etags, back)
     assert (back / "deep" / "b.bin").read_bytes() == b"beta"
     with pytest.raises(errors.ArtifactError):
-        client.download(
-            depot.address, "models/x", {"a.txt": "sha256:" + "0" * 64}, back
-        )
+        store.download("models/x", {"a.txt": "sha256:" + "0" * 64}, back)
 
 
 def test_serialize_gives_string_keys():
     frame = pandas.DataFrame({1: [2], "b": ["x"]})
-    assert client.serialize(frame) == [{"1": 2, "b": "x"}]
+    assert client.Endpoint.serialize(frame) == [{"1": 2, "b": "x"}]
 
 
 def test_footprint_reads_a_resident_size():
-    assert client.footprint(None) is None
     child = subprocess.Popen(
         [sys.executable, "-c", "import time; time.sleep(30)"]
     )
     try:
-        size = client.footprint(child)
+        size = client.Child(process=child).footprint()
         assert size is None or size > 0
     finally:
         child.kill()
@@ -268,7 +268,7 @@ def test_footprint_reads_a_resident_size():
 
 
 def test_measure_reports_latency_percentiles(running):
-    found = client.measure(running.address, [ROW], 5)
+    found = client.Endpoint(base=running.address).measure([ROW], 5)
     assert found["requests"] == 5.0
     assert sorted(found) == [
         "mean_ms",
@@ -284,12 +284,11 @@ def test_measure_refuses_a_failed_request(running):
     with pytest.raises(
         errors.ScmleError, match="measurement request 0 failed: 422"
     ):
-        client.measure(running.address, [{"age": 1.0}], 3)
+        client.Endpoint(base=running.address).measure([{"age": 1.0}], 3)
 
 
 def test_push_sends_typed_samples(sink):
-    accepted = client.push(
-        sink.address,
+    accepted = client.Endpoint(base=sink.address).push(
         {
             "latency_x": (1.0, "ms"),
             "memory_y": (2.0, "MiB"),
@@ -317,7 +316,7 @@ def test_unready_raises_the_tail_of_stderr():
     )
     child.wait()
     with pytest.raises(errors.ArtifactError) as caught:
-        client.unready(child)
+        client.Child(process=child).unready()
     assert str(caught.value).endswith("END")
     assert str(caught.value).startswith("not ready: None; stderr tail: ")
     assert len(str(caught.value).partition("stderr tail: ")[2]) == client.TAIL
@@ -347,7 +346,7 @@ def test_unready_does_not_wait_for_a_descendant_holding_stderr():
         # The service has written once its stderr turns readable.
         assert select.select([child.stderr], [], [], ORPHAN_SECONDS)[0]
         with pytest.raises(errors.ArtifactError) as caught:
-            client.unready(child, "load failed")
+            client.Child(process=child).unready("load failed")
     finally:
         child.kill()
         child.wait()
@@ -360,44 +359,45 @@ def test_unready_does_not_wait_for_a_descendant_holding_stderr():
 
 
 def test_mirror_round_trips_a_service_folder(service, depot, tmp_path):
-    log = journal.Transcript()
-    fetched = stages.mirror(log, depot.address, service, tmp_path)
+    live = stages.Live(workdir=tmp_path)
+    log = live.transcript
+    store = client.Endpoint(base=depot.address)
+    fetched = live.mirror(store, service)
     assert fetched == tmp_path / "fetched-service"
-    assert provenance.digest(fetched / "model") == provenance.digest(
-        service / "model"
-    )
+    assert provenance.Digest.directory(
+        fetched / "model"
+    ) == provenance.Digest.directory(service / "model")
     step = log.steps[0]
     assert step.name == "object store round trip"
     assert step.ok is True
     assert step.detail["objects"] > 0
-    stages.mirror(log, depot.address, service, tmp_path)
+    live.mirror(store, service)
     assert log.steps[1].ok is True
 
 
 @pytest.mark.timeout(SPAWNED_SECONDS)
 def test_serve_score_and_instrument_a_service(service, sink, tmp_path):
-    log = journal.Transcript()
-    processes = []
+    live = stages.Live(workdir=tmp_path, data=DATA)
+    log = live.transcript
+    processes = live.children
     try:
-        base, process, startup = stages.serve(log, service, processes)
+        endpoint, process, startup = live.serve(service)
         assert processes == [process]
         assert startup > 0
         assert log.steps[0].ok is True
         assert log.steps[0].detail["artifact_digest"].startswith("sha256:")
-        stages.score(log, base, service, DATA, tmp_path)
+        live.score(endpoint, service)
         scored = log.steps[1]
         assert scored.name == "predict (online and batch)"
         assert scored.detail["online_matches_bundle"] is True
         assert scored.detail["batch_matches_bundle"] is True
         assert scored.detail["same_digest"] is True
         assert scored.ok is True
-        stages.instrument(
-            log,
-            base=base,
-            process=process,
-            data=DATA,
-            metrics_url=sink.address,
-            rolled_back=True,
+        live.instrument(
+            endpoint=endpoint,
+            child=process,
+            sink=client.Endpoint(base=sink.address),
+            rolled=True,
             startup=startup,
         )
         measured = log.steps[2]
@@ -409,8 +409,9 @@ def test_serve_score_and_instrument_a_service(service, sink, tmp_path):
 
 
 def test_reject_sees_damaged_copies_never_ready(service, tmp_path):
-    log = journal.Transcript()
-    stages.reject(log, service, tmp_path)
+    live = stages.Live(workdir=tmp_path)
+    log = live.transcript
+    live.reject(service)
     step = log.steps[0]
     assert step.ok is True
     for label in ("corrupted", "unsigned"):
@@ -422,10 +423,11 @@ def test_reject_sees_damaged_copies_never_ready(service, tmp_path):
 
 @pytest.mark.timeout(SPAWNED_SECONDS)
 def test_corroborate_checks_golden_parity(service):
-    log = journal.Transcript()
-    processes = []
+    live = stages.Live(workdir=pathlib.Path())
+    log = live.transcript
+    processes = live.children
     try:
-        stages.corroborate(log, service, processes)
+        live.corroborate(service)
     finally:
         reap(processes)
     assert len(processes) == 1
@@ -444,18 +446,18 @@ class Fake:
         self.drill = drill
 
     def patch(self, monkeypatch, tmp_path):
-        def prepare(workdir, data, transcript):
+        def prepare(live):
             self.calls.append("prepare")
-            transcript.record("train and evaluate", 0.0, ok=True)
+            live.transcript.record("train and evaluate", 0.0, ok=True)
             return {"service": tmp_path / "s", "golden_service": tmp_path / "g"}
 
-        def mirror(transcript, store_url, service, workdir):
-            self.calls.append(("mirror", store_url.startswith("http://")))
+        def mirror(live, store, service):
+            self.calls.append(("mirror", store.base.startswith("http://")))
             return tmp_path / "f"
 
-        def serve(transcript, fetched, processes):
+        def serve(live, fetched):
             self.calls.append("serve")
-            return "http://x", None, 1.0
+            return client.Endpoint(base="http://x"), None, 1.0
 
         def note(name):
             def step(*args, **kwargs):
@@ -463,14 +465,12 @@ class Fake:
 
             return step
 
-        monkeypatch.setattr(stages, "prepare", prepare)
-        monkeypatch.setattr(stages, "mirror", mirror)
-        monkeypatch.setattr(stages, "serve", serve)
+        monkeypatch.setattr(stages.Live, "prepare", prepare)
+        monkeypatch.setattr(stages.Live, "mirror", mirror)
+        monkeypatch.setattr(stages.Live, "serve", serve)
         for name in ("score", "corroborate", "reject", "instrument"):
-            monkeypatch.setattr(stages, name, note(name))
-        monkeypatch.setattr(
-            stages, "rollback", lambda workdir, data: self.drill
-        )
+            monkeypatch.setattr(stages.Live, name, note(name))
+        monkeypatch.setattr(stages.Live, "rollback", lambda live: self.drill)
 
 
 GOOD_DRILL = {
@@ -485,7 +485,7 @@ GOOD_DRILL = {
 def test_run_wires_every_stage_and_records_the_drill(monkeypatch, tmp_path):
     fake = Fake(GOOD_DRILL)
     fake.patch(monkeypatch, tmp_path)
-    log = command.run(tmp_path)
+    log = command.Run(workdir=tmp_path).perform()
     assert fake.calls == [
         "prepare",
         ("mirror", True),
@@ -514,7 +514,7 @@ def test_run_wires_every_stage_and_records_the_drill(monkeypatch, tmp_path):
 )
 def test_a_drill_that_misses_any_check_fails(monkeypatch, tmp_path, change):
     Fake({**GOOD_DRILL, **change}).patch(monkeypatch, tmp_path)
-    assert command.run(tmp_path).steps[-1].ok is False
+    assert command.Run(workdir=tmp_path).perform().steps[-1].ok is False
 
 
 def test_a_stage_that_raises_stops_the_run_in_the_transcript(
@@ -523,8 +523,10 @@ def test_a_stage_that_raises_stops_the_run_in_the_transcript(
     def broken(*args, **kwargs):
         raise OSError("disk")
 
-    monkeypatch.setattr(stages, "prepare", broken)
-    log = command.run(tmp_path, store_url="http://s", metrics_url="http://m")
+    monkeypatch.setattr(stages.Live, "prepare", broken)
+    log = command.Run(
+        workdir=tmp_path, store="http://s", metrics="http://m"
+    ).perform()
     assert [s.name for s in log.steps] == ["demo stopped"]
     assert log.steps[0].detail["error"] == "OSError('disk')"
     assert log.passed is False
@@ -533,28 +535,32 @@ def test_a_stage_that_raises_stops_the_run_in_the_transcript(
 def test_main_writes_the_transcript_and_returns_its_verdict(
     monkeypatch, tmp_path, capsys
 ):
-    def prepare(workdir, data, transcript):
-        transcript.record("prepared", 0.0, ok=True)
+    def prepare(rehearsal):
+        rehearsal.transcript.record("prepared", 0.0, ok=True)
 
-    monkeypatch.setattr(stages, "prepare", prepare)
-    assert command.main(["prepare", "--workdir", str(tmp_path / "w")]) == 0
+    monkeypatch.setattr(stages.Rehearsal, "prepare", prepare)
+    assert (
+        command.Action.main(["prepare", "--workdir", str(tmp_path / "w")]) == 0
+    )
     written = json.loads(
         (tmp_path / "w" / "transcript-prepare.json").read_text()
     )
     assert written["passed"] is True
     assert "DEMO PASSED" in capsys.readouterr().out
-    monkeypatch.setattr(command, "run", lambda *a: journal.Transcript())
-    assert command.main(["run", "--workdir", str(tmp_path / "r")]) == 1
+    monkeypatch.setattr(
+        command.Run, "perform", lambda action: journal.Transcript()
+    )
+    assert command.Action.main(["run", "--workdir", str(tmp_path / "r")]) == 1
     assert "DEMO FAILED" in capsys.readouterr().out
     seen = []
 
-    def verify(api, golden_api, workdir, data, metrics_url):
-        seen.append((api, golden_api, metrics_url))
+    def verify(action):
+        seen.append((action.api, action.golden, action.metrics))
         return journal.Transcript()
 
-    monkeypatch.setattr(command, "verify", verify)
+    monkeypatch.setattr(command.Verify, "perform", verify)
     assert (
-        command.main(
+        command.Action.main(
             [
                 "verify",
                 "--workdir",
@@ -573,6 +579,12 @@ def test_main_writes_the_transcript_and_returns_its_verdict(
 
 
 def test_verify_stops_when_the_services_are_not_ready(monkeypatch, tmp_path):
-    monkeypatch.setattr(client, "settle", lambda base: None)
-    log = command.verify("http://a", "http://g", tmp_path, DATA, "http://m")
+    monkeypatch.setattr(client.Endpoint, "settle", lambda endpoint: None)
+    log = command.Verify(
+        api="http://a",
+        golden="http://g",
+        workdir=tmp_path,
+        data=DATA,
+        metrics="http://m",
+    ).perform()
     assert [(s.name, s.ok) for s in log.steps] == [("services ready", False)]

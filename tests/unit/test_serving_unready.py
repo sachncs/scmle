@@ -4,10 +4,10 @@ In the full suite on 68dbe98a two spawned services stayed alive, listening,
 with `/readyz` at 503: the suite ran from a snapshot of the code while the
 child `serve.py` imported the editable install's (different) `scmle`, so the
 bundle the snapshot wrote did not load. A service whose load fails stays
-alive and unready by design (`scmle.serving.runtime`). `stages.serve` then
-waited out the whole readiness timeout and `client.unready` read the live
-process's stderr to its end, which never comes: the test hung until the
-servers were killed by hand. A corrupted bundle reproduces the same state
+alive and unready by design (`scmle.serving.runtime`). `stages.Live.serve`
+then waited out the whole readiness timeout and `client.Child.unready` read
+the live process's stderr to its end, which never comes: the test hung until
+the servers were killed by hand. A corrupted bundle reproduces the same state
 without the snapshot.
 """
 
@@ -20,9 +20,7 @@ from scmle.artifacts import bundle
 from scmle.contracts import errors
 from scmle.deploy import packaging
 from scmle.deploy import parity
-from scmle.rehearsal.demo import client
 from scmle.rehearsal.demo import fixture
-from scmle.rehearsal.demo import journal
 from scmle.rehearsal.demo import stages
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -33,9 +31,9 @@ GOLDEN = ROOT / "deploy" / "local" / "golden"
 # idle machine. The worst load average seen while these tests ran was 150,
 # so the time is scaled once, by 150 / 64, as if every runnable thread
 # shared the cores evenly. A failed load is reported at `/readyz` as soon
-# as the load ends, and `client.halt` waits at most 15 s for a terminated
-# service. Twice their sum is the longest a never-ready service may hold
-# `stages.serve`.
+# as the load ends, and `client.Child.halt` waits at most 15 s for a
+# terminated service. Twice their sum is the longest a never-ready service may hold
+# `stages.Live.serve`.
 STARTUP_SECONDS = 1.27
 MEASURED_LOAD = 64.0
 WORST_LOAD = 150.0
@@ -50,9 +48,9 @@ GUARD_SECONDS = int(fixture.READY_TIMEOUT_SECONDS + FAILFAST_SECONDS)
 
 @pytest.fixture
 def corrupted(tmp_path):
-    golden = parity.handwrite(parity.goldens(GOLDEN).spec)
-    folder = packaging.scaffold(
-        golden, tmp_path / "service", signing_key=fixture.DEMO_SIGNING_KEY
+    golden = parity.Model(spec=parity.Goldens.load(GOLDEN).spec).handwrite()
+    folder = packaging.Service.scaffold(
+        golden, tmp_path / "service", key=fixture.DEMO_SIGNING_KEY
     )
     with (folder / "model" / bundle.MODEL_FILE).open("ab") as handle:
         handle.write(b"tampered")
@@ -61,19 +59,20 @@ def corrupted(tmp_path):
 
 @pytest.mark.timeout(GUARD_SECONDS)
 def test_serve_fails_fast_with_the_reason_of_a_service_never_ready(corrupted):
-    log = journal.Transcript()
-    processes = []
+    live = stages.Live(workdir=corrupted.parent)
+    log = live.transcript
+    processes = live.children
     started = time.monotonic()
     try:
         with pytest.raises(errors.ArtifactError) as caught:
-            stages.serve(log, corrupted, processes)
+            live.serve(corrupted)
     finally:
         for item in processes:
-            client.halt(item)
+            item.halt()
     elapsed = time.monotonic() - started
     assert elapsed < FAILFAST_SECONDS, (
         f"a never-ready service held serve for {elapsed:.1f} s"
     )
     assert "checksum mismatch" in str(caught.value)
     assert log.steps[0].ok is False
-    assert all(item.poll() is not None for item in processes)
+    assert all(item.process.poll() is not None for item in processes)

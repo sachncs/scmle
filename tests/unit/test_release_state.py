@@ -81,7 +81,9 @@ def test_an_observation_refuses_a_tag_and_a_broken_split():
     with pytest.raises(errors.ConfigError):
         support_release.seen(image_digest="repo:latest")
     with pytest.raises(errors.ConfigError):
-        support_release.seen(traffic=(observation.Traffic("a", 60),))
+        support_release.seen(
+            traffic=(observation.Traffic(revision="a", percent=60),)
+        )
 
 
 # ---- release states ----------------------------------------------------
@@ -425,7 +427,11 @@ def test_reconcile_detects_a_seeded_revision_and_digest_disagreement(released):
         provider="memory",
         revision="scmle-staging-serve-00099-zzz",
         image_digest=support_runtime.OTHER,
-        traffic=(observation.Traffic("scmle-staging-serve-00099-zzz", 100),),
+        traffic=(
+            observation.Traffic(
+                revision="scmle-staging-serve-00099-zzz", percent=100
+            ),
+        ),
     )
     found = kinds(release, other)
     assert {"revision_mismatch", "digest_mismatch", "traffic_split"} <= found
@@ -441,8 +447,8 @@ def test_reconcile_detects_partial_traffic_and_unreadiness(released):
         revision=seen.revision,
         image_digest=seen.image_digest,
         traffic=(
-            observation.Traffic(seen.revision, 90),
-            observation.Traffic("other-rev", 10),
+            observation.Traffic(revision=seen.revision, percent=90),
+            observation.Traffic(revision="other-rev", percent=10),
         ),
         ready=False,
     )
@@ -539,13 +545,13 @@ def test_reconcile_command(tmp_path, capsys):
         "--observation",
         str(observed),
     ]
-    assert cli.main(base) == cli.EXIT_OK
+    assert cli.Registry.main(base) == cli.EXIT_OK
     assert json.loads(capsys.readouterr().out)["consistent"] is True
     document = json.loads(observed.read_text())
     document["digests"]["image"] = support_runtime.OTHER
     document["revisions"] = [[document["revision"], support_runtime.OTHER]]
     observed.write_text(json.dumps(document))
-    assert cli.main(base) == cli.EXIT_FAILED
+    assert cli.Registry.main(base) == cli.EXIT_FAILED
     out = json.loads(capsys.readouterr().out)
     assert "digest_mismatch" in {f["kind"] for f in out["findings"]}
     assert seen.revision == document["revision"]
@@ -557,8 +563,11 @@ def test_confirm_waits_and_then_gives_up():
     plane = support_runtime.MemoryPlane(never_settles=True)
     revision = plane.deploy(support_runtime.NEW)
     with pytest.raises(control.UnconfirmedError):
-        control.confirm(
-            plane, control.expecting(revision, support_runtime.NEW, 100), policy
+        plane.confirm(
+            control.Expectation(
+                revision=revision, digest=support_runtime.NEW, percent=100
+            ),
+            policy,
         )
     assert waits == [2, 2]
     with pytest.raises(errors.ConfigError):

@@ -197,7 +197,7 @@ def test_export_and_package_pass_their_options(monkeypatch, tmp_path):
     delivery.Export().execute(parse(delivery.Export, ["b", "--unverified"]))
     assert calls[-1] == ("model.onnx", None, default, True)
     monkeypatch.setattr(
-        delivery.packaging,
+        delivery.packaging.Service,
         "scaffold",
         lambda bundle, output: calls.append(("scaffold", output)) or output,
     )
@@ -219,16 +219,21 @@ def test_serve_hands_the_server_to_the_serving_loop(monkeypatch):
         delivery.bundle.Bundle, "load", lambda path, trusted: model
     )
     monkeypatch.setattr(delivery.server, "Service", Server)
+
+    class Host:
+        def __init__(self, adapter, emitter, loader):
+            self.emitter = emitter
+            self.loader = loader
+
+        def hold(self):
+            events.append(
+                ("hold", self.emitter.path, self.emitter.interval, self.loader)
+            )
+
     monkeypatch.setattr(
-        delivery.runtime, "fetch", lambda path, trusted: ("fetch", trusted)
+        delivery.runtime, "Directory", lambda path, trusted: ("fetch", trusted)
     )
-    monkeypatch.setattr(
-        delivery.runtime,
-        "hold",
-        lambda adapter, monitor, path, interval, fetch: events.append(
-            ("hold", path, interval, fetch)
-        ),
-    )
+    monkeypatch.setattr(delivery.runtime, "Host", Host)
     args = parse(delivery.Serve, ["b", "--drain-seconds", "2"])
     assert (args.host, args.port) == ("127.0.0.1", 8000)
     assert args.signals_interval == delivery.runtime.INTERVAL
@@ -330,10 +335,10 @@ def test_frame_requires_its_inputs():
 
 def test_a_key_file_must_hold_a_key(tmp_path):
     (tmp_path / "k").write_text("  secret \n")
-    assert rollout.Deployment.read(str(tmp_path / "k")) == "secret"
+    assert command.Command.secret(str(tmp_path / "k")) == "secret"
     (tmp_path / "e").write_text(" \n")
     with pytest.raises(errors.ConfigError, match="holds no key"):
-        rollout.Deployment.read(str(tmp_path / "e"))
+        command.Command.secret(str(tmp_path / "e"))
 
 
 class Controller:
@@ -432,7 +437,7 @@ def test_operate_open_maps_a_ledger_fault(monkeypatch):
         rollout.scmle.operations.controller, "Controller", broken
     )
     with pytest.raises(errors.ArtifactError) as caught:
-        rollout.Operation.open("dep")
+        rollout.Control.open("dep")
     assert str(caught.value) == "cannot open the deployment: chain broken"
 
 
@@ -442,7 +447,7 @@ def test_deploy_verify_record_reports_validity(monkeypatch, tmp_path, capsys):
         verify=lambda key: key == "k", digest=lambda: "d"
     )
     monkeypatch.setattr(
-        rollout.scmle.deploy.record, "read", lambda path: record
+        rollout.scmle.deploy.record.Record, "read", lambda path: record
     )
     args = parse(
         rollout.Deployment,
@@ -460,15 +465,20 @@ def test_deploy_gate_blocks_a_refusal_and_writes_an_allowed_record(
     (tmp_path / "key").write_text("k")
     written = []
     decision = types.SimpleNamespace(
-        allowed=False, record="rec", encode=lambda: {"allowed": False}
+        allowed=False,
+        record=types.SimpleNamespace(
+            write=lambda output: written.append((output, "rec"))
+        ),
+        encode=lambda: {"allowed": False},
     )
-    monkeypatch.setattr(rollout.release, "gather", lambda path: path)
-    monkeypatch.setattr(rollout.gate, "admit", lambda c, key: decision)
-    monkeypatch.setattr(rollout.gate, "certify", lambda c, key: decision)
     monkeypatch.setattr(
-        rollout.scmle.deploy.record,
-        "write",
-        lambda output, record: written.append((output, record)),
+        rollout.release.Manifest,
+        "read",
+        lambda path: types.SimpleNamespace(candidate=lambda: path),
+    )
+    monkeypatch.setattr(rollout.gate.Decision, "admit", lambda c, key: decision)
+    monkeypatch.setattr(
+        rollout.gate.Decision, "certify", lambda c, key: decision
     )
     argv = ["gate", "admit", "m.json", "--key-file", str(tmp_path / "key")]
     assert (
@@ -519,14 +529,14 @@ def test_deploy_live_options():
 
 def test_trail_keys_come_from_a_file_or_the_environment(monkeypatch, tmp_path):
     (tmp_path / "keys.json").write_text('{"analyst": "a", "reviewer": 1}')
-    assert governance.Trail.keys(str(tmp_path / "keys.json")) == {
+    assert governance.Seal.keys(str(tmp_path / "keys.json")) == {
         "analyst": "a",
         "reviewer": "1",
     }
     monkeypatch.setenv("SCMLE_SIGNING_KEY", "from-env")
-    assert governance.Trail.keys(None) == {"analyst": "from-env"}
+    assert governance.Seal.keys(None) == {"analyst": "from-env"}
     monkeypatch.delenv("SCMLE_SIGNING_KEY")
-    assert governance.Trail.keys(None) == {"analyst": None}
+    assert governance.Seal.keys(None) == {"analyst": None}
 
 
 def report(ok):

@@ -14,6 +14,7 @@ from sklearn import datasets
 from scmle import cli
 from scmle.artifacts import bundle
 from scmle.artifacts.bundle import tombstone
+from scmle.cli import delivery
 from scmle.deploy import parity
 from scmle.deploy import release_state
 from scmle.governance import registry
@@ -46,7 +47,7 @@ def test_deploy_commands_take_keys_only_as_files():
     """
     deploy = next(
         action.choices["deploy"]
-        for action in vars(cli.build())["_actions"]
+        for action in vars(cli.Registry.build())["_actions"]
         if isinstance(getattr(action, "choices", None), dict)
     )
     named = {option for option in options(deploy) if "key" in option}
@@ -54,10 +55,10 @@ def test_deploy_commands_take_keys_only_as_files():
     assert all(option.endswith("-file") for option in named), named
 
 
-def briefly(adapter, *unused):
-    """Stands in for `runtime.hold`: starts the server, then stops it."""
-    adapter.start()
-    adapter.stop()
+def briefly(host):
+    """Stands in for `Host.hold`: starts the server, then stops it."""
+    host.adapter.start()
+    host.adapter.stop()
 
 
 def test_serve_needs_authentication_beyond_loopback(
@@ -71,16 +72,18 @@ def test_serve_needs_authentication_beyond_loopback(
         if name.startswith("SCMLE_AUTH_"):
             monkeypatch.delenv(name)
     monkeypatch.delenv("SCMLE_ENV", raising=False)
-    monkeypatch.setattr(cli.delivery.runtime, "hold", briefly)
+    monkeypatch.setattr(delivery.runtime.Host, "hold", briefly)
     folder = tmp_path / "bundle"
-    parity.handwrite(parity.goldens(GOLDEN).spec).save(folder)
+    parity.Model(spec=parity.Goldens.load(GOLDEN).spec).handwrite().save(folder)
     command = ["serve", str(folder), "--trusted", "--port", "0"]
     with caplog.at_level(logging.INFO, logger=cli.__name__):
-        exposed = cli.main([*command, "--host", "0.0.0.0"])  # nosec B104
+        exposed = cli.Registry.main([*command, "--host", "0.0.0.0"])  # nosec B104
         assert exposed == cli.EXIT_FAILED
         assert "without authentication" in caplog.text
         assert "serving" not in caplog.text
-        assert cli.main([*command, "--host", "127.0.0.1"]) == cli.EXIT_OK
+        assert (
+            cli.Registry.main([*command, "--host", "127.0.0.1"]) == cli.EXIT_OK
+        )
         assert "serving" in caplog.text
 
 
@@ -134,7 +137,7 @@ def estimation(tmp_path, table, likelihood="gaussian", features=("signal",)):
     out = tmp_path / "out"
     out.mkdir()
     (out / "parameter_estimation.json").write_text("{}", encoding="utf-8")
-    code = cli.main(
+    code = cli.Registry.main(
         [
             "estimate",
             str(data),
@@ -213,7 +216,7 @@ def test_cluster_searches_each_method_and_count_and_writes_a_bundle(tmp_path):
     command = ["cluster", str(data), "--output", str(folder)]
     options = ["--methods", "kmeans", "agglomerative", "--rounds", "2"]
     truth = ["--truth", "group", "--exclude", "name"]
-    assert cli.main([*command, *options, *truth]) == cli.EXIT_OK
+    assert cli.Registry.main([*command, *options, *truth]) == cli.EXIT_OK
     record = json.loads((folder / "clustering.json").read_text("utf-8"))
     tried = {(c["method"], c["clusters"]) for c in record["candidates"]}
     assert tried == {
@@ -233,9 +236,9 @@ def test_cluster_searches_each_method_and_count_and_writes_a_bundle(tmp_path):
     assert record["agreement"]
     assert (folder / "model_manifest.json").is_file()
     # The output must be new or empty, and each count at least 2.
-    assert cli.main([*command, *options]) == cli.EXIT_FAILED
+    assert cli.Registry.main([*command, *options]) == cli.EXIT_FAILED
     small = [*command[:3], str(tmp_path / "other"), "--counts", "1", "2"]
-    assert cli.main(small) != cli.EXIT_OK
+    assert cli.Registry.main(small) != cli.EXIT_OK
 
 
 def test_retire_refuses_a_bundle_and_retires_a_registered_version(
@@ -247,21 +250,21 @@ def test_retire_refuses_a_bundle_and_retires_a_registered_version(
     """
     monkeypatch.setenv("SCMLE_SIGNING_KEY", "cli-doc-retire-key")
     folder = tmp_path / "model"
-    model = parity.handwrite(parity.goldens(GOLDEN).spec)
+    model = parity.Model(spec=parity.Goldens.load(GOLDEN).spec).handwrite()
     model.save(folder)
     address = registry.Store.identify(folder)
     receipts = ["--receipts", str(tmp_path / "receipts")]
     retire = ["retire", str(folder), "--reason", "superseded", *receipts]
-    assert cli.main(retire) == cli.EXIT_OK
+    assert cli.Registry.main(retire) == cli.EXIT_OK
     assert registry.Store.identify(folder) == address
     with pytest.raises(tombstone.RetiredError):
         bundle.Bundle.load(folder, trusted=True)
     rows = tmp_path / "rows.csv"
-    pandas.DataFrame([parity.goldens(GOLDEN).records[0]]).to_csv(
+    pandas.DataFrame([parity.Goldens.load(GOLDEN).records[0]]).to_csv(
         rows, index=False
     )
     predict = ["predict", str(folder), str(rows), "--trusted"]
-    assert cli.main(predict) == cli.EXIT_BLOCKED == 2
+    assert cli.Registry.main(predict) == cli.EXIT_BLOCKED == 2
     (folder / tombstone.FILE).write_text("{", encoding="utf-8")
     with pytest.raises(tombstone.RetiredError):
         bundle.Bundle.load(folder, trusted=True)
@@ -281,7 +284,7 @@ def test_retire_refuses_a_bundle_and_retires_a_registered_version(
         "drift",
         *receipts,
     ]
-    assert cli.main(command) == cli.EXIT_OK
+    assert cli.Registry.main(command) == cli.EXIT_OK
     machine = release_state.Registry(store)
     state = machine.lookup("churn", release.version)
     assert state is release_state.State.RETIRED
@@ -322,7 +325,7 @@ def test_run_estimation_is_kept_beside_selection_and_never_read_by_it(
         "--output-dir",
         str(out),
     ]
-    assert cli.main(command) == cli.EXIT_OK
+    assert cli.Registry.main(command) == cli.EXIT_OK
     # Selection ran with the declaration only: no estimate existed yet and
     # none was handed to it.
     ((declared, written),) = seen
@@ -345,11 +348,11 @@ def test_a_completed_run_is_refused_by_resume_with_exit_one(
     binary_frame.to_csv(data, index=False)
     out = tmp_path / "runs"
     command = ["run", str(data), "--target", "y", "--output-dir", str(out)]
-    assert cli.main([*command, "--budget", "30"]) == cli.EXIT_OK
+    assert cli.Registry.main([*command, "--budget", "30"]) == cli.EXIT_OK
     (run,) = out.glob("run_*")
     caplog.clear()
     with caplog.at_level(logging.INFO, logger=cli.__name__):
-        code = cli.main(["resume", str(run)])
+        code = cli.Registry.main(["resume", str(run)])
     assert code == cli.EXIT_FAILED == 1
     expected = "config error: run already completed; nothing to resume"
     assert expected in caplog.text

@@ -34,22 +34,29 @@ from tests.support_continuous import winning_challenger
 
 def named(name, category, breached, value=0.5, samples=500):
     return signals.Signal(
-        name,
-        category,
-        signals.Status.BREACHED if breached else signals.Status.OK,
-        value,
-        0.2,
-        "max",
-        samples,
+        name=name,
+        category=category,
+        status=signals.Status.BREACHED if breached else signals.Status.OK,
+        value=value,
+        threshold=0.2,
+        direction="max",
+        samples=samples,
     )
 
 
 SPECS = [
     continuous.Indicator(
-        "conversion", "business", "higher", margin=0.0, primary=True
+        name="conversion",
+        kind="business",
+        better="higher",
+        margin=0.0,
+        primary=True,
     ),
-    continuous.Indicator("latency_ms", "operational", "lower", margin=5.0),
+    continuous.Indicator(
+        name="latency_ms", kind="operational", better="lower", margin=5.0
+    ),
 ]
+CARD = continuous.Scorecard(specs=SPECS)
 
 
 def test_the_f13_alarm_escalates_for_investigation_and_trains_nothing(tmp_path):
@@ -100,9 +107,7 @@ def test_a_rejecting_reply_does_not_start_a_retrain(tmp_path):
 
 
 def test_trigger_mode_trains_a_challenger_at_once_and_still_escalates(tmp_path):
-    loop, ev, ignored, called = degraded(
-        tmp_path, policy=continuous.Policy(mode="trigger")
-    )
+    loop, ev, ignored, called = degraded(tmp_path, policy=continuous.Trigger())
     decision = ev.review(loss_signals(0.4))
     assert (
         decision.action == "trigger" and decision.challenger == "challenger-1"
@@ -130,8 +135,7 @@ def test_a_proposal_is_not_repeated_during_the_cooldown(tmp_path):
 
 
 def judge(rows, **options):
-    return continuous.decide(
-        continuous.Policy(**options.pop("policy", {})),
+    return continuous.Policy(**options.pop("policy", {})).decide(
         rows,
         options.pop("alarm", False),
         options.pop("age", None),
@@ -188,15 +192,13 @@ def test_a_held_back_reason_is_recorded_and_nothing_is_escalated(tmp_path):
 
 def test_policy_and_spec_validation():
     with pytest.raises(ValueError):
-        continuous.Policy(mode="auto")
-    with pytest.raises(ValueError):
         continuous.Policy(outcomes=0)
     with pytest.raises(ValueError):
         continuous.Policy(staleness=0)
     with pytest.raises(ValueError):
-        continuous.Indicator("x", "finance", "higher")
+        continuous.Indicator(name="x", kind="finance", better="higher")
     with pytest.raises(ValueError):
-        continuous.Indicator("x", "business", "bigger")
+        continuous.Indicator(name="x", kind="business", better="bigger")
 
 
 # ---- feeding -----------------------------------------------------------
@@ -241,14 +243,15 @@ def test_datasets_are_versioned_by_content_and_preserved(tmp_path):
     assert version != other["facts"]["dataset_version"]
     saved = tmp_path / "ops" / continuous.DATASET_DIRECTORY
     assert len(list(saved.iterdir())) == 2
-    reloaded = continuous.load(tmp_path / "ops", version)
-    assert continuous.stamp(reloaded) == version
+    reloaded = continuous.Dataset.load(tmp_path / "ops", version)
+    assert reloaded.stamp() == version
     path = saved / (version.replace(":", "-") + ".csv")
     path.write_text(path.read_text().replace("basic", "other", 1))
     with pytest.raises(ValueError, match="has changed"):
-        continuous.load(tmp_path / "ops", version)
+        continuous.Dataset.load(tmp_path / "ops", version)
     shuffled = frame.sample(frac=1.0, random_state=1)[list(frame.columns)[::-1]]
-    assert continuous.stamp(shuffled.reset_index(drop=True)) != version
+    moved = continuous.Dataset(frame=shuffled.reset_index(drop=True))
+    assert moved.stamp() != version
     assert len(ev.history.rows()) == 3
 
 
@@ -406,7 +409,7 @@ def periods(seed=0, n=300, shift_conv=0.0, shift_latency=0.0):
 
 def test_a_clear_gain_is_reported_with_its_interval_not_a_point():
     before, after = periods(shift_conv=0.12)
-    result = continuous.reassess(SPECS, before, after)
+    result = CARD.reassess(before, after)
     assert result["overall"] == "helped"
     conversion = result["metrics"][0]
     low, high = conversion["interval"]
@@ -417,32 +420,31 @@ def test_a_clear_gain_is_reported_with_its_interval_not_a_point():
 
 def test_a_regression_in_any_selected_metric_is_harm():
     before, after = periods(shift_conv=0.12, shift_latency=40.0)
-    result = continuous.reassess(SPECS, before, after)
+    result = CARD.reassess(before, after)
     assert result["overall"] == "harmed"
     assert result["metrics"][1]["verdict"] == "worse"
 
 
 def test_no_change_and_small_samples_are_inconclusive_not_helped():
     before, after = periods(seed=5)
-    assert continuous.reassess(SPECS, before, after)["overall"] == (
-        "inconclusive"
-    )
+    assert CARD.reassess(before, after)["overall"] == ("inconclusive")
     before, after = periods(n=10, shift_conv=0.5)
-    small = continuous.reassess(SPECS, before, after)
+    small = CARD.reassess(before, after)
     assert small["overall"] == "inconclusive"
     assert small["metrics"][0]["interval"] is None
 
 
 def test_the_check_is_deterministic_and_validates_inputs(tmp_path):
     before, after = periods(shift_conv=0.1)
-    first = continuous.reassess(SPECS, before, after, seed=4)
-    assert first == continuous.reassess(SPECS, before, after, seed=4)
+    seeded = continuous.Scorecard(specs=SPECS, seed=4)
+    first = seeded.reassess(before, after)
+    assert first == seeded.reassess(before, after)
     with pytest.raises(ValueError):
-        continuous.reassess([], before, after)
+        continuous.Scorecard(specs=[]).reassess(before, after)
     with pytest.raises(ValueError):
-        continuous.reassess(SPECS, {"conversion": [1.0]}, after)
+        CARD.reassess({"conversion": [1.0]}, after)
     ev = evaluation(tmp_path, make_loop(tmp_path))
-    recorded = ev.followup(SPECS, before, after)
+    recorded = ev.followup(CARD, before, after)
     assert (
         recorded["overall"]
         == ev.history.select("post_promotion_check")[0]["facts"]["overall"]
@@ -454,19 +456,20 @@ def test_the_check_is_deterministic_and_validates_inputs(tmp_path):
 
 def test_holdback_assignment_is_deterministic_and_hits_its_fraction():
     ids = [f"user-{k}" for k in range(20000)]
-    first = continuous.reserve(ids, 0.1, "release-7")
-    assert (first == continuous.reserve(ids, 0.1, "release-7")).all()
+    seventh = continuous.Holdback(fraction=0.1, salt="release-7")
+    first = seventh.reserve(ids)
+    assert (first == seventh.reserve(ids)).all()
     assert abs(first.mean() - 0.1) < 0.01
-    other = continuous.reserve(ids, 0.1, "release-8")
+    other = continuous.Holdback(fraction=0.1, salt="release-8").reserve(ids)
     assert (first != other).any()
     # a unit's side does not depend on the other units in the call
-    assert first[17] == continuous.reserve(ids[17:18], 0.1, "release-7")[0]
+    assert first[17] == seventh.reserve(ids[17:18])[0]
 
 
 def test_holdback_assignment_rejects_a_fraction_outside_the_open_unit_interval():
     for bad in (0.0, 1.0, -0.2, 1.5):
         with pytest.raises(ValueError):
-            continuous.reserve(["a"], bad, "s")
+            continuous.Holdback(fraction=bad, salt="s")
 
 
 def test_a_concurrent_holdback_attributes_the_change_to_the_model():
@@ -479,7 +482,7 @@ def test_a_concurrent_holdback_attributes_the_change_to_the_model():
         "conversion": rng.binomial(1, 0.25, 3600).astype(float),
         "latency_ms": rng.normal(120, 20, 3600),
     }
-    result = continuous.check(SPECS, holdback, promoted, expected_fraction=0.1)
+    result = CARD.check(holdback, promoted, fraction=0.1)
     assert result["overall"] == "helped"
     assert result["design"] == "concurrent_holdback"
     assert "attributable" in result["statement"]
@@ -498,7 +501,7 @@ def test_a_holdback_of_the_wrong_size_is_flagged_and_blocks_a_helped_verdict():
         "conversion": rng.binomial(1, 0.30, 3900).astype(float),
         "latency_ms": rng.normal(120, 20, 3900),
     }
-    result = continuous.check(SPECS, holdback, promoted, expected_fraction=0.2)
+    result = CARD.check(holdback, promoted, fraction=0.2)
     assert result["ratio_check"]["flag"] is True
     assert result["overall"] == "inconclusive"
     assert "assignment" in result["statement"]
