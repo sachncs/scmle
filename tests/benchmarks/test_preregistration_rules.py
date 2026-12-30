@@ -32,8 +32,8 @@ from tests.benchmarks import test_evidence_reading
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FOLDER = ROOT / "docs" / "preregistration"
-# Claims registered: C1 to C15 (plan section 1a).
-CLAIMS = 15
+# Claims registered: C1 to C15 (plan section 1a), C16 to C20 (plan/responsible_ml_plan.md section 4).
+CLAIMS = 20
 SOURCES = ("benchmarks", "scmle", "scripts", "tests")
 # The four Clopper-Pearson rows decided on the acceptance split in stage D.
 STAGE = {
@@ -86,7 +86,9 @@ def test_registrations_are_not_kept_under_plan():
         subprocess.run(
             ["git", "check-ignore", "-q", "plan/"], cwd=ROOT, check=True
         )
-    assert len(list(FOLDER.glob("c*.md"))) == len(claims()) == CLAIMS
+    assert len(list(FOLDER.glob("c*.md"))) == CLAIMS
+    # The scorecard reads C1 to C15; C16 to C20 are registered before they are rows.
+    assert len(claims()) <= CLAIMS
 
 
 def test_the_index_rows_match_the_scorecard_and_the_files():

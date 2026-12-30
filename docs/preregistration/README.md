@@ -79,3 +79,9 @@ C15 One error budget for the lifecycle, [c15.md](c15.md), is not a scorecard row
   planned size (plan section 6).
 - **Raw results** are committed next to the summary, as each module's
   `<module>.json` already is.
+
+- C16 Fairness defects detected and mitigated is registered in [c16.md](c16.md); not a scorecard row yet; evidence module `benchmarks/evidence/equity/`; not measured.
+- C17 Adversarial and corruption robustness defects detected is registered in [c17.md](c17.md); not a scorecard row yet; evidence module `benchmarks/evidence/attacks/`; not measured.
+- C18 Privacy leakage detected is registered in [c18.md](c18.md); not a scorecard row yet; evidence module `benchmarks/evidence/privacy/`; not measured.
+- C19 Explanations pass sanity and faithfulness checks is registered in [c19.md](c19.md); not a scorecard row yet; evidence module `benchmarks/evidence/explanations/`; not measured.
+- C20 Holistic coverage, no silent cell and a reconciled card, is registered in [c20.md](c20.md); not a scorecard row yet; evidence module `benchmarks/evidence/holistic/`; not measured.
