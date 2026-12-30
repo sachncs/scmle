@@ -19,6 +19,7 @@ should be the nominal level used here.
 
 from collections.abc import Mapping
 from collections.abc import Sequence
+import logging
 from typing import Any
 
 import numpy
@@ -26,7 +27,9 @@ import pandas
 
 from scmle.contracts import errors
 from scmle.governance import deployment_ledger
-import scmle.governance.loop
+import scmle.governance.loop.cycle
+
+logger = logging.getLogger(__name__)
 
 SOURCE = "uncertainty_feed"
 
@@ -43,7 +46,7 @@ class Feed:
 
     def __init__(
         self,
-        loop: scmle.governance.loop.Loop,
+        loop: scmle.governance.loop.cycle.Loop,
         bundle: Any,
         nominal: float = 0.9,
     ) -> None:
@@ -56,9 +59,10 @@ class Feed:
                 the open interval (0, 1).
 
         Raises:
-            ValueError: If `nominal` is not strictly between 0 and 1.
+            InputError: If `nominal` is not strictly between 0 and 1.
         """
         if not 0.0 < nominal < 1.0:
+            logger.debug("refused nominal outside (0, 1)")
             raise errors.InputError("nominal must lie strictly between 0 and 1")
         self.loop = loop
         self.bundle = bundle
@@ -90,9 +94,12 @@ class Feed:
             The loop's outcome for the batch, as returned by `Loop.observe`.
 
         Raises:
-            ValueError: If there is not one case id per row.
+            InputError: If there is not one case id per row.
         """
         if len(case_ids) != len(features):
+            logger.debug(
+                "refused %d case ids for %d rows", len(case_ids), len(features)
+            )
             raise errors.InputError("one case id per row")
         found = self.bundle.sets(features, self.nominal)
         sizes = [max(len(item), 1) for item in found]
@@ -142,6 +149,7 @@ class Feed:
         """
         unknown = sorted(str(i) for i in labels if str(i) not in self.sets)
         if unknown:
+            logger.debug("refused labels for %d unserved cases", len(unknown))
             raise errors.ScmleError(
                 f"labels for cases this feed did not serve: {unknown[:3]}"
             )
@@ -160,6 +168,12 @@ class Feed:
                 "nominal": self.nominal,
                 "gates_retrain": False,
             },
+        )
+        logger.info(
+            "fed %d matured cases with %d coverage violations at nominal %.3f",
+            len(covered),
+            violations,
+            self.nominal,
         )
         self.loop.mature(dict(losses), covered=covered)
         return violations
