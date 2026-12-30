@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 from typing import NoReturn
 
 from scmle.contracts import errors
@@ -10,20 +11,22 @@ from scmle.data.readers import incremental
 import scmle.governance.reliability
 from scmle.rehearsal.local_faults import workspace
 
-
-def unreachable() -> NoReturn:
-    """Fails like a connector that cannot reach its destination.
-
-    Raises:
-        OSError: Always.
-    """
-    raise OSError("controlled connector failure")
+logger = logging.getLogger(__name__)
 
 
 class Interruptions(workspace.Workspace):
     """Process death, a stale checkpoint, worker loss, timeout and retries."""
 
     __slots__ = ()
+
+    @staticmethod
+    def unreachable() -> NoReturn:
+        """Fails like a connector that cannot reach its destination.
+
+        Raises:
+            OSError: Always.
+        """
+        raise OSError("controlled connector failure")
 
     def kill(
         self,
@@ -210,7 +213,7 @@ class Interruptions(workspace.Workspace):
         for attempt in range(3):
             attempts = attempt + 1
             try:
-                unreachable()
+                self.unreachable()
             except OSError:
                 # handled: simulated connector failures counted in retry_history
                 # attempts

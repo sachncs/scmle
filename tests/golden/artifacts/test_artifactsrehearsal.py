@@ -75,17 +75,20 @@ class TestLocalFaults:
             {
                 "artifact": [made.kind, json.loads(made.content)],
                 "written": (tmp_path / "w" / "r.json").read_text(),
-                "unreachable": golden.outcome(interruptions.unreachable),
+                "unreachable": golden.outcome(
+                    interruptions.Interruptions.unreachable
+                ),
                 "cap": [
-                    resources.cap(b"x"),
+                    resources.Resources.cap(b"x"),
                     golden.outcome(
-                        resources.cap, b"x" * (resources.DISK_BUDGET_BYTES + 1)
+                        resources.Resources.cap,
+                        b"x" * (resources.DISK_BUDGET_BYTES + 1),
                     ),
                 ],
                 "ration": [
-                    resources.ration(bytearray(1)),
+                    resources.Resources.ration(bytearray(1)),
                     golden.outcome(
-                        resources.ration,
+                        resources.Resources.ration,
                         bytearray(resources.MEMORY_BUDGET_BYTES + 1),
                     ),
                 ],

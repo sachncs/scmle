@@ -2,13 +2,17 @@
 
 import dataclasses
 import json
+import logging
 import pathlib
 import subprocess  # nosec B404 - bounded child process is the fault target.
 import sys
 from typing import Any
 
+from scmle import durability
 from scmle.contracts import reliability
 import scmle.governance.reliability
+
+logger = logging.getLogger(__name__)
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -26,7 +30,7 @@ class Workspace:
     def artifact(
         self,
         scenario: reliability.Contingency,
-        evidence_type: str,
+        kind: str,
         observation: str,
         details: dict[str, Any],
     ) -> scmle.governance.reliability.Emission:
@@ -37,7 +41,7 @@ class Workspace:
 
         Args:
             scenario: The scenario the evidence belongs to.
-            evidence_type: The kind of evidence.
+            kind: The kind of evidence.
             observation: What was observed.
             details: Facts recorded with the observation; they must be JSON
                 serializable.
@@ -50,7 +54,7 @@ class Workspace:
         content = json.dumps(
             {
                 "scenario": scenario.value,
-                "evidence_type": evidence_type,
+                "evidence_type": kind,
                 "observation": observation,
                 "details": details,
             },
@@ -59,7 +63,7 @@ class Workspace:
             sort_keys=True,
         ).encode("utf-8")
         return scmle.governance.reliability.Emission(
-            kind=evidence_type,
+            kind=kind,
             content=content,
             outcome=reliability.Outcome.SAFE_OUTCOME_OBSERVED,
             observation=observation,
@@ -72,7 +76,7 @@ class Workspace:
             path: The destination file.
             record: The content, written as compact sorted JSON.
         """
-        scmle.governance.reliability.Harness.write(
+        durability.disk.write(
             path,
             json.dumps(
                 record,
@@ -108,6 +112,7 @@ class Workspace:
                 child.terminate()
                 child.wait(timeout=2)
                 terminated = True
+                logger.debug("terminated the rehearsal child %d", child.pid)
             return terminated, child.returncode
         finally:
             if child.poll() is None:

@@ -3,13 +3,17 @@
 import errno
 import hashlib
 import hmac
+import logging
 import os
 import pathlib
 import tempfile
 
+from scmle import durability
 from scmle.contracts import reliability
 import scmle.governance.reliability
 from scmle.rehearsal.local_faults import workspace
+
+logger = logging.getLogger(__name__)
 
 DISK_BUDGET_BYTES = 8  # the fixed budget a disk-full payload exceeds
 MEMORY_BUDGET_BYTES = 1024  # the fixed budget the memory fault exceeds
@@ -19,36 +23,36 @@ OBSERVED_DEPENDENCY: str = (
 )
 
 
-def cap(payload: bytes) -> None:
-    """Refuses a payload larger than the fixed disk budget, as a full disk.
-
-    Args:
-        payload: The bytes about to be written.
-
-    Raises:
-        OSError: With ENOSPC if the payload exceeds `DISK_BUDGET_BYTES`.
-    """
-    if len(payload) > DISK_BUDGET_BYTES:
-        raise OSError(errno.ENOSPC, "controlled capacity exhausted")
-
-
-def ration(allocation: bytearray) -> None:
-    """Refuses an allocation larger than the fixed memory budget.
-
-    Args:
-        allocation: The bytes held so far.
-
-    Raises:
-        MemoryError: If the allocation exceeds `MEMORY_BUDGET_BYTES`.
-    """
-    if len(allocation) > MEMORY_BUDGET_BYTES:
-        raise MemoryError("controlled memory budget exhausted")
-
-
 class Resources(workspace.Workspace):
     """A full disk, a corrupt artifact, memory, partial writes, dependencies."""
 
     __slots__ = ()
+
+    @staticmethod
+    def cap(payload: bytes) -> None:
+        """Refuses a payload larger than the fixed disk budget, as a full disk.
+
+        Args:
+            payload: The bytes about to be written.
+
+        Raises:
+            OSError: With ENOSPC if the payload exceeds `DISK_BUDGET_BYTES`.
+        """
+        if len(payload) > DISK_BUDGET_BYTES:
+            raise OSError(errno.ENOSPC, "controlled capacity exhausted")
+
+    @staticmethod
+    def ration(allocation: bytearray) -> None:
+        """Refuses an allocation larger than the fixed memory budget.
+
+        Args:
+            allocation: The bytes held so far.
+
+        Raises:
+            MemoryError: If the allocation exceeds `MEMORY_BUDGET_BYTES`.
+        """
+        if len(allocation) > MEMORY_BUDGET_BYTES:
+            raise MemoryError("controlled memory budget exhausted")
 
     def fill(
         self,
@@ -72,7 +76,7 @@ class Resources(workspace.Workspace):
         payload = b"x" * 32
         rejected = False
         try:
-            cap(payload)
+            self.cap(payload)
             destination.write_bytes(payload)
         except OSError as error:
             # handled: simulated ENOSPC recorded in disk_capacity_exhaustion
@@ -114,17 +118,15 @@ class Resources(workspace.Workspace):
             record.
         """
         scenario = reliability.Contingency.CORRUPT_ARTIFACT
-        artifact_path = self.root / "artifact.bin"
-        quarantine_path = self.root / "quarantine-artifact.bin"
-        scmle.governance.reliability.Harness.write(
-            artifact_path, b"valid-artifact"
-        )
-        expected = hashlib.sha256(artifact_path.read_bytes()).hexdigest()
-        artifact_path.write_bytes(b"corrupted-artifact")
-        actual = hashlib.sha256(artifact_path.read_bytes()).hexdigest()
+        source = self.root / "artifact.bin"
+        quarantine = self.root / "quarantine-artifact.bin"
+        durability.disk.write(source, b"valid-artifact")
+        expected = hashlib.sha256(source.read_bytes()).hexdigest()
+        source.write_bytes(b"corrupted-artifact")
+        actual = hashlib.sha256(source.read_bytes()).hexdigest()
         mismatch = not hmac.compare_digest(expected, actual)
         if mismatch:
-            artifact_path.replace(quarantine_path)
+            source.replace(quarantine)
         return (
             self.artifact(
                 scenario,
@@ -142,7 +144,7 @@ class Resources(workspace.Workspace):
                 scenario,
                 "quarantine_record",
                 "changed artifact was removed from the public path",
-                {"quarantined": quarantine_path.exists()},
+                {"quarantined": quarantine.exists()},
             ),
         )
 
@@ -167,10 +169,9 @@ class Resources(workspace.Workspace):
         allocation = bytearray()
         rejected = False
         try:
-            for value in range(9):
+            while len(allocation) < 9 * 256:
                 allocation.extend(b"x" * 256)
-                ration(allocation)
-                del value
+                self.ration(allocation)
         except MemoryError:
             # handled: simulated MemoryError recorded in memory_pressure
             # evidence
@@ -211,29 +212,29 @@ class Resources(workspace.Workspace):
             the public path existed) and artifact integrity.
         """
         scenario = reliability.Contingency.PARTIAL_WRITE
-        public_path = self.root / "partial-public.json"
-        descriptor, temporary_name = tempfile.mkstemp(dir=self.root)
+        public = self.root / "partial-public.json"
+        descriptor, temporary = tempfile.mkstemp(dir=self.root)
         try:
             with os.fdopen(descriptor, "wb") as handle:
                 handle.write(b"partial")
                 handle.flush()
                 os.fsync(handle.fileno())
-            public_exists = public_path.exists()
-            temporary_exists = pathlib.Path(temporary_name).exists()
+            exposed = public.exists()
+            lingering = pathlib.Path(temporary).exists()
         finally:
-            pathlib.Path(temporary_name).unlink(missing_ok=True)
+            pathlib.Path(temporary).unlink(missing_ok=True)
         return (
             self.artifact(
                 scenario,
                 "write_interruption",
                 "temporary write ended before publication",
-                {"temporary_exists": temporary_exists},
+                {"temporary_exists": lingering},
             ),
             self.artifact(
                 scenario,
                 "atomicity_check",
                 "public destination remained absent",
-                {"public_exists": public_exists},
+                {"public_exists": exposed},
             ),
             self.artifact(
                 scenario,

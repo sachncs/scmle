@@ -1,5 +1,6 @@
 """The executor that dispatches each fault scenario to its handler."""
 
+import logging
 from typing import TYPE_CHECKING
 
 from scmle.contracts import errors
@@ -11,6 +12,8 @@ from scmle.rehearsal.local_faults import resources
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+logger = logging.getLogger(__name__)
 
 
 class Executor(
@@ -46,24 +49,25 @@ class Executor(
             Callable[[], tuple[scmle.governance.reliability.Emission, ...]],
         ] = {
             reliability.Contingency.PROCESS_DEATH: self.kill,
-            reliability.Contingency.STALE_CHECKPOINT: (self.rebind),
+            reliability.Contingency.STALE_CHECKPOINT: self.rebind,
             reliability.Contingency.DISK_FULL: self.fill,
-            reliability.Contingency.CORRUPT_ARTIFACT: (self.corrupt),
+            reliability.Contingency.CORRUPT_ARTIFACT: self.corrupt,
             reliability.Contingency.WORKER_LOSS: self.lose,
             reliability.Contingency.TIMEOUT: self.expire,
-            reliability.Contingency.MEMORY_EXHAUSTION: (self.starve),
+            reliability.Contingency.MEMORY_EXHAUSTION: self.starve,
             reliability.Contingency.PARTIAL_WRITE: self.truncate,
-            reliability.Contingency.DEPENDENCY_MISMATCH: (self.mismatch),
-            reliability.Contingency.INVALID_SIGNATURE: (self.forge),
-            reliability.Contingency.RETRY_EXHAUSTION: (self.exhaust),
-            reliability.Contingency.DUPLICATE_EVENT: (self.duplicate),
-            reliability.Contingency.INCOMPLETE_LINEAGE: (self.orphan),
-            reliability.Contingency.REJECTED_APPROVAL: (self.reject),
-            reliability.Contingency.CHANGED_SNAPSHOT: (self.mutate),
+            reliability.Contingency.DEPENDENCY_MISMATCH: self.mismatch,
+            reliability.Contingency.INVALID_SIGNATURE: self.forge,
+            reliability.Contingency.RETRY_EXHAUSTION: self.exhaust,
+            reliability.Contingency.DUPLICATE_EVENT: self.duplicate,
+            reliability.Contingency.INCOMPLETE_LINEAGE: self.orphan,
+            reliability.Contingency.REJECTED_APPROVAL: self.reject,
+            reliability.Contingency.CHANGED_SNAPSHOT: self.mutate,
         }
         try:
             artifacts = handlers[scenario]()
         except Exception as error:
+            logger.exception("local fault scenario %s failed", scenario.value)
             raise errors.ReliabilityError(
                 f"local fault scenario failed: {scenario.value}"
             ) from error
@@ -74,8 +78,17 @@ class Executor(
         )
         names = tuple(item.kind for item in artifacts)
         if set(names) != set(expected) or len(names) != len(set(names)):
+            logger.error(
+                "scenario %s returned evidence other than its plan",
+                scenario.value,
+            )
             raise errors.ReliabilityError(
                 f"scenario {scenario.value} returned evidence {names}; "
                 f"expected {expected}"
             )
+        logger.info(
+            "rehearsed scenario %s with %d artifacts",
+            scenario.value,
+            len(artifacts),
+        )
         return artifacts

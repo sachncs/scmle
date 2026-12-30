@@ -1,6 +1,7 @@
 """Scenarios that break provenance: signatures, events, lineage, approvals."""
 
 import dataclasses
+import logging
 
 from scmle.contracts import errors
 from scmle.contracts import lineage
@@ -11,6 +12,8 @@ from scmle.governance import attestation
 import scmle.governance.registry
 import scmle.governance.reliability
 from scmle.rehearsal.local_faults import workspace
+
+logger = logging.getLogger(__name__)
 
 
 class Provenance(workspace.Workspace):
@@ -88,15 +91,10 @@ class Provenance(workspace.Workspace):
             occurred="2026-10-20T10:00:00+00:00",
             payload={"value": 1},
         )
-        accepted: list[str] = []
-
-        def accept(
-            events: tuple[incremental.Event, ...],
-        ) -> None:
-            accepted.extend(item.identifier for item in events)
-
-        first = ledger.finalize((event,), accept)
-        second = ledger.finalize((event,), accept)
+        received: list[incremental.Event] = []
+        first = ledger.finalize((event,), received.extend)
+        second = ledger.finalize((event,), received.extend)
+        accepted = [item.identifier for item in received]
         return (
             self.artifact(
                 scenario,

@@ -70,7 +70,7 @@ def test_halt_terminates_a_sleeping_child(tmp_path):
 
 def test_unreachable_always_fails_like_a_connector():
     with pytest.raises(OSError, match="controlled connector failure"):
-        interruptions.unreachable()
+        interruptions.Interruptions.unreachable()
 
 
 def test_process_death_keeps_the_checkpoint(runner):
@@ -147,16 +147,16 @@ def test_resource_budgets_are_the_documented_constants():
 
 
 def test_cap_refuses_only_a_payload_over_the_disk_budget():
-    resources.cap(b"x" * 8)
+    resources.Resources.cap(b"x" * 8)
     with pytest.raises(OSError) as caught:
-        resources.cap(b"x" * 9)
+        resources.Resources.cap(b"x" * 9)
     assert caught.value.errno == errno.ENOSPC
 
 
 def test_ration_refuses_only_an_allocation_over_the_budget():
-    resources.ration(bytearray(1024))
+    resources.Resources.ration(bytearray(1024))
     with pytest.raises(MemoryError, match="memory budget exhausted"):
-        resources.ration(bytearray(1025))
+        resources.Resources.ration(bytearray(1025))
 
 
 def test_a_full_disk_publishes_nothing(runner):
