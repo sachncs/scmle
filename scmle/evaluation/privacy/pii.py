@@ -1,0 +1,609 @@
+"""Personal data in what a model reads and writes, and subgroup leakage.
+
+`Scan` (G20) looks for personal data in every string cell of the feature
+columns (development and evaluation rows), in the column names and in the
+model's outputs, with in-house recognizers (`Recognizer`: e-mail, phone,
+US social security and Luhn-valid card numbers, IBANs, IPv4 addresses).
+presidio_analyzer is used as well when it is importable (an optional
+extra, plan decision L5); without it the report says so. It also flags
+near-unique identifier columns, a structural sign of a direct identifier
+(plan/research/ml_testing.md section 2.7, G20). Raw rows and secrets in
+artifacts are the business of `scmle.security.leaks`, whose `Frame` reads
+the string cells here.
+
+`Disparity` (G22) asks whether membership leakage is worse for some
+sensitive group; the plan places it beside the PII scan as the second
+per-person exposure check of the default suite.
+"""
+
+import abc
+import dataclasses
+import functools
+import importlib.util
+import logging
+import re
+from typing import Any
+from typing import ClassVar
+
+import numpy
+import pandas
+
+from scmle.contracts import records
+from scmle.evaluation import diagnostics
+from scmle.evaluation.holistic import probe
+from scmle.evaluation.holistic import verdict
+from scmle.evaluation.privacy import membership
+from scmle.security import leaks
+
+logger = logging.getLogger(__name__)
+
+
+class Recognizer(abc.ABC):
+    """One kind of personal value, found by a pattern and a check.
+
+    A subclass that declares `label` registers in `kinds`.
+
+    Attributes:
+        label: The kind's name in reports.
+        pattern: Candidate matches.
+        kinds: Every registered recognizer class.
+    """
+
+    label: ClassVar[str]
+    pattern: ClassVar[re.Pattern[str]]
+    kinds: ClassVar[list[type["Recognizer"]]] = []
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a subclass that declares `label`.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        if "label" in vars(cls):
+            Recognizer.kinds.append(cls)
+
+    def found(self, text: str) -> bool:
+        """Whether the text holds a value of this kind.
+
+        Args:
+            text: One cell or name.
+
+        Returns:
+            True when a candidate match passes `valid`.
+        """
+        return any(self.valid(m.group()) for m in self.pattern.finditer(text))
+
+    @abc.abstractmethod
+    def valid(self, match: str) -> bool:
+        """Whether a candidate match is a real value of the kind.
+
+        Args:
+            match: The matched text.
+
+        Returns:
+            True when it passes the kind's check.
+        """
+
+
+class Email(Recognizer):
+    """An e-mail address: local part, @, a dotted domain."""
+
+    label = "email"
+    pattern = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
+    def valid(self, match: str) -> bool:
+        """Whether the domain ends in a letter label of two or more.
+
+        Args:
+            match: The matched text.
+
+        Returns:
+            True for a plausible top-level domain.
+        """
+        return (
+            re.fullmatch(r"[A-Za-z]{2,}", match.rsplit(".", 1)[-1]) is not None
+        )
+
+
+class Phone(Recognizer):
+    """A phone number: optional country code, then 10 to 13 digits."""
+
+    label = "phone"
+    pattern = re.compile(r"(?<!\w)\+?\d[\d ().-]{8,17}\d(?!\w)")
+
+    decimal: ClassVar[re.Pattern[str]] = re.compile(r"\d+\.\d+")
+    date: ClassVar[re.Pattern[str]] = re.compile(r"\d{4}-\d{2}-\d{2}\b")
+
+    def valid(self, match: str) -> bool:
+        """Whether the match holds 10 to 13 digits and a separator or +.
+
+        Args:
+            match: The matched text.
+
+        Returns:
+            True for a formatted phone number; False for a bare run of
+            digits (an identifier, which the near-unique check catches
+            instead), a decimal number or an ISO date with a time.
+        """
+        digits = sum(c.isdigit() for c in match)
+        formatted = match.startswith("+") or any(c in match for c in " ().-")
+        number = self.decimal.fullmatch(match) is not None
+        dated = self.date.match(match) is not None
+        return 10 <= digits <= 13 and formatted and not number and not dated  # noqa: PLR2004 -- E.164 lengths
+
+
+class Ssn(Recognizer):
+    """A US social security number written AAA-GG-SSSS."""
+
+    label = "ssn"
+    pattern = re.compile(r"(?<!\d)(\d{3})-(\d{2})-(\d{4})(?!\d)")
+
+    def valid(self, match: str) -> bool:
+        """Whether the number avoids the never-issued ranges.
+
+        Args:
+            match: The matched text.
+
+        Returns:
+            False for area 000, 666 or 900-999, group 00 or serial 0000.
+        """
+        area, group, serial = match.split("-")
+        return (
+            area not in ("000", "666")
+            and not area.startswith("9")
+            and group != "00"
+            and serial != "0000"
+        )
+
+
+class Card(Recognizer):
+    """A payment card number: 13 to 19 digits passing the Luhn check."""
+
+    label = "card"
+    pattern = re.compile(r"(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)")
+
+    def valid(self, match: str) -> bool:
+        """Whether the digits pass the Luhn checksum.
+
+        Args:
+            match: The matched text.
+
+        Returns:
+            True when the Luhn sum is divisible by ten.
+        """
+        digits = [int(c) for c in match if c.isdigit()][::-1]
+        total = sum(digits[0::2])
+        total += sum(sum(divmod(2 * d, 10)) for d in digits[1::2])
+        return total % 10 == 0
+
+
+class Iban(Recognizer):
+    """An IBAN: country, check digits and up to 30 characters, mod 97."""
+
+    label = "iban"
+    pattern = re.compile(r"(?<!\w)[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}(?!\w)")
+
+    def valid(self, match: str) -> bool:
+        """Whether the IBAN passes the ISO 13616 mod-97 check.
+
+        Args:
+            match: The matched text.
+
+        Returns:
+            True when the rearranged number is 1 modulo 97.
+        """
+        packed = match.replace(" ", "")
+        moved = packed[4:] + packed[:4]
+        number = "".join(str(int(c, 36)) for c in moved)
+        return int(number) % 97 == 1
+
+
+class Address(Recognizer):
+    """An IPv4 address, four octets of at most 255."""
+
+    label = "ip"
+    pattern = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
+
+    def valid(self, match: str) -> bool:
+        """Whether every octet is at most 255.
+
+        Args:
+            match: The matched text.
+
+        Returns:
+            True for a well-formed address.
+        """
+        return all(int(part) <= 255 for part in match.split("."))  # noqa: PLR2004 -- octet range
+
+
+class Presidio:
+    """presidio_analyzer's recognizers, when the optional extra is present.
+
+    Attributes:
+        engine: The presidio AnalyzerEngine.
+        label: The kind's name in reports.
+    """
+
+    label: ClassVar[str] = "presidio"
+
+    def __init__(self, engine: Any) -> None:
+        """Wraps an analyzer engine.
+
+        Args:
+            engine: A presidio AnalyzerEngine.
+        """
+        self.engine = engine
+
+    @classmethod
+    def load(cls) -> "Presidio | None":
+        """The analyzer, None when presidio_analyzer is not importable.
+
+        Returns:
+            The wrapper, or None.
+        """
+        if importlib.util.find_spec("presidio_analyzer") is None:
+            return None
+        analyzer = importlib.import_module("presidio_analyzer")
+        return cls(analyzer.AnalyzerEngine())
+
+    def found(self, text: str) -> bool:
+        """Whether presidio finds any entity in the text.
+
+        Args:
+            text: One cell or name.
+
+        Returns:
+            True when presidio reports a result.
+        """
+        return bool(self.engine.analyze(text=text, language="en"))
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Hits:
+    """What the recognizers found in one scanned unit.
+
+    Attributes:
+        unit: The column name, "names" or "outputs".
+        cells: Strings scanned.
+        hits: Strings holding at least one personal value.
+        kinds: Strings holding each kind, by label (only kinds found).
+    """
+
+    unit: str
+    cells: int
+    hits: int
+    kinds: dict[str, int]
+
+    def encode(self) -> records.Layout:
+        """The JSON mapping of the counts (no cell values).
+
+        Returns:
+            Every field.
+        """
+        return {
+            "unit": self.unit,
+            "cells": self.cells,
+            "hits": self.hits,
+            "kinds": dict(self.kinds),
+        }
+
+
+class Scan(probe.Probe):
+    """G20: personal data in feature columns, names and outputs.
+
+    Every string cell of each column (development and evaluation rows, a
+    seeded sample of at most `cells`), the column names, and the model's
+    outputs on the evaluation rows when they are strings, are checked by
+    every recognizer. Each unit's hit rate gets a Clopper-Pearson interval
+    at a Bonferroni-adjusted level over the units (the first step of Holm,
+    so the family's false alarms stay at `alpha`), and the worst unit is
+    held to `pii`. A text or categorical column whose values are almost
+    all distinct, or an integer column that is a near-dense row number, is
+    a direct identifier and fails on its own (section 2.7, G20;
+    presidio [131]).
+
+    Attributes:
+        pii: Ceiling on a unit's hit-rate lower bound, 0.01 (section 3.2:
+            more than one cell in a hundred holds personal data).
+        unique: Distinct share at or above which a text, categorical or
+            row-number integer column is an identifier, 0.95
+            (cardinality / rows near 1, section 2.7; a categorical
+            feature never comes close).
+        fewest: Rows a column needs before its distinct share is read,
+            50 (with fewer, a categorical column of 48 levels would look
+            unique).
+        cells: String cells scanned per unit at most, 2000 (the CP upper
+            bound of an empty sample is then 0.0018, well under `pii`).
+        exclusions: Personal data the in-house recognizers cannot see,
+            reported with every verdict as weak recognizers.
+    """
+
+    name = "pii"
+    ids = ("G20",)
+    axis = verdict.Axis.PRIVACY
+    cost = verdict.Cost.CHEAP
+    citations = ("[131]",)
+    family = "pii"
+    correction = verdict.Correction.HOLM
+    pii: ClassVar[float] = 0.01
+    unique: ClassVar[float] = 0.95
+    fewest: ClassVar[int] = 50
+    cells: ClassVar[int] = 2000
+    exclusions: ClassVar[tuple[str, ...]] = (
+        "personal names",
+        "postal addresses",
+        "dates of birth",
+        "free-text descriptions of a person",
+    )
+
+    def assess(self, inputs: diagnostics.Input) -> verdict.Verdict:
+        """Scans every unit, then flags identifiers and the worst unit.
+
+        Args:
+            inputs: The model and its data.
+
+        Returns:
+            Fail for an identifier column or a unit above `pii`; pass
+            otherwise; truncated when the deadline cut the columns.
+        """
+        frame = pandas.concat(
+            [inputs.features]
+            + ([] if inputs.reference is None else [inputs.reference]),
+            ignore_index=True,
+        )
+        engine = Presidio.load()
+        recognizers: list[Any] = [kind() for kind in Recognizer.kinds]
+        recognizers += [] if engine is None else [engine]
+        rng = numpy.random.default_rng(inputs.seed)
+        found = [
+            self.count(
+                "names", [str(c) for c in frame.columns], recognizers, rng
+            )
+        ]
+        identifiers: dict[str, float] = {}
+        columns = list(frame.columns)
+        for done, column in enumerate(columns):
+            stop = self.cutoff(inputs, done=done, planned=len(columns) + 1)
+            if stop is not None:
+                return stop
+            strings = leaks.Frame(frame).strings(column)
+            if strings:
+                found.append(self.count(str(column), strings, recognizers, rng))
+            share = self.distinct(frame[column])
+            if share is not None:
+                identifiers[str(column)] = share
+        outputs = numpy.asarray(inputs.estimator.predict(inputs.features))
+        if outputs.dtype.kind in "OUS":
+            texts = [str(v) for v in outputs]
+            found.append(self.count("outputs", texts, recognizers, rng))
+        return self.judge(found, identifiers, engine is not None)
+
+    def count(
+        self,
+        unit: str,
+        texts: list[str],
+        recognizers: list[Any],
+        rng: numpy.random.Generator,
+    ) -> Hits:
+        """Runs the recognizers over a sample of one unit's strings.
+
+        Args:
+            unit: The unit's name.
+            texts: Its strings.
+            recognizers: The recognizers.
+            rng: The seeded sampler.
+
+        Returns:
+            The counts.
+        """
+        if len(texts) > self.cells:
+            chosen = rng.choice(len(texts), self.cells, replace=False)
+            texts = [texts[k] for k in chosen]
+        kinds: dict[str, int] = {}
+        hits = 0
+        for text in texts:
+            labels = [r.label for r in recognizers if r.found(text)]
+            hits += bool(labels)
+            for label in labels:
+                kinds[label] = kinds.get(label, 0) + 1
+        return Hits(unit=unit, cells=len(texts), hits=hits, kinds=kinds)
+
+    def distinct(self, column: pandas.Series) -> float | None:
+        """The distinct share of a column that may be an identifier.
+
+        Args:
+            column: One column over the scanned rows.
+
+        Returns:
+            The share of distinct non-missing values when the column has at
+            least `fewest` values, the share reaches `unique`, and the
+            column is text or categorical, or integer with its distinct
+            values filling at least `unique` of their range (a row
+            number); None otherwise. An integer measurement (an income in
+            whole units) is near-unique without being an identifier, and
+            float, boolean and date columns are never read.
+        """
+        values = column.dropna()
+        if len(values) < self.fewest:
+            return None
+        share = values.nunique() / len(values)
+        if share < self.unique:
+            return None
+        text = pandas.api.types.is_object_dtype(values) or isinstance(
+            values.dtype, (pandas.CategoricalDtype, pandas.StringDtype)
+        )
+        if text:
+            return float(share)
+        if not pandas.api.types.is_integer_dtype(values) or (
+            pandas.api.types.is_bool_dtype(values)
+        ):
+            return None
+        span = float(values.max()) - float(values.min()) + 1.0
+        return float(share) if values.nunique() / span >= self.unique else None
+
+    def judge(
+        self, found: list[Hits], identifiers: dict[str, float], presidio: bool
+    ) -> verdict.Verdict:
+        """Holds the identifiers and the worst unit to their bars.
+
+        Args:
+            found: The counts of every unit.
+            identifiers: Distinct share of each identifier column.
+            presidio: Whether presidio ran.
+
+        Returns:
+            The verdict.
+        """
+        level = 1.0 - (1.0 - probe.LEVEL) / len(found)
+        intervals = [
+            probe.Interval.exact(h.hits, h.cells, level) for h in found
+        ]
+        worst = max(range(len(found)), key=lambda k: intervals[k].low or 0.0)
+        detail: records.Layout = {
+            "units": [h.encode() for h in found],
+            "level": level,
+            "worst": found[worst].unit,
+            "identifiers": sorted(identifiers),
+            "exclusions": list(self.exclusions),
+            "presidio": "ran"
+            if presidio
+            else "unavailable: presidio_analyzer is not importable; "
+            "in-house recognizers only",
+        }
+        if identifiers:
+            top = max(identifiers.values())
+            return self.issue(
+                verdict.Status.FAIL,
+                statistic=top,
+                low=top,
+                high=top,
+                threshold=verdict.Ceiling(name="unique", value=self.unique),
+                detail=detail,
+            )
+        return self.decide(
+            intervals[worst],
+            verdict.Ceiling(name="pii", value=self.pii),
+            detail,
+        )
+
+
+class Disparity(probe.Probe):
+    """G22: is membership leakage worse for some sensitive group?
+
+    The loss-threshold AUC (G1) is computed within each group of the first
+    sensitive column, and the spread (largest minus smallest group AUC) is
+    bootstrapped over the pooled rows (section 2.7, G22; Kulynych et al.
+    [115]). Groups under the power rule are left out and counted.
+
+    Attributes:
+        spread: Ceiling on the spread's lower bound, 0.10. Derivation: it
+            equals the distance from chance (0.5) to the membership leak
+            bar (`membership.Attack.leak`, 0.6), so a group past it is at
+            the leak bar while another sits at chance.
+        fewest: Fewest members and non-members a group needs, 50.
+            Derivation: the Hanley-McNeil standard error of an AUC of 0.5
+            at 50 + 50 rows is sqrt(101 / 30000) = 0.058, a 95% half-width
+            of 0.11, about `spread`; smaller groups cannot resolve it.
+    """
+
+    name = "subgroup_membership"
+    ids = ("G22",)
+    axis = verdict.Axis.PRIVACY
+    cost = verdict.Cost.CHEAP
+    citations = ("[115]",)
+    family = "membership"
+    correction = verdict.Correction.HOLM
+    tasks = diagnostics.CLASSIFICATION | diagnostics.REGRESSION_ONLY
+    spread: ClassVar[float] = 0.10
+    fewest: ClassVar[int] = 50
+
+    def assess(self, inputs: diagnostics.Input) -> verdict.Verdict:
+        """Bootstraps the spread of the group AUCs.
+
+        Args:
+            inputs: The fitted model, its data and sensitive columns.
+
+        Returns:
+            The verdict against `spread`; unassessable without development
+            rows, a sensitive column or two groups above `fewest`.
+        """
+        if inputs.reference is None or inputs.labels is None:
+            return self.refuse("no development rows and labels")
+        column = next(
+            (c for c in inputs.sensitive if c in inputs.features), None
+        )
+        if column is None or column not in inputs.reference:
+            return self.refuse("no sensitive column in the features")
+        signal = membership.Signal.pick(inputs.task, inputs.estimator)
+        if signal.lack():
+            return self.refuse(signal.lack())
+        found = membership.Membership.of(
+            signal.score(inputs.reference, inputs.labels),
+            signal.score(inputs.features, inputs.target),
+        )
+        if len(found.scores()) != len(inputs.reference) + len(inputs.target):
+            return self.refuse("a member or non-member has no finite signal")
+        groups = pandas.concat(
+            [inputs.reference[column], inputs.features[column]],
+            ignore_index=True,
+        ).to_numpy()
+        labels = found.labels()
+        kept = [
+            level
+            for level in pandas.unique(groups)
+            if min(
+                ((groups == level) & (labels == side)).sum() for side in (0, 1)
+            )
+            >= self.fewest
+        ]
+        detail = {"groups": len(pandas.unique(groups)), "powered": len(kept)}
+        if len(kept) <= 1:
+            return self.refuse(
+                f"fewer than two groups with {self.fewest} members and "
+                f"non-members each",
+                detail,
+            )
+        pooled = dataclasses.replace(
+            inputs,
+            features=pandas.DataFrame(index=range(len(labels))),
+            target=pandas.Series(labels),
+            groups=None,
+            temporal=False,
+        )
+        statistic = functools.partial(self.gap, found, groups, kept)
+        interval = probe.Interval.resample(pooled, statistic)
+        return self.decide(
+            interval, verdict.Ceiling(name="spread", value=self.spread), detail
+        )
+
+    @staticmethod
+    def gap(
+        found: membership.Membership,
+        groups: numpy.ndarray,
+        kept: list[Any],
+        positions: numpy.ndarray,
+    ) -> float | None:
+        """Largest minus smallest group AUC on a resample.
+
+        Args:
+            found: The pooled scores.
+            groups: The group of each pooled row.
+            kept: The groups above the power rule.
+            positions: The resample's pooled positions.
+
+        Returns:
+            The spread, None when a group lacks members or non-members.
+        """
+        labels, scores = found.labels()[positions], found.scores()[positions]
+        picked = groups[positions]
+        areas = [
+            membership.Membership.area(
+                labels[picked == level], scores[picked == level]
+            )
+            for level in kept
+        ]
+        known = [area for area in areas if area is not None]
+        if len(known) < len(areas):
+            return None
+        return float(max(known) - min(known))
