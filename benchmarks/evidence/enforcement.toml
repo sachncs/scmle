@@ -295,10 +295,10 @@ test = "tests/docs/test_doc_when_things_go_wrong.py::test_every_one_of_the_eleve
 falsifies = "one never-list action (signing an attestation) runs without one"
 [[probe.edit]]
 path = "scmle/governance/never_list.py"
-old = '''        self.require(action, detail, scope, proposed_default)
+old = '''        self.require(action, detail, scope, fallback)
         return do()'''
 new = '''        if action is not Forbidden.ATTEST:
-            self.require(action, detail, scope, proposed_default)
+            self.require(action, detail, scope, fallback)
         return do()'''
 
 [[probe]]
