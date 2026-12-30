@@ -530,6 +530,7 @@ def main(arguments: list[str] | None = None) -> int:
     options = parser.parse_args(arguments)
     text = render(rows())
     if options.write:
+        TARGET.parent.mkdir(parents=True, exist_ok=True)
         TARGET.write_text(text, encoding="utf-8")
     else:
         sys.stdout.write(text)
