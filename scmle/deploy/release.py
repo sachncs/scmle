@@ -70,28 +70,6 @@ class Evidence:
             raise errors.ArtifactError(f"cannot read {self.path}") from error
 
     @staticmethod
-    def revive(record: Mapping[str, Any]) -> registry.Sanction:
-        """Rebuilds a promotion approval from its JSON record.
-
-        Args:
-            record: The approval's fields as `Sanction.encode` stored them;
-                `evidence` defaults to empty.
-
-        Returns:
-            The approval.
-
-        Raises:
-            ArtifactError: If the fields do not make a valid approval.
-        """
-        try:
-            return registry.Sanction.decode(record)
-        except (TypeError, ValueError) as error:
-            logger.debug("refusing a malformed approval record")
-            raise errors.ArtifactError(
-                f"bad approval record: {error}"
-            ) from error
-
-    @staticmethod
     def rebuild(record: Mapping[str, Any]) -> observation.Observation:
         """Rebuilds a platform observation from `Observation.encode`.
 
@@ -250,7 +228,9 @@ class Manifest:
             model=version,
             reported=gate.Candidate.fingerprint(store, version),
             approval=(
-                None if approval is None else Evidence.revive(approval.load())
+                None
+                if approval is None
+                else registry.Sanction.decode(approval.load())
             ),
             container=container,
             digest=manifest["config_digest"],

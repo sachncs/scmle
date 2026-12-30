@@ -75,8 +75,17 @@ def test_a_decision_given_as_text_is_refused_and_decode_converts_it():
     assert (
         registry.Sanction.decode(record).decision is registry.Verdict.REJECTED
     )
-    with pytest.raises(ValueError):
+    with pytest.raises(errors.ArtifactError, match=r"^bad approval record: "):
         registry.Sanction.decode({**record, "decision": "maybe"})
+    with pytest.raises(errors.ArtifactError, match=r"^bad approval record: "):
+        registry.Sanction.decode({**record, "extra": 1})
+    with pytest.raises(errors.ArtifactError, match=r"^bad approval record: "):
+        registry.Sanction.decode({**record, "version": 0})
+    for bad in (5, None, ["decision"]):
+        with pytest.raises(
+            errors.ArtifactError, match=r"^bad approval record: "
+        ):
+            registry.Sanction.decode(bad)
 
 
 def test_evidence_must_be_present_and_every_reference_non_blank():

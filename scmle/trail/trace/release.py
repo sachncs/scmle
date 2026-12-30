@@ -34,7 +34,8 @@ class Release(reader.Reader):
 
         Raises:
             KeyError: If a signed field is missing.
-            ValueError: If a field is invalid.
+            TypeError: If the record is not a mapping.
+            ArtifactError: If a field is invalid (`Sanction.decode`).
         """
         missing = [
             field
@@ -192,7 +193,7 @@ class Release(reader.Reader):
         key = self.keys.get("reviewer")
         try:
             held = self.sanction(rows[-1]["approval_record"])
-        except (KeyError, ValueError, TypeError) as error:
+        except (KeyError, TypeError, errors.ArtifactError) as error:
             # handled: recorded as trace problem
             self.problem(
                 finding.UNAPPROVED, step, f"approval record unusable: {error}"

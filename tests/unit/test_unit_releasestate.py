@@ -296,6 +296,20 @@ def test_a_stored_approval_under_another_key_is_not_valid(release):
     assert reasons[0].startswith("the approval is not valid: ")
 
 
+def test_a_malformed_stored_approval_is_not_valid(release):
+    state = release.read()
+    stored = state["models"][MODEL]["versions"]["1"]["approval"]
+    stored["decision"] = "maybe"
+    release.write(state)
+    reasons = release.refusal(MODEL, 1, support_release.KEY)
+    assert reasons == [
+        (
+            "the approval is not valid: bad approval record: "
+            "'maybe' is not a valid Verdict"
+        )
+    ]
+
+
 # ---- rollout ---------------------------------------------------------------
 
 

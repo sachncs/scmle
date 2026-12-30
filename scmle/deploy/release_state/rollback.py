@@ -129,7 +129,7 @@ class Rollback(rollout.Rollout):
                         model,
                         target["version"],
                         registry.CHAMPION,
-                        self.sanction(stored),
+                        registry.Sanction.decode(stored),
                         signing_key,
                         guard_detail={
                             "rollback": {

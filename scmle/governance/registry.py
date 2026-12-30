@@ -216,22 +216,31 @@ class Sanction:
     def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds an approval from its stored record.
 
+        The one reader of a stored approval: the release gate's evidence
+        file and the release state both rebuild theirs here.
+
         Args:
-            record: A record from `encode`.
+            record: A record from `encode`; `evidence` defaults to empty.
 
         Returns:
             The approval; `decision` becomes a `Verdict` and `evidence` a
             tuple.
 
         Raises:
-            KeyError: If a required field is missing.
-            ValueError: If a field is invalid.
+            ArtifactError: If the fields do not make a valid approval: a
+                field is missing or unknown, or a value is invalid.
         """
-        values = dict(record)
-        if "decision" in values:
-            values["decision"] = Verdict(values["decision"])
-        values["evidence"] = tuple(values.get("evidence", ()))
-        return cls(**values)
+        try:
+            values = dict(record)
+            if "decision" in values:
+                values["decision"] = Verdict(values["decision"])
+            values["evidence"] = tuple(values.get("evidence", ()))
+            return cls(**values)
+        except (TypeError, ValueError) as error:
+            logger.debug("refused a malformed stored approval")
+            raise errors.ArtifactError(
+                f"bad approval record: {error}"
+            ) from error
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)

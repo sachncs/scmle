@@ -154,7 +154,7 @@ class Approval(records.Records):
             reasons.append("the version has no stored approval")
         else:
             try:
-                self.sanction(stored).validate(
+                registry.Sanction.decode(stored).validate(
                     model, version, record.content_id, signing_key
                 )
             except (errors.ArtifactError, TypeError, ValueError) as error:

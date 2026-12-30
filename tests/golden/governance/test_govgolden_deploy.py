@@ -30,6 +30,7 @@ from scmle.deploy.contract import references
 from scmle.deploy.release_state import rollout
 from scmle.deploy.release_state import status
 from scmle.governance import deployment_ledger
+from scmle.governance import registry
 from tests import support_release
 from tests import support_runtime
 
@@ -715,7 +716,7 @@ class TestRelease:
         golden.check(
             "deploy_release_revive",
             {
-                "revive": release.Evidence.revive(sanction),
+                "revive": registry.Sanction.decode(sanction),
                 "rebuild": release.Evidence.rebuild(seen),
                 "read": release.Evidence(path=path).load(),
                 "absent": golden.attempt(

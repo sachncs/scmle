@@ -209,7 +209,7 @@ class Promotion(approval.Approval, rollout.Rollout):
                     model,
                     version,
                     registry.CHAMPION,
-                    self.sanction(stored),
+                    registry.Sanction.decode(stored),
                     signing_key,
                 )
             known_good = self.history(entry, environment, previous)

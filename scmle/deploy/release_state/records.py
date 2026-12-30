@@ -1,6 +1,5 @@
 """The release state file and the event log every release step writes."""
 
-from collections.abc import Mapping
 from collections.abc import Sequence
 import json
 import logging
@@ -182,28 +181,6 @@ class Records:
             .get(environment)
         )
         return dict(found) if found else None
-
-    @staticmethod
-    def sanction(stored: Mapping[str, Any]) -> registry.Sanction:
-        """Rebuilds a stored approval.
-
-        Args:
-            stored: The approval's fields as `Sanction.encode` stored them;
-                `evidence` defaults to empty.
-
-        Returns:
-            The approval.
-
-        Raises:
-            ArtifactError: If the fields do not make a valid approval.
-        """
-        try:
-            return registry.Sanction.decode(stored)
-        except (TypeError, ValueError) as error:
-            logger.debug("refused a malformed stored approval")
-            raise errors.ArtifactError(
-                f"bad approval record: {error}"
-            ) from error
 
     def move(
         self,
