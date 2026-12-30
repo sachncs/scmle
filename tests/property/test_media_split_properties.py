@@ -72,7 +72,11 @@ def families(
 def divide(spec: tasks.Config, frame: pandas.DataFrame):
     """Links the rows as the image kind's reader does, then splits them."""
     linked = frame.assign(
-        **{rows.KEY: rows.unite(len(frame), image.IMAGE.pairs([], frame))}
+        **{
+            rows.KEY: rows.Forest(len(frame)).unite(
+                image.IMAGE.pairs([], frame)
+            )
+        }
     )
     return image.IMAGE.constrain(spec, tasks.Task.REGRESSION).split(linked)
 

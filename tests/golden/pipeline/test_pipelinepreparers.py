@@ -16,6 +16,7 @@ from scmle.pipeline.kinds.preparers import graph
 from scmle.pipeline.kinds.preparers import image
 from scmle.pipeline.kinds.preparers import raster
 from scmle.pipeline.kinds.preparers import scoring
+from scmle.pipeline.kinds.preparers import tiles
 from scmle.pipeline.kinds.preparers import video
 
 COUNT = 12
@@ -252,22 +253,22 @@ class TestScoring:
         features = rng.normal(size=(30, 3))
         labels = (features[:, 0] + features[:, 1] > 0).astype(int)
         model = LogisticRegression().fit(features, labels)
+        scorer = scoring.Scorer(model)
         golden.check(
             {
                 "anchor": [
-                    golden.attempt(scoring.anchor, model, features[0:1]),
+                    golden.attempt(scorer.anchor, features[0:1]),
                     golden.attempt(
-                        scoring.anchor,
-                        model,
+                        scorer.anchor,
                         features[1:2],
                         model.decision_function(features[1:2]),
                     ),
                 ],
                 "score": [
-                    golden.attempt(scoring.score, model, features[0:1], 0),
-                    golden.attempt(scoring.score, model, features[3:4], 1),
+                    golden.attempt(scorer.score, features[0:1], 0),
+                    golden.attempt(scorer.score, features[3:4], 1),
                 ],
-                "rank": scoring.rank(
+                "rank": scoring.Scorer.rank(
                     [(f"t{i}", (-1) ** i * i / 3) for i in range(14)]
                 ),
             }
@@ -279,21 +280,26 @@ class TestScoring:
         golden.check(
             {
                 "summary": [
-                    golden.attempt(raster.summary, rng.normal(size=(4, 4)), 1),
                     golden.attempt(
-                        raster.summary, rng.normal(size=(4, 4, 2)), 2
+                        tiles.Bands(count=1).summarise, rng.normal(size=(4, 4))
                     ),
-                    golden.attempt(raster.summary, rng.normal(size=(4, 4)), 3),
+                    golden.attempt(
+                        tiles.Bands(count=2).summarise,
+                        rng.normal(size=(4, 4, 2)),
+                    ),
+                    golden.attempt(
+                        tiles.Bands(count=3).summarise, rng.normal(size=(4, 4))
+                    ),
                 ],
-                "partition": raster.partition(tuple(imagery.samples), 3),
-                "metadata": raster.metadata(imagery.samples),
+                "partition": imagery.split(3),
+                "metadata": tiles.Tiles.metadata(imagery.samples),
                 "admit": [
                     golden.attempt(
-                        raster.admit, imagery.samples, {}, None, None, 10
+                        tiles.Tiles.admit, imagery.samples, {}, None, None, 10
                     ),
-                    golden.attempt(raster.admit, (), {}, None, None, 10),
+                    golden.attempt(tiles.Tiles.admit, (), {}, None, None, 10),
                     len(
-                        raster.admit(
+                        tiles.Tiles.admit(
                             imagery.samples,
                             {s.source: "a" for s in imagery.samples},
                             None,
@@ -302,11 +308,11 @@ class TestScoring:
                         )
                     ),
                 ],
-                "survey": raster.survey(imagery),
-                "flaws": raster.flaws(imagery, raster.survey(imagery)),
-                "decoding": raster.decoding(imagery),
+                "survey": imagery.survey(),
+                "flaws": imagery.flaws(imagery.survey()),
+                "decoding": imagery.decoding(),
             }
         )
 
     def test_video(self, golden):
-        golden.check({"groups": video.groups(Fixtures.samples())})
+        golden.check({"groups": video.Footage.groups(Fixtures.samples())})

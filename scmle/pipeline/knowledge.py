@@ -5,6 +5,7 @@ still evaluated on the new data, and runs on the same dataset are excluded so
 past results never leak into their own evaluation.
 """
 
+import logging
 import math
 
 import numpy
@@ -22,43 +23,10 @@ FIELDS = (
     "mean_abs_skew",
 )
 NEIGHBORS = 5
+"""Most similar past datasets whose winning models vote, each weighted by
+its closeness (`Recommender.recommend`)."""
 
-
-def fingerprint(
-    profile: data.Portrait,
-    task: tasks.Task,  # noqa: ARG001 -- public signature used by callers
-) -> dict[str, float]:
-    """Summarizes a dataset as a small numeric vector.
-
-    Args:
-        profile: Dataset profile.
-        task: Resolved task type.
-
-    Returns:
-        A mapping with one float per entry of `FIELDS`.
-    """
-    plan = profile.plan
-    stats = profile.statistics
-    features = tuple(c for c in plan.features if c in stats)
-    numeric_skews = [
-        abs(stats[c].get("skew", 0.0)) for c in plan.numeric if c in stats
-    ]
-    imbalance = profile.summary.get("imbalance_ratio", 1.0)
-    missing_rate = (
-        float(numpy.mean([stats[c]["missing_rate"] for c in features]))
-        if features
-        else 0.0
-    )
-    return {
-        "log_rows": math.log10(max(profile.manifest.rows, 1)),
-        "log_features": math.log10(max(len(features), 1)),
-        "categorical_share": len(plan.categorical) / max(len(features), 1),
-        "missing_rate": missing_rate,
-        "log_imbalance": math.log10(max(imbalance, 1.0)),
-        "mean_abs_skew": float(numpy.mean(numeric_skews))
-        if numeric_skews
-        else 0.0,
-    }
+logger = logging.getLogger(__name__)
 
 
 class Recommender:
@@ -82,6 +50,37 @@ class Recommender:
         """
         self.history = history
         self.neighbors = neighbors
+
+    @staticmethod
+    def fingerprint(profile: data.Portrait) -> dict[str, float]:
+        """Summarizes a dataset as a small numeric vector.
+
+        Args:
+            profile: Dataset profile.
+
+        Returns:
+            A mapping with one float per entry of `FIELDS`.
+        """
+        plan = profile.plan
+        stats = profile.statistics
+        features = tuple(c for c in plan.features if c in stats)
+        skews = [
+            abs(stats[c].get("skew", 0.0)) for c in plan.numeric if c in stats
+        ]
+        imbalance = profile.summary.get("imbalance_ratio", 1.0)
+        missing = (
+            float(numpy.mean([stats[c]["missing_rate"] for c in features]))
+            if features
+            else 0.0
+        )
+        return {
+            "log_rows": math.log10(max(profile.manifest.rows, 1)),
+            "log_features": math.log10(max(len(features), 1)),
+            "categorical_share": len(plan.categorical) / max(len(features), 1),
+            "missing_rate": missing,
+            "log_imbalance": math.log10(max(imbalance, 1.0)),
+            "mean_abs_skew": float(numpy.mean(skews)) if skews else 0.0,
+        }
 
     def eligible(
         self, task: tasks.Task, dataset_id: str, data_hash: str
@@ -126,6 +125,7 @@ class Recommender:
         """
         pool = self.eligible(task, dataset_id, data_hash)
         if not pool:
+            logger.debug("no comparable history for %s", task.value)
             return []
         matrix = numpy.array([[r.fingerprint[f] for f in FIELDS] for r in pool])
         target = numpy.array([current[f] for f in FIELDS])

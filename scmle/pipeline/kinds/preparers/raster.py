@@ -2,33 +2,25 @@
 
 from __future__ import annotations
 
-import math
+import logging
 from typing import Any
 from typing import TYPE_CHECKING
 from typing import TypedDict
 
 import numpy
 
-from scmle.contracts import data
 from scmle.contracts import errors
-from scmle.contracts import modalities
-from scmle.data.modalities import curation
 from scmle.data.modalities import geospatial
 from scmle.pipeline.kinds import prepared
 from scmle.pipeline.kinds.preparers import scoring
+from scmle.pipeline.kinds.preparers import tiles
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
     from collections.abc import Sequence
 
     from sklearn.linear_model import LogisticRegression
 
-
-MATRIX = 2
-"""Rank of a single-band pixel window (rows by columns)."""
-
-CHANNELED = 3
-"""Rank of a multi-band pixel window (rows by columns by bands)."""
+logger = logging.getLogger(__name__)
 
 METADATA_LIMITATIONS = (
     "Metadata-only rasters cannot produce pixel-region evidence.",
@@ -46,52 +38,6 @@ OCCLUSION_LIMITATIONS = (
     ),
     "Score changes are associational and not causal.",
 )
-METADATA_FEATURES = (
-    "width",
-    "height",
-    "bands",
-    "byte_size",
-    "transform_0",
-    "transform_1",
-    "transform_2",
-    "transform_3",
-    "transform_4",
-    "transform_5",
-)
-
-
-class Nodata(TypedDict):
-    """The nodata part of a raster profile."""
-
-    statuses: list[str]
-    declared_values: list[float | int]
-    fraction_min: float | None
-    fraction_max: float | None
-
-
-class Pixels(TypedDict, total=False):
-    """Decoded pixel statistics, or a metadata-only marker."""
-
-    status: str
-    decoder: str | None
-    max_pixels: int
-    shapes: list[list[int]]
-    minimum: float
-    maximum: float
-    measured_nodata_fraction: list[float]
-
-
-class Survey(TypedDict):
-    """The profile of a raster dataset."""
-
-    dimensions: list[list[int]]
-    crs: list[str]
-    dtypes: list[str]
-    transform_lengths: list[int]
-    total_bytes: int
-    nodata: Nodata
-    label_counts: dict[str, int]
-    pixels: Pixels
 
 
 class Window(TypedDict):
@@ -102,134 +48,8 @@ class Window(TypedDict):
     score_delta: float
 
 
-def summary(pixels: numpy.ndarray, band_count: int) -> tuple[float, ...]:
-    """Computes finite per-band summary values for decoded pixels.
-
-    Args:
-        pixels: Decoded array of shape (rows, columns) for one band or
-            (rows, columns, bands).
-        band_count: Number of bands the raster declares.
-
-    Returns:
-        For each band in order, the mean, standard deviation, minimum and
-        maximum of its values.
-
-    Raises:
-        GeometryError: If the pixel shape does not match the
-            declared band count.
-    """
-    values = numpy.asarray(pixels)
-    if values.ndim == MATRIX:
-        if band_count != 1:
-            raise geospatial.GeometryError(
-                "single-band decoded pixels must declare one band",
-                {"code": "pixel_band_mismatch"},
-            )
-        channels = values[:, :, None]
-    elif values.ndim == CHANNELED and values.shape[2] == band_count:
-        channels = values
-    else:
-        raise geospatial.GeometryError(
-            "decoded pixels do not match the declared band count",
-            {"code": "pixel_band_mismatch"},
-        )
-    return tuple(
-        statistic_value
-        for band in range(band_count)
-        for statistic_value in (
-            float(channels[:, :, band].mean()),
-            float(channels[:, :, band].std()),
-            float(channels[:, :, band].min()),
-            float(channels[:, :, band].max()),
-        )
-    )
-
-
-class Imagery(prepared.Preparer):
-    """Adapter for labelled raster metadata or bounded decoded pixels.
-
-    Attributes:
-        dataset: Raster samples, in the order given.
-        annotations: Caller-owned label of each raster, keyed by source.
-        decoder: Caller-owned pixel decoder, or None for metadata only.
-        codec: Stripped name and version of the decoder, or None.
-        pixels: Maximum number of pixels decoded per raster.
-    """
-
-    modality = modalities.Modality.RASTER
-
-    def __init__(
-        self,
-        samples: Sequence[geospatial.Tile],
-        labels: Mapping[str, object],
-        decoder: geospatial.Decoder | None = None,
-        codec: str | None = None,
-        pixels: int = 4_000_000,
-    ) -> None:
-        """Binds raster identities and caller-owned labels.
-
-        Raster payload decoding remains caller-owned. When supplied, the
-        decoder name and pixel budget become part of the representation
-        contract. The label sidecar is keyed by the canonical raster source
-        and is part of the caller's dataset evidence.
-
-        Args:
-            samples: Rasters to run on; at least one, with unique sources.
-            labels: Label of each raster, keyed by its source.
-            decoder: Callable that decodes a raster payload to pixels, or None
-                to use metadata only.
-            codec: Name and version that identify the decoder; required
-                with a decoder and not allowed without one.
-            pixels: Maximum number of pixels decoded per raster.
-
-        Raises:
-            ValueError: If there are no samples, sources repeat, a source has no
-                label, `pixels` is below 1, or the decoder and its name are
-                not given together.
-            TypeError: If `decoder` is not callable.
-        """
-        self.dataset = admit(samples, labels, decoder, codec, pixels)
-        self.annotations = dict(labels)
-        self.decoder = decoder
-        self.codec = codec.strip() if codec else None
-        self.pixels = pixels
-
-    @property
-    def digest(self) -> str:
-        """The raster identity and label-sidecar digest."""
-        identities = (
-            f"{sample.source}\0{sample.digest}\0"
-            f"{sample.sentinel}\0{sample.nodata}\0"
-            f"{self.annotations[sample.source]}\0"
-            f"decoder={self.codec or 'metadata-only'}\0"
-            f"max_pixels={self.pixels}"
-            for sample in self.dataset
-        )
-        return curation.Curation.digest(identities)
-
-    @property
-    def samples(self) -> tuple[geospatial.Tile, ...]:
-        """The raster samples in the dataset."""
-        return self.dataset
-
-    def curate(self) -> curation.Curation:
-        """Builds raster shape, CRS, transform, and label evidence.
-
-        Returns:
-            The curation report for modality `raster` (register row MM-4),
-            with decoded pixel statistics if a decoder is set (otherwise a
-            metadata-only marker) and warnings for mixed shapes, CRS or data
-            types and for unknown nodata handling.
-        """
-        profile = survey(self)
-        quality_findings = flaws(self, profile)
-        return curation.Curation(
-            modality=self.modality.value,
-            dataset_hash=self.digest,
-            samples=len(self.dataset),
-            profile=profile,
-            findings=quality_findings,
-        )
+class Imagery(tiles.Tiles):
+    """Adapter for labelled raster metadata or bounded decoded pixels."""
 
     def split(self, seed: int) -> prepared.Partitions:
         """Splits by source identity because the core lacks raster decoding.
@@ -242,7 +62,34 @@ class Imagery(prepared.Preparer):
             hold a fifth of the rasters (at least one), with the sources of each
             under `groups`.
         """
-        return partition(self.dataset, seed)
+        generator = numpy.random.default_rng(seed)
+        order = generator.permutation(len(self.dataset))
+        count = max(1, len(self.dataset) // 5)
+        test = {int(value) for value in order[:count]}
+        validation = {int(value) for value in order[count : 2 * count]}
+        train = tuple(
+            sample
+            for index, sample in enumerate(self.dataset)
+            if index not in test | validation
+        )
+        held = tuple(
+            sample
+            for index, sample in enumerate(self.dataset)
+            if index in validation
+        )
+        tested = tuple(
+            sample for index, sample in enumerate(self.dataset) if index in test
+        )
+        return prepared.Partitions(
+            train=train,
+            validation=held,
+            test=tested,
+            groups={
+                "train": tuple(sample.source for sample in train),
+                "validation": tuple(sample.source for sample in held),
+                "test": tuple(sample.source for sample in tested),
+            },
+        )
 
     def features(self, samples: Sequence[geospatial.Tile]) -> prepared.Batch:
         """Prepares raster metadata or bounded decoded pixel features.
@@ -261,48 +108,24 @@ class Imagery(prepared.Preparer):
                 one).
         """
         if self.decoder is None:
-            return metadata(samples)
+            return self.metadata(samples)
         band_counts = {sample.bands for sample in samples}
         if len(band_counts) != 1:
             raise geospatial.GeometryError(
                 "decoded raster features require a consistent band count",
                 {"code": "pixel_band_mismatch"},
             )
-        band_count = next(iter(band_counts))
-        names = self.headers(band_count)
+        bands = tiles.Bands(count=next(iter(band_counts)))
+        names = bands.names()
         rows = []
         for sample in samples:
             pixels = sample.decode(self.decoder, max_pixels=self.pixels)
-            rows.append(self.summarise(pixels, band_count))
+            rows.append(bands.summarise(pixels))
         return prepared.Batch(
-            tuple(sample.source for sample in samples),
-            names,
-            numpy.asarray(rows, dtype=numpy.float64),
+            sample_ids=tuple(sample.source for sample in samples),
+            feature_names=names,
+            values=numpy.asarray(rows, dtype=numpy.float64),
         )
-
-    @staticmethod
-    def headers(band_count: int) -> tuple[str, ...]:
-        """Names the bounded decoded-pixel summary features.
-
-        Args:
-            band_count: Number of raster bands.
-
-        Returns:
-            For each band in order, the names of its mean, standard deviation,
-            minimum and maximum.
-
-        Raises:
-            ValueError: If `band_count` is below 1.
-        """
-        if band_count < 1:
-            raise errors.InputError("band_count must be positive")
-        return tuple(
-            f"pixel_band_{band}_{statistic}"
-            for band in range(band_count)
-            for statistic in ("mean", "std", "min", "max")
-        )
-
-    summarise = staticmethod(summary)
 
     def sample(self, sample: geospatial.Tile) -> str:
         """Gives the canonical raster source identity.
@@ -363,10 +186,11 @@ class Imagery(prepared.Preparer):
                 "limitations": list(METADATA_LIMITATIONS),
             }
         pixels = sample.decode(self.decoder, max_pixels=self.pixels)
+        bands = tiles.Bands(count=sample.bands)
         original_values = numpy.asarray(
-            self.summarise(pixels, sample.bands), dtype=numpy.float64
+            bands.summarise(pixels), dtype=numpy.float64
         )
-        if tuple(feature_names) != self.headers(sample.bands):
+        if tuple(feature_names) != bands.names():
             raise errors.InputError(
                 "raster explanation feature schema does not match"
             )
@@ -374,8 +198,9 @@ class Imagery(prepared.Preparer):
             raise errors.InputError(
                 "raster explanation coefficients do not match features"
             )
-        anchored = scoring.anchor(model, original_values.reshape(1, -1))
-        terms, windows = regions(self, sample, pixels, model, anchored)
+        scorer = scoring.Scorer(model)
+        anchored = scorer.anchor(original_values.reshape(1, -1))
+        terms, windows = self.regions(sample, pixels, scorer, anchored)
         height, width = pixels.shape[:2]
         return {
             "status": "available",
@@ -386,13 +211,65 @@ class Imagery(prepared.Preparer):
             "crs": sample.crs,
             "window_count": len(terms),
             "terms": [
-                [name, float(value)] for name, value in scoring.rank(terms)
+                [name, float(value)] for name, value in scorer.rank(terms)
             ],
             "windows": windows,
             "baseline": "zero-valued decoded raster pixels",
             "feature_space_only": False,
             "limitations": list(OCCLUSION_LIMITATIONS),
         }
+
+    def regions(
+        self,
+        sample: geospatial.Tile,
+        pixels: numpy.ndarray,
+        scorer: scoring.Scorer,
+        anchored: tuple[int, float],
+    ) -> tuple[list[tuple[str, float]], list[Window]]:
+        """Scores the raster with each window of a 4 x 4 grid masked to zero.
+
+        Args:
+            sample: Raster sample to explain.
+            pixels: Its decoded pixels.
+            scorer: Scorer of the fitted classifier.
+            anchored: The tracked class and the unmasked raster's score for
+                it.
+
+        Returns:
+            Per window, its name and score change (original minus masked),
+            and its pixel window, spatial bounds and score change.
+        """
+        tracked, original = anchored
+        bands = tiles.Bands(count=sample.bands)
+        height, width = pixels.shape[:2]
+        rowstep = max(1, int(numpy.ceil(height / 4)))
+        columnstep = max(1, int(numpy.ceil(width / 4)))
+        terms: list[tuple[str, float]] = []
+        windows: list[Window] = []
+        for row in range(0, height, rowstep):
+            for column in range(0, width, columnstep):
+                bottom = min(row + rowstep, height)
+                right = min(column + columnstep, width)
+                masked = pixels.copy()
+                masked[row:bottom, column:right, ...] = 0.0
+                features = numpy.asarray(
+                    bands.summarise(masked), dtype=numpy.float64
+                ).reshape(1, -1)
+                delta = original - scorer.score(features, tracked)
+                bounds = sample.extent(row, bottom, column, right)
+                terms.append(
+                    (f"region[{row}:{bottom},{column}:{right}]", delta)
+                )
+                windows.append(
+                    {
+                        "pixel_window": [row, bottom, column, right],
+                        "spatial_bounds": (
+                            list(bounds) if bounds is not None else None
+                        ),
+                        "score_delta": float(delta),
+                    }
+                )
+        return terms, windows
 
     def monitor(self, observed: prepared.Preparer) -> dict[str, object]:
         """Builds raster profile drift evidence.
@@ -438,321 +315,3 @@ class Imagery(prepared.Preparer):
                 "caller-owned unless measured through the decoder."
             ),
         )
-
-
-def admit(
-    samples: Sequence[geospatial.Tile],
-    labels: Mapping[str, object],
-    decoder: geospatial.Decoder | None,
-    decoder_name: str | None,
-    max_pixels: int,
-) -> tuple[geospatial.Tile, ...]:
-    """Checks the arguments of a raster preparer.
-
-    Args:
-        samples: Rasters to run on.
-        labels: Label of each raster, keyed by its source.
-        decoder: Callable that decodes a raster payload to pixels, or None.
-        decoder_name: Name and version that identify the decoder, or None.
-        max_pixels: Maximum number of pixels decoded per raster.
-
-    Returns:
-        The rasters, in the order given.
-
-    Raises:
-        ValueError: If there are no samples, sources repeat, a source has no
-            label, `max_pixels` is below 1, or the decoder and its name are
-            not given together.
-        TypeError: If `decoder` is not callable.
-    """
-    normalized = tuple(samples)
-    if not normalized:
-        raise errors.InputError("raster samples must not be empty")
-    if decoder is not None and not callable(decoder):
-        raise errors.KindError("decoder must be callable")
-    if decoder is None and decoder_name is not None:
-        raise errors.InputError("decoder_name requires a caller-owned decoder")
-    if decoder is not None and not decoder_name:
-        raise errors.InputError(
-            "decoder_name must identify a caller-owned decoder and version"
-        )
-    if max_pixels < 1:
-        raise errors.InputError("max_pixels must be positive")
-    sources = tuple(sample.source for sample in normalized)
-    if len(set(sources)) != len(sources):
-        raise errors.InputError("raster sources must be unique")
-    if any(source not in labels for source in sources):
-        raise errors.InputError("raster labels must cover every sample source")
-    return normalized
-
-
-def survey(preparer: Imagery) -> Survey:
-    """Profiles the shapes, CRS, data types, nodata and labels of rasters.
-
-    Args:
-        preparer: Preparer whose rasters, labels and decoder are profiled.
-
-    Returns:
-        The profile, with decoded pixel statistics if a decoder is set and a
-        metadata-only marker otherwise.
-    """
-    dimensions = sorted(
-        {
-            (sample.width, sample.height, sample.bands)
-            for sample in preparer.dataset
-        }
-    )
-    crs_values = sorted({sample.crs for sample in preparer.dataset})
-    dtypes = sorted({sample.dtype for sample in preparer.dataset})
-    fractions = [
-        sample.nodata
-        for sample in preparer.dataset
-        if sample.nodata is not None
-    ]
-    nodata_profile: Nodata = {
-        "statuses": sorted({sample.status for sample in preparer.dataset}),
-        "declared_values": sorted(
-            {
-                sample.sentinel
-                for sample in preparer.dataset
-                if sample.sentinel is not None
-            }
-        ),
-        "fraction_min": min(fractions, default=None),
-        "fraction_max": max(fractions, default=None),
-    }
-    return {
-        "dimensions": [list(value) for value in dimensions],
-        "crs": crs_values,
-        "dtypes": dtypes,
-        "transform_lengths": sorted(
-            {len(sample.transform) for sample in preparer.dataset}
-        ),
-        "total_bytes": sum(sample.size for sample in preparer.dataset),
-        "nodata": nodata_profile,
-        "label_counts": curation.Curation.tally(preparer.annotations.values()),
-        "pixels": decoding(preparer),
-    }
-
-
-def decoding(preparer: Imagery) -> Pixels:
-    """Profiles decoded pixel values, or marks the rasters metadata-only.
-
-    Each raster is decoded once and dropped before the next, so the
-    profile holds one decoded array at a time (register row MM-6).
-
-    Args:
-        preparer: Preparer whose rasters and decoder are profiled.
-
-    Returns:
-        The decoder, pixel budget, decoded shapes, value range and measured
-        nodata fractions; or a metadata-only marker without a decoder.
-    """
-    decoder = preparer.decoder
-    if decoder is None:
-        return {
-            "status": "metadata_only",
-            "decoder": None,
-            "max_pixels": preparer.pixels,
-        }
-    shapes: set[tuple[int, ...]] = set()
-    low, high = math.inf, -math.inf
-    measured = []
-    for sample in preparer.dataset:
-        values = sample.decode(decoder, max_pixels=preparer.pixels)
-        shapes.add(tuple(values.shape))
-        low = min(low, float(values.min()))
-        high = max(high, float(values.max()))
-        if sample.sentinel is not None:
-            measured.append(float(numpy.equal(values, sample.sentinel).mean()))
-    return {
-        "status": "decoded",
-        "decoder": preparer.codec,
-        "max_pixels": preparer.pixels,
-        "shapes": [list(shape) for shape in sorted(shapes)],
-        "minimum": low,
-        "maximum": high,
-        "measured_nodata_fraction": sorted(measured),
-    }
-
-
-def flaws(preparer: Imagery, profile: Survey) -> tuple[data.Finding, ...]:
-    """Flags mixed raster shapes, CRS or data types and unknown nodata.
-
-    Args:
-        preparer: Preparer whose rasters were profiled.
-        profile: The rasters' profile from `survey`.
-
-    Returns:
-        The warning findings, shape drift first.
-    """
-    dimensions = profile["dimensions"]
-    crs_values = profile["crs"]
-    dtypes = profile["dtypes"]
-    nodata_profile = profile["nodata"]
-    quality_findings: list[data.Finding] = []
-    if len(crs_values) > 1 or len(dimensions) > 1 or len(dtypes) > 1:
-        quality_findings.append(
-            curation.Curation.flaw(
-                "quality.raster-shape-or-crs-drift",
-                data.Severity.WARNING,
-                {"dataset": preparer.digest},
-                {
-                    "dimensions": profile["dimensions"],
-                    "crs": crs_values,
-                    "dtypes": dtypes,
-                },
-                "Record an explicit raster normalization policy before "
-                "promotion.",
-                blocking=False,
-            )
-        )
-    if any(sample.status == "unknown" for sample in preparer.dataset):
-        quality_findings.append(
-            curation.Curation.flaw(
-                "quality.raster-nodata-unknown",
-                data.Severity.WARNING,
-                {"dataset": preparer.digest},
-                {"statuses": nodata_profile["statuses"]},
-                "Declare or measure nodata handling before interpreting "
-                "raster values.",
-                blocking=False,
-            )
-        )
-    return tuple(quality_findings)
-
-
-def partition(
-    samples: tuple[geospatial.Tile, ...], seed: int
-) -> prepared.Partitions:
-    """Splits rasters at random by source identity.
-
-    Args:
-        samples: Rasters to split.
-        seed: Random seed for the shuffle.
-
-    Returns:
-        Train, validation and test partitions where validation and test each
-        hold a fifth of the rasters (at least one), with the sources of each
-        under `groups`.
-    """
-    generator = numpy.random.default_rng(seed)
-    order = generator.permutation(len(samples))
-    test_count = max(1, len(samples) // 5)
-    validation_count = max(1, len(samples) // 5)
-    test_indices = {int(value) for value in order[:test_count]}
-    validation_indices = {
-        int(value)
-        for value in order[test_count : test_count + validation_count]
-    }
-    train = tuple(
-        sample
-        for index, sample in enumerate(samples)
-        if index not in test_indices | validation_indices
-    )
-    validation = tuple(
-        sample
-        for index, sample in enumerate(samples)
-        if index in validation_indices
-    )
-    test = tuple(
-        sample for index, sample in enumerate(samples) if index in test_indices
-    )
-    return prepared.Partitions(
-        train,
-        validation,
-        test,
-        {
-            "train": tuple(sample.source for sample in train),
-            "validation": tuple(sample.source for sample in validation),
-            "test": tuple(sample.source for sample in test),
-        },
-    )
-
-
-def metadata(samples: Sequence[geospatial.Tile]) -> prepared.Batch:
-    """Prepares raster metadata features without decoding pixels.
-
-    Args:
-        samples: Rasters to featurize.
-
-    Returns:
-        Batch with one row per raster, identified by its source: width,
-        height, band count, byte size and six transform values (missing
-        transform values are zero).
-    """
-    rows = []
-    for sample in samples:
-        transform = tuple(sample.transform) + (0.0,) * 6
-        rows.append(
-            (
-                float(sample.width),
-                float(sample.height),
-                float(sample.bands),
-                float(sample.size),
-                *transform[:6],
-            )
-        )
-    return prepared.Batch(
-        tuple(sample.source for sample in samples),
-        METADATA_FEATURES,
-        numpy.asarray(rows),
-    )
-
-
-def regions(
-    preparer: Imagery,
-    sample: geospatial.Tile,
-    pixels: numpy.ndarray,
-    model: LogisticRegression,
-    anchored: tuple[int, float],
-) -> tuple[list[tuple[str, float]], list[Window]]:
-    """Scores the raster with each window of a 4 x 4 grid masked to zero.
-
-    Args:
-        preparer: Preparer that summarises the masked pixels.
-        sample: Raster sample to explain.
-        pixels: Its decoded pixels.
-        model: Fitted classifier.
-        anchored: The tracked class and the unmasked raster's score for it.
-
-    Returns:
-        Per window, its name and score change (original minus masked), and
-        its pixel window, spatial bounds and score change.
-    """
-    selected_class, original_score = anchored
-    height, width = pixels.shape[:2]
-    row_step = max(1, int(numpy.ceil(height / 4)))
-    column_step = max(1, int(numpy.ceil(width / 4)))
-    terms: list[tuple[str, float]] = []
-    windows: list[Window] = []
-    for row in range(0, height, row_step):
-        for column in range(0, width, column_step):
-            end_row = min(row + row_step, height)
-            end_column = min(column + column_step, width)
-            masked_pixels = pixels.copy()
-            if masked_pixels.ndim == MATRIX:
-                masked_pixels[row:end_row, column:end_column] = 0.0
-            else:
-                masked_pixels[row:end_row, column:end_column, :] = 0.0
-            masked_features = numpy.asarray(
-                preparer.summarise(masked_pixels, sample.bands),
-                dtype=numpy.float64,
-            ).reshape(1, -1)
-            masked_score = scoring.score(model, masked_features, selected_class)
-            region_name = f"region[{row}:{end_row},{column}:{end_column}]"
-            score_delta = original_score - masked_score
-            spatial_bounds = sample.extent(row, end_row, column, end_column)
-            terms.append((region_name, score_delta))
-            windows.append(
-                {
-                    "pixel_window": [row, end_row, column, end_column],
-                    "spatial_bounds": (
-                        list(spatial_bounds)
-                        if spatial_bounds is not None
-                        else None
-                    ),
-                    "score_delta": float(score_delta),
-                }
-            )
-    return terms, windows

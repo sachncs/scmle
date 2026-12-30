@@ -8,6 +8,7 @@ from scmle.contracts import tasks
 import scmle.contracts.data
 import scmle.models.registry
 from scmle.pipeline import planner
+from scmle.pipeline import rules
 from scmle.preparation import preprocessing
 from scmle.preparation import strategies
 
@@ -129,7 +130,7 @@ def planning_context(spec, plan):
         summary={"imbalance_ratio": 1.0},
         plan=plan,
     )
-    return planner.Situation(spec, profile, tasks.Task.BINARY)
+    return rules.Situation(spec=spec, profile=profile, task=tasks.Task.BINARY)
 
 
 def make_spec(**resources):

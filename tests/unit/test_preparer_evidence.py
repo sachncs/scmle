@@ -497,7 +497,9 @@ def test_graph_subgraph_context_is_bounded_and_deterministic():
         )
     )
 
-    evidence = adapter.neighbourhood("center", max_nodes=3, max_edges=1)
+    evidence = scmle.pipeline.kinds.preparers.graph.Neighbourhood.around(
+        adapter.dataset, "center", limit=3, bound=1
+    ).encode()
 
     assert evidence["node_ids"] == ["center", "node-0", "node-1"]
     assert len(evidence["edges"]) == 1

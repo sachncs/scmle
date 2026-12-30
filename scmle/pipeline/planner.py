@@ -7,6 +7,7 @@ polymorphic policy applied in order to the candidate list.
 """
 
 import hashlib
+import logging
 
 from scmle.contracts import errors
 from scmle.contracts import experiments
@@ -16,48 +17,21 @@ from scmle.data.splitting import splitters
 from scmle.evaluation import metrics
 import scmle.models.registry
 from scmle.pipeline import knowledge
-from scmle.pipeline.rules import Budget
-from scmle.pipeline.rules import Cardinality
-from scmle.pipeline.rules import Exclusion
-from scmle.pipeline.rules import Memory
-from scmle.pipeline.rules import Persistence
-from scmle.pipeline.rules import Refiner
-from scmle.pipeline.rules import Situation
-from scmle.pipeline.rules import Streaming
+from scmle.pipeline import rules
 from scmle.preparation import strategies
 
-__all__ = [
-    "MIN_DISTINCT_MODELS",
-    "MIN_ENSEMBLE_SIZE",
-    "Approval",
-    "Budget",
-    "Cardinality",
-    "Ensemble",
-    "Exclusion",
-    "Gpu",
-    "History",
-    "Memory",
-    "Monotonicity",
-    "Persistence",
-    "Planner",
-    "Refiner",
-    "Situation",
-    "Strategy",
-    "Streaming",
-    "Tuning",
-    "ruleset",
-]
+logger = logging.getLogger(__name__)
 
 MIN_ENSEMBLE_SIZE = 2
 MIN_DISTINCT_MODELS = 2
 
 
-class Gpu(Refiner):
+class Gpu(rules.Refiner):
     """Honours the GPU policy: `required` keeps only GPU-capable models."""
 
     def apply(
         self,
-        context: Situation,
+        context: rules.Situation,
         candidates: list[models.Model],
         decisions: list[experiments.Decision],
     ) -> list[models.Model]:
@@ -96,12 +70,12 @@ class Gpu(Refiner):
         return capable
 
 
-class Monotonicity(Refiner):
+class Monotonicity(rules.Refiner):
     """Keeps only models that can enforce the requested monotonic signs."""
 
     def apply(
         self,
-        context: Situation,
+        context: rules.Situation,
         candidates: list[models.Model],
         decisions: list[experiments.Decision],
     ) -> list[models.Model]:
@@ -148,12 +122,12 @@ class Monotonicity(Refiner):
         return kept
 
 
-class Approval(Refiner):
+class Approval(rules.Refiner):
     """Restricts candidates to a human-approved subset."""
 
     def apply(
         self,
-        context: Situation,
+        context: rules.Situation,
         candidates: list[models.Model],
         decisions: list[experiments.Decision],
     ) -> list[models.Model]:
@@ -193,7 +167,7 @@ class Approval(Refiner):
         return [a for a in candidates if a.name in approved]
 
 
-class History(Refiner):
+class History(rules.Refiner):
     """Searches models that won on similar past datasets first.
 
     Only the order changes; every candidate is still evaluated, and runs on
@@ -202,7 +176,7 @@ class History(Refiner):
 
     def apply(
         self,
-        context: Situation,
+        context: rules.Situation,
         candidates: list[models.Model],
         decisions: list[experiments.Decision],
     ) -> list[models.Model]:
@@ -221,7 +195,7 @@ class History(Refiner):
         manifest = context.profile.manifest
         learner = knowledge.Recommender(list(context.history))
         recommendations = learner.recommend(
-            knowledge.fingerprint(context.profile, context.task),
+            knowledge.Recommender.fingerprint(context.profile),
             context.task,
             manifest.identifier,
             manifest.digests["data"],
@@ -255,12 +229,12 @@ class History(Refiner):
         return baselines + preferred + rest
 
 
-class Strategy(Refiner):
+class Strategy(rules.Refiner):
     """Records which data strategies will be evaluated and which cannot."""
 
     def apply(
         self,
-        context: Situation,
+        context: rules.Situation,
         candidates: list[models.Model],
         decisions: list[experiments.Decision],
     ) -> list[models.Model]:
@@ -317,12 +291,12 @@ class Strategy(Refiner):
         return candidates
 
 
-class Tuning(Refiner):
+class Tuning(rules.Refiner):
     """Records whether hyperparameter search will run after screening."""
 
     def apply(
         self,
-        context: Situation,
+        context: rules.Situation,
         candidates: list[models.Model],
         decisions: list[experiments.Decision],
     ) -> list[models.Model]:
@@ -362,12 +336,12 @@ class Tuning(Refiner):
         return candidates
 
 
-class Ensemble(Refiner):
+class Ensemble(rules.Refiner):
     """Records whether a stacking ensemble will be assembled."""
 
     def apply(
         self,
-        context: Situation,
+        context: rules.Situation,
         candidates: list[models.Model],
         decisions: list[experiments.Decision],
     ) -> list[models.Model]:
@@ -412,29 +386,6 @@ class Ensemble(Refiner):
         return candidates
 
 
-def ruleset() -> tuple[Refiner, ...]:
-    """Returns the standard rule chain.
-
-    Returns:
-        One instance of each rule, in the order they are applied.
-    """
-    return (
-        Exclusion(),
-        Monotonicity(),
-        Gpu(),
-        Memory(),
-        Persistence(),
-        Streaming(),
-        Budget(),
-        Approval(),
-        Cardinality(),
-        History(),
-        Strategy(),
-        Tuning(),
-        Ensemble(),
-    )
-
-
 class Planner:
     """Builds an `Plan` from a profile.
 
@@ -448,20 +399,43 @@ class Planner:
         self,
         registry: scmle.models.registry.Catalog,
         catalog: metrics.Repertoire = metrics.CATALOG,
-        rules: tuple[Refiner, ...] | None = None,
+        chain: tuple[rules.Refiner, ...] | None = None,
     ) -> None:
         """Initializes the planner.
 
         Args:
             registry: Source of candidate adapters.
             catalog: Metric catalog used to resolve the primary metric.
-            rules: Rule chain; defaults to `ruleset()`.
+            chain: Rule chain; defaults to `Planner.ruleset()`.
         """
         self.registry = registry
         self.catalog = catalog
-        self.rules = rules if rules is not None else ruleset()
+        self.rules = chain if chain is not None else self.ruleset()
 
-    def plan(self, context: Situation) -> experiments.Plan:
+    @staticmethod
+    def ruleset() -> tuple[rules.Refiner, ...]:
+        """Returns the standard rule chain.
+
+        Returns:
+            One instance of each rule, in the order they are applied.
+        """
+        return (
+            rules.Exclusion(),
+            Monotonicity(),
+            Gpu(),
+            rules.Memory(),
+            rules.Persistence(),
+            rules.Streaming(),
+            rules.Budget(),
+            Approval(),
+            rules.Cardinality(),
+            History(),
+            Strategy(),
+            Tuning(),
+            Ensemble(),
+        )
+
+    def plan(self, context: rules.Situation) -> experiments.Plan:
         """Builds the experiment plan.
 
         Models the registry rejects are logged first, then each rule is applied
@@ -527,6 +501,7 @@ class Planner:
         data = profile.manifest.digests["data"]
         identity = f"{resolved.digest()}|{data}|{names}"
         plan_id = hashlib.sha256(identity.encode()).hexdigest()[:10]
+        logger.info("plan_%s: %d candidates", plan_id, len(names))
         return experiments.Plan(
             identifier=f"plan_{plan_id}",
             task=task.value,

@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import dataclasses
+import logging
 from typing import Any
-from typing import cast
 from typing import TYPE_CHECKING
 
 import numpy
@@ -20,13 +21,14 @@ if TYPE_CHECKING:
 
     from sklearn.linear_model import LogisticRegression
 
+logger = logging.getLogger(__name__)
 
 NODES = 64
 """Most nodes one sample's one-hop context reports.
 
 A review bound, not an estimate from data: the context is evidence a
 person reads, so it is capped at a size one review can cover. Callers may
-pass another bound to `Graph.neighbourhood`.
+pass another bound to `Neighbourhood.around`.
 """
 
 EDGES = 128
@@ -70,6 +72,138 @@ LIMITATIONS = (
     "One-hop context is evidence for review, not GNN attribution.",
     "No causal or counterfactual graph claim is made.",
 )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Neighbourhood:
+    """Bounded, deterministic one-hop topology evidence around one node.
+
+    The record is review context for a node-feature baseline. It does not
+    claim that the model used topology or that edge removal is a faithful
+    graph-neural-network attribution method.
+
+    Attributes:
+        center: Node at the center of the subgraph.
+        nodes: Selected node IDs, the center first, then neighbours in
+            sorted order.
+        edges: Edges among the selected nodes, in graph order.
+        limit: Maximum number of nodes returned, including the center.
+        bound: Maximum number of edges returned.
+        neighbours: Count of every neighbour of the center.
+        incident: Count of every edge touching the center.
+        candidates: Count of the incident edges among the selected nodes.
+    """
+
+    center: str
+    nodes: tuple[str, ...]
+    edges: tuple[graph.Edge, ...]
+    limit: int
+    bound: int
+    neighbours: int
+    incident: int
+    candidates: int
+
+    @classmethod
+    def around(
+        cls,
+        dataset: graph.Dataset,
+        center: str,
+        limit: int = NODES,
+        bound: int = EDGES,
+    ) -> Neighbourhood:
+        """Collects the one-hop subgraph of a node within the bounds.
+
+        Args:
+            dataset: Graph the node belongs to.
+            center: Node at the center of the subgraph.
+            limit: Maximum number of nodes returned, including the center.
+            bound: Maximum number of edges returned.
+
+        Returns:
+            The bounded neighbourhood.
+
+        Raises:
+            InputError: If `center` is blank or unknown, or a bound is
+                below 1.
+        """
+        if not center.strip():
+            raise errors.InputError("node_id must not be empty")
+        if limit < 1:
+            raise errors.InputError("max_nodes must be positive")
+        if bound < 1:
+            raise errors.InputError("max_edges must be positive")
+        if center not in dataset.identifiers:
+            raise errors.InputError(f"unknown graph node: {center}")
+        incident = tuple(
+            edge
+            for edge in dataset.edges
+            if center in (edge.source, edge.target)
+        )
+        neighbours = tuple(
+            sorted(
+                {
+                    edge.target if edge.source == center else edge.source
+                    for edge in incident
+                }
+            )
+        )
+        nodes = (center, *neighbours[: limit - 1])
+        selected = set(nodes)
+        candidates = tuple(
+            edge
+            for edge in incident
+            if edge.source in selected and edge.target in selected
+        )
+        return cls(
+            center=center,
+            nodes=nodes,
+            edges=candidates[:bound],
+            limit=limit,
+            bound=bound,
+            neighbours=len(neighbours),
+            incident=len(incident),
+            candidates=len(candidates),
+        )
+
+    def links(self) -> list[dict[str, object]]:
+        """Writes the selected edges as JSON-native mappings.
+
+        Returns:
+            Per edge its source, target, weight and relation.
+        """
+        return [
+            {
+                "source": edge.source,
+                "target": edge.target,
+                "weight": edge.weight,
+                "relation": edge.relation,
+            }
+            for edge in self.edges
+        ]
+
+    def encode(self) -> dict[str, object]:
+        """Writes the neighbourhood as a JSON-native mapping.
+
+        Returns:
+            Mapping with the center node, the selected node IDs, the edges
+            among them, the limits, flags for whether nodes or edges were
+            truncated, and the observed counts of incident edges and
+            neighbours.
+        """
+        return {
+            "center_node_id": self.center,
+            "node_ids": list(self.nodes),
+            "edges": self.links(),
+            "limits": {"max_nodes": self.limit, "max_edges": self.bound},
+            "truncated": {
+                "nodes": self.neighbours > len(self.nodes) - 1,
+                "edges": self.candidates > len(self.edges),
+            },
+            "observed_counts": {
+                "incident_edges": self.incident,
+                "neighbors": self.neighbours,
+            },
+        }
 
 
 class Graph(prepared.Preparer):
@@ -120,10 +254,12 @@ class Graph(prepared.Preparer):
         result = self.dataset.induct(seed=seed)
         by_id = {node.identifier: node for node in self.dataset.nodes}
         return prepared.Partitions(
-            tuple(by_id[node_id] for node_id in result.train_nodes),
-            tuple(by_id[node_id] for node_id in result.validation_nodes),
-            tuple(by_id[node_id] for node_id in result.test_nodes),
-            {
+            train=tuple(by_id[node_id] for node_id in result.train_nodes),
+            validation=tuple(
+                by_id[node_id] for node_id in result.validation_nodes
+            ),
+            test=tuple(by_id[node_id] for node_id in result.test_nodes),
+            groups={
                 "train": result.train_nodes,
                 "validation": result.validation_nodes,
                 "test": result.test_nodes,
@@ -151,9 +287,9 @@ class Graph(prepared.Preparer):
             [sample.features for sample in samples], dtype=float
         )
         return prepared.Batch(
-            tuple(sample.identifier for sample in samples),
-            self.dataset.features,
-            rows,
+            sample_ids=tuple(sample.identifier for sample in samples),
+            feature_names=self.dataset.features,
+            values=rows,
         )
 
     def sample(self, sample: graph.Node) -> str:
@@ -177,87 +313,6 @@ class Graph(prepared.Preparer):
             The node's label, or None if it has none.
         """
         return sample.label
-
-    def neighbourhood(
-        self,
-        node_id: str,
-        max_nodes: int = NODES,
-        max_edges: int = EDGES,
-    ) -> dict[str, object]:
-        """Builds bounded, deterministic one-hop topology evidence.
-
-        The result is review context for a node-feature baseline. It does not
-        claim that the model used topology or that edge removal is a faithful
-        graph-neural-network attribution method.
-
-        Args:
-            node_id: Node at the center of the subgraph.
-            max_nodes: Maximum number of nodes returned, including the center.
-            max_edges: Maximum number of edges returned.
-
-        Returns:
-            Mapping with the center node, the selected node IDs (center first,
-            then neighbors in sorted order), the edges among them, the limits,
-            flags for whether nodes or edges were truncated, and the observed
-            counts of incident edges and neighbors.
-
-        Raises:
-            ValueError: If `node_id` is blank or unknown, or a limit is below 1.
-        """
-        if not node_id.strip():
-            raise errors.InputError("node_id must not be empty")
-        if max_nodes < 1:
-            raise errors.InputError("max_nodes must be positive")
-        if max_edges < 1:
-            raise errors.InputError("max_edges must be positive")
-        if node_id not in self.dataset.identifiers:
-            raise errors.InputError(f"unknown graph node: {node_id}")
-
-        incident_edges = tuple(
-            edge
-            for edge in self.dataset.edges
-            if node_id in (edge.source, edge.target)
-        )
-        neighbor_ids = tuple(
-            sorted(
-                {
-                    edge.target if edge.source == node_id else edge.source
-                    for edge in incident_edges
-                }
-            )
-        )
-        selected_neighbors = neighbor_ids[: max_nodes - 1]
-        selected_node_ids = (node_id, *selected_neighbors)
-        selected_node_set = set(selected_node_ids)
-        candidate_edges = tuple(
-            edge
-            for edge in incident_edges
-            if edge.source in selected_node_set
-            and edge.target in selected_node_set
-        )
-        selected_edges = candidate_edges[:max_edges]
-        return {
-            "center_node_id": node_id,
-            "node_ids": list(selected_node_ids),
-            "edges": [
-                {
-                    "source": edge.source,
-                    "target": edge.target,
-                    "weight": edge.weight,
-                    "relation": edge.relation,
-                }
-                for edge in selected_edges
-            ],
-            "limits": {"max_nodes": max_nodes, "max_edges": max_edges},
-            "truncated": {
-                "nodes": len(neighbor_ids) > len(selected_neighbors),
-                "edges": len(candidate_edges) > len(selected_edges),
-            },
-            "observed_counts": {
-                "incident_edges": len(incident_edges),
-                "neighbors": len(neighbor_ids),
-            },
-        }
 
     def elucidate(
         self,
@@ -285,25 +340,23 @@ class Graph(prepared.Preparer):
         """
         if not isinstance(sample, graph.Node):
             raise errors.KindError("sample must be a Node")
-        subgraph = self.neighbourhood(sample.identifier)
-        subgraph_node_ids = cast("list[str]", subgraph["node_ids"])
-        neighbors = subgraph_node_ids[1:]
-        edges = cast("list[dict[str, object]]", subgraph["edges"])
+        subgraph = Neighbourhood.around(self.dataset, sample.identifier)
         values = numpy.asarray(sample.features, dtype=numpy.float64)
         decision = numpy.asarray(model.decision_function(values[None]))
-        anchored = scoring.anchor(model, values[None], decision)
-        feature_terms = scoring.rank(
+        scorer = scoring.Scorer(model)
+        anchored = scorer.anchor(values[None], decision)
+        feature_terms = scorer.rank(
             (name, float(values[index] * coefficients[index]))
             for index, name in enumerate(feature_names)
         )
-        raw_features = knockouts(self, sample, model, feature_names, anchored)
+        raw_features = self.knockouts(sample, scorer, feature_names, anchored)
         return {
             "status": "available",
             "method": "one_hop_graph_context_and_node_feature_contribution",
             "node_id": sample.identifier,
-            "neighbors": neighbors,
-            "edges": edges,
-            "subgraph": subgraph,
+            "neighbors": list(subgraph.nodes[1:]),
+            "edges": subgraph.links(),
+            "subgraph": subgraph.encode(),
             "feature_terms": [[name, value] for name, value in feature_terms],
             "decision_score": float(decision.reshape(-1)[0]),
             "model_uses_topology": False,
@@ -353,46 +406,41 @@ class Graph(prepared.Preparer):
         """
         return REMARKS
 
+    def knockouts(
+        self,
+        sample: graph.Node,
+        scorer: scoring.Scorer,
+        feature_names: Sequence[str],
+        anchored: tuple[int, float],
+    ) -> list[dict[str, object]]:
+        """Scores the node with each of its first features zeroed in turn.
 
-def knockouts(
-    preparer: Graph,
-    sample: graph.Node,
-    model: LogisticRegression,
-    feature_names: Sequence[str],
-    anchored: tuple[int, float],
-) -> list[dict[str, object]]:
-    """Scores the node with each of its first features zeroed in turn.
+        Args:
+            sample: Graph node to explain.
+            scorer: Scorer of the fitted classifier.
+            feature_names: Names of the model's features.
+            anchored: The tracked class and the unmasked node's score for it.
 
-    Args:
-        preparer: Preparer that featurizes the masked node.
-        sample: Graph node to explain.
-        model: Fitted classifier.
-        feature_names: Names of the model's features.
-        anchored: The tracked class and the unmasked node's score for it.
-
-    Returns:
-        For each of up to `FEATURES` features, its name and
-        index and the score change (unmasked minus masked).
-    """
-    selected_class, original_score = anchored
-    source_values = tuple(sample.features)
-    raw_features: list[dict[str, object]] = []
-    feature_limit = min(len(feature_names), FEATURES)
-    for index in range(feature_limit):
-        masked_values = list(source_values)
-        masked_values[index] = 0.0
-        masked_sample = graph.Node(
-            identifier=sample.identifier,
-            features=tuple(masked_values),
-            label=sample.label,
-        )
-        masked_features = preparer.features((masked_sample,)).values
-        masked_score = scoring.score(model, masked_features, selected_class)
-        raw_features.append(
-            {
-                "feature": feature_names[index],
-                "feature_index": index,
-                "score_delta_from_full": original_score - masked_score,
-            }
-        )
-    return raw_features
+        Returns:
+            For each of up to `FEATURES` features, its name and index and the
+            score change (unmasked minus masked).
+        """
+        tracked, original = anchored
+        raw: list[dict[str, object]] = []
+        for index in range(min(len(feature_names), FEATURES)):
+            masked = list(sample.features)
+            masked[index] = 0.0
+            node = graph.Node(
+                identifier=sample.identifier,
+                features=tuple(masked),
+                label=sample.label,
+            )
+            score = scorer.score(self.features((node,)).values, tracked)
+            raw.append(
+                {
+                    "feature": feature_names[index],
+                    "feature_index": index,
+                    "score_delta_from_full": original - score,
+                }
+            )
+        return raw

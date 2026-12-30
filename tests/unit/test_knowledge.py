@@ -50,7 +50,7 @@ def test_fingerprint_describes_shape_types_and_balance():
         }
     )
     frame["y"] = (rng.random(1000) < 0.1).astype(int)
-    result = knowledge.fingerprint(profile_of(frame), tasks.Task.BINARY)
+    result = knowledge.Recommender.fingerprint(profile_of(frame))
     assert set(result) == set(knowledge.FIELDS)
     assert result["log_rows"] == pytest.approx(3.0)
     assert result["categorical_share"] == pytest.approx(1 / 3)
@@ -67,7 +67,7 @@ def test_fingerprint_has_a_defined_missing_rate_without_features():
     )
     profile = dataclasses.replace(profile, plan=empty_plan)
 
-    result = knowledge.fingerprint(profile, tasks.Task.BINARY)
+    result = knowledge.Recommender.fingerprint(profile)
 
     assert result["missing_rate"] == 0.0
 

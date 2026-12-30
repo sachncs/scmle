@@ -73,8 +73,8 @@ def thumbs(rows: numpy.ndarray) -> pandas.DataFrame:
 def link(frame, *declared):
     """Each row's cohort: linked pictures and declared groups joined."""
     left, right = linkage.Linkage(frame=frame).edges()
-    return rows.unite(
-        len(frame), zip(left.tolist(), right.tolist(), strict=True), *declared
+    return rows.Forest(len(frame)).unite(
+        zip(left.tolist(), right.tolist(), strict=True), *declared
     )
 
 
@@ -154,7 +154,7 @@ def test_linking_without_thumbnail_columns_is_a_data_error():
 
 
 def test_media_kinds_declare_experimental_capabilities_beside_the_tabular_ones():
-    registry = roster.enrol()
+    registry = roster.Roster().enrol()
     for kind in (image.IMAGE, video.VIDEO):
         declared = kind.declare()
         assert {item.key.modality.value for item in declared} == {kind.name}

@@ -11,6 +11,7 @@ from scmle.data.readers import tabular
 from scmle.models import registry
 from scmle.pipeline import profiler
 import scmle.pipeline.planner
+import scmle.pipeline.rules
 
 
 @pytest.fixture(scope="module")
@@ -35,7 +36,9 @@ def make_plan(
     manifest = tabular.Snapshot(frame=frame).manifest("y")
     profile = profiler.Profiler(spec).profile(frame, manifest, task)
     return planner.plan(
-        scmle.pipeline.planner.Situation(spec, profile, task, approved)
+        scmle.pipeline.rules.Situation(
+            spec=spec, profile=profile, task=task, models=approved
+        )
     )
 
 
@@ -109,7 +112,9 @@ def test_strategy_search_can_be_disabled_in_the_plan(planner, frame):
         frame, manifest, tasks.Task.BINARY
     )
     plan = planner.plan(
-        scmle.pipeline.planner.Situation(spec, profile, tasks.Task.BINARY)
+        scmle.pipeline.rules.Situation(
+            spec=spec, profile=profile, task=tasks.Task.BINARY
+        )
     )
     assert not any(
         d.technique == "random_oversample"
@@ -129,7 +134,9 @@ def test_unknown_strategy_name_is_a_config_error(planner, frame):
     )
     with pytest.raises(errors.ConfigError, match="unknown strategy"):
         planner.plan(
-            scmle.pipeline.planner.Situation(spec, profile, tasks.Task.BINARY)
+            scmle.pipeline.rules.Situation(
+                spec=spec, profile=profile, task=tasks.Task.BINARY
+            )
         )
 
 
@@ -141,23 +148,23 @@ def test_approved_subset_and_invalid_approval(planner, frame):
 
 
 def test_custom_rule_chain_is_honoured(frame):
-    class KeepOnlyDummy(scmle.pipeline.planner.Refiner):
+    class KeepOnlyDummy(scmle.pipeline.rules.Refiner):
         def apply(self, context, candidates, decisions):
             return [a for a in candidates if a.name == "dummy"]
 
     custom = scmle.pipeline.planner.Planner(
-        registry.Catalog.stock(), rules=(KeepOnlyDummy(),)
+        registry.Catalog.stock(), chain=(KeepOnlyDummy(),)
     )
     assert make_plan(custom, frame).candidates == ("dummy",)
 
 
 def test_no_candidates_is_an_error(frame):
-    class DropAll(scmle.pipeline.planner.Refiner):
+    class DropAll(scmle.pipeline.rules.Refiner):
         def apply(self, context, candidates, decisions):
             return []
 
     empty = scmle.pipeline.planner.Planner(
-        registry.Catalog.stock(), rules=(DropAll(),)
+        registry.Catalog.stock(), chain=(DropAll(),)
     )
     with pytest.raises(errors.ConfigError, match="no candidate"):
         make_plan(empty, frame)
@@ -180,7 +187,9 @@ def test_memory_characteristics_drive_rejection_under_a_tight_limit(planner):
         frame, manifest, tasks.Task.BINARY
     )
     plan = planner.plan(
-        scmle.pipeline.planner.Situation(spec, profile, tasks.Task.BINARY)
+        scmle.pipeline.rules.Situation(
+            spec=spec, profile=profile, task=tasks.Task.BINARY
+        )
     )
     assert "random_forest" not in plan.candidates
     assert "svm" not in plan.candidates

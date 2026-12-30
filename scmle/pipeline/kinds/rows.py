@@ -21,6 +21,7 @@ import abc
 from collections.abc import Iterable
 from collections.abc import Sequence
 import dataclasses
+import logging
 import pathlib
 from typing import Any
 from typing import ClassVar
@@ -43,6 +44,8 @@ from scmle.data.splitting.splitters import splitter
 from scmle.pipeline import pricing
 from scmle.pipeline import profiler
 from scmle.preparation import preprocessing
+
+logger = logging.getLogger(__name__)
 
 KEY = "cohort"
 """The column a kind's reader writes each row's cohort (or, for a kind whose
@@ -76,43 +79,70 @@ guard (`tests/unit/test_breadth.py`) keeps `supported` to tabular library
 inference."""
 
 
-def unite(
-    size: int, pairs: Iterable[tuple[int, int]], *keys: Sequence[Any]
-) -> list[str]:
-    """Joins rows into cohorts: linked pairs and rows sharing a key value.
+class Forest:
+    """Disjoint-set forest that joins rows into cohorts (union-find).
 
-    Joining is transitive (union-find), so a cohort is a connected
-    component. A missing key value joins nothing.
+    Joining is transitive, so a cohort is a connected component.
 
-    Args:
-        size: Rows.
-        pairs: Row positions linked directly (near-copies).
-        *keys: Per-row values that tie rows together, such as a content
-            digest, a document id, the declared group or a spatial block.
-
-    Returns:
-        Each row's cohort, named after its first row (`cohort-<row>`).
+    Attributes:
+        parent: Each row's parent; a root is its own parent.
     """
-    parent = list(range(size))
 
-    def root(row: int) -> int:
-        while parent[row] != row:
-            parent[row] = parent[parent[row]]
-            row = parent[row]
+    def __init__(self, size: int) -> None:
+        """Starts every row in a cohort of its own.
+
+        Args:
+            size: Rows.
+        """
+        self.parent = list(range(size))
+
+    def root(self, row: int) -> int:
+        """Finds a row's root, halving the path on the way.
+
+        Args:
+            row: Row position.
+
+        Returns:
+            The position of the root of the row's cohort.
+        """
+        while self.parent[row] != row:
+            self.parent[row] = self.parent[self.parent[row]]
+            row = self.parent[row]
         return row
 
-    def join(first: int, second: int) -> None:
-        low, high = sorted((root(first), root(second)))
-        parent[high] = low
+    def join(self, first: int, second: int) -> None:
+        """Joins the cohorts of two rows under the lower root.
 
-    for first, second in pairs:
-        join(int(first), int(second))
-    for values in keys:
-        seen: dict[Any, int] = {}
-        for row, value in enumerate(values):
-            if not pandas.isna(value):
-                join(seen.setdefault(value, row), row)
-    return [f"cohort-{root(row)}" for row in range(size)]
+        Args:
+            first: Row position.
+            second: Row position.
+        """
+        low, high = sorted((self.root(first), self.root(second)))
+        self.parent[high] = low
+
+    def unite(
+        self, pairs: Iterable[tuple[int, int]], *keys: Sequence[Any]
+    ) -> list[str]:
+        """Joins linked pairs and rows sharing a key value into cohorts.
+
+        A missing key value joins nothing.
+
+        Args:
+            pairs: Row positions linked directly (near-copies).
+            *keys: Per-row values that tie rows together, such as a content
+                digest, a document id, the declared group or a spatial block.
+
+        Returns:
+            Each row's cohort, named after its first row (`cohort-<row>`).
+        """
+        for first, second in pairs:
+            self.join(int(first), int(second))
+        for values in keys:
+            seen: dict[Any, int] = {}
+            for row, value in enumerate(values):
+                if not pandas.isna(value):
+                    self.join(seen.setdefault(value, row), row)
+        return [f"cohort-{self.root(row)}" for row in range(len(self.parent))]
 
 
 class Strata(splitters.splits.Group):
@@ -178,94 +208,6 @@ class Strata(splitters.splits.Group):
         return splitters.Partition(
             development=dev_ids, test=test_ids, folds=chosen, notes=notes
         )
-
-
-def purge(split: splitters.Split, labels: numpy.ndarray) -> splitters.Split:
-    """Drops the training rows that share a cohort with held-out rows.
-
-    Args:
-        split: A time-ordered split.
-        labels: The cohort of each row of the whole data.
-
-    Returns:
-        The split without the development rows whose cohort has a test row,
-        its folds without the training rows whose cohort has a row in the
-        fold's validation part, re-indexed over the kept development rows.
-
-    Raises:
-        BlockedError: If purging empties a fold's training or validation
-            part, or the development rows.
-    """
-    manifest = split.manifest
-    train = numpy.asarray(manifest.training, dtype=int)
-    test = numpy.asarray(manifest.test, dtype=int)
-    keep = numpy.flatnonzero(~numpy.isin(labels[train], labels[test]))
-    position = numpy.full(len(train), -1)
-    position[keep] = numpy.arange(len(keep))
-    folds = []
-    for fit, check in manifest.folds:
-        fitted = numpy.asarray(fit, dtype=int)
-        checked = numpy.asarray(check, dtype=int)
-        fitted = fitted[
-            ~numpy.isin(labels[train[fitted]], labels[train[checked]])
-        ]
-        fitted = position[fitted][position[fitted] >= 0]
-        checked = position[checked][position[checked] >= 0]
-        if not len(fitted) or not len(checked):
-            raise errors.BlockedError(
-                "purging cohorts empties a validation fold; provide more "
-                "distinct rows or fewer folds"
-            )
-        folds.append(
-            (tuple(int(v) for v in fitted), tuple(int(v) for v in checked))
-        )
-    if not len(keep):
-        raise errors.BlockedError(
-            "purging the cohorts of the test rows leaves no development row"
-        )
-    return splitters.Split(
-        dataclasses.replace(
-            manifest,
-            training=tuple(int(v) for v in train[keep]),
-            folds=tuple(folds),
-            notes=(
-                *manifest.notes,
-                (
-                    f"{len(train) - len(keep)} development rows purged: their "
-                    "cohort is tested"
-                ),
-            ),
-        ),
-        split.features.iloc[keep].reset_index(drop=True),
-        split.target.iloc[keep].reset_index(drop=True),
-        split.test,
-    )
-
-
-def strip(split: splitters.Split, notes: list[str]) -> splitters.Split:
-    """Drops the cohort column from a split's rows and adds notes.
-
-    Args:
-        split: The split.
-        notes: Notes for the end of its manifest's notes.
-
-    Returns:
-        The split without `KEY` in its development or locked rows.
-    """
-    locked = split.test
-    if isinstance(locked, lockbox.Resident):
-        locked = dataclasses.replace(
-            locked,
-            features=locked.features.drop(columns=[KEY], errors="ignore"),
-        )
-    return splitters.Split(
-        dataclasses.replace(
-            split.manifest, notes=(*split.manifest.notes, *notes)
-        ),
-        split.features.drop(columns=[KEY], errors="ignore"),
-        split.target,
-        locked,
-    )
 
 
 class Cohorts(splitters.Splitter):
@@ -363,7 +305,7 @@ class Cohorts(splitters.Splitter):
             notes.append(note)
         if blocks is not None:
             keys.append(blocks)
-        labels = numpy.asarray(unite(len(frame), (), *keys))
+        labels = numpy.asarray(Forest(len(frame)).unite((), *keys))
         sizes = pandas.Series(labels).value_counts()
         joined = sizes[sizes > 1]
         notes.append(
@@ -380,7 +322,7 @@ class Cohorts(splitters.Splitter):
         if timed:
             found = plain.split(rows)
             if len(joined):
-                found = purge(found, labels)
+                found = self.purge(found, labels)
         elif not len(joined) and blocks is None:
             found = plain.split(rows)
         else:
@@ -390,7 +332,7 @@ class Cohorts(splitters.Splitter):
                     "one cohort stay together"
                 )
             found = self.group(spec, rows, labels)
-        return strip(found, notes)
+        return self.strip(found, notes)
 
     def group(
         self, spec: tasks.Config, frame: pandas.DataFrame, labels: numpy.ndarray
@@ -429,49 +371,93 @@ class Cohorts(splitters.Splitter):
             ),
         )
 
+    @staticmethod
+    def purge(split: splitters.Split, labels: numpy.ndarray) -> splitters.Split:
+        """Drops the training rows that share a cohort with held-out rows.
 
-def catalogue(path: pathlib.Path, column: str) -> pandas.DataFrame:
-    """Reads a table whose identity column keeps the text it was written as.
+        Args:
+            split: A time-ordered split.
+            labels: The cohort of each row of the whole data.
 
-    A delimited file's identity column is read as text, so `007` stays
-    `007` and `NA` or `null` stay identities (MM-7, MM-16); other formats
-    are read by the tabular reader. A present identity is then converted
-    to text; a missing one stays missing.
+        Returns:
+            The split without the development rows whose cohort has a test row,
+            its folds without the training rows whose cohort has a row in the
+            fold's validation part, re-indexed over the kept development rows.
 
-    Args:
-        path: The table file.
-        column: The identity column.
-
-    Returns:
-        The table.
-
-    Raises:
-        DataError: If the file cannot be read (see `tabular.Loader.load`).
-    """
-    if path.suffix.lower() in {".csv", ".tsv"}:
-        try:
-            frame = pandas.read_csv(
-                path,
-                sep="\t" if path.suffix.lower() == ".tsv" else ",",
-                converters={column: str},
+        Raises:
+            BlockedError: If purging empties a fold's training or validation
+                part, or the development rows.
+        """
+        manifest = split.manifest
+        train = numpy.asarray(manifest.training, dtype=int)
+        test = numpy.asarray(manifest.test, dtype=int)
+        keep = numpy.flatnonzero(~numpy.isin(labels[train], labels[test]))
+        position = numpy.full(len(train), -1)
+        position[keep] = numpy.arange(len(keep))
+        folds = []
+        for fit, check in manifest.folds:
+            fitted = numpy.asarray(fit, dtype=int)
+            checked = numpy.asarray(check, dtype=int)
+            fitted = fitted[
+                ~numpy.isin(labels[train[fitted]], labels[train[checked]])
+            ]
+            fitted = position[fitted][position[fitted] >= 0]
+            checked = position[checked][position[checked] >= 0]
+            if not len(fitted) or not len(checked):
+                raise errors.BlockedError(
+                    "purging cohorts empties a validation fold; provide more "
+                    "distinct rows or fewer folds"
+                )
+            folds.append(
+                (tuple(int(v) for v in fitted), tuple(int(v) for v in checked))
             )
-        except (
-            OSError,
-            UnicodeDecodeError,
-            pandas.errors.ParserError,
-            pandas.errors.EmptyDataError,
-        ) as error:
-            raise errors.DataError(
-                f"failed to read {path.name}: {error}"
-            ) from error
-    else:
-        frame = tabular.Loader().load(path)
-    if column in frame.columns:
-        frame[column] = [
-            value if value is None or pandas.isna(value) else str(value)
-            for value in frame[column].tolist()
-        ]
-    return frame
+        if not len(keep):
+            raise errors.BlockedError(
+                "purging the cohorts of the test rows leaves no development row"
+            )
+        return splitters.Split(
+            dataclasses.replace(
+                manifest,
+                training=tuple(int(v) for v in train[keep]),
+                folds=tuple(folds),
+                notes=(
+                    *manifest.notes,
+                    (
+                        f"{len(train) - len(keep)} development rows purged: "
+                        "their cohort is tested"
+                    ),
+                ),
+            ),
+            split.features.iloc[keep].reset_index(drop=True),
+            split.target.iloc[keep].reset_index(drop=True),
+            split.test,
+        )
+
+    @staticmethod
+    def strip(split: splitters.Split, notes: list[str]) -> splitters.Split:
+        """Drops the cohort column from a split's rows and adds notes.
+
+        Args:
+            split: The split.
+            notes: Notes for the end of its manifest's notes.
+
+        Returns:
+            The split without `KEY` in its development or locked rows.
+        """
+        locked = split.test
+        if isinstance(locked, lockbox.Resident):
+            locked = dataclasses.replace(
+                locked,
+                features=locked.features.drop(columns=[KEY], errors="ignore"),
+            )
+        return splitters.Split(
+            dataclasses.replace(
+                split.manifest, notes=(*split.manifest.notes, *notes)
+            ),
+            split.features.drop(columns=[KEY], errors="ignore"),
+            split.target,
+            locked,
+        )
 
 
 class Rows(abc.ABC):
@@ -572,6 +558,50 @@ class Rows(abc.ABC):
             a manifest note.
         """
         return None, None
+
+    @staticmethod
+    def catalogue(path: pathlib.Path, column: str) -> pandas.DataFrame:
+        """Reads a table whose identity column keeps the text it was written as.
+
+        A delimited file's identity column is read as text, so `007` stays
+        `007` and `NA` or `null` stay identities (MM-7, MM-16); other formats
+        are read by the tabular reader. A present identity is then converted
+        to text; a missing one stays missing.
+
+        Args:
+            path: The table file.
+            column: The identity column.
+
+        Returns:
+            The table.
+
+        Raises:
+            DataError: If the file cannot be read (see `tabular.Loader.load`).
+        """
+        if path.suffix.lower() in {".csv", ".tsv"}:
+            try:
+                frame = pandas.read_csv(
+                    path,
+                    sep="\t" if path.suffix.lower() == ".tsv" else ",",
+                    converters={column: str},
+                )
+            except (
+                OSError,
+                UnicodeDecodeError,
+                pandas.errors.ParserError,
+                pandas.errors.EmptyDataError,
+            ) as error:
+                raise errors.DataError(
+                    f"failed to read {path.name}: {error}"
+                ) from error
+        else:
+            frame = tabular.Loader().load(path)
+        if column in frame.columns:
+            frame[column] = [
+                value if value is None or pandas.isna(value) else str(value)
+                for value in frame[column].tolist()
+            ]
+        return frame
 
     def survey(
         self,

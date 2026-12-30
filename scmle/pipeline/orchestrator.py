@@ -11,6 +11,7 @@ import functools
 import hashlib
 from importlib import metadata
 import json
+import logging
 import pathlib
 import threading
 from typing import Any
@@ -34,30 +35,35 @@ from scmle.pipeline import engine
 from scmle.pipeline import policies
 from scmle.pipeline import products
 from scmle.pipeline import services
-import scmle.pipeline.stages
 from scmle.pipeline.stages import defaults
 from scmle.pipeline.stages import packaging
+import scmle.pipeline.stages.interface
+import scmle.pipeline.stages.planning
 from scmle.runtime import logs
 from scmle.runtime import state
 import scmle.runtime.engine
 from scmle.storage import stores
 
+logger = logging.getLogger(__name__)
 
-def lock() -> str:
-    """Lists installed distributions as sorted `name==version` lines.
 
-    Returns:
-        One `name==version` line per installed distribution, sorted and
-        joined with newlines.
+class Conductor:
+    """The orchestrator's services, approval gates and run bookkeeping.
+
+    Attributes:
+        spec: Project specification.
+        frame: In-memory dataset, or None to read `spec.data.uri`.
+        registry: Model registry.
+        policy: Selection policy.
+        stages: Stage sequence, each non-stock stage confined.
+        pipeline: Stage runner over `stages`.
+        tracker: Experiment store, or None for a SQLite database next to
+            the run directories.
+        checkpoints: Approval gates.
+        capabilities: Explicit capability declarations, or None.
+        tracking: Where an existing tracking database is, or None.
+        event: Cooperative cancellation flag.
     """
-    pins = {
-        f"{d.metadata['Name']}=={d.version}" for d in metadata.distributions()
-    }
-    return "\n".join(sorted(pins))
-
-
-class Orchestrator:
-    """Compiles a project specification into a run and executes it."""
 
     def __init__(
         self,
@@ -65,10 +71,10 @@ class Orchestrator:
         frame: pandas.DataFrame | None = None,
         registry: scmle.models.registry.Catalog | None = None,
         policy: selection.Selector | None = None,
-        stages: tuple[scmle.pipeline.stages.Stage, ...] | None = None,
+        stages: tuple[scmle.pipeline.stages.interface.Stage, ...] | None = None,
         tracker: stores.Store | None = None,
         checkpoints: tuple[policies.Reviewer, ...] = (),
-        capability_registry: capabilities.Registry | None = None,
+        capabilities: capabilities.Registry | None = None,
     ) -> None:
         """Initializes the orchestrator.
 
@@ -86,7 +92,7 @@ class Orchestrator:
                 rejection blocks the run.
             tracker: Experiment store; defaults to a SQLite database next to
                 the run directories.
-            capability_registry: Explicit capability declarations; defaults
+            capabilities: Explicit capability declarations; defaults
                 to the built-in tabular beta registry.
         """
         self.spec = spec
@@ -97,12 +103,12 @@ class Orchestrator:
         self.registry = registry
         self.policy = policy or selection.Averager(spec.selection)
         self.stages = scmle.runtime.engine.CLASSES.order(
-            confine(stages or scmle.pipeline.stages.sequence())
+            self.confine(stages or defaults.Confined.sequence())
         )
         self.pipeline = engine.Pipeline(self.stages)
         self.tracker = tracker
         self.checkpoints = checkpoints
-        self.capabilities = capability_registry
+        self.capabilities = capabilities
         self.tracking: pathlib.Path | None = None
         self.event = threading.Event()
 
@@ -114,7 +120,7 @@ class Orchestrator:
         self,
         store: scmle.artifacts.store.Workspace | None = None,
         log: events.Log | None = None,
-        approved_plan: experiments.Plan | None = None,
+        plan: experiments.Plan | None = None,
         **fields: Any,
     ) -> engine.Board:
         """Creates a run's board wired with this orchestrator's services.
@@ -122,26 +128,215 @@ class Orchestrator:
         Args:
             store: Run directory, or None for a side-effect-free preview.
             log: Event log, or None for a preview.
-            approved_plan: Plan restricting which models may be considered.
-            **fields: Further services (`services.start`), such as `started`.
+            plan: Plan restricting which models may be considered.
+            **fields: Further services (`services.Services.start`), such
+                as `started`.
 
         Returns:
             A fresh board.
         """
         return engine.Board.start(
-            services.start(
+            services.Services.start(
                 self.spec,
                 self.registry,
                 self.policy,
                 store=store,
-                capability_registry=self.capabilities,
+                capabilities=self.capabilities,
                 log=log,
-                plan=approved_plan,
+                plan=plan,
                 event=self.event,
                 frame=self.frame,
                 **fields,
             )
         )
+
+    def consult(self, gate: state.Progress, board: engine.Board) -> None:
+        """Asks every checkpoint registered for `gate` and audits the verdicts.
+
+        Args:
+            gate: The state of the stage that just completed.
+            board: The run's board, used to build each review and to record
+                the verdict.
+
+        A gate the run's custody journal records as rejected stays rejected
+        until a checkpoint of this orchestrator approves it, so resuming
+        without the checkpoint, or after deleting `events.jsonl`, does not
+        lift a rejection.
+
+        Raises:
+            BlockedError: If any checkpoint rejects, or the gate was rejected
+                before and no checkpoint here reviews it.
+        """
+        record = journal.Journal.locate(board.services.workspace.directory)
+        reviewers = [c for c in self.checkpoints if gate in c.gates]
+        earlier = record.rejected().get(gate.value)
+        if earlier is not None and not reviewers:
+            raise errors.BlockedError(
+                f"{gate.value} was rejected by {earlier}; resume with a "
+                "checkpoint that reviews it"
+            )
+        for checkpoint in reviewers:
+            verdict = checkpoint.review(policies.Review.describe(gate, board))
+            board.journal.emit(
+                f"policy.{'approved' if verdict.approved else 'rejected'}",
+                verdict.reason,
+                data={"gate": gate.value, "reviewer": verdict.reviewer},
+            )
+            record.decide(
+                gate.value, verdict.approved, verdict.reviewer, verdict.reason
+            )
+            if not verdict.approved:
+                raise errors.BlockedError(
+                    f"{gate.value} not approved by {verdict.reviewer}: "
+                    f"{verdict.reason or 'no reason given'}"
+                )
+
+    @staticmethod
+    def lock() -> str:
+        """Lists installed distributions as sorted `name==version` lines.
+
+        Returns:
+            One `name==version` line per installed distribution, sorted and
+            joined with newlines.
+        """
+        pins = {
+            f"{d.metadata['Name']}=={d.version}"
+            for d in metadata.distributions()
+        }
+        return "\n".join(sorted(pins))
+
+    @staticmethod
+    def confine(
+        stages: tuple[scmle.pipeline.stages.interface.Stage, ...],
+    ) -> tuple[scmle.pipeline.stages.interface.Stage, ...]:
+        """Confines every stage that is not a stock stage, as enrolled ones are.
+
+        Only the stock stages of the standard workflow
+        (`defaults.Confined.sequence`), of exactly their own class, keep the
+        raw locked test set: the reservation mints its token and the final
+        evaluation opens it. Any other stage, a subclass of a stock stage
+        included, runs with the locked set sealed (`defaults.Confined.enrol`),
+        so a stage passed here directly cannot mint, bind or open it either.
+
+        Args:
+            stages: The stage sequence the orchestrator was given.
+
+        Returns:
+            The same stages, in the same order, each non-stock one confined.
+        """
+        stock = {
+            type(stage)
+            for stage in defaults.Confined.sequence()
+            if not isinstance(stage, defaults.Confined)
+        }
+        return tuple(
+            stage if type(stage) in stock else defaults.Confined.enrol(stage)
+            for stage in stages
+        )
+
+    @staticmethod
+    def recall(
+        tracker: stores.Store | None, path: pathlib.Path | None
+    ) -> tuple[experiments.Precedent, ...]:
+        """Reads past runs for meta-learning without creating a database.
+
+        Args:
+            tracker: The store to read, or None to look for an existing database
+                at `path`.
+            path: Where the tracking database is, or None.
+
+        Returns:
+            Past runs, empty when no tracking database exists yet.
+        """
+        if tracker is None:
+            if path is None or not path.exists():
+                return ()
+            tracker = stores.Sqlite(path)
+        return tuple(tracker.history())
+
+    @staticmethod
+    def bind(
+        spec: tasks.Config, approved: experiments.Plan | None
+    ) -> tasks.Config:
+        """Makes an approved or modified plan binding on a specification.
+
+        The copy's validation strategy, time budget and metric are those of
+        `approved`, validated with the rest of the specification. A plan that
+        contradicts the specification, for example group validation without a
+        group column, fails that validation with a `ValidationError`. The
+        candidate models and task of the plan are not applied here; the stages
+        read them from the board's approved plan.
+
+        Args:
+            spec: The specification.
+            approved: The plan, or None to keep the specification as is.
+
+        Returns:
+            The specification the run uses.
+        """
+        if approved is None:
+            return spec
+        record = spec.model_dump()
+        record["validation"]["strategy"] = approved.validation
+        record["resources"]["budget"] = approved.budget
+        record["metric"] = approved.metric
+        return tasks.Config.model_validate(record)
+
+    def enlist(
+        self, store: scmle.artifacts.store.Workspace, log: events.Log
+    ) -> stores.Store:
+        """Opens the run's row in the experiment store, following the log.
+
+        Args:
+            store: The run directory.
+            log: The run's event log.
+
+        Returns:
+            The experiment store.
+        """
+        tracker = self.tracker or stores.Sqlite(
+            store.directory.parent / "experiments.sqlite"
+        )
+        tracker.commence(
+            store.run,
+            self.spec.digest(),
+            str(store.directory),
+            events.Event.stamp(),
+        )
+        tracker.revise(store.run, config_json=self.spec.canonize())
+        log.listeners.append(functools.partial(tracker.listen, store.run))
+        return tracker
+
+    def declare(
+        self,
+        store: scmle.artifacts.store.Workspace,
+        declaration: records.Layout | None,
+    ) -> None:
+        """Writes the parameter-estimation declaration and its lock.
+
+        Args:
+            store: The run directory.
+            declaration: The declaration, or None for a disabled one; it
+                names the hash of the project specification.
+        """
+        body: records.Layout = dict(
+            declaration or {"schema_version": 1, "enabled": False}
+        )
+        body.pop("digest", None)
+        body["project_config_hash"] = self.spec.digest()
+        digest = hashlib.sha256(
+            json.dumps(body, sort_keys=True, separators=(",", ":")).encode(
+                "utf-8"
+            )
+        ).hexdigest()
+        store.write(
+            "parameter_estimation_declaration.json", {**body, "digest": digest}
+        )
+        store.save("parameter_estimation_declaration.lock", f"{digest}\n")
+
+
+class Orchestrator(Conductor):
+    """Compiles a project specification into a run and executes it."""
 
     def prepare(self, approved: experiments.Plan | None = None) -> engine.Board:
         """Ingests, profiles and plans without training or writing files.
@@ -158,11 +353,13 @@ class Orchestrator:
             A board, with no run store or log, holding the partition
             (`profiling.Partition`) and the blueprint (`planning.Blueprint`).
         """
-        self.spec = bind(self.spec, approved)
-        history = recall(self.tracker, self.tracking)
-        board = self.start(approved_plan=approved, history=history)
+        self.spec = self.bind(self.spec, approved)
+        history = self.recall(self.tracker, self.tracking)
+        board = self.start(plan=approved, history=history)
         self.pipeline = engine.Pipeline(self.stages)
-        self.pipeline.advance(board, until=scmle.pipeline.stages.Planning)
+        self.pipeline.advance(
+            board, until=scmle.pipeline.stages.planning.Planning
+        )
         return board
 
     def run(
@@ -170,7 +367,7 @@ class Orchestrator:
         output_dir: str | pathlib.Path = "runs",
         approved: experiments.Plan | None = None,
         *,
-        parameter_estimation_declaration: dict[str, Any] | None = None,
+        declaration: dict[str, Any] | None = None,
     ) -> results.Run:
         """Executes the full workflow in a new run directory.
 
@@ -183,7 +380,7 @@ class Orchestrator:
             output_dir: Parent directory for run directories and, unless a
                 tracker was given, the tracking database.
             approved: Approved or modified plan restricting candidates.
-            parameter_estimation_declaration: Declaration for the optional
+            declaration: Declaration for the optional
                 parameter-estimation evidence track, written (with the
                 project config hash and its digest) to the run directory;
                 a disabled declaration is written when None.
@@ -191,13 +388,14 @@ class Orchestrator:
         Returns:
             The completed run.
         """
-        self.spec = bind(self.spec, approved)
+        self.spec = self.bind(self.spec, approved)
         store = scmle.artifacts.store.Workspace.create(output_dir)
-        declare(store, parameter_estimation_declaration, self.spec)
+        self.declare(store, declaration)
         store.write("config.json", json.loads(self.spec.canonize()))
-        store.save("environment.lock", lock())
+        store.save("environment.lock", self.lock())
         journal.Journal.locate(store.directory).start(self.spec.digest())
         docket = archive.Directory(store.directory, self.spec.digest())
+        logger.info("run %s created", store.run)
         with logs.Stamp.bind(run=store.run):
             return self.execute(store, approved, docket, "run created")
 
@@ -233,6 +431,7 @@ class Orchestrator:
         """
         store = scmle.artifacts.store.Workspace.open(run_directory)
         docket = archive.Directory.open(store.directory, self.spec)
+        logger.info("run %s resumed", store.run)
         with logs.Stamp.bind(run=store.run):
             return self.execute(store, docket.plan(), docket, "run resumed")
 
@@ -248,48 +447,7 @@ class Orchestrator:
             An orchestrator whose spec is the run's saved configuration.
         """
         store = scmle.artifacts.store.Workspace.open(run_directory)
-        return cls(archive.saved(store.directory), **kwargs)
-
-    def consult(self, gate: state.Progress, board: engine.Board) -> None:
-        """Asks every checkpoint registered for `gate` and audits the verdicts.
-
-        Args:
-            gate: The state of the stage that just completed.
-            board: The run's board, used to build each review and to record
-                the verdict.
-
-        A gate the run's custody journal records as rejected stays rejected
-        until a checkpoint of this orchestrator approves it, so resuming
-        without the checkpoint, or after deleting `events.jsonl`, does not
-        lift a rejection.
-
-        Raises:
-            BlockedError: If any checkpoint rejects, or the gate was rejected
-                before and no checkpoint here reviews it.
-        """
-        record = journal.Journal.locate(board.services.workspace.directory)
-        reviewers = [c for c in self.checkpoints if gate in c.gates]
-        earlier = record.rejected().get(gate.value)
-        if earlier is not None and not reviewers:
-            raise errors.BlockedError(
-                f"{gate.value} was rejected by {earlier}; resume with a "
-                "checkpoint that reviews it"
-            )
-        for checkpoint in reviewers:
-            verdict = checkpoint.review(policies.describe(gate, board))
-            board.journal.emit(
-                f"policy.{'approved' if verdict.approved else 'rejected'}",
-                verdict.reason,
-                data={"gate": gate.value, "reviewer": verdict.reviewer},
-            )
-            record.decide(
-                gate.value, verdict.approved, verdict.reviewer, verdict.reason
-            )
-            if not verdict.approved:
-                raise errors.BlockedError(
-                    f"{gate.value} not approved by {verdict.reviewer}: "
-                    f"{verdict.reason or 'no reason given'}"
-                )
+        return cls(archive.Directory.saved(store.directory), **kwargs)
 
     def execute(
         self,
@@ -322,14 +480,14 @@ class Orchestrator:
             ScmleError: If a stage fails; any other exception is wrapped in it.
         """
         log = events.Log(store.path("events.jsonl"))
-        tracker = enlist(self.tracker, store, self.spec, log)
+        tracker = self.enlist(store, log)
         machine = state.Tracker(store.run, log, self.spec.digest(), reason)
         board = self.start(
             store=store,
             log=log,
-            approved_plan=approved,
+            plan=approved,
             tracker=tracker,
-            history=recall(tracker, self.tracking),
+            history=self.recall(tracker, self.tracking),
             checkpoints=docket.trials(),
             started=docket.started,
         )
@@ -347,138 +505,8 @@ class Orchestrator:
                 },
                 ("model/", "evaluation.json"),
             )
-            return products.require(
+            return products.Product.require(
                 board.get(packaging.Package).result, "result"
             )
         finally:
             board.close()
-
-
-def confine(
-    stages: tuple[scmle.pipeline.stages.Stage, ...],
-) -> tuple[scmle.pipeline.stages.Stage, ...]:
-    """Confines every stage that is not a stock stage, as enrolled ones are.
-
-    Only the stock stages of the standard workflow (`defaults.sequence`),
-    of exactly their own class, keep the raw locked test set: the
-    reservation mints its token and the final evaluation opens it. Any
-    other stage, a subclass of a stock stage included, runs with the locked
-    set sealed (`defaults.confine`), so a stage passed here directly cannot
-    mint, bind or open it either.
-
-    Args:
-        stages: The stage sequence the orchestrator was given.
-
-    Returns:
-        The same stages, in the same order, each non-stock one confined.
-    """
-    stock = {
-        type(stage)
-        for stage in defaults.sequence()
-        if not isinstance(stage, defaults.Confined)
-    }
-    return tuple(
-        stage if type(stage) in stock else defaults.confine(stage)
-        for stage in stages
-    )
-
-
-def enlist(
-    tracker: stores.Store | None,
-    store: scmle.artifacts.store.Workspace,
-    spec: tasks.Config,
-    log: events.Log,
-) -> stores.Store:
-    """Opens the run's row in the experiment store and has it follow the log.
-
-    Args:
-        tracker: The experiment store, or None for a SQLite database next to
-            the run directories.
-        store: The run directory.
-        spec: The project specification.
-        log: The run's event log.
-
-    Returns:
-        The experiment store.
-    """
-    tracker = tracker or stores.Sqlite(
-        store.directory.parent / "experiments.sqlite"
-    )
-    tracker.commence(
-        store.run, spec.digest(), str(store.directory), events.Event.stamp()
-    )
-    tracker.revise(store.run, config_json=spec.canonize())
-    log.listeners.append(functools.partial(tracker.listen, store.run))
-    return tracker
-
-
-def recall(
-    tracker: stores.Store | None, path: pathlib.Path | None
-) -> tuple[experiments.Precedent, ...]:
-    """Reads past runs for meta-learning without creating a database.
-
-    Args:
-        tracker: The store to read, or None to look for an existing database
-            at `path`.
-        path: Where the tracking database is, or None.
-
-    Returns:
-        Past runs, empty when no tracking database exists yet.
-    """
-    if tracker is None:
-        if path is None or not path.exists():
-            return ()
-        tracker = stores.Sqlite(path)
-    return tuple(tracker.history())
-
-
-def bind(spec: tasks.Config, approved: experiments.Plan | None) -> tasks.Config:
-    """Makes an approved or modified plan binding on a specification.
-
-    The copy's validation strategy, time budget and metric are those of
-    `approved`, validated with the rest of the specification. A plan that
-    contradicts the specification, for example group validation without a
-    group column, fails that validation with a `ValidationError`. The
-    candidate models and task of the plan are not applied here; the stages
-    read them from the board's approved plan.
-
-    Args:
-        spec: The specification.
-        approved: The plan, or None to keep the specification as is.
-
-    Returns:
-        The specification the run uses.
-    """
-    if approved is None:
-        return spec
-    record = spec.model_dump()
-    record["validation"]["strategy"] = approved.validation
-    record["resources"]["budget"] = approved.budget
-    record["metric"] = approved.metric
-    return tasks.Config.model_validate(record)
-
-
-def declare(
-    store: scmle.artifacts.store.Workspace,
-    declaration: records.Layout | None,
-    spec: tasks.Config,
-) -> None:
-    """Writes the parameter-estimation declaration and its lock.
-
-    Args:
-        store: The run directory.
-        declaration: The declaration, or None for a disabled one.
-        spec: The project specification, whose hash the declaration names.
-    """
-    body: records.Layout = dict(
-        declaration or {"schema_version": 1, "enabled": False}
-    )
-    body.pop("digest", None)
-    body["project_config_hash"] = spec.digest()
-    digest = hashlib.sha256(
-        json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    ).hexdigest()
-    store.write(
-        "parameter_estimation_declaration.json", {**body, "digest": digest}
-    )
-    store.save("parameter_estimation_declaration.lock", f"{digest}\n")

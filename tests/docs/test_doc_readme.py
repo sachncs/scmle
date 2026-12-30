@@ -18,6 +18,7 @@ from scmle.models import custom
 from scmle.models import registry
 from scmle.pipeline import profiler
 import scmle.pipeline.planner
+import scmle.pipeline.rules
 from scmle.runtime import plugins
 
 TITANIC = (
@@ -75,7 +76,9 @@ def test_the_plan_gives_a_reason_for_every_technique():
         frame, tabular.Snapshot(frame=frame).manifest("y"), tasks.Task.BINARY
     )
     plan = scmle.pipeline.planner.Planner(registry.Catalog.stock()).plan(
-        scmle.pipeline.planner.Situation(spec, profile, tasks.Task.BINARY)
+        scmle.pipeline.rules.Situation(
+            spec=spec, profile=profile, task=tasks.Task.BINARY
+        )
     )
     actions = {d.action for d in plan.decisions}
     assert actions <= set(experiments.Edict)

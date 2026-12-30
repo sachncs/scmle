@@ -206,10 +206,10 @@ def test_a_geotiff_without_rasterio_names_the_library(tmp_path):
 
 def test_the_block_side_follows_the_locked_share():
     """CROSSING: 2p(1 - p) / k <= 5% of adjacent pairs may straddle."""
-    assert raster.span(0.2) == 7
-    assert raster.span(0.5) == 10
+    assert raster.Raster.span(0.2) == 7
+    assert raster.Raster.span(0.5) == 10
     for fraction in (0.1, 0.2, 0.3, 0.5):
-        straddle = 2 * fraction * (1 - fraction) / raster.span(fraction)
+        straddle = 2 * fraction * (1 - fraction) / raster.Raster.span(fraction)
         assert straddle <= raster.CROSSING
 
 

@@ -10,6 +10,7 @@ Unlike the document kind it reads no PDF: a text source that lists one is
 refused by name rather than read through an optional extra.
 """
 
+import logging
 import pathlib
 
 import pandas
@@ -18,35 +19,11 @@ from scmle.contracts import errors
 from scmle.contracts import tasks
 import scmle.data.modalities.document
 from scmle.pipeline.kinds import document
-from scmle.pipeline.kinds import rows
+
+logger = logging.getLogger(__name__)
 
 REFUSED = frozenset({".pdf"})
 """File suffixes a text source may not list: they are not plain text."""
-
-
-def named(source: pathlib.Path) -> list[pathlib.Path]:
-    """The files a text source lists, before any is read.
-
-    Args:
-        source: A directory of class folders or a listing table.
-
-    Returns:
-        The document files of the folders, or the files the listing's
-        `document.PATH` column names; none for a missing source or a
-        listing of texts only.
-    """
-    if source.is_dir():
-        return [entry[0] for entry in document.gather(source)]
-    if not source.exists():
-        return []
-    listing = rows.catalogue(source, document.IDENTITY)
-    if document.PATH not in listing.columns:
-        return []
-    return [
-        source.parent / value
-        for value in listing[document.PATH]
-        if isinstance(value, str) and value.strip()
-    ]
 
 
 class Text(document.Document):
@@ -64,6 +41,30 @@ class Text(document.Document):
     def __init__(self) -> None:
         """Binds a reader with no PDF reader and the default clustering."""
         super().__init__(reader=scmle.data.modalities.document.Reader())
+
+    def named(self, source: pathlib.Path) -> list[pathlib.Path]:
+        """The files a text source lists, before any is read.
+
+        Args:
+            source: A directory of class folders or a listing table.
+
+        Returns:
+            The document files of the folders, or the files the listing's
+            `document.PATH` column names; none for a missing source or a
+            listing of texts only.
+        """
+        if source.is_dir():
+            return [entry[0] for entry in self.gather(source)]
+        if not source.exists():
+            return []
+        listing = self.catalogue(source, document.IDENTITY)
+        if document.PATH not in listing.columns:
+            return []
+        return [
+            source.parent / value
+            for value in listing[document.PATH]
+            if isinstance(value, str) and value.strip()
+        ]
 
     def load(
         self, spec: tasks.Config
@@ -83,7 +84,7 @@ class Text(document.Document):
         """
         refused = sorted(
             str(path)
-            for path in named(pathlib.Path(spec.data.uri))
+            for path in self.named(pathlib.Path(spec.data.uri))
             if path.suffix.lower() in REFUSED
         )
         if refused:
@@ -115,4 +116,4 @@ TEXT = Text()
 """The text kind."""
 
 
-__all__ = ["REFUSED", "TEXT", "Text", "named"]
+__all__ = ["REFUSED", "TEXT", "Text"]

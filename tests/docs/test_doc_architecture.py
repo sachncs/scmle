@@ -23,6 +23,7 @@ from scmle.models import registry
 from scmle.operations import lifecycle
 from scmle.pipeline import planner
 from scmle.pipeline import profiler
+from scmle.pipeline import rules
 from scmle.runtime import plugins
 
 
@@ -41,7 +42,7 @@ def test_the_plan_records_included_rejected_and_deferred_techniques():
         frame, tabular.Snapshot(frame=frame).manifest("y"), task
     )
     plan = planner.Planner(registry.Catalog.stock()).plan(
-        planner.Situation(spec, found, task)
+        rules.Situation(spec=spec, profile=found, task=task)
     )
     actions = {d.action for d in plan.decisions}
     assert actions == set(experiments.Edict)

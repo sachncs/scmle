@@ -11,14 +11,18 @@ island held out whole (MM-3); rows are in path order (MM-12).
 """
 
 from collections.abc import Iterable
+import logging
 import pathlib
 from typing import Any
 
 import pandas
 
+from scmle.data.modalities.image import linkage
 from scmle.data.modalities.video import stream
 from scmle.pipeline.kinds import image
 from scmle.pipeline.kinds import media
+
+logger = logging.getLogger(__name__)
 
 
 class Video(media.Media):
@@ -77,19 +81,21 @@ class Video(media.Media):
             The `stream.Video.describe` features and the file's digest, read in
             chunks (the file never enters memory whole, MM-6).
         """
-        return media.Description(
-            dict(
+        return media.Description.read(
+            path,
+            features=dict(
                 zip(
                     stream.Video.names(),
                     stream.Video(path=path).describe().tolist(),
                     strict=True,
                 )
             ),
-            media.digest(path),
         )
 
     def pairs(
-        self, traces: list[Any], features: pandas.DataFrame
+        self,
+        traces: list[Any],  # noqa: ARG002 -- media.Media.pairs; the hashes are in the features
+        features: pandas.DataFrame,
     ) -> Iterable[tuple[int, int]]:
         """The near-copy pairs of the mean frames, as images pair.
 
@@ -98,9 +104,11 @@ class Video(media.Media):
             features: The descriptor rows, with the mean frame's thumbnail.
 
         Returns:
-            The linked pairs (`image.Image.pairs`).
+            The pairs of mean frames whose average hashes lie within
+            `linkage.DISTANCE` (`linkage.Linkage.edges`).
         """
-        return image.IMAGE.pairs(traces, features)
+        left, right = linkage.Linkage(frame=features).edges()
+        return zip(left.tolist(), right.tolist(), strict=True)
 
 
 VIDEO = Video()

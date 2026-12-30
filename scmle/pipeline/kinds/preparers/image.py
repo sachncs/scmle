@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 from typing import TYPE_CHECKING
 
@@ -20,6 +21,7 @@ if TYPE_CHECKING:
 
     from sklearn.linear_model import LogisticRegression
 
+logger = logging.getLogger(__name__)
 
 CHANNELS = 3
 """Channels of a decoded RGB pixel: the only layout occlusion masks."""
@@ -72,10 +74,10 @@ class Image(prepared.Preparer):
         """
         result = self.dataset.split(seed=seed)
         return prepared.Partitions(
-            result.train,
-            result.validation,
-            result.test,
-            result.cohorts(),
+            train=result.train,
+            validation=result.validation,
+            test=result.test,
+            groups=result.cohorts(),
         )
 
     def features(self, samples: Sequence[image.Sample]) -> prepared.Batch:
@@ -99,7 +101,9 @@ class Image(prepared.Preparer):
             for channel in range(channels)
         )
         return prepared.Batch(
-            tuple(self.sample(sample) for sample in samples), names, values
+            sample_ids=tuple(self.sample(sample) for sample in samples),
+            feature_names=names,
+            values=values,
         )
 
     def sample(self, sample: image.Sample) -> str:
@@ -155,7 +159,8 @@ class Image(prepared.Preparer):
             raise errors.InputError(
                 "image lifecycle expects 16x16 RGB features"
             )
-        selected_class, original_score = scoring.anchor(model, features)
+        scorer = scoring.Scorer(model)
+        selected_class, original_score = scorer.anchor(features)
         terms: list[tuple[str, float]] = []
         width = 16
         height = 16
@@ -172,15 +177,15 @@ class Image(prepared.Preparer):
                 ]
                 occluded = features.copy()
                 occluded[0, indexes] = 0.0
-                occluded_score = scoring.score(model, occluded, selected_class)
+                occluded_score = scorer.score(occluded, selected_class)
                 terms.append(
                     (
                         f"region[{row}:{end_row},{column}:{end_column}]",
                         original_score - occluded_score,
                     )
                 )
-        selected = scoring.rank(terms)
-        raw_terms = self.occlude(sample, model, selected_class, original_score)
+        selected = scorer.rank(terms)
+        raw_terms = self.occlude(sample, scorer, selected_class, original_score)
         return {
             "status": "available",
             "method": "transformed_pixel_region_occlusion",
@@ -201,7 +206,7 @@ class Image(prepared.Preparer):
     def occlude(
         self,
         sample: image.Sample,
-        model: LogisticRegression,
+        scorer: scoring.Scorer,
         selected_class: int,
         original_score: float,
     ) -> dict[str, object]:
@@ -214,7 +219,7 @@ class Image(prepared.Preparer):
 
         Args:
             sample: Image sample to explain.
-            model: Fitted classifier.
+            scorer: Scorer of the fitted classifier.
             selected_class: Index of the class whose score is tracked.
             original_score: Decision score of the unmasked image for that class.
 
@@ -250,14 +255,14 @@ class Image(prepared.Preparer):
                     numpy.asarray(resized, dtype=numpy.float32).reshape(1, -1)
                     / 255.0
                 )
-                masked_score = scoring.score(model, features, selected_class)
+                masked_score = scorer.score(features, selected_class)
                 terms.append(
                     (
                         f"source_region[{row}:{end_row},{column}:{end_column}]",
                         original_score - masked_score,
                     )
                 )
-        selected = scoring.rank(terms)
+        selected = scorer.rank(terms)
         return {
             "method": "raw_pixel_region_occlusion",
             "terms": [[name, float(value)] for name, value in selected],

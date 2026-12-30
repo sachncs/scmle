@@ -413,7 +413,7 @@ def cohort(one: bool, part: str = "simulated") -> Any:
 
     The cohort splitter keeps chunks of one document on one side, so under
     a time-ordered split it purges the development rows whose document has
-    a held-out row (`rows.purge`).
+    a held-out row (`rows.Cohorts.purge`).
 
     Args:
         one: Every row a chunk of one document (the fault: purging leaves
