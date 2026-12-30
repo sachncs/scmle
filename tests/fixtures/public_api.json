@@ -25,7 +25,7 @@
       },
       "Receipt": {
         "kind": "class",
-        "signature_sha256": "2ee172dcd74748851288695cbc23a179aa03b16bb0af50b74ce6b1509cecebdc"
+        "signature_sha256": "2ef4507f5b49c198fef03f0cf7109d3269bd613715ddd259f9af4a870fc27c70"
       },
       "RetiredError": {
         "kind": "class",
@@ -61,7 +61,7 @@
       },
       "Project": {
         "kind": "class",
-        "signature_sha256": "8120210d118ee0e81dd8dde73d6234dba2c556a9176c2559d8e96e5adbcf3d25"
+        "signature_sha256": "55447010e9845261fc4b8836c4479a2ac45cb29f9694c1214c632994329ed88c"
       }
     },
     "scmle.api.sequential": {
@@ -243,13 +243,17 @@
       }
     },
     "scmle.deploy.control": {
+      "Expectation": {
+        "kind": "class",
+        "signature_sha256": "66d67ad577ccbbc188ea7e9d23fa398ea1d6385078c4467c380d40f3c261f4d9"
+      },
       "Platform": {
         "kind": "class",
         "signature_sha256": "9ec044f0a984a38ab0c4eda6249dd69a133b03645e371b9455e31c37e42a50d2"
       },
       "Polling": {
         "kind": "class",
-        "signature_sha256": "f0b0c8ab578def7bd7d41078adf861b57efe9c71971a72fff0bbf07f1bed1a52"
+        "signature_sha256": "3ce826b7b9be4ad8ee4619701822c858b872399ed3e4aa9cad1511806024d258"
       },
       "UnconfirmedError": {
         "kind": "class",
@@ -258,86 +262,58 @@
       "Unsupported": {
         "kind": "class",
         "signature_sha256": "ac48ce8e419a9558b2d5a642ab88618a1e3c2e24d2e203a5aabe0c868a664234"
-      },
-      "confirm": {
-        "kind": "callable",
-        "signature_sha256": "1b7fcb098668377423a2ab02fce0f275d40cf230c8a4f4cfa3d7d7cce3881c02"
-      },
-      "expecting": {
-        "kind": "callable",
-        "signature_sha256": "a8da28dce82b1a8a663be476c9a0699b99cba317755884aab70e75175b6130e7"
       }
     },
     "scmle.deploy.gate": {
       "Candidate": {
         "kind": "class",
-        "signature_sha256": "2e907fc68df09d58355ba784a4636ab0ed62de7122a4e19d14c423a17e470c07"
+        "signature_sha256": "dbcafa94c7c632ba0ae817add272b2757e4f4273b0a200e3f40d578f1c690a08"
       },
       "Decision": {
         "kind": "class",
-        "signature_sha256": "57a470a11eeabaa320e5ef3569963f19ad79568b3d9430c5f517cd43191a5e5d"
+        "signature_sha256": "bc5210c9eac465e242010c249d86d7b02da8489774326fdac04854832213e7e1"
       },
       "Scan": {
         "kind": "class",
-        "signature_sha256": "ea5441001c65d2e776cc9190d2d029b2b7e641a103f3cb1d91d29a3e287c15f0"
-      },
-      "admit": {
-        "kind": "callable",
-        "signature_sha256": "2d4952348a0a457f4305d2512a3f44beb43d5dce3064150db25ee20d872e74d0"
-      },
-      "certify": {
-        "kind": "callable",
-        "signature_sha256": "ba15774de6ff8521219aad9ad33828dc82841e888e124ee4ef0afc3993f5f414"
-      },
-      "fingerprint": {
-        "kind": "callable",
-        "signature_sha256": "d08aecea6bdfd77b39541fc8a68e13dca4b879ca91bfaf93aad49f7e6fae551b"
+        "signature_sha256": "c3982caa553ff59927c8002be65bdf8b914c773ff1a0bcdc8608baacfab28575"
       }
     },
     "scmle.deploy.livetests": {
       "Check": {
         "kind": "class",
-        "signature_sha256": "13ba8364cfc2f4c48b7ca99e9e8b836ba9eea78a3d7d3bccde1781b9f86e2240"
+        "signature_sha256": "81068dc01ead73e948256203f84b569b023e98ce4eddc7aa8f8dc272cd17091a"
       },
       "Response": {
         "kind": "class",
-        "signature_sha256": "4eb854be6b8e3ea80d411414e5981b062ab2bfb9ceb090facb134b3e34efcd87"
+        "signature_sha256": "3ed57b9fcfc273d03cdd8f905f0e383d79aba30681fdb18dc3e9154fede0d0ab"
+      },
+      "Session": {
+        "kind": "class",
+        "signature_sha256": "df1b62bd29e97ccc6eb0fd0b979663adea76dcea927bb022bb20456de3c7988b"
       },
       "Target": {
         "kind": "class",
-        "signature_sha256": "839bdffcecc93c85ccce4fa941be791dcc2e86148fae35e09ce176eb651d17db"
+        "signature_sha256": "1cff10ea6f819867cf86e978e714dd1df4b4089e520da278577ea579eaa0d44d"
       },
-      "check": {
-        "kind": "callable",
-        "signature_sha256": "6f6cf12c408eafd90ef785593d60b3705363568b81a934b312b3c87a780b7b08"
-      },
-      "fetch": {
-        "kind": "callable",
-        "signature_sha256": "710d16568b4e09301870730f8db9ac42f51732b298ccf02a1886982bfe8a7143"
+      "Transport": {
+        "kind": "class",
+        "signature_sha256": "3981326b234723a6db0b5448cd6e1c2466f81d163ee8c35f96df574d15ac52b3"
       }
     },
     "scmle.deploy.observation": {
       "Observation": {
         "kind": "class",
-        "signature_sha256": "5ab8a90d03b97eeccba6837287afc3adf56ff0ef3816ce295222e966cd5c3847"
+        "signature_sha256": "9e0679a59fc175c56bfbf6ecc0c10822c1de0255d099067249b521b22c837beb"
       },
       "Traffic": {
         "kind": "class",
-        "signature_sha256": "f97ba6bed09e7c181aa0d6985a4ef5c7c751e34bf7acee15ee683c19aa75104d"
+        "signature_sha256": "cfdb49f62d17458f011fe7dde6c8c9da8a1d2d8958b65a83459c47d884323563"
       }
     },
     "scmle.deploy.record": {
       "Record": {
         "kind": "class",
-        "signature_sha256": "79aa602af6737acf433a7ad82862673c1f4bba582cf02bf56e6a7138050ae6d4"
-      },
-      "read": {
-        "kind": "callable",
-        "signature_sha256": "f7c9bc81f809412f73bbdda7b7597fad244198e03025ee9ec03d5cebd0e90994"
-      },
-      "write": {
-        "kind": "callable",
-        "signature_sha256": "bdb1e760c281a4b2ab750927aeb30d5a038dc1fa1475b7930fa93e86ed2dc0b2"
+        "signature_sha256": "d1662d6f0534542640cef966c9ff15ce6e557fcc0d245e7c509d9b933d0a6db9"
       }
     },
     "scmle.deploy.release_state": {
@@ -671,7 +647,7 @@
     "scmle.operations.spool": {
       "Flush": {
         "kind": "class",
-        "signature_sha256": "177e6e7e0a4d53c8f45a40a297e39eb46eeb5cfc2a49bdd2511a1f6e9040374f"
+        "signature_sha256": "cc8e27f1dfcd8f2d524c737362b9be0c4cc731a6bf00ab0c218b124103fe3dc6"
       },
       "Spool": {
         "kind": "class",
@@ -837,7 +813,7 @@
     "scmle.runners.base": {
       "Budget": {
         "kind": "class",
-        "signature_sha256": "6a65bfafc4c2bf413baba1aac236fea6f5d3ba235c696240c293cd8e887cb57b"
+        "signature_sha256": "1dd49d0cb97afe9fffbea1bacd73f996fbdeecddeaa0deb7ba2f693f2bbfe4d7"
       },
       "Exit": {
         "kind": "class",
@@ -845,11 +821,11 @@
       },
       "Job": {
         "kind": "class",
-        "signature_sha256": "47deb1f05e45d88fcfc509c96ca15a51c1ad03397b4b71c1cafb43a5eb1ea325"
+        "signature_sha256": "1773d607706d06c3d7e5f7d3aa60400e0d1b931c69b6d49348d33d744bcb3d14"
       },
       "Manifest": {
         "kind": "class",
-        "signature_sha256": "dfd3d63e58bb5723fb30380613f4f2f9c4156d4e12726fa09bcdaa03ad5da915"
+        "signature_sha256": "517e0a3717eb7d4aca92296bc3c734abba332155a4d20ff0be426bae6aad9f72"
       },
       "Progress": {
         "kind": "class",
@@ -857,11 +833,11 @@
       },
       "Rate": {
         "kind": "class",
-        "signature_sha256": "aea2b30a1b9070b7e6df46c850f319a859ed08d00553c1cc7493c947abed0072"
+        "signature_sha256": "fb3413a8bbcd0a858d69ada53f23bf0ed551516923d256d3c72d7d83bd7dfab9"
       },
       "Resources": {
         "kind": "class",
-        "signature_sha256": "59102e10d5ef8f969bc15fc46da57222e8f24eb769ada3a7755e01caaca2d2f5"
+        "signature_sha256": "c846003c72f7c5b4dfd5e13f89ffcf9c6f72b5f15a1c1aff0c99d030da4dec13"
       },
       "Runner": {
         "kind": "class",
@@ -875,14 +851,6 @@
       }
     },
     "scmle.runners.local": {
-      "Container": {
-        "kind": "class",
-        "signature_sha256": "3472c7a19592af0ab452dc6c3f6c5bedb2de6fb221148bd428f57c1c5c9d3cdd"
-      },
-      "Process": {
-        "kind": "class",
-        "signature_sha256": "ee06b595a36ab41e08697897aa0c879f1e986027c11d526575eb800031bdd745"
-      },
       "Runner": {
         "kind": "class",
         "signature_sha256": "8d780571f204f146309355660c762c132822ae275d9529d35c26312c3a5d61da"
@@ -891,29 +859,31 @@
     "scmle.runners.reproducibility": {
       "Tolerances": {
         "kind": "class",
-        "signature_sha256": "e5ef42dd41b5eb1ac1fee725bc18fa40fa4770a97c675fee725edffd0fbd6e6d"
-      },
-      "compare": {
-        "kind": "callable",
-        "signature_sha256": "8a2e53befae5d8d1a697f67836c4c708eabd3e5bd212818490e797213fcaf0f0"
+        "signature_sha256": "25f488c7c84d9afc90a3780c0e303426734943e6a403e2ca913ca5b5730a9a3f"
       }
     },
     "scmle.runners.roles": {
+      "Identities": {
+        "kind": "class",
+        "signature_sha256": "46f7c1c4afe1e8784e1c23a3e78e7b6336df72f472d8259c5ade6cbf6c0eb29e"
+      },
       "Role": {
         "kind": "class",
-        "signature_sha256": "26e09d744c5ba37606f548b23dfa556d9b85638a15920afa33d76a3e68f43998"
+        "signature_sha256": "d44d1c57fbcb8b17b5f66648d67e8b9d2f46c5357f3e63d39f5e53dd6f62e5eb"
       },
       "Store": {
         "kind": "class",
         "signature_sha256": "db53630f2b113ff03d600d637f05762b0942a677c8dcf94cc1cb5f9e22c2d24f"
+      }
+    },
+    "scmle.runners.spawn": {
+      "Container": {
+        "kind": "class",
+        "signature_sha256": "3472c7a19592af0ab452dc6c3f6c5bedb2de6fb221148bd428f57c1c5c9d3cdd"
       },
-      "check": {
-        "kind": "callable",
-        "signature_sha256": "b94e6f395b3176c89d0c497c52a477dbdd71f0aeb2659f896898288e234b7ac2"
-      },
-      "separate": {
-        "kind": "callable",
-        "signature_sha256": "e4603d469a6a5e02ccd5b63523bf3a8c80afc80e719deac1fef4f4b0ce8e075a"
+      "Process": {
+        "kind": "class",
+        "signature_sha256": "ee06b595a36ab41e08697897aa0c879f1e986027c11d526575eb800031bdd745"
       }
     },
     "scmle.runtime.retry": {
@@ -941,7 +911,7 @@
       },
       "Gateway": {
         "kind": "class",
-        "signature_sha256": "3d21f8f869b544b9f13ef5419851251ad84cd1d1747d37e10a3a112857b46ab0"
+        "signature_sha256": "a45f16a4c0d98148133aef4fc034a29c2c357ee1a0345f19db77c1f056fe9d68"
       },
       "Limiter": {
         "kind": "class",
@@ -1121,7 +1091,7 @@
       },
       "Tick": {
         "kind": "class",
-        "signature_sha256": "464f940ad1967830a5472da83b5a21c502b98768a3ff43dd3d5311316f527c19"
+        "signature_sha256": "838197d63dd700d35eca7c52551f7f7015e6e38b4902391f4becb490e73d2281"
       }
     }
   }
