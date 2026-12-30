@@ -113,7 +113,7 @@ view. What the view cannot know is whether the recorded time is true, so
 every feature carries the weakest tier among the tables it reads. Keys,
 links and entity matches are statements about the snapshot read, with their
 measures; an unlabelled entity resolution is `unverified`. A charter run with
-an `ingest` block calls it (`scmle.pipeline.ingest_stage`); when the block
+an `ingest` block calls it (`scmle.pipeline.synthesis`); when the block
 carries an `entity` sub-block the resolved entity becomes the split's group
 column.
 The charter run reads SQLite only (`stores.Store.opener`); another
@@ -197,7 +197,7 @@ decision boundary, not merely rename a function call.
 | a model family | `Model` | `plugins.REGISTRY.enrol(plugins.Kind.ESTIMATORS, ...)`, `Catalog.register` or the `scmle.models` entry point |
 | a metric | `Metric` | `plugins.REGISTRY.enrol(plugins.Kind.METRICS, ...)` |
 | a data strategy | `Strategy` | subclass with a `name` (`Strategy.registry`) |
-| a planning policy | `Refiner` | `Planner(rules=...)` |
+| a planning policy | `Refiner` | `Planner(chain=...)` |
 | a search algorithm | `Optimizer` | `Optimizer.registry` |
 | a selection rule | `Selector` | `Orchestrator(policy=...)` |
 | a diagnostic | `Diagnostic` | `suite.run_suite(suite=...)` |

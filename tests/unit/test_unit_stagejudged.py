@@ -20,11 +20,11 @@ from scmle.contracts import experiments
 from scmle.contracts import tasks
 import scmle.decision.threshold
 from scmle.models import thresholds
-from scmle.pipeline import ensemble_search
 from scmle.pipeline import journal
 from scmle.pipeline import kinds
 from scmle.pipeline import products
-from scmle.pipeline import strategy_search
+from scmle.pipeline import stacking
+from scmle.pipeline import strategist
 from scmle.pipeline import trials
 from scmle.pipeline import tuning
 from scmle.pipeline.stages import assessment
@@ -155,9 +155,9 @@ class Idle:
 @pytest.fixture
 def searched(monkeypatch):
     monkeypatch.setattr(trials, "Runner", Runner)
-    monkeypatch.setattr(strategy_search, "Strategist", Idle)
+    monkeypatch.setattr(strategist, "Strategist", Idle)
     monkeypatch.setattr(tuning, "Tuner", Idle)
-    monkeypatch.setattr(ensemble_search, "Stacker", Idle)
+    monkeypatch.setattr(stacking, "Stacker", Idle)
     blueprint = types.SimpleNamespace(
         plan=types.SimpleNamespace(candidates=["a", "b", "c"])
     )
@@ -204,7 +204,14 @@ def test_the_selection_returns_its_choice_and_sets_nothing():
     )
     before = dict(held.made)
     made = selecting.Selection().execute(held)
-    assert made == selecting.Choice(ranked[0], {}, None, None, [], [])
+    assert made == selecting.Choice(
+        selected=ranked[0],
+        refits={},
+        front=None,
+        ledger=None,
+        outcomes=[],
+        skipped=[],
+    )
     assert held.made == before
 
 
@@ -223,7 +230,7 @@ def test_a_pending_confirmation_waits_or_concludes(monkeypatch, coverage):
         lambda self, board, pending, subject: concluded.append(pending),
     )
     pending = Escrow(coverage, subject="stale")
-    claims = exploration.Claims(pending)
+    claims = exploration.Claims(pending=pending)
     held = board(
         fake([trial("best")]),
         {profiling.Partition: partition(), exploration.Claims: claims},
@@ -241,10 +248,14 @@ def test_a_pending_confirmation_waits_or_concludes(monkeypatch, coverage):
 @pytest.mark.parametrize(
     "part",
     [
-        examination.Pseudolabels({"used": True}),
-        examination.Remedy({"applied": False}),
-        examination.Decision({"threshold": 0.4}, None, "abc"),
-        examination.Readings(pandas.Series([0.2]), {"calibration": {}}),
+        examination.Pseudolabels(record={"used": True}),
+        examination.Remedy(record={"applied": False}),
+        examination.Decision(
+            threshold={"threshold": 0.4}, benefit=None, claim="abc"
+        ),
+        examination.Readings(
+            scores=pandas.Series([0.2]), diagnostics={"calibration": {}}
+        ),
     ],
 )
 def test_each_part_is_held_by_its_type(part):
@@ -257,26 +268,26 @@ def test_each_part_is_held_by_its_type(part):
 
 def test_a_part_is_digested_by_its_fields(tmp_path):
     path = tmp_path / "part.product"
-    first = examination.Remedy({"applied": True}).save(path)
-    assert first == examination.Remedy({"applied": True}).save(path)
-    assert first != examination.Remedy({"applied": False}).save(path)
+    first = examination.Remedy(record={"applied": True}).save(path)
+    assert first == examination.Remedy(record={"applied": True}).save(path)
+    assert first != examination.Remedy(record={"applied": False}).save(path)
     assert not path.exists()
 
 
 def exam(**parts):
     features = pandas.DataFrame({"a": [1.0, 2.0]})
     return assessment.Exam(
-        {"metrics": {"accuracy": 1.0}},
-        "fitted",
-        "served",
-        (features, pandas.Series([0, 1])),
+        evaluation={"metrics": {"accuracy": 1.0}},
+        pipeline="fitted",
+        shipped="served",
+        rows=(features, pandas.Series([0, 1])),
         **parts,
     )
 
 
 def test_the_exam_holds_itself_and_each_part():
     made = exam(
-        pseudolabels=examination.Pseudolabels({"used": False}),
+        pseudolabels=examination.Pseudolabels(record={"used": False}),
         decision=examination.Decision(claim="abc"),
     )
     held = types.SimpleNamespace(made={})
@@ -291,7 +302,7 @@ def test_the_exam_holds_itself_and_each_part():
 
 
 def test_the_exam_digest_is_the_evaluation_and_the_opening(tmp_path):
-    expected = products.digest(
+    expected = products.Canon.checksum(
         json.dumps(
             {"evaluation": {"metrics": {"accuracy": 1.0}}, "opened": True},
             sort_keys=True,
@@ -300,9 +311,9 @@ def test_the_exam_digest_is_the_evaluation_and_the_opening(tmp_path):
     )
     path = tmp_path / "exam.product"
     assert exam().save(path) == expected
-    assert exam(remedy=examination.Remedy({"applied": True})).save(path) == (
-        expected
-    )
+    assert exam(remedy=examination.Remedy(record={"applied": True})).save(
+        path
+    ) == (expected)
 
 
 class Segmented:
@@ -326,7 +337,7 @@ def test_corroborating_returns_a_new_remedy_with_the_released_rows():
         "column": "g",
         "criterion": "demographic_parity",
     }
-    remedy = examination.Remedy(record)
+    remedy = examination.Remedy(record=record)
     features = pandas.DataFrame({"g": ["x", "x", "y", "y"]})
     target = pandas.Series([1, 0, 1, 0])
     stage = assessment.Assessment()
@@ -336,7 +347,7 @@ def test_corroborating_returns_a_new_remedy_with_the_released_rows():
     assert remedy.record == record
     assert list(made.record) == [*record, "locked_rows"]
     assert made.record["locked_rows"]["rows"] == len(features)
-    skipped = examination.Remedy({"applied": False})
+    skipped = examination.Remedy(record={"applied": False})
     assert stage.corroborate(skipped, None, None, features, target) is skipped
     assert stage.corroborate(
         examination.Remedy(), None, None, features, target

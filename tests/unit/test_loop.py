@@ -9,10 +9,12 @@ import pandas
 import pytest
 
 from benchmarks.qualification import streams
+from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.governance import deployment_ledger
 from scmle.governance import never_list
-import scmle.governance.loop
+import scmle.governance.loop.cycle
+import scmle.governance.loop.terms
 
 pytestmark = pytest.mark.usefixtures("certified")
 
@@ -39,11 +41,11 @@ def make_policy(**changes):
         "maturity": 0,
     }
     values.update(changes)
-    return scmle.governance.loop.Preregistration(**values)
+    return scmle.governance.loop.terms.Preregistration(**values)
 
 
 def open_loop(tmp_path, policy=None, hooks=None, **kwargs):
-    return scmle.governance.loop.Loop.open(
+    return scmle.governance.loop.cycle.Loop.open(
         tmp_path / "deploy",
         CHARTER,
         policy or make_policy(),
@@ -107,7 +109,7 @@ def rows(loop, kind):
 def reply_to(pending, key=HUMAN_KEY, **changes):
     fields = {
         "escalation": pending.id,
-        "digests": {"question": pending.question_hash},
+        "digests": {"question": pending.digest},
         "decision": "approve",
         "statement": "reviewed",
         "evidence": "ticket-1",
@@ -135,7 +137,7 @@ def test_a_different_charter_or_policy_is_refused(tmp_path):
     open_loop(tmp_path)
     other = types.SimpleNamespace(charter_hash="b" * 64)
     with pytest.raises(deployment_ledger.MisuseError, match="charter"):
-        scmle.governance.loop.Loop.open(
+        scmle.governance.loop.cycle.Loop.open(
             tmp_path / "deploy", other, make_policy()
         )
     with pytest.raises(deployment_ledger.MisuseError, match="policy"):
@@ -155,17 +157,29 @@ def test_state_that_does_not_match_the_ledger_starts_halted(tmp_path):
     loop = open_loop(tmp_path)
     stream = streams.simulate(spec(batches=3, seed=1))
     feed(loop, stream, 0, 2)
-    state = tmp_path / "deploy" / scmle.governance.loop.STATE_FILE
+    state = tmp_path / "deploy" / scmle.governance.loop.terms.STATE_FILE
     saved = state.read_text()
     feed(loop, stream, 2, 3)
     state.write_text(saved)
     again = open_loop(tmp_path)
     assert again.halted
-    assert again.reason == scmle.governance.loop.HALT_STATE
+    assert again.reason == scmle.governance.loop.terms.HALT_STATE
     routed = again.observe(
         batch_frame(stream, 0), numpy.zeros(50), ["approve"] * 50
     )
     assert routed.routing.coverage == 0.0
+
+
+def test_state_at_another_version_is_refused(tmp_path):
+    loop = open_loop(tmp_path)
+    stream = streams.simulate(spec(batches=1, seed=1))
+    feed(loop, stream, 0, 1)
+    state = tmp_path / "deploy" / scmle.governance.loop.terms.STATE_FILE
+    record = json.loads(state.read_text())
+    record["version"] = scmle.governance.loop.terms.STATE_VERSION + 1
+    state.write_text(json.dumps(record))
+    with pytest.raises(errors.ArtifactError, match="version"):
+        open_loop(tmp_path)
 
 
 # ---------------------------------------------------------------- routing
@@ -199,7 +213,7 @@ def test_everything_escalates_until_the_first_calibration(tmp_path):
     result = loop.calibrate(data["score"], data["loss"])
     assert not result.saturated
     assert (
-        tmp_path / "deploy" / scmle.governance.loop.RISK_COVERAGE_FILE
+        tmp_path / "deploy" / scmle.governance.loop.terms.RISK_COVERAGE_FILE
     ).exists()
     assert loop.tau == result.tau
 
@@ -237,7 +251,7 @@ def test_a_stable_stream_raises_no_alarm_and_no_retrain(tmp_path):
     loop = open_loop(tmp_path)
     stream = streams.simulate(spec(batches=60, seed=3, base=0.10))
     result = feed(loop, stream)
-    assert result.status != scmle.governance.loop.HALTED
+    assert result.status != scmle.governance.loop.terms.HALTED
     assert loop.mechanism.value == "complete"
     assert not rows(loop, deployment_ledger.ALARM) and not rows(
         loop, deployment_ledger.RETRAIN
@@ -252,7 +266,7 @@ def test_an_abrupt_rise_alarms_retrains_and_registers_the_challenger(tmp_path):
         return "challenger-1"
 
     loop = open_loop(
-        tmp_path, hooks=scmle.governance.loop.Hooks(retrain=retrain)
+        tmp_path, hooks=scmle.governance.loop.terms.Hooks(retrain=retrain)
     )
     stream = streams.simulate(
         spec(kind="abrupt", batches=80, change=30, delta=0.25, seed=4)
@@ -292,7 +306,7 @@ def test_mnar_without_an_audit_slice_never_retrains_and_halts_on_an_alarm(
     # Enforces docs/WHEN_THINGS_GO_WRONG.md:763.
     # Enforces website/src/learn/when-things-go-wrong.html:341.
     loop = open_loop(
-        tmp_path, hooks=scmle.governance.loop.Hooks(retrain=lambda: "x")
+        tmp_path, hooks=scmle.governance.loop.terms.Hooks(retrain=lambda: "x")
     )
     config = spec(
         kind="abrupt",
@@ -328,7 +342,9 @@ def test_mnar_without_an_audit_slice_never_retrains_and_halts_on_an_alarm(
     )
     label_file = json.loads(
         (
-            tmp_path / "deploy" / scmle.governance.loop.LABEL_MECHANISM_FILE
+            tmp_path
+            / "deploy"
+            / scmle.governance.loop.terms.LABEL_MECHANISM_FILE
         ).read_text()
     )
     assert label_file["actions_permitted"] is False
@@ -338,7 +354,7 @@ def test_mar_with_logged_propensity_still_acts(tmp_path):
     loop = open_loop(
         tmp_path,
         make_policy(epsilon=0.1),
-        hooks=scmle.governance.loop.Hooks(retrain=lambda: "c"),
+        hooks=scmle.governance.loop.terms.Hooks(retrain=lambda: "c"),
     )
     config = spec(
         kind="abrupt",
@@ -463,7 +479,7 @@ def test_selective_risk_above_target_halts_and_coverage_goes_to_zero(tmp_path):
     stream = streams.simulate(spec(base=0.3, batches=60, seed=8))
     feed(loop, stream)
     assert loop.ledger.halted
-    assert loop.reason == scmle.governance.loop.HALT_SELECTIVE
+    assert loop.reason == scmle.governance.loop.terms.HALT_SELECTIVE
     after = loop.observe(batch_frame(stream, 0), numpy.zeros(50), ["a"] * 50)
     assert after.routing.coverage == 0.0
     assert any(
@@ -561,7 +577,7 @@ def test_replies_that_do_not_fit_are_refused(tmp_path, changes, message):
     # Enforces docs/WHEN_THINGS_GO_WRONG.md:750.
     # Enforces website/src/learn/when-things-go-wrong.html:337.
     loop, esc = pending_one(tmp_path)
-    with pytest.raises(scmle.governance.loop.RefusalError, match=message):
+    with pytest.raises(scmle.governance.loop.terms.RefusalError, match=message):
         loop.reply(esc.id, reply_to(esc, **changes))
     assert len(loop.survey()) == 1
 
@@ -571,19 +587,21 @@ def test_signature_key_and_system_key_checks(tmp_path):
     # Enforces website/src/learn/when-things-go-wrong.html:337.
     loop, esc = pending_one(tmp_path)
     with pytest.raises(
-        scmle.governance.loop.RefusalError, match="system holds"
+        scmle.governance.loop.terms.RefusalError, match="system holds"
     ):
         loop.reply(esc.id, reply_to(esc, key=SYSTEM_KEY))
     with pytest.raises(
-        scmle.governance.loop.RefusalError, match="no verification key"
+        scmle.governance.loop.terms.RefusalError, match="no verification key"
     ):
         loop.reply(esc.id, reply_to(esc, key="unknown-person-key"))
     forged = reply_to(esc).encode()
     forged["statement"] = "changed after signing"
-    with pytest.raises(scmle.governance.loop.RefusalError, match="signature"):
+    with pytest.raises(
+        scmle.governance.loop.terms.RefusalError, match="signature"
+    ):
         loop.reply(esc.id, deployment_ledger.Attestation.decode(forged))
     with pytest.raises(
-        scmle.governance.loop.RefusalError, match="not a pending"
+        scmle.governance.loop.terms.RefusalError, match="not a pending"
     ):
         loop.reply("esc-0", reply_to(esc))
 
@@ -611,8 +629,8 @@ def test_a_tampered_ledger_halts_the_loop(tmp_path):
     lines = path.read_text().splitlines()
     path.write_text("\n".join([lines[0], *lines[2:]]) + "\n")
     result = loop.step()
-    assert result.status == scmle.governance.loop.HALTED
-    assert loop.reason == scmle.governance.loop.HALT_LEDGER
+    assert result.status == scmle.governance.loop.terms.HALTED
+    assert loop.reason == scmle.governance.loop.terms.HALT_LEDGER
     assert (
         loop.observe(
             batch_frame(stream, 0), numpy.zeros(50), ["a"] * 50
@@ -691,7 +709,7 @@ def test_high_impact_answer_is_blocked_in_routing_and_guarded_as_an_action(
     loop = attested_loop(tmp_path)
     with pytest.raises(never_list.UnattestedError):
         loop.perform(
-            never_list.Forbidden.ANSWER_HIGH_IMPACT,
+            never_list.Forbidden.IMPACT,
             {"case": "c1"},
             lambda: "answered",
         )
@@ -704,7 +722,7 @@ def test_the_system_cannot_attest_for_itself(tmp_path):
     # Enforces website/src/pages/docs/qualification.astro:118.
     loop, esc = pending_one(tmp_path)
     assert not hasattr(loop, "sign") and not hasattr(loop, "attest")
-    with pytest.raises(scmle.governance.loop.RefusalError):
+    with pytest.raises(scmle.governance.loop.terms.RefusalError):
         loop.reply(esc.id, reply_to(esc, key=SYSTEM_KEY))
     environment_key = "env-key"
     os.environ["SCMLE_SIGNING_KEY"] = environment_key
@@ -715,7 +733,7 @@ def test_the_system_cannot_attest_for_itself(tmp_path):
                 types.SimpleNamespace(promote=lambda *a, **k: 1), "m", 3, None
             )
         esc2 = other.survey()[0]
-        with pytest.raises(scmle.governance.loop.RefusalError):
+        with pytest.raises(scmle.governance.loop.terms.RefusalError):
             other.reply(
                 esc2.id,
                 reply_to(esc2, key=environment_key),
@@ -751,7 +769,7 @@ def test_attestation_is_specific_to_its_exact_request(tmp_path):
 
 def test_an_expired_attestation_no_longer_allows(tmp_path):
     clock = {"today": TODAY}
-    loop = scmle.governance.loop.Loop.open(
+    loop = scmle.governance.loop.cycle.Loop.open(
         tmp_path / "d",
         CHARTER,
         make_policy(),
@@ -773,7 +791,7 @@ def test_an_expired_attestation_no_longer_allows(tmp_path):
 
 
 def single_use_loop(tmp_path):
-    return scmle.governance.loop.Loop.open(
+    return scmle.governance.loop.cycle.Loop.open(
         tmp_path / "d",
         CHARTER,
         make_policy(),
@@ -839,7 +857,9 @@ def test_an_uncertified_alarm_escalates_instead_of_retraining(tmp_path):
     loop = open_loop(
         tmp_path,
         make_policy(retrain=False),
-        hooks=scmle.governance.loop.Hooks(retrain=lambda: calls.append(1)),
+        hooks=scmle.governance.loop.terms.Hooks(
+            retrain=lambda: calls.append(1)
+        ),
     )
     stream = streams.simulate(
         spec(kind="abrupt", batches=80, change=30, delta=0.25, seed=4)

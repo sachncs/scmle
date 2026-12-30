@@ -42,7 +42,12 @@ class Folds:
         Returns:
             The account, empty on first use.
         """
-        budget = modes.Budget(cls.ALPHA, cls.ALPHA, 10, cls.PROMOTIONS)
+        budget = modes.Budget(
+            discovery=cls.ALPHA,
+            promotion=cls.ALPHA,
+            decisions=10,
+            promotions=cls.PROMOTIONS,
+        )
         return modes.Account.open(
             home, cls.IDENTITY, modes.Mode.choose("full"), budget
         )

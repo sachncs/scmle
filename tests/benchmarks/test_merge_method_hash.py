@@ -24,6 +24,6 @@ def test_the_loop_writes_h1_and_h2_the_alarm_method_hash(monkeypatch):
     names = dict.fromkeys(loop_certify.RUNNERS, (runner, 2))
     monkeypatch.setattr(loop_certify, "RUNNERS", names)
     document = loop_certify.certify_all()
-    current = scmle.governance.loop.warrant.fingerprint()
+    current = scmle.governance.loop.warrant.Retraining.fingerprint()
     for key in scmle.governance.loop.warrant.GATES:
         assert document["gates"][key]["method_hash"] == current

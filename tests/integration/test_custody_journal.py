@@ -84,7 +84,9 @@ def test_a_copied_run_has_no_custody_record(binary_frame, tmp_path):
 
 def rejected(frame, folder):
     reject = policies.Callback(
-        lambda review: policies.Approval(False, "alice", "no"),
+        lambda review: policies.Approval(
+            approved=False, reviewer="alice", reason="no"
+        ),
         gates=frozenset({state.Progress.PLANNING}),
     )
     project = support.make_project(

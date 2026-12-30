@@ -79,7 +79,7 @@ split and every fold, ordered by each group's first timestamp, and
 the block side derived from the label's semivariogram.
 
 Each kind declares its own capability records (`Kind.declare()`), and
-`roster.enrol` enrols them. Every kind except `tabular` is declared
+`roster.Roster.enrol` enrols them. Every kind except `tabular` is declared
 `experimental`, not `supported`: supported means the whole lifecycle is
 proven, and deployment, monitoring and recovery are not proven for these
 kinds. A run of any of them needs the opt-in `models.experimental` in

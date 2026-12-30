@@ -36,7 +36,7 @@ TILE = 100.0
 """Side of one test tile in CRS units (`test_kind_raster.grid`)."""
 
 BLOCK = 7 * TILE
-"""Side of a raster block: `raster.span(0.2)` tiles of the default locked
+"""Side of a raster block: `raster.Raster.span(0.2)` tiles of the default locked
 share."""
 
 
@@ -383,11 +383,11 @@ def test_the_test_interval_of_a_block_split_resamples_rows(monkeypatch):
     assert split.manifest.strategy == "group"
     captured = {}
 
-    def run(source, *arguments):
+    def run(plan, source):
         captured["input"] = source
         raise errors.CancelledError("the diagnostics input is built")
 
-    monkeypatch.setattr(suite, "run", run)
+    monkeypatch.setattr(suite.Suite, "run", run)
     partition = types.SimpleNamespace(
         split=split,
         task=tasks.Task.REGRESSION,
@@ -396,6 +396,7 @@ def test_the_test_interval_of_a_block_split_resamples_rows(monkeypatch):
     )
     governor = types.SimpleNamespace(
         until=lambda name: 10.0,
+        left=lambda name: 10.0,
         reserve=types.SimpleNamespace(parts={}),
     )
     board = types.SimpleNamespace(
@@ -403,7 +404,7 @@ def test_the_test_interval_of_a_block_split_resamples_rows(monkeypatch):
         find=lambda kind: None,
         services=types.SimpleNamespace(spec=spec, governor=governor),
     )
-    stage = types.SimpleNamespace(ration=lambda board: 1.0)
+    stage = types.SimpleNamespace(sweep=summary.Summary.sweep)
     with pytest.raises(errors.CancelledError):
         summary.Summary.examine(
             stage,

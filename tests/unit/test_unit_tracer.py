@@ -66,7 +66,7 @@ def test_every_step_kind_has_a_title_in_order():
 
 
 def test_a_finding_dumps_its_three_fields():
-    item = finding.Finding("missing_link", "question", "gone")
+    item = finding.Finding(kind="missing_link", step="question", detail="gone")
     assert item.encode() == {
         "kind": "missing_link",
         "step": "question",
@@ -92,7 +92,9 @@ def test_need_records_a_missing_link_for_an_absent_record(tmp_path):
     assert state.need("run/x.json", "question") is None
     assert state.findings == [
         finding.Finding(
-            "missing_link", "question", "retained/run/x.json is absent"
+            kind="missing_link",
+            step="question",
+            detail="retained/run/x.json is absent",
         )
     ]
     (tmp_path / "retained" / "run").mkdir(parents=True)
@@ -116,7 +118,9 @@ def test_json_caches_values_and_failures(tmp_path):
     assert state.json("b.json", "s") is None
     assert state.findings == [
         finding.Finding(
-            "record_tampered", "s", "retained/b.json is not valid JSON"
+            kind="record_tampered",
+            step="s",
+            detail="retained/b.json is not valid JSON",
         )
     ]
     assert state.cache == {"a.json": {"v": 1}, "b.json": None}
@@ -151,7 +155,7 @@ def test_add_hashes_only_the_records_that_exist(tmp_path):
     assert step["kind"] == "question"
     assert step["title"] == finding.TITLES["question"]
     assert list(step["records"]) == ["b.json", "inputs.json"]
-    assert step["records"]["b.json"] == records.checksum(base / "b.json")
+    assert step["records"]["b.json"] == records.File(base / "b.json").checksum()
     assert step["facts"] == {"x": 1}
     assert step["requires"] == []
 
@@ -214,7 +218,7 @@ def test_recompute_treats_an_unreadable_report_as_a_mismatch(tmp_path):
 
 
 def test_the_committed_trail_derives_without_findings(folder):
-    derived = tracer.derive(folder, KEYS)
+    derived = tracer.Derived.read(folder, KEYS)
     assert derived.findings == ()
     assert [s["kind"] for s in derived.steps] == list(finding.KINDS)
     assert all(value is not None for value in derived.reports.values())
@@ -233,14 +237,14 @@ def test_the_tracer_combines_the_three_step_families():
 
 def test_absent_inputs_are_a_missing_link_of_the_stakeholder(folder):
     (folder / "inputs.json").unlink()
-    derived = tracer.derive(folder, KEYS)
+    derived = tracer.Derived.read(folder, KEYS)
     assert ("missing_link", "stakeholder") in found(derived)
     assert "inputs.json is absent" in details(derived)
 
 
 def test_inputs_that_are_not_json_are_tampered(folder):
     (folder / "inputs.json").write_text("{nope", encoding="utf-8")
-    derived = tracer.derive(folder, KEYS)
+    derived = tracer.Derived.read(folder, KEYS)
     assert "inputs.json is not JSON" in details(derived)
     assert ("record_tampered", "stakeholder") in found(derived)
 
@@ -249,7 +253,7 @@ def test_inputs_that_are_not_json_are_tampered(folder):
 
 
 def test_the_question_step_reads_the_signed_charter(folder):
-    derived = tracer.derive(folder, KEYS)
+    derived = tracer.Derived.read(folder, KEYS)
     facts = derived.steps[0]["facts"]
     charter = json.loads((folder / "retained" / CHARTER).read_text())["charter"]
     assert facts["charter_hash"] == signing.Signer.digest(charter)
@@ -260,7 +264,7 @@ def test_the_question_step_reads_the_signed_charter(folder):
 
 
 def test_the_framing_step_reads_costs_and_the_threshold(folder):
-    facts = tracer.derive(folder, KEYS).steps[1]["facts"]
+    facts = tracer.Derived.read(folder, KEYS).steps[1]["facts"]
     assert facts["costs"] == {
         "c_00": 0.0,
         "c_01": 5.0,
@@ -277,18 +281,18 @@ def test_the_framing_step_reads_costs_and_the_threshold(folder):
 
 def test_an_unsigned_charter_is_an_unsigned_question(folder):
     change(folder / "retained" / CHARTER, lambda d: d.pop("signature"))
-    derived = tracer.derive(folder, KEYS)
+    derived = tracer.Derived.read(folder, KEYS)
     assert "the charter carries no signature" in details(derived)
 
 
 def test_a_charter_without_an_analyst_key_is_unsigned(folder):
     keys = {k: v for k, v in KEYS.items() if k != "analyst"}
-    derived = tracer.derive(folder, keys)
+    derived = tracer.Derived.read(folder, keys)
     assert "no analyst key supplied to check the charter" in details(derived)
 
 
 def test_a_charter_signed_with_another_key_does_not_verify(folder):
-    derived = tracer.derive(folder, {**KEYS, "analyst": "wrong-key"})
+    derived = tracer.Derived.read(folder, {**KEYS, "analyst": "wrong-key"})
     assert "the charter signature does not verify" in details(derived)
     assert ("unsigned_step", "question") in found(derived)
 
@@ -298,7 +302,7 @@ def test_a_charter_hash_that_does_not_match_its_text_is_tampered(folder):
         data["charter_hash"] = "0" * 64
 
     change(folder / "retained" / CHARTER, edit)
-    derived = tracer.derive(folder, KEYS)
+    derived = tracer.Derived.read(folder, KEYS)
     assert "the charter hash does not match its text" in details(derived)
 
 
@@ -307,7 +311,7 @@ def test_a_cost_model_other_than_the_charters_is_an_identity_mismatch(folder):
         data["c_01"] = 9.0
 
     change(folder / "retained" / "framing" / "decision_cost_model.json", edit)
-    derived = tracer.derive(folder, KEYS)
+    derived = tracer.Derived.read(folder, KEYS)
     assert ("identity_mismatch", "framing") in found(derived)
     assert "the cost model on file is not the one in the charter" in details(
         derived
@@ -319,14 +323,14 @@ def test_a_framing_draft_for_another_charter_is_an_identity_mismatch(folder):
         data["charter_hash"] = "other"
 
     change(folder / "retained" / "framing" / "framing_draft.json", edit)
-    derived = tracer.derive(folder, KEYS)
+    derived = tracer.Derived.read(folder, KEYS)
     assert "the framing draft was written for another charter" in details(
         derived
     )
 
 
 def test_a_stakeholder_section_signed_with_another_key_is_unsigned(folder):
-    derived = tracer.derive(folder, {**KEYS, "stakeholder": "other"})
+    derived = tracer.Derived.read(folder, {**KEYS, "stakeholder": "other"})
     assert ("unsigned_step", "stakeholder") in found(derived)
     stakeholder = derived.steps[2]
     assert stakeholder["facts"]["signed"] is False
@@ -338,7 +342,7 @@ def test_inputs_naming_another_charter_are_an_identity_mismatch(folder):
         data["charter_hash"] = "other"
 
     change(folder / "inputs.json", edit)
-    derived = tracer.derive(folder, KEYS)
+    derived = tracer.Derived.read(folder, KEYS)
     assert "inputs.json names another charter hash" in details(derived)
 
 
@@ -348,7 +352,7 @@ def test_a_failed_acceptance_criterion_is_not_met(folder):
         data["stakeholder"]["acceptance"][0]["op"] = ">="
 
     change(folder / "inputs.json", edit)
-    derived = tracer.derive(folder, KEYS)
+    derived = tracer.Derived.read(folder, KEYS)
     met = [f for f in derived.findings if f.kind == "criterion_not_met"]
     assert met
     assert met[0].step == "stakeholder"
@@ -373,7 +377,7 @@ def test_evidence_constants_are_the_documented_policy():
 
 
 def test_the_evidence_steps_name_their_reports_and_dependencies(folder):
-    steps = {s["kind"]: s for s in tracer.derive(folder, KEYS).steps}
+    steps = {s["kind"]: s for s in tracer.Derived.read(folder, KEYS).steps}
     assert steps["exploration"]["facts"]["report"] == (
         "reports/exploratory_report.json"
     )
@@ -409,7 +413,7 @@ def test_a_record_of_another_version_is_refused_not_read(
         folder / "retained" / relative,
         lambda d: d.update(schema_version=1),
     )
-    derived = tracer.derive(folder, KEYS)
+    derived = tracer.Derived.read(folder, KEYS)
     refused = [
         f
         for f in derived.findings
@@ -425,7 +429,7 @@ def test_an_old_charter_is_refused_not_read(folder):
         folder / "retained" / CHARTER,
         lambda d: d["charter"].update(schema_version=1),
     )
-    derived = tracer.derive(folder, KEYS)
+    derived = tracer.Derived.read(folder, KEYS)
     assert derived.steps[0]["facts"] == {}
     assert any(
         f.step == "question" and "is not a current record" in f.detail
@@ -438,7 +442,7 @@ def test_a_record_missing_a_field_is_a_finding_not_a_crash(folder):
         folder / "retained" / "run" / "evaluation.json",
         lambda d: d.pop("selected"),
     )
-    derived = tracer.derive(folder, KEYS)
+    derived = tracer.Derived.read(folder, KEYS)
     assert any(
         f.kind == "record_tampered"
         and f.step == "selection"
@@ -448,7 +452,7 @@ def test_a_record_missing_a_field_is_a_finding_not_a_crash(folder):
 
 
 def test_every_quality_threshold_passes_on_the_committed_trail(folder):
-    steps = {s["kind"]: s for s in tracer.derive(folder, KEYS).steps}
+    steps = {s["kind"]: s for s in tracer.Derived.read(folder, KEYS).steps}
     thresholds = steps["quality"]["facts"]["thresholds"]
     assert thresholds
     assert all(t["passed"] for t in thresholds)
@@ -456,7 +460,7 @@ def test_every_quality_threshold_passes_on_the_committed_trail(folder):
 
 
 def test_a_quality_section_signed_with_another_key_is_unsigned(folder):
-    derived = tracer.derive(folder, {**KEYS, "reviewer": "other"})
+    derived = tracer.Derived.read(folder, {**KEYS, "reviewer": "other"})
     assert ("unsigned_step", "quality") in found(derived)
 
 
@@ -465,7 +469,7 @@ def test_a_reviewed_record_edited_afterwards_is_tampered(folder):
         data["rows"] = data["rows"] + 1
 
     change(folder / "retained" / "run" / "dataset_manifest.json", edit)
-    derived = tracer.derive(folder, KEYS)
+    derived = tracer.Derived.read(folder, KEYS)
     assert any(
         f.kind == "record_tampered"
         and "changed after the reviewer signed" in f.detail
@@ -477,7 +481,7 @@ def test_an_edited_stored_report_is_a_mismatch(folder):
     change(
         folder / "reports" / "exploratory_report.json", lambda d: d.update(x=1)
     )
-    derived = tracer.derive(folder, KEYS)
+    derived = tracer.Derived.read(folder, KEYS)
     assert ("fact_mismatch", "exploration") in found(derived)
 
 
@@ -487,7 +491,7 @@ def test_outcomes_outside_the_approved_range_are_reported(folder):
         data["stakeholder"]["expectation"]["high"] = 0.1
 
     change(folder / "inputs.json", edit)
-    derived = tracer.derive(folder, KEYS)
+    derived = tracer.Derived.read(folder, KEYS)
     outside = [
         f for f in derived.findings if f.kind == "outcome_outside_expectation"
     ]
@@ -500,7 +504,7 @@ def test_outcomes_outside_the_approved_range_are_reported(folder):
 
 
 def test_the_release_steps_read_the_registry_and_the_ledger(folder):
-    steps = {s["kind"]: s for s in tracer.derive(folder, KEYS).steps}
+    steps = {s["kind"]: s for s in tracer.Derived.read(folder, KEYS).steps}
     approval = steps["approval"]["facts"]
     assert approval["model"] == "titanic_survival"
     assert approval["version"] == 1
@@ -544,12 +548,12 @@ def test_sanction_requires_every_signed_field():
 
 def test_a_missing_registry_is_a_missing_link_of_the_approval(folder):
     (folder / "retained" / "registry" / "registry.json").unlink()
-    derived = tracer.derive(folder, KEYS)
+    derived = tracer.Derived.read(folder, KEYS)
     assert ("missing_link", "approval") in found(derived)
 
 
 def test_an_approval_checked_with_another_key_is_unsigned(folder):
-    derived = tracer.derive(folder, {**KEYS, "reviewer": "other"})
+    derived = tracer.Derived.read(folder, {**KEYS, "reviewer": "other"})
     assert [(f.kind, f.step, f.detail) for f in derived.findings] == [
         ("unsigned_step", "quality", "the reviewer signature does not verify"),
         ("unsigned_step", "approval", "the approval signature does not verify"),
@@ -566,7 +570,7 @@ def test_an_edited_ledger_row_breaks_the_deployment_chain(folder):
     rows = [json.loads(line) for line in path.read_text().splitlines()]
     rows[1]["seq"] = 99
     path.write_text("".join(json.dumps(r) + "\n" for r in rows))
-    derived = tracer.derive(folder, KEYS)
+    derived = tracer.Derived.read(folder, KEYS)
     assert ("broken_chain", "deployment") in found(derived)
 
 
@@ -579,7 +583,7 @@ def test_collect_copies_only_existing_files_with_their_paths(tmp_path):
     (source / "deep" / "a.json").write_text("A")
     (source / "dir").mkdir()
     target = tmp_path / "out"
-    builder.collect(source, target, ("deep/a.json", "gone.json", "dir"))
+    builder.Builder.collect(source, target, ("deep/a.json", "gone.json", "dir"))
     assert (target / "deep" / "a.json").read_text() == "A"
     assert not (target / "gone.json").exists()
     assert not (target / "dir").exists()
@@ -588,15 +592,13 @@ def test_collect_copies_only_existing_files_with_their_paths(tmp_path):
 def test_build_reproduces_a_verified_trail(folder, tmp_path):
     base = folder / "retained"
     output = tmp_path / "rebuilt"
-    result = builder.build(
-        output,
-        run_dir=base / "run",
-        framing_dir=base / "framing",
-        registry_dir=base / "registry",
-        deployment_dir=base / "deployment",
-        inputs_file=folder / "inputs.json",
-        keys=KEYS,
-    )
+    result = builder.Builder(
+        run=base / "run",
+        framing=base / "framing",
+        registry=base / "registry",
+        deployment=base / "deployment",
+        inputs=folder / "inputs.json",
+    ).build(output, KEYS)
     assert result.ok
     assert result.steps == 10
     assert (output / "trail.json").read_text() == (

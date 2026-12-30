@@ -24,16 +24,16 @@ def trial(seconds=0.5):
 
 def search():
     return training.Search(
-        [trial()],
-        [
+        trials=[trial()],
+        outcomes=[
             experiments.Decision(
                 technique="logistic",
                 action=experiments.Edict.INCLUDE,
                 reason="fits the budget",
             )
         ],
-        1,
-        [{"stage": "training", "reason": "budget"}],
+        counter=1,
+        skipped=[{"stage": "training", "reason": "budget"}],
     )
 
 
@@ -58,12 +58,12 @@ class Fitted:
 
 def choice(refit):
     return selecting.Choice(
-        trial(),
-        {"trial_001": refit},
-        None,
-        None,
-        [],
-        [],
+        selected=trial(),
+        refits={"trial_001": refit},
+        front=None,
+        ledger=None,
+        outcomes=[],
+        skipped=[],
     )
 
 
@@ -72,7 +72,7 @@ def test_a_choice_is_digested_without_its_refits():
     # time left, so neither its bytes nor its id name the choice
     summary = choice(Fitted()).summary()
     assert "refits" not in summary
-    first = products.canonize(choice(Fitted()).summary())
-    second = products.canonize(choice(Fitted()).summary())
+    first = products.Canon(value=choice(Fitted()).summary()).digest()
+    second = products.Canon(value=choice(Fitted()).summary()).digest()
     unfitted = dataclasses.replace(choice(Fitted()), refits={})
-    assert first == second == products.canonize(unfitted.summary())
+    assert first == second == products.Canon(value=unfitted.summary()).digest()

@@ -32,15 +32,17 @@ class TestTrail:
         folder = Sample.copy(tmp_path / "trail")
         golden.place(folder, "<trail>")
         keys = Sample.keys()
-        result = chain.verify(folder, keys)
-        nokeys = chain.verify(folder, {})
+        result = chain.Chain(folder, keys).verify()
+        nokeys = chain.Chain(folder, {}).verify()
         golden.check(
             {
                 "verification": result.encode(),
                 "ok": result.ok,
                 "kinds": result.kinds(),
                 "nokeys": nokeys.encode(),
-                "absent": chain.verify(tmp_path / "none", keys).encode(),
+                "absent": chain.Chain(tmp_path / "none", keys)
+                .verify()
+                .encode(),
             }
         )
 
@@ -48,9 +50,9 @@ class TestTrail:
         folder = Sample.copy(tmp_path / "trail")
         golden.check(
             {
-                "text": show.render(folder).splitlines(),
-                "missing": golden.attempt(show.render, tmp_path),
-                "clip": show.clip("x" * 500),
+                "text": show.Page.read(folder).render().splitlines(),
+                "missing": golden.attempt(show.Page.read, tmp_path),
+                "clip": show.Page(document={}).clip("x" * 500),
             }
         )
 
@@ -59,20 +61,22 @@ class TestTrail:
         outcomes = {}
         broken = Sample.copy(tmp_path / "broken")
         (broken / "trail.json").write_text("{not json")
-        outcomes["badjson"] = chain.verify(broken, keys).encode()
+        outcomes["badjson"] = chain.Chain(broken, keys).verify().encode()
         edited = Sample.copy(tmp_path / "edited")
         target = edited / "retained" / "registry" / "registry.json"
         document = json.loads(target.read_text())
         document["tampered"] = True
         target.write_text(json.dumps(document))
-        outcomes["edited"] = chain.verify(edited, keys).encode()
+        outcomes["edited"] = chain.Chain(edited, keys).verify().encode()
         removed = Sample.copy(tmp_path / "removed")
         (removed / "retained" / "framing" / "framing_draft.json").unlink()
-        outcomes["removed"] = chain.verify(removed, keys).encode()
+        outcomes["removed"] = chain.Chain(removed, keys).verify().encode()
         wrongkey = Sample.copy(tmp_path / "wrongkey")
-        outcomes["wrongkey"] = chain.verify(
-            wrongkey, {**keys, "analyst": "another-key"}
-        ).encode()
+        outcomes["wrongkey"] = (
+            chain.Chain(wrongkey, {**keys, "analyst": "another-key"})
+            .verify()
+            .encode()
+        )
         for name in outcomes:
             golden.place(tmp_path / name, f"<{name}>")
         golden.check(outcomes)
@@ -80,7 +84,7 @@ class TestTrail:
     def test_seal(self, golden, tmp_path):
         folder = Sample.copy(tmp_path / "trail")
         original = json.loads((folder / "trail.json").read_text())
-        resealed = chain.seal(folder, Sample.keys())
+        resealed = chain.Chain(folder, Sample.keys()).seal()
         document = json.loads((folder / "trail.json").read_text())
         golden.place(folder, "<trail>")
         golden.check(
@@ -88,25 +92,23 @@ class TestTrail:
                 "verification": resealed.encode(),
                 "same": document == original,
                 "head": document["head"],
-                "inventory": chain.inventory(folder),
-                "unsigned": chain.seal(
-                    Sample.copy(tmp_path / "unsigned"), {}
-                ).encode()["findings"],
+                "inventory": chain.Chain(folder, {}).inventory(),
+                "unsigned": chain.Chain(Sample.copy(tmp_path / "unsigned"), {})
+                .seal()
+                .encode()["findings"],
             }
         )
 
     def test_build(self, golden, tmp_path):
         retained = SAMPLE / "trail" / "retained"
         output = tmp_path / "built"
-        result = builder.build(
-            output,
-            run_dir=retained / "run",
-            framing_dir=retained / "framing",
-            registry_dir=retained / "registry",
-            deployment_dir=retained / "deployment",
-            inputs_file=SAMPLE / "trail" / "inputs.json",
-            keys=Sample.keys(),
-        )
+        result = builder.Builder(
+            run=retained / "run",
+            framing=retained / "framing",
+            registry=retained / "registry",
+            deployment=retained / "deployment",
+            inputs=SAMPLE / "trail" / "inputs.json",
+        ).build(output, Sample.keys())
         golden.place(output, "<built>")
         files = sorted(
             str(p.relative_to(output)) for p in output.rglob("*") if p.is_file()
@@ -122,7 +124,9 @@ class TestTrail:
         )
 
     def test_finding(self, golden):
-        finding = trace.Finding(trace.MISSING_LINK, "where", "what")
+        finding = trace.Finding(
+            kind=trace.MISSING_LINK, step="where", detail="what"
+        )
         golden.check(
             {
                 "finding": finding.encode(),
@@ -131,10 +135,12 @@ class TestTrail:
                     for name, value in vars(trace).items()
                     if name.isupper() and isinstance(value, str)
                 ),
-                "link": chain.link(
+                "link": chain.Chain.link(
                     ({"kind": "a", "title": "A", "facts": {}, "records": {}},)
                 ),
-                "sign": chain.sign("head", {"a": "1"}, "key"),
+                "sign": chain.Chain(SAMPLE, {"analyst": "key"}).sign(
+                    "head", {"a": "1"}
+                ),
             }
         )
 
@@ -145,7 +151,9 @@ class TestOrigin:
     def test_trace(self, golden, tmp_path, capsys):
         import scmle.trail.__main__
 
-        code = scmle.trail.__main__.main(["trace", str(tmp_path / "nobundle")])
+        code = scmle.trail.__main__.Command.main(
+            ["trace", str(tmp_path / "nobundle")]
+        )
         captured = capsys.readouterr()
         golden.check(
             {"code": code, "stderr": captured.err, "stdout": captured.out}

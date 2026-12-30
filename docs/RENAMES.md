@@ -6253,3 +6253,53 @@ Nothing keeps an alias: replace the old name to migrate.
 ### Defaults
 
 - `scmle.causal.identification.certified.Certificates(path=)`, `scmle.evaluation.task_gate.Gate.load(path=)` and the demo `run`, `prepare` and `rollback` data directory default to None and resolve the shipped file, so a signature never shows the checkout path
+
+## Owner rules (Wave B super-round 6)
+
+### `scmle.pipeline` (core and kinds)
+
+- `scmle.pipeline.ensemble_search` -> `scmle.pipeline.stacking`; `scmle.pipeline.ingest_stage` -> `scmle.pipeline.synthesis`, with entity resolution in `scmle.pipeline.grouping`
+- `ingest_stage.recipe(path)`, `run(document, spec, frame, run_dir)`, `synthesis`, `locate`, `hold`, `configure`, `reconcile`, `assemble` -> `synthesis.Recipe.read(path, spec)`, `Recipe(document=, spec=).run(frame, directory)` and the other `Recipe` methods; `role`, `identifier`, `decode`, `read`, `load` -> `synthesis.Entry(record=).role`, `.table`, `.rule`, `.read`, `.load`; `timing`, `reason`, `confirm` -> `synthesis.Agreement`; `deliver` -> `Output.deliver`; `resolve(frame, entity)` -> `grouping.Grouping(entity=).resolve(frame)`
+- `fingerprint.ways`, `cost`, `affordable` -> `fingerprint.Shape(rows=, columns=, classes=).ways`, `.cost`, `Shape.affordable(...).rows`; `redundant`, `ordering`, `summarise`, `texts`, `magnitudes`, `absence`, `structure` -> `fingerprint.Table` methods; `contenders`, `crossval`, `gauge` -> `fingerprint.Difficulty` methods (`crossval` returns `Baselines` or `Unavailable`); `tally`, `aim`, `characterise`, `relate`, `imprint(frame, spec, task, plan, column_statistics, duplicate_rows, read_seconds, leakage_flags, total_rows, allowance)` -> `fingerprint.Fingerprint(frame=, spec=, task=, plan=, statistics=).imprint(duplicates, seconds, flags, total, allowance)`
+- `pricing.Price.rest`, `declines`, `dismiss`, `gauge`, `noise`, `sift`, `spare` -> methods of `pricing.Price(rows=, columns=, classes=, budget=)`; `Price.estimate`, `point` and `allot` keep their arguments
+- `archive.digest`, `saved` -> `archive.Directory.digest`, `Directory.saved`; `engine.Lap` is keyword-only
+- `inspection.disqualify` -> `inspection.Inspection.disqualify`; the row checks (`derive`, `count`, `balance`, `dupes`, `screen`) sit on its base `inspection.Findings`; `dupes` and `screen` take `features=` for `feature_columns=`
+- `journal.Journal.write_text` -> `Journal.save`
+- `kinds.pick(data)` -> `kinds.KINDS.pick(data)` (`KINDS` is a `kinds.Roster`); `kinds.fairnesses`, `advertise`, `preview(model_family=, failure_modes=, evidence_links=)` -> `kinds.Tabular.fairnesses`, `advertise`, `preview(family=, modes=, links=)`
+- `kinds.document.paginate`, `gather` -> `document.Document.paginate`, `Document.gather`
+- `scmle.pipeline.strategy_search` -> `scmle.pipeline.strategist`; `plain`, `odds` -> `strategist.Strategist.plain`, `Strategist.odds`
+- `suite.lineup()`, `panoply()`, `run(inputs, suite, total_seconds, deadline)`, `record`, `gauge` -> `suite.Suite.lineup(total=, deadline=)`, `Suite.panoply(total=, deadline=)`, `Suite(members=, total=, deadline=).run(inputs)` (no default members), `Suite.record`, `Suite.gauge`; `Suite.finish` is new
+- `stages.summary.sweep(inputs, lineup, limit, resources, forgo)` -> `summary.Summary.sweep(inputs, plan, resources, forgo)` with `plan` a `suite.Suite`; `stages.surveying.graft` (and `stages.graft`) -> `surveying.Surveying.graft`; `stages.training.starved` -> `training.Training.starved`
+- `trials.summarise`, `requirements` -> `trials.Payload.summarise`, `Payload.requirements`; `weigh(payload, ...)`, `crossfit(payload, ...)`, `evaluate(payload)`, `lose(payload, error)`, `supervise(payload)` -> `Payload` methods; `Runner.run(trial_id, model_name, params, fold_count)` -> `Runner.run(trial, model, params, folds)`; `Runner.skip` is removed; `trials.Job`, `trials.Payload`, `training.Search` and `surveying.Portrait` are keyword-only
+
+### `scmle.trail.trace` (tracer)
+
+- `trace.derive(directory, keys)` -> `trace.Derived.read(directory, keys)`; `Derived` and `Finding` are keyword-only (`Finding(kind=, step=, detail=)`)
+
+### `scmle.trail`
+
+- `records.checksum`, `read`, `scan`, `write(path, ...)` -> `records.File(path).checksum()`, `.read()`, `.scan()`, `.write(value)`; `records.OPERATORS` and `compare(value, op, bound)` -> `records.Operator.known` and `Operator.named(op).holds(value, bound)` (one subclass per operator); `lookup`, `resolve(directory, spec, derived)` -> `records.Pointer.parse(spec).follow(document)`, `.resolve(directory, derived)`
+- `chain.link`, `inventory`, `sign`, `seal`, `linkage`, `audit`, `rederive`, `verify(directory, keys)` -> methods of `chain.Chain(folder, keys)` (`sign(head, held)` uses the analyst key); `chain.Verification` is keyword-only
+- `builder.build(output, run_dir=, framing_dir=, registry_dir=, deployment_dir=, inputs_file=, keys=)` -> `builder.Builder(run=, framing=, registry=, deployment=, inputs=).build(output, keys)`; `builder.collect` -> `Builder.collect`
+- `show.render(directory)`, `clip`, `describe` -> `show.Page.read(directory).render()`, `Page.clip`, `Page.describe`
+- `inputs.cover`, `sign`, `diagnose`, `lack`, `lint(record, ...)` -> methods of `inputs.Inputs(record=)`
+- `outcomes.optimise(costs)`, `track(feed, costs, expectation, minimum_cases)` -> `outcomes.Costs(cells=costs).optimise()`, `.track(feed, expectation, minimum)`; `outcomes.interval(values)` -> `outcomes.Interval.estimate(values)` (`mean`, `low`, `high`)
+- `reports.stamp`, `exploratory(directory)`, `experiments(directory)`, `bar`, `entry` -> `reports.Reporter.stamp`, `Reporter(directory=).exploratory()`, `.experiments()`, `.bar`, `.trials()`
+- `origin.trace(bundle, ...)` -> `origin.Report.trace(bundle, ...)`; `origin.load(bundle)`, `inspect` -> `origin.Bundle(path=).manifest()`, `.inspect(manifest, key)`; `origin.git(repository, ...)`, `source()` -> `origin.Repository(path=).git(...)`, `Repository.running()`; `origin.normalize` -> `origin.Environment.normalize`; `origin.checksum` -> `records.File(path).checksum()`; `Records`, `Check` and `Report` are keyword-only; `Report.dump` -> `Report.encode`
+- `replica.rebuild(bundle, ...)` -> `replica.Rebuilt.rebuild(bundle, ...)`; `execute`, `requirements`, `interpreter`, `checkout(commit, repository, target)`, `provision(manifest, directory, repository)`, `threads`, `retrain` -> methods of `replica.Replica(manifest=)` (`checkout(repository, target)` takes the manifest's commit; `threads(key)` also sets the signing key); `replica.members(bundle, manifest)`, `compare(original, rebuilt, names)` -> `origin.Bundle(path=).members(manifest)`, `.compare(rebuilt, names)`; `replica.stage(report, uri, workspace)` -> `origin.Report.stage(uri, workspace)`; `metrics(run)`, `gap(first, second)` -> `replica.Metrics.read(run)`, `Metrics(values=).gap(other)`; `replica.digest` is removed; `Rebuilt` is keyword-only; `Rebuilt.dump` -> `Rebuilt.encode`
+- `python -m scmle.trail`: `__main__.main` -> `__main__.Command.main`, with one `Action` subclass per subcommand (`Trace`, `Rebuild`)
+
+### `scmle.rehearsal.local_faults`
+
+- `interruptions.unreachable` (and `local_faults.unreachable`) -> `interruptions.Interruptions.unreachable`
+- `resources.cap`, `resources.ration` (and `local_faults.cap`, `local_faults.ration`) -> `resources.Resources.cap`, `Resources.ration`
+- `workspace.Workspace.artifact(evidence_type=)` -> `artifact(kind=)`
+
+### `scmle.governance` (never list, registry, review, reliability)
+
+- `never_list.ITEM_NUMBER[action]` -> `never_list.Forbidden.number`
+- `registry.Sanction(decision="approved")`, `review.Recomputation(kind="metric")` and `review.Signoff(decision="approved")` now refuse text with `KindError`; pass the enum, or rebuild a stored record with `decode`
+- `reliability.Harness.write(path, content)` is removed -> `durability.disk.write(path, content)`
+- `review.Signoff.decode` no longer defaults a missing `claims`; the record must carry it
+- `never_list.Guard.require(proposed_default=)`, `Guard.perform(proposed_default=)` -> `fallback=` (the ledger key stays `proposed_default`)
+- `loop.memory.Memory.restore` refuses a `loop_state.json` whose `version` is not `terms.STATE_VERSION` with `ArtifactError`

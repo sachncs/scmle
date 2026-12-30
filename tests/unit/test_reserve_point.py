@@ -51,8 +51,14 @@ class TestPoint:
         rows, columns = BIORESPONSE[:2]
         upper = pricing.Price.estimate(*BIORESPONSE, SECONDS)
         point = pricing.Price.point(*BIORESPONSE, SECONDS)
-        fit = pricing.Price.rest(rows, columns) / pricing.REST_MARGIN
-        assert upper - point >= pricing.Price.rest(rows, columns) - fit
+        fit = (
+            pricing.Price(rows=rows, columns=columns).rest()
+            / pricing.REST_MARGIN
+        )
+        assert (
+            upper - point
+            >= pricing.Price(rows=rows, columns=columns).rest() - fit
+        )
 
 
 class TestAdmit:
@@ -105,11 +111,11 @@ class TestReservation:
             resources=tasks.Resources(budget=seconds),
         )
         given = services.Services(
-            spec,
-            scmle.models.registry.Catalog.stock(),
-            metrics.CATALOG,
-            selection.Averager(spec.selection),
-            limits.Governor(spec.resources, 0.0),
+            spec=spec,
+            registry=scmle.models.registry.Catalog.stock(),
+            catalog=metrics.CATALOG,
+            policy=selection.Averager(spec.selection),
+            governor=limits.Governor(spec.resources, 0.0),
             frame=frame,
         )
         board = engine.Board.start(given)
@@ -118,7 +124,7 @@ class TestReservation:
 
     def shaped(self, monkeypatch, shape):
         monkeypatch.setattr(
-            reservation.cost, "dimensions", lambda *ignored: shape
+            reservation.cost.Schedule, "dimensions", lambda *ignored: shape
         )
 
     def test_a_table_only_the_bound_refuses_is_admitted(self, monkeypatch):

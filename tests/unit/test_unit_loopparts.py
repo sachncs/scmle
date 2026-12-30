@@ -71,7 +71,7 @@ def kinds_of(loop):
 def reply_to(pending, key=HUMAN_KEY, **changes):
     fields = {
         "escalation": pending.id,
-        "digests": {"question": pending.question_hash},
+        "digests": {"question": pending.digest},
         "decision": "approve",
         "statement": "reviewed",
         "evidence": "ticket-1",
@@ -156,13 +156,13 @@ def test_escalate_writes_once_per_question(tmp_path):
     assert first.id == f"esc-{len(loop.ledger.rows) - 1}"
     assert first.question == {"action": "q", "detail": {"a": 1}, "scope": SCOPE}
     assert first.evidence == ("e.json",)
-    assert first.proposed_default == "defer"
+    assert first.fallback == "defer"
     assert loop.escalate("q", {"a": 1}) is None
     other = loop.escalate(
-        never_list.Forbidden.EDIT_LEDGER, {"a": 1}, proposed_default="keep"
+        never_list.Forbidden.LEDGER, {"a": 1}, proposed_default="keep"
     )
     assert other.question["action"] == "edit_ledger_or_register_late"
-    assert other.proposed_default == "keep"
+    assert other.fallback == "keep"
     assert [e.id for e in loop.survey()] == [first.id, other.id]
 
 
@@ -257,16 +257,14 @@ def test_perform_runs_only_with_an_attestation(tmp_path):
     calls = []
     with pytest.raises(never_list.UnattestedError):
         loop.perform(
-            never_list.Forbidden.REOPEN_SEALED,
+            never_list.Forbidden.SEALED,
             {"s": 1},
             lambda: calls.append(1),
         )
     assert calls == []
     pending = loop.survey()[-1]
     loop.reply(pending.id, reply_to(pending))
-    out = loop.perform(
-        never_list.Forbidden.REOPEN_SEALED, {"s": 1}, lambda: "done"
-    )
+    out = loop.perform(never_list.Forbidden.SEALED, {"s": 1}, lambda: "done")
     assert out == "done"
 
 
@@ -571,7 +569,7 @@ def test_tightening_a_threshold_needs_no_attestation(tmp_path):
     assert updated.promotion == {"alpha": "1/20", "delta": 0.1}
     body = loop.ledger.rows[-1]["body"]["policy_amendment"]
     assert body["target"] == 0.5
-    assert body["schema_version"] == terms.VERSION
+    assert body["schema_version"] == terms.Preregistration.current
     assert loop.policy is updated
 
 

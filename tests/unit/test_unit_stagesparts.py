@@ -23,7 +23,6 @@ from scmle.evaluation import resources
 from scmle.pipeline import services
 from scmle.pipeline.stages import admission
 from scmle.pipeline.stages import cost
-from scmle.pipeline.stages import examination
 from scmle.pipeline.stages import exploration
 from scmle.pipeline.stages import labelling
 from scmle.pipeline.stages import profiling
@@ -81,7 +80,8 @@ def context(seconds=100.0, folds=5, package=0.0, budget=60):
     entered = []
     partition = types.SimpleNamespace(
         split=types.SimpleNamespace(
-            manifest=types.SimpleNamespace(folds=[([0], [1])] * folds)
+            manifest=types.SimpleNamespace(folds=[([0], [1])] * folds),
+            features=pandas.DataFrame(),
         )
     )
     return holding(
@@ -105,24 +105,34 @@ def context(seconds=100.0, folds=5, package=0.0, budget=60):
 def test_a_fold_costs_its_share_of_the_trial_with_the_margin():
     assert cost.FIT_MARGIN == 1.5
     assert cost.TAIL_SECONDS == 1.0
-    assert cost.foldcost(trial(seconds=10.0, folds=5)) == pytest.approx(3.0)
-    assert cost.foldcost(trial(seconds=10.0, folds=0)) == pytest.approx(15.0)
+    assert cost.Schedule.foldcost(
+        trial(seconds=10.0, folds=5)
+    ) == pytest.approx(3.0)
+    assert cost.Schedule.foldcost(
+        trial(seconds=10.0, folds=0)
+    ) == pytest.approx(15.0)
 
 
 def test_a_refit_scales_a_fold_by_k_over_k_minus_one():
-    assert cost.refitcost(context(folds=5), trial()) == pytest.approx(3.75)
-    assert cost.refitcost(context(folds=2), trial()) == pytest.approx(6.0)
-    assert cost.refitcost(context(folds=1), trial()) == pytest.approx(3.0)
+    assert cost.Schedule(board=context(folds=5)).refitcost(
+        trial()
+    ) == pytest.approx(3.75)
+    assert cost.Schedule(board=context(folds=2)).refitcost(
+        trial()
+    ) == pytest.approx(6.0)
+    assert cost.Schedule(board=context(folds=1)).refitcost(
+        trial()
+    ) == pytest.approx(3.0)
     missing = context()
     missing.made.clear()
     with pytest.raises(errors.OrderError, match="Partition"):
-        cost.refitcost(missing, trial())
+        cost.Schedule(board=missing).refitcost(trial())
 
 
 def test_affordable_passes_over_late_trials_on_record():
     board = context(seconds=10.0)
     slow, quick = trial("slow", 100.0), trial("quick", 1.0)
-    assert cost.affordable(board, [slow, quick]) is quick
+    assert cost.Schedule(board=board).affordable([slow, quick]) is quick
     assert board.recorded == [
         ("selecting slow/default", "its refit needs 37.5 s of 10.0 s")
     ]
@@ -131,7 +141,7 @@ def test_affordable_passes_over_late_trials_on_record():
 def test_affordable_takes_the_cheapest_when_none_fits():
     board = context(seconds=1.0)
     slower, slow = trial("slower", 200.0), trial("slow", 100.0)
-    assert cost.affordable(board, [slower, slow]) is slow
+    assert cost.Schedule(board=board).affordable([slower, slow]) is slow
     assert board.recorded[-1] == (
         "selecting slow/default",
         "no refit fits before the run's end; the cheapest refit is taken",
@@ -141,9 +151,9 @@ def test_affordable_takes_the_cheapest_when_none_fits():
 
 def test_late_rejects_a_candidate_whose_refit_cannot_end():
     board = context(seconds=10.0)
-    assert cost.late(board, trial("quick", 1.0)) is False
+    assert cost.Schedule(board=board).late(trial("quick", 1.0)) is False
     assert board.entered == []
-    assert cost.late(board, trial("slow", 100.0)) is True
+    assert cost.Schedule(board=board).late(trial("slow", 100.0)) is True
     assert board.entered == [
         (
             "slow/default",
@@ -158,12 +168,15 @@ def test_late_rejects_a_candidate_whose_refit_cannot_end():
 
 def test_halt_keeps_the_packaging_tail():
     board = context(seconds=4.0)
-    assert cost.halt(board, trial(seconds=10.0), "curve") is None
-    reason = cost.halt(board, trial(seconds=20.0), "curve")
+    assert cost.Schedule(board=board).halt(trial(seconds=10.0), "curve") is None
+    reason = cost.Schedule(board=board).halt(trial(seconds=20.0), "curve")
     assert reason == "needs 6.0 s of 3.0 s"
     assert board.recorded == [("curve", reason)]
     edge = context(seconds=4.0)
-    assert cost.halt(edge, trial(seconds=10.0, folds=5), "x") is None
+    assert (
+        cost.Schedule(board=edge).halt(trial(seconds=10.0, folds=5), "x")
+        is None
+    )
 
 
 class Timed:
@@ -185,7 +198,7 @@ def test_meter_times_every_row_when_time_allows(monkeypatch):
         lambda pipeline, features, rows: measured.append(rows) or "usage",
     )
     rows = pandas.DataFrame({"a": range(3)})
-    assert cost.meter(board, Timed(0), rows) == "usage"
+    assert cost.Schedule(board=board).meter(Timed(0), rows) == "usage"
     assert measured == [resources.LATENCY_ROWS]
     assert board.recorded == []
 
@@ -200,7 +213,9 @@ def test_meter_times_fewer_rows_when_time_is_short(monkeypatch):
         "measure",
         lambda pipeline, features, rows: measured.append(rows) or "usage",
     )
-    cost.meter(board, Timed(0), pandas.DataFrame({"a": range(3)}))
+    cost.Schedule(board=board).meter(
+        Timed(0), pandas.DataFrame({"a": range(3)})
+    )
     assert measured == [4]
     assert board.recorded == [
         (
@@ -223,7 +238,7 @@ def test_meter_times_at_least_one_row(monkeypatch):
         "measure",
         lambda pipeline, features, rows: measured.append(rows),
     )
-    cost.meter(board, Timed(0), pandas.DataFrame({"a": [1]}))
+    cost.Schedule(board=board).meter(Timed(0), pandas.DataFrame({"a": [1]}))
     assert measured == [1]
     assert "0.0 s remain" in board.recorded[0][1]
 
@@ -235,18 +250,24 @@ def test_dimensions_count_labelled_rows_features_and_classes():
     spec = types.SimpleNamespace(
         data=types.SimpleNamespace(target="y", targets=["z"])
     )
-    assert cost.dimensions(spec, frame, tasks.Task.MULTICLASS) == (3, 2, 3)
-    assert cost.dimensions(spec, frame, tasks.Task.REGRESSION) == (3, 2, 0)
+    schedule = cost.Schedule(
+        board=types.SimpleNamespace(services=types.SimpleNamespace(spec=spec))
+    )
+    assert schedule.dimensions(frame, tasks.Task.MULTICLASS) == (3, 2, 3)
+    assert schedule.dimensions(frame, tasks.Task.REGRESSION) == (3, 2, 0)
 
 
 def test_the_diagnostics_get_a_share_of_the_budget_capped_by_time_left():
-    assert examination.DIAGNOSTIC_BUDGET_SHARE == 0.25
-    assert examination.DIAGNOSTIC_MIN_SECONDS == 30.0
-    ration = examination.Examination.ration
-    assert ration(context(seconds=1000.0, budget=200)) == 50.0
-    assert ration(context(seconds=1000.0, budget=60)) == 30.0
-    assert ration(context(seconds=40.0, package=15.0, budget=600)) == 25.0
-    assert ration(context(seconds=5.0, package=15.0, budget=600)) == 0.0
+    assert cost.DIAGNOSTIC_BUDGET_SHARE == 0.25
+    assert cost.DIAGNOSTIC_MIN_SECONDS == 30.0
+    cases = [
+        ({"seconds": 1000.0, "budget": 200}, 50.0),
+        ({"seconds": 1000.0, "budget": 60}, 30.0),
+        ({"seconds": 40.0, "package": 15.0, "budget": 600}, 25.0),
+        ({"seconds": 5.0, "package": 15.0, "budget": 600}, 0.0),
+    ]
+    for values, allowed in cases:
+        assert cost.Schedule(board=context(**values)).ration() == allowed
 
 
 class Fitted:
@@ -261,10 +282,10 @@ class Fitted:
 
 def test_reference_scores_are_probabilities_or_first_predictions():
     frame = pandas.DataFrame({"a": [0.25, 0.75]})
-    binary = scoring.anchor(Fitted(), frame, tasks.Task.BINARY)
+    binary = scoring.Appraisal.anchor(Fitted(), frame, tasks.Task.BINARY)
     assert binary.name == "score"
     assert binary.tolist() == [0.25, 0.75]
-    multi = scoring.anchor(Fitted(), frame, tasks.Task.MULTIOUTPUT)
+    multi = scoring.Appraisal.anchor(Fitted(), frame, tasks.Task.MULTIOUTPUT)
     assert multi.name == "prediction"
     assert multi.tolist() == [0.5, 1.5]
     assert scoring.MATRIX_DIMENSIONS == 2
@@ -276,14 +297,23 @@ def test_reference_scores_keep_one_dimensional_predictions():
             return numpy.array([1.0, 2.0])
 
     frame = pandas.DataFrame({"a": [0.0, 1.0]})
-    assert scoring.anchor(Flat(), frame, tasks.Task.REGRESSION).tolist() == [
+    assert scoring.Appraisal.anchor(
+        Flat(), frame, tasks.Task.REGRESSION
+    ).tolist() == [
         1.0,
         2.0,
     ]
 
 
 def test_pin_digests_the_frozen_selection():
-    chosen = trial("ridge")
+    chosen = selecting.Choice(
+        selected=trial("ridge"),
+        refits={},
+        front=None,
+        ledger=None,
+        outcomes=[],
+        skipped=[],
+    )
     frozen = {
         "trial": "t-ridge",
         "model": "ridge",
@@ -292,10 +322,10 @@ def test_pin_digests_the_frozen_selection():
         "decision": {"threshold": 0.4},
     }
     text = json.dumps(frozen, sort_keys=True, default=str)
-    assert scoring.pin(chosen, {"threshold": 0.4}) == (
+    assert chosen.pin({"threshold": 0.4}) == (
         hashlib.sha256(text.encode("utf-8")).hexdigest()
     )
-    assert scoring.pin(chosen, None) != scoring.pin(chosen, {"threshold": 0.4})
+    assert chosen.pin(None) != chosen.pin({"threshold": 0.4})
 
 
 def test_coverage_on_confirmation_needs_a_confirmatory_block():
@@ -304,17 +334,20 @@ def test_coverage_on_confirmation_needs_a_confirmatory_block():
 
     confirmatory = types.SimpleNamespace(confirmatory=True)
     assert (
-        exploration.confirmatory(charter(None), tasks.Task.REGRESSION) is False
+        exploration.Escrow.confirmatory(charter(None), tasks.Task.REGRESSION)
+        is False
     )
     assert (
-        exploration.confirmatory(
+        exploration.Escrow.confirmatory(
             charter(types.SimpleNamespace(confirmatory=False)),
             tasks.Task.REGRESSION,
         )
         is False
     )
     assert (
-        exploration.confirmatory(charter(confirmatory), tasks.Task.REGRESSION)
+        exploration.Escrow.confirmatory(
+            charter(confirmatory), tasks.Task.REGRESSION
+        )
         is True
     )
 
@@ -323,10 +356,10 @@ def test_without_a_charter_there_are_no_slices_or_decision_layer():
     board = types.SimpleNamespace(
         services=types.SimpleNamespace(spec=types.SimpleNamespace(charter=None))
     )
-    assert scoring.slicers(board) == ()
-    assert scoring.decisional(board) is None
+    assert scoring.Appraisal(board=board).slicers() == ()
+    assert scoring.Appraisal(board=board).decisional() is None
     board.services.spec.charter = ""
-    assert scoring.slicers(board) == ()
+    assert scoring.Appraisal(board=board).slicers() == ()
 
 
 def test_freeze_needs_a_decision_layer():
@@ -349,10 +382,10 @@ def test_no_threshold_is_chosen_outside_binary_tasks():
         ),
     )
     fitted = object()
-    assert scoring.choose(board, fitted) == (fitted, None)
+    assert scoring.Appraisal(board=board).choose(fitted) == (fitted, None)
     partition.task = tasks.Task.BINARY
     board.services.spec.decision.objective = "none"
-    assert scoring.choose(board, fitted) == (fitted, None)
+    assert scoring.Appraisal(board=board).choose(fitted) == (fitted, None)
 
 
 def test_the_threshold_search_is_skipped_on_record_when_late():
@@ -366,8 +399,8 @@ def test_the_threshold_search_is_skipped_on_record_when_late():
         selected=trial(seconds=10.0)
     )
     fitted = object()
-    assert scoring.choose(board, fitted) == (fitted, None)
-    # The 0.5 s package part is below the packaging tail (`cost.hold`).
+    assert scoring.Appraisal(board=board).choose(fitted) == (fitted, None)
+    # The 0.5 s package part is below the packaging tail (`cost.Schedule.hold`).
     assert board.recorded == [("decision threshold", "needs 15.0 s of 0.0 s")]
 
 
@@ -375,7 +408,10 @@ def test_appraise_needs_a_chartered_rule():
     board = types.SimpleNamespace(
         services=types.SimpleNamespace(spec=types.SimpleNamespace(charter=None))
     )
-    assert scoring.appraise(board, None, None, None, {"f11": {}}) is None
+    assert (
+        scoring.Appraisal(board=board).appraise(None, None, None, {"f11": {}})
+        is None
+    )
 
 
 class ConcludedError(Exception):
@@ -439,11 +475,19 @@ def test_a_charter_run_hands_its_reuse_session_to_the_confirmation(
 
 
 def test_governing_prefers_the_charter_and_refuses_a_contradiction():
-    assert exploration.governing("rule", "holm", None, "holm") == "holm"
-    assert exploration.governing("rule", "holm", "bh", "holm") == "bh"
-    assert exploration.governing("rule", "bh", "bh", "holm") == "bh"
+    def choose(requested, chartered):
+        return exploration.Choice(
+            name="rule",
+            requested=requested,
+            chartered=chartered,
+            default="holm",
+        ).resolve()
+
+    assert choose("holm", None) == "holm"
+    assert choose("holm", "bh") == "bh"
+    assert choose("bh", "bh") == "bh"
     with pytest.raises(errors.ConfigError) as caught:
-        exploration.governing("rule", "bonferroni", "bh", "holm")
+        choose("bonferroni", "bh")
     assert str(caught.value) == (
         "the run specification sets rule='bonferroni' but the charter fixes "
         "'bh'; change the specification or re-sign the charter"
@@ -462,7 +506,9 @@ def plan():
 
 
 def test_prune_removes_quarantined_fields_and_records_why():
-    pruned = admission.prune(plan(), {"a": "leaks", "d": "proxy", "zz": "x"})
+    pruned = admission.Quarantine.prune(
+        plan(), {"a": "leaks", "d": "proxy", "zz": "x"}
+    )
     assert pruned.numeric == ("b",)
     assert pruned.categorical == ("c",)
     assert pruned.text == ("t",)
@@ -473,7 +519,7 @@ def test_prune_removes_quarantined_fields_and_records_why():
         "a": "quarantined by admissibility: leaks",
         "d": "quarantined by admissibility: proxy",
     }
-    assert admission.prune(plan(), {}) == plan()
+    assert admission.Quarantine.prune(plan(), {}) == plan()
 
 
 def test_register_writes_only_what_the_qualification_holds():
@@ -486,7 +532,7 @@ def test_register_writes_only_what_the_qualification_holds():
     table = types.SimpleNamespace(encode=lambda: {"t": 1})
     store = types.SimpleNamespace(encode=lambda: {"s": 1})
     found = types.SimpleNamespace(table=table, store=store)
-    assert admission.register(board, found) == [
+    assert admission.Quarantine.register(board, found) == [
         "admissibility_table.json",
         "detector_certificates.json",
     ]
@@ -495,7 +541,7 @@ def test_register_writes_only_what_the_qualification_holds():
         "detector_certificates.json": {"s": 1},
     }
     empty = types.SimpleNamespace(table=None, store=None)
-    assert admission.register(board, empty) == []
+    assert admission.Quarantine.register(board, empty) == []
 
 
 def test_select_adds_the_rows_set_aside_as_unseen(monkeypatch):
@@ -510,18 +556,21 @@ def test_select_adds_the_rows_set_aside_as_unseen(monkeypatch):
     view = types.SimpleNamespace(features=pandas.DataFrame({"b": [1, 0]}))
     resolution = types.SimpleNamespace(unlabeled=pandas.DataFrame({"b": [1.0]}))
     board = holding({labelling.Resolution: resolution})
-    admission.select(board, view, "b")
+    admission.Admission.select(board, view, "b")
     assert seen_calls[-1] == ([True, True, False], [1.0, 0.0, 1.0])
     resolution.unlabeled = pandas.DataFrame({"other": [1.0]})
-    admission.select(board, view, "b")
+    admission.Admission.select(board, view, "b")
     assert seen_calls[-1] == ([True, True], [1.0, 0.0])
     resolution.unlabeled = None
-    admission.select(board, view, "b")
+    admission.Admission.select(board, view, "b")
     assert seen_calls[-1] == ([True, True], [1.0, 0.0])
 
 
 def test_attested_loads_nothing_unless_named():
-    assert admission.attested(types.SimpleNamespace(attestations=None)) == ()
+    assert (
+        admission.Quarantine.attested(types.SimpleNamespace(attestations=None))
+        == ()
+    )
 
 
 def test_attested_explains_an_invalid_file(tmp_path):
@@ -530,7 +579,7 @@ def test_attested_explains_an_invalid_file(tmp_path):
     with pytest.raises(
         errors.ConfigError, match="invalid leakage attestations"
     ):
-        admission.attested(spec)
+        admission.Quarantine.attested(spec)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -544,19 +593,23 @@ class Profile:
 def test_amend_replaces_the_profile_without_a_curation():
     written = {}
     board = holding(
-        {surveying.Portrait: surveying.Portrait(Profile(None), None)},
+        {
+            surveying.Portrait: surveying.Portrait(
+                profile=Profile(None), curation=None
+            )
+        },
         journal=types.SimpleNamespace(
             write=lambda path, body: written.update({path: body})
         ),
     )
-    assert admission.amend(board, plan()) == []
+    assert admission.Quarantine.amend(board, plan()) == []
     assert board.get(surveying.Portrait) == surveying.Portrait(
-        Profile(plan()), None
+        profile=Profile(plan()), curation=None
     )
     assert written == {"dataset_profile.json": {"plan": ("a", "b")}}
     board.made.clear()
     with pytest.raises(errors.OrderError, match="Portrait"):
-        admission.amend(board, plan())
+        admission.Quarantine.amend(board, plan())
 
 
 def usage(latency, size):
@@ -565,7 +618,10 @@ def usage(latency, size):
 
 def candidate(name, score, latency, size, broken=()):
     return selecting.Candidate(
-        trial(name, score=score), object(), usage(latency, size), list(broken)
+        trial=trial(name, score=score),
+        candidate=object(),
+        usage=usage(latency, size),
+        broken=list(broken),
     )
 
 
@@ -574,7 +630,7 @@ def test_the_frontier_marks_dominated_candidates_and_the_choice():
     worse = candidate("worse", 0.8, 20.0, 6.0, ["latency"])
     tied = candidate("tied", 0.9, 10.0, 5.0)
     quick = candidate("quick", 0.7, 1.0, 5.0)
-    rows = selecting.frontier([best, worse, tied, quick], best, 1)
+    rows = selecting.Pick.frontier([best, worse, tied, quick], best, 1).front
     assert [r["dominated"] for r in rows] == [False, True, False, False]
     assert [r["chosen"] for r in rows] == [True, False, False, False]
     assert rows[1] == {
@@ -593,14 +649,17 @@ def test_the_frontier_respects_a_lower_is_better_metric():
     low = candidate("low", 0.1, 10.0, 5.0)
     high = candidate("high", 0.2, 10.0, 5.0)
     assert [
-        r["dominated"] for r in selecting.frontier([low, high], low, -1)
+        r["dominated"]
+        for r in selecting.Pick.frontier([low, high], low, -1).front
     ] == [False, True]
     assert [
-        r["dominated"] for r in selecting.frontier([low, high], low, 1)
+        r["dominated"]
+        for r in selecting.Pick.frontier([low, high], low, 1).front
     ] == [True, False]
     smaller = candidate("small", 0.1, 10.0, 4.0)
     assert [
-        r["dominated"] for r in selecting.frontier([low, smaller], low, -1)
+        r["dominated"]
+        for r in selecting.Pick.frontier([low, smaller], low, -1).front
     ] == [True, False]
 
 
@@ -616,4 +675,4 @@ def test_reporting_reads_a_declared_column_as_floats():
 def test_graft_leaves_a_profile_without_a_graph_alone():
     profile = types.SimpleNamespace(plan=plan())
     spec = types.SimpleNamespace(derivation=types.SimpleNamespace(nodes=()))
-    assert surveying.graft(spec, profile) is profile
+    assert surveying.Surveying.graft(spec, profile) is profile

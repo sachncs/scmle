@@ -518,7 +518,7 @@ class Retirement(Erasure):
             root, model, version = holdings.registration(bundle)
         if not (bundle / layout.MANIFEST_FILE).is_file():
             raise errors.ArtifactError(f"no model bundle at {bundle}")
-        content = registry.identify(bundle)
+        content = registry.Store.identify(bundle)
         return [
             steps.Mark(
                 os.fspath(bundle), {"content": content}, root, model, version

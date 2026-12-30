@@ -38,7 +38,8 @@ def test_severe_imbalance_suggests_metric_and_threshold():
     spec, profile = profile_of(rare_frame())
 
     topics = {
-        (r.topic, r.setting) for r in recommendations.recommend(profile, spec)
+        (r.topic, r.setting)
+        for r in recommendations.Advisor.recommend(profile, spec)
     }
 
     assert ("imbalance", "metric") in topics
@@ -51,7 +52,9 @@ def test_a_chosen_threshold_objective_is_not_suggested_again():
         decision=tasks.Threshold(objective="f1"),
     )
 
-    settings = {r.setting for r in recommendations.recommend(profile, spec)}
+    settings = {
+        r.setting for r in recommendations.Advisor.recommend(profile, spec)
+    }
 
     assert "decision.objective" not in settings
 
@@ -62,7 +65,7 @@ def test_balanced_clean_data_gets_no_imbalance_or_missing_advice():
     frame["y"] = (frame.a + rng.normal(size=900) > 0).astype(int)
     spec, profile = profile_of(frame)
 
-    topics = {r.topic for r in recommendations.recommend(profile, spec)}
+    topics = {r.topic for r in recommendations.Advisor.recommend(profile, spec)}
 
     assert topics.isdisjoint({"imbalance", "missing values", "leakage"})
 
@@ -72,6 +75,6 @@ def test_small_data_and_duplicates_are_flagged():
     frame = pandas.concat([frame, frame.head(60)], ignore_index=True)
     spec, profile = profile_of(frame)
 
-    topics = {r.topic for r in recommendations.recommend(profile, spec)}
+    topics = {r.topic for r in recommendations.Advisor.recommend(profile, spec)}
 
     assert {"small data", "duplicates"} <= topics

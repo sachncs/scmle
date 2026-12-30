@@ -6,7 +6,7 @@ near-duplicate cluster, and hands the rows to the shared stages: the same
 search over model families, cross-validation, locked test set, explanations
 and package as a table. The end-to-end runs register the kind and its
 capabilities for the test (`register`), as `kinds.KINDS` and
-`roster.enrol` will once the lead wires them.
+`roster.Roster.enrol` will once the lead wires them.
 """
 
 import importlib
@@ -295,7 +295,7 @@ def test_the_capabilities_are_declared_for_each_task_and_family():
         capabilities.Modality.DOCUMENT
     }
     assert {item.key.task for item in declared} == set(rows.TASKS)
-    registry = roster.enrol()
+    registry = roster.Roster().enrol()
     assert {item.key for item in declared} <= set(registry.records)
 
 

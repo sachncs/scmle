@@ -14,7 +14,8 @@ from scmle.cli import command
 from scmle.contracts import errors
 from scmle.contracts import signing
 from scmle.governance import deployment_ledger
-import scmle.governance.loop
+import scmle.governance.loop.cycle
+import scmle.governance.loop.terms
 from scmle.trail import builder
 from scmle.trail import chain
 import scmle.trail.show
@@ -100,11 +101,11 @@ class Loop(command.Command):
         Returns:
             The exit status, EXIT_OK (0).
         """
-        policy = scmle.governance.loop.Preregistration.decode(
+        policy = scmle.governance.loop.terms.Preregistration.decode(
             json.loads(pathlib.Path(args.policy).read_text(encoding="utf-8"))
         )
         charter = types.SimpleNamespace(charter_hash=args.charter_hash)
-        scmle.governance.loop.Loop.open(args.deploy_dir, charter, policy)
+        scmle.governance.loop.cycle.Loop.open(args.deploy_dir, charter, policy)
         LOGGER.info("opened deployment ledger in %s", args.deploy_dir)
         return command.EXIT_OK
 
@@ -118,7 +119,7 @@ class Loop(command.Command):
         Returns:
             The exit status, EXIT_OK (0).
         """
-        loop = scmle.governance.loop.Loop.resume(args.deploy_dir)
+        loop = scmle.governance.loop.cycle.Loop.resume(args.deploy_dir)
         frame = pandas.read_csv(args.batch)
         outcome = loop.observe(
             frame,
@@ -139,7 +140,7 @@ class Loop(command.Command):
         Returns:
             The exit status, EXIT_OK (0).
         """
-        loop = scmle.governance.loop.Loop.resume(args.deploy_dir)
+        loop = scmle.governance.loop.cycle.Loop.resume(args.deploy_dir)
         frame = pandas.read_csv(args.labels)
         matched = loop.mature(
             dict(zip(frame["case_id"].astype(str), frame["loss"], strict=True))
@@ -157,7 +158,7 @@ class Loop(command.Command):
         Returns:
             The exit status, EXIT_OK (0).
         """
-        loop = scmle.governance.loop.Loop.resume(args.deploy_dir)
+        loop = scmle.governance.loop.cycle.Loop.resume(args.deploy_dir)
         result = loop.step()
         print(
             json.dumps(
@@ -185,16 +186,16 @@ class Loop(command.Command):
         Returns:
             The exit status, EXIT_OK (0).
         """
-        loop = scmle.governance.loop.Loop.resume(args.deploy_dir)
+        loop = scmle.governance.loop.cycle.Loop.resume(args.deploy_dir)
         print(
             json.dumps(
                 [
                     {
                         "id": e.id,
                         "question": e.question,
-                        "question_hash": e.question_hash,
+                        "question_hash": e.digest,
                         "evidence": list(e.evidence),
-                        "proposed_default": e.proposed_default,
+                        "proposed_default": e.fallback,
                     }
                     for e in loop.survey()
                 ],
@@ -216,7 +217,7 @@ class Loop(command.Command):
         Raises:
             ConfigError: If the reply is refused.
         """
-        loop = scmle.governance.loop.Loop.resume(args.deploy_dir)
+        loop = scmle.governance.loop.cycle.Loop.resume(args.deploy_dir)
         reply = deployment_ledger.Attestation.decode(
             json.loads(
                 pathlib.Path(args.attestation).read_text(encoding="utf-8")
@@ -225,7 +226,7 @@ class Loop(command.Command):
         key = pathlib.Path(args.key_file).read_text(encoding="utf-8").strip()
         try:
             outcome = loop.reply(args.escalation_id, reply, key)
-        except scmle.governance.loop.RefusalError as error:
+        except scmle.governance.loop.terms.RefusalError as error:
             raise errors.ConfigError(f"reply refused: {error}") from error
         print(
             json.dumps(
@@ -461,21 +462,19 @@ class Trail(command.Command):
             ArtifactError: If the built or verified trail does not verify.
         """
         if args.trail_action == "show":
-            print(scmle.trail.show.render(args.trail_dir))
+            print(scmle.trail.show.Page.read(args.trail_dir).render())
             return command.EXIT_OK
         keys = self.keys(args.keys)
         if args.trail_action == "build":
-            report = builder.build(
-                args.output,
-                run_dir=args.run,
-                framing_dir=args.framing,
-                registry_dir=args.registry,
-                deployment_dir=args.deployment,
-                inputs_file=args.inputs,
-                keys=keys,
-            )
+            report = builder.Builder(
+                run=pathlib.Path(args.run),
+                framing=pathlib.Path(args.framing),
+                registry=pathlib.Path(args.registry),
+                deployment=pathlib.Path(args.deployment),
+                inputs=pathlib.Path(args.inputs),
+            ).build(args.output, keys)
         else:
-            report = chain.verify(args.trail_dir, keys)
+            report = chain.Chain(args.trail_dir, keys).verify()
         if args.json:
             print(json.dumps(report.encode(), indent=2))
         else:

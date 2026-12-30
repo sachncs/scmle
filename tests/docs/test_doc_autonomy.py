@@ -39,7 +39,7 @@ def test_an_envelope_never_authorizes_moving_the_champion(world):
     controller.envelopes.grant(tests.simulation.world.envelope(limit=5))
     with pytest.raises(envelope.RefusedError, match="never list"):
         controller.envelopes.authorize(
-            never_list.Forbidden.MOVE_CHAMPION, tests.simulation.world.SCOPE
+            never_list.Forbidden.CHAMPION, tests.simulation.world.SCOPE
         )
     assert not tests.simulation.world.kinds(
         controller.loop.ledger, deployment_ledger.ENVELOPE_USED

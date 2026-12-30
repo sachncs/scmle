@@ -33,7 +33,7 @@ import scmle.inference.mapping
 from scmle.models import conformance
 import scmle.models.registry
 from scmle.operations import lifecycle
-from scmle.pipeline import stages
+from scmle.pipeline.stages import defaults
 import scmle.preparation.strategies
 from scmle.runtime import ray_backend
 from scmle.runtime import scheduler
@@ -147,7 +147,10 @@ def test_l23_to_l39_decision_table(run):
     assert hasattr(project, "plan") and hasattr(
         project, "run"
     )  # declarative API
-    assert next(s.state for s in stages.sequence()) is state.Progress.VALIDATING
+    assert (
+        next(s.state for s in defaults.Confined.sequence())
+        is state.Progress.VALIDATING
+    )
     assert {"sequential", "process", "ray"} <= {
         scheduler.Serial.name,
         scheduler.Pool.name,
@@ -453,7 +456,7 @@ def test_l226_plugins_are_conformance_tested():
 
 def test_l232_executable_dag_of_ordered_dependent_stages():
     """The request compiles into an executable dependency-ordered graph."""
-    states = [stage.state for stage in stages.sequence()]
+    states = [stage.state for stage in defaults.Confined.sequence()]
     order = state.ORDER
     assert [order.index(s) for s in states] == sorted(
         order.index(s) for s in states
@@ -1245,8 +1248,8 @@ def test_l765_l778_future_expansion_commitments(frame, tmp_path):
     out = graph.fit(frame[["b"]]).transform(frame[["b"]])
     numpy.testing.assert_allclose(out["sq"], frame["b"] ** 2)
 
-    vector = knowledge.fingerprint(
-        scmle_profile(frame), tasks.Task.BINARY
+    vector = knowledge.Recommender.fingerprint(
+        scmle_profile(frame)
     )  # meta-learning fingerprint
     assert set(vector) == set(knowledge.FIELDS)
 
@@ -1270,7 +1273,7 @@ def test_l765_l778_future_expansion_commitments(frame, tmp_path):
     )
     assert prediction.event_id == outcome.event_id  # label schema joins
 
-    job = trials.Job("trial_001", "dummy", {"strategy": "x"})
+    job = trials.Job(trial="trial_001", model="dummy", params={"strategy": "x"})
     assert pickle.loads(pickle.dumps(job)) == job  # scheduler-independent
     for backend in (scheduler.Serial(), scheduler.Pool(2)):
         assert backend.map(abs, [-1, -2, -3]) == [1, 2, 3]

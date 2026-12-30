@@ -347,7 +347,9 @@ def reviewer(approve: bool) -> Any:
 
     def verdict(review: Any) -> Any:
         del review
-        return policies.Approval(approve, "reviewer", "fault")
+        return policies.Approval(
+            approved=approve, reviewer="reviewer", reason="fault"
+        )
 
     return policies.Callback(
         verdict,

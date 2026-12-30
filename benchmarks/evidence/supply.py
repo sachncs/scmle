@@ -423,7 +423,7 @@ class Deserialisation(Clause):
         Returns:
             The sites, and passed and failed attacks per site.
         """
-        sites = deserialisation.scan(PACKAGE)
+        sites = deserialisation.Package(PACKAGE).sites()
         with tempfile.TemporaryDirectory() as folder:
             report = pathlib.Path(folder) / "attacks.xml"
             subprocess.run(
@@ -559,9 +559,9 @@ class Artifacts(Clause):
                 store = pathlib.Path(folder) / name
                 error = train(frame, store, made["key"], TASKS[kind])
                 schemas = sorted(store.rglob("model/schema.json"))
-                levels = leaks.declared(schemas[0]) if schemas else {}
-                report = leaks.scan(
-                    store, leaks.probes(frame, levels, made["secrets"])
+                levels = leaks.Frame.declared(schemas[0]) if schemas else {}
+                report = leaks.Report.scan(
+                    store, leaks.Frame(frame).probes(levels, made["secrets"])
                 )
                 summary = report.encode()
                 records.append(
@@ -584,7 +584,7 @@ class Artifacts(Clause):
         """How far each diagnostic that sees rows got in a run.
 
         Every diagnostic the run schedules for its task predicts on, or
-        resamples, the evaluation rows (`suite.lineup`), so each one's
+        resamples, the evaluation rows (`suite.Suite.lineup`), so each one's
         report is a place a raw cell could be written. A report that was
         skipped for time, failed, or was never written holds nothing for
         the scan to find, so the scan did not cover that diagnostic.
@@ -601,7 +601,11 @@ class Artifacts(Clause):
         from scmle.contracts import tasks
         from scmle.pipeline import suite
 
-        names = {d.name for d in suite.lineup() if tasks.Task(task) in d.tasks}
+        names = {
+            d.name
+            for d in suite.Suite.lineup().members
+            if tasks.Task(task) in d.tasks
+        }
         found = {}
         for name in sorted(names | {ADVERSARY}):
             written = sorted(store.rglob(f"diagnostics/{name}.json"))

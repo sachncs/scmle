@@ -863,10 +863,8 @@ def pick(data: tasks.Dataset) -> Kind:''',
     ),
     Edit(
         ROSTER,
-        "        record for kind in kinds.KINDS.values() for record in "
-        "kind.declare()\n",
-        "        record for kind in kinds.known().values() for record in "
-        "kind.declare()\n",
+        "types.MappingProxyType(kinds.KINDS)\n",
+        "types.MappingProxyType(kinds.known())\n",
     ),
 )
 KINDREASONS = {

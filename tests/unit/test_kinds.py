@@ -40,7 +40,7 @@ def config(uri="x.csv", **data):
 
 
 def test_the_tabular_kind_is_a_kind_and_is_registered():
-    kind = kinds.pick(config().data)
+    kind = kinds.KINDS.pick(config().data)
     assert isinstance(kind, kinds.Tabular)
     assert isinstance(kind, kinds.Kind)
     assert kind.name == "tabular"
@@ -67,7 +67,9 @@ def test_the_roster_enrols_exactly_what_every_kind_declares():
     declared = {
         record.key for kind in kinds.KINDS.values() for record in kind.declare()
     }
-    assert {record.key for record in roster.enrol().catalogue()} == declared
+    assert {
+        record.key for record in roster.Roster().enrol().catalogue()
+    } == declared
 
 
 def test_an_unregistered_file_modality_is_refused_with_its_details(
@@ -76,13 +78,13 @@ def test_an_unregistered_file_modality_is_refused_with_its_details(
     # `text` has a kind; with it unregistered it stands for any file-backed
     # modality without one.
     registered = {k: v for k, v in kinds.KINDS.items() if k != "text"}
-    monkeypatch.setattr(kinds, "KINDS", registered)
+    monkeypatch.setattr(kinds, "KINDS", kinds.Roster(registered))
     data = config("notes.txt", modality="text").data
     with pytest.raises(
         capabilities.UnsupportedError,
         match="file-backed modality has no registered ingestion adapter",
     ) as failure:
-        kinds.pick(data)
+        kinds.KINDS.pick(data)
     assert failure.value.details == {
         "status": "unsupported",
         "reason": "file-backed modality has no ingestion adapter",
@@ -165,11 +167,11 @@ def test_the_featurise_cost_is_the_profilers_bound():
 
 def provide(spec):
     return scmle.pipeline.services.Services(
-        spec,
-        scmle.models.registry.Catalog.stock(),
-        metrics.CATALOG,
-        selection.Averager(spec.selection),
-        limits.Governor(spec.resources, 100.0),
+        spec=spec,
+        registry=scmle.models.registry.Catalog.stock(),
+        catalog=metrics.CATALOG,
+        policy=selection.Averager(spec.selection),
+        governor=limits.Governor(spec.resources, 100.0),
         frame=rows(),
     )
 
@@ -185,18 +187,21 @@ def test_a_board_holds_each_applied_product_by_type():
     assert made.kind is kinds.TABULAR
 
 
-def test_a_product_applied_to_a_board_without_products_changes_nothing():
+def test_a_product_applied_to_a_board_without_products_is_refused():
     class Board:
         pass
 
     target = Board()
     made = ingestion.Intake(
-        rows(),
-        tabular.Snapshot(frame=rows(), uri="x.csv").manifest("y", "tabular"),
-        [],
-        0.0,
-        None,
+        frame=rows(),
+        manifest=tabular.Snapshot(frame=rows(), uri="x.csv").manifest(
+            "y", "tabular"
+        ),
+        notes=[],
+        read=0.0,
+        stream=None,
     )
-    made.apply(target)
+    with pytest.raises(AttributeError):
+        made.apply(target)
     assert vars(target) == {}
     assert isinstance(made, products.Derived)

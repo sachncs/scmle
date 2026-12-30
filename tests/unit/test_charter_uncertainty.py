@@ -8,6 +8,7 @@ from scmle.assurance.charter import contracts
 from scmle.assurance.charter import sealing
 from scmle.assurance.charter import uncertainty
 from scmle.contracts import errors
+from scmle.pipeline.stages import packaging
 from tests.unit.test_charter_contracts import make_charter
 from tests.unit.test_charter_ingest import PINNED_HASH
 
@@ -96,13 +97,12 @@ def stage_context(path):
 
 def test_the_stage_reads_the_cap_from_the_charter(tmp_path):
     from scmle.evaluation import cv_plus
-    from scmle.pipeline import stages
 
     path = tmp_path / "charter.json"
     sealing.File(path=path).inscribe(with_cap(1234), signing_key="k")
     plain = tmp_path / "plain.json"
     sealing.File(path=plain).inscribe(make_charter(), signing_key="k")
-    package = stages.Packaging()
+    package = packaging.Packaging()
 
     assert package.allowance(stage_context(str(path))) == 1234
     assert package.allowance(stage_context(str(plain))) == cv_plus.MAX_BYTES

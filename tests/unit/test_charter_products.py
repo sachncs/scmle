@@ -23,6 +23,7 @@ from scmle.evaluation import selection
 import scmle.models.registry
 from scmle.pipeline import engine
 from scmle.pipeline import products
+from scmle.pipeline import recommendations
 from scmle.pipeline import services
 from scmle.pipeline.stages import exploration
 from scmle.pipeline.stages import identification
@@ -40,11 +41,11 @@ def start(**data):
         charter="charter.json",
     )
     given = services.Services(
-        spec,
-        scmle.models.registry.Catalog.stock(),
-        metrics.CATALOG,
-        selection.Averager(spec.selection),
-        limits.Governor(spec.resources, 100.0),
+        spec=spec,
+        registry=scmle.models.registry.Catalog.stock(),
+        catalog=metrics.CATALOG,
+        policy=selection.Averager(spec.selection),
+        governor=limits.Governor(spec.resources, 100.0),
     )
     return engine.Board.start(given)
 
@@ -221,9 +222,15 @@ def test_a_known_entity_charter_names_the_cluster_column(custody, monkeypatch):
 
 
 def test_the_custody_digest_depends_on_the_manifest_only():
-    first = exploration.Custody(outcome(), Vault(None), None)
-    second = exploration.Custody(outcome(), Vault(None), None)
-    other = exploration.Custody(outcome(), Vault(None), "g")
+    first = exploration.Custody(
+        outcome=outcome(), vault=Vault(None), column=None
+    )
+    second = exploration.Custody(
+        outcome=outcome(), vault=Vault(None), column=None
+    )
+    other = exploration.Custody(
+        outcome=outcome(), vault=Vault(None), column="g"
+    )
     path = None
     assert first.save(path) == second.save(path)
     assert first.save(path) != other.save(path)
@@ -250,11 +257,11 @@ def escrow(coverage):
 def test_claims_hold_the_pending_ledger_and_digest_their_charter():
     held = types.SimpleNamespace(made={})
     pending = escrow(coverage=True)
-    exploration.Claims(pending).apply(held)
+    exploration.Claims(pending=pending).apply(held)
     assert held.made[exploration.Claims].pending is pending
     exploration.Claims().apply(held)
     assert held.made[exploration.Claims].pending is None
-    assert exploration.Claims(pending).summary() == {
+    assert exploration.Claims(pending=pending).summary() == {
         "pending": True,
         "charter": "h",
         "coverage": True,
@@ -272,7 +279,7 @@ def test_without_custody_the_ledger_leaves_nothing_pending():
 
 def test_a_task_outside_the_ledger_is_skipped_with_nothing_pending():
     board = start()
-    exploration.Custody(outcome(), Vault(None)).apply(board)
+    exploration.Custody(outcome=outcome(), vault=Vault(None)).apply(board)
     made = profiling.Profiling().ledger(board, tasks.Task.SURVIVAL)
     assert made.pending is None
     board.close()
@@ -315,7 +322,11 @@ def test_assess_robustness_returns_the_verdicts(monkeypatch):
     board = start()
     made = profiling.Profiling().assess(board, stage)
     assert made == qualification.Robustness(
-        "stable", "unverifiable", "certified", "pass", ("b",)
+        stability="stable",
+        shift="unverifiable",
+        gate="certified",
+        forward="pass",
+        fragile=("b",),
     )
     made.apply(board)
     assert board.get(qualification.Robustness) is made
@@ -341,7 +352,9 @@ def test_identify_returns_the_claim_estimated_on_the_opening():
     made = profiling.Profiling().identify(
         board, charter, "view", run, None, "found"
     )
-    assert made == identification.Estimand("supported", "B", estimated=True)
+    assert made == identification.Estimand(
+        status="supported", tier="B", estimated=True
+    )
     made.apply(board)
     assert board.get(identification.Estimand) is made
 
@@ -355,22 +368,34 @@ def test_a_predictive_charter_identifies_nothing():
 
 
 def test_planning_returns_the_blueprint_without_applying_it(monkeypatch):
-    plan = types.SimpleNamespace(encode=dict, decisions=())
+    plan = types.SimpleNamespace(encode=dict, decisions=(), candidates=())
     advice = (types.SimpleNamespace(encode=dict),)
-    monkeypatch.setattr(planning, "observe", lambda board: None)
-    monkeypatch.setattr(planning, "devise", lambda board: plan)
-    monkeypatch.setattr(planning, "advise", lambda board: advice)
+    monkeypatch.setattr(planning.Planning, "observe", lambda self, board: None)
+    monkeypatch.setattr(planning.Planning, "devise", lambda self, board: plan)
+    monkeypatch.setattr(
+        recommendations.Advisor, "recommend", lambda *args: advice
+    )
     board = start()
+    board.made[profiling.Partition] = profiling.Partition(
+        task=tasks.Task.BINARY,
+        metric=None,
+        profile=None,
+        curation=None,
+        split=None,
+        frame=pandas.DataFrame(),
+    )
     made = planning.Planning().execute(board)
     assert made.plan is plan
     assert made.recommendations == advice
-    assert made.registry == planning.fingerprint(board.services.capabilities)
+    assert made.registry == planning.Blueprint.fingerprint(
+        board.services.capabilities
+    )
     assert board.find(planning.Blueprint) is None
     returned = planning.Planning().execute(board)
     assert returned.plan is plan
     assert board.find(planning.Blueprint) is None
     returned.apply(board)
     assert board.get(planning.Blueprint) is returned
-    assert planning.fingerprint(board.services.capabilities) == (
+    assert planning.Blueprint.fingerprint(board.services.capabilities) == (
         returned.registry
     )

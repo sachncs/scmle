@@ -12,7 +12,9 @@ from scmle.contracts import tasks
 import scmle.models.registry
 from scmle.models.sklearn import classical
 from scmle.pipeline import orchestrator
-from scmle.pipeline import stages
+from scmle.pipeline.stages import ingestion
+from scmle.pipeline.stages import planning
+from scmle.pipeline.stages import profiling
 from scmle.runtime import resource_observation
 
 
@@ -153,13 +155,13 @@ def test_bound_observation_is_used_by_the_capability_gate(monkeypatch):
         make_spec(),
         binary_frame(),
         registry=scmle.models.registry.Catalog((classical.Dummy(),)),
-        capability_registry=registry,
+        capabilities=registry,
     )
     context = project.start()
-    stages.Ingest().execute(context)
-    stages.Profiling().execute(context)
+    ingestion.Ingest().execute(context)
+    profiling.Profiling().execute(context)
 
-    plan = stages.devise(context)
+    plan = planning.Planning().devise(context)
 
     assert plan.candidates == ("dummy",)
 
@@ -191,7 +193,7 @@ def test_unknown_declared_facts_fail_closed_and_are_persisted(
         make_spec(),
         binary_frame(),
         registry=scmle.models.registry.Catalog((classical.Dummy(),)),
-        capability_registry=registry,
+        capabilities=registry,
     )
 
     with pytest.raises(capabilities.UnsupportedError) as failure:

@@ -37,7 +37,6 @@ from scmle.pipeline.stages import releasing
 from scmle.pipeline.stages import remedy
 from scmle.pipeline.stages import reporting
 from scmle.pipeline.stages import reservation
-from scmle.pipeline.stages import scoring
 from scmle.pipeline.stages import screening
 from scmle.pipeline.stages import selecting
 from scmle.pipeline.stages import summary
@@ -81,7 +80,7 @@ def kinds(result):
 
 
 def test_the_default_sequence_is_in_lifecycle_order():
-    assert [type(s).__name__ for s in defaults.sequence()] == [
+    assert [type(s).__name__ for s in defaults.Confined.sequence()] == [
         "Ingest",
         "Reservation",
         "Profiling",
@@ -94,21 +93,23 @@ def test_the_default_sequence_is_in_lifecycle_order():
 
 
 def test_the_profile_stage_inherits_the_charter_work_in_order():
-    assert profiling.Profiling.__mro__[1:10] == (
+    assert profiling.Profiling.__mro__[1:11] == (
         impounding.Impounding,
         exploration.Exploration,
         admission.Admission,
+        admission.Quarantine,
         identification.Identification,
         qualification.Qualification,
         screening.Screening,
         surveying.Surveying,
         labelling.Labelling,
-        profiling.Profiling.__mro__[9],
+        profiling.Profiling.__mro__[10],
     )
 
 
 def test_the_final_evaluation_inherits_scoring_and_remedies_in_order():
-    assert assessment.Assessment.__mro__[1:6] == (
+    assert assessment.Assessment.__mro__[1:7] == (
+        assessment.Refitting,
         summary.Summary,
         reporting.Reporting,
         relabelling.Relabelling,
@@ -118,10 +119,11 @@ def test_the_final_evaluation_inherits_scoring_and_remedies_in_order():
 
 
 def test_packaging_inherits_the_diagnostics_and_release_in_order():
-    assert packaging.Packaging.__mro__[1:7] == (
+    assert packaging.Packaging.__mro__[1:8] == (
         tracing.Tracing,
         bracketing.Bracketing,
         diagnosis.Diagnosis,
+        diagnosis.Resampling,
         calibration.Calibration,
         documentation.Documentation,
         releasing.Releasing,
@@ -306,7 +308,15 @@ def test_the_cost_helpers_size_this_run(run):
         for t in result.trials
         if t.identifier == read(result, "evaluation.json")["selected"]["trial"]
     )
-    assert cost.foldcost(chosen) == pytest.approx(
+    assert cost.Schedule.foldcost(chosen) == pytest.approx(
         cost.FIT_MARGIN * chosen.seconds / max(len(chosen.folds), 1)
     )
-    assert len(scoring.pin(chosen, None)) == 64
+    held = selecting.Choice(
+        selected=chosen,
+        refits={},
+        front=None,
+        ledger=None,
+        outcomes=[],
+        skipped=[],
+    )
+    assert len(held.pin(None)) == 64

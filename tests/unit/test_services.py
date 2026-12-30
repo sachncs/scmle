@@ -42,11 +42,11 @@ def config(budget=1800):
 def provide(spec=None, store=None, log=None, **fields):
     spec = spec or config()
     return services.Services(
-        spec,
-        scmle.models.registry.Catalog.stock(),
-        metrics.CATALOG,
-        selection.Averager(spec.selection),
-        limits.Governor(spec.resources, 100.0),
+        spec=spec,
+        registry=scmle.models.registry.Catalog.stock(),
+        catalog=metrics.CATALOG,
+        policy=selection.Averager(spec.selection),
+        governor=limits.Governor(spec.resources, 100.0),
         store=store,
         log=log,
         **fields,
@@ -136,7 +136,7 @@ def test_start_gives_the_journal_the_services_records(tmp_path):
 def test_services_start_observes_and_binds_the_resources(tmp_path):
     spec = config()
     store = scmle.artifacts.store.Workspace("r1", tmp_path)
-    given = services.start(
+    given = services.Services.start(
         spec,
         scmle.models.registry.Catalog.stock(),
         selection.Averager(spec.selection),
@@ -189,7 +189,7 @@ def test_a_stage_times_with_the_services_clock():
     held = board(clock=Fixed(10_000.0))
     frame = pandas.DataFrame({"a": [0.0, 1.0, 2.0, 3.0]})
     model = dummy.DummyClassifier().fit(frame, [0, 1, 0, 1])
-    cost.meter(held, model, frame)
+    cost.Schedule(board=held).meter(model, frame)
     assert held.services.clock.reads == 2
     assert [entry["work"] for entry in held.journal.skipped] == [
         "serving measurement"
@@ -270,7 +270,7 @@ def test_a_product_governor_replaces_the_frozen_services():
     held = board()
     before = held.services
     governor = limits.Governor(held.services.spec.resources, 5.0)
-    reservation.Reserve(governor).apply(held)
+    reservation.Reserve(governor=governor).apply(held)
     assert held.services.governor is governor
     assert held.services is not before
     assert held.services.registry is before.registry
@@ -281,7 +281,9 @@ def test_a_product_governor_replaces_the_frozen_services():
 def test_a_product_that_changes_the_services_needs_a_run_board():
     governor = limits.Governor(config().resources, 5.0)
     with pytest.raises(errors.KindError, match="run's board"):
-        reservation.Reserve(governor).apply(types.SimpleNamespace(made={}))
+        reservation.Reserve(governor=governor).apply(
+            types.SimpleNamespace(made={})
+        )
 
 
 def test_an_unknown_attribute_is_still_an_attribute_error():

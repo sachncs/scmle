@@ -30,7 +30,9 @@ class TestFastBudget:
             plan=types.SimpleNamespace(features=("a", "b"), cardinal=()),
             summary={"n_classes": 2},
         )
-        return rules.Situation(spec, profile, tasks.Task.BINARY)
+        return rules.Situation(
+            spec=spec, profile=profile, task=tasks.Task.BINARY
+        )
 
     def test_under_300_seconds_the_plan_rejects_both_opt_ins_as_slow(self):
         """Enforces website/src/pages/docs/modeling.astro:66."""

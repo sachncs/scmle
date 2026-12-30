@@ -117,10 +117,10 @@ def test_diagnostics_gathers_the_four_reports_in_record_order(monkeypatch):
     )
     found = packaging.Packaging().probe(blank(), object())
     assert found == diagnosis.Diagnostics(
-        {"part": "learning_curve"},
-        {"part": "nested_validation"},
-        {"part": "bias_variance"},
-        None,
+        curve={"part": "learning_curve"},
+        nested={"part": "nested_validation"},
+        variance={"part": "bias_variance"},
+        sensitivity=None,
     )
     assert found.entries() == {
         "learning_curve": {"part": "learning_curve"},
@@ -134,7 +134,7 @@ def test_uncertainty_without_test_rows_measures_nothing():
     bundle = types.SimpleNamespace(conformal=None, quantile=None, report=None)
     exam = types.SimpleNamespace(rows=None)
     found = packaging.Packaging().gauge(blank({assessment.Exam: exam}), bundle)
-    assert found == bracketing.Uncertainty(None, None)
+    assert found == bracketing.Uncertainty(conformal=None, quantile=None)
     assert found.entries() == {}
     found.equip(bundle)
     assert bundle.report is None
@@ -143,7 +143,10 @@ def test_uncertainty_without_test_rows_measures_nothing():
 def test_uncertainty_equips_the_bundle_with_its_report():
     bundle = types.SimpleNamespace(report=None)
     made = bracketing.Uncertainty(
-        None, None, [{"level": 0.9, "coverage": 0.88}], {"methods": {}}
+        conformal=None,
+        quantile=None,
+        curve=[{"level": 0.9, "coverage": 0.88}],
+        report={"methods": {}},
     )
     made.equip(bundle)
     assert bundle.report == {"methods": {}}
@@ -200,8 +203,12 @@ def test_a_package_is_held_by_type():
 
 
 def test_the_package_digest_covers_the_evaluation_record():
-    first = packaging.Package(None, None, graph(), {"a": 1})
-    second = packaging.Package(None, None, graph(), {"b": 2})
+    first = packaging.Package(
+        bundle=None, result=None, graph=graph(), evaluation={"a": 1}
+    )
+    second = packaging.Package(
+        bundle=None, result=None, graph=graph(), evaluation={"b": 2}
+    )
     assert first.save(None) != second.save(None)  # type: ignore[arg-type]
 
 

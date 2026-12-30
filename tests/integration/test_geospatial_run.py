@@ -1,7 +1,7 @@
 """A geospatial vector file through `Project.run` on the shared engine (4B).
 
 The kind is registered in `kinds.KINDS` and its capability records in
-`roster.enrol`; the run reads the GeoJSON, splits it by derived spatial
+`roster.Roster.enrol`; the run reads the GeoJSON, splits it by derived spatial
 blocks, searches the shared model families, tests once, explains and
 packages, for classification and for regression.
 """

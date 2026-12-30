@@ -87,7 +87,7 @@ def admissibility(attest: bool) -> str | None:
     from scmle.assurance.admissibility import attestations
     from scmle.assurance.admissibility import provenance
     from scmle.assurance.admissibility import qualify
-    from scmle.pipeline import stages
+    from scmle.pipeline.stages import profiling
     from scmle.pipeline.stages import screening
     from scmle.pipeline.stages import surveying
 
@@ -146,7 +146,7 @@ def admissibility(attest: bool) -> str | None:
             digest=scope,
         )
         view = types.SimpleNamespace(features=features, target=target)
-        found = stages.Profiling().qualify(
+        found = profiling.Profiling().qualify(
             context, tasks.Task.BINARY, charter, view, ()
         )
     rows = [c for s, c in found.checks if s == qualify.ATTESTATION_SOURCE]
@@ -270,7 +270,7 @@ def overrun(spent: bool, part: str = "simulated") -> Any:
         The completed run.
     """
     import scmle.api.project
-    from scmle.pipeline import stages
+    from scmle.pipeline.stages import training
     from scmle.runtime import limits
 
     class Stalled(limits.Governor):
@@ -289,7 +289,7 @@ def overrun(spent: bool, part: str = "simulated") -> Any:
                 self.started -= common.BUDGET
             return super().skip(first)
 
-    class Late(stages.Training):
+    class Late(training.Training):
         """Training whose trial window closes before its first trial."""
 
         def execute(self, board: Any) -> Any:
@@ -314,7 +314,7 @@ def overrun(spent: bool, part: str = "simulated") -> Any:
         **{**common.FAST, **options},
     )
     project.orchestrator.stages = tuple(
-        Late() if isinstance(stage, stages.Training) else stage
+        Late() if isinstance(stage, training.Training) else stage
         for stage in project.orchestrator.stages
     )
     return project.run()

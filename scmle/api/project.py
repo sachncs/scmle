@@ -453,7 +453,7 @@ class Project(Definition):
             made = board.get(planning.Blueprint)
         finally:
             board.close()
-        return products.require(made.plan, "plan")
+        return products.Product.require(made.plan, "plan")
 
     def recommendations(
         self,
@@ -500,7 +500,7 @@ class Project(Definition):
         result = self.orchestrator.run(
             self.directory,
             plan,
-            parameter_estimation_declaration=declaration,
+            declaration=declaration,
         )
         if estimation is not None:
             persist(result, estimation)
@@ -616,7 +616,7 @@ class Project(Definition):
             estimation = estimate(orchestrator, estimand, policy)
         rerun = orchestrator.run(
             output_dir or original.parent,
-            parameter_estimation_declaration=declaration,
+            declaration=declaration,
         )
         if estimation is not None:
             persist(rerun, estimation)
@@ -669,7 +669,7 @@ class Modality:
             adapter: Preparer that owns modality validation and features.
             key: Non-empty key that signs the package.
             experimental_opt_in: Must be True to acknowledge the
-                experimental status (`kinds.prepared.consent`).
+                experimental status (`kinds.prepared.Preparer.consent`).
             directory: Directory for the engine run and the package (its
                 `model` subdirectory, which must not already exist).
             seed: Deterministic split and model seed.
@@ -685,8 +685,8 @@ class Modality:
         """
         if not isinstance(adapter, prepared.Preparer):
             raise errors.KindError("adapter must be a Preparer")
-        prepared.consent(experimental_opt_in, adapter.modality.value)
-        prepared.vet(key, seed)
+        prepared.Preparer.consent(experimental_opt_in, adapter.modality.value)
+        prepared.Preparer.vet(key, seed)
         self.adapter = adapter
         self.key = key
         self.directory = pathlib.Path(directory)
@@ -713,7 +713,7 @@ class Modality:
             CancelledError: If cancellation was requested before the run.
             InputError: If the manifest does not describe the adapter's
                 dataset, the adapter's curation has an unresolved blocking
-                finding (`prepared.screen`), or `directory` is a file.
+                finding (`dossier.Curator.screen`), or `directory` is a file.
             UnsupportedError: If no kind is registered for the modality,
                 as for every extension (`modalities.Bespoke`) modality;
                 checked before curation runs.
@@ -728,16 +728,16 @@ class Modality:
                 self.adapter.digest,
                 len(self.adapter.samples),
             )
-        modality = prepared.resolve(self.adapter.modality.value)
-        prepared.screen(self.adapter)
-        frame = prepared.tabulate(self.adapter)
+        modality = prepared.Preparer.resolve(self.adapter.modality.value)
+        self.adapter.screen()
+        table = prepared.Table.tabulate(self.adapter)
         self.project = Project(
-            data=frame,
+            data=table.frame,
             target=prepared.TARGET,
             budget=budget,
             modality=modality,
             group=rows.KEY,
-            models=prepared.admit(frame),
+            models=table.admit(),
             seed=self.seed,
             directory=self.directory / "engine",
         )
@@ -760,7 +760,7 @@ class Modality:
         """
         trained = self.train(budget)
         self.abort()
-        package.seal(trained, self.adapter, self.destination, self.key)
+        package.Package.seal(trained, self.adapter, self.destination, self.key)
         return package.Model.load(self.adapter, self.destination, self.key)
 
     def abort(self) -> None:

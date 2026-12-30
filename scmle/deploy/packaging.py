@@ -232,13 +232,10 @@ def scaffold(
     bundle.pin(root / "environment.lock")
     furnish(root, info, image)
     digest = provenance.digest(root / "model")
-    service_sbom = sbom.catalogue(
-        closure,
-        model_name=info.model,
-        model_version=info.version,
-        bundle_digest=digest,
-        base_image=image,
-        software_version=info.scmle,
+    service_sbom = sbom.Sbom(
+        distributions=closure, software=info.scmle
+    ).catalogue(
+        model=info.model, version=info.version, digest=digest, image=image
     )
     write(root / "sbom.cdx.json", json.dumps(service_sbom, indent=2) + "\n")
     attest.stamp(

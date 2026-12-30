@@ -25,6 +25,7 @@ from scmle.pipeline.kinds.preparers import image
 from scmle.pipeline.kinds.preparers import raster
 from scmle.pipeline.kinds.preparers import scoring
 from scmle.pipeline.kinds.preparers import video
+import scmle.pipeline.kinds.preparers.tiles
 
 
 def label(index):
@@ -298,7 +299,7 @@ def test_the_image_sample_id_joins_source_and_hash():
 
 
 def test_the_raster_headers_name_four_statistics_per_band():
-    assert raster.Imagery.headers(2) == (
+    assert scmle.pipeline.kinds.preparers.tiles.Bands(count=2).names() == (
         "pixel_band_0_mean",
         "pixel_band_0_std",
         "pixel_band_0_min",
@@ -309,12 +310,14 @@ def test_the_raster_headers_name_four_statistics_per_band():
         "pixel_band_1_max",
     )
     with pytest.raises(errors.InputError, match="band_count must be positive"):
-        raster.Imagery.headers(0)
+        scmle.pipeline.kinds.preparers.tiles.Bands(count=0).names()
 
 
 def test_the_raster_summary_is_mean_std_min_max_per_band():
     pixels = numpy.array([[[0, 10], [2, 10]], [[4, 10], [6, 10]]], float)
-    assert raster.summary(pixels, 2) == (
+    assert scmle.pipeline.kinds.preparers.tiles.Bands(count=2).summarise(
+        pixels
+    ) == (
         3.0,
         numpy.sqrt(5.0),
         0.0,
@@ -325,20 +328,22 @@ def test_the_raster_summary_is_mean_std_min_max_per_band():
         10.0,
     )
     single = numpy.array([[1.0, 3.0]])
-    assert raster.summary(single, 1) == (2.0, 1.0, 1.0, 3.0)
+    assert scmle.pipeline.kinds.preparers.tiles.Bands(count=1).summarise(
+        single
+    ) == (2.0, 1.0, 1.0, 3.0)
     with pytest.raises(
         modalities.geospatial.GeometryError, match="must declare one band"
     ):
-        raster.summary(single, 2)
+        scmle.pipeline.kinds.preparers.tiles.Bands(count=2).summarise(single)
     with pytest.raises(
         modalities.geospatial.GeometryError, match="do not match"
     ):
-        raster.summary(pixels, 3)
+        scmle.pipeline.kinds.preparers.tiles.Bands(count=3).summarise(pixels)
 
 
 def test_video_groups_fall_back_to_the_source():
     samples = clips().samples[:2]
-    assert video.groups(samples) == ("camera-0", "camera-1")
+    assert video.Footage.groups(samples) == ("camera-0", "camera-1")
     loose = modalities.video.Sample.decode(
         b"\x01" * 16,
         modalities.video.Metadata(
@@ -351,7 +356,10 @@ def test_video_groups_fall_back_to_the_source():
         ),
         source="z.fixture",
     )
-    assert video.groups((loose, samples[0])) == ("camera-0", loose.source)
+    assert video.Footage.groups((loose, samples[0])) == (
+        "camera-0",
+        loose.source,
+    )
     assert loose.group is None
 
 
@@ -361,7 +369,8 @@ def test_video_occlusion_zeroes_five_statistics_per_frame():
         numpy.array([[0.0] * 10, [1.0] * 10]), [0, 1]
     )
     values = numpy.arange(10, dtype=float)
-    full, terms = video.occlusion(sample, model, values, [0, 4])
+    occlusion = video.Occlusion(footage=clips(), sample=sample, model=model)
+    full, terms = occlusion.slots(values, [0, 4])
     assert full == pytest.approx(
         float(model.decision_function(values[None])[0])
     )
@@ -388,13 +397,17 @@ def test_video_frames_need_a_decoder():
     # Enforces website/src/pages/docs/data.astro:283.
     preparer = clips()
     with pytest.raises(errors.OrderError, match="explicit frame decoder"):
-        video.frames(preparer, preparer.samples[0], None, [0], 0.0)
+        video.Occlusion(
+            footage=preparer, sample=preparer.samples[0], model=None
+        ).darken([0], 0.0)
 
 
 def test_decoded_video_frames_report_each_blanked_frame():
     preparer = clips(decoded=True)
     model = fitted(preparer)[0]
-    windows = video.frames(preparer, preparer.samples[0], model, [0, 2], 0.0)
+    windows = video.Occlusion(
+        footage=preparer, sample=preparer.samples[0], model=model
+    ).darken([0, 2], 0.0)
     assert [w["frame_index"] for w in windows] == [0, 2]
     assert [w["time_seconds"] for w in windows] == [0.0, 0.25]
 
@@ -403,9 +416,10 @@ def test_graph_knockouts_zero_each_feature_in_turn():
     preparer = nodes()
     model = fitted(preparer)[0]
     sample = preparer.samples[5]
-    anchored = scoring.anchor(model, preparer.features((sample,)).values)
-    found = graph.knockouts(
-        preparer, sample, model, ("position", "remainder"), anchored
+    scorer = scoring.Scorer(model)
+    anchored = scorer.anchor(preparer.features((sample,)).values)
+    found = preparer.knockouts(
+        sample, scorer, ("position", "remainder"), anchored
     )
     assert [f["feature"] for f in found] == ["position", "remainder"]
     assert [f["feature_index"] for f in found] == [0, 1]
@@ -414,19 +428,18 @@ def test_graph_knockouts_zero_each_feature_in_turn():
         features=(0.0, *sample.features[1:]),
         label=sample.label,
     )
-    expected = anchored[1] - scoring.score(
-        model, preparer.features((masked,)).values, anchored[0]
+    expected = anchored[1] - scorer.score(
+        preparer.features((masked,)).values, anchored[0]
     )
     assert found[0]["score_delta_from_full"] == pytest.approx(expected)
     assert found[1]["score_delta_from_full"] == pytest.approx(
         anchored[1]
-        - scoring.score(
-            model,
+        - scorer.score(
             numpy.array([[sample.features[0], 0.0]]),
             anchored[0],
         )
     )
-    only = graph.knockouts(preparer, sample, model, ("position",), anchored)
+    only = preparer.knockouts(sample, scorer, ("position",), anchored)
     assert len(only) == 1
 
 
@@ -434,8 +447,8 @@ def test_geospatial_axes_mask_x_then_y_at_the_midpoint():
     preparer = placemarks()
     model = fitted(preparer)[0]
     sample = preparer.samples[3]
-    anchored = scoring.anchor(model, preparer.features((sample,)).values)
-    found = geospatial.axes(preparer, sample, model, anchored)
+    anchored = scoring.Scorer(model).anchor(preparer.features((sample,)).values)
+    found = preparer.axes(sample, model, anchored)
     assert [a["axis"] for a in found] == ["x", "y"]
     assert [a["baseline_value"] for a in found] == [3.0, 0.0]
 
@@ -445,7 +458,8 @@ def test_audio_mute_silences_only_the_window():
     with wave.open(io.BytesIO(sample.encoded), "rb") as reader:
         parameters = reader.getparams()
         frames = bytearray(reader.readframes(reader.getnframes()))
-    masked = audio.mute(sample, parameters, frames, (2, 5))
+    probe = audio.Probe(preparer=sounds(), sample=sample, model=None)
+    masked = probe.mute(parameters, frames, (2, 5))
     with wave.open(io.BytesIO(masked.encoded), "rb") as reader:
         values = numpy.frombuffer(reader.readframes(80), dtype="<i2")
     original = numpy.frombuffer(bytes(frames), dtype="<i2")
@@ -465,7 +479,8 @@ def test_audio_timeline_scores_at_most_eight_windows():
     model = fitted(preparer)[0]
     sample = preparer.samples[1]
     row = preparer.features((sample,)).values[0]
-    width, full, windows = audio.timeline(sample, model, row)
+    probe = audio.Probe(preparer=preparer, sample=sample, model=model)
+    width, full, windows = probe.timeline(row)
     assert width == 10
     assert len(windows) == 8
     assert windows[0]["start_frame"] == 0
@@ -499,29 +514,31 @@ class Three:
 
 
 def test_anchor_tracks_the_predicted_class():
-    assert scoring.anchor(Binary(), numpy.array([[1.5]])) == (0, 3.0)
-    assert scoring.anchor(Three(), numpy.array([[0.1, 0.9, 0.2]])) == (1, 0.9)
+    binary = scoring.Scorer(Binary())
+    three = scoring.Scorer(Three())
+    assert binary.anchor(numpy.array([[1.5]])) == (0, 3.0)
+    assert three.anchor(numpy.array([[0.1, 0.9, 0.2]])) == (1, 0.9)
     held = numpy.array([[7.0, 1.0, 0.0]])
-    assert scoring.anchor(Three(), numpy.array([[0.0, 1.0, 0.0]]), held) == (
+    assert three.anchor(numpy.array([[0.0, 1.0, 0.0]]), held) == (
         1,
         1.0,
     )
-    assert scoring.anchor(
-        Binary(), numpy.array([[1.0]]), numpy.array([5.0])
-    ) == (
+    assert binary.anchor(numpy.array([[1.0]]), numpy.array([5.0])) == (
         0,
         5.0,
     )
 
 
 def test_score_reads_the_tracked_class():
-    assert scoring.score(Binary(), numpy.array([[2.0]]), 4) == 4.0
-    assert scoring.score(Three(), numpy.array([[1.0, 2.0, 3.0]]), 2) == 3.0
+    assert scoring.Scorer(Binary()).score(numpy.array([[2.0]]), 4) == 4.0
+    assert (
+        scoring.Scorer(Three()).score(numpy.array([[1.0, 2.0, 3.0]]), 2) == 3.0
+    )
 
 
 def test_rank_keeps_the_ten_largest_changes_ties_by_name():
     terms = [(f"t{i:02d}", float(i % 7) - 3) for i in range(14)]
-    ranked = scoring.rank(terms)
+    ranked = scoring.Scorer.rank(terms)
     assert len(ranked) == 10
     assert ranked[:4] == [
         ("t00", -3.0),
@@ -529,4 +546,7 @@ def test_rank_keeps_the_ten_largest_changes_ties_by_name():
         ("t07", -3.0),
         ("t13", 3.0),
     ]
-    assert scoring.rank([("b", 1.0), ("a", -1.0)]) == [("a", -1.0), ("b", 1.0)]
+    assert scoring.Scorer.rank([("b", 1.0), ("a", -1.0)]) == [
+        ("a", -1.0),
+        ("b", 1.0),
+    ]

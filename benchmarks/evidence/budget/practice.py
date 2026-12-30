@@ -26,7 +26,7 @@ from benchmarks import reliability
 import scmle.api.project
 from scmle.assurance.detectors import hashing
 from scmle.contracts import errors
-from scmle.pipeline import stages
+from scmle.pipeline.stages import cost
 from scmle.runtime import limits
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -98,7 +98,7 @@ def settings() -> dict[str, Any]:
         "budget_seconds": BUDGET_SECONDS,
         "allowance_seconds": allowance(BUDGET_SECONDS),
         "slack_seconds": limits.SLACK_SECONDS,
-        "diagnostic_allowance_seconds": stages.DIAGNOSTIC_MIN_SECONDS,
+        "diagnostic_allowance_seconds": cost.DIAGNOSTIC_MIN_SECONDS,
         "compliance_seconds": COMPLIANCE_SECONDS,
         "runs_max": RUNS_MAX,
         "timeout_factor": TIMEOUT_FACTOR,
@@ -315,7 +315,7 @@ def compliance(scratch: Path) -> dict[str, Any]:
         runs.append(comply(seed, scratch / f"comply_{seed}"))
         print(f"budget run {seed}: {runs[-1]['run_seconds']}", file=sys.stderr)
     limit = allowance(BUDGET_SECONDS)
-    lenient = limit + stages.DIAGNOSTIC_MIN_SECONDS
+    lenient = limit + cost.DIAGNOSTIC_MIN_SECONDS
     return {
         "allowance_seconds": limit,
         "trials": len(runs),

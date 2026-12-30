@@ -72,7 +72,7 @@ def test_a_recommendation_reaches_a_person_and_trains_only_after_approval(
     pending = {e.id: e for e in loop.survey()}
     question = pending[decision.escalation].question
     assert question["action"] == continuous.RETRAIN_QUESTION
-    assert pending[decision.escalation].proposed_default == "no_retrain"
+    assert pending[decision.escalation].fallback == "no_retrain"
     with pytest.raises(ValueError, match="no approving reply"):
         ev.execute(decision.escalation)
     loop.reply(decision.escalation, reply_to(pending[decision.escalation]))

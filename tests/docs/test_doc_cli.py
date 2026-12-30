@@ -249,11 +249,11 @@ def test_retire_refuses_a_bundle_and_retires_a_registered_version(
     folder = tmp_path / "model"
     model = parity.handwrite(parity.goldens(GOLDEN).spec)
     model.save(folder)
-    address = registry.identify(folder)
+    address = registry.Store.identify(folder)
     receipts = ["--receipts", str(tmp_path / "receipts")]
     retire = ["retire", str(folder), "--reason", "superseded", *receipts]
     assert cli.main(retire) == cli.EXIT_OK
-    assert registry.identify(folder) == address
+    assert registry.Store.identify(folder) == address
     with pytest.raises(tombstone.RetiredError):
         bundle.Bundle.load(folder, trusted=True)
     rows = tmp_path / "rows.csv"
@@ -297,7 +297,7 @@ def test_run_estimation_is_kept_beside_selection_and_never_read_by_it(
     run = orchestrator.Orchestrator.run
 
     def watching(self, output_dir, plan=None, **options):
-        declared = options.get("parameter_estimation_declaration") or {}
+        declared = options.get("declaration") or {}
         folder = pathlib.Path(output_dir)
         written = list(folder.rglob("parameter_estimation.json"))
         seen.append((sorted(declared), written))

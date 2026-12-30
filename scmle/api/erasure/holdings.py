@@ -137,7 +137,7 @@ def model(bundle: pathlib.Path) -> list[steps.Step]:
         then one `Removal` per member outside `steps.KEPT`.
     """
     root, name, version = registration(bundle)
-    content = registry.identify(bundle)
+    content = registry.Store.identify(bundle)
     planned: list[steps.Step] = [
         steps.Mark(
             os.fspath(bundle.resolve()),

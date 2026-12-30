@@ -305,7 +305,7 @@ def loop(tmp_path, retrained):
 
 
 def certify_loop(folder, passed=True, inputs=None):
-    current = scmle.governance.loop.warrant.fingerprint()
+    current = scmle.governance.loop.warrant.Retraining.fingerprint()
     document = {
         "version": 1,
         "charter_inputs": inputs

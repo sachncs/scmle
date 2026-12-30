@@ -4,7 +4,7 @@ The kind reads a directory with a node table and an edge file into one row
 per node with as-of structural features, keys a timed graph's rows by when
 each node is first seen so the latest nodes are held out (MM-11), and hands
 the rows to the shared stages. The end-to-end runs register the kind and
-its capabilities for the test, as `kinds.KINDS` and `roster.enrol` will
+its capabilities for the test, as `kinds.KINDS` and `roster.Roster.enrol` will
 once the lead wires them.
 """
 

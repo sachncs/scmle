@@ -71,7 +71,7 @@ def revive(record: Mapping[str, Any]) -> registry.Sanction:
         ArtifactError: If the fields do not make a valid approval.
     """
     try:
-        return registry.Sanction.load(record)
+        return registry.Sanction.decode(record)
     except (TypeError, ValueError) as error:
         raise errors.ArtifactError(f"bad approval record: {error}") from error
 

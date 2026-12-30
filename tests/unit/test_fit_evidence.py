@@ -13,12 +13,13 @@ import pytest
 
 from scmle.contracts import errors
 from scmle.contracts import experiments
+from scmle.contracts import tasks
 from scmle.models.sklearn import adapters
 from scmle.models.sklearn import classical
 from scmle.pipeline import journal
 from scmle.pipeline import pricing
 from scmle.pipeline import rules
-from scmle.pipeline import strategy_search
+from scmle.pipeline import strategist
 from scmle.pipeline.stages import profiling
 from scmle.pipeline.stages import selecting
 from scmle.runtime import budget
@@ -119,8 +120,11 @@ def situation(rows, columns, seconds):
         ),
         summary={"n_classes": 2},
     )
-    return types.SimpleNamespace(
-        spec=spec, profile=profile, cost=pricing.Price.estimate
+    return rules.Situation(
+        spec=spec,
+        profile=profile,
+        task=tasks.Task.BINARY,
+        cost=pricing.Price.estimate,
     )
 
 
@@ -176,17 +180,17 @@ def test_the_odds_need_shared_folds_and_reward_consistency():
     default = scored("m", BASE)
     steady = scored("m", [s + 0.02 for s in BASE], "log_skewed")
     noisy = scored("m", [0.75, 0.70, 0.77, 0.72, 0.76], "random_undersample")
-    assert strategy_search.odds(steady, default, 1) >= (
-        strategy_search.CONFIDENCE
+    assert strategist.Strategist.odds(steady, default, 1) >= (
+        strategist.CONFIDENCE
     )
-    assert strategy_search.odds(noisy, default, 1) < (
-        strategy_search.CONFIDENCE
+    assert strategist.Strategist.odds(noisy, default, 1) < (
+        strategist.CONFIDENCE
     )
-    assert strategy_search.odds(scored("m", BASE[:2]), default, 1) == 0.0
-    assert strategy_search.odds(steady, default, -1) < 0.5
-    assert strategy_search.plain(default)
-    assert not strategy_search.plain(steady)
-    assert not strategy_search.plain(scored("m", BASE, params={"a": 1}))
+    assert strategist.Strategist.odds(scored("m", BASE[:2]), default, 1) == 0.0
+    assert strategist.Strategist.odds(steady, default, -1) < 0.5
+    assert strategist.Strategist.plain(default)
+    assert not strategist.Strategist.plain(steady)
+    assert not strategist.Strategist.plain(scored("m", BASE, params={"a": 1}))
 
 
 def board(trials):
@@ -218,7 +222,7 @@ def test_selection_keeps_defaults_and_variants_earned_on_evidence():
     )
     trials = [default, other, steady, noisy, blend, failed]
     context = board(trials)
-    kept = selecting.earn(context, trials)
+    kept = selecting.Selection().earn(context, trials)
     assert kept == [default, other, steady, failed]
     rejected = [d.technique for d in context.journal.outcomes]
     assert rejected == ["m/random_undersample", "blending/default"]
@@ -230,5 +234,5 @@ def test_selection_keeps_defaults_and_variants_earned_on_evidence():
 def test_selection_keeps_everything_without_a_default():
     trials = [scored("m", BASE, "log_skewed"), scored("n", BASE, "calibrated")]
     context = board(trials)
-    assert selecting.earn(context, trials) == trials
+    assert selecting.Selection().earn(context, trials) == trials
     assert context.journal.outcomes == []

@@ -748,14 +748,14 @@ def rebuilt(content: bytes) -> Any:
     Raises:
         ValueError: If the bytes are not JSON (`json.JSONDecodeError`).
     """
-    import scmle.pipeline.stages
+    import scmle.pipeline.stages.defaults
 
     stored = json.loads(content)
     if not isinstance(stored, dict):
         return None
     kinds = {
         stage.makes.__name__: stage.makes
-        for stage in scmle.pipeline.stages.sequence()
+        for stage in scmle.pipeline.stages.defaults.Confined.sequence()
         if stage.makes is not None
     }
     kind = kinds.get(stored.get("product"))
@@ -842,17 +842,19 @@ def named(kept: Path) -> str | None:
         # handled: an unreadable product does not hold
         return None
     stated = meta.get("digest")
-    return stated if isinstance(stated, str) else products.digest(payload)
+    return (
+        stated if isinstance(stated, str) else products.Canon.checksum(payload)
+    )
 
 
 def attest(path: Path, content: bytes) -> bytes:
     """A stage record with each digest replaced by whether it holds.
 
     Its `digest` by whether it hashes the rest of the record
-    (`archive.digest`); its `product`, when a kept product lies beside it,
-    by whether it is the digest that product's content gives (`named`);
-    and each of its `needs` by whether it equals the `product` the needed
-    stage's record names.
+    (`archive.Directory.digest`); its `product`, when a kept product lies
+    beside it, by whether it is the digest that product's content gives
+    (`named`); and each of its `needs` by whether it equals the `product`
+    the needed stage's record names.
     A digest covers timings, so it cannot equal another run's, but what it
     covers is compared field by field and that it holds is compared here.
 
@@ -878,7 +880,7 @@ def attest(path: Path, content: bytes) -> bytes:
         # handled: unreadable bytes compare as they are
         return content
     stated = body.pop("digest", None)
-    body["digest"] = {"holds": archive.digest(body) == stated}
+    body["digest"] = {"holds": archive.Directory.digest(body) == stated}
     kept = path.with_suffix(archive.SUFFIX)
     if kept.is_file():
         found = named(kept)

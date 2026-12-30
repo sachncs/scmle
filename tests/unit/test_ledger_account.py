@@ -35,7 +35,10 @@ class Accounts:
             home,
             IDENTITY,
             modes.Mode.choose(mode),
-            budget or modes.Budget(ALPHA, ALPHA, 10, FOLDS),
+            budget
+            or modes.Budget(
+                discovery=ALPHA, promotion=ALPHA, decisions=10, promotions=FOLDS
+            ),
         )
 
     @classmethod
@@ -97,7 +100,12 @@ class TestRefusals:
         with pytest.raises(records.LedgerError, match="another mode"):
             Accounts.open(tmp_path, mode="promotion")
         with pytest.raises(records.LedgerError, match="another mode"):
-            Accounts.open(tmp_path, budget=modes.Budget(ALPHA, ALPHA, 10, 9))
+            Accounts.open(
+                tmp_path,
+                budget=modes.Budget(
+                    discovery=ALPHA, promotion=ALPHA, decisions=10, promotions=9
+                ),
+            )
         assert "refusing the account" in caplog.text
 
     def test_an_edited_decision_is_refused(self, tmp_path):

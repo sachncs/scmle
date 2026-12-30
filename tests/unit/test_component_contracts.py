@@ -22,7 +22,16 @@ from scmle.monitoring import monitor
 from scmle.optimization import optimizers
 from scmle.pipeline import planner
 from scmle.pipeline import policies
-from scmle.pipeline import stages
+from scmle.pipeline import rules
+from scmle.pipeline.stages import assessment
+from scmle.pipeline.stages import defaults
+from scmle.pipeline.stages import ingestion
+from scmle.pipeline.stages import interface
+from scmle.pipeline.stages import packaging
+from scmle.pipeline.stages import planning
+from scmle.pipeline.stages import profiling
+from scmle.pipeline.stages import selecting
+from scmle.pipeline.stages import training
 from scmle.preparation import resampling
 from scmle.preparation import strategies
 from scmle.preparation import synthesis
@@ -58,9 +67,20 @@ def concrete_subclasses(base, *modules):
         (splitters.Partitioner, [splitters]),
         (strategies.Strategy, [strategies]),
         (diagnostics.Diagnostic, [diagnostics]),
-        (planner.Refiner, [planner]),
+        (rules.Refiner, [planner]),
         (selection.Selector, [selection]),
-        (stages.Stage, [stages]),
+        (
+            interface.Stage,
+            [
+                ingestion,
+                profiling,
+                planning,
+                training,
+                selecting,
+                assessment,
+                packaging,
+            ],
+        ),
         (policies.Reviewer, [policies]),
         (resampling.Resampler, [resampling]),
         (resampling.Indexed, [resampling]),
@@ -113,7 +133,7 @@ def test_strategy_registry_entries_are_self_describing():
 
 
 def test_the_stages_cover_the_lifecycle_states_in_order():
-    states = [stage.state for stage in stages.sequence()]
+    states = [stage.state for stage in defaults.Confined.sequence()]
     assert len(set(states)) == 7
     assert states == sorted(states, key=list(state.Progress).index)
 
@@ -184,9 +204,9 @@ def test_the_workflow_is_a_compiled_dag_of_declared_dependencies():
     from scmle.contracts import errors
     from scmle.runtime import engine
 
-    default = stages.sequence()
+    default = defaults.Confined.sequence()
     kinds = [type(s) for s in default]
-    assert kinds[0] is stages.Ingest and kinds[-1] is stages.Packaging
+    assert kinds[0] is ingestion.Ingest and kinds[-1] is packaging.Packaging
     shuffled = list(reversed(default))
     assert [type(s) for s in engine.CLASSES.order(shuffled)] == kinds
     with pytest.raises(errors.ConfigError, match="requires"):
@@ -208,12 +228,12 @@ def test_the_workflow_is_a_compiled_dag_of_declared_dependencies():
 def test_a_replacement_stage_subclass_satisfies_dependencies():
     from scmle.runtime import engine
 
-    class Custom(stages.Training):
+    class Custom(training.Training):
         pass
 
     swapped = [
-        Custom() if isinstance(s, stages.Training) else s
-        for s in stages.sequence()
+        Custom() if isinstance(s, training.Training) else s
+        for s in defaults.Confined.sequence()
     ]
     ordered = engine.CLASSES.order(swapped)
     assert [type(s) for s in ordered].count(Custom) == 1

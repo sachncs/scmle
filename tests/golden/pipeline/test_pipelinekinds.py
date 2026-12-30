@@ -75,16 +75,20 @@ class TestRoster:
         out = {
             modality: golden.attempt(
                 lambda m=modality: type(
-                    kinds.pick(tasks.Dataset(uri="d", target="y", modality=m))
+                    kinds.KINDS.pick(
+                        tasks.Dataset(uri="d", target="y", modality=m)
+                    )
                 )
             )
             for modality in [*kinds.KINDS, "spectrogram"]
         }
-        out["default"] = type(kinds.pick(tasks.Dataset(uri="m", target="y")))
+        out["default"] = type(
+            kinds.KINDS.pick(tasks.Dataset(uri="m", target="y"))
+        )
         golden.check(out)
 
     def test_enrol(self, golden):
-        registry = roster.enrol()
+        registry = roster.Roster().enrol()
         key = dataclasses.replace(
             kinds.TABULAR.declare()[0].key, family="custom"
         )
@@ -94,18 +98,20 @@ class TestRoster:
                 "canonize": hashlib.sha256(
                     registry.canonize().encode()
                 ).hexdigest(),
-                "describe": roster.describe(key).encode(),
+                "describe": roster.Roster.describe(key).encode(),
             }
         )
 
     def test_tabular(self, golden):
         out = {}
         for task in TASKS:
-            fairness = kinds.fairnesses(task)
+            fairness = kinds.Tabular.fairnesses(task)
             out[task.value] = {
                 "fairnesses": fairness,
-                "advertise": kinds.advertise(task, "linear", fairness[0]),
-                "preview": kinds.preview(
+                "advertise": kinds.Tabular.advertise(
+                    task, "linear", fairness[0]
+                ),
+                "preview": kinds.Tabular.preview(
                     task,
                     "tree",
                     fairness[-1],
@@ -126,22 +132,21 @@ class TestCohorts:
     def test_unite(self, golden):
         golden.check(
             {
-                "pairs": rows.unite(6, [(0, 1), (1, 4)]),
-                "keys": rows.unite(5, [], ["k", "k", "j", None, "j"]),
-                "both": rows.unite(
-                    6,
+                "pairs": rows.Forest(6).unite([(0, 1), (1, 4)]),
+                "keys": rows.Forest(5).unite([], ["k", "k", "j", None, "j"]),
+                "both": rows.Forest(6).unite(
                     [(0, 5)],
                     ["a", "b", "a", "c", "d", "e"],
                     [1, 1, 2, 3, 3, 4],
                 ),
-                "none": rows.unite(3, []),
+                "none": rows.Forest(3).unite([]),
             }
         )
 
     def test_catalogue(self, golden, tmp_path):
         path = tmp_path / "listing.csv"
         path.write_text("id,y\n007,a\nNA,b\n0.10,a\n", encoding="utf-8")
-        golden.check(rows.catalogue(path, "id"))
+        golden.check(rows.Rows.catalogue(path, "id"))
 
 
 class TestHelpers:
@@ -150,13 +155,17 @@ class TestHelpers:
     def test_geometry(self, golden):
         golden.check(
             {
-                "span": [raster.span(f) for f in (0.05, 0.1, 0.2, 0.5, 1.0)],
-                "steps": [image.steps(n) for n in (1, 4, 10, 17)],
-                "moment": [graph.moment(None)],
+                "span": [
+                    raster.Raster.span(f) for f in (0.05, 0.1, 0.2, 0.5, 1.0)
+                ],
+                "steps": [image.Image.steps(n) for n in (1, 4, 10, 17)],
+                "moment": [graph.Structure.moment(None)],
                 "declared": [
-                    raster.declared(pandas.Series({"crs": "EPSG:1"}), "crs"),
-                    raster.declared(pandas.Series({"crs": None}), "crs"),
-                    raster.declared(pandas.Series({"a": 1}), "crs"),
+                    raster.Raster.declared(
+                        pandas.Series({"crs": "EPSG:1"}), "crs"
+                    ),
+                    raster.Raster.declared(pandas.Series({"crs": None}), "crs"),
+                    raster.Raster.declared(pandas.Series({"a": 1}), "crs"),
                 ],
             }
         )
@@ -168,7 +177,10 @@ class TestHelpers:
         golden.check(
             {
                 radius: golden.attempt(
-                    media.near, envelopes, numpy.ones(4, dtype=bool), radius
+                    media.Envelopes(
+                        rows=envelopes, masks=numpy.ones(4, dtype=bool)
+                    ).near,
+                    radius,
                 )
                 for radius in (0.1, 1.0, 20.0)
             }
@@ -190,16 +202,18 @@ class TestHelpers:
         (nodes / "nodes.csv").write_text("node,y\n1,a\n", encoding="utf-8")
         golden.check(
             {
-                "digest": media.digest(tmp_path / "data.bin"),
-                "gather": document.gather(root),
-                "named": text.named(root),
-                "listed": text.named(listing),
-                "missing": text.named(tmp_path / "absent"),
+                "digest": media.Description.read(
+                    tmp_path / "data.bin", {}
+                ).digest,
+                "gather": document.Document.gather(root),
+                "named": text.TEXT.named(root),
+                "listed": text.TEXT.named(listing),
+                "missing": text.TEXT.named(tmp_path / "absent"),
                 "locate": golden.attempt(
-                    graph.locate, nodes, "nodes", graph.TABLES
+                    graph.Graph.locate, nodes, "nodes", graph.TABLES
                 ),
                 "unlocated": golden.attempt(
-                    graph.locate, nodes, "edges", graph.LISTS
+                    graph.Graph.locate, nodes, "edges", graph.LISTS
                 ),
             }
         )
@@ -208,16 +222,20 @@ class TestHelpers:
         golden.check(
             {
                 "hashlike": [
-                    dossier.hashlike("a" * 64),
-                    dossier.hashlike("A" * 64),
-                    dossier.hashlike("a" * 63),
+                    dossier.Signature.hashlike("a" * 64),
+                    dossier.Signature.hashlike("A" * 64),
+                    dossier.Signature.hashlike("a" * 63),
                 ],
                 "unseal": [
-                    golden.attempt(dossier.unseal, value)
+                    golden.attempt(
+                        lambda v: dossier.Signature.decode(v).value, value
+                    )
                     for value in (None, "x", "a" * 64, {"value": "b" * 64})
                 ],
                 "normalise": [
-                    golden.attempt(dossier.normalise, value, "evidence")
+                    golden.attempt(
+                        dossier.Curation.normalise, value, "evidence"
+                    )
                     for value in (
                         {"a": 1.5, "b": [1, "x"]},
                         {"a": float("nan")},
@@ -234,13 +252,15 @@ class TestPrepared:
     def test_checks(self, golden):
         golden.check(
             {
-                "unavailable": prepared.unavailable("occlusion", "too small"),
+                "unavailable": prepared.Preparer.unavailable(
+                    "occlusion", "too small"
+                ),
                 "consent": [
-                    golden.attempt(prepared.consent, opted, "image")
+                    golden.attempt(prepared.Preparer.consent, opted, "image")
                     for opted in (False, True)
                 ],
                 "vet": [
-                    golden.attempt(prepared.vet, key, seed)
+                    golden.attempt(prepared.Preparer.vet, key, seed)
                     for key, seed in (
                         ("", 0),
                         ("k" * 32, -1),
@@ -249,7 +269,7 @@ class TestPrepared:
                     )
                 ],
                 "resolve": [
-                    golden.attempt(prepared.resolve, modality)
+                    golden.attempt(prepared.Preparer.resolve, modality)
                     for modality in ("image", "text", "sonar")
                 ],
             }
@@ -260,7 +280,7 @@ class TestPrepared:
         frame = pandas.DataFrame(
             {"f0": numpy.linspace(0, 1, 40), "label": [0, 1] * 20}
         )
-        golden.check(golden.attempt(prepared.admit, frame))
+        golden.check(golden.attempt(prepared.Table(frame=frame).admit))
 
 
 class TestReading:

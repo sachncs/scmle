@@ -1,6 +1,7 @@
 """Golden tests: products, the run archive, the journal, the stage roster,
 the diagnostics suite and the dataset fingerprint."""
 
+import dataclasses
 import json
 
 import numpy
@@ -8,18 +9,18 @@ import pandas
 
 from scmle.contracts import experiments
 from scmle.contracts import tasks
+from scmle.contracts.data import profiles
 from scmle.evaluation import resources
 from scmle.pipeline import archive
 from scmle.pipeline import fingerprint
 from scmle.pipeline import journal
 from scmle.pipeline import products
-from scmle.pipeline import strategy_search
+from scmle.pipeline import strategist
 from scmle.pipeline import suite
 from scmle.pipeline.stages import defaults
 from scmle.pipeline.stages import exploration
 from scmle.pipeline.stages import pacing
 from scmle.pipeline.stages import profiling
-from scmle.pipeline.stages import scoring
 from scmle.pipeline.stages import selecting
 from scmle.pipeline.stages import training
 from scmle.runtime import state
@@ -54,6 +55,16 @@ class Tables:
         data["y"] = (base + rng.normal(scale=0.5, size=rows) > 0).astype(int)
         return data
 
+    @staticmethod
+    def difficulty(task):
+        """The baselines of a task over an empty table."""
+        return fingerprint.Difficulty(
+            frame=pandas.DataFrame(),
+            spec=tasks.Config(data=tasks.Dataset(uri="m.csv", target="y")),
+            task=task,
+            plan=profiles.Blueprint(numeric=(), categorical=()),
+        )
+
 
 class TestProducts:
     """The product record helpers."""
@@ -71,26 +82,28 @@ class TestProducts:
         }
         golden.check(
             {
-                "untimed": products.untimed(nested),
-                "describe": products.describe(
+                "untimed": products.Canon(value=nested).untimed(),
+                "describe": products.Canon.describe(
                     {"a": (1, 2), "b": experiments.Termination.OK, 3: None}
                 ),
-                "undescribable": golden.attempt(products.describe, object()),
+                "undescribable": golden.attempt(
+                    products.Canon.describe, object()
+                ),
                 "canonize": [
-                    products.canonize(nested),
-                    products.canonize({"score": 0.5}),
+                    products.Canon(value=nested).digest(),
+                    products.Canon(value={"score": 0.5}).digest(),
                 ],
                 "mask": [
-                    products.mask("needs about 0.2 s but 0.0 s remain"),
-                    products.mask("12 rows timed in 3.75 s"),
-                    products.mask("no figures"),
+                    products.Canon.mask("needs about 0.2 s but 0.0 s remain"),
+                    products.Canon.mask("12 rows timed in 3.75 s"),
+                    products.Canon.mask("no figures"),
                 ],
-                "settle": products.settle(nested),
+                "settle": products.Canon(value=nested).settle(),
                 "require": [
-                    golden.attempt(products.require, 0, "zero"),
-                    golden.attempt(products.require, None, "plan"),
+                    golden.attempt(products.Product.require, 0, "zero"),
+                    golden.attempt(products.Product.require, None, "plan"),
                 ],
-                "digest": products.digest(b"scmle"),
+                "digest": products.Canon.checksum(b"scmle"),
             },
             plain=True,
         )
@@ -126,8 +139,9 @@ class TestArchive:
             json.dumps(trial.encode()), "utf-8"
         )
         out = {
-            "hash": archive.digest({"b": 1, "a": [1, 2]}),
-            "saved": archive.saved(tmp_path).digest() == spec.digest(),
+            "hash": archive.Directory.digest({"b": 1, "a": [1, 2]}),
+            "saved": archive.Directory.saved(tmp_path).digest()
+            == spec.digest(),
             "path": [
                 directory.path(3, "Training"),
                 directory.path(3, "Training", archive.SUFFIX),
@@ -170,7 +184,7 @@ class TestJournal:
         spec = tasks.Config(data=tasks.Dataset(uri="m.csv", target="y"))
         record = journal.Journal(spec)
         record.write("x.json", {"a": 1})
-        record.write_text("x.txt", "text")
+        record.save("x.txt", "text")
         record.forgo("tuning", "needs about 3.5 s but 1.0 s remain")
         allotted = record.allocate(3)
         trial = experiments.Trial(
@@ -205,7 +219,7 @@ class TestLineup:
                     "makes": getattr(stage, "makes", None),
                     "needs": list(getattr(stage, "needs", ()) or ()),
                 }
-                for stage in defaults.sequence()
+                for stage in defaults.Confined.sequence()
             ]
         )
 
@@ -218,14 +232,14 @@ class TestLineup:
         try:
             raise ValueError("cell value 42") from KeyError("k")
         except ValueError as error:
-            failed = suite.record("calibration", error)
+            failed = suite.Suite.record("calibration", error)
         failed["failure"]["frames"] = [
             frame["function"] for frame in failed["failure"]["frames"]
         ]
         golden.check(
             {
-                "lineup": names(suite.lineup()),
-                "panoply": names(suite.panoply()),
+                "lineup": names(suite.Suite.lineup().members),
+                "panoply": names(suite.Suite.panoply().members),
                 "record": failed,
             }
         )
@@ -234,16 +248,35 @@ class TestLineup:
         golden.check(
             {
                 "governing": [
-                    exploration.governing("rule", "a", None, "d"),
+                    exploration.Choice(
+                        name="rule", requested="a", chartered=None, default="d"
+                    ).resolve(),
                     golden.attempt(
-                        exploration.governing, "rule", "a", "c", "d"
+                        exploration.Choice(
+                            name="rule",
+                            requested="a",
+                            chartered="c",
+                            default="d",
+                        ).resolve
                     ),
-                    exploration.governing("rule", "d", "c", "d"),
+                    exploration.Choice(
+                        name="rule", requested="d", chartered="c", default="d"
+                    ).resolve(),
                     golden.attempt(
-                        exploration.governing, "rule", "a", "c", "a"
+                        exploration.Choice(
+                            name="rule",
+                            requested="a",
+                            chartered="c",
+                            default="a",
+                        ).resolve
                     ),
                 ],
-                "now": isinstance(pacing.now(), float),
+                "now": isinstance(
+                    pacing.Watch(
+                        stage="s", due=None, forgo=lambda *ignored: None
+                    ).read(),
+                    float,
+                ),
             }
         )
 
@@ -254,27 +287,32 @@ class TestFingerprint:
     def test_costs(self, golden):
         golden.check(
             {
-                "ways": [fingerprint.ways(k) for k in range(6)],
+                "ways": [
+                    fingerprint.Shape(rows=0, columns=0, classes=k).ways()
+                    for k in range(6)
+                ],
                 "cost": {
-                    f"{r}x{c}x{k}": fingerprint.cost(r, c, k)
+                    f"{r}x{c}x{k}": fingerprint.Shape(
+                        rows=r, columns=c, classes=k
+                    ).cost()
                     for r in (100, 10_000, 1_000_000)
                     for c in (3, 50)
                     for k in (0, 2, 7)
                 },
                 "affordable": {
-                    f"{c}x{k}@{a}": fingerprint.affordable(c, k, a)
+                    f"{c}x{k}@{a}": fingerprint.Shape.affordable(c, k, a).rows
                     for c in (3, 50)
                     for k in (0, 2, 7)
                     for a in (0.1, 2.0, 30.0)
                 },
                 "contenders": {
                     task.value: [
-                        fingerprint.contenders(task)[0],
+                        Tables.difficulty(task).contenders()[0],
                         {
                             name: type(model)
-                            for name, model in fingerprint.contenders(task)[
-                                1
-                            ].items()
+                            for name, model in Tables.difficulty(task)
+                            .contenders()[1]
+                            .items()
                         },
                     ]
                     for task in TASKS
@@ -283,21 +321,29 @@ class TestFingerprint:
         )
 
     def test_frame(self, golden):
-        data = Tables.frame()
-        numeric = ("a", "b", "c", "d")
-        features = data.drop(columns=["y"])
+        table = fingerprint.Fingerprint(
+            frame=Tables.frame(),
+            spec=tasks.Config(data=tasks.Dataset(uri="m.csv", target="y")),
+            task=tasks.Task.BINARY,
+            plan=profiles.Blueprint(
+                numeric=("a", "b", "c", "d"), categorical=("e", "f")
+            ),
+        )
+        regression = dataclasses.replace(
+            table,
+            spec=tasks.Config(data=tasks.Dataset(uri="m.csv", target="d")),
+            task=tasks.Task.REGRESSION,
+        )
         golden.check(
             {
-                "redundant": fingerprint.redundant(data, numeric),
-                "ordering": fingerprint.ordering(data, numeric),
-                "summarise": fingerprint.summarise(features),
-                "magnitudes": fingerprint.magnitudes(data, numeric),
-                "absence": fingerprint.absence(features),
+                "redundant": table.redundant(),
+                "ordering": table.ordering(),
+                "summarise": table.summarise(),
+                "magnitudes": table.magnitudes(),
+                "absence": table.absence(),
                 "aim": {
-                    "binary": fingerprint.aim(data["y"], tasks.Task.BINARY),
-                    "regression": fingerprint.aim(
-                        data["d"], tasks.Task.REGRESSION
-                    ),
+                    "binary": table.aim(),
+                    "regression": regression.aim(),
                 },
             }
         )
@@ -309,26 +355,23 @@ class TestFingerprint:
         data = partition.split.features.assign(y=partition.split.target)
         plan = partition.profile.plan
         statistics = dict(partition.profile.statistics)
+        table = fingerprint.Fingerprint(
+            frame=data,
+            spec=spec,
+            task=partition.task,
+            plan=plan,
+            statistics=statistics,
+        )
         golden.check(
             {
-                "texts": fingerprint.texts(data, plan),
-                "structure": fingerprint.structure(data, spec),
-                "tally": fingerprint.tally(data, spec, plan, statistics),
-                "characterise": fingerprint.characterise(
-                    data, plan, statistics
-                ),
-                "relate": fingerprint.relate(data, plan, statistics),
-                "gauge": fingerprint.gauge(data, spec, partition.task, plan),
-                "crossval": fingerprint.crossval(
-                    fingerprint.contenders(partition.task)[1],
-                    plan,
-                    data[list(plan.features)],
-                    data["y"],
-                    fingerprint.contenders(partition.task)[0],
-                ),
-                "imprint": fingerprint.imprint(
-                    data, spec, partition.task, plan, statistics, 2, 0.25, 1
-                ),
+                "texts": table.texts(),
+                "structure": table.structure(),
+                "tally": table.tally(),
+                "characterise": table.characterise(),
+                "relate": table.relate(),
+                "gauge": table.gauge(),
+                "crossval": table.crossval(data).scores,
+                "imprint": table.imprint(2, 0.25, 1),
             }
         )
 
@@ -351,10 +394,10 @@ class TestStages:
     def test_watch(self, golden):
         notes = []
         watch = pacing.Watch(
-            "Training",
-            120.0,
-            lambda work, reason: notes.append([work, reason]),
-            Ticker(2.5),
+            stage="Training",
+            due=120.0,
+            forgo=lambda work, reason: notes.append([work, reason]),
+            clock=Ticker(2.5),
         )
         watch.run("fit", lambda: None)
         with watch.lap("score"):
@@ -369,7 +412,10 @@ class TestStages:
                 "close": watch.close(),
                 "notes": notes,
                 "unbounded": pacing.Watch(
-                    "Packaging", None, lambda *ignored: None, Ticker(1.0)
+                    stage="Packaging",
+                    due=None,
+                    forgo=lambda *ignored: None,
+                    clock=Ticker(1.0),
                 ).close(),
             },
             plain=True,
@@ -396,19 +442,31 @@ class TestStages:
             for size, latency in [(0.01, 0.001), (0.2, 0.002), (5.0, 0.01)]
         ]
         rows = [
-            selecting.Candidate(trial, None, usage, [])
+            selecting.Candidate(
+                trial=trial, candidate=None, usage=usage, broken=[]
+            )
             for trial, usage in zip(trials, usages, strict=True)
         ]
+        held = selecting.Choice(
+            selected=trials[1],
+            refits={},
+            front=None,
+            ledger=None,
+            outcomes=[],
+            skipped=[],
+        )
         golden.check(
             {
                 "pin": [
-                    scoring.pin(trials[1], None),
-                    scoring.pin(trials[1], {"threshold": 0.4}),
+                    held.pin(None),
+                    held.pin({"threshold": 0.4}),
                 ],
-                "frontier": selecting.frontier(rows, rows[1], 1.0),
-                "plain": [strategy_search.plain(trial) for trial in trials],
-                "odds": strategy_search.odds(trials[2], trials[1], 1),
-                "starved": training.starved(trials),
+                "frontier": selecting.Pick.frontier(rows, rows[1], 1.0).front,
+                "plain": [
+                    strategist.Strategist.plain(trial) for trial in trials
+                ],
+                "odds": strategist.Strategist.odds(trials[2], trials[1], 1),
+                "starved": training.Training.starved(trials),
             },
             plain=True,
         )

@@ -48,6 +48,7 @@ from scmle.runners import roles
 from scmle.runtime import retry
 from scmle.security import access
 from scmle.security import audit
+from scmle.security import jwt
 from scmle.security import tokens
 from scmle.storage import objectstore
 from scmle.storage import retrier
@@ -128,22 +129,21 @@ EXTENSION_SURFACES = {
         tokens,
         (
             "Keystore",
-            "Principal",
             "Revocations",
             "TokenError",
-            "Verifier",
             "Key",
-            "sign",
+            "Symmetric",
+            "Rsa",
         ),
     ),
+    "scmle.security.jwt": (jwt, ("Principal", "Verifier")),
     "scmle.security.access": (
         access,
         (
+            "Address",
             "DeniedError",
             "Gateway",
             "Limiter",
-            "assemble",
-            "insist",
         ),
     ),
     "scmle.security.audit": (audit, ("Log",)),
@@ -232,7 +232,7 @@ EXTENSION_SURFACES = {
         ("ApprovalError", "Context", "Executor", "Progress"),
     ),
     "scmle.workflow.schedule": (schedule, ("Scheduler", "Tick")),
-    "scmle.pipeline.kinds": (kinds, ("Kind", "Tabular", "pick")),
+    "scmle.pipeline.kinds": (kinds, ("Kind", "Tabular")),
     "scmle.pipeline.kinds.rows": (rows, ("Cohorts", "Rows", "unite")),
     "scmle.pipeline.kinds.media": (media, ("Description", "Media")),
     "scmle.pipeline.kinds.audio": (audio, ("Audio",)),
@@ -282,12 +282,12 @@ EXTENSION_SURFACES = {
         spool,
         ("Flush", "Spool"),
     ),
-    "scmle.trail.builder": (scmle.trail.builder, ("build",)),
+    "scmle.trail.builder": (scmle.trail.builder, ("Builder",)),
     "scmle.trail.chain": (
         scmle.trail.chain,
-        ("Verification", "seal", "verify"),
+        ("Chain", "Verification"),
     ),
-    "scmle.trail.show": (scmle.trail.show, ("render",)),
+    "scmle.trail.show": (scmle.trail.show, ("Page",)),
     "scmle.trail.trace": (scmle.trail.trace, ("Finding",)),
     "scmle.operations.notify": (
         notify,

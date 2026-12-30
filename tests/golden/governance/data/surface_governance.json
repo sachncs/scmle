@@ -17,17 +17,19 @@
      "digests",
      "signed",
      "signature",
-     "schema_version"
+     "version"
     ],
     "methods": {
      "assemble": "classmethod (cls, provenance: collections.abc.Mapping[str, typing.Any], sbom: collections.abc.Mapping[str, typing.Any], signing_key: str | bytes | None = None) -> Self",
+     "checksum": "staticmethod (record: collections.abc.Mapping[str, typing.Any]) -> str",
      "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
      "encode": "method (self) -> dict[str, typing.Any]",
+     "mandatory": "staticmethod (record: collections.abc.Mapping[str, typing.Any], path: str) -> str",
      "preimage": "method (self) -> dict[str, typing.Any]",
      "sign": "method (self, signing_key: str | bytes | None = None) -> Self",
      "verify": "method (self, provenance: collections.abc.Mapping[str, typing.Any], sbom: collections.abc.Mapping[str, typing.Any], signing_key: str | bytes | None = None) -> bool"
     },
-    "signature": "(run: str, digests: collections.abc.Mapping[str, str], signed: bool, signature: str | None = None, schema_version: int = 2) -> None"
+    "signature": "(*, run: str, digests: collections.abc.Mapping[str, str], signed: bool, signature: str | None = None, version: int = 2) -> None"
    }
   },
   "constants": {
@@ -38,10 +40,7 @@
     "sbom"
    ]
   },
-  "functions": {
-   "checksum": "(record: collections.abc.Mapping[str, typing.Any]) -> str",
-   "mandatory": "(record: collections.abc.Mapping[str, typing.Any], path: str) -> str"
-  }
+  "functions": {}
  },
  "scmle.governance.deployment_ledger": {
   "all": [
@@ -635,6 +634,22 @@
  "scmle.governance.escalation": {
   "all": null,
   "classes": {
+   "Calibration": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "score",
+     "losses",
+     "weights"
+    ],
+    "methods": {
+     "probe": "method (self, tau: float, needed: int, r_star: float, delta: float) -> scmle.governance.escalation.Step",
+     "space": "staticmethod (grid: collections.abc.Sequence[float] | None) -> numpy.ndarray",
+     "temper": "classmethod (cls, score: Any, loss: Any, weights: Any = None) -> Self"
+    },
+    "signature": "(*, score: numpy.ndarray, losses: numpy.ndarray, weights: numpy.ndarray | None = None) -> None"
+   },
    "Comparison": {
     "bases": [
      "object"
@@ -644,8 +659,10 @@
      "disagreement",
      "consistent"
     ],
-    "methods": {},
-    "signature": "(cut: float, disagreement: float, consistent: bool) -> None"
+    "methods": {
+     "adjudicate": "classmethod (cls, confidence: Any, score: Any, tau: float, review_cost: float, error_cost: float, tolerance: float = 0.1) -> Self"
+    },
+    "signature": "(*, cut: float, disagreement: float, consistent: bool) -> None"
    },
    "Curve": {
     "bases": [
@@ -658,9 +675,10 @@
      "aurc"
     ],
     "methods": {
-     "encode": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]",
+     "sweep": "classmethod (cls, score: Any, loss: Any, weights: Any = None, points: int = 101) -> Self"
     },
-    "signature": "(tau: numpy.ndarray, coverage: numpy.ndarray, risk: numpy.ndarray, aurc: float) -> None"
+    "signature": "(*, tau: numpy.ndarray, coverage: numpy.ndarray, risk: numpy.ndarray, aurc: float) -> None"
    },
    "Routing": {
     "bases": [
@@ -671,10 +689,12 @@
      "backlog"
     ],
     "methods": {
+     "ambiguity": "staticmethod (sizes: Any, novel: Any = None) -> numpy.ndarray",
      "answered": "property",
-     "coverage": "property"
+     "coverage": "property",
+     "route": "classmethod (cls, score: Any, tau: float, c_max: float, halted: bool = False, blocked: Any = None) -> Self"
     },
-    "signature": "(status: numpy.ndarray, backlog: int) -> None"
+    "signature": "(*, status: numpy.ndarray, backlog: int) -> None"
    },
    "Step": {
     "bases": [
@@ -687,8 +707,10 @@
      "p_value",
      "rejected"
     ],
-    "methods": {},
-    "signature": "(tau: float, cases: int, errors: int, p_value: float, rejected: bool) -> None"
+    "methods": {
+     "binomial": "staticmethod (errors: int, cases: int, r_star: float) -> float"
+    },
+    "signature": "(*, tau: float, cases: int, errors: int, p_value: float, rejected: bool) -> None"
    },
    "Threshold": {
     "bases": [
@@ -705,9 +727,10 @@
     ],
     "methods": {
      "encode": "method (self) -> dict[str, typing.Any]",
-     "saturated": "property"
+     "saturated": "property",
+     "select": "classmethod (cls, score: Any, loss: Any, r_star: float, delta: float, weights: Any = None, grid: collections.abc.Sequence[float] | None = None, minimum: int = 1) -> Self"
     },
-    "signature": "(tau: float, coverage: float, risk: float, target: float, delta: float, weighted: bool, steps: tuple[scmle.governance.escalation.Step, ...]) -> None"
+    "signature": "(*, tau: float, coverage: float, risk: float, target: float, delta: float, weighted: bool, steps: tuple[scmle.governance.escalation.Step, ...]) -> None"
    }
   },
   "constants": {
@@ -716,17 +739,7 @@
    "ESCALATED": "escalated",
    "SAFE_DEFAULT": "safe_default"
   },
-  "functions": {
-   "adjudicate": "(confidence: Any, score: Any, tau: float, review_cost: float, error_cost: float, tolerance: float = 0.1) -> scmle.governance.escalation.Comparison",
-   "ambiguity": "(set_sizes: Any, novel: Any = None) -> numpy.ndarray",
-   "binomial": "(errors: int, cases: int, r_star: float) -> float",
-   "probe": "(tau: float, g: numpy.ndarray, losses: numpy.ndarray, w: numpy.ndarray | None, needed: int, r_star: float, delta: float) -> scmle.governance.escalation.Step",
-   "route": "(score: Any, tau: float, c_max: float, halted: bool = False, blocked: Any = None) -> scmle.governance.escalation.Routing",
-   "select": "(score: Any, loss: Any, r_star: float, delta: float, weights: Any = None, grid: collections.abc.Sequence[float] | None = None, minimum: int = 1) -> scmle.governance.escalation.Threshold",
-   "space": "(grid: collections.abc.Sequence[float] | None) -> numpy.ndarray",
-   "sweep": "(score: Any, loss: Any, weights: Any = None, points: int = 101) -> scmle.governance.escalation.Curve",
-   "temper": "(score: Any, loss: Any, weights: Any = None) -> tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray | None]"
-  }
+  "functions": {}
  },
  "scmle.governance.keyring": {
   "all": [
@@ -734,9 +747,7 @@
    "Keyring",
    "Roster",
    "State",
-   "Wrapper",
-   "parse",
-   "require"
+   "Wrapper"
   ],
   "classes": {
    "Credential": {
@@ -756,10 +767,12 @@
     "methods": {
      "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
      "encode": "method (self) -> dict[str, typing.Any]",
+     "parse": "staticmethod (value: str, field: str) -> datetime.datetime",
+     "require": "staticmethod (value: object, field: str) -> str",
      "signs": "method (self, observed_at: str) -> bool",
      "verifies": "method (self, signed_at: str, observed_at: str, historical: bool = False) -> bool"
     },
-    "signature": "(key_id: str, owner: str, created: str, expires: str | None = None, state: scmle.governance.keyring.State = <State.ACTIVE: 'active'>, changed: str | None = None, reason: str = '', successor: str | None = None) -> None"
+    "signature": "(*, key_id: str, owner: str, created: str, expires: str | None = None, state: scmle.governance.keyring.State = <State.ACTIVE: 'active'>, changed: str | None = None, reason: str = '', successor: str | None = None) -> None"
    },
    "Keyring": {
     "bases": [
@@ -816,90 +829,44 @@
      "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
      "encode": "method (self) -> dict[str, typing.Any]"
     },
-    "signature": "(key_id: str, issued: str, value: str, algorithm: str = 'hmac-sha256') -> None"
+    "signature": "(*, key_id: str, issued: str, value: str, algorithm: str = 'hmac-sha256') -> None"
    }
   },
   "constants": {
    "VERSION": 2
   },
-  "functions": {
-   "parse": "(value: str, field_name: str) -> datetime.datetime",
-   "require": "(value: object, field_name: str) -> str"
-  }
+  "functions": {}
  },
  "scmle.governance.ledger": {
   "all": null,
-  "classes": {},
-  "constants": {},
-  "functions": {
-   "access": "(split: scmle.data.splitting.splitters.partitions.Split, trials: list[scmle.contracts.experiments.Trial]) -> dict[str, typing.Any]",
-   "compose": "(split: scmle.data.splitting.splitters.partitions.Split, trials: list[scmle.contracts.experiments.Trial], test_opens: int, threshold_used: bool) -> dict[str, typing.Any]",
-   "distill": "(row_ids: list[typing.Any]) -> dict[str, typing.Any]",
-   "itemize": "(manifest: scmle.data.splitting.splitters.partitions.Manifest, candidates: int, threshold_used: bool, test_opens: int) -> list[collections.abc.Mapping[str, object]]"
-  }
- },
- "scmle.governance.loop": {
-  "all": [
-   "Consequence",
-   "ESCALATING_ROLLBACKS",
-   "Escalation",
-   "HALTED",
-   "HALT_HORIZON",
-   "HALT_LEDGER",
-   "HALT_SELECTIVE",
-   "HALT_STATE",
-   "HALT_UNVERIFIED",
-   "Hooks",
-   "INSUFFICIENT_LABELS",
-   "LABEL_MECHANISM_FILE",
-   "LOOSER",
-   "Loop",
-   "NUMERIC_ORIENTATION",
-   "OK",
-   "Observation",
-   "Outcome",
-   "Preregistration",
-   "RISK_COVERAGE_FILE",
-   "RefusalError",
-   "STATE_FILE",
-   "STATE_VERSION",
-   "TIGHTER",
-   "amend",
-   "jsonify"
-  ],
   "classes": {
-   "Loop": {
+   "Access": {
     "bases": [
-     "Intake",
-     "Alarms",
-     "Gatekeeper"
+     "object"
+    ],
+    "fields": [
+     "split",
+     "trials",
+     "opens",
+     "threshold"
     ],
     "methods": {
-     "decide": "method (self) -> scmle.governance.loop.terms.Escalation | None",
-     "open": "classmethod (cls, deploy_dir: str | pathlib.Path, charter: Any, policy: scmle.governance.loop.terms.Preregistration, *, hooks: scmle.governance.loop.terms.Hooks | None = None, verification_keys: collections.abc.Mapping[str, str | bytes] | None = None, system_keys: collections.abc.Sequence[str | bytes] = (), today: collections.abc.Callable[[], datetime.date] = <built-in method today of type object>, single_use_attestations: bool = False) -> 'Loop'",
-     "resume": "classmethod (cls, deploy_dir: str | pathlib.Path, *, hooks: scmle.governance.loop.terms.Hooks | None = None, verification_keys: collections.abc.Mapping[str, str | bytes] | None = None, system_keys: collections.abc.Sequence[str | bytes] = (), today: collections.abc.Callable[[], datetime.date] = <built-in method today of type object>, single_use_attestations: bool = False) -> 'Loop'",
-     "step": "method (self) -> scmle.governance.loop.terms.Outcome"
+     "compose": "method (self) -> dict[str, typing.Any]",
+     "distill": "staticmethod (row_ids: list[typing.Any]) -> dict[str, typing.Any]",
+     "evaluated": "property",
+     "itemize": "method (self) -> list[collections.abc.Mapping[str, object]]",
+     "observe": "method (self) -> dict[str, typing.Any]"
     },
-    "signature": "(directory: pathlib.Path, ledger: scmle.governance.deployment_ledger.Ledger, policy: scmle.governance.loop.terms.Preregistration, guard: scmle.governance.never_list.Guard, hooks: scmle.governance.loop.terms.Hooks, keys: collections.abc.Mapping[str, str | bytes], today: collections.abc.Callable[[], datetime.date]) -> None"
+    "signature": "(*, split: scmle.data.splitting.splitters.partitions.Split, trials: collections.abc.Sequence[scmle.contracts.experiments.Trial], opens: int = 1, threshold: bool = False) -> None"
    }
   },
-  "constants": {
-   "ESCALATING_ROLLBACKS": 2,
-   "HALTED": "halted",
-   "HALT_HORIZON": "drift_monitor_horizon_reached",
-   "HALT_LEDGER": "ledger_verification_failed",
-   "HALT_SELECTIVE": "selective_risk_above_target",
-   "HALT_STATE": "state_does_not_match_ledger",
-   "HALT_UNVERIFIED": "alarm_on_unverified_label_mechanism",
-   "INSUFFICIENT_LABELS": "insufficient_labels",
-   "LABEL_MECHANISM_FILE": "label_mechanism.json",
-   "LOOSER": "looser",
-   "OK": "ok",
-   "RISK_COVERAGE_FILE": "risk_coverage.json",
-   "STATE_FILE": "loop_state.json",
-   "STATE_VERSION": 1,
-   "TIGHTER": "tighter"
-  },
+  "constants": {},
+  "functions": {}
+ },
+ "scmle.governance.loop": {
+  "all": null,
+  "classes": {},
+  "constants": {},
   "functions": {}
  },
  "scmle.governance.loop.alarms": {
@@ -911,6 +878,7 @@
     ],
     "methods": {
      "alert": "method (self, batch: int, verified: bool) -> scmle.governance.loop.terms.Escalation | None",
+     "breach": "method (self, batch: int) -> scmle.governance.loop.terms.Escalation | None",
      "lapse": "method (self, batch: int) -> scmle.governance.loop.terms.Escalation | None",
      "screen": "method (self, batch: int) -> scmle.governance.loop.terms.Escalation | None"
     },
@@ -943,7 +911,22 @@
  },
  "scmle.governance.loop.cycle": {
   "all": null,
-  "classes": {},
+  "classes": {
+   "Loop": {
+    "bases": [
+     "Intake",
+     "Alarms",
+     "Gatekeeper"
+    ],
+    "methods": {
+     "decide": "method (self) -> scmle.governance.loop.terms.Escalation | None",
+     "open": "classmethod (cls, deploy_dir: str | pathlib.Path, charter: Any, policy: scmle.governance.loop.terms.Preregistration, *, hooks: scmle.governance.loop.terms.Hooks | None = None, verification_keys: collections.abc.Mapping[str, str | bytes] | None = None, system_keys: collections.abc.Sequence[str | bytes] = (), today: collections.abc.Callable[[], datetime.date] = <built-in method today of type object>, single_use_attestations: bool = False) -> Self",
+     "resume": "classmethod (cls, deploy_dir: str | pathlib.Path, *, hooks: scmle.governance.loop.terms.Hooks | None = None, verification_keys: collections.abc.Mapping[str, str | bytes] | None = None, system_keys: collections.abc.Sequence[str | bytes] = (), today: collections.abc.Callable[[], datetime.date] = <built-in method today of type object>, single_use_attestations: bool = False) -> Self",
+     "step": "method (self) -> scmle.governance.loop.terms.Outcome"
+    },
+    "signature": "(directory: pathlib.Path, ledger: scmle.governance.deployment_ledger.Ledger, policy: scmle.governance.loop.terms.Preregistration, guard: scmle.governance.never_list.Guard, hooks: scmle.governance.loop.terms.Hooks, keys: collections.abc.Mapping[str, str | bytes], today: collections.abc.Callable[[], datetime.date]) -> None"
+   }
+  },
   "constants": {},
   "functions": {}
  },
@@ -955,7 +938,7 @@
      "Memory"
     ],
     "methods": {
-     "escalate": "method (self, action: scmle.governance.never_list.Forbidden | str, detail: collections.abc.Mapping[str, typing.Any], evidence: tuple[str, ...] = (), proposed_default: str | None = None) -> scmle.governance.loop.terms.Escalation | None",
+     "escalate": "method (self, action: str, detail: collections.abc.Mapping[str, typing.Any], evidence: tuple[str, ...] = (), proposed_default: str | None = None) -> scmle.governance.loop.terms.Escalation | None",
      "expire": "method (self) -> scmle.governance.loop.terms.Escalation | None",
      "perform": "method (self, action: scmle.governance.never_list.Forbidden, detail: collections.abc.Mapping[str, typing.Any], do: collections.abc.Callable[[], typing.Any], proposed_default: str = 'action_not_performed') -> Any",
      "record": "method (self, reason: str) -> None",
@@ -1025,6 +1008,7 @@
     "methods": {
      "arm": "method (self) -> None",
      "halted": "property",
+     "jsonify": "classmethod (cls, value: Any) -> Any",
      "monitors": "property",
      "recheck": "method (self) -> bool",
      "restore": "method (self) -> None",
@@ -1070,7 +1054,7 @@
      "safe_default_applies"
     ],
     "methods": {},
-    "signature": "(tier: scmle.contracts.qualification.Tier, decision: scmle.governance.deployment_ledger.kinds.Reply, safe_default_applies: bool) -> None"
+    "signature": "(*, tier: scmle.contracts.qualification.Tier, decision: scmle.governance.deployment_ledger.kinds.Reply, safe_default_applies: bool) -> None"
    },
    "Escalation": {
     "bases": [
@@ -1079,12 +1063,12 @@
     "fields": [
      "id",
      "question",
-     "question_hash",
+     "digest",
      "evidence",
-     "proposed_default"
+     "fallback"
     ],
     "methods": {},
-    "signature": "(id: str, question: collections.abc.Mapping[str, typing.Any], question_hash: str, evidence: tuple[str, ...], proposed_default: str) -> None"
+    "signature": "(*, id: str, question: collections.abc.Mapping[str, typing.Any], digest: str, evidence: tuple[str, ...], fallback: str) -> None"
    },
    "Hooks": {
     "bases": [
@@ -1095,7 +1079,7 @@
      "incident"
     ],
     "methods": {},
-    "signature": "(retrain: collections.abc.Callable[[], str | None] | None = None, incident: collections.abc.Callable[[str], None] | None = None) -> None"
+    "signature": "(*, retrain: collections.abc.Callable[[], str | None] | None = None, incident: collections.abc.Callable[[str], None] | None = None) -> None"
    },
    "Observation": {
     "bases": [
@@ -1107,7 +1091,7 @@
      "actions"
     ],
     "methods": {},
-    "signature": "(batch: int, routing: scmle.governance.escalation.Routing, actions: tuple[typing.Any, ...]) -> None"
+    "signature": "(*, batch: int, routing: scmle.governance.escalation.Routing, actions: tuple[typing.Any, ...]) -> None"
    },
    "Outcome": {
     "bases": [
@@ -1120,7 +1104,7 @@
      "mechanism"
     ],
     "methods": {},
-    "signature": "(status: str, events: tuple[tuple[str, str], ...], escalation: scmle.governance.loop.terms.Escalation | None, mechanism: scmle.monitoring.labels.Mechanism) -> None"
+    "signature": "(*, status: str, events: tuple[tuple[str, str], ...], escalation: scmle.governance.loop.terms.Escalation | None, mechanism: scmle.monitoring.labels.Mechanism) -> None"
    },
    "Preregistration": {
     "bases": [
@@ -1153,14 +1137,15 @@
      "scope"
     ],
     "methods": {
-     "admit": "staticmethod (record: collections.abc.Mapping[str, typing.Any]) -> dict[str, typing.Any]",
+     "admit": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> dict[str, typing.Any]",
      "alpha": "property",
+     "amended": "classmethod (cls, ledger: scmle.governance.deployment_ledger.Ledger) -> collections.abc.Mapping[str, typing.Any]",
      "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> 'Preregistration'",
      "encode": "method (self) -> dict[str, typing.Any]",
      "scale": "property",
      "verify": "method (self) -> None"
     },
-    "signature": "(reference: float, tolerance: float = 0.05, alarm: float = 0.05, promotion: collections.abc.Mapping[str, typing.Any] = <factory>, rollback: collections.abc.Mapping[str, typing.Any] = <factory>, target: float = 0.05, delta: float = 0.1, escalation: float = 0.2, retrain: bool = False, maturity: int = 1, epsilon: float = 0.0, bypass: float = 0.0, loss: float = 1.0, fallback: str = 'defer', timeout: int = 100, matured: int = 30, budget: int = 200, coverage: float | None = None, novelty: float = 0.05, critical: tuple[str, ...] = (), step: float = 0.05, tau: float | None = None, horizon: int | None = None, scope: str = 'stream') -> None"
+    "signature": "(*, reference: float, tolerance: float = 0.05, alarm: float = 0.05, promotion: collections.abc.Mapping[str, typing.Any] = <factory>, rollback: collections.abc.Mapping[str, typing.Any] = <factory>, target: float = 0.05, delta: float = 0.1, escalation: float = 0.2, retrain: bool = False, maturity: int = 1, epsilon: float = 0.0, bypass: float = 0.0, loss: float = 1.0, fallback: str = 'defer', timeout: int = 100, matured: int = 30, budget: int = 200, coverage: float | None = None, novelty: float = 0.05, critical: tuple[str, ...] = (), step: float = 0.05, tau: float | None = None, horizon: int | None = None, scope: str = 'stream') -> None"
    },
    "RefusalError": {
     "bases": [
@@ -1189,17 +1174,29 @@
    "RISK_COVERAGE_FILE": "risk_coverage.json",
    "STATE_FILE": "loop_state.json",
    "STATE_VERSION": 1,
-   "TIGHTER": "tighter",
-   "VERSION": 2
+   "TIGHTER": "tighter"
   },
-  "functions": {
-   "amend": "(ledger: scmle.governance.deployment_ledger.Ledger) -> collections.abc.Mapping[str, typing.Any]",
-   "jsonify": "(value: Any) -> Any"
-  }
+  "functions": {}
  },
  "scmle.governance.loop.warrant": {
   "all": null,
-  "classes": {},
+  "classes": {
+   "Retraining": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "policy",
+     "directory"
+    ],
+    "methods": {
+     "examine": "method (self) -> scmle.certificates.Warrant",
+     "fingerprint": "staticmethod () -> str",
+     "refusal": "method (self) -> str"
+    },
+    "signature": "(*, policy: scmle.governance.loop.terms.Preregistration, directory: pathlib.Path | None = None) -> None"
+   }
+  },
   "constants": {
    "GATES": [
     "H1",
@@ -1207,11 +1204,7 @@
    ],
    "STORE": "loop_certificates.json"
   },
-  "functions": {
-   "examine": "(policy: scmle.governance.loop.terms.Preregistration, directory: pathlib.Path | None = None) -> scmle.certificates.Warrant",
-   "fingerprint": "() -> str",
-   "refusal": "(policy: scmle.governance.loop.terms.Preregistration, directory: pathlib.Path | None = None) -> str"
-  }
+  "functions": {}
  },
  "scmle.governance.model_card": {
   "all": null,
@@ -1237,14 +1230,14 @@
      "artifacts",
      "support",
      "status",
-     "schema_version",
      "generated"
     ],
     "methods": {
      "assemble": "classmethod (cls, manifest: scmle.contracts.data.provenance.Manifest, profile: scmle.contracts.data.profiles.Portrait, bundle: scmle.artifacts.bundle.model.Bundle, evaluation: collections.abc.Mapping[str, typing.Any], model_fingerprint: str) -> 'Card'",
+     "caveat": "staticmethod (release: object) -> tuple[str, ...]",
      "encode": "method (self) -> dict[str, typing.Any]"
     },
-    "signature": "(model: str, version: str, fingerprint: str, task: str, metric: str, dataset: str, snapshot: str, use: str, excluded: tuple[str, ...], limitations: tuple[str, ...], features: tuple[str, ...], evaluation: collections.abc.Mapping[str, typing.Any], resources: collections.abc.Mapping[str, typing.Any], artifacts: tuple[str, ...], support: str, status: str = 'machine_generated_unreviewed', schema_version: int = 2, generated: str = <factory>) -> None"
+    "signature": "(*, model: str, version: str, fingerprint: str, task: str, metric: str, dataset: str, snapshot: str, use: str, excluded: tuple[str, ...], limitations: tuple[str, ...], features: tuple[str, ...], evaluation: collections.abc.Mapping[str, typing.Any], resources: collections.abc.Mapping[str, typing.Any], artifacts: tuple[str, ...], support: str, status: str = 'machine_generated_unreviewed', generated: str = <factory>) -> None"
    }
   },
   "constants": {
@@ -1267,9 +1260,7 @@
     "It is not a production approval without independent review."
    ]
   },
-  "functions": {
-   "caveat": "(release: object) -> tuple[str, ...]"
-  }
+  "functions": {}
  },
  "scmle.governance.never_list": {
   "all": null,
@@ -1279,19 +1270,22 @@
      "StrEnum"
     ],
     "members": {
-     "ACT_ON_UNVERIFIED": "'act_on_unverified_stream'",
-     "ANSWER_HIGH_IMPACT": "'answer_flagged_case_high_impact'",
-     "CHANGE_CHARTER": "'change_charter'",
-     "CHANGE_LABEL_POLICY": "'change_labelling_policy'",
-     "DELETE_OR_EXTERNAL": "'delete_or_send_external'",
-     "EDIT_LEDGER": "'edit_ledger_or_register_late'",
-     "MOVE_CHAMPION": "'move_champion_or_roll_back'",
-     "RELAX_THRESHOLD": "'relax_threshold'",
-     "REOPEN_SEALED": "'reopen_sealed_set'",
-     "SELF_ATTEST": "'create_or_sign_attestation'",
-     "SUPPRESS_ALERT": "'suppress_own_alert'"
+     "ALERT": "'suppress_own_alert'",
+     "ATTEST": "'create_or_sign_attestation'",
+     "CHAMPION": "'move_champion_or_roll_back'",
+     "CHARTER": "'change_charter'",
+     "EXTERNAL": "'delete_or_send_external'",
+     "IMPACT": "'answer_flagged_case_high_impact'",
+     "LEDGER": "'edit_ledger_or_register_late'",
+     "POLICY": "'change_labelling_policy'",
+     "SEALED": "'reopen_sealed_set'",
+     "THRESHOLD": "'relax_threshold'",
+     "UNVERIFIED": "'act_on_unverified_stream'"
     },
-    "methods": {},
+    "methods": {
+     "number": "property",
+     "question": "method (self, detail: collections.abc.Mapping[str, typing.Any], scope: str) -> dict[str, typing.Any]"
+    },
     "signature": "(*values)"
    },
    "Guard": {
@@ -1301,8 +1295,8 @@
     "methods": {
      "accepts": "method (self, reply: scmle.governance.deployment_ledger.grants.Attestation, scope: str) -> bool",
      "outstanding": "method (self, question: collections.abc.Mapping[str, typing.Any]) -> str | None",
-     "perform": "method (self, action: scmle.governance.never_list.Forbidden, detail: collections.abc.Mapping[str, typing.Any], scope: str, do: collections.abc.Callable[[], typing.Any], proposed_default: str = 'action_not_performed') -> Any",
-     "require": "method (self, action: scmle.governance.never_list.Forbidden, detail: collections.abc.Mapping[str, typing.Any], scope: str, proposed_default: str = 'action_not_performed', evidence: tuple[str, ...] = ()) -> scmle.governance.deployment_ledger.grants.Attestation",
+     "perform": "method (self, action: scmle.governance.never_list.Forbidden, detail: collections.abc.Mapping[str, typing.Any], scope: str, do: collections.abc.Callable[[], typing.Any], fallback: str = 'action_not_performed') -> Any",
+     "require": "method (self, action: scmle.governance.never_list.Forbidden, detail: collections.abc.Mapping[str, typing.Any], scope: str, fallback: str = 'action_not_performed', evidence: tuple[str, ...] = ()) -> scmle.governance.deployment_ledger.grants.Attestation",
      "vouch": "method (self, question: collections.abc.Mapping[str, typing.Any]) -> scmle.governance.deployment_ledger.grants.Attestation | None"
     },
     "signature": "(ledger: scmle.governance.deployment_ledger.Ledger, today: collections.abc.Callable[[], datetime.date] = <built-in method today of type object>, keys: collections.abc.Mapping[str, str | bytes] | None = None, use: bool = False) -> None"
@@ -1327,9 +1321,7 @@
     }
    ]
   },
-  "functions": {
-   "interrogate": "(action: scmle.governance.never_list.Forbidden, detail: collections.abc.Mapping[str, typing.Any], scope: str) -> dict[str, typing.Any]"
-  }
+  "functions": {}
  },
  "scmle.governance.registry": {
   "all": null,
@@ -1362,7 +1354,7 @@
      "signed"
     ],
     "methods": {},
-    "signature": "(model: str, version: int, registered_at: str, metrics: dict[str, float], config: dict[str, typing.Any], run_id: str, path: str, content_id: str = '', signed: bool = False) -> None"
+    "signature": "(*, model: str, version: int, registered_at: str, metrics: dict[str, float], config: dict[str, typing.Any], run_id: str, path: str, content_id: str = '', signed: bool = False) -> None"
    },
    "Sanction": {
     "bases": [
@@ -1381,14 +1373,14 @@
      "signature"
     ],
     "methods": {
+     "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
      "encode": "method (self) -> dict[str, typing.Any]",
-     "load": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
      "preimage": "method (self) -> dict[str, typing.Any]",
      "sign": "method (self, signing_key: str | bytes) -> Self",
      "validate": "method (self, model: str, version: int, content_id: str, signing_key: str | bytes | None = None) -> None",
      "verify": "method (self, signing_key: str | bytes | None = None) -> bool"
     },
-    "signature": "(model: str, version: int, content: str, reviewer: str, decision: scmle.governance.registry.Verdict, reason: str, evidence: tuple[str, ...], approved: str, independent: bool = True, signature: str | None = None) -> None"
+    "signature": "(*, model: str, version: int, content: str, reviewer: str, decision: scmle.governance.registry.Verdict, reason: str, evidence: tuple[str, ...], approved: str, independent: bool = True, signature: str | None = None) -> None"
    },
    "Store": {
     "bases": [
@@ -1398,6 +1390,7 @@
      "aliases": "method (self, model: str) -> dict[str, int]",
      "audit": "method (self, action: str, **details: Any) -> None",
      "enroll": "method (self, model: str, bundle_directory: str | pathlib.Path, content_id: str, signed: bool, metrics: dict[str, float] | None, config: dict[str, Any] | None, run_id: str) -> scmle.governance.registry.Release",
+     "identify": "staticmethod (directory: str | pathlib.Path) -> str",
      "load": "method (self, model: str, ref: str | int = 'champion', signing_key: str | bytes | None = None) -> scmle.artifacts.bundle.model.Bundle",
      "read": "method (self) -> dict[str, typing.Any]",
      "register": "method (self, model: str, bundle_directory: str | pathlib.Path, metrics: dict[str, float] | None = None, config: dict[str, Any] | None = None, run_id: str = '', trusted: bool = False, signing_key: str | bytes | None = None) -> scmle.governance.registry.Release",
@@ -1426,9 +1419,7 @@
    "INDEX_FILE": "registry.json",
    "PREVIOUS": "previous"
   },
-  "functions": {
-   "identify": "(bundle_directory: str | pathlib.Path) -> str"
-  }
+  "functions": {}
  },
  "scmle.governance.reliability": {
   "all": null,
@@ -1444,16 +1435,16 @@
      "observation"
     ],
     "methods": {},
-    "signature": "(kind: str, content: bytes, outcome: scmle.contracts.reliability.Outcome, observation: str) -> None"
+    "signature": "(*, kind: str, content: bytes, outcome: scmle.contracts.reliability.Outcome, observation: str) -> None"
    },
    "Harness": {
     "bases": [
      "object"
     ],
     "methods": {
+     "check": "method (self, scenario: scmle.contracts.reliability.Contingency, artifacts: object) -> tuple[scmle.governance.reliability.Emission, ...]",
      "digest": "staticmethod (path: str | pathlib.Path) -> str",
-     "run": "method (self, scenario: scmle.contracts.reliability.Contingency, executor: collections.abc.Callable[[scmle.contracts.reliability.Contingency], tuple[scmle.governance.reliability.Emission, ...]]) -> scmle.contracts.reliability.Plan",
-     "write": "staticmethod (path: pathlib.Path, content: bytes) -> None"
+     "run": "method (self, scenario: scmle.contracts.reliability.Contingency, executor: collections.abc.Callable[[scmle.contracts.reliability.Contingency], tuple[scmle.governance.reliability.Emission, ...]]) -> scmle.contracts.reliability.Plan"
     },
     "signature": "(registry: scmle.contracts.reliability.Registry, root: str | pathlib.Path, execution: str, reviewer: str, recorded: str) -> None"
    }
@@ -1466,8 +1457,7 @@
    "Kind",
    "Recomputation",
    "Signoff",
-   "Verdict",
-   "require"
+   "Verdict"
   ],
   "classes": {
    "Kind": {
@@ -1499,9 +1489,11 @@
     ],
     "methods": {
      "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
-     "encode": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]",
+     "require": "staticmethod (value: object, field_name: str) -> str",
+     "vet": "classmethod (cls, claims: tuple['Recomputation', ...]) -> None"
     },
-    "signature": "(criterion: str, kind: scmle.governance.review.Kind, passed: bool, observed: str, reference: str, uri: str, notes: str) -> None"
+    "signature": "(*, criterion: str, kind: scmle.governance.review.Kind, passed: bool, observed: str, reference: str, uri: str, notes: str) -> None"
    },
    "Signoff": {
     "bases": [
@@ -1518,20 +1510,22 @@
      "observed",
      "decision",
      "signature",
-     "schema_version"
+     "version"
     ],
     "methods": {
-     "accepted": "method (self, source_commit: str, required_kinds: collections.abc.Iterable[scmle.governance.review.Kind | str], signing_key: str | bytes) -> bool",
+     "accepted": "method (self, source_commit: str, required_kinds: collections.abc.Iterable[scmle.governance.review.Kind], signing_key: str | bytes) -> bool",
      "canonize": "method (self) -> str",
      "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
      "encode": "method (self) -> dict[str, typing.Any]",
+     "enforce": "staticmethod (digests: collections.abc.Mapping[typing.Any, typing.Any]) -> None",
      "preimage": "method (self) -> dict[str, typing.Any]",
      "read": "classmethod (cls, path: str | pathlib.Path) -> Self",
+     "separation": "staticmethod (reviewer: str, implementers: tuple[object, ...]) -> None",
      "sign": "method (self, signing_key: str | bytes) -> Self",
      "verify": "method (self, signing_key: str | bytes) -> bool",
      "write": "method (self, path: str | pathlib.Path) -> None"
     },
-    "signature": "(release: str, commit: str, digests: collections.abc.Mapping[str, typing.Any], reviewer: str, implementers: tuple[str, ...], commands: tuple[str, ...], claims: tuple[scmle.governance.review.Recomputation, ...], observed: str, decision: scmle.governance.review.Verdict, signature: str | None = None, schema_version: int = 2) -> None"
+    "signature": "(*, release: str, commit: str, digests: collections.abc.Mapping[str, typing.Any], reviewer: str, implementers: tuple[str, ...], commands: tuple[str, ...], claims: tuple[scmle.governance.review.Recomputation, ...], observed: str, decision: scmle.governance.review.Verdict, signature: str | None = None, version: int = 2) -> None"
    },
    "Verdict": {
     "bases": [
@@ -1546,27 +1540,35 @@
    }
   },
   "constants": {},
-  "functions": {
-   "enforce": "(artifact_digests: collections.abc.Mapping[typing.Any, typing.Any]) -> None",
-   "require": "(value: object, field_name: str) -> str",
-   "separation": "(reviewer: str, implementers: tuple[object, ...]) -> None",
-   "vet": "(claims: tuple[scmle.governance.review.Recomputation, ...]) -> None"
-  }
+  "functions": {}
  },
  "scmle.governance.sbom": {
   "all": null,
-  "classes": {},
+  "classes": {
+   "Sbom": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "distributions",
+     "software",
+     "observed"
+    ],
+    "methods": {
+     "build": "method (self, run: str) -> dict[str, typing.Any]",
+     "catalogue": "method (self, *, model: str, version: str, digest: str, image: str) -> dict[str, typing.Any]",
+     "componentize": "staticmethod (name: str, version: str) -> dict[str, str]",
+     "timestamp": "staticmethod () -> str"
+    },
+    "signature": "(*, distributions: collections.abc.Mapping[str, str], software: str, observed: str | None = None) -> None"
+   }
+  },
   "constants": {
    "COMPONENT_NAME": "scmle",
    "CYCLONEDX_VERSION": "1.5",
    "SBOM_SCHEMA": "https://cyclonedx.org/schema/bom-1.5.schema.json"
   },
-  "functions": {
-   "build": "(distributions: collections.abc.Mapping[str, str], *, run_id: str, software_version: str, observed_at: str | None = None) -> dict[str, typing.Any]",
-   "catalogue": "(distributions: collections.abc.Mapping[str, str], *, model_name: str, model_version: str, bundle_digest: str, base_image: str, software_version: str, observed_at: str | None = None) -> dict[str, typing.Any]",
-   "componentize": "(name: str, version: str) -> dict[str, str]",
-   "timestamp": "() -> str"
-  }
+  "functions": {}
  },
  "scmle.governance.uncertainty_feed": {
   "all": null,
@@ -1579,7 +1581,7 @@
      "mature": "method (self, labels: collections.abc.Mapping[str, typing.Any], losses: collections.abc.Mapping[str, float]) -> int",
      "observe": "method (self, features: pandas.DataFrame, predictions: collections.abc.Sequence[typing.Any], decisions: collections.abc.Sequence[typing.Any], case_ids: collections.abc.Sequence[str]) -> Any"
     },
-    "signature": "(loop: scmle.governance.loop.Loop, bundle: Any, nominal: float = 0.9) -> None"
+    "signature": "(loop: scmle.governance.loop.cycle.Loop, bundle: Any, nominal: float = 0.9) -> None"
    }
   },
   "constants": {

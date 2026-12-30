@@ -344,7 +344,7 @@ def test_registering_identical_content_is_idempotent(trained, tmp_path):
     third = store.register("churn", copy, run_id="r3", trusted=True)
     assert again.version == third.version == first.version == 1
     assert len(store.versions("churn")) == 1
-    assert first.content_id == registry.identify(bundle_dir)
+    assert first.content_id == registry.Store.identify(bundle_dir)
     audit = (store.root / "audit.jsonl").read_text().splitlines()
     assert len(audit) == 1  # duplicates leave no extra audit noise
 

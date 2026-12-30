@@ -206,9 +206,10 @@ versioned (`SPEC_FORMAT`); `Deployment.decode` refuses any other format.
 
 ## Security surface
 
-`scmle.security.tokens`, `scmle.security.access` and `scmle.security.audit`
-are extension surfaces like `scmle.deploy.contract`: token verification
-(`Verifier`, `Keystore`, `Key`, `Revocations`, `Principal`),
+`scmle.security.tokens`, `scmle.security.jwt`, `scmle.security.access`
+and `scmle.security.audit` are extension surfaces like
+`scmle.deploy.contract`: token verification (`jwt.Verifier`,
+`tokens.Keystore`, `tokens.Key`, `tokens.Revocations`, `jwt.Principal`),
 the request gateway (`Gateway`, `Limiter`, `DeniedError`) and the audit
 log (`Log`) are pinned in the snapshot's `surfaces` block. Behaviour changes to existing classes:
 `HttpServing` gained the keyword-only `gateway` and refuses a non-loopback
@@ -471,7 +472,8 @@ pinned.
 
 ## Trail surface
 
-`scmle.trail` (`build`, `seal`, `verify`, `render`, `Report`, `Finding`) and
+`scmle.trail` (`builder.Builder`, `chain.Chain`, `chain.Verification`,
+`show.Page`, `trace.Finding`) and
 the command `scmle trail` are an extension surface pinned like the others.
 The trail file format (`format` 1 in `trail.json`), the finding kinds and the
 layout of `inputs.json` are documented in [TRAIL](TRAIL.md); a change to them

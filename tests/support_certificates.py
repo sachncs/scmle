@@ -11,7 +11,7 @@ certificates for the framing selective-labels screen
 (`baseline.Selectivity.authority`)
 and the f11 gates A1 and A1c (`threshold.Thresholding.fingerprint`). For
 the loop it writes, at each read, a certificate for gates H1 and H2 measured under the
-reading policy's own settings, so the real reader (`warrant.examine`) still
+reading policy's own settings, so the real reader (`warrant.Retraining.examine`) still
 runs and checks hashes and settings.
 
 What the gates do without a current certificate is tested in
@@ -95,21 +95,21 @@ def fixture_certified(tmp_path, monkeypatch):
     framing(folder)
     gates(folder, threshold.STORE, threshold.Thresholding.fingerprint(), {})
     module = scmle.governance.loop.warrant
-    reader = module.examine
+    reader = module.Retraining.examine
 
-    def examine(policy, directory=None):
+    def examine(retraining):
         settings = {
-            stored: getattr(policy, field)
+            stored: getattr(retraining.policy, field)
             for stored, field in module.SETTINGS.items()
         }
-        current = module.fingerprint()
+        current = module.Retraining.fingerprint()
         gates(
             folder,
             module.STORE,
             dict.fromkeys(module.GATES, current),
             settings,
         )
-        return reader(policy, directory)
+        return reader(retraining)
 
-    monkeypatch.setattr(module, "examine", examine)
+    monkeypatch.setattr(module.Retraining, "examine", examine)
     return folder

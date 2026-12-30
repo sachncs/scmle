@@ -36,15 +36,15 @@ def test_one_fit_is_the_trial_share_of_the_default_boosted_trial():
 
 def test_a_wide_small_table_is_planned_as_one_fit():
     # Bioresponse's development rows and columns: 2,500 x 1,776, binary.
-    assert rules.committee(2500, 1776, 2) == 1
+    assert rules.Situation.committee(2500, 1776, 2) == 1
 
 
 def test_a_narrow_small_table_is_planned_as_a_committee():
-    assert rules.committee(1000, 10, 2) == classical.MEMBERS
+    assert rules.Situation.committee(1000, 10, 2) == classical.MEMBERS
 
 
 def test_regression_is_planned_as_one_fit():
-    assert rules.committee(1000, 10, 0) == 1
+    assert rules.Situation.committee(1000, 10, 0) == 1
 
 
 def test_the_committee_limit_follows_the_extra_seconds_of_a_trial():

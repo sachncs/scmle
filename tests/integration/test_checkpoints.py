@@ -58,7 +58,9 @@ def test_rejecting_the_plan_stops_before_any_training(binary_frame, tmp_path):
     # Enforces README.md:151.
     # Enforces website/src/pages/index.astro:326.
     reject = policies.Callback(
-        lambda review: policies.Approval(False, "alice", "too many models"),
+        lambda review: policies.Approval(
+            approved=False, reviewer="alice", reason="too many models"
+        ),
         gates=frozenset({scmle.runtime.state.Progress.PLANNING}),
     )
     with pytest.raises(
@@ -97,7 +99,9 @@ def test_rejecting_the_selection_keeps_the_test_set_locked(
 def test_every_checkpoint_must_approve(binary_frame, tmp_path):
     yes = policies.Callback(lambda review: True)
     no = policies.Callback(
-        lambda review: policies.Approval(False, "bob", "veto"),
+        lambda review: policies.Approval(
+            approved=False, reviewer="bob", reason="veto"
+        ),
         gates=frozenset({scmle.runtime.state.Progress.SELECTING}),
     )
     with pytest.raises(errors.BlockedError, match="bob"):

@@ -388,9 +388,7 @@ project = scmle.api.project.Project(
     delays={"monthly_spend": 4},
 )
 
-scmle.evaluation.metrics.CATALOG.enrol(
-    "business_cost", cost, maximize=False
-)
+scmle.evaluation.metrics.CATALOG.enrol("business_cost", cost, maximize=False)
 project = scmle.api.project.Project(data, "churn", metric="business_cost")
 
 # Domain rules and responsibility.

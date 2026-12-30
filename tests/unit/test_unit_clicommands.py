@@ -543,7 +543,7 @@ def test_trail_verify_prints_the_findings_and_fails_when_unverified(
     monkeypatch, capsys
 ):
     monkeypatch.setattr(
-        governance.chain, "verify", lambda path, keys: report(True)
+        governance.chain.Chain, "verify", lambda self: report(True)
     )
     args = parse(governance.Trail, ["verify", "t"])
     assert governance.Trail().execute(args) == command.EXIT_OK
@@ -553,7 +553,7 @@ def test_trail_verify_prints_the_findings_and_fails_when_unverified(
         "2 steps, head 0123456789ab; verified",
     ]
     monkeypatch.setattr(
-        governance.chain, "verify", lambda path, keys: report(False)
+        governance.chain.Chain, "verify", lambda self: report(False)
     )
     with pytest.raises(errors.ArtifactError, match="trail verification"):
         governance.Trail().execute(
@@ -564,7 +564,9 @@ def test_trail_verify_prints_the_findings_and_fails_when_unverified(
 
 def test_trail_show_renders(monkeypatch, capsys):
     monkeypatch.setattr(
-        governance.scmle.trail.show, "render", lambda path: f"trail {path}"
+        governance.scmle.trail.show.Page,
+        "read",
+        lambda path: types.SimpleNamespace(render=lambda: f"trail {path}"),
     )
     assert (
         governance.Trail().execute(parse(governance.Trail, ["show", "t"])) == 0
@@ -705,9 +707,9 @@ class Loop:
             types.SimpleNamespace(
                 id="e1",
                 question="q",
-                question_hash="h",
+                digest="h",
                 evidence=("x",),
-                proposed_default="hold",
+                fallback="hold",
             )
         ]
 
@@ -715,7 +717,7 @@ class Loop:
 @pytest.fixture
 def loop(monkeypatch):
     Loop.resumed = []
-    monkeypatch.setattr(governance.scmle.governance.loop, "Loop", Loop)
+    monkeypatch.setattr(governance.scmle.governance.loop.cycle, "Loop", Loop)
     return Loop
 
 

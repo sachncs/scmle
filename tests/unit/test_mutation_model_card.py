@@ -10,7 +10,7 @@ from tests.unit.test_model_card import build
 
 
 def test_the_fixed_limitations_are_stated_word_for_word() -> None:
-    assert model_card.caveat({"blocked": False}) == (
+    assert model_card.Card.caveat({"blocked": False}) == (
         "This machine-generated card requires human review before release.",
         (
             "Evaluation results describe the declared snapshot and split; "

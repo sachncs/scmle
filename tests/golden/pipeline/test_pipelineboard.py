@@ -11,7 +11,6 @@ import hashlib
 import numpy
 
 from scmle.contracts import experiments
-from scmle.pipeline import ensemble_search
 from scmle.pipeline import knowledge
 from scmle.pipeline import orchestrator
 from scmle.pipeline import planner
@@ -19,7 +18,8 @@ from scmle.pipeline import policies
 from scmle.pipeline import recommendations
 from scmle.pipeline import roster
 from scmle.pipeline import rules
-from scmle.pipeline import strategy_search
+from scmle.pipeline import stacking
+from scmle.pipeline import strategist
 from scmle.pipeline import trials
 from scmle.pipeline import tuning
 from scmle.pipeline.kinds import rows
@@ -116,7 +116,7 @@ class TestPreparation:
 
     def test_review(self, golden, prepared):
         board = prepared[1]
-        review = policies.describe(state.Progress.PLANNING, board)
+        review = policies.Review.describe(state.Progress.PLANNING, board)
         lines = [
             line
             for line in review.summary.splitlines()
@@ -136,23 +136,27 @@ class TestPlanning:
         board = prepared[1]
         partition = board.get(profiling.Partition)
         situation = rules.Situation(
-            board.services.spec, partition.profile, partition.task
+            spec=board.services.spec,
+            profile=partition.profile,
+            task=partition.task,
         )
         registry = board.services.registry
         golden.check(
             {
-                "shape": rules.shape(situation),
-                "window": rules.window(situation),
+                "shape": situation.shape(),
+                "window": situation.window(),
                 "outlasts": {
-                    name: rules.outlasts(situation, registry.get(name))
+                    name: situation.outlasts(registry.get(name))
                     for name in ("hist_gradient_boosting", "random_forest")
                 },
                 "committee": [
-                    rules.committee(r, c, k)
+                    rules.Situation.committee(r, c, k)
                     for r, c, k in ((240, 3, 2), (10_000, 50, 0), (5000, 9, 7))
                 ],
                 "plan": Views.plan(planner.Planner(registry).plan(situation)),
-                "ruleset": [type(rule).__name__ for rule in planner.ruleset()],
+                "ruleset": [
+                    type(rule).__name__ for rule in planner.Planner.ruleset()
+                ],
             },
             masked=ENVIRONMENT,
         )
@@ -162,15 +166,18 @@ class TestPlanning:
         partition = board.get(profiling.Partition)
         golden.check(
             {
-                "recommend": recommendations.recommend(
+                "recommend": recommendations.Advisor.recommend(
                     partition.profile, board.services.spec
                 ),
                 "ruleset": [
-                    type(rule).__name__ for rule in recommendations.ruleset()
+                    type(rule).__name__
+                    for rule in recommendations.Advisor.ruleset()
                 ],
-                "advise": planning.advise(board),
-                "knowledge": knowledge.fingerprint(
-                    partition.profile, partition.task
+                "advise": recommendations.Advisor.recommend(
+                    partition.profile, board.services.spec
+                ),
+                "knowledge": knowledge.Recommender.fingerprint(
+                    partition.profile
                 ),
             }
         )
@@ -180,7 +187,7 @@ class TestPlanning:
         partition = board.get(profiling.Partition)
         keys = {
             family: golden.attempt(
-                planning.requisition, board, partition.task, family
+                planning.Planning().requisition, board, partition.task, family
             )
             for family in ("linear", "tree", "baseline")
         }
@@ -188,11 +195,13 @@ class TestPlanning:
         golden.check(
             {
                 "requisition": keys,
-                "locate": planning.locate(record),
+                "locate": planning.Blueprint.locate(record),
                 "broken": golden.attempt(
-                    planning.locate, {**record, "task": "dreaming"}
+                    planning.Blueprint.locate, {**record, "task": "dreaming"}
                 ),
-                "fingerprint": planning.fingerprint(roster.enrol()),
+                "fingerprint": planning.Blueprint.fingerprint(
+                    roster.Roster().enrol()
+                ),
             }
         )
 
@@ -201,10 +210,12 @@ class TestPlanning:
         partition = board.get(profiling.Partition)
         golden.check(
             {
-                "prune": admission.prune(
+                "prune": admission.Quarantine.prune(
                     partition.profile.plan, {"x1": "leaks", "absent": "gone"}
                 ),
-                "graft": surveying.graft(board.services.spec, partition.profile)
+                "graft": surveying.Surveying.graft(
+                    board.services.spec, partition.profile
+                )
                 is partition.profile,
             }
         )
@@ -218,17 +229,19 @@ class TestCost:
         partition = board.get(profiling.Partition)
         golden.check(
             {
-                "width": cost.width(board),
+                "width": cost.Schedule(board=board).width(),
                 "seal": [
-                    cost.seal(board, built=True),
-                    cost.seal(board, built=False),
+                    cost.Schedule(board=board).seal(built=True),
+                    cost.Schedule(board=board).seal(built=False),
                 ],
-                "hold": cost.hold(board),
+                "hold": cost.Schedule(board=board).hold(),
                 "dimensions": [
-                    cost.dimensions(
-                        board.services.spec, partition.frame, partition.task
+                    cost.Schedule(board=board).dimensions(
+                        partition.frame, partition.task
                     ),
-                    cost.dimensions(board.services.spec, partition.frame, None),
+                    cost.Schedule(board=board).dimensions(
+                        partition.frame, None
+                    ),
                 ],
             }
         )
@@ -244,29 +257,29 @@ class TestTrials:
         made = [
             runner.run(f"t{index}", name) for index, name in enumerate(MODELS)
         ]
-        cheap = runner.run("t9", "logistic_regression", fold_count=2)
-        payload = runner.payload(trials.Job("t8", "dummy"))
+        cheap = runner.run("t9", "logistic_regression", folds=2)
+        payload = runner.payload(trials.Job(trial="t8", model="dummy"))
         tuner = tuning.Tuner(board, runner)
         golden.check(
             {
                 "trials": made,
                 "rung": cheap,
                 "workers": runner.workers,
-                "lose": trials.lose(payload, RuntimeError("worker died")),
+                "lose": payload.lose(RuntimeError("worker died")),
                 "ladder": tuner.ladder(),
                 "shortlist": tuner.shortlist(made),
                 "members": [
                     trial.identifier
-                    for trial in ensemble_search.Stacker(board, runner).members(
+                    for trial in stacking.Stacker(board, runner).members(
                         made, 2
                     )
                 ],
-                "plain": [strategy_search.plain(trial) for trial in made],
+                "plain": [strategist.Strategist.plain(trial) for trial in made],
                 "odds": [
-                    strategy_search.odds(made[1], made[0], 1),
-                    strategy_search.odds(made[2], made[1], -1),
+                    strategist.Strategist.odds(made[1], made[0], 1),
+                    strategist.Strategist.odds(made[2], made[1], -1),
                 ],
-                "starved": training.starved(made),
+                "starved": training.Training.starved(made),
             },
             masked=ENVIRONMENT,
         )
@@ -277,16 +290,18 @@ class TestTrials:
         golden.check(
             {
                 "summarise": [
-                    trials.summarise(numpy.arange(5)),
-                    trials.summarise(numpy.array(["b", "a"])),
+                    trials.Payload.summarise(numpy.arange(5)),
+                    trials.Payload.summarise(numpy.array(["b", "a"])),
                 ],
                 "requirements": {
-                    name: sorted(trials.requirements(registry.get(name)))
+                    name: sorted(
+                        trials.Payload.requirements(registry.get(name))
+                    )
                     for name in MODELS
                 },
                 "starved": [
-                    training.starved([]),
-                    training.starved(
+                    training.Training.starved([]),
+                    training.Training.starved(
                         [
                             experiments.Trial(
                                 identifier="s",
@@ -313,9 +328,11 @@ class TestSplits:
         for size in (1, 3, 40):
             labels = numpy.array([f"c{row // size}" for row in range(total)])
             out[size] = golden.attempt(
-                lambda labels=labels: Views.manifest(rows.purge(split, labels))
+                lambda labels=labels: Views.manifest(
+                    rows.Cohorts.purge(split, labels)
+                )
             )
-        out["strip"] = Views.manifest(rows.strip(split, ["stripped"]))
+        out["strip"] = Views.manifest(rows.Cohorts.strip(split, ["stripped"]))
         golden.check(out)
 
 
@@ -324,10 +341,10 @@ class TestOrchestrator:
 
     def test_helpers(self, golden, prepared):
         project, board = prepared
-        listed = orchestrator.lock().splitlines()
+        listed = orchestrator.Orchestrator.lock().splitlines()
         spec = board.services.spec
         made = board.get(planning.Blueprint).plan
-        bound = orchestrator.bind(spec, made)
+        bound = orchestrator.Orchestrator.bind(spec, made)
         golden.check(
             {
                 "lock": {
@@ -337,14 +354,15 @@ class TestOrchestrator:
                     "scmle": any(line.startswith("scmle==") for line in listed),
                 },
                 "bind": {
-                    "unchanged": orchestrator.bind(spec, None) is spec,
+                    "unchanged": orchestrator.Orchestrator.bind(spec, None)
+                    is spec,
                     "models": bound.models,
                     "same": bound.digest() == spec.digest(),
                 },
-                "recall": orchestrator.recall(None, None),
+                "recall": orchestrator.Orchestrator.recall(None, None),
                 "confine": [
                     type(stage).__name__
-                    for stage in orchestrator.confine(
+                    for stage in orchestrator.Orchestrator.confine(
                         project.orchestrator.stages
                     )
                 ],

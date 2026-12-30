@@ -18,8 +18,9 @@ from scmle.pipeline import engine
 from scmle.pipeline import kinds
 from scmle.pipeline import orchestrator
 from scmle.pipeline import roster
-from scmle.pipeline import stages
 from scmle.pipeline.stages import ingestion
+from scmle.pipeline.stages import planning
+from scmle.pipeline.stages import profiling
 
 
 def binary_frame() -> pandas.DataFrame:
@@ -54,8 +55,8 @@ def profiled(
         project_spec, binary_frame(), registry=models
     )
     board = project.start()
-    stages.Ingest().execute(board)
-    stages.Profiling().execute(board)
+    ingestion.Ingest().execute(board)
+    profiling.Profiling().execute(board)
     return board
 
 
@@ -63,7 +64,7 @@ def test_tabular_beta_plan_has_an_explicit_library_capability_path():
     """The existing tabular plan succeeds through declared capabilities."""
     board = profiled()
 
-    plan = stages.devise(board)
+    plan = planning.Planning().devise(board)
 
     assert set(plan.candidates) == {"dummy", "logistic_regression"}
     declarations = board.services.capabilities.catalogue()
@@ -89,7 +90,7 @@ def test_tabular_beta_plan_has_an_explicit_library_capability_path():
 
 def test_deep_learning_paths_declare_their_optional_extra():
     """Deep-learning capability declarations identify their installation gate."""
-    registry = roster.enrol()
+    registry = roster.Roster().enrol()
 
     for task in (
         tasks.Task.BINARY,
@@ -116,14 +117,16 @@ def test_ft_transformer_uses_an_experimental_tabular_boundary():
     assert adapter.architecture == "ft_transformer"
     assert adapter.boundary == "transformer"
 
-    registry = roster.enrol()
+    registry = roster.Roster().enrol()
     declaration = registry.find("transformer")
     assert declaration is not None
     assert declaration.status is capabilities.Status.EXPERIMENTAL
     assert declaration.modalities == (capabilities.Modality.TABULAR,)
 
     board = profiled()
-    key = stages.requisition(board, tasks.Task.BINARY, adapter.boundary)
+    key = planning.Planning().requisition(
+        board, tasks.Task.BINARY, adapter.boundary
+    )
     diagnostics = registry.diagnose(key, rows=120)
     assert {item.code for item in diagnostics} == {
         "status_not_allowed",
@@ -142,14 +145,14 @@ def test_experimental_transformer_requires_explicit_model_opt_in():
     adapter = networks.FT_TRANSFORMER
     registry = scmle.models.registry.Catalog((classical.Dummy(), adapter))
     default_board = profiled(model_registry=registry)
-    default_plan = stages.devise(default_board)
+    default_plan = planning.Planning().devise(default_board)
     assert adapter.name not in default_plan.candidates
 
     spec = default_board.services.spec.model_copy(
         update={"models": tasks.Candidates(experimental=[adapter.name])}
     )
     opted_in_board = profiled(model_registry=registry, spec=spec)
-    opted_in_plan = stages.devise(opted_in_board)
+    opted_in_plan = planning.Planning().devise(opted_in_board)
     assert adapter.name in opted_in_plan.candidates
 
 
@@ -170,7 +173,7 @@ def test_capability_family_is_used_before_training():
     )
 
     with pytest.raises(capabilities.UnsupportedError):
-        stages.devise(board)
+        planning.Planning().devise(board)
 
 
 def test_extension_only_foundation_adapter_cannot_break_auto_planning(
@@ -184,7 +187,7 @@ def test_extension_only_foundation_adapter_cannot_break_auto_planning(
     adapter = registry.get("tabpfn")
     monkeypatch.setattr(adapter, "available", lambda: True)
 
-    plan = stages.devise(profiled(model_registry=registry))
+    plan = planning.Planning().devise(profiled(model_registry=registry))
 
     assert "tabpfn" not in plan.candidates
 
@@ -195,7 +198,7 @@ def test_unimplemented_contract_dimensions_are_not_promoted():
     Also enforces website/src/pages/docs/capabilities.astro:139.
     Also enforces website/src/pages/docs/evidence.astro:32.
     """
-    registry = roster.enrol()
+    registry = roster.Roster().enrol()
     key = capabilities.Coordinate(
         modality=capabilities.Modality.TABULAR,
         task=tasks.Task.BINARY,
@@ -232,7 +235,7 @@ def test_empty_override_fails_before_model_fitting():
         capabilities.UnsupportedError,
         match="unsupported capability before training",
     ):
-        stages.devise(board)
+        planning.Planning().devise(board)
 
 
 def test_declared_non_tabular_modality_fails_closed_before_model_fitting():
@@ -253,7 +256,7 @@ def test_declared_non_tabular_modality_fails_closed_before_model_fitting():
         capabilities.UnsupportedError,
         match="unsupported capability",
     ) as failure:
-        stages.devise(board)
+        planning.Planning().devise(board)
 
     assert failure.value.details["key"]["modality"] == "image"
     assert board.get(ingestion.Intake).manifest.modality == "image"
@@ -287,9 +290,9 @@ def test_file_backed_text_declaration_refuses_a_pdf_before_reading(
         errors.DataError,
         match="declare the document modality",
     ) as failure:
-        stages.Ingest().execute(project.start())
+        ingestion.Ingest().execute(project.start())
 
-    assert kinds.pick(spec.data) is kinds.KINDS["text"]
+    assert kinds.KINDS.pick(spec.data) is kinds.KINDS["text"]
     assert failure.value.details == {
         "uri": str(source),
         "files": [str(source / "a" / "two.pdf")],
@@ -309,7 +312,7 @@ def test_unlisted_model_family_fails_before_model_fitting():
     board = profiled(model_registry=model_registry)
 
     with pytest.raises(capabilities.UnsupportedError):
-        stages.devise(board)
+        planning.Planning().devise(board)
 
 
 def test_group_thresholds_reject_non_binary_tasks_before_fitting():
@@ -333,11 +336,11 @@ def test_group_thresholds_reject_non_binary_tasks_before_fitting():
         registry=scmle.models.registry.Catalog((classical.Dummy(),)),
     )
     board = project.start()
-    stages.Ingest().execute(board)
-    stages.Profiling().execute(board)
+    ingestion.Ingest().execute(board)
+    profiling.Profiling().execute(board)
 
     with pytest.raises(
         capabilities.UnsupportedError,
         match="group-threshold mitigation",
     ):
-        stages.devise(board)
+        planning.Planning().devise(board)

@@ -1,21 +1,21 @@
 """Resource limits: enforced by supervising each trial in its own process.
 
-* Time budget: the run ends at its start plus the budget. Before training,
-  the post-training work (final refit, diagnostics, packaging) is estimated
-  from measured cost models and held back as a reserve, so trials run in a
-  window that closes `reserve` seconds before the end (`Governor.until`).
-  No trial starts after the window, and a running trial still going when it
-  closes is killed and recorded as failed, whatever code it is executing.
-  A run whose minimum (preparation, one cheapest trial and the reserve)
-  cannot fit is refused before any work (`budget.Reserve.admit`). After
-  the trials, each diagnostic of the final evaluation runs in a served
-  process that is killed once it is stuck past its share or the suite's
-  end (`deadline.Server`, `summary.sweep`). The steps the bundle needs
-  (building, saving and certifying it) always complete; the time they take
-  per column is held back before them (`stages.cost.hold`), a stage ending
-  past its end writes a note naming its steps (`stages.pacing.Watch`), and
-  the limits are read again after packaging (`Governor.report`), so an
-  overrun there shows as `within_limit` False.
+* Time budget: the run ends at its start plus the budget. Before training, the
+  post-training work (final refit, diagnostics, packaging) is estimated from
+  measured cost models and held back as a reserve, so trials run in a window
+  that closes `reserve` seconds before the end (`Governor.until`). No trial
+  starts after the window, and a running trial still going when it closes is
+  killed and recorded as failed, whatever code it is executing. A run whose
+  minimum (preparation, one cheapest trial and the reserve) cannot fit is
+  refused before any work (`budget.Reserve.admit`). After the trials, each
+  diagnostic of the final evaluation runs in a served process that is killed
+  once it is stuck past its share or the suite's end (`deadline.Server`,
+  `summary.Summary.sweep`). The steps the bundle needs (building, saving and
+  certifying it) always complete; the time they take per column is held back
+  before them (`stages.cost.Schedule.hold`), a stage ending past its end writes
+  a note naming its steps (`stages.pacing.Watch`), and the limits are read
+  again after packaging (`Governor.report`), so an overrun there shows as
+  `within_limit` False.
 * Memory: no new trial starts above the limit, and a trial whose resident
   memory exceeds the limit is killed and recorded as failed. Resident memory
   (the trial and every process it started) is sampled while it runs, so a

@@ -38,7 +38,7 @@ def registered():
     for kind in (image.IMAGE, video.VIDEO):
         assert kinds.KINDS[kind.name] is kind
         assert {item.key for item in kind.declare()} <= set(
-            roster.enrol().records
+            roster.Roster().enrol().records
         )
 
 

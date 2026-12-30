@@ -18,6 +18,7 @@ from sklearn import dummy
 
 from scmle.contracts import tasks
 from scmle.evaluation import diagnostics
+from scmle.pipeline import suite
 from scmle.pipeline.stages import summary
 from scmle.runtime import deadline
 from scmle.runtime import limits
@@ -167,10 +168,13 @@ def test_a_diagnostic_that_outlasts_its_share_is_cut_off_and_noted():
     total = 8.0
     began = time.monotonic()
     finish = began + total
-    reports = summary.sweep(
+    reports = summary.Summary.sweep(
         inputs(),
-        (Prompt(), Stubborn(), Later()),
-        (total, finish),
+        suite.Suite(
+            members=(Prompt(), Stubborn(), Later()),
+            total=total,
+            deadline=finish,
+        ),
         tasks.Resources(),
         lambda work, reason: noted.append((work, reason)),
     )
@@ -185,10 +189,9 @@ def test_a_diagnostic_that_outlasts_its_share_is_cut_off_and_noted():
 
 def test_cooperative_enforcement_runs_the_suite_in_this_process():
     """Without hard enforcement the suite runs here, as before."""
-    reports = summary.sweep(
+    reports = summary.Summary.sweep(
         inputs(),
-        (Prompt(),),
-        (None, None),
+        suite.Suite(members=(Prompt(),)),
         tasks.Resources(enforcement="cooperative"),
         lambda work, reason: None,
     )
@@ -203,5 +206,5 @@ def test_the_served_state_adds_no_deserialisation_site():
     request is, so the audit finds no site in the module.
     """
     root = pathlib.Path(deadline.__file__).parents[2] / "scmle"
-    sites = deserialisation.scan(root)
+    sites = deserialisation.Package(root).sites()
     assert not [each for each in sites if each.module == deadline.__name__]

@@ -40,7 +40,7 @@ class TestOff:
 
     def test_every_stream_is_unadjusted(self) -> None:
         """Both streams test the p-value at alpha, with no e-value."""
-        book = modes.Off().book(modes.Budget(ALPHA, ALPHA))
+        book = modes.Off().book(modes.Budget(discovery=ALPHA, promotion=ALPHA))
         assert all(
             isinstance(r, online_fdr.Unadjusted) for r in book.rules.values()
         )
@@ -52,7 +52,7 @@ class TestOff:
 
     def test_nothing_is_spent(self) -> None:
         """Many rejections leave every later level at alpha."""
-        book = modes.Off().book(modes.Budget(ALPHA, ALPHA))
+        book = modes.Off().book(modes.Budget(discovery=ALPHA, promotion=ALPHA))
         for index in range(REPEATS):
             book.decide(LEAKAGE, online_fdr.Evidence(p=index / 1e9))
         step = book.decide(LEAKAGE, online_fdr.Evidence(p=0.06)).step
@@ -62,7 +62,7 @@ class TestOff:
 
     def test_an_e_value_alone_is_refused(self) -> None:
         """Without e-values the gate needs a p-value."""
-        book = modes.Off().book(modes.Budget(ALPHA, ALPHA))
+        book = modes.Off().book(modes.Budget(discovery=ALPHA, promotion=ALPHA))
         with pytest.raises(errors.InputError, match="needs a p-value"):
             book.decide(PROMOTION, online_fdr.Evidence(e=STRONG))
 
@@ -79,13 +79,19 @@ class TestDecisions:
 
     def test_every_stream_is_a_per_decision_e_value_test(self) -> None:
         """Each stream tests every decision alone, whatever the horizon."""
-        book = modes.Decisions().book(modes.Budget(ALPHA, ALPHA, 5, 5))
+        book = modes.Decisions().book(
+            modes.Budget(
+                discovery=ALPHA, promotion=ALPHA, decisions=5, promotions=5
+            )
+        )
         for rule in book.rules.values():
             assert isinstance(rule, online_fdr.Separate)
 
     def test_each_decision_gets_the_whole_level(self) -> None:
         """No decision spends another's level: each is tested at alpha."""
-        book = modes.Decisions().book(modes.Budget(ALPHA, ALPHA))
+        book = modes.Decisions().book(
+            modes.Budget(discovery=ALPHA, promotion=ALPHA)
+        )
         verdicts = [
             book.decide(PROMOTION, online_fdr.Evidence(e=STRONG))
             for index in range(REPEATS)
@@ -96,7 +102,9 @@ class TestDecisions:
 
     def test_the_bar_is_one_over_alpha(self) -> None:
         """An e-value below 1 / alpha is retained."""
-        book = modes.Decisions().book(modes.Budget(ALPHA, ALPHA))
+        book = modes.Decisions().book(
+            modes.Budget(discovery=ALPHA, promotion=ALPHA)
+        )
         verdict = book.decide(LEAKAGE, online_fdr.Evidence(e=19.0))
         assert verdict.stream == DISCOVERY
         assert verdict.status == "retained"
@@ -115,7 +123,11 @@ class TestPromotion:
     def test_the_streams(self) -> None:
         """Promotion is spending over the declared promotions; the rest
         is unadjusted."""
-        book = modes.Promotion().book(modes.Budget(ALPHA, ALPHA, None, 4))
+        book = modes.Promotion().book(
+            modes.Budget(
+                discovery=ALPHA, promotion=ALPHA, decisions=None, promotions=4
+            )
+        )
         assert isinstance(book.rules[DISCOVERY], online_fdr.Unadjusted)
         promotion = book.rules[PROMOTION]
         assert isinstance(promotion, online_fdr.Spending)
@@ -123,7 +135,11 @@ class TestPromotion:
 
     def test_the_promotion_budget_is_shared_and_runs_out(self) -> None:
         """Each promotion gets alpha / H; the fifth of four is refused."""
-        book = modes.Promotion().book(modes.Budget(ALPHA, ALPHA, None, 4))
+        book = modes.Promotion().book(
+            modes.Budget(
+                discovery=ALPHA, promotion=ALPHA, decisions=None, promotions=4
+            )
+        )
         verdicts = [
             book.decide(PROMOTION, online_fdr.Evidence(e=1e6))
             for index in range(5)
@@ -134,7 +150,11 @@ class TestPromotion:
 
     def test_other_decisions_do_not_touch_the_promotion_budget(self) -> None:
         """Discoveries are gated at alpha and spend no promotion level."""
-        book = modes.Promotion().book(modes.Budget(ALPHA, ALPHA, None, 4))
+        book = modes.Promotion().book(
+            modes.Budget(
+                discovery=ALPHA, promotion=ALPHA, decisions=None, promotions=4
+            )
+        )
         for index in range(REPEATS):
             book.decide(LEAKAGE, online_fdr.Evidence(p=index / 1e9))
         assert book.remaining()[PROMOTION] == ALPHA
@@ -151,7 +171,11 @@ class TestFull:
 
     def test_the_streams_are_the_allocation(self) -> None:
         """e-LOND over discoveries, alpha-spending over promotions."""
-        book = modes.Full().book(modes.Budget(ALPHA, ALPHA, 10, 3))
+        book = modes.Full().book(
+            modes.Budget(
+                discovery=ALPHA, promotion=ALPHA, decisions=10, promotions=3
+            )
+        )
         assert isinstance(book, online_fdr.Allocation)
         assert isinstance(book.rules[DISCOVERY], online_fdr.Lond)
         assert isinstance(book.rules[PROMOTION], online_fdr.Spending)
@@ -160,7 +184,11 @@ class TestFull:
 
     def test_a_discovery_does_not_loosen_promotion(self) -> None:
         """A rejected leakage test raises no promotion level."""
-        book = modes.Full().book(modes.Budget(ALPHA, ALPHA, 10, 3))
+        book = modes.Full().book(
+            modes.Budget(
+                discovery=ALPHA, promotion=ALPHA, decisions=10, promotions=3
+            )
+        )
         book.decide(LEAKAGE, online_fdr.Evidence(e=1e6))
         verdict = book.decide(PROMOTION, online_fdr.Evidence(e=1e6))
         assert verdict.step.level == ALPHA / 3

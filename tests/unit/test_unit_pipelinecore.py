@@ -14,11 +14,11 @@ from scmle.contracts import errors
 from scmle.contracts import events
 from scmle.contracts import experiments
 from scmle.contracts import tasks
-from scmle.pipeline import ensemble_search
 from scmle.pipeline import hyperband
 from scmle.pipeline import journal
 from scmle.pipeline import products
 from scmle.pipeline import rules
+from scmle.pipeline import stacking
 from scmle.pipeline.stages import planning
 
 
@@ -76,9 +76,9 @@ def kinds(root):
 
 
 def test_require_returns_a_value_and_names_a_missing_one():
-    assert products.require(0, "zero") == 0
+    assert products.Product.require(0, "zero") == 0
     with pytest.raises(errors.ScmleError) as caught:
-        products.require(None, "split")
+        products.Product.require(None, "split")
     assert (
         str(caught.value) == "'split' is unavailable: its stage has not run yet"
     )
@@ -95,7 +95,7 @@ def test_allocate_hands_out_padded_sequential_identifiers():
 def test_a_preview_journal_writes_nothing(tmp_path):
     board = Board()
     board.write("a.json", {"a": 1})
-    board.write_text("a.txt", "x")
+    board.save("a.txt", "x")
     board.emit("x")
     board.track(state="done")
     board.transcribe(trial("t1"))
@@ -135,7 +135,7 @@ def test_transcribe_persists_announces_and_tracks_a_trial(tmp_path):
 def test_write_and_track_reach_the_store(tmp_path):
     board = Board(tmp_path / "run")
     board.write("a/b.json", {"k": 1})
-    board.write_text("c.txt", "hello")
+    board.save("c.txt", "hello")
     board.track(state="done")
     assert json.loads((tmp_path / "run" / "a" / "b.json").read_text()) == {
         "k": 1
@@ -186,7 +186,7 @@ def test_observe_needs_the_capability_observation(preview):
     preview.services = dataclasses.replace(saved, observation=None)
     try:
         with pytest.raises(errors.ScmleError, match="capability_observation"):
-            planning.observe(preview)
+            planning.Planning().observe(preview)
     finally:
         preview.services = saved
 
@@ -200,7 +200,9 @@ def situation(spec=None, rows=10, width=2, wide=()):
         plan=plan,
         summary={"n_classes": 2},
     )
-    return rules.Situation(spec or config(), profile, tasks.Task.BINARY)
+    return rules.Situation(
+        spec=spec or config(), profile=profile, task=tasks.Task.BINARY
+    )
 
 
 def adapter(name, family="linear", **capabilities):
@@ -534,7 +536,7 @@ def test_hyperband_brackets_get_at_least_two_configurations():
     assert hyperband.MIN_FOLDS == 2
 
 
-class Stacking(ensemble_search.Stacker):
+class Stacking(stacking.Stacker):
     def __init__(self, size=3, skip=None, greater=True, objections=None):
         families = {"dummy": "baseline"}
         objections = objections or {}
@@ -635,7 +637,7 @@ def test_search_evaluates_and_judges_each_combiner():
             "(+0.1000 in the metric's favour)"
         ),
     )
-    assert ensemble_search.COMBINERS == ("stacking", "blending")
+    assert stacking.COMBINERS == ("stacking", "blending")
 
 
 def test_search_rejects_a_combiner_its_adapter_objects_to_without_running_it():
@@ -655,7 +657,7 @@ def test_search_rejects_a_combiner_its_adapter_objects_to_without_running_it():
 
 def test_a_stacker_reads_the_metric_and_task_from_its_runner():
     runner = types.SimpleNamespace(metric="the metric", task="the task")
-    stacker = ensemble_search.Stacker("the board", runner)
+    stacker = stacking.Stacker("the board", runner)
     assert (stacker.board, stacker.runner) == ("the board", runner)
     assert (stacker.metric, stacker.task) == ("the metric", "the task")
 

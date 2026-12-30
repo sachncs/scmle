@@ -58,8 +58,8 @@ def coordinate():
 
 
 def blueprint():
-    registry = roster.enrol()
-    registry.register(roster.describe(coordinate()))
+    registry = roster.Roster().enrol()
+    registry.register(roster.Roster.describe(coordinate()))
     return planning.Blueprint.make(
         plan(),
         (),
@@ -92,7 +92,7 @@ def test_a_restored_blueprint_registers_its_extensions(keyless, tmp_path):
     path = tmp_path / "03-planning.product"
     made = blueprint()
     loaded = planning.Blueprint.load(path, made.save(path))
-    fresh = roster.enrol()
+    fresh = roster.Roster().enrol()
     assert fresh.records.get(coordinate()) is None
     assert loaded.settle(fresh) is None
     assert fresh.records[coordinate()].status is (
@@ -118,18 +118,18 @@ def test_an_edited_blueprint_json_is_not_rebuilt(keyless, tmp_path):
 
 def choice(skipped=(), refits=None):
     return selecting.Choice(
-        trial(),
-        refits or {},
-        [{"model": "logistic_regression", "chosen": True}],
-        None,
-        [
+        selected=trial(),
+        refits=refits or {},
+        front=[{"model": "logistic_regression", "chosen": True}],
+        ledger=None,
+        outcomes=[
             experiments.Decision(
                 technique="logistic_regression/default",
                 action=experiments.Edict.INCLUDE,
                 reason="fastest",
             )
         ],
-        list(skipped),
+        skipped=list(skipped),
     )
 
 
@@ -169,10 +169,10 @@ def test_budget_skips_digest_alike_whatever_seconds_remain(
         written.forgo("refit on every row", late)
         if product == "search":
             made = training.Search(
-                [trial("t2", experiments.Termination.SKIPPED, closed)],
-                [],
-                2,
-                written.skipped,
+                trials=[trial("t2", experiments.Termination.SKIPPED, closed)],
+                outcomes=[],
+                counter=2,
+                skipped=written.skipped,
             )
         else:
             made = choice(written.skipped)

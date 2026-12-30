@@ -131,7 +131,7 @@ from scmle.assurance.detectors import hashing
 from scmle.contracts import errors
 import scmle.evaluation.coverage
 from scmle.pipeline import profiler
-from scmle.pipeline import stages
+from scmle.pipeline.stages import profiling
 
 PATH = Path(__file__).with_suffix(".json")
 RECALL = "leak_recall_min"
@@ -790,7 +790,7 @@ def digest() -> str:
             scmle.assurance.admissibility.screen.report,
             scmle.assurance.admissibility.screen.settings,
             profiler.Profiler.screen,
-            stages.Profiling.enforce,
+            profiling.Profiling.enforce,
             cache.fetch,
             Table,
             Case,

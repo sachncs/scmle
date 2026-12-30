@@ -184,26 +184,27 @@ def test_the_sbom_lists_libraries_the_model_and_the_base_image(signed_service):
 
 def test_the_service_sbom_is_deterministic_for_one_timestamp():
     pins = {"numpy": "2.0.0", "pandas": "3.0.0"}
-    arguments = {
-        "model_name": "m",
-        "model_version": "v1",
-        "bundle_digest": "sha256:" + "a" * 64,
-        "base_image": "python:3.12-slim",
-        "software_version": "1",
-        "observed_at": "2026-01-01T00:00:00+00:00",
-    }
-    assert sbom.catalogue(pins, **arguments) == sbom.catalogue(
-        pins, **arguments
+    inventory = sbom.Sbom(
+        distributions=pins,
+        software="1",
+        observed="2026-01-01T00:00:00+00:00",
     )
+    arguments = {
+        "model": "m",
+        "version": "v1",
+        "digest": "sha256:" + "a" * 64,
+        "image": "python:3.12-slim",
+    }
+    assert inventory.catalogue(**arguments) == inventory.catalogue(**arguments)
     with pytest.raises(ValueError, match="sha256"):
-        sbom.catalogue(pins, **{**arguments, "bundle_digest": "abc"})
+        inventory.catalogue(**{**arguments, "digest": "abc"})
 
 
 def test_source_date_epoch_fixes_the_sbom_time(monkeypatch):
     monkeypatch.setenv("SOURCE_DATE_EPOCH", "86400")
-    assert sbom.timestamp().startswith("1970-01-02T00:00:00")
+    assert sbom.Sbom.timestamp().startswith("1970-01-02T00:00:00")
     monkeypatch.delenv("SOURCE_DATE_EPOCH")
-    assert datetime.datetime.fromisoformat(sbom.timestamp())
+    assert datetime.datetime.fromisoformat(sbom.Sbom.timestamp())
 
 
 def test_the_provenance_verifies_and_names_the_bundle(signed_service):

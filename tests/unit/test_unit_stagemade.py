@@ -77,11 +77,11 @@ def config(**data):
 def start(frame=None, spec=None):
     spec = spec or config()
     given = services.Services(
-        spec,
-        scmle.models.registry.Catalog.stock(),
-        metrics.CATALOG,
-        selection.Averager(spec.selection),
-        limits.Governor(spec.resources, 0.0),
+        spec=spec,
+        registry=scmle.models.registry.Catalog.stock(),
+        catalog=metrics.CATALOG,
+        policy=selection.Averager(spec.selection),
+        governor=limits.Governor(spec.resources, 0.0),
         frame=rows() if frame is None else frame,
         clock=Fixed(0.5),
     )
@@ -90,7 +90,7 @@ def start(frame=None, spec=None):
 
 def digest(summary):
     text = json.dumps(
-        products.untimed(summary),
+        products.Canon(value=summary).untimed(),
         sort_keys=True,
         separators=(",", ":"),
         default=str,
@@ -126,7 +126,7 @@ def test_a_file_backed_modality_without_an_adapter_is_refused():
     # reached only by a data block naming a modality no kind registers.
     data = types.SimpleNamespace(modality="bespoke", uri="memory.csv")
     with pytest.raises(errors.ScmleError, match="ingestion adapter"):
-        kinds.pick(data)
+        kinds.KINDS.pick(data)
 
 
 def test_the_reservation_returns_the_reserve_with_its_old_digest():
@@ -288,12 +288,12 @@ def test_closing_the_board_closes_the_partitions_locked_rows(monkeypatch):
 
 def test_a_resolution_is_held_by_type_with_its_own_field_names():
     made = labelling.Resolution(
-        tasks.Task.BINARY,
-        metrics.CATALOG.resolve(None, tasks.Task.BINARY),
-        rows(),
-        None,
-        ("a", "b", "c"),
-        ["note"],
+        task=tasks.Task.BINARY,
+        metric=metrics.CATALOG.resolve(None, tasks.Task.BINARY),
+        frame=rows(),
+        unlabeled=None,
+        labels=("a", "b", "c"),
+        notes=["note"],
     )
     target = types.SimpleNamespace(made={})
     made.apply(target)
@@ -309,7 +309,7 @@ def test_amend_applies_the_amended_portrait():
         plan = dataclasses.replace(
             made.profile.plan, numeric=("a",), dropped={"b": "gone"}
         )
-        written = admission.amend(board, plan)
+        written = admission.Quarantine.amend(board, plan)
         assert written == ["curation_report.json", "dataset_card.json"]
         portrait = board.get(surveying.Portrait)
         assert portrait.profile.plan is plan
