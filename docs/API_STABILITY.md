@@ -316,11 +316,11 @@ Phase 6 lane `rest` renamed these pinned names, with no alias:
 | `base.CostRate` | `base.Rate` |
 | `base.RunManifest` | `base.Manifest` |
 | `roles.RoleStore` | `roles.Store` |
-| `roles.check_distinct` | `roles.check` |
-| `roles.check_separation` | `roles.separate` |
+| `roles.check_distinct` | `roles.Identities.check` |
+| `roles.check_separation` | `roles.Role.separate` |
 | `checkpoint.CheckpointStore` | `checkpoint.Store` |
 | `non_tabular.UnsupportedNonTabularModelError` | `capabilities.UnsupportedError` |
-| `predict.load_model` | `predict.load` |
+| `predict.load_model` | `bundle.Bundle.load` (`scmle.api.predict` is removed) |
 | `project.ModalityProject` | `project.Modality` |
 
 The fields, methods and keywords of `Project` (its configuration keywords,
