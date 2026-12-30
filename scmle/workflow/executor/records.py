@@ -17,12 +17,14 @@ import json
 import logging
 import threading
 from typing import Any
+from typing import TypeGuard
 
 from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.storage import objectstore
 from scmle.workflow import definition
 from scmle.workflow.executor import context
+from scmle.workflow.executor import status
 
 logger = logging.getLogger(__name__)
 
@@ -285,3 +287,41 @@ class Records:
             The step record, or None if the step has not been recorded.
         """
         return self.bucket(run_id).fetch(f"steps/{name}.json")
+
+    @staticmethod
+    def ledger(saved: Mapping[str, Any] | None) -> list[float]:
+        """The spend of a step's earlier attempts in this run, one per attempt.
+
+        The record's `spend` list only grows: a re-run step starts from it, so
+        what a failed attempt spent stays in the run's tally even when the
+        drive dies before it writes the run record (STG-12). A record that
+        never ran an attempt (skipped, waiting) has no list and no spend.
+
+        Args:
+            saved: The step's stored record, or None.
+
+        Returns:
+            A new list of the spend of every earlier attempt.
+        """
+        if saved is None:
+            return []
+        return [float(amount) for amount in saved.get("spend", ())]
+
+    @staticmethod
+    def done(
+        saved: Mapping[str, Any] | None, key: str
+    ) -> TypeGuard[Mapping[str, Any]]:
+        """Whether a step already succeeded under the same idempotency key.
+
+        Args:
+            saved: The step's stored record, or None.
+            key: The idempotency key of this attempt.
+
+        Returns:
+            True when the record is a success under `key`.
+        """
+        return (
+            saved is not None
+            and saved["state"] == status.Phase.SUCCEEDED
+            and saved["idempotency_key"] == key
+        )
