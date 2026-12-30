@@ -1,5 +1,6 @@
 """Pseudo-labelling of the final fit."""
 
+import logging
 from typing import Any
 
 from scmle.contracts import experiments
@@ -14,6 +15,8 @@ from scmle.pipeline.stages import profiling
 from scmle.pipeline.stages import remedy
 from scmle.preparation import pseudo_labeling
 from scmle.preparation import strategies
+
+logger = logging.getLogger(__name__)
 
 
 class Relabelling(remedy.Remedy):
@@ -69,8 +72,8 @@ class Relabelling(remedy.Remedy):
             developed * (folds - 1) / folds if folds > 1 else developed, 1
         )
         # A fold fits the plain pipeline and one self-trained on its rows
-        # plus the unlabeled rows, priced as in `cost.labelcost`.
-        fold = cost.foldcost(selected) * (2.0 + len(unlabeled) / rows)
+        # plus the unlabeled rows, priced as in `cost.Schedule.labelcost`.
+        fold = cost.Schedule.foldcost(selected) * (2.0 + len(unlabeled) / rows)
         labeller = pseudo_labeling.Labeller(
             unlabeled=unlabeled, confidence=data.confidence
         )
@@ -84,7 +87,9 @@ class Relabelling(remedy.Remedy):
                 scmle.evaluation.metrics.Repertoire.positive(split.target, task)
             ),
             lambda: bool(
-                board.services.governor.overdue(fold, cost.hold(board))
+                board.services.governor.overdue(
+                    fold, cost.Schedule(board=board).hold()
+                )
             ),
         )
         record: records.Layout = {
@@ -94,10 +99,10 @@ class Relabelling(remedy.Remedy):
             "used": False,
         }
         if outcome is None or not outcome.accepted:
-            return pipeline, examination.Pseudolabels(record)
+            return pipeline, examination.Pseudolabels(record=record)
         augmented, count = labeller.selftrain(
             pipeline, split.features, split.target
         )
         return augmented, examination.Pseudolabels(
-            record | {"used": count > 0, "pseudo_rows": count}
+            record=record | {"used": count > 0, "pseudo_rows": count}
         )

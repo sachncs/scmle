@@ -1,5 +1,6 @@
 """The coverage pledge and the decision report."""
 
+import logging
 from typing import Any
 
 import numpy
@@ -18,6 +19,8 @@ from scmle.pipeline.stages import exploration
 from scmle.pipeline.stages import profiling
 from scmle.pipeline.stages import relabelling
 from scmle.pipeline.stages import scoring
+
+logger = logging.getLogger(__name__)
 
 
 class Reporting(relabelling.Relabelling):
@@ -43,9 +46,9 @@ class Reporting(relabelling.Relabelling):
         """
         partition = board.get(profiling.Partition)
         split = partition.split
-        charter_hash = None
+        digest = None
         if board.services.spec.charter:
-            charter_hash = (
+            digest = (
                 sealing.File(path=str(board.services.spec.charter))
                 .read()
                 .digest
@@ -58,8 +61,8 @@ class Reporting(relabelling.Relabelling):
             levels=scoring.COVERAGE_LEVELS,
             tolerance=coverage.DEFAULT_TOLERANCE,
             split=split.manifest.fingerprint,
-            charter=charter_hash,
-            columns=scoring.slicers(board),
+            charter=digest,
+            columns=scoring.Appraisal(board=board).slicers(),
         )
         sha = signing.Signer.digest(claim)
         board.journal.write(coverage_run.CLAIM_FILE, claim)
@@ -126,7 +129,7 @@ class Reporting(relabelling.Relabelling):
             target: The labels of the released rows.
             decision: The chartered threshold and its net-benefit report.
         """
-        charter = scoring.decisional(board)
+        charter = scoring.Appraisal(board=board).decisional()
         if charter is None or charter.decision is None:
             return
         if board.get(profiling.Partition).task is not tasks.Task.BINARY:
@@ -194,7 +197,7 @@ class Reporting(relabelling.Relabelling):
         board: engine.Board,
         value: records.Layout,
         decision: records.Layout | None,
-        net_benefit: records.Layout | None,
+        benefit: records.Layout | None,
         built: Any,
     ) -> list[str]:
         """Writes the policy value, threshold, net-benefit and rollout files.
@@ -203,7 +206,7 @@ class Reporting(relabelling.Relabelling):
             board: The run's board that stores the files.
             value: The policy value.
             decision: The chartered threshold description, or None.
-            net_benefit: The net-benefit report, or None.
+            benefit: The net-benefit report, or None.
             built: The rollout design and its decision log, or None.
 
         Returns:
@@ -215,8 +218,8 @@ class Reporting(relabelling.Relabelling):
         if decision is not None:
             board.journal.write(reports.THRESHOLD_FILE, decision)
             written.append(reports.THRESHOLD_FILE)
-        if net_benefit is not None:
-            board.journal.write(reports.NET_BENEFIT_FILE, net_benefit)
+        if benefit is not None:
+            board.journal.write(reports.NET_BENEFIT_FILE, benefit)
             written.append(reports.NET_BENEFIT_FILE)
         if built is not None:
             design, log = built

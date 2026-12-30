@@ -20,10 +20,10 @@ from scmle.pipeline.stages import ingestion
 from scmle.pipeline.stages import interface
 from scmle.pipeline.stages import profiling
 
-LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Verdict:
     """The release verdict: the policy, its outcome and the evidence.
 
@@ -83,7 +83,7 @@ class Releasing(interface.Stage):
             artifact exists; missing artifacts are omitted.
         """
         manifest = board.get(ingestion.Intake).manifest
-        raw_inputs = {
+        inputs = {
             "snapshot_id": manifest.snapshot or manifest.digests["data"],
             "config_hash": board.services.spec.digest(),
         }
@@ -102,7 +102,7 @@ class Releasing(interface.Stage):
                         "task": board.get(profiling.Partition).task.value,
                         "modality": manifest.modality,
                     },
-                    inputs=raw_inputs,
+                    inputs=inputs,
                     command=("scmle automated release evidence collector"),
                     artifact={
                         "path": reference,
@@ -178,23 +178,23 @@ class Releasing(interface.Stage):
         if policy is None:
             return self.abstain(store)
 
-        evidence_index = self.index(board, store, policy)
-        signing_key = signing.Signer.keying(None)
-        if signing_key is not None:
-            evidence_index.sign(signing_key)
-        declared_metrics = {metric.name for metric in policy.metrics}
-        release_metrics = {
+        index = self.index(board, store, policy)
+        key = signing.Signer.keying(None)
+        if key is not None:
+            index.sign(key)
+        declared = {metric.name for metric in policy.metrics}
+        measured = {
             name: value
             for name, value in evaluation["test_metrics"].items()
-            if name in declared_metrics
+            if name in declared
         }
         readings = board.get(examination.Readings)
         outcome = scmle.evaluation.release.verdict.Verdict.assess(
             policy,
-            release_metrics,
+            measured,
             readings.diagnostics,
             {"fairness": readings.diagnostics.get("fairness", {})},
-            evidence_index,
+            index,
         )
         outcome = guard.Faults(plan=evaluation.get("reliability_plan")).check(
             outcome
@@ -204,19 +204,17 @@ class Releasing(interface.Stage):
             record=evaluation.get("release_attestation"),
             verified=verification,
         ).check(outcome)
-        evidence_verified = signing_key is not None and evidence_index.verify(
-            signing_key
-        )
+        countersigned = key is not None and index.verify(key)
         outcome = guard.Countersignature(
-            index=evidence_index, verified=evidence_verified
+            index=index, verified=countersigned
         ).check(outcome)
         verdict = Verdict(
-            policy.model_dump(mode="json"),
-            outcome.encode(),
-            evidence_index.encode(),
+            policy=policy.model_dump(mode="json"),
+            outcome=outcome.encode(),
+            evidence=index.encode(),
         )
         store.write("evaluation_policy.json", policy.model_dump(mode="json"))
-        store.write("release_evidence.json", evidence_index.encode())
+        store.write("release_evidence.json", index.encode())
         store.write("release_evaluation.json", outcome.encode())
         return verdict
 
@@ -242,7 +240,11 @@ class Releasing(interface.Stage):
             "findings": [],
         }
         store.write("release_evaluation.json", record)
-        return Verdict(None, record, {"records": [], "ready": False})
+        return Verdict(
+            policy=None,
+            outcome=record,
+            evidence={"records": [], "ready": False},
+        )
 
     def vouch(self, evaluation: records.Layout) -> bool:
         """Verifies the release attestation against the provenance and SBOM.
@@ -255,10 +257,10 @@ class Releasing(interface.Stage):
             Whether the attestation verifies; False when it cannot be read.
         """
         try:
-            release_attestation = attestation.Attestation.decode(
+            attested = attestation.Attestation.decode(
                 evaluation["release_attestation"]
             )
-            return release_attestation.verify(
+            return attested.verify(
                 evaluation["provenance"],
                 evaluation["sbom"],
                 signing_key=signing.Signer.keying(None),
@@ -266,7 +268,7 @@ class Releasing(interface.Stage):
         except (KeyError, TypeError, ValueError) as error:
             # handled: verification=False fed to attestation gate, which
             # blocks; the reason is logged, not discarded (ERR-4)
-            LOGGER.warning(
+            logger.warning(
                 "release attestation could not be checked (%s: %s); the "
                 "release is blocked",
                 type(error).__name__,

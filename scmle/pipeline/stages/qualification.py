@@ -1,6 +1,7 @@
 """Robustness qualification of a charter run's exploration."""
 
 import dataclasses
+import logging
 from typing import Any
 
 from scmle.assurance.charter import contracts
@@ -21,8 +22,10 @@ from scmle.pipeline import products
 from scmle.pipeline.stages import screening
 from scmle.pipeline.stages import surveying
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Robustness(products.Derived):
     """The verdicts of the stability and shift assessment of a charter run.
 
@@ -80,8 +83,8 @@ class Qualification(screening.Screening):
             return
         documents = dict(run.confirmation.documents)
         status = {
-            claim_id: record["status"]
-            for claim_id, record in (run.confirmation.registered or {}).items()
+            claim: record["status"]
+            for claim, record in (run.confirmation.registered or {}).items()
         }
         if scmle.assurance.framing.claim.DOCUMENT not in documents and any(
             i.kind == scmle.assurance.framing.claim.KIND
@@ -197,41 +200,43 @@ class Qualification(screening.Screening):
         """
         found = stage.found
         assert found is not None  # noqa: S101 -- scout always runs the stage (tests/unit/test_unreachable_gates.py) # nosec B101
-        stability_document = scmle.assurance.robustness.report.Stability(
+        stability = scmle.assurance.robustness.report.Stability(
             found=found, note=stage.note if stage.requested else None
         ).encode()
-        shift_document = scmle.assurance.robustness.report.Shift(
-            found=found
-        ).encode()
-        scmle.assurance.robustness.report.Stability.check(stability_document)
-        scmle.assurance.robustness.report.Shift.check(shift_document)
-        board.journal.write("stability_report.json", stability_document)
-        board.journal.write("shift_report.json", shift_document)
-        board.journal.write_text(
+        shift = scmle.assurance.robustness.report.Shift(found=found).encode()
+        scmle.assurance.robustness.report.Stability.check(stability)
+        scmle.assurance.robustness.report.Shift.check(shift)
+        board.journal.write("stability_report.json", stability)
+        board.journal.write("shift_report.json", shift)
+        board.journal.save(
             "eda_report.html",
-            html_report.Page(
-                stability=stability_document, shift=shift_document
-            ).render(),
+            html_report.Page(stability=stability, shift=shift).render(),
         )
         board.journal.emit(
             "robustness.completed",
             "stability and shift were assessed on the exploration set",
             ("stability_report.json", "shift_report.json", "eda_report.html"),
             {
-                "stability": stability_document["status"],
-                "stability_counts": stability_document["counts"],
+                "stability": stability["status"],
+                "stability_counts": stability["counts"],
                 "fragile": list(found.fragile),
                 "stability_gate": found.gate.value,
                 "stability_filter": stage.note,
-                "shift": shift_document["status"],
-                "shift_reason": shift_document["reason"],
+                "shift": shift["status"],
+                "shift_reason": shift["reason"],
                 "forward": found.forward.status,
             },
         )
+        logger.info(
+            "robustness assessed: stability %s, shift %s, %d fragile",
+            stability["status"],
+            shift["status"],
+            len(found.fragile),
+        )
         return Robustness(
-            stability_document["status"],
-            shift_document["status"],
-            found.gate.value,
-            found.forward.status,
-            tuple(found.fragile),
+            stability=stability["status"],
+            shift=shift["status"],
+            gate=found.gate.value,
+            forward=found.forward.status,
+            fragile=tuple(found.fragile),
         )

@@ -1,6 +1,7 @@
 """The reservation stage: the post-training reserve and the minimum run."""
 
 import dataclasses
+import logging
 from typing import ClassVar
 
 from scmle.contracts import errors
@@ -13,8 +14,10 @@ from scmle.pipeline.stages import interface
 from scmle.runtime import limits
 import scmle.runtime.state
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Reserve(products.Derived):
     """The time held back for the final steps; held again on resume.
 
@@ -40,7 +43,8 @@ class Reserve(products.Derived):
         board.services = dataclasses.replace(
             board.services, governor=self.governor
         )
-        super().apply(board)
+        # Named: a slotted dataclass breaks zero-argument super() before 3.14.
+        super(Reserve, self).apply(board)
 
     def summary(self) -> object:
         """The table shape and the seconds held back by part.
@@ -105,7 +109,7 @@ class Reservation(interface.Stage):
         """
         reserve = board.services.governor.reserve
         intake = board.get(ingestion.Intake)
-        shape = cost.dimensions(board.services.spec, intake.frame, None)
+        shape = cost.Schedule(board=board).dimensions(intake.frame, None)
         parts = reserve.provision(*shape, intake.kind.cost)
         board.journal.emit(
             "budget.reserved",
@@ -118,4 +122,5 @@ class Reservation(interface.Stage):
         bound = pricing.Price.estimate(*shape, reserve.budget)
         point = pricing.Price.point(*shape, reserve.budget)
         reserve.admit(central=max(upper - (bound - point), 0.0))
-        return Reserve(board.services.governor)
+        logger.info("reserved %.1f s for the final steps", reserve.total)
+        return Reserve(governor=board.services.governor)

@@ -1,6 +1,10 @@
 """The selection stage and its Pareto frontier."""
 
+from collections.abc import Mapping
 import dataclasses
+import hashlib
+import json
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Self
@@ -14,7 +18,7 @@ from scmle.data.splitting import splitters
 from scmle.evaluation import resources
 from scmle.pipeline import engine
 from scmle.pipeline import products
-from scmle.pipeline import strategy_search
+from scmle.pipeline import strategist
 from scmle.pipeline.stages import cost
 from scmle.pipeline.stages import exploration
 from scmle.pipeline.stages import ingestion
@@ -24,8 +28,10 @@ from scmle.pipeline.stages import training
 from scmle.preparation import strategies
 import scmle.runtime.state
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Choice(products.Kept):
     """The selected trial and the refits made to choose it.
 
@@ -59,7 +65,8 @@ class Choice(products.Kept):
         with board.journal.lock:
             board.journal.outcomes = self.outcomes
             board.journal.skipped = self.skipped
-        super().apply(board)
+        # Named: a slotted dataclass breaks zero-argument super() before 3.14.
+        super(Choice, self).apply(board)
 
     def summary(self) -> object:
         """Every field in its JSON form but the refits.
@@ -78,11 +85,11 @@ class Choice(products.Kept):
             KindError: If another field has no JSON form.
         """
         return {
-            "selected": products.describe(self.selected),
-            "front": products.describe(self.front),
-            "ledger": products.describe(self.ledger),
+            "selected": products.Canon.describe(self.selected),
+            "front": products.Canon.describe(self.front),
+            "ledger": products.Canon.describe(self.ledger),
             "outcomes": [d.encode() for d in self.outcomes],
-            "skipped": products.describe(self.skipped),
+            "skipped": products.Canon.describe(self.skipped),
         }
 
     def record(self) -> object | None:
@@ -101,7 +108,7 @@ class Choice(products.Kept):
             "selected": (
                 None if self.selected is None else self.selected.encode()
             ),
-            "front": products.describe(self.front),
+            "front": products.Canon.describe(self.front),
             "outcomes": [d.encode() for d in self.outcomes],
             "skipped": self.skipped,
         }
@@ -124,11 +131,13 @@ class Choice(products.Kept):
         selected = record["selected"]
         front = record["front"]
         return cls(
-            None if selected is None else experiments.Trial.decode(selected),
-            {},
-            None if front is None else [dict(row) for row in front],
-            None,
-            [
+            selected=(
+                None if selected is None else experiments.Trial.decode(selected)
+            ),
+            refits={},
+            front=None if front is None else [dict(row) for row in front],
+            ledger=None,
+            outcomes=[
                 experiments.Decision(
                     technique=d["technique"],
                     action=experiments.Edict(d["action"]),
@@ -136,11 +145,119 @@ class Choice(products.Kept):
                 )
                 for d in record["outcomes"]
             ],
-            [dict(s) for s in record["skipped"]],
+            skipped=[dict(s) for s in record["skipped"]],
+        )
+
+    def pin(self, decision: Mapping[str, Any] | None) -> str:
+        """Digest of the frozen selection the test set is released for.
+
+        The single release of the locked rows is bound to it (GATE-3), so the
+        release cannot serve a different model, setting or threshold.
+
+        Args:
+            decision: The chosen decision threshold, or None.
+
+        Returns:
+            SHA-256 of the trial id, model, strategy, parameters and
+            threshold, as canonical JSON.
+
+        Raises:
+            ScmleError: If no trial was selected.
+        """
+        selected = products.Product.require(self.selected, "selected")
+        frozen = {
+            "trial": selected.identifier,
+            "model": selected.model,
+            "strategy": selected.strategy,
+            "params": selected.params,
+            "decision": decision,
+        }
+        text = json.dumps(frozen, sort_keys=True, default=str)
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Candidate:
+    """A candidate refit on the development rows and measured for serving.
+
+    Attributes:
+        trial: The trial it came from.
+        candidate: The fitted pipeline.
+        usage: Its measured size and latency.
+        broken: Serving limits it violates.
+    """
+
+    trial: experiments.Trial
+    candidate: Any
+    usage: resources.Usage
+    broken: list[str]
+
+    @classmethod
+    def measure(
+        cls,
+        board: engine.Board,
+        trial: experiments.Trial,
+        limits: resources.Constraints,
+    ) -> Self:
+        """Refits a trial's pipeline on the development rows and measures it.
+
+        Args:
+            board: The run's board, holding the split, task and profile.
+            trial: The candidate's trial.
+            limits: The serving limits it is checked against.
+
+        Returns:
+            The fitted candidate, its usage and the limits it breaks.
+        """
+        partition = board.get(profiling.Partition)
+        split = partition.split
+        candidate = strategies.Strategy.lookup(trial.strategy).build(
+            partition.profile.plan,
+            board.services.registry.get(trial.model),
+            partition.task,
+            board.services.spec.validation.seed,
+            trial.params,
+            featurise=board.get(ingestion.Intake).kind.featurise,
+        )
+        candidate.fit(split.features, split.target)
+        usage = resources.Usage.measure(candidate, split.features)
+        return cls(
+            trial=trial,
+            candidate=candidate,
+            usage=usage,
+            broken=limits.violations(usage),
+        )
+
+    def dominates(self, other: "Candidate", sign: float) -> bool:
+        """Tells whether this candidate dominates another.
+
+        Args:
+            other: The candidate compared with this one.
+            sign: 1 if a higher score is better, -1 if a lower score is better.
+
+        Returns:
+            Whether this one is at least as good on score, latency and size
+            and better on one of them.
+        """
+        mine = (sign * self.trial.score, self.usage.latency, self.usage.size)
+        theirs = (
+            sign * other.trial.score,
+            other.usage.latency,
+            other.usage.size,
+        )
+        return (
+            mine[0] >= theirs[0]
+            and mine[1] <= theirs[1]
+            and mine[2] <= theirs[2]
+            and (
+                mine[0] > theirs[0]
+                or mine[1] < theirs[1]
+                or mine[2] < theirs[2]
+            )
         )
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Pick:
     """The trial a selection rule chose, before the confirmation opens.
 
@@ -151,6 +268,120 @@ class Pick:
 
     trial: experiments.Trial
     front: list[records.Layout] | None = None
+
+    @classmethod
+    def announce(
+        cls,
+        board: engine.Board,
+        selected: experiments.Trial,
+    ) -> Self:
+        """Emits the `selection.frozen` event for the selected trial.
+
+        Args:
+            board: The run's board whose journal receives the event.
+            selected: The selected trial.
+
+        Returns:
+            The selected trial, as picked without a front.
+        """
+        board.journal.emit(
+            "selection.frozen",
+            f"{selected.model}/{selected.strategy}",
+            (f"trials/{selected.identifier}.json",),
+            {
+                "trial_id": selected.identifier,
+                "params": selected.params,
+                "cv_score": selected.score,
+            },
+        )
+        return cls(trial=selected)
+
+    @classmethod
+    def frontier(
+        cls, rows: list[Candidate], chosen: Candidate, sign: float
+    ) -> Self:
+        """Picks the chosen candidate with the front of every measured one.
+
+        The front reports score, latency and size of each measured
+        candidate and marks which candidates another one dominates.
+
+        Args:
+            rows: The measured candidates.
+            chosen: The candidate that was selected.
+            sign: 1 if a higher score is better, -1 if a lower score is better.
+
+        Returns:
+            The chosen trial with one front record per candidate, in order:
+            model, strategy, score (as recorded, not sign-adjusted), p95
+            latency, size, limit violations, whether another candidate is at
+            least as good on all three and better on one, and whether it was
+            chosen.
+        """
+        front: list[records.Layout] = [
+            {
+                "model": r.trial.model,
+                "strategy": r.trial.strategy,
+                "score": r.trial.score,
+                "p95_latency_ms": r.usage.latency,
+                "model_mb": r.usage.size,
+                "violations": list(r.broken),
+                "dominated": any(o.dominates(r, sign) for o in rows),
+                "chosen": r is chosen,
+            }
+            for r in rows
+        ]
+        return cls(trial=chosen.trial, front=front)
+
+    def codify(
+        self,
+        board: engine.Board,
+        pending: "exploration.Escrow",
+        split: splitters.Split,
+        refits: dict[str, models.Estimator],
+    ) -> scmle.assurance.framing.claim.Selection:
+        """Returns the picked model as the rule the baseline claim is about.
+
+        Args:
+            board: The run's board, holding the profile and services.
+            pending: The deferred ledger, supplying the view and charter.
+            split: The split whose development rows the model is refit on if
+                no refit exists.
+            refits: The refits so far, by trial id; receives this one.
+
+        Returns:
+            The selected model with its positive class (the last class in
+            sorted order), the cost model's threshold and a description of how
+            it was fitted.
+        """
+        selected = self.trial
+        pipeline = refits.get(selected.identifier)
+        partition = board.get(profiling.Partition)
+        if pipeline is None:
+            pipeline = strategies.Strategy.lookup(selected.strategy).build(
+                partition.profile.plan,
+                board.services.registry.get(selected.model),
+                partition.task,
+                board.services.spec.validation.seed,
+                selected.params,
+                featurise=board.get(ingestion.Intake).kind.featurise,
+            )
+            pipeline.fit(split.features, split.target)
+            refits[selected.identifier] = pipeline
+        model = products.Product.require(pending.charter.costs, "cost_model")
+        classes = sorted(pending.view.target.dropna().unique(), key=str)
+        return scmle.assurance.framing.claim.Selection(
+            pipeline=pipeline,
+            positive=classes[-1],
+            cut=float(model.threshold),
+            identity={
+                "model": selected.model,
+                "strategy": selected.strategy,
+                "params": selected.params,
+                "trial_id": selected.identifier,
+                "split": split.manifest.fingerprint,
+                "seed": board.services.spec.validation.seed,
+            },
+        )
 
 
 class Selection(interface.Stage):
@@ -173,32 +404,6 @@ class Selection(interface.Stage):
             The selection policy's description.
         """
         return board.services.policy.description
-
-    def announce(
-        self,
-        board: engine.Board,
-        selected: experiments.Trial,
-    ) -> Pick:
-        """Emits the `selection.frozen` event for the selected trial.
-
-        Args:
-            board: The run's board whose journal receives the event.
-            selected: The selected trial.
-
-        Returns:
-            The selected trial, as picked without a front.
-        """
-        board.journal.emit(
-            "selection.frozen",
-            f"{selected.model}/{selected.strategy}",
-            (f"trials/{selected.identifier}.json",),
-            {
-                "trial_id": selected.identifier,
-                "params": selected.params,
-                "cv_score": selected.score,
-            },
-        )
-        return Pick(selected)
 
     def limits(self, board: engine.Board) -> resources.Constraints:
         """Builds the serving limits from the specification.
@@ -242,31 +447,17 @@ class Selection(interface.Stage):
         Raises:
             BlockedError: If no checked candidate satisfies the limits.
         """
-        partition = board.get(profiling.Partition)
-        split = partition.split
-        task = partition.task
-        plan = partition.profile.plan
-        metric = partition.metric
+        metric = board.get(profiling.Partition).metric
         sign = 1.0 if metric.maximize else -1.0
-        rows = []
-        for trial in checked:
-            if cost.late(board, trial):
-                continue
-            candidate = strategies.Strategy.lookup(trial.strategy).build(
-                plan,
-                board.services.registry.get(trial.model),
-                task,
-                board.services.spec.validation.seed,
-                trial.params,
-                featurise=board.get(ingestion.Intake).kind.featurise,
-            )
-            candidate.fit(split.features, split.target)
-            usage = resources.Usage.measure(candidate, split.features)
-            rows.append(
-                Candidate(trial, candidate, usage, limits.violations(usage))
-            )
+        rows = [
+            Candidate.measure(board, trial, limits)
+            for trial in checked
+            if not cost.Schedule(board=board).late(trial)
+        ]
         if not rows:
-            return self.announce(board, cost.affordable(board, checked))
+            return Pick.announce(
+                board, cost.Schedule(board=board).affordable(checked)
+            )
         feasible = [r for r in rows if not r.broken]
         if not feasible:
             raise errors.BlockedError(
@@ -293,8 +484,8 @@ class Selection(interface.Stage):
             f"best score ({chosen.usage.latency:.1f} ms p95)",
         )
         refits[trial.identifier] = chosen.candidate
-        self.announce(board, trial)
-        return Pick(trial, frontier(rows, chosen, sign))
+        Pick.announce(board, trial)
+        return Pick.frontier(rows, chosen, sign)
 
     def execute(self, board: engine.Board) -> Choice:
         """Chooses the model, then opens a deferred confirmation.
@@ -319,7 +510,7 @@ class Selection(interface.Stage):
             data = board.services.spec.data
             subject = None
             if data.baseline and data.comparator == "selected_model":
-                subject = codify(board, pending, pick.trial, split, refits)
+                subject = pick.codify(board, pending, split, refits)
             if pending.sealed:
                 pending = dataclasses.replace(pending, subject=subject)
             else:
@@ -327,12 +518,12 @@ class Selection(interface.Stage):
                 pending = None
         with board.journal.lock:
             return Choice(
-                pick.trial,
-                refits,
-                pick.front,
-                pending,
-                list(board.journal.outcomes),
-                list(board.journal.skipped),
+                selected=pick.trial,
+                refits=refits,
+                front=pick.front,
+                ledger=pending,
+                outcomes=list(board.journal.outcomes),
+                skipped=list(board.journal.skipped),
             )
 
     def choose(
@@ -342,12 +533,13 @@ class Selection(interface.Stage):
     ) -> Pick:
         """Chooses the best trial that satisfies the serving constraints.
 
-        Only the trials that earned their place compete (`earn`). Without
-        serving limits and without the Pareto option the top-ranked trial
-        whose refit ends in time is taken unmeasured (`affordable`).
+        Only the trials that earned their place compete
+        (`Selection.earn`). Without serving limits and without the Pareto
+        option the top-ranked trial whose refit ends in time is taken
+        unmeasured (`cost.Schedule.affordable`).
         Candidates whose refit cannot end in time are not measured; if none
-        can, the choice falls back to `affordable`. With the Pareto option
-        the choice is made on the front (`balance`). Otherwise the
+        can, the choice falls back to `cost.Schedule.affordable`. With the
+        Pareto option the choice is made on the front (`balance`). Otherwise the
         first `max_candidates_checked` in policy order are refit and measured
         on this machine, and the first one within every limit wins.
 
@@ -362,28 +554,32 @@ class Selection(interface.Stage):
             BlockedError: If no checked candidate satisfies the constraints.
         """
         metric = board.get(profiling.Partition).metric
-        earned = earn(board, list(board.journal.trials))
+        earned = self.earn(board, list(board.journal.trials))
         ranked = board.services.policy.rank(
             earned, metric, board.services.registry
         )
         limits = self.limits(board)
         spec = board.services.spec.selection
         if not limits.active and not spec.pareto:
-            return self.announce(board, cost.affordable(board, ranked))
+            return Pick.announce(
+                board, cost.Schedule(board=board).affordable(ranked)
+            )
         checked = ranked[: spec.depth]
         if spec.pareto:
             return self.balance(board, checked, limits, refits)
         measured = 0
         for trial in checked:
-            if cost.late(board, trial):
+            if cost.Schedule(board=board).late(trial):
                 continue
             measured += 1
             candidate = self.measure(board, trial, limits)
             if candidate is not None:
                 refits[trial.identifier] = candidate
-                return self.announce(board, trial)
+                return Pick.announce(board, trial)
         if not measured:
-            return self.announce(board, cost.affordable(board, checked))
+            return Pick.announce(
+                board, cost.Schedule(board=board).affordable(checked)
+            )
         raise errors.BlockedError(
             f"none of the top {len(checked)} candidates satisfies the "
             "serving constraints; relax the limits or allow more candidates"
@@ -408,25 +604,12 @@ class Selection(interface.Stage):
         Returns:
             The refit when it is within every limit, else None.
         """
-        partition = board.get(profiling.Partition)
-        split = partition.split
-        task = partition.task
-        plan = partition.profile.plan
-        candidate = strategies.Strategy.lookup(trial.strategy).build(
-            plan,
-            board.services.registry.get(trial.model),
-            task,
-            board.services.spec.validation.seed,
-            trial.params,
-            featurise=board.get(ingestion.Intake).kind.featurise,
-        )
-        candidate.fit(split.features, split.target)
-        usage = resources.Usage.measure(candidate, split.features)
-        broken = limits.violations(usage)
+        measured = Candidate.measure(board, trial, limits)
+        usage = measured.usage
         label = f"{trial.model}/{trial.strategy}"
-        if broken:
+        if measured.broken:
             board.journal.enter(
-                label, experiments.Edict.REJECT, "; ".join(broken)
+                label, experiments.Edict.REJECT, "; ".join(measured.broken)
             )
             return None
         board.journal.enter(
@@ -435,176 +618,54 @@ class Selection(interface.Stage):
             f"within serving limits ({usage.size:.2f} MB, p95 "
             f"{usage.latency:.1f} ms on {usage.machine})",
         )
-        return candidate
+        return measured.candidate
 
+    def earn(
+        self,
+        board: engine.Board,
+        trials: list[experiments.Trial],
+    ) -> list[experiments.Trial]:
+        """Keeps the default pipelines and the variants that beat theirs.
 
-def earn(
-    board: engine.Board,
-    trials: list[experiments.Trial],
-) -> list[experiments.Trial]:
-    """Keeps the default pipelines and the variants that beat theirs.
+        A variant (a data strategy, tuned hyperparameters or an ensemble) stays
+        only when the shared folds make it credibly better than its reference
+        (`strategist.Strategist.odds` at least `strategist.CONFIDENCE`): its
+        model's default pipeline, or the best default pipeline for an ensemble.
+        Each one dropped is rejected on record.
 
-    A variant (a data strategy, tuned hyperparameters or an ensemble) stays
-    only when the shared folds make it credibly better than its reference
-    (`strategy_search.odds` at least `strategy_search.CONFIDENCE`): its
-    model's default pipeline, or the best default pipeline for an ensemble.
-    Each one dropped is rejected on record.
+        Args:
+            board: The run's board, holding the metric and the journal.
+            trials: Every trial of the run.
 
-    Args:
-        board: The run's board, holding the metric and the journal.
-        trials: Every trial of the run.
-
-    Returns:
-        The trials that compete, in their order; all of them when there is
-        no successful default pipeline or no successful variant.
-    """
-    metric = board.get(profiling.Partition).metric
-    sign = 1 if metric.maximize else -1
-    ok = [t for t in trials if t.status is experiments.Termination.OK]
-    defaults = {t.model: t for t in ok if strategy_search.plain(t)}
-    variants = {id(t) for t in ok if not strategy_search.plain(t)}
-    if not defaults or not variants:
-        return trials
-    best = max(defaults.values(), key=lambda t: sign * t.score)
-    needed = strategy_search.CONFIDENCE
-    kept = []
-    for trial in trials:
-        reference = defaults.get(trial.model, best)
-        chance = (
-            strategy_search.odds(trial, reference, sign)
-            if id(trial) in variants
-            else 1.0
-        )
-        if chance >= needed:
-            kept.append(trial)
-            continue
-        board.journal.enter(
-            f"{trial.model}/{trial.strategy}",
-            experiments.Edict.REJECT,
-            f"{trial.identifier}: cv {metric.name} {trial.score:.4f} vs "
-            f"{reference.model} default {reference.score:.4f}; "
-            f"probability better {chance:.3f}, needed {needed:.3f}",
-        )
-    return kept
-
-
-@dataclasses.dataclass
-class Candidate:
-    """A candidate refit on the development rows and measured for serving.
-
-    Attributes:
-        trial: The trial it came from.
-        candidate: The fitted pipeline.
-        usage: Its measured size and latency.
-        broken: Serving limits it violates.
-    """
-
-    trial: experiments.Trial
-    candidate: Any
-    usage: resources.Usage
-    broken: list[str]
-
-
-def codify(
-    board: engine.Board,
-    pending: "exploration.Escrow",
-    selected: experiments.Trial,
-    split: splitters.Split,
-    refits: dict[str, models.Estimator],
-) -> scmle.assurance.framing.claim.Selection:
-    """Returns the selected model as the rule the baseline claim is about.
-
-    Args:
-        board: The run's board, holding the profile and services.
-        pending: The deferred ledger, supplying the view and charter.
-        selected: The selected trial.
-        split: The split whose development rows the model is refit on if
-            no refit exists.
-        refits: The refits so far, by trial id; receives this one.
-
-    Returns:
-        The selected model with its positive class (the last class in
-        sorted order), the cost model's threshold and a description of how
-        it was fitted.
-    """
-    pipeline = refits.get(selected.identifier)
-    partition = board.get(profiling.Partition)
-    if pipeline is None:
-        pipeline = strategies.Strategy.lookup(selected.strategy).build(
-            partition.profile.plan,
-            board.services.registry.get(selected.model),
-            partition.task,
-            board.services.spec.validation.seed,
-            selected.params,
-            featurise=board.get(ingestion.Intake).kind.featurise,
-        )
-        pipeline.fit(split.features, split.target)
-        refits[selected.identifier] = pipeline
-    model = products.require(pending.charter.costs, "cost_model")
-    classes = sorted(pending.view.target.dropna().unique(), key=str)
-    return scmle.assurance.framing.claim.Selection(
-        pipeline=pipeline,
-        positive=classes[-1],
-        cut=float(model.threshold),
-        identity={
-            "model": selected.model,
-            "strategy": selected.strategy,
-            "params": selected.params,
-            "trial_id": selected.identifier,
-            "split": split.manifest.fingerprint,
-            "seed": board.services.spec.validation.seed,
-        },
-    )
-
-
-def frontier(
-    rows: list[Candidate], chosen: Candidate, sign: float
-) -> list[dict[str, Any]]:
-    """Reports score, latency and size of each measured candidate.
-
-    The report also marks which candidates another one dominates.
-
-    Args:
-        rows: The measured candidates.
-        chosen: The candidate that was selected.
-        sign: 1 if a higher score is better, -1 if a lower score is better.
-
-    Returns:
-        One record per candidate, in order: model, strategy, score (as
-        recorded, not sign-adjusted), p95 latency, size, limit violations,
-        whether another candidate is at least as good on all three and better
-        on one, and whether it was chosen.
-    """
-    points = [
-        (
-            sign * r.trial.score,
-            r.usage.latency,
-            r.usage.size,
-        )
-        for r in rows
-    ]
-
-    def dominated(index: int) -> bool:
-        a = points[index]
-        return any(
-            b[0] >= a[0]
-            and b[1] <= a[1]
-            and b[2] <= a[2]
-            and (b[0] > a[0] or b[1] < a[1] or b[2] < a[2])
-            for other, b in enumerate(points)
-            if other != index
-        )
-
-    return [
-        {
-            "model": r.trial.model,
-            "strategy": r.trial.strategy,
-            "score": r.trial.score,
-            "p95_latency_ms": r.usage.latency,
-            "model_mb": r.usage.size,
-            "violations": list(r.broken),
-            "dominated": dominated(index),
-            "chosen": r is chosen,
-        }
-        for index, r in enumerate(rows)
-    ]
+        Returns:
+            The trials that compete, in their order; all of them when there is
+            no successful default pipeline or no successful variant.
+        """
+        metric = board.get(profiling.Partition).metric
+        sign = 1 if metric.maximize else -1
+        ok = [t for t in trials if t.status is experiments.Termination.OK]
+        defaults = {t.model: t for t in ok if strategist.Strategist.plain(t)}
+        variants = {id(t) for t in ok if not strategist.Strategist.plain(t)}
+        if not defaults or not variants:
+            return trials
+        best = max(defaults.values(), key=lambda t: sign * t.score)
+        needed = strategist.CONFIDENCE
+        kept = []
+        for trial in trials:
+            reference = defaults.get(trial.model, best)
+            chance = (
+                strategist.Strategist.odds(trial, reference, sign)
+                if id(trial) in variants
+                else 1.0
+            )
+            if chance >= needed:
+                kept.append(trial)
+                continue
+            board.journal.enter(
+                f"{trial.model}/{trial.strategy}",
+                experiments.Edict.REJECT,
+                f"{trial.identifier}: cv {metric.name} {trial.score:.4f} vs "
+                f"{reference.model} default {reference.score:.4f}; "
+                f"probability better {chance:.3f}, needed {needed:.3f}",
+            )
+        return kept

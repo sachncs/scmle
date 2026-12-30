@@ -1,5 +1,6 @@
 """Fairness mitigation and the incremental refit."""
 
+import logging
 from typing import Any
 
 import numpy
@@ -16,6 +17,8 @@ from scmle.pipeline.stages import examination
 from scmle.pipeline.stages import ingestion
 from scmle.pipeline.stages import profiling
 from scmle.preparation import strategies
+
+logger = logging.getLogger(__name__)
 
 
 class Remedy(examination.Examination):
@@ -73,14 +76,14 @@ class Remedy(examination.Examination):
         groups = assigner.assign(
             split.features[column].iloc[positions]
         ).reset_index(drop=True)
-        base_cut = decision["threshold"] if decision else 0.5
+        cut = decision["threshold"] if decision else 0.5
         result = mitigation.Mitigation.judge(
             probabilities,
             groups,
             actual,
             column,
             fairness.criterion,
-            base_cut,
+            cut,
             fairness.trigger,
             fairness.reduction,
             fairness.cost,
@@ -92,11 +95,11 @@ class Remedy(examination.Examination):
             else experiments.Edict.REJECT,
             result.reason,
         )
-        remedy = examination.Remedy(result.encode())
+        remedy = examination.Remedy(record=result.encode())
         if not result.applied:
             return pipeline, remedy
         return thresholds.Segmenter(
-            pipeline, column, assigner, result.thresholds, base_cut
+            pipeline, column, assigner, result.thresholds, cut
         ), remedy
 
     def outfold(
@@ -146,7 +149,7 @@ class Remedy(examination.Examination):
 
         The pass is unpriced but bounded: before each batch it reads the
         time left before the run's end less the packaging reserve
-        (`cost.hold`), the end of the final evaluation. Once that has
+        (`cost.Schedule.hold`), the end of the final evaluation. Once that has
         passed, the pass ends and the cut is recorded (`forgo`), so it
         overruns by at most one batch; the model keeps what it learned from
         the rows it saw, which `training.streamed` records.
@@ -172,13 +175,16 @@ class Remedy(examination.Examination):
         )
         preprocess, model = pipeline[:-1], pipeline.steps[-1][1]
         classes = getattr(pipeline, "classes_", None)
-        governor, reserve = board.services.governor, cost.hold(board)
-        offset, rows_seen = 0, 0
+        governor, reserve = (
+            board.services.governor,
+            cost.Schedule(board=board).hold(),
+        )
+        offset, seen = 0, 0
         for batch in source.batches():
             if governor.left("finish") <= reserve:
                 board.journal.forgo(
                     "relearn",
-                    f"the streamed pass ended after {rows_seen} development "
+                    f"the streamed pass ended after {seen} development "
                     "rows: the final evaluation's end has passed; the model "
                     "keeps what it learned from them",
                 )
@@ -195,10 +201,10 @@ class Remedy(examination.Examination):
                 model.partial_fit(matrix, part[data.target])
             else:
                 model.partial_fit(matrix, part[data.target], classes=classes)
-            rows_seen += len(part)
+            seen += len(part)
         board.journal.emit(
             "training.streamed",
-            f"final model updated on {rows_seen} streamed development rows",
-            data={"rows": rows_seen},
+            f"final model updated on {seen} streamed development rows",
+            data={"rows": seen},
         )
         return pipeline

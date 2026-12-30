@@ -11,14 +11,15 @@ from scmle.assurance.charter import sealing
 from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.pipeline import engine
-from scmle.pipeline import ingest_stage
+from scmle.pipeline import grouping
 from scmle.pipeline import products
+from scmle.pipeline import synthesis
 from scmle.pipeline.stages import surveying
 
-LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Screen(products.Derived):
     """The rows with the features synthesised through the as-of views.
 
@@ -29,7 +30,7 @@ class Screen(products.Derived):
     """
 
     frame: pandas.DataFrame
-    ingest: ingest_stage.Output | None
+    ingest: synthesis.Output | None
 
     def summary(self) -> object:
         """The columns and the ingestion's summary.
@@ -70,14 +71,14 @@ class Screening(surveying.Surveying):
                     "'warn' to proceed with the columns unchecked)",
                     {"leakage": dict(profile.leakage)},
                 )
-            LOGGER.warning(
+            logger.warning(
                 "WARNING %s; the test score is provisional",
                 profile.admonition,
             )
         probe = profile.leakage.get("probe", {})
         missed = sorted(d for d, hit in probe.items() if not hit)
         if missed:
-            LOGGER.warning(
+            logger.warning(
                 "WARNING on these rows the leakage screen did not find the "
                 "planted %s: a leak of that kind may remain undetected",
                 ", ".join(missed),
@@ -92,7 +93,7 @@ class Screening(surveying.Surveying):
                     {"leakage": dict(profile.leakage)},
                 )
         elif profile.leakage.get("suspects"):
-            LOGGER.warning(
+            logger.warning(
                 "leakage suspect(s) %s stay in the features; the test score "
                 "is provisional until a person settles them (declare the "
                 "column unavailable at prediction, or attest it)",
@@ -135,14 +136,12 @@ class Screening(surveying.Surveying):
                     "the charter has an ingest block but data.ingest_plan is "
                     "not set"
                 )
-            return Screen(frame, None)
+            return Screen(frame=frame, ingest=None)
         if block is None:
             raise errors.ConfigError(
                 "data.ingest_plan needs a charter with an ingest block"
             )
-        result = ingest_stage.run(
-            ingest_stage.recipe(data.ingest),
-            block,
+        result = synthesis.Recipe.read(data.ingest, block).run(
             frame,
             board.services.store.directory
             if board.services.store is not None
@@ -163,10 +162,10 @@ class Screening(surveying.Surveying):
         board.journal.emit(
             "ingest.completed",
             f"{result.declared} features synthesized through the as-of views",
-            (ingest_stage.MANIFEST, ingest_stage.PROVENANCE),
+            (synthesis.MANIFEST, synthesis.PROVENANCE),
             result.summary,
         )
-        return Screen(merged, result)
+        return Screen(frame=merged, ingest=result)
 
     def regroup(
         self,
@@ -200,7 +199,7 @@ class Screening(surveying.Surveying):
                 f"the entity group column {entity.column!r} collides with a "
                 "column of the table"
             )
-        groups, document = ingest_stage.resolve(frame, entity)
+        groups, document = grouping.Grouping(entity=entity).resolve(frame)
         frame = frame.assign(**{entity.column: groups})
         board.amend(
             board.services.spec.model_copy(

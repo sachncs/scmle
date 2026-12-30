@@ -1,6 +1,7 @@
 """The profile stage: task, split and development profile."""
 
 import dataclasses
+import logging
 from typing import ClassVar
 
 import numpy
@@ -21,8 +22,10 @@ from scmle.pipeline.stages import labelling
 from scmle.pipeline.stages import surveying
 import scmle.runtime.state
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Partition(products.Derived):
     """The task, the split and the development profile; made again on resume.
 
@@ -196,20 +199,26 @@ class Profiling(impounding.Impounding):
             },
         )
         board.journal.track(
-            fingerprint=knowledge.fingerprint(profile, task), task=task.value
+            fingerprint=knowledge.Recommender.fingerprint(profile),
+            task=task.value,
         )
         self.enforce(spec, profile)
         self.ledger(board, task).apply(board)
         latest = board.get(surveying.Portrait)
+        logger.info(
+            "profiled %d development row(s) for a %s task",
+            len(split.features),
+            task.value,
+        )
         return Partition(
-            task,
-            resolution.metric,
-            latest.profile,
-            latest.curation,
-            split,
-            rows,
-            propensity,
-            seasonal,
+            task=task,
+            metric=resolution.metric,
+            profile=latest.profile,
+            curation=latest.curation,
+            split=split,
+            frame=rows,
+            propensity=propensity,
+            seasonal=seasonal,
         )
 
     def divide(

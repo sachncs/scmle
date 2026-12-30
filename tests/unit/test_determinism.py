@@ -109,10 +109,10 @@ def test_a_keyed_blueprint_still_loads_from_its_envelope(keyed, tmp_path):
 def test_stamps_and_readings_are_left_out_of_a_digest(key):
     record = {"metrics": {"auc": 0.9, key: 1.0}}
     other = {"metrics": {"auc": 0.9, key: 2.0}}
-    assert products.canonize(record) == products.canonize(other)
-    assert products.canonize(record) != products.canonize(
-        {"metrics": {"auc": 0.8, key: 1.0}}
-    )
+    digest = products.Canon(value=record).digest()
+    assert digest == products.Canon(value=other).digest()
+    changed = {"metrics": {"auc": 0.8, key: 1.0}}
+    assert digest != products.Canon(value=changed).digest()
 
 
 def graph(stamp):
@@ -153,7 +153,9 @@ def package(stamp, auc=0.9, model="m"):
                 digest=stamp * 64,
             )
         )
-    return packaging.Package(None, None, found, evaluation)
+    return packaging.Package(
+        bundle=None, result=None, graph=found, evaluation=evaluation
+    )
 
 
 def test_a_package_digest_leaves_out_stamped_files(tmp_path):
@@ -246,7 +248,14 @@ def test_a_product_without_a_json_form_is_pickled_and_not_resumed_keyless(
 ):
     path = tmp_path / "05-selectstage.product"
     # a charter run's pending confirmation holds rows: no JSON form
-    made = selecting.Choice(None, {}, None, Pending(), [], [])
+    made = selecting.Choice(
+        selected=None,
+        refits={},
+        front=None,
+        ledger=Pending(),
+        outcomes=[],
+        skipped=[],
+    )
     digest = made.save(path)
     assert path.read_bytes().startswith(envelope.MAGIC)
     assert selecting.Choice.load(path, digest) is None
@@ -254,7 +263,7 @@ def test_a_product_without_a_json_form_is_pickled_and_not_resumed_keyless(
 
 def test_describe_refuses_what_has_no_json_form():
     with pytest.raises(errors.KindError, match="no JSON form"):
-        products.describe(object())
+        products.Canon.describe(object())
 
 
 def test_a_trial_fit_duration_is_left_out_of_a_kept_digest(keyless, tmp_path):

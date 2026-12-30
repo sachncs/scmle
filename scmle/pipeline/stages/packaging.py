@@ -1,6 +1,7 @@
 """The packaging stage, which assembles the `RunResult`."""
 
 import dataclasses
+import logging
 from typing import ClassVar
 
 from scmle.artifacts import report
@@ -28,6 +29,8 @@ from scmle.pipeline.stages import selecting
 from scmle.pipeline.stages import tracing
 import scmle.runtime.state
 
+logger = logging.getLogger(__name__)
+
 PARITY_ROWS = 200
 STAMPED = frozenset(
     {
@@ -43,11 +46,11 @@ between two clean runs of the same project on the same input (the curation
 report, `evaluation.json` and the explanation pages each carry the time
 they were written). Their digests are left out of the package's summary;
 the evaluation's content is digested from the record itself, stamps left
-out (`products.untimed`), and the curation and explanations are made from
+out (`products.Canon.untimed`), and the curation and explanations are made from
 the split and the model, whose nodes keep their digests."""
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Package(products.Derived):
     """The signed bundle and the run's result; the run is then complete.
 
@@ -68,7 +71,7 @@ class Package(products.Derived):
 
         Each graph node keeps its digest unless its file carries a
         wall-clock stamp (`STAMPED`). The evaluation keeps everything but
-        its stamps and readings (`products.untimed`) and the release
+        its stamps and readings (`products.Canon.untimed`) and the release
         attestation's digests, which hash documents the record already
         holds (the SBOM with its build time among them).
 
@@ -125,10 +128,10 @@ class Packaging(tracing.Tracing):
         Builds the model bundle with its conformal, quantile and coverage
         evidence, saves it, and writes the model card and attestation, then
         publishes the result (`publish`). The fits stop at their deadline
-        (`cost.halt`); building, saving and certifying the bundle always
-        complete. Each step is timed, and a stage ending past the run's end
-        is noted (`pacing.Watch`). The stages build the evaluation record
-        under the long names of its parts; it is spelled in its stored
+        (`cost.Schedule.halt`); building, saving and certifying the bundle
+        always complete. Each step is timed, and a stage ending past the
+        run's end is noted (`pacing.Watch`). The stages build the evaluation
+        record under the long names of its parts; it is spelled in its stored
         layout (`results.Evaluation.write`) before the result is made.
 
         Args:
@@ -140,13 +143,13 @@ class Packaging(tracing.Tracing):
         store = board.services.workspace
         partition = board.get(profiling.Partition)
         split = partition.split
-        selected = products.require(
+        selected = products.Product.require(
             board.get(selecting.Choice).selected, "selected"
         )
-        evaluation = products.require(
+        evaluation = products.Product.require(
             board.get(assessment.Exam).evaluation, "evaluation"
         )
-        watch = pacing.begin(
+        watch = pacing.Watch.begin(
             board, self.recorded, board.services.governor.until("finish")
         )
         bundle = watch.run("assemble", self.assemble, board)
@@ -213,10 +216,12 @@ class Packaging(tracing.Tracing):
             identifier=store.run,
             directory=store.directory,
             state=scmle.runtime.state.Progress.COMPLETED.value,
-            plan=products.require(board.get(planning.Blueprint).plan, "plan"),
+            plan=products.Product.require(
+                board.get(planning.Blueprint).plan, "plan"
+            ),
             profile=board.get(profiling.Partition).profile,
             trials=board.journal.trials,
-            model=products.require(
+            model=products.Product.require(
                 board.get(selecting.Choice).selected, "selected"
             ).model,
             evaluation=evaluation,
@@ -231,12 +236,15 @@ class Packaging(tracing.Tracing):
         evaluation["limits"] = board.services.governor.report()
         evaluation["skipped"] = list(board.journal.skipped)
         store.write("evaluation.json", evaluation)
-        evidence_graph = self.trace(board, store)
-        graph_record = evidence_graph.encode()
-        graph_record["graph_digest"] = evidence_graph.digest()
-        store.write("evidence_graph.json", graph_record)
+        graph = self.trace(board, store)
+        record = graph.encode()
+        record["graph_digest"] = graph.digest()
+        store.write("evidence_graph.json", record)
         board.journal.track(artifacts=self.lineage(store))
-        return Package(bundle, result, evidence_graph, evaluation)
+        logger.info("run packaged with %d trial(s)", len(result.trials))
+        return Package(
+            bundle=bundle, result=result, graph=graph, evaluation=evaluation
+        )
 
     def assemble(self, board: engine.Board) -> scmle.artifacts.bundle.Bundle:
         """Builds the model bundle of the final pipeline.
@@ -253,11 +261,11 @@ class Packaging(tracing.Tracing):
         """
         partition = board.get(profiling.Partition)
         split = partition.split
-        selected = products.require(
+        selected = products.Product.require(
             board.get(selecting.Choice).selected, "selected"
         )
         exam = board.get(assessment.Exam)
-        evaluation = products.require(exam.evaluation, "evaluation")
+        evaluation = products.Product.require(exam.evaluation, "evaluation")
         profile = partition.profile
         intake = board.get(ingestion.Intake)
         readings = board.get(examination.Readings)
@@ -288,9 +296,9 @@ class Packaging(tracing.Tracing):
             reference=scmle.data.reference.Baseline.build(
                 split.features,
                 profile.plan,
-                products.require(readings.scores, "reference_scores"),
+                products.Product.require(readings.scores, "reference_scores"),
                 str(
-                    products.require(
+                    products.Product.require(
                         readings.scores,
                         "reference_scores",
                     ).name
@@ -317,7 +325,7 @@ class Packaging(tracing.Tracing):
         store = board.services.workspace
         partition = board.get(profiling.Partition)
         split = partition.split
-        selected = products.require(
+        selected = products.Product.require(
             board.get(selecting.Choice).selected, "selected"
         )
         profile = partition.profile
@@ -332,35 +340,35 @@ class Packaging(tracing.Tracing):
         )
         evaluation["model_card"] = card.encode()
         store.write("model_card.json", card.encode())
-        evaluation["reliability_plan"] = self.persist(board, store)
+        evaluation["reliability_plan"] = self.persist(store)
         evaluation["sbom"] = self.inventory(store, bundle)
         evaluation["provenance"] = self.notarise(board, store, bundle)
-        release_attestation = attestation.Attestation.assemble(
+        attested = attestation.Attestation.assemble(
             evaluation["provenance"],
             evaluation["sbom"],
             signing_key=signing.Signer.keying(None),
         ).encode()
-        evaluation["release_attestation"] = release_attestation
-        store.write("release_attestation.json", release_attestation)
+        evaluation["release_attestation"] = attested
+        store.write("release_attestation.json", attested)
         evaluation["explanation_evidence"] = self.explain(board, store)
         evaluation["artifact_verification"] = bundle.roundtrip(
             store.path("model"), split.features.head(PARITY_ROWS)
         )
         store.write(
             "diagnostics/data_access.json",
-            ledger.compose(
-                split,
-                board.journal.trials,
-                int(split.test.opened),
-                evaluation["decision"] is not None,
-            ),
+            ledger.Access(
+                split=split,
+                trials=board.journal.trials,
+                opens=int(split.test.opened),
+                threshold=evaluation["decision"] is not None,
+            ).compose(),
         )
         store.write(
             "diagnostics/decision_log.json",
             {
                 "plan": [
                     d.encode()
-                    for d in products.require(
+                    for d in products.Product.require(
                         board.get(planning.Blueprint).plan, "plan"
                     ).decisions
                 ],
