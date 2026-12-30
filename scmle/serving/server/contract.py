@@ -18,7 +18,7 @@ from scmle.inference import validation
 from scmle.runtime import tracing
 from scmle.serving.server import turnstile
 
-LOGGER = logging.getLogger("scmle.serving")
+logger = logging.getLogger(__name__)
 
 MAX_REQUEST_BYTES = 16 * 1024 * 1024
 MAX_REQUEST_RECORDS = 10_000
@@ -101,7 +101,7 @@ class Server(abc.ABC):
     @property
     def digest(self) -> str:
         """Digest of the manifest of the bundle being served."""
-        return provenance.identify(self.bundle.info.encode())
+        return provenance.Digest.manifest(self.bundle.info.encode())
 
     @property
     def layout(self) -> str:
@@ -184,7 +184,7 @@ class Server(abc.ABC):
         try:
             note = self.rehearse(self.bundle)
         except Exception as error:
-            LOGGER.exception("warm-up failed")
+            logger.exception("warm-up failed")
             self.readiness.fail(f"warm-up failed: {type(error).__name__}")
             return
         self.readiness.complete(guard.Phase.WARMING, note)

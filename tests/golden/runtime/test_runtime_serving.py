@@ -18,11 +18,22 @@ class TestSettings:
         golden.check(
             {
                 name: {
-                    "settings": golden.attempt(runtime.settings, environ),
-                    "cadence": golden.attempt(runtime.cadence, environ),
-                    "lingering": golden.attempt(runtime.lingering, environ),
+                    "settings": golden.attempt(
+                        runtime.Settings(environ=environ).service
+                    ),
+                    "cadence": golden.attempt(
+                        lambda e: (
+                            runtime.Settings(environ=e).cadence().encode()
+                        ),
+                        environ,
+                    ),
+                    "lingering": golden.attempt(
+                        runtime.Settings(environ=environ).lingering
+                    ),
                     "number": golden.attempt(
-                        runtime.number, environ, "SCMLE_THREADS", 1.0
+                        runtime.Settings(environ=environ).number,
+                        "SCMLE_THREADS",
+                        1.0,
                     ),
                 }
                 for name, environ in environs.items()
@@ -35,7 +46,7 @@ class TestSettings:
         golden.check(
             {
                 "unreachable": golden.attempt(
-                    runtime.healthcheck, {"SCMLE_PORT": "1"}
+                    runtime.Settings(environ={"SCMLE_PORT": "1"}).healthcheck
                 ),
             }
         )

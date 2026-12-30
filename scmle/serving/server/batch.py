@@ -18,6 +18,7 @@ import os
 import pathlib
 from typing import Any
 from typing import BinaryIO
+from typing import Self
 
 import pandas
 
@@ -28,14 +29,14 @@ from scmle.data.readers import tabular
 from scmle.runtime import tracing
 from scmle.serving.server import contract
 
-LOGGER = logging.getLogger("scmle.serving")
+logger = logging.getLogger(__name__)
 # Version of the progress journal; a journal of another version is ignored.
 JOURNAL = 1
 # Bytes hashed at a time when a resumed run re-reads its partial output.
 BLOCK = 1024 * 1024
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(slots=True, kw_only=True)
 class Progress:
     """How much of a scoring's output is written, as its journal records.
 
@@ -52,6 +53,53 @@ class Progress:
             ("rows_with_nulls", "rows_with_unseen_categories"), 0
         )
     )
+
+    @classmethod
+    def recall(
+        cls,
+        journal: pathlib.Path,
+        partial: pathlib.Path,
+        mark: dict[str, str | int],
+    ) -> Self:
+        """Reads the progress of an interrupted run of the same scoring.
+
+        Args:
+            journal: The progress journal.
+            partial: The partial output it describes.
+            mark: The fingerprint of this scoring.
+
+        Returns:
+            The recorded progress, or a fresh start when there is no
+            journal, it is unreadable, it describes another scoring, or the
+            partial output is shorter than it says.
+        """
+        if not journal.exists() or not partial.exists():
+            return cls()
+        try:
+            state = json.loads(journal.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            logger.warning(
+                "unreadable batch journal %s; starting over", journal
+            )
+            return cls()
+        if (
+            not isinstance(state, dict)
+            or state.get("version") != JOURNAL
+            or state.get("fingerprint") != mark
+            or partial.stat().st_size < int(state.get("bytes", 0))
+        ):
+            logger.warning(
+                "batch journal %s is for another input, bundle or policy; "
+                "starting over",
+                journal,
+            )
+            return cls()
+        logger.info("resuming after %d scored rows", state["rows"])
+        return cls(
+            rows=int(state["rows"]),
+            size=int(state["bytes"]),
+            flagged=dict(state["flagged"]),
+        )
 
     def encode(self, mark: dict[str, str | int]) -> bytes:
         """The journal of this progress, in its stored format.
@@ -100,50 +148,6 @@ class Batcher(contract.Server):
             "on_null": self.missing,
             "on_unseen": self.unseen,
         }
-
-    def recall(
-        self,
-        journal: pathlib.Path,
-        partial: pathlib.Path,
-        mark: dict[str, str | int],
-    ) -> Progress:
-        """Reads the progress of an interrupted run of the same scoring.
-
-        Args:
-            journal: The progress journal.
-            partial: The partial output it describes.
-            mark: The fingerprint of this scoring.
-
-        Returns:
-            The recorded progress, or a fresh start when there is no
-            journal, it is unreadable, it describes another scoring, or the
-            partial output is shorter than it says.
-        """
-        if not journal.exists() or not partial.exists():
-            return Progress()
-        try:
-            state = json.loads(journal.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            LOGGER.warning(
-                "unreadable batch journal %s; starting over", journal
-            )
-            return Progress()
-        if (
-            not isinstance(state, dict)
-            or state.get("version") != JOURNAL
-            or state.get("fingerprint") != mark
-            or partial.stat().st_size < int(state.get("bytes", 0))
-        ):
-            LOGGER.warning(
-                "batch journal %s is for another input, bundle or policy; "
-                "starting over",
-                journal,
-            )
-            return Progress()
-        LOGGER.info("resuming after %d scored rows", state["rows"])
-        return Progress(
-            int(state["rows"]), int(state["bytes"]), dict(state["flagged"])
-        )
 
     def tabulate(self, response: dict[str, Any]) -> pandas.DataFrame:
         """Turns one scoring response into output rows.
@@ -213,7 +217,7 @@ class Batcher(contract.Server):
         Returns:
             The final progress and the SHA-256 of the whole output.
         """
-        state = self.recall(journal, partial, mark)
+        state = Progress.recall(journal, partial, mark)
         digest = hashlib.sha256()
         with partial.open("r+b" if state.size else "w+b") as out:
             out.truncate(state.size)

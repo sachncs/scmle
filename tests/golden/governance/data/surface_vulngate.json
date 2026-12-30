@@ -1,6 +1,24 @@
 {
  "all": null,
  "classes": {
+  "Audit": {
+   "bases": [
+    "Report"
+   ],
+   "methods": {
+    "parse": "method (self) -> tuple[list[scmle.deploy.vuln_gate.Finding], set[str]]"
+   },
+   "signature": "(document: dict[str, typing.Any]) -> None"
+  },
+  "Command": {
+   "bases": [
+    "object"
+   ],
+   "methods": {
+    "main": "method (self, arguments: list[str] | None = None) -> int"
+   },
+   "signature": "() -> None"
+  },
   "Finding": {
    "bases": [
     "dict"
@@ -14,6 +32,43 @@
    ],
    "methods": {},
    "signature": null
+  },
+  "Policy": {
+   "bases": [
+    "object"
+   ],
+   "fields": [
+    "document",
+    "today"
+   ],
+   "methods": {
+    "enforce": "method (self) -> dict[str, str]",
+    "evaluate": "method (self, report: Any, sbom: collections.abc.Mapping[str, Any] | None = None) -> dict[str, typing.Any]",
+    "load": "staticmethod (path: pathlib.Path) -> Any",
+    "prune": "method (self, items: list[dict[str, typing.Any]], key: str) -> dict[str, str]",
+    "uncovered": "method (self, scanned: set[str], sbom: collections.abc.Mapping[str, typing.Any]) -> list[str]"
+   },
+   "signature": "(*, document: collections.abc.Mapping[str, typing.Any], today: datetime.date = <factory>) -> None"
+  },
+  "Report": {
+   "bases": [
+    "ABC"
+   ],
+   "methods": {
+    "detect": "classmethod (cls, document: Any) -> 'Report'",
+    "interpret": "method (self) -> tuple[list[scmle.deploy.vuln_gate.Finding], set[str], str]",
+    "parse": "method (self) -> tuple[list[scmle.deploy.vuln_gate.Finding], set[str]]"
+   },
+   "signature": "(document: dict[str, typing.Any]) -> None"
+  },
+  "Trivy": {
+   "bases": [
+    "Report"
+   ],
+   "methods": {
+    "parse": "method (self) -> tuple[list[scmle.deploy.vuln_gate.Finding], set[str]]"
+   },
+   "signature": "(document: dict[str, typing.Any]) -> None"
   }
  },
  "constants": {
@@ -25,14 +80,5 @@
    "CRITICAL"
   ]
  },
- "functions": {
-  "advisories": "(report: dict[str, typing.Any]) -> tuple[list[scmle.deploy.vuln_gate.Finding], set[str], str]",
-  "deserialize": "(path: pathlib.Path) -> Any",
-  "enforce": "(policy: dict[str, typing.Any], today: datetime.date) -> dict[str, str]",
-  "evaluate": "(report: Any, policy: dict[str, typing.Any], sbom: dict[str, Any] | None = None, today: datetime.date | None = None) -> dict[str, typing.Any]",
-  "interpret": "(report: Any) -> tuple[list[scmle.deploy.vuln_gate.Finding], set[str], str]",
-  "main": "(arguments: list[str] | None = None) -> int",
-  "parse": "(report: dict[str, typing.Any]) -> tuple[list[scmle.deploy.vuln_gate.Finding], set[str], str]",
-  "prune": "(items: list[dict[str, typing.Any]], key: str, today: datetime.date) -> dict[str, str]"
- }
+ "functions": {}
 }

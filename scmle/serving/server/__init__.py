@@ -6,15 +6,16 @@ needs no extra dependencies. Online and batch scoring share one path,
 `Server.infer`, so they cannot drift apart: the same
 validation, the same preprocessing, the same model call, the same response.
 
-The package splits the adapters: `contract` (`Server`, the limits and the
-logger), `batch` (`Batcher`), `web` (`Service`, its `Observer` and
-`Listener`) and `handler` (`Responder`, which answers each request).
+The package splits the adapters: `contract` (`Server` and the limits),
+`batch` (`Batcher`), `web` (`Service`, its `Observer` and `Listener`) and
+`handler` (`Responder`, which answers each request).
 """
+
+import logging
 
 from scmle.serving.server.batch import Batcher
 from scmle.serving.server.contract import BATCH_CHUNK_ROWS
 from scmle.serving.server.contract import Loader
-from scmle.serving.server.contract import LOGGER
 from scmle.serving.server.contract import MAX_CONCURRENT_REQUESTS
 from scmle.serving.server.contract import MAX_REQUEST_BYTES
 from scmle.serving.server.contract import MAX_REQUEST_RECORDS
@@ -25,9 +26,10 @@ from scmle.serving.server.web import Listener
 from scmle.serving.server.web import Observer
 from scmle.serving.server.web import Service
 
+logger = logging.getLogger(__name__)
+
 __all__ = [
     "BATCH_CHUNK_ROWS",
-    "LOGGER",
     "MAX_CONCURRENT_REQUESTS",
     "MAX_REQUEST_BYTES",
     "MAX_REQUEST_RECORDS",

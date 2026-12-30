@@ -15,12 +15,12 @@ import abc
 import functools
 from http import server
 import json
-import re
+import logging
 import threading
 from typing import Any
+from typing import ClassVar
 from typing import Protocol
 from typing import TYPE_CHECKING
-import uuid
 
 import numpy
 
@@ -33,10 +33,10 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
     from collections.abc import Sequence
 
+logger = logging.getLogger(__name__)
+
 MAX_MODALITY_REQUEST_BYTES = 16 * 1024 * 1024
 MAX_MODALITY_REQUEST_SAMPLES = 10_000
-MAX_REQUEST_ID_LENGTH = 128
-REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
 
 
 class Scorer(Protocol):
@@ -68,11 +68,25 @@ class Scorer(Protocol):
         ...
 
     def predict(self, samples: Sequence[Any]) -> Any:
-        """Predicts a label per sample."""
+        """Predicts a label per sample.
+
+        Args:
+            samples: The decoded samples.
+
+        Returns:
+            One label per sample.
+        """
         ...
 
     def predict_proba(self, samples: Sequence[Any]) -> Any:
-        """Predicts class probabilities per sample."""
+        """Predicts class probabilities per sample.
+
+        Args:
+            samples: The decoded samples.
+
+        Returns:
+            One row of class probabilities per sample.
+        """
         ...
 
     def health(self) -> Mapping[str, object]:
@@ -249,60 +263,22 @@ class Service:
             "lifecycle_report_digest": self.predictor.report,
         }
 
-    def probe(self, path: str) -> tuple[int, Mapping[str, object]]:
-        """Answers a probe, or the readiness gate in front of `/predict`.
-
-        Args:
-            path: `/livez`, `/readyz` or `/predict`.
+    def gate(self) -> tuple[int, Mapping[str, object]]:
+        """Answers the readiness gate in front of `/predict`.
 
         Returns:
-            The status and body. `/livez` is 503 once `guard.STRIKES` calls
-            in a row timed out; `/readyz` and `/predict` are 503 while not
-            ready, including while a timed-out call still runs (SRV-1). A
-            ready `/predict` gets 200 and an empty body: go on and score.
+            The status and body: 503 and the readiness state while not ready,
+            including while a timed-out call still runs (SRV-1); 200 and an
+            empty body when ready: go on and score.
         """
-        if path == "/livez":
-            alive = self.admission.alive
-            status = 200 if alive else 503
-            return status, {
-                "status": "alive" if alive else "wedged",
-                **self.admission.state(),
-            }
         state = self.readiness.assess(self.admission)
-        status = 200 if state["ready"] else 503
-        if path == "/readyz":
-            return status, {**state, "artifact_digest": self.digest}
         if state["ready"]:
-            return status, {}
-        return status, {
+            return 200, {}
+        return 503, {
             "error": "service is not ready",
             "category": "not_ready",
             "details": dict(state),
         }
-
-    @staticmethod
-    def wellformed(request_id: str) -> bool:
-        """Checks whether a caller request ID is safe to echo in headers.
-
-        Args:
-            request_id: The ID supplied by the caller.
-
-        Returns:
-            True when it has 1 to 128 allowed characters.
-        """
-        return (
-            1 <= len(request_id) <= MAX_REQUEST_ID_LENGTH
-            and REQUEST_ID_PATTERN.fullmatch(request_id) is not None
-        )
-
-    @staticmethod
-    def mint() -> str:
-        """Returns a bounded, opaque request ID with no request data.
-
-        Returns:
-            A new random ID of the form `srv-<32 hex digits>`.
-        """
-        return f"srv-{uuid.uuid4().hex}"
 
     def start(self) -> None:
         """Binds the socket and serves in a daemon thread.
@@ -316,6 +292,7 @@ class Service:
         if self.httpd is not None:
             raise errors.ScmleError("server is already running")
         handler = functools.partial(Responder, adapter=self)
+        logger.info("starting the modality reference server")
         access.Address(host=self.host).insist(self.gateway)
         self.httpd = server.ThreadingHTTPServer((self.host, self.port), handler)
         self.thread = threading.Thread(
@@ -354,6 +331,137 @@ class RejectedError(Exception):
         self.status = status
 
 
+class Endpoint(abc.ABC):
+    """One GET endpoint of the modality reference server.
+
+    Each subclass with a `path` registers itself under it; a path no
+    subclass claims is answered by `Missing`.
+
+    Attributes:
+        routes: Each served path to its endpoint class.
+        path: The path the endpoint answers.
+        adapter: The serving adapter whose state answers the request.
+    """
+
+    routes: ClassVar[dict[str, type[Endpoint]]] = {}
+    path: ClassVar[str]
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers an endpoint under its path, if it names one.
+
+        Args:
+            **kwargs: Passed to the parent hook.
+        """
+        super().__init_subclass__(**kwargs)
+        if "path" in vars(cls):
+            Endpoint.routes[cls.path] = cls
+
+    def __init__(self, adapter: Service) -> None:
+        """Binds the endpoint to its adapter.
+
+        Args:
+            adapter: The serving adapter that answers the request.
+        """
+        self.adapter = adapter
+
+    @abc.abstractmethod
+    def answer(self) -> tuple[int, Mapping[str, object]]:
+        """Builds the response.
+
+        Returns:
+            The HTTP status and the JSON body.
+        """
+
+
+class Live(Endpoint):
+    """`GET /livez`: 503 once `guard.STRIKES` calls in a row timed out."""
+
+    path = "/livez"
+
+    def answer(self) -> tuple[int, Mapping[str, object]]:
+        """Reports whether the scoring workers are alive.
+
+        Returns:
+            200 and `alive`, or 503 and `wedged`, with the admission state.
+        """
+        admission = self.adapter.admission
+        alive = admission.alive
+        return 200 if alive else 503, {
+            "status": "alive" if alive else "wedged",
+            **admission.state(),
+        }
+
+
+class Ready(Endpoint):
+    """`GET /readyz`: 503 while not ready or a timed-out call still runs."""
+
+    path = "/readyz"
+
+    def answer(self) -> tuple[int, Mapping[str, object]]:
+        """Reports the readiness state and the package digest.
+
+        Returns:
+            200 when ready, else 503, with the readiness state.
+        """
+        adapter = self.adapter
+        state = adapter.readiness.assess(adapter.admission)
+        return 200 if state["ready"] else 503, {
+            **state,
+            "artifact_digest": adapter.digest,
+        }
+
+
+class Health(Endpoint):
+    """`GET /health`: the package's evidence that it is verified."""
+
+    path = "/health"
+
+    def answer(self) -> tuple[int, Mapping[str, object]]:
+        """Reports the predictor's health evidence.
+
+        Returns:
+            200 and the health evidence with the package digest.
+        """
+        adapter = self.adapter
+        return 200, {
+            **adapter.predictor.health(),
+            "artifact_digest": adapter.digest,
+        }
+
+
+class Schema(Endpoint):
+    """`GET /schema`: the decoder's input contract and the feature names."""
+
+    path = "/schema"
+
+    def answer(self) -> tuple[int, Mapping[str, object]]:
+        """Describes the accepted input.
+
+        Returns:
+            200 and the schema version, modality, decoder contract and
+            feature names.
+        """
+        adapter = self.adapter
+        return 200, {
+            "schema_version": serving.SCHEMA_VERSION,
+            "modality": adapter.predictor.modality,
+            "decoder": adapter.decoder.schema(),
+            "feature_names": list(adapter.predictor.names),
+        }
+
+
+class Missing(Endpoint):
+    """Any other GET path: 404."""
+
+    def answer(self) -> tuple[int, Mapping[str, object]]:
+        """Refuses the unknown path.
+
+        Returns:
+            404 and an error body.
+        """
+        return 404, {"error": "not found"}
+
+
 class Responder(server.BaseHTTPRequestHandler):
     """Handles one modality reference-server request.
 
@@ -382,13 +490,13 @@ class Responder(server.BaseHTTPRequestHandler):
             server ID, and an error message when the caller's ID was
             invalid (None otherwise).
         """
-        caller_request_id = self.headers.get("X-Request-ID")
-        if caller_request_id is None:
-            return self.adapter.mint(), None
-        if self.adapter.wellformed(caller_request_id):
-            return caller_request_id, None
+        caller = self.headers.get("X-Request-ID")
+        if caller is None:
+            return guard.Ticket.mint(), None
+        if guard.Ticket.wellformed(caller):
+            return caller, None
         return (
-            self.adapter.mint(),
+            guard.Ticket.mint(),
             (
                 "X-Request-ID must be 1-128 ASCII characters from "
                 "A-Z, a-z, 0-9, '.', '_', ':', or '-': request rejected"
@@ -410,9 +518,7 @@ class Responder(server.BaseHTTPRequestHandler):
             request_id: The ID echoed in the body and header.
             headers: Extra response headers.
         """
-        response_payload = dict(payload)
-        response_payload["request_id"] = request_id
-        body = json.dumps(response_payload).encode()
+        body = json.dumps({**payload, "request_id": request_id}).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
@@ -487,32 +593,9 @@ class Responder(server.BaseHTTPRequestHandler):
         request_id = self.screen("GET")
         if request_id is None:
             return
-        adapter = self.adapter
-        if self.path in ("/livez", "/readyz"):
-            status, body = adapter.probe(self.path)
-            self.transmit(status, dict(body), request_id)
-        elif self.path == "/health":
-            self.transmit(
-                200,
-                {
-                    **adapter.predictor.health(),
-                    "artifact_digest": adapter.digest,
-                },
-                request_id,
-            )
-        elif self.path == "/schema":
-            self.transmit(
-                200,
-                {
-                    "schema_version": serving.SCHEMA_VERSION,
-                    "modality": adapter.predictor.modality,
-                    "decoder": adapter.decoder.schema(),
-                    "feature_names": list(adapter.predictor.names),
-                },
-                request_id,
-            )
-        else:
-            self.transmit(404, {"error": "not found"}, request_id)
+        endpoint = Endpoint.routes.get(self.path, Missing)(adapter=self.adapter)
+        status, body = endpoint.answer()
+        self.transmit(status, body, request_id)
 
     def receive(self) -> object:
         """Reads and parses the JSON body after checking its headers.
@@ -571,7 +654,7 @@ class Responder(server.BaseHTTPRequestHandler):
             self.transmit(404, {"error": "not found"}, request_id)
             return
         adapter = self.adapter
-        status, refusal = adapter.probe(self.path)
+        status, refusal = adapter.gate()
         if refusal:
             self.transmit(status, dict(refusal), request_id)
             return

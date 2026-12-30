@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import abc
 import contextlib
 from http import server
 import json
 import logging
 import time
 from typing import Any
+from typing import ClassVar
 from typing import TYPE_CHECKING
 
 import scmle.artifacts.bundle
@@ -18,7 +20,7 @@ from scmle.runtime import logs
 from scmle.runtime import tracing
 from scmle.security import access
 
-LOGGER = logging.getLogger("scmle.serving")
+logger = logging.getLogger(__name__)
 # Probes are polled every few seconds and carry no work worth a span.
 PROBES = frozenset({"/livez", "/readyz"})
 
@@ -216,25 +218,14 @@ class Responder(Exchange):
                 self.probe()
 
     def probe(self) -> None:
-        """Answers a GET for the probes, health and schema endpoints."""
-        adapter = self.adapter
-        readiness = adapter.health()
-        if self.path == "/livez":
-            alive = adapter.capacity.alive()
-            self.transmit(
-                200 if alive else 503,
-                {
-                    "status": "alive" if alive else "wedged",
-                    **adapter.admission.state(),
-                },
-            )
-        elif self.path == "/readyz":
-            self.transmit(
-                200 if readiness["ready"] else 503,
-                {**readiness, **adapter.identity()},
-                None if readiness["ready"] else {"Retry-After": "1"},
-            )
-        elif not readiness["ready"]:
+        """Answers a GET for the probes, health and schema endpoints.
+
+        The probes answer whatever the readiness; every other path, the
+        unknown ones included, answers 503 while the service is not ready.
+        """
+        readiness = self.adapter.health()
+        probe = Probe.routes.get(self.path, Missing)(exchange=self)
+        if probe.gated and not readiness["ready"]:
             self.fail(
                 503,
                 "service is not ready",
@@ -242,35 +233,8 @@ class Responder(Exchange):
                 dict(readiness),
                 {"Retry-After": "1"},
             )
-        elif self.path == "/health":
-            info = adapter.bundle.info
-            self.transmit(
-                200,
-                {
-                    "status": "ok",
-                    "model_version": info.version,
-                    "model_sha256": info.files.get(
-                        scmle.artifacts.bundle.MODEL_FILE, ""
-                    ),
-                    "artifact_digest": adapter.digest,
-                    "task": adapter.bundle.schema.task,
-                },
-            )
-        elif self.path == "/schema":
-            self.transmit(
-                200,
-                {
-                    "schema_version": serving.SCHEMA_VERSION,
-                    "schema": adapter.bundle.schema.encode(),
-                    "schema_digest": adapter.layout,
-                    "request_schema": serving.REQUEST_JSON_SCHEMA,
-                    "response_schema": serving.RESPONSE_JSON_SCHEMA,
-                    "limits": adapter.limits(),
-                    **adapter.identity(),
-                },
-            )
-        else:
-            self.fail(404, "not found", "request")
+            return
+        probe.respond(readiness)
 
     def receive(self) -> bytes | None:
         """Reads the request body after checking its headers.
@@ -326,7 +290,7 @@ class Responder(Exchange):
         except OSError:
             # handled: the caller reset or broke the connection mid-body;
             # nobody is left to answer, so the connection is dropped
-            LOGGER.info("request body read failed")
+            logger.info("request body read failed")
             self.close_connection = True
             return None
         if len(body) != length:
@@ -381,6 +345,27 @@ class Responder(Exchange):
     def predict(self, body: bytes) -> None:
         """Scores the request and answers it, mapping failures to statuses.
 
+        The `ScmleError` family is answered by `settle`; what is left is an
+        overflow (413), a malformed request (400) or a server defect (500).
+
+        Args:
+            body: The request body, already read.
+        """
+        try:
+            self.settle(body)
+        except OverflowError as error:
+            # handled: overflow answered with HTTP 413
+            self.fail(413, str(error), "request")
+        except (KeyError, ValueError, TypeError) as error:
+            # handled: malformed request answered with HTTP 400 naming the error
+            self.fail(400, f"malformed request: {error}", "request")
+        except Exception:
+            logger.exception("internal serving failure")
+            self.fail(500, "internal serving failure", "internal")
+
+    def settle(self, body: bytes) -> None:
+        """Scores the request, answering each `ScmleError` with its status.
+
         Args:
             body: The request body, already read.
         """
@@ -399,7 +384,7 @@ class Responder(Exchange):
             # ERR-20: a step called out of order inside the server was a
             # RuntimeError, answered 500 before it became an InputError;
             # it is still a server defect, not the caller's input.
-            LOGGER.exception("internal serving failure")
+            logger.exception("internal serving failure")
             self.fail(500, "internal serving failure", "internal")
         except errors.InputError as error:
             # ERR-20: these were ValueError or TypeError and answered 400
@@ -407,31 +392,20 @@ class Responder(Exchange):
             # which the service documents only for schema and policy.
             # handled: malformed request answered with HTTP 400
             self.fail(400, f"malformed request: {error}", "request")
-        except errors.ScmleError as error:
+        except errors.DataError as error:
             # Rows that break the schema are well-formed requests the
-            # server cannot process: 422. Anything else is a 400.
-            # handled: scmle error answered with HTTP 422 or 400
-            self.fail(
-                422 if isinstance(error, errors.DataError) else 400,
-                str(error),
-                error.category,
-                error.details,
-            )
-        except OverflowError as error:
-            # handled: overflow answered with HTTP 413
-            self.fail(413, str(error), "request")
-        except (KeyError, ValueError, TypeError) as error:
-            # handled: malformed request answered with HTTP 400 naming the error
-            self.fail(400, f"malformed request: {error}", "request")
-        except Exception:
-            LOGGER.exception("internal serving failure")
-            self.fail(500, "internal serving failure", "internal")
+            # server cannot process: 422.
+            # handled: data error answered with HTTP 422
+            self.fail(422, str(error), error.category, error.details)
+        except errors.ScmleError as error:
+            # handled: any other scmle error answered with HTTP 400
+            self.fail(400, str(error), error.category, error.details)
 
     def answer(self, body: bytes) -> None:
         """Parses and scores the request body and sends the answer.
 
         An error response is sent, and nothing is scored, when the body is
-        not JSON. Other failures propagate to `predict`.
+        not JSON. Other failures propagate to `settle` and `predict`.
 
         Args:
             body: The request body, already read.
@@ -447,3 +421,159 @@ class Responder(Exchange):
         response = adapter.admission.run(lambda: adapter.score(request))
         response["request_id"] = self.identifier
         self.transmit(200, response)
+
+
+class Probe(abc.ABC):
+    """One GET endpoint of `Service`.
+
+    Each subclass with a `path` registers itself under it; a path no
+    subclass claims is answered by `Missing`.
+
+    Attributes:
+        routes: Each served path to its probe class.
+        path: The path the probe answers.
+        gated: Whether the probe answers only once the service is ready.
+        exchange: The handler of the request being answered.
+    """
+
+    routes: ClassVar[dict[str, type[Probe]]] = {}
+    path: ClassVar[str]
+    gated: ClassVar[bool] = True
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a probe under its path, if it names one.
+
+        Args:
+            **kwargs: Passed to the parent hook.
+        """
+        super().__init_subclass__(**kwargs)
+        if "path" in vars(cls):
+            Probe.routes[cls.path] = cls
+
+    def __init__(self, exchange: Responder) -> None:
+        """Binds the probe to the request handler.
+
+        Args:
+            exchange: The handler of the request being answered.
+        """
+        self.exchange = exchange
+
+    @abc.abstractmethod
+    def respond(self, readiness: dict[str, Any]) -> None:
+        """Sends the answer.
+
+        Args:
+            readiness: The service's readiness report (`Service.health`).
+        """
+
+
+class Live(Probe):
+    """`GET /livez`: 503 once the scoring workers are wedged."""
+
+    path = "/livez"
+    gated = False
+
+    def respond(self, readiness: dict[str, Any]) -> None:
+        """Sends whether the scoring workers are alive.
+
+        Args:
+            readiness: Unused; liveness does not depend on readiness.
+        """
+        del readiness
+        adapter = self.exchange.adapter
+        alive = adapter.capacity.alive()
+        self.exchange.transmit(
+            200 if alive else 503,
+            {
+                "status": "alive" if alive else "wedged",
+                **adapter.admission.state(),
+            },
+        )
+
+
+class Ready(Probe):
+    """`GET /readyz`: 503 with `Retry-After` while not ready."""
+
+    path = "/readyz"
+    gated = False
+
+    def respond(self, readiness: dict[str, Any]) -> None:
+        """Sends the readiness report and the served model's identity.
+
+        Args:
+            readiness: The service's readiness report.
+        """
+        ready = readiness["ready"]
+        self.exchange.transmit(
+            200 if ready else 503,
+            {**readiness, **self.exchange.adapter.identity()},
+            None if ready else {"Retry-After": "1"},
+        )
+
+
+class Health(Probe):
+    """`GET /health`: the served model's version and digests."""
+
+    path = "/health"
+
+    def respond(self, readiness: dict[str, Any]) -> None:
+        """Sends the model version, model file digest, artifact digest, task.
+
+        Args:
+            readiness: Unused; the probe is gated on readiness.
+        """
+        del readiness
+        adapter = self.exchange.adapter
+        info = adapter.bundle.info
+        self.exchange.transmit(
+            200,
+            {
+                "status": "ok",
+                "model_version": info.version,
+                "model_sha256": info.files.get(
+                    scmle.artifacts.bundle.MODEL_FILE, ""
+                ),
+                "artifact_digest": adapter.digest,
+                "task": adapter.bundle.schema.task,
+            },
+        )
+
+
+class Schema(Probe):
+    """`GET /schema`: the input schema, the JSON schemas and the limits."""
+
+    path = "/schema"
+
+    def respond(self, readiness: dict[str, Any]) -> None:
+        """Sends the schema, its digest, the request and response schemas.
+
+        Args:
+            readiness: Unused; the probe is gated on readiness.
+        """
+        del readiness
+        adapter = self.exchange.adapter
+        self.exchange.transmit(
+            200,
+            {
+                "schema_version": serving.SCHEMA_VERSION,
+                "schema": adapter.bundle.schema.encode(),
+                "schema_digest": adapter.layout,
+                "request_schema": serving.REQUEST_JSON_SCHEMA,
+                "response_schema": serving.RESPONSE_JSON_SCHEMA,
+                "limits": adapter.limits(),
+                **adapter.identity(),
+            },
+        )
+
+
+class Missing(Probe):
+    """Any other GET path: 404 once the service is ready."""
+
+    def respond(self, readiness: dict[str, Any]) -> None:
+        """Refuses the unknown path.
+
+        Args:
+            readiness: Unused; the probe is gated on readiness.
+        """
+        del readiness
+        self.exchange.fail(404, "not found", "request")

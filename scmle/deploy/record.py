@@ -17,6 +17,7 @@ import dataclasses
 import hashlib
 import hmac
 import json
+import logging
 import pathlib
 import re
 from typing import Any
@@ -28,6 +29,8 @@ from scmle.contracts import records
 from scmle.contracts import signing
 from scmle.deploy import contract
 
+logger = logging.getLogger(__name__)
+
 COMMIT_PATTERN = re.compile(r"[0-9a-f]{40}")
 ENVIRONMENTS = ("staging", "production")
 DIGESTS = ("model", "container", "config")
@@ -35,7 +38,7 @@ DIGESTS = ("model", "container", "config")
 VERSION = 2
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Record:
     """A signed account of one release to one environment.
 
@@ -204,41 +207,42 @@ class Record:
         values["digests"] = dict(values["digests"])
         return cls(**values)
 
+    def write(self, path: str | pathlib.Path) -> None:
+        """Writes the record as JSON.
 
-def write(path: str | pathlib.Path, record: Record) -> None:
-    """Writes the record as JSON.
+        Args:
+            path: Destination file; its directory is created.
+        """
+        target = pathlib.Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(
+            json.dumps(self.encode(), indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+        logger.info("deployment record written for %s", self.environment)
 
-    Args:
-        path: Destination file; its directory is created.
-        record: The record to write.
-    """
-    target = pathlib.Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(
-        json.dumps(record.encode(), indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-        newline="\n",
-    )
+    @classmethod
+    def read(cls, path: str | pathlib.Path) -> Self:
+        """Reads a record; the caller still verifies the signature.
 
+        Args:
+            path: File written by `write`.
 
-def read(path: str | pathlib.Path) -> Record:
-    """Reads a record; the caller still verifies the signature.
+        Returns:
+            The record.
 
-    Args:
-        path: File written by `write`.
-
-    Returns:
-        The record.
-
-    Raises:
-        ArtifactError: If the file cannot be read or does not hold a JSON
-            object. A malformed record is refused by `decode` with
-            `ConfigError`.
-    """
-    try:
-        data = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, ValueError) as error:
-        raise errors.ArtifactError(f"cannot read record {path}") from error
-    if not isinstance(data, dict):
-        raise errors.ArtifactError(f"{path} is not a record")
-    return Record.decode(data)
+        Raises:
+            ArtifactError: If the file cannot be read or does not hold a JSON
+                object. A malformed record is refused by `decode` with
+                `ConfigError`.
+        """
+        try:
+            data = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, ValueError) as error:
+            logger.debug("refusing an unreadable deployment record")
+            raise errors.ArtifactError(f"cannot read record {path}") from error
+        if not isinstance(data, dict):
+            logger.debug("refusing a deployment record that is not an object")
+            raise errors.ArtifactError(f"{path} is not a record")
+        return cls.decode(data)

@@ -11,9 +11,12 @@ the gate refuses on.
 """
 
 from collections.abc import Mapping
+import dataclasses
 import json
+import logging
 import pathlib
 from typing import Any
+from typing import Self
 
 from scmle.contracts import errors
 from scmle.deploy import gate
@@ -23,6 +26,8 @@ from scmle.deploy import provenance
 from scmle.deploy import vuln_gate
 import scmle.deploy.record
 from scmle.governance import registry
+
+logger = logging.getLogger(__name__)
 
 REQUIRED = (
     "environment",
@@ -39,184 +44,231 @@ REQUIRED = (
 )
 
 
-def read(path: pathlib.Path) -> Any:
-    """Reads JSON or raises an `ArtifactError` naming the file.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Evidence:
+    """One evidence file a release manifest names.
 
-    Args:
-        path: JSON file to read.
-
-    Returns:
-        The parsed JSON value.
-
-    Raises:
-        ArtifactError: If the file cannot be read or parsed.
+    Attributes:
+        path: The file.
     """
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, ValueError) as error:
-        raise errors.ArtifactError(f"cannot read {path}") from error
 
+    path: pathlib.Path
 
-def revive(record: Mapping[str, Any]) -> registry.Sanction:
-    """Rebuilds a promotion approval from its JSON record.
+    def load(self) -> Any:
+        """Reads the file as JSON.
 
-    Args:
-        record: The approval's fields as `Sanction.encode` stored them;
-            `evidence` defaults to empty.
+        Returns:
+            The parsed JSON value.
 
-    Returns:
-        The approval.
+        Raises:
+            ArtifactError: If the file cannot be read or parsed.
+        """
+        try:
+            return json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, ValueError) as error:
+            logger.debug("refusing an unreadable release input")
+            raise errors.ArtifactError(f"cannot read {self.path}") from error
 
-    Raises:
-        ArtifactError: If the fields do not make a valid approval.
-    """
-    try:
-        return registry.Sanction.decode(record)
-    except (TypeError, ValueError) as error:
-        raise errors.ArtifactError(f"bad approval record: {error}") from error
+    @staticmethod
+    def revive(record: Mapping[str, Any]) -> registry.Sanction:
+        """Rebuilds a promotion approval from its JSON record.
 
+        Args:
+            record: The approval's fields as `Sanction.encode` stored them;
+                `evidence` defaults to empty.
 
-def rebuild(record: Mapping[str, Any]) -> observation.Observation:
-    """Rebuilds an observation from `Observation.encode`.
+        Returns:
+            The approval.
 
-    Args:
-        record: A record produced by `Observation.encode`.
+        Raises:
+            ArtifactError: If the fields do not make a valid approval.
+        """
+        try:
+            return registry.Sanction.decode(record)
+        except (TypeError, ValueError) as error:
+            logger.debug("refusing a malformed approval record")
+            raise errors.ArtifactError(
+                f"bad approval record: {error}"
+            ) from error
 
-    Returns:
-        The observation.
-    """
-    record = observation.Observation.spelling.read(dict(record))
-    return observation.Observation(
-        provider=record["provider"],
-        service=record["service"],
-        revision=record["revision"],
-        image_digest=record["image_digest"],
-        ready=bool(record["ready"]),
-        traffic=tuple(observation.Traffic(**t) for t in record["traffic"]),
-        observed=record["observed_at"],
-        revisions=tuple((a, b) for a, b in record.get("revisions", [])),
-    )
+    @staticmethod
+    def rebuild(record: Mapping[str, Any]) -> observation.Observation:
+        """Rebuilds a platform observation from `Observation.encode`.
 
+        Args:
+            record: A record produced by `Observation.encode`.
 
-def triage(
-    report: pathlib.Path,
-    container_digest: str,
-    policy: pathlib.Path | None = None,
-) -> gate.Scan:
-    """Applies the vulnerability policy to a scanner report.
-
-    A report that cannot be parsed, an empty scan or any blocking finding is
-    a failed scan, never a pass. A report file that cannot be opened for
-    hashing raises `OSError` instead.
-
-    Args:
-        report: Scanner report file.
-        container_digest: Digest of the scanned image.
-        policy: Policy file; the default policy if None.
-
-    Returns:
-        The scan result, carrying the digest of the report file.
-    """
-    digest = provenance.fingerprint(report)
-    try:
-        verdict = vuln_gate.evaluate(
-            vuln_gate.deserialize(report),
-            vuln_gate.deserialize(policy)
-            if policy
-            else vuln_gate.DEFAULT_POLICY,
+        Returns:
+            The observation.
+        """
+        record = observation.Observation.spelling.read(dict(record))
+        return observation.Observation(
+            provider=record["provider"],
+            service=record["service"],
+            revision=record["revision"],
+            image_digest=record["image_digest"],
+            ready=bool(record["ready"]),
+            traffic=tuple(observation.Traffic(**t) for t in record["traffic"]),
+            observed=record["observed_at"],
+            revisions=tuple((a, b) for a, b in record.get("revisions", [])),
         )
-    except vuln_gate.GateError:
-        # handled: unparseable report becomes failed Scan, documented
+
+    def checks(self) -> tuple[livetests.Check, ...]:
+        """Reads the live-check results.
+
+        Returns:
+            The checks, in file order.
+
+        Raises:
+            ArtifactError: If the file cannot be read.
+        """
+        return tuple(livetests.Check.decode(item) for item in self.load())
+
+    def scan(
+        self, container: str, policy: pathlib.Path | None = None
+    ) -> gate.Scan:
+        """Applies the vulnerability policy to this scanner report.
+
+        A report that cannot be parsed, an empty scan or any blocking finding
+        is a failed scan, never a pass. A report file that cannot be opened
+        for hashing raises `OSError` instead.
+
+        Args:
+            container: Digest of the scanned image.
+            policy: Policy file; the default policy if None.
+
+        Returns:
+            The scan result, carrying the digest of the report file.
+        """
+        digest = provenance.Digest.file(self.path)
+        try:
+            report = vuln_gate.Policy.load(self.path)
+            document = (
+                vuln_gate.Policy.load(policy)
+                if policy
+                else vuln_gate.DEFAULT_POLICY
+            )
+            verdict = vuln_gate.Policy(document=document).evaluate(report)
+        except vuln_gate.GateError:
+            # handled: unparseable report becomes failed Scan, documented
+            logger.info("image scan failed: the report cannot be trusted")
+            return gate.Scan(digest=container, passed=False, report=digest)
         return gate.Scan(
-            digest=container_digest,
-            passed=False,
-            report=digest,
+            digest=container, passed=bool(verdict["passed"]), report=digest
         )
-    return gate.Scan(container_digest, bool(verdict["passed"]), digest)
 
 
-def locate(
-    manifest: Mapping[str, Any], base: pathlib.Path, name: str
-) -> pathlib.Path | None:
-    """Resolves an optional evidence file named in a release manifest.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Manifest:
+    """A release manifest and the folder its evidence files are named from.
 
-    Args:
-        manifest: The release manifest.
+    Attributes:
+        document: The parsed manifest.
         base: The manifest's folder.
-        name: Manifest key.
-
-    Returns:
-        The path relative to the manifest's folder, or None if the manifest
-        does not name the key.
     """
-    value = manifest.get(name)
-    return None if value is None else base / str(value)
 
+    document: Mapping[str, Any]
+    base: pathlib.Path
 
-def gather(manifest_path: str | pathlib.Path) -> gate.Candidate:
-    """Reads a manifest and the evidence it names.
+    @classmethod
+    def read(cls, path: str | pathlib.Path) -> Self:
+        """Reads a release manifest.
 
-    Args:
-        manifest_path: Release manifest; evidence files are named relative to
-            its folder.
+        Args:
+            path: Release manifest; evidence files are named relative to its
+                folder.
 
-    Returns:
-        The candidate. Evidence that the manifest does not name is left out
-        (None or empty) for the gate to refuse.
+        Returns:
+            The manifest.
 
-    Raises:
-        ArtifactError: If the manifest or a named file cannot be read, or the
-            registry has no such version.
-    """
-    path = pathlib.Path(manifest_path)
-    manifest = read(path)
-    if not isinstance(manifest, dict):
-        raise errors.ArtifactError(f"{path} is not a release manifest")
-    missing = [name for name in REQUIRED if name not in manifest]
-    if missing:
-        raise errors.ArtifactError("manifest lacks " + ", ".join(missing))
-    base = path.parent
-
-    store = registry.Registry(base / manifest["registry"])
-    version = store.resolve(manifest["model"], int(manifest["version"]))
-    approval_path = locate(manifest, base, "approval")
-    scan_path = locate(manifest, base, "scan_report")
-    checks_path = locate(manifest, base, "checks")
-    seen_path = locate(manifest, base, "observation")
-    staging_path = locate(manifest, base, "staging_record")
-    container = manifest["container_digest"]
-    return gate.Candidate(
-        environment=manifest["environment"],
-        provider=manifest["provider"],
-        commit=manifest["source_commit"],
-        model=version,
-        reported=gate.fingerprint(store, version),
-        approval=(
-            None if approval_path is None else revive(read(approval_path))
-        ),
-        container=container,
-        digest=manifest["config_digest"],
-        requester=manifest["requested_by"],
-        approver=manifest["approver"],
-        approved=manifest["approved_at"],
-        scan=(
-            None
-            if scan_path is None
-            else triage(
-                scan_path, container, locate(manifest, base, "scan_policy")
+        Raises:
+            ArtifactError: If the file cannot be read, is not an object or
+                lacks a `REQUIRED` key.
+        """
+        source = pathlib.Path(path)
+        document = Evidence(path=source).load()
+        if not isinstance(document, dict):
+            logger.debug("refusing a release manifest that is not an object")
+            raise errors.ArtifactError(f"{source} is not a release manifest")
+        missing = [name for name in REQUIRED if name not in document]
+        if missing:
+            logger.debug(
+                "refusing a release manifest lacking %d keys", len(missing)
             )
-        ),
-        checks=(
-            ()
-            if checks_path is None
-            else tuple(
-                livetests.Check.decode(item) for item in read(checks_path)
-            )
-        ),
-        observation=(None if seen_path is None else rebuild(read(seen_path))),
-        record=(
-            None
-            if staging_path is None
-            else scmle.deploy.record.read(staging_path)
-        ),
-    )
+            raise errors.ArtifactError("manifest lacks " + ", ".join(missing))
+        return cls(document=document, base=source.parent)
+
+    def locate(self, name: str) -> pathlib.Path | None:
+        """Resolves an optional evidence file named in the manifest.
+
+        Args:
+            name: Manifest key.
+
+        Returns:
+            The path relative to the manifest's folder, or None if the
+            manifest does not name the key.
+        """
+        value = self.document.get(name)
+        return None if value is None else self.base / str(value)
+
+    def evidence(self, name: str) -> Evidence | None:
+        """The evidence file the manifest names under a key.
+
+        Args:
+            name: Manifest key.
+
+        Returns:
+            The evidence, or None if the manifest does not name the key.
+        """
+        path = self.locate(name)
+        return None if path is None else Evidence(path=path)
+
+    def candidate(self) -> gate.Candidate:
+        """Reads the evidence the manifest names into a gate candidate.
+
+        Returns:
+            The candidate. Evidence that the manifest does not name is left
+            out (None or empty) for the gate to refuse.
+
+        Raises:
+            ArtifactError: If a named file cannot be read, or the registry has
+                no such version.
+        """
+        manifest = self.document
+        store = registry.Registry(self.base / manifest["registry"])
+        version = store.resolve(manifest["model"], int(manifest["version"]))
+        approval = self.evidence("approval")
+        scan = self.evidence("scan_report")
+        checks = self.evidence("checks")
+        seen = self.evidence("observation")
+        staging = self.locate("staging_record")
+        container = manifest["container_digest"]
+        return gate.Candidate(
+            environment=manifest["environment"],
+            provider=manifest["provider"],
+            commit=manifest["source_commit"],
+            model=version,
+            reported=gate.Candidate.fingerprint(store, version),
+            approval=(
+                None if approval is None else Evidence.revive(approval.load())
+            ),
+            container=container,
+            digest=manifest["config_digest"],
+            requester=manifest["requested_by"],
+            approver=manifest["approver"],
+            approved=manifest["approved_at"],
+            scan=(
+                None
+                if scan is None
+                else scan.scan(container, self.locate("scan_policy"))
+            ),
+            checks=() if checks is None else checks.checks(),
+            observation=(
+                None if seen is None else Evidence.rebuild(seen.load())
+            ),
+            record=(
+                None
+                if staging is None
+                else scmle.deploy.record.Record.read(staging)
+            ),
+        )

@@ -1100,7 +1100,7 @@ def audited(run: Shell) -> dict[str, Any]:
                 ) from error
         report = json.loads(found.read_text(encoding="utf-8"))
     policy = json.loads(POLICY.read_text(encoding="utf-8"))
-    verdict = vuln_gate.evaluate(report, policy)
+    verdict = vuln_gate.Policy(document=policy).evaluate(report)
     blocking = sorted(f["id"] for f in verdict["blocking"])
     return {
         "ok": bool(verdict["passed"]),
