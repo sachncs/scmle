@@ -196,6 +196,31 @@ def test_modality_project_can_cancel_before_publication(tmp_path):
     assert not (tmp_path / "cancelled" / "engine").exists()
 
 
+def test_cancelling_a_modality_mid_train_stops_its_engine_run(
+    tmp_path, monkeypatch
+):
+    """A cancel during training sets the event the engine run checks."""
+    modality = scmle.api.project.Modality(
+        text_adapter(),
+        "key",
+        experimental_opt_in=True,
+        directory=tmp_path / "midway",
+    )
+    seen = {}
+
+    def run(engine):
+        modality.cancel()
+        seen["event"] = engine.orchestrator.event.is_set()
+        seen["cancelled"] = engine.cancelled
+        raise errors.CancelledError("engine run cancelled", {})
+
+    monkeypatch.setattr(scmle.api.project.Project, "run", run)
+
+    with pytest.raises(errors.CancelledError, match="engine run cancelled"):
+        modality.train()
+    assert seen == {"event": True, "cancelled": True}
+
+
 def test_modality_project_rejects_file_output(tmp_path):
     """A file cannot be used as the output directory."""
     output = Path(tmp_path) / "output"
