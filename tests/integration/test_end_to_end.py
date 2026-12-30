@@ -9,7 +9,6 @@ import pandas
 import pytest
 import support
 
-import scmle.api.predict
 import scmle.artifacts.bundle
 from scmle.contracts import errors
 
@@ -417,7 +416,9 @@ def test_classification_bundles_return_prediction_sets_that_survive_saving(
         binary_frame, "y", budget=300, directory=tmp_path
     ).run()
     result.bundle.save(tmp_path / "model")
-    reloaded = scmle.api.predict.load(tmp_path / "model", trusted=True)
+    reloaded = scmle.artifacts.bundle.Bundle.load(
+        tmp_path / "model", trusted=True
+    )
     rows = binary_frame.drop(columns="y")
 
     sets = reloaded.sets(rows, coverage=0.9)
@@ -598,7 +599,9 @@ def test_bundles_flag_rows_unlike_the_training_data_and_keep_the_detector(
     flags = result.bundle.atypical(rows)["out_of_distribution"]
     scored = result.bundle.score(rows)
     result.bundle.save(tmp_path / "net")
-    reloaded = scmle.api.predict.load(tmp_path / "net", trusted=True)
+    reloaded = scmle.artifacts.bundle.Bundle.load(
+        tmp_path / "net", trusted=True
+    )
 
     assert bool(flags.iloc[0]) is True
     assert scored["out_of_distribution"][0] is True

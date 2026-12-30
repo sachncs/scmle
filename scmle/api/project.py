@@ -9,13 +9,7 @@ from typing import Literal
 import pandas
 
 from scmle.api import curator
-from scmle.api.curator import Curator
-from scmle.api.estimation import declare
-from scmle.api.estimation import estimate
-from scmle.api.estimation import persist
-from scmle.api.estimation import REFUSALS
-from scmle.api.estimation import refuse
-from scmle.api.estimation import restore
+from scmle.api import estimation
 from scmle.artifacts import reproducibility
 from scmle.artifacts import results
 from scmle.contracts import errors
@@ -37,7 +31,6 @@ from scmle.pipeline.stages import profiling
 logger = logging.getLogger(__name__)
 
 __all__ = [
-    "Curator",
     "LeakagePolicy",
     "Modality",
     "Project",
@@ -289,118 +282,57 @@ class Definition:
     checkpoints: tuple[policies.Reviewer, ...] = ()
     directory: str | pathlib.Path = "runs"
 
+    def describe(self, frame: pandas.DataFrame | None) -> tasks.Dataset:
+        """Builds the dataset section of a project's specification.
 
-def describe(
-    definition: Definition, frame: pandas.DataFrame | None
-) -> tasks.Dataset:
-    """Builds the dataset section of a project's specification.
+        Args:
+            frame: The declared data as a pandas frame, or None for a path.
 
-    Args:
-        definition: The project's declaration.
-        frame: The declared data as a pandas frame, or None for a path.
-
-    Returns:
-        The dataset declaration, with omitted lists and mappings empty.
-    """
-    return tasks.Dataset(
-        uri="<in-memory>" if frame is not None else str(definition.data),
-        target=definition.target
-        if isinstance(definition.target, str)
-        else definition.target[0],
-        modality=definition.modality,
-        targets=[]
-        if isinstance(definition.target, str)
-        else list(definition.target),
-        identifiers=definition.identifiers or [],
-        group=definition.group,
-        time=definition.timestamp,
-        cutoff=definition.cutoff,
-        known=definition.known or {},
-        temporal=definition.temporal,
-        excluded=definition.excluded or [],
-        unavailable=definition.unavailable or [],
-        delays=definition.delays or {},
-        sensitive=definition.sensitive or [],
-        weight=definition.weight,
-        event=definition.event,
-        query=definition.query,
-        memory=definition.memory,
-        training=definition.training,
-        treatment=definition.treatment,
-        horizon=definition.horizon,
-        period=definition.period,
-        lags=definition.lags or [],
-        windows=definition.windows or [],
-        calendar=definition.calendar or [],
-        encoding=definition.encoding,
-        embedder=definition.model,
-        order=definition.order or [],
-        unlabeled=definition.unlabeled,
-        reference=definition.reference,
-        confidence=definition.confidence,
-        monotonic=definition.constraints or {},
-        baseline=definition.baseline,
-        comparator=definition.subject,
-        propensity=definition.propensity,
-        action=definition.action,
-        ingest=None if definition.ingest is None else str(definition.ingest),
-        draft=(None if definition.draft is None else str(definition.draft)),
-    )
-
-
-def configure(
-    definition: Definition, frame: pandas.DataFrame | None
-) -> tasks.Config:
-    """Builds a project's full specification from its declaration.
-
-    Args:
-        definition: The project's declaration.
-        frame: The declared data as a pandas frame, or None for a path.
-
-    Returns:
-        The specification, with each omitted settings block at its default.
-    """
-    return tasks.Config(
-        data=describe(definition, frame),
-        task=definition.task,
-        metric=definition.metric,
-        validation=tasks.Validation(
-            strategy=definition.validation,
-            embargo=definition.rows,
-            horizon=definition.span,
-            window=definition.window,
-            entities=definition.entities,
-            folds=definition.folds,
-            test=definition.holdout,
-            seed=definition.seed,
-        ),
-        resources=tasks.Resources(
-            budget=definition.budget,
-            workers=definition.workers,
-            enforcement=definition.enforcement,
-            executor=definition.executor,
-            cluster=definition.address,
-            memory=definition.limit,
-        ),
-        search=definition.search or tasks.Search(),
-        strategies=definition.strategies or tasks.Strategies(),
-        models=definition.models or tasks.Candidates(),
-        ensemble=definition.ensemble or tasks.Stacking(),
-        derivation=definition.graph or tasks.Derivation(),
-        selection=definition.selection or tasks.Selection(),
-        decision=definition.decision or tasks.Threshold(),
-        fairness=definition.fairness or tasks.Parity(),
-        problem=definition.problem or tasks.Problem(),
-        leakage=definition.leakage,
-        charter=None if definition.charter is None else str(definition.charter),
-        attestations=(
-            None
-            if definition.attestations is None
-            else str(definition.attestations)
-        ),
-        mode=definition.mode,
-        home=None if definition.home is None else str(definition.home),
-    )
+        Returns:
+            The dataset declaration, with omitted lists and mappings empty.
+        """
+        return tasks.Dataset(
+            uri="<in-memory>" if frame is not None else str(self.data),
+            target=self.target
+            if isinstance(self.target, str)
+            else self.target[0],
+            modality=self.modality,
+            targets=[] if isinstance(self.target, str) else list(self.target),
+            identifiers=self.identifiers or [],
+            group=self.group,
+            time=self.timestamp,
+            cutoff=self.cutoff,
+            known=self.known or {},
+            temporal=self.temporal,
+            excluded=self.excluded or [],
+            unavailable=self.unavailable or [],
+            delays=self.delays or {},
+            sensitive=self.sensitive or [],
+            weight=self.weight,
+            event=self.event,
+            query=self.query,
+            memory=self.memory,
+            training=self.training,
+            treatment=self.treatment,
+            horizon=self.horizon,
+            period=self.period,
+            lags=self.lags or [],
+            windows=self.windows or [],
+            calendar=self.calendar or [],
+            encoding=self.encoding,
+            embedder=self.model,
+            order=self.order or [],
+            unlabeled=self.unlabeled,
+            reference=self.reference,
+            confidence=self.confidence,
+            monotonic=self.constraints or {},
+            baseline=self.baseline,
+            comparator=self.subject,
+            propensity=self.propensity,
+            action=self.action,
+            ingest=None if self.ingest is None else str(self.ingest),
+            draft=(None if self.draft is None else str(self.draft)),
+        )
 
 
 @dataclasses.dataclass(eq=False, repr=False)
@@ -411,6 +343,8 @@ class Project(Definition):
 
     Attributes:
         spec: The full project specification.
+        declaration: The parameter-estimation declaration (`estimand` and
+            `policy`).
         orchestrator: The orchestrator that executes the project.
         profile: The dataset profile, once `plan` has run.
     """
@@ -427,18 +361,65 @@ class Project(Definition):
             if interchange.Table(data=self.data).tabular()
             else None
         )
-        self.spec = configure(self, frame)
+        self.spec = self.configure(frame)
         self.directory = pathlib.Path(self.directory)
-        if (self.estimand is None) != (self.policy is None):
-            raise errors.ConfigError(
-                "parameter estimation requires both an explicit estimand "
-                "and an estimation policy"
-            )
+        self.declaration = estimation.Declaration(
+            estimand=self.estimand, policy=self.policy
+        )
         self.orchestrator = scmle.pipeline.orchestrator.Orchestrator(
             self.spec, frame, checkpoints=self.checkpoints
         )
         self.orchestrator.tracking = self.directory / "experiments.sqlite"
         self.profile: scmle.contracts.data.Portrait | None = None
+
+    def configure(self, frame: pandas.DataFrame | None) -> tasks.Config:
+        """Builds a project's full specification from its declaration.
+
+        Args:
+            frame: The declared data as a pandas frame, or None for a path.
+
+        Returns:
+            The specification, with each omitted settings block at its default.
+        """
+        return tasks.Config(
+            data=self.describe(frame),
+            task=self.task,
+            metric=self.metric,
+            validation=tasks.Validation(
+                strategy=self.validation,
+                embargo=self.rows,
+                horizon=self.span,
+                window=self.window,
+                entities=self.entities,
+                folds=self.folds,
+                test=self.holdout,
+                seed=self.seed,
+            ),
+            resources=tasks.Resources(
+                budget=self.budget,
+                workers=self.workers,
+                enforcement=self.enforcement,
+                executor=self.executor,
+                cluster=self.address,
+                memory=self.limit,
+            ),
+            search=self.search or tasks.Search(),
+            strategies=self.strategies or tasks.Strategies(),
+            models=self.models or tasks.Candidates(),
+            ensemble=self.ensemble or tasks.Stacking(),
+            derivation=self.graph or tasks.Derivation(),
+            selection=self.selection or tasks.Selection(),
+            decision=self.decision or tasks.Threshold(),
+            fairness=self.fairness or tasks.Parity(),
+            problem=self.problem or tasks.Problem(),
+            leakage=self.leakage,
+            charter=None if self.charter is None else str(self.charter),
+            attestations=(
+                None if self.attestations is None else str(self.attestations)
+            ),
+            mode=self.mode,
+            home=None if self.home is None else str(self.home),
+        )
 
     def plan(self) -> experiments.Plan:
         """Analyzes the data and proposes a workflow; trains nothing.
@@ -489,21 +470,20 @@ class Project(Definition):
                 configuration (see `estimate`).
             DataError: If it is refused for the data.
         """
-        estimation = None
-        if self.estimand is not None and self.policy is not None:
+        estimated = None
+        if self.declaration.enabled:
             try:
-                estimation = self.estimate()
-            except REFUSALS as error:
-                refuse(self.directory, self.estimand, self.policy, error)
+                estimated = self.estimate()
+            except estimation.REFUSALS as error:
+                self.declaration.refuse(self.directory, error)
                 raise
-        declaration = declare(self.estimand, self.policy)
         result = self.orchestrator.run(
             self.directory,
             plan,
-            declaration=declaration,
+            declaration=self.declaration.encode(),
         )
-        if estimation is not None:
-            persist(result, estimation)
+        if estimated is not None:
+            estimation.Binding(run=result, estimation=estimated).persist()
         return result
 
     def estimate(
@@ -524,26 +504,17 @@ class Project(Definition):
             The declared parameter estimates and uncertainty evidence.
 
         Raises:
-            ConfigError: If the estimand or policy is undeclared. A modality or
-                treatment-column mismatch raises it from
-                `estimate`, and missing columns or
-                values raise `DataError` from there.
+            ConfigError: If the estimand or policy is undeclared. A modality
+                or treatment-column mismatch raises it from
+                `estimation.Track.estimate`, and missing columns or values
+                raise `DataError` from there.
         """
-        if self.estimand is None or self.policy is None:
-            raise errors.ConfigError(
-                "parameter estimation is disabled: declare both estimand "
-                "and policy explicitly"
-            )
+        track = estimation.Track.of(self.orchestrator, self.declaration)
         try:
-            return estimate(
-                self.orchestrator,
-                self.estimand,
-                self.policy,
-                artifact_directory,
-            )
-        except REFUSALS as error:
+            return track.estimate(artifact_directory)
+        except estimation.REFUSALS as error:
             if artifact_directory is not None:
-                refuse(artifact_directory, self.estimand, self.policy, error)
+                self.declaration.refuse(artifact_directory, error)
             raise
 
     @classmethod
@@ -578,13 +549,17 @@ class Project(Definition):
         orchestrator = scmle.pipeline.orchestrator.Orchestrator.reload(
             run_path, frame=data, checkpoints=checkpoints
         )
-        estimand, policy = restore(run_path, orchestrator.spec.digest())
-        estimation = None
-        if estimand is not None and policy is not None:
-            estimation = estimate(orchestrator, estimand, policy)
+        declaration = estimation.Envelope.unwrap(
+            run_path, orchestrator.spec.digest()
+        ).restore()
+        estimated = None
+        if declaration.enabled:
+            estimated = estimation.Track.of(
+                orchestrator, declaration
+            ).estimate()
         result = orchestrator.resume(run_path)
-        if estimation is not None:
-            persist(result, estimation)
+        if estimated is not None:
+            estimation.Binding(run=result, estimation=estimated).persist()
         return result
 
     @classmethod
@@ -609,17 +584,20 @@ class Project(Definition):
         orchestrator = scmle.pipeline.orchestrator.Orchestrator.reload(
             original, frame=data
         )
-        estimand, policy = restore(original, orchestrator.spec.digest())
-        estimation = None
-        declaration = declare(estimand, policy)
-        if estimand is not None and policy is not None:
-            estimation = estimate(orchestrator, estimand, policy)
+        declaration = estimation.Envelope.unwrap(
+            original, orchestrator.spec.digest()
+        ).restore()
+        estimated = None
+        if declaration.enabled:
+            estimated = estimation.Track.of(
+                orchestrator, declaration
+            ).estimate()
         rerun = orchestrator.run(
             output_dir or original.parent,
-            declaration=declaration,
+            declaration=declaration.encode(),
         )
-        if estimation is not None:
-            persist(rerun, estimation)
+        if estimated is not None:
+            estimation.Binding(run=rerun, estimation=estimated).persist()
         return reproducibility.Comparison.judge(
             reproducibility.Facts.read(original),
             reproducibility.Facts.read(rerun.directory),
@@ -722,7 +700,7 @@ class Modality:
         if self.directory.exists() and not self.directory.is_dir():
             raise errors.InputError("directory must be a directory")
         if self.manifest is not None:
-            curator.conform(
+            curator.Curator.conform(
                 self.manifest,
                 self.adapter.modality.value,
                 self.adapter.digest,

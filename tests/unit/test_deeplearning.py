@@ -14,7 +14,7 @@ import pytest
 from scipy import sparse
 import support
 
-import scmle.api.predict
+import scmle.artifacts.bundle
 from scmle.contracts import tasks
 from scmle.models import conformance
 from scmle.models import registry
@@ -163,7 +163,9 @@ def test_a_pytorch_model_family_trains_packages_and_predicts(
     assert result.model == "torch_residual"
     features = binary_frame.drop(columns="y").head(20)
     result.bundle.save(tmp_path / "net")
-    reloaded = scmle.api.predict.load(tmp_path / "net", trusted=True)
+    reloaded = scmle.artifacts.bundle.Bundle.load(
+        tmp_path / "net", trusted=True
+    )
     numpy.testing.assert_array_equal(
         reloaded.predict(features), result.bundle.predict(features)
     )

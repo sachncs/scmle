@@ -12,8 +12,8 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   <h2>The lifecycle objects</h2>
   <pre><code class="language-python">{`from sklearn import datasets
 
-from scmle.api.predict import load, predict
 from scmle.api.project import Project
+from scmle.artifacts.bundle import Bundle
 
 KEY = "load-this-from-your-secret-manager"
 
@@ -31,14 +31,13 @@ if __name__ == "__main__":  # training starts helper processes
 
     bundle = result.bundle
     bundle.save("artifacts/outcome-model", signing_key=KEY)
-    loaded = load("artifacts/outcome-model", signing_key=KEY)
-    print(loaded.predict(new_rows))
-    print(predict("artifacts/outcome-model", new_rows, signing_key=KEY))`}</code></pre>
+    loaded = Bundle.load("artifacts/outcome-model", signing_key=KEY)
+    print(loaded.predict(new_rows))`}</code></pre>
   <ul>
     <li><code>Project</code> is the declarative input and policy boundary.</li>
     <li><code>Run</code> points to metrics, evidence, and the selected model.</li>
     <li><code>Bundle</code> packages the schema, preprocessing, estimator, provenance, and signature.</li>
-    <li><code>load</code> verifies a bundle before it is used for inference; <code>predict</code> loads, verifies and scores in one call.</li>
+    <li><code>Bundle.load</code> verifies a bundle before it is used for inference.</li>
   </ul>
 
   <h2>Declare the dataset family</h2>
@@ -169,11 +168,11 @@ next_batch = connector.read(batch.checkpoint, limit=10_000)`}</code></pre>
   <h2>What is safe to depend on</h2>
   <p>The package root exports nothing but <code>__version__</code>. Every supported name is imported from the module that defines it, exactly as written below; this is the pinned surface that <code>scripts/check_api_compatibility.py</code> checks against the committed snapshot.</p>
   <ul>
-    <li><code>from scmle.api.clustering import Segmentation, cluster, evaluate</code></li>
+    <li><code>from scmle.api.clustering import Segmentation</code></li>
+    <li><code>from scmle.api.curator import Curator</code></li>
     <li><code>from scmle.api.erasure import Deletion, Forgetting, Receipt, RetiredError, Retirement, Subject</code></li>
     <li><code>from scmle.api.non_tabular import Modeler, Predictor, Scope</code></li>
-    <li><code>from scmle.api.predict import load, predict</code></li>
-    <li><code>from scmle.api.project import Curator, Modality, Project</code></li>
+    <li><code>from scmle.api.project import Modality, Project</code></li>
     <li><code>from scmle.artifacts.results import Run</code></li>
     <li><code>from scmle.api.sequential import Estimation</code></li>
     <li><code>from scmle.artifacts.bundle import Bundle</code></li>

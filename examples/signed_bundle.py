@@ -12,8 +12,8 @@ import tempfile
 import numpy
 import pandas
 
-import scmle.api.predict
 import scmle.api.project
+import scmle.artifacts.bundle
 from scmle.contracts import errors
 
 LOGGER = logging.getLogger(__name__)
@@ -49,12 +49,14 @@ def main() -> None:
         features = data.drop(columns="approved").head(5)
         LOGGER.info(
             "verified load: %s",
-            scmle.api.predict.predict(
-                bundle_directory, features, signing_key=SIGNING_KEY
-            ),
+            scmle.artifacts.bundle.Bundle.load(
+                bundle_directory, signing_key=SIGNING_KEY
+            ).predict(features),
         )
         try:
-            scmle.api.predict.load(bundle_directory, signing_key="wrong-key")
+            scmle.artifacts.bundle.Bundle.load(
+                bundle_directory, signing_key="wrong-key"
+            )
         except errors.ScmleError as error:
             LOGGER.info("wrong key refused: %s", type(error).__name__)
 

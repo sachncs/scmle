@@ -7,8 +7,8 @@ import numpy
 import pandas
 import pytest
 
-import scmle.api.predict
 import scmle.api.project
+import scmle.artifacts.bundle
 from scmle.contracts import capabilities
 from scmle.contracts import errors
 from scmle.contracts import tasks
@@ -204,7 +204,7 @@ def test_explicit_deep_model_project_packages_and_predicts(
     result = project.run(plan)
     features = binary_frame.drop(columns="y").head(12)
     saved = result.bundle.save(tmp_path / f"{model_name}-bundle")
-    loaded = scmle.api.predict.load(saved, trusted=True)
+    loaded = scmle.artifacts.bundle.Bundle.load(saved, trusted=True)
 
     assert result.model == model_name
     assert len(result.bundle.predict(features)) == 12

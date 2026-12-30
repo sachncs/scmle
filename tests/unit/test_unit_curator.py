@@ -28,10 +28,10 @@ def adapter(count=6):
 def test_emplace_publishes_once_and_leaves_no_temporary_file(tmp_path):
     # Enforces website/src/pages/docs/extensions.astro:158.
     path = tmp_path / "deep" / "artifact.json"
-    curator.emplace(path, b"first")
+    curator.Curator.emplace(path, b"first")
     assert path.read_bytes() == b"first"
     with pytest.raises(FileExistsError):
-        curator.emplace(path, b"second")
+        curator.Curator.emplace(path, b"second")
     assert path.read_bytes() == b"first"
     assert [p.name for p in path.parent.iterdir()] == ["artifact.json"]
 
@@ -44,13 +44,13 @@ def passport(modality="document", content="h", samples=3):
 
 def test_conform_checks_modality_hash_and_count():
     # Enforces website/src/pages/docs/data.astro:198.
-    curator.conform(passport(), "document", "h", 3)
+    curator.Curator.conform(passport(), "document", "h", 3)
     with pytest.raises(errors.InputError, match="manifest modality"):
-        curator.conform(passport(modality="image"), "document", "h", 3)
+        curator.Curator.conform(passport(modality="image"), "document", "h", 3)
     with pytest.raises(errors.InputError, match="content_hash"):
-        curator.conform(passport(content="g"), "document", "h", 3)
+        curator.Curator.conform(passport(content="g"), "document", "h", 3)
     with pytest.raises(errors.InputError, match="sample_count"):
-        curator.conform(passport(samples=4), "document", "h", 3)
+        curator.Curator.conform(passport(samples=4), "document", "h", 3)
 
 
 def test_the_curator_checks_its_inputs(tmp_path):

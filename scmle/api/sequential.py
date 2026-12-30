@@ -1,5 +1,6 @@
 """Public project API for durable sequential causal estimation."""
 
+import logging
 import pathlib
 
 import pandas
@@ -10,32 +11,9 @@ from scmle.data.readers import tabular
 from scmle.evaluation import sequential
 from scmle.evaluation.sequential import panel
 
+logger = logging.getLogger(__name__)
+
 SEQUENTIAL_ESTIMATION_ARTIFACT = "sequential_estimation.json"
-
-
-def tabulate(
-    data: pandas.DataFrame | str | pathlib.Path,
-) -> pandas.DataFrame:
-    """Resolves an in-memory frame or supported tabular file into a copy.
-
-    Args:
-        data: A pandas DataFrame or a path accepted by the standard tabular
-            dataset loader.
-
-    Returns:
-        A caller-independent DataFrame ready for sequential validation.
-
-    Raises:
-        TypeError: If ``data`` is not a DataFrame, string or path. An
-            unsupported file suffix raises from the loader.
-    """
-    if isinstance(data, pandas.DataFrame):
-        return data.copy(deep=True)
-    if isinstance(data, (str, pathlib.Path)):
-        return tabular.Loader().load(pathlib.Path(data))
-    raise errors.KindError(
-        "data must be a pandas DataFrame or a path to a supported tabular file"
-    )
 
 
 class Estimation:
@@ -90,6 +68,32 @@ class Estimation:
         self.artifact = self.directory / SEQUENTIAL_ESTIMATION_ARTIFACT
         self.result: sequential.Estimation | None = None
 
+    @staticmethod
+    def tabulate(
+        data: pandas.DataFrame | str | pathlib.Path,
+    ) -> pandas.DataFrame:
+        """Resolves an in-memory frame or supported tabular file into a copy.
+
+        Args:
+            data: A pandas DataFrame or a path accepted by the standard tabular
+                dataset loader.
+
+        Returns:
+            A caller-independent DataFrame ready for sequential validation.
+
+        Raises:
+            TypeError: If ``data`` is not a DataFrame, string or path. An
+                unsupported file suffix raises from the loader.
+        """
+        if isinstance(data, pandas.DataFrame):
+            return data.copy(deep=True)
+        if isinstance(data, (str, pathlib.Path)):
+            return tabular.Loader().load(pathlib.Path(data))
+        raise errors.KindError(
+            "data must be a pandas DataFrame or a path to a supported "
+            "tabular file"
+        )
+
     def run(self) -> sequential.Estimation:
         """Estimates, atomically persists, and reads back the verified result.
 
@@ -102,7 +106,7 @@ class Estimation:
             ValueError: If the persisted report's digest differs from the digest
                 of the report that was written.
         """
-        frame = tabulate(self.data)
+        frame = self.tabulate(self.data)
         estimate = sequential.Estimator(self.estimand, self.policy).fit(frame)
         expected_digest = estimate.write(self.artifact)
         verified = sequential.Estimation.read(self.artifact)
@@ -111,6 +115,7 @@ class Estimation:
                 "persisted sequential report failed verification"
             )
         self.result = verified
+        logger.info("sequential estimation persisted and verified")
         return verified
 
     def recall(self) -> sequential.Estimation:
@@ -142,7 +147,7 @@ class Estimation:
         """
         persisted = self.recall()
         replay_input = self.data if data is None else data
-        frame = tabulate(replay_input)
+        frame = self.tabulate(replay_input)
         reasons: list[str] = []
         observed_fingerprint = panel.Panel(
             frame=frame, estimand=self.estimand
@@ -161,6 +166,7 @@ class Estimation:
                 "replayed result digest differs from persisted evidence"
             )
         if reasons:
+            logger.info("sequential replay differs: %d reasons", len(reasons))
             return reproducibility.Comparison(
                 level=reproducibility.DIFFERENT,
                 reasons=reasons,

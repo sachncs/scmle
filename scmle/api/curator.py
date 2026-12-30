@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 import contextlib
 import json
+import logging
 import os
 import pathlib
 import tempfile
@@ -16,103 +17,7 @@ from scmle.data.modalities import curation
 from scmle.data.modalities import document
 from scmle.pipeline.kinds import dossier
 
-
-def emplace(path: pathlib.Path, content: bytes) -> None:
-    """Publishes curation bytes atomically without replacing an artifact.
-
-    A hard link from a fully flushed sibling file gives the destination a
-    no-clobber, atomic first publication.  ``FileExistsError`` is deliberately
-    preserved for the caller so a concurrent publisher can verify and reuse its
-    result instead of replacing it.
-
-    Args:
-        path: Destination of the artifact; its directory is created.
-        content: The bytes to publish.
-    """
-    path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary_name = tempfile.mkstemp(
-        dir=path.parent,
-        prefix=f".{path.name}.",
-        suffix=".tmp",
-    )
-    try:
-        with os.fdopen(descriptor, "wb") as handle:
-            handle.write(content)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.link(temporary_name, path)
-        durability.disk.flush(path.parent)
-    finally:
-        with contextlib.suppress(FileNotFoundError):
-            pathlib.Path(temporary_name).unlink()
-
-
-def conform(
-    manifest: scmle.contracts.data.Passport,
-    modality: str,
-    dataset_hash: str,
-    sample_count: int,
-) -> None:
-    """Checks that a modality manifest describes the adapter's dataset.
-
-    Args:
-        manifest: The manifest to check.
-        modality: The adapter's modality name.
-        dataset_hash: The adapter's dataset hash.
-        sample_count: The adapter's number of samples.
-
-    Raises:
-        ValueError: If the manifest's modality, content hash or sample count
-            differs from the adapter's.
-    """
-    if manifest.modality != modality:
-        raise errors.InputError("manifest modality must match adapter")
-    if manifest.digests["content"] != dataset_hash:
-        raise errors.InputError("manifest content_hash must match adapter")
-    if manifest.samples != sample_count:
-        raise errors.InputError("manifest sample_count must match adapter")
-
-
-def verify(
-    path: pathlib.Path,
-    signing_key: str | bytes,
-    candidate: dossier.Curation,
-) -> dossier.Curation:
-    """Verifies an existing curation artifact against a new candidate.
-
-    Args:
-        path: Location of the existing artifact.
-        signing_key: Key that authenticates the evidence.
-        candidate: The curation the current adapter produced.
-
-    Returns:
-        The verified existing curation.
-
-    Raises:
-        ValueError: If the artifact is unreadable, is not an object, or
-            differs from the candidate in modality, dataset hash, sample count
-            or canonical content.
-    """
-    existing = dossier.Curation.load(path, signing_key)
-    if existing.modality != candidate.modality:
-        raise errors.InputError(
-            "existing curation modality does not match current adapter"
-        ) from None
-    if existing.digests != candidate.digests:
-        raise errors.InputError(
-            "existing curation dataset_hash does not match current adapter"
-        ) from None
-    if existing.samples != candidate.samples:
-        raise errors.InputError(
-            "existing curation sample_count does not match current adapter"
-        ) from None
-    stored = json.loads(path.read_text(encoding="utf-8"))
-    canonical = json.loads(json.dumps(existing.encode()))
-    if stored != canonical or existing.digest != candidate.digest:
-        raise errors.InputError(
-            "existing curation canonical content does not match current adapter"
-        ) from None
-    return existing
+logger = logging.getLogger(__name__)
 
 
 class Curator:
@@ -162,6 +67,11 @@ class Curator:
         self.directory = pathlib.Path(directory)
         self.manifest = manifest
 
+    @property
+    def artifact(self) -> pathlib.Path:
+        """The signed curation artifact (`modality_curation.json`)."""
+        return self.directory / "modality_curation.json"
+
     def examine(
         self, modality: str, dataset_hash: str, sample_count: int
     ) -> Mapping[str, Any]:
@@ -182,7 +92,7 @@ class Curator:
                 curation report.
         """
         if self.manifest is not None:
-            conform(self.manifest, modality, dataset_hash, sample_count)
+            self.conform(self.manifest, modality, dataset_hash, sample_count)
         report = self.adapter.curate()
         if not isinstance(report, (curation.Curation, document.Curation)):
             raise errors.KindError(
@@ -240,7 +150,7 @@ class Curator:
         }
         signature = signing.Signer(key=self.key).mac(unsigned)
         self.directory.mkdir(parents=True, exist_ok=True)
-        path = self.directory / "modality_curation.json"
+        path = self.artifact
         candidate = dossier.Curation(
             modality=modality,
             digests={"dataset": dataset_hash},
@@ -255,9 +165,103 @@ class Curator:
             json.dumps(payload, indent=2, sort_keys=True) + "\n"
         ).encode("utf-8")
         try:
-            emplace(path, serialized_payload)
+            self.emplace(path, serialized_payload)
         except FileExistsError:
             # handled: existing artifact verified and returned (idempotent
             # publish)
-            return verify(path, self.key, candidate)
+            logger.info("existing curation artifact verified and reused")
+            return self.verify(candidate)
         return candidate
+
+    @staticmethod
+    def emplace(path: pathlib.Path, content: bytes) -> None:
+        """Publishes curation bytes atomically without replacing an artifact.
+
+        A hard link from a fully flushed sibling file gives the destination
+        a no-clobber, atomic first publication. ``FileExistsError`` is
+        deliberately preserved for the caller so a concurrent publisher can
+        verify and reuse its result instead of replacing it.
+
+        Args:
+            path: Destination of the artifact; its directory is created.
+            content: The bytes to publish.
+        """
+        path.parent.mkdir(parents=True, exist_ok=True)
+        descriptor, temporary_name = tempfile.mkstemp(
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+        )
+        try:
+            with os.fdopen(descriptor, "wb") as handle:
+                handle.write(content)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.link(temporary_name, path)
+            durability.disk.flush(path.parent)
+        finally:
+            with contextlib.suppress(FileNotFoundError):
+                pathlib.Path(temporary_name).unlink()
+
+    @staticmethod
+    def conform(
+        manifest: scmle.contracts.data.Passport,
+        modality: str,
+        dataset_hash: str,
+        sample_count: int,
+    ) -> None:
+        """Checks that a modality manifest describes the adapter's dataset.
+
+        Args:
+            manifest: The manifest to check.
+            modality: The adapter's modality name.
+            dataset_hash: The adapter's dataset hash.
+            sample_count: The adapter's number of samples.
+
+        Raises:
+            ValueError: If the manifest's modality, content hash or sample count
+                differs from the adapter's.
+        """
+        if manifest.modality != modality:
+            raise errors.InputError("manifest modality must match adapter")
+        if manifest.digests["content"] != dataset_hash:
+            raise errors.InputError("manifest content_hash must match adapter")
+        if manifest.samples != sample_count:
+            raise errors.InputError("manifest sample_count must match adapter")
+
+    def verify(self, candidate: dossier.Curation) -> dossier.Curation:
+        """Verifies the existing curation artifact against a new candidate.
+
+        Args:
+            candidate: The curation the current adapter produced.
+
+        Returns:
+            The verified existing curation.
+
+        Raises:
+            ValueError: If the artifact is unreadable, is not an object, or
+                differs from the candidate in modality, dataset hash, sample
+                count or canonical content.
+        """
+        path = self.artifact
+        existing = dossier.Curation.load(path, self.key)
+        if existing.modality != candidate.modality:
+            raise errors.InputError(
+                "existing curation modality does not match current adapter"
+            ) from None
+        if existing.digests != candidate.digests:
+            raise errors.InputError(
+                "existing curation dataset_hash does not match current adapter"
+            ) from None
+        if existing.samples != candidate.samples:
+            raise errors.InputError(
+                "existing curation sample_count does not match current adapter"
+            ) from None
+        stored = json.loads(path.read_text(encoding="utf-8"))
+        canonical = json.loads(json.dumps(existing.encode()))
+        if stored != canonical or existing.digest != candidate.digest:
+            raise errors.InputError(
+                "existing curation canonical content does not match current "
+                "adapter"
+            ) from None
+        return existing

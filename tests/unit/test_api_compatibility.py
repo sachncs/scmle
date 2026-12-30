@@ -27,14 +27,17 @@ def test_compatibility_gate_reports_removed_and_changed_exports():
     """A removed or changed signature must fail with a useful diagnosis."""
     expected = check_api_compatibility.current_snapshot()
     changed = json.loads(json.dumps(expected))
-    api = changed["surfaces"]["scmle.api.predict"]
-    api["predict"]["signature_sha256"] = "changed"
-    api.pop("load")
+    api = changed["surfaces"]["scmle.api.non_tabular"]
+    api["Predictor"]["signature_sha256"] = "changed"
+    api.pop("Modeler")
 
     differences = check_api_compatibility.differences(expected, changed)
 
-    assert "surface removed: scmle.api.predict.load" in differences
-    assert "surface contract changed: scmle.api.predict.predict" in differences
+    assert "surface removed: scmle.api.non_tabular.Modeler" in differences
+    assert (
+        "surface contract changed: scmle.api.non_tabular.Predictor"
+        in differences
+    )
 
 
 @pytest.mark.parametrize("value", [{"b", "a"}, frozenset({"b", "a"})])

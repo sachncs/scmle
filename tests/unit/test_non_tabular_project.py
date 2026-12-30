@@ -223,7 +223,9 @@ def test_project_rejects_custom_adapter_subclasses(tmp_path: Path):
 
 def test_capability_reports_existing_metadata_representation():
     """Metadata-only video is explicit and does not imply visual modelling."""
-    capability = scmle.api.non_tabular.entitle(metadata_video_adapter())
+    capability = scmle.api.non_tabular.Boundary.of(
+        metadata_video_adapter()
+    ).scope()
 
     assert capability.modality == "video"
     assert capability.representation == "bounded_container_metadata"
@@ -244,7 +246,7 @@ def test_capability_allowlist_uses_existing_feature_representations(
     factory, representation: str
 ):
     """Every admitted built-in branch names the representation it consumes."""
-    capability = scmle.api.non_tabular.entitle(factory())
+    capability = scmle.api.non_tabular.Boundary.of(factory()).scope()
 
     assert capability.representation == representation
     assert capability.status == "experimental"
@@ -253,8 +255,35 @@ def test_capability_allowlist_uses_existing_feature_representations(
 def test_capability_rejects_non_modelling_curation_adapter():
     """Curation-only extension adapters cannot cross the modelling boundary."""
     with pytest.raises(errors.KindError, match="Preparer"):
-        scmle.api.non_tabular.entitle(  # type: ignore[arg-type]
-            object()
+        scmle.api.non_tabular.Boundary.of(object())
+
+
+def test_observed_video_adapter_must_share_the_frame_decoder() -> None:
+    """A decoded video reference refuses an observed adapter's own decoder."""
+
+    def decoder(payload: bytes, index: int) -> numpy.ndarray:
+        return numpy.full((2, 2, 3), payload[0] + index, dtype=numpy.uint8)
+
+    def other(payload: bytes, index: int) -> numpy.ndarray:
+        return numpy.full((2, 2, 3), payload[0] + index, dtype=numpy.uint8)
+
+    dataset = metadata_video_adapter().dataset
+    reference = scmle.pipeline.kinds.preparers.video.Footage(
+        dataset, decoder=decoder, frames=4
+    )
+    boundary = scmle.api.non_tabular.Boundary.of(reference)
+    boundary.conform(
+        scmle.pipeline.kinds.preparers.video.Footage(
+            dataset, decoder=decoder, frames=4
+        )
+    )
+    with pytest.raises(
+        capabilities.UnsupportedError, match="same frame decoder object"
+    ):
+        boundary.conform(
+            scmle.pipeline.kinds.preparers.video.Footage(
+                dataset, decoder=other, frames=4
+            )
         )
 
 
@@ -275,7 +304,7 @@ def test_project_rejects_mismatched_observed_representation(tmp_path: Path):
 
 def test_public_capability_record_is_json_native():
     """The representation claim can travel with release evidence."""
-    record = scmle.api.non_tabular.entitle(text_adapter()).encode()
+    record = scmle.api.non_tabular.Boundary.of(text_adapter()).scope().encode()
 
     assert record["status"] == "experimental"
     assert record["family"] == scmle.api.non_tabular.NON_TABULAR_MODEL_FAMILY

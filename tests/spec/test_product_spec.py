@@ -256,7 +256,6 @@ def test_l113_l176_package_organization():
     modules = (
         "api/project.py",
         "artifacts/results.py",
-        "api/predict.py",
         "contracts/data",
         "contracts/tasks",
         "contracts/models.py",

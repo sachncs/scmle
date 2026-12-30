@@ -40,8 +40,8 @@ import pandas
 from sklearn import base
 
 import scmle
-import scmle.api.predict
 import scmle.api.project
+import scmle.artifacts.bundle
 from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.evaluation import coverage
@@ -374,9 +374,9 @@ def check_bundle_roundtrip(directory: pathlib.Path) -> CheckRecord:
     features = data.drop(columns="y")
     bundle_directory = directory / "bundle"
     result.bundle.save(bundle_directory, signing_key=SIGNING_KEY)
-    loaded = scmle.api.predict.predict(
-        bundle_directory, features, signing_key=SIGNING_KEY
-    )
+    loaded = scmle.artifacts.bundle.Bundle.load(
+        bundle_directory, signing_key=SIGNING_KEY
+    ).predict(features)
     difference = float(
         numpy.abs(
             numpy.asarray(result.bundle.predict(features), dtype=float)
@@ -418,7 +418,9 @@ def check_tamper_detection(directory: pathlib.Path) -> CheckRecord:
             True if loading raises `ArtifactError`, otherwise False.
         """
         try:
-            scmle.api.predict.load(bundle_directory, signing_key=key)
+            scmle.artifacts.bundle.Bundle.load(
+                bundle_directory, signing_key=key
+            )
         except errors.ArtifactError:
             return True
         return False

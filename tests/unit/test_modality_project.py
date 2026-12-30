@@ -14,6 +14,7 @@ import numpy
 import pandas
 import pytest
 
+import scmle.api.curator
 import scmle.api.project
 from scmle.contracts import capabilities
 from scmle.contracts import errors
@@ -255,7 +256,7 @@ def test_modality_curation_project_accepts_unlabeled_data_without_modelling(
         document.Dataset(samples=samples)
     )
 
-    result = scmle.api.project.Curator(
+    result = scmle.api.curator.Curator(
         adapter,
         "test-signing-key",
         directory=tmp_path / "curation",
@@ -285,7 +286,7 @@ def test_modality_curation_project_accepts_unlabeled_data_without_modelling(
         ValueError,
         match=r"signature does not verify|digest does not match evidence",
     ):
-        scmle.api.project.Curator(
+        scmle.api.curator.Curator(
             adapter,
             "test-signing-key",
             directory=tmp_path / "curation",
@@ -294,7 +295,7 @@ def test_modality_curation_project_accepts_unlabeled_data_without_modelling(
 
 def test_modality_curation_project_reuses_identical_artifact(tmp_path):
     """A verified identical publication is idempotent and not replaced."""
-    project = scmle.api.project.Curator(
+    project = scmle.api.curator.Curator(
         text_adapter(),
         "test-signing-key",
         directory=tmp_path / "curation",
@@ -315,7 +316,7 @@ def test_modality_curation_project_rejects_identity_conflict_without_overwrite(
 ):
     """A valid artifact for another dataset remains untouched and fails."""
     output_dir = tmp_path / "curation"
-    first = scmle.api.project.Curator(
+    first = scmle.api.curator.Curator(
         text_adapter(), "test-signing-key", directory=output_dir
     ).run()
     original_bytes = Path(first.path).read_bytes()
@@ -333,7 +334,7 @@ def test_modality_curation_project_rejects_identity_conflict_without_overwrite(
         ValueError,
         match="dataset_hash does not match current adapter",
     ):
-        scmle.api.project.Curator(
+        scmle.api.curator.Curator(
             changed_adapter, "test-signing-key", directory=output_dir
         ).run()
 
@@ -344,7 +345,7 @@ def test_modality_curation_project_rejects_unsigned_artifact_tampering(
     tmp_path,
 ):
     """A verified signature cannot authorize unknown record content."""
-    project = scmle.api.project.Curator(
+    project = scmle.api.curator.Curator(
         text_adapter(),
         "test-signing-key",
         directory=tmp_path / "curation",
@@ -383,7 +384,7 @@ def test_extension_curation_adapter_accepts_arbitrary_records_without_model_hook
     )
 
     assert not isinstance(adapter, prepared.Preparer)
-    result = scmle.api.project.Curator(
+    result = scmle.api.curator.Curator(
         adapter,
         "test-signing-key",
         directory=tmp_path / "point-cloud-curation",
@@ -455,7 +456,7 @@ def test_extension_curation_adapter_accepts_empty_raw_snapshot(tmp_path):
         limitations=("The caller owns source availability checks.",),
     )
 
-    result = scmle.api.project.Curator(
+    result = scmle.api.curator.Curator(
         adapter,
         "test-signing-key",
         directory=tmp_path / "empty-curation",

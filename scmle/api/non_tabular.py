@@ -12,7 +12,9 @@ path remains experimental until the external release gates are satisfied.
 
 from __future__ import annotations
 
+import abc
 import dataclasses
+import logging
 from pathlib import Path
 from typing import Any
 from typing import cast
@@ -41,11 +43,13 @@ if TYPE_CHECKING:
 
     import numpy
 
+logger = logging.getLogger(__name__)
+
 NON_TABULAR_MODEL_DIRECTORY = "model"
 NON_TABULAR_MODEL_FAMILY = "shared_engine_experimental_candidates"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Scope:
     """The bounded representation and claim for one accepted adapter.
 
@@ -121,7 +125,7 @@ class Scope:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Predictor:
     """A verified modality package and the bounded claim it was built under.
 
@@ -218,152 +222,141 @@ class Predictor:
         return health
 
 
-def qualify(adapter: video.Footage) -> Scope:
-    """Returns the capability of a video adapter.
-
-    Args:
-        adapter: The video adapter to describe.
-
-    Returns:
-        A scope that depends on whether a frame decoder is set.
-    """
-    decoder_policy = (
-        "caller-owned bounded frame decoder"
-        if adapter.decoder is not None
-        else "probed container metadata; no frame decoder"
-    )
-    representation = (
-        "bounded_decoded_frame_statistics"
-        if adapter.decoder is not None
-        else "bounded_container_metadata"
-    )
-    return Scope(
-        modality="video",
-        representation=representation,
-        policy=decoder_policy,
-        limitations=(
-            (
-                "Metadata-only video does not claim visual modelling; a "
-                "frame decoder is required for frame evidence."
-            ),
-            (
-                "This is not audio-video understanding, motion recognition, "
-                "or temporal event localization."
-            ),
-        ),
-    )
-
-
-def delimit(adapter: raster.Imagery) -> Scope:
-    """Returns the capability of a raster adapter.
-
-    Args:
-        adapter: The raster adapter to describe.
-
-    Returns:
-        A scope that depends on whether a raster decoder is set.
-    """
-    decoder_policy = (
-        f"caller-owned raster decoder {adapter.codec}"
-        if adapter.decoder is not None
-        else "metadata-only raster representation"
-    )
-    representation = (
-        "bounded_decoded_pixel_summary"
-        if adapter.decoder is not None
-        else "bounded_raster_metadata"
-    )
-    return Scope(
-        modality="raster",
-        representation=representation,
-        policy=decoder_policy,
-        limitations=(
-            (
-                "Metadata-only rasters do not claim pixel modelling; a "
-                "decoder is required for pixel evidence."
-            ),
-            (
-                "This is not raster foundation-model, reprojection, or "
-                "spatial causal support."
-            ),
-        ),
-    )
-
-
 ASSOCIATIONAL = "The model is associational and not a causal explanation."
-SCOPES: dict[type, Scope] = {
-    image.Image: Scope(
-        modality="image",
-        representation="decoded_resized_rgb_pixels",
-        policy="built-in bounded RGB decoder",
-        limitations=(
-            (
-                "This is a pixel baseline, not object detection, semantic "
-                "segmentation, or validated saliency."
-            ),
-            ASSOCIATIONAL,
-        ),
-    ),
-    audio.Audio: Scope(
-        modality="audio",
-        representation="bounded_decoded_wav_signal_statistics",
-        policy="built-in WAV decoder; other codecs are rejected",
-        limitations=(
-            (
-                "This representation does not provide transcript, "
-                "speaker, or semantic event understanding."
-            ),
-            ASSOCIATIONAL,
-        ),
-    ),
-    graph.Graph: Scope(
-        modality="graph",
-        representation="declared_inductive_node_features",
-        policy="caller-declared graph nodes and features",
-        limitations=(
-            (
-                "Edges are retained for evidence but are not model "
-                "inputs; this is not GNN or topology attribution support."
-            ),
-            ASSOCIATIONAL,
-        ),
-    ),
-    geospatial.Geospatial: Scope(
-        modality="geospatial",
-        representation="declared_crs_geometry_features",
-        policy="caller-declared geometries and CRS",
-        limitations=(
-            (
-                "This is a bounded geometry baseline, not a geospatial "
-                "foundation model or spatial causal analysis."
-            ),
-            "CRS and spatial split policy remain domain responsibilities.",
-        ),
-    ),
-}
-"""The capability of each exact built-in adapter type whose scope is fixed."""
 
 
-def invariant(
-    adapter: prepared.Preparer,
-) -> Scope | None:
-    """Returns the capability of an adapter whose scope never varies.
+class Boundary(abc.ABC):
+    """The bounded claim of one exact built-in preparer type.
 
-    Args:
-        adapter: The adapter to describe.
+    Each subclass names the exact preparer types it covers in `kinds`;
+    `__init_subclass__` registers it under each, and `of` finds the boundary
+    of an adapter by its exact type. A caller-defined subclass of a preparer
+    can change validation, splitting, feature construction or decoder
+    semantics, so it has no boundary.
 
-    Returns:
-        The capability for a document, text, image, audio, graph or
-        geospatial adapter of an exact built-in type, or None for any
-        other type.
+    Attributes:
+        kinds: The exact preparer types the boundary covers.
+        registry: Every registered boundary by exact preparer type.
+        adapter: The adapter the boundary describes.
     """
-    adapter_type = type(adapter)
-    if adapter_type in {
-        document.Document,
-        document.Plaintext,
-    }:
+
+    kinds: ClassVar[tuple[type, ...]] = ()
+    registry: ClassVar[dict[type, type[Boundary]]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers the subclass under each of its exact preparer types.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        for kind in cls.kinds:
+            Boundary.registry[kind] = cls
+
+    def __init__(self, adapter: prepared.Preparer) -> None:
+        """Describes one adapter.
+
+        Args:
+            adapter: The adapter to describe.
+        """
+        self.adapter = adapter
+
+    @classmethod
+    def of(cls, adapter: object) -> Boundary:
+        """Returns the boundary of one built-in adapter.
+
+        Exact built-in types are required. A caller-defined subclass is
+        rejected by this production-oriented boundary; such adapters remain
+        usable through `project.Modality`.
+
+        Args:
+            adapter: The adapter to describe.
+
+        Returns:
+            The boundary of the adapter's exact type.
+
+        Raises:
+            KindError: If ``adapter`` is not a ``Preparer``.
+            UnsupportedError: If its exact type is not allowlisted.
+        """
+        if not isinstance(adapter, prepared.Preparer):
+            logger.debug("refused an adapter that is not a Preparer")
+            raise errors.KindError("adapter must be a Preparer")
+        kind = type(adapter)
+        found = cls.registry.get(kind)
+        if found is None:
+            logger.debug("refused adapter type %s", kind.__qualname__)
+            raise capabilities.UnsupportedError(
+                "adapter type is not allowlisted for bounded non-tabular "
+                "modelling; exact built-in Preparer types are required",
+                {
+                    "adapter_type": f"{kind.__module__}.{kind.__qualname__}",
+                    "modality": adapter.modality.value,
+                    "supported_boundary": "exact built-in Preparer types",
+                },
+            )
+        return found(adapter)
+
+    @abc.abstractmethod
+    def scope(self) -> Scope:
+        """Returns the explicit capability of the adapter.
+
+        Returns:
+            The bounded representation and claim of the adapter.
+        """
+
+    def conform(self, observed: prepared.Preparer) -> None:
+        """Checks that an observed adapter matches this reference adapter.
+
+        Args:
+            observed: The adapter of later observed samples.
+
+        Raises:
+            KindError: If ``observed`` is not a ``Preparer``.
+            UnsupportedError: If the observed adapter is outside the boundary
+                or has another capability.
+        """
+        reference = self.scope()
+        found = Boundary.of(observed).scope()
+        if found != reference:
+            logger.debug("refused an observed adapter of another capability")
+            raise capabilities.UnsupportedError(
+                "observed adapter must use the same bounded capability",
+                {"reference": reference.encode(), "observed": found.encode()},
+            )
+
+
+class Fixed(Boundary):
+    """A boundary whose capability never varies with the adapter.
+
+    Attributes:
+        capability: The capability of every adapter of the covered types.
+    """
+
+    capability: ClassVar[Scope]
+
+    def scope(self) -> Scope:
+        """Returns the fixed capability.
+
+        Returns:
+            `capability`.
+        """
+        return self.capability
+
+
+class Text(Boundary):
+    """The lexical baseline of text and document preparers."""
+
+    kinds = (document.Document, document.Plaintext)
+
+    def scope(self) -> Scope:
+        """Returns the lexical capability under the adapter's modality.
+
+        Returns:
+            The capability of a document or text adapter.
+        """
         return Scope(
-            modality=adapter.modality.value,
+            modality=self.adapter.modality.value,
             representation="bounded_character_and_token_counts",
             policy="caller-decoded text or document samples",
             limitations=(
@@ -374,96 +367,193 @@ def invariant(
                 ASSOCIATIONAL,
             ),
         )
-    return SCOPES.get(adapter_type)
 
 
-def entitle(
-    adapter: prepared.Preparer,
-) -> Scope:
-    """Returns the explicit capability for one built-in adapter.
+class Pixels(Fixed):
+    """The pixel baseline of the image preparer."""
 
-    Exact built-in types are required. A caller-defined subclass can change
-    validation, splitting, feature construction, or decoder semantics and is
-    therefore rejected by this production-oriented boundary. Such adapters
-    remain usable through `project.Modality`.
-
-    Args:
-        adapter: The adapter to describe.
-
-    Returns:
-        The capability of the adapter's exact type. For video and raster
-        adapters the representation and decoder policy depend on whether a
-        frame decoder or raster decoder is set (decoded statistics) or not
-        (container or raster metadata only).
-
-    Raises:
-        TypeError: If ``adapter`` is not a ``Preparer``.
-        UnsupportedError: If its exact type is not allowlisted.
-    """
-    if not isinstance(adapter, prepared.Preparer):
-        raise errors.KindError("adapter must be a Preparer")
-    adapter_type = type(adapter)
-    if adapter_type is video.Footage:
-        return qualify(cast("video.Footage", adapter))
-    if adapter_type is raster.Imagery:
-        return delimit(cast("raster.Imagery", adapter))
-    scope = invariant(adapter)
-    if scope is not None:
-        return scope
-    raise capabilities.UnsupportedError(
-        "adapter type is not allowlisted for bounded non-tabular modelling; "
-        "exact built-in Preparer types are required",
-        {
-            "adapter_type": (
-                f"{adapter_type.__module__}.{adapter_type.__qualname__}"
+    kinds = (image.Image,)
+    capability = Scope(
+        modality="image",
+        representation="decoded_resized_rgb_pixels",
+        policy="built-in bounded RGB decoder",
+        limitations=(
+            (
+                "This is a pixel baseline, not object detection, semantic "
+                "segmentation, or validated saliency."
             ),
-            "modality": adapter.modality.value,
-            "supported_boundary": "exact built-in Preparer types",
-        },
+            ASSOCIATIONAL,
+        ),
     )
 
 
-def conform(
-    adapter: prepared.Preparer,
-    observed_adapter: prepared.Preparer,
-    capability: Scope,
-) -> None:
-    """Checks that an observed adapter matches the reference adapter.
+class Signal(Fixed):
+    """The signal statistics of the audio preparer."""
 
-    Args:
-        adapter: The reference adapter holding the training samples.
-        observed_adapter: The adapter of later observed samples.
-        capability: The capability of the reference adapter.
+    kinds = (audio.Audio,)
+    capability = Scope(
+        modality="audio",
+        representation="bounded_decoded_wav_signal_statistics",
+        policy="built-in WAV decoder; other codecs are rejected",
+        limitations=(
+            (
+                "This representation does not provide transcript, "
+                "speaker, or semantic event understanding."
+            ),
+            ASSOCIATIONAL,
+        ),
+    )
 
-    Raises:
-        UnsupportedError: If the observed adapter has another
-            capability or, for video and raster adapters, another decoder
-            object.
+
+class Nodes(Fixed):
+    """The inductive node features of the graph preparer."""
+
+    kinds = (graph.Graph,)
+    capability = Scope(
+        modality="graph",
+        representation="declared_inductive_node_features",
+        policy="caller-declared graph nodes and features",
+        limitations=(
+            (
+                "Edges are retained for evidence but are not model "
+                "inputs; this is not GNN or topology attribution support."
+            ),
+            ASSOCIATIONAL,
+        ),
+    )
+
+
+class Geometry(Fixed):
+    """The geometry baseline of the geospatial preparer."""
+
+    kinds = (geospatial.Geospatial,)
+    capability = Scope(
+        modality="geospatial",
+        representation="declared_crs_geometry_features",
+        policy="caller-declared geometries and CRS",
+        limitations=(
+            (
+                "This is a bounded geometry baseline, not a geospatial "
+                "foundation model or spatial causal analysis."
+            ),
+            "CRS and spatial split policy remain domain responsibilities.",
+        ),
+    )
+
+
+class Decoded(Boundary):
+    """A boundary whose capability depends on a caller-owned decoder.
+
+    Attributes:
+        sharing: Why a reference and an observed adapter must share the
+            decoder object.
     """
-    observed_capability = entitle(observed_adapter)
-    if observed_capability != capability:
-        raise capabilities.UnsupportedError(
-            "observed adapter must use the same bounded capability",
-            {
-                "reference": capability.encode(),
-                "observed": observed_capability.encode(),
-            },
+
+    sharing: ClassVar[str]
+
+    def conform(self, observed: prepared.Preparer) -> None:
+        """Also checks that both adapters share one decoder object.
+
+        Args:
+            observed: The adapter of later observed samples.
+
+        Raises:
+            KindError: If ``observed`` is not a ``Preparer``.
+            UnsupportedError: If the observed adapter has another capability
+                or another decoder object.
+        """
+        super().conform(observed)
+        decoder = cast("video.Footage | raster.Imagery", self.adapter).decoder
+        if (
+            decoder
+            is not cast("video.Footage | raster.Imagery", observed).decoder
+        ):
+            logger.debug("refused an observed adapter with another decoder")
+            raise capabilities.UnsupportedError(
+                self.sharing, {"modality": self.adapter.modality.value}
+            )
+
+
+class Frames(Decoded):
+    """The video preparer: frame statistics or container metadata."""
+
+    kinds = (video.Footage,)
+    sharing = (
+        "reference and observed video adapters must share the "
+        "same frame decoder object"
+    )
+
+    def scope(self) -> Scope:
+        """Returns the capability of the video adapter.
+
+        Returns:
+            A scope that depends on whether a frame decoder is set.
+        """
+        decoded = cast("video.Footage", self.adapter).decoder is not None
+        return Scope(
+            modality="video",
+            representation=(
+                "bounded_decoded_frame_statistics"
+                if decoded
+                else "bounded_container_metadata"
+            ),
+            policy=(
+                "caller-owned bounded frame decoder"
+                if decoded
+                else "probed container metadata; no frame decoder"
+            ),
+            limitations=(
+                (
+                    "Metadata-only video does not claim visual modelling; a "
+                    "frame decoder is required for frame evidence."
+                ),
+                (
+                    "This is not audio-video understanding, motion "
+                    "recognition, or temporal event localization."
+                ),
+            ),
         )
-    if isinstance(adapter, video.Footage) and (
-        adapter.decoder is not cast("video.Footage", observed_adapter).decoder
-    ):
-        raise capabilities.UnsupportedError(
-            "reference and observed video adapters must share the "
-            "same frame decoder object",
-            {"modality": capability.modality},
-        )
-    if isinstance(adapter, raster.Imagery) and (
-        adapter.decoder is not cast("raster.Imagery", observed_adapter).decoder
-    ):
-        raise capabilities.UnsupportedError(
-            "reference and observed raster adapters must share the "
-            "same decoder object",
-            {"modality": capability.modality},
+
+
+class Raster(Decoded):
+    """The raster preparer: decoded pixel summaries or raster metadata."""
+
+    kinds = (raster.Imagery,)
+    sharing = (
+        "reference and observed raster adapters must share the "
+        "same decoder object"
+    )
+
+    def scope(self) -> Scope:
+        """Returns the capability of the raster adapter.
+
+        Returns:
+            A scope that depends on whether a raster decoder is set.
+        """
+        adapter = cast("raster.Imagery", self.adapter)
+        decoded = adapter.decoder is not None
+        return Scope(
+            modality="raster",
+            representation=(
+                "bounded_decoded_pixel_summary"
+                if decoded
+                else "bounded_raster_metadata"
+            ),
+            policy=(
+                f"caller-owned raster decoder {adapter.codec}"
+                if decoded
+                else "metadata-only raster representation"
+            ),
+            limitations=(
+                (
+                    "Metadata-only rasters do not claim pixel modelling; a "
+                    "decoder is required for pixel evidence."
+                ),
+                (
+                    "This is not raster foundation-model, reprojection, or "
+                    "spatial causal support."
+                ),
+            ),
         )
 
 
@@ -523,7 +613,8 @@ class Modeler:
                 the seed has the wrong type.
             InputError: If the signing key is empty.
         """
-        self.capability = entitle(adapter)
+        boundary = Boundary.of(adapter)
+        self.capability = boundary.scope()
         self.modality = project.Modality(
             adapter,
             key,
@@ -533,7 +624,7 @@ class Modeler:
             manifest=manifest,
         )
         if observed is not None:
-            conform(adapter, observed, self.capability)
+            boundary.conform(observed)
         self.adapter = adapter
         self.key = key
         self.directory = Path(directory)
@@ -593,8 +684,8 @@ class Modeler:
 __all__ = [
     "NON_TABULAR_MODEL_DIRECTORY",
     "NON_TABULAR_MODEL_FAMILY",
+    "Boundary",
     "Modeler",
     "Predictor",
     "Scope",
-    "entitle",
 ]

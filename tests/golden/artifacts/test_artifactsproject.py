@@ -2,16 +2,16 @@
 
 The session fixture `trained` (conftest.py) runs one project whose only
 candidates are logistic regression and the dummy baseline. These goldens
-pin `scmle.api.project`, `scmle.api.predict`, `scmle.artifacts.results.Run`,
+pin `scmle.api.project`, `scmle.artifacts.bundle.Bundle.load`, `scmle.artifacts.results.Run`,
 `scmle.artifacts.report` and `scmle.artifacts.reproducibility.Facts.read`.
 """
 
 import pandas
 
-import scmle.api.predict
 import scmle.api.project
 from scmle.artifacts import report
 from scmle.artifacts import reproducibility
+import scmle.artifacts.bundle
 from tests import support
 
 # Fields stamped with the wall clock or measured in seconds.
@@ -72,12 +72,13 @@ class TestProject:
         golden.check(
             "projectdefinition",
             {
-                "describe": scmle.api.project.describe(
-                    definition, trained.frame
-                ),
-                "configure": scmle.api.project.configure(
-                    definition, trained.frame
-                ),
+                "describe": definition.describe(trained.frame),
+                "configure": scmle.api.project.Project(
+                    trained.frame,
+                    "y",
+                    identifiers=["id"],
+                    seed=0,
+                ).configure(trained.frame),
                 "plan": trained.plan,
                 "recommendations": trained.project.recommendations(),
             },
@@ -199,26 +200,26 @@ class TestProject:
 class TestPredict:
     def test_predict(self, golden, trained):
         rows = trained.frame.drop(columns="y").head(8)
-        model = scmle.api.predict.load(trained.saved, trusted=True)
+        model = scmle.artifacts.bundle.Bundle.load(trained.saved, trusted=True)
         golden.check(
             "projectpredict",
             {
                 "info": model.info,
                 "schema": model.schema,
-                "predict": scmle.api.predict.predict(
-                    trained.saved, rows, trusted=True
-                ),
-                "score": scmle.api.predict.score(
-                    trained.saved, rows, trusted=True
-                ),
+                "predict": scmle.artifacts.bundle.Bundle.load(
+                    trained.saved, trusted=True
+                ).predict(rows),
+                "score": scmle.artifacts.bundle.Bundle.load(
+                    trained.saved, trusted=True
+                ).score(rows),
                 "untrusted": golden.outcome(
-                    scmle.api.predict.load, trained.saved
+                    scmle.artifacts.bundle.Bundle.load, trained.saved
                 ),
                 "missing": golden.outcome(
-                    scmle.api.predict.predict,
-                    trained.saved,
+                    scmle.artifacts.bundle.Bundle.load(
+                        trained.saved, trusted=True
+                    ).predict,
                     pandas.DataFrame({"a": [1.0]}),
-                    trusted=True,
                 ),
             },
             masked=(

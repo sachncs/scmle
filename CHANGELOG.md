@@ -12,6 +12,24 @@ marked `Breaking:` and listed first in their group.
 
 ### Breaking changes
 
+* **`scmle.api` has no module-level functions.** `scmle.api.predict` is
+  removed: load with `scmle.artifacts.bundle.Bundle.load(...)` and call
+  `predict` or `score` on the bundle. Clustering is
+  `clustering.Segmentation.fit` and `Segmentation.evaluate`. The
+  parameter-estimation declaration is `estimation.Declaration` (`encode`,
+  `load`, `rebuild`, `decode`, `refuse`), a run's stored one is
+  `estimation.Envelope` (`unwrap`, `restore`, `fingerprint`), the estimate is
+  `estimation.Track` (`of`, `estimate`, `screen`, `locate`, `trace`) and its
+  binding into a run is `estimation.Binding.persist`. The non-tabular
+  capability is `non_tabular.Boundary.of(adapter).scope()` (one subclass per
+  built-in preparer) in place of `entitle`, `qualify`, `delimit`,
+  `invariant` and `conform`. `curator.emplace` and `curator.conform` are
+  `Curator` static methods and `Curator.verify` checks its own artifact;
+  `project.Curator` is gone (import `scmle.api.curator.Curator`);
+  `project.describe` is `Definition.describe` and `project.configure` is
+  `Project.configure`; `sequential.tabulate` is `Estimation.tabulate`.
+  `Segmentation`, `Scope` and `Predictor` take keyword arguments only.
+
 * **Stored records are read only at their current version.** Every
   stored-format migration and old-layout reader is removed: the record
   migrations (`records.Migration`, `records.History`, `records.Nested`, each

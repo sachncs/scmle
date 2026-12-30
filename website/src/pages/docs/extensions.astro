@@ -157,7 +157,7 @@ if __name__ == "__main__":
   <h2>Curate without modelling</h2>
   <p>Not every useful dataset is labelled, supervised, or ready for a classifier. Use <code>Curator</code> when the immediate job is to understand the raw snapshot. It writes an atomic, signed curation record and dataset card, accepts empty and unlabeled snapshots, and never invents labels, features, metrics, or a model. Save this as <code>curate.py</code> and run <code>python curate.py</code>.</p>
   <pre><code class="language-python">{`from pointcloud import PointCloudAdapter, scans
-from scmle.api.project import Curator
+from scmle.api.curator import Curator
 
 if __name__ == "__main__":
     curation = Curator(
@@ -173,7 +173,7 @@ if __name__ == "__main__":
 import json
 
 from scmle.pipeline.kinds.dossier import Extension
-from scmle.api.project import Curator
+from scmle.api.curator import Curator
 from scmle.contracts import modalities
 from scmle.data.modalities.curation import Curation
 

@@ -24,7 +24,6 @@ import pytest
 from sklearn import naive_bayes
 import support
 
-import scmle.api.predict
 import scmle.artifacts.bundle
 from scmle.contracts import errors
 from scmle.contracts import experiments
@@ -339,10 +338,10 @@ def test_concurrent_load_model_and_predict(trained, tmp_path):
     want = trained.bundle.predict(data)
 
     def work(index):
-        model = scmle.api.predict.load(directory, trusted=True)
-        return model.predict(data), scmle.api.predict.predict(
-            directory, data, trusted=True
-        )
+        model = scmle.artifacts.bundle.Bundle.load(directory, trusted=True)
+        return model.predict(data), scmle.artifacts.bundle.Bundle.load(
+            directory, trusted=True
+        ).predict(data)
 
     outcomes, failures = run_together(4, work)
 
