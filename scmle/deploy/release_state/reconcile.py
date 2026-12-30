@@ -151,6 +151,80 @@ class Registry(promotion.Promotion, rollback.Rollback):
                 )
         return findings
 
+    def crown(
+        self, model: str, recorded: dict[str, Any] | None
+    ) -> list[status.Finding]:
+        """Checks that the champion alias names the confirmed version.
+
+        Args:
+            model: Model name.
+            recorded: What the registry records as running in production, or
+                None when it records nothing.
+
+        Returns:
+            An `alias_not_deployed` finding when the champion alias points at
+            a version the runtime has not confirmed, else nothing.
+        """
+        champion = self.store.aliases(model).get(registry.CHAMPION)
+        expected = None if recorded is None else recorded["version"]
+        if champion is None or champion == expected:
+            return []
+        return [
+            status.Finding(
+                kind="alias_not_deployed",
+                detail=(
+                    f"the champion alias points at v{champion}, which "
+                    f"the runtime has not confirmed (confirmed: "
+                    f"{expected})"
+                ),
+            )
+        ]
+
+    def journal(
+        self, model: str, environment: str, recorded: dict[str, Any] | None
+    ) -> list[status.Finding]:
+        """Checks that the ledger's last confirmed event matches the registry.
+
+        Args:
+            model: Model name.
+            environment: Environment name.
+            recorded: What the registry records as running there, or None when
+                it records nothing.
+
+        Returns:
+            A `ledger_missing` or `ledger_disagrees` finding, or nothing when
+            there is no ledger or it agrees.
+        """
+        if self.ledger is None:
+            return []
+        event = self.recall(model, environment)
+        if event is None and recorded is not None:
+            return [
+                status.Finding(
+                    kind="ledger_missing",
+                    detail="the ledger has no confirmed deployment event",
+                )
+            ]
+        if event is not None and (
+            recorded is None
+            or (event["version"], event["revision"], event["image_digest"])
+            != (
+                recorded["version"],
+                recorded["revision"],
+                recorded["image_digest"],
+            )
+        ):
+            return [
+                status.Finding(
+                    kind="ledger_disagrees",
+                    detail=(
+                        f"the ledger's last event is v{event['version']} "
+                        f"{event['revision']}"
+                    ),
+                )
+            ]
+        return []
+
     def reconcile(
         self,
         model: str,
@@ -195,46 +269,8 @@ class Registry(promotion.Promotion, rollback.Rollback):
                 )
             )
         if environment == status.PRODUCTION_ENVIRONMENT:
-            champion = self.store.aliases(model).get(registry.CHAMPION)
-            expected = None if recorded is None else recorded["version"]
-            if champion is not None and champion != expected:
-                findings.append(
-                    status.Finding(
-                        kind="alias_not_deployed",
-                        detail=(
-                            f"the champion alias points at v{champion}, which "
-                            f"the runtime has not confirmed (confirmed: "
-                            f"{expected})"
-                        ),
-                    )
-                )
-        event = self.recall(model, environment)
-        if self.ledger is not None:
-            if event is None and recorded is not None:
-                findings.append(
-                    status.Finding(
-                        kind="ledger_missing",
-                        detail="the ledger has no confirmed deployment event",
-                    )
-                )
-            elif event is not None and (
-                recorded is None
-                or (event["version"], event["revision"], event["image_digest"])
-                != (
-                    recorded["version"],
-                    recorded["revision"],
-                    recorded["image_digest"],
-                )
-            ):
-                findings.append(
-                    status.Finding(
-                        kind="ledger_disagrees",
-                        detail=(
-                            f"the ledger's last event is v{event['version']} "
-                            f"{event['revision']}"
-                        ),
-                    )
-                )
+            findings.extend(self.crown(model, recorded))
+        findings.extend(self.journal(model, environment, recorded))
         logger.info(
             "reconciled %s in %s: %d findings",
             model,
