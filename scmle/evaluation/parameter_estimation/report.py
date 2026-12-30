@@ -103,6 +103,21 @@ class Estimation(Envelope):
         if not numpy.allclose(covariance, covariance.T, rtol=1e-10, atol=1e-12):
             raise errors.InputError("covariance must be symmetric")
 
+    def announce(self) -> None:
+        """Logs each estimated parameter with its interval and p-value."""
+        level = self.policy.confidence
+        for item in self.parameters:
+            logger.info(
+                "%s %s = %.6g, %g%% interval [%.6g, %.6g], p = %.3g",
+                self.estimand.name,
+                item.name,
+                item.estimate,
+                100 * level,
+                item.interval[0],
+                item.interval[1],
+                item.p_value,
+            )
+
     def encode(self) -> dict[str, Any]:
         """Returns a JSON-compatible estimation report.
 

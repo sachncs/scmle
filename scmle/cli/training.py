@@ -276,8 +276,8 @@ class Builder(command.Command):
             command line are used unless the config file sets that section.
         """
         return project.Project(
-            args.data,
-            args.target[0] if len(args.target) == 1 else args.target,
+            data=args.data,
+            target=args.target[0] if len(args.target) == 1 else args.target,
             modality=args.modality,
             task=args.task,
             metric=args.metric,
@@ -398,7 +398,7 @@ class Run(Builder):
         result = self.scaffold(args).run()
         logger.info("%s", result.summary())
         if result.estimation is not None:
-            Estimation.announce(result.estimation)
+            result.estimation.announce()
         logger.info("artifacts: %s", result.directory)
         return command.EXIT_OK
 
@@ -429,26 +429,6 @@ class Estimation(command.Command):
             "parameter_estimation_refusal.json with why, is written",
         )
 
-    @staticmethod
-    def announce(found: parameter_estimation.Estimation) -> None:
-        """Logs each estimated parameter with its interval.
-
-        Args:
-            found: The verified estimation report.
-        """
-        level = found.policy.confidence
-        for item in found.parameters:
-            logger.info(
-                "%s %s = %.6g, %g%% interval [%.6g, %.6g], p = %.3g",
-                found.estimand.name,
-                item.name,
-                item.estimate,
-                100 * level,
-                item.interval[0],
-                item.interval[1],
-                item.p_value,
-            )
-
     def execute(self, args: argparse.Namespace) -> int:
         """Writes the estimate and logs each parameter with its interval.
 
@@ -466,8 +446,8 @@ class Estimation(command.Command):
         estimand = cast("parameter_estimation.Estimand", loaded.estimand)
         policy = loaded.policy
         declared = project.Project(
-            args.data,
-            estimand.outcome,
+            data=args.data,
+            target=estimand.outcome,
             treatment=args.treatment,
             estimand=estimand,
             policy=policy,
@@ -481,7 +461,7 @@ class Estimation(command.Command):
                 f"parameter estimation refused: {error}",
                 {"record": str(folder / estimation.REFUSAL)},
             ) from error
-        self.announce(found)
+        found.announce()
         logger.info("estimate: %s", folder / estimation.REPORT)
         return command.EXIT_OK
 
