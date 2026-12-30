@@ -245,7 +245,7 @@ class Report:
         if gate is None:
             gate = cls.authority().status
         result = reconciliation.Reconciliation.reconcile(items, tolerance, gate)
-        logger.info(
+        logger.debug(
             "reconciled %d quantities of %s, %d unreconciled",
             len(items),
             base,
