@@ -9,13 +9,14 @@ and purging rows that are already purged change nothing.
 """
 
 import abc
-from collections.abc import Iterable
 import dataclasses
 import hashlib
 import io
+import logging
 import os
 import pathlib
 import shutil
+from typing import Any
 from typing import ClassVar
 from typing import Self
 
@@ -35,8 +36,10 @@ from scmle.governance import registry
 import scmle.pipeline.orchestrator
 from scmle.storage import stores
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Order:
     """Who asked for an erasure and with what authority.
 
@@ -50,61 +53,109 @@ class Order:
     reason: str
     key: bytes
 
+    @staticmethod
+    def text(value: object, name: str) -> str:
+        """Checks a required text field of a request.
 
-def fingerprint(value: object) -> str:
-    """Hashes a value as text, so a subject's identifiers are never stored.
+        Args:
+            value: The field's value.
+            name: Its name, for the error.
 
-    Args:
-        value: An identifier as given or as read from a table.
+        Returns:
+            The stripped text.
 
-    Returns:
-        The hex SHA-256 of `str(value)`.
-    """
-    return hashlib.sha256(str(value).encode("utf-8")).hexdigest()
-
-
-def inventory(path: pathlib.Path) -> records.Layout:
-    """Measures a file or a directory tree before it is erased.
-
-    Args:
-        path: The file or directory.
-
-    Returns:
-        `files`, `bytes` and `sha256`: for a file its own digest; for a
-        directory a digest over each file's relative path and digest, in
-        sorted order. A missing path measures as zero files.
-    """
-    if path.is_file():
-        return {
-            "files": 1,
-            "bytes": path.stat().st_size,
-            "sha256": tabular.Location.parse(path).digest(),
-        }
-    digest = hashlib.sha256()
-    count = size = 0
-    if path.is_dir():
-        for found in sorted(p for p in path.rglob("*") if p.is_file()):
-            relative = found.relative_to(path).as_posix()
-            line = f"{relative}\0{tabular.Location.parse(found).digest()}\n"
-            digest.update(line.encode("utf-8"))
-            count += 1
-            size += found.stat().st_size
-    return {"files": count, "bytes": size, "sha256": digest.hexdigest()}
+        Raises:
+            InputError: If it is not text or is blank.
+        """
+        if not isinstance(value, str) or not value.strip():
+            logger.debug("refused a blank request field: %s", name)
+            raise errors.InputError(f"{name} must be non-empty text")
+        return value.strip()
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Step(abc.ABC):
     """One idempotent action of an erasure plan.
 
+    Each subclass registers itself under its `action`, so a stored plan
+    names the class that rebuilds each step.
+
     Attributes:
         action: The name a stored plan gives the step's class.
+        kinds: Every step class by its action.
         target: The absolute path the step acts on.
         evidence: What the target held when the step was planned.
     """
 
     action: ClassVar[str]
+    kinds: ClassVar[dict[str, type["Step"]]] = {}
     target: str
     evidence: records.Layout = dataclasses.field(default_factory=dict)
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a step class under its action.
+
+        Args:
+            **kwargs: Passed on to the parent hook.
+        """
+        object.__init_subclass__(**kwargs)
+        Step.kinds[cls.action] = cls
+
+    @staticmethod
+    def inventory(path: pathlib.Path) -> records.Layout:
+        """Measures a file or a directory tree before it is erased.
+
+        Args:
+            path: The file or directory.
+
+        Returns:
+            `files`, `bytes` and `sha256`: for a file its own digest; for a
+            directory a digest over each file's relative path and digest, in
+            sorted order. A missing path measures as zero files.
+        """
+        if path.is_file():
+            return {
+                "files": 1,
+                "bytes": path.stat().st_size,
+                "sha256": tabular.Location.parse(path).digest(),
+            }
+        digest = hashlib.sha256()
+        count = size = 0
+        if path.is_dir():
+            for found in sorted(p for p in path.rglob("*") if p.is_file()):
+                relative = found.relative_to(path).as_posix()
+                line = f"{relative}\0{tabular.Location.parse(found).digest()}\n"
+                digest.update(line.encode("utf-8"))
+                count += 1
+                size += found.stat().st_size
+        return {"files": count, "bytes": size, "sha256": digest.hexdigest()}
+
+    @classmethod
+    def of(cls, path: pathlib.Path, **fields: Any) -> Self:
+        """Plans the step on a path, measuring the path first.
+
+        Args:
+            path: The file or directory.
+            **fields: The step's own further fields.
+
+        Returns:
+            The step, with the path's `inventory` as its evidence.
+        """
+        return cls(
+            target=str(path.resolve()), evidence=cls.inventory(path), **fields
+        )
+
+    def encloses(self, path: pathlib.Path) -> bool:
+        """Says whether carrying the step out removes a path.
+
+        Args:
+            path: A path that must survive the erasure.
+
+        Returns:
+            False: only a removal takes anything away.
+        """
+        del path
+        return False
 
     @abc.abstractmethod
     def perform(self, order: Order) -> records.Layout:
@@ -125,8 +176,8 @@ class Step(abc.ABC):
         """
         return {"action": self.action, **dataclasses.asdict(self)}
 
-    @staticmethod
-    def load(stored: records.Layout) -> "Step":
+    @classmethod
+    def decode(cls, stored: records.Layout) -> "Step":
         """Rebuilds a step from its stored form.
 
         Args:
@@ -140,29 +191,28 @@ class Step(abc.ABC):
         """
         fields = dict(stored)
         action = fields.pop("action", None)
-        for kind in Step.__subclasses__():
-            if kind.action == action:
-                return kind(**fields)
-        raise errors.ArtifactError(f"unknown erasure step '{action}'")
+        kind = cls.kinds.get(action) if isinstance(action, str) else None
+        if kind is None:
+            raise errors.ArtifactError(f"unknown erasure step '{action}'")
+        return kind(**fields)
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Removal(Step):
     """Deletes a file or a directory tree."""
 
     action: ClassVar[str] = "remove"
 
-    @classmethod
-    def of(cls, path: pathlib.Path) -> Self:
-        """Plans the removal of a path, measuring it first.
+    def encloses(self, path: pathlib.Path) -> bool:
+        """Says whether removing the target takes a path with it.
 
         Args:
-            path: The file or directory.
+            path: A path that must survive the erasure.
 
         Returns:
-            The step.
+            Whether the path lies inside the target.
         """
-        return cls(str(path.resolve()), inventory(path))
+        return path.is_relative_to(self.target)
 
     def perform(self, order: Order) -> records.Layout:  # noqa: ARG002 -- Step.perform interface
         """Deletes the target; a target already gone is not an error.
@@ -185,23 +235,11 @@ class Removal(Step):
         return {"removed": False}
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Custody(Step):
     """Keeps a record the law requires; the receipt lists its digest."""
 
     action: ClassVar[str] = "keep"
-
-    @classmethod
-    def of(cls, path: pathlib.Path) -> Self:
-        """Plans keeping a path, measuring it.
-
-        Args:
-            path: The file or directory kept.
-
-        Returns:
-            The step.
-        """
-        return cls(str(path.resolve()), inventory(path))
 
     def perform(self, order: Order) -> records.Layout:  # noqa: ARG002 -- Step.perform interface
         """Checks the record is still there.
@@ -215,7 +253,7 @@ class Custody(Step):
         return {"kept": pathlib.Path(self.target).exists()}
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Mark(Step):
     """Retires a model: its bundle is refused and its registry state moves.
 
@@ -271,12 +309,27 @@ class Mark(Step):
 class Table:
     """A source file read and written as text, so it round-trips.
 
+    The base class reads CSV; each subclass registers itself as a further
+    format.
+
     Attributes:
         suffixes: The file suffixes this format reads.
+        separator: The field separator of a delimited format.
+        formats: The registered formats besides CSV.
     """
 
     suffixes: ClassVar[tuple[str, ...]] = (".csv",)
     separator: ClassVar[str] = ","
+    formats: ClassVar[list[type["Table"]]] = []
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a format.
+
+        Args:
+            **kwargs: Passed on to the parent hook.
+        """
+        super().__init_subclass__(**kwargs)
+        Table.formats.append(cls)
 
     def read(self, path: pathlib.Path) -> pandas.DataFrame:
         """Reads every cell as text, keeping empty cells empty.
@@ -303,8 +356,8 @@ class Table:
         text = frame.to_csv(index=False, sep=self.separator)
         return text.encode("utf-8")
 
-    @staticmethod
-    def find(path: pathlib.Path) -> "Table":
+    @classmethod
+    def find(cls, path: pathlib.Path) -> "Table":
         """Returns the format of a file by its suffix.
 
         Args:
@@ -316,10 +369,10 @@ class Table:
         Raises:
             InputError: If no format reads the suffix.
         """
-        formats: Iterable[Table] = (Table(), Tabs(), Columns(), Lines())
-        for found in formats:
-            if path.name.lower().endswith(found.suffixes):
-                return found
+        for kind in (Table, *cls.formats):
+            if path.name.lower().endswith(kind.suffixes):
+                return kind()
+        logger.debug("refused a source of unknown format: %s", path.suffix)
         raise errors.InputError(
             f"cannot rewrite {path.name}: a subject is purged from CSV, TSV, "
             "Parquet or JSON Lines files"
@@ -392,32 +445,7 @@ class Lines(Table):
         return (text or "").encode("utf-8")
 
 
-def matches(
-    frame: pandas.DataFrame, column: str, hashes: Iterable[str]
-) -> "pandas.Series[bool]":
-    """Flags the rows whose `column` value hashes to one of `hashes`.
-
-    Args:
-        frame: The table.
-        column: The identifying column.
-        hashes: `fingerprint`s of the subject's identifiers.
-
-    Returns:
-        A boolean Series aligned with `frame`.
-
-    Raises:
-        InputError: If the column is missing.
-    """
-    if column not in frame.columns:
-        raise errors.InputError(
-            f"the source has no column '{column}'; columns: "
-            f"{list(frame.columns)[:20]}"
-        )
-    wanted = frozenset(hashes)
-    return frame[column].astype(str).map(fingerprint).isin(wanted)
-
-
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Purge(Step):
     """Removes a subject's rows from a source file, rewriting it atomically.
 
@@ -431,6 +459,39 @@ class Purge(Step):
     column: str = ""
     hashes: tuple[str, ...] = ()
 
+    @staticmethod
+    def fingerprint(value: object) -> str:
+        """Hashes a value as text, so a subject's identifiers are never stored.
+
+        Args:
+            value: An identifier as given or as read from a table.
+
+        Returns:
+            The hex SHA-256 of `str(value)`.
+        """
+        return hashlib.sha256(str(value).encode("utf-8")).hexdigest()
+
+    def matches(self, frame: pandas.DataFrame) -> "pandas.Series[bool]":
+        """Flags the rows whose `column` value hashes to one of `hashes`.
+
+        Args:
+            frame: The table.
+
+        Returns:
+            A boolean Series aligned with `frame`.
+
+        Raises:
+            InputError: If the column is missing.
+        """
+        if self.column not in frame.columns:
+            logger.debug("refused a source without the identifying column")
+            raise errors.InputError(
+                f"the source has no column '{self.column}'; columns: "
+                f"{list(frame.columns)[:20]}"
+            )
+        wanted = frozenset(self.hashes)
+        return frame[self.column].astype(str).map(self.fingerprint).isin(wanted)
+
     def perform(self, order: Order) -> records.Layout:  # noqa: ARG002 -- Step.perform interface
         """Rewrites the source without the subject's rows.
 
@@ -443,17 +504,18 @@ class Purge(Step):
         path = pathlib.Path(self.target)
         table = Table.find(path)
         frame = table.read(path)
-        flagged = matches(frame, self.column, self.hashes)
+        flagged = self.matches(frame)
         removed = int(flagged.sum())
         if removed:
             durability.disk.write(path, table.write(frame[~flagged]))
+        logger.debug("purged %d rows from %s", removed, path.name)
         return {
             "rows": removed,
             "sha256": tabular.Location.parse(path).digest(),
         }
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Retraining(Step):
     """Trains a run's configuration again on its purged source.
 
@@ -482,7 +544,7 @@ class Retraining(Step):
         return {"run": os.fspath(result.directory)}
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Unlisting(Step):
     """Deletes a run's rows from the tracking database beside it.
 

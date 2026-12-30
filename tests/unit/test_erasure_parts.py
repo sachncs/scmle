@@ -38,7 +38,7 @@ def test_a_receipt_verifies_only_unchanged_and_under_its_key(tmp_path):
     assert read.verify(KEY)
     assert not read.verify("another-key")
     assert not receipt().verify(KEY)
-    assert not erasure.Receipt.load(
+    assert not erasure.Receipt.decode(
         {**signed.encode(), "reason": "changed"}
     ).verify(KEY)
     assert read.tally() == {"remove": 1}
@@ -46,7 +46,7 @@ def test_a_receipt_verifies_only_unchanged_and_under_its_key(tmp_path):
 
 def test_a_receipt_of_another_format_is_refused(tmp_path):
     with pytest.raises(errors.ArtifactError, match="format 2"):
-        erasure.Receipt.load({**receipt().encode(), "format": 2})
+        erasure.Receipt.decode({**receipt().encode(), "format": 2})
     (tmp_path / "bad.json").write_text("[1]", encoding="utf-8")
     with pytest.raises(errors.ArtifactError, match="not an erasure receipt"):
         erasure.Receipt.read(tmp_path / "bad.json")
@@ -66,11 +66,17 @@ def test_the_journal_survives_a_torn_last_line(tmp_path):
 
 
 def test_a_step_round_trips_and_an_unknown_one_is_refused():
-    step = steps.Mark("/b", {"content": "c"}, "/r", "churn", 3)
+    step = steps.Mark(
+        target="/b",
+        evidence={"content": "c"},
+        registry="/r",
+        model="churn",
+        version=3,
+    )
 
-    assert steps.Step.load(step.encode()) == step
+    assert steps.Step.decode(step.encode()) == step
     with pytest.raises(errors.ArtifactError, match="unknown erasure step"):
-        steps.Step.load({"action": "shred", "target": "/x"})
+        steps.Step.decode({"action": "shred", "target": "/x"})
 
 
 def test_a_retirement_mark_refuses_and_a_damaged_one_still_refuses(tmp_path):
@@ -93,9 +99,13 @@ def test_a_purge_removes_exactly_the_subject_rows_once(tmp_path, suffix):
     path = tmp_path / f"data{suffix}"
     path.write_bytes(steps.Table.find(path).write(frame))
     purge = steps.Purge(
-        str(path), {}, "id", (steps.fingerprint("a1"), steps.fingerprint("z"))
+        target=str(path),
+        column="id",
+        hashes=(steps.Purge.fingerprint("a1"), steps.Purge.fingerprint("z")),
     )
-    order = steps.Order("forget-x", "ticket", KEY.encode())
+    order = steps.Order(
+        identifier="forget-x", reason="ticket", key=KEY.encode()
+    )
 
     first = purge.perform(order)
     second = purge.perform(order)
@@ -117,7 +127,7 @@ def test_a_subject_keeps_only_hashes_and_refuses_other_formats(tmp_path):
 
     described = json.dumps(subject.describe())
     assert "P-1" not in described
-    assert subject.hashes == (steps.fingerprint("P-1"),)
+    assert subject.hashes == (steps.Purge.fingerprint("P-1"),)
     with pytest.raises(errors.InputError, match="no column 'name'"):
         erasure.Subject(path, "name", ["P-1"]).identities()
     (tmp_path / "people.xlsx").write_bytes(b"")

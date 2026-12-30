@@ -15,6 +15,7 @@ from collections.abc import Mapping
 import dataclasses
 import hmac
 import json
+import logging
 import pathlib
 from typing import Any
 from typing import Self
@@ -28,8 +29,10 @@ FORMAT = 1
 PLAN = "plan.json"
 JOURNAL = "journal.jsonl"
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Receipt:
     """What an erasure removed, kept, retired and retrained, signed.
 
@@ -114,7 +117,7 @@ class Receipt:
         return {**self.preimage(), "signature": self.signature}
 
     @classmethod
-    def load(cls, stored: Mapping[str, Any]) -> Self:
+    def decode(cls, stored: Mapping[str, Any]) -> Self:
         """Rebuilds a receipt from its stored form.
 
         Args:
@@ -128,6 +131,7 @@ class Receipt:
         """
         fields = dict(stored)
         if fields.get("format") != FORMAT:
+            logger.debug("refused an erasure receipt of another format")
             raise errors.ArtifactError(
                 f"unsupported erasure receipt format {fields.get('format')}"
             )
@@ -169,7 +173,7 @@ class Receipt:
             ) from error
         if not isinstance(stored, dict):
             raise errors.ArtifactError(f"{path} is not an erasure receipt")
-        return cls.load(stored)
+        return cls.decode(stored)
 
 
 class Journal:
@@ -253,3 +257,4 @@ class Journal:
         torn = path.is_file() and not path.read_bytes().endswith(b"\n")
         durability.disk.append(path, ("\n" if torn else "") + line + "\n")
         durability.disk.sync(path)
+        logger.debug("journaled erasure step %d", index)

@@ -16,6 +16,7 @@ receipt (`receipts`). The three kinds differ only in what they plan:
 import abc
 from collections.abc import Iterable
 import hashlib
+import logging
 import os
 import pathlib
 from typing import ClassVar
@@ -24,7 +25,6 @@ from scmle.api.erasure import holdings
 from scmle.api.erasure import receipts
 from scmle.api.erasure import steps
 from scmle.artifacts.bundle import layout
-from scmle.assurance.custody import journal
 from scmle.contracts import errors
 from scmle.contracts import events
 from scmle.contracts import records
@@ -32,26 +32,7 @@ from scmle.contracts import signing
 from scmle.data.readers import tabular
 from scmle.governance import registry
 
-# The tracking database's companion files, removed with it.
-COMPANIONS = ("-wal", "-shm", "-journal")
-
-
-def text(value: object, name: str) -> str:
-    """Checks a required text argument.
-
-    Args:
-        value: The argument.
-        name: Its name, for the error.
-
-    Returns:
-        The stripped text.
-
-    Raises:
-        InputError: If it is not text or is blank.
-    """
-    if not isinstance(value, str) or not value.strip():
-        raise errors.InputError(f"{name} must be non-empty text")
-    return value.strip()
+logger = logging.getLogger(__name__)
 
 
 class Dataset:
@@ -72,7 +53,7 @@ class Dataset:
             InputError: If none is given or one is blank.
         """
         self.digests = tuple(
-            sorted({text(d, "a dataset digest") for d in digests})
+            sorted({steps.Order.text(d, "a dataset digest") for d in digests})
         )
         if not self.digests:
             raise errors.InputError("name the dataset by at least one digest")
@@ -125,6 +106,18 @@ class Dataset:
         """
         return []
 
+    def retraining(self, runs: Iterable[pathlib.Path]) -> list[steps.Step]:
+        """Plans training runs again without what is forgotten.
+
+        Args:
+            runs: The runs trained on the data.
+
+        Returns:
+            No steps for a dataset: forgetting it leaves no data to train on.
+        """
+        del runs
+        return []
+
 
 class Subject(Dataset):
     """One data subject's rows of a source file.
@@ -163,11 +156,15 @@ class Subject(Dataset):
         if not self.source.is_file():
             raise errors.InputError(f"no such data file: {self.source}")
         steps.Table.find(self.source)
-        self.column = text(column, "the identifying column")
-        self.hashes = tuple(sorted({steps.fingerprint(v) for v in values}))
+        self.column = steps.Order.text(column, "the identifying column")
+        self.hashes = tuple(
+            sorted({steps.Purge.fingerprint(v) for v in values})
+        )
         if not self.hashes:
             raise errors.InputError("name at least one identifier to forget")
-        self.digests = tuple(sorted({text(d, "a digest") for d in earlier}))
+        self.digests = tuple(
+            sorted({steps.Order.text(d, "a digest") for d in earlier})
+        )
 
     def describe(self) -> records.Layout:
         """Returns what the receipt says was forgotten.
@@ -192,10 +189,12 @@ class Subject(Dataset):
             InputError: If no row of the source has one of the identifiers.
         """
         table = steps.Table.find(self.source)
-        flagged = steps.matches(
-            table.read(self.source), self.column, self.hashes
+        purge = steps.Purge(
+            target=os.fspath(self.source),
+            column=self.column,
+            hashes=self.hashes,
         )
-        if not flagged.any():
+        if not purge.matches(table.read(self.source)).any():
             raise errors.InputError(
                 f"no row of {self.source.name} has one of the identifiers in "
                 f"'{self.column}'"
@@ -214,12 +213,23 @@ class Subject(Dataset):
             One `Purge`.
         """
         return [
-            steps.Purge(
-                os.fspath(self.source),
-                steps.inventory(self.source),
-                self.column,
-                self.hashes,
+            steps.Purge.of(self.source, column=self.column, hashes=self.hashes)
+        ]
+
+    def retraining(self, runs: Iterable[pathlib.Path]) -> list[steps.Step]:
+        """Plans training each run again on the purged source.
+
+        Args:
+            runs: The runs trained on the subject's rows.
+
+        Returns:
+            One `Retraining` per run.
+        """
+        return [
+            steps.Retraining(
+                target=os.fspath(run.resolve()), source=os.fspath(self.source)
             )
+            for run in runs
         ]
 
 
@@ -242,7 +252,7 @@ class Erasure(abc.ABC):
             reason: Why the erasure was asked for.
         """
         self.receipts = pathlib.Path(receipts).resolve()
-        self.reason = text(reason, "the reason")
+        self.reason = steps.Order.text(reason, "the reason")
 
     @abc.abstractmethod
     def request(self) -> records.Layout:
@@ -267,7 +277,7 @@ class Erasure(abc.ABC):
         stored = receipts.Journal(self.receipts / self.identifier).plan()
         if stored is None:
             return self.check(self.survey())
-        return [steps.Step.load(step) for step in stored["steps"]]
+        return [steps.Step.decode(step) for step in stored["steps"]]
 
     def check(self, planned: list[steps.Step]) -> list[steps.Step]:
         """Refuses a plan that would remove its own receipts.
@@ -282,9 +292,8 @@ class Erasure(abc.ABC):
             InputError: If the receipts folder lies inside a removed path.
         """
         for step in planned:
-            if isinstance(step, steps.Removal) and self.receipts.is_relative_to(
-                step.target
-            ):
+            if step.encloses(self.receipts):
+                logger.debug("refused a plan removing its own receipts")
                 raise errors.InputError(
                     f"the receipts folder {self.receipts} is inside "
                     f"{step.target}, which this erasure removes"
@@ -311,6 +320,11 @@ class Erasure(abc.ABC):
                 "steps": [s.encode() for s in self.check(self.survey())],
             }
             ledger.record(stored)
+            logger.info(
+                "planned erasure %s with %d steps",
+                self.identifier,
+                len(stored["steps"]),
+            )
         return stored
 
     def execute(self, key: str | bytes | None = None) -> receipts.Receipt:
@@ -327,6 +341,7 @@ class Erasure(abc.ABC):
         """
         resolved = signing.Signer.keying(key)
         if resolved is None:
+            logger.debug("refused an erasure without a signing key")
             raise errors.ConfigError(
                 "an erasure receipt is signed: pass a key or set "
                 f"{signing.SIGNING_KEY_ENV}"
@@ -336,26 +351,32 @@ class Erasure(abc.ABC):
             return receipts.Receipt.read(path)
         ledger = receipts.Journal(self.receipts / self.identifier)
         stored = self.plan(ledger)
-        order = steps.Order(self.identifier, stored["reason"], resolved)
+        order = steps.Order(
+            identifier=self.identifier, reason=stored["reason"], key=resolved
+        )
         done = ledger.done()
-        planned = [steps.Step.load(step) for step in stored["steps"]]
+        planned = [steps.Step.decode(step) for step in stored["steps"]]
         for index, step in enumerate(planned):
             if index not in done:
                 done[index] = step.perform(order)
                 ledger.finish(index, done[index])
+                logger.debug(
+                    "erasure step %d (%s) finished", index, step.action
+                )
         receipt = receipts.Receipt(
-            self.identifier,
-            self.kind,
-            stored["reason"],
-            stored["request"],
-            tuple(
+            identifier=self.identifier,
+            kind=self.kind,
+            reason=stored["reason"],
+            request=stored["request"],
+            steps=tuple(
                 {**step.encode(), "result": done[index]}
                 for index, step in enumerate(planned)
             ),
-            stored["started"],
-            events.Event.stamp(),
+            started=stored["started"],
+            finished=events.Event.stamp(),
         ).sign(resolved)
         receipt.write(path)
+        logger.info("erasure %s finished; receipt written", self.identifier)
         return receipt
 
 
@@ -423,19 +444,12 @@ class Forgetting(Erasure):
         Returns:
             The plan.
         """
-        found = holdings.scan(
+        found = holdings.Survey.scan(
             self.roots, self.subject.identities(), self.receipts
         )
         planned = self.subject.prepare()
-        if self.retrain and isinstance(self.subject, Subject):
-            planned += [
-                steps.Retraining(
-                    os.fspath(run.resolve()),
-                    {},
-                    os.fspath(self.subject.source),
-                )
-                for run in found.runs
-            ]
+        if self.retrain:
+            planned += self.subject.retraining(found.runs)
         return planned + found.plan
 
 
@@ -515,13 +529,17 @@ class Retirement(Erasure):
             )
         else:
             bundle = self.target
-            root, model, version = holdings.registration(bundle)
+            root, model, version = holdings.Survey.registration(bundle)
         if not (bundle / layout.MANIFEST_FILE).is_file():
             raise errors.ArtifactError(f"no model bundle at {bundle}")
         content = registry.Store.identify(bundle)
         return [
             steps.Mark(
-                os.fspath(bundle), {"content": content}, root, model, version
+                target=os.fspath(bundle),
+                evidence={"content": content},
+                registry=root,
+                model=model,
+                version=version,
             )
         ]
 
@@ -579,41 +597,16 @@ class Deletion(Erasure):
         Raises:
             InputError: If a target is neither a run nor a project.
         """
-        planned: list[steps.Step] = []
+        found = holdings.Survey()
         for target in self.targets:
             if (target / holdings.CONFIG).is_file():
-                planned += holdings.dossier(target)
+                found.dossier(target)
             elif (target / holdings.TRACKING).is_file():
-                planned += self.project(target)
+                found.project(target)
             else:
+                logger.debug("refused a deletion target of unknown kind")
                 raise errors.InputError(
                     f"{target} is neither a run (config.json) nor a project "
                     f"({holdings.TRACKING})"
                 )
-        return planned
-
-    @staticmethod
-    def project(folder: pathlib.Path) -> list[steps.Step]:
-        """Plans deleting a project folder's runs and tracking database.
-
-        Files scmle did not write are left where they are.
-
-        Args:
-            folder: The project folder.
-
-        Returns:
-            The plan.
-        """
-        planned: list[steps.Step] = []
-        for run in sorted(folder.iterdir()):
-            if (run / holdings.CONFIG).is_file():
-                planned += holdings.dossier(run)
-        custody = folder / journal.FOLDER
-        if custody.is_dir():
-            planned.append(steps.Custody.of(custody))
-        tracking = folder / holdings.TRACKING
-        for suffix in ("", *COMPANIONS):
-            companion = tracking.with_name(tracking.name + suffix)
-            if companion.exists():
-                planned.append(steps.Removal.of(companion))
-        return planned
+        return found.plan

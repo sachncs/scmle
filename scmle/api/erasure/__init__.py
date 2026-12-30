@@ -16,6 +16,8 @@ receipt is written only after every step has finished. A retired model is
 refused by `Bundle.load` with `RetiredError` (exit code 2 from the CLI).
 """
 
+import logging
+
 from scmle.api.erasure.erasures import Dataset
 from scmle.api.erasure.erasures import Deletion
 from scmle.api.erasure.erasures import Erasure
@@ -26,6 +28,8 @@ from scmle.api.erasure.holdings import CUSTODY
 from scmle.api.erasure.receipts import Receipt
 from scmle.api.erasure.steps import Step
 from scmle.artifacts.bundle.tombstone import RetiredError
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "CUSTODY",
