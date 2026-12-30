@@ -151,7 +151,10 @@ class Blueprint(products.Kept):
                 )
                 for r in record["recommendations"]
             ),
-            extensions=tuple(cls.locate(key) for key in record["extensions"]),
+            extensions=tuple(
+                capabilities.Coordinate.decode(key)
+                for key in record["extensions"]
+            ),
             registry=str(record["registry"]),
         )
 
@@ -166,33 +169,6 @@ class Blueprint(products.Kept):
             The hex SHA-256 digest of its canonical JSON.
         """
         return products.Canon.checksum(registry.canonize().encode("utf-8"))
-
-    @staticmethod
-    def locate(record: dict[str, str]) -> capabilities.Coordinate:
-        """Parses a capability key from the JSON its `encode` writes.
-
-        Args:
-            record: The key's fields, by name.
-
-        Returns:
-            The key.
-
-        Raises:
-            KeyError: If a field is missing.
-            ValueError: If a field is not one of its axis's values.
-        """
-        return capabilities.Coordinate(
-            modality=capabilities.Modality(record["modality"]),
-            task=tasks.Task(record["task"]),
-            family=str(record["family"]),
-            evaluation=capabilities.Evaluation(record["evaluation"]),
-            uncertainty=capabilities.Uncertainty(record["uncertainty"]),
-            fairness=capabilities.Fairness(record["fairness"]),
-            explainability=capabilities.Explainability(
-                record["explainability"]
-            ),
-            inference=capabilities.Inference(record["inference"]),
-        )
 
 
 class Planning(interface.Stage):

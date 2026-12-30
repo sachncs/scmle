@@ -66,6 +66,10 @@
     "kind": "constant",
     "value": 2
    },
+   "decode": {
+    "kind": "classmethod",
+    "signature": "(cls, record: dict[str, str]) -> Self"
+   },
    "encode": {
     "kind": "method",
     "signature": "(self) -> dict[str, str]"

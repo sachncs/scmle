@@ -4,6 +4,7 @@ import dataclasses
 import logging
 import math
 from typing import ClassVar
+from typing import Self
 from typing import TYPE_CHECKING
 
 from scmle.contracts import errors
@@ -295,6 +296,31 @@ class Coordinate:
             "explainability": self.explainability.value,
             "inference": self.inference.value,
         }
+
+    @classmethod
+    def decode(cls, record: dict[str, str]) -> Self:
+        """Parses a key from the JSON its `encode` writes.
+
+        Args:
+            record: The key's fields, by name.
+
+        Returns:
+            The key.
+
+        Raises:
+            KeyError: If a field is missing.
+            ValueError: If a field is not one of its axis's values.
+        """
+        return cls(
+            modality=axes.Modality(record["modality"]),
+            task=tasks.Task(record["task"]),
+            family=str(record["family"]),
+            evaluation=axes.Evaluation(record["evaluation"]),
+            uncertainty=axes.Uncertainty(record["uncertainty"]),
+            fairness=axes.Fairness(record["fairness"]),
+            explainability=axes.Explainability(record["explainability"]),
+            inference=axes.Inference(record["inference"]),
+        )
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)

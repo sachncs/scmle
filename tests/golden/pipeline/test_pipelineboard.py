@@ -10,6 +10,7 @@ import hashlib
 
 import numpy
 
+from scmle.contracts import capabilities
 from scmle.contracts import experiments
 from scmle.pipeline import knowledge
 from scmle.pipeline import orchestrator
@@ -195,9 +196,10 @@ class TestPlanning:
         golden.check(
             {
                 "requisition": keys,
-                "locate": planning.Blueprint.locate(record),
+                "decode": capabilities.Coordinate.decode(record),
                 "broken": golden.attempt(
-                    planning.Blueprint.locate, {**record, "task": "dreaming"}
+                    capabilities.Coordinate.decode,
+                    {**record, "task": "dreaming"},
                 ),
                 "fingerprint": planning.Blueprint.fingerprint(
                     roster.Roster().enrol()
