@@ -18,7 +18,7 @@ from scmle.security import access
 from scmle.serving import runtime
 from scmle.serving import server
 
-LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
 class Prediction(command.Command):
@@ -79,7 +79,7 @@ class Prediction(command.Command):
         durability.disk.write(
             pathlib.Path(args.output), frame.to_csv(index=False).encode("utf-8")
         )
-        LOGGER.info("wrote %d predictions to %s", len(frame), args.output)
+        logger.info("wrote %d predictions to %s", len(frame), args.output)
         return command.EXIT_OK
 
 
@@ -146,14 +146,14 @@ class Batch(command.Command):
         rows = adapter.score(
             args.data, args.output, args.chunk_rows, resume=not args.restart
         )
-        LOGGER.info("wrote %d predictions to %s", rows, args.output)
+        logger.info("wrote %d predictions to %s", rows, args.output)
         return command.EXIT_OK
 
 
 class Serve(command.Command):
     """Serves a saved bundle over HTTP.
 
-    The serving loop is the packaged service's (`runtime.hold`): SIGTERM or
+    The serving loop is the packaged service's (`Host.hold`): SIGTERM or
     SIGINT drains the requests in flight and exits, SIGHUP reloads the
     bundle directory without downtime, and the operations signals over the
     last `--signals-window` seconds are written every `--signals-interval`
@@ -225,14 +225,16 @@ class Serve(command.Command):
             monitor=monitor,
             drain=args.drain_seconds,
         )
-        LOGGER.info("serving %s", model.info.model)
-        runtime.hold(
-            adapter,
-            monitor,
-            args.signals_file,
-            args.signals_interval,
-            runtime.fetch(path, args.trusted),
-        )
+        logger.info("serving %s", model.info.model)
+        runtime.Host(
+            adapter=adapter,
+            emitter=runtime.Emitter(
+                monitor=monitor,
+                path=args.signals_file,
+                interval=args.signals_interval,
+            ),
+            loader=runtime.Directory(path=path, trusted=args.trusted),
+        ).hold()
         return command.EXIT_OK
 
 
@@ -288,7 +290,7 @@ class Export(command.Command):
             tolerance=args.tolerance,
             unverified=args.unverified,
         )
-        LOGGER.info("wrote %s", written)
+        logger.info("wrote %s", written)
         return command.EXIT_OK
 
 
@@ -318,6 +320,6 @@ class Packaging(command.Command):
             The exit status, EXIT_OK (0).
         """
         model = bundle.Bundle.load(args.bundle, trusted=args.trusted)
-        folder = packaging.scaffold(model, args.output)
-        LOGGER.info("wrote service folder %s", folder)
+        folder = packaging.Service.scaffold(model, args.output)
+        logger.info("wrote service folder %s", folder)
         return command.EXIT_OK

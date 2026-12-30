@@ -86,24 +86,26 @@ def test_an_amendment_may_only_tighten_the_budget():
 
 def test_cli_init_writes_a_template_that_fails_check(tmp_path):
     path = tmp_path / "charter.json"
-    assert cli.main(["charter", "init", str(path)]) == cli.EXIT_OK
+    assert cli.Registry.main(["charter", "init", str(path)]) == cli.EXIT_OK
     assert path.exists()
-    assert cli.main(["charter", "check", str(path)]) == cli.EXIT_FAILED
+    assert cli.Registry.main(["charter", "check", str(path)]) == cli.EXIT_FAILED
 
 
 def test_cli_check_and_sign_a_valid_charter(tmp_path, monkeypatch):
     path = tmp_path / "charter.json"
     path.write_text(json.dumps(make_charter().encode()))
     monkeypatch.setenv("SCMLE_SIGNING_KEY", KEY)
-    assert cli.main(["charter", "check", str(path)]) == cli.EXIT_OK
+    assert cli.Registry.main(["charter", "check", str(path)]) == cli.EXIT_OK
     signed = tmp_path / "signed.json"
     assert (
-        cli.main(["charter", "sign", str(path), "--output", str(signed)])
+        cli.Registry.main(
+            ["charter", "sign", str(path), "--output", str(signed)]
+        )
         == cli.EXIT_OK
     )
     assert sealing.File(path=signed).read(signing_key=KEY).signed is True
     assert (
-        cli.main(["charter", "check", str(signed), "--rows", "400"])
+        cli.Registry.main(["charter", "check", str(signed), "--rows", "400"])
         == cli.EXIT_OK
     )
 
@@ -112,7 +114,7 @@ def test_cli_sign_without_a_key_fails(tmp_path, monkeypatch):
     monkeypatch.delenv("SCMLE_SIGNING_KEY", raising=False)
     path = tmp_path / "charter.json"
     path.write_text(json.dumps(make_charter().encode()))
-    assert cli.main(["charter", "sign", str(path)]) == cli.EXIT_FAILED
+    assert cli.Registry.main(["charter", "sign", str(path)]) == cli.EXIT_FAILED
 
 
 def test_charter_is_a_plain_dict_when_unsigned(tmp_path):
@@ -126,9 +128,11 @@ def test_charter_is_a_plain_dict_when_unsigned(tmp_path):
 
 def test_run_and_plan_accept_a_charter_option():
     for command in ("run", "plan"):
-        args = cli.build().parse_args(
+        args = cli.Registry.build().parse_args(
             [command, "data.csv", "--target", "y", "--charter", "c.json"]
         )
         assert args.charter == "c.json"
-    default = cli.build().parse_args(["run", "data.csv", "--target", "y"])
+    default = cli.Registry.build().parse_args(
+        ["run", "data.csv", "--target", "y"]
+    )
     assert default.charter is None

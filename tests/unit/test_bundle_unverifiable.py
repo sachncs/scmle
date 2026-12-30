@@ -73,7 +73,7 @@ def test_the_invalid_signature_is_still_reported_with_the_key(rehashed):
 
 
 def test_package_refuses_a_signature_it_cannot_check(rehashed, tmp_path):
-    code = cli.main(
+    code = cli.Registry.main(
         [
             "package",
             str(rehashed),

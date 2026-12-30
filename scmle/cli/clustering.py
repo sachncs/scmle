@@ -6,7 +6,7 @@ import logging
 from scmle.api import clustering
 from scmle.cli import command
 
-LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
 class Clustering(command.Command):
@@ -71,18 +71,18 @@ class Clustering(command.Command):
         Returns:
             The exit status, EXIT_OK (0).
         """
-        result = clustering.cluster(
+        result = clustering.Segmentation.fit(
             args.data,
-            tuple(args.counts),
-            tuple(args.methods),
-            args.rounds,
-            args.seed,
-            tuple(args.exclude),
-            args.truth,
+            counts=tuple(args.counts),
+            methods=tuple(args.methods),
+            rounds=args.rounds,
+            seed=args.seed,
+            exclude=tuple(args.exclude),
+            truth=args.truth,
         )
         folder = result.save(args.output)
         best = result.report.best
-        LOGGER.info(
+        logger.info(
             "%s with %d clusters (silhouette %.3f, stability %.3f, %s); "
             "bundle and %s written to %s",
             best.method,

@@ -169,7 +169,7 @@ def test_claims_lists_and_verifies_the_registered_claim(tmp_path, capsys):
     names = {f.name: f.status for f in verified.findings}
     assert names["registered claims: files hash to the sealed ledger"] == "pass"
     assert verified.ok
-    assert cli.main(["claims", "list", str(result.directory)]) == 0
+    assert cli.Registry.main(["claims", "list", str(result.directory)]) == 0
     assert "registered baseline" in capsys.readouterr().out
 
     folder = pathlib.Path(result.directory)

@@ -88,7 +88,7 @@ Issues = "https://github.com/sachncs/scmle/issues"
 Changelog = "https://github.com/sachncs/scmle/blob/master/CHANGELOG.md"
 
 [project.scripts]
-scmle = "scmle.cli:main"
+scmle = "scmle.cli:Registry.main"
 
 [dependency-groups]
 dev = [

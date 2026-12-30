@@ -512,7 +512,7 @@ def estimate(missing: bool, part: str = "simulated") -> Any:
     Returns:
         The command's exit status.
     """
-    from scmle import cli
+    from scmle.cli import training
 
     frame, target, ignored = common.clean("regression", part)
     feature = "x1" if part == "simulated" else "bmi"
@@ -540,7 +540,7 @@ def estimate(missing: bool, part: str = "simulated") -> Any:
         encoding="utf-8",
     )
     parser = argparse.ArgumentParser()
-    step = cli.Estimation()
+    step = training.Estimation()
     step.configure(parser)
     arguments = parser.parse_args(
         [

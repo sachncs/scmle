@@ -63,14 +63,14 @@ class Parsers:
 
 
 class Runs:
-    """Runs `cli.main` and captures what it printed and logged."""
+    """Runs `cli.Registry.main` and captures what it printed and logged."""
 
     @staticmethod
     def main(argv, capsys, caplog):
         capsys.readouterr()
         caplog.clear()
         try:
-            code = cli.main(argv)
+            code = cli.Registry.main(argv)
         except SystemExit as stop:
             code = f"exit {stop.code}"
         captured = capsys.readouterr()
@@ -98,10 +98,11 @@ class TestRegistry:
         golden.check(
             {
                 "registry": cli.REGISTRY,
-                "extras": cli.EXTRAS,
-                "names": [c.name for c in cli.COMMANDS],
-                "helps": {c.name: c.help for c in cli.COMMANDS},
-                "classes": {c.name: type(c).__name__ for c in cli.COMMANDS},
+                "names": [c.name for c in cli.Registry.commands()],
+                "helps": {c.name: c.help for c in cli.Registry.commands()},
+                "classes": {
+                    c.name: type(c).__name__ for c in cli.Registry.commands()
+                },
                 "exits": [
                     command.EXIT_OK,
                     command.EXIT_FAILED,
@@ -109,7 +110,7 @@ class TestRegistry:
                     command.EXIT_USAGE,
                     command.EXIT_INTERNAL,
                 ],
-                "builder": cli.Builder.__name__,
+                "builder": training.Builder.__name__,
                 "missing": golden.attempt(getattr, cli, "Nonexistent"),
             }
         )
@@ -129,14 +130,16 @@ class TestRegistry:
             ["--", "run"],
             ["--log-json", "--trace", "store"],
         ]
-        golden.check({" ".join(c) or "<empty>": cli.select(c) for c in cases})
+        golden.check(
+            {" ".join(c) or "<empty>": cli.Registry.select(c) for c in cases}
+        )
 
     def test_parsers(self, golden):
-        parser = cli.build()
+        parser = cli.Registry.build()
         golden.check(Parsers.describe(parser))
 
     def test_single(self, golden):
-        parser = cli.build("trail")
+        parser = cli.Registry.build("trail")
         golden.check(
             {
                 "commands": next(
@@ -162,12 +165,12 @@ class TestRegistry:
             {
                 "validators": Parsers.describe(parser),
                 "parsed": vars(parsed),
-                "parse": training.parse(["a=1", "b=22"]),
-                "badparse": golden.attempt(training.parse, ["a=x"]),
+                "parse": training.Builder.parse(["a=1", "b=22"]),
+                "badparse": golden.attempt(training.Builder.parse, ["a=x"]),
                 "key": [
-                    erasure.key(None),
-                    erasure.key(str(keyfile)),
-                    golden.attempt(erasure.key, str(tmp_path / "none")),
+                    erasure.Erasure.key(None),
+                    erasure.Erasure.key(str(keyfile)),
+                    golden.attempt(erasure.Erasure.key, str(tmp_path / "none")),
                 ],
             }
         )
@@ -190,7 +193,7 @@ class TestMain:
         )
 
     def test_failures(self, golden, capsys, caplog, monkeypatch):
-        trail = cli.instance("trail")
+        trail = cli.Registry.instance("trail")
         outcomes = {}
         for name, error in {
             "blocked": errors.BlockedError("refused"),

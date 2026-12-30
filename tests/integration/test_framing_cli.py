@@ -44,7 +44,7 @@ def inputs(tmp_path, columns=None):
 
 
 def run(tmp_path, *extra):
-    return cli.main(
+    return cli.Registry.main(
         [
             "frame",
             str(tmp_path / "request.txt"),

@@ -162,7 +162,7 @@ def test_the_cli_mitigation_option_reweights_a_regression_run(tmp_path):
         path, index=False
     )
 
-    code = cli.main(
+    code = cli.Registry.main(
         [
             "run",
             str(path),
@@ -194,7 +194,7 @@ def test_the_cli_mitigation_option_reweights_a_regression_run(tmp_path):
 
 def test_the_cli_refuses_an_unknown_mitigation(capsys):
     with pytest.raises(SystemExit) as caught:
-        cli.build().parse_args(
+        cli.Registry.build().parse_args(
             ["run", "d.csv", "--target", "y", "--mitigation", "bogus"]
         )
 

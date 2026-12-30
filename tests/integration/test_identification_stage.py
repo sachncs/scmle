@@ -134,7 +134,7 @@ def test_claims_prints_the_identification_status_and_verifies(tmp_path, capsys):
     # Enforces docs/ARTIFACTS.md:52.
     result = run(tmp_path, ASSUMPTIONS)
 
-    assert cli.main(["claims", "list", str(result.directory)]) == 0
+    assert cli.Registry.main(["claims", "list", str(result.directory)]) == 0
     printed = capsys.readouterr().out
     assert "registered causal_primary" in printed
     assert "identification=identified" in printed

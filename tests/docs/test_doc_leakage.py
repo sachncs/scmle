@@ -48,7 +48,7 @@ def test_every_entry_point_defaults_to_the_warn_policy():
     fields = {
         field.name: field for field in dataclasses.fields(project.Project)
     }
-    parser = cli.build()
+    parser = cli.Registry.build()
     run = parser.parse_args(["run", "data.csv", "--target", "y"])
 
     assert fields["leakage"].default == "warn"

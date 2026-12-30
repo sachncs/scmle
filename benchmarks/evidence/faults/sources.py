@@ -274,7 +274,7 @@ def command(unit: str, part: str = "simulated") -> Any:
     Returns:
         The command's exit status.
     """
-    from scmle import cli
+    from scmle.cli import intake
 
     with tempfile.TemporaryDirectory() as folder:
         if part == "simulated":
@@ -290,7 +290,7 @@ def command(unit: str, part: str = "simulated") -> Any:
                 "zipcodes",
             )
         parser = argparse.ArgumentParser()
-        step = cli.Ingest()
+        step = intake.Ingest()
         step.configure(parser)
         arguments = parser.parse_args(
             [

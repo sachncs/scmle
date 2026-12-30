@@ -13,7 +13,7 @@ KEY = "person-key"
 
 
 def run(*arguments):
-    return cli.main([str(a) for a in arguments])
+    return cli.Registry.main([str(a) for a in arguments])
 
 
 def policy_file(tmp_path):

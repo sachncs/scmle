@@ -8,6 +8,8 @@ import logging
 import pandas
 
 from scmle import cli
+from scmle.cli import delivery
+from scmle.cli import intake
 from scmle.data.catalog import Catalog
 
 
@@ -26,12 +28,12 @@ def test_plan_run_predict_roundtrip(binary_frame, tmp_path, caplog):
         "--output-dir",
         str(tmp_path / "runs"),
     ]
-    assert cli.main(["plan", *common, "--budget", "120"]) == 0
+    assert cli.Registry.main(["plan", *common, "--budget", "120"]) == 0
     assert "Candidates:" in caplog.text
     caplog.clear()
     assert not (tmp_path / "runs").exists()
 
-    assert cli.main(["run", *common, "--budget", "120"]) == 0
+    assert cli.Registry.main(["run", *common, "--budget", "120"]) == 0
     assert "selected" in caplog.text and "artifacts:" in caplog.text
     caplog.clear()
     bundle_dir = next((tmp_path / "runs").glob("run_*")) / "model"
@@ -39,7 +41,7 @@ def test_plan_run_predict_roundtrip(binary_frame, tmp_path, caplog):
     features = binary_frame.drop(columns="y")
     features.to_csv(tmp_path / "new.csv", index=False)
     output = tmp_path / "pred.csv"
-    code = cli.main(
+    code = cli.Registry.main(
         [
             "predict",
             "--trusted",
@@ -49,7 +51,7 @@ def test_plan_run_predict_roundtrip(binary_frame, tmp_path, caplog):
             str(output),
         ]
     )
-    refused = cli.main(
+    refused = cli.Registry.main(
         [
             "predict",
             str(bundle_dir),
@@ -74,7 +76,7 @@ def test_blocked_run_returns_exit_code_two(binary_frame, tmp_path, caplog):
     broken["y"] = broken["y"] % 5
     path = tmp_path / "d.csv"
     broken.to_csv(path, index=False)
-    code = cli.main(
+    code = cli.Registry.main(
         ["run", str(path), "--target", "y", "--output-dir", str(tmp_path / "r")]
     )
     assert code == cli.EXIT_BLOCKED
@@ -82,13 +84,15 @@ def test_blocked_run_returns_exit_code_two(binary_frame, tmp_path, caplog):
 
 
 def test_missing_file_returns_failure_code(tmp_path, caplog):
-    code = cli.main(["plan", str(tmp_path / "nope.csv"), "--target", "y"])
+    code = cli.Registry.main(
+        ["plan", str(tmp_path / "nope.csv"), "--target", "y"]
+    )
     assert code == cli.EXIT_FAILED
     assert "data error" in caplog.text
 
 
 def test_commands_are_polymorphic():
-    names = [command.name for command in cli.COMMANDS]
+    names = [command.name for command in cli.Registry.commands()]
     assert names == [
         "plan",
         "run",
@@ -114,7 +118,7 @@ def test_commands_are_polymorphic():
         "retire",
         "delete",
     ]
-    assert all(isinstance(c, cli.Command) for c in cli.COMMANDS)
+    assert all(isinstance(c, cli.Command) for c in cli.Registry.commands())
 
 
 def test_catalog_command_catalogs_tabular_data_and_writes_verified_artifact(
@@ -127,7 +131,7 @@ def test_catalog_command_catalogs_tabular_data_and_writes_verified_artifact(
     ).to_csv(data, index=False)
     output = tmp_path / "catalog.json"
 
-    code = cli.main(
+    code = cli.Registry.main(
         [
             "catalog",
             str(data),
@@ -157,7 +161,7 @@ def test_catalog_command_does_not_infer_a_label_column(tmp_path, capsys):
         data, index=False
     )
 
-    assert cli.main(["catalog", str(data)]) == cli.EXIT_OK
+    assert cli.Registry.main(["catalog", str(data)]) == cli.EXIT_OK
 
     emitted = json.loads(capsys.readouterr().out)
     assert emitted["label"]["status"] == "not_declared"
@@ -170,7 +174,10 @@ def test_catalog_command_catalogs_raw_bytes_without_decoding(tmp_path, capsys):
     raw_path = tmp_path / "payload.unknown"
     raw_path.write_bytes(payload)
 
-    assert cli.main(["catalog", "--raw-bytes", str(raw_path)]) == cli.EXIT_OK
+    assert (
+        cli.Registry.main(["catalog", "--raw-bytes", str(raw_path)])
+        == cli.EXIT_OK
+    )
 
     emitted = json.loads(capsys.readouterr().out)
     assert emitted["kind"] == "bytes"
@@ -188,12 +195,12 @@ def test_catalog_command_reads_raw_bytes_from_standard_input(
     """The '-' input gives a pipe-friendly raw-byte catalog path."""
     payload = b"streamed bytes"
     monkeypatch.setattr(
-        cli.intake.sys,
+        intake.sys,
         "stdin",
         io.TextIOWrapper(io.BytesIO(payload), encoding="utf-8"),
     )
 
-    assert cli.main(["catalog", "-"]) == cli.EXIT_OK
+    assert cli.Registry.main(["catalog", "-"]) == cli.EXIT_OK
 
     emitted = json.loads(capsys.readouterr().out)
     assert emitted["source"]["uri"] == "memory://stdin"
@@ -205,14 +212,14 @@ def test_catalog_command_rejects_unknown_tabular_suffix(tmp_path, caplog):
     path = tmp_path / "events.unknown"
     path.write_bytes(b"opaque")
 
-    assert cli.main(["catalog", str(path)]) == cli.EXIT_FAILED
+    assert cli.Registry.main(["catalog", str(path)]) == cli.EXIT_FAILED
     assert "data error" in caplog.text
 
 
 def test_predict_with_explicit_renames(binary_frame, tmp_path, monkeypatch):
     data = tmp_path / "d.csv"
     binary_frame.to_csv(data, index=False)
-    code = cli.main(
+    code = cli.Registry.main(
         [
             "run",
             str(data),
@@ -239,16 +246,20 @@ def test_predict_with_explicit_renames(binary_frame, tmp_path, monkeypatch):
         "--output",
         str(output),
     ]
-    assert cli.main(base) == cli.EXIT_FAILED  # exact names required by default
+    assert (
+        cli.Registry.main(base) == cli.EXIT_FAILED
+    )  # exact names required by default
     writes = []
-    real_write = cli.delivery.durability.disk.write
+    real_write = delivery.durability.disk.write
 
     def record_write(path, content):
         writes.append((path, content))
         return real_write(path, content)
 
-    monkeypatch.setattr(cli.delivery.durability.disk, "write", record_write)
-    code = cli.main([*base, "--rename", "A_value=a", "--case-insensitive"])
+    monkeypatch.setattr(delivery.durability.disk, "write", record_write)
+    code = cli.Registry.main(
+        [*base, "--rename", "A_value=a", "--case-insensitive"]
+    )
     assert code == 0 and len(pandas.read_csv(output)) == len(binary_frame)
     assert writes and writes[0][0] == output
 
@@ -289,7 +300,7 @@ def test_config_file_and_flags_reach_the_full_specification(
         "--leakage",
         "block",
     ]
-    assert cli.main(args) == 0
+    assert cli.Registry.main(args) == 0
     saved = json.loads(
         next((tmp_path / "runs").glob("run_*"))
         .joinpath("config.json")
@@ -301,4 +312,4 @@ def test_config_file_and_flags_reach_the_full_specification(
     assert saved["leakage"] == "block"
     bad = tmp_path / "bad.json"
     bad.write_text(json.dumps({"mystery": {}}))
-    assert cli.main([*args[:-8], "--config", str(bad)]) != 0
+    assert cli.Registry.main([*args[:-8], "--config", str(bad)]) != 0

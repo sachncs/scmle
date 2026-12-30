@@ -72,7 +72,7 @@ class TestCharter:
             ),
             ("sign_unkeyed", ["charter", "sign", str(good)]),
         ):
-            code = golden.outcome(cli.main, argv)
+            code = golden.outcome(cli.Registry.main, argv)
             captured = capsys.readouterr()
             steps[name] = {
                 "code": code,
@@ -117,7 +117,7 @@ class TestFrame:
         )
         (tmp_path / "cost.json").write_text(json.dumps(MODEL), encoding="utf-8")
         code = golden.outcome(
-            cli.main,
+            cli.Registry.main,
             [
                 "frame",
                 str(tmp_path / "request.txt"),
@@ -163,7 +163,7 @@ class TestIngest:
                 }
             ).to_sql("orders", keeper, index=False)
         code = golden.outcome(
-            cli.main,
+            cli.Registry.main,
             [
                 "ingest",
                 "--sqlite",

@@ -247,11 +247,11 @@ def test_the_cli_lists_shows_and_verifies(tmp_path, capsys, monkeypatch):
     make_run(tmp_path)
     monkeypatch.setenv("SCMLE_SIGNING_KEY", KEY)
 
-    assert cli.main(["claims", "list", str(tmp_path)]) == 0
+    assert cli.Registry.main(["claims", "list", str(tmp_path)]) == 0
     text = capsys.readouterr().out
     assert "confirmed" in text and "withdrawn before C" in text
     assert (
-        cli.main(
+        cli.Registry.main(
             ["claims", "list", str(tmp_path), "--tier", "confirmed", "--json"]
         )
         == 0
@@ -260,18 +260,18 @@ def test_the_cli_lists_shows_and_verifies(tmp_path, capsys, monkeypatch):
     assert [r["feature"] for r in rows] == ["f0"]
 
     claim = rows[0]["claim_id"]
-    assert cli.main(["claims", "show", str(tmp_path), claim]) == 0
+    assert cli.Registry.main(["claims", "show", str(tmp_path), claim]) == 0
     assert json.loads(capsys.readouterr().out)["claim"]["identifier"] == claim
 
-    assert cli.main(["claims", "verify", str(tmp_path)]) == 0
+    assert cli.Registry.main(["claims", "verify", str(tmp_path)]) == 0
     assert "8 of 10 steps passed" in capsys.readouterr().out
-    assert cli.main(["claims", "verify", str(tmp_path), "--json"]) == 0
+    assert cli.Registry.main(["claims", "verify", str(tmp_path), "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["ok"] is True
 
     edit_claims(tmp_path, lambda d: d["claims"][0].update(tier="unverified"))
-    assert cli.main(["claims", "verify", str(tmp_path)]) == 1
+    assert cli.Registry.main(["claims", "verify", str(tmp_path)]) == 1
     assert "FAILED" in capsys.readouterr().out
-    assert cli.main(["claims", "show", str(tmp_path), "h999999"]) == 1
+    assert cli.Registry.main(["claims", "show", str(tmp_path), "h999999"]) == 1
 
 
 DECISION = "decision files: hashes match the custody log"

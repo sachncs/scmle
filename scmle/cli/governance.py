@@ -1,5 +1,6 @@
 """Commands that govern a model's life: loop, claims and trail."""
 
+import abc
 import argparse
 import json
 import logging
@@ -20,77 +21,34 @@ from scmle.trail import builder
 from scmle.trail import chain
 import scmle.trail.show
 
-LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
-class Loop(command.Command):
+class Loop(command.Group):
     """Drives the closed loop of a deployment (observe, step, ask, reply)."""
 
     name = "loop"
     help = "observe batches, step the closed loop, list and answer escalations"
+    dest = "loop_action"
+
+
+class Init(command.Action, group=Loop):
+    """Creates the deployment ledger."""
+
+    name = "init"
+    help = "create the deployment ledger"
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
-        """Adds the loop actions.
+        """Adds the deployment folder, the policy and the charter hash.
 
         Args:
-            parser: The argument parser of this command.
+            parser: The argument parser of this action.
         """
-        actions = parser.add_subparsers(dest="loop_action", required=True)
-        init = actions.add_parser("init", help="create the deployment ledger")
-        init.add_argument("deploy_dir")
-        init.add_argument("--policy", required=True, help="policy JSON file")
-        init.add_argument("--charter-hash", required=True)
-        observe = actions.add_parser("observe", help="route a batch of cases")
-        observe.add_argument("deploy_dir")
-        observe.add_argument("--batch", required=True, help="CSV of cases")
-        observe.add_argument("--predictions-column", default="prediction")
-        observe.add_argument("--decisions-column", default="decision")
-        mature = actions.add_parser("mature", help="record arrived losses")
-        mature.add_argument("deploy_dir")
-        mature.add_argument(
-            "--labels", required=True, help="CSV with case_id and loss"
-        )
-        step = actions.add_parser("step", help="apply the decision map")
-        step.add_argument("deploy_dir")
-        pending = actions.add_parser("pending", help="list open escalations")
-        pending.add_argument("deploy_dir")
-        reply = actions.add_parser("reply", help="record a signed reply")
-        reply.add_argument("deploy_dir")
-        reply.add_argument("escalation_id")
-        reply.add_argument(
-            "--attestation", required=True, help="attestation JSON file"
-        )
-        reply.add_argument(
-            "--key-file",
-            required=True,
-            help="file with the key that verifies the reply (the person's)",
-        )
-        verify = actions.add_parser("verify", help="verify the ledger chain")
-        verify.add_argument("deploy_dir")
+        parser.add_argument("deploy_dir")
+        parser.add_argument("--policy", required=True, help="policy JSON file")
+        parser.add_argument("--charter-hash", required=True)
 
     def execute(self, args: argparse.Namespace) -> int:
-        """Runs the chosen action.
-
-        Args:
-            args: The parsed command-line arguments.
-
-        Returns:
-            The exit status of the chosen action.
-        """
-        action = {
-            "init": self.init,
-            "observe": self.observe,
-            "mature": self.mature,
-            "step": self.step,
-            "pending": self.pending,
-            "reply": self.reply,
-            "verify": self.verify,
-        }[args.loop_action]
-        status: int = action(args)
-        return status
-
-    @staticmethod
-    def init(args: argparse.Namespace) -> int:
         """Opens the deployment, creating its ledger on first use.
 
         The ledger is created from the policy file and the charter hash.
@@ -106,11 +64,28 @@ class Loop(command.Command):
         )
         charter = types.SimpleNamespace(charter_hash=args.charter_hash)
         scmle.governance.loop.cycle.Loop.open(args.deploy_dir, charter, policy)
-        LOGGER.info("opened deployment ledger in %s", args.deploy_dir)
+        logger.info("opened deployment ledger in %s", args.deploy_dir)
         return command.EXIT_OK
 
-    @staticmethod
-    def observe(args: argparse.Namespace) -> int:
+
+class Observe(command.Action, group=Loop):
+    """Routes a batch of cases."""
+
+    name = "observe"
+    help = "route a batch of cases"
+
+    def configure(self, parser: argparse.ArgumentParser) -> None:
+        """Adds the deployment folder, the batch and its columns.
+
+        Args:
+            parser: The argument parser of this action.
+        """
+        parser.add_argument("deploy_dir")
+        parser.add_argument("--batch", required=True, help="CSV of cases")
+        parser.add_argument("--predictions-column", default="prediction")
+        parser.add_argument("--decisions-column", default="decision")
+
+    def execute(self, args: argparse.Namespace) -> int:
         """Routes one batch and prints how many cases went where.
 
         Args:
@@ -130,8 +105,25 @@ class Loop(command.Command):
         print(json.dumps({"batch": outcome.batch, "routing": counts}))
         return command.EXIT_OK
 
-    @staticmethod
-    def mature(args: argparse.Namespace) -> int:
+
+class Mature(command.Action, group=Loop):
+    """Records arrived losses."""
+
+    name = "mature"
+    help = "record arrived losses"
+
+    def configure(self, parser: argparse.ArgumentParser) -> None:
+        """Adds the deployment folder and the labels file.
+
+        Args:
+            parser: The argument parser of this action.
+        """
+        parser.add_argument("deploy_dir")
+        parser.add_argument(
+            "--labels", required=True, help="CSV with case_id and loss"
+        )
+
+    def execute(self, args: argparse.Namespace) -> int:
         """Stores arrived losses by case id.
 
         Args:
@@ -148,8 +140,22 @@ class Loop(command.Command):
         print(json.dumps({"matched": matched}))
         return command.EXIT_OK
 
-    @staticmethod
-    def step(args: argparse.Namespace) -> int:
+
+class Step(command.Action, group=Loop):
+    """Applies the decision map."""
+
+    name = "step"
+    help = "apply the decision map"
+
+    def configure(self, parser: argparse.ArgumentParser) -> None:
+        """Adds the deployment folder.
+
+        Args:
+            parser: The argument parser of this action.
+        """
+        parser.add_argument("deploy_dir")
+
+    def execute(self, args: argparse.Namespace) -> int:
         """Steps the loop and prints what it found.
 
         Args:
@@ -176,8 +182,22 @@ class Loop(command.Command):
         )
         return command.EXIT_OK
 
-    @staticmethod
-    def pending(args: argparse.Namespace) -> int:
+
+class Pending(command.Action, group=Loop):
+    """Lists open escalations."""
+
+    name = "pending"
+    help = "list open escalations"
+
+    def configure(self, parser: argparse.ArgumentParser) -> None:
+        """Adds the deployment folder.
+
+        Args:
+            parser: The argument parser of this action.
+        """
+        parser.add_argument("deploy_dir")
+
+    def execute(self, args: argparse.Namespace) -> int:
         """Lists open escalations with their questions.
 
         Args:
@@ -204,8 +224,31 @@ class Loop(command.Command):
         )
         return command.EXIT_OK
 
-    @staticmethod
-    def reply(args: argparse.Namespace) -> int:
+
+class Reply(command.Action, group=Loop):
+    """Records a signed reply to an escalation."""
+
+    name = "reply"
+    help = "record a signed reply"
+
+    def configure(self, parser: argparse.ArgumentParser) -> None:
+        """Adds the deployment folder, the escalation and the attestation.
+
+        Args:
+            parser: The argument parser of this action.
+        """
+        parser.add_argument("deploy_dir")
+        parser.add_argument("escalation_id")
+        parser.add_argument(
+            "--attestation", required=True, help="attestation JSON file"
+        )
+        parser.add_argument(
+            "--key-file",
+            required=True,
+            help="file with the key that verifies the reply (the person's)",
+        )
+
+    def execute(self, args: argparse.Namespace) -> int:
         """Records a person's signed reply; refused replies fail.
 
         Args:
@@ -239,8 +282,22 @@ class Loop(command.Command):
         )
         return command.EXIT_OK
 
-    @staticmethod
-    def verify(args: argparse.Namespace) -> int:
+
+class Ledger(command.Action, group=Loop):
+    """Verifies the deployment ledger chain."""
+
+    name = "verify"
+    help = "verify the ledger chain"
+
+    def configure(self, parser: argparse.ArgumentParser) -> None:
+        """Adds the deployment folder.
+
+        Args:
+            parser: The argument parser of this action.
+        """
+        parser.add_argument("deploy_dir")
+
+    def execute(self, args: argparse.Namespace) -> int:
         """Verifies the ledger chain and the e-LOND replay.
 
         Args:
@@ -267,57 +324,31 @@ class Loop(command.Command):
         return command.EXIT_OK
 
 
-class Claims(command.Command):
+class Claims(command.Group):
     """Lists, shows and verifies the claims of a charter run."""
 
     name = "claims"
     help = "list, show or verify the claims and ledger of a charter run"
+    dest = "claims_action"
+
+
+class Tabulate(command.Action, group=Claims):
+    """Lists the claims of a run, one row per claim."""
+
+    name = "list"
+    help = "one row per claim"
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
-        """Adds the `list`, `show` and `verify` actions.
+        """Adds the run folder, the tier filter and the JSON switch.
 
         Args:
-            parser: The argument parser of this command.
+            parser: The argument parser of this action.
         """
-        actions = parser.add_subparsers(dest="claims_action", required=True)
-        listing = actions.add_parser("list", help="one row per claim")
-        listing.add_argument("run_dir")
-        listing.add_argument("--tier", choices=["confirmed", "unverified"])
-        listing.add_argument("--json", action="store_true")
-        show = actions.add_parser("show", help="everything about one claim")
-        show.add_argument("run_dir")
-        show.add_argument("claim_id")
-        verify = actions.add_parser(
-            "verify",
-            help="check the ledger chain and replay, the claims file, the "
-            "second-stage accounting, the custody log and the charter",
-        )
-        verify.add_argument("run_dir")
-        verify.add_argument("--json", action="store_true")
-        verify.add_argument(
-            "--key-file",
-            help="file holding the signing key; default: SCMLE_SIGNING_KEY",
-        )
+        parser.add_argument("run_dir")
+        parser.add_argument("--tier", choices=["confirmed", "unverified"])
+        parser.add_argument("--json", action="store_true")
 
     def execute(self, args: argparse.Namespace) -> int:
-        """Runs the chosen action.
-
-        Args:
-            args: The parsed command-line arguments.
-
-        Returns:
-            The exit status of the chosen action.
-        """
-        action = {
-            "list": self.tabulate,
-            "show": self.show,
-            "verify": self.verify,
-        }[args.claims_action]
-        status: int = action(args)
-        return status
-
-    @staticmethod
-    def tabulate(args: argparse.Namespace) -> int:
         """Prints the claims of a run, optionally only those of one tier.
 
         Args:
@@ -355,8 +386,23 @@ class Claims(command.Command):
         print(f"{len(rows)} claim(s)")
         return command.EXIT_OK
 
-    @staticmethod
-    def show(args: argparse.Namespace) -> int:
+
+class Inspect(command.Action, group=Claims):
+    """Shows everything about one claim."""
+
+    name = "show"
+    help = "everything about one claim"
+
+    def configure(self, parser: argparse.ArgumentParser) -> None:
+        """Adds the run folder and the claim.
+
+        Args:
+            parser: The argument parser of this action.
+        """
+        parser.add_argument("run_dir")
+        parser.add_argument("claim_id")
+
+    def execute(self, args: argparse.Namespace) -> int:
         """Prints one claim with its hypothesis and checks.
 
         Args:
@@ -374,11 +420,33 @@ class Claims(command.Command):
         )
         return command.EXIT_OK
 
-    @staticmethod
-    def verify(args: argparse.Namespace) -> int:
+
+class Attest(command.Action, group=Claims):
+    """Verifies the ledger, the claims and the custody of a charter run."""
+
+    name = "verify"
+    help = (
+        "check the ledger chain and replay, the claims file, the "
+        "second-stage accounting, the custody log and the charter"
+    )
+
+    def configure(self, parser: argparse.ArgumentParser) -> None:
+        """Adds the run folder, the JSON switch and the key file.
+
+        Args:
+            parser: The argument parser of this action.
+        """
+        parser.add_argument("run_dir")
+        parser.add_argument("--json", action="store_true")
+        parser.add_argument(
+            "--key-file",
+            help="file holding the signing key; default: SCMLE_SIGNING_KEY",
+        )
+
+    def execute(self, args: argparse.Namespace) -> int:
         """Verifies the run's artifacts and prints each step.
 
-        A failed step raises, which `main` turns into exit status 1.
+        A failed step raises, which `Registry.main` turns into exit status 1.
 
         Args:
             args: The parsed command-line arguments.
@@ -409,48 +477,59 @@ class Claims(command.Command):
         return command.EXIT_OK
 
 
-class Trail(command.Command):
+class Trail(command.Group):
     """Builds, verifies and prints the trail of one deployed model."""
 
     name = "trail"
     help = "build, verify or show the business trail of a deployed model"
+    dest = "trail_action"
+
+
+class Seal(command.Action):
+    """The shared shape of the actions that check a trail against its keys.
+
+    Each adds its own arguments and the keys and JSON options, produces a
+    verification report, prints it, and fails when it does not verify.
+    """
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
-        """Adds the `build`, `verify` and `show` actions.
+        """Adds this action's arguments, then the keys and JSON options.
 
         Args:
-            parser: The argument parser of this command.
+            parser: The argument parser of this action.
         """
-        actions = parser.add_subparsers(dest="trail_action", required=True)
-        build = actions.add_parser(
-            "build", help="copy the retained records and seal the trail"
+        self.arguments(parser)
+        parser.add_argument(
+            "--keys",
+            help="JSON file mapping analyst, stakeholder and reviewer "
+            "to keys; default: SCMLE_SIGNING_KEY for the analyst only",
         )
-        build.add_argument("output", help="trail folder to write")
-        build.add_argument("--run", required=True, help="charter run folder")
-        build.add_argument("--framing", required=True, help="frame output")
-        build.add_argument("--registry", required=True, help="registry root")
-        build.add_argument(
-            "--deployment",
-            required=True,
-            help="loop folder with observed_outcomes.json",
-        )
-        build.add_argument("--inputs", required=True, help="signed inputs")
-        verify = actions.add_parser(
-            "verify", help="check a trail folder against its own records"
-        )
-        verify.add_argument("trail_dir")
-        show = actions.add_parser("show", help="print the trail")
-        show.add_argument("trail_dir")
-        for sub in (build, verify):
-            sub.add_argument(
-                "--keys",
-                help="JSON file mapping analyst, stakeholder and reviewer "
-                "to keys; default: SCMLE_SIGNING_KEY for the analyst only",
-            )
-            sub.add_argument("--json", action="store_true")
+        parser.add_argument("--json", action="store_true")
+
+    @abc.abstractmethod
+    def arguments(self, parser: argparse.ArgumentParser) -> None:
+        """Adds the arguments naming the trail.
+
+        Args:
+            parser: The argument parser of this action.
+        """
+
+    @abc.abstractmethod
+    def produce(
+        self, args: argparse.Namespace, keys: dict[str, str | None]
+    ) -> chain.Verification:
+        """Builds or verifies the trail and returns the report.
+
+        Args:
+            args: The parsed command-line arguments.
+            keys: The signing keys by role.
+
+        Returns:
+            The verification report.
+        """
 
     def execute(self, args: argparse.Namespace) -> int:
-        """Runs the chosen action.
+        """Prints the report; a trail that does not verify fails.
 
         Args:
             args: The parsed command-line arguments.
@@ -461,20 +540,7 @@ class Trail(command.Command):
         Raises:
             ArtifactError: If the built or verified trail does not verify.
         """
-        if args.trail_action == "show":
-            print(scmle.trail.show.Page.read(args.trail_dir).render())
-            return command.EXIT_OK
-        keys = self.keys(args.keys)
-        if args.trail_action == "build":
-            report = builder.Builder(
-                run=pathlib.Path(args.run),
-                framing=pathlib.Path(args.framing),
-                registry=pathlib.Path(args.registry),
-                deployment=pathlib.Path(args.deployment),
-                inputs=pathlib.Path(args.inputs),
-            ).build(args.output, keys)
-        else:
-            report = chain.Chain(args.trail_dir, keys).verify()
+        report = self.produce(args, self.keys(args.keys))
         if args.json:
             print(json.dumps(report.encode(), indent=2))
         else:
@@ -507,3 +573,103 @@ class Trail(command.Command):
             return {str(k): str(v) for k, v in loaded.items()}
         configured = signing.Signer.lookup(os.environ)
         return {"analyst": configured}
+
+
+class Build(Seal, group=Trail):
+    """Copies the retained records and seals the trail."""
+
+    name = "build"
+    help = "copy the retained records and seal the trail"
+
+    def arguments(self, parser: argparse.ArgumentParser) -> None:
+        """Adds the output folder and the record sources.
+
+        Args:
+            parser: The argument parser of this action.
+        """
+        parser.add_argument("output", help="trail folder to write")
+        parser.add_argument("--run", required=True, help="charter run folder")
+        parser.add_argument("--framing", required=True, help="frame output")
+        parser.add_argument("--registry", required=True, help="registry root")
+        parser.add_argument(
+            "--deployment",
+            required=True,
+            help="loop folder with observed_outcomes.json",
+        )
+        parser.add_argument("--inputs", required=True, help="signed inputs")
+
+    def produce(
+        self, args: argparse.Namespace, keys: dict[str, str | None]
+    ) -> chain.Verification:
+        """Builds the trail and returns its verification report.
+
+        Args:
+            args: The parsed command-line arguments.
+            keys: The signing keys by role.
+
+        Returns:
+            The verification report of the built trail.
+        """
+        return builder.Builder(
+            run=pathlib.Path(args.run),
+            framing=pathlib.Path(args.framing),
+            registry=pathlib.Path(args.registry),
+            deployment=pathlib.Path(args.deployment),
+            inputs=pathlib.Path(args.inputs),
+        ).build(args.output, keys)
+
+
+class Verify(Seal, group=Trail):
+    """Checks a trail folder against its own records."""
+
+    name = "verify"
+    help = "check a trail folder against its own records"
+
+    def arguments(self, parser: argparse.ArgumentParser) -> None:
+        """Adds the trail folder.
+
+        Args:
+            parser: The argument parser of this action.
+        """
+        parser.add_argument("trail_dir")
+
+    def produce(
+        self, args: argparse.Namespace, keys: dict[str, str | None]
+    ) -> chain.Verification:
+        """Verifies the trail.
+
+        Args:
+            args: The parsed command-line arguments.
+            keys: The signing keys by role.
+
+        Returns:
+            The verification report.
+        """
+        return chain.Chain(args.trail_dir, keys).verify()
+
+
+class Show(command.Action, group=Trail):
+    """Prints the trail."""
+
+    name = "show"
+    help = "print the trail"
+
+    def configure(self, parser: argparse.ArgumentParser) -> None:
+        """Adds the trail folder.
+
+        Args:
+            parser: The argument parser of this action.
+        """
+        parser.add_argument("trail_dir")
+
+    def execute(self, args: argparse.Namespace) -> int:
+        """Prints the trail page.
+
+        Args:
+            args: The parsed command-line arguments.
+
+        Returns:
+            The exit status, EXIT_OK (0).
+        """
+        print(scmle.trail.show.Page.read(args.trail_dir).render())
+        return command.EXIT_OK

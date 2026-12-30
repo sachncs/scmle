@@ -188,8 +188,9 @@ CHARTER = {
 }
 
 
-# What `scmle.cli.report` writes before a refusal's message: the logger,
-# its context and the failure's label (`blocked`, or `<category> error`).
+# What `scmle.cli.Registry.report` writes before a refusal's message: the
+# logger, its context and the failure's label (`blocked`, or
+# `<category> error`).
 LABEL = re.compile(r"scmle\.cli \[[^\]]*\]: ([a-z]+)(?: error)?: ")
 
 

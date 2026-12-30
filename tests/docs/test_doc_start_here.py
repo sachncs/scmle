@@ -58,11 +58,11 @@ def test_predict_refuses_a_wrong_key_and_missing_columns_with_exit_one(
     directory, rows = signed
     caplog.set_level(logging.INFO)
     monkeypatch.setenv(signing.SIGNING_KEY_ENV, "wrong-key")
-    assert cli.main(["predict", str(directory), str(rows)]) == 1
+    assert cli.Registry.main(["predict", str(directory), str(rows)]) == 1
     assert "artifact error: bundle signature is invalid" in caplog.text
     caplog.clear()
     monkeypatch.setenv(signing.SIGNING_KEY_ENV, "demo-key")
     bad = tmp_path / "bad.csv"
     bad.write_text("class,sex\n1,m\n")
-    assert cli.main(["predict", str(directory), str(bad)]) == 1
+    assert cli.Registry.main(["predict", str(directory), str(bad)]) == 1
     assert "schema error: input is missing required columns" in caplog.text

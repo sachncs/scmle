@@ -39,5 +39,5 @@ def test_a_missing_role_column_names_the_role(tmp_path, role, option):
 def test_resuming_a_missing_run_directory_is_an_artifact_error(
     tmp_path, caplog
 ):
-    assert cli.main(["resume", str(tmp_path / "nope")]) == 1
+    assert cli.Registry.main(["resume", str(tmp_path / "nope")]) == 1
     assert "run directory not found" in caplog.text

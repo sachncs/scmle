@@ -224,7 +224,7 @@ def test_cli_ingest_runs_and_blocks_on_a_coarser_unit(tmp_path, capsys):
     keeper.commit()
     keeper.close()
     out = tmp_path / "out"
-    code = cli.main(
+    code = cli.Registry.main(
         [
             "ingest",
             "--sqlite",
@@ -242,7 +242,7 @@ def test_cli_ingest_runs_and_blocks_on_a_coarser_unit(tmp_path, capsys):
     assert code == 0
     assert json.loads(capsys.readouterr().out)["verdict"] == "match"
     assert (out / "join_graph.json").exists()
-    code = cli.main(
+    code = cli.Registry.main(
         [
             "ingest",
             "--sqlite",

@@ -13,7 +13,7 @@ import pytest
 from scmle import cli
 from scmle.contracts import errors
 
-COMMAND = next(c for c in cli.COMMANDS if c.name == "catalog")
+COMMAND = next(c for c in cli.Registry.commands() if c.name == "catalog")
 
 
 def failing(monkeypatch, error):
@@ -27,7 +27,7 @@ def failing(monkeypatch, error):
 
 def run(argv, caplog):
     with caplog.at_level(logging.DEBUG, logger=cli.__name__):
-        return cli.main(argv)
+        return cli.Registry.main(argv)
 
 
 def test_the_exit_codes_are_distinct():
@@ -43,7 +43,7 @@ def test_the_exit_codes_are_distinct():
 
 def test_a_bad_command_line_exits_with_the_usage_code(capsys):
     with pytest.raises(SystemExit) as raised:
-        cli.main(["no-such-command"])
+        cli.Registry.main(["no-such-command"])
     assert raised.value.code == cli.EXIT_USAGE
     assert "error:" in capsys.readouterr().err
 

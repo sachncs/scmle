@@ -118,7 +118,7 @@ def test_cli_exposes_search_options(binary_frame, tmp_path, caplog):
 
     path = tmp_path / "d.csv"
     binary_frame.to_csv(path, index=False)
-    code = cli.main(
+    code = cli.Registry.main(
         [
             "run",
             str(path),

@@ -136,7 +136,7 @@ def test_the_command_line_runs_every_kind(modality, tmp_path):
         ),
         encoding="utf-8",
     )
-    code = cli.main(
+    code = cli.Registry.main(
         [
             "run",
             str(source),
@@ -170,7 +170,7 @@ def test_the_command_line_runs_every_kind(modality, tmp_path):
 
 def test_an_experimental_kind_without_the_opt_in_is_refused(tmp_path, caplog):
     source, target = audio(tmp_path)
-    code = cli.main(
+    code = cli.Registry.main(
         [
             "run",
             str(source),

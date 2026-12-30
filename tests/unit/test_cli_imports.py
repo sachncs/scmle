@@ -9,8 +9,6 @@ import subprocess
 import sys
 
 from scmle import cli
-from scmle.cli import delivery
-from scmle.cli import training
 
 # Every command module but `command`, which holds the base class.
 MODULES = (
@@ -57,7 +55,7 @@ def test_serve_loads_only_the_delivery_commands():
     code = (
         "import scmle.cli\n"
         "try:\n"
-        "    scmle.cli.main(['serve', '--help'])\n"
+        "    scmle.cli.Registry.main(['serve', '--help'])\n"
         "except SystemExit:\n"
         "    pass\n"
     )
@@ -68,7 +66,7 @@ def test_global_flags_before_the_command_still_select_it():
     code = (
         "import scmle.cli\n"
         "try:\n"
-        "    scmle.cli.main(['--log-level', 'DEBUG', '--debug', 'serve', "
+        "    scmle.cli.Registry.main(['--log-level', 'DEBUG', '--debug', 'serve', "
         "'--help'])\n"
         "except SystemExit:\n"
         "    pass\n"
@@ -77,33 +75,29 @@ def test_global_flags_before_the_command_still_select_it():
 
 
 def test_every_command_is_still_registered_in_order():
-    names = [command.name for command in cli.COMMANDS]
+    names = [command.name for command in cli.Registry.commands()]
     assert names == [name for name, ignored, unused in cli.REGISTRY]
     assert len(set(names)) == len(names)
     choices = next(
         action.choices
-        for action in vars(cli.build())["_actions"]
+        for action in vars(cli.Registry.build())["_actions"]
         if action.dest == "command"
     )
     assert list(choices) == names
 
 
-def test_the_package_still_names_each_command_class():
-    assert cli.Serve is delivery.Serve
-    assert cli.Run is training.Run
-    assert cli.delivery is delivery
-
-
 def test_select_reads_the_command_past_global_options():
-    assert cli.select(["serve", "bundle"]) == "serve"
-    assert cli.select(["--log-level", "DEBUG", "run", "d.csv"]) == "run"
-    assert cli.select(["--log-level=DEBUG", "--trace", "run"]) == "run"
-    assert cli.select(["--log-l", "serve", "plan"]) == "plan"
+    assert cli.Registry.select(["serve", "bundle"]) == "serve"
+    assert (
+        cli.Registry.select(["--log-level", "DEBUG", "run", "d.csv"]) == "run"
+    )
+    assert cli.Registry.select(["--log-level=DEBUG", "--trace", "run"]) == "run"
+    assert cli.Registry.select(["--log-l", "serve", "plan"]) == "plan"
 
 
 def test_select_leaves_help_and_unknown_commands_to_the_full_parser():
-    assert cli.select(["--help", "serve"]) is None
-    assert cli.select(["-h"]) is None
-    assert cli.select(["--he", "serve"]) is None
-    assert cli.select(["serv"]) is None
-    assert cli.select([]) is None
+    assert cli.Registry.select(["--help", "serve"]) is None
+    assert cli.Registry.select(["-h"]) is None
+    assert cli.Registry.select(["--he", "serve"]) is None
+    assert cli.Registry.select(["serv"]) is None
+    assert cli.Registry.select([]) is None

@@ -32,9 +32,6 @@
   64,
   70
  ],
- "extras": {
-  "Builder": "training"
- },
  "helps": {
   "backtest": "compare the forecast families on a series by rolling-origin backtest, or say why the series cannot be backtested",
   "batch": "score a file with the online serving path, streamed in chunks, and write a manifest with the model version and artifact digest; an interrupted run resumes",

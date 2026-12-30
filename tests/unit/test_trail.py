@@ -395,11 +395,16 @@ def test_show_prints_every_step(folder):
 def test_cli_verify_and_show(folder, tmp_path, capsys):
     keys = tmp_path / "keys.json"
     keys.write_text(json.dumps(KEYS), encoding="utf-8")
-    assert cli.main(["trail", "verify", str(folder), "--keys", str(keys)]) == 0
-    assert cli.main(["trail", "show", str(folder)]) == 0
+    assert (
+        cli.Registry.main(["trail", "verify", str(folder), "--keys", str(keys)])
+        == 0
+    )
+    assert cli.Registry.main(["trail", "show", str(folder)]) == 0
     assert "Trail for" in capsys.readouterr().out
     (folder / "retained/deployment/deployment_ledger.jsonl").unlink()
-    code = cli.main(["trail", "verify", str(folder), "--keys", str(keys)])
+    code = cli.Registry.main(
+        ["trail", "verify", str(folder), "--keys", str(keys)]
+    )
     assert code == cli.EXIT_FAILED
     assert "missing_link" in capsys.readouterr().out
 
@@ -409,7 +414,7 @@ def test_cli_build_reproduces_the_committed_trail(folder, tmp_path):
     keys.write_text(json.dumps(KEYS), encoding="utf-8")
     base = folder / records.RETAINED
     rebuilt = tmp_path / "rebuilt"
-    code = cli.main(
+    code = cli.Registry.main(
         [
             "trail",
             "build",

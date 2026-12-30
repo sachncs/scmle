@@ -26,7 +26,7 @@ from scmle.data.catalog import Catalog
 from scmle.data.readers import tabular
 from scmle.data.relational import stores
 
-LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
 class Cataloging(command.Command):
@@ -126,24 +126,24 @@ class Cataloging(command.Command):
                 "catalog requires a tabular input or --raw-bytes"
             )
 
-        raw_location: str | None = args.raw_bytes
+        location: str | None = args.raw_bytes
         if args.input == "-":
-            raw_location = "-"
-        if raw_location is not None:
-            catalog_input: bytes | pandas.DataFrame = self.read(raw_location)
+            location = "-"
+        if location is not None:
+            observed: bytes | pandas.DataFrame = self.read(location)
             source = args.source_uri or (
-                "memory://stdin" if raw_location == "-" else raw_location
+                "memory://stdin" if location == "-" else location
             )
         else:
             loader = tabular.Loader()
             # Not None: the checks above reject neither input being given.
-            tabular_input = cast("str", args.input)
-            catalog_input = loader.load(tabular_input)
-            source = args.source_uri or tabular_input
+            path = cast("str", args.input)
+            observed = loader.load(path)
+            source = args.source_uri or path
 
         try:
             result = Catalog.observe(
-                catalog_input,
+                observed,
                 source=source,
                 label_column=args.label_column,
             )
@@ -246,56 +246,30 @@ class Ingest(command.Command):
         return command.EXIT_OK
 
 
-class Charter(command.Command):
+class Charter(command.Group):
     """Creates, checks and signs the analysis charter."""
 
     name = "charter"
     help = "create, check or sign an analysis charter"
+    dest = "charter_action"
+
+
+class Init(command.Action, group=Charter):
+    """Writes a template charter."""
+
+    name = "init"
+    help = "write a template charter"
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
-        """Adds the `init`, `check` and `sign` actions.
+        """Adds the path and the overwrite switch.
 
         Args:
-            parser: The argument parser of this command.
+            parser: The argument parser of this action.
         """
-        actions = parser.add_subparsers(dest="charter_action", required=True)
-        init = actions.add_parser("init", help="write a template charter")
-        init.add_argument("path")
-        init.add_argument("--force", action="store_true")
-        check = actions.add_parser("check", help="validate a charter")
-        check.add_argument("path")
-        check.add_argument(
-            "--rows",
-            type=int,
-            help="development rows, to report confirmation feasibility",
-        )
-        sign = actions.add_parser("sign", help="sign a validated charter")
-        sign.add_argument("path")
-        sign.add_argument("--output", help="default: rewrite the input")
-        sign.add_argument(
-            "--key-file",
-            help="file holding the key; default: SCMLE_SIGNING_KEY",
-        )
+        parser.add_argument("path")
+        parser.add_argument("--force", action="store_true")
 
     def execute(self, args: argparse.Namespace) -> int:
-        """Runs the chosen action.
-
-        Args:
-            args: The parsed command-line arguments.
-
-        Returns:
-            The exit status of the chosen action.
-        """
-        action = {
-            "init": self.init,
-            "check": self.check,
-            "sign": self.sign,
-        }[args.charter_action]
-        status: int = action(args)
-        return status
-
-    @staticmethod
-    def init(args: argparse.Namespace) -> int:
         """Writes a template that fails `check` until it is filled in.
 
         Args:
@@ -315,11 +289,30 @@ class Charter(command.Command):
             encoding="utf-8",
             newline="\n",
         )
-        LOGGER.info("wrote template charter %s", path)
+        logger.info("wrote template charter %s", path)
         return command.EXIT_OK
 
-    @staticmethod
-    def check(args: argparse.Namespace) -> int:
+
+class Check(command.Action, group=Charter):
+    """Validates a charter."""
+
+    name = "check"
+    help = "validate a charter"
+
+    def configure(self, parser: argparse.ArgumentParser) -> None:
+        """Adds the path and the development row count.
+
+        Args:
+            parser: The argument parser of this action.
+        """
+        parser.add_argument("path")
+        parser.add_argument(
+            "--rows",
+            type=int,
+            help="development rows, to report confirmation feasibility",
+        )
+
+    def execute(self, args: argparse.Namespace) -> int:
         """Validates the charter, its hash and (if present) its signature.
 
         Args:
@@ -330,7 +323,7 @@ class Charter(command.Command):
         """
         loaded = sealing.File(path=args.path).read()
         charter = loaded.charter
-        LOGGER.info(
+        logger.info(
             "charter %s %s",
             loaded.digest,
             "signature verified" if loaded.signed else "unsigned or unchecked",
@@ -343,11 +336,30 @@ class Charter(command.Command):
                 k_max=charter.quota,
                 power=charter.power,
             )
-            LOGGER.info("feasibility: %s (%s)", report.verdict, report.reason)
+            logger.info("feasibility: %s (%s)", report.verdict, report.reason)
         return command.EXIT_OK
 
-    @staticmethod
-    def sign(args: argparse.Namespace) -> int:
+
+class Sign(command.Action, group=Charter):
+    """Signs a validated charter."""
+
+    name = "sign"
+    help = "sign a validated charter"
+
+    def configure(self, parser: argparse.ArgumentParser) -> None:
+        """Adds the path, the output and the key file.
+
+        Args:
+            parser: The argument parser of this action.
+        """
+        parser.add_argument("path")
+        parser.add_argument("--output", help="default: rewrite the input")
+        parser.add_argument(
+            "--key-file",
+            help="file holding the key; default: SCMLE_SIGNING_KEY",
+        )
+
+    def execute(self, args: argparse.Namespace) -> int:
         """Signs the charter with a key from a file or the environment.
 
         Args:
@@ -373,7 +385,7 @@ class Charter(command.Command):
         output = sealing.File(path=args.output or args.path).inscribe(
             charter, signing_key=key
         )
-        LOGGER.info("signed %s", output)
+        logger.info("signed %s", output)
         return command.EXIT_OK
 
 
@@ -460,7 +472,7 @@ class Frame(command.Command):
                 encoding="utf-8",
                 newline="\n",
             )
-        LOGGER.info("framing %s: wrote %s", result.status, ", ".join(written))
+        logger.info("framing %s: wrote %s", result.status, ", ".join(written))
         return (
             command.EXIT_BLOCKED
             if result.status == draft.REFUSED

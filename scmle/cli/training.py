@@ -5,6 +5,7 @@ from collections.abc import Mapping
 import logging
 import pathlib
 from typing import Any
+from typing import cast
 
 from scmle.api import estimation
 from scmle.api import project
@@ -18,168 +19,136 @@ from scmle.optimization import optimizers
 from scmle.pipeline import kinds
 from scmle.runtime import config
 
-LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
-def parse(pairs: list[str]) -> dict[str, int]:
-    """Reads `COLUMN=NUMBER` pairs given on the command line.
+class Options:
+    """The project options of a command that builds a `Project`.
 
-    Args:
-        pairs: The pairs, each split at its first `=`.
-
-    Returns:
-        Each column mapped to its integer.
-    """
-    return {pair.split("=", 1)[0]: int(pair.split("=", 1)[1]) for pair in pairs}
-
-
-def constrain(parser: argparse.ArgumentParser) -> None:
-    """Adds the monotonic, fairness, timing, strategy and enforcement options.
-
-    Args:
+    Attributes:
         parser: The argument parser of the command.
     """
-    parser.add_argument(
-        "--monotonic",
-        nargs="*",
-        default=[],
-        metavar="COLUMN=SIGN",
-        help="predictions must not fall (+1) or rise (-1) as COLUMN grows",
-    )
-    parser.add_argument(
-        "--sensitive",
-        nargs="*",
-        default=[],
-        help="columns whose groups the fairness report compares",
-    )
-    parser.add_argument(
-        "--mitigation",
-        choices=["none", "reweighing", "group_thresholds"],
-        default="none",
-        help="close the gap of the first sensitive column: `reweighing` "
-        "(binary, multiclass, regression) or `group_thresholds` (binary)",
-    )
-    parser.add_argument(
-        "--delay",
-        nargs="*",
-        default=[],
-        metavar="COLUMN=ROWS",
-        help="columns known only ROWS rows after the row they describe",
-    )
-    parser.add_argument(
-        "--embargo",
-        type=int,
-        default=0,
-        help="rows dropped between training and validation windows",
-    )
-    parser.add_argument(
-        "--unavailable",
-        nargs="*",
-        default=[],
-        help="columns known only after the outcome (excluded)",
-    )
-    parser.add_argument(
-        "--strategies",
-        nargs="*",
-        help="data strategies to evaluate (default: all standard ones)",
-    )
-    parser.add_argument(
-        "--enforcement", choices=["hard", "cooperative"], default="hard"
-    )
 
+    def __init__(self, parser: argparse.ArgumentParser) -> None:
+        """Holds the parser the options are added to.
 
-def govern(parser: argparse.ArgumentParser) -> None:
-    """Adds the model exclusion, leakage, charter and config file options.
+        Args:
+            parser: The argument parser of the command.
+        """
+        self.parser = parser
 
-    Args:
-        parser: The argument parser of the command.
-    """
-    parser.add_argument(
-        "--exclude-models",
-        nargs="*",
-        default=[],
-        help="model names to skip",
-    )
-    parser.add_argument(
-        "--exclude-families",
-        nargs="*",
-        default=[],
-        help="model families to skip (for example deep_learning)",
-    )
-    parser.add_argument(
-        "--leakage",
-        choices=["warn", "block"],
-        default="warn",
-    )
-    parser.add_argument(
-        "--charter",
-        help="analysis charter (see `scmle charter init`): splits off a "
-        "sealed confirmation set the exploration stages cannot read",
-    )
-    parser.add_argument(
-        "--attestations",
-        help="JSON file of per-column attestations that a strong "
-        "predictor flagged by the leakage screen is legitimate "
-        "(charter runs only)",
-    )
-    parser.add_argument(
-        "--config",
-        help="JSON file with the nested sections `search`, `strategies`, "
-        "`ensemble`, `derivation`, `selection` and `decision` "
-        "(same fields as the specification classes)",
-    )
-    parser.add_argument(
-        "--estimation",
-        help="JSON file declaring a parameter estimate (`estimand` and "
-        "`policy`), made beside model selection and kept in the run",
-    )
+    def constrain(self) -> None:
+        """Adds the monotonic, fairness, timing and strategy options."""
+        self.parser.add_argument(
+            "--monotonic",
+            nargs="*",
+            default=[],
+            metavar="COLUMN=SIGN",
+            help="predictions must not fall (+1) or rise (-1) as COLUMN grows",
+        )
+        self.parser.add_argument(
+            "--sensitive",
+            nargs="*",
+            default=[],
+            help="columns whose groups the fairness report compares",
+        )
+        self.parser.add_argument(
+            "--mitigation",
+            choices=["none", "reweighing", "group_thresholds"],
+            default="none",
+            help="close the gap of the first sensitive column: `reweighing` "
+            "(binary, multiclass, regression) or `group_thresholds` (binary)",
+        )
+        self.parser.add_argument(
+            "--delay",
+            nargs="*",
+            default=[],
+            metavar="COLUMN=ROWS",
+            help="columns known only ROWS rows after the row they describe",
+        )
+        self.parser.add_argument(
+            "--embargo",
+            type=int,
+            default=0,
+            help="rows dropped between training and validation windows",
+        )
+        self.parser.add_argument(
+            "--unavailable",
+            nargs="*",
+            default=[],
+            help="columns known only after the outcome (excluded)",
+        )
+        self.parser.add_argument(
+            "--strategies",
+            nargs="*",
+            help="data strategies to evaluate (default: all standard ones)",
+        )
+        self.parser.add_argument(
+            "--enforcement", choices=["hard", "cooperative"], default="hard"
+        )
 
+    def govern(self) -> None:
+        """Adds the model exclusion, leakage, charter and config options."""
+        self.parser.add_argument(
+            "--exclude-models",
+            nargs="*",
+            default=[],
+            help="model names to skip",
+        )
+        self.parser.add_argument(
+            "--exclude-families",
+            nargs="*",
+            default=[],
+            help="model families to skip (for example deep_learning)",
+        )
+        self.parser.add_argument(
+            "--leakage",
+            choices=["warn", "block"],
+            default="warn",
+        )
+        self.parser.add_argument(
+            "--charter",
+            help="analysis charter (see `scmle charter init`): splits off a "
+            "sealed confirmation set the exploration stages cannot read",
+        )
+        self.parser.add_argument(
+            "--attestations",
+            help="JSON file of per-column attestations that a strong "
+            "predictor flagged by the leakage screen is legitimate "
+            "(charter runs only)",
+        )
+        self.parser.add_argument(
+            "--config",
+            help="JSON file with the nested sections `search`, `strategies`, "
+            "`ensemble`, `derivation`, `selection` and `decision` "
+            "(same fields as the specification classes)",
+        )
+        self.parser.add_argument(
+            "--estimation",
+            help="JSON file declaring a parameter estimate (`estimand` and "
+            "`policy`), made beside model selection and kept in the run",
+        )
 
-def roles(parser: argparse.ArgumentParser) -> None:
-    """Adds the options naming the columns that play a role in the data.
-
-    Args:
-        parser: The argument parser of the command.
-    """
-    parser.add_argument("--group")
-    parser.add_argument("--weight")
-    parser.add_argument("--event")
-    parser.add_argument("--query")
-    parser.add_argument("--treatment")
-    parser.add_argument("--baseline")
-    parser.add_argument(
-        "--comparator",
-        choices=("frozen_rule", "selected_model"),
-        default="frozen_rule",
-    )
-    parser.add_argument("--draft")
-    parser.add_argument("--propensity")
-    parser.add_argument("--action")
-    parser.add_argument("--ingest")
-    parser.add_argument("--time")
-    parser.add_argument("--temporal", action="store_true")
-    parser.add_argument("--identifiers", nargs="*", default=[])
-
-
-def declarations(args: argparse.Namespace) -> Mapping[str, Any]:
-    """Reads the fairness mitigation and the `--estimation` file.
-
-    Args:
-        args: The parsed command-line arguments.
-
-    Returns:
-        `fairness` when a mitigation is requested, and `estimand` and
-        `estimation_policy` when a declaration file is given.
-    """
-    fairness = (
-        {}
-        if args.mitigation == "none"
-        else {"fairness": tasks.Parity(mitigation=args.mitigation)}
-    )
-    if args.estimation is None:
-        return fairness
-    estimand, policy = estimation.load(args.estimation)
-    return {**fairness, "estimand": estimand, "policy": policy}
+    def roles(self) -> None:
+        """Adds the options naming the columns that play a role in the data."""
+        self.parser.add_argument("--group")
+        self.parser.add_argument("--weight")
+        self.parser.add_argument("--event")
+        self.parser.add_argument("--query")
+        self.parser.add_argument("--treatment")
+        self.parser.add_argument("--baseline")
+        self.parser.add_argument(
+            "--comparator",
+            choices=("frozen_rule", "selected_model"),
+            default="frozen_rule",
+        )
+        self.parser.add_argument("--draft")
+        self.parser.add_argument("--propensity")
+        self.parser.add_argument("--action")
+        self.parser.add_argument("--ingest")
+        self.parser.add_argument("--time")
+        self.parser.add_argument("--temporal", action="store_true")
+        self.parser.add_argument("--identifiers", nargs="*", default=[])
 
 
 class Builder(command.Command):
@@ -191,6 +160,7 @@ class Builder(command.Command):
         Args:
             parser: The argument parser of this command.
         """
+        options = Options(parser)
         parser.add_argument(
             "data",
             help="CSV or Parquet file, or the source of the declared "
@@ -231,7 +201,7 @@ class Builder(command.Command):
             choices=["block", "ignore", "pseudo_label"],
             default="block",
         )
-        roles(parser)
+        options.roles()
         parser.add_argument("--exclude", nargs="*", default=[])
         parser.add_argument("--seed", type=int, default=42)
         parser.add_argument(
@@ -252,8 +222,47 @@ class Builder(command.Command):
         )
         parser.add_argument("--output-dir", default="runs")
         self.validators(parser)
-        constrain(parser)
-        govern(parser)
+        options.constrain()
+        options.govern()
+
+    @staticmethod
+    def parse(pairs: list[str]) -> dict[str, int]:
+        """Reads `COLUMN=NUMBER` pairs given on the command line.
+
+        Args:
+            pairs: The pairs, each split at its first `=`.
+
+        Returns:
+            Each column mapped to its integer.
+        """
+        return {
+            pair.split("=", 1)[0]: int(pair.split("=", 1)[1]) for pair in pairs
+        }
+
+    @staticmethod
+    def declarations(args: argparse.Namespace) -> Mapping[str, Any]:
+        """Reads the fairness mitigation and the `--estimation` file.
+
+        Args:
+            args: The parsed command-line arguments.
+
+        Returns:
+            `fairness` when a mitigation is requested, and `estimand` and
+            `estimation_policy` when a declaration file is given.
+        """
+        fairness = (
+            {}
+            if args.mitigation == "none"
+            else {"fairness": tasks.Parity(mitigation=args.mitigation)}
+        )
+        if args.estimation is None:
+            return fairness
+        declared = estimation.Declaration.load(args.estimation)
+        return {
+            **fairness,
+            "estimand": declared.estimand,
+            "policy": declared.policy,
+        }
 
     def scaffold(self, args: argparse.Namespace) -> project.Project:
         """Creates the project described by the arguments.
@@ -295,10 +304,10 @@ class Builder(command.Command):
             holdout=args.test,
             rows=args.embargo,
             sensitive=args.sensitive,
-            constraints=parse(args.monotonic),
+            constraints=self.parse(args.monotonic),
             span=args.rolling_horizon,
             window=args.rolling_window,
-            delays=parse(args.delay),
+            delays=self.parse(args.delay),
             unavailable=args.unavailable,
             enforcement=args.enforcement,
             leakage=args.leakage,
@@ -326,7 +335,7 @@ class Builder(command.Command):
             added where the file does not set that section.
         """
         sections = {
-            **declarations(args),
+            **self.declarations(args),
             **config.Overlay.read(args.config).sections,
         }
         sections.setdefault(
@@ -367,7 +376,7 @@ class Plan(Builder):
         Returns:
             The exit status, EXIT_OK (0).
         """
-        LOGGER.info(self.scaffold(args).plan().summary())
+        logger.info("%s", self.scaffold(args).plan().summary())
         return command.EXIT_OK
 
 
@@ -387,31 +396,11 @@ class Run(Builder):
             The exit status, EXIT_OK (0).
         """
         result = self.scaffold(args).run()
-        LOGGER.info("%s", result.summary())
+        logger.info("%s", result.summary())
         if result.estimation is not None:
-            announce(result.estimation)
-        LOGGER.info("artifacts: %s", result.directory)
+            Estimation.announce(result.estimation)
+        logger.info("artifacts: %s", result.directory)
         return command.EXIT_OK
-
-
-def announce(found: parameter_estimation.Estimation) -> None:
-    """Logs each estimated parameter with its interval.
-
-    Args:
-        found: The verified estimation report.
-    """
-    level = found.policy.confidence
-    for item in found.parameters:
-        LOGGER.info(
-            "%s %s = %.6g, %g%% interval [%.6g, %.6g], p = %.3g",
-            found.estimand.name,
-            item.name,
-            item.estimate,
-            100 * level,
-            item.interval[0],
-            item.interval[1],
-            item.p_value,
-        )
 
 
 class Estimation(command.Command):
@@ -440,6 +429,26 @@ class Estimation(command.Command):
             "parameter_estimation_refusal.json with why, is written",
         )
 
+    @staticmethod
+    def announce(found: parameter_estimation.Estimation) -> None:
+        """Logs each estimated parameter with its interval.
+
+        Args:
+            found: The verified estimation report.
+        """
+        level = found.policy.confidence
+        for item in found.parameters:
+            logger.info(
+                "%s %s = %.6g, %g%% interval [%.6g, %.6g], p = %.3g",
+                found.estimand.name,
+                item.name,
+                item.estimate,
+                100 * level,
+                item.interval[0],
+                item.interval[1],
+                item.p_value,
+            )
+
     def execute(self, args: argparse.Namespace) -> int:
         """Writes the estimate and logs each parameter with its interval.
 
@@ -453,7 +462,9 @@ class Estimation(command.Command):
             BlockedError: If the estimate is refused; the reasons are in
                 `parameter_estimation_refusal.json` in `--output-dir`.
         """
-        estimand, policy = estimation.load(args.estimation)
+        loaded = estimation.Declaration.load(args.estimation)
+        estimand = cast("parameter_estimation.Estimand", loaded.estimand)
+        policy = loaded.policy
         declared = project.Project(
             args.data,
             estimand.outcome,
@@ -470,8 +481,8 @@ class Estimation(command.Command):
                 f"parameter estimation refused: {error}",
                 {"record": str(folder / estimation.REFUSAL)},
             ) from error
-        announce(found)
-        LOGGER.info("estimate: %s", folder / estimation.REPORT)
+        self.announce(found)
+        logger.info("estimate: %s", folder / estimation.REPORT)
         return command.EXIT_OK
 
 
@@ -506,8 +517,8 @@ class Resumption(command.Command):
             result = project.Project.resume(args.run_directory)
         except FileNotFoundError as error:
             raise errors.ArtifactError(str(error)) from error
-        LOGGER.info("%s", result.summary())
-        LOGGER.info("artifacts: %s", result.directory)
+        logger.info("%s", result.summary())
+        logger.info("artifacts: %s", result.directory)
         return command.EXIT_OK
 
 
@@ -597,14 +608,14 @@ class Backtest(command.Command):
         )
         found = forecasting.Backtest.run(spec, tabular.Loader().load(args.data))
         for score in found.scores:
-            LOGGER.info(
+            logger.info(
                 "%s: MASE %.4g, p = %s against %s",
                 score.name,
                 score.overall,
                 "-" if score.pvalue is None else f"{score.pvalue:.3g}",
                 found.baseline,
             )
-        LOGGER.info(
+        logger.info(
             "best of %d origin(s) %d step(s) ahead: %s",
             len(found.origins),
             found.horizon,
@@ -614,5 +625,5 @@ class Backtest(command.Command):
             pathlib.Path(args.output).write_text(
                 found.serialize(), encoding="utf-8", newline="\n"
             )
-            LOGGER.info("backtest: %s", args.output)
+            logger.info("backtest: %s", args.output)
         return command.EXIT_OK

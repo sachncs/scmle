@@ -16,6 +16,7 @@ import support
 
 from scmle import cli
 import scmle.artifacts.bundle
+from scmle.cli import delivery
 from scmle.contracts import data
 from scmle.contracts import errors
 from scmle.contracts import tasks
@@ -262,8 +263,8 @@ def test_an_unsigned_bundle_is_not_served_unless_trusted(saved):
     root = saved[0]
 
     with pytest.raises(errors.ArtifactError, match="unauthenticated"):
-        cli.Serve().execute(
-            cli.build().parse_args(["serve", str(root / "bundle")])
+        delivery.Serve().execute(
+            cli.Registry.build().parse_args(["serve", str(root / "bundle")])
         )
 
 
@@ -287,13 +288,15 @@ def test_the_serve_command_starts_a_server_for_a_trusted_bundle(
         seen["address"] = seen["adapter"].address
         os.kill(os.getpid(), signal.SIGTERM)
 
-    monkeypatch.setattr(cli.delivery.server, "Service", build)
+    monkeypatch.setattr(delivery.server, "Service", build)
     # No router sends to this server, so the default linger (36 s) only
     # slows the stop down.
     monkeypatch.setenv(runtime.LINGER, "0")
     driver = threading.Thread(target=drive)
     driver.start()
-    code = cli.main(["serve", str(root / "bundle"), "--trusted", "--port", "0"])
+    code = cli.Registry.main(
+        ["serve", str(root / "bundle"), "--trusted", "--port", "0"]
+    )
     driver.join(30)
 
     assert code == 0
@@ -341,7 +344,7 @@ def test_export_onnx_command_writes_a_graph_that_matches_the_pipeline(
 ):
     output = tmp_path / "m.onnx"
 
-    code = cli.main(
+    code = cli.Registry.main(
         [
             "export-onnx",
             str(exportable / "bundle"),
@@ -363,10 +366,12 @@ def test_a_plain_export_onnx_is_blocked_until_rows_verify_it(
     output = tmp_path / "m.onnx"
     base = ["export-onnx", str(exportable / "bundle"), "--trusted"]
 
-    blocked = cli.main([*base, "--output", str(output)])
+    blocked = cli.Registry.main([*base, "--output", str(output)])
     assert blocked == cli.EXIT_BLOCKED and not output.exists()
 
-    skipped = cli.main([*base, "--output", str(output), "--unverified"])
+    skipped = cli.Registry.main(
+        [*base, "--output", str(output), "--unverified"]
+    )
     manifest = json.loads(output.with_name("m.onnx.manifest.json").read_text())
     assert skipped == cli.EXIT_OK and manifest["verified"] is False
 
@@ -382,7 +387,7 @@ def test_export_onnx_command_fails_cleanly_for_an_unsupported_model(
     unsupported.pipeline = object()
     unsupported.save(tmp_path / "bundle")
 
-    code = cli.main(
+    code = cli.Registry.main(
         [
             "export-onnx",
             str(tmp_path / "bundle"),

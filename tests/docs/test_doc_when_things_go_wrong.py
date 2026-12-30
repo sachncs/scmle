@@ -39,7 +39,7 @@ def run(*arguments):
     Returns:
         The exit code.
     """
-    return cli.main([str(a) for a in arguments])
+    return cli.Registry.main([str(a) for a in arguments])
 
 
 def policy(tmp_path):
@@ -104,13 +104,13 @@ def test_every_handled_failure_exits_one(monkeypatch, error):
 
     Also enforces website/src/learn/when-things-go-wrong.html:10.
     """
-    command = next(c for c in cli.COMMANDS if c.name == "catalog")
+    command = next(c for c in cli.Registry.commands() if c.name == "catalog")
 
     def execute(args):
         raise error
 
     monkeypatch.setattr(command, "execute", execute)
-    assert cli.main(["catalog"]) == 1 == cli.EXIT_FAILED
+    assert cli.Registry.main(["catalog"]) == 1 == cli.EXIT_FAILED
 
 
 def test_a_blocked_cli_run_exits_two_and_leaves_the_test_set_sealed(

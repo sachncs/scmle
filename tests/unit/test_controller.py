@@ -137,7 +137,7 @@ def test_the_tick_report_is_json_ready(world):
 
 
 def run(*arguments):
-    return cli.main([str(a) for a in arguments])
+    return cli.Registry.main([str(a) for a in arguments])
 
 
 def test_the_operate_command_ticks_grants_revokes_and_halts(
