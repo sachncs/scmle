@@ -1,6 +1,7 @@
 """Retraining: the policy applied to a window, and approved retrains."""
 
 from collections.abc import Sequence
+import logging
 
 from scmle.contracts import errors
 from scmle.governance import deployment_ledger
@@ -10,6 +11,8 @@ from scmle.operations.continuous import feeding
 from scmle.operations.continuous import policies
 from scmle.operations.continuous import records
 
+logger = logging.getLogger(__name__)
+
 
 class Retraining(feeding.Feeding):
     """Applies the retraining policy and starts challengers."""
@@ -17,7 +20,7 @@ class Retraining(feeding.Feeding):
     def review(
         self,
         rows: Sequence[signals.Signal],
-        age_days: float | None = None,
+        age: float | None = None,
     ) -> policies.Decision:
         """Applies the policy to a window of signals.
 
@@ -31,7 +34,7 @@ class Retraining(feeding.Feeding):
 
         Args:
             rows: The window's signals.
-            age_days: Age of the model in days, if known.
+            age: Age of the model in days, if known.
 
         Returns:
             The decision: action ``none`` (with the reason for holding back
@@ -39,28 +42,26 @@ class Retraining(feeding.Feeding):
             pending escalation's id and, in trigger mode, the challenger's
             name if one was started.
         """
-        alarms = sum(
-            1
-            for r in self.loop.ledger.rows
-            if r["kind"] == deployment_ledger.ALARM
-        )
-        fresh_alarm = alarms > self.alarms
+        alarms = self.count()
         batch = self.loop.batch
         since = None if self.proposed is None else batch - self.proposed
-        primary, support, held = policies.decide(
-            self.policy, rows, fresh_alarm, age_days, since
+        primary, support, held = self.policy.decide(
+            rows, alarms > self.alarms, age, since
         )
         gates = self.loop.policy.retrain
         reasons = tuple(primary + support)
         if not primary or held is not None:
             decision = policies.Decision(
-                "none", reasons, held if primary else None, None, None, gates
+                action="none",
+                reasons=reasons,
+                withheld=held if primary else None,
+                escalation=None,
+                challenger=None,
+                retrain=gates,
             )
+            logger.debug("retrain review at batch %d made no proposal", batch)
             self.history.record(
-                "retrain_review",
-                self.clock(),
-                batch=batch,
-                **decision.encode(),
+                "retrain_review", self.clock(), batch=batch, **decision.encode()
             )
             return decision
         self.alarms = alarms
@@ -71,11 +72,19 @@ class Retraining(feeding.Feeding):
             proposed_default=policies.DEFAULT_IF_UNANSWERED,
         )
         identity = pending.id if pending is not None else self.find()
-        challenger = None
-        if self.policy.mode == policies.TRIGGER:
-            challenger = self.train(reasons)
+        challenger = self.policy.challenger(self.train, reasons)
         decision = policies.Decision(
-            self.policy.mode, reasons, None, identity, challenger, gates
+            action=self.policy.mode,
+            reasons=reasons,
+            withheld=None,
+            escalation=identity,
+            challenger=challenger,
+            retrain=gates,
+        )
+        logger.info(
+            "retraining proposed in %s mode at batch %d",
+            self.policy.mode,
+            batch,
         )
         self.proposed = batch
         self.history.record(
@@ -121,19 +130,20 @@ class Retraining(feeding.Feeding):
         )
         if name not in self.loop.ledger.registered:
             self.loop.enroll(name)
+        logger.info("a challenger was trained at batch %d", self.loop.batch)
         return name
 
-    def execute(self, escalation_id: str) -> str | None:
+    def execute(self, escalation: str) -> str | None:
         """Trains a challenger once a person has approved the recommendation.
 
         Args:
-            escalation_id: The retrain escalation that was answered.
+            escalation: The retrain escalation that was answered.
 
         Returns:
             The challenger's name, or None if none was started.
 
         Raises:
-            ValueError: If the ledger holds no attestation for this
+            InputError: If the ledger holds no attestation for this
                 escalation whose decision approves or overrides. Only the
                 ledger row is looked at; its signature and expiry are not
                 checked here.
@@ -143,8 +153,9 @@ class Retraining(feeding.Feeding):
                 continue
             reply = deployment_ledger.Attestation.decode(row["body"])
             if (
-                reply.escalation == escalation_id
+                reply.escalation == escalation
                 and reply.decision in never_list.ALLOWING
             ):
                 return self.train(("approved recommendation",))
-        raise errors.InputError(f"{escalation_id} has no approving reply")
+        logger.debug("retrain refused: the escalation has no approving reply")
+        raise errors.InputError(f"{escalation} has no approving reply")

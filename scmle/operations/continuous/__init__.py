@@ -6,12 +6,13 @@ What this adds to `scmle.governance.loop.cycle.Loop`, and what it leaves alone:
   [0, 1] and go to `Loop.mature`, for the model in service and for each
   challenger on the same cases. Raw labels and outcomes are kept.
 * **Retraining policy.** `Policy` says when retraining is *recommended*
-  (the default) or *triggered*. Either way the question reaches a person
-  through `Loop.escalate`, the certified path. The loop's own alarm still does
-  not gate retraining (`alarm_gates_retrain` stays False because its
-  detection-delay gates missed their floors); nothing here sets it or claims
-  otherwise. A trigger only trains a *challenger*: the challenger still has to
-  win the loop's e-process, pass the gate and be approved before it serves.
+  (the default); `Trigger` also starts a challenger at once. Either way the
+  question reaches a person through `Loop.escalate`, the certified path. The
+  loop's own alarm still does not gate retraining (`alarm_gates_retrain`
+  stays False because its detection-delay gates missed their floors); nothing
+  here sets it or claims otherwise. A trigger only trains a *challenger*: the
+  challenger still has to win the loop's e-process, pass the gate and be
+  approved before it serves.
 * **History.** Dataset versions (by content digest), training runs, proposals,
   comparisons, replacements and post-promotion checks are appended to a
   hash-chained file, so what a model was trained on can be recovered.
@@ -19,7 +20,7 @@ What this adds to `scmle.governance.loop.cycle.Loop`, and what it leaves alone:
   proposal for the challenger, the promotion gate admits the build (signed
   bundle, independent approval, scan, approver, staging record for
   production) and the release registry confirms the runtime.
-* **After promotion.** `reassess` compares selected operational
+* **After promotion.** `Scorecard` compares selected operational
   and business metrics before and after with bootstrap intervals and says
   whether the model helped, with the uncertainty, or that it cannot tell.
 
@@ -30,29 +31,28 @@ into the loop), `retraining` (reviews and challengers) and `evaluation`
 (`Evaluation` and `Replacement`).
 """
 
+import logging
+
 from scmle.operations.continuous.evaluation import Evaluation
 from scmle.operations.continuous.evaluation import Replacement
 from scmle.operations.continuous.policies import DATA_FAULTS
-from scmle.operations.continuous.policies import decide
 from scmle.operations.continuous.policies import Decision
 from scmle.operations.continuous.policies import DEFAULT_IF_UNANSWERED
-from scmle.operations.continuous.policies import MODES
 from scmle.operations.continuous.policies import Policy
 from scmle.operations.continuous.policies import RECOMMEND
 from scmle.operations.continuous.policies import RETRAIN_QUESTION
 from scmle.operations.continuous.policies import TRIGGER
-from scmle.operations.continuous.promotion import check
-from scmle.operations.continuous.promotion import contrast
+from scmle.operations.continuous.policies import Trigger
+from scmle.operations.continuous.promotion import Holdback
 from scmle.operations.continuous.promotion import Indicator
-from scmle.operations.continuous.promotion import reassess
-from scmle.operations.continuous.promotion import reserve
+from scmle.operations.continuous.promotion import Scorecard
+from scmle.operations.continuous.records import Dataset
 from scmle.operations.continuous.records import DATASET_DIRECTORY
 from scmle.operations.continuous.records import History
 from scmle.operations.continuous.records import HISTORY_FILE
 from scmle.operations.continuous.records import LABELS_FILE
-from scmle.operations.continuous.records import load
-from scmle.operations.continuous.records import serialize
-from scmle.operations.continuous.records import stamp
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "DATASET_DIRECTORY",
@@ -60,22 +60,17 @@ __all__ = [
     "DEFAULT_IF_UNANSWERED",
     "HISTORY_FILE",
     "LABELS_FILE",
-    "MODES",
     "RECOMMEND",
     "RETRAIN_QUESTION",
     "TRIGGER",
+    "Dataset",
     "Decision",
     "Evaluation",
     "History",
+    "Holdback",
     "Indicator",
     "Policy",
     "Replacement",
-    "check",
-    "contrast",
-    "decide",
-    "load",
-    "reassess",
-    "reserve",
-    "serialize",
-    "stamp",
+    "Scorecard",
+    "Trigger",
 ]

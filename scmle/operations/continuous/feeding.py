@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from collections.abc import Mapping
 import json
+import logging
 import pathlib
 from typing import Any
 
@@ -15,6 +16,8 @@ import scmle.governance.loop.cycle
 import scmle.governance.loop.terms
 from scmle.operations.continuous import policies
 from scmle.operations.continuous import records
+
+logger = logging.getLogger(__name__)
 
 
 class Feeding:
@@ -39,6 +42,18 @@ class Feeding:
     history: records.History
     alarms: int
     proposed: int | None
+
+    def count(self) -> int:
+        """The loop alarms recorded so far.
+
+        Returns:
+            The number of alarm rows in the loop's ledger.
+        """
+        return sum(
+            1
+            for r in self.loop.ledger.rows
+            if r["kind"] == deployment_ledger.ALARM
+        )
 
     def retain(self, kind: str, values: Mapping[str, Any]) -> None:
         """Keeps raw labels or outcomes with the batch they arrived at.
@@ -115,9 +130,10 @@ class Feeding:
             The number of cases the loop matched to earlier batches.
 
         Raises:
-            ValueError: If ``cap`` is not positive or an outcome is negative.
+            InputError: If ``cap`` is not positive or an outcome is negative.
         """
         if cap <= 0 or any(v < 0 for v in outcomes.values()):
+            logger.debug("outcomes refused: bad cap or negative outcome")
             raise errors.InputError(
                 "cap must be positive and outcomes not negative"
             )
@@ -140,6 +156,7 @@ class Feeding:
         result = self.loop.step()
         for row in self.loop.ledger.rows[before:]:
             if row["kind"] == deployment_ledger.PROMOTION_PROPOSAL:
+                logger.info("the loop proposed a challenger for promotion")
                 self.history.record(
                     "promotion_proposal", self.clock(), **row["body"]
                 )
@@ -167,15 +184,12 @@ class Feeding:
         Returns:
             The history row.
         """
-        version = records.stamp(frame)
+        dataset = records.Dataset(frame=frame)
+        version = dataset.stamp()
         if preserve:
-            path = (
-                self.directory
-                / records.DATASET_DIRECTORY
-                / (version.replace(":", "-") + ".csv")
-            )
+            path = records.Dataset.locate(self.directory, version)
             if not path.exists():
-                durability.disk.write(path, records.serialize(frame))
+                durability.disk.write(path, dataset.encode())
         return self.history.record(
             "training",
             self.clock(),

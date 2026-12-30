@@ -4,6 +4,7 @@ from collections.abc import Callable
 from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
+import logging
 import pathlib
 import time
 from typing import Any
@@ -11,7 +12,6 @@ from typing import Any
 from scmle.deploy import control
 from scmle.deploy import gate
 from scmle.deploy import release_state
-from scmle.governance import deployment_ledger
 import scmle.governance.loop.cycle
 import scmle.monitoring.champion
 from scmle.operations.continuous import policies
@@ -19,8 +19,10 @@ from scmle.operations.continuous import promotion
 from scmle.operations.continuous import records
 from scmle.operations.continuous import retraining
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True, slots=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Replacement:
     """What an attempt to replace the production model did.
 
@@ -80,9 +82,7 @@ class Evaluation(retraining.Retraining):
         self.retrain = retrain
         self.clock = clock
         self.history = records.History(self.directory / records.HISTORY_FILE)
-        self.alarms = sum(
-            1 for r in loop.ledger.rows if r["kind"] == deployment_ledger.ALARM
-        )
+        self.alarms = self.count()
         proposals = self.history.select("retrain_decision")
         self.proposed: int | None = (
             proposals[-1]["facts"].get("batch") if proposals else None
@@ -133,9 +133,10 @@ class Evaluation(retraining.Retraining):
             )
         if comparison is not None and comparison.decision != "promote":
             reasons.append("the offline comparison does not favour it")
-        decision = gate.admit(candidate, key)
+        decision = gate.Decision.admit(candidate, key)
         reasons.extend(decision.reasons)
         if reasons:
+            logger.info("replacement of a challenger refused by the gate")
             self.history.record(
                 "replacement_refused",
                 self.clock(),
@@ -153,6 +154,7 @@ class Evaluation(retraining.Retraining):
             health=health,
             signing_key=key,
         )
+        logger.info("replacement confirmed by the runtime: %s", outcome.done)
         self.history.record(
             "replacement" if outcome.done else "replacement_refused",
             self.clock(),
@@ -160,26 +162,26 @@ class Evaluation(retraining.Retraining):
             environment=candidate.environment,
             outcome=outcome.encode(),
         )
-        return Replacement(outcome.done, outcome.reasons, outcome)
+        return Replacement(
+            done=outcome.done, reasons=outcome.reasons, outcome=outcome
+        )
 
     def followup(
         self,
-        specs: Sequence[promotion.Indicator],
+        scorecard: promotion.Scorecard,
         before: Mapping[str, Sequence[float]],
         after: Mapping[str, Sequence[float]],
-        **options: Any,
     ) -> dict[str, Any]:
-        """Runs `reassess` and records the result.
+        """Runs `Scorecard.reassess` and records the result.
 
         Args:
-            specs: The metrics to judge.
+            scorecard: The metrics and the settings of the comparison.
             before: Observations of each metric in the earlier period.
             after: Observations of each metric in the later period.
-            **options: Further options of `reassess`.
 
         Returns:
-            The result of `reassess`.
+            The result of `Scorecard.reassess`.
         """
-        result = promotion.reassess(specs, before, after, **options)
+        result = scorecard.reassess(before, after)
         self.history.record("post_promotion_check", self.clock(), **result)
         return result

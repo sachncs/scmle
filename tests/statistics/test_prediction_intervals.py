@@ -172,9 +172,10 @@ def test_bootstrap_difference_interval_covers_a_mean_difference():
     for ignored in range(SIMULATIONS):
         before = rng.exponential(size=60)
         after = rng.exponential(size=60) + 0.5
-        low, high = continuous.contrast(
-            before, after, 0.05, 400, int(rng.integers(1 << 30))
+        card = continuous.Scorecard(
+            specs=(), resamples=400, seed=int(rng.integers(1 << 30))
         )
+        low, high = card.contrast(before, after, 0.05)
         hits += low <= 0.5 <= high
     support_statistics.assert_rate_near(
         hits / SIMULATIONS, 0.95, SIMULATIONS, "bootstrap difference"

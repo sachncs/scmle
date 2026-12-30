@@ -37,28 +37,31 @@ def test_record_file_names_are_the_documented_ones():
 
 def test_serialize_sorts_columns_and_drops_the_index():
     frame = pandas.DataFrame({"b": [1, 2], "a": ["x", "y"]}, index=[5, 6])
-    assert records.serialize(frame) == b"a,b\nx,1\ny,2\n"
+    assert records.Dataset(frame=frame).encode() == b"a,b\nx,1\ny,2\n"
 
 
 def test_a_dataset_version_is_the_sha256_of_its_canonical_csv():
     frame = pandas.DataFrame({"b": [1], "a": [2]})
     expected = hashlib.sha256(b"a,b\n2,1\n").hexdigest()
-    assert records.stamp(frame) == "sha256:" + expected
-    assert records.stamp(frame[["a", "b"]]) == "sha256:" + expected
+    assert records.Dataset(frame=frame).stamp() == "sha256:" + expected
+    reordered = records.Dataset(frame=frame[["a", "b"]])
+    assert reordered.stamp() == "sha256:" + expected
 
 
 def test_load_dataset_reads_a_preserved_copy_and_checks_it(tmp_path):
     frame = pandas.DataFrame({"a": [0.1, 2.5], "b": ["x", "y"]})
-    version = records.stamp(frame)
+    dataset = records.Dataset(frame=frame)
+    version = dataset.stamp()
     folder = tmp_path / "datasets"
     folder.mkdir()
     path = folder / (version.replace(":", "-") + ".csv")
-    path.write_bytes(records.serialize(frame))
-    loaded = records.load(tmp_path, version)
-    assert records.stamp(loaded) == version
+    assert records.Dataset.locate(tmp_path, version) == path
+    path.write_bytes(dataset.encode())
+    loaded = records.Dataset.load(tmp_path, version)
+    assert loaded.stamp() == version
     path.write_text("a,b\n0.1,x\n2.5,z\n")
     with pytest.raises(errors.InputError, match=f"stored copy of {version}"):
-        records.load(tmp_path, version)
+        records.Dataset.load(tmp_path, version)
 
 
 # ---- promotion -------------------------------------------------------------
@@ -81,7 +84,7 @@ def test_an_indicator_refuses_bad_choices(changes, message):
 
 
 def test_an_indicator_accepts_a_zero_margin():
-    made = promotion.Indicator("m", "operational", "lower")
+    made = promotion.Indicator(name="m", kind="operational", better="lower")
     assert made.margin == 0.0
     assert made.primary is False
 
@@ -89,20 +92,27 @@ def test_an_indicator_accepts_a_zero_margin():
 def test_contrast_brackets_a_clear_shift():
     before = numpy.zeros(50)
     after = numpy.ones(50)
-    assert promotion.contrast(before, after, 0.05, 200, 0) == (1.0, 1.0)
-    low, high = promotion.contrast(
-        numpy.arange(50.0), numpy.arange(50.0) + 10, 0.05, 500, 1
+    card = promotion.Scorecard(specs=(), resamples=200, seed=0)
+    assert card.contrast(before, after, 0.05) == (1.0, 1.0)
+    low, high = promotion.Scorecard(specs=(), resamples=500, seed=1).contrast(
+        numpy.arange(50.0), numpy.arange(50.0) + 10, 0.05
     )
     assert low < 10.0 < high
 
 
 def spec(name="m", better="higher", margin=0.0, primary=True):
-    return promotion.Indicator(name, "business", better, margin, primary)
+    return promotion.Indicator(
+        name=name,
+        kind="business",
+        better=better,
+        margin=margin,
+        primary=primary,
+    )
 
 
 def test_judge_needs_enough_samples_in_each_period():
-    result = promotion.judge(
-        spec(), numpy.ones(29), numpy.ones(40), 0.05, 30, 100, 0
+    result = promotion.Scorecard(specs=(spec(),), resamples=100).judge(
+        spec(), numpy.ones(29), numpy.ones(40), 0.05
     )
     assert result == {
         "metric": "m",
@@ -132,8 +142,9 @@ def test_judge_reads_the_interval_against_the_margin(
 ):
     old = numpy.zeros(30)
     new = numpy.zeros(30) + shift
-    result = promotion.judge(
-        spec(better=better, margin=margin), old, new, 0.05, 30, 100, 0
+    chosen = spec(better=better, margin=margin)
+    result = promotion.Scorecard(specs=(chosen,), resamples=100).judge(
+        chosen, old, new, 0.05
     )
     assert result["verdict"] == verdict
     assert result["interval"] == [shift, shift]
@@ -143,37 +154,37 @@ def test_judge_reads_the_interval_against_the_margin(
 
 
 def test_post_promotion_check_splits_alpha_and_ranks_the_verdicts():
-    specs = [spec("a"), spec("b", primary=False)]
-    before = {"a": [0.0] * 30, "b": [0.0] * 30}
-    result = promotion.reassess(
-        specs, before, {"a": [1.0] * 30, "b": [0.0] * 30}, resamples=50
+    both = promotion.Scorecard(
+        specs=(spec("a"), spec("b", primary=False)), resamples=50
     )
+    before = {"a": [0.0] * 30, "b": [0.0] * 30}
+    result = both.reassess(before, {"a": [1.0] * 30, "b": [0.0] * 30})
     assert result["overall"] == "helped"
     assert [m["confidence"] for m in result["metrics"]] == [0.975, 0.975]
     assert "joint confidence 95% over 2 metrics" in result["statement"]
-    harmed = promotion.reassess(
-        specs, before, {"a": [1.0] * 30, "b": [-1.0] * 30}, resamples=50
-    )
+    harmed = both.reassess(before, {"a": [1.0] * 30, "b": [-1.0] * 30})
     assert harmed["overall"] == "harmed"
-    no_primary = promotion.reassess(
-        [spec("b", primary=False)], before, {"b": [1.0] * 30}, resamples=50
-    )
+    no_primary = promotion.Scorecard(
+        specs=(spec("b", primary=False),), resamples=50
+    ).reassess(before, {"b": [1.0] * 30})
     assert no_primary["overall"] == "inconclusive"
 
 
 def test_post_promotion_check_needs_metrics_and_values():
     with pytest.raises(errors.InputError, match="name at least one metric"):
-        promotion.reassess([], {}, {})
+        promotion.Scorecard(specs=()).reassess({}, {})
     with pytest.raises(errors.InputError, match="no values for m in both"):
-        promotion.reassess([spec()], {"m": [1.0]}, {})
+        promotion.Scorecard(specs=(spec(),)).reassess({"m": [1.0]}, {})
 
 
 def test_reserve_is_a_stable_keyed_hash():
     units = [f"u{i}" for i in range(2000)]
-    held = promotion.reserve(units, 0.2, "rel-1")
+    first = promotion.Holdback(fraction=0.2, salt="rel-1")
+    other = promotion.Holdback(fraction=0.2, salt="rel-2")
+    held = first.reserve(units)
     assert held.dtype == bool
-    assert numpy.array_equal(held, promotion.reserve(units, 0.2, "rel-1"))
-    assert not numpy.array_equal(held, promotion.reserve(units, 0.2, "rel-2"))
+    assert numpy.array_equal(held, first.reserve(units))
+    assert not numpy.array_equal(held, other.reserve(units))
     assert 0.17 < held.mean() < 0.23
     draw = (
         int.from_bytes(hashlib.sha256(b"rel-1:u0").digest()[:8], "big")
@@ -182,63 +193,47 @@ def test_reserve_is_a_stable_keyed_hash():
     assert held[0] == (draw < 0.2)
     for bad in (0.0, 1.0, -0.5):
         with pytest.raises(errors.InputError, match="strictly between 0 and 1"):
-            promotion.reserve(units, bad, "s")
+            promotion.Holdback(fraction=bad, salt="s")
 
 
 def test_balance_tests_the_observed_split():
-    specs = [spec("a")]
-    fair = promotion.balance(
-        specs, {"a": [0.0] * 50}, {"a": [0.0] * 50}, 0.5, 0.001
-    )
+    one = promotion.Scorecard(specs=(spec("a"),))
+    fair = one.balance({"a": [0.0] * 50}, {"a": [0.0] * 50}, 0.5, 0.001)
     assert fair["holdback_units"] == 50
     assert fair["promoted_units"] == 50
     assert fair["p_value"] == 1.0
     assert fair["flag"] is False
-    skewed = promotion.balance(
-        specs, {"a": [0.0] * 10}, {"a": [0.0] * 90}, 0.5, 0.001
-    )
+    skewed = one.balance({"a": [0.0] * 10}, {"a": [0.0] * 90}, 0.5, 0.001)
     assert skewed["flag"] is True
-    empty = promotion.balance([], {}, {}, 0.5, 0.001)
+    empty = promotion.Scorecard(specs=()).balance({}, {}, 0.5, 0.001)
     assert (empty["holdback_units"], empty["p_value"]) == (0, 1.0)
 
 
 def test_attribute_says_whether_the_split_matched():
-    matched = promotion.attribute(
-        "helped", 0.05, 2, {"flag": False, "p_value": 0.5}
+    matched = promotion.Scorecard(specs=(spec("a"), spec("b"))).attribute(
+        "helped", {"flag": False, "p_value": 0.5}
     )
     assert matched.startswith("Overall: helped.")
     assert "joint confidence 95% over 2 metrics" in matched
     assert "attributable to the model" in matched
-    flagged = promotion.attribute(
-        "inconclusive", 0.05, 1, {"flag": True, "p_value": 0.0001}
+    flagged = promotion.Scorecard(specs=(spec(),)).attribute(
+        "inconclusive", {"flag": True, "p_value": 0.0001}
     )
     assert "(p = 0.0001)" in flagged
     assert flagged.endswith("metrics that were not selected.")
 
 
 def test_holdback_check_caps_a_mismatched_split():
-    specs = [spec("a")]
-    result = promotion.check(
-        specs,
-        {"a": [0.0] * 30},
-        {"a": [1.0] * 30},
-        expected_fraction=0.5,
-        resamples=50,
-    )
+    one = promotion.Scorecard(specs=(spec("a"),), resamples=50)
+    result = one.check({"a": [0.0] * 30}, {"a": [1.0] * 30}, fraction=0.5)
     assert result["overall"] == "helped"
     assert result["design"] == "concurrent_holdback"
     assert result["ratio_check"]["flag"] is False
-    capped = promotion.check(
-        specs,
-        {"a": [0.0] * 30},
-        {"a": [1.0] * 300},
-        expected_fraction=0.5,
-        resamples=50,
-    )
+    capped = one.check({"a": [0.0] * 30}, {"a": [1.0] * 300}, fraction=0.5)
     assert capped["overall"] == "inconclusive"
     assert capped["metrics"][0]["verdict"] == "improved"
-    with pytest.raises(errors.InputError, match="expected_fraction must lie"):
-        promotion.check(specs, {}, {}, expected_fraction=1.0)
+    with pytest.raises(errors.InputError, match="fraction must lie"):
+        one.check({}, {}, fraction=1.0)
 
 
 # ---- feeding ---------------------------------------------------------------
@@ -280,7 +275,7 @@ def test_record_training_preserves_the_dataset_once(tmp_path):
     ignored, ev = build(tmp_path)
     frame = pandas.DataFrame({"b": [1.5, 2.5], "a": ["x", "y"]})
     row = ev.record("m", frame, {"auc": 0.9}, "first")
-    version = records.stamp(frame)
+    version = records.Dataset(frame=frame).stamp()
     assert row["kind"] == "training"
     assert row["facts"] == {
         "model": "m",
@@ -292,7 +287,7 @@ def test_record_training_preserves_the_dataset_once(tmp_path):
         "preserved": True,
     }
     saved = tmp_path / "ops" / "datasets" / (version.replace(":", "-") + ".csv")
-    assert saved.read_bytes() == records.serialize(frame)
+    assert saved.read_bytes() == records.Dataset(frame=frame).encode()
     ev.record("m", frame, {}, "again")
     assert len(list(saved.parent.iterdir())) == 1
     other = ev.record("m", frame.head(1), {}, "x", preserve=False)
@@ -367,21 +362,24 @@ def test_an_unanswered_retrain_cannot_run(tmp_path):
 def test_retraining_builds_on_feeding():
     assert issubclass(retraining.Retraining, feeding.Feeding)
     assert issubclass(evaluation.Evaluation, retraining.Retraining)
-    assert policies.TRIGGER == "trigger"
+    assert policies.Trigger.mode == policies.TRIGGER == "trigger"
+    assert issubclass(policies.Trigger, policies.Policy)
 
 
 # ---- evaluation ------------------------------------------------------------
 
 
 def test_a_replacement_dumps_its_outcome():
-    plain = evaluation.Replacement(False, ("no",))
+    plain = evaluation.Replacement(done=False, reasons=("no",))
     assert plain.encode() == {
         "done": False,
         "reasons": ["no"],
         "outcome": None,
     }
-    outcome = release_state.Outcome(True, (), version=2, revision="r")
-    made = evaluation.Replacement(True, (), outcome)
+    outcome = release_state.Outcome(
+        done=True, reasons=(), version=2, revision="r"
+    )
+    made = evaluation.Replacement(done=True, reasons=(), outcome=outcome)
     assert made.encode()["outcome"] == outcome.encode()
 
 
@@ -435,7 +433,9 @@ def test_a_proposed_challenger_is_replaced_after_confirmation(tmp_path):
 def test_followup_records_the_post_promotion_check(tmp_path):
     ignored, ev = build(tmp_path)
     result = ev.followup(
-        [spec("a")], {"a": [0.0] * 30}, {"a": [1.0] * 30}, resamples=20
+        promotion.Scorecard(specs=(spec("a"),), resamples=20),
+        {"a": [0.0] * 30},
+        {"a": [1.0] * 30},
     )
     assert result["overall"] == "helped"
     row = ev.history.select("post_promotion_check")[0]
