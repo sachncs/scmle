@@ -1,16 +1,15 @@
 """Release states, their transitions and the records a release returns."""
 
 from collections.abc import Callable
-from collections.abc import Mapping
-from collections.abc import Sequence
 import dataclasses
 import enum
+import logging
 from typing import Any
-from typing import NoReturn
 
 from scmle.contracts import errors
-from scmle.deploy import control
 from scmle.deploy import observation
+
+logger = logging.getLogger(__name__)
 
 STATE_FILE = "release_state.json"
 STATE_FORMAT = 1
@@ -53,9 +52,14 @@ class DisagreementError(errors.ScmleError):
     category = "runtime"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Finding:
-    """One disagreement between the registry, the ledger and the runtime."""
+    """One disagreement between the registry, the ledger and the runtime.
+
+    Attributes:
+        kind: The finding kind (for example ``revision_mismatch``).
+        detail: What disagrees, in words.
+    """
 
     __module__ = "scmle.deploy.release_state"  # pinned signatures name it
 
@@ -63,13 +67,23 @@ class Finding:
     detail: str
 
     def encode(self) -> dict[str, str]:
-        """Returns a JSON-ready record."""
+        """Returns a JSON-ready record.
+
+        Returns:
+            The kind and the detail, by field name.
+        """
         return dataclasses.asdict(self)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Reconciliation:
-    """The result of comparing records with a platform observation."""
+    """The result of comparing records with a platform observation.
+
+    Attributes:
+        model: Model name.
+        environment: Environment name.
+        findings: Every disagreement found; empty when all agree.
+    """
 
     model: str
     environment: str
@@ -77,11 +91,19 @@ class Reconciliation:
 
     @property
     def consistent(self) -> bool:
-        """Whether registry, ledger and runtime agree."""
+        """Whether registry, ledger and runtime agree.
+
+        Returns:
+            True when there is no finding.
+        """
         return not self.findings
 
     def encode(self) -> dict[str, Any]:
-        """Returns a JSON-ready record."""
+        """Returns a JSON-ready record.
+
+        Returns:
+            The model, environment, whether they agree and every finding.
+        """
         return {
             "model": self.model,
             "environment": self.environment,
@@ -90,41 +112,7 @@ class Reconciliation:
         }
 
 
-def halt(percent: int, reasons: Sequence[str]) -> NoReturn:
-    """Stops a rollout because the health check objected.
-
-    Args:
-        percent: The traffic share at which the check objected.
-        reasons: What the health check reported.
-
-    Raises:
-        UnconfirmedError: Always.
-    """
-    raise control.UnconfirmedError(
-        f"health stopped the rollout at {percent}%: " + "; ".join(reasons)
-    )
-
-
-def predecessor(
-    previous: Mapping[str, Any] | None,
-) -> Mapping[str, Any]:
-    """Returns the previous revision a staged rollout splits traffic with.
-
-    Args:
-        previous: What the registry records as running, or None.
-
-    Returns:
-        `previous`, unchanged.
-
-    Raises:
-        ConfigError: If there is no previous revision.
-    """
-    if previous is None:
-        raise errors.ConfigError("a staged rollout needs a previous revision")
-    return previous
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Outcome:
     """What a promotion or rollback did.
 
@@ -147,7 +135,11 @@ class Outcome:
     revision: str | None = None
 
     def encode(self) -> dict[str, Any]:
-        """Returns a JSON-ready record."""
+        """Returns a JSON-ready record.
+
+        Returns:
+            Every field, by name, with the reasons as a list.
+        """
         return {
             "done": self.done,
             "reasons": list(self.reasons),

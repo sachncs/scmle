@@ -46,21 +46,23 @@ the two releases the runtime confirms, and `reconcile` the
 `Registry` that joins them.
 """
 
+import logging
+
 from scmle.deploy.release_state.reconcile import Registry
 from scmle.deploy.release_state.status import ALLOWED
 from scmle.deploy.release_state.status import DisagreementError
 from scmle.deploy.release_state.status import Finding
 from scmle.deploy.release_state.status import FULL_ROLLOUT
-from scmle.deploy.release_state.status import halt
 from scmle.deploy.release_state.status import Health
 from scmle.deploy.release_state.status import MANUAL
 from scmle.deploy.release_state.status import Outcome
-from scmle.deploy.release_state.status import predecessor
 from scmle.deploy.release_state.status import PRODUCTION_ENVIRONMENT
 from scmle.deploy.release_state.status import Reconciliation
 from scmle.deploy.release_state.status import State
 from scmle.deploy.release_state.status import STATE_FILE
 from scmle.deploy.release_state.status import STATE_FORMAT
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "ALLOWED",
@@ -76,6 +78,4 @@ __all__ = [
     "Reconciliation",
     "Registry",
     "State",
-    "halt",
-    "predecessor",
 ]

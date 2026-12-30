@@ -1,5 +1,6 @@
 """The claim "deployed" and the reconciliation behind it."""
 
+import logging
 from typing import Any
 
 from scmle.deploy import observation
@@ -8,6 +9,8 @@ from scmle.deploy.release_state import rollback
 from scmle.deploy.release_state import status
 from scmle.governance import deployment_ledger
 from scmle.governance import registry
+
+logger = logging.getLogger(__name__)
 
 
 class Registry(promotion.Promotion, rollback.Rollback):
@@ -91,25 +94,29 @@ class Registry(promotion.Promotion, rollback.Rollback):
         if seen.revision != recorded["revision"]:
             findings.append(
                 status.Finding(
-                    "revision_mismatch",
-                    f"registry says {recorded['revision']}, the platform "
-                    f"serves {seen.revision}",
+                    kind="revision_mismatch",
+                    detail=(
+                        f"registry says {recorded['revision']}, the platform "
+                        f"serves {seen.revision}"
+                    ),
                 )
             )
         if seen.image_digest != recorded["image_digest"]:
             findings.append(
                 status.Finding(
-                    "digest_mismatch",
-                    f"registry says {recorded['image_digest']}, the "
-                    f"platform runs {seen.image_digest}",
+                    kind="digest_mismatch",
+                    detail=(
+                        f"registry says {recorded['image_digest']}, the "
+                        f"platform runs {seen.image_digest}"
+                    ),
                 )
             )
         share = seen.portion(recorded["revision"])
         if share != status.FULL_ROLLOUT:
             findings.append(
                 status.Finding(
-                    "traffic_split",
-                    f"the recorded revision holds {share}% of traffic",
+                    kind="traffic_split",
+                    detail=f"the recorded revision holds {share}% of traffic",
                 )
             )
         known = self.states(model)
@@ -120,9 +127,11 @@ class Registry(promotion.Promotion, rollback.Rollback):
         ):
             findings.append(
                 status.Finding(
-                    "state_mismatch",
-                    f"v{recorded['version']} is deployed but its state "
-                    f"is {known.get(recorded['version'], 'unknown')}",
+                    kind="state_mismatch",
+                    detail=(
+                        f"v{recorded['version']} is deployed but its state "
+                        f"is {known.get(recorded['version'], 'unknown')}"
+                    ),
                 )
             )
         for number, state in known.items():
@@ -133,9 +142,11 @@ class Registry(promotion.Promotion, rollback.Rollback):
             ):
                 findings.append(
                     status.Finding(
-                        "state_mismatch",
-                        f"v{number} is in production state but the "
-                        f"environment records v{recorded['version']}",
+                        kind="state_mismatch",
+                        detail=(
+                            f"v{number} is in production state but the "
+                            f"environment records v{recorded['version']}"
+                        ),
                     )
                 )
         return findings
@@ -166,9 +177,12 @@ class Registry(promotion.Promotion, rollback.Rollback):
         if recorded is None:
             findings.append(
                 status.Finding(
-                    "no_registry_record",
-                    f"the platform runs {seen.image_digest} but the registry "
-                    f"records no deployment of {model} in {environment}",
+                    kind="no_registry_record",
+                    detail=(
+                        f"the platform runs {seen.image_digest} but the "
+                        f"registry records no deployment of {model} in "
+                        f"{environment}"
+                    ),
                 )
             )
         else:
@@ -176,7 +190,8 @@ class Registry(promotion.Promotion, rollback.Rollback):
         if not seen.ready:
             findings.append(
                 status.Finding(
-                    "not_ready", "the platform does not report ready"
+                    kind="not_ready",
+                    detail="the platform does not report ready",
                 )
             )
         if environment == status.PRODUCTION_ENVIRONMENT:
@@ -185,9 +200,12 @@ class Registry(promotion.Promotion, rollback.Rollback):
             if champion is not None and champion != expected:
                 findings.append(
                     status.Finding(
-                        "alias_not_deployed",
-                        f"the champion alias points at v{champion}, which the "
-                        f"runtime has not confirmed (confirmed: {expected})",
+                        kind="alias_not_deployed",
+                        detail=(
+                            f"the champion alias points at v{champion}, which "
+                            f"the runtime has not confirmed (confirmed: "
+                            f"{expected})"
+                        ),
                     )
                 )
         event = self.recall(model, environment)
@@ -195,8 +213,8 @@ class Registry(promotion.Promotion, rollback.Rollback):
             if event is None and recorded is not None:
                 findings.append(
                     status.Finding(
-                        "ledger_missing",
-                        "the ledger has no confirmed deployment event",
+                        kind="ledger_missing",
+                        detail="the ledger has no confirmed deployment event",
                     )
                 )
             elif event is not None and (
@@ -210,9 +228,19 @@ class Registry(promotion.Promotion, rollback.Rollback):
             ):
                 findings.append(
                     status.Finding(
-                        "ledger_disagrees",
-                        f"the ledger's last event is v{event['version']} "
-                        f"{event['revision']}",
+                        kind="ledger_disagrees",
+                        detail=(
+                            f"the ledger's last event is v{event['version']} "
+                            f"{event['revision']}"
+                        ),
                     )
                 )
-        return status.Reconciliation(model, environment, tuple(findings))
+        logger.info(
+            "reconciled %s in %s: %d findings",
+            model,
+            environment,
+            len(findings),
+        )
+        return status.Reconciliation(
+            model=model, environment=environment, findings=tuple(findings)
+        )

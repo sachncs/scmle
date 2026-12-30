@@ -1,14 +1,16 @@
 """Rollback to the previous known-good revision, once the runtime confirms."""
 
+import logging
 from typing import Any
 
 from scmle.contracts import errors
 from scmle.contracts import events
 from scmle.deploy import control
-from scmle.deploy import release
 from scmle.deploy.release_state import rollout
 from scmle.deploy.release_state import status
 from scmle.governance import registry
+
+logger = logging.getLogger(__name__)
 
 
 class Rollback(rollout.Rollout):
@@ -41,6 +43,7 @@ class Rollback(rollout.Rollout):
         """
         current = self.environment(model, environment)
         if current is None or not current.get("known_good"):
+            logger.info("no known-good revision to roll back to")
             return status.Outcome(
                 done=False,
                 reasons=("there is no previous known-good revision",),
@@ -48,10 +51,11 @@ class Rollback(rollout.Rollout):
         target = current["known_good"][-1]
         try:
             plane.route({target["revision"]: status.FULL_ROLLOUT})
-            control.confirm(
-                plane,
-                control.expecting(
-                    target["revision"], target["image_digest"], 100
+            plane.confirm(
+                control.Expectation(
+                    revision=target["revision"],
+                    digest=target["image_digest"],
+                    percent=status.FULL_ROLLOUT,
                 ),
                 self.policy,
             )
@@ -125,7 +129,7 @@ class Rollback(rollout.Rollout):
                         model,
                         target["version"],
                         registry.CHAMPION,
-                        release.revive(stored),
+                        self.sanction(stored),
                         signing_key,
                         guard_detail={
                             "rollback": {

@@ -1,10 +1,13 @@
 """States set without the runtime: by hand, by approval, and refusals."""
 
+import logging
+
 from scmle.contracts import errors
-from scmle.deploy import release
 from scmle.deploy.release_state import records
 from scmle.deploy.release_state import status
 from scmle.governance import registry
+
+logger = logging.getLogger(__name__)
 
 
 class Approval(records.Records):
@@ -30,6 +33,7 @@ class Approval(records.Records):
                 does not allow the move.
         """
         if target not in status.MANUAL:
+            logger.debug("refused a hand transition to %s", target.value)
             raise errors.ArtifactError(
                 f"{target.value} cannot be set by hand: use approve, "
                 "promote or rollback"
@@ -37,6 +41,7 @@ class Approval(records.Records):
         with self.store.lock:
             current = self.lookup(model, version)
             if target not in status.ALLOWED[current]:
+                logger.debug("refused %s -> %s", current.value, target.value)
                 raise errors.ArtifactError(
                     f"{model} v{version}: {current.value} -> {target.value} "
                     "is not allowed"
@@ -53,6 +58,7 @@ class Approval(records.Records):
                 state=target.value,
                 reason=reason,
             )
+        logger.info("moved %s v%d to %s", model, version, target.value)
 
     def approve(
         self,
@@ -77,14 +83,17 @@ class Approval(records.Records):
         """
         record = self.store.resolve(model, version)
         if not record.signed:
+            logger.debug("refused to approve an unsigned bundle")
             raise errors.ArtifactError("an unsigned bundle cannot be approved")
         try:
             approval.validate(model, version, record.content_id, signing_key)
         except (TypeError, ValueError) as error:
+            logger.debug("refused an invalid approval")
             raise errors.ArtifactError(str(error)) from error
         with self.store.lock:
             current = self.lookup(model, version)
             if status.State.APPROVED not in status.ALLOWED[current]:
+                logger.debug("refused to approve from %s", current.value)
                 raise errors.ArtifactError(
                     f"{model} v{version} is {current.value}"
                 )
@@ -106,6 +115,7 @@ class Approval(records.Records):
                 state="approved",
                 reviewer=approval.reviewer,
             )
+        logger.info("approved %s v%d", model, version)
 
     def refusal(
         self, model: str, version: int, signing_key: str | bytes | None
@@ -144,10 +154,11 @@ class Approval(records.Records):
             reasons.append("the version has no stored approval")
         else:
             try:
-                release.revive(stored).validate(
+                self.sanction(stored).validate(
                     model, version, record.content_id, signing_key
                 )
             except (errors.ArtifactError, TypeError, ValueError) as error:
                 # handled: appended to reasons
                 reasons.append(f"the approval is not valid: {error}")
+        logger.debug("%d reasons refuse a release", len(reasons))
         return reasons

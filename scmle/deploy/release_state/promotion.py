@@ -1,17 +1,19 @@
 """Promotion: a staged rollout the runtime confirms, then the registry."""
 
 from collections.abc import Mapping
+import logging
 from typing import Any
 
 from scmle.contracts import errors
 from scmle.contracts import events
 from scmle.deploy import contract
 from scmle.deploy import control
-from scmle.deploy import release
 from scmle.deploy.release_state import approval
 from scmle.deploy.release_state import rollout
 from scmle.deploy.release_state import status
 from scmle.governance import registry
+
+logger = logging.getLogger(__name__)
 
 
 class Promotion(approval.Approval, rollout.Rollout):
@@ -70,6 +72,7 @@ class Promotion(approval.Approval, rollout.Rollout):
             or steps[-1] != status.FULL_ROLLOUT
             or list(steps) != sorted(set(steps))
         ):
+            logger.debug("refused rollout steps that do not end in 100")
             raise errors.ConfigError("steps must increase and end in 100")
         refusal = self.refusal(model, version, signing_key)
         if refusal:
@@ -124,8 +127,9 @@ class Promotion(approval.Approval, rollout.Rollout):
         revision: str | None = None
         try:
             revision = plane.deploy(image_digest)
-            control.confirm(
-                plane, self.present(revision, image_digest), self.policy
+            plane.confirm(
+                rollout.Presence(revision=revision, digest=image_digest),
+                self.policy,
             )
             self.shift(plane, revision, image_digest, steps, health, previous)
             self.finalize(
@@ -205,7 +209,7 @@ class Promotion(approval.Approval, rollout.Rollout):
                     model,
                     version,
                     registry.CHAMPION,
-                    release.revive(stored),
+                    self.sanction(stored),
                     signing_key,
                 )
             known_good = self.history(entry, environment, previous)
