@@ -25,8 +25,6 @@ from scmle.preparation import strategies
 COVERAGE_LEVELS = (0.5, 0.8, 0.9, 0.95)
 
 
-MATRIX_DIMENSIONS = 2
-
 logger = logging.getLogger(__name__)
 
 
@@ -40,31 +38,6 @@ class Appraisal:
     """
 
     board: engine.Board
-
-    @staticmethod
-    def anchor(
-        fitted: Any, features: pandas.DataFrame, task: tasks.Task
-    ) -> pandas.Series:
-        """Returns model outputs on held-out rows, the output-drift reference.
-
-        Args:
-            fitted: The final candidate.
-            features: Held-out features.
-            task: Resolved task type.
-
-        Returns:
-            Positive-class probabilities for binary tasks; for every other
-            task the predictions, taking the first column if they are
-            two-dimensional.
-        """
-        if task is tasks.Task.BINARY:
-            return pandas.Series(
-                fitted.predict_proba(features)[:, 1], name="score"
-            )
-        predicted = numpy.asarray(fitted.predict(features))
-        if predicted.ndim == MATRIX_DIMENSIONS:
-            predicted = predicted[:, 0]  # The primary target stands for all.
-        return pandas.Series(predicted, name="prediction")
 
     def slicers(self) -> tuple[str, ...]:
         """Returns the slice columns the charter's uncertainty block declares.

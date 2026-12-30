@@ -298,7 +298,7 @@ class Assessment(Refitting):
     (`Order.dispatch`); pseudo-labelling is refused before it starts when
     its priced cost does not fit (`relabel`); the serving measurement times
     fewer rows (`cost.Schedule.meter`); the diagnostics run under hard
-    deadlines (`summary.Summary.sweep`); the streamed pass (`relearn`) stops
+    deadlines (`summary.Served.sweep`); the streamed pass (`relearn`) stops
     within one batch of the stage's end, on record
     (`remedy.Remedy.relearn`). Two cannot be bounded, because the evaluation
     needs them: the development refit (priced when the trial was selected,

@@ -29,6 +29,7 @@ from scmle.pipeline.stages import profiling
 from scmle.pipeline.stages import reporting
 from scmle.pipeline.stages import scoring
 from scmle.pipeline.stages import selecting
+from scmle.pipeline.stages import summary
 from scmle.pipeline.stages import surveying
 
 
@@ -282,13 +283,13 @@ class Fitted:
 
 def test_reference_scores_are_probabilities_or_first_predictions():
     frame = pandas.DataFrame({"a": [0.25, 0.75]})
-    binary = scoring.Appraisal.anchor(Fitted(), frame, tasks.Task.BINARY)
+    binary = summary.Summary.anchor(Fitted(), frame, tasks.Task.BINARY)
     assert binary.name == "score"
     assert binary.tolist() == [0.25, 0.75]
-    multi = scoring.Appraisal.anchor(Fitted(), frame, tasks.Task.MULTIOUTPUT)
+    multi = summary.Summary.anchor(Fitted(), frame, tasks.Task.MULTIOUTPUT)
     assert multi.name == "prediction"
     assert multi.tolist() == [0.5, 1.5]
-    assert scoring.MATRIX_DIMENSIONS == 2
+    assert summary.MATRIX == 2
 
 
 def test_reference_scores_keep_one_dimensional_predictions():
@@ -297,7 +298,7 @@ def test_reference_scores_keep_one_dimensional_predictions():
             return numpy.array([1.0, 2.0])
 
     frame = pandas.DataFrame({"a": [0.0, 1.0]})
-    assert scoring.Appraisal.anchor(
+    assert summary.Summary.anchor(
         Flat(), frame, tasks.Task.REGRESSION
     ).tolist() == [
         1.0,

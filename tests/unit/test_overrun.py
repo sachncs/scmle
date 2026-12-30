@@ -168,7 +168,7 @@ def test_a_diagnostic_that_outlasts_its_share_is_cut_off_and_noted():
     total = 8.0
     began = time.monotonic()
     finish = began + total
-    reports = summary.Summary.sweep(
+    reports = summary.Served.sweep(
         inputs(),
         suite.Suite(
             members=(Prompt(), Stubborn(), Later()),
@@ -189,7 +189,7 @@ def test_a_diagnostic_that_outlasts_its_share_is_cut_off_and_noted():
 
 def test_cooperative_enforcement_runs_the_suite_in_this_process():
     """Without hard enforcement the suite runs here, as before."""
-    reports = summary.Summary.sweep(
+    reports = summary.Served.sweep(
         inputs(),
         suite.Suite(members=(Prompt(),)),
         tasks.Resources(enforcement="cooperative"),

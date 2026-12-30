@@ -1,7 +1,7 @@
 """The seconds each post-training step takes, against its stage's end.
 
 The diagnostics and the refit on every row run under hard deadlines
-(`summary.Summary.sweep`, `assessment.Order.dispatch`), the streamed pass stops
+(`summary.Served.sweep`, `assessment.Order.dispatch`), the streamed pass stops
 within one batch of the stage's end (`remedy.Remedy.relearn`), and the fits of
 packaging check the clock before they start (`cost.Schedule.halt`). A step that
 can be skipped is refused before it starts when its priced cost does not fit

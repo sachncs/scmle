@@ -88,7 +88,7 @@ class Readings(Part):
 
     Attributes:
         scores: The model's scores or predicted classes on the released
-            rows (`scoring.Appraisal.anchor`), the drift reference the
+            rows (`summary.Summary.anchor`), the drift reference the
             bundle keeps; None before the rows are opened.
         diagnostics: The post-selection diagnostic reports by name.
     """

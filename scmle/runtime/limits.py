@@ -10,7 +10,7 @@
   refused before any work (`budget.Reserve.admit`). After the trials, each
   diagnostic of the final evaluation runs in a served process that is killed
   once it is stuck past its share or the suite's end (`deadline.Server`,
-  `summary.Summary.sweep`). The steps the bundle needs (building, saving and
+  `summary.Served.sweep`). The steps the bundle needs (building, saving and
   certifying it) always complete; the time they take per column is held back
   before them (`stages.cost.Schedule.hold`), a stage ending past its end writes
   a note naming its steps (`stages.pacing.Watch`), and the limits are read

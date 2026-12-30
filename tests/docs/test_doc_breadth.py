@@ -404,7 +404,7 @@ def test_the_test_interval_of_a_block_split_resamples_rows(monkeypatch):
         find=lambda kind: None,
         services=types.SimpleNamespace(spec=spec, governor=governor),
     )
-    stage = types.SimpleNamespace(sweep=summary.Summary.sweep)
+    stage = types.SimpleNamespace(anchor=summary.Summary.anchor)
     with pytest.raises(errors.CancelledError):
         summary.Summary.examine(
             stage,

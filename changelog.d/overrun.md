@@ -7,7 +7,7 @@
   194.8 s of it in `FinalEvaluationStage`. Under hard enforcement (the
   default) the evaluation data and the diagnostics are now sent once to a
   served process (the new `scmle.runtime.deadline.Server`). Each
-  diagnostic's `compute` runs there (`summary.Remote`), and is killed once
+  diagnostic's `compute` runs there (`summary.Served`), and is killed once
   it has run `diagnostics.MARGIN` times its share plus `STALL_SECONDS`
   (0.65 s, about three times the largest such overrun over 45 diagnostics
   that ended by themselves), and never later than the suite's end. A cut

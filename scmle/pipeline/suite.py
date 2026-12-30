@@ -13,6 +13,7 @@ from typing import Any
 from typing import Self
 
 from scmle.contracts import errors
+from scmle.contracts import records
 from scmle.evaluation import bootstrap
 from scmle.evaluation import diagnostics
 from scmle.evaluation import fairness
@@ -187,7 +188,7 @@ class Suite:
                     ),
                 )
             try:
-                reports[diagnostic.name] = diagnostic.compute(limited)
+                reports[diagnostic.name] = self.compute(diagnostic, limited)
             except Exception as error:  # noqa: BLE001 -- isolation: diagnostics are advisory
                 # handled: recorded in the diagnostic report without its message
                 logger.warning(
@@ -199,6 +200,20 @@ class Suite:
                     self.record(diagnostic.name, error)
                 )
         return reports
+
+    def compute(
+        self, diagnostic: diagnostics.Diagnostic, inputs: diagnostics.Input
+    ) -> records.Layout:
+        """Computes one member's report; `run` calls it for each it starts.
+
+        Args:
+            diagnostic: The member.
+            inputs: The evaluation data with the member's deadline.
+
+        Returns:
+            The member's report, computed in this process.
+        """
+        return diagnostic.compute(inputs)
 
     @staticmethod
     def record(name: str, error: BaseException) -> Mapping[str, Any]:
