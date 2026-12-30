@@ -100,7 +100,9 @@ class Scanner:
         )
         chosen_gates.update(gates or {})
         group_values = None if groups is None else groups.to_numpy()
-        classes = frame[target].to_numpy() if task == "classification" else None
+        # Read before Problem.form encodes it; an unknown task abstains there.
+        kind, labels = leakage.Target.kinds.get(task), frame[target].to_numpy()
+        classes = None if kind is None or kind.continuous else labels
         drawn = Subsample.draw(
             len(frame), group_values, block_size, cfg.seed, classes
         )

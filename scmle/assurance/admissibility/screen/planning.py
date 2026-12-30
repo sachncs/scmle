@@ -369,7 +369,9 @@ class Scope:
         ):
             return None
         values = None if self.groups is None else self.groups.to_numpy()
-        classes = frame[target].to_numpy() if task == "classification" else None
+        # Read before Problem.form encodes it; an unknown task abstains there.
+        kind, labels = leakage.Target.kinds.get(task), frame[target].to_numpy()
+        classes = None if kind is None or kind.continuous else labels
         chosen = Subsample.draw(
             len(frame), values, self.block, cfg.seed, classes
         )
@@ -761,6 +763,7 @@ class Shape:
             The predicted seconds of both scans, with no cap applied.
         """
         classes = self.classes
+        # Named from the class count: no data is read, so no Problem exists.
         task = "classification" if classes >= MIN_CLASSES else "regression"
         seen = min(self.rows, MAX_ROWS)
         cost = Cost(rows=seen)
