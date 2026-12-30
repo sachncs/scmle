@@ -1,6 +1,8 @@
 """Task resolution, the first part of the profile stage."""
 
 import dataclasses
+import logging
+from typing import ClassVar
 
 import pandas
 
@@ -13,8 +15,124 @@ from scmle.pipeline import products
 from scmle.pipeline.stages import ingestion
 from scmle.pipeline.stages import interface
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True)
+
+class Requirement:
+    """The columns a task needs beside its target, checked on the rows.
+
+    Each subclass names the tasks it covers (`covers`) and is registered
+    for them when it is defined; a task no subclass covers needs nothing
+    more.
+
+    Attributes:
+        covers: The tasks the requirement applies to.
+        registry: The requirement class of each covered task.
+    """
+
+    covers: ClassVar[tuple[tasks.Task, ...]] = ()
+    registry: ClassVar[dict[tasks.Task, type["Requirement"]]] = {}
+
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        """Registers the subclass for the tasks it covers.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        for task in cls.covers:
+            Requirement.registry[task] = cls
+
+    @classmethod
+    def of(cls, task: tasks.Task) -> "Requirement":
+        """The requirement of a task.
+
+        Args:
+            task: The resolved task.
+
+        Returns:
+            The registered requirement, or the base one, which needs
+            nothing, for a task no subclass covers.
+        """
+        return cls.registry.get(task, Requirement)()
+
+    def check(  # handled: the base requirement needs no further column
+        self, spec: tasks.Config, frame: pandas.DataFrame, task: tasks.Task
+    ) -> None:
+        """Checks the columns the task needs; the base needs none.
+
+        Args:
+            spec: Project specification naming the columns.
+            frame: The loaded data.
+            task: The resolved task.
+        """
+
+
+class Survival(Requirement):
+    """A survival task needs its event column."""
+
+    covers = (tasks.Task.SURVIVAL,)
+
+    def check(
+        self, spec: tasks.Config, frame: pandas.DataFrame, task: tasks.Task
+    ) -> None:
+        """Checks the event column.
+
+        Args:
+            spec: Project specification naming the event column.
+            frame: The loaded data.
+            task: The resolved task; not consulted.
+        """
+        del task
+        scmle.data.validation.target.Labels(frame).events(spec.data.event)
+
+
+class Uplift(Requirement):
+    """An uplift task needs its treatment column."""
+
+    covers = (tasks.Task.UPLIFT,)
+
+    def check(
+        self, spec: tasks.Config, frame: pandas.DataFrame, task: tasks.Task
+    ) -> None:
+        """Checks the treatment column.
+
+        Args:
+            spec: Project specification naming the treatment column.
+            frame: The loaded data.
+            task: The resolved task; not consulted.
+        """
+        del task
+        scmle.data.validation.target.Labels(frame).treatment(
+            spec.data.treatment
+        )
+
+
+class Multitarget(Requirement):
+    """A task with several targets needs every target column."""
+
+    covers = (
+        tasks.Task.MULTILABEL,
+        tasks.Task.MULTIOUTPUT,
+        tasks.Task.FORECAST,
+    )
+
+    def check(
+        self, spec: tasks.Config, frame: pandas.DataFrame, task: tasks.Task
+    ) -> None:
+        """Checks the target columns.
+
+        Args:
+            spec: Project specification naming the targets.
+            frame: The loaded data.
+            task: The resolved task.
+        """
+        scmle.data.validation.target.Labels(frame).targets(
+            spec.data.targets, task
+        )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Resolution(products.Derived):
     """The resolved task and the labelled rows it is learned from.
 
@@ -79,6 +197,7 @@ class Labelling(interface.Stage):
         data = board.services.spec.data
         missing = frame[data.target].isna()
         if data.unlabeled == "block":
+            logger.debug("rows without a target block the run")
             raise errors.BlockedError(
                 f"target '{data.target}' has {int(missing.sum())} missing "
                 "values; set data.unlabeled to 'ignore' or 'pseudo_label' to "
@@ -133,7 +252,7 @@ class Labelling(interface.Stage):
                 f"the approved plan is for {approved.task} but the data "
                 f"resolves to {task.value}"
             )
-        self.confirm(spec, frame, task)
+        Requirement.of(task).check(spec, frame, task)
         labels = None
         if task is tasks.Task.ORDINAL:
             labels = tuple(spec.data.order)
@@ -153,32 +272,15 @@ class Labelling(interface.Stage):
                 "available: "
                 f"{sorted(board.services.catalog.reported[task])}"
             )
-        return Resolution(task, metric, frame, unlabeled, labels, notes)
-
-    def confirm(
-        self, spec: tasks.Config, frame: pandas.DataFrame, task: tasks.Task
-    ) -> None:
-        """Checks the event, treatment or target columns a task needs.
-
-        Args:
-            spec: Project specification naming the columns.
-            frame: The loaded data.
-            task: The resolved task.
-        """
-        if task is tasks.Task.SURVIVAL:
-            scmle.data.validation.target.Labels(frame).events(spec.data.event)
-        if task is tasks.Task.UPLIFT:
-            scmle.data.validation.target.Labels(frame).treatment(
-                spec.data.treatment
-            )
-        if task in (
-            tasks.Task.MULTILABEL,
-            tasks.Task.MULTIOUTPUT,
-            tasks.Task.FORECAST,
-        ):
-            scmle.data.validation.target.Labels(frame).targets(
-                spec.data.targets, task
-            )
+        logger.info("task resolved")
+        return Resolution(
+            task=task,
+            metric=metric,
+            frame=frame,
+            unlabeled=unlabeled,
+            labels=labels,
+            notes=notes,
+        )
 
     def vet(self, spec: tasks.Config, frame: pandas.DataFrame) -> None:
         """Checks that the declared group, time and weight columns exist.
@@ -197,6 +299,7 @@ class Labelling(interface.Stage):
             ("weight", spec.data.weight),
         ):
             if column and column not in frame.columns:
+                logger.debug("a declared %s column is missing", role)
                 raise errors.DataError(
                     f"{role} column '{column}' not found; "
                     f"columns: {list(frame.columns)[:20]}"

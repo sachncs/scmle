@@ -1,6 +1,6 @@
 """An enrolled stage never reaches the locked test set (red-team PLUGIN).
 
-`defaults.sequence` runs stages enrolled under kind `stages` with the run's
+`defaults.Confined.sequence` runs stages enrolled under kind `stages` with the run's
 board. Before the fix the board's `profiling.Partition` held the raw locked
 set, so a plugin stage could bind and open it before any selection, with no
 refusal and no custody record. These tests run the enrolled stage as the
@@ -103,7 +103,7 @@ def enrolled():
         plugins.REGISTRY.enrol(plugins.Kind.STAGES, name, item)
         names.append(name)
         kind = item if isinstance(item, type) else type(item)
-        found = [s for s in defaults.sequence() if isinstance(s, kind)]
+        found = [s for s in defaults.Confined.sequence() if isinstance(s, kind)]
         assert len(found) == 1
         return found[0]
 
@@ -160,7 +160,7 @@ def test_the_enrolled_stage_keeps_its_name_and_its_dependents(enrolled):
 
 
 def test_the_standard_stages_are_not_wrapped():
-    for stage in defaults.sequence():
+    for stage in defaults.Confined.sequence():
         assert type(stage).__module__.startswith("scmle.pipeline.stages")
         assert not isinstance(stage, defaults.Confined)
 
@@ -183,8 +183,8 @@ class Slotted(interface.Stage):
 
 def test_a_slotted_instance_keeps_its_state_and_is_sealed(enrolled, tmp_path):
     stage = enrolled("slotted", Slotted("kept"))
-    assert stage.describe(None) == "kept"
     board = Board(tmp_path)
+    assert stage.describe(board) == "kept"
     with pytest.raises(errors.LeakageError, match="called open"):
         stage.execute(board)
     assert board.locked.opened is False

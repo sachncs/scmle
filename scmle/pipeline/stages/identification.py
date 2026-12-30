@@ -1,6 +1,7 @@
 """Causal identification of a charter run's primary claim."""
 
 import dataclasses
+import logging
 from typing import Any
 
 from scmle.assurance.admissibility import qualify
@@ -15,8 +16,10 @@ from scmle.pipeline import engine
 from scmle.pipeline import products
 from scmle.pipeline.stages import qualification
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Estimand(products.Derived):
     """The identified causal claim of a charter run.
 
@@ -171,7 +174,9 @@ class Identification(qualification.Qualification):
                     "estimated_on_c": True,
                 },
             )
-            return Estimand(claims["status"], claims["tier"], estimated=True)
+            return Estimand(
+                status=claims["status"], tier=claims["tier"], estimated=True
+            )
         frame = view.features.copy()
         frame[board.services.spec.data.target] = view.target
         outcome = scmle.causal.identification.run.analysis.Identification(
@@ -195,4 +200,7 @@ class Identification(qualification.Qualification):
                 "estimated_on_c": False,
             },
         )
-        return Estimand(claims["status"], claims["tier"], estimated=False)
+        logger.info("the causal claim was diagnosed on X alone")
+        return Estimand(
+            status=claims["status"], tier=claims["tier"], estimated=False
+        )

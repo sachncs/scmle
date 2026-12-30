@@ -12,8 +12,9 @@ from scmle.contracts import models
 from scmle.contracts import tasks
 import scmle.models.registry
 from scmle.pipeline import orchestrator
-import scmle.pipeline.stages
 from scmle.pipeline.stages import selecting
+import scmle.pipeline.stages.defaults
+import scmle.pipeline.stages.packaging
 
 BINARY = frozenset({tasks.Task.BINARY})
 
@@ -113,7 +114,7 @@ def test_a_budget_below_the_minimum_run_is_refused_before_work(
 
 
 def test_custom_stage_sequence_is_polymorphic(binary_frame, tmp_path):
-    class Recording(scmle.pipeline.stages.Packaging):
+    class Recording(scmle.pipeline.stages.packaging.Packaging):
         calls = []
 
         def execute(self, board):
@@ -121,7 +122,10 @@ def test_custom_stage_sequence_is_polymorphic(binary_frame, tmp_path):
             Recording.calls.append(choice.selected.model)
             return super().execute(board)
 
-    stages = (*scmle.pipeline.stages.sequence()[:-1], Recording())
+    stages = (
+        *scmle.pipeline.stages.defaults.Confined.sequence()[:-1],
+        Recording(),
+    )
     spec = support.make_project(binary_frame, "y").spec
     result = orchestrator.Orchestrator(spec, binary_frame, stages=stages).run(
         tmp_path

@@ -137,7 +137,7 @@ class TestEngine:
         )
 
     def test_stock(self, golden):
-        pipeline = engine.Pipeline(defaults.sequence())
+        pipeline = engine.Pipeline(defaults.Confined.sequence())
         golden.check(
             {
                 "order": [type(stage).__name__ for stage in pipeline.stages],

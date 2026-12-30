@@ -32,32 +32,7 @@ from scmle.preparation import strategies
 logger = logging.getLogger(__name__)
 
 
-def recipe(
-    board: engine.Board, selected: experiments.Trial
-) -> Callable[[Mapping[str, Any] | None], Any]:
-    """Builds the selected candidate from given parameters.
-
-    The candidate is featurised by the data's kind (`kinds.Kind.featurise`).
-
-    Args:
-        board: The run's board, holding the partition and the intake.
-        selected: The selected trial.
-
-    Returns:
-        The builder of the unfitted candidate from its parameters.
-    """
-    partition = board.get(profiling.Partition)
-    return functools.partial(
-        strategies.Strategy.lookup(selected.strategy).build,
-        partition.profile.plan,
-        board.services.registry.get(selected.model),
-        partition.task,
-        board.services.spec.validation.seed,
-        featurise=board.get(ingestion.Intake).kind.featurise,
-    )
-
-
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Diagnostics:
     """The post-selection diagnostics of the selected model.
 
@@ -92,7 +67,196 @@ class Diagnostics:
         }
 
 
-class Diagnosis(calibration.Calibration):
+class Resampling(calibration.Calibration):
+    """The diagnostics that refit the selected candidate on resamples.
+
+    Part of `Packaging` through `Diagnosis`, which inherits these methods
+    unchanged; abstract, never run on its own.
+    """
+
+    def recipe(
+        self, board: engine.Board, selected: experiments.Trial
+    ) -> Callable[[Mapping[str, Any] | None], Any]:
+        """Builds the selected candidate from given parameters.
+
+        The candidate is featurised by the data's kind (`kinds.Kind.featurise`).
+
+        Args:
+            board: The run's board, holding the partition and the intake.
+            selected: The selected trial.
+
+        Returns:
+            The builder of the unfitted candidate from its parameters.
+        """
+        partition = board.get(profiling.Partition)
+        return functools.partial(
+            strategies.Strategy.lookup(selected.strategy).build,
+            partition.profile.plan,
+            board.services.registry.get(selected.model),
+            partition.task,
+            board.services.spec.validation.seed,
+            featurise=board.get(ingestion.Intake).kind.featurise,
+        )
+
+    def decompose(
+        self,
+        board: engine.Board,
+        selected: experiments.Trial,
+    ) -> dict[str, Any] | None:
+        """Splits the selected model's error into bias and variance.
+
+        Args:
+            board: The run's board, holding the split and settings.
+            selected: The selected trial.
+
+        Returns:
+            The decomposition; a record with a `skipped` reason when the task is
+            not binary, multiclass or regression, or the budget was spent; None
+            when no replicates are configured.
+        """
+        replicates = board.services.spec.selection.replicates
+        partition = board.get(profiling.Partition)
+        task = partition.task
+        if not replicates:
+            return None
+        if task not in (
+            tasks.Task.BINARY,
+            tasks.Task.MULTICLASS,
+            tasks.Task.REGRESSION,
+        ):
+            return {"skipped": f"not defined for {task.value}"}
+        split = partition.split
+        build = self.recipe(board, selected)
+        found = bias_variance.Refits(
+            build=lambda: build(selected.params),
+            features=split.features,
+            target=split.target,
+            classification=task.classification,
+            replicates=replicates,
+            seed=board.services.spec.validation.seed,
+            stop=lambda: bool(
+                cost.Schedule(board=board).halt(
+                    selected, "bias-variance estimate"
+                )
+            ),
+        ).decompose()
+        if found is None:
+            return {"skipped": "time budget spent or too few predictions"}
+        return found.encode()
+
+    def sensitivity(
+        self,
+        board: engine.Board,
+        selected: experiments.Trial,
+    ) -> dict[str, Any] | None:
+        """Measures how the selected model's score varies with its inputs.
+
+        The sources are the training seed, the resample and the split, and
+        added noise. Fewer rows than the analysis minimum
+        (`sensitivity.MIN_ROWS`) raise `ValueError` from
+        `sensitivity.Sensitivity.analyze`.
+
+        Args:
+            board: The run's board, holding the split and settings.
+            selected: The selected trial.
+
+        Returns:
+            The spread report with its dominant source; a record with a
+            `skipped` reason for other tasks or when the budget was spent; None
+            when no repeats are configured.
+        """
+        repeats = board.services.spec.selection.repeats
+        partition = board.get(profiling.Partition)
+        task = partition.task
+        if not repeats:
+            return None
+        if task not in (
+            tasks.Task.BINARY,
+            tasks.Task.MULTICLASS,
+            tasks.Task.REGRESSION,
+        ):
+            return {"skipped": f"not defined for {task.value}"}
+        if cost.Schedule(board=board).halt(selected, "sensitivity analysis"):
+            return {"skipped": "time budget spent"}
+        split = partition.split
+        if len(split.target) < sensitivity.MIN_ROWS:
+            return {"skipped": "too few rows"}
+        build = self.recipe(board, selected)
+        metric = partition.metric
+        scorer = metric.scorer(
+            scmle.evaluation.metrics.Repertoire.positive(split.target, task)
+        )
+        report = sensitivity.Sensitivity.analyze(
+            sensitivity.Trials(
+                build=lambda: build(selected.params),
+                features=split.features,
+                target=split.target,
+                scorer=scorer,
+                repeats=repeats,
+                seed=board.services.spec.validation.seed,
+            )
+        )
+        return {**report.encode(), "dominant": report.dominant()}
+
+    def revalidate(
+        self,
+        board: engine.Board,
+        selected: experiments.Trial,
+    ) -> dict[str, Any] | None:
+        """Estimates the optimism of the winning score by nested validation.
+
+        Args:
+            board: The run's board, holding the split and settings.
+            selected: The selected trial.
+
+        Returns:
+            The nested-score record, with the mean and optimism in the metric's
+            natural direction; a record with a `skipped` reason when the
+            validation strategy is not random or stratified, the budget was
+            spent or there were too few rows; None when nested validation is
+            off.
+        """
+        if not board.services.spec.selection.nested:
+            return None
+        partition = board.get(profiling.Partition)
+        split = partition.split
+        if split.manifest.strategy not in {"random", "stratified"}:
+            return {
+                "skipped": f"not defined for {split.manifest.strategy} "
+                "validation"
+            }
+        if cost.Schedule(board=board).halt(selected, "nested validation"):
+            return {"skipped": "time budget spent"}
+        task = partition.task
+        adapter = board.services.registry.get(selected.model)
+        build = self.recipe(board, selected)
+        metric = partition.metric
+        positive = scmle.evaluation.metrics.Repertoire.positive(
+            split.target, task
+        )
+        result = nested.Scores.nest(
+            build,
+            adapter.space,
+            split.features,
+            split.target,
+            [(f[0], f[1]) for f in split.manifest.folds],
+            metric.scorer(positive),
+            task.classification,
+            board.services.spec.validation.seed,
+            stop=lambda: bool(
+                cost.Schedule(board=board).halt(selected, "nested validation")
+            ),
+        )
+        if result is None:
+            return {"skipped": "time budget spent or too few rows"}
+        sign = 1.0 if metric.maximize else -1.0
+        record = result.encode()
+        record["mean_natural"] = sign * result.mean
+        record["optimism_natural"] = sign * result.optimism
+        return record
+
+
+class Diagnosis(Resampling):
     """Post-selection diagnostics of the selected model.
 
     Part of `Packaging`, which inherits these methods unchanged;
@@ -118,10 +282,16 @@ class Diagnosis(calibration.Calibration):
             The learning curve, nested CV, bias-variance and sensitivity.
         """
         return Diagnostics(
-            self.guard("learning curve", self.chart, board, selected),
-            self.guard("nested validation", self.revalidate, board, selected),
-            self.guard("bias-variance", self.decompose, board, selected),
-            self.guard("sensitivity", self.sensitivity, board, selected),
+            curve=self.guard("learning curve", self.chart, board, selected),
+            nested=self.guard(
+                "nested validation", self.revalidate, board, selected
+            ),
+            variance=self.guard(
+                "bias-variance", self.decompose, board, selected
+            ),
+            sensitivity=self.guard(
+                "sensitivity", self.sensitivity, board, selected
+            ),
         )
 
     def guard(
@@ -175,11 +345,11 @@ class Diagnosis(calibration.Calibration):
             The curve as a record, or None when the budget is spent, the
             fold has too few training rows or too few usable points result.
         """
-        if cost.halt(board, selected, "learning curve"):
+        if cost.Schedule(board=board).halt(selected, "learning curve"):
             return None
         partition = board.get(profiling.Partition)
         split = partition.split
-        template = recipe(board, selected)(selected.params)
+        template = self.recipe(board, selected)(selected.params)
         metric = partition.metric
         fit_positions, evaluate_positions = split.manifest.folds[0]
         curve = learning_curve.Curve.compute(
@@ -195,162 +365,11 @@ class Diagnosis(calibration.Calibration):
                 )
             ),
             metric.maximize,
-            lambda: bool(cost.halt(board, selected, "learning curve")),
+            lambda: bool(
+                cost.Schedule(board=board).halt(selected, "learning curve")
+            ),
         )
         return None if curve is None else curve.encode()
-
-    def decompose(
-        self,
-        board: engine.Board,
-        selected: experiments.Trial,
-    ) -> dict[str, Any] | None:
-        """Splits the selected model's error into bias and variance.
-
-        Args:
-            board: The run's board, holding the split and settings.
-            selected: The selected trial.
-
-        Returns:
-            The decomposition; a record with a `skipped` reason when the task is
-            not binary, multiclass or regression, or the budget was spent; None
-            when no replicates are configured.
-        """
-        replicates = board.services.spec.selection.replicates
-        partition = board.get(profiling.Partition)
-        task = partition.task
-        if not replicates:
-            return None
-        if task not in (
-            tasks.Task.BINARY,
-            tasks.Task.MULTICLASS,
-            tasks.Task.REGRESSION,
-        ):
-            return {"skipped": f"not defined for {task.value}"}
-        split = partition.split
-        build = recipe(board, selected)
-        found = bias_variance.Refits(
-            build=lambda: build(selected.params),
-            features=split.features,
-            target=split.target,
-            classification=task.classification,
-            replicates=replicates,
-            seed=board.services.spec.validation.seed,
-            stop=lambda: bool(
-                cost.halt(board, selected, "bias-variance estimate")
-            ),
-        ).decompose()
-        if found is None:
-            return {"skipped": "time budget spent or too few predictions"}
-        return found.encode()
-
-    def sensitivity(
-        self,
-        board: engine.Board,
-        selected: experiments.Trial,
-    ) -> dict[str, Any] | None:
-        """Measures how the selected model's score varies with its inputs.
-
-        The sources are the training seed, the resample and the split, and
-        added noise. Fewer rows than the analysis minimum
-        (`sensitivity.MIN_ROWS`) raise `ValueError` from
-        `sensitivity.Sensitivity.analyze`.
-
-        Args:
-            board: The run's board, holding the split and settings.
-            selected: The selected trial.
-
-        Returns:
-            The spread report with its dominant source; a record with a
-            `skipped` reason for other tasks or when the budget was spent; None
-            when no repeats are configured.
-        """
-        repeats = board.services.spec.selection.repeats
-        partition = board.get(profiling.Partition)
-        task = partition.task
-        if not repeats:
-            return None
-        if task not in (
-            tasks.Task.BINARY,
-            tasks.Task.MULTICLASS,
-            tasks.Task.REGRESSION,
-        ):
-            return {"skipped": f"not defined for {task.value}"}
-        if cost.halt(board, selected, "sensitivity analysis"):
-            return {"skipped": "time budget spent"}
-        split = partition.split
-        if len(split.target) < sensitivity.MIN_ROWS:
-            return {"skipped": "too few rows"}
-        build = recipe(board, selected)
-        metric = partition.metric
-        scorer = metric.scorer(
-            scmle.evaluation.metrics.Repertoire.positive(split.target, task)
-        )
-        report = sensitivity.Sensitivity.analyze(
-            sensitivity.Trials(
-                build=lambda: build(selected.params),
-                features=split.features,
-                target=split.target,
-                scorer=scorer,
-                repeats=repeats,
-                seed=board.services.spec.validation.seed,
-            )
-        )
-        return {**report.encode(), "dominant": report.dominant()}
-
-    def revalidate(
-        self,
-        board: engine.Board,
-        selected: experiments.Trial,
-    ) -> dict[str, Any] | None:
-        """Estimates the optimism of the winning score by nested validation.
-
-        Args:
-            board: The run's board, holding the split and settings.
-            selected: The selected trial.
-
-        Returns:
-            The nested-score record, with the mean and optimism in the metric's
-            natural direction; a record with a `skipped` reason when the
-            validation strategy is not random or stratified, the budget was
-            spent or there were too few rows; None when nested validation is
-            off.
-        """
-        if not board.services.spec.selection.nested:
-            return None
-        partition = board.get(profiling.Partition)
-        split = partition.split
-        if split.manifest.strategy not in {"random", "stratified"}:
-            return {
-                "skipped": f"not defined for {split.manifest.strategy} "
-                "validation"
-            }
-        if cost.halt(board, selected, "nested validation"):
-            return {"skipped": "time budget spent"}
-        task = partition.task
-        adapter = board.services.registry.get(selected.model)
-        build = recipe(board, selected)
-        metric = partition.metric
-        positive = scmle.evaluation.metrics.Repertoire.positive(
-            split.target, task
-        )
-        result = nested.Scores.nest(
-            build,
-            adapter.space,
-            split.features,
-            split.target,
-            [(f[0], f[1]) for f in split.manifest.folds],
-            metric.scorer(positive),
-            task.classification,
-            board.services.spec.validation.seed,
-            stop=lambda: bool(cost.halt(board, selected, "nested validation")),
-        )
-        if result is None:
-            return {"skipped": "time budget spent or too few rows"}
-        sign = 1.0 if metric.maximize else -1.0
-        record = result.encode()
-        record["mean_natural"] = sign * result.mean
-        record["optimism_natural"] = sign * result.optimism
-        return record
 
     def forecast(
         self,
@@ -372,15 +391,15 @@ class Diagnosis(calibration.Calibration):
             opened), the per-origin `origins` and the `seasonal_period`, or
             None when the time budget is spent.
         """
-        if cost.halt(board, selected, "forecast backtest"):
+        if cost.Schedule(board=board).halt(selected, "forecast backtest"):
             return None
         partition = board.get(profiling.Partition)
         split = partition.split
         data = board.services.spec.data
-        template = recipe(board, selected)(selected.params)
+        template = self.recipe(board, selected)(selected.params)
         fitted = []
         for fit_positions, evaluate_positions in split.manifest.folds:
-            if cost.halt(board, selected, "forecast backtest"):
+            if cost.Schedule(board=board).halt(selected, "forecast backtest"):
                 return None
             fit = numpy.asarray(fit_positions)
             held = numpy.asarray(evaluate_positions)

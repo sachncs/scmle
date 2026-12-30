@@ -120,11 +120,11 @@ def planter(fault: str, other: common.Task) -> type:
     """
     from scmle.assurance.ledger import governed
     from scmle.assurance.ledger.confirm import thresholdout
-    from scmle.pipeline import stages
+    from scmle.pipeline.stages import interface
     from scmle.pipeline.stages import reservation
     import scmle.runtime.state
 
-    class Plant(stages.Stage):
+    class Plant(interface.Stage):
         """Leaves a reuse journal of other rows before `C` opens."""
 
         state = scmle.runtime.state.Progress.VALIDATING
@@ -632,12 +632,12 @@ def plugin(fault: str) -> type:
     Returns:
         The `Stage` subclass.
     """
-    from scmle.pipeline import stages
+    from scmle.pipeline.stages import interface
     from scmle.pipeline.stages import profiling
     from scmle.pipeline.stages import selecting
     import scmle.runtime.state
 
-    class Reach(stages.Stage):
+    class Reach(interface.Stage):
         """Reaches for the locked test rows after selection."""
 
         state = scmle.runtime.state.Progress.SELECTING
@@ -700,7 +700,9 @@ def peek(fault: str, chartered: bool = False, enrolled: bool = True) -> Any:
     else:
         from scmle.pipeline.stages import defaults
 
-        sequence = engine.CLASSES.order((*defaults.sequence(), stage()))
+        sequence = engine.CLASSES.order(
+            (*defaults.Confined.sequence(), stage())
+        )
     try:
         if not chartered:
             return common.launch(frame, target, stages=sequence, **options)

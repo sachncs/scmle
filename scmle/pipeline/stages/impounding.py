@@ -1,6 +1,7 @@
 """Sealing and impounding the locked test rows."""
 
 import hashlib
+import logging
 from typing import Any
 
 import pandas
@@ -18,6 +19,8 @@ from scmle.evaluation import reweighing
 from scmle.pipeline import engine
 from scmle.pipeline.stages import exploration
 from scmle.pipeline.stages import ingestion
+
+logger = logging.getLogger(__name__)
 
 
 class Impounding(exploration.Exploration):
@@ -185,7 +188,8 @@ class Impounding(exploration.Exploration):
             # handled: the vault is closed and the error re-raised
             held.close()
             raise
-        return exploration.Custody(outcome, held, column)
+        logger.info("confirmation set carved and sealed")
+        return exploration.Custody(outcome=outcome, vault=held, column=column)
 
     def chronicle(
         self,

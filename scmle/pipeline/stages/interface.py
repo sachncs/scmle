@@ -1,11 +1,14 @@
 """The stage interface every workflow stage implements."""
 
 import abc
+import logging
 from typing import ClassVar
 
 from scmle.pipeline import engine
 from scmle.pipeline import products
 import scmle.runtime.state
+
+logger = logging.getLogger(__name__)
 
 
 class Stage(abc.ABC):

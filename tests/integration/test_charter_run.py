@@ -11,6 +11,7 @@ import scmle.assurance.charter.contracts
 from scmle.assurance.custody import sealed
 import scmle.assurance.custody.manifest
 from scmle.contracts import errors
+from scmle.pipeline.stages import exploration
 from tests.unit.test_charter_contracts import make_charter
 
 KEY = "integration-key"
@@ -542,13 +543,17 @@ def test_a_charter_without_rules_is_reported_as_not_chartered(
 def test_a_specification_that_contradicts_the_chartered_rule_is_refused():
     # Enforces docs/CLI.md:149.
     # Enforces website/src/pages/docs/cli.astro:110.
-    from scmle.pipeline import stages
 
-    assert stages.governing("x", "by", None, "by") == "by"
-    assert stages.governing("x", "by", "bh", "by") == "bh"
-    assert stages.governing("x", "bh", "bh", "by") == "bh"
+    def choose(requested, chartered):
+        return exploration.Choice(
+            name="x", requested=requested, chartered=chartered, default="by"
+        ).resolve()
+
+    assert choose("by", None) == "by"
+    assert choose("by", "bh") == "bh"
+    assert choose("bh", "bh") == "bh"
     with pytest.raises(errors.ConfigError, match="charter fixes"):
-        stages.governing("x", "holm", "bh", "by")
+        choose("holm", "bh")
 
 
 def test_the_summary_and_report_put_leaks_and_findings_first(

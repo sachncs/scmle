@@ -6,6 +6,7 @@ import numpy
 import pytest
 
 from scmle.evaluation import conformal
+from scmle.pipeline.stages import packaging
 
 
 def noisy_regression(rows, rng):
@@ -98,11 +99,10 @@ class RecordingContext:
 
 
 def test_a_skipped_calibration_is_recorded_as_an_event():
-    from scmle.pipeline import stages
 
     context = RecordingContext()
 
-    stages.Packaging().waive(context, "time budget spent")
+    packaging.Packaging().waive(context, "time budget spent")
 
     kind, reason, data = context.events[0]
     assert kind == "conformal.skipped"
@@ -126,12 +126,13 @@ def test_sensitivity_below_the_minimum_rows_is_skipped_not_raised():
     from types import SimpleNamespace
 
     from scmle.contracts import tasks
-    from scmle.pipeline import stages
     from scmle.pipeline.stages import profiling
 
     partition = SimpleNamespace(
         task=tasks.Task.REGRESSION,
-        split=SimpleNamespace(target=numpy.arange(10.0)),
+        split=SimpleNamespace(
+            target=numpy.arange(10.0), features=SimpleNamespace(shape=(10, 0))
+        ),
     )
     context = SimpleNamespace(
         get={profiling.Partition: partition}.__getitem__,
@@ -142,6 +143,6 @@ def test_sensitivity_below_the_minimum_rows_is_skipped_not_raised():
     )
     selected = SimpleNamespace(seconds=0.0, folds=[])
 
-    record = stages.Packaging().sensitivity(context, selected)
+    record = packaging.Packaging().sensitivity(context, selected)
 
     assert "skipped" in record

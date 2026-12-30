@@ -6,6 +6,7 @@ import pytest
 
 import scmle.api.project
 from scmle.contracts import errors
+from scmle.pipeline.stages import cost
 
 
 def frame(rows=200, seed=0):
@@ -42,7 +43,8 @@ def timed(budget, folds=5):
     recorded = []
     partition = SimpleNamespace(
         split=SimpleNamespace(
-            manifest=SimpleNamespace(folds=[([0], [1])] * folds)
+            manifest=SimpleNamespace(folds=[([0], [1])] * folds),
+            features=SimpleNamespace(shape=(0, 0)),
         )
     )
     context = SimpleNamespace(
@@ -74,46 +76,54 @@ def trial(name, seconds):
 
 
 def test_selection_falls_back_to_a_candidate_whose_refit_fits():
-    from scmle.pipeline import stages
 
     context, recorded = timed(10)
     slow, quick = trial("slow", 100.0), trial("quick", 1.0)
     assert (
-        stages.refitcost(context, slow) > 10 > stages.refitcost(context, quick)
+        cost.Schedule(board=context).refitcost(slow)
+        > 10
+        > cost.Schedule(board=context).refitcost(quick)
     )
-    assert stages.affordable(context, [slow, quick]) is quick
+    assert cost.Schedule(board=context).affordable([slow, quick]) is quick
     assert recorded[0][0] == "selecting slow/default"
     only, recorded = timed(10)
-    assert stages.affordable(only, [slow]) is slow  # nothing fits: cheapest
+    assert (
+        cost.Schedule(board=only).affordable([slow]) is slow
+    )  # nothing fits: cheapest
     assert recorded
 
 
 def test_diagnostics_get_at_most_what_is_left_before_packaging():
-    from scmle.pipeline import stages
 
     context = timed(20)[0]
     context.services.governor.reserve.parts = {"package": 5.0}
-    assert stages.Assessment.ration(context) <= 15.0
+    assert cost.Schedule(board=context).ration() <= 15.0
     late = timed(1)[0]
     late.services.governor.started -= 10
-    assert stages.Assessment.ration(late) == 0.0
+    assert cost.Schedule(board=late).ration() == 0.0
 
 
 def test_a_package_fit_that_cannot_end_in_time_is_halted_on_record():
-    from scmle.pipeline import stages
 
     context, recorded = timed(10)
-    assert stages.halt(context, trial("quick", 1.0), "learning curve") is None
-    reason = stages.halt(context, trial("slow", 100.0), "learning curve")
+    assert (
+        cost.Schedule(board=context).halt(trial("quick", 1.0), "learning curve")
+        is None
+    )
+    reason = cost.Schedule(board=context).halt(
+        trial("slow", 100.0), "learning curve"
+    )
     assert "before the run's end" in reason
     assert recorded == [("learning curve", reason)]
 
 
 def test_package_fits_leave_the_packaging_tail_its_time():
-    from scmle.pipeline import stages
 
     context = timed(10)[0]
     # A 9 s fold fit would end before the 10 s finish, but not before the
     # tail that saves the bundle and writes the report.
-    assert stages.foldcost(trial("near", 30.0)) == pytest.approx(9.0)
-    assert stages.halt(context, trial("near", 30.0), "conformal") is not None
+    assert cost.Schedule.foldcost(trial("near", 30.0)) == pytest.approx(9.0)
+    assert (
+        cost.Schedule(board=context).halt(trial("near", 30.0), "conformal")
+        is not None
+    )

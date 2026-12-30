@@ -1,7 +1,7 @@
 """The structure regressions of the last wave, in the files this task owns.
 
 `scripts/structure.py` went over budget: `executor.leases.Leases` grew past
-the class limit, and `usage.Register` and `defaults.confine` added loose
+the class limit, and `usage.Register` and `defaults.Confined.enrol` added loose
 `dict[str, Any]` annotations. These tests pin the fixes: the lease class is
 split by responsibility (the heartbeat lives in `heartbeat.Heartbeat`), a
 register entry is typed as text fields, and an entry that is not a JSON
@@ -107,7 +107,7 @@ def test_a_confined_instance_keeps_its_slots_and_attributes():
     item = Slotted()
     item.depth = 3
     item.note = "kept"
-    confined = defaults.confine(item)
+    confined = defaults.Confined.enrol(item)
     assert isinstance(confined, defaults.Confined)
     assert (confined.depth, confined.note) == (3, "kept")
     assert type(confined).makes is None

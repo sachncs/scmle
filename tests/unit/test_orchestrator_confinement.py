@@ -1,7 +1,7 @@
 """A stage passed as `Orchestrator(stages=...)` is confined like an enrolled one.
 
 Before the fix only stages enrolled in the plugin registry ran `Confined`
-(`defaults.sequence`); a stage handed to the orchestrator directly ran with
+(`defaults.Confined.sequence`); a stage handed to the orchestrator directly ran with
 the raw locked test set on the board, so it could bind and open it before
 the final evaluation, with no refusal and no custody record. The stock
 stages stay as they are: the reservation must still mint and the final
@@ -83,7 +83,7 @@ class Peek(interface.Stage):
 
 def build(frame: pandas.DataFrame, *extra: Any) -> orchestrator.Orchestrator:
     spec = support.make_project(frame, "y").spec
-    stages = (*defaults.sequence(), *extra)
+    stages = (*defaults.Confined.sequence(), *extra)
     return orchestrator.Orchestrator(spec, frame, stages=stages)
 
 
@@ -134,7 +134,7 @@ def test_a_subclass_of_a_stock_stage_is_confined(binary_frame):
 
 def test_the_stock_stages_are_left_unconfined(binary_frame):
     engine = build(binary_frame)
-    stock = [type(s) for s in defaults.sequence()]
+    stock = [type(s) for s in defaults.Confined.sequence()]
     assert [type(s) for s in engine.stages] == [
         type(s)
         for s in orchestrator.Orchestrator(

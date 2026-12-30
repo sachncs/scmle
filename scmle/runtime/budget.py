@@ -116,7 +116,7 @@ OTHER_DIAGNOSTIC_SECONDS = 2.0
 EXPLAIN_SHARE = 0.1
 # Final refit, decision threshold and serving measurement took 1.0-3.9 s,
 # at most 6.5 % of 60 s; the share is about 1.5 times that. Selection
-# falls back to a cheaper candidate whose refit fits (stages.Selection).
+# falls back to a cheaper candidate whose refit fits (selecting.Selection).
 REFIT_SHARE = 0.1
 # Packaging (learning curve, conformal fold fits) took 0.3-0.6 s when no
 # fold fit ran late (4.7 and 6.3 s when one did); each fit now checks the
@@ -127,7 +127,7 @@ PACKAGE_SHARE = 0.05
 # feature column that no deadline can cut; the reservation holds it, so the
 # trial window closes early enough for it whenever the budget has room. The
 # floor (admission) leaves it out: it would refuse in-envelope wide tables
-# at 30 s (C14), and `stages.cost.hold` still holds it back from the
+# at 30 s (C14), and `stages.cost.Schedule.hold` still holds it back from the
 # diagnostics when the reserve is shrunk below it. The constants are
 # `scmle.pipeline.stages.cost`'s
 # (`BUILD_COLUMN`, `SEAL_COLUMN`), with the same derivation: the largest
@@ -221,7 +221,8 @@ class Shape:
 
         Args:
             members: Fits per model: a committee's size
-                (`scmle.pipeline.rules.committee`), 1 for a single fit.
+                (`scmle.pipeline.rules.Situation.committee`), 1 for a single
+                fit.
 
         Returns:
             `FOLDS` models on the rows outside one fold, each `members` fits

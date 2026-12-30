@@ -1,7 +1,7 @@
 """The streamed pass ends at the final evaluation's end, one batch past it.
 
 `Remedy.relearn` reads the run's end less the packaging reserve
-(`cost.hold`) before each batch; once that has passed, the pass ends, the
+(`cost.Schedule.hold`) before each batch; once that has passed, the pass ends, the
 rows it saw are recorded (`training.streamed`) and the cut is noted
 (`forgo`).
 """
@@ -90,7 +90,7 @@ def fitted():
 
 @pytest.fixture
 def held(monkeypatch):
-    monkeypatch.setattr(cost, "hold", lambda board: 10.0)
+    monkeypatch.setattr(cost.Schedule, "hold", lambda self: 10.0)
 
 
 def test_the_pass_ends_once_the_stage_end_has_passed(held):

@@ -2,7 +2,7 @@
 
 Slices start whenever the suite admitted them and time remains, as
 calibration does (`Diagnostic.starts`); and the reserve holds packaging's
-per-column integrity work (`stages.cost.seal`) in its reservation, so the
+per-column integrity work (`stages.cost.Schedule.seal`) in its reservation, so the
 trial window closes early enough for packaging on wide tables.
 """
 

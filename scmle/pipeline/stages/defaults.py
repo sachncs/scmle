@@ -5,7 +5,7 @@ holds the locked test set (`profiling.Partition.split.test`). Only the final
 evaluation (`assessment.Assessment`) may open it, so an enrolled stage runs
 `Confined`: whenever the engine hands it the board (`describe` and
 `execute`), and whenever a product it made, or one restored for it, is
-applied to the board (`sealing`), the board's split holds a `Seal` in
+applied to the board (`Enclosed`), the board's split holds a `Seal` in
 place of the locked set. The seal gives the number and ids of the test rows
 and whether they were released, and refuses `mint`, `bind` and `open`,
 recording each refusal in the run's custody journal (`journal.Journal`)
@@ -16,8 +16,11 @@ untouched.
 import abc
 from collections.abc import Iterator
 import contextlib
+import dataclasses
+import logging
 import types
 from typing import Any
+from typing import cast
 from typing import ClassVar
 from typing import NoReturn
 
@@ -39,6 +42,8 @@ from scmle.pipeline.stages import selecting
 from scmle.pipeline.stages import training
 from scmle.runtime import engine
 from scmle.runtime import plugins
+
+logger = logging.getLogger(__name__)
 
 
 class Seal(splitters.Lockbox):
@@ -117,6 +122,7 @@ class Seal(splitters.Lockbox):
         Raises:
             LeakageError: Always.
         """
+        logger.debug("an enrolled stage asked for the locked test set")
         reason = (
             f"enrolled stage {self.stage} called {action} on the locked "
             "test set; only the final evaluation may open it"
@@ -128,139 +134,199 @@ class Seal(splitters.Lockbox):
         )
 
 
-@contextlib.contextmanager
-def seal(board: Any, stage: str) -> Iterator[None]:
-    """Puts a `Seal` in place of the locked set while an enrolled stage runs.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Sealer:
+    """Seals the locked set, and the products, of one enrolled stage.
 
-    A board with no partition yet holds no locked set, so nothing is
-    sealed. The locked set is put back however the stage ends.
-
-    Args:
-        board: The run's board.
+    Attributes:
         stage: The enrolled stage's recorded name.
-
-    Yields:
-        Nothing; the seal is in place until the block ends.
     """
-    find = getattr(board, "find", None)
-    partition = None if find is None else find(profiling.Partition)
-    if partition is None:
-        yield
-        return
-    split = partition.split
-    locked = split.test
-    record = journal.Journal.locate(board.services.workspace.directory)
-    split.test = Seal(locked, record, stage)
-    try:
-        yield
-    finally:
-        split.test = locked
 
+    stage: str
 
-SEALED: dict[tuple[type[products.Product], str], type[products.Product]] = {}
-"""The sealed class of each product class, by the enrolled stage making it.
+    @contextlib.contextmanager
+    def guard(self, board: Any) -> Iterator[None]:
+        """Puts a `Seal` in place of the locked set while the stage runs.
 
-Kept so that a stage's declared product (`makes`) and the products it
-returns or restores are of one class."""
+        A board with no partition yet holds no locked set, so nothing is
+        sealed. The locked set is put back however the stage ends.
 
+        Args:
+            board: The run's board.
 
-def sealing(kind: type[products.Product], stage: str) -> type[products.Product]:
-    """The subclass of a product class whose `apply` runs sealed (`seal`).
+        Yields:
+            Nothing; the seal is in place until the block ends.
+        """
+        partition = board.find(profiling.Partition)
+        if partition is None:
+            yield
+            return
+        split = partition.split
+        locked = split.test
+        record = journal.Journal.locate(board.services.workspace.directory)
+        split.test = Seal(locked, record, self.stage)
+        logger.debug("locked test set sealed for an enrolled stage")
+        try:
+            yield
+        finally:
+            split.test = locked
 
-    The subclass has the product's class as its only base and adds no
-    slots, so a product made as that class can be turned into it
-    (`enclose`) and keeps its fields, name and digest. Its `apply` runs
-    with the locked set sealed, and holds the product on the board under
-    the class it was made as, where dependents look it up; its `load`
-    returns a restored product sealed the same way.
+    def kind(self, kind: type[products.Product]) -> type[products.Product]:
+        """The subclass of a product class whose `apply` runs sealed.
 
-    Args:
-        kind: The product class.
-        stage: The recorded name of the enrolled stage that makes it.
+        The subclass has the product's class as its only base and adds no
+        slots, so a product made as that class can be turned into it
+        (`enclose`) and keeps its fields, name and digest. It takes `apply`
+        and `load` from `Enclosed`: its `apply` runs with the locked set
+        sealed (`guard`), and holds the product on the board under the class
+        it was made as, where dependents look it up; its `load` returns a
+        restored product sealed the same way.
 
-    Returns:
-        The sealed class, named as `kind` is.
-    """
-    if kind in SEALED.values():
-        return kind
-    found = SEALED.get((kind, stage))
-    if found is not None:
-        return found
+        Args:
+            kind: The product class.
 
-    def apply(self: products.Product, board: object) -> None:
-        with seal(board, stage):
-            kind.apply(self, board)
-        made = getattr(board, "made", None)
-        if isinstance(made, dict) and made.get(sealed) is self:
-            del made[sealed]
-            made[kind] = self
+        Returns:
+            The sealed class, named as `kind` is.
+        """
+        if Enclosed.sealed(kind):
+            return kind
+        found = Enclosed.made.get((kind, self.stage))
+        if found is not None:
+            return found
+        namespace = {
+            "__module__": kind.__module__,
+            "__qualname__": kind.__qualname__,
+            "__doc__": kind.__doc__,
+            "__slots__": (),
+            "origin": kind,
+            "stage": self.stage,
+            "apply": Enclosed.apply,
+            "load": Enclosed.__dict__["load"],
+        }
+        sealed: type[products.Product] = types.new_class(
+            kind.__name__,
+            (kind,),
+            {},
+            lambda body: body.update(namespace),
+        )
+        Enclosed.made[(kind, self.stage)] = sealed
+        return sealed
 
-    def load(
-        cls: type[products.Product], path: Any, expected: str
-    ) -> products.Product | None:
-        restored = super(sealed, cls).load(path, expected)  # type: ignore[misc]
-        return None if restored is None else enclose(restored, stage, kind)
+    def enclose(
+        self,
+        made: products.Product,
+        declared: type[products.Product] | None,
+    ) -> products.Product:
+        """The product, turned into its sealed class (`kind`).
 
-    namespace = {
-        "__module__": kind.__module__,
-        "__qualname__": kind.__qualname__,
-        "__doc__": kind.__doc__,
-        "__slots__": (),
-        "apply": apply,
-        "load": classmethod(load),
-    }
-    sealed: type[products.Product] = types.new_class(
-        kind.__name__, (kind,), {}, lambda body: body.update(namespace)
-    )
-    SEALED[(kind, stage)] = sealed
-    return sealed
+        Args:
+            made: A product the enrolled stage made or restored.
+            declared: The product class the stage declares (`makes`), or
+                None. A product of a subclass of it is registered as an
+                instance of the declared sealed class too.
 
+        Returns:
+            The same object, now of the sealed class.
 
-def enclose(
-    made: products.Product,
-    stage: str,
-    declared: type[products.Product] | None,
-) -> products.Product:
-    """The product, turned into its sealed class (`sealing`).
-
-    Args:
-        made: A product an enrolled stage made or restored.
-        stage: The stage's recorded name.
-        declared: The product class the stage declares (`makes`), or None.
-            A product of a subclass of it is registered as an instance of
-            the declared sealed class too.
-
-    Returns:
-        The same object, now of the sealed class.
-
-    Raises:
-        KindError: If the product's layout does not allow it.
-    """
-    kind = type(made)
-    if kind in SEALED.values():
+        Raises:
+            KindError: If the product's layout does not allow it.
+        """
+        kind = type(made)
+        if Enclosed.sealed(kind):
+            return made
+        sealed = self.kind(kind)
+        if declared is not None and kind is not declared:
+            under = self.kind(declared)
+            if issubclass(kind, declared) and isinstance(under, abc.ABCMeta):
+                under.register(sealed)
+        try:
+            object.__setattr__(made, "__class__", sealed)
+        except TypeError as error:
+            logger.debug("a product of an enrolled stage cannot be sealed")
+            raise errors.KindError(
+                f"{kind.__name__} cannot be sealed: {error}"
+            ) from error
         return made
-    sealed = sealing(kind, stage)
-    if declared is not None and kind is not declared:
-        under = sealing(declared, stage)
-        if issubclass(kind, declared) and isinstance(under, abc.ABCMeta):
-            under.register(sealed)
-    try:
-        object.__setattr__(made, "__class__", sealed)
-    except TypeError as error:
-        raise errors.KindError(
-            f"{kind.__name__} cannot be sealed: {error}"
-        ) from error
-    return made
+
+
+class Enclosed:
+    """A product of an enrolled stage, applied with the locked set sealed.
+
+    `Sealer.kind` gives `apply` and `load` to a subclass of the product's
+    class, naming that class (`origin`) and the stage (`stage`); it is not
+    a base of that subclass, which keeps the product's layout so that a
+    made product can be turned into it.
+
+    Attributes:
+        made: The sealed class of each product class, by the enrolled stage
+            making it; kept so that a stage's declared product (`makes`)
+            and the products it returns or restores are of one class.
+        origin: The product class the sealed class was made from.
+        stage: The recorded name of the enrolled stage that makes it.
+    """
+
+    __slots__ = ()
+    made: ClassVar[
+        dict[tuple[type[products.Product], str], type[products.Product]]
+    ] = {}
+    origin: ClassVar[type[products.Product]]
+    stage: ClassVar[str]
+
+    @classmethod
+    def sealed(cls, kind: type) -> bool:
+        """Whether a product class is one `Sealer.kind` made.
+
+        Args:
+            kind: The product class.
+
+        Returns:
+            True if it is a sealed class.
+        """
+        return kind in cls.made.values()
+
+    def apply(self, board: object) -> None:
+        """Applies the product with the locked set sealed.
+
+        The product is then held on the board under the class it was made
+        as, where dependents look it up.
+
+        Args:
+            board: The run's board.
+        """
+        product = cast("products.Product", self)
+        with Sealer(stage=self.stage).guard(board):
+            self.origin.apply(product, board)
+        made = getattr(board, "made", None)
+        if isinstance(made, dict) and made.get(type(self)) is self:
+            del made[type(self)]
+            made[self.origin] = self
+
+    @classmethod
+    def load(cls, path: Any, expected: str) -> products.Product | None:
+        """Restores the product, sealed as the stage made it.
+
+        Args:
+            path: Where the kept product was written.
+            expected: The digest the stage record names.
+
+        Returns:
+            The restored product, of the sealed class, or None when it is
+            not restored.
+        """
+        restored = cls.origin.load(path, expected)
+        if restored is None:
+            return None
+        return Sealer(stage=cls.stage).enclose(restored, cls.origin)
 
 
 class Confined:
-    """Runs an enrolled stage with the locked test set sealed (`seal`).
+    """Runs an enrolled stage with the locked test set sealed (`Sealer`).
 
-    `confine` puts it first in the bases of a subclass of the enrolled
+    `derive` puts it first in the bases of a subclass of the enrolled
     stage's class, so the stage keeps its state, needs, recorded name and
     dependents; `describe` and `execute`, the calls the engine passes the
     board to, are wrapped, and the product the stage makes is sealed
-    (`sealing`).
+    (`Sealer.kind`).
 
     Attributes:
         declared: The product class the enrolled stage declares, before
@@ -279,7 +345,8 @@ class Confined:
         Returns:
             The enrolled stage's reason.
         """
-        with seal(board, engine.CLASSES.recorded(type(self))):
+        sealer = Sealer(stage=engine.CLASSES.recorded(type(self)))
+        with sealer.guard(board):
             reason: str = super().describe(board)  # type: ignore[misc]
         return reason
 
@@ -295,96 +362,133 @@ class Confined:
             What the enrolled stage made, of its sealed class, so that
             applying it is sealed too.
         """
-        name = engine.CLASSES.recorded(type(self))
-        with seal(board, name):
+        sealer = Sealer(stage=engine.CLASSES.recorded(type(self)))
+        with sealer.guard(board):
             made: products.Product | None = super().execute(board)  # type: ignore[misc]
         if made is None:
             return None
-        return enclose(made, name, self.declared)
+        return sealer.enclose(made, self.declared)
 
+    def absorb(self, item: object) -> None:
+        """Copies the attributes an enrolled stage instance holds onto this.
 
-def confine(item: Any) -> interface.Stage:
-    """The enrolled stage, built so that it runs `Confined`.
+        Args:
+            item: The instance; its instance dictionary and every slot it
+                has set are copied, by name.
+        """
+        for field, value in getattr(item, "__dict__", {}).items():
+            setattr(self, field, value)
+        for kind in type(item).__mro__:
+            slots = kind.__dict__.get("__slots__", ())
+            for name in (slots,) if isinstance(slots, str) else slots:
+                if name not in ("__dict__", "__weakref__") and hasattr(
+                    item, name
+                ):
+                    setattr(self, name, getattr(item, name))
 
-    Args:
-        item: An enrolled stage, or a stage class built here.
+    @classmethod
+    def derive(cls, kind: type[interface.Stage]) -> type[interface.Stage]:
+        """The subclass of a stage class that runs `Confined`.
 
-    Returns:
-        A stage of a subclass of the item's class with `Confined` first in
-        its bases, whose declared product (`makes`) is sealed: a class is
-        instantiated, an instance is copied (the registry's instance is
-        left as it is).
-    """
-    kind: type[interface.Stage] = item if isinstance(item, type) else type(item)
-    if issubclass(kind, Confined):
-        return kind() if isinstance(item, type) else item
-    name = engine.CLASSES.recorded(kind)
-    # The declared product and its sealed class (`sealing`), when declared.
-    declared = (
-        {}
-        if kind.makes is None
-        else {"declared": kind.makes, "makes": sealing(kind.makes, name)}
-    )
-    namespace = {
-        "__module__": kind.__module__,
-        "__qualname__": kind.__qualname__,
-        "__doc__": kind.__doc__,
-        "recorded": name,
-        **declared,
-    }
-    confined: type[interface.Stage] = types.new_class(
-        kind.__name__, (Confined, kind), {}, lambda body: body.update(namespace)
-    )
-    if isinstance(item, type):
-        return confined()
-    stage: interface.Stage = object.__new__(confined)
-    transfer(item, stage)
-    return stage
+        Args:
+            kind: The enrolled stage's class.
 
-
-def transfer(item: object, stage: object) -> None:
-    """Copies the attributes an enrolled stage instance holds onto another.
-
-    Args:
-        item: The instance.
-        stage: The confined copy; it receives the item's instance
-            dictionary and every slot the item has set, by name.
-    """
-    for field, value in getattr(item, "__dict__", {}).items():
-        setattr(stage, field, value)
-    for kind in type(item).__mro__:
-        slots = kind.__dict__.get("__slots__", ())
-        for name in (slots,) if isinstance(slots, str) else slots:
-            if name not in ("__dict__", "__weakref__") and hasattr(item, name):
-                setattr(stage, name, getattr(item, name))
-
-
-def sequence() -> tuple[interface.Stage, ...]:
-    """Returns the standard stage sequence, in lifecycle order.
-
-    Several stages may share a lifecycle state: the reservation runs in the
-    validating state, right after ingestion. Stages enrolled in the plugin
-    registry (kind `stages`; a stage, or a stage class built here) join the
-    sequence where their `requires` and state place them, each `Confined`
-    so that it cannot mint, bind or open the locked test set.
-
-    Returns:
-        The stages, ordered by `engine.CLASSES.order`.
-    """
-    enrolled = tuple(
-        confine(item)
-        for item in plugins.REGISTRY.entries(plugins.Kind.STAGES).values()
-    )
-    return engine.CLASSES.order(
-        (
-            ingestion.Ingest(),
-            reservation.Reservation(),
-            profiling.Profiling(),
-            planning.Planning(),
-            training.Training(),
-            selecting.Selection(),
-            assessment.Assessment(),
-            packaging.Packaging(),
-            *enrolled,
+        Returns:
+            `kind` itself when it is confined already, else a subclass with
+            `Confined` first in its bases, named and recorded as `kind`,
+            whose declared product (`makes`) is sealed.
+        """
+        if issubclass(kind, Confined):
+            return kind
+        name = engine.CLASSES.recorded(kind)
+        # The declared product and its sealed class, when declared.
+        declared = (
+            {}
+            if kind.makes is None
+            else {
+                "declared": kind.makes,
+                "makes": Sealer(stage=name).kind(kind.makes),
+            }
         )
-    )
+        namespace = {
+            "__module__": kind.__module__,
+            "__qualname__": kind.__qualname__,
+            "__doc__": kind.__doc__,
+            "recorded": name,
+            **declared,
+        }
+        return types.new_class(
+            kind.__name__,
+            (cls, kind),
+            {},
+            lambda body: body.update(namespace),
+        )
+
+    @classmethod
+    def adopt(cls, item: interface.Stage) -> interface.Stage:
+        """The enrolled stage instance, copied so that it runs `Confined`.
+
+        Args:
+            item: An enrolled stage; the registry's instance is left as it
+                is.
+
+        Returns:
+            `item` itself when it is confined already, else a stage of
+            `derive(type(item))` holding the item's attributes.
+        """
+        if isinstance(item, Confined):
+            return item
+        stage = object.__new__(cls.derive(type(item)))
+        stage.absorb(item)
+        return stage
+
+    @classmethod
+    def enrol(cls, item: Any) -> interface.Stage:
+        """The enrolled stage, built so that it runs `Confined`.
+
+        The plugin registry holds a stage or a stage class built here, so
+        this boundary tells the two apart once.
+
+        Args:
+            item: An enrolled stage, or a stage class built here.
+
+        Returns:
+            A confined stage: a class is instantiated (`derive`), an
+            instance is copied (`adopt`).
+        """
+        if isinstance(item, type):
+            return cls.derive(item)()
+        return cls.adopt(item)
+
+    @classmethod
+    def sequence(cls) -> tuple[interface.Stage, ...]:
+        """Returns the standard stage sequence, in lifecycle order.
+
+        Several stages may share a lifecycle state: the reservation runs in
+        the validating state, right after ingestion. Stages enrolled in the
+        plugin registry (kind `stages`; a stage, or a stage class built
+        here) join the sequence where their `requires` and state place
+        them, each `Confined` so that it cannot mint, bind or open the
+        locked test set.
+
+        Returns:
+            The stages, ordered by `engine.CLASSES.order`.
+        """
+        enrolled = tuple(
+            cls.enrol(item)
+            for item in plugins.REGISTRY.entries(plugins.Kind.STAGES).values()
+        )
+        logger.debug("%d enrolled stages join the sequence", len(enrolled))
+        return engine.CLASSES.order(
+            (
+                ingestion.Ingest(),
+                reservation.Reservation(),
+                profiling.Profiling(),
+                planning.Planning(),
+                training.Training(),
+                selecting.Selection(),
+                assessment.Assessment(),
+                packaging.Packaging(),
+                *enrolled,
+            )
+        )

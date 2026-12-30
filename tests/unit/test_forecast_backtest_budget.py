@@ -1,7 +1,9 @@
 """The forecast backtest keeps the run's time budget and says when it stops."""
 
+import functools
 import json
 import math
+import types
 
 import numpy
 import pandas
@@ -11,7 +13,6 @@ from scmle.evaluation import forecasting
 from scmle.models.forecast import families
 from scmle.models.forecast import panel
 from scmle.pipeline.stages import cost
-from scmle.pipeline.stages import examination
 from scmle.runtime import limits
 
 
@@ -21,6 +22,14 @@ def line(length=30):
         {"t": range(length), "v": 2.0 * numpy.arange(length)}
     )
     return panel.Panel.build(frame, "t", "v")
+
+
+def pace(governor, keep):
+    """The backtest check of a board holding only `governor`."""
+    board = types.SimpleNamespace(
+        services=types.SimpleNamespace(governor=governor)
+    )
+    return functools.partial(cost.Schedule(board=board).origin, keep=keep)
 
 
 def stores(length=60):
@@ -119,7 +128,7 @@ def test_a_spent_budget_stops_the_run_backtest_before_any_refit():
     # A one-second budget started a minute ago has nothing left.
     governor = limits.Governor(tasks.Resources(budget=1), 0.0)
     report = forecasting.Backtest.run(
-        configured(5), stores(), examination.pace(governor, 0.0)
+        configured(5), stores(), pace(governor, 0.0)
     )
     assert report.origins == ()
     assert report.planned == 5
@@ -130,7 +139,7 @@ def test_a_spent_budget_stops_the_run_backtest_before_any_refit():
 def test_a_generous_budget_runs_every_origin():
     governor = limits.Governor(tasks.Resources(budget=3600))
     report = forecasting.Backtest.run(
-        configured(3), stores(), examination.pace(governor, 0.0)
+        configured(3), stores(), pace(governor, 0.0)
     )
     assert len(report.origins) == 3
     assert report.complete()
@@ -138,11 +147,11 @@ def test_a_generous_budget_runs_every_origin():
 
 def test_the_pace_estimates_the_next_origin_from_the_slowest_one():
     governor = limits.Governor(tasks.Resources(budget=100))
-    check = examination.pace(governor, 0.0)
+    check = pace(governor, 0.0)
     assert check(()) is None
     left = governor.left("finish")
     # Kept for later work: an origin that fits alone is refused.
-    assert examination.pace(governor, left + 1.0)(()) is not None
+    assert pace(governor, left + 1.0)(()) is not None
     slow = left / cost.FIT_MARGIN + 1.0
     assert check((0.1, slow)) is not None
     assert check((0.1, 0.2)) is None

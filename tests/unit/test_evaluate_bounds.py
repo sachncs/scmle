@@ -1,8 +1,8 @@
 """Final-evaluation steps whose time scales with the data are bounded.
 
 A step that can be stopped runs under a hard deadline (the refit on every
-row, `assessment.dispatch`); a step that can be skipped is refused before
-it starts when its priced cost does not fit what is left of the stage
+row, `assessment.Order.dispatch`); a step that can be skipped is refused
+before it starts when its priced cost does not fit what is left of the stage
 (`pacing.Watch.admit`); a step the evaluation needs runs anyway, with a
 note saying so. None of them overruns silently.
 """
@@ -79,17 +79,17 @@ def order(model) -> assessment.Order:
     """An order to fit `model` on 40 rows, without self-training."""
     features = pandas.DataFrame({"x": numpy.arange(40.0)})
     target = pandas.Series([0, 1] * 20)
-    return assessment.Order(model, features, target)
+    return assessment.Order(model=model, features=features, target=target)
 
 
 def test_a_step_priced_past_the_stage_end_is_refused_and_noted():
     clock = Clock()
     notes = []
     watch = pacing.Watch(
-        "FinalEvaluationStage",
-        clock() + 10.0,
-        lambda work, reason: notes.append((work, reason)),
-        clock,
+        stage="FinalEvaluationStage",
+        due=clock() + 10.0,
+        forgo=lambda work, reason: notes.append((work, reason)),
+        clock=clock,
     )
     clock.time += 8.0
     assert watch.admit("pseudolabel", 1.5, "it is skipped") is None
@@ -105,7 +105,10 @@ def test_a_step_priced_past_the_stage_end_is_refused_and_noted():
 def test_a_watch_without_an_end_admits_every_step():
     notes = []
     watch = pacing.Watch(
-        "stage", None, lambda work, reason: notes.append(work), Clock()
+        stage="stage",
+        due=None,
+        forgo=lambda work, reason: notes.append(work),
+        clock=Clock(),
     )
     assert watch.admit("refit", 1e9, "it runs anyway") is None
     assert notes == []
@@ -115,7 +118,10 @@ def test_a_stage_already_past_its_end_notes_an_unpriced_step():
     clock = Clock()
     notes = []
     watch = pacing.Watch(
-        "stage", clock() + 1.0, lambda work, reason: notes.append(work), clock
+        stage="stage",
+        due=clock() + 1.0,
+        forgo=lambda work, reason: notes.append(work),
+        clock=clock,
     )
     clock.time += 2.0
     assert watch.admit("measure", 0.0, "it runs anyway") is not None
@@ -126,8 +132,7 @@ def test_a_refit_on_every_row_that_overruns_is_cut_off_in_time():
     started = time.monotonic()
     due = started + SHARE_SECONDS
     notes = []
-    fitted, reason = assessment.dispatch(
-        order(Slow()),
+    fitted, reason = order(Slow()).dispatch(
         due,
         resources(),
         lambda work, why: notes.append(work),
@@ -140,8 +145,7 @@ def test_a_refit_on_every_row_that_overruns_is_cut_off_in_time():
 
 
 def test_a_refit_on_every_row_that_ends_in_time_is_returned():
-    fitted, reason = assessment.dispatch(
-        order(dummy.DummyClassifier()),
+    fitted, reason = order(dummy.DummyClassifier()).dispatch(
         time.monotonic() + 30.0,
         resources(),
         lambda work, why: None,
@@ -154,8 +158,7 @@ def test_a_refit_that_cannot_be_served_runs_here_on_record():
     notes = []
     model = dummy.DummyClassifier()
     model.hook = lambda: None
-    fitted, reason = assessment.dispatch(
-        order(model),
+    fitted, reason = order(model).dispatch(
         time.monotonic() + 30.0,
         resources(),
         lambda work, why: notes.append(work),
@@ -167,8 +170,8 @@ def test_a_refit_that_cannot_be_served_runs_here_on_record():
 
 def test_cooperative_enforcement_refits_here():
     model = dummy.DummyClassifier()
-    fitted, reason = assessment.dispatch(
-        order(model), None, resources("cooperative"), lambda work, why: None
+    fitted, reason = order(model).dispatch(
+        None, resources("cooperative"), lambda work, why: None
     )
     assert (fitted, reason) == (model, "")
 
@@ -202,8 +205,12 @@ def test_pseudolabelling_is_priced_by_its_fits_and_rows():
     # plus the 300 unlabeled; then the refit on 400 rows scaled to 700.
     judged = 4 * (fold + fold * (300 + 300) / 300)
     final = fold * 4 / 3 * (400 + 300) / 400
-    assert cost.labelcost(board, trial, 300) == pytest.approx(judged + final)
-    assert cost.labelcost(board, trial, 0) < cost.labelcost(board, trial, 300)
+    assert cost.Schedule(board=board).labelcost(trial, 300) == pytest.approx(
+        judged + final
+    )
+    assert cost.Schedule(board=board).labelcost(trial, 0) < cost.Schedule(
+        board=board
+    ).labelcost(trial, 300)
 
 
 class Unsendable(dummy.DummyClassifier):
@@ -244,8 +251,7 @@ class Faulty(dummy.DummyClassifier):
 def test_a_served_refit_that_cannot_come_back_runs_here_on_record():
     notes = []
     model = Unsendable()
-    fitted, reason = assessment.dispatch(
-        order(model),
+    fitted, reason = order(model).dispatch(
         time.monotonic() + 30.0,
         resources(),
         lambda work, why: notes.append(work),
@@ -259,8 +265,7 @@ def test_a_served_refit_that_fails_raises_as_it_does_here():
     # The fault surfaces as the model's own error under both enforcements.
     for enforcement in ("hard", "cooperative"):
         with pytest.raises(ArithmeticError, match="the model is broken"):
-            assessment.dispatch(
-                order(Faulty()),
+            order(Faulty()).dispatch(
                 time.monotonic() + 30.0,
                 resources(enforcement),
                 lambda work, why: None,

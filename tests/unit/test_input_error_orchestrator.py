@@ -16,13 +16,13 @@ import support
 
 from scmle.contracts import errors
 from scmle.pipeline import orchestrator
-import scmle.pipeline.stages
+import scmle.pipeline.stages.defaults
 
 
 def failing(frame, tmp_path, error):
     """Runs the stock stages with a first stage that raises `error`."""
 
-    first, *rest = scmle.pipeline.stages.sequence()
+    first, *rest = scmle.pipeline.stages.defaults.Confined.sequence()
 
     class Failing(type(first)):
         def execute(self, context):

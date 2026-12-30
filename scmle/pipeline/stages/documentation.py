@@ -1,5 +1,6 @@
 """Explanation evidence, provenance and the SBOM of a package."""
 
+import logging
 from typing import Any
 
 import scmle
@@ -14,6 +15,8 @@ from scmle.pipeline.stages import examination
 from scmle.pipeline.stages import ingestion
 from scmle.pipeline.stages import profiling
 from scmle.pipeline.stages import releasing
+
+logger = logging.getLogger(__name__)
 
 
 class Documentation(releasing.Releasing):
@@ -43,25 +46,23 @@ class Documentation(releasing.Releasing):
             explanation diagnostic that ran without error and has a report.
         """
         manifest = board.get(ingestion.Intake).manifest
-        model_manifest = store.path(
-            f"model/{scmle.artifacts.bundle.MANIFEST_FILE}"
-        )
-        bundle_digest = scmle.artifacts.bundle.Manifest.checksum(model_manifest)
+        location = store.path(f"model/{scmle.artifacts.bundle.MANIFEST_FILE}")
+        digest = scmle.artifacts.bundle.Manifest.checksum(location)
         snapshot = explanations.Snapshot(
             identifier=manifest.identifier,
             version=manifest.snapshot or manifest.digests["data"],
             digest=manifest.digests["data"],
         )
-        feature_graph = explanations.Lineage(
+        lineage = explanations.Lineage(
             version=board.services.spec.derivation.version,
             fingerprint=board.services.spec.derivation.fingerprint(),
         )
-        diagnostics_by_name = {
+        catalogue = {
             diagnostic.name: diagnostic
             for diagnostic in scmle.explainability.suite.PANOPLY
         }
         evidence: dict[str, dict[str, Any]] = {}
-        for name, diagnostic in diagnostics_by_name.items():
+        for name, diagnostic in catalogue.items():
             result = board.get(examination.Readings).diagnostics.get(name)
             if (
                 result is None
@@ -69,15 +70,15 @@ class Documentation(releasing.Releasing):
                 or result.get("available") is False
             ):
                 continue
-            report_path = store.path(f"diagnostics/{name}.json")
-            if not report_path.exists():
+            path = store.path(f"diagnostics/{name}.json")
+            if not path.exists():
                 continue
             record = self.substantiate(
                 board,
                 diagnostic,
-                (report_path, bundle_digest),
+                (path, digest),
                 snapshot,
-                feature_graph,
+                lineage,
             )
             evidence[name] = record.model_dump(mode="json")
             store.write(f"explanations/{name}.json", evidence[name])
@@ -95,7 +96,7 @@ class Documentation(releasing.Releasing):
         diagnostic: Any,
         report: tuple[Any, str],
         snapshot: explanations.Snapshot,
-        feature_graph: explanations.Lineage,
+        lineage: explanations.Lineage,
     ) -> Any:
         """Builds the evidence record of one explanation diagnostic.
 
@@ -105,14 +106,14 @@ class Documentation(releasing.Releasing):
             report: The path of its report and the digest of the bundle
                 manifest.
             snapshot: The dataset snapshot explained.
-            feature_graph: The feature graph's version and fingerprint.
+            lineage: The feature graph's version and fingerprint.
 
         Returns:
             The evidence record.
         """
         split = board.get(profiling.Partition).split
         result = board.get(examination.Readings).diagnostics[diagnostic.name]
-        report_path, bundle_digest = report
+        path, digest = report
         limitations = [
             "associational evidence is not causal evidence",
             "stability and fidelity require separate validation",
@@ -120,11 +121,11 @@ class Documentation(releasing.Releasing):
         if result.get("truncated"):
             limitations.append("feature coverage was truncated by budget")
         return scmle.explainability.suite.Provenance(
-            model=bundle_digest,
-            bundle=bundle_digest,
+            model=digest,
+            bundle=digest,
             inputs=split.manifest.fingerprint,
             snapshot=snapshot,
-            lineage=feature_graph,
+            lineage=lineage,
             parameters={"seed": board.services.spec.validation.seed},
             timestamp=board.services.clock.now(),
             software=scmle.__version__,
@@ -152,9 +153,7 @@ class Documentation(releasing.Releasing):
                 explanations.Link(
                     relation="diagnostic-report",
                     uri=f"diagnostics/{diagnostic.name}.json",
-                    digest=scmle.artifacts.bundle.Manifest.checksum(
-                        report_path
-                    ),
+                    digest=scmle.artifacts.bundle.Manifest.checksum(path),
                 ),
             ),
         ).substantiate(diagnostic, result)
@@ -181,9 +180,7 @@ class Documentation(releasing.Releasing):
             presence.
         """
         manifest = board.get(ingestion.Intake).manifest
-        model_manifest = store.path(
-            f"model/{scmle.artifacts.bundle.MANIFEST_FILE}"
-        )
+        location = store.path(f"model/{scmle.artifacts.bundle.MANIFEST_FILE}")
         record = {
             "schema_version": 1,
             "run_id": store.run,
@@ -200,7 +197,7 @@ class Documentation(releasing.Releasing):
                     f"model/{scmle.artifacts.bundle.MANIFEST_FILE}"
                 ),
                 "manifest_sha256": scmle.artifacts.bundle.Manifest.checksum(
-                    model_manifest
+                    location
                 ),
                 "model_name": bundle.info.model,
                 "model_version": bundle.info.version,
@@ -235,23 +232,17 @@ class Documentation(releasing.Releasing):
         Returns:
             The software bill of materials.
         """
-        record = sbom.build(
-            bundle.info.environment,
-            run_id=store.run,
-            software_version=scmle.__version__,
-        )
+        record = sbom.Sbom(
+            distributions=bundle.info.environment,
+            software=scmle.__version__,
+        ).build(store.run)
         store.write("sbom.json", record)
         return record
 
-    def persist(
-        self,
-        board: engine.Board,
-        store: Any,
-    ) -> dict[str, Any]:
+    def persist(self, store: Any) -> dict[str, Any]:
         """Persists the production fault-injection plan, marked as not run.
 
         Args:
-            board: The run's board; not consulted.
             store: The run store receiving `fault_injection_plan.json`.
 
         Returns:
@@ -259,7 +250,6 @@ class Documentation(releasing.Releasing):
             executed with the release blocked, since the fault plan declares
             required evidence and does not claim that the scenarios ran.
         """
-        del board
         record = reliability.Registry.prerelease().encode()
         record["execution_status"] = "planned"
         record["release_blocked"] = True

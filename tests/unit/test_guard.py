@@ -43,10 +43,10 @@ class Ticks:
 
 def watch(due, ticks, notes):
     return pacing.Watch(
-        "PackageStage",
-        due,
-        lambda work, reason: notes.append((work, reason)),
-        ticks,
+        stage="PackageStage",
+        due=due,
+        forgo=lambda work, reason: notes.append((work, reason)),
+        clock=ticks,
     )
 
 
@@ -146,28 +146,35 @@ def trial(seconds):
 def test_the_work_packaging_cannot_skip_is_priced_per_column():
     assert cost.BUILD_COLUMN > 0 and cost.SEAL_COLUMN > 0
     built = cost.TAIL_SECONDS + cost.SEAL_COLUMN * WIDE
-    assert cost.seal(board(WIDE), built=True) == pytest.approx(built)
-    assert cost.seal(board(WIDE), built=False) == pytest.approx(
+    assert cost.Schedule(board=board(WIDE)).seal(built=True) == pytest.approx(
+        built
+    )
+    assert cost.Schedule(board=board(WIDE)).seal(built=False) == pytest.approx(
         built + cost.BUILD_COLUMN * WIDE
     )
-    assert cost.seal(board(0), built=True) == cost.TAIL_SECONDS
+    assert cost.Schedule(board=board(0)).seal(built=True) == cost.TAIL_SECONDS
 
 
 def test_the_final_evaluation_leaves_packaging_its_priced_work():
     # The 12 s package share of a 240 s budget is smaller than the work
     # 10,000 columns need; the larger is held.
     wide = board(WIDE, package=12.0)
-    assert cost.hold(wide) == pytest.approx(cost.seal(wide, built=False))
-    assert cost.hold(wide) > 12.0
-    assert cost.hold(board(10, package=12.0)) == 12.0
+    assert cost.Schedule(board=wide).hold() == pytest.approx(
+        cost.Schedule(board=wide).seal(built=False)
+    )
+    assert cost.Schedule(board=wide).hold() > 12.0
+    assert cost.Schedule(board=board(10, package=12.0)).hold() == 12.0
 
 
 def test_a_packaging_fit_leaves_room_for_certifying_a_wide_bundle():
     # A 3 s fold fit with 5 s left: room under the 1 s narrow tail, none
     # once certifying 10,000 columns is kept.
-    assert cost.halt(board(10, seconds=5.0), trial(10.0), "curve") is None
+    assert (
+        cost.Schedule(board=board(10, seconds=5.0)).halt(trial(10.0), "curve")
+        is None
+    )
     wide = board(WIDE, seconds=5.0)
-    reason = cost.halt(wide, trial(10.0), "curve")
+    reason = cost.Schedule(board=wide).halt(trial(10.0), "curve")
     assert reason is not None
     assert wide.recorded == [("curve", reason)]
 

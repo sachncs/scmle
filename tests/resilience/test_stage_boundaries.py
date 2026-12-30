@@ -36,13 +36,13 @@ from scmle.contracts import signing
 from scmle.pipeline import archive
 from scmle.pipeline import products
 import scmle.pipeline.orchestrator
-import scmle.pipeline.stages
+import scmle.pipeline.stages.defaults
 from scmle.runtime import engine
 
 CHILD = pathlib.Path(__file__).with_name("stage_child.py")
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PHASES = ("before", "after")
-DEFAULT = scmle.pipeline.stages.sequence()
+DEFAULT = scmle.pipeline.stages.defaults.Confined.sequence()
 STAGES = len(DEFAULT)
 KEPT = [
     engine.CLASSES.recorded(type(stage))

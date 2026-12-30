@@ -2,6 +2,7 @@
 
 import dataclasses
 import json
+import logging
 from typing import ClassVar
 
 import pandas
@@ -19,8 +20,10 @@ from scmle.pipeline.stages import interface
 from scmle.preparation import forecasting
 import scmle.runtime.state
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Intake(products.Derived):
     """The ingested rows and their identity; read again on resume.
 
@@ -97,7 +100,7 @@ class Ingest(interface.Stage):
 
         Raises:
             UnsupportedError: If no in-memory frame was supplied and no kind
-                is registered for the declared modality (`kinds.pick`).
+                is registered for the declared modality (`kinds.Roster.pick`).
         """
         spec = board.services.spec
         data = spec.data
@@ -107,7 +110,7 @@ class Ingest(interface.Stage):
         if board.services.frame is not None:
             frame = board.services.frame.copy(deep=False)
         else:
-            kind = kinds.pick(data)
+            kind = kinds.KINDS.pick(data)
             frame, stream = kind.read(spec)
         if data.horizon:
             frame = forecasting.Series(spec=data).augment(frame)
@@ -133,7 +136,15 @@ class Ingest(interface.Stage):
         board.journal.track(
             dataset_id=manifest.identifier, data_hash=manifest.digests["data"]
         )
-        made = Intake(frame, manifest, notes, seconds, stream, kind)
+        made = Intake(
+            frame=frame,
+            manifest=manifest,
+            notes=notes,
+            read=seconds,
+            stream=stream,
+            kind=kind,
+        )
+        logger.info("dataset ingested")
         made.apply(board)
         return made
 
@@ -206,6 +217,7 @@ class Ingest(interface.Stage):
                 )
         compatibility = registry.compatibility(snapshot)
         if compatibility.previous is not None and not compatibility.compatible:
+            logger.debug("the source schema changed incompatibly")
             raise errors.ConfigError(
                 "source schema changed incompatibly while resuming: "
                 f"{compatibility.encode()}"
@@ -251,6 +263,7 @@ class Ingest(interface.Stage):
         ).digests["data"]
         current = manifest.digests["data"]
         if previous != current:
+            logger.debug("the data changed since the checkpoints were made")
             raise errors.ConfigError(
                 "cannot resume: the data changed since the checkpointed "
                 "trials were computed",
