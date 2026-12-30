@@ -21,10 +21,12 @@ STAMP = "2026-11-05T10:00:00+00:00"
 
 def passing(fault_id, rto=1.0, lost=0, component="service"):
     def scenario():
-        result = recovery.Outcome(fault_id, environment="test")
+        result = recovery.Outcome(fault=fault_id, environment="test")
         result.checks = {"it held": True}
         result.measurements = [
-            recovery.Measurement(component, rto, lost, "test")
+            recovery.Measurement(
+                component=component, rto=rto, lost=lost, method="test"
+            )
         ]
         return result
 
@@ -120,9 +122,13 @@ def test_measurements_outside_the_declared_objective_fail_the_fault():
 
 def test_a_failed_check_or_a_crash_is_a_failure_not_a_pass():
     def false_check():
-        result = recovery.Outcome("process_kill", environment="test")
+        result = recovery.Outcome(fault="process_kill", environment="test")
         result.checks = {"the thing held": False}
-        result.measurements = [recovery.Measurement("service", 1.0, 0, "t")]
+        result.measurements = [
+            recovery.Measurement(
+                component="service", rto=1.0, lost=0, method="t"
+            )
+        ]
         return result
 
     def crash():
@@ -248,22 +254,26 @@ def test_a_killed_writers_temp_file_does_not_make_the_store_unlistable(
 
 def test_the_time_scale_defaults_to_one_and_is_validated(monkeypatch):
     monkeypatch.delenv(recovery.TIME_SCALE_ENV, raising=False)
-    assert recovery.scale() == 1.0
+    assert recovery.Scale.read().factor == 1.0
     for bad in ("0", "-1", "fast", "nan", "inf"):
         monkeypatch.setenv(recovery.TIME_SCALE_ENV, bad)
         with pytest.raises(ValueError, match=recovery.TIME_SCALE_ENV):
-            recovery.scale()
+            recovery.Scale.read()
 
 
 def test_a_scaled_run_widens_the_limit_but_not_the_declared_objective(
     monkeypatch,
 ):
-    slow = recovery.Measurement("service", 40.0, 0, "t")
+    slow = recovery.Measurement(
+        component="service", rto=40.0, lost=0, method="t"
+    )
     monkeypatch.delenv(recovery.TIME_SCALE_ENV, raising=False)
     assert slow.problems() == ["service: RTO 40.00s exceeds 30s"]
     monkeypatch.setenv(recovery.TIME_SCALE_ENV, "2")
     assert slow.problems() == []
-    assert recovery.Measurement("service", 61.0, 0, "t").problems()
+    assert recovery.Measurement(
+        component="service", rto=61.0, lost=0, method="t"
+    ).problems()
     record = slow.encode()
     assert record["time_scale"] == 2.0
     assert record["rto_objective_seconds"] == 30.0

@@ -3,6 +3,7 @@
 import dataclasses
 import hashlib
 import json
+import logging
 import pathlib
 from typing import Any
 
@@ -17,57 +18,12 @@ import scmle.governance.registry
 from scmle.monitoring import champion
 from scmle.monitoring import monitor
 
-HOLDOUT_FRACTION = 0.3
+logger = logging.getLogger(__name__)
+
 STATE_SUFFIX = ".lifecycle.json"
 
 
-def bisect(
-    fresh: pandas.DataFrame, schema: Any
-) -> tuple[pandas.DataFrame, pandas.DataFrame]:
-    """Splits fresh rows into training and holdout rows.
-
-    Data with a time column (named by the schema and present in `fresh`) are
-    split out of time: the rows are ordered by that column and the newest
-    ones after the first ``int(n * (1 - HOLDOUT_FRACTION))`` are the holdout.
-    Otherwise data with a group column are split by whole groups (about
-    `HOLDOUT_FRACTION` of the groups, chosen by a seeded shuffle, form the
-    holdout), unless that would leave one side empty, as with a single
-    group. All other data, and that case, are split by a seeded shuffle of
-    the rows. A random shuffle of temporal or grouped rows would leak the
-    holdout into training and overstate the challenger.
-
-    Args:
-        fresh: The labelled fresh rows.
-        schema: The champion's schema; only its `time_column` and
-            `group_column` attributes are read, and either may be absent.
-
-    Returns:
-        The training and holdout frames.
-    """
-    time_name = getattr(schema, "time_column", None)
-    group_name = getattr(schema, "group_column", None)
-    if time_name and time_name in fresh.columns:
-        order = pandas.to_datetime(fresh[time_name], errors="coerce")
-        ordered = fresh.iloc[order.argsort(kind="stable")].reset_index(
-            drop=True
-        )
-        cut = int(len(ordered) * (1 - HOLDOUT_FRACTION))
-        return ordered.iloc[:cut], ordered.iloc[cut:]
-    if group_name and group_name in fresh.columns:
-        names = pandas.Series(fresh[group_name].astype(str).unique())
-        names = names.sample(frac=1.0, random_state=0).reset_index(drop=True)
-        held = set(names.iloc[int(len(names) * (1 - HOLDOUT_FRACTION)) :])
-        mask = fresh[group_name].astype(str).isin(held)
-        if mask.any() and not mask.all():
-            return fresh[~mask].reset_index(drop=True), fresh[mask].reset_index(
-                drop=True
-            )
-    shuffled = fresh.sample(frac=1.0, random_state=0).reset_index(drop=True)
-    cut = int(len(shuffled) * (1 - HOLDOUT_FRACTION))
-    return shuffled.iloc[:cut], shuffled.iloc[cut:]
-
-
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Cadence:
     """When a drifting model may be retrained, so checks do not pile up.
 
@@ -76,13 +32,64 @@ class Cadence:
         cooldown: After an attempt, fresh rows that must have arrived
             since (counting those offered now) before the next one (a
             rejected challenger is not retried on every check).
+        holdout: Share of the fresh rows held out to compare the
+            challenger with the champion.
     """
 
     rows: int = 200
     cooldown: int = 500
+    holdout: float = 0.3
+
+    def bisect(
+        self, fresh: pandas.DataFrame, schema: Any
+    ) -> tuple[pandas.DataFrame, pandas.DataFrame]:
+        """Splits fresh rows into training and holdout rows.
+
+        Data with a time column (named by the schema and present in `fresh`)
+        are split out of time: the rows are ordered by that column and the
+        newest ones after the first ``int(n * (1 - holdout))`` are the
+        holdout. Otherwise data with a group column are split by whole
+        groups (about `holdout` of the groups, chosen by a seeded shuffle,
+        form the holdout), unless that would leave one side empty, as with a
+        single group. All other data, and that case, are split by a seeded
+        shuffle of the rows. A random shuffle of temporal or grouped rows
+        would leak the holdout into training and overstate the challenger.
+
+        Args:
+            fresh: The labelled fresh rows.
+            schema: The champion's schema; only its `time_column` and
+                `group_column` attributes are read, and either may be absent.
+
+        Returns:
+            The training and holdout frames.
+        """
+        kept = 1 - self.holdout
+        time_name = getattr(schema, "time_column", None)
+        group_name = getattr(schema, "group_column", None)
+        if time_name and time_name in fresh.columns:
+            order = pandas.to_datetime(fresh[time_name], errors="coerce")
+            ordered = fresh.iloc[order.argsort(kind="stable")].reset_index(
+                drop=True
+            )
+            cut = int(len(ordered) * kept)
+            return ordered.iloc[:cut], ordered.iloc[cut:]
+        if group_name and group_name in fresh.columns:
+            names = pandas.Series(fresh[group_name].astype(str).unique())
+            names = names.sample(frac=1.0, random_state=0).reset_index(
+                drop=True
+            )
+            held = set(names.iloc[int(len(names) * kept) :])
+            mask = fresh[group_name].astype(str).isin(held)
+            if mask.any() and not mask.all():
+                return fresh[~mask].reset_index(drop=True), fresh[
+                    mask
+                ].reset_index(drop=True)
+        shuffled = fresh.sample(frac=1.0, random_state=0).reset_index(drop=True)
+        cut = int(len(shuffled) * kept)
+        return shuffled.iloc[:cut], shuffled.iloc[cut:]
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Trigger:
     """When a promoted model must be taken back.
 
@@ -101,7 +108,7 @@ class Trigger:
     tolerance: float = 0.01
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Outcome:
     """What a rollback check concluded and did.
 
@@ -115,25 +122,12 @@ class Outcome:
     """
 
     reverted: bool
-    comparison: champion.Comparison | None
-    restored: int | None
+    comparison: champion.Comparison | None = None
+    restored: int | None = None
     reason: str
 
 
-def fingerprint(frame: pandas.DataFrame) -> str:
-    """Short digest of the rows, to recognise data already acted on.
-
-    Args:
-        frame: The rows to digest; the index is ignored, row order is not.
-
-    Returns:
-        The first 16 hex characters of a SHA-256 over the row hashes.
-    """
-    hashes = pandas.util.hash_pandas_object(frame, index=False).to_numpy()
-    return hashlib.sha256(hashes.tobytes()).hexdigest()[:16]
-
-
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Verdict:
     """What one lifecycle review concluded and did.
 
@@ -163,6 +157,20 @@ class Ledger:
     registry: scmle.governance.registry.Registry
     model: str
     policy: Cadence
+
+    @staticmethod
+    def fingerprint(frame: pandas.DataFrame) -> str:
+        """Short digest of the rows, to recognise data already acted on.
+
+        Args:
+            frame: The rows to digest; the index is ignored, row order is
+                not.
+
+        Returns:
+            The first 16 hex characters of a SHA-256 over the row hashes.
+        """
+        hashes = pandas.util.hash_pandas_object(frame, index=False).to_numpy()
+        return hashlib.sha256(hashes.tobytes()).hexdigest()[:16]
 
     @property
     def statefile(self) -> pathlib.Path:
@@ -209,7 +217,7 @@ class Ledger:
             these are fewer than `cooldown`, else None; the checks run
             in that order.
         """
-        if fingerprint(fresh) == state["last_digest"]:
+        if self.fingerprint(fresh) == state["last_digest"]:
             return "already_handled"
         if len(fresh) < self.policy.rows:
             return "too_few_rows"
@@ -231,7 +239,7 @@ class Ledger:
         """
         if (
             state["last_digest"] is None
-            or fingerprint(fresh) == (state["last_digest"])
+            or self.fingerprint(fresh) == (state["last_digest"])
         ):
             return
         state["rows_since_attempt"] += len(fresh)
@@ -290,15 +298,11 @@ class Rollback:
         if previous is None:
             return Outcome(
                 reverted=False,
-                comparison=None,
-                restored=None,
                 reason="no previous version",
             )
         if len(fresh) < rule.rows:
             return Outcome(
                 reverted=False,
-                comparison=None,
-                restored=None,
                 reason=f"fewer than {rule.rows} labeled rows",
             )
         current = self.registry.load(self.model)
@@ -346,7 +350,6 @@ class Rollback:
         return Outcome(
             reverted=False,
             comparison=comparison,
-            restored=None,
             reason="descriptive: the bootstrap interval "
             f"[{comparison.interval[0]:.4f}, {comparison.interval[1]:.4f}]"
             f" {'is' if worse else 'is not'} below the tolerance; "
@@ -397,7 +400,6 @@ class Rollback:
             return Outcome(
                 reverted=False,
                 comparison=comparison,
-                restored=None,
                 reason="the new champion holds up",
             )
         if not restore:
@@ -410,7 +412,6 @@ class Rollback:
             return Outcome(
                 reverted=False,
                 comparison=comparison,
-                restored=None,
                 reason="rollback requires independent approval",
             )
         return Outcome(
@@ -486,6 +487,7 @@ class Staging:
     model: str
     workspace: str
     decides: bool
+    policy: Cadence
 
     def enlist(
         self,
@@ -560,7 +562,7 @@ class Staging:
         Returns:
             The champion-challenger comparison.
         """
-        train, holdout = bisect(fresh, current.schema)
+        train, holdout = self.policy.bisect(fresh, current.schema)
         options.setdefault("task", current.schema.task)
         options.setdefault("metric", current.info.metric)
         challenger_run = scmle.api.project.Project(
@@ -753,6 +755,7 @@ class Maintainer(Ledger, Staging, Rollback):
         skip = self.skip(state, fresh) if wanted else None
         if not wanted or skip is not None:
             if skip is not None:
+                logger.info("skipped a recommended retrain: %s", skip)
                 self.registry.audit(
                     "lifecycle.retrain_skipped",
                     model=self.model,
@@ -762,14 +765,14 @@ class Maintainer(Ledger, Staging, Rollback):
                 notes.append(f"retraining skipped: {skip}")
             self.tally(state, fresh)
             return Verdict(
-                report,
+                monitoring=report,
                 retrained=False,
                 comparison=None,
                 promoted=None,
                 notes=notes or ["healthy"],
                 skipped=skip,
             )
-        digest = fingerprint(fresh)
+        digest = self.fingerprint(fresh)
         self.registry.audit(
             "lifecycle.retrain_started",
             model=self.model,
@@ -777,12 +780,13 @@ class Maintainer(Ledger, Staging, Rollback):
             data_digest=digest,
             reasons=notes,
         )
+        logger.info("retraining a challenger on %d fresh rows", len(fresh))
         self.persist({"last_digest": digest, "rows_since_attempt": 0})
         comparison = self.challenge(
             current, fresh, target, notes, **(configure or {})
         )
         return Verdict(
-            report,
+            monitoring=report,
             retrained=True,
             comparison=comparison,
             promoted=None,

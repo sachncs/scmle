@@ -23,8 +23,10 @@ from collections.abc import Sequence
 import dataclasses
 import enum
 import http
+import logging
 import threading
 from typing import Any
+from typing import ClassVar
 
 import numpy
 import pandas
@@ -33,6 +35,8 @@ from scmle.contracts import errors
 from scmle.contracts import observability
 import scmle.data.reference
 from scmle.monitoring import monitor
+
+logger = logging.getLogger(__name__)
 
 INVALID_STATUSES = frozenset({400, 409, 413, 415, 422})
 # Most feature rows a window keeps. A share (a missing rate, a PSI bin)
@@ -58,7 +62,92 @@ class Status(enum.StrEnum):
     INSUFFICIENT_DATA = "insufficient_data"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+class Direction:
+    """Which side of its limit a value breaches on.
+
+    One subclass per stored word registers itself under `word`; a word with
+    no subclass gets this base, which never breaches.
+
+    Attributes:
+        word: The direction as a signal stores it.
+        directions: Every direction class by its word.
+    """
+
+    word: ClassVar[str] = ""
+    directions: ClassVar[dict[str, type["Direction"]]] = {}
+
+    def __init_subclass__(cls, **options: Any) -> None:
+        """Registers the subclass under its word.
+
+        Args:
+            **options: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**options)
+        Direction.directions[cls.word] = cls
+
+    @classmethod
+    def of(cls, word: str) -> "Direction":
+        """The direction a word names.
+
+        Args:
+            word: ``max``, ``min`` or anything else.
+
+        Returns:
+            An instance of the subclass registered for the word, or of this
+            base when none is.
+        """
+        return cls.directions.get(word, Direction)()
+
+    def breached(self, value: float, threshold: float) -> bool:  # noqa: ARG002 -- Direction.breached interface
+        """Whether the value is on the wrong side of the limit.
+
+        Args:
+            value: The measured value.
+            threshold: The limit.
+
+        Returns:
+            False: an unknown direction never breaches.
+        """
+        return False
+
+
+class Ceiling(Direction):
+    """Larger is worse: the value must not exceed the limit."""
+
+    word = "max"
+
+    def breached(self, value: float, threshold: float) -> bool:
+        """Whether the value is above the limit.
+
+        Args:
+            value: The measured value.
+            threshold: The limit.
+
+        Returns:
+            True if the value exceeds the limit.
+        """
+        return value > threshold
+
+
+class Floor(Direction):
+    """Smaller is worse: the value must not fall below the limit."""
+
+    word = "min"
+
+    def breached(self, value: float, threshold: float) -> bool:
+        """Whether the value is below the limit.
+
+        Args:
+            value: The measured value.
+            threshold: The limit.
+
+        Returns:
+            True if the value falls below the limit.
+        """
+        return value < threshold
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Signal:
     """One measurement over a window and how it compares with its limit.
 
@@ -105,8 +194,88 @@ class Signal:
             "detail": dict(self.detail),
         }
 
+    @classmethod
+    def judge(
+        cls,
+        name: str,
+        category: Category,
+        value: float | None,
+        threshold: float,
+        direction: str,
+        samples: int,
+        minimum: int,
+        **detail: Any,
+    ) -> "Signal":
+        """Compares a value with its limit, or reports too little data.
 
-@dataclasses.dataclass(frozen=True, slots=True)
+        A ``max`` signal breaches when the value is above the limit and a
+        ``min`` signal when it is below it; a value equal to the limit is ok.
+
+        Args:
+            name: Signal name.
+            category: Category the signal belongs to.
+            value: The measured value, or None if it could not be computed.
+            threshold: The limit.
+            direction: ``max`` if the value must not exceed the limit,
+                ``min`` if it must not fall below it.
+            samples: Number of samples behind the value.
+            minimum: Fewest samples for a judgement.
+            **detail: Extra facts kept on the signal.
+
+        Returns:
+            The signal: insufficient data if the value is None or the samples
+            are fewer than the minimum (its value is dropped to None when the
+            samples are too few), otherwise breached or ok against the limit.
+            A direction other than ``max`` or ``min`` is always ok.
+        """
+        if value is None or samples < minimum:
+            status = Status.INSUFFICIENT_DATA
+            value = None if samples < minimum else value
+        elif Direction.of(direction).breached(value, threshold):
+            status = Status.BREACHED
+        else:
+            status = Status.OK
+        return cls(
+            name=name,
+            category=category,
+            status=status,
+            value=value,
+            threshold=threshold,
+            direction=direction,
+            samples=samples,
+            detail=detail,
+        )
+
+    def sample(
+        self, timestamp: str, labels: dict[str, str] | None = None
+    ) -> observability.Sample:
+        """Converts the signal to a `Sample` row.
+
+        Args:
+            timestamp: Timestamp of the sample.
+            labels: Labels added to the sample.
+
+        Returns:
+            The sample, with the unit ``s`` for names containing ``seconds``
+            and ``ratio`` otherwise.
+
+        Raises:
+            KeyError: If the signal's name has no metric kind.
+            ValueError: If the signal has no value.
+        """
+        if self.value is None:
+            raise errors.InputError(f"{self.name} has no value to sample")
+        return observability.Sample(
+            name=self.name,
+            kind=KIND_OF[self.name],
+            value=float(self.value),
+            unit="ratio" if "seconds" not in self.name else "s",
+            timestamp=timestamp,
+            labels=dict(labels or {}),
+        )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Window:
     """The window every monitor looks at.
 
@@ -143,7 +312,7 @@ class Window:
             raise errors.InputError("capacity must be at least min_samples")
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Thresholds:
     """Limits per signal. The defaults are starting points, not findings.
 
@@ -188,154 +357,251 @@ KIND_OF = {
 }
 
 
-def judge(
-    name: str,
-    category: Category,
-    value: float | None,
-    threshold: float,
-    direction: str,
-    samples: int,
-    minimum: int,
-    **detail: Any,
-) -> Signal:
-    """Compares a value with its limit, or reports too little data.
+class Judge:
+    """Judges a window's events against the thresholds.
 
-    A ``max`` signal breaches when the value is above the limit and a ``min``
-    signal when it is below it; a value equal to the limit is ok.
-
-    Args:
-        name: Signal name.
-        category: Category the signal belongs to.
-        value: The measured value, or None if it could not be computed.
-        threshold: The limit.
-        direction: ``max`` if the value must not exceed the limit, ``min``
-            if it must not fall below it.
-        samples: Number of samples behind the value.
-        minimum: Fewest samples for a judgement.
-        **detail: Extra facts kept on the signal.
-
-    Returns:
-        The signal: insufficient data if the value is None or the samples
-        are fewer than the minimum (its value is dropped to None when the
-        samples are too few), otherwise breached or ok against the limit.
-        A direction other than ``max`` or ``min`` is always ok.
+    The evaluating half of `Monitor`; a mixin that reads its window policy,
+    thresholds and training reference.
     """
-    if value is None or samples < minimum:
-        status = Status.INSUFFICIENT_DATA
-        value = None if samples < minimum else value
-    elif (direction == "max" and value > threshold) or (
-        direction == "min" and value < threshold
-    ):
-        status = Status.BREACHED
-    else:
-        status = Status.OK
-    return Signal(
-        name, category, status, value, threshold, direction, samples, detail
-    )
 
+    policy: Window
+    thresholds: Thresholds
+    profile: scmle.data.reference.Baseline | None
 
-def measure(
-    profile: scmle.data.reference.Baseline, rows: pandas.DataFrame
-) -> tuple[dict[str, float], dict[str, float], dict[str, float]]:
-    """Measures each reference feature of the sampled rows.
+    def measure(
+        self, profile: scmle.data.reference.Baseline, rows: pandas.DataFrame
+    ) -> tuple[dict[str, float], dict[str, float], dict[str, float]]:
+        """Measures each reference feature of the sampled rows.
 
-    Args:
-        profile: The training reference.
-        rows: The sampled feature rows.
+        Args:
+            profile: The training reference.
+            rows: The sampled feature rows.
 
-    Returns:
-        Per feature, the increase in missing share over the reference (a
-        feature absent from the rows counts as entirely missing), the
-        noise-adjusted PSI and the unseen-category rate; absent features
-        have only the first.
-    """
-    missing: dict[str, float] = {}
-    drift: dict[str, float] = {}
-    unseen: dict[str, float] = {}
-    for name, reference in profile.features.items():
-        if name not in rows.columns:
-            missing[name] = 1.0 - reference.missing
-            continue
-        column = rows[name]
-        missing[name] = float(column.isna().mean()) - reference.missing
-        drift[name] = reference.adjust(column)
-        unseen[name] = reference.rate(column)
-    return missing, drift, unseen
+        Returns:
+            Per feature, the increase in missing share over the reference (a
+            feature absent from the rows counts as entirely missing), the
+            noise-adjusted PSI and the unseen-category rate; absent features
+            have only the first.
+        """
+        missing: dict[str, float] = {}
+        drift: dict[str, float] = {}
+        unseen: dict[str, float] = {}
+        for name, reference in profile.features.items():
+            if name not in rows.columns:
+                missing[name] = 1.0 - reference.missing
+                continue
+            column = rows[name]
+            missing[name] = float(column.isna().mean()) - reference.missing
+            drift[name] = reference.adjust(column)
+            unseen[name] = reference.rate(column)
+        return missing, drift, unseen
 
+    def quality(
+        self,
+        profile: scmle.data.reference.Baseline,
+        frames: list[pandas.DataFrame],
+    ) -> list[Signal]:
+        """Judges feature quality and drift against the training reference.
 
-def quality(
-    profile: scmle.data.reference.Baseline,
-    frames: list[pandas.DataFrame],
-    limits: Thresholds,
-    minimum: int,
-) -> list[Signal]:
-    """Judges feature quality and drift against the training reference.
+        Args:
+            profile: The training reference.
+            frames: The sampled feature rows in the window.
 
-    Args:
-        profile: The training reference.
-        frames: The sampled feature rows in the window.
-        limits: The thresholds.
-        minimum: Fewest sampled rows for a judgement.
-
-    Returns:
-        The signals for the largest missing-share increase, the largest
-        unseen-category rate and the largest noise-adjusted PSI; without
-        values until the sampled rows number at least the minimum.
-    """
-    rows = pandas.concat(frames, ignore_index=True) if frames else None
-    count = 0 if rows is None else len(rows)
-    missing: dict[str, float] = {}
-    drift: dict[str, float] = {}
-    unseen: dict[str, float] = {}
-    if rows is not None and count >= minimum:
-        missing, drift, unseen = measure(profile, rows)
-    worst_missing = max(missing.values()) if missing else None
-    worst_drift = max(drift.values()) if drift else None
-    worst_unseen = max(unseen.values()) if unseen else None
-    ranked = sorted(drift, key=lambda key: drift[key], reverse=True)[:3]
-    return [
-        judge(
-            "feature_missing_increase",
-            Category.DATA_QUALITY,
-            worst_missing,
-            limits.missingness,
-            "max",
-            count,
-            minimum,
-            features=sorted(
-                key
-                for key, value in missing.items()
-                if value > limits.missingness
+        Returns:
+            The signals for the largest missing-share increase, the largest
+            unseen-category rate and the largest noise-adjusted PSI; without
+            values until the sampled rows number at least the policy's
+            minimum.
+        """
+        limits = self.thresholds
+        minimum = self.policy.minimum
+        rows = pandas.concat(frames, ignore_index=True) if frames else None
+        count = 0 if rows is None else len(rows)
+        missing: dict[str, float] = {}
+        drift: dict[str, float] = {}
+        unseen: dict[str, float] = {}
+        if rows is not None and count >= minimum:
+            missing, drift, unseen = self.measure(profile, rows)
+        ranked = sorted(drift, key=lambda key: drift[key], reverse=True)[:3]
+        return [
+            Signal.judge(
+                "feature_missing_increase",
+                Category.DATA_QUALITY,
+                max(missing.values()) if missing else None,
+                limits.missingness,
+                "max",
+                count,
+                minimum,
+                features=sorted(
+                    key
+                    for key, value in missing.items()
+                    if value > limits.missingness
+                ),
             ),
-        ),
-        judge(
-            "unseen_category_rate",
-            Category.DATA_QUALITY,
-            worst_unseen,
-            limits.drift.unseen,
-            "max",
-            count,
-            minimum,
-            features=sorted(
-                key
-                for key, value in unseen.items()
-                if value > limits.drift.unseen
+            Signal.judge(
+                "unseen_category_rate",
+                Category.DATA_QUALITY,
+                max(unseen.values()) if unseen else None,
+                limits.drift.unseen,
+                "max",
+                count,
+                minimum,
+                features=sorted(
+                    key
+                    for key, value in unseen.items()
+                    if value > limits.drift.unseen
+                ),
             ),
-        ),
-        judge(
-            "feature_psi_max",
-            Category.DATA_QUALITY,
-            worst_drift,
-            limits.drift.high,
-            "max",
-            count,
-            minimum,
-            worst=[(key, round(drift[key], 4)) for key in ranked],
-        ),
-    ]
+            Signal.judge(
+                "feature_psi_max",
+                Category.DATA_QUALITY,
+                max(drift.values()) if drift else None,
+                limits.drift.high,
+                "max",
+                count,
+                minimum,
+                worst=[(key, round(drift[key], 4)) for key in ranked],
+            ),
+        ]
+
+    def assess(
+        self, requests: list[tuple[float, str, int, float]]
+    ) -> list[Signal]:
+        """Judges server error rate, availability and p95 latency.
+
+        Args:
+            requests: The requests in the window, as (time, route, status,
+                seconds).
+
+        Returns:
+            The server error rate (share of 5xx), availability (share not 5xx
+            or 429) and 95th percentile latency signals, in that order. All
+            have no value when there are no requests.
+        """
+        size = len(requests)
+        limits = self.thresholds
+        minimum = self.policy.minimum
+        statuses = numpy.array([r[2] for r in requests], dtype=int)
+        seconds = numpy.array([r[3] for r in requests], dtype=float)
+        server = (
+            float(numpy.mean(statuses >= http.HTTPStatus.INTERNAL_SERVER_ERROR))
+            if size
+            else None
+        )
+        unavailable = (
+            float(
+                numpy.mean(
+                    (statuses >= http.HTTPStatus.INTERNAL_SERVER_ERROR)
+                    | (statuses == http.HTTPStatus.TOO_MANY_REQUESTS)
+                )
+            )
+            if size
+            else None
+        )
+        p95 = float(numpy.percentile(seconds, 95)) if size else None
+        return [
+            Signal.judge(
+                "server_error_rate",
+                Category.INFRASTRUCTURE,
+                server,
+                limits.errors,
+                "max",
+                size,
+                minimum,
+            ),
+            Signal.judge(
+                "availability",
+                Category.INFRASTRUCTURE,
+                None if unavailable is None else 1.0 - unavailable,
+                limits.availability,
+                "min",
+                size,
+                minimum,
+            ),
+            Signal.judge(
+                "latency_p95_seconds",
+                Category.INFRASTRUCTURE,
+                p95,
+                limits.latency,
+                "max",
+                size,
+                minimum,
+            ),
+        ]
+
+    def gauge(
+        self,
+        frames: list[pandas.DataFrame],
+        requests: list[tuple[float, str, int, float]],
+    ) -> list[Signal]:
+        """Judges rejected inputs, feature quality and drift.
+
+        Args:
+            frames: The sampled feature rows in the window.
+            requests: The requests in the window, as (time, route, status,
+                seconds).
+
+        Returns:
+            The invalid-request-rate signal (share of requests with status
+            400, 409, 413, 415 or 422) and, when a reference profile exists,
+            the signals for the largest increase in missing share over the
+            reference (a feature absent from the rows counts as entirely
+            missing), the largest unseen-category rate and the largest
+            noise-adjusted PSI. The feature signals have no value until the
+            sampled rows number at least the minimum.
+        """
+        limits = self.thresholds
+        minimum = self.policy.minimum
+        size = len(requests)
+        invalid = (
+            float(numpy.mean([r[2] in INVALID_STATUSES for r in requests]))
+            if size
+            else None
+        )
+        found = [
+            Signal.judge(
+                "invalid_request_rate",
+                Category.DATA_QUALITY,
+                invalid,
+                limits.invalid,
+                "max",
+                size,
+                minimum,
+            )
+        ]
+        profile = self.profile  # read once: `adopt` may replace it
+        if profile is None:
+            return found
+        return found + self.quality(profile, frames)
+
+    def degradation(self, outcomes: list[numpy.ndarray]) -> list[Signal]:
+        """Judges the mean loss of cases whose outcome arrived.
+
+        Args:
+            outcomes: The loss arrays recorded in the window.
+
+        Returns:
+            The windowed-loss signal, limited by the reference loss plus the
+            tolerance.
+        """
+        limits = self.thresholds
+        values = numpy.concatenate(outcomes) if outcomes else numpy.array([])
+        mean = float(values.mean()) if values.size else None
+        return [
+            Signal.judge(
+                "windowed_loss",
+                Category.MODEL_PERFORMANCE,
+                mean,
+                limits.loss + limits.tolerance,
+                "max",
+                int(values.size),
+                self.policy.minimum,
+                reference_loss=limits.loss,
+            )
+        ]
 
 
-class Monitor:
+class Monitor(Judge):
     """Collects events and evaluates every signal over a sliding window."""
 
     def __init__(
@@ -498,195 +764,29 @@ class Monitor:
         found += self.degradation(outcomes)
         return tuple(found)
 
-    def assess(
-        self, requests: list[tuple[float, str, int, float]]
-    ) -> list[Signal]:
-        """Judges server error rate, availability and p95 latency.
+    @staticmethod
+    def misses(
+        predictions: Sequence[Any], labels: Sequence[Any]
+    ) -> numpy.ndarray:
+        """Loss 1 where a prediction differs from its label, else 0.
+
+        The losses `observe` takes for a classifier.
 
         Args:
-            requests: The requests in the window, as (time, route, status,
-                seconds).
+            predictions: The predictions.
+            labels: The observed labels, one per prediction.
 
         Returns:
-            The server error rate (share of 5xx), availability (share not 5xx
-            or 429) and 95th percentile latency signals, in that order. All
-            have no value when there are no requests.
+            An array of 0.0 and 1.0.
+
+        Raises:
+            ValueError: If the lengths differ.
         """
-        size = len(requests)
-        limits = self.thresholds
-        minimum = self.policy.minimum
-        statuses = numpy.array([r[2] for r in requests], dtype=int)
-        seconds = numpy.array([r[3] for r in requests], dtype=float)
-        server = (
-            float(numpy.mean(statuses >= http.HTTPStatus.INTERNAL_SERVER_ERROR))
-            if size
-            else None
+        if len(predictions) != len(labels):
+            raise errors.InputError("predictions and labels must align")
+        return numpy.array(
+            [
+                0.0 if p == y else 1.0
+                for p, y in zip(predictions, labels, strict=True)
+            ]
         )
-        unavailable = (
-            float(
-                numpy.mean(
-                    (statuses >= http.HTTPStatus.INTERNAL_SERVER_ERROR)
-                    | (statuses == http.HTTPStatus.TOO_MANY_REQUESTS)
-                )
-            )
-            if size
-            else None
-        )
-        p95 = float(numpy.percentile(seconds, 95)) if size else None
-        return [
-            judge(
-                "server_error_rate",
-                Category.INFRASTRUCTURE,
-                server,
-                limits.errors,
-                "max",
-                size,
-                minimum,
-            ),
-            judge(
-                "availability",
-                Category.INFRASTRUCTURE,
-                None if unavailable is None else 1.0 - unavailable,
-                limits.availability,
-                "min",
-                size,
-                minimum,
-            ),
-            judge(
-                "latency_p95_seconds",
-                Category.INFRASTRUCTURE,
-                p95,
-                limits.latency,
-                "max",
-                size,
-                minimum,
-            ),
-        ]
-
-    def gauge(
-        self,
-        frames: list[pandas.DataFrame],
-        requests: list[tuple[float, str, int, float]],
-    ) -> list[Signal]:
-        """Judges rejected inputs, feature quality and drift.
-
-        Args:
-            frames: The sampled feature rows in the window.
-            requests: The requests in the window, as (time, route, status,
-                seconds).
-
-        Returns:
-            The invalid-request-rate signal (share of requests with status
-            400, 409, 413, 415 or 422) and, when a reference profile exists,
-            the signals for the largest increase in missing share over the
-            reference (a feature absent from the rows counts as entirely
-            missing), the largest unseen-category rate and the largest
-            noise-adjusted PSI. The feature signals have no value until the
-            sampled rows number at least the minimum.
-        """
-        limits = self.thresholds
-        minimum = self.policy.minimum
-        size = len(requests)
-        invalid = (
-            float(numpy.mean([r[2] in INVALID_STATUSES for r in requests]))
-            if size
-            else None
-        )
-        found = [
-            judge(
-                "invalid_request_rate",
-                Category.DATA_QUALITY,
-                invalid,
-                limits.invalid,
-                "max",
-                size,
-                minimum,
-            )
-        ]
-        profile = self.profile  # read once: `adopt` may replace it
-        if profile is None:
-            return found
-        return found + quality(profile, frames, limits, minimum)
-
-    def degradation(self, outcomes: list[numpy.ndarray]) -> list[Signal]:
-        """Judges the mean loss of cases whose outcome arrived.
-
-        Args:
-            outcomes: The loss arrays recorded in the window.
-
-        Returns:
-            The windowed-loss signal, limited by the reference loss plus the
-            tolerance.
-        """
-        limits = self.thresholds
-        values = numpy.concatenate(outcomes) if outcomes else numpy.array([])
-        mean = float(values.mean()) if values.size else None
-        return [
-            judge(
-                "windowed_loss",
-                Category.MODEL_PERFORMANCE,
-                mean,
-                limits.loss + limits.tolerance,
-                "max",
-                int(values.size),
-                self.policy.minimum,
-                reference_loss=limits.loss,
-            )
-        ]
-
-
-def misses(predictions: Sequence[Any], labels: Sequence[Any]) -> numpy.ndarray:
-    """Loss 1 where a prediction differs from its label, else 0.
-
-    Args:
-        predictions: The predictions.
-        labels: The observed labels, one per prediction.
-
-    Returns:
-        An array of 0.0 and 1.0.
-
-    Raises:
-        ValueError: If the lengths differ.
-    """
-    if len(predictions) != len(labels):
-        raise errors.InputError("predictions and labels must align")
-    return numpy.array(
-        [
-            0.0 if p == y else 1.0
-            for p, y in zip(predictions, labels, strict=True)
-        ]
-    )
-
-
-def convert(
-    signals: Sequence[Signal],
-    timestamp: str,
-    labels: dict[str, str] | None = None,
-) -> list[observability.Sample]:
-    """Converts signals that have a value to `Sample` rows.
-
-    Args:
-        signals: The evaluated signals.
-        timestamp: Timestamp for every sample.
-        labels: Labels added to every sample.
-
-    Returns:
-        One sample for each signal that has a value, in the signals' order,
-        with the unit ``s`` for names containing ``seconds`` and ``ratio``
-        otherwise.
-
-    Raises:
-        KeyError: If a signal's name has no metric kind.
-    """
-    return [
-        observability.Sample(
-            name=signal.name,
-            kind=KIND_OF[signal.name],
-            value=float(signal.value),
-            unit="ratio" if "seconds" not in signal.name else "s",
-            timestamp=timestamp,
-            labels=dict(labels or {}),
-        )
-        for signal in signals
-        if signal.value is not None
-    ]

@@ -3,7 +3,7 @@
 A `Sender` posts one JSON document. The body is signed with
 HMAC-SHA256 over ``"<timestamp>.<body>"`` and sent as
 ``X-Scmle-Signature: sha256=<hex>`` beside ``X-Scmle-Timestamp``, so a
-receiver can reject a forged or replayed payload (`verify`). One
+receiver can reject a forged or replayed payload (`Signature.verify`). One
 idempotency key is used for every attempt of a notification, so a retry after
 a timeout does not page twice.
 
@@ -22,6 +22,7 @@ import hashlib
 import hmac
 import http
 import json
+import logging
 import math
 import time
 from typing import Any
@@ -33,6 +34,8 @@ import urllib.request
 from scmle.contracts import errors
 from scmle.contracts import records
 
+logger = logging.getLogger(__name__)
+
 SIGNATURE_HEADER = "X-Scmle-Signature"
 TIMESTAMP_HEADER = "X-Scmle-Timestamp"
 IDEMPOTENCY_HEADER = "X-Scmle-Idempotency-Key"
@@ -42,7 +45,7 @@ RETRY_STATUSES = frozenset({408, 425, 429})
 MAX_BODY_BYTES = 64 * 1024
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Request:
     """One POST to send."""
 
@@ -54,7 +57,7 @@ class Request:
 Transport = Callable[[Request], int]
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Delivery:
     """The outcome of one notification.
 
@@ -93,78 +96,102 @@ class Delivery:
         return self.spelling.write(dataclasses.asdict(self))
 
 
-def sign(secret: str | bytes, timestamp: str, body: bytes) -> str:
-    """``sha256=<hex>`` over ``<timestamp>.<body>``.
+class Signature:
+    """HMAC-SHA256 signatures under one secret shared with the receiver."""
 
-    Args:
-        secret: The shared secret.
-        timestamp: The timestamp sent in the timestamp header.
-        body: The request body.
+    def __init__(self, secret: str | bytes) -> None:
+        """Holds the secret.
 
-    Returns:
-        The HMAC-SHA256 of the timestamp, a dot and the body, prefixed with
-        ``sha256=``.
+        Args:
+            secret: The shared secret.
 
-    Raises:
-        ValueError: If the secret is empty.
-    """
-    if not secret:
-        raise errors.InputError("a signing secret is required")
-    key = secret.encode() if isinstance(secret, str) else secret
-    mac = hmac.new(key, timestamp.encode() + b"." + body, hashlib.sha256)
-    return "sha256=" + mac.hexdigest()
+        Raises:
+            ValueError: If the secret is empty.
+        """
+        if not secret:
+            raise errors.InputError("a signing secret is required")
+        self.key = secret.encode() if isinstance(secret, str) else secret
+
+    def sign(self, timestamp: str, body: bytes) -> str:
+        """``sha256=<hex>`` over ``<timestamp>.<body>``.
+
+        Args:
+            timestamp: The timestamp sent in the timestamp header.
+            body: The request body.
+
+        Returns:
+            The HMAC-SHA256 of the timestamp, a dot and the body, prefixed
+            with ``sha256=``.
+        """
+        mac = hmac.new(
+            self.key, timestamp.encode() + b"." + body, hashlib.sha256
+        )
+        return "sha256=" + mac.hexdigest()
+
+    def verify(
+        self,
+        headers: Mapping[str, str],
+        body: bytes,
+        now: float,
+        tolerance: float = 300.0,
+    ) -> bool:
+        """What a receiver checks: a valid signature on a recent timestamp.
+
+        Args:
+            headers: The request headers; the timestamp and signature are
+                looked up under their exact header names.
+            body: The request body.
+            now: The receiver's current time, in seconds.
+            tolerance: Largest accepted distance in seconds between
+                `now` and the timestamp, in the past or the future.
+
+        Returns:
+            True if the timestamp parses as a number within the tolerance of
+            `now` and the signature matches; False if the timestamp is
+            missing, not a finite number or too far from `now`, or the
+            signature differs.
+        """
+        timestamp = headers.get(TIMESTAMP_HEADER, "")
+        given = headers.get(SIGNATURE_HEADER, "")
+        try:
+            age = abs(now - float(timestamp))
+        except ValueError:
+            # handled: documented False for non-numeric timestamp
+            logger.debug("refused a webhook with a non-numeric timestamp")
+            return False
+        if not math.isfinite(age) or age > tolerance:
+            logger.debug("refused a webhook with a stale timestamp")
+            return False
+        return hmac.compare_digest(
+            given.encode("utf-8"),
+            self.sign(timestamp, body).encode("ascii"),
+        )
 
 
-def verify(
-    secret: str | bytes,
-    headers: Mapping[str, str],
-    body: bytes,
-    now: float,
-    tolerance_seconds: float = 300.0,
-) -> bool:
-    """What a receiver checks: a valid signature on a recent timestamp.
+class Courier:
+    """A transport that POSTs over HTTPS with the standard library."""
 
-    Args:
-        secret: The shared secret.
-        headers: The request headers; the timestamp and signature are looked
-            up under their exact header names.
-        body: The request body.
-        now: The receiver's current time, in seconds.
-        tolerance_seconds: Largest accepted distance in seconds between
-            `now` and the timestamp, in the past or the future.
+    def __init__(self, timeout: float = 5.0) -> None:
+        """Sets the timeout.
 
-    Returns:
-        True if the timestamp parses as a number within the tolerance of
-        `now` and the signature matches; False if the timestamp is missing,
-        not a finite number or too far from `now`, or the signature differs.
-    """
-    timestamp = headers.get(TIMESTAMP_HEADER, "")
-    given = headers.get(SIGNATURE_HEADER, "")
-    try:
-        age = abs(now - float(timestamp))
-    except ValueError:
-        # handled: documented False for non-numeric timestamp
-        return False
-    if not math.isfinite(age) or age > tolerance_seconds:
-        return False
-    return hmac.compare_digest(
-        given.encode("utf-8"), sign(secret, timestamp, body).encode("ascii")
-    )
+        Args:
+            timeout: Timeout of each request, in seconds.
+        """
+        self.timeout = timeout
 
+    def __call__(self, request: Request) -> int:
+        """Sends a request.
 
-def courier(timeout_seconds: float = 5.0) -> Transport:
-    """A transport that POSTs over HTTPS with the standard library.
+        Args:
+            request: The POST to send.
 
-    Args:
-        timeout_seconds: Timeout of each request.
+        Returns:
+            The HTTP status code, including error codes.
 
-    Returns:
-        A function that sends a request and returns the HTTP status code,
-        including error codes. When called, it raises `ValueError` for a URL
-        that is not HTTPS and `OSError` when the connection fails.
-    """
-
-    def send(request: Request) -> int:
+        Raises:
+            ValueError: For a URL that is not HTTPS.
+            OSError: When the connection fails.
+        """
         parsed = urllib.parse.urlparse(request.url)
         if parsed.scheme != "https":
             raise errors.InputError("webhook URL must use HTTPS")
@@ -176,7 +203,7 @@ def courier(timeout_seconds: float = 5.0) -> Transport:
         )
         try:
             with urllib.request.urlopen(  # noqa: S310 -- the scheme was checked to be https above  # nosec B310
-                outgoing, timeout=timeout_seconds
+                outgoing, timeout=self.timeout
             ) as reply:
                 return int(reply.status)
         except urllib.error.HTTPError as error:
@@ -184,8 +211,6 @@ def courier(timeout_seconds: float = 5.0) -> Transport:
             return int(error.code)
         except urllib.error.URLError as error:
             raise OSError(str(error.reason)) from error
-
-    return send
 
 
 class Sender:
@@ -220,14 +245,12 @@ class Sender:
         """
         if kind not in KINDS:
             raise errors.InputError(f"kind must be one of {KINDS}")
-        if not secret:
-            raise errors.InputError("a signing secret is required")
+        self.signature = Signature(secret)
         if attempts < 1 or backoff < 0:
             raise errors.InputError("attempts >= 1 and backoff >= 0 required")
         self.kind = kind
         self.url = url
-        self.secret = secret
-        self.transport = transport or courier()
+        self.transport = transport or Courier()
         self.attempts = attempts
         self.backoff = backoff
         self.sleep = sleep
@@ -274,14 +297,14 @@ class Sender:
         """
         stamp = f"{self.clock():.3f}"
         return Request(
-            self.url,
-            {
+            url=self.url,
+            headers={
                 "Content-Type": "application/json",
                 TIMESTAMP_HEADER: stamp,
-                SIGNATURE_HEADER: sign(self.secret, stamp, body),
+                SIGNATURE_HEADER: self.signature.sign(stamp, body),
                 IDEMPOTENCY_HEADER: key,
             },
-            body,
+            body=body,
         )
 
     def send(self, notification: Mapping[str, Any]) -> Delivery:
@@ -325,7 +348,7 @@ class Sender:
                     < http.HTTPStatus.MULTIPLE_CHOICES
                 ):
                     return Delivery(
-                        self.kind,
+                        kind=self.kind,
                         delivered=True,
                         attempts=attempt,
                         code=status,
@@ -339,7 +362,7 @@ class Sender:
                 )
                 if final:
                     return Delivery(
-                        self.kind,
+                        kind=self.kind,
                         delivered=False,
                         attempts=attempt,
                         code=status,
@@ -348,8 +371,13 @@ class Sender:
                     )
             if attempt < self.attempts:
                 self.sleep(self.backoff * 2 ** (attempt - 1))
-        return Delivery(
+        logger.warning(
+            "a %s notification was not delivered after %d attempts",
             self.kind,
+            self.attempts,
+        )
+        return Delivery(
+            kind=self.kind,
             delivered=False,
             attempts=self.attempts,
             code=status,
@@ -372,8 +400,7 @@ class Notifier:
             pager: Sender for pages, or None.
             ticket: Sender for tickets, or None.
         """
-        self.pager = pager
-        self.ticket = ticket
+        self.senders = {"pager": pager, "ticket": ticket}
 
     def notify(self, notification: Mapping[str, Any]) -> list[Delivery]:
         """Sends to the senders the severity calls for.
@@ -399,11 +426,11 @@ class Notifier:
         }.get(severity, ())
         results = []
         for kind in wanted:
-            sender = self.pager if kind == "pager" else self.ticket
+            sender = self.senders[kind]
             if sender is None:
                 results.append(
                     Delivery(
-                        kind,
+                        kind=kind,
                         delivered=False,
                         attempts=0,
                         code=None,

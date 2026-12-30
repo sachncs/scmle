@@ -108,13 +108,15 @@ class Stream:
 def loss_signals(value, samples=200):
     return [
         signals.Signal(
-            "windowed_loss",
-            signals.Category.MODEL_PERFORMANCE,
-            signals.Status.BREACHED if value > 0.2 else signals.Status.OK,
-            value,
-            0.2,
-            "max",
-            samples,
+            name="windowed_loss",
+            category=signals.Category.MODEL_PERFORMANCE,
+            status=signals.Status.BREACHED
+            if value > 0.2
+            else signals.Status.OK,
+            value=value,
+            threshold=0.2,
+            direction="max",
+            samples=samples,
         )
     ]
 

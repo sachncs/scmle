@@ -34,13 +34,16 @@ halted instead of guessing, as it does for its own rows. The simulation in
 ``tests/simulation`` kills the controller between calls, not inside one.
 """
 
+import abc
 from collections.abc import Callable
 from collections.abc import Mapping
 import dataclasses
 import datetime
 import hashlib
+import logging
 import pathlib
 from typing import Any
+from typing import ClassVar
 
 import pandas
 
@@ -50,15 +53,14 @@ from scmle.governance import envelope
 import scmle.governance.loop.cycle
 import scmle.governance.loop.terms
 
-BATCHES = "batches"
-LABELS = "labels"
+logger = logging.getLogger(__name__)
+
 HALTED = "halted"
-KIND = {BATCHES: "batch", LABELS: "labels"}
 CHALLENGER_PREFIX = "challenger:"
 Checkpoint = Callable[[str], None]
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Limits:
     """When the controller asks a person because nothing is happening.
 
@@ -82,7 +84,7 @@ class Limits:
             raise errors.InputError("tick limits must be at least 1")
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Tick:
     """What one tick did.
 
@@ -120,16 +122,249 @@ class Tick:
         }
 
 
-def checksum(path: pathlib.Path) -> str:
-    """SHA-256 of a file's bytes.
+class Feed(abc.ABC):
+    """One inbox folder and how its files reach the loop.
 
-    Args:
-        path: The file.
+    One subclass per folder registers itself under the `kind` the ledger
+    rows store; `of` finds it.
 
-    Returns:
-        The hex digest.
+    Attributes:
+        folder: The inbox sub-folder the files arrive in.
+        kind: The input kind as ledger rows name it.
+        required: Columns a file must have.
+        feeds: Every feed class by its kind.
     """
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    folder: ClassVar[str]
+    kind: ClassVar[str]
+    required: ClassVar[tuple[str, ...]]
+    feeds: ClassVar[dict[str, type["Feed"]]] = {}
+
+    def __init_subclass__(cls, **options: Any) -> None:
+        """Registers the subclass under its kind.
+
+        Args:
+            **options: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**options)
+        Feed.feeds[cls.kind] = cls
+
+    @classmethod
+    def of(cls, kind: str) -> "Feed":
+        """The feed of a stored input kind.
+
+        Args:
+            kind: The kind a ledger row names.
+
+        Returns:
+            An instance of the feed registered for the kind.
+        """
+        return cls.feeds[kind]()
+
+    @staticmethod
+    def checksum(path: pathlib.Path) -> str:
+        """SHA-256 of a file's bytes.
+
+        Args:
+            path: The file.
+
+        Returns:
+            The hex digest.
+        """
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    def read(self, path: pathlib.Path) -> pandas.DataFrame:
+        """A CSV with the required columns and at least one row.
+
+        Args:
+            path: The CSV file.
+
+        Returns:
+            The file's rows.
+
+        Raises:
+            ValueError: If a required column is missing or the file has no
+                rows. An unreadable or unparseable file raises the error of
+                the CSV reader or of the file system instead.
+        """
+        frame = pandas.read_csv(path)
+        for name in self.required:
+            if name not in frame.columns:
+                raise errors.InputError(f"missing column {name!r}")
+        if frame.empty:
+            raise errors.InputError("the file has no rows")
+        return frame
+
+    def scan(
+        self,
+        inbox: pathlib.Path,
+        ledger: deployment_ledger.Ledger,
+    ) -> list[tuple[pathlib.Path, str]]:
+        """CSV files of the folder not yet applied or rejected, by name.
+
+        Args:
+            inbox: The inbox directory.
+            ledger: The deployment ledger with the applied and rejected
+                digests.
+
+        Returns:
+            Pairs of path and digest for the CSV files whose digest is in
+            neither the applied nor the rejected set, in name order.
+        """
+        found = []
+        for path in sorted((inbox / self.folder).glob("*.csv")):
+            digest = self.checksum(path)
+            if digest not in ledger.consumed and digest not in ledger.rejected:
+                found.append((path, digest))
+        return found
+
+    @abc.abstractmethod
+    def give(
+        self, loop: scmle.governance.loop.cycle.Loop, path: pathlib.Path
+    ) -> int:
+        """Gives the loop one file.
+
+        Args:
+            loop: The loop.
+            path: The file.
+
+        Returns:
+            The number of cases the loop matched to earlier batches.
+        """
+
+    def resume(
+        self,
+        intake: "Intake",
+        inbox: pathlib.Path,
+        digest: str,
+        intent: Mapping[str, Any],
+    ) -> bool:
+        """Finishes an input whose intent has no result by applying it again.
+
+        Args:
+            intake: The controller applying the inputs.
+            inbox: The inbox directory.
+            digest: The input's digest.
+            intent: The intent row's body.
+
+        Returns:
+            True if the input was completed; False if its file is missing
+            or changed since its intent, in which case the loop has been
+            halted.
+        """
+        path = inbox / self.folder / intent["file"]
+        if not path.is_file() or self.checksum(path) != digest:
+            intake.stop("controller_input_changed", intent["file"])
+            return False
+        self.give(intake.loop, path)
+        intake.finish(intent, digest)
+        return True
+
+
+class Batches(Feed):
+    """Served cases: CSV files with ``prediction`` and ``decision``."""
+
+    folder = "batches"
+    kind = "batch"
+    required = ("prediction", "decision")
+
+    def give(
+        self, loop: scmle.governance.loop.cycle.Loop, path: pathlib.Path
+    ) -> int:
+        """Gives the loop one batch file.
+
+        Args:
+            loop: The loop.
+            path: A CSV with ``prediction`` and ``decision`` columns.
+
+        Returns:
+            0: a batch matches no case.
+        """
+        frame = self.read(path)
+        loop.observe(
+            frame, frame["prediction"].tolist(), frame["decision"].tolist()
+        )
+        return 0
+
+    def resume(
+        self,
+        intake: "Intake",
+        inbox: pathlib.Path,
+        digest: str,
+        intent: Mapping[str, Any],
+    ) -> bool:
+        """Finishes a batch whose intent has no result.
+
+        A batch whose counter already moved by one is only marked applied;
+        one whose counter has not moved is applied again; a counter that
+        fits neither case halts the loop and opens an escalation.
+
+        Args:
+            intake: The controller applying the inputs.
+            inbox: The inbox directory.
+            digest: The input's digest.
+            intent: The intent row's body, with the loop's batch counter.
+
+        Returns:
+            True if the batch was completed; False if the loop has been
+            halted.
+        """
+        before = int(intent["batch_before"])
+        if intake.loop.batch == before + 1:
+            intake.finish(intent, digest)
+            return True
+        if intake.loop.batch != before:
+            intake.stop("controller_state_unclear", intent["file"])
+            return False
+        return super().resume(intake, inbox, digest, intent)
+
+
+class Labels(Feed):
+    """Arrived losses: CSV files with ``case_id`` and ``loss``."""
+
+    folder = "labels"
+    kind = "labels"
+    required = ("case_id", "loss")
+
+    def give(
+        self, loop: scmle.governance.loop.cycle.Loop, path: pathlib.Path
+    ) -> int:
+        """Gives the loop one labels file; returns the cases it matched.
+
+        Columns: ``case_id`` and ``loss``; optionally ``covered`` and one
+        ``challenger:<name>`` column per challenger with its loss on the
+        same case (empty where it was not scored).
+
+        Args:
+            loop: The loop.
+            path: The labels CSV.
+
+        Returns:
+            The number of cases the loop matched to earlier batches.
+        """
+        frame = self.read(path)
+        identities = frame["case_id"].astype(str)
+        covered = (
+            dict(zip(identities, frame["covered"], strict=True))
+            if "covered" in frame.columns
+            else None
+        )
+        challengers = {}
+        for column in frame.columns:
+            if column.startswith(CHALLENGER_PREFIX):
+                scored = frame[column].notna()
+                challengers[column[len(CHALLENGER_PREFIX) :]] = dict(
+                    zip(
+                        identities[scored],
+                        frame.loc[scored, column],
+                        strict=True,
+                    )
+                )
+        return loop.mature(
+            dict(zip(identities, frame["loss"], strict=True)),
+            covered,
+            challengers or None,
+        )
 
 
 class Intake:
@@ -166,20 +401,21 @@ class Intake:
     # --------------------------------------------------------------- inputs
 
     def reject(
-        self, what: str, path: pathlib.Path, digest: str, why: str
+        self, feed: Feed, path: pathlib.Path, digest: str, why: str
     ) -> None:
         """Records a file that cannot be applied, once, and asks a person.
 
         Args:
-            what: The kind of input, batches or labels.
+            feed: The feed the file arrived in.
             path: The rejected file.
             digest: The file's digest.
             why: Why it cannot be applied.
         """
+        logger.warning("rejected the %s file %s", feed.kind, path.name)
         self.journal(
             {
                 "phase": deployment_ledger.REJECTED,
-                "what": KIND[what],
+                "what": feed.kind,
                 "digest": digest,
                 "file": path.name,
                 "reason": why,
@@ -189,147 +425,72 @@ class Intake:
             "controller_input_rejected", {"file": path.name, "reason": why}
         )
 
-    @staticmethod
-    def read(path: pathlib.Path, required: tuple[str, ...]) -> pandas.DataFrame:
-        """A CSV with the required columns and at least one row.
-
-        Args:
-            path: The CSV file.
-            required: Column names that must be present.
-
-        Returns:
-            The file's rows.
-
-        Raises:
-            ValueError: If a required column is missing or the file has no rows.
-                An unreadable or unparseable file raises the error of the CSV
-                reader or of the file system instead.
-        """
-        frame = pandas.read_csv(path)
-        for name in required:
-            if name not in frame.columns:
-                raise errors.InputError(f"missing column {name!r}")
-        if frame.empty:
-            raise errors.InputError("the file has no rows")
-        return frame
-
-    def batch(self, path: pathlib.Path) -> None:
-        """Gives the loop one batch file.
-
-        Args:
-            path: A CSV with ``prediction`` and ``decision`` columns.
-        """
-        frame = self.read(path, ("prediction", "decision"))
-        self.loop.observe(
-            frame, frame["prediction"].tolist(), frame["decision"].tolist()
-        )
-
-    def label(self, path: pathlib.Path) -> int:
-        """Gives the loop one labels file; returns the cases it matched.
-
-        Columns: ``case_id`` and ``loss``; optionally ``covered`` and one
-        ``challenger:<name>`` column per challenger with its loss on the same
-        case (empty where it was not scored).
-
-        Args:
-            path: The labels CSV.
-
-        Returns:
-            The number of cases the loop matched to earlier batches.
-        """
-        frame = self.read(path, ("case_id", "loss"))
-        identities = frame["case_id"].astype(str)
-        covered = (
-            dict(zip(identities, frame["covered"], strict=True))
-            if "covered" in frame.columns
-            else None
-        )
-        challengers = {}
-        for column in frame.columns:
-            if column.startswith(CHALLENGER_PREFIX):
-                scored = frame[column].notna()
-                challengers[column[len(CHALLENGER_PREFIX) :]] = dict(
-                    zip(
-                        identities[scored],
-                        frame.loc[scored, column],
-                        strict=True,
-                    )
-                )
-        return self.loop.mature(
-            dict(zip(identities, frame["loss"], strict=True)),
-            covered,
-            challengers or None,
-        )
-
-    def run(self, what: str, path: pathlib.Path) -> int:
-        """Gives the loop one file of either kind.
-
-        Args:
-            what: The kind of input, batches or labels.
-            path: The file.
-
-        Returns:
-            The number of cases matched for a labels file; 0 for a batch file.
-        """
-        if what == BATCHES:
-            self.batch(path)
-            return 0
-        return self.label(path)
-
-    def apply(self, what: str, path: pathlib.Path, digest: str) -> int:
+    def apply(self, feed: Feed, path: pathlib.Path, digest: str) -> int:
         """Applies one file once: intent row, loop call, applied row.
 
-        A file that cannot be read, lacks a required column or has no rows is
-        instead journalled as rejected and escalated, before any intent row.
+        A file that cannot be read, lacks a required column or has no rows
+        is instead journalled as rejected and escalated, before any intent
+        row.
 
         Args:
-            what: The kind of input, batches or labels.
+            feed: The feed the file arrived in.
             path: The file.
             digest: The file's digest.
 
         Returns:
-            The number of cases matched for a labels file; 0 for a batch file
-            or a file that was rejected.
+            The number of cases matched for a labels file; 0 for a batch
+            file or a file that was rejected.
         """
         try:
-            if what == BATCHES:
-                self.read(path, ("prediction", "decision"))
-            else:
-                self.read(path, ("case_id", "loss"))
+            feed.read(path)
         except (ValueError, OSError, pandas.errors.ParserError) as error:
             # handled: returned as failed finding/problem/refusal with error
             # text
-            self.reject(what, path, digest, str(error))
+            self.reject(feed, path, digest, str(error))
             return 0
         self.journal(
             {
                 "phase": deployment_ledger.INTENT,
-                "what": KIND[what],
+                "what": feed.kind,
                 "digest": digest,
                 "file": path.name,
                 "batch_before": self.loop.batch,
             }
         )
         self.mark(f"intent:{path.name}")
-        matched = self.run(what, path)
+        matched = feed.give(self.loop, path)
         self.mark(f"applied-by-loop:{path.name}")
         self.journal(
             {
                 "phase": deployment_ledger.APPLIED,
-                "what": KIND[what],
+                "what": feed.kind,
                 "digest": digest,
             }
         )
         self.mark(f"applied:{path.name}")
         return matched
 
+    def finish(self, intent: Mapping[str, Any], digest: str) -> None:
+        """Chains the applied row of an input recovered from its intent.
+
+        Args:
+            intent: The intent row's body.
+            digest: The input's digest.
+        """
+        self.journal(
+            {
+                "phase": deployment_ledger.APPLIED,
+                "what": intent["what"],
+                "digest": digest,
+            }
+        )
+
     def recover(self, inbox: pathlib.Path) -> bool:
         """Finishes inputs whose intent has no result; False if it cannot.
 
-        A batch whose counter already moved by one is only marked applied; a
-        batch whose counter fits neither case, and a file that is missing or
-        changed since its intent, halt the loop and open an escalation. A
-        labels file is applied again.
+        Each feed finishes its own inputs (`Feed.resume`): a batch checks
+        the loop's counter first, a labels file is applied again; a file
+        that is missing or changed since its intent halts the loop.
 
         Args:
             inbox: The inbox directory holding the batch and label files.
@@ -343,27 +504,9 @@ class Intake:
         for digest, intent in list(ledger.intents.items()):
             if digest in ledger.consumed:
                 continue
-            batch = intent["what"] == KIND[BATCHES]
-            what = BATCHES if batch else LABELS
-            done = {
-                "phase": deployment_ledger.APPLIED,
-                "what": intent["what"],
-                "digest": digest,
-            }
-            if batch:
-                before = int(intent["batch_before"])
-                if self.loop.batch == before + 1:
-                    self.journal(done)
-                    continue
-                if self.loop.batch != before:
-                    self.stop("controller_state_unclear", intent["file"])
-                    return False
-            path = inbox / what / intent["file"]
-            if not path.is_file() or checksum(path) != digest:
-                self.stop("controller_input_changed", intent["file"])
+            feed = Feed.of(intent["what"])
+            if not feed.resume(self, inbox, digest, intent):
                 return False
-            self.run(what, path)
-            self.journal(done)
         return True
 
     def stop(self, reason: str, name: str) -> None:
@@ -373,30 +516,10 @@ class Intake:
             reason: Why the controller stops.
             name: The file involved.
         """
+        logger.warning("halted the loop: %s", reason)
         self.loop.suspend(reason, {"file": name})
         self.loop.escalate(reason, {"file": name})
         self.loop.save()
-
-    def fresh(
-        self, inbox: pathlib.Path, folder: str
-    ) -> list[tuple[pathlib.Path, str]]:
-        """CSV files of a folder not yet applied or rejected, by name.
-
-        Args:
-            inbox: The inbox directory.
-            folder: The sub-folder to scan.
-
-        Returns:
-            Pairs of path and digest for the CSV files whose digest is in
-            neither the applied nor the rejected set, in name order.
-        """
-        ledger = self.loop.ledger
-        found = []
-        for path in sorted((inbox / folder).glob("*.csv")):
-            digest = checksum(path)
-            if digest not in ledger.consumed and digest not in ledger.rejected:
-                found.append((path, digest))
-        return found
 
 
 class Controller(Intake):
@@ -530,15 +653,18 @@ class Controller(Intake):
         folder = pathlib.Path(inbox)
         loop = self.loop
         if loop.halted or not self.recover(folder):
+            logger.info("the loop is halted; the tick changes nothing")
             return self.result(HALTED, 0, 0, (), ())
         rejected_before = set(loop.ledger.rejected)
         observed = 0
         matured = 0
-        for path, digest in self.fresh(folder, BATCHES):
-            self.apply(BATCHES, path, digest)
+        batches = Batches()
+        for path, digest in batches.scan(folder, loop.ledger):
+            self.apply(batches, path, digest)
             observed += digest in loop.ledger.consumed
-        for path, digest in self.fresh(folder, LABELS):
-            matured += self.apply(LABELS, path, digest)
+        labels = Labels()
+        for path, digest in labels.scan(folder, loop.ledger):
+            matured += self.apply(labels, path, digest)
         step = loop.step()
         self.mark("stepped")
         rejected = tuple(
@@ -557,6 +683,12 @@ class Controller(Intake):
             }
         )
         self.escalate()
+        logger.info(
+            "tick applied %d batches and matched %d cases (%s)",
+            observed,
+            matured,
+            step.status,
+        )
         return self.result(
             step.status, observed, matured, rejected, step.events
         )
@@ -602,12 +734,12 @@ class Controller(Intake):
             The tick report.
         """
         return Tick(
-            status,
-            observed,
-            matured,
-            rejected,
-            events,
-            tuple(e.id for e in self.loop.survey()),
+            status=status,
+            observed=observed,
+            matured=matured,
+            rejected=rejected,
+            events=events,
+            escalations=tuple(e.id for e in self.loop.survey()),
         )
 
     def status(self) -> dict[str, Any]:

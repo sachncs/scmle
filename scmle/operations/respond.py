@@ -2,7 +2,8 @@
 
 `Desk` ties the pieces of an incident together:
 
-1. the signals of a window are classified (`scmle.operations.classify`);
+1. the signals of a window are classified
+   (`scmle.operations.classify.Classification.classify`);
 2. every window's signals are appended to a telemetry file, so the evidence
    for an alert outlives the process that raised it;
 3. a classified incident is sent to the pager and ticket senders with a
@@ -20,6 +21,7 @@ from collections.abc import Sequence
 import dataclasses
 import hashlib
 import json
+import logging
 import pathlib
 import time
 from typing import Any
@@ -34,11 +36,13 @@ from scmle.operations import notify
 from scmle.operations import signals
 import scmle.security.audit
 
+logger = logging.getLogger(__name__)
+
 DESK = "operations-desk"
 TELEMETRY_FILE = "telemetry.jsonl"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Response:
     """What the desk did for one window.
 
@@ -203,11 +207,17 @@ class Desk:
             the deliveries and the hash of the new audit row.
         """
         now = self.clock()
-        trace = trace_id or logs.traceid()
+        trace = trace_id or logs.Trace.new()
         digest = self.retain(now, signal_rows)
-        found = classify.classify(signal_rows)
+        found = classify.Classification.classify(signal_rows)
         if found.verdict is classify.Verdict.NONE:
-            return Response(None, found, (), digest, self.audit.ledger.head)
+            return Response(
+                incident=None,
+                classification=found,
+                deliveries=(),
+                digest=digest,
+                head=self.audit.ledger.head,
+            )
         stamp = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now))
         incident_id = (
             "inc-"
@@ -215,9 +225,9 @@ class Desk:
                 f"{found.verdict.value}|{digest}".encode()
             ).hexdigest()[:12]
         )
+        logger.info("opened incident %s (%s)", incident_id, found.verdict.value)
         deliveries = self.notifier.notify(
-            classify.notification(
-                found,
+            found.notification(
                 incident_id,
                 self.version,
                 self.digest,
@@ -241,7 +251,11 @@ class Desk:
             ],
         )
         return Response(
-            incident_id, found, tuple(deliveries), digest, row["hash"]
+            incident=incident_id,
+            classification=found,
+            deliveries=tuple(deliveries),
+            digest=digest,
+            head=row["hash"],
         )
 
     def act(
@@ -264,6 +278,7 @@ class Desk:
                 opened in this ledger.
         """
         if action not in {"acknowledged", "mitigated", "resolved"}:
+            logger.debug("refused an unknown operator action")
             raise errors.InputError("unknown operator action")
         opened = [
             row

@@ -25,6 +25,7 @@ from collections.abc import Callable
 from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
+import logging
 import math
 import os
 import time
@@ -35,51 +36,65 @@ from typing import ClassVar
 from scmle.contracts import errors
 from scmle.contracts import records
 
+logger = logging.getLogger(__name__)
+
 PASSED = "passed"
 FAILED = "failed"
 NOT_RUN = "not_run"
 TIME_SCALE_ENV = "SCMLE_RECOVERY_TIME_SCALE"
 
 
-def scale() -> float:
-    """The factor applied to scenario waits and allowed RTO (default 1.0).
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Scale:
+    """The factor applied to scenario waits and allowed RTO.
 
-    Returns:
-        The positive factor read from the environment, or 1.0 if the
-        variable is unset or empty.
-
-    Raises:
-        ValueError: If the environment variable is not a positive number.
+    Attributes:
+        factor: The positive factor; 1.0 is full speed.
     """
-    text = os.environ.get(TIME_SCALE_ENV, "").strip()
-    if not text:
-        return 1.0
-    try:
-        scale = float(text)
-    except ValueError:
-        raise errors.InputError(
-            f"{TIME_SCALE_ENV} is not a number: {text!r}"
-        ) from None
-    if not math.isfinite(scale) or scale <= 0:
-        raise errors.InputError(
-            f"{TIME_SCALE_ENV} must be positive, not {text!r}"
-        )
-    return scale
+
+    factor: float = 1.0
+
+    @classmethod
+    def read(cls) -> "Scale":
+        """The scale the environment sets (1.0 when it sets none).
+
+        Returns:
+            The positive factor read from the environment, or 1.0 if the
+            variable is unset or empty.
+
+        Raises:
+            ValueError: If the environment variable is not a positive number.
+        """
+        text = os.environ.get(TIME_SCALE_ENV, "").strip()
+        if not text:
+            return cls()
+        try:
+            factor = float(text)
+        except ValueError:
+            logger.debug("refused a time scale that is not a number")
+            raise errors.InputError(
+                f"{TIME_SCALE_ENV} is not a number: {text!r}"
+            ) from None
+        if not math.isfinite(factor) or factor <= 0:
+            logger.debug("refused a time scale that is not positive")
+            raise errors.InputError(
+                f"{TIME_SCALE_ENV} must be positive, not {text!r}"
+            )
+        return cls(factor=factor)
+
+    def stretch(self, seconds: float) -> float:
+        """A wait in seconds multiplied by the factor.
+
+        Args:
+            seconds: The unscaled wait.
+
+        Returns:
+            `seconds` times the factor.
+        """
+        return seconds * self.factor
 
 
-def scaled(seconds: float) -> float:
-    """A wait in seconds multiplied by the run's time scale.
-
-    Args:
-        seconds: The unscaled wait.
-
-    Returns:
-        `seconds` times the time scale.
-    """
-    return seconds * scale()
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Objective:
     """What recovery of one stateful component must achieve.
 
@@ -100,65 +115,77 @@ class Objective:
 
 OBJECTIVES = (
     Objective(
-        "service",
-        30.0,
-        0,
-        "requests answered differently after restart",
-        "the serving process; stateless, so recovery is a restart to ready",
+        component="service",
+        rto_seconds=30.0,
+        rpo_lost=0,
+        rpo_unit="requests answered differently after restart",
+        scope=(
+            "the serving process; stateless, so recovery is a restart to ready"
+        ),
     ),
     Objective(
-        "ledger",
-        10.0,
-        0,
-        "acknowledged ledger rows",
-        "reload and chain verification after the writer is killed; a "
-        "machine crash or power loss is not covered (no fsync is claimed)",
+        component="ledger",
+        rto_seconds=10.0,
+        rpo_lost=0,
+        rpo_unit="acknowledged ledger rows",
+        scope=(
+            "reload and chain verification after the writer is killed; a "
+            "machine crash or power loss is not covered (no fsync is claimed)"
+        ),
     ),
     Objective(
-        "registry_state",
-        10.0,
-        0,
-        "acknowledged state writes",
-        "atomic replacement of a state file with its writer killed",
+        component="registry_state",
+        rto_seconds=10.0,
+        rpo_lost=0,
+        rpo_unit="acknowledged state writes",
+        scope="atomic replacement of a state file with its writer killed",
     ),
     Objective(
-        "object_store",
-        30.0,
-        0,
-        "acknowledged objects",
-        "the local object-store emulator, from access restored to a "
-        "verified bundle serving; not a managed object store",
+        component="object_store",
+        rto_seconds=30.0,
+        rpo_lost=0,
+        rpo_unit="acknowledged objects",
+        scope=(
+            "the local object-store emulator, from access restored to a "
+            "verified bundle serving; not a managed object store"
+        ),
     ),
     Objective(
-        "secrets",
-        60.0,
-        0,
-        "none: secrets are held outside this system",
-        "from detection of a credential mismatch to ready under the "
-        "corrected or rotated key; a local environment variable, not a "
-        "secret manager",
+        component="secrets",
+        rto_seconds=60.0,
+        rpo_lost=0,
+        rpo_unit="none: secrets are held outside this system",
+        scope=(
+            "from detection of a credential mismatch to ready under the "
+            "corrected or rotated key; a local environment variable, not a "
+            "secret manager"
+        ),
     ),
     Objective(
-        "telemetry_spool",
-        30.0,
-        0,
-        "spooled samples",
-        "from the destination returning to the spool drained; delivery is "
-        "at least once, so duplicates are possible",
+        component="telemetry_spool",
+        rto_seconds=30.0,
+        rpo_lost=0,
+        rpo_unit="spooled samples",
+        scope=(
+            "from the destination returning to the spool drained; delivery is "
+            "at least once, so duplicates are possible"
+        ),
     ),
     Objective(
-        "job_state",
-        60.0,
-        0,
-        "completed steps",
-        "a workflow run killed mid-step and continued from its persisted "
-        "state, including the wait for the lease to expire",
+        component="job_state",
+        rto_seconds=60.0,
+        rpo_lost=0,
+        rpo_unit="completed steps",
+        scope=(
+            "a workflow run killed mid-step and continued from its persisted "
+            "state, including the wait for the lease to expire"
+        ),
     ),
 )
 OBJECTIVE_OF = {item.component: item for item in OBJECTIVES}
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Fault:
     """One entry of the catalogue.
 
@@ -183,11 +210,13 @@ class Fault:
 
 CATALOGUE = (
     Fault(
-        "process_kill",
-        "Process kill",
-        "SIGKILL the serving process; a supervisor starts a new one. Also "
-        "kills a state writer at random points.",
-        ("service", "registry_state"),
+        id="process_kill",
+        title="Process kill",
+        summary=(
+            "SIGKILL the serving process; a supervisor starts a new one. Also "
+            "kills a state writer at random points."
+        ),
+        components=("service", "registry_state"),
         local=True,
         caveats=(
             "The runner is the supervisor; no orchestrator restarts anything."
@@ -198,11 +227,13 @@ CATALOGUE = (
         ),
     ),
     Fault(
-        "unhealthy_container_rolling_restart",
-        "Unhealthy instance and rolling restart",
-        "A replacement that never becomes ready is not admitted; a ready "
-        "replacement takes over without dropped requests.",
-        ("service",),
+        id="unhealthy_container_rolling_restart",
+        title="Unhealthy instance and rolling restart",
+        summary=(
+            "A replacement that never becomes ready is not admitted; a ready "
+            "replacement takes over without dropped requests."
+        ),
+        components=("service",),
         local=True,
         caveats=(
             "Processes, not containers; readiness-gated switching is done by "
@@ -214,11 +245,13 @@ CATALOGUE = (
         ),
     ),
     Fault(
-        "invalid_credentials",
-        "Invalid credentials",
-        "The service starts with a key that does not verify its bundle; it "
-        "stays alive and unready until the key is corrected.",
-        ("secrets",),
+        id="invalid_credentials",
+        title="Invalid credentials",
+        summary=(
+            "The service starts with a key that does not verify its bundle; it "
+            "stays alive and unready until the key is corrected."
+        ),
+        components=("secrets",),
         local=True,
         caveats=(
             "The credential is the bundle signing key in an environment "
@@ -230,11 +263,13 @@ CATALOGUE = (
         ),
     ),
     Fault(
-        "lost_object_store_access",
-        "Lost object-store access",
-        "The store stops answering; the running service keeps serving; when "
-        "access returns the bundle is fetched again by digest.",
-        ("object_store",),
+        id="lost_object_store_access",
+        title="Lost object-store access",
+        summary=(
+            "The store stops answering; the running service keeps serving; "
+            "when access returns the bundle is fetched again by digest."
+        ),
+        components=("object_store",),
         local=True,
         caveats=(
             "A local emulator (scmle.deploy.mocks); no IAM, bucket policy, "
@@ -246,21 +281,25 @@ CATALOGUE = (
         ),
     ),
     Fault(
-        "dependency_outage",
-        "Dependency outage",
-        "The metrics destination is down; telemetry is spooled and drained "
-        "when it returns; serving is unaffected.",
-        ("telemetry_spool",),
+        id="dependency_outage",
+        title="Dependency outage",
+        summary=(
+            "The metrics destination is down; telemetry is spooled and drained "
+            "when it returns; serving is unaffected."
+        ),
+        components=("telemetry_spool",),
         local=True,
         caveats="A local metrics sink; not a managed metrics backend.",
         requirements="An outage or throttling of a managed metrics backend.",
     ),
     Fault(
-        "corrupted_bundle",
-        "Corrupted bundle",
-        "A modified model file never becomes ready; restoring the bundle "
-        "from a digest-checked copy recovers.",
-        ("service", "object_store"),
+        id="corrupted_bundle",
+        title="Corrupted bundle",
+        summary=(
+            "A modified model file never becomes ready; restoring the bundle "
+            "from a digest-checked copy recovers."
+        ),
+        components=("service", "object_store"),
         local=True,
         caveats="The copy is in a local folder and an emulator.",
         requirements=(
@@ -269,12 +308,14 @@ CATALOGUE = (
         ),
     ),
     Fault(
-        "incompatible_schema",
-        "Incompatible schema",
-        "Requests with a schema the service does not serve are refused with "
-        "a precise status; the service keeps serving; the caller recovers by "
-        "reading the schema.",
-        ("service",),
+        id="incompatible_schema",
+        title="Incompatible schema",
+        summary=(
+            "Requests with a schema the service does not serve are refused "
+            "with a precise status; the service keeps serving; the caller "
+            "recovers by reading the schema."
+        ),
+        components=("service",),
         local=True,
         caveats="One local service and one client.",
         requirements=(
@@ -283,13 +324,15 @@ CATALOGUE = (
         ),
     ),
     Fault(
-        "bad_release",
-        "Bad release",
-        "A release that serves wrong answers is detected from delayed "
-        "labels and rolled back to the previous revision; a release that "
-        "never becomes ready is not promoted and the previous revision is "
-        "restored.",
-        ("service",),
+        id="bad_release",
+        title="Bad release",
+        summary=(
+            "A release that serves wrong answers is detected from delayed "
+            "labels and rolled back to the previous revision; a release that "
+            "never becomes ready is not promoted and the previous revision is "
+            "restored."
+        ),
+        components=("service",),
         local=True,
         caveats=(
             "Revisions are local processes behind a local control plane that "
@@ -302,11 +345,13 @@ CATALOGUE = (
         ),
     ),
     Fault(
-        "job_interruption",
-        "Job interruption with persistent state",
-        "A workflow run is killed mid-step; after the lease expires it "
-        "continues; finished steps are not repeated.",
-        ("job_state",),
+        id="job_interruption",
+        title="Job interruption with persistent state",
+        summary=(
+            "A workflow run is killed mid-step; after the lease expires it "
+            "continues; finished steps are not repeated."
+        ),
+        components=("job_state",),
         local=True,
         caveats="The local executor and a local state directory.",
         requirements=(
@@ -314,11 +359,13 @@ CATALOGUE = (
         ),
     ),
     Fault(
-        "audit_log_continuity",
-        "Audit-log continuity",
-        "The ledger writer is killed; the chain verifies after restart and "
-        "continues without a gap.",
-        ("ledger",),
+        id="audit_log_continuity",
+        title="Audit-log continuity",
+        summary=(
+            "The ledger writer is killed; the chain verifies after restart and "
+            "continues without a gap."
+        ),
+        components=("ledger",),
         local=True,
         caveats=(
             "Process kill only; no machine crash, disk full or torn page."
@@ -329,11 +376,13 @@ CATALOGUE = (
         ),
     ),
     Fault(
-        "secret_rotation_recovery",
-        "Secret rotation",
-        "The signing key is rotated; a service with the old key cannot "
-        "verify the new bundle and recovers once given the new key.",
-        ("secrets",),
+        id="secret_rotation_recovery",
+        title="Secret rotation",
+        summary=(
+            "The signing key is rotated; a service with the old key cannot "
+            "verify the new bundle and recovers once given the new key."
+        ),
+        components=("secrets",),
         local=True,
         caveats=("A rotated environment variable; no secret manager versions."),
         requirements=(
@@ -342,11 +391,13 @@ CATALOGUE = (
         ),
     ),
     Fault(
-        "rollback_to_managed_revision",
-        "Rollback to a managed revision",
-        "Traffic returns to the previous revision of the managed service "
-        "and the registry follows only after the platform confirms.",
-        ("service",),
+        id="rollback_to_managed_revision",
+        title="Rollback to a managed revision",
+        summary=(
+            "Traffic returns to the previous revision of the managed service "
+            "and the registry follows only after the platform confirms."
+        ),
+        components=("service",),
         local=False,
         caveats=(
             "The registry logic is exercised in bad_release against local "
@@ -358,10 +409,10 @@ CATALOGUE = (
         ),
     ),
     Fault(
-        "zone_or_region_loss",
-        "Zone or region loss",
-        "A zone or region of the platform is unavailable.",
-        ("service", "object_store", "ledger"),
+        id="zone_or_region_loss",
+        title="Zone or region loss",
+        summary="A zone or region of the platform is unavailable.",
+        components=("service", "object_store", "ledger"),
         local=False,
         caveats="Nothing local resembles it.",
         requirements="Two zones or regions and a deliberate failover.",
@@ -370,7 +421,7 @@ CATALOGUE = (
 FAULT_IDS = tuple(item.id for item in CATALOGUE)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Measurement:
     """What was measured for one component in one fault.
 
@@ -412,14 +463,19 @@ class Measurement:
                 is not a positive number.
         """
         goal = OBJECTIVE_OF[self.component]
+        scale = Scale.read()
         found = []
         if self.rto is None:
             found.append(f"{self.component}: did not recover")
-        elif self.rto > scaled(goal.rto_seconds):
-            note = "" if scale() == 1.0 else f" at time scale {scale():g}"
+        elif self.rto > scale.stretch(goal.rto_seconds):
+            note = (
+                ""
+                if scale.factor == 1.0
+                else f" at time scale {scale.factor:g}"
+            )
             found.append(
                 f"{self.component}: RTO {self.rto:.2f}s exceeds "
-                f"{scaled(goal.rto_seconds):.0f}s{note}"
+                f"{scale.stretch(goal.rto_seconds):.0f}s{note}"
             )
         if self.lost is None:
             found.append(f"{self.component}: RPO not measured")
@@ -447,7 +503,7 @@ class Measurement:
                 "rto_objective_seconds": OBJECTIVE_OF[
                     self.component
                 ].rto_seconds,
-                "time_scale": scale(),
+                "time_scale": Scale.read().factor,
                 "rpo_lost": self.lost,
                 "rpo_objective": OBJECTIVE_OF[self.component].rpo_lost,
                 "rpo_unit": OBJECTIVE_OF[self.component].rpo_unit,
@@ -456,7 +512,7 @@ class Measurement:
         )
 
 
-@dataclasses.dataclass(slots=True)
+@dataclasses.dataclass(slots=True, kw_only=True)
 class Outcome:
     """The outcome of one fault.
 
@@ -580,7 +636,10 @@ class Runner:
                 result.judge()
             except Exception as error:  # noqa: BLE001 -- a crash is a failed fault
                 # handled: recorded as crashed failed outcome
-                result = Outcome(fault.id, FAILED, "crashed")
+                logger.warning("the %s scenario crashed", fault.id)
+                result = Outcome(
+                    fault=fault.id, status=FAILED, environment="crashed"
+                )
                 result.problems = [
                     errors.REDACTOR.text(f"{type(error).__name__}: {error}"),
                     errors.REDACTOR.text(traceback.format_exc())[-600:],
@@ -609,9 +668,9 @@ class Runner:
         else:
             reason = "needs a real cloud environment: " + fault.requirements
         return Outcome(
-            fault.id,
-            NOT_RUN,
-            "not run",
+            fault=fault.id,
+            status=NOT_RUN,
+            environment="not run",
             problems=[reason],
         )
 
@@ -632,7 +691,7 @@ class Runner:
         ran = [r for r in results if r.status != NOT_RUN]
         return {
             "objectives": [dataclasses.asdict(o) for o in OBJECTIVES],
-            "time_scale": scale(),
+            "time_scale": Scale.read().factor,
             "faults": [
                 {
                     "id": f.id,

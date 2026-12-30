@@ -8,10 +8,13 @@ keeps services and versions apart so a release can be judged by what it cost.
 
 from collections.abc import Sequence
 import dataclasses
+import logging
 import math
 from typing import Any
 
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 GIB = 1024**3
 STATEMENT = (
@@ -20,7 +23,7 @@ STATEMENT = (
 )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Rates:
     """Unit prices the operator declares.
 
@@ -61,8 +64,55 @@ class Rates:
         if not self.source.strip():
             raise errors.InputError("say where the rates come from")
 
+    def report(self, usages: Sequence["Usage"]) -> dict[str, Any]:
+        """Cost grouped by service and, inside it, by deployed version.
 
-@dataclasses.dataclass(frozen=True, slots=True)
+        Usage records for the same service and version are added together.
+
+        Args:
+            usages: The usage records.
+
+        Returns:
+            The currency, the rates, the cost per service (with each
+            version's components and totals), the grand total and a
+            statement of what the figures are.
+        """
+        services: dict[str, dict[str, dict[str, float]]] = {}
+        for usage in usages:
+            versions = services.setdefault(usage.service, {})
+            current = versions.setdefault(
+                usage.version,
+                {"compute": 0.0, "memory": 0.0, "requests": 0.0, "egress": 0.0},
+            )
+            for name, value in usage.cost(self).items():
+                if name != "total":
+                    current[name] += value
+        output: dict[str, Any] = {}
+        grand = 0.0
+        for service, versions in sorted(services.items()):
+            total = 0.0
+            shown = {}
+            for version, parts in sorted(versions.items()):
+                parts["total"] = sum(parts.values())
+                shown[version] = {k: round(v, 6) for k, v in parts.items()}
+                total += parts["total"]
+            output[service] = {"versions": shown, "total": round(total, 6)}
+            grand += total
+        logger.debug(
+            "costed %d usage records over %d services",
+            len(usages),
+            len(services),
+        )
+        return {
+            "currency": self.currency,
+            "rates": dataclasses.asdict(self),
+            "services": output,
+            "total": round(grand, 6),
+            "statement": STATEMENT,
+        }
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Usage:
     """Measured usage of one deployed version of one service.
 
@@ -122,76 +172,30 @@ class Usage:
             allocation.
         """
         return cls(
-            service,
-            version,
-            vcpus * seconds,
-            memory_gib * seconds,
-            requests,
-            egress_gb,
+            service=service,
+            version=version,
+            vcpu_seconds=vcpus * seconds,
+            gib_seconds=memory_gib * seconds,
+            requests=requests,
+            egress_gb=egress_gb,
         )
 
+    def cost(self, rates: Rates) -> dict[str, float]:
+        """The cost of this usage, by component and in total.
 
-def line(usage: Usage, rates: Rates) -> dict[str, float]:
-    """The cost of one usage record, by component and in total.
+        Args:
+            rates: The unit rates.
 
-    Args:
-        usage: The usage record.
-        rates: The unit rates.
-
-    Returns:
-        A mapping with the cost of `compute`, `memory`, `requests` and
-        `egress` and their `total`, in the rates' currency, rounded to six
-        decimals.
-    """
-    parts = {
-        "compute": usage.vcpu_seconds * rates.vcpu_second,
-        "memory": usage.gib_seconds * rates.gib_second,
-        "requests": usage.requests / 1000.0 * rates.per_thousand_requests,
-        "egress": usage.egress_gb * rates.per_gb_egress,
-    }
-    parts["total"] = sum(parts.values())
-    return {name: round(value, 6) for name, value in parts.items()}
-
-
-def report(usages: Sequence[Usage], rates: Rates) -> dict[str, Any]:
-    """Cost grouped by service and, inside it, by deployed version.
-
-    Usage records for the same service and version are added together.
-
-    Args:
-        usages: The usage records.
-        rates: The unit rates.
-
-    Returns:
-        The currency, the rates, the cost per service (with each version's
-        components and totals), the grand total and a statement of what the
-        figures are.
-    """
-    services: dict[str, dict[str, dict[str, float]]] = {}
-    for usage in usages:
-        versions = services.setdefault(usage.service, {})
-        current = versions.setdefault(
-            usage.version,
-            {"compute": 0.0, "memory": 0.0, "requests": 0.0, "egress": 0.0},
-        )
-        for name, value in line(usage, rates).items():
-            if name != "total":
-                current[name] += value
-    output: dict[str, Any] = {}
-    grand = 0.0
-    for service, versions in sorted(services.items()):
-        total = 0.0
-        shown = {}
-        for version, parts in sorted(versions.items()):
-            parts["total"] = sum(parts.values())
-            shown[version] = {k: round(v, 6) for k, v in parts.items()}
-            total += parts["total"]
-        output[service] = {"versions": shown, "total": round(total, 6)}
-        grand += total
-    return {
-        "currency": rates.currency,
-        "rates": dataclasses.asdict(rates),
-        "services": output,
-        "total": round(grand, 6),
-        "statement": STATEMENT,
-    }
+        Returns:
+            A mapping with the cost of `compute`, `memory`, `requests` and
+            `egress` and their `total`, in the rates' currency, rounded to
+            six decimals.
+        """
+        parts = {
+            "compute": self.vcpu_seconds * rates.vcpu_second,
+            "memory": self.gib_seconds * rates.gib_second,
+            "requests": self.requests / 1000.0 * rates.per_thousand_requests,
+            "egress": self.egress_gb * rates.per_gb_egress,
+        }
+        parts["total"] = sum(parts.values())
+        return {name: round(value, 6) for name, value in parts.items()}

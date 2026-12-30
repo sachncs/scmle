@@ -12,7 +12,6 @@ for alerting are computed from events by `scmle.operations.signals`.
 """
 
 from collections.abc import Mapping
-import functools
 import http
 import importlib
 import logging
@@ -26,14 +25,7 @@ from typing import Any
 from scmle.contracts import errors
 from scmle.runtime import logs
 
-LOGGER = logging.getLogger(__name__)
-
-resource: Any  # the `resource` module, or None where it is missing
-try:
-    resource = importlib.import_module("resource")
-except ImportError:  # Windows has no `resource` module.
-    # handled: optional module absent on Windows; None checked
-    resource = None
+logger = logging.getLogger(__name__)
 
 DEFAULT_BUCKETS = (
     0.005,
@@ -51,77 +43,84 @@ DEFAULT_BUCKETS = (
 NAME_PATTERN = re.compile(r"^[a-zA-Z_:][a-zA-Z0-9_:]*$")
 LABEL_PATTERN = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]*$")
 UNAVAILABLE_STATUSES = frozenset({429})
-Labels = tuple[tuple[str, str], ...]
 
 
-def freeze(labels: Mapping[str, str] | None) -> Labels:
-    """Validates label names and returns them as a sorted tuple.
+class Labels(tuple[tuple[str, str], ...]):
+    """The label pairs of one series, sorted by name."""
 
-    Args:
-        labels: Label names and values, or None.
+    __slots__ = ()
 
-    Returns:
-        The label pairs sorted by name; empty for None.
+    @classmethod
+    def freeze(cls, labels: Mapping[str, str] | None) -> "Labels":
+        """Validates label names and returns them as sorted pairs.
 
-    Raises:
-        TypeError: If a label value is not text.
-        ValueError: If a label name is invalid or starts with two
-            underscores.
-    """
-    items = tuple(sorted((labels or {}).items()))
-    for key, value in items:
-        if not LABEL_PATTERN.match(key) or key.startswith("__"):
-            raise errors.InputError(f"invalid label name {key!r}")
-        if not isinstance(value, str):
-            raise errors.KindError("label values must be text")
-    return items
+        Args:
+            labels: Label names and values, or None.
+
+        Returns:
+            The label pairs sorted by name; empty for None.
+
+        Raises:
+            TypeError: If a label value is not text.
+            ValueError: If a label name is invalid or starts with two
+                underscores.
+        """
+        items = tuple(sorted((labels or {}).items()))
+        for key, value in items:
+            if not LABEL_PATTERN.match(key) or key.startswith("__"):
+                raise errors.InputError(f"invalid label name {key!r}")
+            if not isinstance(value, str):
+                raise errors.KindError("label values must be text")
+        return cls(items)
+
+    @staticmethod
+    def escape(value: str) -> str:
+        """Escapes a label value for the text exposition.
+
+        Args:
+            value: The label value.
+
+        Returns:
+            The value with backslash, newline and double quote escaped.
+        """
+        return (
+            value.replace("\\", "\\\\").replace("\n", "\\n").replace('"', '\\"')
+        )
+
+    def render(self, extra: tuple[tuple[str, str], ...] = ()) -> str:
+        """Formats ``{a="b",...}`` (empty text for no labels).
+
+        Args:
+            extra: Further pairs appended after the labels.
+
+        Returns:
+            The label set in exposition syntax, or an empty string if there
+            are no pairs.
+        """
+        pairs = [*self, *extra]
+        if not pairs:
+            return ""
+        body = ",".join(f'{key}="{self.escape(value)}"' for key, value in pairs)
+        return "{" + body + "}"
 
 
-def escape(value: str) -> str:
-    """Escapes a label value for the text exposition.
+class Sample(float):
+    """A sample value as the exposition format spells it."""
 
-    Args:
-        value: The label value.
+    __slots__ = ()
 
-    Returns:
-        The value with backslash, newline and double quote escaped.
-    """
-    return value.replace("\\", "\\\\").replace("\n", "\\n").replace('"', '\\"')
+    def spell(self) -> str:
+        """Formats the value the way the exposition format spells it.
 
-
-def stringify(labels: Labels, extra: Labels = ()) -> str:
-    """Formats ``{a="b",...}`` (empty text for no labels).
-
-    Args:
-        labels: The label pairs.
-        extra: Further pairs appended after the labels.
-
-    Returns:
-        The label set in exposition syntax, or an empty string if there are
-        no pairs.
-    """
-    pairs = [*labels, *extra]
-    if not pairs:
-        return ""
-    body = ",".join(f'{key}="{escape(value)}"' for key, value in pairs)
-    return "{" + body + "}"
-
-
-def spell(value: float) -> str:
-    """Formats a sample value the way the exposition format spells it.
-
-    Args:
-        value: The sample value.
-
-    Returns:
-        ``+Inf``, ``-Inf`` or ``NaN`` for non-finite values, an integer
-        without decimals for whole numbers, otherwise the float's repr.
-    """
-    if math.isinf(value):
-        return "+Inf" if value > 0 else "-Inf"
-    if math.isnan(value):
-        return "NaN"
-    return repr(float(value)) if value != int(value) else str(int(value))
+        Returns:
+            ``+Inf``, ``-Inf`` or ``NaN`` for non-finite values, an integer
+            without decimals for whole numbers, otherwise the float's repr.
+        """
+        if math.isinf(self):
+            return "+Inf" if self > 0 else "-Inf"
+        if math.isnan(self):
+            return "NaN"
+        return repr(float(self)) if self != int(self) else str(int(self))
 
 
 class Histogram:
@@ -179,6 +178,27 @@ class Histogram:
                 return lower + (bound - lower) * (rank - previous) / width
             lower, previous = bound, count
         return self.buckets[-1]
+
+    def lines(self, name: str, labels: Labels) -> list[str]:
+        """Renders the sample lines of this series.
+
+        Args:
+            name: Metric name.
+            labels: The series' label pairs.
+
+        Returns:
+            One bucket line per bound, the ``+Inf`` bucket line, then the
+            sum and count lines.
+        """
+        found: list[str] = []
+        for bound, count in zip(self.buckets, self.counts, strict=True):
+            suffix = labels.render((("le", Sample(bound).spell()),))
+            found.append(f"{name}_bucket{suffix} {count}")
+        inf = labels.render((("le", "+Inf"),))
+        found.append(f"{name}_bucket{inf} {self.total}")
+        found.append(f"{name}_sum{labels.render()} {Sample(self.sum).spell()}")
+        found.append(f"{name}_count{labels.render()} {self.total}")
+        return found
 
 
 class Registry:
@@ -249,7 +269,7 @@ class Registry:
         with self.lock:
             self.declare(name, "counter", text)
             series = self.values.setdefault(name, {})
-            key = freeze(labels)
+            key = Labels.freeze(labels)
             series[key] = series.get(key, 0.0) + amount
 
     def set(
@@ -277,7 +297,7 @@ class Registry:
             raise errors.InputError("a gauge value must be finite")
         with self.lock:
             self.declare(name, "gauge", text)
-            self.values.setdefault(name, {})[freeze(labels)] = value
+            self.values.setdefault(name, {})[Labels.freeze(labels)] = value
 
     def observe(
         self,
@@ -307,7 +327,7 @@ class Registry:
         with self.lock:
             self.declare(name, "histogram", text)
             series = self.histograms.setdefault(name, {})
-            key = freeze(labels)
+            key = Labels.freeze(labels)
             if key not in series:
                 series[key] = Histogram(self.buckets)
             series[key].observe(value)
@@ -325,7 +345,7 @@ class Registry:
             The value, or None if there is no such series.
         """
         with self.lock:
-            return self.values.get(name, {}).get(freeze(labels))
+            return self.values.get(name, {}).get(Labels.freeze(labels))
 
     def total(self, name: str, **match: str) -> float:
         """Sum of the series of a counter whose labels contain ``match``.
@@ -357,7 +377,7 @@ class Registry:
             The histogram, or None if there is no such series.
         """
         with self.lock:
-            return self.histograms.get(name, {}).get(freeze(labels))
+            return self.histograms.get(name, {}).get(Labels.freeze(labels))
 
     def series(self, name: str) -> dict[Labels, float]:
         """A copy of every series of a counter or gauge.
@@ -399,7 +419,9 @@ class Registry:
     def render(self) -> str:
         """Renders every declared metric in the Prometheus text format.
 
-        Metrics are ordered by name and series by label pairs.
+        Metrics are ordered by name and series by label pairs. A name holds
+        series of one kind only, so its counter or gauge lines and its
+        histogram lines never mix.
 
         Returns:
             For each metric an optional ``# HELP`` line (only when its help
@@ -414,11 +436,13 @@ class Registry:
                 if text:
                     lines.append(f"# HELP {name} {text}")
                 lines.append(f"# TYPE {name} {kind}")
-                if kind == "histogram":
-                    lines.extend(self.tabulate(name))
-                    continue
-                for labels, value in sorted(self.values.get(name, {}).items()):
-                    lines.append(f"{name}{stringify(labels)} {spell(value)}")
+                lines.extend(
+                    f"{name}{labels.render()} {Sample(value).spell()}"
+                    for labels, value in sorted(
+                        self.values.get(name, {}).items()
+                    )
+                )
+                lines.extend(self.tabulate(name))
         return "\n".join(lines) + "\n"
 
     def tabulate(self, name: str) -> list[str]:
@@ -431,62 +455,88 @@ class Registry:
 
         Returns:
             For each series, ordered by label pairs, one bucket line per
-            bound, the ``+Inf`` bucket line, then the sum and count lines.
+            bound, the ``+Inf`` bucket line, then the sum and count lines;
+            empty for a counter or gauge.
         """
         lines: list[str] = []
         for labels, hist in sorted(self.histograms.get(name, {}).items()):
-            for bound, count in zip(hist.buckets, hist.counts, strict=True):
-                suffix = stringify(labels, (("le", spell(bound)),))
-                lines.append(f"{name}_bucket{suffix} {count}")
-            inf = stringify(labels, (("le", "+Inf"),))
-            lines.append(f"{name}_bucket{inf} {hist.total}")
-            lines.append(f"{name}_sum{stringify(labels)} {spell(hist.sum)}")
-            lines.append(f"{name}_count{stringify(labels)} {hist.total}")
+            lines.extend(hist.lines(name, labels))
         return lines
 
 
-@functools.cache
-def forgo() -> None:
-    """Reports, once per process, that the `resource` module is missing.
+class Process:
+    """Memory and CPU time of this process, read through `resource`."""
 
-    Without it (Windows) peak memory reads 0 and CPU time is the process
-    time (ERR-22); the reduction is logged and warned once, not per request.
-    """
-    logs.Degraded.warn(
-        LOGGER,
-        "the resource module is missing; peak memory reads 0 and CPU time "
-        "is the process time",
-    )
+    def __init__(self, module: Any) -> None:
+        """Binds the reader to the `resource` module.
+
+        Args:
+            module: The `resource` module, or None where it is missing.
+        """
+        self.module = module
+        self.warned = False
+
+    @classmethod
+    def open(cls) -> "Process":
+        """A reader of the `resource` module, if the platform has one.
+
+        Returns:
+            The reader; without the module (Windows) it reads 0 for peak
+            memory and the process time for CPU.
+        """
+        try:
+            module = importlib.import_module("resource")
+        except ImportError:  # Windows has no `resource` module.
+            # handled: optional module absent on Windows; None checked
+            module = None
+        return cls(module)
+
+    def forgo(self) -> None:
+        """Reports, once per reader, that the `resource` module is missing.
+
+        Without it (Windows) peak memory reads 0 and CPU time is the
+        process time (ERR-22); the reduction is logged and warned once, not
+        per request.
+        """
+        if self.warned:
+            return
+        self.warned = True
+        logs.Degraded.warn(
+            logger,
+            "the resource module is missing; peak memory reads 0 and CPU time "
+            "is the process time",
+        )
+
+    def residency(self) -> int:
+        """Peak resident memory of this process in bytes (0 if unknown).
+
+        ``ru_maxrss`` is a peak, not the current size; it is bytes on macOS
+        and kibibytes elsewhere.
+
+        Returns:
+            The peak resident memory in bytes; 0 if it cannot be read.
+        """
+        if self.module is None:
+            self.forgo()
+            return 0
+        peak = self.module.getrusage(self.module.RUSAGE_SELF).ru_maxrss
+        return int(peak if sys.platform == "darwin" else peak * 1024)
+
+    def cpu(self) -> float:
+        """User plus system CPU time of this process, in seconds.
+
+        Returns:
+            The user plus system CPU seconds, or the process time where that
+            is not available.
+        """
+        if self.module is None:
+            self.forgo()
+            return time.process_time()
+        usage = self.module.getrusage(self.module.RUSAGE_SELF)
+        return float(usage.ru_utime + usage.ru_stime)
 
 
-def residency() -> int:
-    """Peak resident memory of this process in bytes (0 if unknown).
-
-    ``ru_maxrss`` is a peak, not the current size; it is bytes on macOS and
-    kibibytes elsewhere.
-
-    Returns:
-        The peak resident memory in bytes; 0 if it cannot be read.
-    """
-    if resource is None:
-        forgo()
-        return 0
-    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    return int(peak if sys.platform == "darwin" else peak * 1024)
-
-
-def cpu() -> float:
-    """User plus system CPU time of this process, in seconds.
-
-    Returns:
-        The user plus system CPU seconds, or the process time where that is
-        not available.
-    """
-    if resource is None:
-        forgo()
-        return time.process_time()
-    usage = resource.getrusage(resource.RUSAGE_SELF)
-    return float(usage.ru_utime + usage.ru_stime)
+PROCESS = Process.open()
 
 
 class Instrumentation:
@@ -560,21 +610,13 @@ class Instrumentation:
         labels = {"model_version": self.version}
         self.registry.set(
             self.MEMORY,
-            float(residency()),
+            float(PROCESS.residency()),
             labels,
             "Peak resident memory in bytes.",
         )
         self.registry.set(
-            self.CPU, cpu(), labels, "Process CPU time in seconds."
+            self.CPU, PROCESS.cpu(), labels, "Process CPU time in seconds."
         )
-
-    def requests(self) -> float:
-        """Requests counted so far.
-
-        Returns:
-            The number of requests counted so far.
-        """
-        return self.registry.total(self.REQUESTS)
 
     def summary(self) -> dict[str, float | None]:
         """Cumulative request count, error rates, availability, latency.

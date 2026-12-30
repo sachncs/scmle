@@ -28,6 +28,7 @@ promotion has probability at most the experiment's level, and the levels sum
 to at most `alpha_promote` by the union bound over experiments.
 """
 
+import logging
 from typing import Any
 
 import numpy
@@ -43,6 +44,8 @@ from scmle.decision import rollout
 from scmle.governance import deployment_ledger
 from scmle.governance import registry
 from scmle.operations import lifecycle
+
+logger = logging.getLogger(__name__)
 
 
 class Sentinel:
@@ -101,6 +104,7 @@ class Sentinel:
             self.plan.low,
             self.plan.high,
         )
+        logger.info("promoted %s after a promote decision", self.champion)
         self.log.append(
             "promoted",
             {"champion": self.champion, "rollback_level": str(level)},
@@ -127,6 +131,7 @@ class Sentinel:
             raise errors.ScmleError("no promoted champion is monitored")
         status = self.monitor.observe(arm, outcome)
         if status == rollout.ROLLBACK:
+            logger.info("the rollback monitor of %s decided", self.champion)
             self.ledger.commit(
                 deployment_ledger.ROLLBACK_PROPOSAL,
                 {
@@ -178,6 +183,7 @@ class Sentinel:
                 "the monitor has no rollback decision; nothing to restore"
             )
         version = self.manager.revert(approval, signing_key)
+        logger.info("restored version %d after a rollback decision", version)
         self.log.append("rolled_back", {"restored_version": version})
         return version
 
@@ -345,6 +351,7 @@ class Hook(Sentinel):
         )
         self.decision = None
         self.units = 0
+        logger.info("started experiment %s at level %s", experiment_id, level)
         self.ledger.commit(
             deployment_ledger.ROLLOUT_EXPERIMENT,
             {

@@ -111,7 +111,7 @@ def test_the_registry_refuses_bad_names_labels_and_values():
 def test_logs_carry_trace_version_and_digest_and_never_a_secret():
     lines = []
     log = logs.Journal("serve", "v1", "sha256:" + "a" * 64, sink=lines.append)
-    trace = logs.traceid()
+    trace = logs.Trace.new()
     log.request(
         trace,
         "/predict",
@@ -144,15 +144,15 @@ def test_logs_refuse_reserved_fields_and_unknown_levels(tmp_path):
 
 
 def test_traceparent_round_trips_and_bad_headers_get_a_new_id():
-    trace = logs.traceid()
-    header = logs.traceheader(trace)
-    assert logs.extract(header) == trace
-    assert logs.propagate(header) == trace
+    trace = logs.Trace.new()
+    header = trace.header()
+    assert logs.Trace.parse(header) == trace
+    assert logs.Trace.propagate(header) == trace
     for bad in (None, "", "00-xyz", f"00-{'0' * 32}-{'1' * 16}-01"):
-        assert logs.extract(bad) is None
-        assert len(logs.propagate(bad)) == 32
+        assert logs.Trace.parse(bad) is None
+        assert len(logs.Trace.propagate(bad)) == 32
     with pytest.raises(ValueError):
-        logs.traceheader("short")
+        logs.Trace("short").header()
 
 
 # ---- windowed signals --------------------------------------------------
@@ -165,7 +165,9 @@ def test_healthy_traffic_and_data_breach_nothing():
     watch.observe(support_ops.START, [0.0] * 90 + [1.0] * 10)
     rows = watch.evaluate(support_ops.START + 20)
     assert not [r for r in rows if r.breached], [r.encode() for r in rows]
-    assert classify.classify(rows).verdict is classify.Verdict.NONE
+    assert (
+        classify.Classification.classify(rows).verdict is classify.Verdict.NONE
+    )
 
 
 def test_too_little_data_is_reported_not_called_healthy():
@@ -175,7 +177,10 @@ def test_too_little_data_is_reported_not_called_healthy():
     support_ops.healthy_traffic(watch, count=10)
     rows = watch.evaluate(support_ops.START + 5)
     assert all(r.status is signals.Status.INSUFFICIENT_DATA for r in rows)
-    assert classify.classify(rows).verdict is classify.Verdict.INDETERMINATE
+    assert (
+        classify.Classification.classify(rows).verdict
+        is classify.Verdict.INDETERMINATE
+    )
 
 
 def test_old_events_leave_the_window():
@@ -233,9 +238,9 @@ def test_delayed_label_loss_breaches_above_reference_plus_tolerance():
     assert row.threshold == pytest.approx(0.15)
     with pytest.raises(ValueError):
         watch.observe(support_ops.START, [1.5])
-    assert list(signals.misses([1, 0, 1], [1, 1, 1])) == [0, 1, 0]
+    assert list(signals.Monitor.misses([1, 0, 1], [1, 1, 1])) == [0, 1, 0]
     with pytest.raises(ValueError):
-        signals.misses([1], [1, 2])
+        signals.Monitor.misses([1], [1, 2])
 
 
 def test_sampling_keeps_a_share_and_is_deterministic():
@@ -258,9 +263,11 @@ def test_sampling_keeps_a_share_and_is_deterministic():
 def test_signals_become_metric_samples_for_export():
     watch = support_ops.monitor()
     support_ops.healthy_traffic(watch)
-    samples = signals.convert(
-        watch.evaluate(support_ops.START + 20), STAMP, {"model_version": "v1"}
-    )
+    samples = [
+        row.sample(STAMP, {"model_version": "v1"})
+        for row in watch.evaluate(support_ops.START + 20)
+        if row.value is not None
+    ]
     names = {s.name for s in samples}
     assert {"server_error_rate", "availability", "latency_p95_seconds"} <= names
     unit = {s.name: s.unit for s in samples}
@@ -328,15 +335,14 @@ def test_a_delivery_is_signed_and_the_receiver_can_verify_it():
     result = made.send(NOTE)
     assert result.delivered and result.attempts == 1 and not waits
     request = seen[0]
-    assert notify.verify("shared-secret", request.headers, request.body, 1000.0)
-    assert not notify.verify("other", request.headers, request.body, 1000.0)
-    assert not notify.verify(
-        "shared-secret", request.headers, request.body + b" ", 1000.0
+    signature = notify.Signature("shared-secret")
+    assert signature.verify(request.headers, request.body, 1000.0)
+    assert not notify.Signature("other").verify(
+        request.headers, request.body, 1000.0
     )
-    assert not notify.verify(
-        "shared-secret", request.headers, request.body, 5000.0
-    )
-    assert not notify.verify("shared-secret", {}, request.body, 1000.0)
+    assert not signature.verify(request.headers, request.body + b" ", 1000.0)
+    assert not signature.verify(request.headers, request.body, 5000.0)
+    assert not signature.verify({}, request.body, 1000.0)
     assert json.loads(request.body)["kind"] == "pager"
     assert "shared-secret" not in json.dumps(result.encode())
 
@@ -377,9 +383,11 @@ def test_the_sender_rejects_bad_configuration_and_notifications():
         made.send({"severity": "apocalyptic"})
     with pytest.raises(ValueError):
         made.send({"severity": "info", "blob": "x" * 70000})
-    plain = notify.courier()
+    plain = notify.Courier()
     with pytest.raises(ValueError):
-        plain(notify.Request("http://insecure.test", {}, b"{}"))
+        plain(
+            notify.Request(url="http://insecure.test", headers={}, body=b"{}")
+        )
 
 
 def test_routing_follows_severity_and_reports_a_missing_sender():
@@ -429,33 +437,44 @@ def window(**breach):
         )
         rows.append(
             signals.Signal(
-                name, category, status, value, threshold, direction, 100
+                name=name,
+                category=category,
+                status=status,
+                value=value,
+                threshold=threshold,
+                direction=direction,
+                samples=100,
             )
         )
     return rows
 
 
 def test_each_kind_of_fault_gets_its_own_verdict():
-    infra = classify.classify(window(server_error_rate="breach"))
+    infra = classify.Classification.classify(window(server_error_rate="breach"))
     assert infra.verdict is classify.Verdict.INFRASTRUCTURE
     assert infra.severity == "warning"
-    outage = classify.classify(
+    outage = classify.Classification.classify(
         window(availability="breach", server_error_rate="breach")
     )
     assert (
         outage.verdict is classify.Verdict.INFRASTRUCTURE
         and outage.severity == "critical"
     )
-    data = classify.classify(window(feature_missing_increase="breach"))
+    data = classify.Classification.classify(
+        window(feature_missing_increase="breach")
+    )
     assert data.verdict is classify.Verdict.DATA_QUALITY
-    model = classify.classify(window(windowed_loss="breach"))
+    model = classify.Classification.classify(window(windowed_loss="breach"))
     assert model.verdict is classify.Verdict.MODEL_PERFORMANCE
     assert "escalation" in model.response
-    assert classify.classify(window()).verdict is classify.Verdict.NONE
+    assert (
+        classify.Classification.classify(window()).verdict
+        is classify.Verdict.NONE
+    )
 
 
 def test_ambiguous_cases_are_mixed_not_guessed():
-    drifted_and_worse = classify.classify(
+    drifted_and_worse = classify.Classification.classify(
         window(feature_psi_max="breach", windowed_loss="breach")
     )
     assert drifted_and_worse.verdict is classify.Verdict.MIXED
@@ -464,12 +483,12 @@ def test_ambiguous_cases_are_mixed_not_guessed():
         "windowed_loss",
     }
     assert len(drifted_and_worse.categories) == 2
-    errors_and_bad_inputs = classify.classify(
+    errors_and_bad_inputs = classify.Classification.classify(
         window(server_error_rate="breach", invalid_request_rate="breach")
     )
     assert errors_and_bad_inputs.verdict is classify.Verdict.MIXED
     assert errors_and_bad_inputs.severity == "critical"
-    all_three = classify.classify(
+    all_three = classify.Classification.classify(
         window(
             availability="breach",
             feature_missing_increase="breach",
@@ -481,48 +500,48 @@ def test_ambiguous_cases_are_mixed_not_guessed():
 
 
 def test_caveats_say_what_a_verdict_does_not_establish():
-    drift_only = classify.classify(
+    drift_only = classify.Classification.classify(
         window(feature_psi_max="breach", windowed_loss="unseen")
     )
     assert drift_only.verdict is classify.Verdict.DATA_QUALITY
     assert any("drift is not harm" in c for c in drift_only.caveats)
-    blind = classify.classify(
+    blind = classify.Classification.classify(
         window(windowed_loss="breach", feature_psi_max="unseen")
     )
     assert blind.verdict is classify.Verdict.MODEL_PERFORMANCE
     assert any("data cause is not excluded" in c for c in blind.caveats)
-    outage = classify.classify(
+    outage = classify.Classification.classify(
         window(server_error_rate="breach", windowed_loss="unseen")
     )
     assert any("model quality was not observed" in c for c in outage.caveats)
-    clean = classify.classify(window(windowed_loss="breach"))
+    clean = classify.Classification.classify(window(windowed_loss="breach"))
     assert not clean.caveats
 
 
 def test_nothing_judged_is_indeterminate_and_a_partial_view_is_not_healthy():
-    all_unseen = classify.classify(
+    all_unseen = classify.Classification.classify(
         [
             signals.Signal(
-                "x",
-                signals.Category.INFRASTRUCTURE,
-                signals.Status.INSUFFICIENT_DATA,
-                None,
-                1.0,
-                "max",
-                0,
+                name="x",
+                category=signals.Category.INFRASTRUCTURE,
+                status=signals.Status.INSUFFICIENT_DATA,
+                value=None,
+                threshold=1.0,
+                direction="max",
+                samples=0,
             )
         ]
     )
     assert all_unseen.verdict is classify.Verdict.INDETERMINATE
-    partial = classify.classify(window(windowed_loss="unseen"))
+    partial = classify.Classification.classify(window(windowed_loss="unseen"))
     assert partial.verdict is classify.Verdict.NONE
     assert partial.unobserved == ("windowed_loss",)
 
 
 def test_the_notification_carries_trace_version_and_digest():
-    found = classify.classify(window(server_error_rate="breach"))
-    body = classify.notification(
-        found, "inc-1", "v1", "sha256:" + "a" * 64, "t" * 32, STAMP
+    found = classify.Classification.classify(window(server_error_rate="breach"))
+    body = found.notification(
+        "inc-1", "v1", "sha256:" + "a" * 64, "t" * 32, STAMP
     )
     assert body["verdict"] == "infrastructure" and body["trace_id"] == "t" * 32
     assert body["model_version"] == "v1" and body["severity"] == "warning"
@@ -532,7 +551,13 @@ def test_the_notification_carries_trace_version_and_digest():
 # ---- cost --------------------------------------------------------------
 
 
-RATES = cost.Rates(0.000024, 0.0000025, 0.40, 0.12, source="declared in test")
+RATES = cost.Rates(
+    vcpu_second=0.000024,
+    gib_second=0.0000025,
+    per_thousand_requests=0.40,
+    per_gb_egress=0.12,
+    source="declared in test",
+)
 
 
 def test_cost_is_grouped_by_service_and_version_from_declared_rates():
@@ -542,7 +567,7 @@ def test_cost_is_grouped_by_service_and_version_from_declared_rates():
         cost.Usage.allocate("serve", "v1", 1.0, 2.0, 3600),
         cost.Usage.allocate("batch", "v1", 4.0, 8.0, 600),
     ]
-    out = cost.report(usages, RATES)
+    out = RATES.report(usages)
     serve = out["services"]["serve"]
     assert set(serve["versions"]) == {"v1", "v2"}
     v1 = serve["versions"]["v1"]
@@ -560,12 +585,14 @@ def test_cost_is_grouped_by_service_and_version_from_declared_rates():
 
 def test_rates_and_usage_are_validated():
     with pytest.raises(ValueError):
-        cost.Rates(-1.0, 0.0, source="x")
+        cost.Rates(vcpu_second=-1.0, gib_second=0.0, source="x")
     with pytest.raises(ValueError):
-        cost.Rates(1.0, 1.0, source="  ")
+        cost.Rates(vcpu_second=1.0, gib_second=1.0, source="  ")
     with pytest.raises(ValueError):
-        cost.Usage("s", "v", float("nan"), 0.0)
-    assert cost.report([], RATES)["total"] == 0.0
+        cost.Usage(
+            service="s", version="v", vcpu_seconds=float("nan"), gib_seconds=0.0
+        )
+    assert RATES.report([])["total"] == 0.0
 
 
 # ---- the desk: classify, notify, retain, audit -------------------------
@@ -657,15 +684,42 @@ def test_verification_rejects_a_nan_timestamp_and_non_ascii_signatures():
     nan_stamp = "nan"
     forged = {
         notify.TIMESTAMP_HEADER: nan_stamp,
-        notify.SIGNATURE_HEADER: notify.sign("shared-secret", nan_stamp, body),
+        notify.SIGNATURE_HEADER: notify.Signature("shared-secret").sign(
+            nan_stamp, body
+        ),
     }
-    assert not notify.verify("shared-secret", forged, body, 1000.0)
+    assert not notify.Signature("shared-secret").verify(forged, body, 1000.0)
     garbled = {**request.headers, notify.SIGNATURE_HEADER: "sha256=é"}
-    assert not notify.verify("shared-secret", garbled, body, 1000.0)
+    assert not notify.Signature("shared-secret").verify(garbled, body, 1000.0)
 
 
 def test_signing_with_an_empty_secret_is_refused():
     with pytest.raises(ValueError, match="secret"):
-        notify.sign("", "1000.000", b"{}")
+        notify.Signature("")
     with pytest.raises(ValueError, match="secret"):
-        notify.sign(b"", "1000.000", b"{}")
+        notify.Signature(b"")
+
+
+@pytest.mark.parametrize(
+    ("direction", "value", "status"),
+    [
+        ("max", 0.5, signals.Status.OK),
+        ("max", 0.6, signals.Status.BREACHED),
+        ("min", 0.5, signals.Status.OK),
+        ("min", 0.4, signals.Status.BREACHED),
+        ("sideways", 9.0, signals.Status.OK),
+    ],
+)
+def test_a_value_at_its_limit_is_ok_and_past_it_breaches(
+    direction, value, status
+):
+    found = signals.Signal.judge(
+        "probe",
+        signals.Category.INFRASTRUCTURE,
+        value,
+        0.5,
+        direction,
+        10,
+        5,
+    )
+    assert found.status is status

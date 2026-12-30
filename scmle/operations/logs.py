@@ -15,6 +15,7 @@ from collections.abc import Callable
 from collections.abc import Mapping
 import http
 import json
+import logging
 import pathlib
 import re
 import secrets
@@ -24,6 +25,8 @@ from typing import Any
 
 from scmle import durability
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 LEVELS = ("debug", "info", "warning", "error", "critical")
 RESERVED = frozenset(
@@ -48,87 +51,67 @@ TRACEPARENT = re.compile(
 ZERO_TRACE = "0" * 32
 
 
-def traceid() -> str:
-    """A random 128-bit trace id as 32 lowercase hex digits.
+class Trace(str):
+    """A W3C trace id: 32 lowercase hex digits, never all zeros."""
 
-    Returns:
-        A trace id that is not the all-zero invalid id.
-    """
-    while True:
-        found = secrets.token_hex(16)
-        if found != ZERO_TRACE:
-            return found
+    __slots__ = ()
 
+    @classmethod
+    def new(cls) -> "Trace":
+        """A random 128-bit trace id.
 
-def extract(header: str | None) -> str | None:
-    """The trace id of a valid W3C ``traceparent`` header, else None.
+        Returns:
+            A trace id that is not the all-zero invalid id.
+        """
+        while True:
+            found = secrets.token_hex(16)
+            if found != ZERO_TRACE:
+                return cls(found)
 
-    Args:
-        header: The header value, or None.
+    @classmethod
+    def parse(cls, header: str | None) -> "Trace | None":
+        """The trace id of a valid W3C ``traceparent`` header, else None.
 
-    Returns:
-        The 32-digit trace id, or None if the header is absent, malformed or
-        carries the all-zero trace id.
-    """
-    if not header:
-        return None
-    match = TRACEPARENT.match(header.strip())
-    if match is None or match.group("trace") == ZERO_TRACE:
-        return None
-    return match.group("trace")
+        Args:
+            header: The header value, or None.
 
+        Returns:
+            The trace id, or None if the header is absent, malformed or
+            carries the all-zero trace id.
+        """
+        if not header:
+            return None
+        match = TRACEPARENT.match(header.strip())
+        if match is None or match.group("trace") == ZERO_TRACE:
+            logger.debug("ignored a malformed traceparent header")
+            return None
+        return cls(match.group("trace"))
 
-def traceheader(trace_id: str) -> str:
-    """A ``traceparent`` header for ``trace_id`` with a fresh span id.
+    @classmethod
+    def propagate(cls, header: str | None) -> "Trace":
+        """The incoming trace id, or a new one when the header is absent/bad.
 
-    Args:
-        trace_id: A trace id of 32 lowercase hex digits.
+        Args:
+            header: The incoming ``traceparent`` header, or None.
 
-    Returns:
-        The header, with sampling flag set.
+        Returns:
+            The header's trace id if valid, else a new trace id.
+        """
+        return cls.parse(header) or cls.new()
 
-    Raises:
-        ValueError: If `trace_id` is not 32 lowercase hex digits or is all
-            zeros.
-    """
-    if not re.fullmatch(r"[0-9a-f]{32}", trace_id) or trace_id == ZERO_TRACE:
-        raise errors.InputError("trace_id must be 32 lowercase hex digits")
-    return f"00-{trace_id}-{secrets.token_hex(8)}-01"
+    def header(self) -> str:
+        """A ``traceparent`` header for this trace id with a fresh span id.
 
+        Returns:
+            The header, with sampling flag set.
 
-def propagate(header: str | None) -> str:
-    """The incoming trace id, or a new one when the header is absent/bad.
-
-    Args:
-        header: The incoming ``traceparent`` header, or None.
-
-    Returns:
-        The header's trace id if valid, else a new trace id.
-    """
-    return extract(header) or traceid()
-
-
-def scrub(value: Any) -> Any:
-    """Replaces values under credential-like names, recursively.
-
-    Args:
-        value: A value, possibly a nested mapping, list or tuple.
-
-    Returns:
-        The structure with the values of credential-like keys replaced by a
-        redaction marker. Mappings become dicts with string keys and tuples
-        become lists; other values, including sets, are returned unchanged.
-    """
-    if isinstance(value, Mapping):
-        return {
-            str(key): (
-                REDACTED if SECRET_NAME.search(str(key)) else scrub(item)
-            )
-            for key, item in value.items()
-        }
-    if isinstance(value, list | tuple):
-        return [scrub(item) for item in value]
-    return value
+        Raises:
+            ValueError: If the id is not 32 lowercase hex digits or is all
+                zeros.
+        """
+        if not re.fullmatch(r"[0-9a-f]{32}", self) or self == ZERO_TRACE:
+            raise errors.InputError("trace_id must be 32 lowercase hex digits")
+        return f"00-{self}-{secrets.token_hex(8)}-01"
 
 
 class Journal:
@@ -167,6 +150,31 @@ class Journal:
         self.clock = clock
         self.lock = threading.Lock()
 
+    def scrub(self, value: Any) -> Any:
+        """Replaces values under credential-like names, recursively.
+
+        Args:
+            value: A value, possibly a nested mapping, list or tuple.
+
+        Returns:
+            The structure with the values of credential-like keys replaced
+            by a redaction marker. Mappings become dicts with string keys
+            and tuples become lists; other values, including sets, are
+            returned unchanged.
+        """
+        if isinstance(value, Mapping):
+            return {
+                str(key): (
+                    REDACTED
+                    if SECRET_NAME.search(str(key))
+                    else self.scrub(item)
+                )
+                for key, item in value.items()
+            }
+        if isinstance(value, list | tuple):
+            return [self.scrub(item) for item in value]
+        return value
+
     def emit(
         self,
         level: str,
@@ -198,10 +206,10 @@ class Journal:
             "level": level,
             "message": message,
             "service": self.service,
-            "trace_id": trace_id or traceid(),
+            "trace_id": trace_id or Trace.new(),
             "model_version": self.version,
             "artifact_digest": self.digest,
-            **scrub(fields),
+            **self.scrub(fields),
         }
         line = json.dumps(record, sort_keys=True, default=str)
         with self.lock:
