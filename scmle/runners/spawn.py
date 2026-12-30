@@ -37,7 +37,7 @@ GRACE = 10.0
 # same cut the inline runner applies to an exception's text.
 TAIL = 300
 ENTRYPOINT = ("-m", "scmle.runners.entrypoint")
-DEFAULT_WORKLOAD = "scmle.runners.project:project"
+WORKLOAD = "scmle.runners.project:project"
 # The directory holding this `scmle` package: spawn.py sits in scmle/runners,
 # two levels below it.
 SOURCE = pathlib.Path(__file__).resolve().parents[2]
@@ -81,7 +81,7 @@ class Process(base.Runner):
         store: objectstore.Depot,
         *,
         identity: str,
-        workload: str = DEFAULT_WORKLOAD,
+        workload: str = WORKLOAD,
         grace: float = GRACE,
         directory: str | pathlib.Path | None = None,
         **options: Any,
@@ -264,6 +264,7 @@ class Process(base.Runner):
             )
         except OSError as error:
             log.close()
+            logger.debug("refused to start %s: %s", name, error)
             raise errors.ConfigError(
                 f"cannot start {command[0]}: {error}"
             ) from error
@@ -484,6 +485,7 @@ class Container(Process):
                 check=False,
             )
         except OSError as error:
+            logger.debug("refused to run %s: %s", self.client, error)
             raise errors.ConfigError(
                 f"cannot start {self.client}: {error}"
             ) from error

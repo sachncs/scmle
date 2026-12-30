@@ -1,5 +1,6 @@
 """The process and container runners: a real child process per attempt."""
 
+import argparse
 import json
 import pathlib
 import signal
@@ -180,6 +181,53 @@ def test_the_process_runner_needs_a_store_the_job_can_open(tmp_path):
     )
     with pytest.raises(errors.ConfigError, match="cannot start"):
         runner.submit(job("nodocker-1"), 1)
+
+
+def test_the_runner_refuses_a_negative_grace_and_an_empty_image(tmp_path):
+    with pytest.raises(errors.ConfigError, match="grace not negative"):
+        spawn.Process(
+            objectstore.Disk(tmp_path / "s"), identity=SERVE, grace=-1
+        )
+    with pytest.raises(errors.ConfigError, match="needs an image"):
+        spawn.Container(
+            objectstore.Disk(tmp_path / "s"), identity=SERVE, image="  "
+        )
+
+
+def test_the_runner_kinds_and_their_command_line_options():
+    assert spawn.Process.kinds() == {
+        "process": spawn.Process,
+        "container": spawn.Container,
+    }
+    assert spawn.Container.kinds() == {"container": spawn.Container}
+    options = argparse.Namespace(image="scmle:1")
+    assert spawn.Process.extras(options) == {}
+    assert spawn.Container.extras(options) == {"image": "scmle:1"}
+
+
+def test_an_out_of_memory_kill_is_a_final_failure(tmp_path):
+    client = tmp_path / "docker"
+    client.write_text(
+        "#!/bin/sh\n"
+        'case "$1" in\n'
+        '  run) echo "Killed"; exit 137;;\n'
+        "  inspect) echo true;;\n"
+        "esac\n"
+    )
+    client.chmod(0o755)
+    store = objectstore.Disk(tmp_path / "s")
+    runner = spawn.Container(
+        store, identity=SERVE, image="scmle:1", client=str(client)
+    )
+    ticket = runner.submit(job("oom-1"), 1)
+    deadline = time.monotonic() + 30
+    status = runner.poll(ticket)
+    while status.state is base.State.RUNNING and time.monotonic() < deadline:
+        time.sleep(0.02)
+        status = runner.poll(ticket)
+    assert status.state is base.State.FAILED
+    assert status.reason == "out of memory (exit 137)"
+    assert store.get("runs/oom-1/logs/1.txt")[0] == b"Killed\n"
 
 
 def test_the_container_command_is_hardened_and_carries_no_values(tmp_path):

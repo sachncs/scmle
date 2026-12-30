@@ -164,13 +164,13 @@ class Entrypoint:
         AttributeError.
 
         Returns:
-            The workload (`spawn.DEFAULT_WORKLOAD` when the variable is
+            The workload (`spawn.WORKLOAD` when the variable is
             unset).
 
         Raises:
             ConfigError: If the name has no `:`.
         """
-        name = self.environ.get("SCMLE_WORKLOAD", spawn.DEFAULT_WORKLOAD)
+        name = self.environ.get("SCMLE_WORKLOAD", spawn.WORKLOAD)
         module, separator, function = name.partition(":")
         if not separator:
             logger.debug("refused workload name without a colon")

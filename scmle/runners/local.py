@@ -255,7 +255,7 @@ class Command:
         parser.add_argument(
             "--image", default="", help="for --runner container"
         )
-        parser.add_argument("--workload", default=spawn.DEFAULT_WORKLOAD)
+        parser.add_argument("--workload", default=spawn.WORKLOAD)
         parser.add_argument("--poll", type=float, default=1.0, help="seconds")
         parser.add_argument(
             "--put", action="append", default=[], help="KEY=PATH, stored first"
