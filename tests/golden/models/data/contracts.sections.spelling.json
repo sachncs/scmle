@@ -38,7 +38,6 @@
    "propensity": null,
    "query": null,
    "reference": null,
-   "sensitive": [],
    "target": "y",
    "targets": [],
    "temporal": false,
@@ -71,6 +70,9 @@
   }
  },
  "vocabularies": {
+  "assurance": {
+   "vocabulary": {}
+  },
   "config": {
    "vocabulary": {
     "charter_path": "charter",
@@ -106,7 +108,6 @@
     "query_column": "query",
     "reference_uri": "reference",
     "seasonal_period": "period",
-    "sensitive_columns": "sensitive",
     "text_encoding": "encoding",
     "time_as_feature": "temporal",
     "time_column": "time",
@@ -124,11 +125,7 @@
    }
   },
   "fairness": {
-   "vocabulary": {
-    "max_accuracy_cost": "cost",
-    "min_reduction": "reduction",
-    "trigger_gap": "trigger"
-   }
+   "vocabulary": {}
   },
   "models": {
    "vocabulary": {

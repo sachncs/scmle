@@ -7,6 +7,7 @@ import pydantic
 import pytest
 
 from scmle.contracts.tasks import config
+from scmle.contracts.tasks import equity
 from scmle.contracts.tasks import graph
 from scmle.contracts.tasks import sections
 
@@ -196,8 +197,14 @@ def test_section_defaults_are_the_documented_values():
     )
     assert sections.Stacking().size == 3
     assert sections.Threshold().miss == 1.0
-    parity = sections.Parity()
-    assert (parity.trigger, parity.reduction) == (0.05, 0.5)
+    fair = equity.Fairness()
+    assert (fair.parity, fair.opportunity, fair.impact, fair.power) == (
+        0.10,
+        0.10,
+        0.80,
+        0.80,
+    )
+    assert fair.mitigation is None
     assert sections.Problem().criteria == {}
     assert "smote" in sections.Strategies().names
     assert sections.Dataset(uri="u", target="y").modality == "tabular"
@@ -214,8 +221,9 @@ def test_section_defaults_are_the_documented_values():
         (sections.Dataset, {"uri": "u", "target": "y", "horizon": 0}),
         (sections.Dataset, {"uri": "u", "target": "y", "period": 1}),
         (sections.Dataset, {"uri": "u", "target": "y", "memory": 0}),
-        (sections.Parity, {"trigger": 1.0}),
-        (sections.Parity, {"reduction": 0.0}),
+        (equity.Fairness, {"parity": 1.0}),
+        (equity.Fairness, {"impact": 0.0}),
+        (equity.Fairness, {"power": 1.0}),
     ],
 )
 def test_sections_refuse_values_outside_their_bounds(kind, values):
@@ -227,7 +235,7 @@ def test_sections_accept_values_on_their_bounds():
     assert sections.Validation(folds=2).folds == 2
     assert sections.Search(eta=2, discard=0.0).eta == 2
     assert sections.Selection(headroom=1.0)
-    assert sections.Parity(reduction=1.0).reduction == 1.0
+    assert equity.Fairness(impact=1.0).impact == 1.0
     assert sections.Dataset(uri="u", target="y", period=2)
 
 
@@ -243,7 +251,7 @@ def test_a_dataset_dumps_single_words():
 
 
 def test_config_constants_are_the_documented_values():
-    assert config.CONFIG_VERSION == 1
+    assert config.CONFIG_VERSION == 2
     assert config.FAST_BUDGET_SECONDS == 300
     assert config.FAST_SEARCH_MODELS == 1
     assert config.FAST_SEARCH_CONFIGS == 3
@@ -254,7 +262,7 @@ def test_config_constants_are_the_documented_values():
 
 def test_a_minimal_config_has_its_defaults():
     made = make()
-    assert made.version == 1
+    assert made.version == 2
     assert made.task == "auto"
     assert made.leakage == "warn"
     assert made.ledger == "e-lond"
@@ -413,23 +421,15 @@ def test_a_forecast_expands_into_targets_and_features():
         (
             "auto",
             {
-                "data": {"weight": "w", "sensitive": ["s"]},
-                "fairness": {"mitigation": "reweighing"},
+                "data": {"weight": "w"},
+                "fairness": {"mitigation": "Reweighing", "sensitive": ["s"]},
             },
             "cannot be combined with data.weight",
         ),
         (
             "auto",
-            {"fairness": {"mitigation": "group_thresholds"}},
-            "needs a column listed in data.sensitive",
-        ),
-        (
-            "auto",
-            {
-                "data": {"sensitive": ["s"]},
-                "fairness": {"mitigation": "group_thresholds", "column": "z"},
-            },
-            "needs a column listed",
+            {"fairness": {"mitigation": "Reweighing"}},
+            "needs a column in fairness.sensitive",
         ),
         (
             "forecast",
@@ -467,7 +467,7 @@ def test_a_forecast_expands_into_targets_and_features():
         ),
         (
             "auto",
-            {"data": {"sensitive": ["y"]}},
+            {"fairness": {"sensitive": ["y"]}},
             "cannot be a sensitive",
         ),
         (
@@ -506,8 +506,8 @@ def test_consistent_special_tasks_are_accepted():
         "ranking", data={"query": "q"}, validation={"strategy": "group"}
     )
     assert make(
-        data={"sensitive": ["s"], "weight": "fairness_weight"},
-        fairness={"mitigation": "reweighing"},
+        data={"weight": "fairness_weight"},
+        fairness={"mitigation": "Reweighing", "sensitive": ["s"]},
     )
     assert make(data={"memory": 1.0, "training": "stream"})
     assert make(data={"time": "t"}, validation={"embargo": 3})

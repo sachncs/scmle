@@ -11,6 +11,7 @@ import support
 
 import scmle.artifacts.bundle
 from scmle.contracts import errors
+from scmle.contracts import tasks
 
 
 def read_kinds(run_dir):
@@ -378,13 +379,14 @@ def test_reliability_checks_run_and_reach_the_report(binary_frame, tmp_path):
         binary_frame, "y", budget=300, directory=tmp_path
     ).run()
 
-    assert {"slice_performance", "robustness", "adversarial_validation"} <= set(
-        result.diagnostics
-    )
-    assert result.diagnostics["adversarial_validation"]["available"] is True
+    assert "slice_performance" in result.diagnostics
+    stored = result.directory / "diagnostics"
+    # The holistic probes replace the old robustness and adversarial
+    # validation reports: I6 corruption and I1 domain drift.
+    for name in ("corruption_severity", "drift_domain", "assessment"):
+        assert (stored / f"{name}.json").exists()
     page = (result.directory / "report.html").read_text()
     assert "Reliability checks" in page and "Fit health" in page
-    assert "Development versus test rows" in page
 
 
 def test_regression_bundles_return_calibrated_intervals(tmp_path):
@@ -569,22 +571,20 @@ def test_free_text_is_encoded_and_scored_from_raw_strings(tmp_path):
     assert list(result.bundle.predict(fresh)) == [1, 0]
 
 
-def test_the_fairness_report_names_the_sensitive_columns_and_reaches_the_report(
-    binary_frame, tmp_path
-):
+def test_the_fairness_probes_read_the_sensitive_columns(binary_frame, tmp_path):
     result = support.make_project(
         binary_frame,
         "y",
         budget=300,
         directory=tmp_path,
-        sensitive=["c"],
+        fairness=tasks.Fairness(sensitive=["c"]),
     ).run()
 
-    report = result.diagnostics["fairness"]
-    assert report["available"] is True and "c" in report["columns"]
-    groups = set(report["columns"]["c"]["groups"])
-    assert groups and groups <= {"x", "y", "z"}
-    assert (result.directory / "diagnostics" / "fairness.json").exists()
+    assert "fairness" not in result.diagnostics
+    stored = result.directory / "diagnostics"
+    parity = json.loads((stored / "fairness_parity.json").read_text())
+    assert parity["ids"] == ["C1"]
+    assert parity["reason"] != "sensitive not declared"
 
 
 def test_bundles_flag_rows_unlike_the_training_data_and_keep_the_detector(

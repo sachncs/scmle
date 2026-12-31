@@ -2,6 +2,7 @@
 
 import argparse
 from collections.abc import Mapping
+from collections.abc import Sequence
 import logging
 import pathlib
 from typing import Any
@@ -50,14 +51,36 @@ class Options:
             "--sensitive",
             nargs="*",
             default=[],
-            help="columns whose groups the fairness report compares",
+            help="columns whose groups the fairness audit compares",
+        )
+        self.parser.add_argument(
+            "--privileged",
+            nargs="*",
+            default=[],
+            metavar="COLUMN=VALUE",
+            help="a value of a sensitive column's privileged group "
+            "(repeat for more values; default: its majority group)",
         )
         self.parser.add_argument(
             "--mitigation",
-            choices=["none", "reweighing", "group_thresholds"],
-            default="none",
-            help="close the gap of the first sensitive column: `reweighing` "
-            "(binary, multiclass, regression) or `group_thresholds` (binary)",
+            default=None,
+            metavar="NAME",
+            help="the AIF360 mitigation to apply, by class name "
+            "(for example Reweighing)",
+        )
+        self.parser.add_argument(
+            "--extended",
+            nargs="*",
+            default=[],
+            metavar="GROUP=SECONDS",
+            help="opt into a costly assurance group with its time budget",
+        )
+        self.parser.add_argument(
+            "--optout",
+            nargs="*",
+            default=[],
+            metavar="GATE=REASON",
+            help="opt out of a release gate, giving the recorded reason",
         )
         self.parser.add_argument(
             "--delay",
@@ -239,30 +262,65 @@ class Builder(command.Command):
             pair.split("=", 1)[0]: int(pair.split("=", 1)[1]) for pair in pairs
         }
 
-    @staticmethod
-    def declarations(args: argparse.Namespace) -> Mapping[str, Any]:
-        """Reads the fairness mitigation and the `--estimation` file.
+    @classmethod
+    def declarations(cls, args: argparse.Namespace) -> Mapping[str, Any]:
+        """Reads the fairness and assurance flags and the `--estimation` file.
 
         Args:
             args: The parsed command-line arguments.
 
         Returns:
-            `fairness` when a mitigation is requested, and `estimand` and
-            `estimation_policy` when a declaration file is given.
+            `fairness` and `assurance` sections built from their flags, and
+            `estimand` and `policy` when a declaration file is given.
+
+        Raises:
+            InputError: If a `COLUMN=VALUE`, `GROUP=SECONDS` or
+                `GATE=REASON` item has no `=`.
         """
-        fairness = (
-            {}
-            if args.mitigation == "none"
-            else {"fairness": tasks.Parity(mitigation=args.mitigation)}
-        )
+        privileged: dict[str, list[str]] = {}
+        for column, value in cls.pairs(args.privileged, "--privileged"):
+            privileged.setdefault(column, []).append(value)
+        found: dict[str, Any] = {
+            "fairness": tasks.Fairness(
+                sensitive=args.sensitive,
+                privileged=privileged,
+                mitigation=args.mitigation,
+            ),
+            "assurance": tasks.Assurance(
+                extended=dict(cls.pairs(args.extended, "--extended")),
+                optout=dict(cls.pairs(args.optout, "--optout")),
+            ),
+        }
         if args.estimation is None:
-            return fairness
+            return found
         declared = estimation.Declaration.load(args.estimation)
         return {
-            **fairness,
+            **found,
             "estimand": declared.estimand,
             "policy": declared.policy,
         }
+
+    @staticmethod
+    def pairs(items: Sequence[str], flag: str) -> list[tuple[str, str]]:
+        """Splits `NAME=VALUE` command-line items at their first `=`.
+
+        Args:
+            items: The items given to the flag.
+            flag: The flag, named in the refusal.
+
+        Returns:
+            One (name, value) pair per item, in order.
+
+        Raises:
+            InputError: If an item has no `=`.
+        """
+        loose = [item for item in items if "=" not in item]
+        if loose:
+            logger.debug("refused %s items without '='", flag)
+            raise errors.InputError(f"{flag} takes NAME=VALUE items")
+        return [
+            (item.partition("=")[0], item.partition("=")[2]) for item in items
+        ]
 
     def scaffold(self, args: argparse.Namespace) -> project.Project:
         """Creates the project described by the arguments.
@@ -303,7 +361,6 @@ class Builder(command.Command):
             folds=args.folds,
             holdout=args.test,
             rows=args.embargo,
-            sensitive=args.sensitive,
             constraints=self.parse(args.monotonic),
             span=args.rolling_horizon,
             window=args.rolling_window,

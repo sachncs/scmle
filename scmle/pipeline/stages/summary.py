@@ -1,20 +1,28 @@
 """The test scores, diagnostics and evaluation record of the final model."""
 
 from collections.abc import Callable
+from collections.abc import Mapping
 import dataclasses
 import logging
+import math
 from typing import Any
 from typing import cast
+from typing import Self
 
 import numpy
 import pandas
 
+from scmle.contracts import errors
 from scmle.contracts import experiments
 from scmle.contracts import records
 from scmle.contracts import tasks
 from scmle.evaluation import confidence
 from scmle.evaluation import criteria
 from scmle.evaluation import diagnostics
+from scmle.evaluation.holistic import assessment
+from scmle.evaluation.holistic import verdict
+import scmle.evaluation.holistic.assessment
+import scmle.explainability.suite
 from scmle.pipeline import engine
 from scmle.pipeline import products
 from scmle.pipeline import suite
@@ -41,6 +49,30 @@ STALL_SECONDS = 0.65
 
 MATRIX = 2
 """Dimensions of a prediction array with one column per target."""
+
+FLOOR = math.ulp(0.0)
+"""Allowance the holistic suite gets when none of its share is left.
+Derivation: `Assessment.conduct` refuses a non-positive allowance; the
+smallest positive float, added to the clock, leaves the phase deadline at
+the clock's reading, so no probe starts and each reads `skipped` with its
+`budget:` reason instead of being left out (decision L6)."""
+
+PROBABILISTIC = frozenset({tasks.Task.BINARY, tasks.Task.MULTICLASS})
+"""Tasks whose bundle serves class probabilities when the model has
+`predict_proba`, the release fact `served` of the calibration gate (J1)."""
+
+PUBLISHED = True
+"""The release fact `published` of the explanation gate (H1, H7).
+Derivation: packaging writes the explanation evidence of every run under
+`explanations/` (`documentation.Documentation.explain`), so explanations
+are published with each release."""
+
+SHAPLEY = "shapley"
+"""The H0 probe's name (`sanity.Shapley.name`), paired with permutation
+importance in `scmle.explainability.suite.Attribution`."""
+
+PERMUTATION = "permutation_importance"
+"""The permutation importance report (`importance.Importance.name`)."""
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -163,11 +195,171 @@ class Served(suite.Suite):
             return diagnostics.Diagnostic.skipped(str(error))
 
 
-class Summary(reporting.Reporting):
-    """The test scores, diagnostic reports and evaluation record.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Audit(examination.Part):
+    """The holistic assessment of the final model on the test rows.
 
-    Part of `Assessment`, which inherits these methods unchanged;
-    abstract, never run on its own.
+    The release, card and report stages read it from the board
+    (`board.get(Audit)`). Its probes run in this process under
+    cooperative deadlines (`assessment.Session`), after the report
+    diagnostics.
+
+    Attributes:
+        assessment: The verdicts, coverage matrix, multiplicity review and
+            default gate rulings; None before the test rows are opened.
+        attribution: The SHAP (H0) and permutation top-10 rankings side by
+            side; None before the test rows are opened.
+    """
+
+    assessment: scmle.evaluation.holistic.assessment.Assessment | None = None
+    attribution: scmle.explainability.suite.Attribution | None = None
+
+    @classmethod
+    def conduct(
+        cls,
+        board: engine.Board,
+        inputs: diagnostics.Input,
+        reports: Mapping[str, records.Layout],
+    ) -> Self:
+        """Runs the holistic suite and writes what it found.
+
+        The default suite gets `allowance`; each opt-in group declared
+        under `assurance.extended` spends its own budget. The gate
+        variables are `assurance.gates` with the release facts (`facts`),
+        and `assurance.optout` waives gates.
+
+        Args:
+            board: The run's board, holding the config and the journal.
+            inputs: The fitted model and the evaluation data, the
+                development rows and labels and the sensitive columns.
+            reports: The report diagnostics already written, by name.
+
+        Returns:
+            The assessment and the attribution rankings.
+        """
+        spec = board.services.spec.assurance
+        found = assessment.Assessment.conduct(
+            inputs,
+            allowance=max(cls.allowance(board), FLOOR),
+            lineup=assessment.Lineup.choose(spec.extended.chosen()),
+            variables={**spec.gates.model_dump(), **cls.facts(inputs)},
+            waivers=spec.optout,
+        )
+        built = cls(
+            assessment=found,
+            attribution=scmle.explainability.suite.Attribution.pair(
+                found.layouts().get(SHAPLEY), reports.get(PERMUTATION)
+            ),
+        )
+        built.write(board, reports)
+        return built
+
+    @staticmethod
+    def allowance(board: engine.Board) -> float:
+        """Seconds the default holistic suite may spend from now.
+
+        Args:
+            board: The run's board, holding the budget and the governor.
+
+        Returns:
+            `assurance.budget` of the run's time budget, capped by the time
+            left before the run's end once the packaging reserve is kept;
+            never negative.
+        """
+        services = board.services
+        share = services.spec.assurance.budget * services.spec.resources.budget
+        left = (
+            services.governor.left("finish") - cost.Schedule(board=board).hold()
+        )
+        return max(min(share, left), 0.0)
+
+    @staticmethod
+    def facts(inputs: diagnostics.Input) -> records.Layout:
+        """The release facts the default gates read beside their variables.
+
+        Args:
+            inputs: The fitted model and its task.
+
+        Returns:
+            `served` (class probabilities are served), `published`
+            (`PUBLISHED`) and `claimed` (None: the pipeline trains no
+            differentially private model, so no epsilon is advertised).
+        """
+        return {
+            "served": inputs.task in PROBABILISTIC
+            and hasattr(inputs.estimator, "predict_proba"),
+            "published": PUBLISHED,
+            "claimed": None,
+        }
+
+    def write(
+        self, board: engine.Board, reports: Mapping[str, records.Layout]
+    ) -> None:
+        """Writes each probe's verdict, the assessment and the rankings.
+
+        Each probe goes to `diagnostics/<name>.json`, the whole assessment
+        to `diagnostics/assessment.json` and the rankings to
+        `diagnostics/attribution.json`. A probe the budget skipped or cut
+        short is recorded with `forgo`.
+
+        Args:
+            board: The run's board, holding the journal.
+            reports: The report diagnostics already written, by name.
+
+        Raises:
+            ConfigError: When a probe shares its name with a report or with
+                the assessment's own files, so one file would overwrite
+                another.
+        """
+        found = products.Product.require(self.assessment, "assessment")
+        ranked = products.Product.require(self.attribution, "attribution")
+        layouts = found.layouts()
+        clashes = sorted(
+            set(layouts) & (set(reports) | {"assessment", "attribution"})
+        )
+        if clashes:
+            logger.error("probes named like report files: %s", clashes)
+            raise errors.ConfigError(
+                f"probes {clashes} share a diagnostics file with a report"
+            )
+        for name, layout in layouts.items():
+            board.journal.write(f"diagnostics/{name}.json", layout)
+            status = found.verdicts[name].status
+            reason = found.verdicts[name].reason
+            if status is verdict.Status.TRUNCATED or (
+                status is verdict.Status.SKIPPED
+                and reason.startswith("budget:")
+            ):
+                board.journal.forgo(f"probe {name} ({status.value})", reason)
+        board.journal.write("diagnostics/assessment.json", found.encode())
+        board.journal.write("diagnostics/attribution.json", ranked.encode())
+
+    def summary(self) -> object:
+        """The encoded assessment and rankings, its duration left out.
+
+        Returns:
+            `assessment` and `attribution` as their JSON mappings.
+        """
+        found = None
+        if self.assessment is not None:
+            found = {
+                key: value
+                for key, value in self.assessment.encode().items()
+                if key != "elapsed"
+            }
+        return {
+            "assessment": found,
+            "attribution": None
+            if self.attribution is None
+            else self.attribution.encode(),
+        }
+
+
+class Inspection(reporting.Reporting):
+    """The report diagnostics and the holistic suite on the test rows.
+
+    Part of `Assessment` through `Summary`, which inherits these methods
+    unchanged; abstract, never run on its own.
     """
 
     @staticmethod
@@ -194,6 +386,136 @@ class Summary(reporting.Reporting):
         if predicted.ndim == MATRIX:
             predicted = predicted[:, 0]  # The primary target stands for all.
         return pandas.Series(predicted, name="prediction")
+
+    def examine(
+        self,
+        board: engine.Board,
+        pipeline: Any,
+        features: pandas.DataFrame,
+        target: pandas.Series,
+    ) -> examination.Readings:
+        """Runs the report diagnostics on the test rows and writes them.
+
+        Each diagnostic runs under a hard deadline (`Served.sweep`); one cut
+        off there, or skipped for time, is recorded with `forgo`. The suite
+        ends early enough to leave the holistic suite its allowance
+        (`Audit.allowance`), which `audit` spends next.
+
+        Args:
+            board: The run's board.
+            pipeline: The final pipeline.
+            features: The test features.
+            target: The test labels.
+
+        Returns:
+            The model's reference scores on the test rows and the
+            diagnostic reports.
+        """
+        task = board.get(profiling.Partition).task
+        governor = board.services.governor
+        reports = Served.sweep(
+            self.inputs(board, pipeline, features, target),
+            suite.Suite.lineup(
+                total=cost.Schedule(board=board).ration(),
+                deadline=governor.until("finish")
+                - cost.Schedule(board=board).hold()
+                - Audit.allowance(board),
+            ),
+            board.services.spec.resources,
+            # The journal is looked up only when a note is recorded.
+            lambda work, reason: board.journal.forgo(work, reason),  # noqa: PLW0108
+        )
+        for name, body in reports.items():
+            board.journal.write(f"diagnostics/{name}.json", body)
+            if body.get("skipped") is True:
+                board.journal.forgo(
+                    f"diagnostic {name}", body.get("reason", "")
+                )
+            elif body.get("truncated"):
+                board.journal.forgo(
+                    f"diagnostic {name} (cut short)",
+                    str(body.get("reason", "")),
+                )
+        return examination.Readings(
+            scores=self.anchor(pipeline, features, task),
+            diagnostics=reports,
+        )
+
+    def audit(
+        self,
+        board: engine.Board,
+        pipeline: Any,
+        rows: tuple[pandas.DataFrame, pandas.Series],
+        readings: examination.Readings,
+    ) -> Audit:
+        """Runs the holistic suite on the test rows (research section 3.1).
+
+        Args:
+            board: The run's board.
+            pipeline: The final pipeline.
+            rows: The test features and labels.
+            readings: The report diagnostics `examine` wrote.
+
+        Returns:
+            The holistic assessment and the attribution rankings.
+        """
+        return Audit.conduct(
+            board, self.inputs(board, pipeline, *rows), readings.diagnostics
+        )
+
+    @staticmethod
+    def inputs(
+        board: engine.Board,
+        pipeline: Any,
+        features: pandas.DataFrame,
+        target: pandas.Series,
+    ) -> diagnostics.Input:
+        """What the report diagnostics and the holistic probes look at.
+
+        Args:
+            board: The run's board.
+            pipeline: The final pipeline.
+            features: The test features.
+            target: The test labels.
+
+        Returns:
+            The test rows with the development rows and their labels (for
+            the drift and membership probes), the entity groups when
+            resampling must draw whole groups, and the declared sensitive
+            columns.
+        """
+        partition = board.get(profiling.Partition)
+        split = partition.split
+        data = board.services.spec.data
+        custody = board.find(exploration.Custody)
+        clustered = custody is not None and custody.column is not None
+        return diagnostics.Input(
+            estimator=pipeline,
+            features=features,
+            target=target,
+            task=partition.task,
+            metric=partition.metric,
+            plan=partition.profile.plan,
+            seed=board.services.spec.validation.seed,
+            groups=(
+                features[data.group]
+                if (split.manifest.strategy == "group" or clustered)
+                and data.group
+                else None
+            ),
+            temporal=split.manifest.strategy == "temporal",
+            reference=split.features,
+            labels=split.target,
+            sensitive=tuple(board.services.spec.fairness.sensitive),
+        )
+
+
+class Summary(Inspection):
+    """The test scores, diagnostic reports and evaluation record.
+
+    Part of `Assessment`, which inherits these methods unchanged;
+    abstract, never run on its own.
+    """
 
     def measure(
         self,
@@ -231,78 +553,6 @@ class Summary(reporting.Reporting):
         )
         return scores
 
-    def examine(
-        self,
-        board: engine.Board,
-        pipeline: Any,
-        features: pandas.DataFrame,
-        target: pandas.Series,
-    ) -> examination.Readings:
-        """Runs the diagnostic suite on the test rows and writes its reports.
-
-        Each diagnostic runs under a hard deadline (`Served.sweep`); one cut
-        off there, or skipped for time, is recorded with `forgo`.
-
-        Args:
-            board: The run's board.
-            pipeline: The final pipeline.
-            features: The test features.
-            target: The test labels.
-
-        Returns:
-            The model's reference scores on the test rows and the
-            diagnostic reports.
-        """
-        partition = board.get(profiling.Partition)
-        split, task = partition.split, partition.task
-        data = board.services.spec.data
-        custody = board.find(exploration.Custody)
-        clustered = custody is not None and custody.column is not None
-        governor = board.services.governor
-        reports = Served.sweep(
-            diagnostics.Input(
-                estimator=pipeline,
-                features=features,
-                target=target,
-                task=task,
-                metric=partition.metric,
-                plan=partition.profile.plan,
-                seed=board.services.spec.validation.seed,
-                groups=(
-                    features[data.group]
-                    if (split.manifest.strategy == "group" or clustered)
-                    and data.group
-                    else None
-                ),
-                temporal=split.manifest.strategy == "temporal",
-                reference=split.features,
-                sensitive=tuple(data.sensitive),
-            ),
-            suite.Suite.lineup(
-                total=cost.Schedule(board=board).ration(),
-                deadline=governor.until("finish")
-                - cost.Schedule(board=board).hold(),
-            ),
-            board.services.spec.resources,
-            # The journal is looked up only when a note is recorded.
-            lambda work, reason: board.journal.forgo(work, reason),  # noqa: PLW0108
-        )
-        for name, body in reports.items():
-            board.journal.write(f"diagnostics/{name}.json", body)
-            if body.get("skipped") is True:
-                board.journal.forgo(
-                    f"diagnostic {name}", body.get("reason", "")
-                )
-            elif body.get("truncated"):
-                board.journal.forgo(
-                    f"diagnostic {name} (cut short)",
-                    str(body.get("reason", "")),
-                )
-        return examination.Readings(
-            scores=self.anchor(pipeline, features, task),
-            diagnostics=reports,
-        )
-
     def document(
         self,
         board: engine.Board,
@@ -320,7 +570,7 @@ class Summary(reporting.Reporting):
             rows: The test features and labels.
             scores: The test metrics.
             judged: The final fit's self-training judgement and the
-                group-threshold remedy.
+                AIF360 mitigation's judgement.
             verdict: The decision threshold (`decision`) and its net benefit
                 (`net_benefit`).
 

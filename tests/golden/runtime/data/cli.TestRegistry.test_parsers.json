@@ -3337,7 +3337,7 @@
        "const": null,
        "default": [],
        "dest": "sensitive",
-       "help": "columns whose groups the fairness report compares",
+       "help": "columns whose groups the fairness audit compares",
        "kind": "_StoreAction",
        "metavar": null,
        "nargs": "*",
@@ -3348,20 +3348,61 @@
        "type": null
       },
       {
-       "choices": [
-        "none",
-        "reweighing",
-        "group_thresholds"
-       ],
+       "choices": null,
        "const": null,
-       "default": "none",
-       "dest": "mitigation",
-       "help": "close the gap of the first sensitive column: `reweighing` (binary, multiclass, regression) or `group_thresholds` (binary)",
+       "default": [],
+       "dest": "privileged",
+       "help": "a value of a sensitive column's privileged group (repeat for more values; default: its majority group)",
        "kind": "_StoreAction",
-       "metavar": null,
+       "metavar": "COLUMN=VALUE",
+       "nargs": "*",
+       "options": [
+        "--privileged"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "mitigation",
+       "help": "the AIF360 mitigation to apply, by class name (for example Reweighing)",
+       "kind": "_StoreAction",
+       "metavar": "NAME",
        "nargs": null,
        "options": [
         "--mitigation"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "extended",
+       "help": "opt into a costly assurance group with its time budget",
+       "kind": "_StoreAction",
+       "metavar": "GROUP=SECONDS",
+       "nargs": "*",
+       "options": [
+        "--extended"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "optout",
+       "help": "opt out of a release gate, giving the recorded reason",
+       "kind": "_StoreAction",
+       "metavar": "GATE=REASON",
+       "nargs": "*",
+       "options": [
+        "--optout"
        ],
        "required": false,
        "type": null
@@ -4413,7 +4454,7 @@
        "const": null,
        "default": [],
        "dest": "sensitive",
-       "help": "columns whose groups the fairness report compares",
+       "help": "columns whose groups the fairness audit compares",
        "kind": "_StoreAction",
        "metavar": null,
        "nargs": "*",
@@ -4424,20 +4465,61 @@
        "type": null
       },
       {
-       "choices": [
-        "none",
-        "reweighing",
-        "group_thresholds"
-       ],
+       "choices": null,
        "const": null,
-       "default": "none",
-       "dest": "mitigation",
-       "help": "close the gap of the first sensitive column: `reweighing` (binary, multiclass, regression) or `group_thresholds` (binary)",
+       "default": [],
+       "dest": "privileged",
+       "help": "a value of a sensitive column's privileged group (repeat for more values; default: its majority group)",
        "kind": "_StoreAction",
-       "metavar": null,
+       "metavar": "COLUMN=VALUE",
+       "nargs": "*",
+       "options": [
+        "--privileged"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "mitigation",
+       "help": "the AIF360 mitigation to apply, by class name (for example Reweighing)",
+       "kind": "_StoreAction",
+       "metavar": "NAME",
        "nargs": null,
        "options": [
         "--mitigation"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "extended",
+       "help": "opt into a costly assurance group with its time budget",
+       "kind": "_StoreAction",
+       "metavar": "GROUP=SECONDS",
+       "nargs": "*",
+       "options": [
+        "--extended"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "optout",
+       "help": "opt out of a release gate, giving the recorded reason",
+       "kind": "_StoreAction",
+       "metavar": "GATE=REASON",
+       "nargs": "*",
+       "options": [
+        "--optout"
        ],
        "required": false,
        "type": null

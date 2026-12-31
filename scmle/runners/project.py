@@ -47,7 +47,8 @@ SECTIONS = {
     "derivation": tasks.Derivation,
     "selection": tasks.Selection,
     "decision": tasks.Threshold,
-    "fairness": tasks.Parity,
+    "fairness": tasks.Fairness,
+    "assurance": tasks.Assurance,
     "problem": tasks.Problem,
 }
 CONFIG_NAMES = ("config.json", "spec.json")

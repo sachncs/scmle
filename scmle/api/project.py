@@ -125,8 +125,6 @@ class Definition:
         delays: Columns whose value is known only that many rows
             after the row it describes; the model sees the value from that
             many rows earlier (needs `timestamp`).
-        sensitive: Columns describing groups of people; the fairness
-            report compares outcomes across them.
         weight: Numeric column of per-row training weights (never a
             feature; not needed at prediction time; test metrics are also
             reported weighted).
@@ -186,8 +184,12 @@ class Definition:
         selection: Serving constraints (max model size, p95 latency).
         decision: Threshold optimization for binary tasks (objective f1,
             accuracy, balanced_accuracy or an explicit cost).
-        fairness: Optional group-threshold mitigation of outcome gaps across
-            a sensitive column (binary tasks).
+        fairness: The sensitive columns the fairness audit compares, their
+            privileged groups, an optional AIF360 mitigation and the
+            fairness gate variables.
+        assurance: The holistic suite's opt-in groups and their budgets,
+            the release gate variables, the declared gate opt-outs and the
+            suite's share of the budget; on by default.
         problem: The decision, the population and the scores the model must
             reach on the locked rows (checked after the one test release).
         estimand: Explicit population quantity for a separate parameter
@@ -255,7 +257,6 @@ class Definition:
     excluded: list[str] | None = None
     unavailable: list[str] | None = None
     delays: dict[str, int] | None = None
-    sensitive: list[str] | None = None
     weight: str | None = None
     event: str | None = None
     query: str | None = None
@@ -289,7 +290,8 @@ class Definition:
     graph: tasks.Derivation | None = None
     selection: tasks.Selection | None = None
     decision: tasks.Threshold | None = None
-    fairness: tasks.Parity | None = None
+    fairness: tasks.Fairness | None = None
+    assurance: tasks.Assurance | None = None
     problem: tasks.Problem | None = None
     estimand: parameter_estimation.Estimand | None = None
     policy: parameter_estimation.Config | None = None
@@ -332,7 +334,6 @@ class Definition:
             excluded=self.excluded or [],
             unavailable=self.unavailable or [],
             delays=self.delays or {},
-            sensitive=self.sensitive or [],
             weight=self.weight,
             event=self.event,
             query=self.query,
@@ -437,7 +438,8 @@ class Project(Definition, Cancellable):
             derivation=self.graph or tasks.Derivation(),
             selection=self.selection or tasks.Selection(),
             decision=self.decision or tasks.Threshold(),
-            fairness=self.fairness or tasks.Parity(),
+            fairness=self.fairness or tasks.Fairness(),
+            assurance=self.assurance or tasks.Assurance(),
             problem=self.problem or tasks.Problem(),
             leakage=self.leakage,
             charter=None if self.charter is None else str(self.charter),

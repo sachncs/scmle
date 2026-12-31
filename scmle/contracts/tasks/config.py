@@ -17,13 +17,15 @@ import pydantic
 
 from scmle.contracts import errors
 from scmle.contracts import records
+from scmle.contracts.tasks import equity
 from scmle.contracts.tasks import graph
+from scmle.contracts.tasks import holistic
 from scmle.contracts.tasks import kinds
 from scmle.contracts.tasks import sections
 
 logger = logging.getLogger(__name__)
 
-CONFIG_VERSION = 1
+CONFIG_VERSION = 2
 FAST_BUDGET_SECONDS = 300
 FAST_SEARCH_MODELS = 1
 FAST_SEARCH_CONFIGS = 3
@@ -43,6 +45,10 @@ import."""
 FAIRNESS_WEIGHT = "fairness_weight"
 """Weight column the reweighing mitigation adds to development rows."""
 
+REWEIGHING = "Reweighing"
+"""The AIF360 mitigation that writes `FAIRNESS_WEIGHT`, so it cannot be
+combined with a declared weight column."""
+
 
 class Config(sections.Section):
     """The explicit, versioned specification of an ML project."""
@@ -56,6 +62,7 @@ class Config(sections.Section):
         "confirmation_failure_policy": "failure",
         "leakage_attestations": "attestations",
     }
+    retired: ClassVar[dict[str, str]] = {"parity": "fairness"}
 
     version: int = CONFIG_VERSION
     data: sections.Dataset
@@ -86,7 +93,10 @@ class Config(sections.Section):
     decision: sections.Threshold = pydantic.Field(
         default_factory=sections.Threshold
     )
-    fairness: sections.Parity = pydantic.Field(default_factory=sections.Parity)
+    fairness: equity.Fairness = pydantic.Field(default_factory=equity.Fairness)
+    assurance: holistic.Assurance = pydantic.Field(
+        default_factory=holistic.Assurance
+    )
     problem: sections.Problem = pydantic.Field(default_factory=sections.Problem)
     leakage: Literal["warn", "block"] = "warn"
     # Path of an analysis charter. When set, the run splits the development
@@ -211,20 +221,11 @@ class Config(sections.Section):
                 data columns.
         """
         data, validation = self.data, self.validation
+        Consistency.current(self)
         Consistency.partitioned(self)
         Consistency.ordered(self)
         Consistency.streamed(self)
         Consistency.targeted(self)
-        if (self.task == "uplift") != (data.treatment is not None):
-            raise errors.InputError(
-                "uplift tasks need data.treatment, and only uplift "
-                "tasks may set it"
-            )
-        if (self.task == "ranking") != (data.query is not None):
-            raise errors.InputError(
-                "ranking tasks need data.query, and only ranking "
-                "tasks may set it"
-            )
         Consistency.exclusive(self)
         wanted = self.selection.maximize
         if wanted and self.metric and wanted != self.metric:
@@ -399,6 +400,21 @@ class Consistency:
         }
 
     @staticmethod
+    def current(config: "Config") -> None:
+        """Refuses a configuration stored in another version.
+
+        Raises:
+            InputError: If the version is not `CONFIG_VERSION`; an older
+                layout is refused, never migrated.
+        """
+        if config.version != CONFIG_VERSION:
+            logger.debug("refused configuration version %s", config.version)
+            raise errors.InputError(
+                f"configuration version {config.version} is refused, not "
+                f"migrated; this release reads version {CONFIG_VERSION}"
+            )
+
+    @staticmethod
     def partitioned(config: "Config") -> None:
         """Checks the validation strategy against the columns it needs.
 
@@ -493,8 +509,7 @@ class Consistency:
         Raises:
             ValueError: If streaming is combined with an unsupported option,
                 or the training mode lacks its memory budget, or fairness
-                reweighing conflicts with a weight column, or a mitigation has
-                no sensitive column to act on.
+                reweighing conflicts with a weight column.
         """
         data = config.data
         if data.memory is not None and (
@@ -513,32 +528,36 @@ class Consistency:
             )
         if data.training == "stream" and data.memory is None:
             raise errors.InputError("training='stream' needs data.memory")
-        if config.fairness.mitigation == "reweighing" and data.weight not in (
+        if config.fairness.mitigation == REWEIGHING and data.weight not in (
             None,
             FAIRNESS_WEIGHT,
         ):
             raise errors.InputError(
                 "fairness reweighing cannot be combined with data.weight"
             )
-        if config.fairness.mitigation != "none":
-            chosen = config.fairness.column or next(iter(data.sensitive), None)
-            if chosen is None or chosen not in data.sensitive:
-                raise errors.InputError(
-                    "fairness mitigation needs a column listed in "
-                    "data.sensitive"
-                )
 
     @staticmethod
     def targeted(config: "Config") -> None:
-        """Checks that forecast and multi-target tasks have their columns.
+        """Checks that each task has its task-specific columns.
 
         Raises:
-            ValueError: If a forecast lacks its horizon or time column,
-                another task sets a horizon, or the targets do not match the
-                task, repeat, number fewer than two, or do not start with the
-                target.
+            ValueError: If an uplift or ranking task lacks (or another task
+                sets) its treatment or query column, a forecast lacks its
+                horizon or time column, another task sets a horizon, or the
+                targets do not match the task, repeat, number fewer than two,
+                or do not start with the target.
         """
         data = config.data
+        if (config.task == "uplift") != (data.treatment is not None):
+            raise errors.InputError(
+                "uplift tasks need data.treatment, and only uplift "
+                "tasks may set it"
+            )
+        if (config.task == "ranking") != (data.query is not None):
+            raise errors.InputError(
+                "ranking tasks need data.query, and only ranking "
+                "tasks may set it"
+            )
         if config.task == "forecast":
             if not (data.horizon and data.time):
                 raise errors.InputError(
@@ -593,7 +612,7 @@ class Consistency:
             raise errors.InputError(
                 "the target cannot have a monotonic constraint"
             )
-        if data.target in data.sensitive:
+        if data.target in config.fairness.sensitive:
             raise errors.InputError("the target cannot be a sensitive column")
         if data.target in data.unavailable:
             raise errors.InputError(

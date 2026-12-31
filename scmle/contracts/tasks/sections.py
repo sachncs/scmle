@@ -17,6 +17,7 @@ from typing import Literal
 
 import pydantic
 
+from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.contracts.tasks import kinds
 
@@ -85,9 +86,15 @@ class Section(records.Spelled):
     Attributes:
         vocabulary: A field's long name to its stored key, for each field
             stored under another key.
+        retired: A key this section no longer reads to the key that
+            replaced it; a layout holding one is refused, never migrated.
+        closed: Whether an unknown key is refused with a message naming
+            the known keys (otherwise pydantic refuses it).
     """
 
     vocabulary: ClassVar[dict[str, str]] = {}
+    retired: ClassVar[dict[str, str]] = {}
+    closed: ClassVar[bool] = False
 
     @pydantic.model_validator(mode="before")
     @classmethod
@@ -101,10 +108,45 @@ class Section(records.Spelled):
         Returns:
             The layout keyed by field name, or `raw` unchanged when it is not
             a mapping.
+
+        Raises:
+            InputError: If the layout holds a retired key, or an unknown
+                key in a closed section.
         """
         if not isinstance(raw, Mapping):
             return raw
-        return cls.normalize(raw)
+        cls.refuse(raw)
+        layout = cls.normalize(raw)
+        unknown = sorted(set(layout) - set(cls.model_fields))
+        if cls.closed and unknown:
+            logger.debug("refused unknown keys %s", unknown)
+            raise errors.InputError(
+                f"unknown keys {unknown} in {cls.__name__}; "
+                f"known: {sorted(cls.model_fields)}"
+            )
+        return layout
+
+    @classmethod
+    def refuse(cls, raw: Mapping[str, Any]) -> None:
+        """Refuses a layout that holds a retired key.
+
+        Args:
+            raw: The section as given.
+
+        Raises:
+            InputError: Naming each retired key and the key that replaced
+                it.
+        """
+        stale = sorted(set(raw) & set(cls.retired))
+        if stale:
+            logger.debug("refused retired keys %s", stale)
+            moved = "; ".join(
+                f"'{key}' is now '{cls.retired[key]}'" for key in stale
+            )
+            raise errors.InputError(
+                f"replaced keys of {cls.__name__} are refused, not "
+                f"migrated: {moved}"
+            )
 
     @classmethod
     def normalize(cls, raw: Any) -> records.Layout:
@@ -237,9 +279,6 @@ class Dataset(Section):
             example survey weights or recency). Rows count in training by
             their weight; the column is never a feature and is not needed
             at prediction time. Test metrics are also reported weighted.
-        sensitive: Columns describing groups of people (for example
-            sex or age band). They are not hidden from the model unless also
-            excluded; the fairness report compares outcomes across them.
         baseline: With a charter that has a cost model and a binary
             task, the 0/1 decisions of the current process. Never a feature.
             A rule is frozen on the exploration rows and the claim that it
@@ -276,7 +315,6 @@ class Dataset(Section):
         "excluded_columns": "excluded",
         "unavailable_at_prediction": "unavailable",
         "feature_delays": "delays",
-        "sensitive_columns": "sensitive",
         "monotonic_constraints": "monotonic",
         "weight_column": "weight",
         "event_column": "event",
@@ -301,6 +339,10 @@ class Dataset(Section):
         "ingest_plan": "ingest",
     }
     spelling: ClassVar[records.Spelling] = Vocabulary(words=vocabulary).spell()
+    retired: ClassVar[dict[str, str]] = {
+        "sensitive": "fairness.sensitive",
+        "sensitive_columns": "fairness.sensitive",
+    }
 
     uri: str
     target: str
@@ -316,7 +358,6 @@ class Dataset(Section):
     excluded: list[str] = pydantic.Field(default_factory=list)
     unavailable: list[str] = pydantic.Field(default_factory=list)
     delays: dict[str, int] = pydantic.Field(default_factory=dict)
-    sensitive: list[str] = pydantic.Field(default_factory=list)
     monotonic: dict[str, int] = pydantic.Field(default_factory=dict)
     weight: str | None = None
     event: str | None = None
@@ -622,45 +663,6 @@ class Threshold(Section):
     ] = "none"
     alarm: float = pydantic.Field(default=1.0, gt=0)
     miss: float = pydantic.Field(default=1.0, gt=0)
-
-
-class Parity(Section):
-    """Optional reduction of outcome gaps between groups.
-
-    Attributes:
-        mitigation: `none` only reports gaps; `group_thresholds` gives each
-            group of a sensitive column its own probability threshold when
-            that closes the gap without costing too much accuracy (binary
-            tasks). The decision and its evidence are always recorded.
-            `reweighing` instead weights the development rows (never the
-            locked ones) so group and label are independent in training,
-            for binary, multiclass and regression tasks (a continuous
-            outcome is balanced by its equal-count bins); it cannot be
-            combined with `data.weight`.
-        criterion: Gap to close: `demographic_parity` (equal selection
-            rates) or `equal_opportunity` (equal true-positive rates).
-        column: Sensitive column to mitigate on; defaults to the first of
-            `data.sensitive`.
-        trigger: Smallest gap worth acting on.
-        reduction: Share of the gap the thresholds must remove.
-        cost: Most accuracy that may be given up.
-    """
-
-    vocabulary: ClassVar[dict[str, str]] = {
-        "trigger_gap": "trigger",
-        "min_reduction": "reduction",
-        "max_accuracy_cost": "cost",
-    }
-    spelling: ClassVar[records.Spelling] = Vocabulary(words=vocabulary).spell()
-
-    mitigation: Literal["none", "group_thresholds", "reweighing"] = "none"
-    criterion: Literal["demographic_parity", "equal_opportunity"] = (
-        "demographic_parity"
-    )
-    column: str | None = None
-    trigger: float = pydantic.Field(default=0.05, ge=0.0, lt=1.0)
-    reduction: float = pydantic.Field(default=0.5, gt=0.0, le=1.0)
-    cost: float = pydantic.Field(default=0.03, ge=0.0, lt=1.0)
 
 
 class Problem(Section):

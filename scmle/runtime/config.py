@@ -19,6 +19,8 @@ SECTIONS = {
     "derivation": tasks.Derivation,
     "selection": tasks.Selection,
     "decision": tasks.Threshold,
+    "fairness": tasks.Fairness,
+    "assurance": tasks.Assurance,
 }
 KEYWORDS = {"derivation": "graph"}
 """Section names whose `Project` keyword is another word."""

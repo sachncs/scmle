@@ -11,6 +11,7 @@ import scmle.assurance.charter.contracts
 from scmle.assurance.custody import sealed
 import scmle.assurance.custody.manifest
 from scmle.contracts import errors
+from scmle.contracts import tasks
 from scmle.pipeline.stages import exploration
 from tests.unit.test_charter_contracts import make_charter
 
@@ -441,7 +442,7 @@ def test_a_reference_sample_gives_a_pass_or_fail_never_unverifiable(
         tmp_path,
         inscribe(tmp_path),
         reference=str(reference),
-        sensitive=["c"],
+        fairness=tasks.Fairness(sensitive=["c"]),
     )
     shifted = json.loads(
         (pathlib.Path(result.directory) / "shift_report.json").read_text()

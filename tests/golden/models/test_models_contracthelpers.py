@@ -671,7 +671,7 @@ class TestConfig:
             "target_excluded": amend(base, "data", excluded=["y"]),
             "monotonic_sign": amend(base, "data", monotonic={"a": 2}),
             "target_monotonic": amend(base, "data", monotonic={"y": 1}),
-            "target_sensitive": amend(base, "data", sensitive=["y"]),
+            "target_sensitive": amend(base, "fairness", sensitive=["y"]),
             "target_unavailable": amend(base, "data", unavailable=["y"]),
         }
         golden.check(

@@ -2,7 +2,7 @@
  "bad": {
   "category": "config",
   "error": "ConfigError",
-  "message": "unknown config sections ['nonsense']; allowed: ['decision', 'derivation', 'ensemble', 'models', 'search', 'selection', 'strategies']"
+  "message": "unknown config sections ['nonsense']; allowed: ['assurance', 'decision', 'derivation', 'ensemble', 'fairness', 'models', 'search', 'selection', 'strategies']"
  },
  "keys": [
   "graph",
@@ -13,9 +13,11 @@
  },
  "none": {},
  "sections": [
+  "assurance",
   "decision",
   "derivation",
   "ensemble",
+  "fairness",
   "models",
   "search",
   "selection",

@@ -1,0 +1,41 @@
+{
+ "Fairness": {
+  "bases": [
+   "scmle.contracts.tasks.sections.Section"
+  ],
+  "fields": [
+   "impact",
+   "mitigation",
+   "opportunity",
+   "parity",
+   "power",
+   "privileged",
+   "sensitive"
+  ],
+  "kind": "class",
+  "members": {
+   "closed": {
+    "kind": "constant",
+    "value": true
+   },
+   "declared": {
+    "kind": "method",
+    "signature": "(self) -> Self"
+   },
+   "model_config": {
+    "kind": "dict"
+   },
+   "named": {
+    "kind": "classmethod",
+    "signature": "(cls, value: str | None) -> str | None"
+   },
+   "replaced": {
+    "kind": "dict"
+   },
+   "retired": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, sensitive: list[str] = <factory>, privileged: dict[str, list[str | int | float | bool]] = <factory>, mitigation: str | None = None, parity: Annotated[float, Gt(gt=0.0), Lt(lt=1.0)] = 0.1, opportunity: Annotated[float, Gt(gt=0.0), Lt(lt=1.0)] = 0.1, impact: Annotated[float, Gt(gt=0.0), Le(le=1.0)] = 0.8, power: Annotated[float, Gt(gt=0.0), Lt(lt=1.0)] = 0.8) -> None"
+ }
+}

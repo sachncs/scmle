@@ -53,7 +53,6 @@
    "propensity",
    "query",
    "reference",
-   "sensitive",
    "target",
    "targets",
    "temporal",
@@ -76,30 +75,7 @@
     "kind": "classmethod",
     "signature": "(cls, value: str | None) -> str | None"
    },
-   "spelling": {
-    "kind": "Spelling"
-   },
-   "vocabulary": {
-    "kind": "dict"
-   }
-  },
-  "signature": "(*, uri: str, target: str, modality: Literal['tabular', 'text', 'document', 'image', 'audio', 'video', 'graph', 'geospatial', 'raster'] = 'tabular', identifiers: list[str] = <factory>, group: str | None = None, time: str | None = None, cutoff: str | None = None, known: dict[str, typing.Literal['prediction', 'outcome']] = <factory>, temporal: bool = False, excluded: list[str] = <factory>, unavailable: list[str] = <factory>, delays: dict[str, int] = <factory>, sensitive: list[str] = <factory>, monotonic: dict[str, int] = <factory>, weight: str | None = None, event: str | None = None, memory: Annotated[float | None, Gt(gt=0)] = None, training: Literal['sample', 'stream'] = 'sample', treatment: str | None = None, horizon: Annotated[int | None, Ge(ge=1)] = None, value: str | None = None, period: Annotated[int | None, Ge(ge=2)] = None, lags: list[int] = <factory>, windows: list[int] = <factory>, calendar: list[str] = <factory>, targets: list[str] = <factory>, encoding: Literal['tfidf', 'embedding'] = 'tfidf', embedder: str = 'sentence-transformers/all-MiniLM-L6-v2', query: str | None = None, order: list[str | int] = <factory>, reference: str | None = None, unlabeled: Literal['block', 'ignore', 'pseudo_label'] = 'block', confidence: Annotated[float, Gt(gt=0.5), Lt(lt=1.0)] = 0.9, baseline: str | None = None, comparator: Literal['frozen_rule', 'selected_model'] = 'frozen_rule', draft: str | None = None, propensity: str | None = None, action: str | None = None, ingest: str | None = None) -> None"
- },
- "Parity": {
-  "bases": [
-   "scmle.contracts.tasks.sections.Section"
-  ],
-  "fields": [
-   "column",
-   "cost",
-   "criterion",
-   "mitigation",
-   "reduction",
-   "trigger"
-  ],
-  "kind": "class",
-  "members": {
-   "model_config": {
+   "retired": {
     "kind": "dict"
    },
    "spelling": {
@@ -109,7 +85,7 @@
     "kind": "dict"
    }
   },
-  "signature": "(*, mitigation: Literal['none', 'group_thresholds', 'reweighing'] = 'none', criterion: Literal['demographic_parity', 'equal_opportunity'] = 'demographic_parity', column: str | None = None, trigger: Annotated[float, Ge(ge=0), Lt(lt=1)] = 0.05, reduction: Annotated[float, Gt(gt=0.0), Le(le=1.0)] = 0.5, cost: Annotated[float, Ge(ge=0), Lt(lt=1)] = 0.03) -> None"
+  "signature": "(*, uri: str, target: str, modality: Literal['tabular', 'text', 'document', 'image', 'audio', 'video', 'graph', 'geospatial', 'raster'] = 'tabular', identifiers: list[str] = <factory>, group: str | None = None, time: str | None = None, cutoff: str | None = None, known: dict[str, typing.Literal['prediction', 'outcome']] = <factory>, temporal: bool = False, excluded: list[str] = <factory>, unavailable: list[str] = <factory>, delays: dict[str, int] = <factory>, monotonic: dict[str, int] = <factory>, weight: str | None = None, event: str | None = None, memory: Annotated[float | None, Gt(gt=0)] = None, training: Literal['sample', 'stream'] = 'sample', treatment: str | None = None, horizon: Annotated[int | None, Ge(ge=1)] = None, value: str | None = None, period: Annotated[int | None, Ge(ge=2)] = None, lags: list[int] = <factory>, windows: list[int] = <factory>, calendar: list[str] = <factory>, targets: list[str] = <factory>, encoding: Literal['tfidf', 'embedding'] = 'tfidf', embedder: str = 'sentence-transformers/all-MiniLM-L6-v2', query: str | None = None, order: list[str | int] = <factory>, reference: str | None = None, unlabeled: Literal['block', 'ignore', 'pseudo_label'] = 'block', confidence: Annotated[float, Gt(gt=0.5), Lt(lt=1.0)] = 0.9, baseline: str | None = None, comparator: Literal['frozen_rule', 'selected_model'] = 'frozen_rule', draft: str | None = None, propensity: str | None = None, action: str | None = None, ingest: str | None = None) -> None"
  },
  "Problem": {
   "bases": [
@@ -186,7 +162,7 @@
     "kind": "dict"
    }
   },
-  "signature": "(*, leaders: Annotated[int, Ge(ge=0)] = 2, configurations: Annotated[int, Ge(ge=1)] = 6, optimizer: Literal['random', 'grid', 'optuna'] = 'random', discard: Annotated[float, Ge(ge=0), Lt(lt=1)] = 0.5, pruning: Literal['halving', 'hyperband'] = 'halving', eta: Annotated[int, Ge(ge=2)] = 3) -> None"
+  "signature": "(*, leaders: Annotated[int, Ge(ge=0)] = 2, configurations: Annotated[int, Ge(ge=1)] = 6, optimizer: Literal['random', 'grid', 'optuna'] = 'random', discard: Annotated[float, Ge(ge=0.0), Lt(lt=1.0)] = 0.5, pruning: Literal['halving', 'hyperband'] = 'halving', eta: Annotated[int, Ge(ge=2)] = 3) -> None"
  },
  "Section": {
   "bases": [
@@ -199,12 +175,23 @@
     "kind": "classmethod",
     "signature": "(cls, raw: Any) -> Any"
    },
+   "closed": {
+    "kind": "constant",
+    "value": false
+   },
    "model_config": {
     "kind": "dict"
    },
    "normalize": {
     "kind": "classmethod",
     "signature": "(cls, raw: Any) -> dict[str, typing.Any]"
+   },
+   "refuse": {
+    "kind": "classmethod",
+    "signature": "(cls, raw: collections.abc.Mapping[str, typing.Any]) -> None"
+   },
+   "retired": {
+    "kind": "dict"
    },
    "vocabulary": {
     "kind": "dict"
@@ -334,7 +321,7 @@
     "kind": "dict"
    }
   },
-  "signature": "(*, strategy: Literal['auto', 'stratified', 'stratified_events', 'multilabel_stratified', 'treatment_stratified', 'random', 'group', 'temporal', 'rolling', 'grouped_temporal', 'spatial_block'] = 'auto', test: Annotated[float, Gt(gt=0), Lt(lt=1)] = 0.2, folds: Annotated[int, Ge(ge=2)] = 5, seed: int = 42, embargo: Annotated[int, Ge(ge=0)] = 0, horizon: Annotated[int | None, Ge(ge=1)] = None, window: Annotated[int | None, Ge(ge=1)] = None, entities: Literal['known', 'unseen'] = 'known') -> None"
+  "signature": "(*, strategy: Literal['auto', 'stratified', 'stratified_events', 'multilabel_stratified', 'treatment_stratified', 'random', 'group', 'temporal', 'rolling', 'grouped_temporal', 'spatial_block'] = 'auto', test: Annotated[float, Gt(gt=0.0), Lt(lt=1.0)] = 0.2, folds: Annotated[int, Ge(ge=2)] = 5, seed: int = 42, embargo: Annotated[int, Ge(ge=0)] = 0, horizon: Annotated[int | None, Ge(ge=1)] = None, window: Annotated[int | None, Ge(ge=1)] = None, entities: Literal['known', 'unseen'] = 'known') -> None"
  },
  "Vocabulary": {
   "bases": [

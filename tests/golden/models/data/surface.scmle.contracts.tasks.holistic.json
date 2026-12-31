@@ -1,0 +1,112 @@
+{
+ "Assurance": {
+  "bases": [
+   "scmle.contracts.tasks.sections.Section"
+  ],
+  "fields": [
+   "budget",
+   "extended",
+   "gates",
+   "optout"
+  ],
+  "kind": "class",
+  "members": {
+   "closed": {
+    "kind": "constant",
+    "value": true
+   },
+   "excused": {
+    "kind": "classmethod",
+    "signature": "(cls, value: dict[str, str]) -> dict[str, str]"
+   },
+   "model_config": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, extended: scmle.contracts.tasks.holistic.Extended = <factory>, gates: scmle.contracts.tasks.holistic.Gates = <factory>, optout: dict[str, str] = <factory>, budget: Annotated[float, Gt(gt=0.0), Lt(lt=1.0)] = 0.2) -> None"
+ },
+ "Extended": {
+  "bases": [
+   "scmle.contracts.tasks.sections.Section"
+  ],
+  "fields": [
+   "comparison",
+   "evasion",
+   "explanations",
+   "fairness",
+   "labels",
+   "poisoning",
+   "privacy",
+   "shift"
+  ],
+  "kind": "class",
+  "members": {
+   "chosen": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, float]"
+   },
+   "closed": {
+    "kind": "constant",
+    "value": true
+   },
+   "model_config": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, evasion: Annotated[float | None, Gt(gt=0)] = None, poisoning: Annotated[float | None, Gt(gt=0)] = None, privacy: Annotated[float | None, Gt(gt=0)] = None, fairness: Annotated[float | None, Gt(gt=0)] = None, explanations: Annotated[float | None, Gt(gt=0)] = None, shift: Annotated[float | None, Gt(gt=0)] = None, labels: Annotated[float | None, Gt(gt=0)] = None, comparison: Annotated[float | None, Gt(gt=0)] = None) -> None"
+ },
+ "GATES": {
+  "kind": "frozenset",
+  "value": [
+   "baseline",
+   "calibration",
+   "card",
+   "corruption",
+   "coverage",
+   "differential",
+   "explanations",
+   "fairness",
+   "identifiers",
+   "intervals",
+   "leakage",
+   "performance",
+   "privacy"
+  ]
+ },
+ "Gates": {
+  "bases": [
+   "scmle.contracts.tasks.sections.Section"
+  ],
+  "fields": [
+   "alpha",
+   "beta",
+   "cover",
+   "ece",
+   "floor",
+   "fragile",
+   "leak",
+   "margin",
+   "pii",
+   "slack"
+  ],
+  "kind": "class",
+  "members": {
+   "closed": {
+    "kind": "constant",
+    "value": true
+   },
+   "finite": {
+    "kind": "classmethod",
+    "signature": "(cls, value: float | None) -> float | None"
+   },
+   "model_config": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, floor: float | None = None, margin: float = 0.0, alpha: Annotated[float, Gt(gt=0.0), Lt(lt=1.0)] = 0.05, ece: Annotated[float, Ge(ge=0.0), Lt(lt=1.0)] = 0.02, cover: Annotated[float, Gt(gt=0.0), Le(le=1.0)] = 0.93, slack: Annotated[float, Ge(ge=0.0), Lt(lt=1.0)] = 0.05, fragile: Annotated[float, Gt(gt=0.0), Le(le=1.0)] = 0.1, leak: Annotated[float, Gt(gt=0.5), Le(le=1.0)] = 0.6, pii: Annotated[float, Ge(ge=0.0), Lt(lt=1.0)] = 0.005, beta: Annotated[float, Gt(gt=0.0), Lt(lt=1.0)] = 0.05) -> None"
+ },
+ "SHARE": {
+  "kind": "constant",
+  "value": 0.2
+ }
+}

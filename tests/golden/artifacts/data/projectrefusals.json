@@ -10,6 +10,7 @@
  "target": {
   "action": null,
   "address": null,
+  "assurance": null,
   "attestations": null,
   "baseline": null,
   "budget": 1800,
@@ -352,7 +353,6 @@
   "search": null,
   "seed": 42,
   "selection": null,
-  "sensitive": null,
   "span": null,
   "strategies": null,
   "subject": "frozen_rule",

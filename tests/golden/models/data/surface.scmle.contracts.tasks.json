@@ -1,7 +1,7 @@
 {
  "CONFIG_VERSION": {
   "kind": "constant",
-  "value": 1
+  "value": 2
  },
  "FAIRNESS_WEIGHT": {
   "kind": "constant",
@@ -14,6 +14,10 @@
  "GRAPH_VERSION": {
   "kind": "constant",
   "value": 1
+ },
+ "REWEIGHING": {
+  "kind": "constant",
+  "value": "Reweighing"
  },
  "STANDARD_TASKS": {
   "kind": "frozenset",

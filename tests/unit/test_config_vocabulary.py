@@ -12,6 +12,7 @@ import pytest
 
 from benchmarks import registry
 from scmle import cli
+from scmle.cli import training
 from scmle.contracts import tasks
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -22,7 +23,6 @@ OLD = {
         "target": "y",
         "time_column": "t",
         "feature_delays": {"x": 2},
-        "sensitive_columns": ["s"],
     },
     "task": "regression",
     "validation": {
@@ -47,8 +47,8 @@ NEW = {
         "target": "y",
         "time": "t",
         "delays": {"x": 2},
-        "sensitive": ["s"],
     },
+    "fairness": {"sensitive": ["s"]},
     "task": "regression",
     "validation": {
         "strategy": "rolling",
@@ -110,7 +110,7 @@ def test_a_configuration_is_written_with_single_words():
 
 def test_the_renamed_paths_cover_every_section():
     renamed = tasks.Config.renamed()
-    assert len(renamed) == 70
+    assert len(renamed) == 66
     assert renamed["leakage_policy"] == "leakage"
     assert renamed["feature_graph"] == "derivation"
     assert renamed["data.group_column"] == "data.group"
@@ -120,7 +120,7 @@ def test_the_renamed_paths_cover_every_section():
     assert renamed["search.top_models"] == "search.leaders"
     assert renamed["strategies.top_models"] == "strategies.leaders"
     assert renamed["decision.false_negative_cost"] == "decision.costs.fn"
-    assert renamed["fairness.max_accuracy_cost"] == "fairness.cost"
+    assert not any(old.startswith("fairness.") for old in renamed)
     assert renamed["problem.success_criteria"] == "problem.criteria"
 
 
@@ -237,3 +237,30 @@ def test_a_field_name_written_into_a_dump_wins():
     assert again.resources.cpu == 2
     assert again.validation.horizon == 7
     assert again.validation.window == 20
+
+
+def test_the_fairness_and_assurance_flags_fill_their_sections():
+    args = parse(
+        "--sensitive",
+        "s",
+        "--privileged",
+        "s=a",
+        "s=b",
+        "--mitigation",
+        "Reweighing",
+        "--extended",
+        "evasion=60",
+        "--optout",
+        "card=draft card",
+    )
+    found = training.Builder.declarations(args)
+    assert found["fairness"].sensitive == ["s"]
+    assert found["fairness"].privileged == {"s": ["a", "b"]}
+    assert found["fairness"].mitigation == "Reweighing"
+    assert found["assurance"].extended.chosen() == {"evasion": 60.0}
+    assert found["assurance"].optout == {"card": "draft card"}
+
+
+def test_a_flag_pair_without_an_equals_sign_is_refused():
+    with pytest.raises(ValueError, match="--optout takes NAME=VALUE"):
+        training.Builder.declarations(parse("--optout", "card"))

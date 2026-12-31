@@ -159,7 +159,7 @@ class Qualification(screening.Screening):
             ),
             reference=reference,
             candidates=candidates,
-            sensitive=tuple(data.sensitive),
+            sensitive=tuple(board.services.spec.fairness.sensitive),
             temporal=bool(data.time),
             rule=(
                 scmle.assurance.robustness.stability.DEFAULT_RULE

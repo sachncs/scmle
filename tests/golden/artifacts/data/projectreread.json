@@ -1,6 +1,32 @@
 {
  "facts": {
   "config": {
+   "assurance": {
+    "budget": 0.2,
+    "extended": {
+     "comparison": null,
+     "evasion": null,
+     "explanations": null,
+     "fairness": null,
+     "labels": null,
+     "poisoning": null,
+     "privacy": null,
+     "shift": null
+    },
+    "gates": {
+     "alpha": 0.05,
+     "beta": 0.05,
+     "cover": 0.93,
+     "ece": 0.02,
+     "floor": null,
+     "fragile": 0.1,
+     "leak": 0.6,
+     "margin": 0.0,
+     "pii": 0.005,
+     "slack": 0.05
+    },
+    "optout": {}
+   },
    "attestations": null,
    "charter": null,
    "confirmation": "by",
@@ -35,7 +61,6 @@
     "propensity": null,
     "query": null,
     "reference": null,
-    "sensitive": [],
     "target": "y",
     "targets": [],
     "temporal": false,
@@ -64,12 +89,13 @@
    },
    "failure": "unconfirmed",
    "fairness": {
-    "column": null,
-    "cost": 0.03,
-    "criterion": "demographic_parity",
-    "mitigation": "none",
-    "reduction": 0.5,
-    "trigger": 0.05
+    "impact": 0.8,
+    "mitigation": null,
+    "opportunity": 0.1,
+    "parity": 0.1,
+    "power": 0.8,
+    "privileged": {},
+    "sensitive": []
    },
    "home": null,
    "leakage": "warn",

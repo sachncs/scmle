@@ -156,17 +156,17 @@ test = "tests/docs/test_doc_breadth.py::test_the_test_interval_of_a_block_split_
 falsifies = "a block split hands the test-interval bootstrap a grouping, so it resamples blocks, not rows"
 [[probe.edit]]
 path = "scmle/pipeline/stages/summary.py"
-old = '''                groups=(
-                    features[data.group]
-                    if (split.manifest.strategy == "group" or clustered)
-                    and data.group
-                    else None
-                ),'''
-new = '''                groups=(
-                    features.index // 10
-                    if split.manifest.strategy == "group"
-                    else None
-                ),'''
+old = '''            groups=(
+                features[data.group]
+                if (split.manifest.strategy == "group" or clustered)
+                and data.group
+                else None
+            ),'''
+new = '''            groups=(
+                features.index // 10
+                if split.manifest.strategy == "group"
+                else None
+            ),'''
 
 [[probe]]
 doc = "docs/GLOSSARY.md"
@@ -349,17 +349,17 @@ test = "tests/docs/test_doc_breadth.py::test_the_test_interval_of_a_block_split_
 falsifies = "a block split hands the test-interval bootstrap a grouping, so it resamples blocks, not rows"
 [[probe.edit]]
 path = "scmle/pipeline/stages/summary.py"
-old = '''                groups=(
-                    features[data.group]
-                    if (split.manifest.strategy == "group" or clustered)
-                    and data.group
-                    else None
-                ),'''
-new = '''                groups=(
-                    features.index // 10
-                    if split.manifest.strategy == "group"
-                    else None
-                ),'''
+old = '''            groups=(
+                features[data.group]
+                if (split.manifest.strategy == "group" or clustered)
+                and data.group
+                else None
+            ),'''
+new = '''            groups=(
+                features.index // 10
+                if split.manifest.strategy == "group"
+                else None
+            ),'''
 
 [[probe]]
 doc = "website/src/learn/glossary.html"
