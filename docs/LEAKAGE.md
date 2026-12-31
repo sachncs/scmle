@@ -464,3 +464,28 @@ too (`tests/unit/test_screen_counted.py::TestPlantedDuplicates::test_a_planted_c
 On 2026-12-26 the profiler forwards `counted` when it is given it, but
 the pipeline's surveying stage does not yet pass it, so a run counts the
 development rows only.
+
+## The holistic leakage tests
+
+The holistic assessment (see [`EVALUATION.md`](EVALUATION.md)) reports the
+screen in its coverage matrix without screening again. Three tests read
+the screen report kept in the dataset profile, each for the mechanisms of
+its catalogue id, and keep the screen's own rule: a certified suspect
+(significant at the Benjamini-Yekutieli level, its bound above the
+mechanism's ceiling, its mechanism `gating`) fails; an uncertified
+suspect, a column the screen left untested, or a planted leak of the kind
+it missed on these rows reads `unassessable` with that reason; only a
+screen that tested every column, found every plant of the kind and raised
+no suspicion of the kind passes.
+
+| Test | Id | Mechanisms read |
+| --- | --- | --- |
+| `leakage_contamination` | K5 | `duplication` (records copied across the split) |
+| `leakage_target` | K6 | `skill`, `missingness`, `record_purity`, `echo`, and the `dated` and `declared` readings of the declarations |
+| `leakage_preprocessing` | K7 | `encoding` (a target mean computed before the split) |
+
+Beside them, `quality_labels` (K2) reads the label-noise check of the same
+profile, and `quality_schema` (K1) reads `unassessable`: the pipeline runs
+no schema and constraint gate, so there is nothing stored to read. K7 does
+not claim that the pipeline fits its own steps inside the folds; no stored
+check records that.

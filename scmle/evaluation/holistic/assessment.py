@@ -54,6 +54,7 @@ PACKAGES = (
     "scmle.evaluation.fairness",
     "scmle.evaluation.performance",
     "scmle.evaluation.privacy",
+    "scmle.evaluation.quality",
     "scmle.evaluation.stress",
     "scmle.evaluation.slicing",
     "scmle.explainability",
@@ -211,16 +212,23 @@ class Lineup:
         budgets: Seconds granted to each opt-in group declared.
         registry: Probes by catalogue id (`probe.Probe.registry`, after
             `load`, when None).
+        sections: Config section name to its fields, which each probe
+            reads through `diagnostics.Diagnostic.configure` (the fairness
+            probes read `fairness`).
     """
 
     budgets: Mapping[Group, float] = dataclasses.field(default_factory=dict)
     registry: Mapping[str, Sequence[type[probe.Probe]]] | None = None
+    sections: Mapping[str, Mapping[str, Any]] = dataclasses.field(
+        default_factory=dict
+    )
 
     @classmethod
     def choose(
         cls,
         extended: Mapping[str, float | None] | None = None,
         registry: Mapping[str, Sequence[type[probe.Probe]]] | None = None,
+        sections: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> Self:
         """The default suite and the opt-in groups declared with budgets.
 
@@ -229,6 +237,7 @@ class Lineup:
                 leaves the group off (`assurance.extended`).
             registry: Probes by catalogue id; the loaded registry when
                 None.
+            sections: Config section name to its fields, for the probes.
 
         Returns:
             The lineup.
@@ -252,7 +261,9 @@ class Lineup:
                 f"opt-in groups need a positive budget in seconds: {spent}"
             )
         budgets = {known[name]: float(v) for name, v in declared.items()}
-        return cls(budgets=budgets, registry=registry)
+        return cls(
+            budgets=budgets, registry=registry, sections=dict(sections or {})
+        )
 
     @staticmethod
     def load() -> None:
@@ -379,20 +390,26 @@ class Session:
     Attributes:
         inputs: The fitted candidate and evaluation data.
         optouts: Declared probe opt-outs: catalogue id to the reason.
+        sections: Config section name to its fields, for the probes.
         verdicts: What each probe recorded, by name, in running order.
     """
 
     def __init__(
-        self, inputs: diagnostics.Input, optouts: Mapping[str, str]
+        self,
+        inputs: diagnostics.Input,
+        optouts: Mapping[str, str],
+        sections: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> None:
         """Starts an empty session.
 
         Args:
             inputs: The fitted candidate and evaluation data.
             optouts: Declared probe opt-outs: catalogue id to the reason.
+            sections: Config section name to its fields, for the probes.
         """
         self.inputs = inputs
         self.optouts = dict(optouts)
+        self.sections = dict(sections or {})
         self.verdicts: dict[str, verdict.Verdict] = {}
 
     def phase(
@@ -431,7 +448,7 @@ class Session:
         Returns:
             Its verdict.
         """
-        test = slot.kind()
+        test = slot.kind.configure(self.sections)
         declared = [self.optouts[c] for c in test.ids if c in self.optouts]
         if declared:
             return test.issue(
@@ -532,7 +549,7 @@ class Assessment:
         start = diagnostics.Input.clock()
         # Refuse a bad gate variable or waiver before spending the allowance.
         gates.Gates.configure(variables, waivers)
-        session = Session(inputs, optouts or {})
+        session = Session(inputs, optouts or {}, chosen.sections)
         slots = chosen.slots()
         session.phase(
             "default", [s for s in slots if s.group is None], allowance
