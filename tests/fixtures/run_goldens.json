@@ -9922,6 +9922,101 @@
       },
       "unstated": []
      },
+     "reporting": {
+      "datasheet": {
+       "answers": {
+        "composition": "str",
+        "pii": "str",
+        "preprocessing": "str"
+       },
+       "block": {
+        "answered": [
+         "str"
+        ],
+        "missing": [
+         "str"
+        ],
+        "outcome": {
+         "available": "bool",
+         "axis": "str",
+         "citations": [
+          "str"
+         ],
+         "correction": "str",
+         "cost": "str",
+         "detail": {
+          "answered": "int",
+          "defects": [
+           "str"
+          ]
+         },
+         "family": "str",
+         "high": "float",
+         "ids": [
+          "str"
+         ],
+         "low": "float",
+         "reason": "str",
+         "statistic": "float",
+         "status": "str",
+         "threshold": {
+          "kind": "str",
+          "name": "str",
+          "value": "float"
+         }
+        },
+        "title": "str"
+       }
+      },
+      "reforms": {
+       "answers": {
+        "generalization": "str",
+        "leakage": "str",
+        "modeling": "str",
+        "preprocessing": "str",
+        "quality": "str",
+        "reproducibility": "str"
+       },
+       "block": {
+        "answered": [
+         "str"
+        ],
+        "missing": [
+         "str"
+        ],
+        "outcome": {
+         "available": "bool",
+         "axis": "str",
+         "citations": [
+          "str"
+         ],
+         "correction": "str",
+         "cost": "str",
+         "detail": {
+          "answered": "int",
+          "defects": [
+           "str"
+          ]
+         },
+         "family": "str",
+         "high": "float",
+         "ids": [
+          "str"
+         ],
+         "low": "float",
+         "reason": "str",
+         "statistic": "float",
+         "status": "str",
+         "threshold": {
+          "kind": "str",
+          "name": "str",
+          "value": "float"
+         }
+        },
+        "title": "str"
+       }
+      }
+     },
      "review": "str",
      "schema_version": "int",
      "sections": {
@@ -11537,6 +11632,101 @@
       }
      },
      "unstated": []
+    },
+    "reporting": {
+     "datasheet": {
+      "answers": {
+       "composition": "str",
+       "pii": "str",
+       "preprocessing": "str"
+      },
+      "block": {
+       "answered": [
+        "str"
+       ],
+       "missing": [
+        "str"
+       ],
+       "outcome": {
+        "available": "bool",
+        "axis": "str",
+        "citations": [
+         "str"
+        ],
+        "correction": "str",
+        "cost": "str",
+        "detail": {
+         "answered": "int",
+         "defects": [
+          "str"
+         ]
+        },
+        "family": "str",
+        "high": "float",
+        "ids": [
+         "str"
+        ],
+        "low": "float",
+        "reason": "str",
+        "statistic": "float",
+        "status": "str",
+        "threshold": {
+         "kind": "str",
+         "name": "str",
+         "value": "float"
+        }
+       },
+       "title": "str"
+      }
+     },
+     "reforms": {
+      "answers": {
+       "generalization": "str",
+       "leakage": "str",
+       "modeling": "str",
+       "preprocessing": "str",
+       "quality": "str",
+       "reproducibility": "str"
+      },
+      "block": {
+       "answered": [
+        "str"
+       ],
+       "missing": [
+        "str"
+       ],
+       "outcome": {
+        "available": "bool",
+        "axis": "str",
+        "citations": [
+         "str"
+        ],
+        "correction": "str",
+        "cost": "str",
+        "detail": {
+         "answered": "int",
+         "defects": [
+          "str"
+         ]
+        },
+        "family": "str",
+        "high": "float",
+        "ids": [
+         "str"
+        ],
+        "low": "float",
+        "reason": "str",
+        "statistic": "float",
+        "status": "str",
+        "threshold": {
+         "kind": "str",
+         "name": "str",
+         "value": "float"
+        }
+       },
+       "title": "str"
+      }
+     }
     },
     "review": "str",
     "schema_version": "int",
@@ -22378,6 +22568,101 @@
       },
       "unstated": []
      },
+     "reporting": {
+      "datasheet": {
+       "answers": {
+        "composition": "str",
+        "pii": "str",
+        "preprocessing": "str"
+       },
+       "block": {
+        "answered": [
+         "str"
+        ],
+        "missing": [
+         "str"
+        ],
+        "outcome": {
+         "available": "bool",
+         "axis": "str",
+         "citations": [
+          "str"
+         ],
+         "correction": "str",
+         "cost": "str",
+         "detail": {
+          "answered": "int",
+          "defects": [
+           "str"
+          ]
+         },
+         "family": "str",
+         "high": "float",
+         "ids": [
+          "str"
+         ],
+         "low": "float",
+         "reason": "str",
+         "statistic": "float",
+         "status": "str",
+         "threshold": {
+          "kind": "str",
+          "name": "str",
+          "value": "float"
+         }
+        },
+        "title": "str"
+       }
+      },
+      "reforms": {
+       "answers": {
+        "generalization": "str",
+        "leakage": "str",
+        "modeling": "str",
+        "preprocessing": "str",
+        "quality": "str",
+        "reproducibility": "str"
+       },
+       "block": {
+        "answered": [
+         "str"
+        ],
+        "missing": [
+         "str"
+        ],
+        "outcome": {
+         "available": "bool",
+         "axis": "str",
+         "citations": [
+          "str"
+         ],
+         "correction": "str",
+         "cost": "str",
+         "detail": {
+          "answered": "int",
+          "defects": [
+           "str"
+          ]
+         },
+         "family": "str",
+         "high": "float",
+         "ids": [
+          "str"
+         ],
+         "low": "float",
+         "reason": "str",
+         "statistic": "float",
+         "status": "str",
+         "threshold": {
+          "kind": "str",
+          "name": "str",
+          "value": "float"
+         }
+        },
+        "title": "str"
+       }
+      }
+     },
      "review": "str",
      "schema_version": "int",
      "sections": {
@@ -23957,6 +24242,101 @@
       }
      },
      "unstated": []
+    },
+    "reporting": {
+     "datasheet": {
+      "answers": {
+       "composition": "str",
+       "pii": "str",
+       "preprocessing": "str"
+      },
+      "block": {
+       "answered": [
+        "str"
+       ],
+       "missing": [
+        "str"
+       ],
+       "outcome": {
+        "available": "bool",
+        "axis": "str",
+        "citations": [
+         "str"
+        ],
+        "correction": "str",
+        "cost": "str",
+        "detail": {
+         "answered": "int",
+         "defects": [
+          "str"
+         ]
+        },
+        "family": "str",
+        "high": "float",
+        "ids": [
+         "str"
+        ],
+        "low": "float",
+        "reason": "str",
+        "statistic": "float",
+        "status": "str",
+        "threshold": {
+         "kind": "str",
+         "name": "str",
+         "value": "float"
+        }
+       },
+       "title": "str"
+      }
+     },
+     "reforms": {
+      "answers": {
+       "generalization": "str",
+       "leakage": "str",
+       "modeling": "str",
+       "preprocessing": "str",
+       "quality": "str",
+       "reproducibility": "str"
+      },
+      "block": {
+       "answered": [
+        "str"
+       ],
+       "missing": [
+        "str"
+       ],
+       "outcome": {
+        "available": "bool",
+        "axis": "str",
+        "citations": [
+         "str"
+        ],
+        "correction": "str",
+        "cost": "str",
+        "detail": {
+         "answered": "int",
+         "defects": [
+          "str"
+         ]
+        },
+        "family": "str",
+        "high": "float",
+        "ids": [
+         "str"
+        ],
+        "low": "float",
+        "reason": "str",
+        "statistic": "float",
+        "status": "str",
+        "threshold": {
+         "kind": "str",
+         "name": "str",
+         "value": "float"
+        }
+       },
+       "title": "str"
+      }
+     }
     },
     "review": "str",
     "schema_version": "int",
@@ -34406,6 +34786,101 @@
       },
       "unstated": []
      },
+     "reporting": {
+      "datasheet": {
+       "answers": {
+        "composition": "str",
+        "pii": "str",
+        "preprocessing": "str"
+       },
+       "block": {
+        "answered": [
+         "str"
+        ],
+        "missing": [
+         "str"
+        ],
+        "outcome": {
+         "available": "bool",
+         "axis": "str",
+         "citations": [
+          "str"
+         ],
+         "correction": "str",
+         "cost": "str",
+         "detail": {
+          "answered": "int",
+          "defects": [
+           "str"
+          ]
+         },
+         "family": "str",
+         "high": "float",
+         "ids": [
+          "str"
+         ],
+         "low": "float",
+         "reason": "str",
+         "statistic": "float",
+         "status": "str",
+         "threshold": {
+          "kind": "str",
+          "name": "str",
+          "value": "float"
+         }
+        },
+        "title": "str"
+       }
+      },
+      "reforms": {
+       "answers": {
+        "generalization": "str",
+        "leakage": "str",
+        "modeling": "str",
+        "preprocessing": "str",
+        "quality": "str",
+        "reproducibility": "str"
+       },
+       "block": {
+        "answered": [
+         "str"
+        ],
+        "missing": [
+         "str"
+        ],
+        "outcome": {
+         "available": "bool",
+         "axis": "str",
+         "citations": [
+          "str"
+         ],
+         "correction": "str",
+         "cost": "str",
+         "detail": {
+          "answered": "int",
+          "defects": [
+           "str"
+          ]
+         },
+         "family": "str",
+         "high": "float",
+         "ids": [
+          "str"
+         ],
+         "low": "float",
+         "reason": "str",
+         "statistic": "float",
+         "status": "str",
+         "threshold": {
+          "kind": "str",
+          "name": "str",
+          "value": "float"
+         }
+        },
+        "title": "str"
+       }
+      }
+     },
      "review": "str",
      "schema_version": "int",
      "sections": {
@@ -35870,6 +36345,101 @@
       }
      },
      "unstated": []
+    },
+    "reporting": {
+     "datasheet": {
+      "answers": {
+       "composition": "str",
+       "pii": "str",
+       "preprocessing": "str"
+      },
+      "block": {
+       "answered": [
+        "str"
+       ],
+       "missing": [
+        "str"
+       ],
+       "outcome": {
+        "available": "bool",
+        "axis": "str",
+        "citations": [
+         "str"
+        ],
+        "correction": "str",
+        "cost": "str",
+        "detail": {
+         "answered": "int",
+         "defects": [
+          "str"
+         ]
+        },
+        "family": "str",
+        "high": "float",
+        "ids": [
+         "str"
+        ],
+        "low": "float",
+        "reason": "str",
+        "statistic": "float",
+        "status": "str",
+        "threshold": {
+         "kind": "str",
+         "name": "str",
+         "value": "float"
+        }
+       },
+       "title": "str"
+      }
+     },
+     "reforms": {
+      "answers": {
+       "generalization": "str",
+       "leakage": "str",
+       "modeling": "str",
+       "preprocessing": "str",
+       "quality": "str",
+       "reproducibility": "str"
+      },
+      "block": {
+       "answered": [
+        "str"
+       ],
+       "missing": [
+        "str"
+       ],
+       "outcome": {
+        "available": "bool",
+        "axis": "str",
+        "citations": [
+         "str"
+        ],
+        "correction": "str",
+        "cost": "str",
+        "detail": {
+         "answered": "int",
+         "defects": [
+          "str"
+         ]
+        },
+        "family": "str",
+        "high": "float",
+        "ids": [
+         "str"
+        ],
+        "low": "float",
+        "reason": "str",
+        "statistic": "float",
+        "status": "str",
+        "threshold": {
+         "kind": "str",
+         "name": "str",
+         "value": "float"
+        }
+       },
+       "title": "str"
+      }
+     }
     },
     "review": "str",
     "schema_version": "int",

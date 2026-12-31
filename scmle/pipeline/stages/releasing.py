@@ -3,9 +3,10 @@
 Whenever `problem.criteria` is declared, the default release gate set of
 plan/research/ml_testing.md section 3.2 rules beside the criteria: it reads
 the run's holistic assessment from the evaluation record (`ASSESSMENT`),
-configured from `assurance.gates`, the fairness bars and the release facts,
-with the opt-outs of `assurance.optout`, which the release verdict records
-with their reasons. A diagnostic gate may name only a diagnostic the run
+configured with the gate variables, fairness bars, release facts and
+opt-outs the assessment was ruled with, so the card and the release rule on
+the same facts; the release verdict records the opt-outs with their
+reasons. A diagnostic gate may name only a diagnostic the run
 produces (`Catalogue`), and it reads the report suite's reports and the
 holistic probes' verdicts alike.
 """
@@ -47,10 +48,6 @@ ASSESSMENT = "assessment"
 # user requires a fairness verdict, and the configuration declares no such
 # requirement, so it does not block.
 REQUIRED = False
-# The differential-privacy epsilon the release advertises. Derivation: no
-# scmle learner trains with differential privacy, so none is claimed and
-# the DP gate (G13, G14) is exempt.
-CLAIMED = None
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -332,7 +329,7 @@ class Releasing(interface.Stage):
             if name in declared
         }
         readings = board.get(examination.Readings)
-        gates = self.gate(board, evaluation)
+        gates = self.gate(evaluation)
         reports = {**readings.diagnostics, **Catalogue.verdicts(evaluation)}
         outcome = scmle.evaluation.release.verdict.Verdict.assess(
             policy, measured, reports, index, gating=gates
@@ -360,20 +357,18 @@ class Releasing(interface.Stage):
         store.write("release_evaluation.json", outcome.encode())
         return verdict
 
-    def gate(
-        self, board: engine.Board, evaluation: records.Layout
-    ) -> gating.Gating | None:
+    @staticmethod
+    def gate(evaluation: records.Layout) -> gating.Gating | None:
         """The default release gate set, configured for this release.
 
-        The variables are `assurance.gates`, the fairness bars
-        (`fairness.parity`, `fairness.opportunity`, `fairness.impact`) and
-        the release facts: probabilities are served when the task
-        classifies, explanations are published when the run wrote
-        explanation evidence, and no DP epsilon is claimed (`CLAIMED`).
-        The opt-outs are `assurance.optout`.
+        The variables and opt-outs are the ones the assessment was ruled
+        with (`Assessment.variables`, `Assessment.waivers`): the summary
+        stage's `assurance.gates`, fairness bars and release facts
+        (`summary.Audit.facts`). Reading them back, rather than deriving
+        the facts again, keeps the release's rulings and the card's
+        assessment rulings on the same facts.
 
         Args:
-            board: The run's board, holding the task and configuration.
             evaluation: The evaluation document; its `ASSESSMENT` entry is
                 the encoded holistic assessment.
 
@@ -386,20 +381,10 @@ class Releasing(interface.Stage):
             logger.info("no holistic assessment, so the default gates block")
             return None
         found = scmle.evaluation.holistic.assessment.Assessment.decode(layout)
-        spec = board.services.spec
-        variables = {
-            **spec.assurance.gates.model_dump(),
-            "parity": spec.fairness.parity,
-            "opportunity": spec.fairness.opportunity,
-            "impact": spec.fairness.impact,
-            "served": board.get(profiling.Partition).task.classification,
-            "published": bool(evaluation.get("explanation_evidence")),
-            "claimed": CLAIMED,
-        }
         return gating.Gating.configure(
             found.table,
-            variables=variables,
-            optouts=spec.assurance.optout,
+            variables=found.variables,
+            optouts=found.waivers,
             required=REQUIRED,
         )
 

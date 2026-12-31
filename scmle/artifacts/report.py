@@ -7,7 +7,10 @@ existing report: evasion (D17 random noise, D3 HopSkipJump and its excess
 over noise, D1 decision-tree attack), data (K8 split optimism) and
 reproducibility (M1 determinism, M3 latency and footprint). Each line
 states the stored statistic with its stored interval and threshold, read
-from the assessment layout; nothing is recomputed.
+from the assessment layout; nothing is recomputed. The reporting
+checklists, the dataset card (N3) and REFORMS (N4), get one line each
+from their coverage-matrix cell (`Renderer.reporting`), naming every item
+nobody answered.
 """
 
 from collections.abc import Mapping
@@ -22,6 +25,10 @@ from scmle.artifacts import results
 
 logger = logging.getLogger(__name__)
 
+# The reporting checklists the report states, by catalogue id, with their
+# titles (`reconcile.Datasheet`, `reconcile.Reforms`).
+CHECKLISTS = (("N3", "Dataset card"), ("N4", "REFORMS"))
+
 
 class Renderer:
     """Renders a self-contained HTML summary of a run."""
@@ -34,11 +41,10 @@ class Renderer:
             leaderboard: Ranked trials, shown as a table.
 
         Returns:
-            An HTML string with the run summary, the holistic assessment
-            (`coverage.Coverage`), findings (screening warning first),
+            HTML: run summary, assessment (`coverage.Coverage`), N3 and N4
+            checklists (`reporting`), findings (screening warning first),
             leaderboard, test metrics, top-10 permutation importance,
-            calibration scores when present, reliability checks, links to
-            the explanation pages and the execution plan summary.
+            calibration, reliability checks, explanation pages and plan.
         """
         escape = html.escape
         rows = "".join(
@@ -95,6 +101,7 @@ class Renderer:
             f"<h1>{escape(result.identifier)}</h1>"
             f"<p><b>{escape(result.summary())}</b></p>"
             f"{coverage.Coverage(layout=result.assessment).render()}"
+            f"<h2>Reporting checklists</h2>{self.reporting(result)}"
             f"<h2>Findings</h2><ul>{items}</ul>"
             f"<h2>Leaderboard</h2>{leaderboard.to_html(index=False, border=0)}"
             f"<h2>Final test metrics ({escape(result.model)})</h2>"
@@ -106,6 +113,45 @@ class Renderer:
             f"<details><summary>The plan: every technique considered</summary>"
             f"<p>{summary}</p></details>"
         )
+
+    @staticmethod
+    def reporting(result: results.Run) -> str:
+        """States the dataset card (N3) and REFORMS (N4) checklists.
+
+        Args:
+            result: The completed run.
+
+        Returns:
+            One HTML paragraph per checklist: its status, the number of
+            items answered and every item nobody answered, read from its
+            matrix cell; a checklist without a cell is stated as not
+            checked.
+        """
+        escape = html.escape
+        layout = result.assessment or {}
+        cells = {
+            str(cell["code"]): cell
+            for cell in layout.get("table", {}).get("cells", ())
+        }
+        lines = []
+        for code, title in CHECKLISTS:
+            cell = cells.get(code)
+            found = None if cell is None else cell.get("found")
+            if found is None:
+                lines.append(f"{title} ({code}): not checked in this run")
+                continue
+            detail = found.get("detail", {})
+            missing = [str(name) for name in detail.get("defects", ())]
+            lines.append(
+                f"{title} ({code}): <b>{escape(str(found['status']))}</b>; "
+                f"{detail.get('answered', 'n/a')} answered, "
+                + (
+                    f"missing: {escape(', '.join(missing))}"
+                    if missing
+                    else "none missing"
+                )
+            )
+        return "".join(f"<p>{line}</p>" for line in lines)
 
     @staticmethod
     def reliability(result: results.Run) -> str:

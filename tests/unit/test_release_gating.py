@@ -20,9 +20,7 @@ from scmle.evaluation.release import guard
 import scmle.evaluation.release.assessment
 from scmle.evaluation.release.finding import Kind
 from scmle.evaluation.release.verdict import Verdict
-from scmle.pipeline.stages import examination
 from scmle.pipeline.stages import packaging
-from scmle.pipeline.stages import profiling
 from scmle.pipeline.stages import releasing
 
 
@@ -201,43 +199,36 @@ class TestVerdict(Kit):
 
 
 class TestStage(Kit):
-    def board(self, task=tasks.Task.BINARY, **assurance):
-        spec = types.SimpleNamespace(
-            assurance=tasks.Assurance(**assurance),
-            fairness=tasks.Fairness(parity=0.3),
-        )
-        held = {
-            profiling.Partition: types.SimpleNamespace(task=task),
-            examination.Readings: examination.Readings(),
-        }
-        return types.SimpleNamespace(
-            get=held.__getitem__,
-            services=types.SimpleNamespace(spec=spec),
-        )
-
-    def stored(self, table) -> dict:
+    def stored(self, table, variables=None, waivers=None) -> dict:
         found = assessment.Assessment(
             verdicts={},
             table=table,
             review=multiplicity.Multiplicity().review({}),
             decision=gates.Gates.default().rule(table),
+            variables=variables or {},
+            waivers=waivers or {},
         )
         return found.encode()
 
     def test_no_assessment_gives_no_gating(self):
-        assert packaging.Packaging().gate(self.board(), {}) is None
+        assert packaging.Packaging().gate({}) is None
 
-    def test_the_gates_read_the_configuration(self, monkeypatch):
+    def test_the_gates_read_the_assessments_variables(self, monkeypatch):
         table = self.table(monkeypatch, self.recorded(spd=self.make("C1")))
-        board = self.board(
-            optout={"privacy": "no member data"},
-            gates={"floor": 0.7},
-        )
+        variables = {
+            **tasks.Gates(floor=0.7).model_dump(),
+            "parity": 0.3,
+            "served": True,
+            "published": True,
+            "claimed": None,
+        }
         evaluation_record = {
-            releasing.ASSESSMENT: self.stored(table),
+            releasing.ASSESSMENT: self.stored(
+                table, variables, {"privacy": "no member data"}
+            ),
             "explanation_evidence": {"shap": {}},
         }
-        gated = packaging.Packaging().gate(board, evaluation_record)
+        gated = packaging.Packaging().gate(evaluation_record)
         found = {gate.name: gate for gate in gated.rules.gates}
         assert found["fairness"].parity == 0.3
         assert found["performance"].floor == 0.7
@@ -248,6 +239,24 @@ class TestStage(Kit):
         assert gated.rules.optouts == {"privacy": "no member data"}
         # parity 0.3 holds the C1 interval [0.2, 0.4]: not breached.
         assert not any(item.name == "fairness.C1" for item in gated.findings())
+
+    def test_the_release_facts_are_the_ones_the_card_was_ruled_with(
+        self, monkeypatch
+    ):
+        # The audit ruled the card's gates with explanations published and
+        # no probabilities served (a classifier without predict_proba). An
+        # empty explanation record or a classifying task must not make the
+        # release rule on other facts than the card states.
+        table = self.table(monkeypatch, self.recorded(spd=self.make("C1")))
+        variables = {"served": False, "published": True, "claimed": None}
+        evaluation_record = {
+            releasing.ASSESSMENT: self.stored(table, variables),
+            "explanation_evidence": {},
+        }
+        gated = packaging.Packaging().gate(evaluation_record)
+        found = {gate.name: gate for gate in gated.rules.gates}
+        assert found["calibration"].served is False
+        assert found["explanations"].published is True
 
 
 class TestCatalogue(Kit):

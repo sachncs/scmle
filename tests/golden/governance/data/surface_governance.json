@@ -1349,18 +1349,34 @@
      "support",
      "evidence",
      "provenance",
+     "reporting",
      "status",
      "generated"
     ],
     "methods": {
-     "assemble": "classmethod (cls, *, manifest: scmle.contracts.data.provenance.Manifest, profile: scmle.contracts.data.profiles.Portrait, bundle: scmle.artifacts.bundle.model.Bundle, fingerprint: str, assessed: scmle.evaluation.holistic.assessment.Assessment | None, provenance: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "assemble": "classmethod (cls, *, manifest: scmle.contracts.data.provenance.Manifest, profile: scmle.contracts.data.profiles.Portrait, bundle: scmle.artifacts.bundle.model.Bundle, fingerprint: str, assessed: scmle.evaluation.holistic.assessment.Assessment | None, provenance: collections.abc.Mapping[str, typing.Any], reporting: scmle.governance.model_card.Reporting) -> Self",
      "caveat": "staticmethod (stated: scmle.governance.findings.Findings) -> tuple[str, ...]",
      "decode": "classmethod (cls, layout: collections.abc.Mapping[str, typing.Any]) -> Self",
      "encode": "method (self) -> dict[str, typing.Any]",
      "read": "classmethod (cls, path: str | pathlib.Path) -> Self",
      "reconcile": "method (self, assessed: scmle.evaluation.holistic.assessment.Assessment) -> scmle.evaluation.holistic.assessment.Assessment"
     },
-    "signature": "(*, model: str, version: str, fingerprint: str, task: str, metric: str, dataset: str, snapshot: str, use: str, excluded: tuple[str, ...], limitations: tuple[str, ...], features: tuple[str, ...], artifacts: tuple[str, ...], support: str, evidence: scmle.governance.findings.Findings, provenance: scmle.governance.model_card.Lineage, status: str = 'machine_generated_unreviewed', generated: str = <factory>) -> None"
+    "signature": "(*, model: str, version: str, fingerprint: str, task: str, metric: str, dataset: str, snapshot: str, use: str, excluded: tuple[str, ...], limitations: tuple[str, ...], features: tuple[str, ...], artifacts: tuple[str, ...], support: str, evidence: scmle.governance.findings.Findings, provenance: scmle.governance.model_card.Lineage, reporting: scmle.governance.model_card.Reporting, status: str = 'machine_generated_unreviewed', generated: str = <factory>) -> None"
+   },
+   "Disclosure": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "block",
+     "answers"
+    ],
+    "methods": {
+     "check": "classmethod (cls, checklist: scmle.evaluation.holistic.reconcile.Checklist, answers: collections.abc.Mapping[str, str | None]) -> Self",
+     "decode": "classmethod (cls, layout: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "encode": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(*, block: scmle.evaluation.holistic.reconcile.Block, answers: collections.abc.Mapping[str, str]) -> None"
    },
    "Lineage": {
     "bases": [
@@ -1384,6 +1400,22 @@
      "trace": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
     },
     "signature": "(*, run: str, software: str, configuration: str, dataset: str, snapshot: str, data: str, source: str | None, python: str, platform: str, signed: bool) -> None"
+   },
+   "Reporting": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "datasheet",
+     "reforms"
+    ],
+    "methods": {
+     "answer": "classmethod (cls, datasheet: collections.abc.Mapping[str, str | None], reforms: collections.abc.Mapping[str, str | None]) -> Self",
+     "decode": "classmethod (cls, layout: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "encode": "method (self) -> dict[str, typing.Any]",
+     "lay": "method (self, assessed: scmle.evaluation.holistic.assessment.Assessment) -> scmle.evaluation.holistic.assessment.Assessment"
+    },
+    "signature": "(*, datasheet: scmle.governance.model_card.Disclosure, reforms: scmle.governance.model_card.Disclosure) -> None"
    }
   },
   "constants": {
@@ -1427,7 +1459,8 @@
     "waivers",
     "optouts",
     "reconciliation",
-    "provenance"
+    "provenance",
+    "reporting"
    ]
   },
   "functions": {}

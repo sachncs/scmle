@@ -41,6 +41,114 @@
    "source": null
   },
   "reconciliation": null,
+  "reporting": {
+   "datasheet": {
+    "answers": {},
+    "block": {
+     "answered": [],
+     "missing": [
+      "motivation",
+      "composition",
+      "collection",
+      "preprocessing",
+      "uses",
+      "distribution",
+      "maintenance",
+      "pii"
+     ],
+     "outcome": {
+      "available": true,
+      "axis": "reporting",
+      "citations": [
+       "[38]"
+      ],
+      "correction": "none",
+      "cost": "cheap",
+      "detail": {
+       "answered": 0,
+       "defects": [
+        "motivation",
+        "composition",
+        "collection",
+        "preprocessing",
+        "uses",
+        "distribution",
+        "maintenance",
+        "pii"
+       ]
+      },
+      "family": "",
+      "high": 8.0,
+      "ids": [
+       "N3"
+      ],
+      "low": 8.0,
+      "reason": "",
+      "statistic": 8.0,
+      "status": "fail",
+      "threshold": {
+       "kind": "ceiling",
+       "name": "missing",
+       "value": 0.0
+      }
+     },
+     "title": "dataset card"
+    }
+   },
+   "reforms": {
+    "answers": {},
+    "block": {
+     "answered": [],
+     "missing": [
+      "goals",
+      "reproducibility",
+      "quality",
+      "preprocessing",
+      "modeling",
+      "leakage",
+      "metrics",
+      "generalization"
+     ],
+     "outcome": {
+      "available": true,
+      "axis": "reporting",
+      "citations": [
+       "[199]"
+      ],
+      "correction": "none",
+      "cost": "cheap",
+      "detail": {
+       "answered": 0,
+       "defects": [
+        "goals",
+        "reproducibility",
+        "quality",
+        "preprocessing",
+        "modeling",
+        "leakage",
+        "metrics",
+        "generalization"
+       ]
+      },
+      "family": "",
+      "high": 8.0,
+      "ids": [
+       "N4"
+      ],
+      "low": 8.0,
+      "reason": "",
+      "statistic": 8.0,
+      "status": "fail",
+      "threshold": {
+       "kind": "ceiling",
+       "name": "missing",
+       "value": 0.0
+      }
+     },
+     "title": "REFORMS"
+    }
+   }
+  },
   "review": "machine_generated_unreviewed",
   "schema_version": 3,
   "sections": {

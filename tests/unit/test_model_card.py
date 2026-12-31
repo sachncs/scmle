@@ -88,6 +88,7 @@ def build(assessed=None, record=RECORD):
         fingerprint="sha256:x",
         assessed=assessed,
         provenance=record,
+        reporting=model_card.Reporting.answer({}, {}),
     )
 
 

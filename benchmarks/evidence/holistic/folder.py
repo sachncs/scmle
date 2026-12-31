@@ -212,6 +212,7 @@ class Folder:
                 platform="none",
                 signed=False,
             ),
+            reporting=model_card.Reporting.answer({}, {}),
         )
 
     def verdicts(self, names: tuple[str, ...]) -> dict[str, verdict.Verdict]:

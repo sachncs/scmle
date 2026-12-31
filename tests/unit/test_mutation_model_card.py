@@ -101,7 +101,9 @@ def test_the_record_holds_every_field_under_its_name() -> None:
             "platform": "linux",
             "signed": False,
         },
+        "reporting": card.reporting.encode(),
     }
+    assert set(record["reporting"]) == {"datasheet", "reforms"}
     assert set(record) == {"schema_version", *model_card.KEYS}
 
 

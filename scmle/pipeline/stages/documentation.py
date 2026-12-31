@@ -1,14 +1,25 @@
-"""Explanation evidence, provenance and the SBOM of a package."""
+"""Explanation evidence, provenance and the SBOM of a package.
 
+`Survey` answers the dataset card (N3) and REFORMS (N4) checklists from
+what the run recorded: the data manifest, the data profile, the bundle,
+the provenance record, the configured seed and the holistic verdicts. An
+item the run has no record for is left unanswered, so the checklist names
+it as missing; nothing is filled from a default or a fixed text.
+"""
+
+from collections.abc import Mapping
+import dataclasses
 import logging
 from typing import Any
 
 import scmle
 from scmle.artifacts import explanation_report
 import scmle.artifacts.bundle
+from scmle.contracts import data
 from scmle.contracts import explanations
 from scmle.contracts import records
 from scmle.contracts import reliability
+from scmle.evaluation.holistic import verdict
 import scmle.evaluation.holistic.assessment
 import scmle.explainability.suite
 from scmle.governance import model_card
@@ -20,6 +31,239 @@ from scmle.pipeline.stages import profiling
 from scmle.pipeline.stages import releasing
 
 logger = logging.getLogger(__name__)
+
+# The catalogue ids whose verdicts answer the verdict-backed checklist
+# items. Derivation: plan/research/ml_testing.md section 2: G20 is the PII
+# scan the dataset card's `pii` item names (N3); K5 (train/test
+# contamination), K6 (target leakage) and K7 (temporal and
+# preprocessing-before-split leakage) are the split-independence and
+# leakage tests of REFORMS module 6; A1 is the held-out metric with its
+# interval (module 7).
+PII = ("G20",)
+LEAKAGE = ("K5", "K6", "K7")
+METRICS = ("A1",)
+# The axes whose verdicts say where results hold and where not (REFORMS
+# module 8): distribution shift and slices.
+LIMITS = (verdict.Axis.SHIFT, verdict.Axis.SLICES)
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Survey:
+    """What a run recorded, read as answers to the N3 and N4 checklists.
+
+    Each answer names where it came from and restates no verdict's
+    number (the card states those only as reconciled statements, N2);
+    the counts it gives are the manifest's and the profile's. A
+    verdict-backed item is answered by a verdict that measured
+    (`verdict.Status.available`), never by one skipped or unassessable;
+    the `metrics` item asks for a measured metric with its interval, so it
+    is also answered by a verdict that stores both while it could not rule
+    (`estimated`), as A1 does when no `assurance.gates.floor` is declared.
+
+    Attributes:
+        manifest: The dataset manifest (declared source, lineage and
+            privacy metadata).
+        profile: The data profile (feature plan, findings, leakage screen).
+        model: The selected model's name.
+        metric: The selection metric.
+        provenance: The run's provenance record (`Documentation.notarise`).
+        seed: The configured validation seed.
+        verdicts: The holistic verdicts by probe name; empty without an
+            assessment.
+    """
+
+    manifest: data.Manifest
+    profile: data.Portrait
+    model: str
+    metric: str
+    provenance: Mapping[str, Any]
+    seed: int
+    verdicts: Mapping[str, verdict.Verdict]
+
+    def measured(self, codes: tuple[str, ...]) -> str | None:
+        """The verdicts of some catalogue ids that measured.
+
+        Args:
+            codes: The catalogue ids.
+
+        Returns:
+            `<probe> (<ids>): <status>` per measured verdict, joined, or
+            None when none measured.
+        """
+        lines = [
+            f"{name} ({', '.join(found.ids)}): {found.status.value}"
+            for name, found in sorted(self.verdicts.items())
+            if found.status.available and set(found.ids) & set(codes)
+        ]
+        return "; ".join(lines) or None
+
+    def estimated(self, codes: tuple[str, ...]) -> str | None:
+        """The verdicts of some catalogue ids that measured an interval.
+
+        A verdict counts when it measured (`measured`) or when it stores
+        its statistic with both interval bounds although it did not rule,
+        such as A1 without a declared floor.
+
+        Args:
+            codes: The catalogue ids.
+
+        Returns:
+            `<probe> (<ids>): <status>` per such verdict, joined, or None
+            when there is none.
+        """
+        lines = [
+            f"{name} ({', '.join(found.ids)}): {found.status.value}"
+            for name, found in sorted(self.verdicts.items())
+            if set(found.ids) & set(codes)
+            and (
+                found.status.available
+                or None not in (found.statistic, found.low, found.high)
+            )
+        ]
+        return "; ".join(lines) or None
+
+    @staticmethod
+    def declared(parts: Mapping[str, str]) -> str | None:
+        """The declared metadata fields, by name.
+
+        Args:
+            parts: Field name to its declared value ("" when undeclared).
+
+        Returns:
+            `<name>: <value>` per declared field, joined, or None when no
+            field is declared.
+        """
+        lines = [f"{k}: {v}" for k, v in parts.items() if v.strip()]
+        return "; ".join(lines) or None
+
+    def preprocessing(self) -> str:
+        """The preprocessing the run applied, with any declared lineage.
+
+        Returns:
+            The feature plan's column counts by kind and dropped, then the
+            declared transformations and label source.
+        """
+        plan = self.profile.plan
+        lineage = self.manifest.lineage
+        applied = (
+            f"{len(plan.numeric)} numeric, {len(plan.categorical)} "
+            f"categorical and {len(plan.text)} text features kept, "
+            f"{len(plan.dropped)} columns dropped by the run's feature plan"
+        )
+        extra = self.declared(
+            {
+                "transformations": ", ".join(lineage.transformations),
+                "labelling": lineage.labelling,
+            }
+        )
+        return applied if extra is None else f"{applied}; {extra}"
+
+    def datasheet(self) -> dict[str, str | None]:
+        """The dataset card's answers (N3).
+
+        `motivation` and `uses` have no record in a run (no configuration
+        or manifest field states why the data exists or what it is fit
+        for), so they stay unanswered. The reader fills `acquisition`
+        with how this run read the data (`local-file`, `memory`), not how
+        it was gathered, so `collection` needs a declared sampling frame
+        or capture time. `anonymity` (G21) is left unanswered: no probe
+        measures it and no table is released.
+
+        Returns:
+            Item name to its answer, None when unanswered.
+        """
+        source = self.manifest.source
+        privacy = self.manifest.privacy
+        frame = self.declared(
+            {"sampling": source.sampling, "captured": source.captured}
+        )
+        return {
+            "motivation": None,
+            "composition": (
+                f"{self.manifest.rows} rows of {self.manifest.columns} "
+                f"{self.manifest.modality} columns, target "
+                f"{self.manifest.target} (data manifest)"
+            ),
+            "collection": None
+            if frame is None
+            else self.declared(
+                {
+                    "sampling": source.sampling,
+                    "captured": source.captured,
+                    "acquisition": source.acquisition,
+                }
+            ),
+            "preprocessing": self.preprocessing(),
+            "uses": None,
+            "distribution": self.declared(
+                {
+                    "license": source.license,
+                    "access": source.access or privacy.access,
+                }
+            ),
+            "maintenance": self.declared(
+                {
+                    "owner": source.owner,
+                    "evolution": self.manifest.lineage.evolution,
+                }
+            ),
+            "pii": self.measured(PII),
+            "anonymity": None,
+        }
+
+    def reforms(self) -> dict[str, str | None]:
+        """The REFORMS answers (N4).
+
+        A study goal needs its population: the target alone does not
+        answer it, so `goals` stays unanswered without a declared
+        sampling frame.
+
+        Returns:
+            Item name to its answer, None when unanswered.
+        """
+        source = self.manifest.source
+        record = self.provenance
+        dataset = record.get("dataset", {})
+        screen = self.profile.leakage.get("level")
+        leakage = "; ".join(
+            line
+            for line in (
+                None if screen is None else f"leakage screen level {screen}",
+                self.measured(LEAKAGE),
+            )
+            if line
+        )
+        limits = [
+            found
+            for found in self.verdicts.values()
+            if found.status.available and found.axis in LIMITS
+        ]
+        return {
+            "goals": None
+            if not source.sampling.strip()
+            else (
+                f"target {self.manifest.target} on the population "
+                f"{source.sampling}"
+            ),
+            "reproducibility": None
+            if not (record.get("config_hash") and dataset.get("data_hash"))
+            else (
+                "configuration, data, environment and seed recorded "
+                f"(provenance.json, run {record.get('run_id')}, seed "
+                f"{self.seed})"
+            ),
+            "quality": (
+                f"{len(self.profile.quality)} quality and "
+                f"{len(self.profile.risks)} risk findings in the data profile"
+            ),
+            "preprocessing": self.preprocessing(),
+            "modeling": f"{self.model} selected by {self.metric}",
+            "leakage": leakage or None,
+            "metrics": self.estimated(METRICS),
+            "generalization": None
+            if not limits
+            else f"{len(limits)} shift and slice verdicts measured",
+        }
 
 
 class Documentation(releasing.Releasing):
@@ -256,10 +500,12 @@ class Documentation(releasing.Releasing):
             evaluation: The evaluation record, holding the provenance
                 record (`notarise`, under `provenance`) the card's
                 provenance section restates; gains the card, and its
-                holistic assessment (`releasing.ASSESSMENT`) gains the card
-                reconciliation (N2), which the release gates read. Without
-                an assessment, the card states that the release status is
-                unknown.
+                holistic assessment (`releasing.ASSESSMENT`) gains the
+                dataset card (N3) and REFORMS (N4) cells (`Survey`) and the
+                card reconciliation (N2), which the release gates read.
+                Without an assessment, the card states that the release
+                status is unknown and the verdict-backed checklist items
+                stay unanswered.
         """
         store = board.services.workspace
         stored = evaluation.get(releasing.ASSESSMENT)
@@ -268,6 +514,20 @@ class Documentation(releasing.Releasing):
             if stored is None
             else scmle.evaluation.holistic.assessment.Assessment.decode(stored)
         )
+        survey = Survey(
+            manifest=board.get(ingestion.Intake).manifest,
+            profile=board.get(profiling.Partition).profile,
+            model=bundle.info.model,
+            metric=bundle.info.metric,
+            provenance=evaluation["provenance"],
+            seed=board.services.spec.validation.seed,
+            verdicts={} if assessed is None else assessed.verdicts,
+        )
+        reporting = model_card.Reporting.answer(
+            survey.datasheet(), survey.reforms()
+        )
+        if assessed is not None:
+            assessed = reporting.lay(assessed)
         card = model_card.Card.assemble(
             manifest=board.get(ingestion.Intake).manifest,
             profile=board.get(profiling.Partition).profile,
@@ -277,6 +537,7 @@ class Documentation(releasing.Releasing):
             ),
             assessed=assessed,
             provenance=evaluation["provenance"],
+            reporting=reporting,
         )
         if assessed is not None:
             evaluation[releasing.ASSESSMENT] = card.reconcile(assessed).encode()

@@ -66,7 +66,10 @@ PUBLISHED = True
 """The release fact `published` of the explanation gate (H1, H7).
 Derivation: packaging writes the explanation evidence of every run under
 `explanations/` (`documentation.Documentation.explain`), so explanations
-are published with each release."""
+are published with each release. The release stage reads this fact back
+from the assessment (`releasing.Releasing.gate`), so a run whose explanation
+diagnostics were skipped is still ruled as publishing explanations, by the
+card and the release alike."""
 
 SHAPLEY = "shapley"
 """The H0 probe's name (`sanity.Shapley.name`), paired with permutation

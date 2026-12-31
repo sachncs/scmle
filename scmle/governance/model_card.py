@@ -8,8 +8,10 @@ slices, fairness, privacy, explanations and data, with the `resources`
 plan/research/ml_testing.md section 3.1. The provenance section's
 `Lineage` restates the run's provenance record (`provenance.json`). It
 adds the coverage matrix (failures first), the release gates' rulings, the
-declared gate and probe opt-outs with their reasons, and the card
-reconciliation (N2).
+declared gate and probe opt-outs with their reasons, the card
+reconciliation (N2), and the dataset card (N3) and REFORMS (N4) checklists
+(`Reporting`): each item's answer from what the run recorded, and each item
+nobody answered named as missing, never filled.
 
 Every number a section states is a `reconcile.Statement` citing the
 verdict it came from, so `reconcile.Reconciler` checks the whole card
@@ -34,6 +36,7 @@ from scmle.contracts import data
 from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.evaluation.holistic import assessment
+from scmle.evaluation.holistic import reconcile
 from scmle.governance import findings
 
 logger = logging.getLogger(__name__)
@@ -62,6 +65,7 @@ KEYS = (
     "optouts",
     "reconciliation",
     "provenance",
+    "reporting",
 )
 
 EXCLUSIONS = (
@@ -196,6 +200,155 @@ class Lineage:
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Disclosure:
+    """One checklist (N3 or N4) as the card states it.
+
+    Attributes:
+        block: The checked block: the answered and missing items and its
+            exact verdict.
+        answers: Each answered item's answer, as the run recorded it; an
+            item nobody answered has no entry and is in `block.missing`.
+    """
+
+    block: reconcile.Block
+    answers: Mapping[str, str]
+
+    @classmethod
+    def check(
+        cls, checklist: reconcile.Checklist, answers: Mapping[str, str | None]
+    ) -> Self:
+        """Checks the answers against a checklist.
+
+        Args:
+            checklist: The checklist (`reconcile.Datasheet` or
+                `reconcile.Reforms`).
+            answers: Item name to its answer; None or a blank string when
+                the run recorded none.
+
+        Returns:
+            The disclosure, holding only the filled answers.
+        """
+        block = checklist.check(answers)
+        return cls(
+            block=block,
+            answers={name: str(answers[name]) for name in block.answered},
+        )
+
+    def encode(self) -> records.Layout:
+        """The JSON mapping of the disclosure.
+
+        Returns:
+            The block and the answers.
+        """
+        return {"block": self.block.encode(), "answers": dict(self.answers)}
+
+    @classmethod
+    def decode(cls, layout: Mapping[str, Any]) -> Self:
+        """Reads a disclosure written by `encode`.
+
+        Args:
+            layout: The stored mapping.
+
+        Returns:
+            The disclosure.
+        """
+        return cls(
+            block=reconcile.Block.decode(layout["block"]),
+            answers={str(k): str(v) for k, v in layout["answers"].items()},
+        )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Reporting:
+    """The reporting checklists of a card: the dataset card and REFORMS.
+
+    Attributes:
+        datasheet: The dataset card's fields (N3, `reconcile.Datasheet`).
+        reforms: The REFORMS modules (N4, `reconcile.Reforms`).
+    """
+
+    datasheet: Disclosure
+    reforms: Disclosure
+
+    @classmethod
+    def answer(
+        cls,
+        datasheet: Mapping[str, str | None],
+        reforms: Mapping[str, str | None],
+    ) -> Self:
+        """Checks both checklists.
+
+        No table or synthetic data leaves a run, so the dataset card is
+        checked as not released (its anonymity item is not required).
+
+        Args:
+            datasheet: The dataset card's answers by item name.
+            reforms: The REFORMS answers by item name.
+
+        Returns:
+            The checked checklists.
+        """
+        return cls(
+            datasheet=Disclosure.check(reconcile.Datasheet(), datasheet),
+            reforms=Disclosure.check(reconcile.Reforms(), reforms),
+        )
+
+    def lay(self, assessed: assessment.Assessment) -> assessment.Assessment:
+        """The assessment with the N3 and N4 verdicts in its matrix.
+
+        Like the card reconciliation (N2), each is a matrix cell no
+        registered probe records, under the checklist's name; neither is
+        a required cell nor a verdict of the multiplicity review, since
+        both are exact record checks, not hypothesis tests.
+
+        Args:
+            assessed: The run's holistic assessment.
+
+        Returns:
+            A new assessment whose matrix holds both cells and whose
+            rulings read that matrix.
+        """
+        table = assessed.table.record(
+            reconcile.Datasheet.name, self.datasheet.block.outcome
+        ).record(reconcile.Reforms.name, self.reforms.block.outcome)
+        return assessment.Assessment.settle(
+            verdicts=assessed.verdicts,
+            table=table,
+            reconciliation=assessed.reconciliation,
+            variables=assessed.variables,
+            waivers=assessed.waivers,
+            optouts=assessed.optouts,
+            elapsed=assessed.elapsed,
+        )
+
+    def encode(self) -> records.Layout:
+        """The JSON mapping of the checklists.
+
+        Returns:
+            Each checklist under its cell name.
+        """
+        return {
+            reconcile.Datasheet.name: self.datasheet.encode(),
+            reconcile.Reforms.name: self.reforms.encode(),
+        }
+
+    @classmethod
+    def decode(cls, layout: Mapping[str, Any]) -> Self:
+        """Reads checklists written by `encode`.
+
+        Args:
+            layout: The stored mapping.
+
+        Returns:
+            The checklists.
+        """
+        return cls(
+            datasheet=Disclosure.decode(layout[reconcile.Datasheet.name]),
+            reforms=Disclosure.decode(layout[reconcile.Reforms.name]),
+        )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Card:
     """Reviewable context for one packaged model.
 
@@ -217,6 +370,7 @@ class Card:
             reconciliation, filled from the holistic assessment.
         provenance: The run's provenance record, stated beside the
             provenance section's verdicts.
+        reporting: The dataset card (N3) and REFORMS (N4) checklists.
         status: The review status.
         generated: When the card was written (ISO 8601).
         current: The one schema version the kind reads and writes.
@@ -239,6 +393,7 @@ class Card:
     support: str
     evidence: findings.Findings
     provenance: Lineage
+    reporting: Reporting
     status: str = "machine_generated_unreviewed"
     generated: str = dataclasses.field(
         default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat()
@@ -305,6 +460,7 @@ class Card:
         fingerprint: str,
         assessed: assessment.Assessment | None,
         provenance: Mapping[str, Any],
+        reporting: Reporting,
     ) -> Self:
         """Builds a card from the exact data, model and holistic assessment.
 
@@ -318,15 +474,16 @@ class Card:
             assessed: The run's holistic assessment; None when the run
                 recorded none, which the limitations state.
             provenance: The run's provenance record (`provenance.json`).
+            reporting: The checked N3 and N4 checklists, whose cells the
+                assessment's matrix holds (`Reporting.lay`).
 
         Returns:
-            A card with fixed intended-use, out-of-scope and evidence-file
-            texts and the review status ``machine_generated_unreviewed``. Its
-            feature names are the profile's features, text columns and extra
-            inputs without repeats. Its findings state every verdict of the
-            assessment, reconciled with it (N2), and its limitations state
-            the release status the gates give once the card is reconciled.
-            Its provenance is the record's `Lineage`.
+            A card with fixed use, out-of-scope and evidence-file texts,
+            review status ``machine_generated_unreviewed``, the profile's
+            features, text columns and extra inputs without repeats, every
+            verdict of the assessment reconciled with it (N2), limitations
+            stating the release status the gates give once the card is
+            reconciled, and the provenance record's `Lineage`.
 
         Raises:
             InputError: When the provenance record lacks a key.
@@ -363,6 +520,7 @@ class Card:
             support="tabular_beta_library_inference",
             evidence=stated,
             provenance=Lineage.trace(provenance),
+            reporting=reporting,
         )
         logger.info(
             "model card v%d: %d statements, reconciliation %s",
@@ -414,6 +572,7 @@ class Card:
             "generated": self.generated,
             **self.evidence.encode(),
             "provenance": self.provenance.encode(),
+            "reporting": self.reporting.encode(),
         }
 
     @classmethod
@@ -459,6 +618,7 @@ class Card:
             support=str(values["support"]),
             evidence=findings.Findings.decode(values),
             provenance=Lineage.decode(values["provenance"]),
+            reporting=Reporting.decode(values["reporting"]),
             status=str(values["review"]),
             generated=str(values["generated"]),
         )

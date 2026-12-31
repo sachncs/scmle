@@ -830,6 +830,7 @@ class TestCard:
                 platform="linux",
                 signed=False,
             ),
+            reporting=model_card.Reporting.answer({}, {}),
             generated=NOW,
         )
         golden.check(

@@ -39,6 +39,24 @@
      "status": "fail"
     },
     {
+     "axis": "reporting",
+     "code": "<masked>",
+     "name": "datasheet",
+     "optout": "",
+     "reason": "",
+     "required": false,
+     "status": "fail"
+    },
+    {
+     "axis": "reporting",
+     "code": "<masked>",
+     "name": "reforms",
+     "optout": "",
+     "reason": "",
+     "required": false,
+     "status": "fail"
+    },
+    {
      "axis": "correctness",
      "code": "<masked>",
      "name": "knife",
@@ -1706,7 +1724,7 @@
       "blocking": false,
       "gate": "leakage",
       "measured": "unassessable",
-      "reason": "nothing measured to read: K1, K6",
+      "reason": "nothing measured to read: K6",
       "status": "unassessable"
      },
      {
@@ -1807,6 +1825,118 @@
      }
     },
     "unstated": []
+   },
+   "reporting": {
+    "datasheet": {
+     "answers": {
+      "composition": "200 rows of 5 tabular columns, target y (data manifest)",
+      "pii": "pii (G20): fail",
+      "preprocessing": "2 numeric, 1 categorical and 0 text features kept, 1 columns dropped by the run's feature plan"
+     },
+     "block": {
+      "answered": [
+       "composition",
+       "preprocessing",
+       "pii"
+      ],
+      "missing": [
+       "motivation",
+       "collection",
+       "uses",
+       "distribution",
+       "maintenance"
+      ],
+      "outcome": {
+       "available": true,
+       "axis": "reporting",
+       "citations": [
+        "[38]"
+       ],
+       "correction": "none",
+       "cost": "cheap",
+       "detail": {
+        "answered": 3,
+        "defects": [
+         "motivation",
+         "collection",
+         "uses",
+         "distribution",
+         "maintenance"
+        ]
+       },
+       "family": "",
+       "high": 5.0,
+       "ids": [
+        "N3"
+       ],
+       "low": 5.0,
+       "reason": "",
+       "statistic": 5.0,
+       "status": "fail",
+       "threshold": {
+        "kind": "ceiling",
+        "name": "missing",
+        "value": 0.0
+       }
+      },
+      "title": "dataset card"
+     }
+    },
+    "reforms": {
+     "answers": {
+      "generalization": "6 shift and slice verdicts measured",
+      "leakage": "leakage_contamination (K5): pass; leakage_preprocessing (K7): pass",
+      "modeling": "logistic_regression selected by roc_auc",
+      "preprocessing": "2 numeric, 1 categorical and 0 text features kept, 1 columns dropped by the run's feature plan",
+      "quality": "3 quality and 0 risk findings in the data profile",
+      "reproducibility": "configuration, data, environment and seed recorded (provenance.json, run run_<day>_001, seed 0)"
+     },
+     "block": {
+      "answered": [
+       "reproducibility",
+       "quality",
+       "preprocessing",
+       "modeling",
+       "leakage",
+       "generalization"
+      ],
+      "missing": [
+       "goals",
+       "metrics"
+      ],
+      "outcome": {
+       "available": true,
+       "axis": "reporting",
+       "citations": [
+        "[199]"
+       ],
+       "correction": "none",
+       "cost": "cheap",
+       "detail": {
+        "answered": 6,
+        "defects": [
+         "goals",
+         "metrics"
+        ]
+       },
+       "family": "",
+       "high": 2.0,
+       "ids": [
+        "N4"
+       ],
+       "low": 2.0,
+       "reason": "",
+       "statistic": 2.0,
+       "status": "fail",
+       "threshold": {
+        "kind": "ceiling",
+        "name": "missing",
+        "value": 0.0
+       }
+      },
+      "title": "REFORMS"
+     }
+    }
    },
    "review": "machine_generated_unreviewed",
    "schema_version": 3,
