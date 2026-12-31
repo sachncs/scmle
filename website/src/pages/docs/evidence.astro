@@ -33,14 +33,14 @@ import DocsLayout from "../../layouts/DocsLayout.astro";
   </ol>
 
   <h2>Read fairness evidence without overclaiming</h2>
-  <p>The fairness report evaluates each declared sensitive attribute and, when two or more are declared, the intersection of those attributes. It reports selection, error, and bias differences for cells that meet the minimum sample threshold. Cells below that threshold are not silently treated as evidence: their observed counts appear in <code>excluded_groups</code> and <code>power_warning</code> is set to <code>true</code>.</p>
-  <pre><code class="language-text">{`fairness.json
-├── columns.group
-├── columns.region
-└── columns.intersectional
-    ├── groups: "group=a | region=north"
-    ├── excluded_groups: { ... }
-    └── power_warning: true | false`}</code></pre>
+  <p>Each declared sensitive column is audited with AIF360's metrics, and each test writes one verdict, <code>diagnostics/fairness_parity.json</code>, <code>fairness_impact.json</code> and the other <code>fairness_*.json</code> files. A gap fails only when its bootstrap interval lies wholly past its bar, and passes only when it lies wholly inside and every compared group is large enough for the power rule (C19). A group too small to judge never passes: the verdict reads <code>unassessable</code> and names the smallest group and the size it needed. The full list of tests, the gaps SCMLE fills where AIF360 has none, and mitigation are in <code>docs/FAIRNESS.md</code>.</p>
+  <pre><code class="language-text">{`diagnostics/fairness_parity.json
+├── status: pass | fail | unassessable | ...
+├── statistic, low, high       (|SPD|, worst comparison, 0.95 interval)
+├── threshold: {kind: ceiling, name: parity, value: 0.1}
+├── family: fairness, correction: holm
+├── reason: "smallest group ... needs ..." when unassessable
+└── detail: privileged rule, comparisons, p-value, sizes`}</code></pre>
   <p>A disparity flag is a decision-support signal, not a causal conclusion. Check the cell counts, label prevalence, uncertainty, measurement process, and domain policy before deciding whether to mitigate or block promotion.</p>
 
   <h2>Read diagnostics as evidence, not decoration</h2>

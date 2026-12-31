@@ -3,7 +3,7 @@ import DocsLayout from "../../layouts/DocsLayout.astro";
 import DocTable from "../../components/DocTable.astro";
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const readFirst = [
-  ["<code>report.html</code>", "Human-readable summary: leaderboard, test result, diagnostics."],
+  ["<code>report.html</code>", "Human-readable summary: the holistic coverage matrix first (failures first), then one block per axis and the multiplicity summary, then findings, the leaderboard, test result and diagnostics."],
   ["<code>leaderboard.parquet</code>", "Every candidate with status and cross-validation score."],
   ["<code>evaluation.json</code>", "The one-time locked-test result and confidence intervals."],
   ["<code>diagnostics/decision_log.json</code>", "The evidence behind each choice: what was included, rejected, deferred."],
@@ -63,14 +63,14 @@ const coverageFiles = [
 ];
 const search = [
   ["<code>trials/trial_*.json</code>", "One record per trial; finished trials are reused on resume."],
-  ["<code>diagnostics/*.json</code>", "Calibration, thresholds, classification report, error analysis, robustness, slice performance, adversarial validation, fairness, permutation importance, partial dependence, recommendations."],
+  ["<code>diagnostics/*.json</code>", "The report diagnostics (calibration, or <code>reliability</code> for multiclass, thresholds, classification report, error analysis, slice performance, permutation importance, partial dependence, recommendations), one verdict per holistic test (<code>heldout.json</code>, <code>corruption_severity.json</code>, <code>drift_domain.json</code>, <code>fairness_*.json</code>, ...), <code>assessment.json</code> (the whole holistic assessment: coverage matrix, multiplicity review, gate decision) and <code>attribution.json</code> (the SHAP and permutation top-10 side by side)."],
   ["<code>diagnostics/data_access.json</code>", "What every fitted operation could see, verified against the split."],
   ["<code>explanations/</code>", "Permutation importance, partial dependence and pairwise interaction as JSON and HTML."],
 ];
 const provenance = [
   ["<code>provenance.json</code>", "Run id, software version, config hash, dataset snapshot."],
   ["<code>release_attestation.json</code>, <code>evidence_graph.json</code>", "Digests binding the bundle, provenance and evidence together."],
-  ["<code>model_card.json</code>", "Intended use, metrics, limitations."],
+  ["<code>model_card.json</code>", "Intended use, limitations, the holistic sections (performance to data), the coverage matrix, gate rulings and opt-outs, and the card reconciliation."],
   ["<code>release_evaluation.json</code>", "Whether declared success criteria were met. With none declared it reports <code>policy_not_declared</code> and blocks; thresholds are never invented from observed metrics."],
   ["<code>sbom.json</code>, <code>environment.lock</code>", "Dependency inventory and the exact installed versions."],
   ["<code>capability_registry.json</code>", "Model families available, their extras and resource needs."],
