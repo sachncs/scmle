@@ -27,56 +27,60 @@ LABELS = ("lock_acquire", "output_write", "checkpoint_write", "lock_release")
 MUTATIONS = ("truncate", "empty", "garbage", "flip_digest", "drop_tail")
 
 
-def csv_of(ids):
-    lines = ["id,amount,region"]
-    for row_id in ids:
-        region = failpoints.REGIONS[row_id % 3]
-        lines.append(f"{row_id},{row_id * 0.5},{region}")
-    return ("\n".join(lines) + "\n").encode()
+class ResilienceStateful:
+    """Fixtures and helpers the resilience stateful tests share."""
 
+    @staticmethod
+    def csv_of(ids):
+        lines = ["id,amount,region"]
+        for row_id in ids:
+            region = failpoints.REGIONS[row_id % 3]
+            lines.append(f"{row_id},{row_id * 0.5},{region}")
+        return ("\n".join(lines) + "\n").encode()
 
-def reference_outputs(objects):
-    """Outputs of all objects, from first principles and in key order.
+    @staticmethod
+    def reference_outputs(objects):
+        """Outputs of all objects, from first principles and in key order.
 
-    An object whose bytes were seen earlier is skipped; a row whose id was
-    seen (in an earlier object or earlier in this one) is dropped; the region
-    is upper-cased.
-    """
-    outputs = {}
-    seen_objects = set()
-    seen_ids = set()
-    for key in sorted(objects):
-        digest = hashlib.sha256(objects[key]).hexdigest()
-        if digest in seen_objects:
-            continue
-        seen_objects.add(digest)
-        lines = objects[key].decode().splitlines()
-        text = "id,amount,region\n"
-        fresh = set()
-        for line in lines[1:]:
-            row_id, amount, region = line.split(",")
-            if row_id in seen_ids or row_id in fresh:
+        An object whose bytes were seen earlier is skipped; a row whose id was
+        seen (in an earlier object or earlier in this one) is dropped; the region
+        is upper-cased.
+        """
+        outputs = {}
+        seen_objects = set()
+        seen_ids = set()
+        for key in sorted(objects):
+            digest = hashlib.sha256(objects[key]).hexdigest()
+            if digest in seen_objects:
                 continue
-            fresh.add(row_id)
-            text += f"{row_id},{amount},{region.upper()}\n"
-        seen_ids |= fresh
-        name = key.removeprefix("input/").rsplit(".", 1)[0]
-        outputs[f"output/{name}.csv"] = text.encode()
-    return outputs
+            seen_objects.add(digest)
+            lines = objects[key].decode().splitlines()
+            text = "id,amount,region\n"
+            fresh = set()
+            for line in lines[1:]:
+                row_id, amount, region = line.split(",")
+                if row_id in seen_ids or row_id in fresh:
+                    continue
+                fresh.add(row_id)
+                text += f"{row_id},{amount},{region.upper()}\n"
+            seen_ids |= fresh
+            name = key.removeprefix("input/").rsplit(".", 1)[0]
+            outputs[f"output/{name}.csv"] = text.encode()
+        return outputs
 
-
-def mutate(kind, good):
-    if kind == "truncate":
-        return good[: len(good) // 2]
-    if kind == "empty":
-        return b""
-    if kind == "garbage":
-        return b"\x00garbage"
-    if kind == "drop_tail":
-        return good[:-2]
-    last = good.rindex(b'"digest": "') + len(b'"digest": "')
-    flipped = b"0" if good[last : last + 1] != b"0" else b"1"
-    return good[:last] + flipped + good[last + 1 :]
+    @staticmethod
+    def mutate(kind, good):
+        if kind == "truncate":
+            return good[: len(good) // 2]
+        if kind == "empty":
+            return b""
+        if kind == "garbage":
+            return b"\x00garbage"
+        if kind == "drop_tail":
+            return good[:-2]
+        last = good.rindex(b'"digest": "') + len(b'"digest": "')
+        flipped = b"0" if good[last : last + 1] != b"0" else b"1"
+        return good[:last] + flipped + good[last + 1 :]
 
 
 class ProcessorMachine(RuleBasedStateMachine):
@@ -98,16 +102,16 @@ class ProcessorMachine(RuleBasedStateMachine):
         return f"input/n{len(self.objects):03d}.csv"
 
     def outputs(self):
-        return failpoints.files_of(self.store, ("output/",))
+        return failpoints.Failpoints.files_of(self.store, ("output/",))
 
     def check_after_success(self, result):
-        expected = reference_outputs(self.objects)
+        expected = ResilienceStateful.reference_outputs(self.objects)
         assert result.failed is None and result.error is None, result
         assert self.outputs() == expected
-        ids = failpoints.all_ids(self.outputs())
+        ids = failpoints.Failpoints.all_ids(self.outputs())
         assert len(ids) == len(set(ids))
         if self.objects:
-            checkpoint = failpoints.checkpoint_of(self.store)
+            checkpoint = failpoints.Failpoints.checkpoint_of(self.store)
             assert sorted(checkpoint.processed) == sorted(self.objects)
             assert checkpoint.seen == set(ids)
         else:
@@ -117,14 +121,14 @@ class ProcessorMachine(RuleBasedStateMachine):
         assert not self.store.exists(failpoints.LOCK_KEY)
 
     def make_processor(self, store=None):
-        return failpoints.processor(store or self.store)
+        return failpoints.Failpoints.processor(store or self.store)
 
     @rule(
         ids=strategies.lists(strategies.integers(0, 5), min_size=1, max_size=3)
     )
     def add_object(self, ids):
         key = self.next_key()
-        data = csv_of(ids)
+        data = ResilienceStateful.csv_of(ids)
         self.store.put(key, data)
         self.objects[key] = data
 
@@ -150,7 +154,9 @@ class ProcessorMachine(RuleBasedStateMachine):
             self.check_after_success(result)
             again = self.make_processor().run()
             assert again.processed == () and again.duplicates == ()
-            assert self.outputs() == reference_outputs(self.objects)
+            assert self.outputs() == ResilienceStateful.reference_outputs(
+                self.objects
+            )
 
     @precondition(lambda self: not self.corrupt and not self.stale_lock)
     @rule(
@@ -160,7 +166,7 @@ class ProcessorMachine(RuleBasedStateMachine):
     )
     def crash_run(self, label, phase, index):
         trigger = failpoints.Trigger(
-            label, phase, index, failpoints.raise_crash
+            label, phase, index, failpoints.Failpoints.raise_crash
         )
         store = failpoints.FailpointStore(self.store, trigger)
         try:
@@ -190,7 +196,10 @@ class ProcessorMachine(RuleBasedStateMachine):
     @rule(kind=strategies.sampled_from(MUTATIONS))
     def corrupt_checkpoint(self, kind):
         self.good_checkpoint = self.store.get(failpoints.STATE_KEY)[0]
-        self.store.put(failpoints.STATE_KEY, mutate(kind, self.good_checkpoint))
+        self.store.put(
+            failpoints.STATE_KEY,
+            ResilienceStateful.mutate(kind, self.good_checkpoint),
+        )
         self.corrupt = True
         self.expect_refusal()
 
@@ -211,19 +220,24 @@ class ProcessorMachine(RuleBasedStateMachine):
 
     @invariant()
     def no_output_ever_differs_from_the_reference(self):
-        expected = reference_outputs(self.objects)
+        expected = ResilienceStateful.reference_outputs(self.objects)
         for key, data in self.outputs().items():
             assert expected[key] == data, key
 
 
-def test_the_processor_follows_the_reference_under_crashes_and_corruption():
-    run_state_machine_as_test(
-        ProcessorMachine,
-        settings=settings(
-            max_examples=50,
-            stateful_step_count=25,
-            deadline=None,
-            database=None,
-            suppress_health_check=list(HealthCheck),
-        ),
-    )
+class TestResilienceStateful:
+    """The resilience stateful tests."""
+
+    def test_the_processor_follows_the_reference_under_crashes_and_corruption(
+        self,
+    ):
+        run_state_machine_as_test(
+            ProcessorMachine,
+            settings=settings(
+                max_examples=50,
+                stateful_step_count=25,
+                deadline=None,
+                database=None,
+                suppress_health_check=list(HealthCheck),
+            ),
+        )

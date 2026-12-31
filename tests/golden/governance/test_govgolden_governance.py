@@ -560,10 +560,12 @@ class TestLoop:
     """A short closed-loop run on a simulated stream."""
 
     def test_stable(self, golden, tmp_path):
-        loop = test_loop.open_loop(tmp_path)
-        result = test_loop.feed(
+        loop = test_loop.Loop.open_loop(tmp_path)
+        result = test_loop.Loop.feed(
             loop,
-            streams.simulate(test_loop.spec(batches=12, seed=3, base=0.10)),
+            streams.simulate(
+                test_loop.Loop.spec(batches=12, seed=3, base=0.10)
+            ),
         )
         golden.check(
             "governance_loop_stable",
@@ -885,8 +887,8 @@ class TestFeed:
     """Coverage violations of a served bundle reach the loop."""
 
     def test_feed(self, golden, tmp_path):
-        loop = test_loop.open_loop(
-            tmp_path, test_loop.make_policy(coverage=0.9, retrain=False)
+        loop = test_loop.Loop.open_loop(
+            tmp_path, test_loop.Loop.make_policy(coverage=0.9, retrain=False)
         )
         feed = uncertainty_feed.Feed(loop, StubBundle(), 0.9)
         rng = numpy.random.default_rng(0)

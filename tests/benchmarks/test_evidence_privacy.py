@@ -39,17 +39,19 @@ NAMES = (
 )
 
 
-@pytest.fixture(scope="module")
-def variables():
-    return acceptance.load()
+class EvidencePrivacy:
+    """Fixtures and helpers the evidence privacy tests share."""
+
+    @pytest.fixture(scope="module")
+    def variables(self):
+        return acceptance.load()
+
+    @pytest.fixture(scope="module")
+    def roster(self, variables):
+        return studies.Roster(variables)
 
 
-@pytest.fixture(scope="module")
-def roster(variables):
-    return studies.Roster(variables)
-
-
-class TestRegistration:
+class TestRegistration(EvidencePrivacy):
     def test_every_variable_is_registered_and_named_in_the_file(
         self, variables
     ):
@@ -79,7 +81,7 @@ class TestRegistration:
         assert rows * quantile.Quantile.share > needed
 
 
-class TestRoster:
+class TestRoster(EvidencePrivacy):
     def test_membership_studies_share_one_family(self, roster):
         plans = roster.membership()
         assert [p.name for p in plans] == ["M1", "M2", "M3", "M4"]
@@ -176,7 +178,7 @@ class TestPlants:
         assert found.table.equals(family.table(problem.seed))
 
 
-class TestClaim:
+class TestClaim(EvidencePrivacy):
     def test_an_exact_row_needs_every_seed(self, roster):
         claim = studies.Claim(STREAM, 2)
         row = claim.decide(roster.deterministic()[-1])

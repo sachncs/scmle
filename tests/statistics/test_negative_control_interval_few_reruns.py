@@ -21,53 +21,60 @@ from scmle.assurance.ledger import controls
 RUNS = 4000
 
 
-def coverage(reruns, seed):
-    rng = numpy.random.default_rng(seed)
-    truth = float(stats.norm.ppf(controls.QUANTILE))
-    hits = 0
-    for ignored in range(RUNS):
-        counts = tuple(rng.normal(size=reruns).tolist())
-        low, high = controls.Quantile().bracket(counts)
-        hits += low <= truth <= high
-    return hits / RUNS
+class TestNegativeControlIntervalFewReruns:
+    """The negative control interval few reruns tests."""
 
+    @staticmethod
+    def coverage(reruns, seed):
+        rng = numpy.random.default_rng(seed)
+        truth = float(stats.norm.ppf(controls.QUANTILE))
+        hits = 0
+        for ignored in range(RUNS):
+            counts = tuple(rng.normal(size=reruns).tolist())
+            low, high = controls.Quantile().bracket(counts)
+            hits += low <= truth <= high
+        return hits / RUNS
 
-def test_the_reported_coverage_with_twenty_re_runs_is_the_measured_one():
-    support_statistics.assert_rate_near(
-        coverage(20, seed=2),
-        controls.Quantile().cover(20),
-        RUNS,
-        "p95 interval, normal draws, B=20",
-    )
+    def test_the_reported_coverage_with_twenty_re_runs_is_the_measured_one(
+        self,
+    ):
+        support_statistics.assert_rate_near(
+            self.coverage(20, seed=2),
+            controls.Quantile().cover(20),
+            RUNS,
+            "p95 interval, normal draws, B=20",
+        )
 
+    def test_the_reported_coverage_with_thirty_re_runs_is_the_measured_one(
+        self,
+    ):
+        support_statistics.assert_rate_near(
+            self.coverage(30, seed=3),
+            controls.Quantile().cover(30),
+            RUNS,
+            "p95 interval, normal draws, B=30",
+        )
 
-def test_the_reported_coverage_with_thirty_re_runs_is_the_measured_one():
-    support_statistics.assert_rate_near(
-        coverage(30, seed=3),
-        controls.Quantile().cover(30),
-        RUNS,
-        "p95 interval, normal draws, B=30",
-    )
+    def test_a_hundred_re_runs_cover_what_the_interval_claims(self):
+        support_statistics.assert_rate_at_least(
+            self.coverage(100, seed=4),
+            controls.INTERVAL_CONFIDENCE,
+            RUNS,
+            "p95 interval, normal draws, B=100",
+        )
+        assert controls.Quantile().cover(100) >= controls.INTERVAL_CONFIDENCE
 
+    def test_few_re_runs_cannot_reach_the_nominal_confidence(self):
+        assert (
+            controls.Quantile().cover(20) < controls.INTERVAL_CONFIDENCE - 0.2
+        )
+        assert (
+            controls.Quantile().cover(30) < controls.INTERVAL_CONFIDENCE - 0.1
+        )
 
-def test_a_hundred_re_runs_cover_what_the_interval_claims():
-    support_statistics.assert_rate_at_least(
-        coverage(100, seed=4),
-        controls.INTERVAL_CONFIDENCE,
-        RUNS,
-        "p95 interval, normal draws, B=100",
-    )
-    assert controls.Quantile().cover(100) >= controls.INTERVAL_CONFIDENCE
-
-
-def test_few_re_runs_cannot_reach_the_nominal_confidence():
-    assert controls.Quantile().cover(20) < controls.INTERVAL_CONFIDENCE - 0.2
-    assert controls.Quantile().cover(30) < controls.INTERVAL_CONFIDENCE - 0.1
-
-
-def test_the_coverage_of_a_non_positive_number_of_re_runs_is_refused():
-    try:
-        controls.Quantile().cover(0)
-    except ValueError:
-        return
-    raise AssertionError("interval_coverage(0) did not raise")
+    def test_the_coverage_of_a_non_positive_number_of_re_runs_is_refused(self):
+        try:
+            controls.Quantile().cover(0)
+        except ValueError:
+            return
+        raise AssertionError("interval_coverage(0) did not raise")

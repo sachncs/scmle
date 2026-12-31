@@ -45,8 +45,8 @@ from scmle.monitoring import shadow
 from scmle.monitoring import spending
 from scmle.rehearsal.demo import command
 from scmle.rehearsal.faults import harness
+from tests.unit.test_claims_audit import ClaimsAudit
 from tests.unit.test_claims_audit import KEY
-from tests.unit.test_claims_audit import make_run
 
 DATA = pathlib.Path(__file__).parent / "data"
 ROOT = pathlib.Path(__file__).resolve().parents[3]
@@ -292,7 +292,7 @@ class TestSequentialTests:
 
 class TestClaims:
     def test_claims(self, golden, tmp_path):
-        make_run(tmp_path)
+        ClaimsAudit.make_run(tmp_path)
         rows = claims_audit.Audit(tmp_path).inventory()
         document = files.Claims(tmp_path).recall()
         ledger = files.Claims(tmp_path).rehydrate()
@@ -328,7 +328,7 @@ class TestClaims:
         rules = scmle.assurance.charter.rules.Procedure(
             ledger="lord++", confirmation="bh"
         )
-        make_run(tmp_path, withdraw=False, rules=rules)
+        ClaimsAudit.make_run(tmp_path, withdraw=False, rules=rules)
         path = tmp_path / confirm.CLAIMS_FILE
         golden.check(
             "deferredclaimsrules",
@@ -414,7 +414,7 @@ class TestServing:
         # does not depend on the launcher (pytest or python -m pytest).
         monkeypatch.setattr(sys, "argv", ["pytest", "--help"])
         with pytest.raises(SystemExit) as stopped:
-            command.Action.main(["--help"])
+            command.Action.main(sys.stdout, ["--help"])
         golden.check(
             "deferredcommand",
             {"code": stopped.value.code, "output": capsys.readouterr().out},

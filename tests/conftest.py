@@ -135,49 +135,53 @@ def imbalanced_frame():
 # not a regression, so they are skipped there and run everywhere else.
 HASH_SENSITIVE = frozenset(
     (
-        "tests/benchmarks/test_f5_certification.py::test_check_command_passes_on_committed_files",
-        "tests/benchmarks/test_f5_certification.py::test_committed_certificates_are_current_and_consistent",
-        "tests/benchmarks/test_f5_certification.py::test_gating_lists_only_passing_outcomes",
-        "tests/benchmarks/test_framing_certify.py::test_check_framing_is_wired_into_the_harness",
-        "tests/benchmarks/test_framing_certify.py::test_committed_framing_files_are_current",
-        "tests/benchmarks/test_framing_certify.py::test_selective_label_certificate_is_stale_when_code_changes",
-        "tests/benchmarks/test_qualification_f4_certify.py::test_every_required_defect_type_has_an_outcome_on_file",
-        "tests/benchmarks/test_qualification_f4_certify.py::test_measurements_agree_with_the_certificate",
-        "tests/benchmarks/test_qualification_f4_certify.py::test_the_measured_verdicts_are_the_ones_the_gates_rely_on",
-        "tests/benchmarks/test_qualification_f4_certify.py::test_the_stored_certificates_are_for_the_current_code",
-        "tests/benchmarks/test_qualification_f6_certify.py::test_an_uncertified_check_is_descriptive_not_an_error",
-        "tests/benchmarks/test_qualification_f6_certify.py::test_every_required_defect_type_has_an_outcome_on_file",
-        "tests/benchmarks/test_qualification_f6_certify.py::test_measurements_agree_with_the_certificates",
-        "tests/benchmarks/test_qualification_f6_certify.py::test_the_stored_certificates_are_for_the_current_code",
-        "tests/benchmarks/test_qualification_screen_certify.py::test_every_leak_type_of_every_mechanism_has_an_outcome_on_file",
-        "tests/benchmarks/test_qualification_screen_certify.py::test_measurements_agree_with_the_certificate",
-        "tests/benchmarks/test_qualification_screen_certify.py::test_the_stored_certificate_is_for_the_current_code",
-        "tests/benchmarks/test_qualification_uncertainty_certify.py::test_certificates_match_the_current_code",
-        "tests/benchmarks/test_qualification_uncertainty_certify.py::test_missing_and_stale_certificates_are_reported",
-        "tests/unit/test_admissibility_attestations.py::test_an_attestation_for_an_unflagged_column_is_unused_and_says_so",
-        "tests/unit/test_admissibility_attestations.py::test_an_attestation_for_another_charter_does_not_count",
-        "tests/unit/test_admissibility_attestations.py::test_an_expired_attestation_does_not_count",
-        "tests/unit/test_admissibility_attestations.py::test_without_an_attestation_the_certified_suspect_is_blocked",
+        "tests/benchmarks/test_f5_certification.py::TestF5Certification::test_check_command_passes_on_committed_files",
+        "tests/benchmarks/test_f5_certification.py::TestF5Certification::test_committed_certificates_are_current_and_consistent",
+        "tests/benchmarks/test_f5_certification.py::TestF5Certification::test_gating_lists_only_passing_outcomes",
+        "tests/benchmarks/test_framing_certify.py::TestFramingCertify::test_check_framing_is_wired_into_the_harness",
+        "tests/benchmarks/test_framing_certify.py::TestFramingCertify::test_committed_framing_files_are_current",
+        "tests/benchmarks/test_framing_certify.py::TestFramingCertify::test_selective_label_certificate_is_stale_when_code_changes",
+        "tests/benchmarks/test_qualification_f4_certify.py::TestQualificationF4Certify::test_every_required_defect_type_has_an_outcome_on_file",
+        "tests/benchmarks/test_qualification_f4_certify.py::TestQualificationF4Certify::test_measurements_agree_with_the_certificate",
+        "tests/benchmarks/test_qualification_f4_certify.py::TestQualificationF4Certify::test_the_measured_verdicts_are_the_ones_the_gates_rely_on",
+        "tests/benchmarks/test_qualification_f4_certify.py::TestQualificationF4Certify::test_the_stored_certificates_are_for_the_current_code",
+        "tests/benchmarks/test_qualification_f6_certify.py::TestQualificationF6Certify::test_an_uncertified_check_is_descriptive_not_an_error",
+        "tests/benchmarks/test_qualification_f6_certify.py::TestQualificationF6Certify::test_every_required_defect_type_has_an_outcome_on_file",
+        "tests/benchmarks/test_qualification_f6_certify.py::TestQualificationF6Certify::test_measurements_agree_with_the_certificates",
+        "tests/benchmarks/test_qualification_f6_certify.py::TestQualificationF6Certify::test_the_stored_certificates_are_for_the_current_code",
+        "tests/benchmarks/test_qualification_screen_certify.py::TestQualificationScreenCertify::test_every_leak_type_of_every_mechanism_has_an_outcome_on_file",
+        "tests/benchmarks/test_qualification_screen_certify.py::TestQualificationScreenCertify::test_measurements_agree_with_the_certificate",
+        "tests/benchmarks/test_qualification_screen_certify.py::TestQualificationScreenCertify::test_the_stored_certificate_is_for_the_current_code",
+        "tests/benchmarks/test_qualification_uncertainty_certify.py::TestQualificationUncertaintyCertify::test_certificates_match_the_current_code",
+        "tests/benchmarks/test_qualification_uncertainty_certify.py::TestQualificationUncertaintyCertify::test_missing_and_stale_certificates_are_reported",
+        "tests/unit/test_admissibility_attestations.py::TestAdmissibilityAttestations::test_an_attestation_for_an_unflagged_column_is_unused_and_says_so",
+        "tests/unit/test_admissibility_attestations.py::TestAdmissibilityAttestations::test_an_attestation_for_another_charter_does_not_count",
+        "tests/unit/test_admissibility_attestations.py::TestAdmissibilityAttestations::test_an_expired_attestation_does_not_count",
+        "tests/unit/test_admissibility_attestations.py::TestAdmissibilityAttestations::test_without_an_attestation_the_certified_suspect_is_blocked",
         "tests/unit/test_leakage_screen.py::test_a_mechanism_without_a_passing_type_stays_descriptive",
         "tests/unit/test_leakage_screen.py::test_only_the_certified_target_and_settings_may_gate",
         "tests/unit/test_leakage_screen.py::test_the_shipped_certificate_is_current_for_the_screen_code",
         "tests/unit/test_leakage_screen.py::test_with_the_shipped_certificate_a_suspect_blocks",
-        "tests/unit/test_robustness_prefilter_mutants.py::test_the_applied_stage_records_every_field_and_the_fragile_reason",
-        "tests/unit/test_robustness_qualify.py::test_the_shipped_certificates_are_found_from_a_checkout",
+        "tests/unit/test_robustness_prefilter_mutants.py::TestRobustnessPrefilterMutants::test_the_applied_stage_records_every_field_and_the_fragile_reason",
+        "tests/unit/test_robustness_qualify.py::TestRobustnessQualify::test_the_shipped_certificates_are_found_from_a_checkout",
     )
 )
 
 
-def under_mutation() -> bool:
-    """Whether mutmut has instrumented the sources the certificates hash."""
-    from scmle.assurance.detectors import sentinels
+class Conftest:
+    """The conftest helpers."""
 
-    text = pathlib.Path(sentinels.__file__).read_text(encoding="utf-8")
-    return "__mutmut_orig" in text
+    @staticmethod
+    def under_mutation() -> bool:
+        """Whether mutmut has instrumented the sources the certificates hash."""
+        from scmle.assurance.detectors import sentinels
+
+        text = pathlib.Path(sentinels.__file__).read_text(encoding="utf-8")
+        return "__mutmut_orig" in text
 
 
 def pytest_collection_modifyitems(items):
-    if not under_mutation():
+    if not Conftest.under_mutation():
         return
     skip = pytest.mark.skip(reason="mutmut instruments the hashed sources")
     for item in items:

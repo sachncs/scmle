@@ -9,10 +9,7 @@ attested request (`Loop.reopen`), never through an import.
 """
 
 import pytest
-from test_exploration_imports import closure
-from test_exploration_imports import forbidden
-from test_exploration_imports import imported_modules
-from test_exploration_imports import source_of
+from test_exploration_imports import ExplorationImports
 
 MODULES = (
     "scmle.governance.loop",
@@ -24,13 +21,19 @@ MODULES = (
 )
 
 
-@pytest.mark.parametrize("module", MODULES)
-def test_no_loop_module_imports_custody_directly(module):
-    for name in imported_modules(source_of(module)):
-        assert not forbidden(name), f"{module} imports {name}"
+class TestLoopImports:
+    """The loop imports tests."""
 
+    @pytest.mark.parametrize("module", MODULES)
+    def test_no_loop_module_imports_custody_directly(self, module):
+        for name in ExplorationImports.imported_modules(
+            ExplorationImports.source_of(module)
+        ):
+            assert not ExplorationImports.forbidden(name), (
+                f"{module} imports {name}"
+            )
 
-@pytest.mark.parametrize("module", MODULES)
-def test_no_loop_module_reaches_custody_through_its_imports(module):
-    for name, trail in closure(module).items():
-        assert not forbidden(name), " -> ".join(trail)
+    @pytest.mark.parametrize("module", MODULES)
+    def test_no_loop_module_reaches_custody_through_its_imports(self, module):
+        for name, trail in ExplorationImports.closure(module).items():
+            assert not ExplorationImports.forbidden(name), " -> ".join(trail)

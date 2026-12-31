@@ -45,43 +45,6 @@ ALLOWED_KINDS = frozenset(
 )
 
 
-def make_policy(**changes):
-    """A loop policy that lets an alarm gate retraining."""
-    values = {
-        "reference": 0.10,
-        "tolerance": 0.05,
-        "scope": SCOPE,
-        "tau": 0.5,
-        "matured": 5,
-        "target": 0.6,
-        "retrain": True,
-        "maturity": 0,
-    }
-    values.update(changes)
-    return terms.Preregistration(**values)
-
-
-def make_stream(**changes):
-    """A stream with no label window unless the caller asks for one."""
-    return streams.simulate(streams.StreamSpec(**{"window": 0, **changes}))
-
-
-def envelope(limit=1, **changes):
-    """A signed envelope for the world's scope."""
-    fields = {
-        "identifier": "e1",
-        "limits": {"train_challenger": limit},
-        "statement": "train a challenger when the alarm gates retraining",
-        "role": "owner",
-        "attestor": "P. Owner",
-        "date": "2026-11-01",
-        "scope": SCOPE,
-        "expires": "2026-12-01",
-    }
-    fields.update(changes)
-    return deployment_ledger.Envelope.create(PERSON_KEY, **fields)
-
-
 class World:
     """A deployment, an inbox and the stream that feeds it."""
 
@@ -95,7 +58,7 @@ class World:
         cycle.Loop.open(
             self.deploy,
             CHARTER,
-            policy or make_policy(),
+            policy or self.make_policy(),
             verification_keys=KEYS,
             system_keys=[SYSTEM_KEY],
             today=lambda: TODAY,
@@ -160,19 +123,56 @@ class World:
                 lineterminator="\n",
             )
 
+    @staticmethod
+    def make_policy(**changes):
+        """A loop policy that lets an alarm gate retraining."""
+        values = {
+            "reference": 0.10,
+            "tolerance": 0.05,
+            "scope": SCOPE,
+            "tau": 0.5,
+            "matured": 5,
+            "target": 0.6,
+            "retrain": True,
+            "maturity": 0,
+        }
+        values.update(changes)
+        return terms.Preregistration(**values)
 
-def projection(ledger):
-    """The ledger without tick rows: what happened, not how often it ran."""
-    return [
-        (row["kind"], row["body"])
-        for row in ledger.rows
-        if not (
-            row["kind"] == deployment_ledger.CONTROLLER
-            and row["body"]["phase"] == deployment_ledger.TICK
-        )
-    ]
+    @staticmethod
+    def make_stream(**changes):
+        """A stream with no label window unless the caller asks for one."""
+        return streams.simulate(streams.StreamSpec(**{"window": 0, **changes}))
 
+    @staticmethod
+    def envelope(limit=1, **changes):
+        """A signed envelope for the world's scope."""
+        fields = {
+            "identifier": "e1",
+            "limits": {"train_challenger": limit},
+            "statement": "train a challenger when the alarm gates retraining",
+            "role": "owner",
+            "attestor": "P. Owner",
+            "date": "2026-11-01",
+            "scope": SCOPE,
+            "expires": "2026-12-01",
+        }
+        fields.update(changes)
+        return deployment_ledger.Envelope.create(PERSON_KEY, **fields)
 
-def kinds(ledger, kind):
-    """The rows of one kind."""
-    return [row for row in ledger.rows if row["kind"] == kind]
+    @staticmethod
+    def projection(ledger):
+        """The ledger without tick rows: what happened, not how often it ran."""
+        return [
+            (row["kind"], row["body"])
+            for row in ledger.rows
+            if not (
+                row["kind"] == deployment_ledger.CONTROLLER
+                and row["body"]["phase"] == deployment_ledger.TICK
+            )
+        ]
+
+    @staticmethod
+    def kinds(ledger, kind):
+        """The rows of one kind."""
+        return [row for row in ledger.rows if row["kind"] == kind]

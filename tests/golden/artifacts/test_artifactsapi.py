@@ -324,16 +324,19 @@ class TestErasure:
 class TestEstimation:
     def test_declarations(self, golden, tmp_path):
         enabled = estimation.Declaration(
-            estimand=tests.unit.test_unit_estimation.estimand(),
-            policy=tests.unit.test_unit_estimation.policy(),
+            estimand=tests.unit.test_unit_estimation.UnitEstimation.estimand(),
+            policy=tests.unit.test_unit_estimation.UnitEstimation.policy(),
         ).encode()
         path = tmp_path / "declaration.json"
         path.write_text(json.dumps(enabled))
         (tmp_path / "s").mkdir()
         (tmp_path / "d").mkdir()
-        stored = tests.unit.test_unit_estimation.store(tmp_path / "s", enabled)
-        disabled = tests.unit.test_unit_estimation.store(
-            tmp_path / "d", tests.unit.test_unit_estimation.disabled()
+        stored = tests.unit.test_unit_estimation.UnitEstimation.store(
+            tmp_path / "s", enabled
+        )
+        disabled = tests.unit.test_unit_estimation.UnitEstimation.store(
+            tmp_path / "d",
+            tests.unit.test_unit_estimation.UnitEstimation.disabled(),
         )
         restored = estimation.Envelope.unwrap(disabled, "c").restore()
         rebuilt = estimation.Declaration.rebuild(
@@ -343,8 +346,10 @@ class TestEstimation:
             json.loads(
                 json.dumps(
                     estimation.Declaration(
-                        estimand=tests.unit.test_unit_estimation.estimand(),
-                        policy=tests.unit.test_unit_estimation.ate("aipw_ate"),
+                        estimand=tests.unit.test_unit_estimation.UnitEstimation.estimand(),
+                        policy=tests.unit.test_unit_estimation.UnitEstimation.ate(
+                            "aipw_ate"
+                        ),
                     ).encode()
                 )
             )
@@ -356,7 +361,7 @@ class TestEstimation:
                 "none": estimation.Declaration().encode(),
                 "half": golden.outcome(
                     estimation.Declaration,
-                    estimand=tests.unit.test_unit_estimation.estimand(),
+                    estimand=tests.unit.test_unit_estimation.UnitEstimation.estimand(),
                 ),
                 "enabled": enabled,
                 "fingerprint": estimation.Envelope.fingerprint(enabled),
@@ -448,18 +453,20 @@ class TestEstimation:
 
 class TestSequential:
     def test_sequential(self, golden, tmp_path):
-        frame = tests.unit.test_sequential_project.make_frame()
+        frame = (
+            tests.unit.test_sequential_project.SequentialProject.make_frame()
+        )
         project = sequential.Estimation(
             frame,
-            tests.unit.test_sequential_project.make_estimand(),
-            tests.unit.test_sequential_project.make_policy(),
+            tests.unit.test_sequential_project.SequentialProject.make_estimand(),
+            tests.unit.test_sequential_project.SequentialProject.make_policy(),
             directory=tmp_path,
         )
         result = project.run()
         restored = sequential.Estimation(
             frame,
-            tests.unit.test_sequential_project.make_estimand(),
-            tests.unit.test_sequential_project.make_policy(),
+            tests.unit.test_sequential_project.SequentialProject.make_estimand(),
+            tests.unit.test_sequential_project.SequentialProject.make_policy(),
             directory=tmp_path,
         ).recall()
         frame.to_csv(tmp_path / "panel.csv", index=False)
@@ -477,13 +484,13 @@ class TestSequential:
                         sequential.Estimation,
                         frame,
                         object(),
-                        tests.unit.test_sequential_project.make_policy(),
+                        tests.unit.test_sequential_project.SequentialProject.make_policy(),
                     ),
                     golden.outcome(
                         sequential.Estimation,
                         object(),
-                        tests.unit.test_sequential_project.make_estimand(),
-                        tests.unit.test_sequential_project.make_policy(),
+                        tests.unit.test_sequential_project.SequentialProject.make_estimand(),
+                        tests.unit.test_sequential_project.SequentialProject.make_policy(),
                     ),
                 ],
             },
@@ -547,7 +554,7 @@ class TestClustering:
 
 class TestCuration:
     def test_curator(self, golden, tmp_path):
-        source = tests.unit.test_unit_curator.adapter()
+        source = tests.unit.test_unit_curator.UnitCurator.adapter()
         made = curator.Curator(
             source, tests.unit.test_unit_curator.KEY, directory=tmp_path
         )
@@ -567,11 +574,11 @@ class TestCuration:
                     curator.Curator.emplace, path, b"second"
                 ),
                 "conform": [
-                    tests.unit.test_unit_curator.passport().conform(
+                    tests.unit.test_unit_curator.UnitCurator.passport().conform(
                         "document", tests.unit.test_unit_curator.DIGEST, 3
                     ),
                     golden.outcome(
-                        tests.unit.test_unit_curator.passport(
+                        tests.unit.test_unit_curator.UnitCurator.passport(
                             modality="image"
                         ).conform,
                         "document",
@@ -579,7 +586,7 @@ class TestCuration:
                         3,
                     ),
                     golden.outcome(
-                        tests.unit.test_unit_curator.passport(
+                        tests.unit.test_unit_curator.UnitCurator.passport(
                             samples=4
                         ).conform,
                         "document",
@@ -610,7 +617,9 @@ class TestCuration:
             "geospatial_adapter",
             "raster_adapter",
         ):
-            adapter = getattr(tests.unit.test_non_tabular_project, name)()
+            adapter = getattr(
+                tests.unit.test_non_tabular_project.NonTabularProject, name
+            )()
             boundary = scmle.api.non_tabular.Boundary.of(adapter)
             decoded = isinstance(boundary, scmle.api.non_tabular.Decoded)
             tabulated[name] = {
@@ -622,33 +631,33 @@ class TestCuration:
             {
                 "adapters": tabulated,
                 "qualify": scmle.api.non_tabular.Frames(
-                    tests.unit.test_non_tabular_project.metadata_video_adapter()
+                    tests.unit.test_non_tabular_project.NonTabularProject.metadata_video_adapter()
                 ).scope(),
                 "delimit": scmle.api.non_tabular.Raster(
-                    tests.unit.test_non_tabular_project.raster_adapter()
+                    tests.unit.test_non_tabular_project.NonTabularProject.raster_adapter()
                 ).scope(),
                 "conform": golden.outcome(
                     scmle.api.non_tabular.Boundary.of(
-                        tests.unit.test_non_tabular_project.text_adapter()
+                        tests.unit.test_non_tabular_project.NonTabularProject.text_adapter()
                     ).conform,
-                    tests.unit.test_non_tabular_project.metadata_video_adapter(),
+                    tests.unit.test_non_tabular_project.NonTabularProject.metadata_video_adapter(),
                 ),
                 "object": golden.outcome(
                     scmle.api.non_tabular.Boundary.of, object()
                 ),
                 "optin": golden.outcome(
                     scmle.api.non_tabular.Modeler,
-                    tests.unit.test_non_tabular_project.text_adapter(),
+                    tests.unit.test_non_tabular_project.NonTabularProject.text_adapter(),
                     "k",
                     directory=tmp_path,
                 ),
                 "mismatch": golden.outcome(
                     scmle.api.non_tabular.Modeler,
-                    tests.unit.test_non_tabular_project.text_adapter(),
+                    tests.unit.test_non_tabular_project.NonTabularProject.text_adapter(),
                     "k",
                     experimental_opt_in=True,
                     directory=tmp_path,
-                    observed=tests.unit.test_non_tabular_project.metadata_video_adapter(),
+                    observed=tests.unit.test_non_tabular_project.NonTabularProject.metadata_video_adapter(),
                 ),
                 "family": scmle.api.non_tabular.NON_TABULAR_MODEL_FAMILY,
             },

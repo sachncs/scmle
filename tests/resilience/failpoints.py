@@ -42,100 +42,150 @@ class Crash(BaseException):
     """Stands in for a killed process when the test stays in one process."""
 
 
-def upper(frame):
-    return frame.assign(region=frame["region"].str.upper())
+class Failpoints:
+    """The failpoints helpers."""
 
+    @staticmethod
+    def upper(frame):
+        return frame.assign(region=frame["region"].str.upper())
 
-def object_bytes(index, bad=False):
-    """The index-th generated input: six rows, two ids shared with the next.
+    @staticmethod
+    def object_bytes(index, bad=False):
+        """The index-th generated input: six rows, two ids shared with the next.
 
-    The first row repeats at the end, so every object has a repeated key.
-    With `bad`, the fifth row has a negative amount (a quarantine target).
-    """
-    ids = [3 * index + step for step in range(5)]
-    ids.append(ids[0])
-    lines = ["id,amount,region"]
-    for position, row_id in enumerate(ids):
-        amount = -1.5 if bad and position == 4 else row_id * 1.5
-        lines.append(f"{row_id},{amount},{REGIONS[row_id % 3]}")
-    return ("\n".join(lines) + "\n").encode()
+        The first row repeats at the end, so every object has a repeated key.
+        With `bad`, the fifth row has a negative amount (a quarantine target).
+        """
+        ids = [3 * index + step for step in range(5)]
+        ids.append(ids[0])
+        lines = ["id,amount,region"]
+        for position, row_id in enumerate(ids):
+            amount = -1.5 if bad and position == 4 else row_id * 1.5
+            lines.append(f"{row_id},{amount},{REGIONS[row_id % 3]}")
+        return ("\n".join(lines) + "\n").encode()
 
+    @staticmethod
+    def copy_key():
+        return f"input/o{OBJECT_COUNT}-copy.csv"
 
-def copy_key():
-    return f"input/o{OBJECT_COUNT}-copy.csv"
+    @staticmethod
+    def input_keys():
+        """Every input key in the order the processor takes them."""
+        keys = [f"input/o{n}.csv" for n in range(OBJECT_COUNT)]
+        return sorted([*keys, Failpoints.copy_key()])
 
+    @staticmethod
+    def seed(store, gated=False, count=OBJECT_COUNT):
+        """Puts `count` objects and, when all are put, a copy of the second.
 
-def input_keys():
-    """Every input key in the order the processor takes them."""
-    keys = [f"input/o{n}.csv" for n in range(OBJECT_COUNT)]
-    return sorted([*keys, copy_key()])
+        With `gated` the third object carries a row the quality gate removes.
+        """
+        for n in range(count):
+            store.put(
+                f"input/o{n}.csv",
+                Failpoints.object_bytes(n, bad=gated and n == 2),
+            )
+        if count == OBJECT_COUNT:
+            store.put(Failpoints.copy_key(), Failpoints.object_bytes(1))
 
+    @staticmethod
+    def output_key(key):
+        return "output/" + key.removeprefix("input/").rsplit(".", 1)[0] + ".csv"
 
-def seed(store, gated=False, count=OBJECT_COUNT):
-    """Puts `count` objects and, when all are put, a copy of the second.
+    @staticmethod
+    def gate_for(store):
+        return quality.Gate(
+            [
+                quality.Range(
+                    "amount", 0, 1000, policy=quality.Severity.QUARANTINE
+                )
+            ],
+            store,
+        )
 
-    With `gated` the third object carries a row the quality gate removes.
-    """
-    for n in range(count):
-        store.put(f"input/o{n}.csv", object_bytes(n, bad=gated and n == 2))
-    if count == OBJECT_COUNT:
-        store.put(copy_key(), object_bytes(1))
+    @staticmethod
+    def processor(store, gated=False, **options):
+        options.setdefault("sleep", lambda seconds: None)
+        if gated:
+            options["gate"] = Failpoints.gate_for(store)
+        return processing.Processor(
+            store, CONTRACT, Failpoints.upper, **options
+        )
 
+    @staticmethod
+    def files_of(store, prefixes=RESULT_PREFIXES):
+        """Key to bytes of every object under the result prefixes."""
+        found = {}
+        for prefix in prefixes:
+            for meta in store.catalog(prefix):
+                found[meta.key] = store.get(meta.key)[0]
+        return found
 
-def output_key(key):
-    return "output/" + key.removeprefix("input/").rsplit(".", 1)[0] + ".csv"
+    @staticmethod
+    def read_rows(data):
+        """Rows of an output CSV as (id, amount, region) strings."""
+        lines = data.decode().splitlines()
+        return [tuple(line.split(",")) for line in lines[1:]]
 
+    @staticmethod
+    def expected_plan(gated=False):
+        """Per real input key: (rows dropped as repeats, rows written).
 
-def gate_for(store):
-    return quality.Gate(
-        [quality.Range("amount", 0, 1000, policy=quality.Severity.QUARANTINE)],
-        store,
-    )
+        Computed in plain Python from the generated inputs, independently of
+        pandas and of the processor. The copy is not a real object.
+        """
+        seen = set()
+        plan = {}
+        for key in Failpoints.input_keys():
+            if key == Failpoints.copy_key():
+                continue
+            index = int(key.removeprefix("input/o").removesuffix(".csv"))
+            rows = Failpoints.read_rows(
+                Failpoints.object_bytes(index, bad=gated and index == 2)
+            )
+            rows = [r for r in rows if not (gated and float(r[1]) < 0)]
+            fresh = []
+            for row in rows:
+                if row[0] not in seen and row[0] not in [f[0] for f in fresh]:
+                    fresh.append(row)
+            plan[key] = (len(rows) - len(fresh), len(fresh))
+            seen.update(row[0] for row in fresh)
+        return plan
 
+    @staticmethod
+    def reference_run(root, gated=False):
+        store = objectstore.Disk(root)
+        Failpoints.seed(store, gated)
+        result = Failpoints.processor(store, gated).run()
+        return Reference(
+            Failpoints.files_of(store), store.get(STATE_KEY)[0], result
+        )
 
-def processor(store, gated=False, **options):
-    options.setdefault("sleep", lambda seconds: None)
-    if gated:
-        options["gate"] = gate_for(store)
-    return processing.Processor(store, CONTRACT, upper, **options)
+    @staticmethod
+    def kill_process():
+        """Ends this process at once, with no cleanup, like a lost machine."""
+        os.kill(os.getpid(), signal.SIGKILL)
+        while True:
+            time.sleep(1)
 
+    @staticmethod
+    def raise_crash():
+        raise Crash
 
-def files_of(store, prefixes=RESULT_PREFIXES):
-    """Key to bytes of every object under the result prefixes."""
-    found = {}
-    for prefix in prefixes:
-        for meta in store.catalog(prefix):
-            found[meta.key] = store.get(meta.key)[0]
-    return found
+    @staticmethod
+    def checkpoint_of(store):
+        """The verified checkpoint stored in `store`."""
+        return processing.Checkpoint.decode(store.get(STATE_KEY)[0])
 
-
-def read_rows(data):
-    """Rows of an output CSV as (id, amount, region) strings."""
-    lines = data.decode().splitlines()
-    return [tuple(line.split(",")) for line in lines[1:]]
-
-
-def expected_plan(gated=False):
-    """Per real input key: (rows dropped as repeats, rows written).
-
-    Computed in plain Python from the generated inputs, independently of
-    pandas and of the processor. The copy is not a real object.
-    """
-    seen = set()
-    plan = {}
-    for key in input_keys():
-        if key == copy_key():
-            continue
-        index = int(key.removeprefix("input/o").removesuffix(".csv"))
-        rows = read_rows(object_bytes(index, bad=gated and index == 2))
-        rows = [r for r in rows if not (gated and float(r[1]) < 0)]
-        fresh = []
-        for row in rows:
-            if row[0] not in seen and row[0] not in [f[0] for f in fresh]:
-                fresh.append(row)
-        plan[key] = (len(rows) - len(fresh), len(fresh))
-        seen.update(row[0] for row in fresh)
-    return plan
+    @staticmethod
+    def all_ids(files):
+        """Every id written across the output objects, with repeats."""
+        return [
+            row[0]
+            for key, data in files.items()
+            if key.startswith("output/")
+            for row in Failpoints.read_rows(data)
+        ]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -151,24 +201,6 @@ class Reference:
     files: dict
     checkpoint: bytes
     result: processing.Processing
-
-
-def reference_run(root, gated=False):
-    store = objectstore.Disk(root)
-    seed(store, gated)
-    result = processor(store, gated).run()
-    return Reference(files_of(store), store.get(STATE_KEY)[0], result)
-
-
-def kill_process():
-    """Ends this process at once, with no cleanup, like a lost machine."""
-    os.kill(os.getpid(), signal.SIGKILL)
-    while True:
-        time.sleep(1)
-
-
-def raise_crash():
-    raise Crash
 
 
 class Trigger:
@@ -266,18 +298,3 @@ class FailpointStore(objectstore.Depot):
         return self.around(
             "delete", key, lambda: self.inner.delete(key, expected=expected)
         )
-
-
-def checkpoint_of(store):
-    """The verified checkpoint stored in `store`."""
-    return processing.Checkpoint.decode(store.get(STATE_KEY)[0])
-
-
-def all_ids(files):
-    """Every id written across the output objects, with repeats."""
-    return [
-        row[0]
-        for key, data in files.items()
-        if key.startswith("output/")
-        for row in read_rows(data)
-    ]

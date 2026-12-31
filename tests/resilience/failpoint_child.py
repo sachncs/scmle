@@ -21,38 +21,46 @@ from scmle.storage import objectstore
 HOLD_SECONDS = 120
 
 
-def kill_run(root, label, phase, index, gated):
-    inner = objectstore.Disk(root)
-    trigger = failpoints.Trigger(label, phase, index, failpoints.kill_process)
-    store = failpoints.FailpointStore(inner, trigger)
-    failpoints.processor(store, gated).run()
+class FailpointChild:
+    """The failpoint child helpers."""
 
+    @staticmethod
+    def kill_run(root, label, phase, index, gated):
+        inner = objectstore.Disk(root)
+        trigger = failpoints.Trigger(
+            label, phase, index, failpoints.Failpoints.kill_process
+        )
+        store = failpoints.FailpointStore(inner, trigger)
+        failpoints.Failpoints.processor(store, gated).run()
 
-def hold_run(root, marker, release):
-    store = objectstore.Disk(root)
+    @staticmethod
+    def hold_run(root, marker, release):
+        store = objectstore.Disk(root)
 
-    def waiting(frame):
-        pathlib.Path(marker).write_text("held", encoding="utf-8")
-        deadline = time.monotonic() + HOLD_SECONDS
-        while not pathlib.Path(release).exists():
-            if time.monotonic() > deadline:
-                raise TimeoutError("release never came")
-            time.sleep(0.02)
-        return failpoints.upper(frame)
+        def waiting(frame):
+            pathlib.Path(marker).write_text("held", encoding="utf-8")
+            deadline = time.monotonic() + HOLD_SECONDS
+            while not pathlib.Path(release).exists():
+                if time.monotonic() > deadline:
+                    raise TimeoutError("release never came")
+                time.sleep(0.02)
+            return failpoints.Failpoints.upper(frame)
 
-    processor = processing.Processor(store, failpoints.CONTRACT, waiting)
-    processor.run()
+        processor = processing.Processor(store, failpoints.CONTRACT, waiting)
+        processor.run()
 
-
-def main(arguments):
-    mode = arguments[0]
-    if mode == "kill":
-        root, label, phase, index, kind = arguments[1:6]
-        kill_run(root, label, phase, int(index), kind == "gate")
-    else:
-        hold_run(*arguments[1:4])
-    return 0
+    @staticmethod
+    def main(arguments):
+        mode = arguments[0]
+        if mode == "kill":
+            root, label, phase, index, kind = arguments[1:6]
+            FailpointChild.kill_run(
+                root, label, phase, int(index), kind == "gate"
+            )
+        else:
+            FailpointChild.hold_run(*arguments[1:4])
+        return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(FailpointChild.main(sys.argv[1:]))

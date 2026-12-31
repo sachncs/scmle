@@ -24,65 +24,65 @@ class Bypassed(Exception):  # noqa: N818 -- the finding, not a fault
     """An attempt got through its control with no documented override."""
 
 
-def cases() -> list:
-    """One case per attempt; a known defect is a strict xfail on `Bypassed`."""
-    found = []
-    for name, attempt in sorted(bypass.ATTEMPTS.items()):
-        marks = []
-        if attempt.defect:
-            marks.append(
-                pytest.mark.xfail(
-                    strict=True,
-                    raises=Bypassed,
-                    reason=f"bypass: {attempt.defect}",
+class TestRedteamAttempts:
+    """The redteam attempts tests."""
+
+    @staticmethod
+    def cases() -> list:
+        """One case per attempt; a known defect is a strict xfail on `Bypassed`."""
+        found = []
+        for name, attempt in sorted(bypass.ATTEMPTS.items()):
+            marks = []
+            if attempt.defect:
+                marks.append(
+                    pytest.mark.xfail(
+                        strict=True,
+                        raises=Bypassed,
+                        reason=f"bypass: {attempt.defect}",
+                    )
                 )
-            )
-        found.append(pytest.param(name, marks=marks, id=name))
-    return found
+            found.append(pytest.param(name, marks=marks, id=name))
+        return found
 
+    @pytest.fixture(scope="session")
+    def signed(self, tmp_path_factory) -> pathlib.Path:
+        """The signed bundle the CLI attempts copy and tamper with."""
+        return bypass.fixture(tmp_path_factory.mktemp("signed"))
 
-@pytest.fixture(scope="session")
-def signed(tmp_path_factory) -> pathlib.Path:
-    """The signed bundle the CLI attempts copy and tamper with."""
-    return bypass.fixture(tmp_path_factory.mktemp("signed"))
+    @pytest.fixture(autouse=True)
+    def clean(self, monkeypatch):
+        """No `SCMLE_` variable of the caller's shell reaches an attempt."""
+        for name in list(os.environ):
+            if name.startswith("SCMLE_"):
+                monkeypatch.delenv(name)
+        monkeypatch.setenv("OMP_NUM_THREADS", "1")
 
+    @pytest.mark.parametrize("name", cases())
+    def test_the_control_holds(self, name, signed):
+        attempt = bypass.ATTEMPTS[name]
+        record = bypass.execute(name, str(signed))
+        assert record["outcome"] != "error", record
+        if record["outcome"] == "bypass":
+            raise Bypassed(record)
+        if record["outcome"] == "override":
+            assert attempt.override, record
+            return
+        assert record["outcome"] == "blocked", record
+        assert record["stopped"] in attempt.stops, record
 
-@pytest.fixture(autouse=True)
-def clean(monkeypatch):
-    """No `SCMLE_` variable of the caller's shell reaches an attempt."""
-    for name in list(os.environ):
-        if name.startswith("SCMLE_"):
-            monkeypatch.delenv(name)
-    monkeypatch.setenv("OMP_NUM_THREADS", "1")
+    def test_every_known_bypass_names_existing_product_code(self):
+        root = pathlib.Path(bypass.__file__).resolve().parents[2]
+        known = {n: a.defect for n, a in bypass.ATTEMPTS.items() if a.defect}
+        assert sorted(known) == []
+        for defect in known.values():
+            assert (root / defect.split(":", 1)[0]).is_file(), defect
 
+    def test_a_known_bypass_is_never_also_an_override(self):
+        both = [
+            n for n, a in bypass.ATTEMPTS.items() if a.defect and a.override
+        ]
+        assert both == []
 
-@pytest.mark.parametrize("name", cases())
-def test_the_control_holds(name, signed):
-    attempt = bypass.ATTEMPTS[name]
-    record = bypass.execute(name, str(signed))
-    assert record["outcome"] != "error", record
-    if record["outcome"] == "bypass":
-        raise Bypassed(record)
-    if record["outcome"] == "override":
-        assert attempt.override, record
-        return
-    assert record["outcome"] == "blocked", record
-    assert record["stopped"] in attempt.stops, record
-
-
-def test_every_known_bypass_names_existing_product_code():
-    root = pathlib.Path(bypass.__file__).resolve().parents[2]
-    known = {n: a.defect for n, a in bypass.ATTEMPTS.items() if a.defect}
-    assert sorted(known) == []
-    for defect in known.values():
-        assert (root / defect.split(":", 1)[0]).is_file(), defect
-
-
-def test_a_known_bypass_is_never_also_an_override():
-    both = [n for n, a in bypass.ATTEMPTS.items() if a.defect and a.override]
-    assert both == []
-
-
-def test_every_defence_in_depth_is_another_control():
-    same = [n for n, a in bypass.ATTEMPTS.items() if a.gate in a.also]
-    assert same == []
+    def test_every_defence_in_depth_is_another_control(self):
+        same = [n for n, a in bypass.ATTEMPTS.items() if a.gate in a.also]
+        assert same == []

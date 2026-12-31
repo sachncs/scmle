@@ -35,127 +35,134 @@ ADDED = (
 LIMIT = 800
 
 
-def test_the_registry_and_the_code_agree() -> None:
-    assert registry.compare(registry.load(), registry.scan()) == []
+class TestEvidenceFaultsGates:
+    """The evidence faults gates tests."""
 
+    def test_the_registry_and_the_code_agree(self) -> None:
+        assert registry.compare(registry.load(), registry.scan()) == []
 
-def test_a_raise_of_an_error_built_by_a_helper_is_a_gate(
-    tmp_path: pathlib.Path,
-) -> None:
-    package = tmp_path / "scmle"
-    package.mkdir()
-    (package / "planted.py").write_text(
-        "from scmle.contracts import errors\n\n"
-        "class Door:\n"
-        "    def refuse(self, why: str) -> errors.BlockedError:\n"
-        "        return errors.BlockedError(why)\n\n"
-        "    def open(self):\n"
-        "        raise self.refuse('shut')\n",
-        encoding="utf-8",
+    def test_a_raise_of_an_error_built_by_a_helper_is_a_gate(
+        self,
+        tmp_path: pathlib.Path,
+    ) -> None:
+        package = tmp_path / "scmle"
+        package.mkdir()
+        (package / "planted.py").write_text(
+            "from scmle.contracts import errors\n\n"
+            "class Door:\n"
+            "    def refuse(self, why: str) -> errors.BlockedError:\n"
+            "        return errors.BlockedError(why)\n\n"
+            "    def open(self):\n"
+            "        raise self.refuse('shut')\n",
+            encoding="utf-8",
+        )
+        assert registry.scan(package) == {
+            "scmle.planted:Door.open": "BlockedError"
+        }
+
+    def test_a_helper_of_another_module_is_not_taken_for_a_gate(
+        self,
+        tmp_path: pathlib.Path,
+    ) -> None:
+        package = tmp_path / "scmle"
+        package.mkdir()
+        (package / "first.py").write_text(
+            "from scmle.contracts import errors\n\n"
+            "def refuse() -> errors.BlockedError:\n"
+            "    return errors.BlockedError('no')\n",
+            encoding="utf-8",
+        )
+        (package / "second.py").write_text(
+            "def refuse():\n"
+            "    return ValueError('no')\n\n"
+            "def open():\n"
+            "    raise refuse()\n",
+            encoding="utf-8",
+        )
+        assert registry.scan(package) == {}
+
+    @pytest.mark.parametrize("gate", ADDED)
+    def test_every_added_gate_is_registered_and_injected(
+        self, gate: str
+    ) -> None:
+        assert gate in registry.load()
+        assert gate in simulated.INJECTIONS
+        assert gate in public.REAL
+
+    def test_the_stale_entries_point_at_their_raising_sites(self) -> None:
+        gates = registry.load()
+        assert gates["ingest.stage.run"].site == (
+            "scmle.pipeline.synthesis:Recipe.synthesis"
+        )
+        assert gates["split.resident.journal"].site == (
+            "scmle.assurance.custody.journal:Journal.read"
+        )
+
+    def test_the_package_modules_fit_the_module_limit(self) -> None:
+        folder = pathlib.Path(faults.__file__).parent
+        sizes = {
+            path.name: len(path.read_text(encoding="utf-8").splitlines())
+            for path in folder.glob("*.py")
+        }
+        assert sizes and max(sizes.values()) <= LIMIT, sizes
+
+    def test_the_measurement_is_still_stored_beside_the_package(self) -> None:
+        assert (
+            pathlib.Path(faults.__file__).parent.with_suffix(".json")
+            == faults.PATH
+        )
+        assert faults.PATH.name == "faults.json"
+
+    @pytest.mark.parametrize(
+        "gate",
+        [
+            "forecast.gather",
+            "forecast.origins",
+            "split.cohorts.purge",
+            "split.resident.anchor",
+            "split.resident.journal",
+            "split.resident.lines",
+            "split.spatial.columns",
+            "split.spatial.points",
+            "split.succession.labels",
+            "split.succession.partition",
+            "geospatial.blocks",
+        ],
     )
-    assert registry.scan(package) == {"scmle.planted:Door.open": "BlockedError"}
+    def test_the_simulated_fault_is_blocked_by_its_gate(
+        self, gate: str
+    ) -> None:
+        faults.prepare()
+        record = faults.attempt(gate, "fault", "simulated")
+        assert (record["outcome"], record.get("by")) == ("blocked", gate), (
+            record
+        )
+        injection = simulated.INJECTIONS[gate]
+        if injection.control is not None:
+            control = faults.attempt(gate, "control", "simulated")
+            assert control["outcome"] == "passed", control
 
-
-def test_a_helper_of_another_module_is_not_taken_for_a_gate(
-    tmp_path: pathlib.Path,
-) -> None:
-    package = tmp_path / "scmle"
-    package.mkdir()
-    (package / "first.py").write_text(
-        "from scmle.contracts import errors\n\n"
-        "def refuse() -> errors.BlockedError:\n"
-        "    return errors.BlockedError('no')\n",
-        encoding="utf-8",
+    @pytest.mark.parametrize(
+        "gate",
+        [
+            "split.cohorts.purge",
+            "split.resident.anchor",
+            "split.resident.lines",
+            "split.spatial.columns",
+            "split.spatial.points",
+            "split.succession.labels",
+            "split.succession.partition",
+            "geospatial.blocks",
+        ],
     )
-    (package / "second.py").write_text(
-        "def refuse():\n"
-        "    return ValueError('no')\n\n"
-        "def open():\n"
-        "    raise refuse()\n",
-        encoding="utf-8",
-    )
-    assert registry.scan(package) == {}
-
-
-@pytest.mark.parametrize("gate", ADDED)
-def test_every_added_gate_is_registered_and_injected(gate: str) -> None:
-    assert gate in registry.load()
-    assert gate in simulated.INJECTIONS
-    assert gate in public.REAL
-
-
-def test_the_stale_entries_point_at_their_raising_sites() -> None:
-    gates = registry.load()
-    assert gates["ingest.stage.run"].site == (
-        "scmle.pipeline.synthesis:Recipe.synthesis"
-    )
-    assert gates["split.resident.journal"].site == (
-        "scmle.assurance.custody.journal:Journal.read"
-    )
-
-
-def test_the_package_modules_fit_the_module_limit() -> None:
-    folder = pathlib.Path(faults.__file__).parent
-    sizes = {
-        path.name: len(path.read_text(encoding="utf-8").splitlines())
-        for path in folder.glob("*.py")
-    }
-    assert sizes and max(sizes.values()) <= LIMIT, sizes
-
-
-def test_the_measurement_is_still_stored_beside_the_package() -> None:
-    assert (
-        pathlib.Path(faults.__file__).parent.with_suffix(".json") == faults.PATH
-    )
-    assert faults.PATH.name == "faults.json"
-
-
-@pytest.mark.parametrize(
-    "gate",
-    [
-        "forecast.gather",
-        "forecast.origins",
-        "split.cohorts.purge",
-        "split.resident.anchor",
-        "split.resident.journal",
-        "split.resident.lines",
-        "split.spatial.columns",
-        "split.spatial.points",
-        "split.succession.labels",
-        "split.succession.partition",
-        "geospatial.blocks",
-    ],
-)
-def test_the_simulated_fault_is_blocked_by_its_gate(gate: str) -> None:
-    faults.prepare()
-    record = faults.attempt(gate, "fault", "simulated")
-    assert (record["outcome"], record.get("by")) == ("blocked", gate), record
-    injection = simulated.INJECTIONS[gate]
-    if injection.control is not None:
-        control = faults.attempt(gate, "control", "simulated")
-        assert control["outcome"] == "passed", control
-
-
-@pytest.mark.parametrize(
-    "gate",
-    [
-        "split.cohorts.purge",
-        "split.resident.anchor",
-        "split.resident.lines",
-        "split.spatial.columns",
-        "split.spatial.points",
-        "split.succession.labels",
-        "split.succession.partition",
-        "geospatial.blocks",
-    ],
-)
-def test_the_real_fault_is_blocked_by_its_gate_through_a_run(
-    gate: str,
-) -> None:
-    faults.prepare()
-    record = faults.attempt(gate, "fault", "real")
-    assert (record["outcome"], record.get("by"), record["level"]) == (
-        "blocked",
-        gate,
-        "run",
-    ), record
+    def test_the_real_fault_is_blocked_by_its_gate_through_a_run(
+        self,
+        gate: str,
+    ) -> None:
+        faults.prepare()
+        record = faults.attempt(gate, "fault", "real")
+        assert (record["outcome"], record.get("by"), record["level"]) == (
+            "blocked",
+            gate,
+            "run",
+        ), record

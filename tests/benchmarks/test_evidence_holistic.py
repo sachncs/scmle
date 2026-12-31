@@ -50,33 +50,30 @@ ROW = re.compile(
 )
 
 
-@pytest.fixture(scope="module")
-def found():
-    return catalogue.Catalogue.load()
+class EvidenceHolistic:
+    """Fixtures and helpers the evidence holistic tests share."""
+
+    @pytest.fixture(scope="module")
+    def found(self):
+        return catalogue.Catalogue.load()
+
+    @pytest.fixture(scope="module")
+    def variables(self):
+        return acceptance.load()
+
+    @pytest.fixture(scope="module")
+    def work(self, variables):
+        return study.Study(
+            stream=STREAM, projects=2, runs=0, variables=variables
+        )
+
+    @pytest.fixture(scope="module")
+    def case(self, found, work):
+        generator = population.Generator(catalogue=found, stream=STREAM)
+        return work.case(generator, 0)
 
 
-@pytest.fixture(scope="module")
-def variables():
-    return acceptance.load()
-
-
-@pytest.fixture(scope="module")
-def work(variables):
-    return study.Study(stream=STREAM, projects=2, runs=0, variables=variables)
-
-
-@pytest.fixture(scope="module")
-def case(found, work):
-    generator = population.Generator(catalogue=found, stream=STREAM)
-    return work.case(generator, 0)
-
-
-@pytest.fixture(scope="module")
-def context(found, work):
-    return work.context(found)
-
-
-class TestRegistration:
+class TestRegistration(EvidenceHolistic):
     def test_every_section_is_written(self):
         text = REGISTRATION.read_text(encoding="utf-8")
         assert text.startswith("# C20 ")
@@ -149,7 +146,7 @@ class TestRegistration:
         ]
 
 
-class TestPopulation:
+class TestPopulation(EvidenceHolistic):
     def test_a_project_plants_a_failure_and_an_omission(self, found):
         generator = population.Generator(catalogue=found, stream=STREAM)
         for index in range(3):
@@ -187,7 +184,11 @@ class TestPopulation:
         assert changed[0][1] - changed[0][0] == pytest.approx(0.02)
 
 
-class TestTeeth:
+class TestTeeth(EvidenceHolistic):
+    @pytest.fixture(scope="module")
+    def context(self, found, work):
+        return work.context(found)
+
     def test_silent_sees_a_dropped_cell(self, case, context):
         cells = case.table.cells
         table = dataclasses.replace(case.table, cells=cells[1:])
@@ -265,7 +266,7 @@ class TestTeeth:
         assert cell.reason == "error: RuntimeError"
 
 
-class TestSuite:
+class TestSuite(EvidenceHolistic):
     """Part B through the suite: run directories, Card v3, the report."""
 
     @pytest.fixture(scope="class")
@@ -347,7 +348,7 @@ class TestSuite:
         assert reported["printed-planted"]["projects"] == 2
 
 
-class TestStudy:
+class TestStudy(EvidenceHolistic):
     def test_a_smoke_run_reports_every_row(self, work):
         document = work.run()
         assert json.loads(json.dumps(document))["claim"] == "C20"

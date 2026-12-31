@@ -13,35 +13,39 @@ from benchmarks.evidence import bypass
 from scmle.assurance.ledger import usage
 
 
-def test_an_attempt_runs_with_a_state_folder_of_its_own(monkeypatch):
-    seen = []
+class TestRedteamState:
+    """The redteam state tests."""
 
-    def classify(attempt, lab, sites):
-        seen.append((pathlib.Path(os.environ[usage.STATE]), lab.folder))
-        return {"name": attempt.name}
+    def test_an_attempt_runs_with_a_state_folder_of_its_own(self, monkeypatch):
+        seen = []
 
-    monkeypatch.setenv(usage.STATE, "/the/caller/state")
-    monkeypatch.setattr(bypass, "classify", classify)
-    name = min(bypass.ATTEMPTS)
-    bypass.execute(name, None)
-    bypass.execute(name, None)
-    (first, lab), (second, other) = seen
-    assert first.is_relative_to(lab)
-    assert second.is_relative_to(other)
-    assert first != second
-    assert os.environ[usage.STATE] == "/the/caller/state"
+        def classify(attempt, lab, sites):
+            seen.append((pathlib.Path(os.environ[usage.STATE]), lab.folder))
+            return {"name": attempt.name}
 
+        monkeypatch.setenv(usage.STATE, "/the/caller/state")
+        monkeypatch.setattr(bypass, "classify", classify)
+        name = min(bypass.ATTEMPTS)
+        bypass.execute(name, None)
+        bypass.execute(name, None)
+        (first, lab), (second, other) = seen
+        assert first.is_relative_to(lab)
+        assert second.is_relative_to(other)
+        assert first != second
+        assert os.environ[usage.STATE] == "/the/caller/state"
 
-def test_the_cli_passes_only_the_state_folder_on(monkeypatch, tmp_path):
-    monkeypatch.setenv(usage.STATE, str(tmp_path / "state"))
-    monkeypatch.setenv("SCMLE_SIGNING_KEY", "a key the CLI must not see")
-    found = {}
+    def test_the_cli_passes_only_the_state_folder_on(
+        self, monkeypatch, tmp_path
+    ):
+        monkeypatch.setenv(usage.STATE, str(tmp_path / "state"))
+        monkeypatch.setenv("SCMLE_SIGNING_KEY", "a key the CLI must not see")
+        found = {}
 
-    def run(command, **options):
-        found.update(options["env"])
-        raise bypass.subprocess.TimeoutExpired(command, 0)
+        def run(command, **options):
+            found.update(options["env"])
+            raise bypass.subprocess.TimeoutExpired(command, 0)
 
-    monkeypatch.setattr(bypass.subprocess, "run", run)
-    bypass.cli(["--help"])
-    assert found[usage.STATE] == str(tmp_path / "state")
-    assert "SCMLE_SIGNING_KEY" not in found
+        monkeypatch.setattr(bypass.subprocess, "run", run)
+        bypass.cli(["--help"])
+        assert found[usage.STATE] == str(tmp_path / "state")
+        assert "SCMLE_SIGNING_KEY" not in found

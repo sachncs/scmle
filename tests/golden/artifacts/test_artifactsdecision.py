@@ -24,7 +24,7 @@ from scmle.decision import threshold
 from scmle.decision.constraints import cuts
 from scmle.decision.constraints import rates
 from scmle.decision.constraints import satisfaction
-from tests.unit.test_charter_contracts import make_charter
+from tests.unit.test_charter_contracts import CharterContracts
 
 pytestmark = pytest.mark.usefixtures("certified")
 
@@ -132,7 +132,7 @@ class World:
         layer = decision.Layer(
             model=decision.Policy(unit="EUR"), fairness=fairness, rollout=plan
         )
-        return make_charter(costs=model, decision=layer)
+        return CharterContracts.make_charter(costs=model, decision=layer)
 
 
 class TestDesign:
@@ -322,7 +322,7 @@ class TestThreshold:
             found[objective] = result
         found["refused"] = golden.outcome(
             threshold.Chooser(
-                fitted=fitted, charter=make_charter(), seed=0
+                fitted=fitted, charter=CharterContracts.make_charter(), seed=0
             ).freeze,
             probabilities,
             target.to_numpy() == 1,

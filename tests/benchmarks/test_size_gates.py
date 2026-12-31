@@ -77,28 +77,28 @@ GATES = {
 }
 
 
-def test_the_margin_is_the_largest_need_rounded_up_to_hundredths():
-    needs = [
-        acceptance.margin(level, trials, ALPHA, POWER)
-        for level, trials, rule in GATES.values()
-    ]
-    assert math.ceil(max(needs) * 100) / 100 == MARGIN
+class TestSizeGates:
+    """The size gates tests."""
 
+    def test_the_margin_is_the_largest_need_rounded_up_to_hundredths(self):
+        needs = [
+            acceptance.margin(level, trials, ALPHA, POWER)
+            for level, trials, rule in GATES.values()
+        ]
+        assert math.ceil(max(needs) * 100) / 100 == MARGIN
 
-@pytest.mark.parametrize("name", sorted(GATES))
-def test_every_size_gate_uses_the_size_rule(name):
-    level, trials, rule = GATES[name]
-    assert trials > 0
-    assert rule.bound == pytest.approx(level * (1 + MARGIN))
+    @pytest.mark.parametrize("name", sorted(GATES))
+    def test_every_size_gate_uses_the_size_rule(self, name):
+        level, trials, rule = GATES[name]
+        assert trials > 0
+        assert rule.bound == pytest.approx(level * (1 + MARGIN))
 
+    @pytest.mark.parametrize("name", sorted(GATES))
+    def test_a_correctly_sized_test_passes_with_power(self, name):
+        level, trials, rule = GATES[name]
+        assert rule.chance(level, trials, ALPHA) >= POWER
 
-@pytest.mark.parametrize("name", sorted(GATES))
-def test_a_correctly_sized_test_passes_with_power(name):
-    level, trials, rule = GATES[name]
-    assert rule.chance(level, trials, ALPHA) >= POWER
-
-
-@pytest.mark.parametrize("name", sorted(GATES))
-def test_a_test_of_twice_its_level_fails(name):
-    level, trials, rule = GATES[name]
-    assert rule.chance(2 * level, trials, ALPHA) <= 0.01
+    @pytest.mark.parametrize("name", sorted(GATES))
+    def test_a_test_of_twice_its_level_fails(self, name):
+        level, trials, rule = GATES[name]
+        assert rule.chance(2 * level, trials, ALPHA) <= 0.01

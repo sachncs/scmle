@@ -33,83 +33,91 @@ pvalues = strategies.lists(
 RULES = strategies.sampled_from(list(online_fdr.RULE_NAMES))
 
 
-def config(rule, alpha, horizon):
-    return online_fdr.Settings(rule=rule, alpha=alpha, horizon=horizon)
+class TestOnlineFdrProperties:
+    """The online fdr properties tests."""
 
+    @staticmethod
+    def config(rule, alpha, horizon):
+        return online_fdr.Settings(rule=rule, alpha=alpha, horizon=horizon)
 
-def evidence(values):
-    return [online_fdr.Evidence(p=v) for v in values]
+    @staticmethod
+    def evidence(values):
+        return [online_fdr.Evidence(p=v) for v in values]
 
+    @SETTINGS
+    @given(RULES, alphas, horizons, pvalues)
+    def test_wealth_is_never_negative_and_levels_stay_in_range(
+        self, rule, alpha, horizon, values
+    ):
+        steps = self.config(rule, alpha, horizon).replay(self.evidence(values))
+        for step in steps:
+            assert step.wealth_after >= 0
+            assert step.wealth_before >= 0
+            assert 0 <= step.level <= 1
 
-@SETTINGS
-@given(RULES, alphas, horizons, pvalues)
-def test_wealth_is_never_negative_and_levels_stay_in_range(
-    rule, alpha, horizon, values
-):
-    steps = config(rule, alpha, horizon).replay(evidence(values))
-    for step in steps:
-        assert step.wealth_after >= 0
-        assert step.wealth_before >= 0
-        assert 0 <= step.level <= 1
+    @SETTINGS
+    @given(RULES, alphas, horizons, pvalues)
+    def test_replay_is_deterministic_and_matches_the_dict_round_trip(
+        self, rule, alpha, horizon, values
+    ):
+        first = self.config(rule, alpha, horizon)
+        second = online_fdr.Settings.decode(first.encode())
+        assert first.replay(self.evidence(values)) == second.replay(
+            self.evidence(values)
+        )
 
-
-@SETTINGS
-@given(RULES, alphas, horizons, pvalues)
-def test_replay_is_deterministic_and_matches_the_dict_round_trip(
-    rule, alpha, horizon, values
-):
-    first = config(rule, alpha, horizon)
-    second = online_fdr.Settings.decode(first.encode())
-    assert first.replay(evidence(values)) == second.replay(evidence(values))
-
-
-@SETTINGS
-@given(
-    strategies.sampled_from([online_fdr.ELOND, online_fdr.LORD_PLUS_PLUS]),
-    alphas,
-    horizons,
-    pvalues,
-    strategies.data(),
-)
-def test_smaller_p_values_never_lose_rejections(
-    rule, alpha, horizon, values, data
-):
-    # Monotone rules: lowering any p-value cannot remove a rejection.
-    index = data.draw(strategies.integers(0, len(values) - 1))
-    lower = data.draw(strategies.floats(0.0, values[index], allow_nan=False))
-    changed = [*values[:index], lower, *values[index + 1 :]]
-    cfg = config(rule, alpha, horizon)
-    before = [s.rejected for s in cfg.replay(evidence(values))]
-    after = [s.rejected for s in cfg.replay(evidence(changed))]
-    assert all(a or not b for a, b in zip(after, before, strict=True))
-
-
-@SETTINGS
-@given(alphas, horizons, pvalues)
-def test_elond_never_rejects_more_than_it_has_levels_for(
-    alpha, horizon, values
-):
-    steps = config(online_fdr.ELOND, alpha, horizon).replay(evidence(values))
-    rejected = sum(s.rejected for s in steps)
-    assert rejected <= len(values)
-    # Without a rejection the level only follows the discount sequence.
-    quiet = config(online_fdr.ELOND, alpha, horizon).replay(
-        [online_fdr.Evidence(e=0.0)] * len(values)
+    @SETTINGS
+    @given(
+        strategies.sampled_from([online_fdr.ELOND, online_fdr.LORD_PLUS_PLUS]),
+        alphas,
+        horizons,
+        pvalues,
+        strategies.data(),
     )
-    assert not any(s.rejected for s in quiet)
+    def test_smaller_p_values_never_lose_rejections(
+        self, rule, alpha, horizon, values, data
+    ):
+        # Monotone rules: lowering any p-value cannot remove a rejection.
+        index = data.draw(strategies.integers(0, len(values) - 1))
+        lower = data.draw(
+            strategies.floats(0.0, values[index], allow_nan=False)
+        )
+        changed = [*values[:index], lower, *values[index + 1 :]]
+        cfg = self.config(rule, alpha, horizon)
+        before = [s.rejected for s in cfg.replay(self.evidence(values))]
+        after = [s.rejected for s in cfg.replay(self.evidence(changed))]
+        assert all(a or not b for a, b in zip(after, before, strict=True))
 
+    @SETTINGS
+    @given(alphas, horizons, pvalues)
+    def test_elond_never_rejects_more_than_it_has_levels_for(
+        self, alpha, horizon, values
+    ):
+        steps = self.config(online_fdr.ELOND, alpha, horizon).replay(
+            self.evidence(values)
+        )
+        rejected = sum(s.rejected for s in steps)
+        assert rejected <= len(values)
+        # Without a rejection the level only follows the discount sequence.
+        quiet = self.config(online_fdr.ELOND, alpha, horizon).replay(
+            [online_fdr.Evidence(e=0.0)] * len(values)
+        )
+        assert not any(s.rejected for s in quiet)
 
-@SETTINGS
-@given(alphas, pvalues)
-def test_saffron_never_rejects_above_lambda(alpha, values):
-    steps = config(online_fdr.SAFFRON, alpha, None).replay(evidence(values))
-    for step, value in zip(steps, values, strict=True):
-        if value > 0.5:
-            assert not step.rejected
-            assert not step.candidate
+    @SETTINGS
+    @given(alphas, pvalues)
+    def test_saffron_never_rejects_above_lambda(self, alpha, values):
+        steps = self.config(online_fdr.SAFFRON, alpha, None).replay(
+            self.evidence(values)
+        )
+        for step, value in zip(steps, values, strict=True):
+            if value > 0.5:
+                assert not step.rejected
+                assert not step.candidate
 
-
-@pytest.mark.parametrize("rule", online_fdr.RULE_NAMES)
-def test_all_ones_never_reject(rule):
-    steps = config(rule, Fraction(1, 20), None).replay(evidence([1.0] * 30))
-    assert not any(s.rejected for s in steps)
+    @pytest.mark.parametrize("rule", online_fdr.RULE_NAMES)
+    def test_all_ones_never_reject(self, rule):
+        steps = self.config(rule, Fraction(1, 20), None).replay(
+            self.evidence([1.0] * 30)
+        )
+        assert not any(s.rejected for s in steps)

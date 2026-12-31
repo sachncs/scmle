@@ -751,7 +751,8 @@ class TestController:
 
     def test_ticks(self, golden, tmp_path):
         world = tests.simulation.world.World(
-            tmp_path, tests.simulation.world.make_stream(batches=6, size=20)
+            tmp_path,
+            tests.simulation.world.World.make_stream(batches=6, size=20),
         )
         world.deliver(0)
         world.deliver(1, corrupt=True)

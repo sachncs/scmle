@@ -36,41 +36,43 @@ ROW = re.compile(
 NAME = re.compile(r"`([a-z]+(?:_[a-z]+)+)`")
 
 
-def text(claim: int) -> str:
-    """The registration of one claim."""
-    return (FOLDER / f"c{claim}.md").read_text(encoding="utf-8")
+class TestPreregistration:
+    """The preregistration tests."""
 
+    @staticmethod
+    def text(claim: int) -> str:
+        """The registration of one claim."""
+        return (FOLDER / f"c{claim}.md").read_text(encoding="utf-8")
 
-@pytest.mark.parametrize("claim", CLAIMS)
-def test_every_claim_has_every_section(claim):
-    found = text(claim)
-    assert found.startswith(f"# C{claim} ")
-    assert all(s in found for s in SECTIONS)
+    @pytest.mark.parametrize("claim", CLAIMS)
+    def test_every_claim_has_every_section(self, claim):
+        found = self.text(claim)
+        assert found.startswith(f"# C{claim} ")
+        assert all(s in found for s in SECTIONS)
 
+    def test_the_index_lists_every_claim(self):
+        index = (FOLDER / "README.md").read_text(encoding="utf-8")
+        assert all(f"[c{c}.md](c{c}.md)" in index for c in CLAIMS)
 
-def test_the_index_lists_every_claim():
-    index = (FOLDER / "README.md").read_text(encoding="utf-8")
-    assert all(f"[c{c}.md](c{c}.md)" in index for c in CLAIMS)
+    @pytest.mark.parametrize("claim", CLAIMS)
+    def test_sample_sizes_follow_from_acceptance(self, claim):
+        variables = acceptance.load()
+        power = variables["power"].value
+        for name, kind, truth, alpha, least, planned in ROW.findall(
+            self.text(claim)
+        ):
+            rule = variables[name].rule
+            assert rule is not None and kind == type(rule).__name__.lower()
+            assert rule.minimum(float(alpha)) == int(least)
+            assert rule.plan(float(truth), float(alpha), power) == int(planned)
 
-
-@pytest.mark.parametrize("claim", CLAIMS)
-def test_sample_sizes_follow_from_acceptance(claim):
-    variables = acceptance.load()
-    power = variables["power"].value
-    for name, kind, truth, alpha, least, planned in ROW.findall(text(claim)):
-        rule = variables[name].rule
-        assert rule is not None and kind == type(rule).__name__.lower()
-        assert rule.minimum(float(alpha)) == int(least)
-        assert rule.plan(float(truth), float(alpha), power) == int(planned)
-
-
-@pytest.mark.parametrize("claim", CLAIMS)
-def test_named_thresholds_exist(claim):
-    variables = acceptance.load()
-    names = {n for n in NAME.findall(text(claim)) if n in variables}
-    quoted = {
-        n
-        for n in NAME.findall(text(claim))
-        if n.endswith(("_min", "_max", "_tol", "_margin"))
-    }
-    assert quoted <= names
+    @pytest.mark.parametrize("claim", CLAIMS)
+    def test_named_thresholds_exist(self, claim):
+        variables = acceptance.load()
+        names = {n for n in NAME.findall(self.text(claim)) if n in variables}
+        quoted = {
+            n
+            for n in NAME.findall(self.text(claim))
+            if n.endswith(("_min", "_max", "_tol", "_margin"))
+        }
+        assert quoted <= names

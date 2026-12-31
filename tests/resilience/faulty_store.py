@@ -3,10 +3,6 @@
 from scmle.storage import objectstore
 
 
-def throttled():
-    return objectstore.TransientError("throttled")
-
-
 class FaultyStore(objectstore.Depot):
     """Raises an error for a window of the calls that match a filter.
 
@@ -20,7 +16,8 @@ class FaultyStore(objectstore.Depot):
         prefix: Key prefix a call must start with to match.
         failures: How many matching calls raise.
         skip: How many matching calls pass before the failures start.
-        error: Zero-argument callable building the error to raise.
+        error: Zero-argument callable building the error to raise;
+            `throttled` when none is given.
         matching: How many matching calls have been made.
         calls: Every call made, as (operation, key).
     """
@@ -33,7 +30,7 @@ class FaultyStore(objectstore.Depot):
         operations=("put", "get", "head", "list_objects", "delete"),
         prefix="",
         skip=0,
-        error=throttled,
+        error=None,
     ):
         super().__init__(inner.location)
         self.scheme = inner.scheme
@@ -42,9 +39,13 @@ class FaultyStore(objectstore.Depot):
         self.prefix = prefix
         self.failures = failures
         self.skip = skip
-        self.error = error
+        self.error = error or self.throttled
         self.matching = 0
         self.calls = []
+
+    @staticmethod
+    def throttled():
+        return objectstore.TransientError("throttled")
 
     def heal(self):
         self.failures = 0
