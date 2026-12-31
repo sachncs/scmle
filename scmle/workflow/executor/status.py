@@ -38,7 +38,7 @@ FINISHED = frozenset(
     }
 )
 
-TABLE = {
+TABLE: dict[Progress, frozenset[Progress]] = {
     Progress.RUNNING: frozenset(Progress),
     Progress.WAITING_APPROVAL: frozenset({Progress.RUNNING}),
     Progress.FAILED: frozenset({Progress.RUNNING}),

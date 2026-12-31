@@ -29,11 +29,6 @@ import sys
 import tempfile
 import time
 
-if sys.platform == "win32":
-    import msvcrt
-else:
-    import fcntl
-
 from scmle import durability
 from scmle.contracts import errors
 from scmle.runtime import retry
@@ -485,17 +480,25 @@ class Disk(Depot):
         """
         with path.with_name(f".lock-{path.name}").open("a+b") as handle:
             if sys.platform == "win32":
+                import msvcrt  # noqa: PLC0415 -- Windows-only module, imported only on Windows
+
                 handle.seek(0)
                 msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
             else:
+                import fcntl  # noqa: PLC0415 -- POSIX-only module, imported only off Windows
+
                 fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
             try:
                 yield
             finally:
                 if sys.platform == "win32":
+                    import msvcrt  # noqa: PLC0415 -- Windows-only module, imported only on Windows
+
                     handle.seek(0)
                     msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
                 else:
+                    import fcntl  # noqa: PLC0415 -- POSIX-only module, imported only off Windows
+
                     fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
     def locate(self, key: str) -> pathlib.Path:

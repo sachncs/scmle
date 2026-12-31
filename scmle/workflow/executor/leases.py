@@ -134,7 +134,8 @@ class Leases(records.Records):
         key = self.base(run_id) + "lock"
         if run_id not in self.fences:
             self.tokens()[run_id] = uuid.uuid4().hex
-        for ignored in range(LEASE_ATTEMPTS):
+        for attempt in range(LEASE_ATTEMPTS):
+            del attempt
             try:
                 self.store.put(key, self.lease(run_id, 1), exclusive=True)
             except objectstore.ExistsError:

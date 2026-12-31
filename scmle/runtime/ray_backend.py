@@ -90,7 +90,7 @@ class Remote(scheduler.Executor):
         for item, reference in zip(items, references, strict=True):
             try:
                 outputs.append(self.ray.get(reference))
-            except self.ray.exceptions.RayError as error:
+            except self.ray.exceptions.RayError as error:  # pyright: ignore[reportAttributeAccessIssue]  # ray's __init__ never imports its exceptions submodule, which other ray modules load
                 if on_failure is None:
                     raise
                 logger.warning("ray task failed; recorded as a failure")

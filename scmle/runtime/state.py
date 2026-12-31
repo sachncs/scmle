@@ -80,8 +80,8 @@ class Machine(Generic[StateT]):
             table: The transition table.
             state: The state it starts in.
         """
-        self.table = table
-        self.state = state
+        self.table: Mapping[StateT, frozenset[StateT]] = table
+        self.state: StateT = state
 
     @staticmethod
     def chain(
@@ -148,7 +148,7 @@ class Machine(Generic[StateT]):
         """
 
 
-TABLE = Machine.chain(ORDER, ABORTS)
+TABLE: dict[Progress, frozenset[Progress]] = Machine.chain(ORDER, ABORTS)
 """The tabular run's table: one state forward, or an abort from any state
 that is not terminal."""
 

@@ -234,7 +234,7 @@ class Responder(Exchange):
                 {"Retry-After": "1"},
             )
             return
-        probe.respond(readiness)
+        probe.respond(dict(readiness))
 
     def receive(self) -> bytes | None:
         """Reads the request body after checking its headers.

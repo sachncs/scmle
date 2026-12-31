@@ -196,7 +196,8 @@ class Crew(concurrent.futures.ThreadPoolExecutor):
             for job in waiting:
                 job.future.cancel()
             threads = list(self.threads)
-            for ignored in threads:
+            for thread in threads:
+                del thread
                 self.jobs.put(None)
         if wait:
             for thread in threads:

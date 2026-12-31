@@ -118,7 +118,7 @@ class Registry:
         Returns:
             The commands, in the order `scmle --help` lists them.
         """
-        return tuple(cls.instance(n) for n, ignored, unused in REGISTRY)
+        return tuple(cls.instance(entry[0]) for entry in REGISTRY)
 
     @staticmethod
     def select(argv: Sequence[str]) -> str | None:
@@ -133,7 +133,7 @@ class Registry:
             is none or help is asked for before it (as for
             `scmle --help serve`), so the full parser handles it.
         """
-        names = {n for n, ignored, unused in REGISTRY}
+        names = {entry[0] for entry in REGISTRY}
         arguments = iter(argv)
         for argument in arguments:
             if argument == "--":
@@ -188,7 +188,7 @@ class Registry:
         subparsers = parser.add_subparsers(
             dest="command", required=True, parser_class=Parser
         )
-        chosen = [n for n, ignored, unused in REGISTRY if name in (None, n)]
+        chosen = [entry[0] for entry in REGISTRY if name in (None, entry[0])]
         for command in (cls.instance(n) for n in chosen):
             command.configure(
                 subparsers.add_parser(command.name, help=command.help)

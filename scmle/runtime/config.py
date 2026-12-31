@@ -63,7 +63,7 @@ class Overlay:
         logger.debug("read config sections %s from %s", sorted(record), path)
         return cls(
             sections={
-                KEYWORDS.get(name, name): SECTIONS[name](**body)
+                KEYWORDS.get(str(name), str(name)): SECTIONS[name](**body)
                 for name, body in record.items()
             }
         )

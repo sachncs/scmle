@@ -311,9 +311,16 @@ class Server:
             channel: The parent's end of the pipe this process was started
                 with, bound when the thread starts so a restart cannot
                 redirect the send.
+
+        Raises:
+            ScmleError: If no state was pickled, which `start` does first.
         """
+        payload = self.payload
+        if payload is None:
+            logger.error("a served process was started without its state")
+            raise errors.ScmleError("the state was not pickled before start")
         try:
-            channel.send_bytes(self.payload)
+            channel.send_bytes(payload)
         except OSError:
             # handled: the process was killed before it read the state; the
             # caller that killed it has already reported why

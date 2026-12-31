@@ -13,7 +13,7 @@ call, online or batch), `batch` (one scored file) and `stage <name>` (one
 pipeline stage).
 """
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from collections.abc import Mapping
 import contextlib
 import logging
@@ -109,7 +109,7 @@ class Tracing:
         name: str,
         attributes: Mapping[str, str | int | float | bool] | None = None,
         carrier: Any = None,
-    ) -> Iterator[None]:
+    ) -> Generator[None, None, None]:
         """Records the enclosed block as a span; a no-op while off.
 
         The span is a child of the span current in this context, or, with a

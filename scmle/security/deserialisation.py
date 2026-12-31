@@ -90,7 +90,8 @@ class Sink:
                 return found
             case ast.Name(id=found):
                 return found
-        return None
+            case _:
+                return None
 
     def harmless(self, call: ast.Call) -> bool:
         """Whether this call is made safe by its own arguments.
@@ -220,10 +221,14 @@ class Module:
                         self.names[alias.asname or alias.name] = (
                             f"{origin}.{alias.name}"
                         )
+                case _:
+                    pass  # any other node binds no imported name
         for node in tree.body:
             match node:
                 case ast.FunctionDef(name=local) | ast.ClassDef(name=local):
                     self.names.setdefault(local, f"{name}.{local}")
+                case _:
+                    pass  # any other statement defines no local name
 
     def resolve(self, node: ast.expr) -> str:
         """The qualified name an expression such as `a.b.c` stands for.
@@ -256,6 +261,8 @@ class Module:
                     for item in body:
                         if isinstance(item, ast.FunctionDef):
                             yield f"{owner}.{item.name}", item
+                case _:
+                    pass  # any other statement holds no function
 
     def sink(self, call: ast.Call) -> Sink | None:
         """The deserialiser a call reaches, unless its arguments make it safe.
@@ -384,6 +391,8 @@ class Module:
                                 yield ast.Subscript(
                                     node.value, ast.Constant(index), ast.Load()
                                 )
+                    case _:
+                        pass  # any other target cannot bind the name
 
 
 class Package:

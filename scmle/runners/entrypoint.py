@@ -16,7 +16,7 @@ the traceback on stderr.
 """
 
 from collections.abc import Callable
-from collections.abc import Iterator
+from collections.abc import Generator
 from collections.abc import Mapping
 import contextlib
 import importlib
@@ -84,7 +84,7 @@ class Alarm:
             raise local.PreemptedError("signal after checkpoint")
 
     @contextlib.contextmanager
-    def armed(self) -> Iterator[None]:
+    def armed(self) -> Generator[None, None, None]:
         """Handles SIGTERM inside the block, restoring the old handler after.
 
         Outside the main thread (a test calling `main` from a worker) no

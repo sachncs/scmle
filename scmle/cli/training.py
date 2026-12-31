@@ -277,7 +277,7 @@ class Builder(command.Command):
             InputError: If a `COLUMN=VALUE`, `GROUP=SECONDS` or
                 `GATE=REASON` item has no `=`.
         """
-        privileged: dict[str, list[str]] = {}
+        privileged: dict[str, list[str | int | float | bool]] = {}
         for column, value in cls.pairs(args.privileged, "--privileged"):
             privileged.setdefault(column, []).append(value)
         found: dict[str, Any] = {
@@ -286,9 +286,11 @@ class Builder(command.Command):
                 privileged=privileged,
                 mitigation=args.mitigation,
             ),
-            "assurance": tasks.Assurance(
-                extended=dict(cls.pairs(args.extended, "--extended")),
-                optout=dict(cls.pairs(args.optout, "--optout")),
+            "assurance": tasks.Assurance.model_validate(
+                {
+                    "extended": dict(cls.pairs(args.extended, "--extended")),
+                    "optout": dict(cls.pairs(args.optout, "--optout")),
+                }
             ),
         }
         if args.estimation is None:
