@@ -341,6 +341,7 @@ class Splits(probe.Probe):
         try:
             base.clone(inputs.estimator)
         except TypeError:
+            # handled: returned as an unassessable verdict
             return self.refuse("the model cannot be cloned for refits")
         frame = inputs.features.reset_index(drop=True)
         target = inputs.target.reset_index(drop=True)

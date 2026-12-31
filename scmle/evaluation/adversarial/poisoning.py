@@ -212,6 +212,7 @@ class Poisoning(probe.Probe):
         try:
             base.clone(inputs.estimator)
         except (TypeError, RuntimeError):
+            # handled: returned as the refusal reason the probe reports
             return "the estimator is not a refittable scikit-learn estimator"
         return ""
 

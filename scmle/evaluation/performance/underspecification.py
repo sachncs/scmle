@@ -125,6 +125,7 @@ class Refits:
         try:
             base.clone(self.inputs.estimator)
         except TypeError:
+            # handled: returned as the refusal reason the probe reports
             return "the model cannot be cloned for refits"
         return None
 

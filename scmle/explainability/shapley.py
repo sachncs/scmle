@@ -545,7 +545,8 @@ class Tree(Explainer):
         """
         try:
             shap.TreeExplainer(estimator)
-        except Exception:  # noqa: BLE001 -- handled: shap's InvalidModelError is private; any refusal means not a tree
+        except Exception:  # noqa: BLE001 -- shap's InvalidModelError is private
+            # handled: any refusal means not a tree; the caller falls back
             return False
         return True
 

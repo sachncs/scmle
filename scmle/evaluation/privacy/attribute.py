@@ -83,6 +83,7 @@ class Inference(probe.Probe):
         try:
             column, values = self.attribute(inputs)
         except membership.Halt as halt:
+            # handled: the halt carries the verdict the probe returns
             return halt.verdict
         reference = cast("pandas.DataFrame", inputs.reference)
         labels = cast("pandas.Series", inputs.labels)

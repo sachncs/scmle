@@ -325,6 +325,7 @@ class Coverage(probe.Probabilistic):
         try:
             return Split.cover(inputs, self.nominal, self.ordered(inputs)), None
         except errors.InputError as error:
+            # handled: returned as an unassessable verdict naming the error
             return None, self.refuse(f"no conformal region: {error}")
 
 

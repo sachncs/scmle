@@ -80,6 +80,7 @@ class Release(probe.Probe):
         try:
             return self.measure(inputs)
         except membership.Halt as halt:
+            # handled: the halt carries the verdict the probe returns
             return halt.verdict
 
     @abc.abstractmethod

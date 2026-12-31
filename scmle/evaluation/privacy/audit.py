@@ -96,6 +96,7 @@ class Audit(probe.Probe):
         try:
             return self.audit(inputs, inputs.reference, inputs.labels, claimed)
         except membership.Halt as halt:
+            # handled: the halt carries the verdict the probe returns
             return halt.verdict
 
     @abc.abstractmethod

@@ -336,6 +336,7 @@ class Prior(probe.Probe):
         try:
             base.clone(inputs.estimator)
         except (TypeError, RuntimeError) as error:
+            # handled: returned as an unassessable verdict naming the error
             return self.refuse(f"the model cannot be refitted: {error}")
         predicted, cut = self.crossfit(inputs)
         if predicted is None:
