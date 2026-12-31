@@ -8,8 +8,10 @@ on ART 1.20 without torch or TensorFlow:
   for regression, ranking, survival, ordinal and forecasting models).
 - `estimator`: the ART bridge routed by capability, and the D0 check.
 - `noise`: D17, the in-house random-noise flip rate.
-- `evasion`: the black-box attacks, the default-suite `Excess` test and
-  the transfer attack.
+- `evasion`: the attack base, HopSkipJump, the decision-tree attack, the
+  default-suite `Excess` test and the transfer attack.
+- `blackbox`: the opt-in Boundary, ZOO and Sign-OPT attacks.
+- `hardening`: D19, whether Gaussian data augmentation hardens the model.
 - `gradient`: the attacks that need a differentiable model.
 - `certify`: clique verification, CLEVER and randomized smoothing.
 
