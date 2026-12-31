@@ -131,14 +131,12 @@ def test_release_evaluation_passes_and_serializes_deterministically():
         policy,
         {"roc_auc": 0.81},
         {"metric_uncertainty": {"estimate": 0.81}},
-        {},
         make_index(policy),
     )
     second = Verdict.assess(
         policy,
         {"roc_auc": 0.81},
         {"metric_uncertainty": {"estimate": 0.81}},
-        {},
         make_index(policy),
     )
 
@@ -160,7 +158,6 @@ def test_release_evidence_gate_requires_a_verified_signature():
         policy,
         {"roc_auc": 0.81},
         {"metric_uncertainty": {"estimate": 0.81}},
-        {},
         make_index(policy),
     )
     unsigned = make_index(policy)
@@ -190,7 +187,6 @@ def test_metric_failure_and_missing_evidence_block_release():
         policy,
         {"roc_auc": 0.70},
         {"metric_uncertainty": {"estimate": 0.70}},
-        {},
         evidence.Index(),
     )
 
@@ -213,7 +209,6 @@ def test_warning_diagnostic_failure_is_visible_but_not_blocking():
             "metric_uncertainty": {"error": "bootstrap failed"},
             "robustness": {"scenarios": {}},
         },
-        {},
         make_index(policy),
     )
 
@@ -225,31 +220,28 @@ def test_warning_diagnostic_failure_is_visible_but_not_blocking():
     assert result.passed
 
 
-def test_fairness_gate_uses_worst_value_across_columns():
-    """Fairness thresholds fail closed on the worst reported group metric."""
+def test_a_declared_release_fairness_gate_is_refused():
+    """The default fairness gate decides fairness; a declared one is refused."""
     policy = make_policy(fairness=True)
     result = Verdict.assess(
         policy,
         {"roc_auc": 0.81},
         {"metric_uncertainty": {"estimate": 0.81}},
-        {
-            "fairness": {
-                "available": True,
-                "columns": {
-                    "group": {"demographic_parity_difference": 0.12},
-                    "region": {"demographic_parity_difference": 0.03},
-                },
-            }
-        },
         make_index(policy),
     )
 
     fairness = next(
         item for item in result.findings if item.kind is Kind.FAIRNESS
     )
-    assert not fairness.passed
-    assert fairness.observed == 0.12
+    assert not fairness.passed and fairness.blocking
+    assert "is refused" in fairness.reason
+    assert "fairness.parity" in fairness.reason
+    assert fairness.observed is None
     assert not result.passed
+    assert (
+        "fairness.report"
+        not in assessment.Assessment(policy=policy).citations()
+    )
 
 
 def test_unsupported_reports_and_unaccepted_evidence_block():
@@ -259,7 +251,6 @@ def test_unsupported_reports_and_unaccepted_evidence_block():
         policy,
         {"roc_auc": 0.81},
         {"metric_uncertainty": []},
-        {},
         make_index(
             policy,
             result=evidence.Outcome.PASS,
@@ -295,7 +286,6 @@ def test_explanation_quality_threshold_is_a_blocking_release_gate():
         policy,
         {"roc_auc": 0.81},
         reports,
-        {},
         make_index(policy),
     )
 
@@ -335,7 +325,6 @@ def test_explanation_quality_release_gate_passes_with_valid_evidence():
         policy,
         {"roc_auc": 0.81},
         reports,
-        {},
         make_index(policy),
     )
 
@@ -352,7 +341,6 @@ def test_release_is_blocked_when_fault_plan_is_unexecuted():
         make_policy(),
         {"roc_auc": 0.81},
         {"metric_uncertainty": {"estimate": 0.81}},
-        {},
         make_index(make_policy()),
     )
 
@@ -376,7 +364,6 @@ def test_release_reliability_gate_requires_explicit_completed_plan():
         make_policy(),
         {"roc_auc": 0.81},
         {"metric_uncertainty": {"estimate": 0.81}},
-        {},
         make_index(make_policy()),
     )
 
@@ -395,7 +382,6 @@ def test_results_are_immutable_and_findings_are_sorted():
         policy,
         {"roc_auc": 0.81, "unexpected": 1.0},
         {"metric_uncertainty": {"estimate": 0.81}},
-        {},
         make_index(policy),
     )
 
@@ -417,7 +403,6 @@ def test_readiness_summary_counts_findings_and_serializes_deterministically():
             "metric_uncertainty": {"error": "bootstrap failed"},
             "robustness": {"scenarios": {}},
         },
-        {},
         make_index(policy),
     )
 
@@ -449,7 +434,6 @@ def test_blocked_readiness_summary_distinguishes_blocking_failures():
         policy,
         {"roc_auc": 0.70},
         {"metric_uncertainty": {"estimate": 0.70}},
-        {},
         make_index(policy),
     )
 

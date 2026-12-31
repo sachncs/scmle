@@ -11,11 +11,14 @@ from typing import ClassVar
 from scmle.contracts import errors
 from scmle.contracts import evaluation
 from scmle.contracts import evidence
+from scmle.contracts import records
 from scmle.evaluation.release.assessment import Assessment
 from scmle.evaluation.release.finding import Finding
 from scmle.evaluation.release.finding import Kind
 from scmle.evaluation.release.finding import Readiness
 from scmle.evaluation.release.finding import Tally
+from scmle.evaluation.release.gating import Assurance
+from scmle.evaluation.release.gating import Gating
 
 logger = logging.getLogger(__name__)
 
@@ -211,6 +214,8 @@ class Verdict:
         findings: Every finding, in the order produced.
         reasons: The reasons of the failed blocking findings, in
             the order of `findings`.
+        assurance: The default release gates' record (rulings, opt-outs
+            and claims), None when they were not applied.
         current: The one schema version the kind reads and writes.
     """
 
@@ -221,6 +226,7 @@ class Verdict:
     passed: bool
     findings: tuple[Finding, ...]
     reasons: tuple[str, ...]
+    assurance: Assurance | None = None
 
     def __post_init__(self) -> None:
         """Ensures the aggregate outcome agrees with its findings.
@@ -231,7 +237,8 @@ class Verdict:
                 differs from the reasons of the failed blocking findings,
                 or `passed` disagrees with them.
             TypeError: If `passed` is not a bool, `findings` is not a tuple
-                of `Finding`, or `reasons` is not a tuple.
+                of `Finding`, `reasons` is not a tuple, or `assurance` is
+                neither an `Assurance` nor None.
         """
         task: object = self.task  # may be a non-string at runtime
         if not isinstance(task, str) or not task.strip():
@@ -257,6 +264,10 @@ class Verdict:
             raise errors.InputError("blocking_reasons do not match findings")
         if self.passed != (not expected):
             raise errors.InputError("passed does not match blocking findings")
+        if self.assurance is not None and not isinstance(
+            self.assurance, Assurance
+        ):
+            raise errors.KindError("assurance must be Assurance or None")
 
     @property
     def blocked(self) -> bool:
@@ -265,7 +276,12 @@ class Verdict:
 
     @classmethod
     def collect(
-        cls, *, task: str, policy: int, findings: list[Finding]
+        cls,
+        *,
+        task: str,
+        policy: int,
+        findings: list[Finding],
+        assurance: Assurance | None = None,
     ) -> "Verdict":
         """Builds the verdict that a set of findings determines.
 
@@ -273,6 +289,7 @@ class Verdict:
             task: Task type the policy applies to.
             policy: Schema version of the evaluated policy.
             findings: Every finding, in any order.
+            assurance: The default release gates' record, if applied.
 
         Returns:
             The verdict with the findings sorted by kind, name and reason,
@@ -293,6 +310,7 @@ class Verdict:
             passed=not reasons,
             findings=ordered,
             reasons=reasons,
+            assurance=assurance,
         )
 
     @classmethod
@@ -301,21 +319,29 @@ class Verdict:
         policy: evaluation.Criteria,
         metrics: Mapping[str, Any],
         diagnostics: Mapping[str, Any],
-        fairness: Mapping[str, Any],
         index: evidence.Index | None,
+        *,
+        gating: Gating | None = None,
     ) -> "Verdict":
         """Evaluates supplied release outputs against a declared policy.
 
+        Fairness is decided by the default fairness gate (`gating`), which
+        holds AIF360's audited gaps to `fairness.parity`,
+        `fairness.opportunity` and `fairness.impact`; a policy that still
+        declares its own release fairness gates is refused.
+
         Args:
-            policy: Complete task-aware metric, diagnostic, fairness,
-                explanation, and release-gate declaration.
+            policy: Complete task-aware metric, diagnostic, explanation, and
+                release-gate declaration.
             metrics: Computed metric values keyed by metric name.
             diagnostics: Diagnostic reports keyed by diagnostic name.
-            fairness: Fairness reports keyed by report name or a direct
-                JSON-like fairness report.
             index: Evidence index to look the references declared in
                 ``policy`` up in; None or any other type blocks release when
                 the policy declares any reference.
+            gating: The default release gate set and the run's coverage
+                matrix (plan/research/ml_testing.md section 3.2); its
+                findings join the policy's and its record is kept in
+                `assurance`. None applies no default gate.
 
         Returns:
             An immutable evaluation. A `policy` that is not an
@@ -343,13 +369,17 @@ class Verdict:
             policy=policy,
             metrics=metrics,
             diagnostics=diagnostics,
-            fairness=fairness,
             index=index,
         )
         outcome = cls.collect(
             task=policy.task.value,
             policy=policy.schema_version,
-            findings=[*assessment.screen(), *assessment.attest()],
+            findings=[
+                *assessment.screen(),
+                *assessment.attest(),
+                *(gating.findings() if gating is not None else ()),
+            ],
+            assurance=gating.assurance() if gating is not None else None,
         )
         logger.info(
             "release verdict for task %s: %d findings, %d blocking failures",
@@ -373,6 +403,7 @@ class Verdict:
             task=self.task,
             policy=self.policy,
             findings=[*self.findings, finding],
+            assurance=self.assurance,
         )
 
     def encode(self) -> dict[str, Any]:
@@ -381,10 +412,11 @@ class Verdict:
         Returns:
             A mapping with the task, schema version, pass and blocked
             flags, blocking reasons, findings as mappings, and the
-            readiness summary as a mapping.
+            readiness summary as a mapping; the default gates' record
+            appears under `assurance` when they were applied.
         """
         readiness = self.tally()
-        return {
+        record: records.Layout = {
             "task": self.task,
             "policy": self.policy,
             "passed": self.passed,
@@ -393,6 +425,9 @@ class Verdict:
             "findings": [item.encode() for item in self.findings],
             "readiness": readiness.encode(),
         }
+        if self.assurance is not None:
+            record["assurance"] = self.assurance.encode()
+        return record
 
     def canonize(self) -> str:
         """Returns stable JSON suitable for release evidence storage.

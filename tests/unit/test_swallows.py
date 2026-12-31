@@ -203,7 +203,9 @@ def test_a_failed_attestation_check_keeps_its_reason(monkeypatch, caplog):
     monkeypatch.setattr(policies.Policy, "derive", lambda self: policy)
     monkeypatch.setattr(packaging.Packaging, "index", lambda *args: index)
     outcome = types.SimpleNamespace(encode=dict)
-    monkeypatch.setattr(verdict.Verdict, "assess", lambda *args: outcome)
+    monkeypatch.setattr(
+        verdict.Verdict, "assess", lambda *args, **kwargs: outcome
+    )
     monkeypatch.setattr(guard.Guard, "check", lambda self, outcome: outcome)
     partition = types.SimpleNamespace(
         task=tasks.Task.REGRESSION,

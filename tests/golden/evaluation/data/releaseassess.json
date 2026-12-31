@@ -4,7 +4,7 @@
   "canon": {
    "blocked": true,
    "blockers": [
-    "fairness metric 'demographic_parity_difference' failed: worst value 0.12 <= 0.1"
+    "release fairness gate 'demographic_parity_difference' is refused: the default fairness gate decides fairness from the AIF360 audit (fairness.parity, fairness.opportunity, fairness.impact)"
    ],
    "findings": [
     {
@@ -56,18 +56,6 @@
     {
      "blocking": true,
      "evidence": [
-      "fairness.report"
-     ],
-     "expected": "pass:accepted",
-     "kind": "evidence",
-     "name": "fairness.report",
-     "observed": "pass:accepted",
-     "passed": true,
-     "reason": "required evidence 'fairness.report' is accepted"
-    },
-    {
-     "blocking": true,
-     "evidence": [
       "release.manifest"
      ],
      "expected": "pass:accepted",
@@ -79,15 +67,11 @@
     },
     {
      "blocking": true,
-     "evidence": [
-      "fairness.report"
-     ],
-     "expected": 0.1,
+     "evidence": [],
      "kind": "fairness",
      "name": "demographic_parity_difference",
-     "observed": 0.12,
      "passed": false,
-     "reason": "fairness metric 'demographic_parity_difference' failed: worst value 0.12 <= 0.1"
+     "reason": "release fairness gate 'demographic_parity_difference' is refused: the default fairness gate decides fairness from the AIF360 audit (fairness.parity, fairness.opportunity, fairness.impact)"
     },
     {
      "blocking": true,
@@ -105,10 +89,10 @@
    "readiness": {
     "blockers": 1,
     "findings": {
-     "blocking": 8,
+     "blocking": 7,
      "failed": 1,
-     "passed": 7,
-     "total": 8
+     "passed": 6,
+     "total": 7
     },
     "kinds": {
      "diagnostic": {
@@ -120,10 +104,10 @@
      },
      "evidence": {
       "blockers": 0,
-      "blocking": 4,
+      "blocking": 3,
       "failed": 0,
-      "passed": 4,
-      "total": 4
+      "passed": 3,
+      "total": 3
      },
      "explanation": {
       "blockers": 0,
@@ -138,6 +122,13 @@
       "failed": 1,
       "passed": 0,
       "total": 1
+     },
+     "gate": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
      },
      "input": {
       "blockers": 0,
@@ -178,7 +169,7 @@
   "record": {
    "blocked": true,
    "blockers": [
-    "fairness metric 'demographic_parity_difference' failed: worst value 0.12 <= 0.1"
+    "release fairness gate 'demographic_parity_difference' is refused: the default fairness gate decides fairness from the AIF360 audit (fairness.parity, fairness.opportunity, fairness.impact)"
    ],
    "findings": [
     {
@@ -230,18 +221,6 @@
     {
      "blocking": true,
      "evidence": [
-      "fairness.report"
-     ],
-     "expected": "pass:accepted",
-     "kind": "evidence",
-     "name": "fairness.report",
-     "observed": "pass:accepted",
-     "passed": true,
-     "reason": "required evidence 'fairness.report' is accepted"
-    },
-    {
-     "blocking": true,
-     "evidence": [
       "release.manifest"
      ],
      "expected": "pass:accepted",
@@ -253,15 +232,11 @@
     },
     {
      "blocking": true,
-     "evidence": [
-      "fairness.report"
-     ],
-     "expected": 0.1,
+     "evidence": [],
      "kind": "fairness",
      "name": "demographic_parity_difference",
-     "observed": 0.12,
      "passed": false,
-     "reason": "fairness metric 'demographic_parity_difference' failed: worst value 0.12 <= 0.1"
+     "reason": "release fairness gate 'demographic_parity_difference' is refused: the default fairness gate decides fairness from the AIF360 audit (fairness.parity, fairness.opportunity, fairness.impact)"
     },
     {
      "blocking": true,
@@ -279,10 +254,10 @@
    "readiness": {
     "blockers": 1,
     "findings": {
-     "blocking": 8,
+     "blocking": 7,
      "failed": 1,
-     "passed": 7,
-     "total": 8
+     "passed": 6,
+     "total": 7
     },
     "kinds": {
      "diagnostic": {
@@ -294,10 +269,10 @@
      },
      "evidence": {
       "blockers": 0,
-      "blocking": 4,
+      "blocking": 3,
       "failed": 0,
-      "passed": 4,
-      "total": 4
+      "passed": 3,
+      "total": 3
      },
      "explanation": {
       "blockers": 0,
@@ -312,6 +287,13 @@
       "failed": 1,
       "passed": 0,
       "total": 1
+     },
+     "gate": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
      },
      "input": {
       "blockers": 0,
@@ -352,10 +334,10 @@
   "tally": {
    "blockers": 1,
    "findings": {
-    "blocking": 8,
+    "blocking": 7,
     "failed": 1,
-    "passed": 7,
-    "total": 8
+    "passed": 6,
+    "total": 7
    },
    "kinds": {
     "diagnostic": {
@@ -367,10 +349,10 @@
     },
     "evidence": {
      "blockers": 0,
-     "blocking": 4,
+     "blocking": 3,
      "failed": 0,
-     "passed": 4,
-     "total": 4
+     "passed": 3,
+     "total": 3
     },
     "explanation": {
      "blockers": 0,
@@ -385,6 +367,13 @@
      "failed": 1,
      "passed": 0,
      "total": 1
+    },
+    "gate": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
     },
     "input": {
      "blockers": 0,
@@ -537,6 +526,13 @@
       "passed": 0,
       "total": 0
      },
+     "gate": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
      "input": {
       "blockers": 0,
       "blocking": 0,
@@ -687,6 +683,13 @@
       "passed": 0,
       "total": 0
      },
+     "gate": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
      "input": {
       "blockers": 0,
       "blocking": 0,
@@ -754,6 +757,13 @@
      "total": 0
     },
     "fairness": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "gate": {
      "blockers": 0,
      "blocking": 0,
      "failed": 0,
@@ -920,6 +930,13 @@
       "passed": 0,
       "total": 0
      },
+     "gate": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
      "input": {
       "blockers": 1,
       "blocking": 1,
@@ -1079,6 +1096,13 @@
       "passed": 0,
       "total": 0
      },
+     "gate": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
      "input": {
       "blockers": 1,
       "blocking": 1,
@@ -1146,6 +1170,13 @@
      "total": 0
     },
     "fairness": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "gate": {
      "blockers": 0,
      "blocking": 0,
      "failed": 0,
@@ -1243,6 +1274,13 @@
       "passed": 0,
       "total": 0
      },
+     "gate": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
      "input": {
       "blockers": 1,
       "blocking": 1,
@@ -1333,6 +1371,13 @@
       "passed": 0,
       "total": 0
      },
+     "gate": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
      "input": {
       "blockers": 1,
       "blocking": 1,
@@ -1400,6 +1445,13 @@
      "total": 0
     },
     "fairness": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "gate": {
      "blockers": 0,
      "blocking": 0,
      "failed": 0,
@@ -1555,6 +1607,13 @@
       "passed": 0,
       "total": 0
      },
+     "gate": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
      "input": {
       "blockers": 0,
       "blocking": 0,
@@ -1703,6 +1762,13 @@
       "passed": 0,
       "total": 0
      },
+     "gate": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
      "input": {
       "blockers": 0,
       "blocking": 0,
@@ -1770,6 +1836,13 @@
      "total": 0
     },
     "fairness": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "gate": {
      "blockers": 0,
      "blocking": 0,
      "failed": 0,
@@ -1931,6 +2004,13 @@
       "passed": 0,
       "total": 0
      },
+     "gate": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
      "input": {
       "blockers": 0,
       "blocking": 0,
@@ -2085,6 +2165,13 @@
       "passed": 0,
       "total": 0
      },
+     "gate": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
      "input": {
       "blockers": 0,
       "blocking": 0,
@@ -2152,6 +2239,13 @@
      "total": 0
     },
     "fairness": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "gate": {
      "blockers": 0,
      "blocking": 0,
      "failed": 0,
@@ -2307,6 +2401,13 @@
       "passed": 0,
       "total": 0
      },
+     "gate": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
      "input": {
       "blockers": 0,
       "blocking": 0,
@@ -2455,6 +2556,13 @@
       "passed": 0,
       "total": 0
      },
+     "gate": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
      "input": {
       "blockers": 0,
       "blocking": 0,
@@ -2522,6 +2630,13 @@
      "total": 0
     },
     "fairness": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "gate": {
      "blockers": 0,
      "blocking": 0,
      "failed": 0,

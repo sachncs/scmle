@@ -27,8 +27,6 @@ class Assessment:
         policy: The declared evaluation policy.
         metrics: Computed metric values keyed by metric name.
         diagnostics: Diagnostic reports keyed by diagnostic name.
-        fairness: Fairness reports keyed by report name, or one direct
-            JSON-like fairness report.
         index: Evidence index to look the policy's references up in; None or
             any other type counts as missing evidence.
     """
@@ -36,16 +34,16 @@ class Assessment:
     policy: evaluation.Criteria
     metrics: Mapping[str, Any] = dataclasses.field(default_factory=dict)
     diagnostics: Mapping[str, Any] = dataclasses.field(default_factory=dict)
-    fairness: Mapping[str, Any] = dataclasses.field(default_factory=dict)
     index: evidence.Index | None = None
 
     def citations(self) -> tuple[str, ...]:
         """Returns every evidence reference the policy declares, sorted.
 
         References are collected from the release policy, metric
-        declarations, diagnostic gates, fairness gates, and explanation
-        policy. Duplicate references are evaluated once because one accepted
-        evidence record can support several declarations.
+        declarations, diagnostic gates and explanation policy; a declared
+        release fairness gate is refused (`retire`), so its references are
+        not collected. Duplicate references are evaluated once because one
+        accepted evidence record can support several declarations.
 
         Returns:
             The unique references, sorted.
@@ -55,8 +53,6 @@ class Assessment:
         for metric in policy.metrics:
             references.update(metric.evidence)
         for gate in policy.release.diagnostics:
-            references.update(gate.evidence)
-        for gate in policy.release.fairness:
             references.update(gate.evidence)
         references.update(policy.explanations.evidence)
         return tuple(sorted(references))
@@ -183,23 +179,50 @@ class Assessment:
             evidence=(reference,),
         )
 
+    def retire(self) -> list[Finding]:
+        """Refuses the release fairness gates a policy still declares.
+
+        The default fairness gate (`gating.Gating`) holds AIF360's audited
+        gaps, with their intervals, to `fairness.parity`,
+        `fairness.opportunity` and `fairness.impact`; a declared gate that
+        held a point value from a fairness report to its own bound would
+        duplicate it, so it is refused, never applied.
+
+        Returns:
+            One failed blocking fairness finding per declared gate.
+        """
+        return [
+            Finding(
+                kind=Kind.FAIRNESS,
+                name=gate.metric,
+                passed=False,
+                blocking=True,
+                reason=(
+                    f"release fairness gate '{gate.metric}' is refused: the "
+                    "default fairness gate decides fairness from the AIF360 "
+                    "audit (fairness.parity, fairness.opportunity, "
+                    "fairness.impact)"
+                ),
+            )
+            for gate in self.policy.release.fairness
+        ]
+
     def screen(self) -> list[Finding]:
-        """Applies the policy's metric, diagnostic and fairness gates.
+        """Applies the policy's metric, diagnostic and explanation gates.
 
         An input that is not a mapping is read as empty and adds a blocking
         input finding.
 
         Returns:
             The input findings, one finding per undeclared metric, then the
-            findings of the metric, diagnostic, explanation and fairness
-            gates.
+            findings of the metric, diagnostic and explanation gates, then
+            one refusal per declared release fairness gate (`retire`).
         """
         findings: list[Finding] = []
         inputs: dict[str, Mapping[str, Any]] = {}
         for name, value, label in (
             ("metric_values", self.metrics, "metric values"),
             ("diagnostic_reports", self.diagnostics, "diagnostic reports"),
-            ("fairness_reports", self.fairness, "fairness reports"),
         ):
             supplied: object = value  # callers may pass any object
             if isinstance(supplied, Mapping):
@@ -216,7 +239,6 @@ class Assessment:
             self,
             metrics=inputs["metric_values"],
             diagnostics=inputs["diagnostic_reports"],
-            fairness=inputs["fairness_reports"],
         )
         declared = self.declared()
         findings.extend(
@@ -236,10 +258,7 @@ class Assessment:
             for gate in self.policy.release.diagnostics
         )
         findings.extend(diagnostics.explain(self.policy.explanations))
-        fairness = Fairness(reports=readable.fairness)
-        findings.extend(
-            fairness.audit(gate) for gate in self.policy.release.fairness
-        )
+        findings.extend(self.retire())
         return findings
 
     def attest(self) -> list[Finding]:
@@ -474,130 +493,3 @@ class Diagnostics:
                     )
                 )
         return findings
-
-
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class Fairness:
-    """The fairness reports a release is judged on.
-
-    Attributes:
-        reports: Fairness reports keyed by report name, or one direct
-            JSON-like fairness report.
-    """
-
-    reports: Mapping[str, Any] = dataclasses.field(default_factory=dict)
-
-    @staticmethod
-    def disparities(report: Any, metric: str) -> tuple[float, ...]:
-        """Finds finite values for one fairness metric in a nested report.
-
-        Fairness reports may be keyed by sensitive column, or may be wrapped
-        in a named report entry. The traversal accepts JSON-like mappings and
-        lists and ignores unrelated scalar fields. A non-numeric metric value
-        is not treated as a passing value, and a mapping or list stored under
-        `metric` itself is not searched further.
-
-        Args:
-            report: A nested JSON-like report of mappings, lists and tuples.
-            metric: Key under which the metric value is stored.
-
-        Returns:
-            The finite numeric values stored under `metric` anywhere in the
-            report, sorted ascending. Boolean, non-numeric and non-finite
-            values are skipped.
-        """
-        values: list[float] = []
-        pending: list[Any] = [report]
-        visited: set[int] = set()
-        while pending:
-            current = pending.pop()
-            if isinstance(current, Mapping):
-                identity = id(current)
-                if identity in visited:
-                    continue
-                visited.add(identity)
-                for key in sorted(current, key=str, reverse=True):
-                    value = current[key]
-                    if key == metric:
-                        numeric = Finding.parse(value)
-                        if numeric is not None:
-                            values.append(numeric)
-                    elif isinstance(value, (Mapping, list, tuple)):
-                        pending.append(value)
-            elif isinstance(current, (list, tuple)):
-                identity = id(current)
-                if identity in visited:
-                    continue
-                visited.add(identity)
-                pending.extend(reversed(current))
-        return tuple(sorted(values))
-
-    def audit(self, gate: evaluation.Equity) -> Finding:
-        """Applies one fairness gate to the fairness reports.
-
-        Args:
-            gate: The declared gate for one fairness metric.
-
-        Returns:
-            The finding for the gate: failed and blocking when the metric is
-            missing or unsupported, the gate has no bound, or the worst value
-            breaks the bound.
-        """
-        metric = gate.metric
-        if metric in self.reports:
-            reports = (self.reports,)
-        else:
-            reports = tuple(
-                self.reports[name] for name in sorted(self.reports, key=str)
-            )
-        values = tuple(
-            value
-            for report in reports
-            for value in self.disparities(report, metric)
-        )
-        if not values:
-            return Finding(
-                kind=Kind.FAIRNESS,
-                name=metric,
-                passed=False,
-                blocking=True,
-                reason=f"fairness metric '{metric}' is missing or unsupported",
-                expected=gate.maximum
-                if gate.maximum is not None
-                else gate.minimum,
-                evidence=gate.evidence,
-            )
-        expected: float | None
-        if gate.maximum is not None:
-            observed = max(values)
-            passed = observed <= gate.maximum
-            expected = gate.maximum
-            operator = "<="
-        elif gate.minimum is not None:
-            observed = min(values)
-            passed = observed >= gate.minimum
-            expected = gate.minimum
-            operator = ">="
-        else:
-            return Finding(
-                kind=Kind.FAIRNESS,
-                name=metric,
-                passed=False,
-                blocking=True,
-                reason=f"fairness metric '{metric}' has no bound",
-                evidence=gate.evidence,
-            )
-        result = "passed" if passed else "failed"
-        return Finding(
-            kind=Kind.FAIRNESS,
-            name=metric,
-            passed=passed,
-            blocking=True,
-            reason=(
-                f"fairness metric '{metric}' {result}: "
-                f"worst value {observed:g} {operator} {expected:g}"
-            ),
-            observed=observed,
-            expected=expected,
-            evidence=gate.evidence,
-        )

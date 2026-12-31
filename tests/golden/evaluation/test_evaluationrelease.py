@@ -127,21 +127,12 @@ class TestAssess:
         fair = Fixtures.policy(fair=True)
         warn = Fixtures.policy(action=evaluation.Remedy.WARN)
         index = Fixtures.index(policy)
-        fairness = {
-            "fairness": {
-                "available": True,
-                "columns": {
-                    "group": {"demographic_parity_difference": 0.12},
-                    "region": {"demographic_parity_difference": 0.03},
-                },
-            }
-        }
         cases = {
             "pass": verdict.Verdict.assess(
-                policy, {"roc_auc": 0.81}, GOOD, {}, index
+                policy, {"roc_auc": 0.81}, GOOD, index
             ),
             "metric": verdict.Verdict.assess(
-                policy, {"roc_auc": 0.7}, GOOD, {}, evidence.Index()
+                policy, {"roc_auc": 0.7}, GOOD, evidence.Index()
             ),
             "warn": verdict.Verdict.assess(
                 warn,
@@ -150,23 +141,21 @@ class TestAssess:
                     "metric_uncertainty": {"error": "failed"},
                     "robustness": {"scenarios": {}},
                 },
-                {},
                 Fixtures.index(warn),
             ),
             "fair": verdict.Verdict.assess(
-                fair, {"roc_auc": 0.81}, GOOD, fairness, Fixtures.index(fair)
+                fair, {"roc_auc": 0.81}, GOOD, Fixtures.index(fair)
             ),
             "pending": verdict.Verdict.assess(
                 policy,
                 {"roc_auc": 0.81},
                 {"metric_uncertainty": []},
-                {},
                 Fixtures.index(policy, evidence.Disposition.REQUIRED),
             ),
             "noindex": verdict.Verdict.assess(
-                policy, {"roc_auc": 0.81}, GOOD, {}, None
+                policy, {"roc_auc": 0.81}, GOOD, None
             ),
-            "nopolicy": verdict.Verdict.assess("x", {}, {}, {}, None),
+            "nopolicy": verdict.Verdict.assess("x", {}, {}, None),
         }
         found = {
             name: {
@@ -187,13 +176,6 @@ class TestAssess:
             "releaseparts",
             {
                 "citations": assessment.Assessment(policy=policy).citations(),
-                "disparities": [
-                    assessment.Fairness.disparities(
-                        {"columns": {"g": {"m": 0.2}, "h": {"m": 0.1}}}, "m"
-                    ),
-                    assessment.Fairness.disparities({"m": 0.3}, "m"),
-                    assessment.Fairness.disparities([], "m"),
-                ],
                 "grade": [
                     assessment.Diagnostics.grade({"x": 0.5}, "x"),
                     assessment.Diagnostics.grade({"x": "bad"}, "x"),
@@ -227,12 +209,7 @@ class TestAssess:
                 "explain": assessment.Diagnostics(reports=GOOD).explain(
                     policy.explanations
                 ),
-                "audit": [
-                    assessment.Fairness(reports={"fairness": {"m": 0.0}}).audit(
-                        gate
-                    )
-                    for gate in policy.release.fairness
-                ],
+                "retire": assessment.Assessment(policy=policy).retire(),
                 "referenced": [
                     assessment.Assessment(
                         policy=policy, index=index
@@ -253,9 +230,7 @@ class TestAssess:
     def test_guards(self, golden):
         policy = Fixtures.policy()
         index = Fixtures.index(policy)
-        outcome = verdict.Verdict.assess(
-            policy, {"roc_auc": 0.81}, GOOD, {}, index
-        )
+        outcome = verdict.Verdict.assess(policy, {"roc_auc": 0.81}, GOOD, index)
         signed = Fixtures.index(policy)
         signed.sign("evidence-key")
         signature = {"signature": {"algorithm": "hmac-sha256", "value": "v"}}
@@ -519,9 +494,7 @@ class TestForecasting:
 class TestScorecard:
     def test_scorecard(self, golden):
         policy = Fixtures.policy()
-        outcome = verdict.Verdict.assess(
-            policy, {"roc_auc": 0.7}, GOOD, {}, None
-        )
+        outcome = verdict.Verdict.assess(policy, {"roc_auc": 0.7}, GOOD, None)
         replaced = dataclasses.replace(outcome, reasons=outcome.reasons)
         golden.check(
             "releasescorecard",

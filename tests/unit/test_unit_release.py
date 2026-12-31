@@ -37,6 +37,7 @@ def test_the_kinds_and_readiness_values_are_stable():
         "evidence",
         "explanation",
         "fairness",
+        "gate",
         "input",
         "metric",
         "reliability",

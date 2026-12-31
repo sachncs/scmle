@@ -68,7 +68,6 @@ def passing_outcome():
         policy,
         {"roc_auc": 0.81},
         {"metric_uncertainty": {"estimate": 0.81}},
-        {},
         make_index(policy),
     )
 
@@ -530,27 +529,6 @@ def test_blocked_input_finding_is_a_failed_blocking_input():
     }
 
 
-def test_fairness_metric_values_filters_and_counts_shared_nodes_once():
-    shared = {"m": 0.5}
-    report = {
-        "a": shared,
-        "b": shared,
-        "c": [{"m": 0.25}, {"m": True}, {"m": "x"}, {"m": float("nan")}],
-        "m": 0.75,
-        "d": {"m": {"m": 9.0}},
-        "e": ({"m": 1},),
-    }
-    assert assessment.Fairness.disparities(report, "m") == (
-        0.25,
-        0.5,
-        0.75,
-        1.0,
-    )
-    listed = [shared, shared]
-    assert assessment.Fairness.disparities(listed, "m") == (0.5,)
-    assert assessment.Fairness.disparities("text", "m") == ()
-
-
 def test_explanation_quality_value_accepts_only_unit_interval_numbers():
     def report(value):
         return {"quality": {"score": value}}
@@ -809,82 +787,23 @@ def test_explanation_findings_need_a_threshold_for_each_requirement():
         )
 
 
-def fairness_gate(**bounds):
-    return evaluation.Equity(metric="gap", evidence=("fe",), **bounds)
-
-
-def test_fairness_gate_maximum_uses_the_worst_value():
-    gate = fairness_gate(maximum=0.5)
-    reports = {"a": {"gap": 0.25}, "b": {"x": {"gap": 0.5}}}
-    finding = assessment.Fairness(reports=reports).audit(gate)
-    assert finding.encode() == {
-        "kind": "fairness",
-        "name": "gap",
-        "passed": True,
-        "blocking": True,
-        "reason": "fairness metric 'gap' passed: worst value 0.5 <= 0.5",
-        "evidence": ["fe"],
-        "observed": 0.5,
-        "expected": 0.5,
-    }
-    worse = assessment.Fairness(reports={"a": {"gap": 0.75}}).audit(gate)
-    assert worse.passed is False
-    assert worse.reason == (
-        "fairness metric 'gap' failed: worst value 0.75 <= 0.5"
+def test_a_declared_fairness_gate_is_refused_with_its_reason():
+    gate = evaluation.Equity(metric="gap", maximum=0.5, evidence=("fe",))
+    policy = types.SimpleNamespace(
+        release=types.SimpleNamespace(fairness=(gate,))
     )
-
-
-def test_fairness_gate_minimum_uses_the_lowest_value():
-    gate = fairness_gate(minimum=0.5)
-    finding = assessment.Fairness(
-        reports={"a": {"gap": 0.5}, "b": {"gap": 0.75}}
-    ).audit(gate)
-    assert finding.passed is True
-    assert finding.reason == (
-        "fairness metric 'gap' passed: worst value 0.5 >= 0.5"
-    )
-    assert finding.observed == 0.5
-    assert finding.expected == 0.5
-    low = assessment.Fairness(reports={"a": {"gap": 0.25}}).audit(gate)
-    assert low.passed is False
-    assert low.reason == "fairness metric 'gap' failed: worst value 0.25 >= 0.5"
-
-
-def test_fairness_gate_reads_a_direct_report_and_mixed_report_keys():
-    gate = fairness_gate(maximum=0.5)
-    direct = {"gap": 0.25, "other": {"x": 1.0}}
-    finding = assessment.Fairness(reports=direct).audit(gate)
-    assert finding.observed == 0.25
-    mixed = {1: {"gap": 0.25}, "z": {"gap": 0.5}}
-    assert assessment.Fairness(reports=mixed).audit(gate).observed == 0.5
-    nested = {"report": {"gap": 0.25}}
-    assert assessment.Fairness(reports=nested).audit(gate).observed == 0.25
-
-
-def test_fairness_gate_without_values_or_bound_fails_closed():
-    maximum = assessment.Fairness(reports={}).audit(fairness_gate(maximum=0.5))
-    assert maximum.encode() == {
+    (found,) = assessment.Assessment(policy=policy).retire()
+    assert found.encode() == {
         "kind": "fairness",
         "name": "gap",
         "passed": False,
         "blocking": True,
-        "reason": "fairness metric 'gap' is missing or unsupported",
-        "evidence": ["fe"],
-        "expected": 0.5,
-    }
-    minimum = assessment.Fairness(reports={}).audit(fairness_gate(minimum=0.25))
-    assert minimum.expected == 0.25
-    unbounded = types.SimpleNamespace(
-        metric="gap", maximum=None, minimum=None, evidence=("fe",)
-    )
-    finding = assessment.Fairness(reports={"a": {"gap": 1.0}}).audit(unbounded)
-    assert finding.encode() == {
-        "kind": "fairness",
-        "name": "gap",
-        "passed": False,
-        "blocking": True,
-        "reason": "fairness metric 'gap' has no bound",
-        "evidence": ["fe"],
+        "reason": (
+            "release fairness gate 'gap' is refused: the default fairness "
+            "gate decides fairness from the AIF360 audit (fairness.parity, "
+            "fairness.opportunity, fairness.impact)"
+        ),
+        "evidence": [],
     }
 
 
@@ -947,7 +866,6 @@ def test_evaluate_release_names_foreign_metric_keys_as_text():
         policy,
         {1: 2.0, "roc_auc": 0.81, "zz": 1},
         {"metric_uncertainty": {"estimate": 0.81}},
-        {},
         make_index(policy),
     )
     reasons = set(result.reasons)
@@ -1054,11 +972,6 @@ def test_every_missing_explanation_score_is_reported():
     )
     assert [item.passed for item in found] == [False, True]
     assert found[1].reason == "explanation 'shap' fidelity passed: 0.75 >= 0.75"
-
-
-def test_fairness_metric_values_reads_mappings_with_mixed_key_types():
-    report = {1: {"m": 0.5}, "m": 0.25, "z": [{"m": 0.75}]}
-    assert assessment.Fairness.disparities(report, "m") == (0.25, 0.5, 0.75)
 
 
 def test_a_decisive_gate_fails_a_report_without_a_verdict():

@@ -22,6 +22,7 @@ class Kind(enum.StrEnum):
     EVIDENCE = "evidence"
     EXPLANATION = "explanation"
     FAIRNESS = "fairness"
+    GATE = "gate"
     INPUT = "input"
     METRIC = "metric"
     RELIABILITY = "reliability"
@@ -50,6 +51,8 @@ class Finding:
         observed: Value observed from the supplied report, when applicable.
         expected: Threshold or expected state, when applicable.
         evidence: Evidence-index references required for this finding.
+        interval: The observed interval (lower, upper) a default release
+            gate held to its variables, when applicable.
     """
 
     kind: Kind
@@ -60,6 +63,7 @@ class Finding:
     observed: float | str | None = None
     expected: float | str | None = None
     evidence: tuple[str, ...] = ()
+    interval: tuple[float, float] | None = None
 
     def __post_init__(self) -> None:
         """Validates the immutable finding shape.
@@ -73,7 +77,8 @@ class Finding:
                 text nor None.
             ValueError: If `name` or `reason` is not a string or is blank,
                 an evidence item is not a string, is blank or is repeated,
-                or a numeric `observed` or `expected` is not finite.
+                a numeric `observed` or `expected` is not finite, or
+                `interval` is not two finite numbers in order.
         """
         if not isinstance(self.kind, Kind):
             raise errors.KindError("kind must be Kind")
@@ -100,6 +105,7 @@ class Finding:
             object.__setattr__(
                 self, field, self.quantify(field, getattr(self, field))
             )
+        object.__setattr__(self, "interval", self.bound(self.interval))
 
     @classmethod
     def unreadable(cls, name: str, reason: str) -> "Finding":
@@ -166,12 +172,37 @@ class Finding:
             raise errors.KindError(f"{field} must be numeric, text, or None")
         return value
 
+    @staticmethod
+    def bound(interval: Any) -> tuple[float, float] | None:
+        """Validates an observed interval.
+
+        Args:
+            interval: The candidate (lower, upper) pair, or None.
+
+        Returns:
+            The pair as floats, or None unchanged.
+
+        Raises:
+            ValueError: If it is not two finite numbers with the lower one
+                not above the upper one.
+        """
+        if interval is None:
+            return None
+        values = tuple(interval) if isinstance(interval, tuple | list) else ()
+        match [Finding.parse(value) for value in values]:
+            case [float() as low, float() as high] if low <= high:
+                return (low, high)
+        logger.debug("refused finding interval: not two ordered numbers")
+        raise errors.InputError(
+            "interval must be two finite numbers, the lower one first"
+        )
+
     def encode(self) -> dict[str, Any]:
         """Returns a deterministic JSON-compatible finding.
 
         Returns:
-            A mapping of the finding's fields. `observed` and `expected`
-            appear only when they are not None.
+            A mapping of the finding's fields. `observed`, `expected` and
+            `interval` appear only when they are not None.
         """
         record: dict[str, Any] = {
             "kind": self.kind.value,
@@ -185,6 +216,8 @@ class Finding:
             record["observed"] = self.observed
         if self.expected is not None:
             record["expected"] = self.expected
+        if self.interval is not None:
+            record["interval"] = list(self.interval)
         return record
 
 

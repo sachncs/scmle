@@ -228,3 +228,46 @@ class Countersignature(Guard):
             expected="verified hmac-sha256 evidence index signature",
             evidence=("release_evidence.json",),
         )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Holistic(Guard):
+    """Blocks release when the default gate set has nothing to rule on.
+
+    The default release gates (plan/research/ml_testing.md section 3.2)
+    decide release whenever success criteria are declared, so a run whose
+    evaluation record holds no holistic assessment fails closed.
+
+    Attributes:
+        assessed: Whether the evaluation record holds the holistic
+            assessment the gates rule on.
+    """
+
+    assessed: bool
+
+    def passes(self) -> bool:
+        """Returns whether the holistic assessment is present.
+
+        Returns:
+            `assessed`.
+        """
+        return self.assessed is True
+
+    def finding(self) -> Finding:
+        """Returns the failed input finding for a missing assessment.
+
+        Returns:
+            The blocking finding.
+        """
+        return Finding(
+            kind=Kind.INPUT,
+            name="assessment",
+            passed=False,
+            blocking=True,
+            reason=(
+                "the holistic assessment is missing, so the default release "
+                "gates cannot rule; release blocked"
+            ),
+            observed="missing",
+            expected="holistic assessment in the evaluation record",
+        )

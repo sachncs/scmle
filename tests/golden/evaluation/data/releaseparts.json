@@ -24,34 +24,10 @@
   }
  ],
  "attest": null,
- "audit": [
-  {
-   "blocking": true,
-   "evidence": [
-    "fairness.report"
-   ],
-   "expected": 0.1,
-   "kind": "fairness",
-   "name": "demographic_parity_difference",
-   "passed": false,
-   "reason": "fairness metric 'demographic_parity_difference' is missing or unsupported"
-  }
- ],
  "citations": [
   "diagnostic.metric",
   "diagnostic.robustness",
-  "fairness.report",
   "release.manifest"
- ],
- "disparities": [
-  [
-   0.1,
-   0.2
-  ],
-  [
-   0.3
-  ],
-  []
  ],
  "explain": [],
  "grade": [
@@ -133,6 +109,16 @@
    "name": "release.manifest",
    "passed": false,
    "reason": "required evidence 'release.manifest' is missing"
+  }
+ ],
+ "retire": [
+  {
+   "blocking": true,
+   "evidence": [],
+   "kind": "fairness",
+   "name": "demographic_parity_difference",
+   "passed": false,
+   "reason": "release fairness gate 'demographic_parity_difference' is refused: the default fairness gate decides fairness from the AIF360 audit (fairness.parity, fairness.opportunity, fairness.impact)"
   }
  ],
  "ruling": [

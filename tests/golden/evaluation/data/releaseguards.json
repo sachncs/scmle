@@ -127,6 +127,13 @@
       "passed": 0,
       "total": 0
      },
+     "gate": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
      "input": {
       "blockers": 0,
       "blocking": 0,
@@ -283,6 +290,13 @@
       "total": 0
      },
      "fairness": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "gate": {
       "blockers": 0,
       "blocking": 0,
       "failed": 0,
@@ -454,6 +468,13 @@
       "passed": 0,
       "total": 0
      },
+     "gate": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
      "input": {
       "blockers": 0,
       "blocking": 0,
@@ -610,6 +631,13 @@
       "total": 0
      },
      "fairness": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "gate": {
       "blockers": 0,
       "blocking": 0,
       "failed": 0,
@@ -781,6 +809,13 @@
       "passed": 0,
       "total": 0
      },
+     "gate": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
      "input": {
       "blockers": 0,
       "blocking": 0,
@@ -937,6 +972,13 @@
       "total": 0
      },
      "fairness": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "gate": {
       "blockers": 0,
       "blocking": 0,
       "failed": 0,

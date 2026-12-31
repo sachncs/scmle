@@ -1,4 +1,12 @@
-"""Release evaluation against explicit success criteria."""
+"""Release evaluation against explicit success criteria.
+
+Whenever `problem.criteria` is declared, the default release gate set of
+plan/research/ml_testing.md section 3.2 rules beside the criteria: it reads
+the run's holistic assessment from the evaluation record (`ASSESSMENT`),
+configured from `assurance.gates`, the fairness bars and the release facts,
+with the opt-outs of `assurance.optout`, which the release verdict records
+with their reasons.
+"""
 
 import dataclasses
 import logging
@@ -10,7 +18,9 @@ from scmle.contracts import signing
 import scmle.contracts.evaluation
 import scmle.contracts.evidence
 from scmle.evaluation import policies
+import scmle.evaluation.holistic.assessment
 from scmle.evaluation.release import assessment
+from scmle.evaluation.release import gating
 from scmle.evaluation.release import guard
 import scmle.evaluation.release.verdict
 from scmle.governance import attestation
@@ -21,6 +31,20 @@ from scmle.pipeline.stages import interface
 from scmle.pipeline.stages import profiling
 
 logger = logging.getLogger(__name__)
+
+# The evaluation record's key for the encoded holistic assessment
+# (`holistic.Assessment.encode`), which the summary stage writes and the
+# default release gates rule on.
+ASSESSMENT = "assessment"
+# Whether an unassessable fairness gate blocks release. Derivation:
+# ml_testing.md section 3.2 lets it block only a fairness claim unless the
+# user requires a fairness verdict, and the configuration declares no such
+# requirement, so it does not block.
+REQUIRED = False
+# The differential-privacy epsilon the release advertises. Derivation: no
+# scmle learner trains with differential privacy, so none is claimed and
+# the DP gate (G13, G14) is exempt.
+CLAIMED = None
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -153,9 +177,11 @@ class Releasing(interface.Stage):
         store. When no success criteria were declared, the verdict is blocked
         with status `policy_not_declared` and only `release_evaluation.json`
         is written; thresholds are never invented from observed metrics.
-        Otherwise the outcome is also gated by the reliability plan, the
-        release attestation and the evidence index, which is signed when a
-        signing key is configured.
+        Otherwise the default release gates (`gate`) rule on the holistic
+        assessment beside the criteria, a missing assessment blocks, and the
+        outcome is also gated by the reliability plan, the release
+        attestation and the evidence index, which is signed when a signing
+        key is configured.
 
         Args:
             board: The run's board, holding the task, metric and diagnostics.
@@ -189,13 +215,11 @@ class Releasing(interface.Stage):
             if name in declared
         }
         readings = board.get(examination.Readings)
+        gates = self.gate(board, evaluation)
         outcome = scmle.evaluation.release.verdict.Verdict.assess(
-            policy,
-            measured,
-            readings.diagnostics,
-            {"fairness": readings.diagnostics.get("fairness", {})},
-            index,
+            policy, measured, readings.diagnostics, index, gating=gates
         )
+        outcome = guard.Holistic(assessed=gates is not None).check(outcome)
         outcome = guard.Faults(plan=evaluation.get("reliability_plan")).check(
             outcome
         )
@@ -217,6 +241,49 @@ class Releasing(interface.Stage):
         store.write("release_evidence.json", index.encode())
         store.write("release_evaluation.json", outcome.encode())
         return verdict
+
+    def gate(
+        self, board: engine.Board, evaluation: records.Layout
+    ) -> gating.Gating | None:
+        """The default release gate set, configured for this release.
+
+        The variables are `assurance.gates`, the fairness bars
+        (`fairness.parity`, `fairness.opportunity`, `fairness.impact`) and
+        the release facts: probabilities are served when the task
+        classifies, explanations are published when the run wrote
+        explanation evidence, and no DP epsilon is claimed (`CLAIMED`).
+        The opt-outs are `assurance.optout`.
+
+        Args:
+            board: The run's board, holding the task and configuration.
+            evaluation: The evaluation document; its `ASSESSMENT` entry is
+                the encoded holistic assessment.
+
+        Returns:
+            The gating over the assessment's coverage matrix, or None when
+            the evaluation record holds no assessment.
+        """
+        layout = evaluation.get(ASSESSMENT)
+        if layout is None:
+            logger.info("no holistic assessment, so the default gates block")
+            return None
+        found = scmle.evaluation.holistic.assessment.Assessment.decode(layout)
+        spec = board.services.spec
+        variables = {
+            **spec.assurance.gates.model_dump(),
+            "parity": spec.fairness.parity,
+            "opportunity": spec.fairness.opportunity,
+            "impact": spec.fairness.impact,
+            "served": board.get(profiling.Partition).task.classification,
+            "published": bool(evaluation.get("explanation_evidence")),
+            "claimed": CLAIMED,
+        }
+        return gating.Gating.configure(
+            found.table,
+            variables=variables,
+            optouts=spec.assurance.optout,
+            required=REQUIRED,
+        )
 
     def abstain(self, store: Any) -> Verdict:
         """A release blocked because no success criteria were declared.
