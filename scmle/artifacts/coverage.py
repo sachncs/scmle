@@ -13,6 +13,7 @@ import logging
 from typing import Any
 from typing import ClassVar
 
+from scmle.contracts import errors
 from scmle.evaluation.holistic import verdict
 
 logger = logging.getLogger(__name__)
@@ -206,7 +207,7 @@ class Block:
         Returns:
             The layout of each named probe that left a verdict.
         """
-        return [found for name, found in self.found(*names)]
+        return [pair[1] for pair in self.found(*names)]
 
     def found(self, *names: str) -> list[tuple[str, Mapping[str, Any]]]:
         """The block's verdicts of the named probes, in the given order.
@@ -534,6 +535,21 @@ class Coverage:
         """
         return ORDER.index(status) if status in ORDER else -1
 
+    def stored(self) -> Mapping[str, Any]:
+        """The stored assessment the sections read.
+
+        Returns:
+            `layout`.
+
+        Raises:
+            ArtifactError: If no assessment ran; `render` writes its own
+                paragraph then and reads no section.
+        """
+        if self.layout is None:
+            logger.error("a coverage section was read without an assessment")
+            raise errors.ArtifactError("no holistic assessment was stored")
+        return self.layout
+
     def matrix(self) -> str:
         """The coverage matrix, failures first.
 
@@ -541,7 +557,7 @@ class Coverage:
             The status counts and one table row per cell.
         """
         escape = html.escape
-        table = self.layout["table"]
+        table = self.stored()["table"]
         counts = table.get("counts", {})
         tally = ", ".join(
             f"{counts[status]} {status}" for status in ORDER if status in counts
@@ -588,7 +604,7 @@ class Coverage:
         Returns:
             The blocks, concatenated.
         """
-        verdicts = self.layout.get("verdicts", {})
+        verdicts = self.stored().get("verdicts", {})
         axes = {axis.value: {} for axis in verdict.Axis}
         for name, found in verdicts.items():
             axes.setdefault(str(found["axis"]), {})[name] = found
@@ -605,7 +621,7 @@ class Coverage:
             One line for the whole review and one table row per family.
         """
         escape = html.escape
-        review = self.layout["review"]
+        review = self.stored()["review"]
         rows = "".join(
             f"<tr><td>{escape(str(family['name']))}</td>"
             f"<td>{escape(str(family['correction']))}</td>"

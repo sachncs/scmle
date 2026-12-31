@@ -10,7 +10,7 @@ from scmle.contracts import tasks
 from scmle.data.readers import streaming
 from scmle.data.splitting import duplicates
 from scmle.data.splitting.splitters import lockbox
-from scmle.data.splitting.splitters import spatial  # noqa: F401 -- defining the strategy registers it in `Partitioner.strategies`
+from scmle.data.splitting.splitters import spatial
 from scmle.data.splitting.splitters import splits
 from scmle.data.splitting.splitters import temporal
 from scmle.data.splitting.splitters.partitions import Manifest
@@ -24,6 +24,10 @@ from scmle.data.splitting.splitters.partitions import Partitioner
 from scmle.data.splitting.splitters.partitions import Split
 
 logger = logging.getLogger(__name__)
+
+REGISTERED = (spatial,)
+"""Modules imported for their side effect: defining the strategy registers it
+in `Partitioner.strategies`."""
 
 # Strategies that order rows in time: every training row precedes the rows
 # it is checked against.

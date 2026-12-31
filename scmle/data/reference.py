@@ -318,8 +318,9 @@ class Frequencies(Reference):
         """
         present = values.dropna().astype(str)
         counts = present.value_counts().head(MAX_CATEGORIES)
-        cloak = artifacts.Cloak.derive({"": counts.to_dict()})
-        stored = cloak.conceal(counts.to_dict())
+        levels = {str(k): int(v) for k, v in counts.items()}
+        cloak = artifacts.Cloak.derive({"": levels})
+        stored = cloak.conceal(levels)
         rows = max(len(present), 1)
         frequencies = {
             stored[str(k)]: float(v) / rows for k, v in counts.items()

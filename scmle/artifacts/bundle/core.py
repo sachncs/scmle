@@ -81,7 +81,7 @@ class Core:
         self.schema = schema
         self.info = info
         self.reference = reference
-        self.history = history
+        self.history: pandas.DataFrame | None = history
         self.calibrator = calibrator
         self.conformal = conformal
         self.novelty = novelty

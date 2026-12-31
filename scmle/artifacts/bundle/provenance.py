@@ -252,7 +252,9 @@ class Manifest:
             The manifest; a record without `tree` reads as `unknown`, never
             the running source state.
         """
-        return cls(**{"tree": environment.UNKNOWN, **stored})
+        fields = dict(stored)
+        fields.setdefault("tree", environment.UNKNOWN)
+        return cls(**fields)
 
     def incompatibilities(self) -> list[str]:
         """Lists dependency mismatches with the running environment.

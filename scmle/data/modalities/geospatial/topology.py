@@ -153,7 +153,7 @@ class Topology(Moran):
             [feature.centroid for feature in self.features],
             dtype=numpy.float64,
         )
-        tree = spatial.cKDTree(centroids)
+        tree = spatial.KDTree(centroids)
         count = len(centroids)
         distances, indexes = tree.query(
             centroids, k=min(neighbor_count + 2, count)

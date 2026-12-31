@@ -91,6 +91,25 @@ class Variogram:
     pairs: int
 
     @classmethod
+    def flat(cls, pairs: int) -> Self:
+        """The semivariogram of a label with no measurable spread.
+
+        Args:
+            pairs: Number of feature pairs behind it.
+
+        Returns:
+            The semivariogram whose every lag, the sill and the range are
+            zero and whose every class is NaN.
+        """
+        return cls(
+            lags=(0.0,) * LAGS,
+            values=(math.nan,) * LAGS,
+            sill=0.0,
+            reach=0.0,
+            pairs=pairs,
+        )
+
+    @classmethod
     def estimate(
         cls, points: numpy.ndarray, values: numpy.ndarray, seed: int
     ) -> Self:
@@ -125,21 +144,15 @@ class Variogram:
                 )
             )
             points, values = points[chosen], values[chosen]
-        flat = {
-            "lags": (0.0,) * LAGS,
-            "values": (math.nan,) * LAGS,
-            "sill": 0.0,
-            "reach": 0.0,
-        }
         if len(points) < 2:  # noqa: PLR2004 -- a pair needs two features
             logger.debug("no semivariogram: fewer than two usable features")
-            return cls(**flat, pairs=0)
+            return cls.flat(0)
         gaps = distance.pdist(points)
         halves = distance.pdist(values, "sqeuclidean") / 2
         extent = float(gaps.max()) / 2
         if extent == 0:
             logger.debug("no semivariogram: every feature is at one place")
-            return cls(**flat, pairs=len(gaps))
+            return cls.flat(len(gaps))
         edges = numpy.linspace(0.0, extent, LAGS + 1)[1:]
         inside = gaps <= extent
         classes = numpy.minimum(
@@ -201,7 +214,11 @@ class Variogram:
             (n, 1) values for a numeric label, else one indicator column per
             class; a missing label is a row of NaN.
         """
-        series = pandas.Series(labels)
+        series = (
+            labels
+            if isinstance(labels, pandas.Series)
+            else pandas.Series(list(labels))
+        )
         if pandas.api.types.is_numeric_dtype(series) and not categorical:
             return series.to_numpy(dtype=numpy.float64, na_value=numpy.nan)[
                 :, None

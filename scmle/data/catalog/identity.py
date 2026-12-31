@@ -97,7 +97,7 @@ class Source:
             object.__setattr__(self, name, value.strip())
 
     @classmethod
-    def adopt(cls, source: "Source | str | pathlib.Path") -> Self:
+    def adopt(cls, source: "Source | str | pathlib.Path") -> "Source":
         """Returns a source, wrapping a URI or path with default governance.
 
         Args:
@@ -106,7 +106,7 @@ class Source:
         Returns:
             `source` itself, or a `Source` for the URI or path.
         """
-        return source if isinstance(source, cls) else cls(uri=source)
+        return source if isinstance(source, Source) else cls(uri=source)
 
     def normalize(self) -> str:
         """Normalizes the URI without resolving caller-owned remote data.

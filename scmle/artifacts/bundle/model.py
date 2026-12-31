@@ -74,11 +74,14 @@ class Training:
             when no level was replaced.
         """
         counts = {
-            column: self.features[column]
-            .dropna()
-            .astype(str)
-            .value_counts()
-            .to_dict()
+            column: {
+                str(level): int(count)
+                for level, count in self.features[column]
+                .dropna()
+                .astype(str)
+                .value_counts()
+                .items()
+            }
             for column in categorical
         }
         cloak = artifacts.Cloak.derive(counts)

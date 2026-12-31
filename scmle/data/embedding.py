@@ -127,10 +127,15 @@ class Embedder(base.TransformerMixin, base.BaseEstimator):  # type: ignore[misc]
         """Strings the worker had to encode on the latest call.
 
         Returns:
-            The count of the `Remote` encoder; there is none in `tfidf`
-            mode, so reading it then raises `AttributeError`.
+            The count of the `Remote` encoder.
+
+        Raises:
+            AttributeError: In `tfidf` mode, which has no such count.
         """
-        return int(self.encoder_.encoded)
+        encoder = self.encoder_
+        if not isinstance(encoder, Remote):
+            raise AttributeError("the TF-IDF vectorizer counts no encodings")
+        return int(encoder.encoded)
 
     def fit(self, texts: Any, target: Any = None) -> Self:  # noqa: ARG002 -- scikit-learn fit signature
         """Checks the model works; otherwise falls back to TF-IDF.

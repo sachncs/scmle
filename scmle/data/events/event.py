@@ -123,7 +123,8 @@ class Event:
                 scalar), or is not a timestamp.
         """
         if isinstance(value, numbers.Number):
-            shown = value.item() if hasattr(value, "item") else value
+            item = getattr(value, "item", None)
+            shown = value if item is None else item()
             raise EventError(
                 f"time must be a timestamp, got the number {shown!r}"
             )
@@ -211,8 +212,8 @@ class Event:
                 found[name] = value.isoformat()
             elif isinstance(value, bool | int | float | str):
                 found[name] = value
-            elif hasattr(value, "item"):
-                found[name] = value.item()
+            elif (item := getattr(value, "item", None)) is not None:
+                found[name] = item()
             else:
                 raise EventError(
                     f"payload field {name!r} must be a scalar or an object, "
@@ -261,8 +262,9 @@ class Event:
         Returns:
             The entity's text.
         """
-        if hasattr(value, "item"):
-            value = value.item()
+        item = getattr(value, "item", None)
+        if item is not None:
+            value = item()
         if isinstance(value, float) and value.is_integer():
             value = int(value)
         return str(value)

@@ -437,8 +437,9 @@ class Follow(Windowed):
         Returns:
             The value, with NaN as None and numpy scalars as Python ones.
         """
-        if hasattr(value, "item"):
-            value = value.item()
+        item = getattr(value, "item", None)
+        if item is not None:
+            value = item()
         if isinstance(value, float) and math.isnan(value):
             return None
         return value

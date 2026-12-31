@@ -11,6 +11,7 @@ file of their own: a column's type is chosen per chunk.
 import bz2
 import codecs
 from collections.abc import Callable
+from collections.abc import Generator
 from collections.abc import Iterator
 import contextlib
 import csv
@@ -61,7 +62,7 @@ class Chunks:
     encoding: str | None = None
 
     @contextlib.contextmanager
-    def opened(self) -> Iterator[IO[bytes]]:
+    def opened(self) -> Generator[IO[bytes], None, None]:
         """Opens the file's bytes, decompressing them by its suffix as read.
 
         Yields:

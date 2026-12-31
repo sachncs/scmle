@@ -69,7 +69,14 @@ class Mask(base.TransformerMixin, base.BaseEstimator):
         """
         frame = self.frame(values)
         counts = {
-            str(c): frame[c].dropna().astype(str).value_counts().to_dict()
+            str(c): {
+                str(level): int(count)
+                for level, count in frame[c]
+                .dropna()
+                .astype(str)
+                .value_counts()
+                .items()
+            }
             for c in frame.columns
         }
         self.salt = artifacts.Cloak.derive(counts).key
@@ -105,7 +112,7 @@ class Mask(base.TransformerMixin, base.BaseEstimator):
         text[present] = (
             values[present]
             .astype(str)
-            .map(lambda value: self.swap(value, named, hidden))
+            .map(lambda value: self.swap(str(value), named, hidden))
         )
         return text
 
