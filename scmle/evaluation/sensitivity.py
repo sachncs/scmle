@@ -247,14 +247,15 @@ class Jitter:
             The mean score over the draws.
         """
         draws = 1 if level == 0 else self.repeats
-        scores = [
-            self.scorer(
-                self.model,
-                self.noisy(self.features, level, generator),
-                self.target,
+        scores: list[float] = []
+        while len(scores) < draws:
+            scores.append(
+                self.scorer(
+                    self.model,
+                    self.noisy(self.features, level, generator),
+                    self.target,
+                )
             )
-            for draw in range(draws)
-        ]
         return float(numpy.mean(scores))
 
     def curve(self) -> tuple[dict[float, float], float]:

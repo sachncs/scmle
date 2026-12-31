@@ -214,7 +214,9 @@ class Stack:
         """
         rows = len(self.outcome)
         parts = [slice(start, start + BLOCK) for start in range(0, rows, BLOCK)]
-        summed = sum(self.differentiate(part)[1].sum(axis=0) for part in parts)
+        summed = self.differentiate(parts[0])[1].sum(axis=0)
+        for part in parts[1:]:
+            summed = summed + self.differentiate(part)[1].sum(axis=0)
         total = summed.shape[0] - len(self.masks)
         summed[numpy.arange(total), numpy.arange(total)] -= RIDGE
         changes = []

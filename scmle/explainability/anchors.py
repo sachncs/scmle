@@ -27,6 +27,7 @@ import numpy
 import pandas
 from sklearn import neighbors
 
+from scmle.contracts import errors
 from scmle.evaluation import diagnostics
 from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
@@ -402,6 +403,26 @@ class Searching(surrogate.Examiner):
             return "the model rejects no evaluation row"
         return ""
 
+    def development(self, inputs: diagnostics.Input) -> pandas.DataFrame:
+        """The development rows a search draws its changes from.
+
+        Args:
+            inputs: The fitted candidate, evaluation and development data.
+
+        Returns:
+            `inputs.reference`.
+
+        Raises:
+            ScmleError: If there are none; `blocker` refuses that case
+                before any search, so reaching it is a bug.
+        """
+        if inputs.reference is None:
+            logger.error("a counterfactual search ran without development rows")
+            raise errors.ScmleError(
+                "a counterfactual search ran without development rows"
+            )
+        return inputs.reference
+
     def rejected(self, inputs: diagnostics.Input) -> numpy.ndarray:
         """A seeded sample of the evaluation rows the model rejects.
 
@@ -432,7 +453,7 @@ class Searching(surrogate.Examiner):
             functools.partial(self.progress, inputs),
             functools.partial(self.reached, inputs),
             inputs.estimator.predict,
-            inputs.reference,
+            self.development(inputs),
             self.actionable(inputs),
         )
 
@@ -549,9 +570,10 @@ class Validity(Searching):
         )
         failures = int((stale | touched).sum())
         numeric = self.columns(inputs)
-        spread = inputs.reference[numeric].std().replace(0.0, 1.0)
+        reference = self.development(inputs)
+        spread = reference[numeric].std().replace(0.0, 1.0)
         detector = neighbors.LocalOutlierFactor(novelty=True)
-        detector.fit((inputs.reference[numeric] / spread).to_numpy(dtype=float))
+        detector.fit((reference[numeric] / spread).to_numpy(dtype=float))
         outlying = (
             detector.predict((frame[numeric] / spread).to_numpy(dtype=float))
             == -1
@@ -629,7 +651,8 @@ class Retrained(Searching):
         frame = self.frame(inputs, harvest)
         rng = numpy.random.default_rng(inputs.seed)
         broken = numpy.zeros(found)
-        size = len(inputs.reference)
+        reference = self.development(inputs)
+        size = len(reference)
         for done in range(self.refits):
             cut = self.cutoff(inputs, done=done, planned=self.refits)
             if cut is not None:
@@ -637,7 +660,7 @@ class Retrained(Searching):
             drawn = rng.integers(0, size, size)
             refit = self.refit(
                 inputs,
-                inputs.reference.iloc[drawn].reset_index(drop=True),
+                reference.iloc[drawn].reset_index(drop=True),
                 inputs.labels.iloc[drawn].reset_index(drop=True),
             )
             if refit is None:

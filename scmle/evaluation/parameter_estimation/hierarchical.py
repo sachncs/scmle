@@ -613,9 +613,8 @@ class Restricted(Hierarchical, hierarchy="reml"):
             The random-slope reference when a slope is declared, else the
             random-intercept one.
         """
-        coefficients, ignored, diagnostics, variance, intercept, effects = (
-            fitted
-        )
+        coefficients, diagnostics = fitted[0], fitted[2]
+        variance, intercept, effects = fitted[3:]
         objective = diagnostics["reml_objective"]
         if self.policy.slope is not None:
             return audit.restricted(

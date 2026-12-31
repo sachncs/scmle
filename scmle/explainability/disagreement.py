@@ -32,6 +32,7 @@ from sklearn import ensemble
 from sklearn import metrics
 from sklearn import model_selection
 
+from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.evaluation import diagnostics
 from scmle.evaluation.holistic import probe
@@ -140,11 +141,11 @@ class Shortcut(surrogate.Examiner):
             explainer = shap.explainers.PermutationExplainer(
                 output, masker, seed=inputs.seed
             )
-            found.append(
-                numpy.asarray(
-                    explainer(matrix[[position]], silent=True).values
-                )[0]
-            )
+            explained = explainer(matrix[[position]], silent=True)
+            if isinstance(explained, list):
+                logger.error("shap explained one input as several")
+                raise errors.ScmleError("shap explained one input as several")
+            found.append(numpy.asarray(explained.values)[0])
         size = numpy.abs(numpy.vstack(found)).mean(axis=0)
         total = float(size.sum())
         return size / total if total > 0 else size
@@ -441,8 +442,10 @@ class Scaffold(surrogate.Examiner):
         forest = ensemble.RandomForestClassifier(
             n_estimators=50, random_state=inputs.seed
         )
-        guess = model_selection.cross_val_predict(
-            forest, matrix, truth, cv=3, method="predict_proba"
+        guess = numpy.asarray(
+            model_selection.cross_val_predict(
+                forest, matrix, truth, cv=3, method="predict_proba"
+            )
         )[:, 1]
         return float(metrics.roc_auc_score(truth, guess))
 

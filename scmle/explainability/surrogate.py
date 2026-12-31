@@ -23,7 +23,9 @@ import functools
 import logging
 import math
 from typing import Any
+from typing import cast
 from typing import ClassVar
+from typing import TYPE_CHECKING
 
 import numpy
 import pandas
@@ -36,6 +38,9 @@ from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
 from scmle.explainability import local
 from scmle.explainability import response
+
+if TYPE_CHECKING:
+    from scmle.contracts import models
 
 logger = logging.getLogger(__name__)
 
@@ -206,7 +211,7 @@ class Examiner(probe.Probe):
             (a wrapper that is not a scikit-learn estimator).
         """
         try:
-            fresh = base.clone(inputs.estimator)
+            fresh = cast("models.Estimator", base.clone(inputs.estimator))
         except TypeError:
             logger.debug("refused: estimator cannot be cloned for a refit")
             return None

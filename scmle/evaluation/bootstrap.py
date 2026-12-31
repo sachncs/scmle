@@ -298,7 +298,7 @@ class Sample:
             block=block,
         )
         attempted = 0
-        for replicate in range(planned):  # noqa: B007
+        while attempted < planned:
             if inputs.expired():
                 break
             picked, units = resampler.draw()

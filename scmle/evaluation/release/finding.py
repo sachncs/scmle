@@ -192,6 +192,8 @@ class Finding:
         match [Finding.parse(value) for value in values]:
             case [float() as low, float() as high] if low <= high:
                 return (low, high)
+            case _:
+                pass
         logger.debug("refused finding interval: not two ordered numbers")
         raise errors.InputError(
             "interval must be two finite numbers, the lower one first"

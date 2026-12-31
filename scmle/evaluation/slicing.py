@@ -22,6 +22,7 @@ import itertools
 import logging
 import math
 from typing import ClassVar
+from typing import TypedDict
 
 import numpy
 import pandas
@@ -130,7 +131,9 @@ class Levels(Cells):
         Returns:
             The index of each value in `levels`, -1 when unseen or missing.
         """
-        codes = pandas.Index(list(self.levels)).get_indexer(values)
+        codes = pandas.Index(list(self.levels)).get_indexer(
+            pandas.Index(values)
+        )
         return numpy.asarray(codes, dtype=int)
 
     def word(self) -> str:
@@ -271,6 +274,30 @@ class Loss:
     residual: numpy.ndarray
     raw: numpy.ndarray
     scale: float
+
+
+class Tested(TypedDict):
+    """One tested slice as the slicing verdict reports it.
+
+    Attributes:
+        slice: The slice's label.
+        rows: Evaluation rows in the slice.
+        excess: Residual loss excess, in units of the overall raw loss.
+        low: Lower end of the excess's pointwise interval.
+        high: Upper end of the excess's pointwise interval.
+        pvalue: One-sided p-value of the excess.
+        adjusted: Benjamini-Hochberg adjusted p-value.
+        raw: Raw loss gap of the slice against the rest, same unit.
+    """
+
+    slice: str
+    rows: int
+    excess: float
+    low: float
+    high: float
+    pvalue: float
+    adjusted: float
+    raw: float
 
 
 class Slicing(probe.Probe):
@@ -455,7 +482,7 @@ class Slicing(probe.Probe):
         overall, raw = loss.scale, loss.raw
         adjusted = stats.false_discovery_control([t[3] for t in tested])
         reach = float(stats.norm.ppf(0.5 + probe.LEVEL / 2.0))
-        rows = [
+        rows: list[Tested] = [
             {
                 "slice": item[0].label,
                 "rows": int(item[0].mask.sum()),
@@ -472,16 +499,17 @@ class Slicing(probe.Probe):
             for k, item in enumerate(tested)
         ]
         found = [r for r in rows if r["adjusted"] <= self.discovery]
+        shown = sorted(rows, key=lambda r: -r["excess"])[: self.shown]
         detail = {
             "tested": len(rows),
             "discovered": len(found),
             "overall": overall,
-            "worst": sorted(rows, key=lambda r: -r["excess"])[: self.shown],
+            "worst": shown,
             "rawworst": max(rows, key=lambda r: r["raw"]),
         }
         threshold = verdict.Ceiling(name="excess", value=self.excess)
         if not found:
-            worst = detail["worst"][0]
+            worst = shown[0]
             level = 1.0 - (1.0 - probe.LEVEL) / len(rows)
             wide = float(stats.norm.ppf(0.5 + level / 2.0))
             spread = (worst["high"] - worst["low"]) / 2.0 * wide / reach
@@ -705,7 +733,7 @@ class Adequacy(probe.Probe):
         expected = before / len(reference) * len(inputs.features)
         checked = expected >= self.expect
         empty = [
-            cut.label(k) for k in numpy.flatnonzero(checked & (after == 0))
+            cut.label(int(k)) for k in numpy.flatnonzero(checked & (after == 0))
         ]
         return int(checked.sum()), empty
 

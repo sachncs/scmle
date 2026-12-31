@@ -83,7 +83,9 @@ class Manipulable(anchors.Searching):
         if not column:
             return self.refuse("no sensitive column to compare groups by")
         actionable = self.actionable(inputs)
-        spread = inputs.reference[actionable].astype(float).std().fillna(0.0)
+        spread = (
+            self.development(inputs)[actionable].astype(float).std().fillna(0.0)
+        )
         search = self.engine(inputs)
         rng = numpy.random.default_rng(inputs.seed)
         chosen = self.rejected(inputs)
@@ -95,10 +97,9 @@ class Manipulable(anchors.Searching):
                 return cut
             row = inputs.features.iloc[position].to_dict()
             own = search.search(row)
-            costs = [
-                self.nudged(inputs, search, row, spread, rng)
-                for k in range(self.draws)
-            ]
+            costs: list[float | None] = []
+            while len(costs) < self.draws:
+                costs.append(self.nudged(inputs, search, row, spread, rng))
             found = [c for c in costs if c is not None]
             if not own.found or not found:
                 failed += 1
@@ -135,7 +136,8 @@ class Manipulable(anchors.Searching):
             None when the search fails.
         """
         start = dict(row)
-        for column, scale in spread.items():
+        for label, scale in spread.items():
+            column = str(label)
             start[column] = (
                 float(row[column]) + rng.uniform(-1, 1) * scale * self.radius
             )
@@ -170,10 +172,9 @@ class Manipulable(anchors.Searching):
                 detail,
             )
         observed = self.spread(ratios, groups, levels)
-        drawn = [
-            self.spread(ratios, rng.permutation(groups), levels)
-            for k in range(self.permutations)
-        ]
+        drawn: list[float] = []
+        while len(drawn) < self.permutations:
+            drawn.append(self.spread(ratios, rng.permutation(groups), levels))
         pvalue = (1 + sum(value >= observed for value in drawn)) / (
             self.permutations + 1
         )

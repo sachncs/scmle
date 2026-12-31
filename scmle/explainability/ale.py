@@ -100,8 +100,10 @@ class Coalitions:
         scale = self.spread[list(subset)]
         search = neighbors.NearestNeighbors(n_neighbors=min(self.near, size))
         search.fit(self.background[kept].to_numpy(dtype=float) / scale)
-        return search.kneighbors(
-            rows[kept].to_numpy(dtype=float) / scale, return_distance=False
+        return numpy.asarray(
+            search.kneighbors(
+                rows[kept].to_numpy(dtype=float) / scale, return_distance=False
+            )
         )
 
     def value(
@@ -516,4 +518,4 @@ class Conditional(surrogate.Examiner):
         if numpy.ptp(increase) == 0:
             return 1.0
         found = stats.ttest_1samp(increase, 0.0, alternative="greater")
-        return float(found.pvalue)
+        return float(found.pvalue)  # pyright: ignore[reportAttributeAccessIssue]  # scipy.stats result types are untyped tuples

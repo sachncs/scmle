@@ -385,7 +385,7 @@ class Backtest:
         gaps = gaps[numpy.isfinite(gaps) & (gaps != 0)]
         if len(gaps) < PAIRS:
             return None
-        return float(stats.wilcoxon(gaps, alternative="less").pvalue)
+        return float(stats.wilcoxon(gaps, alternative="less").pvalue)  # pyright: ignore[reportAttributeAccessIssue]  # scipy.stats result types are untyped tuples
 
     @staticmethod
     def mean(values: numpy.ndarray) -> float:

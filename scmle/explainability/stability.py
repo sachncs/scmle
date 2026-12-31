@@ -573,7 +573,7 @@ class Rashomon(surrogate.Examiner):
                     )
                 )
                 found = stats.kendalltau(matrix[first], matrix[second])
-                taus.append(float(numpy.nan_to_num(found.statistic)))
+                taus.append(float(numpy.nan_to_num(found[0])))
         return float(numpy.mean(overlaps)), float(numpy.mean(taus))
 
 
@@ -646,8 +646,8 @@ class Sensitivity(surrogate.Examiner):
         change = self.removal(inputs, rows, background, masks, columns)
         own = float(numpy.mean(self.infidelity(table, masks, change)))
         norms = numpy.linalg.norm(table, axis=1, keepdims=True)
-        nulls = []
-        for draw in range(self.nulls):  # noqa: B007 -- one null per draw
+        nulls: list[float] = []
+        while len(nulls) < self.nulls:
             noise = rng.normal(size=table.shape)
             noise *= norms / numpy.linalg.norm(noise, axis=1, keepdims=True)
             nulls.append(
