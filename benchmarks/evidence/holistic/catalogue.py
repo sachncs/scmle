@@ -46,6 +46,7 @@ class Catalogue:
         "scmle.evaluation.slicing",
         "scmle.evaluation.calibration.sweep",
         "scmle.evaluation.calibration.groups",
+        "scmle.evaluation.calibration.survival",
         "scmle.evaluation.calibration.selective",
         *(
             f"scmle.explainability.{name}"
@@ -53,6 +54,7 @@ class Catalogue:
                 "shapley",
                 "sanity",
                 "faithfulness",
+                "shadows",
                 "stability",
                 "ale",
                 "surrogate",

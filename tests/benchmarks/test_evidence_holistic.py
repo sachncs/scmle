@@ -261,7 +261,7 @@ class TestTeeth:
         assert found.statuses() == {"shifted": "error"}
         assert found.defects() == []
         cell = found.table.find(drift.Features.ids[0])[0]
-        assert cell.status is verdict.Status.UNASSESSABLE
+        assert cell.status is verdict.Status.SKIPPED
         assert cell.reason == "error: RuntimeError"
 
 

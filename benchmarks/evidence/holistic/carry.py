@@ -10,7 +10,7 @@ requirement are the probes run, and the arm's assessment is written to a
 run directory with the product's Card v3 and run report (`folder`). The
 rows read the verdicts and the matrix back from that directory. An
 exception that escapes the suite records nothing; the suite records a
-probe's own exception as an unassessable verdict with reason
+probe's own exception as a skipped verdict with reason
 `error: <type>`. The `carry` row checks the matrix against the verdicts;
 the refusal rows and what the card and report print are reported, not
 deciding.
