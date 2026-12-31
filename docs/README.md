@@ -24,6 +24,7 @@ in order.
 | --- | --- |
 | Learn by example, end to end | [`TUTORIAL.md`](TUTORIAL.md) and [`../examples/`](../examples/README.md) |
 | Run it from a shell | [`CLI.md`](CLI.md) |
+| Configure fairness and the holistic assurance (keys, defaults, refused old keys) | [`CONFIG.md`](CONFIG.md) |
 | Know what a run leaves behind | [`ARTIFACTS.md`](ARTIFACTS.md) |
 | See which parts of the API are stable | [`API_STABILITY.md`](API_STABILITY.md) |
 | Find what a renamed function or class is called now | [`RENAMES.md`](RENAMES.md) |
@@ -35,6 +36,12 @@ in order.
 | Need | Page |
 | --- | --- |
 | How the system is built and extended | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
+| What every run tests beyond the score: the holistic suite, coverage matrix, statuses, multiplicity, release gates and opt-ins | [`EVALUATION.md`](EVALUATION.md) |
+| Fairness on AIF360: the tests, the gaps SCMLE fills, mitigation and the fairness gate | [`FAIRNESS.md`](FAIRNESS.md) |
+| Evasion, poisoning, extraction, corruption and shift tests, and their budgets | [`ROBUSTNESS.md`](ROBUSTNESS.md) |
+| Membership, attribute and reconstruction attacks, DP audits, personal data and released tables | [`PRIVACY.md`](PRIVACY.md) |
+| SHAP, LIME, anchors and ALE, and the checks that decide whether to trust an explanation | [`EXPLAINABILITY.md`](EXPLAINABILITY.md) |
+| The model card (version 3): its fields, sections and reconciliation | [`MODEL_CARD.md`](MODEL_CARD.md) |
 | How evidence and feedback drive changes | [`OPERATING_LOOP.md`](OPERATING_LOOP.md) |
 | What runs without a person, and what still asks one | [`AUTONOMY.md`](AUTONOMY.md) |
 | Which cited methods were checked against their papers | [`LITERATURE_CHECK.md`](LITERATURE_CHECK.md) |
